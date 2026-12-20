@@ -854,9 +854,9 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
     const auto cameraPosition = FVector(400, -500, 350);
     capture.Actor->SetActorLocationAndRotation(cameraPosition, (FVector(0, 0, 80) - cameraPosition).Rotation());
     // #192: FixedModel and ConnectedModel are a fixed and a connected model; PointModels is particles on a model's points
-    // drawn as models.
+    // drawn as models; Petals is a model with branches (Merge, Copy to Points).
     for (const auto* sample : {TEXT("ModelOnly"), TEXT("Slash"), TEXT("Shockwave"), TEXT("Beam"), TEXT("FixedModel"),
-             TEXT("ConnectedModel"), TEXT("PointModels")})
+             TEXT("ConnectedModel"), TEXT("PointModels"), TEXT("Petals")})
     {
         auto bytes = TArray<uint8>{};
         if (!TestTrue(TEXT("Compiler-produced procedural package loads"), FFileHelper::LoadFileToArray(bytes,

@@ -5,9 +5,9 @@ is step G2, and the Core part of G3, of
 [issue #192](https://github.com/Libera-Works/LiberaFX/issues/192). This page is for people who work on Core or on the
 converter.
 
-**State.** Every procedural model in a package is a geometry plan: the graph of a Procedural Model becomes a Shape step and one
-Modifier step for each modifier node ([procedural-nodes.md](procedural-nodes.md) §6). Merge, Group, Keep and Copy to Points are in Core and in the packet, but no node
-writes them yet. Tests:
+**State.** Every procedural model in a package is a geometry plan: each Shape, modifier, Merge and Copy to Points node that
+reaches the result becomes one step, inputs first ([procedural-nodes.md](procedural-nodes.md) §6). Group, Keep and points
+given from outside are in Core and in the packet, but no node writes them yet. Tests:
 `liberafx_geometry_plan_tests`, `liberafx_geometry_plan_packet_tests`.
 
 Files: `Runtime/include/liberafx/LbGeometryPlan.h`, `Runtime/Core/GeometryPlan/`, `Runtime/tests/GeometryPlan*`,
@@ -160,6 +160,6 @@ The limits hold for every step, not only for the result. `predict` gives upper b
 
 ## What comes next
 
-The nodes that write Merge, Group, Keep and Copy to Points, and the callers that hand a Point Set to a plan.
+The nodes that write Group and Keep, and the callers that hand a Point Set to a Copy to Points.
 
 UV1 and colour have no column yet, because no step writes them: UV1 repeats UV0 and the colour is white, as in every shape.

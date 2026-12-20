@@ -26,6 +26,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
     private string T(string key) => LocalizationService.Shared.Get("Procedural." + key);
     private ProceduralRecipe Recipe => ProceduralResourceSchema.ReadEffective(_node.BaseDefinition, _node.Parameters, _node.ChildGraph);
     private bool Model => ProceduralResourceSchema.Name(_node.Definition.Kind) == "ProceduralModel";
+    private IReadOnlyList<GeometryRow> _rows = []; // of a model: row 0 is the first shape, row n is stage n - 1
 
     private readonly StackPanel _inspector = new() { Name = "NodeInspector", Spacing = 6, Margin = new Thickness(12) };
     private readonly ScrollViewer _flowScroll;
@@ -168,9 +169,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         {
             if (Model)
             {
-                var shape = T("Shape." + ProceduralResourceSchema.ShapeNames[r.Shape]);
-                var desc = StageDescription("ShapeDesc");
-                return string.IsNullOrEmpty(desc) ? $"{shape} · {r.SegmentsU}×{r.SegmentsV}" : $"{shape} · {r.SegmentsU}×{r.SegmentsV}\n{desc}";
+                return ShapeSummary(r);
             }
             var res = $"{r.Resolution}×{r.Resolution}";
             if (ProceduralResourceSchema.Name(_node.Definition.Kind) == "ProceduralMaterial")
@@ -179,8 +178,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
             return string.IsNullOrEmpty(resDesc) ? res : $"{res}\n{resDesc}";
         }
         if (index == -2) return T("ResultDesc." + ProceduralResourceSchema.Name(_node.Definition.Kind));
-        if (Model)
-            return StageDescription("ModifierDesc." + ProceduralResourceSchema.ModifierNames[r.Modifiers[index].Kind]);
+        if (Model) return ModelSummary(index + 1);
         var op = r.Operations[index];
         var inputCount = ProceduralResourceSchema.PixelInputCount(op.Kind);
         var inputs = inputCount > 0
@@ -207,10 +205,10 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         var list = new List<string>(3);
         if (Model)
         {
-            var m = r.Modifiers[index];
-            if (!string.IsNullOrWhiteSpace(m.Name)) list.Add(T("Modifier." + ProceduralResourceSchema.ModifierNames[m.Kind]));
-            if ((m.Flags & 1) == 0) list.Add(T("DisabledTag"));
-            if ((m.Flags & 16) != 0) list.Add(T("AnimatedTag"));
+            var row = _rows[index + 1];
+            if (row.CustomName is not null) list.Add(T(KindKey(row)));
+            if (row.Modifier is { } m && (m.Flags & 1) == 0) list.Add(T("DisabledTag"));
+            if (row.Modifier is { } animated && (animated.Flags & 16) != 0) list.Add(T("AnimatedTag"));
         }
         else
         {
@@ -463,13 +461,14 @@ public sealed partial class ProceduralWorkspaceView : UserControl
             else if (index >= 0)
             {
                 var r = Recipe;
-                var count = Model ? r.Modifiers.Length : r.Operations.Length;
+                var count = StageCount(r);
+                var moves = !Model || _rows[index + 1].Inputs.Count > 0;
                 items.Add(BuildAddMenu(T("AddBelow"), index + 1));
                 items.Add(new Separator());
                 var place = _cards.Count; // the card is added to the list below
-                var up = new MenuItem { Header = T("Up"), IsEnabled = place > 0 };
+                var up = new MenuItem { Header = T("Up"), IsEnabled = moves && place > 0 };
                 up.Click += (_, _) => MoveTo(index, _cardRows[place - 1]);
-                var down = new MenuItem { Header = T("Down"), IsEnabled = place < CardCount(r) - 1 };
+                var down = new MenuItem { Header = T("Down"), IsEnabled = moves && place < CardCount(r) - 1 };
                 down.Click += (_, _) => MoveTo(index, _cardRows[place + 1]);
                 var remove = new MenuItem { Header = T("Remove"), IsEnabled = Model || count > 1 };
                 remove.Click += (_, _) => Remove(index);
@@ -481,8 +480,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
             else if (index == -2)
             {
                 var r = Recipe;
-                var count = Model ? r.Modifiers.Length : r.Operations.Length;
-                items.Add(BuildAddMenu(T("AddAtEnd"), count));
+                items.Add(BuildAddMenu(T("AddAtEnd"), StageCount(r)));
             }
             if (items.Count > 0)
                 button.ContextMenu = new ContextMenu { ItemsSource = items };
@@ -492,15 +490,16 @@ public sealed partial class ProceduralWorkspaceView : UserControl
     }
     private MenuItem BuildAddMenu(string header, int insertIndex)
     {
-        var choices = Model ? ProceduralResourceSchema.ModifierNames : ProceduralResourceSchema.PixelNames;
+        var choices = Model ? GeometryChoices : ProceduralResourceSchema.PixelNames;
         var children = new List<MenuItem>();
         for (var i = 0; i < choices.Length; ++i)
         {
             var kind = i;
             if (!Model && ProceduralResourceSchema.IsMaterialOnly((uint)kind) && ProceduralResourceSchema.Name(_node.Definition.Kind) != "ProceduralMaterial") continue;
             if (!Model && !ProceduralResourceSchema.IsAuthorable((uint)kind)) continue;
-            var item = new MenuItem { Header = T((Model ? "Modifier." : "Pixel.") + choices[i]) };
-            var tip = StageDescription((Model ? "ModifierDesc." : "PixelDesc.") + choices[i]);
+            var key = Model ? KindKey(choices[i]) : "Pixel." + choices[i];
+            var item = new MenuItem { Header = T(key) };
+            var tip = StageDescription(DescriptionKey(key));
             if (!string.IsNullOrEmpty(tip)) ToolTip.SetTip(item, tip);
             item.Click += (_, _) => Add(kind, insertIndex);
             children.Add(item);
@@ -549,12 +548,14 @@ public sealed partial class ProceduralWorkspaceView : UserControl
     }
     private bool _suppressInspectorRebuild;
 
-    private void Save(ProceduralRecipe recipe)
+    private void Save(ProceduralRecipe recipe) => Apply(() => _node.Workspace.ApplyProceduralRecipe(_node, recipe));
+    private void Save(GraphSnapshot graph) => Apply(() => _node.Workspace.ApplyProceduralGraph(_node, graph));
+    private void Apply(Action edit)
     {
         try
         {
             _refreshing = true;
-            _node.Workspace.ApplyProceduralRecipe(_node, recipe);
+            edit();
             _status.Text = "";
         }
         catch (Exception error) when (error is InvalidDataException or InvalidOperationException or ArgumentException)
@@ -704,14 +705,14 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 _observedNode.PropertyChanged += NodeChanged;
             }
             ProceduralRecipe r;
-            try { r = Recipe; }
+            try { r = Recipe; _rows = Model ? ProceduralGeometryGraph.Read(_node.ChildGraph!) : []; }
             catch (InvalidDataException error) { ShowUnreadable(error.Message); return; }
             _texturePreview.IsVisible = true;
-            var stageCount = Model ? r.Modifiers.Length : r.Operations.Length;
+            var stageCount = StageCount(r);
             if (_selectedStage is { } selectedId)
-                _selected = Model ? Array.FindIndex(r.Modifiers, m => m.Id == selectedId) : Array.FindIndex(r.Operations, op => op.Id == selectedId);
+                _selected = Enumerable.Range(0, stageCount).FirstOrDefault(index => StageId(r, index) == selectedId, -1);
             if (_selected >= stageCount) _selected = -1;
-            _selectedStage = _selected < 0 ? null : Model ? r.Modifiers[_selected].Id : r.Operations[_selected].Id;
+            _selectedStage = _selected < 0 ? null : StageId(r, _selected);
             _inspector.IsEnabled = !_workspace.IsReadOnly;
             _breadcrumb.Text = T(ProceduralResourceSchema.Name(_node.Definition.Kind)!) + " / " + T("Flow");
             _cards.Clear(); _cardRows.Clear();
@@ -756,22 +757,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 }
             if (Model)
             {
-                var shapeIndices = Enumerable.Range(1, ProceduralResourceSchema.ShapeNames.Length - 1).ToArray();
-                if (r.Shape == 0) shapeIndices = [0, .. shapeIndices];
-                Choice(_inspector, "Shape", shapeIndices.Select(idx => T("Shape." + ProceduralResourceSchema.ShapeNames[idx])),
-                    Math.Max(0, Array.IndexOf(shapeIndices, r.Shape)), i => Save(Recipe with { Shape = shapeIndices[i] }));
-                Number(_inspector, T("SegmentsU"), r.SegmentsU, v => Save(Recipe with { SegmentsU = Whole(v, 256) }));
-                Number(_inspector, T("SegmentsV"), r.SegmentsV, v => Save(Recipe with { SegmentsV = Whole(v, 128) }));
-                Vector(_inspector, "Size", r.Size, v => Save(Recipe with { Size = v }));
-                Number(_inspector, T("InnerRadius"), r.InnerRadius, v => Save(Recipe with { InnerRadius = v }));
-                Number(_inspector, T("Sweep"), r.SweepDegrees, v => Save(Recipe with { SweepDegrees = v }));
-                Number(_inspector, T("Turns"), r.Turns, v => Save(Recipe with { Turns = v }));
-                Number(_inspector, T("TubeRadius"), r.TubeRadius, v => Save(Recipe with { TubeRadius = v }));
-                Toggle(_inspector, "Capped", r.Capped, b => Save(Recipe with { Capped = b }));
-                Choice(_inspector, "Pivot", new[] { "Center", "Base", "Tip", "Origin", "Custom", "Start", "End", "Vertex" }.Select(n => T("Pivot." + n)),
-                    (int)r.PivotMode, i => Save(Recipe with { PivotMode = (uint)i }));
-                Vector(_inspector, "Pivot", r.Pivot, v => Save(Recipe with { Pivot = v }));
-                if (r.PivotMode == 7) Number(_inspector, T("PivotVertex"), r.PivotVertex, v => Save(Recipe with { PivotVertex = Whole(v, 65535, true) }));
+                ShapeInspector(0);
             }
             else
             {
@@ -786,9 +772,8 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 }
             }
             }
-            var count = Model ? r.Modifiers.Length : r.Operations.Length;
             var stack = StackOf(r);
-            _numbers = new int[count];
+            _numbers = new int[stageCount];
             for (var place = 0; place < stack.Count; ++place)
                 foreach (var row in stack[place].Rows) _numbers[row] = place + 1;
             var resultShown = false;
@@ -807,17 +792,16 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 }
                 var index = cell.IsChip ? _selected : cell.Rows[0];
                 var slot = index;
-                var names = Model ? ProceduralResourceSchema.ModifierNames : ProceduralResourceSchema.PixelNames;
-                var kind = Model ? r.Modifiers[index].Kind : (int)r.Operations[index].Kind;
-                var kindKey = (Model ? "Modifier." : "Pixel.") + names[kind];
-                var customName = Model ? r.Modifiers[index].Name : r.Operations[index].Name;
+                var kind = Model ? _rows[index + 1].Modifier?.Kind ?? -1 : (int)r.Operations[index].Kind;
+                var kindKey = Model ? KindKey(_rows[index + 1]) : "Pixel." + ProceduralResourceSchema.PixelNames[kind];
+                var customName = Model ? _rows[index + 1].CustomName : r.Operations[index].Name;
                 var title = StageLabel(index, kindKey, customName);
-                var stageId = Model ? r.Modifiers[index].Id : r.Operations[index].Id;
-                if (!cell.IsChip) Card(title, index, stageId, StageSummary(r, index), [.. StageBadges(r, index), .. cell.Unused ? [T("Unused")] : Array.Empty<string>()], arrow: !cell.Unused);
+                var stageId = StageId(r, index);
+                if (!cell.IsChip) Card(title, index, stageId, StageSummary(r, index), [.. StageBadges(r, index), .. cell.Unused ? [T("Unused")] : Array.Empty<string>()], arrow: !cell.Unused && (!Model || _rows[index + 1].Inputs.Count > 0));
                 if (_selected != index) continue;
                 var stage = _inspector;
                 stage.Children.Add(new TextBlock { Text = title, FontSize = 17 });
-                var stageDesc = StageDescription((Model ? "ModifierDesc." : "PixelDesc.") + names[kind]);
+                var stageDesc = StageDescription(DescriptionKey(kindKey));
                 if (!string.IsNullOrEmpty(stageDesc))
                 {
                     var descBlock = new TextBlock { Text = stageDesc, FontSize = 11.5, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
@@ -827,21 +811,12 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 TextField(stage, T("Name"), customName, T(kindKey), next =>
                 {
                     var normalized = string.IsNullOrWhiteSpace(next) ? null : next;
-                    if (Model) Modify(slot, x => x with { Name = normalized });
+                    if (Model) EditRow(slot + 1, row => row with { Name = normalized ?? GraphNodeDefinition.Find(row.Kind)!.Name });
                     else Pixel(slot, x => x with { Name = normalized });
                 });
                 if (Model)
                 {
-                    var m = r.Modifiers[index];
-                    Toggle(stage, "Enabled", (m.Flags & 1) != 0, b => Modify(slot, x => x with { Flags = b ? x.Flags | 1u : x.Flags & ~1u }));
-                    Toggle(stage, "Animated", (m.Flags & 16) != 0, b => Modify(slot, x => x with { Flags = b ? x.Flags | 16u : x.Flags & ~16u }));
-                    if (m.Kind is <= 5 or 9 or 10) Choice(stage, "Axis", new[] { "X", "Y", "Z" }, m.Axis, a => Modify(slot, x => x with { Axis = a }));
-                    if (m.Kind is 10 or 11) Number(stage, T("Count"), m.Count, v => Modify(slot, x => x with { Count = Whole(v, 64) }));
-                    if (m.Kind == 5) Number(stage, T("Parameter.Octaves"), m.Count, v => Modify(slot, x => x with { Count = Whole(v, 8) }));
-                    if (m.Kind == 5) Number(stage, T("Seed"), m.Seed, v => Modify(slot, x => x with { Seed = Whole(v, 1000000, true) }));
-                    Toggle(stage, "CustomPivot", (m.Flags & 2) != 0, b => Modify(slot, x => x with { Flags = b ? x.Flags | 2u : x.Flags & ~2u }));
-                    if (m.Kind == 9) Toggle(stage, "KeepOriginal", (m.Flags & 8) != 0, b => Modify(slot, x => x with { Flags = b ? x.Flags | 8u : x.Flags & ~8u }));
-                    if (m.Kind == 10) Toggle(stage, "RadialArray", (m.Flags & 4) != 0, b => Modify(slot, x => x with { Flags = b ? x.Flags | 4u : x.Flags & ~4u }));
+                    RowInspector(stage, index + 1);
                 }
                 else
                 {
@@ -872,18 +847,19 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                     }
                     Number(stage, T("Seed"), op.Seed, v => Pixel(slot, x => x with { Seed = Whole(v, 1000000, true) }));
                 }
-                var data = Model ? r.Modifiers[index].Values : r.Operations[index].Values;
+                if (Model && _rows[index + 1].Modifier is null) continue;
+                var data = Model ? _rows[index + 1].Modifier!.Values : r.Operations[index].Values;
                 for (var j = 0; j < data.Length; ++j)
                 {
                     var parameter = Model ? ModelParameter(kind, j) : PixelParameter(kind, j);
-                    if (parameter is null || !Model && kind is 28 or 44 or 45 && j == 0 || Model && (j == 15 || j >= 12 && (r.Modifiers[index].Flags & 2) == 0)) continue;
+                    if (parameter is null || !Model && kind is 28 or 44 or 45 && j == 0 || Model && (j == 15 || j >= 12 && (_rows[index + 1].Modifier!.Flags & 2) == 0)) continue;
                     var component = j;
                     var label = parameter is null ? T("Value") + " " + j : LocalizationService.Shared.Get(ProceduralResourceSchema.ParameterLabelKey(Model, parameter));
                     Number(stage, label, data[j], v =>
                     {
                         if (Model) Modify(slot, x => { var a = (float[])x.Values.Clone(); a[component] = v; return x with { Values = a }; });
                         else Pixel(slot, x => { var a = (float[])x.Values.Clone(); a[component] = v; return x with { Values = a }; });
-                    }, Model ? ExposeButton(label, ProceduralResourceSchema.IsOuterPin(r.Modifiers[index], j), exposed => Modify(slot, x => x with
+                    }, Model ? ExposeButton(label, ProceduralResourceSchema.IsOuterPin(_rows[index + 1].Modifier!, j), exposed => Modify(slot, x => x with
                         {
                             Exposed = exposed ? x.Exposed | 1u << component : x.Exposed & ~(1u << component)
                         }))
@@ -960,10 +936,6 @@ public sealed partial class ProceduralWorkspaceView : UserControl
     }
     private uint Whole(float v, uint maximum, bool zero = false) =>
         v == MathF.Floor(v) && v >= (zero ? 0 : 1) && v <= maximum ? (uint)v : throw new ArgumentException(T("IntegerRange"));
-    private void Modify(int index, Func<ProceduralModifier, ProceduralModifier> edit)
-    {
-        var r = Recipe; var a = (ProceduralModifier[])r.Modifiers.Clone(); a[index] = edit(a[index]); Save(r with { Modifiers = a });
-    }
     private void Pixel(int index, Func<ProceduralPixelOperation, ProceduralPixelOperation> edit)
     {
         var r = Recipe; var a = (ProceduralPixelOperation[])r.Operations.Clone(); a[index] = edit(a[index]); Save(r with { Operations = a });
@@ -973,13 +945,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         var r = Recipe;
         if (Model)
         {
-            var insertIndex = Math.Clamp(insertAt ?? (_selected >= -1 ? _selected + 1 : r.Modifiers.Length), 0, r.Modifiers.Length);
-            var created = ProceduralGeometryGraph.CreateModifier(kind);
-            var list = r.Modifiers.ToList();
-            list.Insert(insertIndex, created);
-            _selected = insertIndex;
-            _selectedStage = created.Id;
-            Save(r with { Modifiers = list.ToArray() });
+            AddRow(new GraphNodeKind("Geometry" + GeometryChoices[kind]), Math.Clamp(insertAt ?? (_selected >= -1 ? _selected + 1 : _rows.Count - 1), 0, _rows.Count - 1));
         }
         else
         {
@@ -1002,34 +968,22 @@ public sealed partial class ProceduralWorkspaceView : UserControl
     private void MoveTo(int from, int to)
     {
         var r = Recipe;
-        var count = Model ? r.Modifiers.Length : r.Operations.Length;
+        var count = StageCount(r);
         if (from < 0 || from >= count || to < 0 || to >= count || from == to) return;
+        if (Model) { MoveRow(from + 1, to + 1); return; }
         _selected = to;
-        if (Model)
-        {
-            var list = r.Modifiers.ToList();
-            var item = list[from];
-            list.RemoveAt(from);
-            list.Insert(to, item);
-            Save(r with { Modifiers = list.ToArray() });
-        }
-        else
-        {
-            var list = r.Operations.ToList();
-            var item = list[from];
-            list.RemoveAt(from);
-            list.Insert(to, item);
-            RemapPixels(r, list.ToArray());
-        }
+        var list = r.Operations.ToList();
+        var item = list[from];
+        list.RemoveAt(from);
+        list.Insert(to, item);
+        RemapPixels(r, list.ToArray());
     }
     private void Remove(int index)
     {
         var r = Recipe;
         if (Model)
         {
-            _selected = Math.Min(index, r.Modifiers.Length - 2);
-            _selectedStage = null;
-            Save(r with { Modifiers = r.Modifiers.Where((_, i) => i != index).ToArray() });
+            RemoveRow(index + 1);
         }
         else
         {

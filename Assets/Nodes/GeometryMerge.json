@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89200000020",
+  "namespace": "LiberaFx",
+  "kind": "GeometryMerge",
+  "name": "Geometry Merge",
+  "displayNameKey": "Procedural.GeometryMerge",
+  "descriptionKey": "Procedural.GeometryMergeDesc",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "Geometry",
+  "portCategory": "Parameter",
+  "places": {"proceduralModel": "usable"},
+  "geometryOperator": "libera.nodes.geometry/Merge",
+  "inputPorts": [
+    {"id": "geometry1", "name": "Geometry 1", "displayNameKey": "Procedural.Geometry1", "portType": "Geometry"},
+    {"id": "geometry2", "name": "Geometry 2", "displayNameKey": "Procedural.Geometry2", "portType": "Geometry"},
+    {"id": "geometry3", "after": "geometry2", "name": "Geometry 3", "displayNameKey": "Procedural.Geometry3", "portType": "Geometry"},
+    {"id": "geometry4", "after": "geometry3", "name": "Geometry 4", "displayNameKey": "Procedural.Geometry4", "portType": "Geometry"},
+    {"id": "geometry5", "after": "geometry4", "name": "Geometry 5", "displayNameKey": "Procedural.Geometry5", "portType": "Geometry"},
+    {"id": "geometry6", "after": "geometry5", "name": "Geometry 6", "displayNameKey": "Procedural.Geometry6", "portType": "Geometry"},
+    {"id": "geometry7", "after": "geometry6", "name": "Geometry 7", "displayNameKey": "Procedural.Geometry7", "portType": "Geometry"},
+    {"id": "geometry8", "after": "geometry7", "name": "Geometry 8", "displayNameKey": "Procedural.Geometry8", "portType": "Geometry"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Geometry", "portType": "Geometry"}
+  ],
+  "parameters": []
+}

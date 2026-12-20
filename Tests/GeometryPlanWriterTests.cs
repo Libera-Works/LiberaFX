@@ -54,14 +54,14 @@ internal static class GeometryPlanWriterTests
     {
         var animated = new ProceduralModifier { Kind = 0 };
         var recipe = new ProceduralRecipe { Modifiers = [new ProceduralModifier { Kind = 1 }, animated] };
-        var steps = GeometryPlanWriter.Chain(recipe, modifier => modifier.Id == animated.Id);
+        var steps = GeometryPlanWriter.Steps(ProceduralGeometryGraph.Rows(recipe), modifier => modifier.Id == animated.Id);
         Require(steps.Length == 3 && steps[1].Inputs is [0u] && steps[2].Inputs is [1u] && steps[1].Modifier!.Flags == 1 &&
             steps[2].Modifier!.Flags == 17, "A chain is the shape and its modifiers in order; only a connected one is animated.");
         var bytes = GeometryPlanWriter.Encode(steps);
         Require(bytes.Length == 16 + 16 + 80 + 2 * (20 + 96) && BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(12)) == bytes.Length,
             "Each step takes only what it needs, and the header has the size.");
         var full = recipe with { Modifiers = Enumerable.Range(0, 16).Select(_ => new ProceduralModifier()).ToArray() };
-        Require(GeometryPlanWriter.Encode(GeometryPlanWriter.Chain(full, _ => true)).Length < 2048, "16 modifiers fit in 2 KB.");
+        Require(GeometryPlanWriter.Encode(GeometryPlanWriter.Steps(ProceduralGeometryGraph.Rows(full), _ => true)).Length < 2048, "16 modifiers fit in 2 KB.");
     }
 
     private static void Refusals()

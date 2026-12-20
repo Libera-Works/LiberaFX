@@ -46,8 +46,9 @@ func run() -> void:
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 5.0
 	camera.current = true
-	# #192: a fixed and a connected model, and particles on a model's points drawn as models.
-	for sample in ["Slash", "Shockwave", "Beam", "FixedModel", "ConnectedModel", "PointModels"]:
+	# #192: a fixed and a connected model, particles on a model's points drawn as models, and a model with
+	# branches (Merge, Copy to Points).
+	for sample in ["Slash", "Shockwave", "Beam", "FixedModel", "ConnectedModel", "PointModels", "Petals"]:
 		var owner := Node3D.new()
 		viewport.add_child(owner)
 		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")

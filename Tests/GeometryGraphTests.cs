@@ -4,15 +4,18 @@ using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Tests;
 
-/// <summary>#192: the graph of a Procedural Model as a recipe, its limits and its error texts.</summary>
+/// <summary>#192: the graph of a Procedural Model as rows, the edits of its stack, its limits and its error texts.</summary>
 internal static class GeometryGraphTests
 {
     public static void Run()
     {
         SameAsAList();
         Edits();
+        Petals();
+        BranchEdits();
+        Places();
         Errors();
-        Console.WriteLine("Geometry graph passed: the bytes of a chain, edits and free nodes, pins, errors.");
+        Console.WriteLine("Geometry graph passed: the bytes of a chain, petals, edits and free nodes, pins, limits, errors.");
     }
 
     private static Guid Id(int number) => new(number, 0, 0, new byte[8]);
@@ -33,7 +36,7 @@ internal static class GeometryGraphTests
         return Encode(recipe);
     }
 
-    private static byte[] Encode(ProceduralRecipe recipe) => GeometryPlanWriter.Encode(GeometryPlanWriter.Chain(recipe, _ => false));
+    private static byte[] Encode(ProceduralRecipe recipe) => GeometryPlanWriter.Encode(GeometryPlanWriter.Steps(ProceduralGeometryGraph.Rows(recipe), _ => false));
 
     // One node for each modifier, in a row: the bytes of the list that a Procedural Model has kept until now.
     private static void SameAsAList()
@@ -84,12 +87,13 @@ internal static class GeometryGraphTests
         var graph = Chain();
         var recipe = ProceduralGeometryGraph.ToRecipe(graph);
         Require(recipe.Modifiers.Select(item => item.Id).SequenceEqual([Id(2), Id(3)]) && recipe.Modifiers[0].Exposed == 1, "The stack is the line to the result.");
-        var edited = ProceduralGeometryGraph.FromRecipe(recipe with { Modifiers = [recipe.Modifiers[1], ProceduralGeometryGraph.CreateModifier(5) with { Id = Id(9) }] }, Id(500), graph);
-        Require(ProceduralGeometryGraph.ToRecipe(edited).Modifiers.Select(item => item.Id).SequenceEqual([Id(3), Id(9)]), "The edited line.");
-        Require(edited.Nodes.Select(node => node.Id).Order().SequenceEqual(new[] { Id(1), Id(3), Id(7), Id(8), Id(9) }.Order()), "A free node stays; a removed modifier goes.");
+        var edited = GeometryGraphEdits.Remove(GeometryGraphEdits.Insert(graph, Id(3), new("GeometryNoise"), out var noise), Id(2));
+        Require(ProceduralGeometryGraph.ToRecipe(edited).Modifiers.Select(item => item.Id).SequenceEqual([Id(3), noise]), "The edited line.");
+        Require(edited.Nodes.Select(node => node.Id).Order().SequenceEqual(new[] { Id(1), Id(3), Id(7), Id(8), noise }.Order()), "A free node stays; a removed modifier goes.");
         Require(edited.Connections.All(edge => edge.SourceNodeId != Id(2) && edge.TargetNodeId != Id(2)), "No wire of a removed modifier stays.");
-        var longer = ProceduralGeometryGraph.FromRecipe(recipe, Id(500), ProceduralGeometryGraph.FromRecipe(new ProceduralRecipe(), Id(500)));
-        Require(longer.Nodes.Select(node => (node.X, node.Y)).SequenceEqual([(80, 80), (480, 80), (780, 80), (1080, 80)]), "New modifiers stand in one row before the result.");
+        var longer = ProceduralGeometryGraph.FromRecipe(new ProceduralRecipe(), Id(500));
+        foreach (var _ in recipe.Modifiers) longer = GeometryGraphEdits.Insert(longer, ProceduralGeometryGraph.Read(longer)[^1].Id, new("GeometryBend"), out var _);
+        Require(longer.Nodes.Select(node => (node.X, node.Y)).Order().SequenceEqual([(80, 80), (480, 80), (780, 80), (1080, 80)]), "New modifiers stand in one row before the result.");
         // Both nodes with an exposed value have a pin, also in a graph that cannot compile.
         Require(ProceduralGeometryGraph.PinModifiers(graph).Select(item => item.Id).SequenceEqual([Id(2), Id(3), Id(8)]), "The pins: the line first.");
         var broken = graph with { Connections = [Wire(2, 3), Wire(3, 2)] };
@@ -97,6 +101,79 @@ internal static class GeometryGraphTests
         var definition = GraphNodeDefinition.Find(new GraphNodeKind("ProceduralModel"))!;
         var ports = ProceduralResourceSchema.Effective(definition, null, graph).InputPorts!;
         Require(ports.Count == 2 && ports[0].Id == ProceduralResourceSchema.ScalarPort(Id(2), 0), "Only exposed values are pins.");
+    }
+
+    private static GraphSnapshot PetalGraph(int points) => new(
+    [
+        Node(1, "GeometryShape", ("shape", "string", "Leaf"), ("segmentsU", "int", 4), ("segmentsV", "int", 2)),
+        Node(2, "GeometryBend", ("angle", "float", 40f)),
+        Node(3, "GeometryShape", ("shape", "string", "Cylinder"), ("segmentsU", "int", points), ("segmentsV", "int", 1), ("capped", "bool", false)),
+        Node(4, "GeometryCopyToPoints", ("scaleFrom", "float", .8f), ("scaleTo", "float", 1.2f), ("seed", "int", -1)),
+        Node(5, "GeometryShape", ("shape", "string", "Sphere")),
+        Node(6, "GeometryMerge"),
+        Node(7, "GeometryResult"),
+        Node(8, "GeometryTwist") // reaches nothing: no step, and no error for its empty input
+    ], [Wire(1, 2), Wire(2, 4), Wire(3, 4, "points"), Wire(4, 6, "geometry1"), Wire(5, 6, "geometry3"), Wire(6, 7)]);
+
+    private static void Petals()
+    {
+        var rows = ProceduralGeometryGraph.Read(PetalGraph(12));
+        var steps = GeometryPlanWriter.Steps(rows, _ => false);
+        Require(steps.Select(step => step.Operation).SequenceEqual([GeometryOperation.Shape, GeometryOperation.Modifier, GeometryOperation.Shape,
+            GeometryOperation.CopyToPoints, GeometryOperation.Shape, GeometryOperation.Merge]), "Every node after what it reads, in the order of the inputs.");
+        Require(steps[3].Inputs is [1u, 2u] && steps[5].Inputs is [3u, 4u], "A Copy to Points reads the geometry, then the points; a Merge leaves out empty inputs.");
+        Require(steps[3].Copies is { Source: 0, Count: 0, Align: true, Seed: uint.MaxValue, Scale: [.8f, 1.2f] }, "The values of the copies.");
+        GeometryBudget.Check(rows, _ => false);
+        var recipe = ProceduralGeometryGraph.ToRecipe(PetalGraph(12));
+        Require(recipe.GeometryRows!.Count == 6 && recipe.Modifiers is [{ Kind: 1 }], "A graph with branches keeps its rows.");
+        Require(Error(() => ProceduralGeometryGraph.FromRecipe(recipe, Id(500))).Contains("branches", StringComparison.Ordinal), "Branches are not a list of modifiers.");
+    }
+
+    // The number of copies is the number of places: vertices that a seam splits are one. The error text tells it.
+    private static void Places()
+    {
+        (string Shape, ulong Count)[] wanted = [("Plane", 15), ("Box", 98), ("Cylinder", 14), ("Sphere", 6), ("Torus", 8), ("Leaf", 11),
+            ("Cross", 30), ("Coil", 12), ("Cone", 10), ("Disk", 9)];
+        foreach (var (name, count) in wanted)
+        {
+            var row = new GeometryRow(Id(2), new("GeometryShape"), "Points", [], new ProceduralRecipe { Shape = Array.IndexOf(ProceduralResourceSchema.ShapeNames, name), SegmentsU = 4, SegmentsV = 2 });
+            var text = Error(() => GeometryBudget.Check([new(Id(1), new("GeometryShape"), "Plane", [], new ProceduralRecipe { Shape = 14, SegmentsU = 255, SegmentsV = 127 }),
+                row, new(Id(3), new("GeometryCopyToPoints"), "Copies", [0, 1], Copies: new(true, 1, 1, 1, [0, 0, 0], [0, 0, 0]))], _ => false));
+            var made = FormattableString.Invariant($"{256 * 128 * count:N0}");
+            Require(text.Contains($"'Copies' makes {made} vertices", StringComparison.Ordinal), $"{name} has {count} places, but: {text}");
+        }
+    }
+
+    // The stack of the petals: Leaf, Bend, Cylinder, Copy to Points, Sphere, Merge.
+    private static void BranchEdits()
+    {
+        var graph = PetalGraph(12);
+        string Rows(GraphSnapshot edited)
+        {
+            Encode(edited);
+            return string.Join(' ', ProceduralGeometryGraph.Read(edited).Select(row => row.Kind.Value["Geometry".Length..] + (row.Inputs.Count == 0 ? "" : $"({string.Join(',', row.Inputs)})")));
+        }
+        const string Petals = "Shape Bend(0) Shape CopyToPoints(1,2) Shape Merge(3,4)";
+        Require(Rows(graph) == Petals, Rows(graph));
+        var twisted = GeometryGraphEdits.Insert(graph, Id(3), new("GeometryTwist"), out var twist);
+        Require(Rows(twisted) == "Shape Bend(0) Shape Twist(2) CopyToPoints(1,3) Shape Merge(4,5)", "A modifier goes into the branch of its card: " + Rows(twisted));
+        Require(twisted.Nodes.Any(node => node.Id == Id(8)) && twisted.Connections.Count == graph.Connections.Count + 1, "Free nodes stay.");
+        Require(Rows(GeometryGraphEdits.Remove(twisted, twist)) == Petals, "Removing it joins the branch again.");
+        Require(Rows(GeometryGraphEdits.Move(twisted, twist, Id(2), before: false)) == "Shape Bend(0) Twist(1) Shape CopyToPoints(2,3) Shape Merge(4,5)", "A card can move to another branch.");
+        Require(Rows(GeometryGraphEdits.Move(twisted, twist, Id(2), before: true)) == "Shape Twist(0) Bend(1) Shape CopyToPoints(2,3) Shape Merge(4,5)", "Or before a card of it.");
+        Require(ReferenceEquals(GeometryGraphEdits.Move(graph, Id(5), Id(2), before: true), graph), "A Shape starts a branch and does not move.");
+        Require(Rows(GeometryGraphEdits.Remove(graph, Id(4))) == "Shape Bend(0) Shape Merge(1,2)" &&
+            GeometryGraphEdits.Remove(graph, Id(4)).Nodes.All(node => node.Id != Id(3)), "The points of a removed Copy to Points go with it.");
+        Require(Rows(GeometryGraphEdits.Remove(graph, Id(5))) == "Shape Bend(0) Shape CopyToPoints(1,2) Merge(3)", "A Merge can lose an input.");
+        Require(Error(() => GeometryGraphEdits.Remove(graph, Id(3))) == "'CopyToPoints4' needs 'Shape3'. Remove 'CopyToPoints4' first.", "The points of a Copy to Points cannot go alone.");
+        Require(Error(() => GeometryGraphEdits.Move(graph, Id(4), Id(3), before: false)).Contains("is only there for", StringComparison.Ordinal), "A Copy to Points cannot be its own points.");
+        var single = ProceduralGeometryGraph.FromRecipe(new ProceduralRecipe(), Id(500));
+        var merged = GeometryGraphEdits.Insert(GeometryGraphEdits.Insert(single, single.Nodes[0].Id, new("GeometryMerge"), out var merge), merge, new("GeometryCopyToPoints"), out _);
+        Require(Rows(merged) == "Shape Shape Merge(0,1) Shape CopyToPoints(2,3)", "Merge and Copy to Points bring a Shape for their second input: " + Rows(merged));
+        Require(merged.Nodes.All(node => merged.Nodes.All(other => other == node || Math.Abs(other.X - node.X) >= 280 || Math.Abs(other.Y - node.Y) >= 260)), "New nodes get free places.");
+        var row = ProceduralGeometryGraph.Read(graph)[3];
+        var changed = ProceduralGeometryGraph.Read(GeometryGraphEdits.Set(graph, row with { Name = "Ring", Copies = row.Copies! with { Align = false } }))[3];
+        Require(changed is { Name: "Ring", Copies: { Align: false, ScaleTo: 1.2f, Seed: uint.MaxValue } } && changed.CustomName == "Ring", "The values of a card go to its node.");
     }
 
     private static void Errors()
@@ -110,6 +187,16 @@ internal static class GeometryGraphTests
         Expect(Without(1, 2) with { Connections = [.. Without(1, 2).Connections, Wire(3, 2)] }, "reads its own value: the geometry nodes are wired in a circle.");
         Expect(graph with { Nodes = [.. graph.Nodes, graph.Nodes[0]] }, "has the same id as");
         Expect(graph with { Nodes = [.. graph.Nodes.Where(node => node.Id != Id(7))] }, "needs one Geometry Result node; it has 0.");
+        // The same for a graph with branches.
+        graph = PetalGraph(12);
+        Expect(Without(3, 4), "'CopyToPoints4' needs a geometry in its 'Points' input.");
+        Expect(Without(4, 6) with { Connections = [Wire(6, 7)] }, "'Merge6' needs a geometry in one of its inputs.");
+        Expect(Without(1, 2) with { Connections = [.. Without(1, 2).Connections, Wire(6, 2)] }, "reads its own value: the geometry nodes are wired in a circle.");
+        // A leaf of 15 vertices fits on 256 places. Subdivided three times it does not fit on 512.
+        Encode(PetalGraph(128));
+        var split = PetalGraph(256);
+        Expect(split with { Nodes = [.. split.Nodes.Select(node => node.Id == Id(2) ? Node(2, "GeometrySubdivide", ("count", "int", 3)) : node)] },
+            "'CopyToPoints4' makes ");
         // A chain much longer than the stack of a thread is deep is an error text.
         var count = 20000;
         Expect(new([Node(1, "GeometryShape"), .. Enumerable.Range(2, count).Select(id => Node(id, "GeometryTwist")), Node(count + 2, "GeometryResult")],

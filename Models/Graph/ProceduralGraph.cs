@@ -20,9 +20,12 @@ public static class ProceduralGraph
         ? ProceduralGeometryGraph.FromRecipe(ProceduralResourceSchema.Default("ProceduralModel"), owner, ownStages: false)
         : ProceduralPixelGraph.CreateDefault(kind, owner);
 
-    /// <summary>The node with <paramref name="recipe"/> as its graph and parameters. Stages keep their ids and positions.</summary>
+    /// <summary>
+    /// The node with <paramref name="recipe"/> as its graph and parameters. Stages keep their ids; those of a texture or
+    /// material also their positions. A model's stack edits the graph itself (<see cref="GeometryGraphEdits"/>).
+    /// </summary>
     public static GraphNodeSnapshot WithRecipe(GraphNodeSnapshot node, ProceduralRecipe recipe, bool ownStages = true) => IsModel(node.Kind)
-        ? node with { ChildGraph = ProceduralGeometryGraph.FromRecipe(recipe, node.Id, node.ChildGraph, ownStages) }
+        ? node with { ChildGraph = ProceduralGeometryGraph.FromRecipe(recipe, node.Id, ownStages) }
         : ProceduralPixelGraph.WithRecipe(node, recipe, ownStages);
 
     /// <summary>

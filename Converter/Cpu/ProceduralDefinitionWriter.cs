@@ -33,14 +33,15 @@ internal static class ProceduralDefinitionWriter
         return Convert.ToBase64String(stream.ToArray());
     }
 
-    /// <summary>The packet of a Procedural Model: one step for the shape and one for each modifier.</summary>
+    /// <summary>The packet of a Procedural Model: one step for each node that reaches the result.</summary>
     internal static byte[] EncodeModel(ProceduralRecipe recipe, GraphNodeSnapshot node, ILookup<Guid, GraphConnectionSnapshot> incoming)
     {
         bool Connected(ProceduralModifier m) => Enumerable.Range(0, 4).Any(block => incoming[node.Id]
             .Any(edge => edge.TargetPortId == ProceduralResourceSchema.Port(m.Id, block)));
         ProceduralResourceSchema.Validate(recipe, "ProceduralModel");
-        ProceduralResourceSchema.ValidateModelBudget(recipe, recipe.Modifiers.Any(Connected));
-        return GeometryPlanWriter.Encode(GeometryPlanWriter.Chain(recipe, Connected));
+        var rows = ProceduralGeometryGraph.Rows(recipe);
+        GeometryBudget.Check(rows, Connected);
+        return GeometryPlanWriter.Encode(GeometryPlanWriter.Steps(rows, Connected));
     }
 
     private static float[] Values(GraphNodeSnapshot node, Guid id, float[] defaults)

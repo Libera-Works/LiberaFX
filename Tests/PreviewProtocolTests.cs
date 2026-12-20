@@ -80,8 +80,8 @@ internal static partial class PreviewProtocolTests
         if (connected.Length != count || !listed.SequenceEqual(connected))
             throw new InvalidOperationException($"A Procedural Model must list its {count} connected blocks; it lists {listed.Length}.");
         // The packet: a step for the shape and for each modifier; those with an input, and no other, are marked as animated.
-        var plan = LiberaFx.Converter.Cpu.GeometryPlanWriter.Encode(LiberaFx.Converter.Cpu.GeometryPlanWriter.Chain(
-            ProceduralResourceSchema.ReadEffective(model), modifier => listed.Any(input => modifiers[input.Step - 1].Id == modifier.Id)));
+        var plan = LiberaFx.Converter.Cpu.GeometryPlanWriter.Encode(LiberaFx.Converter.Cpu.GeometryPlanWriter.Steps(
+            ProceduralGeometryGraph.Read(model.ChildGraph!), modifier => listed.Any(input => modifiers[input.Step - 1].Id == modifier.Id)));
         if (!plan.SequenceEqual(resource.GetProperty("definition").GetBytesFromBase64()) || BitConverter.ToInt32(plan, 8) != modifiers.Length + 1)
             throw new InvalidOperationException("The inputs of a Procedural Model do not fit the steps of its geometry plan.");
     }

@@ -10,8 +10,9 @@ namespace LiberaFx.Unity.Editor
 {
     public static class LiberaProceduralVerification
     {
-        // #192: a fixed and a connected model, and particles on a model's points drawn as models.
-        private static readonly string[] Samples = { "Slash", "Shockwave", "Beam", "FixedModel", "ConnectedModel", "PointModels" };
+        // #192: a fixed and a connected model, particles on a model's points drawn as models, and a model with branches
+        // (Merge, Copy to Points).
+        private static readonly string[] Samples = { "Slash", "Shockwave", "Beam", "FixedModel", "ConnectedModel", "PointModels", "Petals" };
         private static void Require(bool condition, string message)
         {
             if (!condition) throw new InvalidOperationException(message);

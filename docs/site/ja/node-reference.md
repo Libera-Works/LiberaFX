@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 470 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 472 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -67,7 +67,7 @@ title: 標準ノード図鑑
   - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Set (13)](#family-group-point-sets)
   - [ポストプロセス (1)](#family-group-post-process)
-  - [プロシージャル (69)](#family-group-procedural)
+  - [プロシージャル (71)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (13)](#family-group-topology)
 - [標準 Group モジュール (44)](#standard-modules)
@@ -4719,6 +4719,22 @@ title: 標準ノード図鑑
   - 中心 Y `centerY` (`float`): `0`
   - 中心 Z `centerZ` (`float`): `0`
 
+<span id="node-geometrycopytopoints"></span>
+#### 点にコピー
+
+`GeometryCopyToPoints` — 別のジオメトリの各点に、ジオメトリのコピーを1つずつ置きます。
+
+- **入力:** ジオメトリ `geometry`: `Geometry`, 点 `points`: `Geometry`
+- **出力:** ジオメトリ `value`: `Geometry`
+- **使える場所:** Procedural Model
+- **設定と既定値:**
+  - 法線に沿って立てる `align` (`bool`): `true`
+  - スケール（から） `scaleFrom` (`float`): `1`
+  - スケール（まで） `scaleTo` (`float`): `1`
+  - 回転（から・度） `rotationFrom` (`vector3`): `[0, 0, 0]`
+  - 回転（まで・度） `rotationTo` (`vector3`): `[0, 0, 0]`
+  - シード `seed` (`int`): `1`
+
 <span id="node-geometryinflate"></span>
 #### 膨らませる
 
@@ -4735,6 +4751,15 @@ title: 標準ノード図鑑
   - 中心 X `centerX` (`float`): `0`
   - 中心 Y `centerY` (`float`): `0`
   - 中心 Z `centerZ` (`float`): `0`
+
+<span id="node-geometrymerge"></span>
+#### 結合
+
+`GeometryMerge` — 最大8つのジオメトリを1つのモデルにまとめます。ピボットは最初のものを使います。
+
+- **入力:** ジオメトリ 1 `geometry1`: `Geometry`, ジオメトリ 2 `geometry2`: `Geometry`, ジオメトリ 3 `geometry3`: `Geometry`, ジオメトリ 4 `geometry4`: `Geometry`, ジオメトリ 5 `geometry5`: `Geometry`, ジオメトリ 6 `geometry6`: `Geometry`, ジオメトリ 7 `geometry7`: `Geometry`, ジオメトリ 8 `geometry8`: `Geometry`
+- **出力:** ジオメトリ `value`: `Geometry`
+- **使える場所:** Procedural Model
 
 <span id="node-geometrymirror"></span>
 #### ミラー

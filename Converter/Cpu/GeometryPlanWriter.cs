@@ -60,13 +60,23 @@ internal static class GeometryPlanWriter
     internal const int MaximumSteps = 64, MaximumInputs = 8, MaximumGroups = 16, MaximumBytes = 12 * 1024;
     private const uint Tangents = 2, AnimatedBase = 8, AnimatedModifier = 16;
 
-    /// <summary>A shape and its modifiers, one step each; <paramref name="animated"/> says which have a connected value.</summary>
-    internal static GeometryStep[] Chain(ProceduralRecipe recipe, Func<ProceduralModifier, bool> animated) =>
-        [new GeometryStep(GeometryOperation.Shape) { Shape = recipe },
-            .. recipe.Modifiers.Select((modifier, index) => new GeometryStep(GeometryOperation.Modifier, (uint)index)
+    /// <summary>The steps of a geometry graph, one for each row; <paramref name="animated"/> says which modifiers have a connected value.</summary>
+    internal static GeometryStep[] Steps(IReadOnlyList<GeometryRow> rows, Func<ProceduralModifier, bool> animated) =>
+        [.. rows.Select(row =>
+        {
+            var inputs = row.Inputs.Select(input => (uint)input).ToArray();
+            if (row.Shape is { } shape) return new GeometryStep(GeometryOperation.Shape) { Shape = shape };
+            if (row.Modifier is { } modifier) return new GeometryStep(GeometryOperation.Modifier, inputs)
             {
                 Modifier = animated(modifier) ? modifier with { Flags = modifier.Flags | AnimatedModifier } : modifier
-            })];
+            };
+            if (row.Copies is not { } copies) return new GeometryStep(GeometryOperation.Merge, inputs);
+            return new GeometryStep(GeometryOperation.CopyToPoints, inputs)
+            {
+                Copies = new GeometryCopyRule { Align = copies.Align, Seed = copies.Seed, Scale = [copies.ScaleFrom, copies.ScaleTo],
+                    RotationFrom = copies.RotationFrom, RotationTo = copies.RotationTo }
+            };
+        })];
 
     internal static byte[] Encode(IReadOnlyList<GeometryStep> steps)
     {

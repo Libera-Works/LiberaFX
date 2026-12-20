@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89200000021",
+  "namespace": "LiberaFx",
+  "kind": "GeometryCopyToPoints",
+  "name": "Geometry Copy to Points",
+  "displayNameKey": "Procedural.CopyToPoints",
+  "descriptionKey": "Procedural.CopyToPointsDesc",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "Geometry",
+  "portCategory": "Parameter",
+  "places": {"proceduralModel": "usable"},
+  "geometryOperator": "libera.nodes.geometry/CopyToPoints",
+  "inputPorts": [
+    {"id": "geometry", "name": "Geometry", "displayNameKey": "Procedural.Geometry", "portType": "Geometry"},
+    {"id": "points", "name": "Points", "displayNameKey": "Procedural.GeometryPoints", "portType": "Geometry"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Geometry", "portType": "Geometry"}
+  ],
+  "parameters": [
+    {"id": "align", "name": "Stand along normals", "displayNameKey": "Procedural.CopyAlign", "type": "bool", "defaultValue": true},
+    {"id": "scaleFrom", "name": "Scale from", "displayNameKey": "Procedural.CopyScaleFrom", "type": "float", "defaultValue": 1},
+    {"id": "scaleTo", "name": "Scale to", "displayNameKey": "Procedural.CopyScaleTo", "type": "float", "defaultValue": 1},
+    {"id": "rotationFrom", "name": "Rotation from", "displayNameKey": "Procedural.CopyRotationFrom", "type": "vector3", "defaultValue": [0, 0, 0]},
+    {"id": "rotationTo", "name": "Rotation to", "displayNameKey": "Procedural.CopyRotationTo", "type": "vector3", "defaultValue": [0, 0, 0]},
+    {"id": "seed", "name": "Seed", "displayNameKey": "Procedural.Seed", "type": "int", "defaultValue": 1}
+  ]
+}

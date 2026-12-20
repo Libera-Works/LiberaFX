@@ -382,9 +382,9 @@ in `CardGraph.OpensAsNodes`.
 
 #### The first geometry graph (G1 with Merge and Copy to Points)
 
-This is the plan of what the user gets first. Part 1 of the order below is built: the graph with Shape and the modifiers
-(`ProceduralGeometryGraph`, `Assets/Nodes/Geometry*.json`). Merge and Copy to Points are not. The Core part is in:
-[geometry plan](geometry-plan.md).
+This is the plan of what the user gets first. Parts 1 and 2 of the order below are built: the graph with Shape, the modifiers,
+Merge and Copy to Points from a geometry (`ProceduralGeometryGraph`, `Assets/Nodes/Geometry*.json`). Points from a Point Set
+are not. The Core part is in: [geometry plan](geometry-plan.md).
 
 A Procedural Model opens like a texture or a material: as **Stack** or as **Nodes**, with the same switch, undo and "Expose
 as pin" (P1). Its graph has these nodes. All wires between them are of a new type, **Geometry**.
@@ -394,14 +394,22 @@ as pin" (P1). Its graph has these nodes. All wires between them are of a new typ
 | **Shape** | None | What the first card has today: one of 24 shapes, segments, size, caps, pivot |
 | **13 modifiers** (Twist to Solidify) | Geometry | As today. Each is its own node. Noise also shows its Octaves: without it, its Roughness does nothing |
 | **Merge** | Geometry 1 to 8; a new input appears when the last one is wired | None. The pivot is the first input's |
-| **Copy to Points** | Geometry, Points | Points from: *Geometry* or *Point Set* (then a name, and the Points input goes away), Along normals, Scale from and to, Rotation from and to, Seed |
+| **Copy to Points** | Geometry, Points | Along normals, Scale from and to, Rotation from and to, Seed. With part 3 also Points from: *Geometry* or *Point Set* (then a name, and the Points input goes away) |
 | **Geometry Result** | Geometry | None |
 
 Groups (Group and Keep in Core) get no nodes in this version.
 
 **In the stack,** a model of one line looks as it does today. Nodes that do not reach the result stay in the graph and are
 shown in Nodes only. A Merge or a Copy to Points is a card that names the steps it
-reads, as a card with two inputs does in a texture.
+reads, as a card with two inputs does in a texture. Edits in the stack keep the branches:
+
+- A modifier added below a card goes into the branch of that card.
+- A Merge or a Copy to Points added there reads the card, and a new small Shape as its second input.
+- Removing a Merge or a Copy to Points keeps the first input and removes what was only there for the others.
+- A Shape that a step needs cannot be removed, and a card cannot move out of its branch. The error names the other step.
+
+An input "that appears when the last one is wired" is the field `after` of an input port in the node's JSON: the id of the input
+that must be wired first. The editor hides the port until then. The converter reads it like any other.
 
 | Limit | Value |
 | --- | --- |
@@ -422,8 +430,12 @@ reads, as a card with two inputs does in a texture.
 | Point Set that moves | 'Copy to Points' cannot read the Point Set 'Sparks': its points are particles, and their number changes. |
 | Point Set made from this model | 'Copy to Points' reads the Point Set 'Petals', which is made from this model. |
 
-**Sample: petals.** A Leaf with a Bend is copied to the points of a low open Cylinder, so that the petals stand outwards. Scale
-and rotation vary a little. A Sphere in the middle is merged in. The bend is a pin that opens the flower.
+**Sample: petals** (`DirectPetals`). A Leaf is laid down, bent and repeated around a middle by a radial Array. A small Sphere is
+merged in: one flower. Copy to Points puts a flower on each point of a Sphere with few segments, standing along the normals.
+Scale and turn vary a little. The bend is a pin that opens all flowers. The petals of one flower are an Array and not copies,
+because a copy turns its +Y the shortest way to the normal: around a ring, some petals would lie flat and others stand on
+edge. `procedural_resources` and its
+twins in Unreal and Unity draw the sample.
 
 **How it is built.** One evaluator and one packet, as now:
 

@@ -721,7 +721,7 @@ public sealed record GraphNodeDefinition(
                 if (node.Runtime is not null && portCategory == GraphPortCategory.Signal && portType != "Signal")
                     throw new InvalidDataException("Signal input ports must use the Signal type.");
                 inputs.Add(new GraphInputPortDefinition(port.Id!, port.Name, port.PortType, portCategory, defaultValue)
-                    { DisplayNameKey = port.DisplayNameKey, Advanced = port.Advanced, Hidden = port.Hidden });
+                    { DisplayNameKey = port.DisplayNameKey, Advanced = port.Advanced, Hidden = port.Hidden, After = port.After });
             }
         }
         List<GraphOutputPortDefinition>? outputs = null;
@@ -1012,6 +1012,7 @@ public sealed record GraphNodeDefinition(
         public string? DisplayNameKey { get; set; }
         public bool Advanced { get; set; }
         public bool Hidden { get; set; }
+        public string? After { get; set; }
         public string? PortType { get; set; }
         public string? Category { get; set; }
         public JsonElement DefaultValue { get; set; }
@@ -1075,6 +1076,8 @@ public sealed record GraphInputPortDefinition(
     public bool Advanced { get; init; }
     // Internal wiring the compiler adds (shown only when something is connected, e.g. a legacy file).
     public bool Hidden { get; init; }
+    // Shown only while this other input is wired: a row of inputs that grows as it is filled (#192, Geometry Merge).
+    public string? After { get; init; }
     public string ToolTip { get => _toolTip ?? Name; init => _toolTip = value; }
     public bool HasGroupHeader => !string.IsNullOrEmpty(GroupHeader);
 }

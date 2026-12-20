@@ -1,0 +1,106 @@
+namespace LiberaFx.Models.Graph;
+
+/// <summary>
+/// The vertices and triangles every node of a Procedural Model makes, against the limits of the runtime. The counts are
+/// those of GeometryPlanLayout.cpp, which checks them again; here the error names the node.
+/// </summary>
+public static class GeometryBudget
+{
+    private const int Mirror = 9, Array = 10, Subdivide = 11, Solidify = 12;
+
+    /// <summary>Edges, boundary and places (vertices that a seam splits count once) are upper bounds.</summary>
+    private readonly record struct Counts(ulong Vertices, ulong Triangles, ulong Edges, ulong Boundary, ulong Places)
+    {
+        public static Counts operator +(Counts a, Counts b) =>
+            new(a.Vertices + b.Vertices, a.Triangles + b.Triangles, a.Edges + b.Edges, a.Boundary + b.Boundary, a.Places + b.Places);
+        public static Counts operator *(Counts a, ulong n) => new(a.Vertices * n, a.Triangles * n, a.Edges * n, a.Boundary * n, a.Places * n);
+    }
+
+    /// <param name="connected">Whether a modifier has a wired value, so that the model changes while playing.</param>
+    public static void Check(IReadOnlyList<GeometryRow> rows, Func<ProceduralModifier, bool> connected)
+    {
+        var counts = new Counts[rows.Count];
+        var changes = new bool[rows.Count];
+        for (var index = 0; index < rows.Count; index++)
+        {
+            var row = rows[index];
+            changes[index] = row.Inputs.Any(input => changes[input]) || row.Shape?.AnimatedBase == true ||
+                row.Modifier is { } modifier && Enabled(modifier) && (Changes(modifier) || connected(modifier));
+            if (row.Shape is { } shape)
+            {
+                counts[index] = Shape(shape);
+                if (shape.PivotMode == 7 && shape.PivotVertex >= counts[index].Vertices)
+                    throw new InvalidDataException($"The pivot vertex of '{row.Name}' is outside its shape.");
+            }
+            else if (row.Copies is not null)
+                counts[index] = counts[row.Inputs[0]] * counts[row.Inputs[1]].Places;
+            else
+                counts[index] = row.Inputs.Select(input => counts[input]).Aggregate((a, b) => a + b);
+            if (row.Modifier is { } step && Enabled(step))
+                for (var level = 0; level < (step.Kind == Subdivide ? (int)step.Count : 1); level++)
+                {
+                    counts[index] = Modified(step, counts[index]);
+                    // Refused before the next level multiplies the counts again.
+                    Limit(row, counts[index], changes[index]);
+                }
+            Limit(row, counts[index], changes[index]);
+        }
+    }
+
+    private static bool Enabled(ProceduralModifier modifier) => (modifier.Flags & 1) != 0;
+    private static bool Changes(ProceduralModifier modifier) => (modifier.Flags & 16) != 0 || modifier.Kind is 3 or 5 && modifier.Values[3] != 0;
+
+    private static void Limit(GeometryRow row, Counts counts, bool changes)
+    {
+        var (vertices, triangles) = changes ? (16384ul, 32768ul) : (65536ul, 131072ul);
+        if (counts.Vertices <= vertices && counts.Triangles <= triangles) return;
+        var (made, limit, what) = counts.Vertices > vertices ? (counts.Vertices, vertices, "vertices") : (counts.Triangles, triangles, "triangles");
+        throw new InvalidDataException(FormattableString.Invariant(
+            $"'{row.Name}' makes {made:N0} {what}; a model that {(changes ? "changes while playing" : "stands still")} can have {limit:N0}."));
+    }
+
+    private static Counts Modified(ProceduralModifier modifier, Counts c) => modifier.Kind switch
+    {
+        Mirror when (modifier.Flags & 8) != 0 => c * 2,
+        Array => c * modifier.Count,
+        Subdivide => new(c.Vertices + c.Edges, c.Triangles * 4, 2 * c.Edges + 3 * c.Triangles, c.Boundary * 2, c.Places + c.Edges),
+        Solidify => new(2 * c.Vertices + 4 * c.Boundary, 2 * c.Triangles + 2 * c.Boundary, 2 * c.Edges + 5 * c.Boundary, c.Boundary * 6, 2 * c.Places),
+        _ => c
+    };
+
+    private static Counts Shape(ProceduralRecipe shape)
+    {
+        var name = ProceduralResourceSchema.ShapeNames[shape.Shape];
+        ulong u = shape.SegmentsU, v = name == "Box" ? u : shape.SegmentsV;
+        var patches = name == "Box" ? 6ul : name is "Cross" or "DoubleHelix" ? 2ul : 1ul;
+        var tube = name is "DoubleHelix" or "Coil";
+        var caps = !shape.Capped ? 0ul : tube || name is "Cylinder" or "Cone" or "Flare" or "Spike" ? 2 * patches : name == "Hemisphere" ? 1ul : 0ul;
+        var round = tube ? v : u;
+        return new((u + 1) * (v + 1) * patches + caps * (round + 2), 2 * u * v * patches + caps * round,
+            (3 * u * v + u + v) * patches + caps * (2 * round + 1), 2 * (u + v) * patches + caps * (round + 2), Places(name, u, v, shape.Capped));
+    }
+
+    // shapePlaces in ProceduralModelBaseTopology.cpp.
+    private static ulong Places(string name, ulong u, ulong v, bool capped)
+    {
+        if (name == "Box") return 6 * u * u + 2;
+        var columns = name is "Ring" or "Disk" or "Torus" or "Cylinder" or "Cone" or "Flare" or "Sphere" or "Hemisphere" or "Capsule" or
+            "Spike" or "FlameRing" or "Knot" ? u : u + 1;
+        var rows = name is "Torus" or "Coil" or "DoubleHelix" or "Knot" ? v : v + 1;
+        var places = columns * rows;
+        places -= name switch // rows and columns that meet in one point
+        {
+            "Sphere" or "Capsule" => 2 * (columns - 1),
+            "Cone" or "Spike" or "Hemisphere" or "Disk" => columns - 1,
+            "Leaf" or "Slash" or "Swirl" => 2 * (rows - 1),
+            _ => 0
+        };
+        places += !capped ? 0ul : name switch // the middle of each cap
+        {
+            "Cylinder" or "Flare" or "Coil" or "DoubleHelix" => 2ul,
+            "Cone" or "Spike" or "Hemisphere" => 1ul,
+            _ => 0ul
+        };
+        return name is "Cross" or "DoubleHelix" ? places * 2 : places;
+    }
+}

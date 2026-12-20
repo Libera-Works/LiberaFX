@@ -69,6 +69,12 @@ public sealed record ProceduralRecipe
     public bool Capped { get; init; } = true;
     public bool AnimatedBase { get; init; }
     public ProceduralModifier[] Modifiers { get; init; } = [];
+    /// <summary>
+    /// The rows of a Procedural Model that is more than one line of modifiers (Merge, Copy to Points, #192); null for a
+    /// line, which the shape above and <see cref="Modifiers"/> say whole. Read both as <see cref="ProceduralGeometryGraph.Rows"/>.
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlyList<GeometryRow>? GeometryRows { get; init; }
     public int Resolution { get; init; } = 256;
     public ProceduralPixelOperation[] Operations { get; init; } = [];
     public uint OutputRegister { get; init; }
@@ -386,52 +392,7 @@ public static class ProceduralResourceSchema
             throw new InvalidDataException("Procedural Material RGBA output needs four channels, each an operation's value channel " +
                 "(1..operations, X..W) or a finite constant, and room for one more operation (at most 31).");
         }
-        if (kind == "ProceduralModel") ValidateModelBudget(r);
-    }
-    public static void ValidateModelBudget(ProceduralRecipe r, bool connected = false)
-    {
-        var u = (ulong)r.SegmentsU; var v = (ulong)(r.Shape == 15 ? r.SegmentsU : r.SegmentsV);
-        var patches = r.Shape == 15 ? 6ul : r.Shape is 16 or 21 ? 2ul : 1ul;
-        var vertices = (u + 1) * (v + 1) * patches;
-        var triangles = 2 * u * v * patches; var edges = (3 * u * v + u + v) * patches;
-        var boundary = 2 * (u + v) * patches;
-        var tube = r.Shape is 21 or 22;
-        var caps = r.Capped ? (r.Shape is 8 or 9 or 10 or 17 || tube ? 2 * patches : r.Shape == 12 ? 1ul : 0ul) : 0ul;
-        var segments = tube ? v : u;
-        vertices += caps * (segments + 2); triangles += caps * segments;
-        edges += caps * (2 * segments + 1); boundary += caps * (segments + 2);
-        if (r.PivotMode == 7 && r.PivotVertex >= vertices)
-            throw new InvalidDataException("Pivot vertex is outside the undeformed source mesh.");
-        var animated = connected || r.AnimatedBase || r.Modifiers.Any(m => (m.Flags & 16) != 0 ||
-            (m.Flags & 1) != 0 && m.Kind is 3 or 5 && m.Values[3] != 0);
-        var maxVertices = animated ? 16384ul : 65536ul; var maxTriangles = animated ? 32768ul : 131072ul;
-        void Check()
-        {
-            if (vertices > maxVertices || triangles > maxTriangles)
-                throw new InvalidDataException($"Procedural topology exceeds the {(animated ? "animated" : "static")} limit ({maxVertices} vertices, {maxTriangles} triangles).");
-        }
-        Check();
-        foreach (var m in r.Modifiers.Where(m => (m.Flags & 1) != 0))
-        {
-            if (m.Kind == 9 && (m.Flags & 8) != 0 || m.Kind == 10)
-            {
-                var copies = m.Kind == 9 ? 2u : m.Count;
-                vertices *= copies; triangles *= copies; edges *= copies; boundary *= copies;
-            }
-            if (m.Kind == 11)
-            {
-                for (var level = 0; level < m.Count; ++level)
-                {
-                    vertices += edges; edges = 2 * edges + 3 * triangles; triangles *= 4; boundary *= 2; Check();
-                }
-            }
-            if (m.Kind == 12)
-            {
-                vertices = 2 * vertices + 4 * boundary; triangles = 2 * triangles + 2 * boundary;
-                edges = 2 * edges + 5 * boundary; boundary *= 6;
-            }
-            Check();
-        }
+        if (kind == "ProceduralModel") GeometryBudget.Check(ProceduralGeometryGraph.Rows(r), _ => false);
     }
     public static string? ModelParameterName(int kind, int index)
     {

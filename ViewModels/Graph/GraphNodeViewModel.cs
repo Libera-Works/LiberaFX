@@ -406,8 +406,13 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         (Definition.InputPorts?.Any(port => Definition.IsAdvancedInput(port.Id)) ?? false) ||
         OutputPorts.Any(port => port.Advanced);
 
+    /// <summary>Its inputs follow its wires: a wire can show the next one.</summary>
+    internal bool HasGrowingInputs => BaseDefinition.InputPorts?.Any(port => port.After is not null) == true;
+
+    private bool IsWired(string port) => _workspace.Connections.Any(connection => connection.Target == this && connection.TargetPortId == port);
+
     public IReadOnlyList<GraphInputPortDefinition> VisibleInputPorts => InputPorts.Where(port =>
-        !(port.Hidden && !_workspace.Connections.Any(connection => connection.Target == this && connection.TargetPortId == port.Id)) &&
+        !(port.Hidden && !IsWired(port.Id)) && (port.After is not { } before || IsWired(port.Id) || IsWired(before)) &&
         !(IsGpuParticle && port.Id == "emitterPosition" &&
           !_workspace.Connections.Any(connection => connection.Target == this && connection.TargetPortId == port.Id)) &&
         (IsAdvancedExpanded || !Definition.IsAdvancedInput(port.Id) ||

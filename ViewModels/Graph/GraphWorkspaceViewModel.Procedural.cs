@@ -18,12 +18,26 @@ public sealed partial class GraphWorkspaceViewModel
         if (!Nodes.Contains(node) || !ProceduralResourceSchema.IsMetadata(node.Definition.Kind))
             throw new InvalidOperationException("The procedural producer is not in this graph.");
         ProceduralResourceSchema.Validate(recipe, ProceduralResourceSchema.Name(node.Definition.Kind)!);
-        // The recipe is the graph inside the node (#114, #192); the stages keep their node ids and positions.
-        var edited = ProceduralGraph.WithRecipe(new GraphNodeSnapshot(node.Id, node.BaseDefinition.Kind, node.Name, node.X, node.Y,
-            node.PortType, node.BaseDefinition.PortCategory, ChildGraph: node.ChildGraph, Parameters: node.Parameters), recipe);
-        ExecuteProceduralEdit(node, GraphNodeViewModel.EffectiveDefinition(node.BaseDefinition, edited.Parameters, edited.ChildGraph),
-            new SetProceduralGraphCommand(node, node.ChildGraph, edited.ChildGraph!, node.Parameters, edited.Parameters!));
+        // The recipe is the graph inside the node (#114, #192); the stages keep their node ids.
+        ApplyProcedural(node, ProceduralGraph.WithRecipe(Producer(node), recipe));
     }
+
+    /// <summary>An edit of the graph inside a producer (<see cref="GeometryGraphEdits"/>). A graph that cannot compile is refused.</summary>
+    public void ApplyProceduralGraph(GraphNodeViewModel node, GraphSnapshot graph)
+    {
+        if (!Nodes.Contains(node) || !ProceduralResourceSchema.IsMetadata(node.Definition.Kind))
+            throw new InvalidOperationException("The procedural producer is not in this graph.");
+        var edited = Producer(node) with { ChildGraph = graph };
+        ProceduralResourceSchema.ReadEffective(edited);
+        ApplyProcedural(node, edited);
+    }
+
+    private static GraphNodeSnapshot Producer(GraphNodeViewModel node) => new(node.Id, node.BaseDefinition.Kind, node.Name, node.X, node.Y,
+        node.PortType, node.BaseDefinition.PortCategory, ChildGraph: node.ChildGraph, Parameters: node.Parameters);
+
+    private void ApplyProcedural(GraphNodeViewModel node, GraphNodeSnapshot edited) =>
+        ExecuteProceduralEdit(node, GraphNodeViewModel.EffectiveDefinition(node.BaseDefinition, edited.Parameters, edited.ChildGraph),
+            new SetProceduralGraphCommand(node, node.ChildGraph, edited.ChildGraph!, node.Parameters, edited.Parameters ?? []));
 
     // The edit, and the wires whose pins it takes away, in one undo step.
     private void ExecuteProceduralEdit(GraphNodeViewModel node, GraphNodeDefinition definition, IUndoableCommand edit)

@@ -2,15 +2,23 @@ using System.Text.Json;
 
 namespace LiberaFx.Models.Graph;
 
+/// <summary>What a Copy to Points node sets.</summary>
+public sealed record GeometryCopies(bool Align, uint Seed, float ScaleFrom, float ScaleTo, float[] RotationFrom, float[] RotationTo);
+
 /// <summary>
-/// One geometry node that reaches the result. <paramref name="Inputs"/> are indices of earlier rows. Either
-/// <paramref name="Shape"/> or <paramref name="Modifier"/> is set.
+/// One geometry node that reaches the result. <paramref name="Inputs"/> are indices of earlier rows. One of
+/// <paramref name="Shape"/>, <paramref name="Modifier"/> and <paramref name="Copies"/> is set; a Merge has none.
 /// </summary>
-internal sealed record GeometryRow(Guid Id, string Name, IReadOnlyList<int> Inputs, ProceduralRecipe? Shape = null, ProceduralModifier? Modifier = null);
+public sealed record GeometryRow(Guid Id, GraphNodeKind Kind, string Name, IReadOnlyList<int> Inputs, ProceduralRecipe? Shape = null,
+    ProceduralModifier? Modifier = null, GeometryCopies? Copies = null)
+{
+    /// <summary>The name that was given to the node, or null.</summary>
+    public string? CustomName => Name == GraphNodeDefinition.Find(Kind)?.Name || string.IsNullOrWhiteSpace(Name) ? null : Name;
+}
 
 /// <summary>
 /// The graph of a Procedural Model (#192, docs/design/procedural-nodes.md): geometry nodes wired to one Geometry Result.
-/// The compiler and the card editor read it as a <see cref="ProceduralRecipe"/>: a shape and its modifiers in order.
+/// The compiler and the card editor read its rows; the steps of the plan are written from them (GeometryPlanWriter).
 /// </summary>
 public static class ProceduralGeometryGraph
 {
@@ -18,8 +26,9 @@ public static class ProceduralGeometryGraph
     public const string ResultKind = "GeometryResult";
     /// <summary>The steps of a plan: kLbMaxGeometrySteps in LbGeometryPlan.h.</summary>
     public const int MaximumNodes = 64;
-    private const string ShapeOperator = "Shape", ShapeKind = "GeometryShape";
-    private const double ColumnWidth = 300, ShapeWidth = 400, RowHeight = 280;
+    public const string ShapeKind = "GeometryShape", MergeKind = "GeometryMerge", CopyKind = "GeometryCopyToPoints";
+    private const string ShapeOperator = "Shape", MergeOperator = "Merge", CopyOperator = "CopyToPoints";
+    internal const double ColumnWidth = 300, ShapeWidth = 400, RowHeight = 280;
     private static readonly Guid ShapeStage = new("89e9b18d-9ea2-48c0-bb26-a890000000fe"), ResultStage = new("89e9b18d-9ea2-48c0-bb26-a890000000ff");
     private static readonly string[] Pivots = ["Center", "Base", "Tip", "Origin", "Custom", "Start", "End", "Vertex"];
     private static readonly string[] Axes = ["X", "Y", "Z"];
@@ -47,7 +56,7 @@ public static class ProceduralGeometryGraph
         Array.IndexOf(ProceduralResourceSchema.ModifierNames, geometryOperator[OperatorPrefix.Length..]) is >= 0 and var index ? index : null;
 
     /// <summary>The rows the result reads, each after its inputs; the last one is the result. Wires decide the order, not the saved order.</summary>
-    internal static IReadOnlyList<GeometryRow> Read(GraphSnapshot graph)
+    public static IReadOnlyList<GeometryRow> Read(GraphSnapshot graph)
     {
         var nodes = new Dictionary<Guid, GraphNodeSnapshot>();
         foreach (var node in graph.Nodes)
@@ -93,12 +102,24 @@ public static class ProceduralGeometryGraph
         return rows;
     }
 
-    /// <summary>The graph as a recipe. Nodes that do not reach the result are not in it; they stay in the graph.</summary>
+    /// <summary>
+    /// The graph as a recipe. Nodes that do not reach the result are not in it; they stay in the graph. A graph with
+    /// branches has its rows in <see cref="ProceduralRecipe.GeometryRows"/>; its modifiers are those of all branches.
+    /// </summary>
     public static ProceduralRecipe ToRecipe(GraphSnapshot graph)
     {
         var rows = Read(graph);
-        return rows[0].Shape! with { Modifiers = [.. rows.Skip(1).Select(row => row.Modifier!)] };
+        return rows[0].Shape! with
+        {
+            Modifiers = [.. rows.Select(row => row.Modifier).OfType<ProceduralModifier>()],
+            GeometryRows = rows.Skip(1).All(row => row.Modifier is not null) ? null : rows
+        };
     }
+
+    /// <summary>The rows of a recipe: one line from its shape on, unless it has rows of its own.</summary>
+    internal static IReadOnlyList<GeometryRow> Rows(ProceduralRecipe recipe) => recipe.GeometryRows ??
+        [new(ShapeStage, new(ShapeKind), "Geometry Shape", [], recipe), .. recipe.Modifiers.Select((modifier, index) =>
+            new GeometryRow(modifier.Id, ModifierDefinition(modifier.Kind).Kind, modifier.Name ?? ModifierDefinition(modifier.Kind).Name, [index], Modifier: modifier))];
 
     /// <summary>
     /// The modifiers that give a Model its pins: those that reach the result, in order, then the others. A graph that
@@ -106,76 +127,68 @@ public static class ProceduralGeometryGraph
     /// </summary>
     public static IReadOnlyList<ProceduralModifier> PinModifiers(GraphSnapshot graph)
     {
-        var line = Line(graph);
-        var inLine = line.Select(node => node.Id).ToHashSet();
-        return [.. line.Concat(graph.Nodes.Where(node => !inLine.Contains(node.Id))).Where(node => Modifier(node.Kind) is not null)
+        var reached = Reached(graph);
+        var ids = reached.Select(node => node.Id).ToHashSet();
+        return [.. reached.Concat(graph.Nodes.Where(node => !ids.Contains(node.Id))).Where(node => Modifier(node.Kind) is not null)
             .Select(node => Modifier(new NodeValues(node, strict: false), Modifier(node.Kind)!.Value))];
     }
 
-    // The nodes that reach the result, from the shape on, as far as the wires can be followed.
-    private static List<GraphNodeSnapshot> Line(GraphSnapshot graph)
+    /// <summary>The nodes that reach the result, each after its inputs, as far as the wires can be followed.</summary>
+    internal static List<GraphNodeSnapshot> Reached(GraphSnapshot graph)
     {
         var nodes = new Dictionary<Guid, GraphNodeSnapshot>();
         foreach (var node in graph.Nodes) nodes.TryAdd(node.Id, node);
-        var sources = new Dictionary<Guid, Guid>();
-        foreach (var edge in graph.Connections.Where(edge => edge.TargetPortId == "geometry")) sources.TryAdd(edge.TargetNodeId, edge.SourceNodeId);
-        var line = new List<GraphNodeSnapshot>();
+        var incoming = graph.Connections.ToLookup(edge => edge.TargetNodeId);
+        var reached = new List<GraphNodeSnapshot>();
         var seen = new HashSet<Guid>();
-        for (var at = graph.Nodes.FirstOrDefault(node => IsResult(node.Kind)); at is not null && seen.Add(at.Id);
-             at = sources.TryGetValue(at.Id, out var source) ? nodes.GetValueOrDefault(source) : null)
-            if (!IsResult(at.Kind)) line.Add(at);
-        line.Reverse();
-        return line;
+        var open = new Stack<(GraphNodeSnapshot Node, Queue<GraphNodeSnapshot> Sources)>();
+        void Enter(GraphNodeSnapshot node)
+        {
+            if (seen.Add(node.Id))
+                open.Push((node, new((GraphNodeDefinition.Find(node.Kind)?.InputPorts ?? []).SelectMany(port =>
+                    incoming[node.Id].Where(edge => edge.TargetPortId == port.Id).Select(edge => nodes.GetValueOrDefault(edge.SourceNodeId)).OfType<GraphNodeSnapshot>()))));
+        }
+        if (graph.Nodes.FirstOrDefault(node => IsResult(node.Kind)) is { } result) Enter(result);
+        while (open.TryPeek(out var current))
+            if (current.Sources.TryDequeue(out var source)) Enter(source);
+            else if (!IsResult(open.Pop().Node.Kind)) reached.Add(current.Node);
+        return reached;
     }
 
     /// <summary>
-    /// The graph of a recipe. <paramref name="ownStages"/>: the modifier ids already are this owner's node ids; otherwise
-    /// each becomes <see cref="ProceduralPixelGraph.StageId"/>. Nodes of <paramref name="previous"/> keep their places. What
-    /// did not reach its result (comments, nodes without a wire) stays; a modifier that is no longer in the recipe goes.
+    /// The graph of a recipe that is one line. <paramref name="ownStages"/>: the modifier ids already are this owner's node
+    /// ids; otherwise each becomes <see cref="ProceduralPixelGraph.StageId"/>.
     /// </summary>
-    public static GraphSnapshot FromRecipe(ProceduralRecipe recipe, Guid owner, GraphSnapshot? previous = null, bool ownStages = true)
+    public static GraphSnapshot FromRecipe(ProceduralRecipe recipe, Guid owner, bool ownStages = true)
     {
-        var oldLine = previous is null ? [] : Line(previous);
-        var oldResult = previous?.Nodes.FirstOrDefault(node => IsResult(node.Kind));
-        var oldShape = oldLine.FirstOrDefault(node => node.Kind.Value == ShapeKind);
-        var shape = GraphNodeDefinition.Find(new GraphNodeKind(ShapeKind)) ?? throw new InvalidDataException("The geometry node 'Shape' is missing.");
-        var result = GraphNodeDefinition.Find(new GraphNodeKind(ResultKind)) ?? throw new InvalidDataException("The geometry node 'Result' is missing.");
-        (Guid Id, GraphNodeDefinition Definition, string Name, NodeParameterSnapshot[] Values)[] line =
-        [
-            (oldShape?.Id ?? ProceduralPixelGraph.StageId(owner, ShapeStage), shape, oldShape?.Name ?? shape.Name, Values(recipe)),
-            .. recipe.Modifiers.Select(modifier =>
-            {
-                var definition = ModifierDefinition(modifier.Kind);
-                return (ownStages ? modifier.Id : ProceduralPixelGraph.StageId(owner, modifier.Id), definition,
-                    string.IsNullOrWhiteSpace(modifier.Name) ? definition.Name : modifier.Name, Values(modifier, definition));
-            }),
-            (oldResult?.Id ?? ProceduralPixelGraph.StageId(owner, ResultStage), result, oldResult?.Name ?? result.Name, [])
-        ];
-        var gone = oldLine.Select(node => node.Id).Concat(line.Select(node => node.Id)).ToHashSet();
-        if (oldResult is not null) gone.Add(oldResult.Id);
-        var kept = previous?.Nodes.Where(node => !gone.Contains(node.Id)).ToArray() ?? [];
-        var old = previous?.Nodes.GroupBy(node => node.Id).ToDictionary(group => group.Key, group => group.First()) ?? [];
-        var lineIds = line.Select(node => node.Id).ToHashSet();
+        if (recipe.GeometryRows is not null)
+            throw new InvalidDataException("A model with branches is edited in its graph, not as a list of modifiers.");
         var nodes = new List<GraphNodeSnapshot>();
-        var edges = new List<GraphConnectionSnapshot>();
-        foreach (var (id, definition, name, values) in line)
-        {
-            var source = nodes.LastOrDefault();
-            // A new node goes right of the one it reads, on a free place, and so does a result that is in its way. The old
-            // places of the result and of removed nodes are free.
-            var (x, y) = source is null ? (80d, 80d) : (source.X + (source.Kind.Value == ShapeKind ? ShapeWidth : ColumnWidth), source.Y);
-            if (old.TryGetValue(id, out var saved) && !(source is not null && IsResult(definition.Kind) && saved.X < x)) (x, y) = (saved.X, saved.Y);
-            else if (previous is not null)
-                while (nodes.Concat(previous.Nodes.Where(node => node.Id != id && node.Id != oldResult?.Id && (kept.Contains(node) || lineIds.Contains(node.Id)))).Any(node => Math.Abs(node.X - x) < ColumnWidth - 20 && Math.Abs(node.Y - y) < RowHeight - 20)) y += RowHeight;
-            if (source is not null) edges.Add(new(source.Id, id, "geometry", "value"));
-            nodes.Add(new(id, definition.Kind, name, x, y, definition.PortType, definition.PortCategory, Parameters: values));
-        }
-        nodes.AddRange(kept);
-        var ids = nodes.Select(node => node.Id).ToHashSet();
-        var keptIds = kept.Select(node => node.Id).ToHashSet();
-        edges.AddRange(previous?.Connections.Where(edge => keptIds.Contains(edge.TargetNodeId) && ids.Contains(edge.SourceNodeId)) ?? []);
-        return (previous ?? new GraphSnapshot([], [])) with { Nodes = nodes.ToArray(), Connections = edges.ToArray() };
+        void Add(Guid id, GraphNodeDefinition definition, string? name, NodeParameterSnapshot[] values) =>
+            nodes.Add(new(id, definition.Kind, string.IsNullOrWhiteSpace(name) ? definition.Name : name,
+                80 + ColumnWidth * nodes.Count + (nodes.Count > 0 ? ShapeWidth - ColumnWidth : 0), 80,
+                definition.PortType, definition.PortCategory, Parameters: values));
+        GraphNodeDefinition Definition(string kind) => GraphNodeDefinition.Find(new GraphNodeKind(kind)) ??
+            throw new InvalidDataException($"The geometry node '{kind}' is missing.");
+        Add(ProceduralPixelGraph.StageId(owner, ShapeStage), Definition(ShapeKind), null, Values(recipe));
+        foreach (var modifier in recipe.Modifiers)
+            Add(ownStages ? modifier.Id : ProceduralPixelGraph.StageId(owner, modifier.Id), ModifierDefinition(modifier.Kind), modifier.Name,
+                Values(modifier, ModifierDefinition(modifier.Kind)));
+        Add(ProceduralPixelGraph.StageId(owner, ResultStage), Definition(ResultKind), null, []);
+        return new(nodes.ToArray(), [.. nodes.Skip(1).Select((node, index) => new GraphConnectionSnapshot(nodes[index].Id, node.Id, "geometry", "value"))]);
     }
+
+    /// <summary>The parameters that a row gives its node.</summary>
+    internal static NodeParameterSnapshot[] Values(GeometryRow row) =>
+        row.Shape is { } shape ? Values(shape)
+        : row.Modifier is { } modifier ? Values(modifier, GraphNodeDefinition.Find(row.Kind)!)
+        : row.Copies is { } copies ?
+        [
+            Value("align", "bool", copies.Align), Value("scaleFrom", "float", copies.ScaleFrom), Value("scaleTo", "float", copies.ScaleTo),
+            Value("rotationFrom", "vector3", copies.RotationFrom), Value("rotationTo", "vector3", copies.RotationTo),
+            Value("seed", "int", unchecked((int)copies.Seed))
+        ]
+        : [];
 
     private static NodeParameterSnapshot Value(string id, string type, object value) => new(id, type, JsonSerializer.SerializeToElement(value));
 
@@ -223,16 +236,28 @@ public static class ProceduralGeometryGraph
 
     private static GraphNodeSnapshot[] Sources(GraphNodeSnapshot node, Func<string, GraphNodeSnapshot?> source)
     {
-        _ = Operator(node); // a node of another kind has ports of its own, and says what it is first
-        return [.. (GraphNodeDefinition.Find(node.Kind)!.InputPorts ?? []).Select(port => source(port.Id) ??
-            throw new InvalidDataException($"'{node.Name}' needs a geometry in its '{port.Name}' input."))];
+        var merge = Operator(node) == MergeOperator; // a node of another kind has ports of its own, and says what it is first
+        var ports = GraphNodeDefinition.Find(node.Kind)!.InputPorts ?? [];
+        var found = new List<GraphNodeSnapshot>();
+        foreach (var port in ports)
+        {
+            if (source(port.Id) is { } input) found.Add(input);
+            // A Merge leaves out its empty inputs; every other node needs all of them.
+            else if (!merge) throw new InvalidDataException($"'{node.Name}' needs a geometry in its '{port.Name}' input.");
+        }
+        return ports.Count == 0 || found.Count > 0 ? [.. found] : throw new InvalidDataException($"'{node.Name}' needs a geometry in one of its inputs.");
     }
 
     private static GeometryRow Row(GraphNodeSnapshot node, int[] inputs)
     {
         var values = new NodeValues(node);
-        var row = new GeometryRow(node.Id, node.Name, inputs);
-        if (Operator(node) == ShapeOperator) return row with { Shape = Shape(values) };
+        var row = new GeometryRow(node.Id, node.Kind, node.Name, inputs);
+        switch (Operator(node))
+        {
+            case ShapeOperator: return row with { Shape = Shape(values) };
+            case MergeOperator: return row;
+            case CopyOperator: return row with { Copies = Copies(values) };
+        }
         var kind = ModifierOf(values.Definition.GeometryOperator) ??
             throw new InvalidDataException($"'{node.Kind.Value}' names an unknown geometry operator '{values.Definition.GeometryOperator}'.");
         var modifier = Modifier(values, kind);
@@ -256,6 +281,14 @@ public static class ProceduralGeometryGraph
         Pivot = values.Vector("pivot"),
         PivotVertex = values.Count("pivotVertex")
     });
+
+    private static GeometryCopies Copies(NodeValues values)
+    {
+        var copies = new GeometryCopies(values.Flag("align"), unchecked((uint)values.Whole("seed")), values.Number("scaleFrom"),
+            values.Number("scaleTo"), values.Vector("rotationFrom"), values.Vector("rotationTo"));
+        if (copies.ScaleFrom < 0 || copies.ScaleTo < 0) throw new InvalidDataException($"'{values.Node.Name}' needs scales that are not negative.");
+        return copies;
+    }
 
     private static ProceduralModifier Modifier(NodeValues values, int kind)
     {

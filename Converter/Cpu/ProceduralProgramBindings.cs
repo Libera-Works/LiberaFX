@@ -106,13 +106,15 @@ internal static class ProceduralProgramBindings
         var result = new List<object>();
         if (kind == "ProceduralModel")
         {
-            // Only what is connected: the packet holds every other number. Step 0 is the shape, so modifier n is step n + 1.
-            for (var index = 0; index < recipe.Modifiers.Length; index++)
+            // Only what is connected: the packet holds every other number. A row of the graph is a step of the plan.
+            var rows = ProceduralGeometryGraph.Rows(recipe);
+            for (var step = 0; step < rows.Count; step++)
             {
+                if (rows[step].Modifier is not { } modifier) continue;
                 for (var block = 0; block < 4; block++)
                 {
-                    if (active.GetValueOrDefault(ProceduralResourceSchema.Port(recipe.Modifiers[index].Id, block)) is { SourceNodeId: not null } input)
-                        result.Add(new { input.Id, Step = index + 1, Block = block, input.Width, input.SourceNodeId, input.SourceComponent, input.Defaults });
+                    if (active.GetValueOrDefault(ProceduralResourceSchema.Port(modifier.Id, block)) is { SourceNodeId: not null } input)
+                        result.Add(new { input.Id, Step = step, Block = block, input.Width, input.SourceNodeId, input.SourceComponent, input.Defaults });
                 }
             }
         }

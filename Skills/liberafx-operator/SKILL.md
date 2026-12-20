@@ -1128,6 +1128,12 @@ and refreshes the graph context before the next shared message.
   line per slot per package) until R3.
 - Procedural Model, Texture and Material need no imported assets. An
   **Engine Model** or engine material needs a connected engine (see Assets).
+- A Procedural Model is a graph (`childGraph`): Shape and modifier nodes
+  (`Geometry*`), **Merge** (`GeometryMerge`, inputs `geometry1` to `geometry8`)
+  and **Copy to Points** (`GeometryCopyToPoints`, inputs `geometry` and
+  `points`), wired into `GeometryResult`. Limits: 64 nodes that reach the
+  result; 65,536 vertices, or 16,384 when a value is driven while playing
+  (copies multiply them). Sample `DirectPetals`; docs procedural-resources.
 
 ## GPU particles
 

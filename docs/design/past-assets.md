@@ -43,8 +43,9 @@ Added later (each frozen at the commit that added the sample):
   topology ribbon sample by the Trail's `maxLength` field (info only).
 - 2026-12-15: `ReferenceLandingDust`, `ReferenceSplash`, `ReferenceAura` and `ReferenceBeam` (#163; the rest of the
   reference list, Effect Graph only: ground bounce with Collide Plane, a procedural Cylinder beam; frozen at f6a5b8fd).
+- 2026-12-20: `DirectPetals` (#192; a Procedural Model with branches: Merge and Copy to Points, with a wired Bend).
 
-### The two exceptions
+### The exceptions
 
 Each was the user's decision for that one change. They are not a precedent: another edit of a frozen project needs its own
 decision.

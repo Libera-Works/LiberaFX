@@ -30,6 +30,8 @@ public static class GeometryNodeCatalog
         ("0000000b", "GeometryArray"),
         ("0000000c", "GeometrySubdivide"),
         ("0000000d", "GeometrySolidify"),
+        ("00000020", "GeometryMerge"),
+        ("00000021", "GeometryCopyToPoints"),
         ("000000ff", "GeometryResult"),
     ];
 }

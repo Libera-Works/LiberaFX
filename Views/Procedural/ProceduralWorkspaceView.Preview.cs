@@ -137,7 +137,7 @@ public sealed partial class ProceduralWorkspaceView
             var stageTitle = _selected == -1
                 ? T("Shape")
                 : Model
-                    ? StageLabel(_selected, "Modifier." + ProceduralResourceSchema.ModifierNames[r.Modifiers[_selected].Kind], r.Modifiers[_selected].Name)
+                    ? StageLabel(_selected, KindKey(_rows[_selected + 1]), _rows[_selected + 1].CustomName)
                     : StageLabel(_selected, "Pixel." + ProceduralResourceSchema.PixelNames[r.Operations[_selected].Kind], r.Operations[_selected].Name);
             title = $"{title} · {stageTitle}";
         }
@@ -236,11 +236,12 @@ public sealed partial class ProceduralWorkspaceView
 
     private GraphNodeSnapshot BuildSlicedSnapshot(GraphNodeSnapshot snapshot, int stageIndex)
     {
+        if (Model) return ProceduralGraph.Showing(snapshot, _rows[stageIndex + 1].Id);
         var baseRecipe = ProceduralResourceSchema.ReadEffective(snapshot);
-        var sliced = Model
-            ? baseRecipe with { Modifiers = stageIndex < 0 ? [] : baseRecipe.Modifiers[..(stageIndex + 1)] }
-            : baseRecipe with { Operations = baseRecipe.Operations[..(stageIndex + 1)], OutputRegister = (uint)(stageIndex + 1), OutputChannels = null };
-        return ProceduralGraph.WithRecipe(snapshot, sliced);
+        return ProceduralGraph.WithRecipe(snapshot, baseRecipe with
+        {
+            Operations = baseRecipe.Operations[..(stageIndex + 1)], OutputRegister = (uint)(stageIndex + 1), OutputChannels = null
+        });
     }
 
     private async Task RenderExpandedStagePreviewsAsync(GraphNodeSnapshot snapshot, double time,

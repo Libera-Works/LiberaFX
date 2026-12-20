@@ -29,7 +29,10 @@ def with_table(text):
             if operator not in node:
                 continue
             assert (node["portType"], node["portCategory"]) == (port, "Parameter"), file
-            nodes[int(node["typeId"][-8:], 16) + first] = (
+            number = int(node["typeId"][-8:], 16) + first
+            if prefix == "Geometry" and number > 12:
+                continue  # Merge and Copy to Points: an old recipe has a shape and the modifiers 0 to 12
+            nodes[number] = (
                 node["kind"], node["name"], tuple(item["id"] for item in node["inputPorts"]),
                 tuple((item["id"], item["type"], item["name"]) for item in node["parameters"]))
         return nodes, f"{name} = {{\n" + "".join(f"    {number}: {nodes[number]!r},\n" for number in sorted(nodes)) + "}\n"

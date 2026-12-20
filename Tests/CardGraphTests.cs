@@ -22,6 +22,7 @@ internal static class CardGraphTests
         Switching();
         Screen();
         Models();
+        Branches();
         Copies();
         Console.WriteLine("Card graphs passed: cards and chips, the Stack / Nodes switch with undo, pictures, edits in both, copies.");
     }
@@ -246,6 +247,71 @@ internal static class CardGraphTests
             Require(ProceduralResourceSchema.ReadEffective(snapshot).Modifiers is [{ Exposed: 1 }, { Exposed: 0 }], "The unwired node is kept and not in the model; the angle is a pin.");
         }
         finally { window.Close(); }
+    }
+
+    // #192: the stack of a model with branches: every row is a card, and an edit of one keeps the others.
+    private static void Branches()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        graph.InitializeFromSnapshot(LiberaFx.Services.Samples.ParticleSamples.Create("DirectPetals"));
+        GraphNodeViewModel Model() => graph.Nodes.Single(node => ProceduralGraph.IsModel(node.BaseDefinition.Kind));
+        var view = new GraphEditorView { DataContext = graph };
+        var window = new Window { Content = view, Width = 1500, Height = 1100 };
+        window.Show();
+        try
+        {
+            graph.OpenCardDisplay(Model(), false);
+            Pump(window, () => graph.IsCardStackOpen);
+            var flow = view.GetVisualDescendants().OfType<StackPanel>().Single(panel => panel.Name == "FlowPanel");
+            Button[] Cards() => flow.Children.OfType<Button>().ToArray();
+            string Name(Button card) => Avalonia.Automation.AutomationProperties.GetName(card)!;
+            Require(Cards().Length == 10, "Nine rows and the result: " + string.Join(", ", Cards().Select(Name)));
+            Require(Model().ChildGraph is not null && Cards()[6].GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text!.Contains("#4, #5", StringComparison.Ordinal)), "A Merge names the steps it reads.");
+            Proof(view, "petals-stack.png");
+            void Choose(int card, string menu, string? item = null)
+            {
+                var entry = Cards()[card].ContextMenu!.ItemsSource!.OfType<MenuItem>().Single(value => Equals(value.Header, T(menu)));
+                if (item is not null) entry = entry.ItemsSource!.OfType<MenuItem>().Single(value => Equals(value.Header, T(item)));
+                entry.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+                Pump(window, () => true);
+            }
+            string Rows() => string.Join(' ', ProceduralGeometryGraph.Read(Model().ChildGraph!).Select(row => row.Kind.Value["Geometry".Length..]));
+            foreach (var row in new[] { 3, 6, 8 })
+            {
+                var owner = graph.CreateSnapshot().Nodes.Single(node => ProceduralGraph.IsModel(node.Kind));
+                var mesh = new LiberaFx.Views.Procedural.ProceduralMeshPreviewView { Width = 800, Height = 800 };
+                mesh.Show(LiberaFx.Services.Procedural.ProceduralMeshPreview.Render(ProceduralGraph.Showing(owner, ProceduralGeometryGraph.Read(owner.ChildGraph!)[row].Id), 0, default));
+                mesh.Measure(new(800, 800)); mesh.Arrange(new(0, 0, 800, 800));
+                Proof(mesh, $"mesh{row}.png");
+            }
+            Choose(5, "AddBelow", "Modifier.Twist");
+            Require(Rows() == "Shape Transform Bend Array Transform Shape Twist Merge Shape CopyToPoints", "A card goes into the branch of the card above it: " + Rows());
+            Choose(9, "Remove");
+            Require(Rows() == "Shape Transform Bend Array Transform Shape Twist Merge", "The points go with the Copy to Points: " + Rows());
+            Require(graph.History.Undo() && graph.History.Undo(), "Both edits can be undone.");
+            Require(Rows() == "Shape Transform Bend Array Transform Shape Merge Shape CopyToPoints" && graph.Connections.Any(edge => edge.Target == Model()), "Undo brings the branches back.");
+            graph.OpenCardDisplay(Model(), true);
+            Pump(window, () => graph.IsCardGraph && graph.Nodes.All(node => node.Picture is not null));
+            Require(graph.Nodes.All(node => node is { Picture: not null, HasPictureProblem: false }), "Every node shows its mesh: " +
+                string.Join("; ", graph.Nodes.Select(node => node.PictureProblem)));
+            var merge = graph.Nodes.Single(node => node.BaseDefinition.Kind.Value == ProceduralGeometryGraph.MergeKind);
+            Proof(view, "petals-nodes.png");
+            Require(merge.VisibleInputPorts.Select(port => port.Id).SequenceEqual(["geometry1", "geometry2", "geometry3"]), "A Merge shows one free input.");
+            graph.Connections.Remove(graph.Connections.Single(edge => edge.Target == merge && edge.TargetPortId == "geometry2"));
+            Require(merge.VisibleInputPorts.Count == 2, "A freed input takes the next one away.");
+        }
+        finally { window.Close(); }
+    }
+
+    private static string T(string key) => LiberaFx.Services.Settings.LocalizationService.Shared.Get("Procedural." + key);
+
+    private static void Proof(Control view, string name)
+    {
+        if (Environment.GetEnvironmentVariable("LIBERAFX_PROCEDURAL_UI_PROOF") is not { Length: > 0 } capture) return;
+        Directory.CreateDirectory(capture);
+        using var bitmap = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize((int)view.Bounds.Width, (int)view.Bounds.Height));
+        bitmap.Render(view);
+        bitmap.Save(Path.Combine(capture, name), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
     }
 
     private static void Copies()

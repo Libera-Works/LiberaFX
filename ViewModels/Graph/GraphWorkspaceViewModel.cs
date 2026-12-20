@@ -666,7 +666,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
                 var changed = (e.OldItems?.Cast<GraphConnectionViewModel>() ?? [])
                     .Concat(e.NewItems?.Cast<GraphConnectionViewModel>() ?? []).ToArray();
                 foreach (var node in changed.SelectMany(connection => new[] { connection.Source, connection.Target })
-                             .Distinct().Where(node => Nodes.Contains(node) && node.HasAdvanced))
+                             .Distinct().Where(node => Nodes.Contains(node) && (node.HasAdvanced || node.HasGrowingInputs)))
                     node.RefreshAdvancedPresentation();
             }
             RefreshSelectedConnections();
@@ -685,7 +685,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
 
     private void RefreshAdvancedConnections()
     {
-        foreach (var node in Nodes.Where(node => node.HasAdvanced))
+        foreach (var node in Nodes.Where(node => node.HasAdvanced || node.HasGrowingInputs))
             node.RefreshAdvancedPresentation();
     }
 

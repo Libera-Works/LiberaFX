@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 470 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 472 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -67,7 +67,7 @@ This reference covers 470 built-in authoring definitions. Some typed variants ar
   - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Sets (13)](#family-group-point-sets)
   - [Post Process (1)](#family-group-post-process)
-  - [Procedural (69)](#family-group-procedural)
+  - [Procedural (71)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (13)](#family-group-topology)
 - [Standard Group Modules (44)](#standard-modules)
@@ -4719,6 +4719,22 @@ This reference covers 470 built-in authoring definitions. Some typed variants ar
   - Center Y `centerY` (`float`): `0`
   - Center Z `centerZ` (`float`): `0`
 
+<span id="node-geometrycopytopoints"></span>
+#### Copy to Points
+
+`GeometryCopyToPoints` — Puts one copy of the geometry on each point of another geometry.
+
+- **Inputs:** Geometry `geometry`: `Geometry`, Points `points`: `Geometry`
+- **Outputs:** Geometry `value`: `Geometry`
+- **Usable in:** Procedural Model
+- **Settings and defaults:**
+  - Stand along normals `align` (`bool`): `true`
+  - Scale from `scaleFrom` (`float`): `1`
+  - Scale to `scaleTo` (`float`): `1`
+  - Rotation from (degrees) `rotationFrom` (`vector3`): `[0, 0, 0]`
+  - Rotation to (degrees) `rotationTo` (`vector3`): `[0, 0, 0]`
+  - Seed `seed` (`int`): `1`
+
 <span id="node-geometryinflate"></span>
 #### Inflate
 
@@ -4735,6 +4751,15 @@ This reference covers 470 built-in authoring definitions. Some typed variants ar
   - Center X `centerX` (`float`): `0`
   - Center Y `centerY` (`float`): `0`
   - Center Z `centerZ` (`float`): `0`
+
+<span id="node-geometrymerge"></span>
+#### Merge
+
+`GeometryMerge` — Joins up to eight geometries into one model. The pivot is the first one's.
+
+- **Inputs:** Geometry 1 `geometry1`: `Geometry`, Geometry 2 `geometry2`: `Geometry`, Geometry 3 `geometry3`: `Geometry`, Geometry 4 `geometry4`: `Geometry`, Geometry 5 `geometry5`: `Geometry`, Geometry 6 `geometry6`: `Geometry`, Geometry 7 `geometry7`: `Geometry`, Geometry 8 `geometry8`: `Geometry`
+- **Outputs:** Geometry `value`: `Geometry`
+- **Usable in:** Procedural Model
 
 <span id="node-geometrymirror"></span>
 #### Mirror

@@ -78,9 +78,9 @@ In the stack:
 * A step marked **unused** does not reach the result. It stands below **Result**.
 * Below a name, `#3` means that the step reads step 3.
 
-A model is one line of nodes: a **Shape**, its modifiers and the **Result**. Its stack
-shows that line. A modifier without a wire to the result stays in the graph, and you see
-it in Nodes only.
+A model starts with a **Shape**, followed by its modifiers and the **Result**. It can
+also [have branches](#merge-and-copy-to-points). A node without a wire to the result
+stays in the graph, and you see it in Nodes only.
 
 In both displays, **Expose as pin** right of a value in the Inspector gives the
 model, texture or material a pin for that value in the parent graph.
@@ -92,6 +92,38 @@ The preview draws a material as it looks on a white particle. A result with no
 alpha at all is data and not a colour, such as the offset of a distortion ring. Its
 picture shows the values: grey is 0, lighter is more, darker is less. The line under
 the picture says how much white and black stand for.
+
+## Build a model from several shapes {#merge-and-copy-to-points}
+
+Two nodes of a Procedural Model read more than one geometry. Add them like a
+modifier, in the stack or in Nodes.
+
+* **Merge** joins up to eight geometries into one model. They keep their places, and
+  nothing is welded. A new input appears when the last one is wired. The pivot is the
+  one of the first input.
+* **Copy to Points** puts one copy of **Geometry** on each point of **Points**. A
+  corner where several faces meet is one point, so a Box with one segment gives
+  8 copies.
+
+Settings of **Copy to Points**:
+
+* **Stand along normals**: the +Y direction of each copy points away from the surface.
+  Off: every copy stands upright.
+* **Scale from / to** and **Rotation from / to (degrees)**: each copy gets a
+  random value between the two ends. The same **Seed** always gives the same copies.
+
+When you add one of them in the stack, it reads the card above it and a new small
+**Shape** for its second input. The card says which steps it reads, such as `#4, #5`.
+Modifiers below a card belong to that card's branch. When you remove a Merge or a
+Copy to Points, the first input stays and the branch that was only there for it goes.
+
+Copies multiply the size of a model. The limit is 65,536 vertices and 131,072
+triangles, or 16,384 and 32,768 when a pin of the model is wired. It holds for each
+step, and the error names the step that is too large.
+
+The sample `DirectPetals.lfxproj` is one model: a bent Leaf repeated around a middle,
+merged with a Sphere, and copied to the points of a larger Sphere. The angle of its
+Bend is a pin, so **Effect Age** opens and closes all flowers.
 
 ## Play a sprite's flipbook in a Procedural Material
 
