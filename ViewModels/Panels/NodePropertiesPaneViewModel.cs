@@ -34,7 +34,9 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
     public object? ActiveGpuInspector => _activeGraph.ActiveGpuInspector;
     // #247 the heading of the supplied Inspector when its screen names one (else "GPU properties").
     public string? ActiveInspectorTitle => _activeGraph.ActiveInspectorTitle;
-    public bool HasGpuInspectorDefaultTitle => HasGpuInspector && ActiveInspectorTitle is null;
+    // A Procedural Model, Texture or Material has its own name in the heading already.
+    public bool HasGpuInspectorDefaultTitle => HasGpuInspector && ActiveInspectorTitle is null &&
+        !(_node is { } node && ProceduralResourceSchema.IsMetadata(node.BaseDefinition.Kind));
     public bool HasGpuInspectorOwnTitle => HasGpuInspector && ActiveInspectorTitle is not null;
     // The open GPU workspace owns the Inspector only while no other graph node is selected.
     public bool HasGpuInspector => _activeGraph.ActiveGpuInspector is not null &&

@@ -60,6 +60,11 @@ its wire.
 
 A Procedural Model, Texture or Material is one graph with two displays. The switch
 **Stack / Nodes** is at the top of the editor while it is open.
+These pictures show one material: a soft glow with noise in it.
+
+![The material as Stack: a card for each step, and a Calculation button for Invert, Multiply and Saturate](images/editor/procedural-material-stack-en.png)
+
+![The same material as Nodes: each step is a node with a small picture of its result](images/editor/procedural-material-nodes-en.png)
 
 * **Stack** shows the steps as cards from top to bottom. It is the quick way for
   a few steps after each other.
@@ -97,6 +102,8 @@ the picture says how much white and black stand for.
 
 Two nodes of a Procedural Model read more than one geometry. Add them like a
 modifier, in the stack or in Nodes.
+
+![The model of the sample DirectPetals as Nodes: a petal, its modifiers, Merge and Copy to Points, each with a small picture](images/editor/procedural-model-nodes-en.png)
 
 * **Merge** joins up to eight geometries into one model. They keep their places, and
   nothing is welded. A new input appears when the last one is wired. The pivot is the

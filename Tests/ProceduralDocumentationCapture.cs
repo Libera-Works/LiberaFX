@@ -9,11 +9,15 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.ViewModels.Main;
 using LiberaFx.Views.Procedural;
+using LiberaFx.Views.Windows;
 
 /// <summary>
-/// Pages screenshots of the Procedural Model Flow workspace (docs/site/images/editor/procedural-model-flow-*.png),
-/// in English and Japanese, LiberaDark. Run with an isolated LIBERAFX_DATA_ROOT.
+/// Pages screenshots of the Procedural Model Flow workspace (docs/site/images/editor/procedural-model-flow-*.png), of one
+/// Procedural Material as Stack and as Nodes (procedural-material-stack-*.png, procedural-material-nodes-*.png) and of a
+/// model with branches (procedural-model-nodes-*.png), in English and Japanese, LiberaDark. Run with an isolated
+/// LIBERAFX_DATA_ROOT.
 /// </summary>
 internal static class ProceduralDocumentationCapture
 {
@@ -34,6 +38,7 @@ internal static class ProceduralDocumentationCapture
                 text.SelectedLanguage = text.Languages.Single(item => item.Id == language);
                 text.SelectedNodeLanguage = text.Languages.Single(item => item.Id == language);
                 CaptureLanguage(directory, language);
+                CaptureMaterial(directory, language);
             }
         }
         finally
@@ -73,9 +78,54 @@ internal static class ProceduralDocumentationCapture
         }
     }
 
-    private static void Settle(Window window)
+    // #114: a soft glow with noise in it. Its Invert, Multiply and Saturate are one Calculation button in the stack.
+    private static void CaptureMaterial(string directory, string language)
     {
-        var until = DateTime.UtcNow + TimeSpan.FromMilliseconds(400);
+        var main = new MainViewModel { SelectedColorScheme = "LiberaDark" };
+        var window = new MainWindow { Width = 1500, Height = 1250, DataContext = main, ShowActivated = false };
+        window.Show();
+        try
+        {
+            Pump(window);
+            var graph = main.RequireGraph();
+            graph.NavigateToGraph(0);
+            graph.EnterLayer(GraphLayer.Effect);
+            var material = graph.CreateNode(new("ProceduralMaterial"), 100, 100).Id;
+            static ProceduralPixelOperation Operation(string name, uint a = 0, uint b = 0) =>
+                ProceduralResourceSchema.CreatePixel((uint)Array.IndexOf(ProceduralResourceSchema.PixelNames, name), 0) with { InputA = a, InputB = b };
+            var ramp = Operation("ColorRamp", 5);
+            new[] { .7f, .08f, .01f, 0, 1, .85f, .35f, 1 }.CopyTo(ramp.Values, 0);
+            graph.ApplyProceduralRecipe(graph.GetNode(material), new ProceduralRecipe { OutputRegister = 6, Operations =
+                [Operation("Radial"), Operation("Fractal"), Operation("Invert", 1), Operation("Multiply", 3, 2), Operation("Saturate", 4), ramp] });
+            graph.OpenCardDisplay(graph.GetNode(material), nodes: false);
+            Settle(window, 1500);
+            Save("material-stack");
+            graph.SwitchCardDisplay(nodes: true);
+            Settle(window, 2500);
+            Save("material-nodes");
+            // #192: a model with branches.
+            graph.NavigateToGraph(0);
+            graph.EnterLayer(GraphLayer.Effect);
+            var flowers = graph.CreateNode(new("ProceduralModel"), 100, 400);
+            graph.ApplyProceduralGraph(flowers, ParticleSamples.Create(ParticleSamples.PetalsName).Nodes.Single(node => ProceduralGraph.IsModel(node.Kind)).ChildGraph!);
+            graph.OpenCardDisplay(graph.GetNode(flowers.Id), nodes: true);
+            Settle(window, 2500);
+            Save("model-nodes");
+        }
+        finally { window.Close(); }
+
+        void Save(string display)
+        {
+            // The upper part: the graph and the Inspector.
+            using var bitmap = new RenderTargetBitmap(new PixelSize(1500, 800));
+            bitmap.Render(window);
+            bitmap.Save(Path.Combine(directory, $"procedural-{display}-{language}.png"), PngBitmapEncoderOptions.Default);
+        }
+    }
+
+    private static void Settle(Window window, int milliseconds = 400)
+    {
+        var until = DateTime.UtcNow + TimeSpan.FromMilliseconds(milliseconds);
         while (DateTime.UtcNow < until)
         {
             Pump(window);

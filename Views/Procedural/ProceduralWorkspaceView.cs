@@ -588,7 +588,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
     }
     private void Number(Panel parent, string label, float value, Action<float> set, Control? side = null)
     {
-        var box = new TextBox { Text = value.ToString("G9", CultureInfo.InvariantCulture), HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 26, Height = 26 };
+        var box = new TextBox { Text = value.ToString(CultureInfo.InvariantCulture), HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 26, Height = 26 };
         var committed = value;
         void Commit(bool live)
         {
