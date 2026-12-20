@@ -1,4 +1,5 @@
 #include "liberafx/LbGpuPointSetSource.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 #include "TestCheck.h"
 #include <cmath>
 #include <cstdio>
@@ -44,12 +45,15 @@ void same(const point_set::PointSet& a, const std::vector<LiberaProceduralModelV
 }
 
 auto gpuParticle(float x, float y, float z, std::uint32_t seed, bool alive) -> Particle {
+    auto values = liberafx::gpu::LbGpuParticleValues{{x, y, z}, {0.5f, -1.0f, 2.0f}, {0.1f * seed, 0.2f, 0.3f, 1.0f}, {0.05f, 0.07f}};
+    values.age = 0.25f * seed;
+    values.lifetime = 2.0f + seed;
+    values.seed = seed * 7919u + 3u;
+    values.alive = alive;
+    if (seed == 4) values.velocity[0] = values.velocity[1] = values.velocity[2] = 0; // at rest: Normal +Y
+    if (seed == 6) values.color[2] = std::numeric_limits<float>::quiet_NaN();
     auto p = Particle{};
-    const float values[16] = {x, y, z, 0.25f * seed, 0.5f, -1.0f, 2.0f, 2.0f + seed, 0.1f * seed, 0.2f, 0.3f, 1.0f, 0.05f, 0.07f, 0.0f, 0.0f};
-    std::memcpy(p.positionAge, values, sizeof values);
-    p.seedAlive[0] = seed * 7919u + 3u;
-    p.seedAlive[1] = alive ? 1u : 0u;
-    if (seed == 4) std::memset(p.velocityLifetime, 0, 12); // at rest: Normal +Y
+    liberafx::gpu::writeGpuParticle(&p, 0, values);
     return p;
 }
 } // namespace gpu_point_set_source_tests_detail
@@ -63,17 +67,17 @@ int main() {
     // Particles: slots 0..9, three dead and one with a non-finite colour; the live ones in slot order.
     std::vector<Particle> slots;
     for (auto slot = 0u; slot < 10; ++slot) slots.push_back(gpuParticle(1.0f + slot, -2.0f * slot, 0.5f, slot, slot % 4 != 1));
-    slots[6].color[2] = std::numeric_limits<float>::quiet_NaN();
     std::vector<LiberaProceduralModelVertex> expected;
-    for (const auto& p : slots) {
-        if (p.seedAlive[1] == 0) continue;
-        const double position[3] = {p.positionAge[0], p.positionAge[1], p.positionAge[2]};
-        const double velocity[3] = {p.velocityLifetime[0], p.velocityLifetime[1], p.velocityLifetime[2]};
-        const double size[2] = {p.sizeRotation[0], p.sizeRotation[1]};
+    for (auto slot = std::size_t{0}; slot < slots.size(); ++slot) {
+        const auto p = liberafx::gpu::readGpuParticle(slots.data(), slot);
+        if (!p.alive) continue;
+        const double position[3] = {p.position[0], p.position[1], p.position[2]};
+        const double velocity[3] = {p.velocity[0], p.velocity[1], p.velocity[2]};
+        const double size[2] = {p.size[0], p.size[1]};
         const double color[4] = {p.color[0], p.color[1], p.color[2], p.color[3]};
         auto vertex = LiberaProceduralModelVertex{};
         // The CPU capture's conversion (capturePointSetParticles) with the GPU particle's key.
-        if (particleVertex(position, velocity, p.positionAge[3], p.velocityLifetime[3], p.seedAlive[0], size, color, vertex))
+        if (particleVertex(position, velocity, p.age, p.lifetime, p.seed, size, color, vertex))
             expected.push_back(vertex);
     }
     LIBERAFX_CHECK(expected.size() == 6);

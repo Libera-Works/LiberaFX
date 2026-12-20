@@ -1,5 +1,7 @@
 extends SceneTree
 
+const GpuParticles := preload("res://gpu_particles.generated.gd")
+
 # #182 GPU Emitter Delta Matrix in Godot, same expectations as Unreal's Libera.Runtime.GpuEmitterDelta and Unity's
 # LiberaGpuEmitterDeltaVerification: the effect's Owner Matrix is the Emitter Matrix of a CPU system and of a GPU
 # Particle. The owner moves by one fixed step D (0.5 along X and a 10 degree turn) every frame, so each simulation step
@@ -65,13 +67,14 @@ func run() -> void:
 	var alive_bytes := state.to_byte_array()
 	var found := false
 	for index in int(gpu["capacity"]):
-		if alive_bytes.decode_u32(index * 80 + 68) == 0:
+		if not GpuParticles.alive(alive_bytes, index):
 			continue
 		found = true
-		var base := index * 20
-		var position := [state[base], state[base + 1], state[base + 2]]
-		var velocity := Vector3(state[base + 4], state[base + 5], state[base + 6])
-		var quaternion := [state[base + 8], state[base + 9], state[base + 10], state[base + 11]]
+		var gpu_position := GpuParticles.position(alive_bytes, index)
+		var position := [gpu_position.x, gpu_position.y, gpu_position.z]
+		var velocity := GpuParticles.velocity(alive_bytes, index)
+		var gpu_color := GpuParticles.color(alive_bytes, index)
+		var quaternion := [gpu_color.x, gpu_color.y, gpu_color.z, gpu_color.w]
 		print("OBS: GPU delta position ", position, " quaternion ", quaternion, " delta position ", velocity)
 		for lane in 3:
 			if not check(near(position[lane], cpu[lane]), "GPU Decompose(Emitter Delta Matrix) Position matches the CPU"):

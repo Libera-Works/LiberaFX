@@ -1,5 +1,7 @@
 extends SceneTree
 
+const GpuParticles := preload("res://gpu_particles.generated.gd")
+
 # Indirect GPU spawn (#212, docs/design/gpu-event-spawn.md), as Unreal's Libera.Runtime.GpuEventSpawn and Unity's
 # LiberaGpuEventSpawnVerification: gpu-fireworks.lfxp's 8 GPU "Rockets" (x = 0.5 i - 1.75) rise and die at
 # 0.3 + 0.05 i s; GPU "Sparks" spawn 24 children per death on the GPU (Events so far x 24), each at its rocket's death.
@@ -61,11 +63,12 @@ func run() -> void:
 	var state: PackedFloat32Array = sparks["state"]
 	var groups: Dictionary = {}
 	var alive := 0
+	var particles := state.to_byte_array()
 	for slot in 512:
-		if (state.to_byte_array().decode_u32((slot * 20 + 17) * 4)) == 0:
+		if not GpuParticles.alive(particles, slot):
 			continue
 		alive += 1
-		var at := Vector3(state[slot * 20], state[slot * 20 + 1], state[slot * 20 + 2])
+		var at := GpuParticles.position(particles, slot)
 		var rocket := roundi((at.x + 1.75) / 0.5)
 		if not groups.has(rocket):
 			groups[rocket] = []

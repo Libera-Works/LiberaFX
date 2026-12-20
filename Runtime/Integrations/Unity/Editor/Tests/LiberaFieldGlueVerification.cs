@@ -132,12 +132,12 @@ namespace LiberaFx.Unity.Editor
                     Require(gpu.Length == 1, "The Pebble runs one GPU Particle.");
                     var particles = new LiberaGpuParticle[gpu[0].Capacity];
                     gpu[0].ReadbackForDiagnostics(particles);
-                    var alive = particles.Where(p => p.alive != 0).ToArray();
+                    var alive = particles.Where(p => p.Alive).ToArray();
                     Require(alive.Length > 0, "A GPU particle is alive.");
-                    var color = alive[0].color;
-                    report += $"GPU Spin {color}, channels x {alive[0].sizeRotation.x} w {alive[0].sizeRotation.y}\n";
+                    var color = alive[0].Color;
+                    report += $"GPU Spin {color}, channels x {alive[0].Size.x} w {alive[0].Size.y}\n";
                     Require(Near(color.x, push.x) && Near(color.y, push.y) && Near(color.z, push.z) && Near(color.w, .75) &&
-                        Near(alive[0].sizeRotation.x, .1) && Near(alive[0].sizeRotation.y, .4), "GPU and CPU read the same Around push and Channels: " + report);
+                        Near(alive[0].Size.x, .1) && Near(alive[0].Size.y, .4), "GPU and CPU read the same Around push and Channels: " + report);
                     // Ignored Effects: the Pebble no longer sees the Hand.
                     hand.ignoredEffects.Add(effects[1]);
                     Next(1);

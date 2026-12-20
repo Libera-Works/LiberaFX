@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
@@ -53,12 +54,10 @@ bool ReadSpawnTimingGpu(ULiberaGpuEffectRuntime *runtime, const FVector &expecte
     count = 0;
     for (auto index = 0; index < kLbSpawnTimingCount; ++index)
     {
-        uint32 alive = 0;
-        FMemory::Memcpy(&alive, state.GetData() + index * 80 + 68, sizeof(alive));
-        if (alive == 0) continue;
+        const auto particle = liberafx::gpu::readGpuParticle(state.GetData(), index);
+        if (!particle.alive) continue;
         ++count;
-        const auto *particle = reinterpret_cast<const float *>(state.GetData() + index * 80);
-        worst = FMath::Max(worst, FVector::Dist(FVector(particle[0], particle[1], particle[2]), expected));
+        worst = FMath::Max(worst, FVector::Dist(FVector(particle.position[0], particle.position[1], particle.position[2]), expected));
     }
     return true;
 }

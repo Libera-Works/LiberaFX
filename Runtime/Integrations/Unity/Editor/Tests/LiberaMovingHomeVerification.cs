@@ -119,9 +119,9 @@ namespace LiberaFx.Unity.Editor
             {
                 var particles = new LiberaGpuParticle[runtime.Capacity];
                 runtime.ReadbackForDiagnostics(particles);
-                var alive = particles.Where(p => p.alive != 0).ToArray();
+                var alive = particles.Where(p => p.Alive).ToArray();
                 Require(alive.Length > 0, "A GPU particle is alive.");
-                return (Vector3)alive[0].positionAge;
+                return alive[0].Position;
             }).ToArray();
             return (Cpu(calmSystem), Cpu(pushedSystem), positions[0], positions[1]);
         }

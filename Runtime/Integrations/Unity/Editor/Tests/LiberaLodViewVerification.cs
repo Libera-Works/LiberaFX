@@ -244,7 +244,7 @@ namespace LiberaFx.Unity.Editor
                 {
                     var particles = new LiberaGpuParticle[runtime.Capacity];
                     runtime.ReadbackForDiagnostics(particles);
-                    foreach (var particle in particles) if (particle.alive != 0) count++;
+                    foreach (var particle in particles) if (particle.Alive) count++;
                 }
                 return count;
             }

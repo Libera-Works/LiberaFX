@@ -22,6 +22,11 @@ struct uint4 {
     uint4() = default;
     uint4(uint a, uint b, uint c, uint d) : x(a), y(b), z(c), w(d) {}
 };
+struct float2 {
+    float x, y;
+    float2() = default;
+    float2(double a, double b) : x(float(a)), y(float(b)) {}
+};
 struct float3 {
     float x, y, z;
     float3() = default;
@@ -43,6 +48,7 @@ inline double round(double v) { return std::nearbyint(v); }
 struct float4 {
     union {
         float3 xyz;
+        float2 xy;
         struct {
             float x, y, z, w;
         };
@@ -85,9 +91,7 @@ inline float4 asfloat(uint4 v) { return {asfloat(v.x), asfloat(v.y), asfloat(v.z
 inline uint asuint(float v) { uint u; std::memcpy(&u, &v, sizeof u); return u; }
 inline uint asuint(double v) { return asuint(float(v)); }
 
-#define LIBERA_DECLARATIONS
-#include "../Shared/Shaders/GpuShared/GpuLayout.generated.lsl"
-#undef LIBERA_DECLARATIONS
+#include "GpuLayoutShader.generated.h"
 #define LIBERA_DECLARATIONS                                                                                 \
     struct Context {                                                                                        \
         std::vector<LiberaParticle> Particles;                                                              \

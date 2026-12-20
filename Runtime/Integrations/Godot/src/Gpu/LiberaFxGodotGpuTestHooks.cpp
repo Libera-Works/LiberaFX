@@ -2,6 +2,7 @@
 #include "LiberaFxGodotGpuPool.h"
 #include "LiberaFxGodotGpuImpl.h"
 #include "liberafx/LbGpuPointSetSource.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 
 
 namespace liberafx::godot_adapter {
@@ -217,7 +218,7 @@ auto PackageGpuRenderer::testReadParticleState(std::size_t emitterIndex,
         return result;
     }
     auto values = PackedFloat32Array{};
-    if (values.resize(emitter.capacity * 20) != OK)
+    if (values.resize(emitter.capacity * liberafx::gpu::kLbGpuParticleWords) != OK)
     {
         return fail(error, "Could not allocate particle diagnostic data", Result::InsufficientWork);
     }

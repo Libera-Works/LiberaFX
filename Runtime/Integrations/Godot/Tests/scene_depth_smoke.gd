@@ -1,5 +1,7 @@
 extends SceneTree
 
+const GpuParticles := preload("res://gpu_particles.generated.gd")
+
 # Scene Depth (world-layers.md W7c) in Godot, same expectations as Unreal's Libera.Runtime.SceneDepth:
 # sixteen GPU particles fall from effect z = 2 under gravity and Collide with the depth of the plane
 # z = 0 seen from effect z = 5 (Godot z = -5: the Godot basis flips z), injected through a test hook.
@@ -68,15 +70,16 @@ func run() -> void:
 	var highest := -1e9
 	var distances := true
 	for index in int(gpu["capacity"]):
-		if alive_bytes.decode_u32(index * 80 + 68) == 0:
+		if not GpuParticles.alive(alive_bytes, index):
 			continue
 		alive += 1
-		var base := index * 20
-		lowest = minf(lowest, state[base + 2])
-		highest = maxf(highest, state[base + 2])
-		distances = distances and absf(state[base + 8] - state[base + 2]) < 1e-3
+		var gpu_position := GpuParticles.position(alive_bytes, index)
+		lowest = minf(lowest, gpu_position.z)
+		highest = maxf(highest, gpu_position.z)
+		var gpu_color := GpuParticles.color(alive_bytes, index)
+		distances = distances and absf(gpu_color.x - gpu_position.z) < 1e-3
 		if alive == 1:
-			print("OBS: particle z ", state[base + 2], ", distance ", state[base + 8], ", inside ", state[base + 9], ", hit ", state[base + 10])
+			print("OBS: particle z ", gpu_position.z, ", distance ", gpu_color.x, ", inside ", gpu_color.y, ", hit ", gpu_color.z)
 	print("OBS: alive ", alive, ", z ", lowest, " .. ", highest)
 	if not check(alive == 16, "Every particle is alive"):
 		return

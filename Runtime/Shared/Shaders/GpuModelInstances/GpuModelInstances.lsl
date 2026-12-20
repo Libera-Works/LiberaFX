@@ -20,7 +20,7 @@ void InstancesMain(uint3 id)
     // #168: instance i is the rank-th in draw order; with a Sort Mode the sorted table names its slot.
     uint slot = more.z != 0u ? LIBERA_LOAD(Order, i).y : i;
     LiberaParticle p = LIBERA_LOAD(Particles, LIBERA_CONST(ParticleBase) + slot);
-    if (p.seedAlive.y == 0u)
+    if (!LiberaParticleGetAlive(p))
     {
         LIBERA_STORE(Instances, i * 4u, zero); LIBERA_STORE(Instances, i * 4u + 1u, zero);
         LIBERA_STORE(Instances, i * 4u + 2u, zero); LIBERA_STORE(Instances, i * 4u + 3u, zero);

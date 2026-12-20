@@ -120,7 +120,7 @@ public static class ParticleSortTests
     private static extern int libera_gpu_particle_sort_plan(uint mode, uint method, uint resolution, double[] cameraToWorld,
         double[] boxCentre, double[] boxExtent, uint[] plan);
 
-    // Particles: positionAge, velocityLifetime, color, sizeRotation (floats) per slot; Alive the seedAlive.y word. Outputs
+    // Particles, 16 floats a slot: Position, Age, Velocity, Lifetime, Color, Size, Rotation, Custom0; Alive 0 or 1. Outputs
     // Stride floats per slot with the position at PositionSlot. Camera: position xyz, 0, forward xyz, 0 (effect space).
     private static IReadOnlyList<SortCase> FixtureCases()
     {

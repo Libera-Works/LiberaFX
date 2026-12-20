@@ -1,5 +1,7 @@
 extends SceneTree
 
+const GpuParticles := preload("res://gpu_particles.generated.gd")
+
 # #290 Finish (docs/design/game-api.md §6), the same checks as Unreal's Libera.Runtime.Finish and Unity's
 # LiberaFinishVerification. Fixtures: LiberaFx.Tests --finish-fixtures <dir> (Tests/FinishFixtures.cs): finish.lfxp (a CPU
 # and a GPU system at the root, 2 s particles, a 10 s Spawnable instance), finish-forever.lfxp (a GPU burst that never
@@ -271,8 +273,8 @@ func gpu_particles(player: Variant) -> Array[Vector3]:
 	var state: PackedFloat32Array = gpu["state"]
 	var bytes := state.to_byte_array()
 	for index in int(gpu["capacity"]):
-		if bytes.decode_u32(index * 80 + 68) != 0:
-			result.append(Vector3(state[index * 20], state[index * 20 + 1], state[index * 20 + 2]))
+		if GpuParticles.alive(bytes, index):
+			result.append(GpuParticles.position(bytes, index))
 	return result
 
 

@@ -118,9 +118,9 @@ namespace LiberaFx.Unity.Editor
                 Require(gpu.Length == 1, "The effect runs one GPU Particle.");
                 var particles = new LiberaGpuParticle[gpu[0].Capacity];
                 gpu[0].ReadbackForDiagnostics(particles);
-                var alive = particles.Where(p => p.alive != 0).ToArray();
-                Vector3 Position(LiberaGpuParticle p) => new Vector3(p.positionAge.x, p.positionAge.y, p.positionAge.z);
-                Vector3 Normal(LiberaGpuParticle p) => new Vector3(p.color.x, p.color.y, p.color.z);
+                var alive = particles.Where(p => p.Alive).ToArray();
+                Vector3 Position(LiberaGpuParticle p) => p.Position;
+                Vector3 Normal(LiberaGpuParticle p) => new Vector3(p.Color.x, p.Color.y, p.Color.z);
                 var raised = alive.Count(p => Mathf.Abs(Position(p).x) <= .501f && Mathf.Abs(Position(p).z) <= .501f &&
                     Position(p).y >= 1.499f && Position(p).y <= 2.501f);
                 var report = $"alive {alive.Length}, on the raised cube {raised}";
@@ -133,10 +133,10 @@ namespace LiberaFx.Unity.Editor
                 Require(bonesGpu.Length == 1, "The bone group effect runs one GPU Particle.");
                 var bonesParticles = new LiberaGpuParticle[bonesGpu[0].Capacity];
                 bonesGpu[0].ReadbackForDiagnostics(bonesParticles);
-                var bonesAlive = bonesParticles.Where(p => p.alive != 0).ToArray();
-                var leftFace = bonesAlive.Count(p => Mathf.Abs(p.positionAge.x + .5f) < 1e-3f);
-                var rightFace = bonesAlive.Count(p => Mathf.Abs(p.positionAge.x - .5f) < 1e-3f);
-                var lifted = bonesAlive.Count(p => p.positionAge.y >= 2.499f && p.positionAge.y <= 3.501f);
+                var bonesAlive = bonesParticles.Where(p => p.Alive).ToArray();
+                var leftFace = bonesAlive.Count(p => Mathf.Abs(p.Position.x + .5f) < 1e-3f);
+                var rightFace = bonesAlive.Count(p => Mathf.Abs(p.Position.x - .5f) < 1e-3f);
+                var lifted = bonesAlive.Count(p => p.Position.y >= 2.499f && p.Position.y <= 3.501f);
                 report += $"bone group: alive {bonesAlive.Length}, -x face {leftFace}, +x face {rightFace}, lifted by the blend shape {lifted}\n";
                 Require(bonesAlive.Length == 64 && leftFace == 0 && rightFace > 0, "The bone group Hand_L never emits from the Root face: " + report);
                 Require(lifted == 64, "The blend shape Lift moves every point up 3: " + report);

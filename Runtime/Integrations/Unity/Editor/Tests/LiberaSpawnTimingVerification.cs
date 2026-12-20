@@ -110,8 +110,8 @@ namespace LiberaFx.Unity.Editor
             Require(gpu.Length == 1, "The effect runs one GPU system.");
             var particles = new LiberaGpuParticle[gpu[0].Capacity];
             gpu[0].ReadbackForDiagnostics(particles);
-            var alive = particles.Where(p => p.alive != 0).ToArray();
-            foreach (var particle in alive) worst = Mathf.Max(worst, Vector3.Distance((Vector3)particle.positionAge, expected));
+            var alive = particles.Where(p => p.Alive).ToArray();
+            foreach (var particle in alive) worst = Mathf.Max(worst, Vector3.Distance(particle.Position, expected));
             report += $"{when}: CPU {cpuCount}, GPU {alive.Length} particles, worst distance from x = {time:F5}: {worst:G4}\n";
             Require(cpuCount == Count && alive.Length == Count, $"{when}: {Count} CPU and {Count} GPU particles.\n" + report);
             Require(worst < 1e-4f, $"{when}: every particle is at x = {time:F5}.\n" + report);

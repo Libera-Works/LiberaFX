@@ -89,21 +89,21 @@ namespace LiberaFx.Unity.Editor
                 Require(gpu.Length == 1, "The effect runs one GPU Particle.");
                 var particles = new LiberaGpuParticle[gpu[0].Capacity];
                 gpu[0].ReadbackForDiagnostics(particles);
-                var alive = particles.Where(p => p.alive != 0).ToArray();
+                var alive = particles.Where(p => p.Alive).ToArray();
                 Require(alive.Length == 16, $"16 GPU particles are alive ({alive.Length}).");
                 double worstPosition = 0, worstColor = 0, worstSize = 0;
                 foreach (var particle in alive)
                 {
-                    var position = (Vector3)particle.positionAge - new Vector3(0, 0, offset);
+                    var position = particle.Position - new Vector3(0, 0, offset);
                     // The nearest CPU particle (the rows start 0.5 m apart).
                     var nearest = cpu.OrderBy(other => (new Vector3((float)other.PositionX, (float)other.PositionY, (float)other.PositionZ) - position).sqrMagnitude).First();
                     var cpuPosition = new Vector3((float)nearest.PositionX, (float)nearest.PositionY, (float)nearest.PositionZ);
                     worstPosition = Math.Max(worstPosition, (cpuPosition - position).magnitude);
                     var cpuColor = new Vector4((float)nearest.ColorR, (float)nearest.ColorG, (float)nearest.ColorB, (float)nearest.ColorA);
-                    worstColor = Math.Max(worstColor, Enumerable.Range(0, 4).Max(lane => Math.Abs(particle.color[lane] - cpuColor[lane])));
-                    worstSize = Math.Max(worstSize, Math.Max(Math.Abs(particle.sizeRotation.x - nearest.SizeX), Math.Abs(particle.sizeRotation.y - nearest.SizeY)));
+                    worstColor = Math.Max(worstColor, Enumerable.Range(0, 4).Max(lane => Math.Abs(particle.Color[lane] - cpuColor[lane])));
+                    worstSize = Math.Max(worstSize, Math.Max(Math.Abs(particle.Size.x - nearest.SizeX), Math.Abs(particle.Size.y - nearest.SizeY)));
                     if (report.Length == 0)
-                        report += $"GPU {position:F6} color {particle.color:F6} size {particle.sizeRotation.x:F6}; CPU {cpuPosition:F6} color {cpuColor:F6}\n";
+                        report += $"GPU {position:F6} color {particle.Color:F6} size {particle.Size.x:F6}; CPU {cpuPosition:F6} color {cpuColor:F6}\n";
                 }
                 report += $"worst position {worstPosition:E2} m, color {worstColor:E2}, size {worstSize:E2}\n";
                 Require(worstPosition < 2e-3 && worstColor < 2e-3 && worstSize < 1e-3, "GPU modules match the CPU modules: " + report);

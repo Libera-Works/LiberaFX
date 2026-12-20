@@ -303,10 +303,12 @@ void gpuBuildParity()
             for (auto index = 0u; index < count; ++index)
             {
                 auto& p = c.Particles[index];
-                p.positionAge = float4(float3(ring[index].x, ring[index].y, ring[index].z), 10.0 - index); // younger later
-                p.sizeRotation = float4(ring[index].width, ring[index].width, 0, 0);
-                p.color = float4(1, 1, 1, 1);
-                p.seedAlive = uint4(index, 1, 0, 0);
+                LiberaParticleSetPosition(p, float3(ring[index].x, ring[index].y, ring[index].z));
+                LiberaParticleSetAge(p, 10.0 - index); // younger later
+                LiberaParticleSetSize(p, float2(ring[index].width, ring[index].width));
+                LiberaParticleSetColor(p, float4(1, 1, 1, 1));
+                LiberaParticleSetSeed(p, index);
+                LiberaParticleSetAlive(p, true);
             }
             c.PointRows = {float4(1, 0, 0, 0), float4(0, 1, 0, 0), float4(0, 0, 1, 0)};
             c.Points.assign(c.PointCapacity * 3, float4{});

@@ -123,26 +123,26 @@ namespace LiberaFx.Unity.Editor
                 Require(gpu.Length == 1, "The effect runs one GPU Particle.");
                 var particles = new LiberaGpuParticle[gpu[0].Capacity];
                 gpu[0].ReadbackForDiagnostics(particles);
-                var alive = particles.Where(p => p.alive != 0).ToArray();
-                Vector3 Position(LiberaGpuParticle p) => new Vector3(p.positionAge.x, p.positionAge.y, p.positionAge.z);
-                Vector3 Normal(LiberaGpuParticle p) => new Vector3(p.color.x, p.color.y, p.color.z);
+                var alive = particles.Where(p => p.Alive).ToArray();
+                Vector3 Position(LiberaGpuParticle p) => p.Position;
+                Vector3 Normal(LiberaGpuParticle p) => new Vector3(p.Color.x, p.Color.y, p.Color.z);
                 var onSphere = alive.Count(p => Position(p).magnitude / scale > 0.95f && Position(p).magnitude / scale < 1.001f);
                 var outward = alive.Count(p => Mathf.Abs(Normal(p).magnitude - 1) < 1e-3f &&
                     Vector3.Dot(Position(p), Normal(p)) > 0.9f * Position(p).magnitude);
-                var triangles = alive.Count(p => p.color.w > 100);
+                var triangles = alive.Count(p => p.Color.w > 100);
                 var report = $"alive {alive.Length}, on sphere {onSphere}, outward {outward}, triangles {triangles}";
                 if (alive.Length > 0)
-                    report += $", y {alive.Min(p => p.positionAge.y):F4} .. {alive.Max(p => p.positionAge.y):F4}, particle 0 {Position(alive[0])} normal {Normal(alive[0])} count {alive[0].color.w}";
+                    report += $", y {alive.Min(p => p.Position.y):F4} .. {alive.Max(p => p.Position.y):F4}, particle 0 {Position(alive[0])} normal {Normal(alive[0])} count {alive[0].Color.w}";
                 report += "\n";
                 Require(alive.Length == 64, "Every particle is alive: " + report);
                 Require(onSphere == 64, "Every particle lies on the unit Sphere: " + report);
                 Require(outward == 64, "Every normal is unit length and points outward: " + report);
                 Require(triangles == 64, "Point Set Info counts the Sphere's triangles: " + report);
                 if (weighted)
-                    Require(alive.Min(p => p.positionAge.y) >= -1e-3f && alive.Max(p => p.positionAge.y) > 0.3f,
+                    Require(alive.Min(p => p.Position.y) >= -1e-3f && alive.Max(p => p.Position.y) > 0.3f,
                         "Weighted particles stay on the upper half: " + report);
                 else
-                    Require(alive.Min(p => p.positionAge.y) < -0.3f * scale && alive.Max(p => p.positionAge.y) > 0.3f * scale, "Particles spread over the Sphere: " + report);
+                    Require(alive.Min(p => p.Position.y) < -0.3f * scale && alive.Max(p => p.Position.y) > 0.3f * scale, "Particles spread over the Sphere: " + report);
                 return report;
             }
         }
@@ -153,29 +153,29 @@ namespace LiberaFx.Unity.Editor
             Require(gpu.Length == 1, "The curve effect runs one GPU Particle.");
             var particles = new LiberaGpuParticle[gpu[0].Capacity];
             gpu[0].ReadbackForDiagnostics(particles);
-            var alive = particles.Where(p => p.alive != 0).ToArray();
-            var onCurve = alive.Count(p => Mathf.Abs(new Vector2(p.positionAge.x, p.positionAge.z).magnitude - 2) < 0.03f && Mathf.Abs(p.positionAge.y) < 1e-3f);
-            var roundTangent = alive.Count(p => Mathf.Abs(p.color.x * p.positionAge.x + p.color.y * p.positionAge.z) < 0.1f &&
-                Mathf.Abs(p.color.x * p.color.x + p.color.y * p.color.y - 1) < 1e-3f);
+            var alive = particles.Where(p => p.Alive).ToArray();
+            var onCurve = alive.Count(p => Mathf.Abs(new Vector2(p.Position.x, p.Position.z).magnitude - 2) < 0.03f && Mathf.Abs(p.Position.y) < 1e-3f);
+            var roundTangent = alive.Count(p => Mathf.Abs(p.Color.x * p.Position.x + p.Color.y * p.Position.z) < 0.1f &&
+                Mathf.Abs(p.Color.x * p.Color.x + p.Color.y * p.Color.y - 1) < 1e-3f);
             var curveU = alive.Count(p =>
             {
-                var angle = Mathf.Repeat(Mathf.Atan2(p.positionAge.z, p.positionAge.x) / (2 * Mathf.PI), 1);
-                var around = Mathf.Abs(angle - p.color.z);
+                var angle = Mathf.Repeat(Mathf.Atan2(p.Position.z, p.Position.x) / (2 * Mathf.PI), 1);
+                var around = Mathf.Abs(angle - p.Color.z);
                 return Mathf.Min(around, 1 - around) < 0.01f;
             });
-            var curveLength = alive.Count(p => Mathf.Abs(p.color.w - p.color.z * 12.5118885f) < 0.01f);
+            var curveLength = alive.Count(p => Mathf.Abs(p.Color.w - p.Color.z * 12.5118885f) < 0.01f);
             var quadrants = new int[4];
-            foreach (var p in alive) ++quadrants[(p.positionAge.x >= 0 ? 0 : 1) + (p.positionAge.z >= 0 ? 0 : 2)];
+            foreach (var p in alive) ++quadrants[(p.Position.x >= 0 ? 0 : 1) + (p.Position.z >= 0 ? 0 : 2)];
             // The uniform pick spreads the 64 of the burst at global u = k / 64, one particle a slot.
             var spread = new int[64];
             foreach (var p in alive)
             {
-                var slot = p.color.z * 64;
+                var slot = p.Color.z * 64;
                 var nearest = Mathf.RoundToInt(slot);
                 if (Mathf.Abs(slot - nearest) < 0.02f && nearest >= 0) ++spread[nearest % 64];
             }
             var report = $"curve: alive {alive.Length}, on curve {onCurve}, tangent {roundTangent}, u {curveU}, length {curveLength}, quadrants {string.Join(" ", quadrants)}";
-            if (alive.Length > 0) report += $", particle 0 {alive[0].positionAge} color {alive[0].color}";
+            if (alive.Length > 0) report += $", particle 0 {alive[0].Position} color {alive[0].Color}";
             report += "\n";
             Require(alive.Length == 64, "Every particle is alive: " + report);
             Require(onCurve == 64, "Every particle lies on the circle: " + report);
@@ -193,14 +193,14 @@ namespace LiberaFx.Unity.Editor
             Require(gpu.Length == 1, "The Point Attributes effect runs one GPU Particle.");
             var particles = new LiberaGpuParticle[gpu[0].Capacity];
             gpu[0].ReadbackForDiagnostics(particles);
-            var alive = particles.Where(p => p.alive != 0).ToArray();
-            var onSphere = alive.Count(p => new Vector3(p.positionAge.x, p.positionAge.y, p.positionAge.z).magnitude is > 0.95f and < 1.001f);
-            var coloured = alive.Count(p => p.color.x >= -1e-4f && p.color.x <= 1.0001f && Mathf.Abs(p.color.x - p.color.y) < 1e-4f &&
-                Mathf.Abs(p.color.z - 1) < 1e-4f && Mathf.Abs(p.color.w - 1) < 1e-4f);
-            var palest = alive.Length > 0 ? alive.Min(p => p.color.x) : 0;
-            var reddest = alive.Length > 0 ? alive.Max(p => p.color.x) : 0;
+            var alive = particles.Where(p => p.Alive).ToArray();
+            var onSphere = alive.Count(p => p.Position.magnitude is > 0.95f and < 1.001f);
+            var coloured = alive.Count(p => p.Color.x >= -1e-4f && p.Color.x <= 1.0001f && Mathf.Abs(p.Color.x - p.Color.y) < 1e-4f &&
+                Mathf.Abs(p.Color.z - 1) < 1e-4f && Mathf.Abs(p.Color.w - 1) < 1e-4f);
+            var palest = alive.Length > 0 ? alive.Min(p => p.Color.x) : 0;
+            var reddest = alive.Length > 0 ? alive.Max(p => p.Color.x) : 0;
             var report = $"attributes: alive {alive.Length}, on sphere {onSphere}, coloured {coloured}, red {palest} .. {reddest}";
-            if (alive.Length > 0) report += $", particle 0 color {alive[0].color}";
+            if (alive.Length > 0) report += $", particle 0 color {alive[0].Color}";
             report += "\n";
             Require(alive.Length == 64, "Every particle is alive: " + report);
             Require(onSphere == 64, "Every particle lies on the unit Sphere: " + report);

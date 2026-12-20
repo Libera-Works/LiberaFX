@@ -144,7 +144,7 @@ namespace LiberaFx.Unity.Editor
             var copy = GpuSystem(copyId);
             var copied = new LiberaGpuParticle[copy.Capacity];
             copy.ReadbackForDiagnostics(copied);
-            var at = (Vector3)copied[0].positionAge;
+            var at = copied[0].Position;
             var spark = Mathf.RoundToInt((at.x + 2f) / 0.25f);
             report += $"Copy particle 0 at {at}\n";
             Require((at - new Vector3(0.25f * spark - 2f, 2, 0)).magnitude < 1e-4f, "Copy particle 0 sits on a death + (0, 1, 0): " + report);

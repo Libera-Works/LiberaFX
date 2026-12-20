@@ -1,5 +1,7 @@
 extends SceneTree
 
+const GpuParticles := preload("res://gpu_particles.generated.gd")
+
 # Constraint System on GPU particles (#108, #193, docs/design/constraints.md; links from the particle's Topology Graph), same expectations as Unreal's
 # Libera.Runtime.GpuConstraints and the managed twin Converter/Gpu.Tests/ConstraintTests.cs. Fixtures:
 # CommentImageSmokeTests --gpu-constraint-fixtures <dir>; copy gpu-constraint-rope.lfxp, gpu-constraint-cloth.lfxp
@@ -75,7 +77,7 @@ func play(file: String, steps: int, count: int) -> PackedFloat32Array:
 	if not check(int(gpu["capacity"]) >= count, "%s capacity holds %d particles" % [file, count]):
 		return PackedFloat32Array()
 	for index in count:
-		if not check(state_bytes.decode_u32(index * 80 + 68) != 0, "%s particle %d is alive" % [file, index]):
+		if not check(GpuParticles.alive(state_bytes, index), "%s particle %d is alive" % [file, index]):
 			return PackedFloat32Array()
 	player.stop()
 	holder.queue_free()
@@ -85,7 +87,7 @@ func play(file: String, steps: int, count: int) -> PackedFloat32Array:
 
 
 func position(state: PackedFloat32Array, index: int) -> Vector3:
-	return Vector3(state[index * 20], state[index * 20 + 1], state[index * 20 + 2])
+	return GpuParticles.position(state.to_byte_array(), index)
 
 
 func check_rope(state: PackedFloat32Array) -> bool:
@@ -137,7 +139,7 @@ func check_rules(state: PackedFloat32Array) -> bool:
 	for link in 3:
 		worst = maxf(worst, absf(position(state, link).distance_to(position(state, link + 1)) - 0.1) / 0.1)
 	var lone := position(state, 4)
-	var velocity := Vector3(state[4 * 20 + 4], state[4 * 20 + 5], state[4 * 20 + 6])
+	var velocity := GpuParticles.velocity(state.to_byte_array(), 4)
 	print("OBS: rules worst link error ", worst * 100.0, "%, lone particle x ", lone.x, " v ", velocity)
 	if not check(position(state, 0).distance_to(Vector3.ZERO) < 1e-4, "Rules pin stays put (%s)" % position(state, 0)):
 		return false

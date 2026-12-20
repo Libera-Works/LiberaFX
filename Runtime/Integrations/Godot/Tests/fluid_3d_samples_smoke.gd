@@ -1,5 +1,7 @@
 extends "res://fluid_2d_gpu_smoke.gd"
 
+const GpuParticles := preload("res://gpu_particles.generated.gd")
+
 # Fluid 3D in Godot (docs/design/fluid-3d.md), the same samples and frames as Unreal's
 # Libera.Runtime.Spawnable.Fluid3DSamples: play, read Published, step 66 frames of 1/30 s, read again,
 # check the physics and compare the totals with Unreal's run; then the volume must cover pixels.
@@ -116,14 +118,15 @@ func run() -> void:
 			var alive := 0
 			var moving := 0
 			var finite := true
-			for index in range(state.size() / 20):
-				var p := index * 20
-				if state[p + 17] == 0:
+			var bytes := state.to_byte_array()
+			for index in GpuParticles.count(bytes):
+				if not GpuParticles.alive(bytes, index):
 					continue
 				alive += 1
-				for lane in range(8):
-					finite = finite and is_finite(state[p + lane])
-				if Vector3(state[p + 4], state[p + 5], state[p + 6]).length() > 1e-3:
+				var velocity := GpuParticles.velocity(bytes, index)
+				finite = finite and GpuParticles.position(bytes, index).is_finite() and velocity.is_finite() and \
+					is_finite(GpuParticles.age(bytes, index)) and is_finite(GpuParticles.lifetime(bytes, index))
+				if velocity.length() > 1e-3:
 					moving += 1
 			report.append("%s particles: alive %d, moving %d" % [sample, alive, moving])
 			print(report[-1])

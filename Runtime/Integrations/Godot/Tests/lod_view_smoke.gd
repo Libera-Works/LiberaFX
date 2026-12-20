@@ -1,5 +1,7 @@
 extends SceneTree
 
+const GpuParticles := preload("res://gpu_particles.generated.gd")
+
 # #146/#185 quality and LOD per view (docs/design/quality-lod.md §3.5) through a compiled package: quality-lod.lfxp of
 # CommentImageSmokeTests --draw-order-fixtures <dir> (DrawOrderTests.QualityLod.cs) has three 1 m sprites: red "All"
 # (every tier and distance), green "High" (Medium and up), blue "Near" (High and up, LOD band 0 = nearer than 20 m).
@@ -397,6 +399,6 @@ func alive(player: Variant) -> int:
 	var bytes: PackedByteArray = (gpu["state"] as PackedFloat32Array).to_byte_array()
 	var count := 0
 	for index in int(gpu["capacity"]):
-		if bytes.decode_u32(index * 80 + 68) != 0:
+		if GpuParticles.alive(bytes, index):
 			count += 1
 	return count

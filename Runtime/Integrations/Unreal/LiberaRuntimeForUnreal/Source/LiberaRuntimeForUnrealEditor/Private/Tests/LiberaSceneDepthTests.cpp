@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Texture2D.h"
@@ -135,22 +136,20 @@ bool FLiberaSceneDepthTest::RunTest(const FString &)
     auto distances = true;
     for (auto index = 0; index < 16; ++index)
     {
-        const auto *particle = reinterpret_cast<const float *>(particles.GetData() + index * 80);
-        uint32 flag = 0;
-        FMemory::Memcpy(&flag, particles.GetData() + index * 80 + 68, sizeof(flag));
-        if (flag == 0)
+        const auto particle = liberafx::gpu::readGpuParticle(particles.GetData(), index);
+        if (!particle.alive)
         {
             continue;
         }
         ++alive;
-        lowest = FMath::Min(lowest, particle[2]);
-        highest = FMath::Max(highest, particle[2]);
+        lowest = FMath::Min(lowest, particle.position[2]);
+        highest = FMath::Max(highest, particle.position[2]);
         // Color.x = the Distance output at the written position: its height above the plane.
-        distances &= FMath::Abs(particle[8] - particle[2]) < 1e-3f;
+        distances &= FMath::Abs(particle.color[0] - particle.position[2]) < 1e-3f;
         if (index < 2)
         {
-            AddInfo(FString::Printf(TEXT("particle %d: z %f, vz %f, distance %f, inside %f, hit %f"), index, particle[2], particle[6],
-                                    particle[8], particle[9], particle[10]));
+            AddInfo(FString::Printf(TEXT("particle %d: z %f, vz %f, distance %f, inside %f, hit %f"), index, particle.position[2], particle.velocity[2],
+                                    particle.color[0], particle.color[1], particle.color[2]));
         }
     }
     AddInfo(FString::Printf(TEXT("alive %d, z %f .. %f"), alive, lowest, highest));

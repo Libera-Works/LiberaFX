@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Animation/MorphTarget.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
 #include "Camera/CameraComponent.h"
 #include "Components/PoseableMeshComponent.h"
@@ -141,12 +142,10 @@ bool FLiberaPointSetSkeletalMeshTest::RunTest(const FString &)
     auto alive = 0, raised = 0;
     for (auto index = 0; index < 64; ++index)
     {
-        const auto *particle = reinterpret_cast<const float *>(particles.GetData() + index * 80);
-        uint32 flag = 0;
-        FMemory::Memcpy(&flag, particles.GetData() + index * 80 + 68, sizeof(flag));
-        if (flag == 0) continue;
+        const auto particle = liberafx::gpu::readGpuParticle(particles.GetData(), index);
+        if (!particle.alive) continue;
         ++alive;
-        const auto p = FVector3f(particle[0], particle[1], particle[2]);
+        const auto p = FVector3f(particle.position[0], particle.position[1], particle.position[2]);
         constexpr auto e = 1e-3f;
         raised += p.X >= low.X - e && p.X <= high.X + e && p.Z >= low.Z - e && p.Z <= high.Z + e &&
                   p.Y >= low.Y + 3 - e && p.Y <= high.Y + 3 + e ? 1 : 0;

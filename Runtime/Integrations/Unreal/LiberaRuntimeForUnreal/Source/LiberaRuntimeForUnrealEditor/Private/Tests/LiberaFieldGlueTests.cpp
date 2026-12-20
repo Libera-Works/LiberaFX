@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
 #include "Components/LiberaFieldComponents.h"
 #include "Components/SceneComponent.h"
@@ -236,18 +237,16 @@ bool FLiberaFieldGlueTest::RunTest(const FString &)
                     auto found = false;
                     for (auto index = 0; index < 4 && !found; ++index)
                     {
-                        uint32 alive = 0;
-                        FMemory::Memcpy(&alive, bytes.GetData() + index * 80 + 68, sizeof(alive));
-                        if (alive == 0) continue;
+                        const auto particle = liberafx::gpu::readGpuParticle(bytes.GetData(), index);
+                        if (!particle.alive) continue;
                         found = true;
-                        const auto *particle = reinterpret_cast<const float *>(bytes.GetData() + index * 80);
-                        AddInfo(FString::Printf(TEXT("GPU Spin force (%f, %f, %f) influence %f channels x %f w %f"), particle[8], particle[9],
-                                                particle[10], particle[11], particle[12], particle[13]));
+                        AddInfo(FString::Printf(TEXT("GPU Spin force (%f, %f, %f) influence %f channels x %f w %f"), particle.color[0], particle.color[1],
+                                                particle.color[2], particle.color[3], particle.size[0], particle.size[1]));
                         const auto gpuClose = [](double value, double expected) { return FMath::Abs(value - expected) < 1e-4; };
                         TestTrue(TEXT("GPU Around push matches the CPU"),
-                                 gpuClose(particle[8], push.X) && gpuClose(particle[9], push.Y) && gpuClose(particle[10], push.Z));
+                                 gpuClose(particle.color[0], push.X) && gpuClose(particle.color[1], push.Y) && gpuClose(particle.color[2], push.Z));
                         TestTrue(TEXT("GPU influence and Channels"),
-                                 gpuClose(particle[11], .75) && gpuClose(particle[12], .1) && gpuClose(particle[13], .4));
+                                 gpuClose(particle.color[3], .75) && gpuClose(particle.size[0], .1) && gpuClose(particle.size[1], .4));
                     }
                     TestTrue(TEXT("A GPU particle is alive"), found);
                 }

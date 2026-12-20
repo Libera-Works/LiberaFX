@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Components/SceneComponent.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
 #include "Engine/World.h"
@@ -119,14 +120,12 @@ bool FLiberaGpuConstraintTest::RunTest(const FString &)
     };
     auto position = [](const TArray<uint8> &particles, int32 index)
     {
-        const auto *particle = reinterpret_cast<const float *>(particles.GetData() + index * 80);
-        return FVector3f(particle[0], particle[1], particle[2]);
+        const auto particle = liberafx::gpu::readGpuParticle(particles.GetData(), index);
+        return FVector3f(particle.position[0], particle.position[1], particle.position[2]);
     };
     auto alive = [](const TArray<uint8> &particles, int32 index)
     {
-        uint32 flag = 0;
-        FMemory::Memcpy(&flag, particles.GetData() + index * 80 + 68, sizeof(flag));
-        return flag != 0;
+        return liberafx::gpu::readGpuParticle(particles.GetData(), index).alive;
     };
     auto success = true;
     TArray<uint8> particles;
@@ -186,13 +185,13 @@ bool FLiberaGpuConstraintTest::RunTest(const FString &)
         auto worst = 0.0f;
         for (auto link = 0; link < 3; ++link)
             worst = FMath::Max(worst, FMath::Abs(FVector3f::Distance(position(particles, link), position(particles, link + 1)) - 0.1f) / 0.1f);
-        const auto *lone = reinterpret_cast<const float *>(particles.GetData() + 4 * 80);
-        AddInfo(FString::Printf(TEXT("rules: worst link %.3f%%, lone particle x %f v (%f, %f, %f)"), worst * 100, lone[0], lone[4], lone[5], lone[6]));
+        const auto lone = liberafx::gpu::readGpuParticle(particles.GetData(), 4);
+        AddInfo(FString::Printf(TEXT("rules: worst link %.3f%%, lone particle x %f v (%f, %f, %f)"), worst * 100, lone.position[0], lone.velocity[0], lone.velocity[1], lone.velocity[2]));
         TestTrue(TEXT("Rules pin stays put"), FVector3f::Distance(position(particles, 0), FVector3f(0, 0, 0)) < 1e-4f);
         TestTrue(FString::Printf(TEXT("Substepped rope links stay within 8%% of rest (worst %.2f%%)"), worst * 100), worst < 0.08f);
-        TestTrue(FString::Printf(TEXT("A particle without links keeps its Update velocity (%f, %f, %f)"), lone[4], lone[5], lone[6]),
-                 FMath::Abs(lone[4] - 1.0f) < 1e-4f && FMath::Abs(lone[5]) < 1e-6f && FMath::Abs(lone[6]) < 1e-6f);
-        TestTrue(FString::Printf(TEXT("A particle without links drifts with Update (x %f)"), lone[0]), lone[0] > 0.45f && lone[0] < 0.55f);
+        TestTrue(FString::Printf(TEXT("A particle without links keeps its Update velocity (%f, %f, %f)"), lone.velocity[0], lone.velocity[1], lone.velocity[2]),
+                 FMath::Abs(lone.velocity[0] - 1.0f) < 1e-4f && FMath::Abs(lone.velocity[1]) < 1e-6f && FMath::Abs(lone.velocity[2]) < 1e-6f);
+        TestTrue(FString::Printf(TEXT("A particle without links drifts with Update (x %f)"), lone.position[0]), lone.position[0] > 0.45f && lone.position[0] < 0.55f);
     }
     else
     {

@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
 #include "Components/SceneComponent.h"
@@ -201,17 +202,15 @@ bool FLiberaPointSetEngineMeshTest::RunTest(const FString &)
     auto alive = 0, gpuOnFace = 0, axisNormal = 0, twelve = 0;
     for (auto index = 0; index < 64; ++index)
     {
-        const auto *particle = reinterpret_cast<const float *>(particles.GetData() + index * 80);
-        uint32 flag = 0;
-        FMemory::Memcpy(&flag, particles.GetData() + index * 80 + 68, sizeof(flag));
-        if (flag == 0) continue;
+        const auto particle = liberafx::gpu::readGpuParticle(particles.GetData(), index);
+        if (!particle.alive) continue;
         ++alive;
-        const auto extent = FMath::Max3(FMath::Abs(particle[0]), FMath::Abs(particle[1]), FMath::Abs(particle[2]));
+        const auto extent = FMath::Max3(FMath::Abs(particle.position[0]), FMath::Abs(particle.position[1]), FMath::Abs(particle.position[2]));
         gpuOnFace += extent > 0.499f && extent < 0.501f ? 1 : 0;
-        const auto normal = FVector3f(particle[8], particle[9], particle[10]);
+        const auto normal = FVector3f(particle.color[0], particle.color[1], particle.color[2]);
         axisNormal += FMath::Abs(normal.GetAbsMax() - 1) < 1e-3f && FMath::Abs(normal.Size() - 1) < 1e-3f ? 1 : 0;
-        twelve += particle[11] == bakedTriangles ? 1 : 0;
-        if (index == 0) AddInfo(FString::Printf(TEXT("GPU triangles %f, baked %d"), particle[11], bakedTriangles));
+        twelve += particle.color[3] == bakedTriangles ? 1 : 0;
+        if (index == 0) AddInfo(FString::Printf(TEXT("GPU triangles %f, baked %d"), particle.color[3], bakedTriangles));
     }
     AddInfo(FString::Printf(TEXT("GPU: alive %d, on a face %d, axis normals %d, baked triangle count %d"), alive, gpuOnFace, axisNormal, twelve));
     TestEqual(TEXT("Every GPU particle is alive"), alive, 64);

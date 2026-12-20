@@ -65,8 +65,8 @@ void GatherMain(uint3 id)
     uint slot = id.x;
     if (slot >= LIBERA_CONST(Source).x) return;
     LiberaParticle p = LIBERA_LOAD(Particles, slot);
-    if (p.seedAlive.y == 0u) return;
-    float3 position = p.positionAge.xyz;
+    if (!LiberaParticleGetAlive(p)) return;
+    float3 position = LiberaParticleGetPosition(p);
     if (!(isfinite(position.x) && isfinite(position.y) && isfinite(position.z))) return;
     float4 h = float4(position, 1.0);
     float3 g = float3(dot(LIBERA_CONST(GridRow0), h), dot(LIBERA_CONST(GridRow1), h), dot(LIBERA_CONST(GridRow2), h));
@@ -75,7 +75,7 @@ void GatherMain(uint3 id)
     if (channel == 1u)
     {
         // Effect-world velocity: the Draw Matrix's linear part = the grid rows times the cell size.
-        float3 v = p.velocityLifetime.xyz;
+        float3 v = LiberaParticleGetVelocity(p);
         float cell = LIBERA_CONST(Scale).x;
         value = float3(dot(LIBERA_CONST(GridRow0).xyz, v), dot(LIBERA_CONST(GridRow1).xyz, v), dot(LIBERA_CONST(GridRow2).xyz, v)) * cell;
     }

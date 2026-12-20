@@ -197,7 +197,7 @@ void ReduceBoundsMain(uint3 id)
     uint i = id.x;
     if (i >= LIBERA_CONST(Capacity)) return;
     LiberaParticle p = LIBERA_LOAD(Particles, LIBERA_CONST(ParticleBase) + i);
-    if (p.seedAlive.y == 0u) return;
+    if (!LiberaParticleGetAlive(p)) return;
     uint row = i * LIBERA_CONST(OutputStride);
     uint4 slots = LIBERA_CONST(Slots);
     if (!LiberaMetaballActive(row, slots)) return;
@@ -276,7 +276,7 @@ void SplatMain(uint3 id)
     if (nx < 2u || ny < 2u || nz < 2u) return;
 
     LiberaParticle p = LIBERA_LOAD(Particles, LIBERA_CONST(ParticleBase) + i);
-    if (p.seedAlive.y == 0u) return;
+    if (!LiberaParticleGetAlive(p)) return;
     uint row = i * LIBERA_CONST(OutputStride);
     uint4 slots = LIBERA_CONST(Slots);
     if (!LiberaMetaballActive(row, slots)) return;

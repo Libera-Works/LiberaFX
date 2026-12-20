@@ -94,7 +94,7 @@ float4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
         // GPU instances are part-minor: instance = slot * parts + part.
         uint slot = _LiberaSpriteSorted != 0u ? _LiberaSpriteSlots[varyings.index] : varyings.index / max(_LiberaSpriteParts, 1u);
         LiberaParticle p = _LiberaParticles[slot];
-        particle.custom0 = float4(p.sizeRotation.w, asfloat(p.seedAlive.z), asfloat(p.seedAlive.w), 0);
+        particle.custom0 = float4(LiberaParticleGetCustom0(p), LiberaParticleGetCustom1(p), LiberaParticleGetCustom2(p), 0);
         particle.index = float(slot);
 #else
         uint m = varyings.index * 5u;

@@ -1,5 +1,7 @@
 extends SceneTree
 
+const GpuParticles := preload("res://gpu_particles.generated.gd")
+
 # Morph colours (#102, docs/design/morph-colors.md), as Unreal's Libera.Runtime.PointSetTexture. point-set-texture.lfxp:
 # CPU particles born on a 3 m plane whose Point Attributes read the Engine Texture "LogoTexture"; it is bound here to a
 # 2 x 2 texture (rows top first: red, green / blue, white) and every particle must carry the texture's colour at its UV
@@ -61,11 +63,11 @@ func read_gpu(player: Variant) -> Array:
 	var state_bytes := state.to_byte_array()
 	var out := []
 	for index in int(read["capacity"]):
-		if state_bytes.decode_u32(index * 80 + 68) == 0:
+		if not GpuParticles.alive(state_bytes, index):
 			continue
-		var base := index * 20
-		out.append([Vector3(state[base], state[base + 1], state[base + 2]),
-			Color(state[base + 8], state[base + 9], state[base + 10], state[base + 11])])
+		var gpu_color := GpuParticles.color(state_bytes, index)
+		out.append([GpuParticles.position(state_bytes, index),
+			Color(gpu_color.x, gpu_color.y, gpu_color.z, gpu_color.w)])
 	return out
 
 

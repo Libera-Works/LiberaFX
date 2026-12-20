@@ -55,9 +55,7 @@ namespace LiberaFx.Unity.Editor
             var reference = Play(bytes, ids, 60, false);
             Require(Math.Abs(reference.Time - 1) < 1e-9, $"60 fps: effect time {reference.Time} is 1 s.");
             Require(reference.Cpu.Count == CpuParticles, $"60 fps: {CpuParticles} CPU particles ({reference.Cpu.Count}).");
-            var gpuAlive = 0;
-            for (var offset = 0; offset + 80 <= reference.Gpu.Length; offset += 80)
-                gpuAlive += BitConverter.ToUInt32(reference.Gpu, offset + 68) != 0 ? 1 : 0;
+            var gpuAlive = Particles(reference.Gpu).Count(particle => particle.Alive);
             Require(gpuAlive == CpuParticles, $"60 fps: {CpuParticles} GPU particles ({gpuAlive}).");
             foreach (var fps in new[] { 30, 144 })
             {
@@ -77,8 +75,7 @@ namespace LiberaFx.Unity.Editor
 
         // #250: the interpolating run simulates the same particles as the plain 144 fps run, and draws each slot that
         // holds the same particle as before the last step (alive both times, same seed, not younger) mixed by the
-        // blend: position and age (words 0-3), colour (8-11), size and rotation (12-14); every other word, and every
-        // other slot, is the last step's.
+        // blend: position, age, colour, size and rotation; every other value, and every other slot, is the last step's.
         static string CheckBlend(Result plain, Result blended)
         {
             Require(blended.Cpu.SequenceEqual(plain.Cpu), "Interpolating 144 fps: the same CPU particles.");
@@ -87,32 +84,36 @@ namespace LiberaFx.Unity.Editor
             Require(blended.Blend > 0 && blended.Blend < 1, $"Interpolating 144 fps draws between steps ({blended.Blend}).");
             Require(blended.Previous != null && blended.Drawn != null && blended.Drawn.Length * 4 == blended.Gpu.Length,
                 "Interpolating 144 fps has the previous step and the drawn particles.");
-            var particles = MemoryMarshal.Cast<byte, float>(blended.Gpu.AsSpan()).ToArray();
-            var words = MemoryMarshal.Cast<byte, uint>(blended.Gpu.AsSpan()).ToArray();
-            var previousWords = MemoryMarshal.Cast<float, uint>(blended.Previous.AsSpan()).ToArray();
-            var drawnWords = MemoryMarshal.Cast<float, uint>(blended.Drawn.AsSpan()).ToArray();
+            var particles = Particles(blended.Gpu);
+            var before = Particles(MemoryMarshal.AsBytes(blended.Previous.AsSpan()));
+            var drawn = Particles(MemoryMarshal.AsBytes(blended.Drawn.AsSpan()));
             var mixedSlots = 0;
-            for (var slot = 0; slot * 20 < particles.Length; ++slot)
+            for (var slot = 0; slot < particles.Length; ++slot)
             {
-                var b = slot * 20;
-                var same = words[b + 17] != 0 && previousWords[b + 17] != 0 && words[b + 16] == previousWords[b + 16] &&
-                    blended.Previous[b + 3] <= particles[b + 3];
+                var (now, last, shown) = (particles[slot], before[slot], drawn[slot]);
+                var same = now.Alive && last.Alive && now.Seed == last.Seed && last.Age <= now.Age;
                 if (same) ++mixedSlots;
-                for (var word = 0; word < 20; ++word)
+                void Mixed(string name, float from, float to, float got)
                 {
-                    if (same && (word < 4 || word >= 8 && word < 15))
-                    {
-                        var p = (double)blended.Previous[b + word];
-                        var want = p + (particles[b + word] - p) * blended.Blend;
-                        Require(Math.Abs(blended.Drawn[b + word] - want) <= 1e-5 * Math.Max(1, Math.Abs(want)),
-                            $"Slot {slot} word {word} is drawn mixed ({blended.Drawn[b + word]}, want {want}).");
-                    }
-                    else Require(drawnWords[b + word] == words[b + word], $"Slot {slot} word {word} is drawn as the last step.");
+                    var want = from + ((double)to - from) * blended.Blend;
+                    Require(same ? Math.Abs(got - want) <= 1e-5 * Math.Max(1, Math.Abs(want)) : got.Equals(to),
+                        $"Slot {slot} {name} is drawn {(same ? "mixed" : "as the last step")} ({got}, want {(same ? want : to)}).");
                 }
+                for (var lane = 0; lane < 3; ++lane) Mixed("Position", last.Position[lane], now.Position[lane], shown.Position[lane]);
+                for (var lane = 0; lane < 4; ++lane) Mixed("Color", last.Color[lane], now.Color[lane], shown.Color[lane]);
+                for (var lane = 0; lane < 2; ++lane) Mixed("Size", last.Size[lane], now.Size[lane], shown.Size[lane]);
+                Mixed("Age", last.Age, now.Age, shown.Age);
+                Mixed("Rotation", last.Rotation, now.Rotation, shown.Rotation);
+                Require(shown.Velocity.Equals(now.Velocity) && shown.Lifetime.Equals(now.Lifetime) && shown.Alive == now.Alive &&
+                    shown.Seed == now.Seed && shown.Custom0.Equals(now.Custom0) && shown.Custom1.Equals(now.Custom1) &&
+                    shown.Custom2.Equals(now.Custom2), $"Slot {slot}: the values that do not mix are drawn as the last step.");
             }
             Require(mixedSlots > 10, $"Interpolating 144 fps mixes the live particles ({mixedSlots}).");
             return $"Interpolating 144 fps: blend {blended.Blend:F6}, {mixedSlots} slots mixed\n";
         }
+
+        static LiberaGpuParticle[] Particles(ReadOnlySpan<byte> bytes)
+            => MemoryMarshal.Cast<byte, LiberaGpuParticle>(bytes).ToArray();
 
         static Result Play(byte[] bytes, Dictionary<string, string> ids, int fps, bool interpolate)
         {

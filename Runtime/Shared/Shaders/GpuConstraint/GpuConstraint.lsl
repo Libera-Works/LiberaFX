@@ -45,7 +45,7 @@ bool LiberaConstraintSolving()
 
 bool LiberaConstraintAlive(uint slot)
 {
-    return LIBERA_LOAD(Particles, slot).seedAlive.y != 0u;
+    return LiberaParticleGetAlive(LIBERA_LOAD(Particles, slot));
 }
 
 // Whether slot `slot` holds the live particle with spawn id + 1 = `idPlusOne`.
@@ -91,7 +91,7 @@ float3 LiberaConstraintSource(uint slot)
 {
     uint passIndex = LIBERA_CONST(Pass);
     if (passIndex != 0u) return LIBERA_LOAD(Positions, LiberaConstraintRow((passIndex - 1u) & 1u, slot)).xyz;
-    float3 updated = LIBERA_LOAD(Particles, slot).positionAge.xyz;
+    float3 updated = LiberaParticleGetPosition(LIBERA_LOAD(Particles, slot));
     if (LiberaConstraintWord(slot, LIBERA_CONST(IdOffset)) == 0u) return updated;
     float3 start = LiberaConstraintStepStart(slot);
     if (!LiberaConstraintFinite(start)) return updated;
@@ -117,7 +117,7 @@ void BeginMain(uint3 id)
     uint i = id.x;
     if (i >= capacity) return;
     LiberaParticle p = LIBERA_LOAD(Particles, i);
-    if (p.seedAlive.y == 0u) return;
+    if (!LiberaParticleGetAlive(p)) return;
     if (LiberaConstraintWord(i, LIBERA_CONST(IdOffset)) == 0u)
     {
         uint total = LIBERA_CONST(SpawnTotal);
@@ -130,9 +130,9 @@ void BeginMain(uint3 id)
             LiberaConstraintStoreWord(i, LIBERA_CONST(RestOffset) + link, asuint(-1.0));
         }
     }
-    LiberaConstraintStoreWord(i, LIBERA_CONST(PrevOffset), asuint(p.positionAge.x));
-    LiberaConstraintStoreWord(i, LIBERA_CONST(PrevOffset) + 1u, asuint(p.positionAge.y));
-    LiberaConstraintStoreWord(i, LIBERA_CONST(PrevOffset) + 2u, asuint(p.positionAge.z));
+    LiberaConstraintStoreWord(i, LIBERA_CONST(PrevOffset), asuint(LiberaParticleGetPosition(p).x));
+    LiberaConstraintStoreWord(i, LIBERA_CONST(PrevOffset) + 1u, asuint(LiberaParticleGetPosition(p).y));
+    LiberaConstraintStoreWord(i, LIBERA_CONST(PrevOffset) + 2u, asuint(LiberaParticleGetPosition(p).z));
 }
 
 // One Jacobi iteration of XPBD: every live link (i, j) with rest r (the captured rest x the mean RestScale of both
@@ -177,7 +177,7 @@ void SolveMain(uint3 id)
     float multipliers[8];
     multipliers[0] = lowLinks.x; multipliers[1] = lowLinks.y; multipliers[2] = lowLinks.z; multipliers[3] = lowLinks.w;
     multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
-    float3 updated = LIBERA_LOAD(Particles, i).positionAge.xyz;
+    float3 updated = LiberaParticleGetPosition(LIBERA_LOAD(Particles, i));
     float wi = LiberaConstraintInvMass(i);
     float scaleI = LiberaConstraintRestScale(i);
     float h = LIBERA_CONST(SubstepTime);
@@ -197,7 +197,7 @@ void SolveMain(uint3 id)
         if (!LiberaConstraintHolds(j, partner + 1u)) continue;
         if (rest < -0.5)
         {
-            float captured = length(updated - LIBERA_LOAD(Particles, j).positionAge.xyz);
+            float captured = length(updated - LiberaParticleGetPosition(LIBERA_LOAD(Particles, j)));
             if (!isfinite(captured)) continue;
             rest = captured;
             LiberaConstraintStoreWord(i, LIBERA_CONST(RestOffset) + link, asuint(rest));
@@ -264,7 +264,7 @@ void FinishMain(uint3 id)
     uint passIndex = LIBERA_CONST(Pass);
     if (i >= capacity) return;
     LiberaParticle p = LIBERA_LOAD(Particles, i);
-    if (p.seedAlive.y == 0u || LiberaConstraintWord(i, LIBERA_CONST(IdOffset)) == 0u) return;
+    if (!LiberaParticleGetAlive(p) || LiberaConstraintWord(i, LIBERA_CONST(IdOffset)) == 0u) return;
     if (passIndex == 0u || !LiberaConstraintSolving()) return;
     bool tension = LIBERA_CONST(TensionOffset) != 0xffffffffu;
     if (tension) LiberaConstraintStoreWord(i, LIBERA_CONST(TensionOffset), asuint(0.0));
@@ -277,16 +277,16 @@ void FinishMain(uint3 id)
     bool solved = LiberaConstraintFinite(x);
     if (!solved)
     {
-        x = p.positionAge.xyz;
+        x = LiberaParticleGetPosition(p);
         start = LiberaConstraintStepStart(i);
         time = LIBERA_CONST(DeltaTime);
     }
     if (time > 0.0 && LiberaConstraintFinite(start))
     {
         float3 velocity = (x - start) * ((1.0 - saturate(LIBERA_CONST(Damping))) / time);
-        if (LiberaConstraintFinite(velocity)) p.velocityLifetime.xyz = velocity;
+        if (LiberaConstraintFinite(velocity)) LiberaParticleSetVelocity(p, velocity);
     }
-    p.positionAge.xyz = x;
+    LiberaParticleSetPosition(p, x);
     LIBERA_STORE(Particles, i, p);
     if (!tension) return;
     float most = 0.0;

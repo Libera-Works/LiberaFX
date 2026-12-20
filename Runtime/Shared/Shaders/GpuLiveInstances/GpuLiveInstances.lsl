@@ -34,7 +34,7 @@ void MarkMain(uint3 id)
     LIBERA_LOOP for (uint bit = 0u; bit < 32u; ++bit)
     {
         if (first + bit >= capacity) break;
-        if (LIBERA_LOAD(Particles, LIBERA_CONST(ParticleBase) + first + bit).seedAlive.y != 0u) bits |= 1u << bit;
+        if (LiberaParticleGetAlive(LIBERA_LOAD(Particles, LIBERA_CONST(ParticleBase) + first + bit))) bits |= 1u << bit;
     }
     LIBERA_STORE(Live, id.x, bits);
 }

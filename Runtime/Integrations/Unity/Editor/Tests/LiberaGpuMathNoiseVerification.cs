@@ -54,8 +54,8 @@ namespace LiberaFx.Unity.Editor
         static LiberaGpuParticle Particle(float[] position, uint seed)
             => new LiberaGpuParticle
             {
-                positionAge = Vector(position), velocityLifetime = new Vector4(0, 0, 0, 100),
-                color = Vector4.one, sizeRotation = new Vector4(1, 1, 0, 0), seed = seed, alive = 1
+                Position = Vector(position), Lifetime = 100,
+                Color = Vector4.one, Size = Vector2.one, Seed = seed, Alive = true
             };
         [Serializable] sealed class ProbeFlow { public string id, kind, kernelId; }
         [Serializable] sealed class ProbeMetadata { public int capacity; public ProbeFlow[] flow; }
@@ -101,29 +101,29 @@ namespace LiberaFx.Unity.Editor
                     var c = noise.cases[i];
                     var p = particles[i];
                     indexes.Add(c.label, i);
-                    Require(p.alive == 1, c.label + " unexpectedly killed");
-                    CheckVector(p.positionAge, c.expectedPosition, noise.floatTolerance, 0, c.label + " curl");
-                    CheckVector(p.velocityLifetime, c.expectedVelocity, noise.floatTolerance, 0, c.label + " gradient/fbm/turbulence");
-                    CheckVector(p.color, c.expectedColor, noise.floatTolerance, 0, c.label + " seed/octaves");
-                    CheckVector(p.sizeRotation, c.expectedSize, noise.floatTolerance, 0, c.label + " single octave");
-                    Require(Math.Abs(p.velocityLifetime.x) <= 1 && Math.Abs(p.velocityLifetime.y) <= 1 &&
-                        p.velocityLifetime.z >= 0 && p.velocityLifetime.z <= 1, c.label + " noise range");
+                    Require(p.Alive, c.label + " unexpectedly killed");
+                    CheckVector(p.Position, c.expectedPosition, noise.floatTolerance, 0, c.label + " curl");
+                    CheckVector(p.Velocity, c.expectedVelocity, noise.floatTolerance, 0, c.label + " gradient/fbm/turbulence");
+                    CheckVector(p.Color, c.expectedColor, noise.floatTolerance, 0, c.label + " seed/octaves");
+                    CheckVector(p.Size, c.expectedSize, noise.floatTolerance, 0, c.label + " single octave");
+                    Require(Math.Abs(p.Velocity.x) <= 1 && Math.Abs(p.Velocity.y) <= 1 &&
+                        p.Velocity.z >= 0 && p.Velocity.z <= 1, c.label + " noise range");
                 }
-                float divergence = (particles[indexes["divergence_plus_x"]].positionAge.x - particles[indexes["divergence_minus_x"]].positionAge.x +
-                    particles[indexes["divergence_plus_y"]].positionAge.y - particles[indexes["divergence_minus_y"]].positionAge.y +
-                    particles[indexes["divergence_plus_z"]].positionAge.z - particles[indexes["divergence_minus_z"]].positionAge.z)
+                float divergence = (particles[indexes["divergence_plus_x"]].Position.x - particles[indexes["divergence_minus_x"]].Position.x +
+                    particles[indexes["divergence_plus_y"]].Position.y - particles[indexes["divergence_minus_y"]].Position.y +
+                    particles[indexes["divergence_plus_z"]].Position.z - particles[indexes["divergence_minus_z"]].Position.z)
                     / (2 * noise.finiteDifferenceEpsilon);
                 Require(Math.Abs(divergence) <= noise.divergenceTolerance, "Curl divergence " + divergence);
-                Require(Math.Abs(particles[indexes["positive"]].velocityLifetime.x - particles[indexes["seed_one"]].velocityLifetime.x) > .001f,
+                Require(Math.Abs(particles[indexes["positive"]].Velocity.x - particles[indexes["seed_one"]].Velocity.x) > .001f,
                     "Gradient noise did not vary with seed");
 
                 particles = new LiberaGpuParticle[Capacity("noiseguards")];
                 particles[0] = Particle(new[] { .23f, .41f, .67f }, 7);
                 RunFlow("noiseguards", particles);
-                Require(particles[0].alive == 1, "Noise guard unexpectedly killed particle");
-                CheckVector(particles[0].positionAge, new[] { 0f, 0f, 0f }, 0, 0, "noise guard position");
-                CheckVector(particles[0].velocityLifetime, new[] { 0f, 0f, 0f }, 0, 0, "noise guard velocity");
-                CheckVector(particles[0].color, new[] { 0f, 0f, 0f, 1f }, 0, 0, "noise guard color");
+                Require(particles[0].Alive, "Noise guard unexpectedly killed particle");
+                CheckVector(particles[0].Position, new[] { 0f, 0f, 0f }, 0, 0, "noise guard position");
+                CheckVector(particles[0].Velocity, new[] { 0f, 0f, 0f }, 0, 0, "noise guard velocity");
+                CheckVector(particles[0].Color, new[] { 0f, 0f, 0f, 1f }, 0, 0, "noise guard color");
 
                 var groups = new Dictionary<string, List<MathCase>>();
                 foreach (var c in math.cases)
@@ -138,17 +138,18 @@ namespace LiberaFx.Unity.Editor
                     {
                         var c = pair.Value[i];
                         particles[i] = Particle(c.inputPosition, 0);
-                        particles[i].velocityLifetime = Vector(c.inputVelocity, 100);
-                        particles[i].color = Vector(c.inputColor);
+                        particles[i].Velocity = Vector(c.inputVelocity);
+                        particles[i].Lifetime = c.inputVelocity.Length > 3 ? c.inputVelocity[3] : 100;
+                        particles[i].Color = Vector(c.inputColor);
                     }
                     LiberaGpuInterpreterProbe.Run(Packet("math", pair.Key), particles);
                     for (int i = 0; i < pair.Value.Count; i++)
                     {
                         var c = pair.Value[i]; var p = particles[i];
-                        Require(p.alive == 1, c.kernelId + " unexpectedly killed particle " + i);
-                        var value = c.outputAttribute == "Color" ? p.color :
-                            c.outputAttribute == "Position" ? p.positionAge :
-                            c.outputAttribute == "Rotation" ? new Vector4(p.sizeRotation.z, 0, 0, 0) :
+                        Require(p.Alive, c.kernelId + " unexpectedly killed particle " + i);
+                        var value = c.outputAttribute == "Color" ? p.Color :
+                            c.outputAttribute == "Position" ? (Vector4)p.Position :
+                            c.outputAttribute == "Rotation" ? new Vector4(p.Rotation, 0, 0, 0) :
                             throw new Exception("Unknown math output attribute " + c.outputAttribute);
                         CheckVector(value, c.expected, math.absoluteTolerance, math.relativeTolerance, c.kernelId + " case " + i);
                     }
@@ -187,8 +188,8 @@ namespace LiberaFx.Unity.Editor
                 };
                 var expected = new[]
                 {
-                    new[] { -1f, 1f, 0f, 100f }, new[] { 1f, -1f, 0f, 100f },
-                    new[] { 0f, 0f, 0f, 100f }, new[] { 1f, 1f, 0f, 100f }
+                    new[] { -1f, 1f, 0f }, new[] { 1f, -1f, 0f },
+                    new[] { 0f, 0f, 0f }, new[] { 1f, 1f, 0f }
                 };
                 var particles = new LiberaGpuParticle[Capacity("flowmap")];
                 for (var index = 0; index < inputs.Length; ++index)
@@ -198,9 +199,10 @@ namespace LiberaFx.Unity.Editor
                 RunFlow("flowmap", particles, new Texture[] { field });
                 for (var index = 0; index < inputs.Length; ++index)
                 {
-                    Require(particles[index].alive == 1, "FlowMap unexpectedly killed particle " + index);
-                    CheckVector(particles[index].velocityLifetime, expected[index], .02f, 0, "FlowMap world case " + index);
-                    CheckVector(particles[index].sizeRotation, new[] { -1f, -1f }, .02f, 0, "FlowMap UV case " + index);
+                    Require(particles[index].Alive, "FlowMap unexpectedly killed particle " + index);
+                    CheckVector(particles[index].Velocity, expected[index], .02f, 0, "FlowMap world case " + index);
+                    Require(Math.Abs(particles[index].Lifetime - 100f) <= .02f, "FlowMap changed the lifetime of particle " + index);
+                    CheckVector(particles[index].Size, new[] { -1f, -1f }, .02f, 0, "FlowMap UV case " + index);
                 }
             }
             finally

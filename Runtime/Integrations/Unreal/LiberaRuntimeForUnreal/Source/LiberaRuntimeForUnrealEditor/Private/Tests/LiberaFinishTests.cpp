@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Engine.h"
@@ -119,10 +120,8 @@ struct FScene
             }
             for (auto index = 0; index < capacity; ++index)
             {
-                uint32 alive = 0;
-                FMemory::Memcpy(&alive, state.GetData() + index * 80 + 68, sizeof(alive));
-                const auto* particle = reinterpret_cast<const float*>(state.GetData() + index * 80);
-                if (alive != 0) result.Add(FVector(particle[0], particle[1], particle[2]));
+                const auto particle = liberafx::gpu::readGpuParticle(state.GetData(), index);
+                if (particle.alive) result.Add(FVector(particle.position[0], particle.position[1], particle.position[2]));
             }
         }
         return result;

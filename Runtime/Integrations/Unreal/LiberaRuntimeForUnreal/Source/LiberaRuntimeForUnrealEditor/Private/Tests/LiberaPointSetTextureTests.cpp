@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
 #include "Components/SceneComponent.h"
@@ -242,16 +243,14 @@ bool FLiberaPointSetTextureTest::RunTest(const FString&)
     auto alive = 0, gpuMatching = 0;
     for (auto index = 0; index < 64; ++index)
     {
-        const auto* particle = reinterpret_cast<const float*>(particles.GetData() + index * 80);
-        uint32 flag = 0;
-        FMemory::Memcpy(&flag, particles.GetData() + index * 80 + 68, sizeof(flag));
-        if (flag == 0) continue;
+        const auto particle = liberafx::gpu::readGpuParticle(particles.GetData(), index);
+        if (!particle.alive) continue;
         ++alive;
-        const auto expected = TextureExpected(particle[0] / 3.0 + 0.5, particle[1] / 3.0 + 0.5);
-        const auto error = FMath::Max(FMath::Max(FMath::Abs(particle[8] - expected.R), FMath::Abs(particle[9] - expected.G)),
-                                      FMath::Max(FMath::Abs(particle[10] - expected.B), FMath::Abs(particle[11] - expected.A)));
+        const auto expected = TextureExpected(particle.position[0] / 3.0 + 0.5, particle.position[1] / 3.0 + 0.5);
+        const auto error = FMath::Max(FMath::Max(FMath::Abs(particle.color[0] - expected.R), FMath::Abs(particle.color[1] - expected.G)),
+                                      FMath::Max(FMath::Abs(particle.color[2] - expected.B), FMath::Abs(particle.color[3] - expected.A)));
         gpuMatching += error < 2e-3f ? 1 : 0;
-        if (index == 0) AddInfo(FString::Printf(TEXT("GPU particle 0 at %f %f: %f %f %f %f (expected %s)"), particle[0], particle[1], particle[8], particle[9], particle[10], particle[11], *expected.ToString()));
+        if (index == 0) AddInfo(FString::Printf(TEXT("GPU particle 0 at %f %f: %f %f %f %f (expected %s)"), particle.position[0], particle.position[1], particle.color[0], particle.color[1], particle.color[2], particle.color[3], *expected.ToString()));
     }
     TestEqual(TEXT("Every GPU particle is alive"), alive, 64);
     TestEqual(TEXT("Every GPU particle has the texture's colour at its UV"), gpuMatching, 64);
@@ -267,13 +266,11 @@ bool FLiberaPointSetTextureTest::RunTest(const FString&)
     auto gpuOnLogo = 0;
     for (auto index = 0; index < 64; ++index)
     {
-        const auto* particle = reinterpret_cast<const float*>(particles.GetData() + index * 80);
-        uint32 flag = 0;
-        FMemory::Memcpy(&flag, particles.GetData() + index * 80 + 68, sizeof(flag));
-        if (flag == 0) continue;
+        const auto particle = liberafx::gpu::readGpuParticle(particles.GetData(), index);
+        if (!particle.alive) continue;
         ++alive;
-        gpuOnLogo += TextureOnLogoB(FVector3f(particle[0], particle[1], particle[2]), FLinearColor(particle[8], particle[9], particle[10], particle[11])) ? 1 : 0;
-        if (index == 0) AddInfo(FString::Printf(TEXT("GPU logo particle 0 at %f %f %f: %f %f %f %f"), particle[0], particle[1], particle[2], particle[8], particle[9], particle[10], particle[11]));
+        gpuOnLogo += TextureOnLogoB(FVector3f(particle.position[0], particle.position[1], particle.position[2]), FLinearColor(particle.color[0], particle.color[1], particle.color[2], particle.color[3])) ? 1 : 0;
+        if (index == 0) AddInfo(FString::Printf(TEXT("GPU logo particle 0 at %f %f %f: %f %f %f %f"), particle.position[0], particle.position[1], particle.position[2], particle.color[0], particle.color[1], particle.color[2], particle.color[3]));
     }
     TestEqual(TEXT("Every GPU logo particle is alive"), alive, 64);
     TestEqual(TEXT("Every GPU particle arrived on logo B with its colours"), gpuOnLogo, 64);
@@ -289,12 +286,10 @@ bool FLiberaPointSetTextureTest::RunTest(const FString&)
     auto arrived = 0;
     for (auto index = 0; index < 4096; ++index)
     {
-        const auto* particle = reinterpret_cast<const float*>(particles.GetData() + index * 80);
-        uint32 flag = 0;
-        FMemory::Memcpy(&flag, particles.GetData() + index * 80 + 68, sizeof(flag));
-        if (flag == 0) continue;
+        const auto particle = liberafx::gpu::readGpuParticle(particles.GetData(), index);
+        if (!particle.alive) continue;
         ++alive;
-        arrived += FMath::Abs(particle[8] - 1) < 1e-3f && FMath::Abs(particle[9] - 0.55f) < 1e-3f && FMath::Abs(particle[10] - 0.15f) < 1e-3f ? 1 : 0;
+        arrived += FMath::Abs(particle.color[0] - 1) < 1e-3f && FMath::Abs(particle.color[1] - 0.55f) < 1e-3f && FMath::Abs(particle.color[2] - 0.15f) < 1e-3f ? 1 : 0;
     }
     AddInfo(FString::Printf(TEXT("GPU morph: %d alive, %d arrived"), alive, arrived));
     TestEqual(TEXT("One GPU morph particle lives per sphere point"), alive, 325);

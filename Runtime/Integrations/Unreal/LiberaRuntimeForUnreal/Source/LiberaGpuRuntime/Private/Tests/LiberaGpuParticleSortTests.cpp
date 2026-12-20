@@ -5,6 +5,7 @@
 // LiberaGpuParticleSortVerification, so the three engines draw the same order.
 // Fixture: CommentImageSmokeTests --gpu-particle-sort-fixture PATH; pass -LiberaGpuParticleSortFixture=<absolute PATH>.
 #include "../LiberaGpuState.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Dom/JsonObject.h"
@@ -65,14 +66,27 @@ bool FLiberaGpuParticleSortTest::RunTest(const FString& parameters)
         if (item.HasTypedField<EJson::Array>(TEXT("plan")))
             for (const auto word : numbers(item, TEXT("plan"))) plan.Add(uint32(word));
         step.SortMethod = item.HasField(TEXT("method")) ? int32(item.GetNumberField(TEXT("method"))) : 0;
-        // LiberaParticle: 16 floats, then seedAlive (seed, alive, 0, 0).
-        auto particles = TArray<uint32>{};
-        particles.SetNumZeroed(capacity * 20);
+        // A fixture particle: Position, Age, Velocity, Lifetime, Color, Size, Rotation, Custom0; alive is a list of its own.
+        auto particles = TArray<uint8>{};
+        particles.SetNumZeroed(capacity * liberafx::gpu::kLbGpuParticleStrideBytes);
         for (auto slot = 0; slot < capacity; ++slot)
         {
-            for (auto lane = 0; lane < 16; ++lane)
-                particles[slot * 20 + lane] = FMath::AsUInt(float(particleValues[slot * 16 + lane]));
-            particles[slot * 20 + 17] = uint32(alive[slot]);
+            const auto number = [&](int32 lane) { return float(particleValues[slot * 16 + lane]); };
+            auto p = liberafx::gpu::LbGpuParticleValues{};
+            for (auto lane = 0; lane < 3; ++lane)
+            {
+                p.position[lane] = number(lane);
+                p.velocity[lane] = number(4 + lane);
+            }
+            for (auto lane = 0; lane < 4; ++lane) p.color[lane] = number(8 + lane);
+            p.age = number(3);
+            p.lifetime = number(7);
+            p.size[0] = number(12);
+            p.size[1] = number(13);
+            p.rotation = number(14);
+            p.custom0 = number(15);
+            p.alive = alive[slot] != 0;
+            liberafx::gpu::writeGpuParticle(particles.GetData(), slot, p);
         }
         auto outputs = TArray<float>{};
         for (const auto output : outputValues) outputs.Add(float(output));
@@ -89,8 +103,8 @@ bool FLiberaGpuParticleSortTest::RunTest(const FString& parameters)
         {
             FRHIGPUBufferReadback readback(TEXT("LiberaGpu.ParticleSortReadback"));
             FRDGBuilder graph(commandList);
-            const auto particleBuffer = CreateStructuredBuffer(graph, TEXT("LiberaGpu.SortTestParticles"), 80, capacity,
-                particles.GetData(), particles.Num() * 4);
+            const auto particleBuffer = CreateStructuredBuffer(graph, TEXT("LiberaGpu.SortTestParticles"), liberafx::gpu::kLbGpuParticleStrideBytes,
+                capacity, particles.GetData(), particles.Num());
             const auto outputBuffer = CreateStructuredBuffer(graph, TEXT("LiberaGpu.SortTestOutputs"), 4, outputs.Num(),
                 outputs.GetData(), outputs.Num() * 4);
             auto sorted = false;

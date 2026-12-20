@@ -255,7 +255,7 @@ namespace LiberaFx.Unity.Editor
                 "GPU runtime did not retain the imported executable program.");
             var particles = new LiberaGpuParticle[runtime.Capacity];
             runtime.ReadbackForDiagnostics(particles);
-            Require(particles.Any(particle => particle.alive != 0),
+            Require(particles.Any(particle => particle.Alive),
                 "D3D11 particle-buffer readback contained no live spawned particles.");
         }
 
@@ -263,7 +263,7 @@ namespace LiberaFx.Unity.Editor
         {
             var particles = new LiberaGpuParticle[runtime.Capacity];
             runtime.ReadbackForDiagnostics(particles);
-            return particles.Any(particle => particle.alive != 0);
+            return particles.Any(particle => particle.Alive);
         }
 
         private static uint ReadFrame(LiberaGpuParticleRuntime runtime)
@@ -283,11 +283,12 @@ namespace LiberaFx.Unity.Editor
             {
                 var left = actual[index];
                 var right = expected[index];
-                if (!left.positionAge.Equals(right.positionAge) ||
-                    !left.velocityLifetime.Equals(right.velocityLifetime) ||
-                    !left.color.Equals(right.color) || !left.sizeRotation.Equals(right.sizeRotation) ||
-                    left.seed != right.seed || left.alive != right.alive ||
-                    left.spare0 != right.spare0 || left.spare1 != right.spare1)
+                if (!left.Position.Equals(right.Position) ||
+                    !left.Velocity.Equals(right.Velocity) ||
+                    !left.Color.Equals(right.Color) || !left.Size.Equals(right.Size) ||
+                    !left.Rotation.Equals(right.Rotation) || !left.Age.Equals(right.Age) || !left.Lifetime.Equals(right.Lifetime) ||
+                    left.Seed != right.Seed || left.Alive != right.Alive || !left.Custom0.Equals(right.Custom0) ||
+                    !left.Custom1.Equals(right.Custom1) || !left.Custom2.Equals(right.Custom2))
                     return false;
             }
             return true;

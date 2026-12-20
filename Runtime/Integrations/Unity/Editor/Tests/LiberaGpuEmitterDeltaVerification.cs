@@ -95,11 +95,11 @@ namespace LiberaFx.Unity.Editor
                 Require(gpu.Length == 1, "The effect runs one GPU Particle.");
                 var particles = new LiberaGpuParticle[gpu[0].Capacity];
                 gpu[0].ReadbackForDiagnostics(particles);
-                var alive = particles.Where(p => p.alive != 0).ToArray();
+                var alive = particles.Where(p => p.Alive).ToArray();
                 Require(alive.Length > 0, "A GPU particle is alive.");
-                var position = (Vector3)alive[0].positionAge;
-                var deltaPosition = (Vector3)alive[0].velocityLifetime;
-                var quaternion = alive[0].color;
+                var position = alive[0].Position;
+                var deltaPosition = alive[0].Velocity;
+                var quaternion = alive[0].Color;
                 report += $"GPU delta position {position:F6} quaternion {quaternion:F6} delta position {deltaPosition:F6}\n";
                 Require(Near(position.x, cpuPosition.x) && Near(position.y, cpuPosition.y) && Near(position.z, cpuPosition.z),
                     "GPU Decompose(Emitter Delta Matrix) Position matches the CPU: " + report);

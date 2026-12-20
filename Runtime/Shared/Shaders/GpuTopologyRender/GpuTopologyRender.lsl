@@ -120,12 +120,14 @@ void EvaluateMain(uint3 id)
     float age = total > 0.0 ? total - before : (last > first ? 1.0 - float(self - first) / float(last - first) : 0.0);
     float life = total > 0.0 ? total : 1.0;
     // The point as a particle (RenderParticle defaults otherwise: no velocity).
-    LiberaParticle p;
-    p.positionAge = float4(head.xyz, age);
-    p.velocityLifetime = float4(0.0, 0.0, 0.0, life);
-    p.color = LIBERA_LOAD(Points, self * 3u + 1u);
-    p.sizeRotation = float4(head.w, head.w, 0.0, 0.0);
-    p.seedAlive = uint4(self, 1u, 0u, 0u);
+    LiberaParticle p = LiberaParticleEmpty();
+    LiberaParticleSetAlive(p, true);
+    LiberaParticleSetSeed(p, self);
+    LiberaParticleSetPosition(p, head.xyz);
+    LiberaParticleSetAge(p, age);
+    LiberaParticleSetLifetime(p, life);
+    LiberaParticleSetColor(p, LIBERA_LOAD(Points, self * 3u + 1u));
+    LiberaParticleSetSize(p, float2(head.w, head.w));
     LIBERA_LOOP for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
         uint4 first4 = LIBERA_LOAD(Instructions, 4u + n * 2u);
@@ -139,7 +141,7 @@ void EvaluateMain(uint3 id)
         uint4 d = LiberaGpuLoadOperand(second.y, LIBERA_CONST(PointCapacity), i);
         uint4 result = uint4(0u, 0u, 0u, 0u);
         if (LiberaGpuPureOperation(op, type, first4, second, a, b, c, d, result)) { }
-        else if (op == 1u) result = aux < 12u ? LiberaGpuParticleAttribute(p, aux) : uint4(0u, 0u, 0u, 0u);
+        else if (op == 1u) result = aux < LIBERA_PARTICLE_NAMED_SLOT ? LiberaParticleAttribute(p, aux) : uint4(0u, 0u, 0u, 0u);
         else if (op == 2u) result = LiberaRenderUniform(aux, tangent);
         else if (op == 18u)
         {

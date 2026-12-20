@@ -4,6 +4,11 @@
 // the seed / alive words are the last step's. Portable Libera shader source: see docs/design/shader-sdk.md.
 LIBERA_DECLARATIONS
 
+float LiberaBlend1(float from, float to, float alpha) { return from + (to - from) * alpha; }
+float2 LiberaBlend2(float2 from, float2 to, float alpha) { return from + (to - from) * alpha; }
+float3 LiberaBlend3(float3 from, float3 to, float alpha) { return from + (to - from) * alpha; }
+float4 LiberaBlend4(float4 from, float4 to, float alpha) { return from + (to - from) * alpha; }
+
 LIBERA_KERNELS
 
 void BlendMain(uint3 id)
@@ -12,13 +17,15 @@ void BlendMain(uint3 id)
     if (i >= LIBERA_CONST(Capacity)) return;
     LiberaParticle p = LIBERA_LOAD(Particles, LIBERA_CONST(ParticleBase) + i);
     LiberaParticle q = LIBERA_LOAD(Previous, i);
-    if (p.seedAlive.y != 0u && q.seedAlive.y != 0u && q.seedAlive.x == p.seedAlive.x &&
-        q.positionAge.w <= p.positionAge.w)
+    if (LiberaParticleGetAlive(p) && LiberaParticleGetAlive(q) && LiberaParticleGetSeed(q) == LiberaParticleGetSeed(p) &&
+        LiberaParticleGetAge(q) <= LiberaParticleGetAge(p))
     {
         float alpha = LIBERA_CONST(Alpha);
-        p.positionAge = q.positionAge + (p.positionAge - q.positionAge) * alpha;
-        p.color = q.color + (p.color - q.color) * alpha;
-        p.sizeRotation.xyz = q.sizeRotation.xyz + (p.sizeRotation.xyz - q.sizeRotation.xyz) * alpha;
+        LiberaParticleSetPosition(p, LiberaBlend3(LiberaParticleGetPosition(q), LiberaParticleGetPosition(p), alpha));
+        LiberaParticleSetAge(p, LiberaBlend1(LiberaParticleGetAge(q), LiberaParticleGetAge(p), alpha));
+        LiberaParticleSetColor(p, LiberaBlend4(LiberaParticleGetColor(q), LiberaParticleGetColor(p), alpha));
+        LiberaParticleSetSize(p, LiberaBlend2(LiberaParticleGetSize(q), LiberaParticleGetSize(p), alpha));
+        LiberaParticleSetRotation(p, LiberaBlend1(LiberaParticleGetRotation(q), LiberaParticleGetRotation(p), alpha));
     }
     LIBERA_STORE(Drawn, i, p);
 }

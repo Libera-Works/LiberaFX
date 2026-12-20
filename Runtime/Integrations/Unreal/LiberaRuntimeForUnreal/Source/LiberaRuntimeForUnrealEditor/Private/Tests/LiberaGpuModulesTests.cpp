@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
@@ -139,21 +140,19 @@ bool FLiberaGpuModulesTest::RunTest(const FString &)
     double worstPosition = 0, worstColor = 0, worstSize = 0;
     for (auto index = 0; index < 16; ++index)
     {
-        uint32 alive = 0;
-        FMemory::Memcpy(&alive, state.GetData() + index * 80 + 68, sizeof(alive));
-        if (alive == 0) continue;
-        const auto *particle = reinterpret_cast<const float *>(state.GetData() + index * 80);
-        const FVector position(particle[0], particle[1], particle[2] - offset);
+        const auto particle = liberafx::gpu::readGpuParticle(state.GetData(), index);
+        if (!particle.alive) continue;
+        const FVector position(particle.position[0], particle.position[1], particle.position[2] - offset);
         // The nearest CPU particle (the rows start 0.5 m apart).
         const FCpuParticle *nearest = nullptr;
         for (const auto &other : cpu)
             if (!nearest || FVector::DistSquared(other.Position, position) < FVector::DistSquared(nearest->Position, position)) nearest = &other;
         worstPosition = FMath::Max(worstPosition, FVector::Dist(nearest->Position, position));
-        for (auto lane = 0; lane < 4; ++lane) worstColor = FMath::Max(worstColor, FMath::Abs(particle[8 + lane] - nearest->Color[lane]));
-        worstSize = FMath::Max(worstSize, FMath::Max(FMath::Abs(particle[12] - nearest->Size.X), FMath::Abs(particle[13] - nearest->Size.Y)));
+        for (auto lane = 0; lane < 4; ++lane) worstColor = FMath::Max(worstColor, FMath::Abs(particle.color[lane] - nearest->Color[lane]));
+        worstSize = FMath::Max(worstSize, FMath::Max(FMath::Abs(particle.size[0] - nearest->Size.X), FMath::Abs(particle.size[1] - nearest->Size.Y)));
         if (matched++ == 0)
-            AddInfo(FString::Printf(TEXT("GPU %s color (%f, %f, %f, %f) size %f; CPU %s color %s"), *position.ToString(), particle[8], particle[9],
-                                    particle[10], particle[11], particle[12], *nearest->Position.ToString(), *nearest->Color.ToString()));
+            AddInfo(FString::Printf(TEXT("GPU %s color (%f, %f, %f, %f) size %f; CPU %s color %s"), *position.ToString(), particle.color[0], particle.color[1],
+                                    particle.color[2], particle.color[3], particle.size[0], *nearest->Position.ToString(), *nearest->Color.ToString()));
     }
     AddInfo(FString::Printf(TEXT("%d GPU particles; worst position %.2e m, color %.2e, size %.2e"), matched, worstPosition, worstColor, worstSize));
     TestEqual(TEXT("16 GPU particles are alive"), matched, 16);

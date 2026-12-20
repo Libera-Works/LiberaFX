@@ -66,9 +66,11 @@ bool FLiberaGpuParticleSpriteTest::RunTest(const FString &parameters)
                     particle.Color = FVector4f(1, 1, 1, 1);
                     particle.SizeRotation = FVector4f(.8f, .4f, 0, 0);
                     particle.SeedAlive.Y = 1;
+                    uint8 bytes[FTestParticle::GpuBytes]{};
+                    particle.Write(bytes);
                     FRDGBuilder graph(commandList);
                     const auto particles = CreateStructuredBuffer(graph, TEXT("LiberaGpu.SpriteTestParticle"),
-                                                                  sizeof(particle), 1, &particle, sizeof(particle));
+                                                                  sizeof(bytes), 1, bytes, sizeof(bytes));
                     const auto timeline =
                         CreateStructuredBuffer(graph, TEXT("LiberaGpu.SpriteTestTimeline"), 16, values.Num() / 4,
                                                values.GetData(), values.Num() * sizeof(float));

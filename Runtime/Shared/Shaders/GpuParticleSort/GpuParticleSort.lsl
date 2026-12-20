@@ -19,7 +19,7 @@ uint LiberaGpuSortDigit(uint slot)
 {
     uint digits = LIBERA_LOAD(Plan, 1u);
     LiberaParticle p = LIBERA_LOAD(Particles, LIBERA_CONST(ParticleBase) + slot);
-    if (p.seedAlive.y == 0u) return digits;
+    if (!LiberaParticleGetAlive(p)) return digits;
     uint4 info = LIBERA_CONST(Info);
     uint row = slot * info.x + info.y;
     float3 position = float3(LIBERA_LOAD(Outputs, row), LIBERA_LOAD(Outputs, row + 1u), LIBERA_LOAD(Outputs, row + 2u));
@@ -60,7 +60,7 @@ void KeysMain(uint3 id)
         return;
     }
     LiberaParticle p = LIBERA_LOAD(Particles, LIBERA_CONST(ParticleBase) + i);
-    if (p.seedAlive.y == 0u)
+    if (!LiberaParticleGetAlive(p))
     {
         LIBERA_STORE(Keys, i, uint2(last, i));
         return;
@@ -73,8 +73,8 @@ void KeysMain(uint3 id)
         float3 d = position - LIBERA_CONST(Camera)[0].xyz;
         key = info.z == 1u ? -dot(d, LIBERA_CONST(Camera)[1].xyz) : -dot(d, d);
     }
-    else if (info.z == 3u) key = -p.positionAge.w;
-    else if (info.z == 4u) key = p.positionAge.w;
+    else if (info.z == 3u) key = -LiberaParticleGetAge(p);
+    else if (info.z == 4u) key = LiberaParticleGetAge(p);
     bool finite = (asuint(key) & 0x7f800000u) != 0x7f800000u;
     // A finite key never reaches 0xffffffff (that is NaN's pattern), so live slots stay before dead ones.
     LIBERA_STORE(Keys, i, uint2(finite ? LiberaGpuSortBits(key) : 0xff800000u, i));

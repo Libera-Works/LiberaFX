@@ -1,3 +1,4 @@
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 #include "liberafx/gpu/LbGpuVerificationInterop.h"
 #include "liberafx/gpu/LbGpuVerificationHost.h"
 #include "liberafx/LbRuntimeResult.h"
@@ -129,7 +130,7 @@ auto main() -> int
     }
     // SYNTHETIC readback bytes exercise the native ABI/CPU consumer only.
     // These are not a GPU completion witness or actual engine Ribbon pixels.
-    auto before = std::array<std::uint8_t, 160>{}, after = before;
+    auto before = std::array<std::uint8_t, 2 * liberafx::gpu::kLbGpuParticleStrideBytes>{}, after = before;
     const auto put = [](auto& bytes, std::size_t offset, std::uint32_t value)
     {
         for (auto index = 0u; index < 4; ++index)
@@ -139,13 +140,9 @@ auto main() -> int
     };
     for (auto slot = 0u; slot < 2; ++slot)
     {
-        put(after, slot * 80, slot == 0 ? 0u : 0x3f800000u);
-        put(after, slot * 80 + 48, 0x3f800000u);
-        put(after, slot * 80 + 68, 1);
-        for (auto channel = 0u; channel < 4; ++channel)
-        {
-            put(after, slot * 80 + 32 + channel * 4, 0x3f800000u);
-        }
+        auto particle = liberafx::gpu::LbGpuParticleValues{{float(slot), 0, 0}, {}, {1, 1, 1, 1}, {1, 0}};
+        particle.alive = true;
+        liberafx::gpu::writeGpuParticle(after.data(), slot, particle);
     }
     const auto ids = std::array<std::uint32_t, 4>{1,0,2,0};
     const auto plan = std::array<std::uint32_t, 2>{1,1};

@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
@@ -163,11 +164,9 @@ bool FLiberaFixedStepTest::RunTest(const FString &)
     TestEqual(TEXT("60 fps: the CPU system holds 38 particles"), reference.Cpu.Num(), 38);
     // The same particles live on the GPU (80-byte particles, alive flag at byte 68, as in SpawnTiming).
     auto gpuAlive = 0;
-    for (auto index = 0; index + 80 <= reference.Gpu.Num(); index += 80)
+    for (auto slot = 0; slot < static_cast<int32>(liberafx::gpu::gpuParticleCount(reference.Gpu.Num())); ++slot)
     {
-        uint32 alive = 0;
-        FMemory::Memcpy(&alive, reference.Gpu.GetData() + index + 68, sizeof(alive));
-        gpuAlive += alive != 0;
+        gpuAlive += liberafx::gpu::readGpuParticle(reference.Gpu.GetData(), slot).alive;
     }
     TestEqual(TEXT("60 fps: the GPU system holds 38 particles"), gpuAlive, 38);
     for (const auto fps : {30, 144})
@@ -203,25 +202,38 @@ bool FLiberaFixedStepTest::RunTest(const FString &)
              mixed.Blend > 0 && mixed.Blend < 1 && mixed.bBlended);
     auto mixedSlots = 0;
     auto worst = 0.0f;
-    for (auto slot = 0; slot * 80 + 80 <= mixed.Gpu.Num(); ++slot)
+    for (auto slot = 0; slot < static_cast<int32>(liberafx::gpu::gpuParticleCount(mixed.Gpu.Num())); ++slot)
     {
-        const auto *current = reinterpret_cast<const float *>(mixed.Gpu.GetData() + slot * 80);
-        const auto *previous = reinterpret_cast<const float *>(mixed.Previous.GetData() + slot * 80);
-        const auto *drawn = reinterpret_cast<const float *>(mixed.Drawn.GetData() + slot * 80);
-        const auto *currentWords = reinterpret_cast<const uint32 *>(current);
-        const auto *previousWords = reinterpret_cast<const uint32 *>(previous);
-        // Words 16-19 are seed / alive / Custom1 / Custom2: the same particle is alive in both with the same seed.
-        const auto same = currentWords[17] != 0 && previousWords[17] != 0 && currentWords[16] == previousWords[16] &&
-                          previous[3] <= current[3];
-        // Mixed: position and age (0-3), colour (8-11), size and rotation (12-14); the rest is the last step's.
-        for (auto word = 0; word < 20; ++word)
+        const auto current = liberafx::gpu::readGpuParticle(mixed.Gpu.GetData(), slot);
+        const auto previous = liberafx::gpu::readGpuParticle(mixed.Previous.GetData(), slot);
+        const auto drawn = liberafx::gpu::readGpuParticle(mixed.Drawn.GetData(), slot);
+        const auto same = current.alive && previous.alive && current.seed == previous.seed && previous.age <= current.age;
+        const auto compare = [&](const auto &from, const auto &to, const auto &got, bool mixes)
         {
-            const auto mixes = same && (word < 4 || (word >= 8 && word < 15));
-            const auto want = mixes ? previous[word] + (current[word] - previous[word]) * mixed.Blend : current[word];
-            const auto error = mixes ? FMath::Abs(drawn[word] - want) : (currentWords[word] == reinterpret_cast<const uint32 *>(drawn)[word] ? 0.0f : 1.0f);
-            worst = FMath::Max(worst, error);
-        }
-        mixedSlots += same && FMemory::Memcmp(previous, current, 12) != 0;
+            const auto *a = reinterpret_cast<const float *>(&from);
+            const auto *b = reinterpret_cast<const float *>(&to);
+            const auto *d = reinterpret_cast<const float *>(&got);
+            for (auto lane = 0; lane < static_cast<int32>(sizeof(to) / sizeof(float)); ++lane)
+            {
+                const auto error = same && mixes ? FMath::Abs(d[lane] - (a[lane] + (b[lane] - a[lane]) * mixed.Blend))
+                                                 : (FMemory::Memcmp(&b[lane], &d[lane], sizeof(float)) == 0 ? 0.0f : 1.0f);
+                worst = FMath::Max(worst, error);
+            }
+        };
+        // Mixed: position, age, colour, size and rotation; the rest is the last step's.
+        compare(previous.position, current.position, drawn.position, true);
+        compare(previous.age, current.age, drawn.age, true);
+        compare(previous.color, current.color, drawn.color, true);
+        compare(previous.size, current.size, drawn.size, true);
+        compare(previous.rotation, current.rotation, drawn.rotation, true);
+        compare(previous.velocity, current.velocity, drawn.velocity, false);
+        compare(previous.lifetime, current.lifetime, drawn.lifetime, false);
+        compare(previous.seed, current.seed, drawn.seed, false);
+        compare(previous.custom0, current.custom0, drawn.custom0, false);
+        compare(previous.custom1, current.custom1, drawn.custom1, false);
+        compare(previous.custom2, current.custom2, drawn.custom2, false);
+        if (current.alive != drawn.alive) worst = FMath::Max(worst, 1.0f);
+        mixedSlots += same && FMemory::Memcmp(previous.position, current.position, sizeof(current.position)) != 0;
     }
     AddInfo(FString::Printf(TEXT("Interpolating: %d moving particles mixed, largest difference %g"), mixedSlots, worst));
     TestTrue(TEXT("Interpolating, moving live particles are drawn between their two steps"), mixedSlots > 10);

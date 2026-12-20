@@ -12,12 +12,12 @@ LIBERA_KERNELS
 LiberaParticle LiberaCustomLoad(uint slot)
 {
     LiberaParticle p = LIBERA_LOAD(Particles, slot);
-    float4 position = float4(p.positionAge.xyz, 1.0);
-    float4 velocity = float4(p.velocityLifetime.xyz, 0.0);
-    p.positionAge.xyz = float3(dot(LIBERA_CONST(PointRows)[0], position), dot(LIBERA_CONST(PointRows)[1], position),
-        dot(LIBERA_CONST(PointRows)[2], position));
-    p.velocityLifetime.xyz = float3(dot(LIBERA_CONST(PointRows)[0], velocity), dot(LIBERA_CONST(PointRows)[1], velocity),
-        dot(LIBERA_CONST(PointRows)[2], velocity));
+    float4 position = float4(LiberaParticleGetPosition(p), 1.0);
+    float4 velocity = float4(LiberaParticleGetVelocity(p), 0.0);
+    LiberaParticleSetPosition(p, float3(dot(LIBERA_CONST(PointRows)[0], position), dot(LIBERA_CONST(PointRows)[1], position),
+        dot(LIBERA_CONST(PointRows)[2], position)));
+    LiberaParticleSetVelocity(p, float3(dot(LIBERA_CONST(PointRows)[0], velocity), dot(LIBERA_CONST(PointRows)[1], velocity),
+        dot(LIBERA_CONST(PointRows)[2], velocity)));
     return p;
 }
 
@@ -25,7 +25,7 @@ bool LiberaCustomAlive(uint slot)
 {
     if (slot >= LIBERA_CONST(Capacity)) return false;
     LiberaParticle p = LiberaCustomLoad(slot);
-    return p.seedAlive.y != 0u && LiberaGpuFiniteParticle(p);
+    return LiberaParticleGetAlive(p) && LiberaGpuFiniteParticle(p);
 }
 
 uint LiberaCustomRank(uint slot) { return LIBERA_LOAD(Ranks, slot); }
@@ -41,14 +41,14 @@ void RankMain(uint3 id)
         LIBERA_STORE(Ranks, i, 0xffffffffu);
         return;
     }
-    float age = LiberaCustomLoad(i).positionAge.w;
+    float age = LiberaParticleGetAge(LiberaCustomLoad(i));
     uint rank = 0u;
     uint count = 0u;
     LIBERA_LOOP for (uint j = 0u; j < capacity; ++j)
     {
         if (!LiberaCustomAlive(j)) continue;
         count += 1u;
-        float other = LiberaCustomLoad(j).positionAge.w;
+        float other = LiberaParticleGetAge(LiberaCustomLoad(j));
         if (other > age || (other == age && j < i)) rank += 1u;
     }
     LIBERA_STORE(Ranks, i, rank);
@@ -62,7 +62,7 @@ void RankMain(uint3 id)
 float LiberaCustomNearest(uint slot, float radius, uint pick, out float found)
 {
     uint capacity = LIBERA_CONST(Capacity);
-    float3 position = LiberaCustomLoad(slot).positionAge.xyz;
+    float3 position = LiberaParticleGetPosition(LiberaCustomLoad(slot));
     uint rank = LiberaCustomRank(slot);
     float best = -1.0;
     float bestDistance = 0.0;
@@ -71,7 +71,7 @@ float LiberaCustomNearest(uint slot, float radius, uint pick, out float found)
         if (j == slot || !LiberaCustomAlive(j)) continue;
         uint other = LiberaCustomRank(j);
         if ((pick == 1u && other > rank) || (pick == 2u && other < rank)) continue;
-        float d = distance(LiberaCustomLoad(j).positionAge.xyz, position);
+        float d = distance(LiberaParticleGetPosition(LiberaCustomLoad(j)), position);
         if (d > radius) continue;
         if (best < 0.0 || d < bestDistance || (d == bestDistance && float(other) < best))
         {
@@ -92,7 +92,7 @@ float LiberaCustomInput(uint slot, uint inputIndex)
     float count = float(LiberaCustomCount());
     if (kind == 0u) return rank;
     if (kind == 1u) return count;
-    if (kind == 5u) return LiberaCustomLoad(slot).sizeRotation.x;
+    if (kind == 5u) return LiberaParticleGetSize(LiberaCustomLoad(slot)).x;
     if (kind == 4u)
     {
         float target = rank + descriptor.z;
@@ -121,7 +121,7 @@ void EvaluateMain(uint3 id)
         uint4 d = LiberaGpuLoadOperand(second.y, LIBERA_CONST(Capacity), i);
         uint4 result = uint4(0u, 0u, 0u, 0u);
         if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
-        else if (op == 1u) result = LiberaGpuParticleAttribute(p, aux);
+        else if (op == 1u) result = LiberaParticleAttribute(p, aux);
         else if (op == 2u)
         {
             if (aux == 1u) result = asuint(float4(LIBERA_CONST(Time), 0.0, 0.0, 0.0));
@@ -160,11 +160,11 @@ void LiberaCustomStore(uint index, uint slot, float u, float along, uint first)
     uint row = slot * LIBERA_CONST(OutputStride);
     uint4 rowLayout = LIBERA_CONST(Layout);
     float scale = LIBERA_LOAD(Outputs, row + rowLayout.y);
-    float width = p.sizeRotation.x * (LiberaGpuIsFinite(scale) && scale >= 0.0 ? scale : 0.0) * LIBERA_CONST(WidthScale);
+    float width = LiberaParticleGetSize(p).x * (LiberaGpuIsFinite(scale) && scale >= 0.0 ? scale : 0.0) * LIBERA_CONST(WidthScale);
     float4 color = float4(LIBERA_LOAD(Outputs, row + rowLayout.z), LIBERA_LOAD(Outputs, row + rowLayout.z + 1u),
         LIBERA_LOAD(Outputs, row + rowLayout.z + 2u), LIBERA_LOAD(Outputs, row + rowLayout.z + 3u));
     if (!LiberaGpuIsFinite(color)) color = float4(1.0, 1.0, 1.0, 1.0);
-    LIBERA_STORE(Points, index * 3u, float4(p.positionAge.xyz, width));
+    LIBERA_STORE(Points, index * 3u, float4(LiberaParticleGetPosition(p), width));
     LIBERA_STORE(Points, index * 3u + 1u, color * LIBERA_CONST(Tint));
     // #193 identify (Layout.w bit 1, a Constraint's link topology): lane y holds the point's source slot.
     float source = (rowLayout.w & 2u) != 0u ? float(slot) : 0.0;
@@ -185,7 +185,7 @@ void BuildMain(uint3 id)
     // The older particle is the tail (along 1), the younger the head (along 0).
     uint tail = rank < uint(target) ? i : other;
     uint head = rank < uint(target) ? other : i;
-    float span = distance(LiberaCustomLoad(tail).positionAge.xyz, LiberaCustomLoad(head).positionAge.xyz);
+    float span = distance(LiberaParticleGetPosition(LiberaCustomLoad(tail)), LiberaParticleGetPosition(LiberaCustomLoad(head)));
     float cut = LIBERA_CONST(FilterLength);
     if (cut > 0.0 && span > cut) return;
     uint first = LIBERA_ATOMIC_ADD(Counters, 0u, 2u);

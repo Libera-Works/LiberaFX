@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Render/LiberaMaterialLodFade.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 #include "LiberaOwnMaterials.h"
 #include "LiberaProceduralMaterial.h"
 #include "LiberaSpriteMaterials.h"
@@ -429,11 +430,9 @@ bool FLiberaLodViewTest::RunTest(const FString&)
                     AddError(TEXT("GPU particle readback: ") + report);
                     return -1;
                 }
-                for (auto index = 0; index * 80 < bytes.Num(); ++index)
+                for (auto index = 0; index < static_cast<int32>(liberafx::gpu::gpuParticleCount(bytes.Num())); ++index)
                 {
-                    auto live = uint32{};
-                    FMemory::Memcpy(&live, bytes.GetData() + index * 80 + 68, sizeof(live));
-                    count += live != 0;
+                    count += liberafx::gpu::readGpuParticle(bytes.GetData(), index).alive;
                 }
             }
         return count;

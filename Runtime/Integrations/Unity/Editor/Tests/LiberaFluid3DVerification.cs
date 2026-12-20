@@ -143,9 +143,9 @@ namespace LiberaFx.Unity.Editor
                 int alive = 0, moving = 0;
                 foreach (var particle in state)
                 {
-                    if (particle.alive == 0) continue;
+                    if (!particle.Alive) continue;
                     alive++;
-                    if (new Vector3(particle.velocityLifetime.x, particle.velocityLifetime.y, particle.velocityLifetime.z).magnitude > 1e-3f) moving++;
+                    if (particle.Velocity.magnitude > 1e-3f) moving++;
                 }
                 report += $"{name} particles: alive {alive}, moving {moving}\n";
                 Require(alive > 0 && moving > 0, (name == "Fluid3DParticles" ? "Particles move with the sampled volume velocity: "

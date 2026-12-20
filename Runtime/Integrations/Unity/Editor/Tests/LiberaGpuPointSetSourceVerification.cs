@@ -156,18 +156,18 @@ namespace LiberaFx.Unity.Editor
             var copy = GpuSystem(copyId);
             var copied = new LiberaGpuParticle[copy.Capacity];
             copy.ReadbackForDiagnostics(copied);
-            var live = particles.Where(p => p.alive != 0).ToArray();
+            var live = particles.Where(p => p.Alive).ToArray();
             var followed = 0;
             var worst = 0f;
             for (var index = 0; index < Math.Min(copied.Length, live.Length); ++index)
             {
-                if (copied[index].alive == 0) continue;
-                var expected = (Vector3)live[index].positionAge + new Vector3(0, 0, 1);
-                var error = ((Vector3)copied[index].positionAge - expected).magnitude;
+                if (!copied[index].Alive) continue;
+                var expected = live[index].Position + new Vector3(0, 0, 1);
+                var error = (copied[index].Position - expected).magnitude;
                 worst = Math.Max(worst, error);
                 if (error < 1e-5f) ++followed;
             }
-            report += $"Copy: {followed} of {copied.Count(p => p.alive != 0)} live particles at Swarm point + (0, 0, 1), worst {worst:G3}\n";
+            report += $"Copy: {followed} of {copied.Count(p => p.Alive)} live particles at Swarm point + (0, 0, 1), worst {worst:G3}\n";
             Require(followed == 16, "Copy particle i follows Swarm point i + (0, 0, 1): " + report);
 
             // The readback: only Swarm Points (Echo reads it on the CPU) is handed to the host, repeatedly. Its latency in

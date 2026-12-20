@@ -1,5 +1,7 @@
 extends SceneTree
 
+const GpuParticles := preload("res://gpu_particles.generated.gd")
+
 # Test-only direct dispatch of the exact shader embedded by PackageGpuRenderer.
 # Inputs, packets and expected values come from the current Core test exporter.
 var device: RenderingDevice
@@ -86,11 +88,11 @@ func run_math(reference: Dictionary) -> void:
 			continue
 		for i in items.size():
 			var item: Dictionary = items[i]
-			var offset: int = {"Position": 0, "Color": 32, "Rotation": 56}.get(item.outputAttribute, -1)
+			var offset: int = GpuParticles.OFFSETS.get(item.outputAttribute, -1)
 			if offset < 0:
 				fail("Unknown math output attribute: " + str(item.outputAttribute))
 				continue
-			check_values("%s[%d]" % [id, i], output, i * 80 + offset, item.expected,
+			check_values("%s[%d]" % [id, i], output, i * GpuParticles.STRIDE + offset, item.expected,
 				reference.absoluteTolerance, reference.relativeTolerance)
 			check_alive(id, output, i)
 	print("Math: %d cases / %d kernels" % [cases.size(), groups.size()])
@@ -108,12 +110,11 @@ func run_noise(reference: Dictionary) -> void:
 	for i in cases.size():
 		var item: Dictionary = cases[i]
 		var label: String = item.label
-		for spec in [["expectedPosition", 0], ["expectedVelocity", 16], ["expectedColor", 32], ["expectedSize", 48]]:
-			check_values(label + "." + spec[0], output, i * 80 + spec[1], item[spec[0]],
+		for spec in [["expectedPosition", "Position"], ["expectedVelocity", "Velocity"], ["expectedColor", "Color"], ["expectedSize", "Size"]]:
+			check_values(label + "." + spec[0], output, i * GpuParticles.STRIDE + GpuParticles.OFFSETS[spec[1]], item[spec[0]],
 				reference.floatTolerance, 0.0)
 		check_alive(label, output, i)
-		curls[label] = Vector3(output.decode_float(i * 80), output.decode_float(i * 80 + 4),
-			output.decode_float(i * 80 + 8))
+		curls[label] = GpuParticles.position(output, i)
 	var divergence: float = ((curls.divergence_plus_x.x - curls.divergence_minus_x.x) +
 		(curls.divergence_plus_y.y - curls.divergence_minus_y.y) +
 		(curls.divergence_plus_z.z - curls.divergence_minus_z.z)) / (2.0 * reference.finiteDifferenceEpsilon)
@@ -136,20 +137,21 @@ func dispatch(packet_name: String, cases: Array) -> PackedByteArray:
 		fail("Missing or non-update packet: " + packet_name)
 		return PackedByteArray()
 	var data := PackedByteArray()
-	data.resize(cases.size() * 80)
+	data.resize(cases.size() * GpuParticles.STRIDE)
 	data.fill(0)
 	for i in cases.size():
 		var item: Dictionary = cases[i]
+		var at := i * GpuParticles.STRIDE
 		for j in 3:
-			data.encode_float(i * 80 + 4 * j, item.get("inputPosition", [0, 0, 0])[j])
-			data.encode_float(i * 80 + 16 + 4 * j, item.get("inputVelocity", [0, 0, 0])[j])
-		data.encode_float(i * 80 + 28, 1000.0)
+			data.encode_float(at + GpuParticles.OFFSETS.Position + 4 * j, item.get("inputPosition", [0, 0, 0])[j])
+			data.encode_float(at + GpuParticles.OFFSETS.Velocity + 4 * j, item.get("inputVelocity", [0, 0, 0])[j])
+		data.encode_float(at + GpuParticles.OFFSETS.Lifetime, 1000.0)
 		for j in 4:
-			data.encode_float(i * 80 + 32 + 4 * j, item.get("inputColor", [1, 1, 1, 1])[j])
-		data.encode_float(i * 80 + 48, 1.0)
-		data.encode_float(i * 80 + 52, 1.0)
-		data.encode_u32(i * 80 + 64, int(item.get("seed", 0)))
-		data.encode_u32(i * 80 + 68, 1)
+			data.encode_float(at + GpuParticles.OFFSETS.Color + 4 * j, item.get("inputColor", [1, 1, 1, 1])[j])
+		data.encode_float(at + GpuParticles.OFFSETS.Size, 1.0)
+		data.encode_float(at + GpuParticles.OFFSETS.Size + 4, 1.0)
+		data.encode_u32(at + GpuParticles.OFFSETS.Seed, int(item.get("seed", 0)))
+		data.encode_u32(at + GpuParticles.OFFSETS.Alive, 1)
 	var zero := PackedByteArray()
 	zero.resize(432)
 	zero.fill(0)
@@ -170,7 +172,7 @@ func dispatch(packet_name: String, cases: Array) -> PackedByteArray:
 		device.storage_buffer_create(packet.size(), packet),
 		device.storage_buffer_create(32, zero.slice(0, 32)),
 		device.storage_buffer_create(32, zero.slice(0, 32)),
-		device.storage_buffer_create(80, zero.slice(0, 80)),
+		device.storage_buffer_create(GpuParticles.STRIDE, zero.slice(0, GpuParticles.STRIDE)),
 		device.storage_buffer_create(32, zero.slice(0, 32)),
 		device.storage_buffer_create(mappings.size(), mappings),
 		device.storage_buffer_create(mappings.size(), mappings)] # #274 Instances (binding 9): not read by one system
@@ -245,7 +247,7 @@ func check_values(label: String, output: PackedByteArray, offset: int, expected:
 
 
 func check_alive(label: String, output: PackedByteArray, index: int) -> void:
-	if output.decode_u32(index * 80 + 68) != 1:
+	if not GpuParticles.alive(output, index):
 		fail(label + ": particle is not alive")
 
 

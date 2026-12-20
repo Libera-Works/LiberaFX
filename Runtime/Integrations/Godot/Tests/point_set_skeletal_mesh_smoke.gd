@@ -1,5 +1,7 @@
 extends SceneTree
 
+const GpuParticles := preload("res://gpu_particles.generated.gd")
+
 # Skeletal Mesh Point Sets (#103 phase 5), as Unreal's Libera.Runtime.PointSetSkeletalMesh: the GPU Point Set fixture
 # on the Skeletal Mesh "res://skeletal_test.tres", bound to a 1 m box skinned to the single bone of a Skeleton3D.
 # The bone is raised 2 m before play; the player supplies the reference pose, the skin and the pose before every
@@ -82,11 +84,10 @@ func run() -> void:
 	var alive := 0
 	var raised := 0
 	for index in int(read["capacity"]):
-		if state_bytes.decode_u32(index * 80 + 68) == 0:
+		if not GpuParticles.alive(state_bytes, index):
 			continue
 		alive += 1
-		var base := index * 20
-		var p := Vector3(state[base], state[base + 1], state[base + 2])
+		var p := GpuParticles.position(state_bytes, index)
 		if absf(p.x) <= 0.501 and absf(p.z) <= 0.501 and p.y >= 2.499 and p.y <= 3.501:
 			raised += 1
 		if alive == 1:
@@ -150,10 +151,10 @@ func bone_groups() -> bool:
 	var left_face := 0
 	var right_face := 0
 	for index in int(read["capacity"]):
-		if state_bytes.decode_u32(index * 80 + 68) == 0:
+		if not GpuParticles.alive(state_bytes, index):
 			continue
 		alive += 1
-		var x := state[index * 20]
+		var x := GpuParticles.position(state_bytes, index).x
 		if absf(x + 0.5) < 1e-3:
 			left_face += 1
 		if absf(x - 0.5) < 1e-3:

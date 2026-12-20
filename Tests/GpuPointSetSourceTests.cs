@@ -3,6 +3,7 @@ using System.Text.Json;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Converter.Gpu;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Samples;
@@ -226,14 +227,18 @@ internal static class GpuPointSetSourceTests
     // 64 slots, every fourth alive: Swarm's particle i (slot 4i) at (0.25 i - 2, 1, 0), still, size (0.1, 0.2).
     private static byte[] SwarmParticles()
     {
-        var bytes = new byte[64 * 80];
+        var bytes = new byte[64 * GpuParticleLayout.Stride];
         for (var index = 0; index < 16; index++)
         {
-            var at = index * 4 * 80;
-            float[] floats = [index * .25f - 2, 1, 0, .5f, 0, 0, 0, 1000, .2f, .4f, .6f, 1, .1f, .2f, 0, 0];
-            Buffer.BlockCopy(floats, 0, bytes, at, 64);
-            BitConverter.TryWriteBytes(bytes.AsSpan(at + 64), (uint)(index * 7919));
-            BitConverter.TryWriteBytes(bytes.AsSpan(at + 68), 1u);
+            var at = index * 4 * GpuParticleLayout.Stride;
+            void Write(int offset, params float[] values) => Buffer.BlockCopy(values, 0, bytes, at + offset, values.Length * 4);
+            Write(GpuParticleLayout.PositionOffset, index * .25f - 2, 1, 0);
+            Write(GpuParticleLayout.AgeOffset, .5f);
+            Write(GpuParticleLayout.LifetimeOffset, 1000);
+            Write(GpuParticleLayout.ColorOffset, .2f, .4f, .6f, 1);
+            Write(GpuParticleLayout.SizeOffset, .1f, .2f);
+            BitConverter.TryWriteBytes(bytes.AsSpan(at + GpuParticleLayout.SeedOffset), (uint)(index * 7919));
+            BitConverter.TryWriteBytes(bytes.AsSpan(at + GpuParticleLayout.AliveOffset), 1u);
         }
         return bytes;
     }

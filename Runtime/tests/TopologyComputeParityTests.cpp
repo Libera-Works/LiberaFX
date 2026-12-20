@@ -4,6 +4,7 @@
 // one through libera_ribbon_topology_compute_prepare -> the emulated kernels -> _complete. Then the fallbacks.
 #include "TopologyComputeEmulator.h"
 #include "liberafx/LbRibbonDraw.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -378,15 +379,16 @@ void hardTrails()
                 auto particles = std::vector<LiberaTopologyComputeParticle>(slots);
                 for (auto slot = 0u; slot < slots; ++slot)
                 {
-                    auto& p = particles[slot];
-                    p.positionAge[0] = slot == 0 ? 0.0f : slot == 1 ? float(step % 2) : float(step) * 0.37f;
-                    p.sizeRotation[0] = slot == 2 ? 0.0f : 0.1f;
+                    auto p = liberafx::gpu::LbGpuParticleValues{};
+                    p.position[0] = slot == 0 ? 0.0f : slot == 1 ? float(step % 2) : float(step) * 0.37f;
+                    p.size[0] = slot == 2 ? 0.0f : 0.1f;
                     p.color[0] = p.color[3] = 1;
-                    p.seedAlive[0] = slot * 100 + (slot == 3 ? step / 4 : 0); // slot 3 is born again every fourth step
-                    p.seedAlive[1] = slot == 4 && step % 5 == 0 ? 0u : 1u;
-                    if (slot == 5 && step % 3 == 0) p.sizeRotation[0] = -0.1f;
-                    if (slot == 6 && step % 3 == 1) p.positionAge[1] = nan;
-                    if (slot == 7 && step % 3 == 2) p.sizeRotation[0] = nan;
+                    p.seed = slot * 100 + (slot == 3 ? step / 4 : 0); // slot 3 is born again every fourth step
+                    p.alive = slot != 4 || step % 5 != 0;
+                    if (slot == 5 && step % 3 == 0) p.size[0] = -0.1f;
+                    if (slot == 6 && step % 3 == 1) p.position[1] = nan;
+                    if (slot == 7 && step % 3 == 2) p.size[0] = nan;
+                    liberafx::gpu::writeGpuParticle(particles.data(), slot, p);
                 }
                 const LiberaTopologyComputeDispatch dispatches[] = {{LIBERA_TOPOLOGY_KERNEL_TRAIL, 1, 1, 0}, {LIBERA_TOPOLOGY_KERNEL_BUILD, 1, 1, 0}};
                 auto frame = LiberaTopologyComputeFrame{};

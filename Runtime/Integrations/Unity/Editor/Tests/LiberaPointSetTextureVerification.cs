@@ -132,8 +132,8 @@ namespace LiberaFx.Unity.Editor
             Require(gpu.Length == 1, "The effect runs one GPU Particle.");
             var particles = new LiberaGpuParticle[gpu[0].Capacity];
             gpu[0].ReadbackForDiagnostics(particles);
-            return particles.Where(p => p.alive != 0).Select(p => (new Vector3(p.positionAge.x, p.positionAge.y, p.positionAge.z),
-                new Color(p.color.x, p.color.y, p.color.z, p.color.w))).ToArray();
+            return particles.Where(p => p.Alive).Select(p => (p.Position,
+                new Color(p.Color.x, p.Color.y, p.Color.z, p.Color.w))).ToArray();
         }
 
         static void Check()

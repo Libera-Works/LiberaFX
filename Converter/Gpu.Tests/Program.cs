@@ -103,7 +103,7 @@ internal static partial class Program
                     .OrderBy(k => k.KernelId, StringComparer.Ordinal).Select(k => Convert.ToBase64String(k.SerializeLittleEndian())));
                 Check(Packets(c) == Packets(other), "Deterministic register packets");
                 Check(c.Kernels.All(k => k.ThreadsX == 64 && k.DispatchGroupsX == 64), "Dispatch metadata");
-                Check(c.ParticleBufferBytes == 4096UL * 80 && !c.RuntimeExecuted, "Export-only metadata");
+                Check(c.ParticleBufferBytes == 4096UL * GpuParticleLayout.Stride && !c.RuntimeExecuted, "Export-only metadata");
                 var metadata = JsonNode.Parse(c.ExportMetadataJson())!;
                 Check(metadata["purpose"]!.GetValue<string>() == "SourceExport", "Metadata enum strings");
                 Check(metadata["flow"]![0]!["kernelId"]!.GetValue<string>() == "spawn", "Flow kernel references");

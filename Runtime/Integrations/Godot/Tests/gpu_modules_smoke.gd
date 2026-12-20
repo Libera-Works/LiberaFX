@@ -1,5 +1,7 @@
 extends SceneTree
 
+const GpuParticles := preload("res://gpu_particles.generated.gd")
+
 # #175 box 5 GPU standard modules in Godot, same expectations as Unreal's Libera.Runtime.GpuModules and Unity's
 # LiberaGpuModulesVerification: the GpuStandardModules sample runs the same module stack (Initialize Particle, Point
 # Attraction Force, Limit Velocity, Velocity / Color / Size over Life) on a CPU row (standard CPU modules) and a GPU row
@@ -65,12 +67,14 @@ func run() -> void:
 	var worst_color := 0.0
 	var worst_size := 0.0
 	for index in int(gpu["capacity"]):
-		if alive_bytes.decode_u32(index * 80 + 68) == 0:
+		if not GpuParticles.alive(alive_bytes, index):
 			continue
-		var base := index * 20
-		var position := Vector3(state[base], state[base + 1], state[base + 2] - offset)
-		var color := [state[base + 8], state[base + 9], state[base + 10], state[base + 11]]
-		var size := [state[base + 12], state[base + 13]]
+		var gpu_position := GpuParticles.position(alive_bytes, index)
+		var position := gpu_position - Vector3(0, 0, offset)
+		var gpu_color := GpuParticles.color(alive_bytes, index)
+		var color := [gpu_color.x, gpu_color.y, gpu_color.z, gpu_color.w]
+		var gpu_size := GpuParticles.size(alive_bytes, index)
+		var size := [gpu_size.x, gpu_size.y]
 		# The nearest CPU particle (the rows start 0.5 m apart).
 		var best := -1
 		var best_distance := INF

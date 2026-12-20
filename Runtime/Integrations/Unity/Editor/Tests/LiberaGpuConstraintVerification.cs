@@ -89,7 +89,7 @@ namespace LiberaFx.Unity.Editor
                 var particles = new LiberaGpuParticle[gpu[0].Capacity];
                 gpu[0].ReadbackForDiagnostics(particles);
                 for (var index = 0; index < count; ++index)
-                    Require(particles[index].alive != 0, name + " particle " + index + " is alive.");
+                    Require(particles[index].Alive, name + " particle " + index + " is alive.");
                 effect.Stop();
                 return particles;
             }
@@ -100,7 +100,7 @@ namespace LiberaFx.Unity.Editor
         }
 
         static Vector3 Position(LiberaGpuParticle[] particles, int index) =>
-            new Vector3(particles[index].positionAge.x, particles[index].positionAge.y, particles[index].positionAge.z);
+            particles[index].Position;
 
         static float Stretch(LiberaGpuParticle[] particles, int a, int b) =>
             Mathf.Abs(Vector3.Distance(Position(particles, a), Position(particles, b)) - 0.1f) / 0.1f;
@@ -161,7 +161,7 @@ namespace LiberaFx.Unity.Editor
             var worst = 0f;
             for (var link = 0; link < 3; ++link) worst = Mathf.Max(worst, Stretch(particles, link, link + 1));
             var lone = Position(particles, 4);
-            var velocity = particles[4].velocityLifetime;
+            var velocity = particles[4].Velocity;
             var report = $"rules: worst link {worst * 100:F3}%, lone particle x {lone.x:F5} v {velocity.x:F6},{velocity.y:F6},{velocity.z:F6}\n";
             Require(Vector3.Distance(Position(particles, 0), Vector3.zero) < 1e-4f, "Rules pin stays put: " + report);
             Require(worst < 0.08f, "Substepped rope links stay within 8% of rest: " + report);

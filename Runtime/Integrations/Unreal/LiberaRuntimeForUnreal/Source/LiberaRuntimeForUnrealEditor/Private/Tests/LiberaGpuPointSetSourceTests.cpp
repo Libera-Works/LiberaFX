@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
 #include "Components/SceneComponent.h"
@@ -237,17 +238,15 @@ bool FLiberaGpuPointSetSourceTest::RunTest(const FString &)
         TArray<FVector3f> swarmPoints;
         for (auto slot = 0; slot < 64; ++slot)
         {
-            uint32 alive = 0;
-            FMemory::Memcpy(&alive, swarmParticles.GetData() + slot * 80 + 68, 4);
-            const auto *p = reinterpret_cast<const float *>(swarmParticles.GetData() + slot * 80);
-            if (alive) swarmPoints.Add(FVector3f(p[0], p[1], p[2]));
+            const auto p = liberafx::gpu::readGpuParticle(swarmParticles.GetData(), slot);
+            if (p.alive) swarmPoints.Add(FVector3f(p.position[0], p.position[1], p.position[2]));
         }
         TestEqual(TEXT("Swarm has 16 live particles"), swarmPoints.Num(), 16);
         auto placed = 0;
         for (auto slot = 0; slot < 16 && slot < swarmPoints.Num(); ++slot)
         {
-            const auto *p = reinterpret_cast<const float *>(copyParticles.GetData() + slot * 80);
-            const auto at = FVector3f(p[0], p[1], p[2]);
+            const auto p = liberafx::gpu::readGpuParticle(copyParticles.GetData(), slot);
+            const auto at = FVector3f(p.position[0], p.position[1], p.position[2]);
             const auto expected = swarmPoints[slot] + FVector3f(0, 0, 1);
             if (FVector3f::Distance(at, expected) < 1e-4f) ++placed;
             else if (placed == slot) AddInfo(FString::Printf(TEXT("Copy %d at %s, expected %s"), slot, *at.ToString(), *expected.ToString()));

@@ -1,5 +1,7 @@
 extends SceneTree
 
+const GpuParticles := preload("res://gpu_particles.generated.gd")
+
 # #147 fixed step (docs/design/time-determinism.md, "Fixed step"), the same check as Unreal's Libera.Runtime.FixedStep and
 # Unity's LiberaFixedStepVerification. Fixtures: LiberaFx.Tests --fixed-step-fixtures <dir>; copy fixed-step.lfxp and
 # fixed-step.txt next to this script. The effect has a 60 Hz fixed step and a CPU and a GPU system with the same
@@ -52,10 +54,10 @@ func run() -> void:
 	var reference: Dictionary = runs[60]
 	if not check(reference["cpu"].size() == CPU_PARTICLES, "60 fps: %d CPU particles (%d)" % [CPU_PARTICLES, reference["cpu"].size()]):
 		return
-	# The same particles live on the GPU (80-byte particles, alive flag at byte 68, as in spawn_timing_smoke).
+	# The same particles live on the GPU.
 	var gpu_alive := 0
-	for index in reference["gpu"].size() / 80:
-		if reference["gpu"].decode_u32(index * 80 + 68) != 0:
+	for index in GpuParticles.count(reference["gpu"]):
+		if GpuParticles.alive(reference["gpu"], index):
 			gpu_alive += 1
 	if not check(gpu_alive == CPU_PARTICLES, "60 fps: %d GPU particles (%d)" % [CPU_PARTICLES, gpu_alive]):
 		return
@@ -128,24 +130,25 @@ func check_blend(plain: Dictionary, blended: Dictionary) -> bool:
 			"interpolating 144 fps has the previous step and the drawn particles"):
 		return false
 	var mixed_slots := 0
-	for slot in particles.size() / 80:
-		var base := slot * 80
-		var same: bool = particles.decode_u32(base + 68) != 0 and previous.decode_u32(base + 68) != 0 and \
-			particles.decode_u32(base + 64) == previous.decode_u32(base + 64) and \
-			previous.decode_float(base + 12) <= particles.decode_float(base + 12)
+	for slot in GpuParticles.count(particles):
+		var same: bool = GpuParticles.alive(particles, slot) and GpuParticles.alive(previous, slot) and \
+			GpuParticles.seed(particles, slot) == GpuParticles.seed(previous, slot) and \
+			GpuParticles.age(previous, slot) <= GpuParticles.age(particles, slot)
 		if same:
 			mixed_slots += 1
-		for word in 20:
-			var at := base + word * 4
-			var mixes := same and (word < 4 or (word >= 8 and word < 15))
-			if mixes:
-				var p := previous.decode_float(at)
-				var want := p + (particles.decode_float(at) - p) * blend
-				if not check(absf(drawn.decode_float(at) - want) <= 1e-5 * maxf(1.0, absf(want)),
-						"slot %d word %d is drawn mixed (%f, want %f)" % [slot, word, drawn.decode_float(at), want]):
+		# Position, age, colour, size and rotation mix; the rest is the last step's.
+		for attribute in GpuParticles.OFFSETS:
+			var lanes: int = {"Position": 3, "Velocity": 3, "Color": 4, "Size": 2}.get(attribute, 1)
+			for lane in lanes:
+				var at: int = slot * GpuParticles.STRIDE + GpuParticles.OFFSETS[attribute] + lane * 4
+				if same and attribute in ["Position", "Age", "Color", "Size", "Rotation"]:
+					var p := previous.decode_float(at)
+					var want := p + (particles.decode_float(at) - p) * blend
+					if not check(absf(drawn.decode_float(at) - want) <= 1e-5 * maxf(1.0, absf(want)),
+							"slot %d %s is drawn mixed (%f, want %f)" % [slot, attribute, drawn.decode_float(at), want]):
+						return false
+				elif not check(drawn.decode_u32(at) == particles.decode_u32(at), "slot %d %s is drawn as the last step" % [slot, attribute]):
 					return false
-			elif not check(drawn.decode_u32(at) == particles.decode_u32(at), "slot %d word %d is drawn as the last step" % [slot, word]):
-				return false
 	print("OBS: interpolating 144 fps: blend %f, %d slots mixed" % [blend, mixed_slots])
 	return check(mixed_slots > 10, "interpolating 144 fps mixes the live particles (%d)" % mixed_slots)
 

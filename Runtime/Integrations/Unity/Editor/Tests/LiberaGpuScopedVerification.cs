@@ -83,12 +83,12 @@ namespace LiberaFx.Unity.Editor
                     "The second scope did not spawn independently.");
                 first.StepSpawnable(.1f, Vector3.zero);
                 first.ReadbackForDiagnostics(firstParticles);
-                Require(secondParticles[0].positionAge.w > firstParticles[0].positionAge.w,
+                Require(secondParticles[0].Age > firstParticles[0].Age,
                     "GPU age was not isolated to each owning scope's local time.");
                 // #213 (docs/design/shared-random.md): the instance seed (EmitterSeed) mixes with the program Seed (1 here)
                 // as on the CPU: other instance seeds draw other Seeds, the same instance seed the same, and the value is
                 // the CPU's particleSeed(instanceSystemSeed(1, instance seed), id) for the first-born particle (id 1).
-                Require(firstParticles[0].seed != secondParticles[0].seed,
+                Require(firstParticles[0].Seed != secondParticles[0].Seed,
                     "Separate Spawn events did not seed their GPU scopes independently.");
                 thirdObject = new GameObject("LiberaFX Spawnable GPU scope C");
                 var third = thirdObject.AddComponent<LiberaGpuParticleRuntime>();
@@ -98,11 +98,11 @@ namespace LiberaFx.Unity.Editor
                 third.StepSpawnable(.05f, Vector3.zero);
                 var thirdParticles = new LiberaGpuParticle[third.Capacity];
                 third.ReadbackForDiagnostics(thirdParticles);
-                Require(CountAlive(thirdParticles) == 1 && thirdParticles[0].seed == firstParticles[0].seed,
-                    $"The same instance seed did not give the same particle Seed ({thirdParticles[0].seed} vs {firstParticles[0].seed}).");
-                Require(firstParticles[0].seed == CpuParticleSeed(CpuInstanceSystemSeed(1, 0x12345678), 1) &&
-                    secondParticles[0].seed == CpuParticleSeed(CpuInstanceSystemSeed(1, 0x87654321), 1),
-                    $"GPU particle Seeds {firstParticles[0].seed}, {secondParticles[0].seed} are not the CPU's " +
+                Require(CountAlive(thirdParticles) == 1 && thirdParticles[0].Seed == firstParticles[0].Seed,
+                    $"The same instance seed did not give the same particle Seed ({thirdParticles[0].Seed} vs {firstParticles[0].Seed}).");
+                Require(firstParticles[0].Seed == CpuParticleSeed(CpuInstanceSystemSeed(1, 0x12345678), 1) &&
+                    secondParticles[0].Seed == CpuParticleSeed(CpuInstanceSystemSeed(1, 0x87654321), 1),
+                    $"GPU particle Seeds {firstParticles[0].Seed}, {secondParticles[0].Seed} are not the CPU's " +
                     $"{CpuParticleSeed(CpuInstanceSystemSeed(1, 0x12345678), 1)}, {CpuParticleSeed(CpuInstanceSystemSeed(1, 0x87654321), 1)}.");
 
                 File.WriteAllText(OutputPath(),
@@ -144,7 +144,7 @@ namespace LiberaFx.Unity.Editor
         {
             var count = 0;
             foreach (var particle in particles)
-                if (particle.alive != 0) ++count;
+                if (particle.Alive) ++count;
             return count;
         }
 

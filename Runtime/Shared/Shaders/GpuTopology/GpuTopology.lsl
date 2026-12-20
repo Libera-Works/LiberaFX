@@ -35,12 +35,12 @@ LIBERA_DECLARATIONS
 LiberaParticle LiberaTopologyLoad(uint slot)
 {
     LiberaParticle p = LIBERA_LOAD(Particles, slot);
-    float4 position = float4(p.positionAge.xyz, 1.0);
-    float4 velocity = float4(p.velocityLifetime.xyz, 0.0);
-    p.positionAge.xyz = float3(dot(LIBERA_LOAD(PointRows, 0u), position), dot(LIBERA_LOAD(PointRows, 1u), position),
-        dot(LIBERA_LOAD(PointRows, 2u), position));
-    p.velocityLifetime.xyz = float3(dot(LIBERA_LOAD(PointRows, 0u), velocity), dot(LIBERA_LOAD(PointRows, 1u), velocity),
-        dot(LIBERA_LOAD(PointRows, 2u), velocity));
+    float4 position = float4(LiberaParticleGetPosition(p), 1.0);
+    float4 velocity = float4(LiberaParticleGetVelocity(p), 0.0);
+    LiberaParticleSetPosition(p, float3(dot(LIBERA_LOAD(PointRows, 0u), position), dot(LIBERA_LOAD(PointRows, 1u), position),
+        dot(LIBERA_LOAD(PointRows, 2u), position)));
+    LiberaParticleSetVelocity(p, float3(dot(LIBERA_LOAD(PointRows, 0u), velocity), dot(LIBERA_LOAD(PointRows, 1u), velocity),
+        dot(LIBERA_LOAD(PointRows, 2u), velocity)));
     return p;
 }
 
@@ -74,8 +74,10 @@ bool LiberaTopologyAlive(uint slot)
 {
     if (slot >= LIBERA_CONST(Capacity)) return false;
     LiberaParticle p = LiberaTopologyLoad(slot);
-    return p.seedAlive.y != 0u && LiberaTopologyFinite3(p.positionAge.xyz) && isfinite(p.sizeRotation.x) &&
-        p.sizeRotation.x >= 0.0 && isfinite(p.color.x) && isfinite(p.color.y) && isfinite(p.color.z) && isfinite(p.color.w);
+    float4 color = LiberaParticleGetColor(p);
+    float size = LiberaParticleGetSize(p).x;
+    return LiberaParticleGetAlive(p) && LiberaTopologyFinite3(LiberaParticleGetPosition(p)) && isfinite(size) &&
+        size >= 0.0 && isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w);
 }
 
 // Chain links: the next live slot within 64, in ring order, when it was born later.
@@ -106,10 +108,10 @@ bool LiberaTopologyLinked(uint a, uint b)
     if (a == 0xffffffffu || b == 0xffffffffu || a == b) return false;
     LiberaParticle pa = LiberaTopologyLoad(a);
     LiberaParticle pb = LiberaTopologyLoad(b);
-    bool younger = pb.positionAge.w < pa.positionAge.w || (pb.positionAge.w == pa.positionAge.w && b > a);
+    bool younger = LiberaParticleGetAge(pb) < LiberaParticleGetAge(pa) || (LiberaParticleGetAge(pb) == LiberaParticleGetAge(pa) && b > a);
     if (!younger) return false;
     float limit = LIBERA_CONST(MaxSegment);
-    return limit <= 0.0 || distance(pa.positionAge.xyz, pb.positionAge.xyz) <= limit;
+    return limit <= 0.0 || distance(LiberaParticleGetPosition(pa), LiberaParticleGetPosition(pb)) <= limit;
 }
 
 // One point of slot `slot`'s strip: index `j` of `count` (rule-specific source).
@@ -131,9 +133,9 @@ LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 {
     LiberaParticle p = LiberaTopologyLoad(slot);
     LiberaTopologyPoint result;
-    result.position = p.positionAge.xyz;
-    result.width = p.sizeRotation.x;
-    result.color = p.color;
+    result.position = LiberaParticleGetPosition(p);
+    result.width = LiberaParticleGetSize(p).x;
+    result.color = LiberaParticleGetColor(p);
     result.source = slot;
     return result;
 }
@@ -162,7 +164,7 @@ uint4 LiberaTopologyCutToLength(uint slot, uint4 meta, LiberaParticle p)
     float3 previous = LIBERA_LOAD(History, LiberaTopologyHistoryIndex(slot, meta, 0u)).xyz;
     LIBERA_LOOP for (uint j = 1u; j < chain; ++j)
     {
-        float3 next = j < meta.y ? LIBERA_LOAD(History, LiberaTopologyHistoryIndex(slot, meta, j)).xyz : p.positionAge.xyz;
+        float3 next = j < meta.y ? LIBERA_LOAD(History, LiberaTopologyHistoryIndex(slot, meta, j)).xyz : LiberaParticleGetPosition(p);
         total += distance(previous, next);
         previous = next;
     }
@@ -176,7 +178,7 @@ uint4 LiberaTopologyCutToLength(uint slot, uint4 meta, LiberaParticle p)
         if (!committed && !head) break;
         float4 a = LIBERA_LOAD(History, index);
         uint nextIndex = LiberaTopologyHistoryIndex(slot, meta, 1u);
-        float3 b = committed ? LIBERA_LOAD(History, nextIndex).xyz : p.positionAge.xyz;
+        float3 b = committed ? LIBERA_LOAD(History, nextIndex).xyz : LiberaParticleGetPosition(p);
         float segment = distance(a.xyz, b);
         if (segment <= excess && committed)
         {
@@ -186,8 +188,8 @@ uint4 LiberaTopologyCutToLength(uint slot, uint4 meta, LiberaParticle p)
             continue;
         }
         float t = segment > 0.0 ? min(1.0, excess / segment) : 0.0;
-        float4 color = committed ? LIBERA_LOAD(History, nextIndex + 1u) : p.color;
-        float width = committed ? LIBERA_LOAD(History, nextIndex + 2u).x : p.sizeRotation.x;
+        float4 color = committed ? LIBERA_LOAD(History, nextIndex + 1u) : LiberaParticleGetColor(p);
+        float width = committed ? LIBERA_LOAD(History, nextIndex + 2u).x : LiberaParticleGetSize(p).x;
         float4 row = LIBERA_LOAD(History, index + 2u);
         LIBERA_STORE(History, index, float4(lerp(a.xyz, b, t), a.w));
         LIBERA_STORE(History, index + 1u, lerp(LIBERA_LOAD(History, index + 1u), color, t));
@@ -339,7 +341,7 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
         LIBERA_LOOP for (uint other = 0u; other < capacity; ++other)
         {
             if (other == slot || !LiberaTopologyAlive(other)) continue;
-            float d = distance(self.positionAge.xyz, LiberaTopologyLoad(other).positionAge.xyz);
+            float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
             float before = LiberaTopologyReach(other);
             if (before < 0.0 || !LiberaTopologyEdge(slot, other, d)) continue;
             float candidate = before + (metric == 1u ? 1.0 : d);
@@ -358,7 +360,7 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
     {
         if (!LiberaTopologyAlive(other)) continue;
         LiberaParticle p = LiberaTopologyLoad(other);
-        float d = distance(self.positionAge.xyz, p.positionAge.xyz);
+        float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(p));
         if (!LiberaTopologyEdge(slot, other, d)) continue;
         LiberaTopologyPoint a = LiberaTopologyParticlePoint(slot);
         LiberaTopologyPoint b = LiberaTopologyParticlePoint(other);
@@ -367,7 +369,7 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
             a.color = LIBERA_LOAD(History, LiberaTopologyHistoryBase(slot) + colour);
             b.color = LIBERA_LOAD(History, LiberaTopologyHistoryBase(other) + colour);
         }
-        bool older = p.positionAge.w > self.positionAge.w;
+        bool older = LiberaParticleGetAge(p) > LiberaParticleGetAge(self);
         if (older) LiberaTopologyEmitPair(b, a);
         else LiberaTopologyEmitPair(a, b);
     }
@@ -383,9 +385,9 @@ void TrailMain(uint3 id)
     uint points = LIBERA_CONST(TrailPoints);
     bool alive = LiberaTopologyAlive(slot);
     LiberaParticle p = LiberaTopologyLoad(slot);
-    if (alive && ((meta.w & 2u) == 0u || meta.z != p.seedAlive.x))
+    if (alive && ((meta.w & 2u) == 0u || meta.z != LiberaParticleGetSeed(p)))
     {
-        meta = uint4(0u, 0u, p.seedAlive.x, 2u); // a new particle in this slot
+        meta = uint4(0u, 0u, LiberaParticleGetSeed(p), 2u); // a new particle in this slot
     }
     // Points older than the trail's length fall off its tail.
     float cutoff = LIBERA_CONST(Time) - LIBERA_CONST(MaxAge);
@@ -401,7 +403,7 @@ void TrailMain(uint3 id)
         LIBERA_STORE(Meta, slot, meta);
         return;
     }
-    float4 positionTime = float4(p.positionAge.xyz, LIBERA_CONST(Time));
+    float4 positionTime = float4(LiberaParticleGetPosition(p), LIBERA_CONST(Time));
     meta.w = (meta.w & 4u) | 2u; // 4: this trail has committed a point (its ring keeps the last one)
     bool commit = true;
     bool replaced = false;
@@ -440,8 +442,8 @@ void TrailMain(uint3 id)
         }
         uint index = LiberaTopologyHistoryIndex(slot, meta, meta.y);
         LIBERA_STORE(History, index, positionTime);
-        LIBERA_STORE(History, index + 1u, p.color);
-        LIBERA_STORE(History, index + 2u, float4(p.sizeRotation.x, emitted, 0.0, 0.0));
+        LIBERA_STORE(History, index + 1u, LiberaParticleGetColor(p));
+        LIBERA_STORE(History, index + 2u, float4(LiberaParticleGetSize(p).x, emitted, 0.0, 0.0));
         meta.y += 1u;
         meta.w |= 4u;
     }
@@ -588,7 +590,7 @@ void NeighborsMain(uint3 id)
     LIBERA_LOOP for (uint other = 0u; alive && other < LIBERA_CONST(Capacity); ++other)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
-        float d = distance(self.positionAge.xyz, LiberaTopologyLoad(other).positionAge.xyz);
+        float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
         if (d > radius) continue;
         if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;
@@ -616,9 +618,9 @@ void NeighborsMain(uint3 id)
     float last = count == wanted ? nearest[wanted - 1u] : radius;
     uint lastSlot = count == wanted ? slots[wanted - 1u] : 0xffffffffu;
     LIBERA_STORE(Meta, slot, uint4(asuint(last), lastSlot, count, alive ? 1u : 0u));
-    LIBERA_STORE(History, base + 16u, self.color);
-    LIBERA_STORE(History, base + 17u, self.color);
-    if (rule == 4u && alive) LiberaTopologyAtomicMax(2u, asuint(max(self.positionAge.w, 0.0)));
+    LIBERA_STORE(History, base + 16u, LiberaParticleGetColor(self));
+    LIBERA_STORE(History, base + 17u, LiberaParticleGetColor(self));
+    if (rule == 4u && alive) LiberaTopologyAtomicMax(2u, asuint(max(LiberaParticleGetAge(self), 0.0)));
 }
 
 // Shortest Path: the oldest live particle (lowest slot among equals) is the seed.
@@ -626,7 +628,7 @@ void SeedMain(uint3 id)
 {
     uint slot = id.x;
     if (slot >= LIBERA_CONST(Capacity) || LiberaTopologyRuleId() != 4u || !LiberaTopologyAlive(slot)) return;
-    if (asuint(max(LiberaTopologyLoad(slot).positionAge.w, 0.0)) == LIBERA_LOAD(Counters, 2u))
+    if (asuint(max(LiberaParticleGetAge(LiberaTopologyLoad(slot)), 0.0)) == LIBERA_LOAD(Counters, 2u))
         LiberaTopologyAtomicMax(3u, 0xffffffffu - slot);
 }
 
@@ -650,7 +652,7 @@ void RelaxMain(uint3 id)
         LIBERA_LOOP for (uint q = 0u; q < count; ++q)
         {
             uint other = LiberaTopologyListed(slot, q);
-            float d = distance(self.positionAge.xyz, LiberaTopologyLoad(other).positionAge.xyz);
+            float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
             float hop = metric == 1u ? 1.0 : d;
             float mine = LiberaTopologyReach(slot);
             float theirs = LiberaTopologyReach(other);
@@ -680,7 +682,7 @@ void RelaxMain(uint3 id)
     LIBERA_LOOP for (uint other = 0u; other < LIBERA_CONST(Capacity); ++other)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
-        float d = distance(self.positionAge.xyz, LiberaTopologyLoad(other).positionAge.xyz);
+        float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
         if (!LiberaTopologyEdge(slot, other, d)) continue;
         float4 value = LIBERA_LOAD(History, LiberaTopologyHistoryBase(other) + source);
         total = count == 0u ? value : aggregate == 1u ? max(total, value) : aggregate == 2u ? min(total, value) : total + value;

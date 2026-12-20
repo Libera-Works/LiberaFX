@@ -323,11 +323,13 @@ instruction size.
 
 | Output | Contents |
 |---|---|
-| `Runtime/include/liberafx/gpu/LbGpuLayout.generated.h` | constants, struct, offsets; used by Core, Unreal and Godot |
-| `Runtime/Shared/Shaders/GpuShared/GpuLayout.generated.lsl` | struct, load and store functions |
+| `Runtime/include/liberafx/gpu/LbGpuLayout.generated.h` | constants, offsets, read and write functions; used by Core, Unreal and Godot |
+| `Runtime/Shared/Shaders/GpuShared/GpuLayout.generated.lsl` | struct, get and set functions |
 | `Runtime/Shared/Shaders/GpuShared/GpuInstructions.generated.lsl` | instruction names, from `Operations.json`; made by `Write-VmOperations.py` |
+| `Runtime/tests/GpuLayoutShader.generated.h` | the same as C++, for the native tests that compile shader modules |
 | `Converter/Gpu/GpuLayout.generated.cs` | the fixed attributes, slots, struct |
-| `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuLayout.generated.cs` | the same for the Unity package |
+| `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuLayout.generated.cs` | the same for the Unity package, and the C# type of one particle |
+| `Runtime/Integrations/Godot/Tests/gpu_particles.generated.gd` | read functions for the Godot smokes |
 
 The engine shaders are then generated from the `.lsl` as now.
 
@@ -339,7 +341,7 @@ The engine shaders are then generated from the `.lsl` as now.
 | The packing rule for named attributes: the converter packs, Core checks | a native test compares both for every sample and a list of edge cases |
 | CPU upload structs | `static_assert`; native test reads them with the generated reader |
 | `LiberaGpuBillboard.usf`, `LiberaGpuModelSceneWriter.usf`, Unity sprite pass | include the generated shader file |
-| Tests that decode bytes | one read helper for each engine, over the generated constants |
+| Tests that decode bytes | they use the generated read functions; `--check` scans the tests too |
 | New literals | the generator's `--check` scans Core, engine code and shaders for the old struct name and `* 80`, with a short list of allowed places |
 
 **Table hash.** The instruction table hash of #294 covers the number 80. It will cover the text of the layout definition
@@ -367,6 +369,41 @@ Before the first release we keep every format at version 1 and have no readers f
 **Status of stage 1:** the record has one definition and product code uses the generated names. Still by hand until #318 has
 landed: the struct and the attribute list in `Converter/Gpu/Model.cs`, the instruction numbers in shaders, the number 80 in
 `Write-VmOperations.py`, and the packet header words and the instruction size, which are not in `Layout.json` yet.
+
+**Status of stage 2:** only generated code knows the rows. The generator writes these, and its `--check` finds code that does
+not use them, tests included:
+
+| Where | What to use |
+|---|---|
+| Shaders (shared modules, Unity, Unreal) and Godot's hand-written GLSL | `LiberaParticleGet<Name>(p)`, `LiberaParticleSet<Name>(p, value)`, `LiberaParticleEmpty()`; `LiberaParticleAttribute(p, slot)` and `LiberaParticleSetAttribute(p, slot, bits)` for a slot number of a packet |
+| C++ (Core, Unreal, Godot, tests) | `readGpuParticle(buffer, index)`, `writeGpuParticle(buffer, index, values)`, `gpuParticleCount(bytes)` in `LbGpuLayout.generated.h` |
+| Unity C# | `LiberaGpuParticle` with the properties `Position`, `Velocity`, `Color`, `Size`, `Rotation`, `Age`, `Lifetime`, `Alive`, `Seed`, `Custom0`..`Custom2`; its fields are private |
+| Godot smokes | `gpu_particles.generated.gd` |
+
+The old names, for code that has to move to the new ones:
+
+| Old row or field | Shaders: `LiberaParticleGet…` / `Set…` | Unity C# | C++ `LbGpuParticleValues` | Godot smokes |
+|---|---|---|---|---|
+| `positionAge.xyz` | `Position` | `Position` | `position[3]` | `position()` |
+| `positionAge.w` | `Age` | `Age` | `age` | `age()` |
+| `velocityLifetime.xyz` | `Velocity` | `Velocity` | `velocity[3]` | `velocity()` |
+| `velocityLifetime.w` | `Lifetime` | `Lifetime` | `lifetime` | `lifetime()` |
+| `color` | `Color` | `Color` | `color[4]` | `color()` |
+| `sizeRotation.xy` | `Size` | `Size` | `size[2]` | `size()` |
+| `sizeRotation.z` | `Rotation` | `Rotation` | `rotation` | `rotation()` |
+| `sizeRotation.w` | `Custom0` | `Custom0` | `custom0` | `custom0()` |
+| `seed`, `seedAlive.x` | `Seed` | `Seed` | `seed` | `seed()` |
+| `alive`, `seedAlive.y` | `Alive` | `Alive` (bool) | `alive` (bool) | `alive()` |
+| `spare0`, `spare1`, `seedAlive.zw` | `Custom1`, `Custom2` | `Custom1`, `Custom2` | `custom1`, `custom2` | `custom1()`, `custom2()` |
+
+`Position` and `Velocity` have three values now. A test that read the age or the lifetime as their fourth value gets 0 in
+Unity without an error (`Vector3` becomes `Vector4` by itself): read `Age` or `Lifetime`. In a C++ test, fill an
+`LbGpuParticleValues` and write it with `writeGpuParticle`.
+
+What stage 4 still has to change besides the definition and the generator: the places that load or store a whole record in a
+shader (they need the layout word of the program), the buffer sizes, and the Core code that fills the rows itself
+(`LbGpuPointSetSource`, `LbRibbonTopologyCompute`, `LbCpuSpriteGpu`). Godot's texture for drawing has five texels a particle in
+an order of its own; it is a separate format and does not have to change.
 
 Each stage can land alone, with all tests passing on Unreal, Unity and Godot.
 

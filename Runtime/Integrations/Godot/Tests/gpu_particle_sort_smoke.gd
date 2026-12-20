@@ -1,5 +1,7 @@
 extends SceneTree
 
+const GpuParticles := preload("res://gpu_particles.generated.gd")
+
 # #168/#175 GPU per-particle sort (docs/design/particle-sort.md), as Unreal's Libera.Runtime.GpuParticleSort and
 # Unity's GpuParticleSortVerification: every case of gpu-particle-sort.json (View depth, Distance, Oldest and Youngest
 # first; dead slots, ties and a capacity that is not a power of two; #226 Cells and Buckets with their Core plan) goes
@@ -27,11 +29,16 @@ func run() -> void:
 	for item in fixture["cases"]:
 		var capacity: int = item["capacity"]
 		var particles := PackedByteArray()
-		particles.resize(capacity * 80)
+		particles.resize(capacity * GpuParticles.STRIDE)
+		# A fixture particle: Position, Age, Velocity, Lifetime, Color, Size, Rotation, Custom0; alive is a list of its own.
 		for slot in capacity:
-			for lane in 16:
-				particles.encode_float(slot * 80 + lane * 4, item["particles"][slot * 16 + lane])
-			particles.encode_u32(slot * 80 + 68, int(item["alive"][slot]))
+			var at := slot * GpuParticles.STRIDE
+			var lane := slot * 16
+			for spec in [["Position", 3], ["Age", 1], ["Velocity", 3], ["Lifetime", 1], ["Color", 4], ["Size", 2], ["Rotation", 1], ["Custom0", 1]]:
+				for component in spec[1]:
+					particles.encode_float(at + GpuParticles.OFFSETS[spec[0]] + component * 4, item["particles"][lane])
+					lane += 1
+			particles.encode_u32(at + GpuParticles.OFFSETS["Alive"], int(item["alive"][slot]))
 		var outputs := PackedFloat32Array(item["outputs"])
 		var camera := PackedFloat32Array([item["camera"][0], item["camera"][1], item["camera"][2],
 			item["camera"][4], item["camera"][5], item["camera"][6]])

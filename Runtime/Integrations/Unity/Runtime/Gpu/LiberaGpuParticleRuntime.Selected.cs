@@ -140,11 +140,12 @@ namespace LiberaFx.Unity
                         return;
                     }
                     var copy = new uint[particles.Length];
-                    for (int i = 0; i < copy.Length; ++i) copy[i] = particles[i].alive;
-                    Volatile.Write(ref sourceAlive, copy);
                     var bytes = request.GetData<byte>();
                     var raw = new byte[bytes.Length];
                     bytes.CopyTo(raw);
+                    for (int i = 0; i < copy.Length; ++i)
+                        copy[i] = BitConverter.ToUInt32(raw, i * LiberaGpuLayout.ParticleStride + LiberaGpuLayout.AliveOffset);
+                    Volatile.Write(ref sourceAlive, copy);
                     Volatile.Write(ref sourceParticles, raw);
                 }
                 catch { Interlocked.Exchange(ref error, 1); }

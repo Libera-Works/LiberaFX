@@ -38,6 +38,13 @@ struct uint3 {
 };
 struct uint4 {
     uint x, y, z, w;
+    uint4() = default;
+    uint4(uint a, uint b, uint c, uint d) : x(a), y(b), z(c), w(d) {}
+};
+struct float2 {
+    float x, y;
+    float2() = default;
+    float2(float a, float b) : x(a), y(b) {}
 };
 struct float3 {
     float x, y, z;
@@ -53,6 +60,7 @@ inline float3& operator-=(float3& a, float3 b) { return a = a - b; }
 struct float4 {
     union {
         float3 xyz;
+        float2 xy;
         struct {
             float x, y, z, w;
         };
@@ -73,9 +81,7 @@ inline float asfloat(uint v) { float f; std::memcpy(&f, &v, sizeof f); return f;
 inline uint asuint(float v) { uint u; std::memcpy(&u, &v, sizeof u); return u; }
 inline uint liberaAtomicAdd(uint& word, uint value) { const auto old = word; word += value; return old; }
 
-#define LIBERA_DECLARATIONS
-#include "../Shared/Shaders/GpuShared/GpuLayout.generated.lsl"
-#undef LIBERA_DECLARATIONS
+#include "GpuLayoutShader.generated.h"
 #define LIBERA_DECLARATIONS                                                                                 \
     struct Context {                                                                                        \
         std::vector<LiberaParticle> Particles;                                                              \
@@ -233,11 +239,12 @@ struct Gpu {
     {
         auto& p = context.Particles[k];
         p = {};
-        p.positionAge = lfx_lsl::float4(static_cast<float>(particle.position[0]), static_cast<float>(particle.position[1]),
-            static_cast<float>(particle.position[2]), 0.0f);
-        p.velocityLifetime = lfx_lsl::float4(static_cast<float>(particle.velocity[0]), static_cast<float>(particle.velocity[1]),
-            static_cast<float>(particle.velocity[2]), 1000.0f);
-        p.seedAlive.y = 1;
+        LiberaParticleSetPosition(p, lfx_lsl::float3(static_cast<float>(particle.position[0]), static_cast<float>(particle.position[1]),
+            static_cast<float>(particle.position[2])));
+        LiberaParticleSetVelocity(p, lfx_lsl::float3(static_cast<float>(particle.velocity[0]), static_cast<float>(particle.velocity[1]),
+            static_cast<float>(particle.velocity[2])));
+        LiberaParticleSetLifetime(p, 1000.0f);
+        LiberaParticleSetAlive(p, true);
         for (auto word = 0u; word < kStride; ++word) context.CustomData[k * kStride + word] = 0;
         context.CustomData[k * kStride + kInvMassOffset] = lfx_lsl::asuint(static_cast<float>(particle.invMass));
         context.SpawnTotal = k + 1;
@@ -362,7 +369,7 @@ int main()
             for (const auto k : {14u, 15u, 17u}) {
                 alive[k] = false;
                 cpu.storage.active[k] = 0;
-                gpu.context.Particles[k].seedAlive.y = 0;
+                LiberaParticleSetAlive(gpu.context.Particles[k], false);
             }
         }
         if (step == 60) {
@@ -409,15 +416,16 @@ int main()
         update(step, dt, driven, newborn,
             [&](std::uint32_t k, double* x, double* v) {
                 const auto& p = gpu.context.Particles[k];
-                if (p.seedAlive.y == 0) return false;
-                x[0] = p.positionAge.x; x[1] = p.positionAge.y; x[2] = p.positionAge.z;
-                v[0] = p.velocityLifetime.x; v[1] = p.velocityLifetime.y; v[2] = p.velocityLifetime.z;
+                if (!LiberaParticleGetAlive(p)) return false;
+                const lfx_lsl::float3 position = LiberaParticleGetPosition(p), velocity = LiberaParticleGetVelocity(p);
+                x[0] = position.x; x[1] = position.y; x[2] = position.z;
+                v[0] = velocity.x; v[1] = velocity.y; v[2] = velocity.z;
                 return true;
             },
             [&](std::uint32_t k, const double* x, const double* v) {
                 auto& p = gpu.context.Particles[k];
-                p.positionAge.xyz = lfx_lsl::float3(static_cast<float>(x[0]), static_cast<float>(x[1]), static_cast<float>(x[2]));
-                p.velocityLifetime.xyz = lfx_lsl::float3(static_cast<float>(v[0]), static_cast<float>(v[1]), static_cast<float>(v[2]));
+                LiberaParticleSetPosition(p, lfx_lsl::float3(static_cast<float>(x[0]), static_cast<float>(x[1]), static_cast<float>(x[2])));
+                LiberaParticleSetVelocity(p, lfx_lsl::float3(static_cast<float>(v[0]), static_cast<float>(v[1]), static_cast<float>(v[2])));
             });
         gpu.solve(dt);
         std::fill(newborn.begin(), newborn.end(), false);
@@ -427,12 +435,13 @@ int main()
 
         // Compare every live particle and its links.
         for (auto k = 0u; k < kCapacity; ++k) {
-            check(static_cast<bool>(cpu.storage.active[k]) == alive[k] && (gpu.context.Particles[k].seedAlive.y != 0) == alive[k],
+            check(static_cast<bool>(cpu.storage.active[k]) == alive[k] && LiberaParticleGetAlive(gpu.context.Particles[k]) == alive[k],
                 "liveness", step, k);
             if (!alive[k]) continue;
             const auto& p = gpu.context.Particles[k];
-            const double gx[3] = {p.positionAge.x, p.positionAge.y, p.positionAge.z};
-            const double gv[3] = {p.velocityLifetime.x, p.velocityLifetime.y, p.velocityLifetime.z};
+            const lfx_lsl::float3 position = LiberaParticleGetPosition(p), velocity = LiberaParticleGetVelocity(p);
+            const double gx[3] = {position.x, position.y, position.z};
+            const double gv[3] = {velocity.x, velocity.y, velocity.z};
             double cx[3], cv[3];
             for (auto axis = 0u; axis < 3; ++axis) {
                 cx[axis] = cpu.storage.position[axis][k];
@@ -489,7 +498,7 @@ int main()
         }
         if (step < 60) {
             // k 24 has no live link: Update alone moves it (no solver velocity, no damping).
-            check(cpu.storage.velocity[0][24] == 1 && gpu.context.Particles[24].velocityLifetime.x == 1.0f,
+            check(cpu.storage.velocity[0][24] == 1 && LiberaParticleGetVelocity(gpu.context.Particles[24]).x == 1.0f,
                 "an unlinked particle was solved or damped", step, 24);
         }
         if (step == 60) check(!cpu.link(25, 26) && gpu.slot(24, 25) >= 0, "the newborn links only from the next step's topology", step, 25);

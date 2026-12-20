@@ -1,5 +1,7 @@
 extends SceneTree
 
+const GpuParticles := preload("res://gpu_particles.generated.gd")
+
 # Engine Mesh Point Sets (#103), as Unreal's Libera.Runtime.PointSetEngineMesh: the CpuMeshSurface sample
 # and the GPU Point Set fixture with their sphere replaced by the Engine Mesh "/Engine/BasicShapes/Cube.Cube",
 # bound here to a 1 m BoxMesh. Every CPU and GPU particle starts on a face of the cube.
@@ -120,20 +122,21 @@ func run() -> void:
 	var axis_normal := 0
 	var twelve := 0
 	for index in int(read["capacity"]):
-		if state_bytes.decode_u32(index * 80 + 68) == 0:
+		if not GpuParticles.alive(state_bytes, index):
 			continue
 		alive += 1
-		var base := index * 20
-		var extent := maxf(absf(state[base]), maxf(absf(state[base + 1]), absf(state[base + 2])))
+		var gpu_position := GpuParticles.position(state_bytes, index)
+		var extent := maxf(absf(gpu_position.x), maxf(absf(gpu_position.y), absf(gpu_position.z)))
 		if extent > 0.499 and extent < 0.501:
 			gpu_on_face += 1
-		var normal := Vector3(state[base + 8], state[base + 9], state[base + 10])
+		var gpu_color := GpuParticles.color(state_bytes, index)
+		var normal := Vector3(gpu_color.x, gpu_color.y, gpu_color.z)
 		if absf(maxf(absf(normal.x), maxf(absf(normal.y), absf(normal.z))) - 1.0) < 1e-3 and absf(normal.length() - 1.0) < 1e-3:
 			axis_normal += 1
-		if state[base + 11] == 12:
+		if gpu_color.w == 12:
 			twelve += 1
 		if alive == 1:
-			print("OBS: GPU particle ", Vector3(state[base], state[base + 1], state[base + 2]), ", normal ", normal, ", triangles ", state[base + 11])
+			print("OBS: GPU particle ", gpu_position, ", normal ", normal, ", triangles ", gpu_color.w)
 	print("OBS: GPU alive ", alive, ", on a face ", gpu_on_face, ", axis normals ", axis_normal, ", 12 triangles ", twelve)
 	if not check(alive == 64 and gpu_on_face == 64 and axis_normal == 64 and twelve == 64, "Every GPU particle starts on the cube"):
 		return

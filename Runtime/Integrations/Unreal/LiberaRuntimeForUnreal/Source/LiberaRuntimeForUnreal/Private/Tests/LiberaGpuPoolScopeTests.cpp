@@ -7,6 +7,7 @@
 // Libera.Runtime.GpuPoolScope.Timings: render graphs, simulation passes, uploads, pools and ms per frame (measure lock only).
 // Libera.Runtime.GpuPoolScope.Equal: 16 effects x 4 children hold the same particle bytes both ways.
 #include "Camera/CameraComponent.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -415,28 +416,30 @@ bool FLiberaGpuPoolScopeEqualTest::RunTest(const FString&)
                     // #296: where they differ, to tell a stale slot, a missed step or a different value apart.
                     const auto& a = results[0][index].Particles;
                     const auto& b = results[mode][index].Particles;
+                    constexpr auto stride = static_cast<int32>(liberafx::gpu::kLbGpuParticleStrideBytes);
                     const auto liveCount = [](const TArray<uint8>& particles) {
                         auto live = 0;
-                        for (auto at = 0; at + 80 <= particles.Num(); at += 80)
-                            for (auto word = 0; word < 80; ++word)
+                        for (auto at = 0; at + stride <= particles.Num(); at += stride)
+                            for (auto word = 0; word < stride; ++word)
                                 if (particles[at + word] != 0) { ++live; break; }
                         return live;
                     };
                     auto differing = 0, first = -1;
-                    for (auto at = 0; at + 80 <= FMath::Min(a.Num(), b.Num()); at += 80)
-                        if (FMemory::Memcmp(a.GetData() + at, b.GetData() + at, 80) != 0)
+                    for (auto at = 0; at + stride <= FMath::Min(a.Num(), b.Num()); at += stride)
+                        if (FMemory::Memcmp(a.GetData() + at, b.GetData() + at, stride) != 0)
                         {
                             ++differing;
-                            if (first < 0) first = at / 80;
+                            if (first < 0) first = at / stride;
                         }
                     AddError(FString::Printf(TEXT("System %d: %d / %d bytes, %d / %d non-zero particles, %d particles differ, first %d"),
                         index, a.Num(), b.Num(), liveCount(a), liveCount(b), differing, first));
                     if (first >= 0)
                         for (const auto* side : {&a, &b})
                         {
-                            const auto* words = reinterpret_cast<const float*>(side->GetData() + first * 80);
-                            auto line = FString{};
-                            for (auto word = 0; word < 20; ++word) line += FString::Printf(TEXT(" %g"), words[word]);
+                            const auto p = liberafx::gpu::readGpuParticle(side->GetData(), first);
+                            const auto line = FString::Printf(TEXT(" position %g %g %g age %g velocity %g %g %g lifetime %g color %g %g %g %g size %g %g ")
+                                TEXT("rotation %g alive %d seed %u"), p.position[0], p.position[1], p.position[2], p.age, p.velocity[0], p.velocity[1], p.velocity[2],
+                                p.lifetime, p.color[0], p.color[1], p.color[2], p.color[3], p.size[0], p.size[1], p.rotation, int32(p.alive), p.seed);
                             AddError(FString::Printf(TEXT("  %s:%s"), side == &a ? TEXT("unbatched") : TEXT("pooled"), *line));
                         }
                     // Every system of each run that the other run has nowhere, with its origin and first particle.
@@ -446,9 +449,10 @@ bool FLiberaGpuPoolScopeEqualTest::RunTest(const FString&)
                             const auto& other = results[side == 0 ? mode : 0];
                             if (other.ContainsByPredicate([&](const FLbSystemRead& read) { return read.Particles == entry.Particles; }))
                                 continue;
-                            const auto* words = reinterpret_cast<const float*>(entry.Particles.GetData());
-                            auto line = FString{};
-                            for (auto word = 0; word < 20; ++word) line += FString::Printf(TEXT(" %g"), words[word]);
+                            const auto p = liberafx::gpu::readGpuParticle(entry.Particles.GetData(), 0);
+                            const auto line = FString::Printf(TEXT(" position %g %g %g age %g velocity %g %g %g lifetime %g color %g %g %g %g size %g %g ")
+                                TEXT("rotation %g alive %d seed %u"), p.position[0], p.position[1], p.position[2], p.age, p.velocity[0], p.velocity[1], p.velocity[2],
+                                p.lifetime, p.color[0], p.color[1], p.color[2], p.color[3], p.size[0], p.size[1], p.rotation, int32(p.alive), p.seed);
                             AddError(FString::Printf(TEXT("  only %s: %s; first particle%s"),
                                 side == 0 ? TEXT("unbatched") : TEXT("pooled"), *entry.Origin, *line));
                         }

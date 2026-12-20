@@ -1,4 +1,5 @@
 #pragma once
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 #include "liberafx/gpu/LbGpuVerificationTopology.h"
 
 // CPU decoder/consumer tests with SYNTHETIC readback bytes. Engine tests must
@@ -24,13 +25,9 @@ inline auto verifyGpuLifecycleTopology() -> bool
     };
     for (auto slot = 0u; slot < 3; ++slot)
     {
-        scalar(particles, slot * 80, float(slot));
-        scalar(particles, slot * 80 + 48, 1);
-        for (auto channel = 0u; channel < 4; ++channel)
-        {
-            scalar(particles, slot * 80 + 32 + channel * 4, channel == 0 ? 0.25f : 1.0f);
-        }
-        put(particles, slot * 80 + 68, slot < 2 ? 1 : 0); // ID 3 is stillborn.
+        auto particle = liberafx::gpu::LbGpuParticleValues{{float(slot), 0, 0}, {}, {0.25f, 1, 1, 1}, {1, 0}};
+        particle.alive = slot < 2; // ID 3 is stillborn.
+        liberafx::gpu::writeGpuParticle(particles.data(), slot, particle);
     }
     auto ids = std::array<std::uint32_t, 6>{1,0,2,0,3,0};
     auto plan = std::array<std::uint32_t, 3>{1,1,1};
@@ -62,7 +59,7 @@ inline auto verifyGpuLifecycleTopology() -> bool
         return false;
     }
     auto nextParticles = particles;
-    put(nextParticles, 2 * 80 + 68, 1);
+    put(nextParticles, 2 * liberafx::gpu::kLbGpuParticleStrideBytes + liberafx::gpu::kLbGpuParticleAliveOffset, 1);
     ids[4] = 4;
     plan = {0,0,1};
     receipt = {1,7,0,4,0,1,5,10,0};
@@ -123,7 +120,7 @@ inline auto verifyGpuLifecycleTopology() -> bool
     }
     // Source tail death removes incident edges, never joins its neighbors.
     auto dead = nextParticles;
-    put(dead, 80 + 68, 0);
+    put(dead, liberafx::gpu::kLbGpuParticleStrideBytes + liberafx::gpu::kLbGpuParticleAliveOffset, 0);
     receipt = {1,7,0,4,0,0,6,11,0};
     plan = {0,0,0};
     auto third = Geometry::Frame{};

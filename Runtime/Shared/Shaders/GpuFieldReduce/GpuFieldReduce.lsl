@@ -14,8 +14,8 @@ void ReduceMain(uint3 id)
     uint slot = id.x;
     if (slot >= LIBERA_CONST(Capacity)) return;
     LiberaParticle p = LIBERA_LOAD(Particles, slot);
-    if (p.seedAlive.y == 0u) return;
-    float3 position = p.positionAge.xyz;
+    if (!LiberaParticleGetAlive(p)) return;
+    float3 position = LiberaParticleGetPosition(p);
     if (!(isfinite(position.x) && isfinite(position.y) && isfinite(position.z))) return;
     float cell = LIBERA_CONST(Cell);
     float3 scaled = position / cell;

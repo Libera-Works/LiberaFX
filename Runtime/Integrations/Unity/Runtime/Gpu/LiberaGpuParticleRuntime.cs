@@ -29,13 +29,6 @@ namespace LiberaFx.Unity
         [NonSerialized] internal ILiberaGpuVolumeFieldSource volumeSource;
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    public struct LiberaGpuParticle
-    {
-        public Vector4 positionAge, velocityLifetime, color, sizeRotation;
-        public uint seed, alive, spare0, spare1;
-    }
-
     /// <summary>
     /// One GPU Particle on the shared interpreter: Resources/LiberaGpuParticle.compute (kernel Simulate)
     /// runs the Spawn and Update register packets, Resources/LiberaGpuRenderGraph.compute (kernel Render)

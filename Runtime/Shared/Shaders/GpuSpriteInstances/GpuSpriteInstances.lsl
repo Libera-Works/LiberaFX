@@ -5,7 +5,7 @@
 // part as its own instance (Parts instances per particle slot), placed and sized by its timeline: the part turns as
 // a rigid rectangle (the CPU Sprite Renderer's rule; #151 fixed a shear of non-square sprites).
 // MoreSlots.z set (#151 fix 2b, a CPU sprite drawn here): instances are part-major (every particle's part 0, then
-// part 1, ...) and channel 19 is the CPU instance random, packed as float bits in seedAlive.z (LbCpuSpriteGpu.h).
+// part 1, ...) and channel 19 is the CPU instance random, in Custom1 (LbCpuSpriteGpu.h).
 // Besides the transform and color (channels 0-3) each instance gets the system custom-data
 // channels 4-19 the material helpers read: current rect, next rect, blend / frame position /
 // frame count / phase, age / normalized age / lifetime / random. Portable Libera shader source: docs/design/shader-sdk.md.
@@ -47,7 +47,7 @@ void InstancesMain(uint3 id)
     LIBERA_STORE(DrawnSlots, i, slot);
     float4 zero = float4(0.0, 0.0, 0.0, 0.0);
     LiberaParticle p = LIBERA_LOAD(Particles, LIBERA_CONST(ParticleBase) + slot);
-    if (p.seedAlive.y == 0u)
+    if (!LiberaParticleGetAlive(p))
     {
         LiberaGpuSpriteStore(i, zero, zero, zero, zero, zero, zero, zero, zero);
         return;
@@ -60,8 +60,8 @@ void InstancesMain(uint3 id)
     float2 size = float2(LIBERA_LOAD(Outputs, row + more.x), LIBERA_LOAD(Outputs, row + more.x + 1u));
     float4 color = float4(LIBERA_LOAD(Outputs, row + more.y), LIBERA_LOAD(Outputs, row + more.y + 1u),
         LIBERA_LOAD(Outputs, row + more.y + 2u), LIBERA_LOAD(Outputs, row + more.y + 3u));
-    float age = p.positionAge.w;
-    float lifetime = p.velocityLifetime.w;
+    float age = LiberaParticleGetAge(p);
+    float lifetime = LiberaParticleGetLifetime(p);
     float4 current = float4(0.0, 0.0, 1.0, 1.0);
     float4 next = current;
     float blend = 0.0;
@@ -93,7 +93,7 @@ void InstancesMain(uint3 id)
     float4 times = float4(blend, framePosition, frameCount, phase);
     // Channel 19: the particle's random 0..1 (#213: the CPU's material value standard[3] for the same particle); a CPU
     // sprite's own instance random with the CPU flag.
-    float4 ages = float4(age, lifetime > 0.0 ? saturate(age / lifetime) : 0.0, lifetime, cpuSprite ? asfloat(p.seedAlive.z) : LiberaParticleRandom(p.seedAlive.x));
+    float4 ages = float4(age, lifetime > 0.0 ? saturate(age / lifetime) : 0.0, lifetime, cpuSprite ? LiberaParticleGetCustom1(p) : LiberaParticleRandom(LiberaParticleGetSeed(p)));
     bool valid = LiberaInstanceFinite(r0) && LiberaInstanceFinite(r1) && LiberaInstanceFinite(r2) &&
         LiberaInstanceFinite(color) && LiberaInstanceFinite(current) && LiberaInstanceFinite(next) &&
         LiberaInstanceFinite(times) && LiberaInstanceFinite(ages);

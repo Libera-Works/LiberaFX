@@ -32,13 +32,35 @@ struct float3
     explicit float3(const int3& v);
 };
 
-// A three-lane swizzle that can be read or added to (.yzw += ...).
+// Swizzles of two and three lanes that can be read and written (.xy = ..., .yzw += ...).
+struct float2Ref
+{
+    float& a;
+    float& b;
+    operator float2() const { return {a, b}; }
+    float2Ref& operator=(const float2& v)
+    {
+        a = v.x;
+        b = v.y;
+        return *this;
+    }
+    float2Ref& operator=(const float2Ref& v) { return *this = static_cast<float2>(v); }
+};
+
 struct float3Ref
 {
     float& a;
     float& b;
     float& c;
     operator float3() const { return {a, b, c}; }
+    float3Ref& operator=(const float3& v)
+    {
+        a = v.x;
+        b = v.y;
+        c = v.z;
+        return *this;
+    }
+    float3Ref& operator=(const float3Ref& v) { return *this = static_cast<float3>(v); }
     float3Ref& operator+=(const float3& v)
     {
         a += v.x;
@@ -57,6 +79,7 @@ struct float4
     float4(const float3& v, float d) : x(v.x), y(v.y), z(v.z), w(d) {}
     float4(const float2& v, float c, float d) : x(v.x), y(v.y), z(c), w(d) {}
     float2 xy() const { return {x, y}; }
+    float2Ref xy() { return {x, y}; }
     float3Ref xyz() { return {x, y, z}; }
     float3Ref yzw() { return {y, z, w}; }
     float4 xxxx() const { return {x, x, x, x}; }

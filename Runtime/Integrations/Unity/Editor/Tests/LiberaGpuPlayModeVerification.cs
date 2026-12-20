@@ -203,8 +203,8 @@ namespace LiberaFx.Unity.Editor
                         runtime.ReadbackForDiagnostics(particles);
                         bool updated = false;
                         foreach (var particle in particles)
-                            if (particle.alive != 0 && particle.positionAge.w > 0 && particle.positionAge.y > 0 &&
-                                particle.velocityLifetime.y < 3f) { updated = true; break; }
+                            if (particle.Alive && particle.Age > 0 && particle.Position.y > 0 &&
+                                particle.Velocity.y < 3f) { updated = true; break; }
                         Require(updated, "Automatic GPU spawn/update did not advance particles");
                         VerifyInactiveRecording();
                         var previousOwner = typeof(LiberaGpuParticleRuntime).GetField("resources",
@@ -333,7 +333,7 @@ namespace LiberaFx.Unity.Editor
                         Capture(true, "playmode-selected-blue.png"); // Actual runtime camera callback.
                         var selectedParticles = new LiberaGpuParticle[runtime.Capacity];
                         runtime.ReadbackForDiagnostics(selectedParticles); // Actual public readback branch.
-                        Require(selectedParticles[0].alive == 1 && selectedParticles[0].positionAge.w > 0 &&
+                        Require(selectedParticles[0].Alive && selectedParticles[0].Age > 0 &&
                             runtime.DrawCount > 0, "Selected draw/readback did not use the committed payload");
                         selectedProposal = PrivateCall("StageSelectedFrame", 1f / 128, 0f);
                         phase = 9; afterFrame = Time.frameCount + 1;
@@ -375,11 +375,11 @@ namespace LiberaFx.Unity.Editor
                         Require(CommitSelected() == 2 && !SelectedCurrent(selectedLease) &&
                             (uint)PrivateField("frame") == 2, "Stop committed or failed to revoke pending work");
                         var untouched = new LiberaGpuParticle[runtime.Capacity];
-                        untouched[0].alive = 99;
+                        untouched[0].Age = 99;
                         bool revokedRead = false;
                         try { runtime.ReadbackForDiagnostics(untouched); }
                         catch (InvalidOperationException) { revokedRead = true; }
-                        Require(revokedRead && untouched[0].alive == 99,
+                        Require(revokedRead && untouched[0].Age == 99,
                             "A revoked selected readback replaced caller-owned results");
                         runtime.ResetSimulation();
                         Require(PrivateField("selectedFrame") == null && (uint)PrivateField("frame") == 0 &&
@@ -433,13 +433,13 @@ namespace LiberaFx.Unity.Editor
                             (NativeResult)PrivateCall("ClaimSelectedVerificationEvent", new object[] {null, null}) == NativeResult.NotReady,
                             "Real batch ACK order/duplicate/live pending handling failed");
                         var terminalParticles = new LiberaGpuParticle[runtime.Capacity];
-                        terminalParticles[0].alive = 99;
+                        terminalParticles[0].Age = 99;
                         bool terminalReadRejected = false;
                         try { runtime.ReadbackForDiagnostics(terminalParticles); }
                         catch (InvalidOperationException) { terminalReadRejected = true; }
                         int drawsBeforeTerminal = runtime.DrawCount;
                         PrivateCall("DrawSelectedFrame", new object[] {null});
-                        Require(terminalReadRejected && terminalParticles[0].alive == 99 &&
+                        Require(terminalReadRejected && terminalParticles[0].Age == 99 &&
                             runtime.DrawCount == drawsBeforeTerminal, "Terminal cohort fabricated data or admitted drawing");
                         runtime.ResetSimulation();
                         Require((NativeResult)PrivateCall("AcknowledgeSelectedVerificationEvent", selectedEventCursor) ==
@@ -676,7 +676,7 @@ namespace LiberaFx.Unity.Editor
                     bool advanced = false;
                     for (int i = 0; i < before.Length; ++i)
                     {
-                        advanced |= before[i].alive != 0 && pendingValues[i].positionAge.w > before[i].positionAge.w;
+                        advanced |= before[i].Alive && pendingValues[i].Age > before[i].Age;
                     }
                     Require(advanced, "Inactive recording did not execute the real generated Update");
                     // Replay an already acknowledged ordinal on the real bound
@@ -745,7 +745,7 @@ namespace LiberaFx.Unity.Editor
                 VerifyExecutionTrace(pending, (int)start, (int)count);
                 var staged = new LiberaGpuParticle[runtime.Capacity];
                 ((ComputeBuffer)source.GetType().GetField("particles", flags).GetValue(pending)).GetData(staged);
-                Require(staged[start].alive != 0 && (count == 1 || staged[0].alive != 0),
+                Require(staged[start].Alive && (count == 1 || staged[0].Alive),
                     "Inactive real generated Spawn did not handle the circular birth range");
                 var ownerType = source.GetType();
                 var receipt = ownerType.GetField("receipt", flags).GetValue(pending);
@@ -819,7 +819,7 @@ namespace LiberaFx.Unity.Editor
                 runtime.ReadbackForDiagnostics(active);
                 foreach (var value in active)
                 {
-                    Require(value.alive == 0, "Inactive birth escaped into the active payload");
+                    Require(!value.Alive, "Inactive birth escaped into the active payload");
                 }
                 Require(!runtime.RuntimeExecuted && runtime.DispatchCount == 0 &&
                     (uint)type.GetField("frame", flags).GetValue(runtime) == 0 &&

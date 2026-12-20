@@ -1,4 +1,5 @@
 #include "liberafx/LbCpuSpriteGpu.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 #include "liberafx/LbDrawDescription.h"
 #include "liberafx/LbRenderGraph.h"
 #include "liberafx/gpu/LbGpuPayload.h"
@@ -368,15 +369,16 @@ void verifyCpuSpriteGpuPacking()
     auto floats = std::vector<float>(2 * program.customStride, -1.0f);
     require(packCpuSpriteGpuParticles(program, particles.data(), 2, custom, 2, words.data(), floats.data()) == Result::Ok,
         "CPU sprite GPU packing failed.");
-    const auto word = [&](std::size_t index) { auto value = 0.0f; std::memcpy(&value, &words[index], 4); return value; };
-    require(word(0) == 1.5f && word(6) == -2.0f && word(3) == 1.0f && word(7) == 4.0f && word(12) == 3.0f && word(13) == 4.0f &&
-        word(14) == 0.25f && words[17] == 1 && word(18) == cpuSpriteRandom01(77), "GPU particle words hold the CPU particle.");
+    const auto packed = liberafx::gpu::readGpuParticle(words.data(), 0);
+    require(packed.position[0] == 1.5f && packed.velocity[2] == -2.0f && packed.age == 1.0f && packed.lifetime == 4.0f && packed.size[0] == 3.0f &&
+        packed.size[1] == 4.0f && packed.rotation == 0.25f && packed.alive && packed.custom1 == cpuSpriteRandom01(77), "GPU particle words hold the CPU particle.");
     require(floats[0] == static_cast<float>(renderParticleSeed(77)) && floats[1] == 77.0f && floats[2] == 0.25f &&
         floats[3] == 1.0f && floats[6] == 0.0f && floats[7] == 11.0f, "CustomData inputs hold the CPU values.");
     require(floats[8 + 2] == 0.0f && floats[8 + 6] == 1.0f && floats[8 + 7] == 21.0f, "Life 0 and zero orientation read as on the CPU.");
     const float randoms[]{0.25f, 0.75f};
     require(packCpuSpriteGpuParticles(program, particles.data(), 2, custom, 2, words.data(), floats.data(), randoms) ==
-        Result::Ok && word(18) == 0.25f && word(kLbCpuSpriteGpuParticleWords + 18) == 0.75f,
+        Result::Ok && liberafx::gpu::readGpuParticle(words.data(), 0).custom1 == 0.25f &&
+        liberafx::gpu::readGpuParticle(words.data(), 1).custom1 == 0.75f,
         "A procedural sprite's material random replaces the CPU instance random.");
     program.inputs.push_back({Source::Custom, 2, 4, 1});
     require(packCpuSpriteGpuParticles(program, particles.data(), 2, custom, 2, words.data(), floats.data()) ==

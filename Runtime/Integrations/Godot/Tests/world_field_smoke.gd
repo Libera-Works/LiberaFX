@@ -1,5 +1,7 @@
 extends SceneTree
 
+const GpuParticles := preload("res://gpu_particles.generated.gd")
+
 # World Field (W2/W6-1 in Godot, #82 W8): the Crystal (origin) and the Aura (x = 3) share one
 # native frame. Fixtures: dotnet run --project Tests -- --world-field-fixtures <dir>; copy
 # crystal.lfxp, aura.lfxp, world-field.txt and world-field-kinds.txt next to this script. Same expectations as
@@ -69,19 +71,20 @@ func run() -> void:
 	var found := false
 	var alive_bytes := state.to_byte_array()
 	for index in int(gpu["capacity"]):
-		if alive_bytes.decode_u32(index * 80 + 68) == 0:
+		if not GpuParticles.alive(alive_bytes, index):
 			continue
 		found = true
-		var base := index * 20
-		var color := [state[base + 8], state[base + 9], state[base + 10], state[base + 11]]
-		print("OBS: GPU Ki ", color, ", nearest x ", state[base + 12])
-		if not check(close4(color, ki) and absf(state[base + 12] - 4) < 1e-4, "GPU and CPU read the same Ki"):
+		var gpu_color := GpuParticles.color(alive_bytes, index)
+		var color := [gpu_color.x, gpu_color.y, gpu_color.z, gpu_color.w]
+		var gpu_size := GpuParticles.size(alive_bytes, index)
+		print("OBS: GPU Ki ", color, ", nearest x ", gpu_size.x)
+		if not check(close4(color, ki) and absf(gpu_size.x - 4) < 1e-4, "GPU and CPU read the same Ki"):
 			return
 		# Field kinds (docs/design/field-kinds.md): Size.y = Force x of Kinds = (Noise x Bounds) + Slope,
 		# as the CPU computes it (world-field-kinds.txt). Noise in float on both sides: 1e-3.
 		var kinds_expected := FileAccess.get_file_as_string("res://world-field-kinds.txt").strip_edges().to_float()
-		print("OBS: GPU Kinds force x ", state[base + 13], ", CPU ", kinds_expected)
-		if not check(absf(state[base + 13] - kinds_expected) < 1e-3, "GPU reads the Field kinds as the CPU does"):
+		print("OBS: GPU Kinds force x ", gpu_size.y, ", CPU ", kinds_expected)
+		if not check(absf(gpu_size.y - kinds_expected) < 1e-3, "GPU reads the Field kinds as the CPU does"):
 			return
 		break
 	if not check(found, "A GPU particle is alive"):

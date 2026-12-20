@@ -278,7 +278,7 @@ namespace LiberaFx.Unity.Editor
             Require(gpu.Length == 1, "The effect runs one GPU system.");
             var particles = new LiberaGpuParticle[gpu[0].Capacity];
             gpu[0].ReadbackForDiagnostics(particles);
-            return particles.Where(particle => particle.alive != 0).Select(particle => (Vector3)particle.positionAge).ToArray();
+            return particles.Where(particle => particle.Alive).Select(particle => particle.Position).ToArray();
         }
 
         // Every CPU and GPU particle read (finishing, time, progress).

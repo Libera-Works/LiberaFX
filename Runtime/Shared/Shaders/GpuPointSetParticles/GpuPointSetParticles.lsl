@@ -6,8 +6,8 @@ LIBERA_DECLARATIONS
 
 bool LiberaPointSetParticleLive(LiberaParticle p)
 {
-    return p.seedAlive.y != 0u && all(isfinite(p.positionAge.xyz)) && all(isfinite(p.velocityLifetime.xyz)) &&
-        all(isfinite(p.color)) && all(isfinite(p.sizeRotation.xy));
+    return LiberaParticleGetAlive(p) && all(isfinite(LiberaParticleGetPosition(p))) && all(isfinite(LiberaParticleGetVelocity(p))) &&
+        all(isfinite(LiberaParticleGetColor(p))) && all(isfinite(LiberaParticleGetSize(p)));
 }
 
 
@@ -75,18 +75,18 @@ void WriteMain(uint3 id)
     {
         LiberaParticle p = LIBERA_LOAD(Particles, slot);
         if (!LiberaPointSetParticleTaken(p, slot, source)) continue;
-        float3 velocity = p.velocityLifetime.xyz;
+        float3 velocity = LiberaParticleGetVelocity(p);
         float speed = sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z);
         float3 normal = speed > 0.0 ? velocity / speed : float3(0.0, 1.0, 0.0);
-        float life = p.velocityLifetime.w;
-        float2 uv0 = float2(life > 0.0 ? clamp(p.positionAge.w / life, 0.0, 1.0) : 0.0, LiberaParticleRandom(p.seedAlive.x));
+        float life = LiberaParticleGetLifetime(p);
+        float2 uv0 = float2(life > 0.0 ? clamp(LiberaParticleGetAge(p) / life, 0.0, 1.0) : 0.0, LiberaParticleRandom(LiberaParticleGetSeed(p)));
         // Columns Position 3, Normal 3, Tangent 4, UV0 2, UV1 2, Color 4 (liberafx::gpu_point_set::kLbColumnStart).
-        LiberaPointSetParticleStore(8u + written * 3u, 3u, float4(p.positionAge.xyz, 0.0));
+        LiberaPointSetParticleStore(8u + written * 3u, 3u, float4(LiberaParticleGetPosition(p), 0.0));
         LiberaPointSetParticleStore(8u + 3u * points + written * 3u, 3u, float4(normal, 0.0));
         LiberaPointSetParticleStore(8u + 6u * points + written * 4u, 4u, float4(1.0, 0.0, 0.0, 1.0));
         LiberaPointSetParticleStore(8u + 10u * points + written * 2u, 2u, float4(uv0, 0.0, 0.0));
-        LiberaPointSetParticleStore(8u + 12u * points + written * 2u, 2u, float4(p.sizeRotation.xy, 0.0, 0.0));
-        LiberaPointSetParticleStore(8u + 14u * points + written * 4u, 4u, p.color);
+        LiberaPointSetParticleStore(8u + 12u * points + written * 2u, 2u, float4(LiberaParticleGetSize(p), 0.0, 0.0));
+        LiberaPointSetParticleStore(8u + 14u * points + written * 4u, 4u, LiberaParticleGetColor(p));
         written += 1u;
     }
 }

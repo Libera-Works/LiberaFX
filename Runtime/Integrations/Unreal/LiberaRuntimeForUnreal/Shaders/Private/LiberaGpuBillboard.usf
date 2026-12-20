@@ -72,7 +72,7 @@ VertexOutput MainVS(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID
     LiberaParticle particle = ParticleData[instanceId];
     float2 corner = corners[vertexId%6];
     float4 spriteUv=float4(0,0,1,1);float2 spriteOffset=0,spriteScale=1;float spriteAngle=0;
-    if (SpriteEnabled!=0) LiberaSpriteSample(vertexId/6,particle.positionAge.w,spriteUv,spriteOffset,spriteScale,spriteAngle);
+    if (SpriteEnabled!=0) LiberaSpriteSample(vertexId/6,LiberaParticleGetAge(particle),spriteUv,spriteOffset,spriteScale,spriteAngle);
     uint row = instanceId * RenderStride;
     float3 center = float3(RenderOutputs[row + RenderSlots.x], RenderOutputs[row + RenderSlots.x + 1], RenderOutputs[row + RenderSlots.x + 2]);
     float3 right = float3(RenderOutputs[row + RenderSlots.y], RenderOutputs[row + RenderSlots.y + 1], RenderOutputs[row + RenderSlots.y + 2]);
@@ -87,17 +87,17 @@ VertexOutput MainVS(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID
     hostRight *= rsqrt(max(dot(hostRight, hostRight), 1e-20));
     hostUp *= rsqrt(max(dot(hostUp, hostUp), 1e-20));
     // Sprite cell and particle rotation are applied around the Render Graph axes.
-    float2 rotated = LiberaParticleCorner(corner, 2.0 * halfSize, particle.sizeRotation.z, SpriteEnabled != 0, spriteOffset, spriteScale, spriteAngle);
+    float2 rotated = LiberaParticleCorner(corner, 2.0 * halfSize, LiberaParticleGetRotation(particle), SpriteEnabled != 0, spriteOffset, spriteScale, spriteAngle);
     float3 world = hostCenter + hostRight * rotated.x + hostUp * rotated.y;
-    bool valid = particle.seedAlive.y != 0 && all(isfinite(world)) && all(isfinite(color));
+    bool valid = LiberaParticleGetAlive(particle) && all(isfinite(world)) && all(isfinite(color));
     world += PreViewTranslation;
     VertexOutput output;
     output.position = valid ? mul(float4(world, 1), ViewProjection) : float4(0, 0, 0, 0);
     output.uv = LiberaParticleSpriteUv(corner, spriteUv);
     output.color = color;
-    output.custom0 = float4(particle.sizeRotation.w, asfloat(particle.seedAlive.z), asfloat(particle.seedAlive.w), 0);
+    output.custom0 = float4(LiberaParticleGetCustom0(particle), LiberaParticleGetCustom1(particle), LiberaParticleGetCustom2(particle), 0);
     output.particleIndex = instanceId;
-    output.standard = ParticleMaterialStandard(particle.positionAge.w, particle.velocityLifetime.w, float(particle.seedAlive.x >> 8) / 16777215.0);
+    output.standard = ParticleMaterialStandard(LiberaParticleGetAge(particle), LiberaParticleGetLifetime(particle), float(LiberaParticleGetSeed(particle) >> 8) / 16777215.0);
     return output;
 }
 

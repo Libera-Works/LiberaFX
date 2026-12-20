@@ -1,5 +1,7 @@
 extends SceneTree
 
+const GpuParticles := preload("res://gpu_particles.generated.gd")
+
 # #295 (docs/design/gpu-children.md §9): a GPU Sprite / Model renderer draws only its live instances. The MultiMesh's
 # indirect command holds the count the GPU made from this frame's particles. Checked against one instance per slot
 # (_test_set_gpu_live_draw(false)), effects stepped by hand at 1/60 s:
@@ -121,10 +123,10 @@ func counts(player: Variant, file: String, step: int) -> int:
 		var read: Dictionary = player.call("_test_read_gpu_particles", index)
 		if int(read.result) != 0:
 			break
-		var words: PackedInt32Array = read.state.to_byte_array().to_int32_array()
+		var bytes: PackedByteArray = read.state.to_byte_array()
 		var live := 0
-		for slot in words.size() / 20:
-			live += 1 if words[slot * 20 + 17] != 0 else 0
+		for slot in GpuParticles.count(bytes):
+			live += 1 if GpuParticles.alive(bytes, slot) else 0
 		alive.append(live)
 	var drawn := []
 	for node in nodes:

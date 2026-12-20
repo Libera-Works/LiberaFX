@@ -1,5 +1,7 @@
 extends SceneTree
 
+const GpuParticles := preload("res://gpu_particles.generated.gd")
+
 # #224 Spawn timing (docs/design/time-determinism.md, "Start step"), the same checks as Unreal's
 # Libera.Runtime.SpawnTiming and Unity's LiberaSpawnTimingVerification. Fixtures: LiberaFx.Tests --spawn-timing-fixtures
 # <dir>; copy spawn-timing.lfxp and spawn-timing.txt next to this script. One CPU and one GPU system burst 8 particles
@@ -68,10 +70,10 @@ func check_frame(player: Variant, cpu_id: String, frame: int) -> bool:
 	var gpu_count := 0
 	var worst := 0.0
 	for index in int(gpu["capacity"]):
-		if state_bytes.decode_u32(index * 80 + 68) == 0:
+		if not GpuParticles.alive(state_bytes, index):
 			continue
 		gpu_count += 1
-		worst = maxf(worst, Vector3(state[index * 20], state[index * 20 + 1], state[index * 20 + 2]).distance_to(Vector3(expected, 1, 0)))
+		worst = maxf(worst, GpuParticles.position(state_bytes, index).distance_to(Vector3(expected, 1, 0)))
 	for index in cpu_count:
 		worst = maxf(worst, Vector3(cpu[index * 10 + 1], cpu[index * 10 + 2], cpu[index * 10 + 3]).distance_to(Vector3(expected, 1, 0)))
 	print("OBS: frame %d: CPU %d, GPU %d particles, worst distance from x = %f: %f" % [frame, cpu_count, gpu_count, expected, worst])

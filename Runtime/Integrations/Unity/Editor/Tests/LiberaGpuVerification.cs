@@ -88,37 +88,37 @@ namespace LiberaFx.Unity.Editor
                 {
                     if (i < 64)
                     {
-                        Require(data[i].alive == 1, "Spawn alive " + i);
-                        Near(data[i].positionAge.y, .2019f, "Position");
-                        Near(data[i].positionAge.w, .1f, "Age");
-                        Near(data[i].velocityLifetime.y, 2.019f, "Gravity");
-                        Near(data[i].velocityLifetime.w, 2, "Lifetime");
-                        Near(data[i].color.w, .95f, "Fade");
+                        Require(data[i].Alive, "Spawn alive " + i);
+                        Near(data[i].Position.y, .2019f, "Position");
+                        Near(data[i].Age, .1f, "Age");
+                        Near(data[i].Velocity.y, 2.019f, "Gravity");
+                        Near(data[i].Lifetime, 2, "Lifetime");
+                        Near(data[i].Color.w, .95f, "Fade");
                     }
                     else
                     {
-                        Require(data[i].alive == 0, "Spawn range");
+                        Require(!data[i].Alive, "Spawn range");
                     }
                 }
                 runtime.Step(2, 0, 0, Vector3.zero);
                 runtime.ReadbackForDiagnostics(data);
-                Require(data[0].alive == 0, "Lifetime kill");
+                Require(!data[0].Alive, "Lifetime kill");
                 runtime.Step(0, 64, 64, Vector3.zero);
                 runtime.ReadbackForDiagnostics(data);
-                Require(data[64].alive == 1 && data[63].alive == 0, "Spawn start");
-                Near(data[64].positionAge.w, 0, "Spawn age reset");
+                Require(data[64].Alive && !data[63].Alive, "Spawn start");
+                Near(data[64].Age, 0, "Spawn age reset");
                 runtime.ResetSimulation();
                 runtime.StepCircular(0, 120, 16, Vector3.zero);
                 runtime.ReadbackForDiagnostics(data);
                 for (int i = 0; i < 128; i++)
-                    Require(data[i].alive == (i < 8 || i >= 120 ? 1u : 0u), "Circular spawn " + i);
-                uint firstSeed = data[0].seed;
+                    Require(data[i].Alive == (i < 8 || i >= 120), "Circular spawn " + i);
+                uint firstSeed = data[0].Seed;
                 runtime.ResetSimulation();
                 runtime.StepCircular(0, 120, 16, Vector3.zero);
                 runtime.ReadbackForDiagnostics(data);
-                Require(data[0].seed == firstSeed, "Reset determinism");
-                data[0].positionAge.x = float.NaN;
-                data[1].velocityLifetime.w = float.PositiveInfinity;
+                Require(data[0].Seed == firstSeed, "Reset determinism");
+                data[0].Position = new Vector3(float.NaN, 0, 0);
+                data[1].Lifetime = float.PositiveInfinity;
                 var testOwner = typeof(LiberaGpuParticleRuntime)
                     .GetField("resources", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(runtime);
                 var testBuffer = (ComputeBuffer)testOwner.GetType()
@@ -126,7 +126,7 @@ namespace LiberaFx.Unity.Editor
                 testBuffer.SetData(data);
                 runtime.Step(0, 0, 0, Vector3.zero);
                 runtime.ReadbackForDiagnostics(data);
-                Require(data[0].alive == 0 && data[1].alive == 0, "Nonfinite particles must be killed");
+                Require(!data[0].Alive && !data[1].Alive, "Nonfinite particles must be killed");
                 bool rejected = false;
                 try { runtime.Step(0, 127, 2, Vector3.zero); } catch (ArgumentOutOfRangeException) { rejected = true; }
                 Require(rejected, "Invalid spawn bounds accepted");
@@ -166,7 +166,7 @@ namespace LiberaFx.Unity.Editor
                 runtime.ResetSimulation();
                 runtime.Step(0, 0, 64, Vector3.zero, camera);
                 runtime.ReadbackForDiagnostics(data);
-                Near(data[0].positionAge.x, 0, "Draw Matrix must not rewrite simulated position");
+                Near(data[0].Position.x, 0, "Draw Matrix must not rewrite simulated position");
                 camera.Render();
                 RenderTexture.active = rt; image.ReadPixels(new Rect(0, 0, 128, 128), 0, 0); image.Apply();
                 LiberaTestCapture.Save(image, "image");

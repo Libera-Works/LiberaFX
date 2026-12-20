@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
@@ -141,22 +142,20 @@ bool FLiberaGpuEmitterDeltaTest::RunTest(const FString &)
     auto found = false;
     for (auto index = 0; index < 4 && !found; ++index)
     {
-        uint32 alive = 0;
-        FMemory::Memcpy(&alive, state.GetData() + index * 80 + 68, sizeof(alive));
-        if (alive == 0) continue;
+        const auto particle = liberafx::gpu::readGpuParticle(state.GetData(), index);
+        if (!particle.alive) continue;
         found = true;
-        const auto *particle = reinterpret_cast<const float *>(state.GetData() + index * 80);
         AddInfo(FString::Printf(TEXT("GPU delta position (%f, %f, %f) quaternion (%f, %f, %f, %f) delta position (%f, %f, %f)"),
-                                particle[0], particle[1], particle[2], particle[8], particle[9], particle[10], particle[11],
-                                particle[4], particle[5], particle[6]));
+                                particle.position[0], particle.position[1], particle.position[2], particle.color[0], particle.color[1], particle.color[2], particle.color[3],
+                                particle.velocity[0], particle.velocity[1], particle.velocity[2]));
         TestTrue(TEXT("GPU Decompose(Emitter Delta Matrix) Position matches the CPU"),
-                 close(particle[0], cpuPosition.X) && close(particle[1], cpuPosition.Y) && close(particle[2], cpuPosition.Z));
+                 close(particle.position[0], cpuPosition.X) && close(particle.position[1], cpuPosition.Y) && close(particle.position[2], cpuPosition.Z));
         TestTrue(TEXT("GPU Rotation (Quaternion) of the delta matches the CPU"),
-                 close(particle[8], cpuQuaternion.X) && close(particle[9], cpuQuaternion.Y) && close(particle[10], cpuQuaternion.Z) &&
-                     close(particle[11], cpuQuaternion.W));
+                 close(particle.color[0], cpuQuaternion.X) && close(particle.color[1], cpuQuaternion.Y) && close(particle.color[2], cpuQuaternion.Z) &&
+                     close(particle.color[3], cpuQuaternion.W));
         // The move of one step: half a metre along the actor's turned X.
         TestTrue(TEXT("GPU Emitter Delta Position is the step's move"),
-                 close(FVector(particle[4], particle[5], particle[6]).Size(), .5));
+                 close(FVector(particle.velocity[0], particle.velocity[1], particle.velocity[2]).Size(), .5));
     }
     TestTrue(TEXT("A GPU particle is alive"), found);
     return true;

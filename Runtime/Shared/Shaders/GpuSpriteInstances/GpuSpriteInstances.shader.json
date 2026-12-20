@@ -35,7 +35,7 @@
     // Output offsets: x position, y right, z up.
     { "name": "Slots", "type": "uint4" },
     // Output offsets: x size (2 floats), y color; z non-zero: a CPU sprite (#151 fix 2b: part-major instances, the
-    // CPU instance random from seedAlive.z).
+    // CPU instance random from Custom1).
     { "name": "MoreSlots", "type": "uint4" },
     // x parts per particle (instances = Capacity * parts), y frame blending, z has a timeline, w sorted (Order).
     { "name": "SpriteInfo", "type": "uint4" },

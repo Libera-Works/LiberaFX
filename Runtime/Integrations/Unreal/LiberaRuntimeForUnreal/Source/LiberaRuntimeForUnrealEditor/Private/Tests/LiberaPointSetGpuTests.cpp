@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
 #include "LiberaLibraryAsset.h"
 #include "Components/SceneComponent.h"
@@ -162,30 +163,28 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
         int spread[64] = {};
         for (auto index = 0; index < count; ++index)
         {
-            const auto *particle = reinterpret_cast<const float *>(particles.GetData() + index * 80);
-            uint32 flag = 0;
-            FMemory::Memcpy(&flag, particles.GetData() + index * 80 + 68, sizeof(flag));
-            if (flag == 0)
+            const auto particle = liberafx::gpu::readGpuParticle(particles.GetData(), index);
+            if (!particle.alive)
             {
                 continue;
             }
             ++alive;
-            const auto position = FVector3f(particle[0], particle[1], particle[2]);
-            const auto normal = FVector3f(particle[8], particle[9], particle[10]);
+            const auto position = FVector3f(particle.position[0], particle.position[1], particle.position[2]);
+            const auto normal = FVector3f(particle.color[0], particle.color[1], particle.color[2]);
             if (mode == Mode::Curve)
             {
                 const auto ring = FMath::Sqrt(position.X * position.X + position.Z * position.Z);
                 onCurve += FMath::Abs(ring - 2) < 0.03f && FMath::Abs(position.Y) < 1e-3f ? 1 : 0;
-                roundTangent += FMath::Abs(particle[8] * position.X + particle[9] * position.Z) < 0.1f &&
-                                        FMath::Abs(particle[8] * particle[8] + particle[9] * particle[9] - 1) < 1e-3f
+                roundTangent += FMath::Abs(particle.color[0] * position.X + particle.color[1] * position.Z) < 0.1f &&
+                                        FMath::Abs(particle.color[0] * particle.color[0] + particle.color[1] * particle.color[1] - 1) < 1e-3f
                                     ? 1
                                     : 0;
                 const auto angle = FMath::Fmod(FMath::Atan2(position.Z, position.X) / (2 * PI) + 1, 1.0f);
-                const auto around = FMath::Abs(angle - particle[10]);
+                const auto around = FMath::Abs(angle - particle.color[2]);
                 curveU += FMath::Min(around, 1 - around) < 0.01f ? 1 : 0;
-                curveLength += FMath::Abs(particle[11] - particle[10] * 12.5118885f) < 0.01f ? 1 : 0;
+                curveLength += FMath::Abs(particle.color[3] - particle.color[2] * 12.5118885f) < 0.01f ? 1 : 0;
                 ++quadrants[(position.X >= 0 ? 0 : 1) + (position.Z >= 0 ? 0 : 2)];
-                const auto slot = particle[10] * 64;
+                const auto slot = particle.color[2] * 64;
                 const auto nearest = FMath::RoundToInt(slot);
                 if (FMath::Abs(slot - nearest) < 0.02f && nearest >= 0)
                 {
@@ -193,16 +192,16 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
                 }
                 if (index < 2)
                 {
-                    AddInfo(FString::Printf(TEXT("particle %d: position %s, color %f %f %f %f"), index, *position.ToString(), particle[8],
-                                            particle[9], particle[10], particle[11]));
+                    AddInfo(FString::Printf(TEXT("particle %d: position %s, color %f %f %f %f"), index, *position.ToString(), particle.color[0],
+                                            particle.color[1], particle.color[2], particle.color[3]));
                 }
                 continue;
             }
             if (mode == Mode::Attributes)
             {
-                const auto red = particle[8];
-                coloured += red >= -1e-4f && red <= 1.0001f && FMath::Abs(red - particle[9]) < 1e-4f && FMath::Abs(particle[10] - 1) < 1e-4f &&
-                                    FMath::Abs(particle[11] - 1) < 1e-4f
+                const auto red = particle.color[0];
+                coloured += red >= -1e-4f && red <= 1.0001f && FMath::Abs(red - particle.color[1]) < 1e-4f && FMath::Abs(particle.color[2] - 1) < 1e-4f &&
+                                    FMath::Abs(particle.color[3] - 1) < 1e-4f
                                 ? 1
                                 : 0;
                 palest = FMath::Min(palest, red);
@@ -210,21 +209,21 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
                 onSphere += position.Size() > 0.95f && position.Size() < 1.001f ? 1 : 0;
                 if (index < 2)
                 {
-                    AddInfo(FString::Printf(TEXT("particle %d: position %s, color %f %f %f %f"), index, *position.ToString(), particle[8],
-                                            particle[9], particle[10], particle[11]));
+                    AddInfo(FString::Printf(TEXT("particle %d: position %s, color %f %f %f %f"), index, *position.ToString(), particle.color[0],
+                                            particle.color[1], particle.color[2], particle.color[3]));
                 }
                 continue;
             }
             const auto radius = position.Size() / scale;
             onSphere += radius > 0.95f && radius < 1.001f ? 1 : 0;
             outward += FMath::Abs(normal.Size() - 1) < 1e-3f && FVector3f::DotProduct(position, normal) > 0.9f * radius * scale ? 1 : 0;
-            triangles += particle[11] > 100 ? 1 : 0;
+            triangles += particle.color[3] > 100 ? 1 : 0;
             lowestY = FMath::Min(lowestY, position.Y);
             highestY = FMath::Max(highestY, position.Y);
             if (index < 2)
             {
                 AddInfo(FString::Printf(TEXT("particle %d: position %s, normal %s, triangles %f"), index, *position.ToString(),
-                                        *normal.ToString(), particle[11]));
+                                        *normal.ToString(), particle.color[3]));
             }
         }
         TestEqual(TEXT("Every particle is alive"), alive, count);

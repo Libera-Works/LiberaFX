@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
 #include "Components/SceneComponent.h"
@@ -45,11 +46,9 @@ bool ReadGpu(ULiberaGpuEffectRuntime *runtime, FVector &position, FString &repor
     if (!runtime->ReadParticlesForTest(4, state, report)) return false;
     for (auto index = 0; index < 4; ++index)
     {
-        uint32 alive = 0;
-        FMemory::Memcpy(&alive, state.GetData() + index * 80 + 68, sizeof(alive));
-        if (alive == 0) continue;
-        const auto *particle = reinterpret_cast<const float *>(state.GetData() + index * 80);
-        position = FVector(particle[0], particle[1], particle[2]);
+        const auto particle = liberafx::gpu::readGpuParticle(state.GetData(), index);
+        if (!particle.alive) continue;
+        position = FVector(particle.position[0], particle.position[1], particle.position[2]);
         return true;
     }
     return false;

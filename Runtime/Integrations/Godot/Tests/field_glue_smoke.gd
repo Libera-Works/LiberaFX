@@ -1,5 +1,7 @@
 extends SceneTree
 
+const GpuParticles := preload("res://gpu_particles.generated.gd")
+
 # World Field glue (world-layers.md §8) in Godot, same expectations as Unreal's Libera.Runtime.FieldGlue:
 # a Gust effect (origin) publishes a box of wind blowing +Y with engine physics; a Pebble effect (x = 4)
 # collects the sphere a LiberaFieldSource registers at (5, 0, 0); a LiberaFieldReceiver queries the wind.
@@ -109,14 +111,15 @@ func run() -> void:
 	var alive_bytes := state.to_byte_array()
 	var found := false
 	for index in int(gpu["capacity"]):
-		if alive_bytes.decode_u32(index * 80 + 68) == 0:
+		if not GpuParticles.alive(alive_bytes, index):
 			continue
 		found = true
-		var base := index * 20
-		print("OBS: GPU Spin ", [state[base + 8], state[base + 9], state[base + 10], state[base + 11]], ", channels x ",
-				state[base + 12], " w ", state[base + 13])
-		if not check(near(state[base + 8], spin[0]) and near(state[base + 9], spin[1]) and near(state[base + 10], spin[2])
-				and near(state[base + 11], 0.75) and near(state[base + 12], 0.1) and near(state[base + 13], 0.4),
+		var gpu_color := GpuParticles.color(alive_bytes, index)
+		var gpu_size := GpuParticles.size(alive_bytes, index)
+		print("OBS: GPU Spin ", [gpu_color.x, gpu_color.y, gpu_color.z, gpu_color.w], ", channels x ",
+				gpu_size.x, " w ", gpu_size.y)
+		if not check(near(gpu_color.x, spin[0]) and near(gpu_color.y, spin[1]) and near(gpu_color.z, spin[2])
+				and near(gpu_color.w, 0.75) and near(gpu_size.x, 0.1) and near(gpu_size.y, 0.4),
 				"GPU and CPU read the same Around push and Channels"):
 			return
 		break

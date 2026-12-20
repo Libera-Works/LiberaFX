@@ -88,16 +88,16 @@ namespace LiberaFx.Unity.Editor
                 Require(gpu.Length == 1, "The effect runs one GPU Particle.");
                 var particles = new LiberaGpuParticle[gpu[0].Capacity];
                 gpu[0].ReadbackForDiagnostics(particles);
-                var alive = particles.Where(p => p.alive != 0).ToArray();
+                var alive = particles.Where(p => p.Alive).ToArray();
                 var report = $"alive {alive.Length}";
                 if (alive.Length > 0)
-                    report += $", z {alive.Min(p => p.positionAge.z):F4} .. {alive.Max(p => p.positionAge.z):F4}, particle 0 distance {alive[0].color.x:F4} inside {alive[0].color.y} hit {alive[0].color.z}";
+                    report += $", z {alive.Min(p => p.Position.z):F4} .. {alive.Max(p => p.Position.z):F4}, particle 0 distance {alive[0].Color.x:F4} inside {alive[0].Color.y} hit {alive[0].Color.z}";
                 if (capture) report += "; depth: " + LiberaFxSceneDepth.Describe();
                 report += "\n";
                 Require(alive.Length == 16, "Every particle is alive: " + report);
-                Require(alive.Min(p => p.positionAge.z) > 0, "No particle fell through the plane: " + report);
-                Require(alive.Max(p => p.positionAge.z) < 1, "The particles fell onto the plane: " + report);
-                Require(alive.All(p => Mathf.Abs(p.color.x - p.positionAge.z) < 1e-3f), "Distance is the height above the plane: " + report);
+                Require(alive.Min(p => p.Position.z) > 0, "No particle fell through the plane: " + report);
+                Require(alive.Max(p => p.Position.z) < 1, "The particles fell onto the plane: " + report);
+                Require(alive.All(p => Mathf.Abs(p.Color.x - p.Position.z) < 1e-3f), "Distance is the height above the plane: " + report);
                 File.WriteAllText(ResultPath, report + "PASS: Unity Scene Depth collision matches Unreal" + (capture ? " (camera capture)" : "") + "\n");
                 Finish(null);
             }

@@ -450,7 +450,7 @@ namespace LiberaFx.Unity.Editor
                             var particles = new LiberaGpuParticle[runtimes[0].Capacity];
                             runtimes[0].ReadbackForDiagnostics(particles);
                             var alive = 0;
-                            foreach (var value in particles) if (value.alive != 0) alive++;
+                            foreach (var value in particles) if (value.Alive) alive++;
                             Require(alive > 0, "Mixed scope particle program produced no particles.");
                         }
                     }
@@ -476,7 +476,7 @@ namespace LiberaFx.Unity.Editor
                 var mixedParticles = new LiberaGpuParticle[activeParticles[0].Capacity];
                 activeParticles[0].ReadbackForDiagnostics(mixedParticles);
                 var mixedAlive = 0;
-                foreach (var value in mixedParticles) if (value.alive != 0) mixedAlive++;
+                foreach (var value in mixedParticles) if (value.Alive) mixedAlive++;
                 Require(mixedAlive > 0, "Mixed LFXP particles were not alive.");
                 Require(player.Stop() == NativeResult.Ok &&
                     !player.TryGetFluidOutput(mixed.fluidPrograms[0].nodeId, 0, out _) &&

@@ -81,7 +81,7 @@ namespace LiberaFx.Unity.Editor
                     Require(player.Play() == NativeResult.Ok, "Field scope replay failed: " + player.LastError);
                     var restarted = new LiberaGpuParticle[1];
                     owner.GetComponentInChildren<LiberaGpuParticleRuntime>().ReadbackForDiagnostics(restarted);
-                    Require(restarted[0].alive == 0, "Restart retained old particle contents.");
+                    Require(!restarted[0].Alive, "Restart retained old particle contents.");
                     player.Stop();
                     UnityEngine.Object.DestroyImmediate(owner); owner = null;
                     UnityEngine.Object.DestroyImmediate(bindings); bindings = null;
@@ -115,20 +115,20 @@ namespace LiberaFx.Unity.Editor
             finally { RenderTexture.active = null; UnityEngine.Object.DestroyImmediate(data); }
             var state = new LiberaGpuParticle[1];
             owner.GetComponentInChildren<LiberaGpuParticleRuntime>().ReadbackForDiagnostics(state);
-            Require(mask || state[0].alive != 0, "Velocity sampling requires a live GPU particle.");
+            Require(mask || state[0].Alive, "Velocity sampling requires a live GPU particle.");
             // Simulation space is the scope's local space; the producer plane spans 100 units (fixture sizeScale).
-            var position = new Vector3(state[0].positionAge.x, state[0].positionAge.y, state[0].positionAge.z);
+            var position = state[0].Position;
             var u = position.x / 100 + .5f; var v = position.y / 100 + .5f;
             var sampled = Sample(values, output.width, output.height, u, v);
-            if (mask) Require((state[0].alive != 0) == (sampled.z > .01f), "GPU Alive disagrees with raw density mask: " + sampled.z);
+            if (mask) Require((state[0].Alive) == (sampled.z > .01f), "GPU Alive disagrees with raw density mask: " + sampled.z);
             else
             {
                 var expected = new Vector3(sampled.x, sampled.y, 0) * 100;
-                var actual = new Vector3(state[0].velocityLifetime.x, state[0].velocityLifetime.y, state[0].velocityLifetime.z);
+                var actual = state[0].Velocity;
                 Require((actual - expected).magnitude < .02f, "Same-frame raw velocity mismatch: " + expected + " vs " + actual);
                 // Color x, y: Field Inside at the particle and 1000 m beside it. Rotation: the F-Curve table at y -30.
-                Require(state[0].color.x == 1 && state[0].color.y == 0, "Field Inside must be true in the plane and false beside it: " + state[0].color);
-                Require(Mathf.Abs(state[0].sizeRotation.z - .5f) < .001f, "The F-Curve table must give 0.5 at the particle: " + state[0].sizeRotation.z);
+                Require(state[0].Color.x == 1 && state[0].Color.y == 0, "Field Inside must be true in the plane and false beside it: " + state[0].Color);
+                Require(Mathf.Abs(state[0].Rotation - .5f) < .001f, "The F-Curve table must give 0.5 at the particle: " + state[0].Rotation);
             }
         }
         private static Vector4 Sample(Color[] data, int width, int height, float u, float v)

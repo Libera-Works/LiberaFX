@@ -1,5 +1,7 @@
 extends SceneTree
 
+const GpuParticles := preload("res://gpu_particles.generated.gd")
+
 # Point Sets on GPU particles (#103), same expectations as Unreal's Libera.Runtime.PointSetGpu:
 # 64 GPU particles spawn on the procedural unit Sphere of the Attribute Graph and write
 # Color = (Normal, triangle count). Fixtures: CommentImageSmokeTests --point-set-fixtures <dir>;
@@ -112,54 +114,54 @@ func run_fixture(file: String, mode: Mode, soft := "", scale := 1.0) -> bool:
 	spread.resize(64)
 	spread.fill(0)
 	for index in int(gpu["capacity"]):
-		if state_bytes.decode_u32(index * 80 + 68) == 0:
+		if not GpuParticles.alive(state_bytes, index):
 			continue
 		alive += 1
-		var base := index * 20
-		var position := Vector3(state[base], state[base + 1], state[base + 2])
-		var normal := Vector3(state[base + 8], state[base + 9], state[base + 10])
+		var position := GpuParticles.position(state_bytes, index)
+		var gpu_color := GpuParticles.color(state_bytes, index)
+		var normal := Vector3(gpu_color.x, gpu_color.y, gpu_color.z)
 		if mode == Mode.CURVE:
 			var ring := sqrt(position.x * position.x + position.z * position.z)
 			if absf(ring - 2.0) < 0.03 and absf(position.y) < 1e-3:
 				on_curve += 1
-			if absf(state[base + 8] * position.x + state[base + 9] * position.z) < 0.1 					and absf(state[base + 8] * state[base + 8] + state[base + 9] * state[base + 9] - 1.0) < 1e-3:
+			if absf(gpu_color.x * position.x + gpu_color.y * position.z) < 0.1 					and absf(gpu_color.x * gpu_color.x + gpu_color.y * gpu_color.y - 1.0) < 1e-3:
 				round_tangent += 1
 			var angle := fposmod(atan2(position.z, position.x) / TAU, 1.0)
-			var around := absf(angle - state[base + 10])
+			var around := absf(angle - gpu_color.z)
 			if minf(around, 1.0 - around) < 0.01:
 				curve_u += 1
-			if absf(state[base + 11] - state[base + 10] * 12.5118885) < 0.01:
+			if absf(gpu_color.w - gpu_color.z * 12.5118885) < 0.01:
 				curve_length += 1
 			quadrants[(0 if position.x >= 0 else 1) + (0 if position.z >= 0 else 2)] += 1
-			var slot: float = state[base + 10] * 64.0
+			var slot: float = gpu_color.z * 64.0
 			var nearest := roundi(slot)
 			if absf(slot - nearest) < 0.02 and nearest >= 0:
 				spread[nearest % 64] += 1
 			if alive == 1:
-				print("OBS: particle ", position, ", color ", Vector4(state[base + 8], state[base + 9], state[base + 10], state[base + 11]))
+				print("OBS: particle ", position, ", color ", gpu_color)
 			continue
 		if mode == Mode.ATTRIBUTES:
-			var red: float = state[base + 8]
-			if red >= -1e-4 and red <= 1.0001 and absf(red - state[base + 9]) < 1e-4 					and absf(state[base + 10] - 1.0) < 1e-4 and absf(state[base + 11] - 1.0) < 1e-4:
+			var red: float = gpu_color.x
+			if red >= -1e-4 and red <= 1.0001 and absf(red - gpu_color.y) < 1e-4 					and absf(gpu_color.z - 1.0) < 1e-4 and absf(gpu_color.w - 1.0) < 1e-4:
 				coloured += 1
 			reddest = maxf(reddest, red)
 			palest = minf(palest, red)
 			if position.length() > 0.95 and position.length() < 1.001:
 				on_sphere += 1
 			if alive == 1:
-				print("OBS: particle ", position, ", color ", Vector4(state[base + 8], state[base + 9], state[base + 10], state[base + 11]))
+				print("OBS: particle ", position, ", color ", gpu_color)
 			continue
 		var radius := position.length() / scale
 		if radius > 0.95 and radius < 1.001:
 			on_sphere += 1
 		if absf(normal.length() - 1.0) < 1e-3 and position.dot(normal) > 0.9 * radius * scale:
 			outward += 1
-		if state[base + 11] > 100:
+		if gpu_color.w > 100:
 			triangles += 1
 		lowest = minf(lowest, position.y)
 		highest = maxf(highest, position.y)
 		if alive == 1:
-			print("OBS: particle ", position, ", normal ", normal, ", triangles ", state[base + 11])
+			print("OBS: particle ", position, ", normal ", normal, ", triangles ", gpu_color.w)
 	if not check(alive == 64, "Every particle is alive"):
 		return false
 	if mode == Mode.CURVE:

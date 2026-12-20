@@ -1,5 +1,6 @@
 #include "../LiberaGpuState.h"
 #include "liberafx/gpu/LbGpuInstructions.generated.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -98,6 +99,7 @@ FLiberaGpuKernelPacket FlowMapTestPacket()
     return packet;
 }
 
+// A particle's values in the groups these tests compare. Read and Write are the only places that know a GPU buffer's bytes.
 struct FTestParticle
 {
     FVector4f PositionAge = FVector4f(0, 0, 0, 0);
@@ -105,8 +107,41 @@ struct FTestParticle
     FVector4f Color = FVector4f(0, 0, 0, 0);
     FVector4f SizeRotation = FVector4f(0, 0, 0, 0);
     FUintVector4 SeedAlive = FUintVector4(0, 0, 0, 0);
+
+    static constexpr auto GpuBytes = liberafx::gpu::kLbGpuParticleStrideBytes;
+    static FTestParticle Read(const void* buffer, int32 index = 0)
+    {
+        const auto p = liberafx::gpu::readGpuParticle(buffer, index);
+        FTestParticle result;
+        result.PositionAge = FVector4f(p.position[0], p.position[1], p.position[2], p.age);
+        result.VelocityLifetime = FVector4f(p.velocity[0], p.velocity[1], p.velocity[2], p.lifetime);
+        result.Color = FVector4f(p.color[0], p.color[1], p.color[2], p.color[3]);
+        result.SizeRotation = FVector4f(p.size[0], p.size[1], p.rotation, p.custom0);
+        result.SeedAlive = FUintVector4(p.seed, p.alive ? 1 : 0, FMath::AsUInt(p.custom1), FMath::AsUInt(p.custom2));
+        return result;
+    }
+    void Write(void* buffer, int32 index = 0) const
+    {
+        auto p = liberafx::gpu::LbGpuParticleValues{};
+        for (auto lane = 0; lane < 3; ++lane)
+        {
+            p.position[lane] = PositionAge[lane];
+            p.velocity[lane] = VelocityLifetime[lane];
+        }
+        for (auto lane = 0; lane < 4; ++lane) p.color[lane] = Color[lane];
+        p.size[0] = SizeRotation.X;
+        p.size[1] = SizeRotation.Y;
+        p.rotation = SizeRotation.Z;
+        p.custom0 = SizeRotation.W;
+        p.age = PositionAge.W;
+        p.lifetime = VelocityLifetime.W;
+        p.seed = SeedAlive.X;
+        p.alive = SeedAlive.Y != 0;
+        p.custom1 = FMath::AsFloat(SeedAlive.Z);
+        p.custom2 = FMath::AsFloat(SeedAlive.W);
+        liberafx::gpu::writeGpuParticle(buffer, index, p);
+    }
 };
-static_assert(sizeof(FTestParticle) == 80);
 
 TSharedRef<FLiberaGpuState, ESPMode::ThreadSafe> TestState(float movement)
 {
@@ -277,15 +312,15 @@ bool FLiberaGpuInterpreterReadbackTest::RunTest(const FString& parameters)
             FRHIGPUBufferReadback readback(TEXT("LiberaGpu.TestReadback"));
             FRDGBuilder graph(commandList);
             const auto resourceOwner = state->ParticleResources;
-            AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(resourceOwner->ParticleBuffer()), sizeof(FTestParticle));
+            AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(resourceOwner->ParticleBuffer()), FTestParticle::GpuBytes);
             graph.Execute();
             if (!WaitForLiberaGpuReadback(commandList, readback))
             {
                 return;
             }
-            if (const auto* data = readback.Lock(sizeof(FTestParticle)))
+            if (const auto* data = readback.Lock(FTestParticle::GpuBytes))
             {
-                FMemory::Memcpy(&output, data, sizeof(FTestParticle));
+                output = FTestParticle::Read(data);
                 readback.Unlock();
             }
         };
@@ -348,12 +383,12 @@ bool FLiberaGpuSpawnIndexWrapTest::RunTest(const FString& parameters)
         state->Dispatch(commandList, frame);
         FRHIGPUBufferReadback readback(TEXT("LiberaGpu.TestReadback"));
         FRDGBuilder graph(commandList);
-        AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(state->ParticleResources->ParticleBuffer()), sizeof(result));
+        AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(state->ParticleResources->ParticleBuffer()), Capacity * FTestParticle::GpuBytes);
         graph.Execute();
         if (!WaitForLiberaGpuReadback(commandList, readback)) return;
-        if (const auto* data = readback.Lock(sizeof(result)))
+        if (const auto* data = readback.Lock(Capacity * FTestParticle::GpuBytes))
         {
-            FMemory::Memcpy(result, data, sizeof(result));
+            for (auto slot = 0; slot < Capacity; ++slot) result[slot] = FTestParticle::Read(data, slot);
             readback.Unlock();
         }
     });
@@ -478,7 +513,7 @@ bool FLiberaGpuInactiveRecordingTest::RunTest(const FString& parameters)
         }
         auto custom = TArray<uint8>{};
         auto registers = TArray<uint8>{};
-        if (!read(source->ParticleBuffer(), 3 * 80, before) || !read(source->CustomBuffer(), 4, custom) ||
+        if (!read(source->ParticleBuffer(), 3 * FTestParticle::GpuBytes, before) || !read(source->CustomBuffer(), 4, custom) ||
             !read(source->Registers, 3 * FMath::Max(1u, state->MaximumRegisters) * 4, registers))
         {
             return;
@@ -501,9 +536,9 @@ bool FLiberaGpuInactiveRecordingTest::RunTest(const FString& parameters)
         auto pendingRegisters = TArray<uint8>{};
         auto afterCustom = TArray<uint8>{};
         auto afterRegisters = TArray<uint8>{};
-        if (!read(source->ParticleBuffer(), 3 * 80, after) ||
+        if (!read(source->ParticleBuffer(), 3 * FTestParticle::GpuBytes, after) ||
             !read(source->CustomBuffer(), 4, afterCustom) || !read(source->Registers, 3 * FMath::Max(1u, state->MaximumRegisters) * 4, afterRegisters) ||
-            !read(pending->Particles, 3 * 80, pendingParticles) || !read(pending->CustomData, 4, pendingCustom) ||
+            !read(pending->Particles, 3 * FTestParticle::GpuBytes, pendingParticles) || !read(pending->CustomData, 4, pendingCustom) ||
             !read(pending->Registers, 3 * FMath::Max(1u, state->MaximumRegisters) * 4, pendingRegisters))
         {
             return;
@@ -514,12 +549,9 @@ bool FLiberaGpuInactiveRecordingTest::RunTest(const FString& parameters)
         preserved = custom == pendingCustom &&
             FMemory::Memcmp(registers.GetData() + 3 * 12, pendingRegisters.GetData() + 3 * 12, 12) == 0 &&
             FMemory::Memcmp(registers.GetData() + 7 * 12, pendingRegisters.GetData() + 7 * 12, 12) == 0;
-        auto previous = FTestParticle{};
-        auto updated = FTestParticle{};
-        auto born = FTestParticle{};
-        FMemory::Memcpy(&previous, before.GetData(), 80);
-        FMemory::Memcpy(&updated, pendingParticles.GetData(), 80);
-        FMemory::Memcpy(&born, pendingParticles.GetData() + 80, 80);
+        const auto previous = FTestParticle::Read(before.GetData());
+        const auto updated = FTestParticle::Read(pendingParticles.GetData());
+        const auto born = FTestParticle::Read(pendingParticles.GetData(), 1);
         simulated = updated.PositionAge.W > previous.PositionAge.W && born.SeedAlive.Y == 1;
         auto trace = TArray<uint8>{};
         auto rejectedReceipt = TArray<uint8>{};
@@ -550,7 +582,7 @@ bool FLiberaGpuInactiveRecordingTest::RunTest(const FString& parameters)
         state->TestTraceFirstOrdinal = 1; // Skip ordinal one on the REAL interpreter path.
         const auto invalid = state->RecordInactiveFrame(commandList, frame, error);
         state->TestTraceFirstOrdinal = 0;
-        if (invalid && read(invalid->ExecutionTrace, 4 * 8, trace) && read(source->ParticleBuffer(), 3 * 80, after))
+        if (invalid && read(invalid->ExecutionTrace, 4 * 8, trace) && read(source->ParticleBuffer(), 3 * FTestParticle::GpuBytes, after))
         {
             auto failure = uint32{};
             FMemory::Memcpy(&failure, trace.GetData() + 3 * 8, 4);
@@ -564,7 +596,7 @@ bool FLiberaGpuInactiveRecordingTest::RunTest(const FString& parameters)
             state->ScopeEpoch->invalidate();
             auto retained = TArray<uint8>{};
             leased = weak.IsValid() && !consumer->IsCurrent() &&
-                read(consumer->Owner->ParticleBuffer(), 3 * 80, retained) && retained == pendingParticles;
+                read(consumer->Owner->ParticleBuffer(), 3 * FTestParticle::GpuBytes, retained) && retained == pendingParticles;
             state->ScopeEpoch->close();
             leased = leased && !consumer->IsCurrent() &&
                 !state->RecordInactiveFrame(commandList, frame, error) && !error.IsEmpty();
@@ -789,8 +821,8 @@ bool LiberaGpuEvaluateReferences(const TArray<FLiberaGpuKernelPacket>& kernels, 
     step.Kind = kernel->bUpdate ? TEXT("Update") : TEXT("Spawn");
     step.Index = 0;
     state->Flow.Add(step);
-    state->TestInitialParticles.SetNumUninitialized(inputs.Num() * sizeof(FTestParticle));
-    FMemory::Memcpy(state->TestInitialParticles.GetData(), inputs.GetData(), state->TestInitialParticles.Num());
+    state->TestInitialParticles.SetNumZeroed(inputs.Num() * FTestParticle::GpuBytes);
+    for (auto index = 0; index < inputs.Num(); ++index) inputs[index].Write(state->TestInitialParticles.GetData(), index);
     outputs.SetNum(inputs.Num());
     auto copied = false;
     ENQUEUE_RENDER_COMMAND(LiberaGpuReferenceReadback)([state, &outputs, &copied](FRHICommandListImmediate& commandList)
@@ -799,7 +831,7 @@ bool LiberaGpuEvaluateReferences(const TArray<FLiberaGpuKernelPacket>& kernels, 
         state->Dispatch(commandList, frame);
         FRHIGPUBufferReadback readback(TEXT("LiberaGpu.CanonicalReference"));
         FRDGBuilder graph(commandList);
-        auto bytes = outputs.Num() * sizeof(FTestParticle);
+        auto bytes = outputs.Num() * FTestParticle::GpuBytes;
         const auto resourceOwner = state->ParticleResources;
         AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(resourceOwner->ParticleBuffer()), bytes);
         graph.Execute();
@@ -810,7 +842,7 @@ bool LiberaGpuEvaluateReferences(const TArray<FLiberaGpuKernelPacket>& kernels, 
         auto data = readback.Lock(bytes);
         if (data)
         {
-            FMemory::Memcpy(outputs.GetData(), data, bytes);
+            for (auto index = 0; index < outputs.Num(); ++index) outputs[index] = FTestParticle::Read(data, index);
             copied = true;
         }
         readback.Unlock();
@@ -875,15 +907,15 @@ bool FLiberaGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
             if (!resourceOwner->ParticleBuffer()) return;
             FRHIGPUBufferReadback readback(TEXT("LiberaGpu.StarterParticle"));
             FRDGBuilder graph(commandList);
-            AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(resourceOwner->ParticleBuffer()), sizeof(first));
+            AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(resourceOwner->ParticleBuffer()), FTestParticle::GpuBytes);
             graph.Execute();
             if (!WaitForLiberaGpuReadback(commandList, readback))
             {
                 return;
             }
-            if (auto data = readback.Lock(sizeof(first)))
+            if (auto data = readback.Lock(FTestParticle::GpuBytes))
             {
-                FMemory::Memcpy(&first, data, sizeof(first));
+                first = FTestParticle::Read(data);
                 copied = true;
             }
             readback.Unlock();
@@ -2038,7 +2070,7 @@ bool FLiberaGpuFluid2DFieldConsumersTest::RunTest(const FString& parameters)
             TestTrue(TEXT("Velocity diagnostic"), ReadFluid2DField(producer->State, 0, velocity));
             TestTrue(TEXT("Density diagnostic"), ReadFluid2DField(producer->State, 2, dye));
             auto bytes = TArray<uint8>{};
-            bytes.SetNumZeroed(80);
+            bytes.SetNumZeroed(FTestParticle::GpuBytes);
             auto copied = false;
             const auto state = consumer->State;
             ENQUEUE_RENDER_COMMAND(LiberaGpuFieldConsumerReadback)([state, &bytes, &copied](FRHICommandListImmediate& commands)
@@ -2067,11 +2099,9 @@ bool FLiberaGpuFluid2DFieldConsumersTest::RunTest(const FString& parameters)
             {
                 break;
             }
-            auto position = FVector4f{}, actual = FVector4f{};
-            uint32 alive = 0;
-            FMemory::Memcpy(&position, bytes.GetData(), 16);
-            FMemory::Memcpy(&actual, bytes.GetData() + 16, 16);
-            FMemory::Memcpy(&alive, bytes.GetData() + 68, 4);
+            const auto particle = FTestParticle::Read(bytes.GetData());
+            const auto position = particle.PositionAge, actual = particle.VelocityLifetime;
+            const auto alive = particle.SeedAlive.Y;
             const auto local = matrix.GetTransposed().Inverse().TransformPosition(FVector3f(position.X, position.Y, position.Z));
             const auto u = local.X / 100 + .5f, v = local.Y / 100 + .5f;
             if (mask)

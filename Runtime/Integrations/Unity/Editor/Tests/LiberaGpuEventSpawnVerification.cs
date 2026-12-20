@@ -110,7 +110,7 @@ namespace LiberaFx.Unity.Editor
                 "8 rocket deaths spawn 24 sparks each, none dropped: " + report);
             var particles = new LiberaGpuParticle[sparks.Capacity];
             sparks.ReadbackForDiagnostics(particles);
-            var alive = particles.Where(p => p.alive != 0).Select(p => (Vector3)p.positionAge).ToArray();
+            var alive = particles.Where(p => p.Alive).Select(p => p.Position).ToArray();
             report += $"alive sparks {alive.Length}\n";
             Require(alive.Length == Rockets * PerEvent, "192 sparks live: " + report);
             var groups = alive.GroupBy(at => Mathf.RoundToInt((at.x + 1.75f) / 0.5f)).OrderBy(group => group.Key).ToArray();

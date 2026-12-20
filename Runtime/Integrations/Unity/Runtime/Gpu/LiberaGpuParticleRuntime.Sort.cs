@@ -159,7 +159,7 @@ namespace LiberaFx.Unity
         /// holds 20 words per slot (LiberaParticle); camera is position xyz then forward xyz. Returns the slots in
         /// draw order.
         /// </summary>
-        public static uint[] RunSortForVerification(uint[] particles, float[] outputs, float[] camera, int capacity, int stride,
+        public static uint[] RunSortForVerification(LiberaGpuParticle[] particles, float[] outputs, float[] camera, int capacity, int stride,
             int positionOffset, uint mode, uint[] plan = null)
         {
             var source = Resources.Load<ComputeShader>("LiberaGpuParticleSort");

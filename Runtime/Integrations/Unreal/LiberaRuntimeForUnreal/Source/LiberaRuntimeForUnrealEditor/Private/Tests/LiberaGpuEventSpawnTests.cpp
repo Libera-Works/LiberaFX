@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
 #include "Components/SceneComponent.h"
@@ -141,11 +142,10 @@ bool FLiberaGpuEventSpawnTest::RunTest(const FString &)
     auto alive = 0u;
     for (auto slot = 0u; slot < capacity; ++slot)
     {
-        const auto *words = reinterpret_cast<const uint32 *>(particleBytes.GetData() + slot * 80);
-        if (words[17] == 0) continue;
+        const auto particle = liberafx::gpu::readGpuParticle(particleBytes.GetData(), slot);
+        if (!particle.alive) continue;
         ++alive;
-        const auto *floats = reinterpret_cast<const float *>(words);
-        const auto at = FVector3f(floats[0], floats[1], floats[2]);
+        const auto at = FVector3f(particle.position[0], particle.position[1], particle.position[2]);
         groups.FindOrAdd(FMath::RoundToInt((at.X + 1.75f) / 0.5f)).Add(at);
     }
     AddInfo(FString::Printf(TEXT("Alive sparks %u in %d groups"), alive, groups.Num()));

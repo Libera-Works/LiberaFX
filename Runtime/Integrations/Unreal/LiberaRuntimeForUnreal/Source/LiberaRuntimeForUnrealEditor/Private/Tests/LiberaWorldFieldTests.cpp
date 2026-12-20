@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Texture2D.h"
@@ -202,21 +203,19 @@ bool FLiberaWorldFieldTest::RunTest(const FString &)
             auto found = false;
             for (auto index = 0; index < 4; ++index)
             {
-                const auto *particle = reinterpret_cast<const float *>(bytes.GetData() + index * 80);
-                uint32 alive = 0;
-                FMemory::Memcpy(&alive, bytes.GetData() + index * 80 + 68, sizeof(alive));
-                if (alive == 0)
+                const auto particle = liberafx::gpu::readGpuParticle(bytes.GetData(), index);
+                if (!particle.alive)
                 {
                     continue;
                 }
                 found = true;
-                const FVector4 gpuColor(particle[8], particle[9], particle[10], particle[11]);
-                AddInfo(FString::Printf(TEXT("GPU Ki %s, nearest x %f; CPU Ki %s"), *gpuColor.ToString(), particle[12],
+                const FVector4 gpuColor(particle.color[0], particle.color[1], particle.color[2], particle.color[3]);
+                AddInfo(FString::Printf(TEXT("GPU Ki %s, nearest x %f; CPU Ki %s"), *gpuColor.ToString(), particle.size[0],
                                         *ki.ToString()));
                 const auto gpuClose = [](double value, double expected) { return FMath::Abs(value - expected) < 1e-4; };
                 TestTrue(TEXT("GPU and CPU read the same Ki"), gpuClose(gpuColor.X, ki.X) && gpuClose(gpuColor.Y, ki.Y) &&
                                                                   gpuClose(gpuColor.Z, ki.Z) && gpuClose(gpuColor.W, ki.W));
-                TestTrue(TEXT("GPU Ki nearest point is the Aura particle at x = 4"), gpuClose(particle[12], 4));
+                TestTrue(TEXT("GPU Ki nearest point is the Aura particle at x = 4"), gpuClose(particle.size[0], 4));
                 // Field kinds (docs/design/field-kinds.md): Size.y = Force x of Kinds = (Noise x Bounds) + Slope,
                 // as the CPU computes it (world-field-kinds.txt). Noise is float on both sides: 1e-3.
                 FString kindsText;
@@ -224,8 +223,8 @@ bool FLiberaWorldFieldTest::RunTest(const FString &)
                         FFileHelper::LoadFileToString(kindsText, *FPaths::Combine(directory, TEXT("world-field-kinds.txt")))))
                 {
                     const auto kindsExpected = FCString::Atod(*kindsText.TrimStartAndEnd());
-                    AddInfo(FString::Printf(TEXT("GPU Kinds force x %f; CPU %f"), particle[13], kindsExpected));
-                    TestTrue(TEXT("GPU reads the Field kinds as the CPU does"), FMath::Abs(particle[13] - kindsExpected) < 1e-3);
+                    AddInfo(FString::Printf(TEXT("GPU Kinds force x %f; CPU %f"), particle.size[1], kindsExpected));
+                    TestTrue(TEXT("GPU reads the Field kinds as the CPU does"), FMath::Abs(particle.size[1] - kindsExpected) < 1e-3);
                 }
                 break;
             }

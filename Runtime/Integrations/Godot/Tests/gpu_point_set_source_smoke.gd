@@ -1,5 +1,7 @@
 extends SceneTree
 
+const GpuParticles := preload("res://gpu_particles.generated.gd")
+
 # GPU particles and GPU topologies as Point Set sources (#140, docs/design/gpu-point-set-sources.md), as Unreal's
 # Libera.Runtime.GpuPointSetSource: GPU "Swarm" (64 slots, 16 still particles at (0.25 i - 2, 1, 0)) publishes
 # "Swarm Points" (its particles) and "Swarm Lines" (its publish-only Chain topology); GPU "Copy" moves particle i onto
@@ -110,9 +112,9 @@ func run() -> void:
 	var state: PackedFloat32Array = copied["state"]
 	var state_bytes := state.to_byte_array()
 	for i in SWARM_POINTS:
-		if not check(state_bytes.decode_u32(i * 80 + 68) != 0, "Copy particle %d is alive" % i):
+		if not check(GpuParticles.alive(state_bytes, i), "Copy particle %d is alive" % i):
 			return
-		var at := Vector3(state[i * 20], state[i * 20 + 1], state[i * 20 + 2])
+		var at := GpuParticles.position(state_bytes, i)
 		var expected := point(region, capacity, i) + Vector3(0, 0, 1)
 		if not check(at.distance_to(expected) < 1e-4, "Copy particle %d sits on Swarm point %d + (0, 0, 1): %s" % [i, i, at]):
 			return

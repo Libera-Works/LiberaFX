@@ -17,7 +17,7 @@ void RenderMain(uint3 id)
         LIBERA_LOAD(Segments, s + 3u), LIBERA_LOAD(Segments, s + 4u), LIBERA_LOAD(Segments, s + 5u), LIBERA_LOAD(Segments, s + 6u),
         LIBERA_LOAD(Segments, s + 7u), offset.w, asuint(state.x), state.yz);
     LiberaParticle p = LIBERA_LOAD(Particles, i);
-    if (p.seedAlive.y == 0u) return;
+    if (!LiberaParticleGetAlive(p)) return;
     uint base = i * LIBERA_CONST(OutputStride) + LIBERA_CONST(PositionSlot);
     LIBERA_STORE(Outputs, base, LIBERA_LOAD(Outputs, base) + offset.x);
     LIBERA_STORE(Outputs, base + 1u, LIBERA_LOAD(Outputs, base + 1u) + offset.y);

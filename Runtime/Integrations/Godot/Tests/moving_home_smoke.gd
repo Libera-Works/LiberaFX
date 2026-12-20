@@ -1,5 +1,7 @@
 extends SceneTree
 
+const GpuParticles := preload("res://gpu_particles.generated.gd")
+
 # #197 Moving Home in Godot, same expectations as Unreal's Libera.Runtime.MovingHome and Unity's
 # LiberaMovingHomeVerification. Each of a CPU and a GPU pair has a calm and a pushed particle whose Home drifts on the
 # same curl noise; a Spring pulls each particle to its Home. The pushed one (ages 0.5-1 s) leaves the calm path and
@@ -89,8 +91,8 @@ func read_pairs(player: Variant, ids: Dictionary) -> Array:
 		var state: PackedFloat32Array = result["state"]
 		var alive_bytes := state.to_byte_array()
 		for index in int(result["capacity"]):
-			if alive_bytes.decode_u32(index * 80 + 68) != 0:
-				gpu.append(Vector3(state[index * 20], state[index * 20 + 1], state[index * 20 + 2]))
+			if GpuParticles.alive(alive_bytes, index):
+				gpu.append(GpuParticles.position(alive_bytes, index))
 				break
 	if not check(gpu.size() == 2, "Both GPU particles are alive"):
 		return []

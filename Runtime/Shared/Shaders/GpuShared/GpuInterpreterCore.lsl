@@ -12,8 +12,10 @@ LIBERA_DECLARATIONS
 
 bool LiberaGpuFiniteParticle(LiberaParticle p)
 {
-    return LiberaGpuIsFinite(p.positionAge) && LiberaGpuIsFinite(p.velocityLifetime) &&
-        LiberaGpuIsFinite(p.color) && LiberaGpuIsFinite(p.sizeRotation);
+    return LiberaGpuIsFinite(float4(LiberaParticleGetPosition(p), LiberaParticleGetAge(p))) &&
+        LiberaGpuIsFinite(float4(LiberaParticleGetVelocity(p), LiberaParticleGetLifetime(p))) &&
+        LiberaGpuIsFinite(LiberaParticleGetColor(p)) &&
+        LiberaGpuIsFinite(float4(LiberaParticleGetSize(p), LiberaParticleGetRotation(p), LiberaParticleGetCustom0(p)));
 }
 
 uint LiberaGpuInstructionCount() { return LIBERA_LOAD(Instructions, 0u).w; }
@@ -129,23 +131,6 @@ float4 LiberaGpuFloatInput(uint4 bits, uint operand, uint resultType)
 {
     float4 v = asfloat(bits);
     return LiberaGpuOperandType(operand) == 0u && resultType >= 4u ? v.xxxx : v;
-}
-
-// The attribute slots 0..11 of the fixed particle record (custom attributes are module business).
-uint4 LiberaGpuParticleAttribute(LiberaParticle p, uint slot)
-{
-    if (slot == 0u) return asuint(float4(p.positionAge.xyz, 0.0));
-    if (slot == 1u) return asuint(float4(p.velocityLifetime.xyz, 0.0));
-    if (slot == 2u) return asuint(p.color);
-    if (slot == 3u) return asuint(float4(p.sizeRotation.xy, 0.0, 0.0));
-    if (slot == 4u) return asuint(float4(p.sizeRotation.z, 0.0, 0.0, 0.0));
-    if (slot == 5u) return asuint(float4(p.positionAge.w, 0.0, 0.0, 0.0));
-    if (slot == 6u) return asuint(float4(p.velocityLifetime.w, 0.0, 0.0, 0.0));
-    if (slot == 7u) return uint4(p.seedAlive.y != 0u ? 1u : 0u, 0u, 0u, 0u);
-    if (slot == 9u) return asuint(float4(p.sizeRotation.w, 0.0, 0.0, 0.0));
-    if (slot == 10u) return uint4(p.seedAlive.z, 0u, 0u, 0u);
-    if (slot == 11u) return uint4(p.seedAlive.w, 0u, 0u, 0u);
-    return uint4(p.seedAlive.x, 0u, 0u, 0u);
 }
 
 float LiberaGpuExtendedScalar(uint op, float a, float b, float c, float2 sourceRange, float2 targetRange)

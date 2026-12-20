@@ -3,7 +3,9 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <cstring>
 
 namespace liberafx::gpu {
 
@@ -37,5 +39,58 @@ struct LbGpuParticle final {
     std::uint32_t seedAlive[4]; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
 static_assert(sizeof(LbGpuParticle) == kLbGpuParticleStrideBytes);
+
+// One particle of a buffer that was read back from the GPU, as values. Readbacks and tests decode with this and with
+// nothing else.
+struct LbGpuParticleValues final {
+    float position[3]{};
+    float velocity[3]{};
+    float color[4]{};
+    float size[2]{};
+    float rotation{};
+    float age{};
+    float lifetime{};
+    bool alive{};
+    std::uint32_t seed{};
+    float custom0{};
+    float custom1{};
+    float custom2{};
+};
+inline std::size_t gpuParticleCount(std::size_t bytes) { return bytes / kLbGpuParticleStrideBytes; }
+inline LbGpuParticleValues readGpuParticle(const void* buffer, std::size_t index) {
+    const auto* at = static_cast<const unsigned char*>(buffer) + index * kLbGpuParticleStrideBytes;
+    LbGpuParticleValues p;
+    std::memcpy(&p.position, at + kLbGpuParticlePositionOffset, sizeof(p.position));
+    std::memcpy(&p.velocity, at + kLbGpuParticleVelocityOffset, sizeof(p.velocity));
+    std::memcpy(&p.color, at + kLbGpuParticleColorOffset, sizeof(p.color));
+    std::memcpy(&p.size, at + kLbGpuParticleSizeOffset, sizeof(p.size));
+    std::memcpy(&p.rotation, at + kLbGpuParticleRotationOffset, sizeof(p.rotation));
+    std::memcpy(&p.age, at + kLbGpuParticleAgeOffset, sizeof(p.age));
+    std::memcpy(&p.lifetime, at + kLbGpuParticleLifetimeOffset, sizeof(p.lifetime));
+    std::uint32_t word = 0;
+    std::memcpy(&word, at + kLbGpuParticleAliveOffset, sizeof(word));
+    p.alive = word != 0u;
+    std::memcpy(&p.seed, at + kLbGpuParticleSeedOffset, sizeof(p.seed));
+    std::memcpy(&p.custom0, at + kLbGpuParticleCustom0Offset, sizeof(p.custom0));
+    std::memcpy(&p.custom1, at + kLbGpuParticleCustom1Offset, sizeof(p.custom1));
+    std::memcpy(&p.custom2, at + kLbGpuParticleCustom2Offset, sizeof(p.custom2));
+    return p;
+}
+inline void writeGpuParticle(void* buffer, std::size_t index, const LbGpuParticleValues& p) {
+    auto* at = static_cast<unsigned char*>(buffer) + index * kLbGpuParticleStrideBytes;
+    std::memcpy(at + kLbGpuParticlePositionOffset, &p.position, sizeof(p.position));
+    std::memcpy(at + kLbGpuParticleVelocityOffset, &p.velocity, sizeof(p.velocity));
+    std::memcpy(at + kLbGpuParticleColorOffset, &p.color, sizeof(p.color));
+    std::memcpy(at + kLbGpuParticleSizeOffset, &p.size, sizeof(p.size));
+    std::memcpy(at + kLbGpuParticleRotationOffset, &p.rotation, sizeof(p.rotation));
+    std::memcpy(at + kLbGpuParticleAgeOffset, &p.age, sizeof(p.age));
+    std::memcpy(at + kLbGpuParticleLifetimeOffset, &p.lifetime, sizeof(p.lifetime));
+    const std::uint32_t word = p.alive ? 1u : 0u;
+    std::memcpy(at + kLbGpuParticleAliveOffset, &word, sizeof(word));
+    std::memcpy(at + kLbGpuParticleSeedOffset, &p.seed, sizeof(p.seed));
+    std::memcpy(at + kLbGpuParticleCustom0Offset, &p.custom0, sizeof(p.custom0));
+    std::memcpy(at + kLbGpuParticleCustom1Offset, &p.custom1, sizeof(p.custom1));
+    std::memcpy(at + kLbGpuParticleCustom2Offset, &p.custom2, sizeof(p.custom2));
+}
 
 } // namespace liberafx::gpu

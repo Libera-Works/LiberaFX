@@ -4,10 +4,10 @@
 
 uint4 LiberaGpuRenderAttribute(LiberaParticle p, uint slot, uint particle, uint type)
 {
-    if (slot < 12u) return LiberaGpuParticleAttribute(p, slot);
+    if (slot < LIBERA_PARTICLE_NAMED_SLOT) return LiberaParticleAttribute(p, slot);
     uint4 result = uint4(0u, 0u, 0u, 0u);
     uint stride = LIBERA_LOAD(Instructions, 3u).y;
-    uint base = particle * stride + slot - 12u;
+    uint base = particle * stride + slot - LIBERA_PARTICLE_NAMED_SLOT;
     uint width = type >= 4u ? type - 2u : 1u;
     result.x = LIBERA_LOAD(CustomData, base);
     if (width > 1u) result.y = LIBERA_LOAD(CustomData, base + 1u);
@@ -26,7 +26,7 @@ uint4 LiberaGpuRenderAttribute(LiberaParticle p, uint slot, uint particle, uint 
 void LiberaGpuRenderEvaluate(uint i, uint at, float4 view0, float4 view1, float4 view2, float4 view3, float4 draw0, float4 draw1, float4 draw2, float4 draw3, float sizeScale, uint qualityTier, float2 finish)
 {
     LiberaParticle p = LIBERA_LOAD(Particles, at);
-    if (p.seedAlive.y == 0u)
+    if (!LiberaParticleGetAlive(p))
     {
         // #175: a dead slot's row is zero, so a reader of the whole Outputs buffer (the GPU Decal Renderer's readback)
         // sees size 0 there and places nothing. Live rows are unchanged.

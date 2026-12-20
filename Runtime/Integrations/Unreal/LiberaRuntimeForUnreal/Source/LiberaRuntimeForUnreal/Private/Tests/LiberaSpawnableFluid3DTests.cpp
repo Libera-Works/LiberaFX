@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "LiberaSpawnableAsset.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
 #include "LiberaEffectComponent.h"
@@ -204,16 +205,15 @@ bool FLiberaSpawnableFluid3DSamplesTest::RunTest(const FString&)
                     auto alive = 0;
                     auto moving = 0;
                     auto finite = true;
-                    for (auto index = 0; index * 80 < particleBytes.Num(); ++index)
+                    for (auto index = 0; index < static_cast<int32>(liberafx::gpu::gpuParticleCount(particleBytes.Num())); ++index)
                     {
-                        const auto* particle = reinterpret_cast<const float*>(particleBytes.GetData() + index * 80);
-                        auto live = uint32{};
-                        FMemory::Memcpy(&live, particleBytes.GetData() + index * 80 + 68, sizeof(live));
-                        if (!live) continue;
+                        const auto particle = liberafx::gpu::readGpuParticle(particleBytes.GetData(), index);
+                        if (!particle.alive) continue;
                         ++alive;
-                        for (auto lane = 0; lane < 8; ++lane) finite &= FMath::IsFinite(particle[lane]);
-                        if (FVector3f(particle[4], particle[5], particle[6]).Size() > 1.e-3f) ++moving;
-                        if (alive == 1) AddInfo(FString::Printf(TEXT("%s first particle at (%.3f, %.3f, %.3f)"), name, particle[0], particle[1], particle[2]));
+                        for (auto lane = 0; lane < 3; ++lane) finite &= FMath::IsFinite(particle.position[lane]) && FMath::IsFinite(particle.velocity[lane]);
+                        finite &= FMath::IsFinite(particle.age) && FMath::IsFinite(particle.lifetime);
+                        if (FVector3f(particle.velocity[0], particle.velocity[1], particle.velocity[2]).Size() > 1.e-3f) ++moving;
+                        if (alive == 1) AddInfo(FString::Printf(TEXT("%s first particle at (%.3f, %.3f, %.3f)"), name, particle.position[0], particle.position[1], particle.position[2]));
                     }
                     AddInfo(FString::Printf(TEXT("%s particles: alive %d, moving %d"), name, alive, moving));
                     TestTrue(TEXT("Particles stay finite"), finite);
