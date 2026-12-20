@@ -65,6 +65,7 @@ FIXTURES = {
     'LiberaFinishFixtures': 'finish',
     'LiberaFixedStepFixtures': 'fixed-step',
     'LiberaSharedChandelierFixtures': 'shared-chandelier',
+    'LiberaSharedChainsFixtures': 'shared-chains',
     'LiberaEngineContentFixtures': 'engine-content',
     'LiberaReferenceFixtures': 'samples',
     'LiberaSceneDepthFixtures': 'sd',

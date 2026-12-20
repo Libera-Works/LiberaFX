@@ -157,6 +157,7 @@ void CpuParticleWorld::bindWorldFields(world_field::Frame* frame, std::uintptr_t
     auto world = world_field::kLbIdentity;
     if (fieldWorld) std::copy_n(fieldWorld, 16, world.data());
     const world_field::View* view = nullptr;
+    impl_->pointSets.fieldBindings = nullptr;
     if (frame && !impl_->worldFields.empty())
     {
         impl_->fieldMemory.resize(impl_->worldFields.size());
@@ -171,6 +172,12 @@ void CpuParticleWorld::bindWorldFields(world_field::Frame* frame, std::uintptr_t
             world_field::pack(*view, impl_->gpuFieldPack);
             impl_->rebuildGpuData();
         }
+    }
+    if (view)
+    {
+        // #193 Constrain Points' Field reads where the points are in the world.
+        impl_->pointSets.fieldBindings = view->bindings;
+        impl_->pointSets.fieldWorld = world;
     }
     for (auto& system : impl_->systems)
     {
@@ -202,7 +209,7 @@ Result CpuParticleWorld::readBrokenLinks(const std::uint8_t system[16], std::int
         {
             const auto set = static_cast<std::size_t>(field) - kLbPointSetTopologySource;
             if (static_cast<std::size_t>(field) < kLbPointSetTopologySource || set >= impl_->pointSets.sources.size()) return Result::InvalidArgument;
-            if (const auto& constrained = impl_->pointSets.sources[set]->constrained) constrained->core.brokenLinks(pairs);
+            if (const auto& constrained = impl_->pointSets.sources[set]->constrained) constrained->readBrokenLinks(pairs);
             return Result::Ok;
         }
         if (!system) return Result::InvalidArgument;
@@ -230,9 +237,13 @@ Result CpuParticleWorld::readField(std::size_t field, std::size_t first, CpuPart
         if (index >= impl_->pointSets.sources.size()) return Result::InvalidArgument;
         const auto set = impl_->pointSets.sources[index]->set;
         if (!set) return Result::Ok;
-        const auto count = std::size_t{set->count(point_set::Domain::Point)};
-        for (auto point = first; point < count && written < capacity; ++point)
+        // #193 Shared Points that a Constraint owns: only the points that exist, chain after chain (the id's high word is
+        // the chain). Without a Constraint the points of every source are one strip, in the order of their slots.
+        const auto* chains = impl_->pointSets.sources[index]->constrained ? set->chains() : nullptr;
+        const auto count = chains ? chains->points.size() : std::size_t{set->count(point_set::Domain::Point)};
+        for (auto place = first; place < count && written < capacity; ++place)
         {
+            const auto point = chains ? std::size_t{chains->points[place]} : place;
             const auto location = point_set::Location{0, point_set::Domain::Point, static_cast<std::uint32_t>(point), 0, 0};
             auto& out = snapshots[written];
             out = {};
@@ -243,7 +254,7 @@ Result CpuParticleWorld::readField(std::size_t field, std::size_t first, CpuPart
             if (set->read(location, 5, color) == Result::Ok)
                 for (auto lane = 0u; lane < 4; ++lane) out.color[lane] = static_cast<float>(color[lane]);
             // #183: the strip Sort Points gave the point rides in the id's high word (Point Order splits there).
-            out.id = (std::uint64_t{set->strip(static_cast<std::uint32_t>(point))} << 32) | (point + 1);
+            out.id = (std::uint64_t{chains ? chains->strips[place] : set->strip(static_cast<std::uint32_t>(point))} << 32) | (place + 1);
             if (timings) timings[written] = {0, 0};
             ++written;
         }

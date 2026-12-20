@@ -117,6 +117,9 @@ public sealed partial record WorldFieldTable
     {
         foreach (var node in scope.Nodes)
         {
+            // #193: a Constrain Points card reads its Field in the scope of the Attribute Graph.
+            if (node.Kind == GraphLayers.AttributeKind)
+                foreach (var read in PointSetConstraintCompilation.FieldReads(node.ChildGraph)) yield return read;
             if (node.Kind == GraphNodeKind.SpawnableGroup || GraphLayers.IsLayer(node.Kind) || node.Kind == GraphLayers.LocalFieldKind) continue;
             if (node.Kind.Value == "CpuParticleWorldField" &&
                 node.Parameters?.FirstOrDefault(parameter => parameter.Id == "field")?.Value is { ValueKind: JsonValueKind.String } value &&

@@ -58,6 +58,8 @@ class Registry final {
         bool used = false, alive = false, seen = false;
         std::uint32_t name = 0;
         std::uint64_t publisher = 0, id = 0;
+        std::uint64_t key = 0;   // who the point is: a new number for every point that takes the slot
+        std::uint32_t order = 0; // its place in what its publisher gave
         std::uint64_t freeAt = 0;
         double position[3]{};
         std::vector<float> values; // the name's schema order
@@ -79,12 +81,13 @@ class Registry final {
     };
     Result accept(Name& name, Publisher& publisher) const;
     Result update(View& view);
+    static point_set::Chains chains(const View& view, const double origin[3]);
     Name* findName(const std::string& name);
 
     std::map<std::string, Name> names_;
     std::map<std::string, View> views_;
     std::map<std::pair<const void*, std::string>, Cached> cache_;
-    std::uint64_t tick_ = 0;
+    std::uint64_t tick_ = 0, lastKey_ = 0;
 };
 
 } // namespace liberafx::shared_points

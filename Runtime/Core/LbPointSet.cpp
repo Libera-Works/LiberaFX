@@ -108,6 +108,7 @@ auto PointSet::configure(const LiberaProceduralModelView& view, bool lines) noex
         colors_.reset();
         user_.reset();
         strips_.reset();
+        chains_.reset();
         ++revision_;
         return Result::Ok;
     } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
@@ -273,6 +274,18 @@ auto PointSet::setUserColumns(std::vector<std::vector<float>> columns) noexcept 
     }
     try {
         user_ = std::make_shared<const std::vector<std::vector<float>>>(std::move(columns));
+        ++revision_;
+        return Result::Ok;
+    } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
+auto PointSet::setChains(Chains chains) noexcept -> Result {
+    if (chains.keys.size() != geometry_->points || chains.points.size() != chains.strips.size() ||
+        !std::is_sorted(chains.strips.begin(), chains.strips.end()) ||
+        std::any_of(chains.points.begin(), chains.points.end(), [&](std::uint32_t point) { return point >= geometry_->points; }))
+        return Result::InvalidArgument;
+    try {
+        chains_ = std::make_shared<const Chains>(std::move(chains));
         ++revision_;
         return Result::Ok;
     } catch (const std::bad_alloc&) { return Result::InsufficientWork; }

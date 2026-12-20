@@ -84,9 +84,9 @@ public static partial class CpuParticleCompilation
         {
             return (graph, [], new Dictionary<Guid, Guid>());
         }
-        // Tagged Point Sets publish into the World Field placed by the Owner Matrix.
+        // Tagged Point Sets publish into the World Field placed by the Owner Matrix; a Constraint reads its Field there.
         Guid[] pointSetOwnerRows = [];
-        if (pointSetTable.PublishesToWorldField)
+        if (pointSetTable.PublishesToWorldField || pointSets && pointSetTable.ReadsField)
         {
             var owner = CpuEmitterMatrixLowering.BindOwner(graph, PointSetOwnerKey);
             graph = owner.Graph;
@@ -348,7 +348,7 @@ public static partial class CpuParticleCompilation
             }
         }
         world.WriteFields(writer);
-        WritePointSetTable(writer, pointSetTable, pointSets, gpuPointSets, systems, pointSetOwnerRows, graph, solverShapes);
+        WritePointSetTable(writer, pointSetTable, pointSets, gpuPointSets, systems, pointSetOwnerRows, graph, solverShapes, world);
         world.WriteLocalFields(writer, options?.FieldScopes);
         writer.Flush();
         return (graph with { Nodes = nodes, Connections = edges }, stream.ToArray(), types);

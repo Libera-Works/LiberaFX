@@ -3,8 +3,10 @@
 // - new points from the game never show through: until the Constraint has run again, readers see its last result;
 // - a world reused for a new instance starts like a new one: positions, velocities, rest lengths and broken links.
 // Constraint Shapes (§12): every kind, outside and inside, with a radius and friction, and the limit of 8.
+// Shared Points (§11.2): a chain a publisher, state that follows the point, chains that go at once, a moving effect.
 // Event Points of broken links (§11.1): one event a link, by id pair, read one frame after the break, at most 4096 a step.
 #include "../Core/CpuParticles/LbCpuParticlesInternal.h"
+#include "../Core/LbSharedPointSetsInternal.h"
 #include "ProgramFixture.h"
 #include "TestCheck.h"
 #include "liberafx/LbCpuParticles.h"
@@ -16,6 +18,7 @@
 #include <cstring>
 #include <iostream>
 #include <memory>
+#include <string>
 #include <vector>
 
 using namespace liberafx;
@@ -43,15 +46,30 @@ struct Shapes final {
     std::vector<ConstraintShape> list;
     double radius = 0, friction = 0;
     std::uint32_t substeps = 2, iterations = 16;
+    bool shared = false; // set 0 reads the shared name "Lamp/Chain" with InvMass in user column 0 instead
+    bool constrained = true;
+    std::uint32_t rule = LIBERA_RIBBON_TOPOLOGY_POINT_ORDER;
+    float spatialRadius = 0; // Spatial
 };
 Bytes worldBytes(double breakStretch, bool events = false, std::uint32_t brokenOf = 0, const Shapes& shapes = {})
 {
     auto table = Bytes{'L', 'F', 'P', 'S'};
     u32(table, events ? 3 : 2);
     table.push_back(0);
-    table.push_back(7);
-    u32(table, 5);
-    for (const auto letter : {'C', 'h', 'a', 'i', 'n'}) table.push_back(static_cast<std::uint8_t>(letter));
+    const auto text = [&](const std::string& value) {
+        u32(table, static_cast<std::uint32_t>(value.size()));
+        table.insert(table.end(), value.begin(), value.end());
+    };
+    table.push_back(shapes.shared ? 12 : 7);
+    if (shapes.shared)
+    {
+        table.push_back(1);
+        text("Lamp/Chain");
+        table.push_back(1);
+        text("InvMass");
+        table.push_back(0);
+    }
+    else text("Chain");
     const auto plainSuffix = [&] {
         u32(table, 0);      // tags
         table.push_back(0); // not weighted
@@ -59,29 +77,34 @@ Bytes worldBytes(double breakStretch, bool events = false, std::uint32_t brokenO
         table.push_back(0); // not sorted
     };
     plainSuffix();
-    table.push_back(1); // constrained: links, iterations, substeps, then the settings
-    u32(table, 1); u32(table, 1); u32(table, 0xffffffffu); u32(table, 0);
-    u32(table, shapes.iterations); u32(table, shapes.substeps);
-    for (const auto value : {0.0, 0.0, 0.01, breakStretch}) raw(table, value);
-    for (const auto value : {0.0, -9.81, 0.0}) raw(table, value);
-    raw(table, shapes.radius);
-    raw(table, shapes.friction);
-    u32(table, static_cast<std::uint32_t>(shapes.list.size()));
-    for (const auto& shape : shapes.list)
+    if (shapes.constrained)
     {
-        u32(table, static_cast<std::uint32_t>(shape.shape) | (shape.inside ? 4u : 0u));
-        for (const auto lane : {shape.center.x, shape.center.y, shape.center.z, shape.size.x, shape.size.y, shape.size.z}) raw(table, lane);
+        table.push_back(1); // constrained: links, iterations, substeps, then the settings
+        u32(table, 1); u32(table, 1); u32(table, 0xffffffffu); u32(table, 0);
+        u32(table, shapes.iterations); u32(table, shapes.substeps);
+        for (const auto value : {0.0, 0.0, 0.01, breakStretch}) raw(table, value);
+        for (const auto value : {0.0, -9.81, 0.0}) raw(table, value);
+        raw(table, shapes.radius);
+        raw(table, shapes.friction);
+        u32(table, static_cast<std::uint32_t>(shapes.list.size()));
+        for (const auto& shape : shapes.list)
+        {
+            u32(table, static_cast<std::uint32_t>(shape.shape) | (shape.inside ? 4u : 0u));
+            for (const auto lane : {shape.center.x, shape.center.y, shape.center.z, shape.size.x, shape.size.y, shape.size.z}) raw(table, lane);
+        }
+        u32(table, 0); u32(table, 1); u32(table, 0xffffffffu); // user column 0 is InvMass, 1 is RestScale
     }
-    u32(table, 0); u32(table, 1); u32(table, 0xffffffffu); // user column 0 is InvMass, 1 is RestScale
+    else table.push_back(0);
     table.push_back(2); // Topology Points over Point Set 0
     table.push_back(2);
     u32(table, 0);
-    u32(table, LIBERA_RIBBON_TOPOLOGY_POINT_ORDER);
+    u32(table, shapes.rule);
     u32(table, 0); raw(table, 0.0); raw(table, 0.0f); u32(table, 64);
     raw(table, 1.0f); raw(table, 1.0f); raw(table, 0.0f);
     u32(table, 1);
-    for (auto lane = 0; lane < 4; ++lane) raw(table, 0.0f); // centre, radius
-    u32(table, 0); raw(table, 0.0f); u32(table, 0); u32(table, 0); u32(table, 0); u32(table, 0); raw(table, 0.0f);
+    for (auto lane = 0; lane < 3; ++lane) raw(table, 0.0f); // centre
+    raw(table, shapes.spatialRadius);
+    u32(table, shapes.spatialRadius > 0 ? 4u : 0u); raw(table, 0.0f); u32(table, 0); u32(table, 0); u32(table, 0); u32(table, 0); raw(table, 0.0f);
     u32(table, 0); raw(table, 0.0f); u32(table, 0);
     u32(table, 0); // no custom rule
     plainSuffix();
@@ -226,6 +249,213 @@ void runReuse(double breakStretch)
     LIBERAFX_CHECK(reused.world->resetForPoolReuse() == Result::Ok);
     LIBERAFX_CHECK(fresh.lines() > 0 && reused.lines() == 0); // the last life's lines are gone with it
     LIBERAFX_CHECK(reused.run(40) == expected);
+}
+
+// Three chains of one shared name: what a lamp publishes is its own chain, hung from its first point.
+struct Lamps final {
+    static constexpr auto kLinks = 4u;
+    shared_points::Registry registry;
+    World chain;
+    std::uint64_t revision = 1;
+    int frame = 0;
+    double origin[3] = {};
+
+    explicit Lamps(bool constrained = true, std::uint32_t rule = LIBERA_RIBBON_TOPOLOGY_POINT_ORDER, float radius = 0)
+        : chain{0, false, [&] {
+              auto shapes = Shapes{};
+              shapes.shared = true;
+              shapes.constrained = constrained;
+              shapes.rule = rule;
+              shapes.spatialRadius = radius;
+              return shapes;
+          }()}
+    {
+    }
+
+    // The points of lamp `lamp` along +X from (0, lift, lamp); `order` gives their places in what it publishes.
+    void publish(std::uint64_t lamp, double lift = 0, const std::vector<std::uint64_t>& order = {0, 1, 2, 3}, std::uint64_t strip = 0)
+    {
+        auto positions = std::vector<double>{};
+        auto ids = std::vector<std::uint64_t>{};
+        auto mass = std::vector<float>{};
+        for (const auto point : order)
+        {
+            positions.insert(positions.end(), {static_cast<double>(point) * kSpacing, lift, static_cast<double>(lamp)});
+            ids.push_back(point + 1 + (point >= 2 ? strip << 32 : 0));
+            mass.insert(mass.end(), {point == 0 ? 0.0f : 1.0f, 0, 0, 0});
+        }
+        LIBERAFX_CHECK(registry.setPoints(lamp, "Lamp/Chain", positions.data(), ids.data(), ids.size(), {"InvMass"}, mass.data()) == Result::Ok);
+    }
+    void remove(std::uint64_t lamp) { LIBERAFX_CHECK(registry.removePublisher(lamp) == Result::Ok); }
+    void advance(int frames = 1)
+    {
+        for (; frames > 0; --frames)
+        {
+            registry.beginAdvance();
+            auto next = std::make_shared<PointSetMeshes>();
+            for (const auto& read : chain.world->sharedPointReads())
+            {
+                const auto current = chain.slot && !chain.slot->sets.empty() ? chain.slot->sets[0].second : nullptr;
+                auto built = std::shared_ptr<const point_set::PointSet>{};
+                LIBERAFX_CHECK(registry.build(this, read, origin, current, built) == Result::Ok && built);
+                next->sets.emplace_back(read.key, std::move(built));
+            }
+            registry.endAdvance();
+            next->revision = ++revision;
+            chain.slot = std::move(next);
+            chain.prepare();
+            chain.advance(frame++);
+        }
+    }
+    // The places of one lamp's points in the world, in the order of their ids; empty when it has no slot.
+    std::vector<std::array<double, 3>> lamp(std::uint64_t number) const
+    {
+        const auto points = chain.points();
+        const auto& set = *chain.slot->sets[0].second;
+        const auto stride = set.count(point_set::Domain::Point) == 0 ? 1 : points.size() / set.count(point_set::Domain::Point);
+        auto out = std::vector<std::array<double, 3>>{};
+        for (auto at = std::size_t{}; at < points.size(); at += stride)
+            if (std::abs(points[at + 2] + origin[2] - static_cast<double>(number)) < 0.01)
+                out.push_back({points[at] + origin[0], points[at + 1] + origin[1], points[at + 2] + origin[2]});
+        std::sort(out.begin(), out.end());
+        return out;
+    }
+};
+
+auto same(const std::vector<std::array<double, 3>>& a, const std::vector<std::array<double, 3>>& b, double tolerance) -> bool
+{
+    return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [&](const auto& x, const auto& y) {
+        return std::abs(x[0] - y[0]) <= tolerance && std::abs(x[1] - y[1]) <= tolerance && std::abs(x[2] - y[2]) <= tolerance;
+    });
+}
+
+void runSharedChains()
+{
+    constexpr auto kLineIndices = (Lamps::kLinks - 1) * 2; // a chain's segments as pairs of points
+    auto alone = Lamps{};
+    alone.publish(2);
+    alone.advance(40);
+    const auto expected = alone.lamp(2);
+    LIBERAFX_CHECK(expected.size() == Lamps::kLinks && alone.chain.lines() == kLineIndices);
+    const auto lowest = [](const auto& points) {
+        auto low = 1e9;
+        for (const auto& point : points) low = std::min(low, point[1]);
+        return low;
+    };
+    LIBERAFX_CHECK(lowest(expected) < -0.4); // it hangs from its hook
+
+    // Three lamps: no line joins two of them, each moves like one that is alone, whatever the order they publish in.
+    auto forward = Lamps{}, backward = Lamps{};
+    for (const auto lamp : {1u, 2u, 3u}) forward.publish(lamp);
+    for (const auto lamp : {3u, 2u, 1u}) backward.publish(lamp);
+    forward.advance(20);
+    backward.advance(20);
+    LIBERAFX_CHECK(forward.chain.lines() == 3 * kLineIndices && forward.chain.points() == backward.chain.points());
+
+    // One goes: its line goes in that frame, its points stay where they hung, the others do not notice. Its places are
+    // taken after the grace by a new lamp, which starts afresh.
+    const auto hung = forward.lamp(1);
+    forward.remove(1);
+    forward.advance();
+    LIBERAFX_CHECK(forward.chain.lines() == 2 * kLineIndices && same(forward.lamp(1), hung, 0));
+    forward.advance(19);
+    LIBERAFX_CHECK(same(forward.lamp(2), expected, 1e-6) && same(forward.lamp(1), hung, 0));
+    forward.advance(static_cast<int>(shared_points::kLbSharedPointSlotGrace));
+    forward.publish(5);
+    forward.advance();
+    auto start = std::vector<std::array<double, 3>>{};
+    for (auto point = 0u; point < Lamps::kLinks; ++point) start.push_back({point * static_cast<double>(kSpacing), 0, 5});
+    LIBERAFX_CHECK(same(forward.lamp(5), start, 1e-6) && forward.lamp(1).empty() && forward.chain.lines() == 3 * kLineIndices);
+    forward.advance(39);
+    auto moved = forward.lamp(5);
+    for (auto& point : moved) point[2] -= 3;
+    LIBERAFX_CHECK(same(moved, expected, 1e-5));
+
+    // A lamp that comes back within the grace hangs afresh too.
+    auto back = Lamps{};
+    back.publish(1);
+    back.publish(2);
+    back.advance(20);
+    back.remove(2);
+    back.advance(5);
+    back.publish(2);
+    back.advance(40);
+    LIBERAFX_CHECK(same(back.lamp(2), expected, 1e-6));
+
+    // The pins follow their lamp, and the points keep their state when the lamp gives them in another order.
+    auto order = Lamps{};
+    order.publish(2);
+    order.advance(20);
+    const auto before = order.lamp(2);
+    order.publish(2, 0, {0, 2, 1, 3});
+    order.advance();
+    LIBERAFX_CHECK(same(order.lamp(2), before, 0.1) && order.chain.lines() == kLineIndices);
+    auto raised = Lamps{};
+    raised.publish(2);
+    raised.advance(20);
+    raised.publish(2, 1);
+    raised.advance(200);
+    const auto lifted = raised.lamp(2);
+    LIBERAFX_CHECK(std::count(lifted.begin(), lifted.end(), std::array<double, 3>{0, 1, 2}) == 1); // the hook
+    LIBERAFX_CHECK(lowest(lifted) > 1 - Lamps::kLinks * kSpacing && lowest(lifted) < 0.6);         // and the chain below it
+
+    // Ids with another high half are a chain of their own.
+    auto two = Lamps{};
+    two.publish(2, 0, {0, 1, 2, 3}, 1);
+    two.advance(2);
+    LIBERAFX_CHECK(two.chain.lines() == kLineIndices - 2);
+
+    // The effect moves: the chains stay in the world.
+    auto carried = Lamps{};
+    carried.publish(2);
+    for (auto step = 0; step < 40; ++step)
+    {
+        carried.origin[0] = step * 0.25;
+        carried.advance();
+    }
+    LIBERAFX_CHECK(same(carried.lamp(2), expected, 1e-4));
+
+    // Nothing published, or everything gone: no line and no failure.
+    auto none = Lamps{};
+    none.advance(3);
+    none.publish(1);
+    none.advance(3);
+    none.remove(1);
+    none.advance(130);
+    LIBERAFX_CHECK(none.chain.lines() == 0 && none.chain.points().empty());
+}
+
+// Sources of one point each under one name. Without a Constraint a line joins them, and a removed one stays in it for the
+// grace. With one, Point Order has nothing to join; Spatial still joins neighbours of different sources.
+void runSinglePointSources()
+{
+    const auto three = [](Lamps& lamps) {
+        for (const auto lamp : {1u, 2u, 3u}) lamps.publish(lamp, 0, {0});
+        lamps.advance(2);
+    };
+    auto joined = Lamps{false};
+    three(joined);
+    LIBERAFX_CHECK(joined.chain.lines() == 4); // two segments through three points
+    joined.remove(2);
+    joined.advance(2);
+    LIBERAFX_CHECK(joined.chain.lines() == 4);
+
+    auto whole = Lamps{false};
+    whole.publish(1);
+    whole.publish(2);
+    whole.advance(2);
+    LIBERAFX_CHECK(whole.chain.lines() == (2 * Lamps::kLinks - 1) * 2);
+
+    auto split = Lamps{};
+    three(split);
+    LIBERAFX_CHECK(split.chain.lines() == 0);
+
+    auto nearby = Lamps{true, LIBERA_RIBBON_TOPOLOGY_SPATIAL, 1.5f}; // the sources are 1 apart
+    three(nearby);
+    LIBERAFX_CHECK(nearby.chain.lines() == 4);
+    nearby.remove(2);
+    nearby.advance(2);
+    LIBERAFX_CHECK(nearby.chain.lines() == 0);
 }
 
 using collide_node_detail::CollideShape;
@@ -454,6 +684,8 @@ int main()
 {
     using namespace constrained_points_tests_detail;
     runNewPoints();
+    runSharedChains();
+    runSinglePointSources();
     runShapes();
     runFriction();
     runShapeBytes();

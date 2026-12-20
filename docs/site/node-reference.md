@@ -4479,7 +4479,7 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsetconstrain"></span>
 #### Constrain Points
 
-`PointSetConstrain` — Makes the Constraint own the points of this Point Set: every frame they move by Gravity and are pulled back to the lengths of their links, and the constrained points are published under the Point Set's name, so Topology, Draw and every other reader sees them. Stretch links (and optional Bend links) pick ◆ topologies whose Source is this Point Set, for example Source → Point Order → Topology Output; the links are the ones the topology built at the end of the previous frame, and a link's rest length is its length when it first appears. Columns from Point Attributes: InvMass (Float, 0 pins a point to its source position, default 1), RestScale (Float, scales the rest length of the links at that point, default 1) and Tension (Float, written: how far the point's links are stretched, 0 = at rest). Break Stretch above 1 breaks a link stretched past rest × Break Stretch; Constraint Shape cards in the same chain (Plane, Sphere or Box, at most 8) hold the points inside every iteration; Collide radius keeps them that far from every shape, and Collide friction (0 to 1) slows their sliding on one. Works on Procedural Models, Engine Meshes, External Points and frozen points; particles use the Constraint Solver in their Update. Example: Procedural Model (Disk) → Sort Points → Point Attributes (InvMass) → Constrain Points → Point Set Output, Point Order joins the rim into ◆ Band and a Direct Ribbon draws it (sample DirectRubberBand).
+`PointSetConstrain` — Makes the Constraint own the points of this Point Set: every frame they move by Gravity, plus the Force of a Field when Field picks a ◇ (times Field Strength, read where each point is), and are pulled back to the lengths of their links, and the constrained points are published under the Point Set's name, so Topology, Draw and every other reader sees them. Stretch links (and optional Bend links) pick ◆ topologies whose Source is this Point Set, for example Source → Point Order → Topology Output; the links are the ones the topology built at the end of the previous frame, and a link's rest length is its length when it first appears. Columns from Point Attributes: InvMass (Float, 0 pins a point to its source position, default 1), RestScale (Float, scales the rest length of the links at that point, default 1) and Tension (Float, written: how far the point's links are stretched, 0 = at rest). Break Stretch above 1 breaks a link stretched past rest × Break Stretch; Constraint Shape cards in the same chain (Plane, Sphere or Box, at most 8) hold the points inside every iteration; Collide radius keeps them that far from every shape, and Collide friction (0 to 1) slows their sliding on one. Works on Procedural Models, Engine Meshes, External Points, shared points and frozen points; particles use the Constraint Solver in their Update. With shared points every Point Source is one chain in the order of its points, and one that goes away takes its chain with it. Example: Procedural Model (Disk) → Sort Points → Point Attributes (InvMass) → Constrain Points → Point Set Output, Point Order joins the rim into ◆ Band and a Direct Ribbon draws it (sample DirectRubberBand).
 
 - **Inputs:** Source `value`: `Model`
 - **Outputs:** Points `points`: `Model`
@@ -4488,6 +4488,8 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
   - Stretch links `stretchTopology` (`string`): `""`
   - Bend links `bendTopology` (`string`): `""`
   - Gravity `gravity` (`vector3`): `[0, -9.81, 0]`
+  - Field `field` (`string`): `""`
+  - Field Strength `fieldStrength` (`float`): `1`
   - Iterations `iterations` (`int`): `8`
   - Substeps `substeps` (`int`): `1`
   - Compliance `compliance` (`float`): `0`
@@ -5769,7 +5771,7 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 <span id="node-topologychain"></span>
 #### Chain
 
-`TopologyChain` — Joins the live particles in the order they were born, like a string of beads. Break longer than splits the line where neighbours are farther apart (0 never splits). Use with a CPU particle system or a Field that remembers as the Source (a Field joins in capture order).
+`TopologyChain` — Joins the live particles in the order they were born, like a string of beads. Break longer than splits the line where neighbours are farther apart (0 never splits). Use with a CPU particle system or a Field that remembers as the Source (a Field joins in capture order). On a Point Set it makes one line through all strips and all Point Sources; Point Order draws them apart.
 
 - **Inputs:** Points `points`: `Topology`
 - **Outputs:** Implicit definition port: `Topology`
@@ -5825,7 +5827,7 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 <span id="node-topologypointorder"></span>
 #### Point Order
 
-`TopologyPointOrder` — Joins the points of a Point Set in the set's own order (set it with Sort Points in the Attribute Graph), one strip for each strip Sort Points made. A point at the same place as the one before it (the seam of a ring) is joined once. Only for Point Set sources: particles have Chain (birth order). The topology is built once while the set does not change; a Direct Ribbon Renderer draws it, moved by its Direct Draw's Matrix. With Closed, every strip becomes a ring.
+`TopologyPointOrder` — Joins the points of a Point Set in the set's own order (set it with Sort Points in the Attribute Graph), one strip for each strip Sort Points made. A point at the same place as the one before it (the seam of a ring) is joined once. Only for Point Set sources: particles have Chain (birth order). The topology is built once while the set does not change; a Direct Ribbon Renderer draws it, moved by its Direct Draw's Matrix. With Closed, every strip becomes a ring. Shared points: with Constrain Points each Point Source is a strip of its own, without it the points of all sources are one strip.
 
 - **Inputs:** Points `points`: `Topology`
 - **Outputs:** Implicit definition port: `Topology`

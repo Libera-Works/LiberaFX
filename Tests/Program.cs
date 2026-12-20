@@ -686,6 +686,17 @@ internal static class Program
             LiberaFx.Tests.SharedChandelierFixtures.Run();
             return;
         }
+        if (args is ["--shared-chains-fixtures", var sharedChainsDirectory]) // #193
+        {
+            LiberaFx.Tests.SharedChainsFixtures.Write(sharedChainsDirectory);
+            return;
+        }
+        if (args is ["--shared-chains"]) // #193
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.SharedChainsTests.Run();
+            return;
+        }
         if (args is ["--moving-home-fixtures", var movingHomeDirectory])
         {
             LiberaFx.Tests.MovingHomeFixtures.Write(movingHomeDirectory);

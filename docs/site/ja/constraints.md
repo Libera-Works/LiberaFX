@@ -26,6 +26,7 @@ Constraint が行うのは位置の補正だけです。どの点をつなぐか
 
 - **CpuConstraintRope**：横一列に生まれる 24 個の粒。パーティクルの Topology Graph が **Chain** で ◆ Rope links につなぎます。先頭が固定され、残りがロープのように振り下ろされます。
 - **CpuConstraintCloth**：一番上の行を固定した 14 × 10 の布。◆ Cloth links が各粒を右と下の粒に（2 つの Custom Topology の Merge）、◆ Cloth bend が 2 つ先の粒につなぎ、突風にはためきます。
+- **DirectSharedChains**：これもパーティクルを使いません。1 つのエフェクトがレベルにあるすべてのシャンデリアの鎖を垂らし、Field が揺らします（[共有ポイント](#shared-chains)）。ゲームが点を渡すまでは何も表示しません。
 - **DirectRubberBand**：パーティクルを使いません。Disk の縁を Point Set にし、**Constrain Points** で点の位置を Constraint に持たせ、Point Order で閉じた輪 ◆ Band にして Direct Ribbon で描きます。輪は 2 点で吊ったゴムひものように垂れ下がります。
 
 ## パーティクル
@@ -75,12 +76,24 @@ Update に **Constraint Solver** を置き、チェーンの最後のノード�
 
 ## Point Set：Constrain Points {#point-sets-constrain-points}
 
-Attribute Graph で、Point Set のソースと **Point Set Output** の間に **Constrain Points** を置きます。すると点の位置を Constraint が持ちます。毎フレーム **Gravity** で動かし、◆ トポロジーのつながりに沿って補正し、拘束後の点を Point Set の名前で公開します。Topology、Direct Draw、パーティクルなどすべての読み手は拘束後の点を見ます。
+Attribute Graph で、Point Set のソースと **Point Set Output** の間に **Constrain Points** を置きます。すると点の位置を Constraint が持ちます。毎フレーム **Gravity** と **Field** の Force で動かし、◆ トポロジーのつながりに沿って補正し、拘束後の点を Point Set の名前で公開します。Topology、Direct Draw、パーティクルなどすべての読み手は拘束後の点を見ます。
 
 - **Stretch links** / **Bend links** には **Source** がこの Point Set の ◆ トポロジーを選びます。例：Topology Source（その Point Set）→ **Point Order**（閉じる）→ Topology Output。
 - Point Attributes カードで Float として宣言されていれば、次の列を読み書きします：**InvMass**（0 でソースが置く位置に固定、既定 1）、**RestScale**（その点のつながりの休止長の倍率、既定 1。負の値は 0 と同じ）、**Tension**（Constraint が書き込む）。
+- **Field** には、エフェクトの ◇ Field（風など）を選びます。フレームの始めに各点がある位置で Force を読み、**Field の強さ**（既定 1）を掛けて Gravity に足します。固定した点は動きません。
 - そのほかの設定は Constraint Solver と同じです。[Constraint Shape](#constraint-shapes) も同じチェーンに置きます。
-- Procedural Model・Engine Mesh・External Points・固定した点で使えます。スプライン・Skeletal Mesh・共有ポイント・Topology Points はまだ拘束できません。パーティクルは Constraint Solver を使います。
+- Procedural Model・Engine Mesh・External Points・共有ポイント・固定した点で使えます。スプライン・Skeletal Mesh・Topology Points はまだ拘束できません。パーティクルは Constraint Solver を使います。
+
+### レベルのすべての鎖を 1 つのエフェクトで {#shared-chains}
+
+Constrain Points は[共有ポイント](point-sets.md)でも使えます。1 つのエフェクトで、レベルにあるすべてのシャンデリアの鎖を垂らして揺らせます。`Assets/Samples/DirectSharedChains.lfxproj` を開いてください。
+
+- Libera Point Source 1 つが **1 本の鎖**で、順番は点の順です。点の ID の上位 32 ビットを変えると、1 つの Point Source から何本も作れます。
+- 共有の名前に **InvMass** を Float 属性として登録し、フックの点に 0 を渡します。その点は自分のオブジェクトに付いて動きます。
+- 無効にした、または破棄した Point Source の鎖は、そのフレームで消えます。点は 120 フレームのあいだ最後に垂れていた場所に残り、**Alive** が 0 になるので、別のものをそこで消していくこともできます。
+- 点は、ある間ずっと位置と速度を保ちます。ほかの Point Source が増えても減っても変わりません。Point Source が点の順番を変えると、つながりは新しい順番になります。
+- エフェクトが動いても、鎖はワールドの同じ場所に残ります。
+- Point Source ごとに分かれるのは **Point Order** だけです。**Spatial** は別の Point Source の近い点どうしもつなぎます。Constraint がないとき、Point Order はすべての Point Source の共有ポイントを 1 本の線でつなぎます。
 
 ## 解きながら衝突する：Constraint Shape {#constraint-shapes}
 

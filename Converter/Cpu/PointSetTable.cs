@@ -317,6 +317,8 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
     public PointSetDefinition? Find(string name) => Sets.FirstOrDefault(set => set.Name == name);
     // A tagged Point Set is a World Field source even when nothing in the scope samples it.
     public bool PublishesToWorldField => Sets.Any(set => set.Tags.Count > 0);
+    // #193: a Constrain Points card reads a Field where the Owner Matrix places its points (shared points are in the world).
+    public bool ReadsField => Sets.Any(set => set.Constraint is { Field.Length: > 0 } && set.Shared is null);
     public int IndexOf(string name)
     {
         for (var index = 0; index < Sets.Count; index++) if (Sets[index].Name == name) return index;
@@ -569,8 +571,8 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             var index = sets.FindIndex(set => set.Name == name);
             if (index < 0) continue;
             var set = sets[index];
-            if (set.ParticleSystem is not null || set.Events != 0 || set.Topology is not null || set.Curve is not null || set.CurveSlot is not null || set.Skinned || set.Shared is not null)
-                throw new InvalidDataException($"Point Set '{name}': Constrain Points works on a Procedural Model, Engine Mesh, External Points or frozen points. Particles use the Constraint Solver in their Update; splines, Skeletal Meshes, shared points and Topology Points cannot be constrained yet.");
+            if (set.ParticleSystem is not null || set.Events != 0 || set.Topology is not null || set.Curve is not null || set.CurveSlot is not null || set.Skinned)
+                throw new InvalidDataException($"Point Set '{name}': Constrain Points works on a Procedural Model, Engine Mesh, External Points, shared points or frozen points. Particles use the Constraint Solver in their Update; splines, Skeletal Meshes and Topology Points cannot be constrained yet.");
             sets[index] = set with { Constraint = PointSetConstraintCompilation.Resolve(PointSetConstraintCompilation.Read(card, shapes, name), sets, index, columns) };
         }
         // #193: Topology Points of a constrained set's ◆ end their lines at broken links; the Constraint's own link sets do not.

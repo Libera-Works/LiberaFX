@@ -547,16 +547,32 @@ struct ConstrainedPoints final {
     ConstraintCore core;
     std::uint32_t stretchSource = 0, stretchCount = 0, bendSource = UINT32_MAX, bendCount = 0;
     double gravity[3] = {};
+    // Field: the row of the scope's Field table whose Force, times fieldStrength, is added to Gravity (-1 none).
+    std::int32_t field = -1;
+    double fieldStrength = 1;
     // User columns (0-based) InvMass and RestScale read (lane 0) and Tension written (lane 0); -1 none.
     std::int32_t invMassColumn = -1, restScaleColumn = -1, tensionColumn = -1;
     std::shared_ptr<const point_set::PointSet> input, output;
     std::vector<EventPoint> brokenLinks; // of the last step (core.recordBreaks)
     std::vector<double> position, velocity; // 3 a point of `input`
     std::vector<float> scratch;
+    // Shared Points (point_set::Chains): who each point of position / velocity is (0: nobody), the world place of their
+    // zero, and space for the links by key and for points whose place in the set changed.
+    std::vector<std::uint64_t> keys;
+    std::vector<std::uint8_t> present;
+    double origin[3] = {};
+    std::vector<std::array<std::uint64_t, 2>> keyedLinks;
+    std::vector<double> oldPosition, oldVelocity;
+    std::vector<std::pair<std::uint64_t, std::uint32_t>> oldKeys;
     double lastTime = 0;
     bool started = false;
-    // The table bytes after the sort: u8 0, or u8 1 and the settings. False when they are invalid.
-    auto read(const std::uint8_t*& cursor, std::size_t& left) -> bool;
+    // The table bytes after the sort: the settings, and with `fields` the Field and its strength. False when they are invalid.
+    auto read(const std::uint8_t*& cursor, std::size_t& left, bool fields) -> bool;
+    // The broken links as the ids the source's topologies read (CpuParticleWorld::readField).
+    void readBrokenLinks(std::vector<std::uint64_t>& pairs) const;
+    // Shared Points: moves position and velocity to where their points are in the set now, and the world zero to its new
+    // place; keys stay 0 for a point that has none yet, and present tells which points exist.
+    void follow(const point_set::Chains& chains, std::uint32_t count);
     // After the library's refresh at `time`: takes a rebuilt source set as the new input, steps and replaces source.set.
     auto step(PointSetSource& source, const PointSetLibrary& library, double time) noexcept -> Result;
     // The host replaced the source's set between two advances: keeps it as the next step's input and gives readers the
@@ -700,6 +716,9 @@ struct PointSetLibrary final {
     bool hasParticles = false;
     bool hasTopologies = false;
     bool hasConstrained = false; // #193: a source has Constrain Points
+    // The Fields of this advance (bindWorldFields; null when none are bound) and effect space to their space.
+    const std::vector<world_field::Binding>* fieldBindings = nullptr;
+    world_field::Matrix fieldWorld = world_field::kLbIdentity;
     // #193: steps every Constrain Points source after refresh and before the topologies are built.
     Result constrain(double time) noexcept;
     // Pool reuse: every set, topology, constraint and count as load left them. Meshes and points of the host stay.

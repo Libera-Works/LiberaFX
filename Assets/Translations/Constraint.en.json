@@ -14,6 +14,8 @@
   "Constraint.Parameter.Damping": "Damping",
   "Constraint.Parameter.BreakStretch": "Break Stretch",
   "Constraint.Parameter.Gravity": "Gravity",
+  "Constraint.Parameter.Field": "Field",
+  "Constraint.Parameter.FieldStrength": "Field Strength",
   "Constraint.Parameter.CollideRadius": "Collide radius",
   "Constraint.Parameter.CollideFriction": "Collide friction",
   "Constraint.Node.Shape": "Constraint Shape",

@@ -241,12 +241,16 @@ Result Registry::update(View& view)
                         continue;
                     }
                     view.lookup.emplace(key, index);
+                    view.slots[index].key = ++lastKey_;
                 }
                 auto& slot = view.slots[index];
+                // A point that comes back within the grace is a new one at its place: a chain hangs afresh there.
+                if (slot.used && !slot.alive) slot.key = ++lastKey_;
                 slot.used = slot.alive = slot.seen = true;
                 slot.name = n;
                 slot.publisher = publisherId;
                 slot.id = publisher.ids[p];
+                slot.order = static_cast<std::uint32_t>(p);
                 std::copy_n(publisher.positions.data() + p * 3, 3, slot.position);
                 slot.values.assign(publisher.values.begin() + static_cast<std::ptrdiff_t>(p * width * 4),
                                    publisher.values.begin() + static_cast<std::ptrdiff_t>((p + 1) * width * 4));
@@ -279,6 +283,34 @@ Result Registry::update(View& view)
     }
     ++view.revision;
     return Result::Ok;
+}
+
+// #193 (docs/design/constraint-domain.md §11.2): every publisher is one chain in the order it gave its points; ids with
+// different high halves make several. Chains follow the names of the read, then the publishers. A point that is gone is
+// in no chain.
+point_set::Chains Registry::chains(const View& view, const double origin[3])
+{
+    auto out = point_set::Chains{};
+    std::copy_n(origin, 3, out.origin);
+    out.keys.resize(view.slots.size());
+    for (auto index = std::uint32_t{}; index < view.slots.size(); ++index)
+    {
+        const auto& slot = view.slots[index];
+        out.keys[index] = slot.key;
+        if (slot.used && slot.alive) out.points.push_back(index);
+    }
+    const auto chain = [&](std::uint32_t index) {
+        const auto& slot = view.slots[index];
+        return std::make_tuple(slot.name, slot.publisher, slot.id >> 32);
+    };
+    std::sort(out.points.begin(), out.points.end(), [&](std::uint32_t a, std::uint32_t b) {
+        const auto ca = chain(a), cb = chain(b);
+        return ca != cb ? ca < cb : view.slots[a].order < view.slots[b].order;
+    });
+    out.strips.reserve(out.points.size());
+    for (auto at = std::size_t{}; at < out.points.size(); ++at)
+        out.strips.push_back(at == 0 ? 0u : out.strips.back() + (chain(out.points[at]) != chain(out.points[at - 1]) ? 1u : 0u));
+    return out;
 }
 
 Result Registry::build(const void* host, const Read& read, const double origin[3],
@@ -366,6 +398,7 @@ Result Registry::build(const void* host, const Read& read, const double origin[3
         while (!columns.empty() && columns.back().empty()) columns.pop_back();
         if (!columns.empty())
             if (const auto status = set->setUserColumns(std::move(columns)); status != Result::Ok) return status;
+        if (const auto status = set->setChains(chains(view, origin)); status != Result::Ok) return status;
         cached.set = set;
         cached.revision = view.revision;
         cached.origin = here;

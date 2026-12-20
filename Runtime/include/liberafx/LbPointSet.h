@@ -144,6 +144,16 @@ struct CurveFrame final {
     double roll = 0, length = 0, curveU = 0;
 };
 struct CurveData;
+// #193 Shared Points (#201) as chains: which points exist, in which order and strips they join, and who each point is.
+// points: the points that exist, chain after chain in their own order; strips: the chain of each of them (ascending).
+// keys: one a point of the set, the same number for as long as that point exists and never given to another. A point that
+// is gone keeps its key, outside of points, until its place is free (0). origin: where the set's zero is in the world.
+// Only Constrain Points and the topologies over its result use them.
+struct Chains final {
+    std::vector<std::uint32_t> points, strips;
+    std::vector<std::uint64_t> keys;
+    double origin[3] = {};
+};
 
 class LIBERA_RUNTIME_CORE_API PointSet final {
 public:
@@ -225,6 +235,11 @@ public:
     // geometry and measures the primitives again; colours, user columns and strips stay. Clears the weights (weigh
     // again). Curve, skinned and morphed sets are refused (InvalidArgument). Failure leaves the set unchanged.
     Result reposition(const float* xyz, std::uint32_t count) noexcept;
+    // Kept until the next configure; sort joins the points that exist in their new order and strips. InvalidArgument when
+    // the lists do not fit the set.
+    Result setChains(Chains chains) noexcept;
+    // Null for every set that is not Shared Points.
+    const Chains* chains() const noexcept { return chains_.get(); }
     // The strip Sort Points gave point `point` (0 when unsorted or past the end).
     std::uint32_t strip(std::uint32_t point) const noexcept
     {
@@ -284,6 +299,7 @@ private:
     std::shared_ptr<const std::vector<float>> colors_; // 4 a point, replacing the Color column
     std::shared_ptr<const std::vector<std::vector<float>>> user_; // #107: per user column, empty or 4 a point
     std::shared_ptr<const std::vector<std::uint32_t>> strips_; // #183: a point's strip (Sort Points)
+    std::shared_ptr<const Chains> chains_; // #193: Shared Points
     std::shared_ptr<const Geometry> geometry_ = std::make_shared<const Geometry>();
     std::shared_ptr<const std::vector<float>> pose_; // 12 a bone
     std::shared_ptr<const std::vector<float>> morphWeights_; // 1 a morph

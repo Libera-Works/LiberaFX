@@ -14,6 +14,8 @@
   "Constraint.Parameter.Damping": "Damping（減衰）",
   "Constraint.Parameter.BreakStretch": "Break Stretch（破断の伸び率）",
   "Constraint.Parameter.Gravity": "重力",
+  "Constraint.Parameter.Field": "Field",
+  "Constraint.Parameter.FieldStrength": "Field の強さ",
   "Constraint.Parameter.CollideRadius": "Collide radius（衝突の半径）",
   "Constraint.Parameter.CollideFriction": "Collide friction（衝突の摩擦）",
   "Constraint.Node.Shape": "Constraint Shape（拘束の形）",

@@ -2001,7 +2001,14 @@
         "Runtime/Core/CpuParticles/LbCpuParticleConstrainedPoints.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticleConstrainedPoints.cpp",
         "Services/Samples/ParticleSamples.RubberBand.cs",
+        "Services/Samples/ParticleSamples.SharedChains.cs",
+        "Assets/Samples/DirectSharedChains.lfxproj",
         "Tests/ConstrainPointsTests.cs",
+        "Tests/SharedChainsTests.cs",
+        "Tests/SharedChainsFixtures.cs",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaSharedChainsTests.cpp",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaSharedChainsVerification.cs",
+        "Runtime/Integrations/Godot/Tests/shared_chains_smoke.gd",
         "Assets/Nodes/PointSetConstrain.json",
         "Assets/Nodes/PointSetConstraintShape.json",
         "Assets/Nodes/CpuParticleConstraintShape.json",
@@ -2037,11 +2044,11 @@
       "dependsOn": ["cpu-particles", "gpu-particles"],
       "ui": ["--gpu-constraints"],
       "tests": {
-        "dotnet": ["--constraints", "--constrain-points", "--gpu-constraints"],
+        "dotnet": ["--constraints", "--constrain-points", "--shared-chains", "--gpu-constraints"],
         "ctest": ["liberafx_constraint_tests", "liberafx_constraint_parity_tests", "liberafx_constrained_points_tests"],
-        "unreal": ["Libera.Runtime.GpuConstraints"],
-        "godot": ["gpu_constraint_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaGpuConstraintVerification.Run"]
+        "unreal": ["Libera.Runtime.GpuConstraints", "Libera.Runtime.SharedChains"],
+        "godot": ["gpu_constraint_smoke", "shared_chains_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaGpuConstraintVerification.Run", "LiberaFx.Unity.Editor.LiberaSharedChainsVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--constraints"],
@@ -5507,6 +5514,7 @@
     {"kind": "dotnet", "name": "--fireworks-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--render-target-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--shared-chandelier-fixtures", "reason": "fixture writer"},
+    {"kind": "dotnet", "name": "--shared-chains-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--fluid-2d-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--fluid-3d-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--gpu-constraint-fixtures", "reason": "fixture writer"},

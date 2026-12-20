@@ -14,7 +14,7 @@ public static partial class ParticleSamples
     public const string MeshSurfacePointSet = "Sphere";
     public const string ParticlePointSet = "Trail";
     public static IReadOnlyList<string> Names { get; } =
-        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "CpuParticlePoints", "CpuPointSetField", "CpuPointSetTopology", "CpuPointSetFieldTopology", PointSetRingsName, TwoPointBeamName, SharedChandelierName, "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "CpuTopologyRibbons", "AkiraField", "FieldExplosion", "FieldImplodeExplode", "FieldPlasmaBall", "FieldActorSwarm", "FieldNoiseSphere", "FieldVortexPuff", "FieldWebLines", "FieldSdfCrawl", "FieldFluidCarry", "FieldParticleVortex", "FieldParentExplosion", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "FluidWind", "Fireworks",
+        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "CpuParticlePoints", "CpuPointSetField", "CpuPointSetTopology", "CpuPointSetFieldTopology", PointSetRingsName, TwoPointBeamName, SharedChandelierName, SharedChainsName, "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "CpuTopologyRibbons", "AkiraField", "FieldExplosion", "FieldImplodeExplode", "FieldPlasmaBall", "FieldActorSwarm", "FieldNoiseSphere", "FieldVortexPuff", "FieldWebLines", "FieldSdfCrawl", "FieldFluidCarry", "FieldParticleVortex", "FieldParentExplosion", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "FluidWind", "Fireworks",
             "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField", "CpuCurveSweep", "CpuCurveRibbon", "CpuCurveOrbit", "CpuPointAttributes", "CpuPointSetMorph", "GpuPointSetMorph", "CpuLogoMorph", "GpuLogoMorph",
             "CpuConstraintRope", "CpuConstraintCloth", RubberBandName, "CpuMetaball", "GpuMetaball", "DirectMetaball", "HitFlash",
             "DistortionShockwave", "DistortionTrailFade", "CpuRibbonFaceCamera", "CpuRibbonFaceTarget", "CpuRibbonAlongGround",
@@ -74,6 +74,7 @@ public static partial class ParticleSamples
         if (name == TwoPointBeamName) return TwoPointBeam();
         if (name == PetalsName) return Petals();
         if (name == SharedChandelierName) return SharedChandelier();
+        if (name == SharedChainsName) return SharedChains();
         if (name is "CpuEventFireworks" or "CpuEventRainSplash") return EventPointsSample(name);
         if (name == "GpuFireworks") return GpuFireworks(); // #212
         if (CollideNames.Contains(name, StringComparer.Ordinal)) return Collide(name);

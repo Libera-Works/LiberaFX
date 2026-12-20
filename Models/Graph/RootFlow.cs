@@ -50,7 +50,7 @@ public sealed record RootFlow(
         // Point Sets and their badges.
         var pointSets = new List<RootPointSet>();
         var constraints = new List<RootConstraint>();
-        var constraintLinks = new List<(RootConstraint Constraint, string[] Topologies)>();
+        var constraintLinks = new List<(RootConstraint Constraint, string[] Topologies, string Field)>();
         var tagged = false;
         if (GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is { } attribute)
             foreach (var output in attribute.Nodes.Where(node => node.Kind.Value == PointSetTable.OutputKind))
@@ -69,7 +69,7 @@ public sealed record RootFlow(
                 if (card is null) continue;
                 var constraint = new RootConstraint(card.Id, name, source?.Kind.Value == PointSetTable.ExternalPointsKind && PointSetTable.IsShared(source));
                 constraints.Add(constraint);
-                constraintLinks.Add((constraint, [Text(card, "stretchTopology"), Text(card, "bendTopology")]));
+                constraintLinks.Add((constraint, [Text(card, "stretchTopology"), Text(card, "bendTopology")], Text(card, "field")));
             }
         var setNames = pointSets.Select(set => set.Name).ToHashSet(StringComparer.Ordinal);
 
@@ -105,19 +105,20 @@ public sealed record RootFlow(
             Number(node, "source") == 2) == true;
 
         // #193: a Constraint takes links from the ◆ topologies it names; a topology whose Source is its Point Set reads the
-        // constrained points back.
-        (int Count, bool Links, bool Read) Corner(bool side, HashSet<string> topologies, HashSet<string> sources)
+        // constrained points back. A Field it names pushes its points.
+        (int Count, bool Links, bool Read, bool Field) Corner(bool side, HashSet<string> topologies, HashSet<string> sources, HashSet<string> fields)
         {
             var own = constraintLinks.Where(item => item.Constraint.World == side).ToArray();
-            return (own.Length, own.Any(item => item.Topologies.Any(topologies.Contains)), own.Any(item => sources.Contains(item.Constraint.PointSet)));
+            return (own.Length, own.Any(item => item.Topologies.Any(topologies.Contains)), own.Any(item => sources.Contains(item.Constraint.PointSet)),
+                own.Any(item => fields.Contains(item.Field)));
         }
-        var worldCorner = Corner(true, worldTopologies, worldSources);
-        var localCorner = Corner(false, localTopologies, localSources);
+        var worldCorner = Corner(true, worldTopologies, worldSources, worldFields);
+        var localCorner = Corner(false, localTopologies, localSources, localFields);
         var world = new RootTriangle(worldFields.Count, worldTopologies.Count,
-            worldSources.Overlaps(worldFields), derivedFromTopology(worldField), worldCorner.Count, worldCorner.Links, worldCorner.Read);
+            worldSources.Overlaps(worldFields), derivedFromTopology(worldField), worldCorner.Count, worldCorner.Links, worldCorner.Read, worldCorner.Field);
         var local = new RootTriangle(localFields.Count, localTopologies.Count,
             localSources.Overlaps(localFields), localFieldGraphs.Any(graph => derivedFromTopology(graph)),
-            localCorner.Count, localCorner.Links, localCorner.Read);
+            localCorner.Count, localCorner.Links, localCorner.Read, localCorner.Field);
         var worldCollect = worldField?.Nodes.Any(node => node.Kind.Value == "WorldFieldCollectParticles") == true;
         return new RootFlow(pointSets,
             AttributeToWorld: worldSources.Overlaps(setNames) || derivedFromPointSet(worldField) || tagged && worldCollect,

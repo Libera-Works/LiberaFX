@@ -14,9 +14,12 @@ using LiberaFx.Services.Settings;
 // Needs LIBERAFX_CONVERTER_EXE and a fresh liberafx_native.
 internal static class LinkedStandardModuleTests
 {
-    // The one sample that cannot convert by itself: it reads a shared name that a project has to register.
-    private const string NeedsProject = "CpuSharedChandelier";
-    private const string NeedsProjectMessage = "shared name 'SM_Chandelier/Candles' is not registered in this project";
+    // The samples that cannot convert by themselves: each reads a shared name that a project has to register.
+    private static readonly Dictionary<string, string> NeedsProject = new(StringComparer.Ordinal)
+    {
+        ["CpuSharedChandelier"] = "shared name 'SM_Chandelier/Candles' is not registered in this project",
+        ["DirectSharedChains"] = "shared name 'SM_Chandelier/Chain' is not registered in this project"
+    };
 
     private static readonly string Samples = Path.Combine(AppContext.BaseDirectory, "Assets", "Samples");
     private static readonly JsonSerializerOptions Json = new() { Converters = { new JsonStringEnumConverter() } };
@@ -127,7 +130,7 @@ internal static class LinkedStandardModuleTests
                 if (before.Id == after.Id) continue;
                 renamed.Replace(before.Id.ToString("D"), after.Id.ToString("D")).Replace(before.Id.ToString("N"), after.Id.ToString("N"));
             }
-            if (name == NeedsProject) continue;
+            if (NeedsProject.ContainsKey(name)) continue;
             var expected = EnginePackageExport.Compile(JsonSerializer.Deserialize<GraphSnapshot>(renamed.ToString(), Json)!, name);
             var actual = EnginePackageExport.Compile(resolved, name);
             Require(expected.Count == actual.Count && expected.Zip(actual).All(pair =>
@@ -158,12 +161,13 @@ internal static class LinkedStandardModuleTests
             var errors = reported.GetAwaiter().GetResult();
             var converted = Directory.Exists(output)
                 ? Directory.GetFiles(output, "*.lfxp").Select(path => Path.GetFileName(path).Split('.')[0]).ToHashSet(StringComparer.Ordinal) : [];
-            var missing = SampleNames().Where(name => name != NeedsProject && !converted.Contains(name)).ToArray();
+            var missing = SampleNames().Where(name => !NeedsProject.ContainsKey(name) && !converted.Contains(name)).ToArray();
             Require(missing.Length == 0, $"The converter refused {missing.Length} bundled samples ({string.Join(", ", missing)}):\n{errors}");
             var messages = errors.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            Require(process.ExitCode == 1 && !converted.Contains(NeedsProject) && messages.Length == 1 &&
-                messages[0].Contains(NeedsProject + ".lfxproj", StringComparison.Ordinal) && messages[0].Contains(NeedsProjectMessage, StringComparison.Ordinal),
-                $"Only {NeedsProject} may fail, because its shared name is not registered; the converter said:\n{errors}");
+            Require(process.ExitCode == 1 && !NeedsProject.Keys.Any(converted.Contains) && messages.Length == NeedsProject.Count &&
+                NeedsProject.All(sample => messages.Any(message => message.Contains(sample.Key + ".lfxproj", StringComparison.Ordinal) &&
+                    message.Contains(sample.Value, StringComparison.Ordinal))),
+                $"Only {string.Join(" and ", NeedsProject.Keys)} may fail, because their shared names are not registered; the converter said:\n{errors}");
         }
         finally
         {

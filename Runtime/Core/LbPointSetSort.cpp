@@ -125,7 +125,24 @@ auto PointSet::sort(const SortOrder& order) noexcept -> Result
                 if (!column.empty()) column = permute(column, 4);
             user = std::make_shared<const std::vector<std::vector<float>>>(std::move(columns));
         }
+        // #193 Shared Points: the points that exist join in the new order; each keeps who it is.
+        auto chains = std::shared_ptr<const Chains>{};
+        if (chains_) {
+            auto next = Chains{};
+            std::copy_n(chains_->origin, 3, next.origin);
+            next.keys.resize(count);
+            auto exists = std::vector<std::uint8_t>(count);
+            for (const auto point : chains_->points) exists[point] = 1;
+            for (auto index = 0u; index < count; ++index) {
+                next.keys[index] = chains_->keys[sorted[index]];
+                if (!exists[sorted[index]]) continue;
+                next.points.push_back(index);
+                next.strips.push_back((*strips)[index]);
+            }
+            chains = std::make_shared<const Chains>(std::move(next));
+        }
         geometry_ = std::move(candidate);
+        chains_ = std::move(chains);
         colors_ = std::move(colors);
         user_ = std::move(user);
         strips_ = std::move(strips);

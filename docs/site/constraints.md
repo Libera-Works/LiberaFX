@@ -26,6 +26,7 @@ Open `Assets/Samples/CpuConstraintRope.lfxproj`, `CpuConstraintCloth.lfxproj` or
 
 - **CpuConstraintRope**: 24 particles born in a horizontal line. The particle's Topology Graph joins them with **Chain** into ◆ Rope links; the first particle is pinned and the rest swing down like a rope.
 - **CpuConstraintCloth**: a 14 × 10 sheet hung from its pinned top row. ◆ Cloth links joins each particle to its right and lower neighbours (two Custom Topologies merged), ◆ Cloth bend to the ones two away; a gusting wind blows it.
+- **DirectSharedChains**: no particles either. One effect hangs the chain of every chandelier in the level and a Field sways them ([shared points](#shared-chains)). It shows nothing until the game gives the points.
 - **DirectRubberBand**: no particles at all. A Disk's rim is a Point Set, **Constrain Points** makes the Constraint own its points, Point Order joins them into the closed ring ◆ Band, and a Direct Ribbon draws it. The ring hangs from two pinned points like a rubber band.
 
 ## Particles
@@ -75,12 +76,24 @@ Add **Constraint Solver** to Update and wire **Then** of the last node in the ch
 
 ## Point Sets: Constrain Points {#point-sets-constrain-points}
 
-Put **Constrain Points** between a Point Set's source and its **Point Set Output** in the Attribute Graph. The Constraint then owns the points: every frame it moves them by **Gravity**, corrects them along the links of its ◆ topologies, and publishes the constrained points under the Point Set's name. The Topology, Direct Draw, particles and every other reader see the constrained points.
+Put **Constrain Points** between a Point Set's source and its **Point Set Output** in the Attribute Graph. The Constraint then owns the points: every frame it moves them by **Gravity** and the Force of a **Field**, corrects them along the links of its ◆ topologies, and publishes the constrained points under the Point Set's name. The Topology, Direct Draw, particles and every other reader see the constrained points.
 
 - **Stretch links** / **Bend links** pick ◆ topologies whose **Source** is this Point Set, for example Topology Source (the set) → **Point Order** (closed) → Topology Output.
 - Point Attributes columns it reads and writes, when the Point Attributes card declares them as Float: **InvMass** (0 pins the point to where the source puts it, default 1), **RestScale** (scales the rest length of the point's links, default 1; a negative value counts as 0) and **Tension** (written by the Constraint).
+- **Field** picks a ◇ Field of the effect (a wind, for example). Its Force is read where each point is at the start of the frame, multiplied by **Field Strength** (default 1) and added to Gravity. Pinned points do not move.
 - The other settings are the Constraint Solver's, and [Constraint Shapes](#constraint-shapes) go into the same chain.
-- Works on Procedural Models, Engine Meshes, External Points and frozen points. Splines, Skeletal Meshes, shared points and Topology Points cannot be constrained yet; particles use the Constraint Solver.
+- Works on Procedural Models, Engine Meshes, External Points, shared points and frozen points. Splines, Skeletal Meshes and Topology Points cannot be constrained yet; particles use the Constraint Solver.
+
+### One effect for every chain in the level {#shared-chains}
+
+Constrain Points also works on [shared points](point-sets.md), so one effect can hang and sway the chains of every chandelier in the level. Open `Assets/Samples/DirectSharedChains.lfxproj`.
+
+- Each Libera Point Source is **one chain**, in the order of its points. A source whose point ids have different numbers in the upper 32 bits gives several chains.
+- Register **InvMass** as a Float attribute of the shared name and give 0 for the hook: that point then follows its object.
+- A source that is disabled or destroyed takes its chain with it in the same frame. Its points stay where they hung and read **Alive** 0 for 120 frames, so something else can fade out there.
+- A point keeps its position and speed for as long as it exists, even when other sources come and go. When the source changes the order of its points, the links follow the new order.
+- When the effect moves, the chains stay where they are in the world.
+- Only **Point Order** splits at the sources: **Spatial** joins near points of different sources too. Without a Constraint, Point Order joins the shared points of all sources in one line.
 
 ## Collide inside the solver: Constraint Shape {#constraint-shapes}
 

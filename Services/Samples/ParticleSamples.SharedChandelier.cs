@@ -22,7 +22,9 @@ public static partial class ParticleSamples
     /// <summary>The shared names a sample reads (#201): the editor registers them in the active project when it adds the
     /// sample, so the sample compiles at once.</summary>
     public static IReadOnlyList<SharedPointName> SharedNames(string name) =>
-        name == SharedChandelierName ? [new SharedPointName(SharedChandelierId, SharedChandelierPoints, [])] : [];
+        name == SharedChandelierName ? [new SharedPointName(SharedChandelierId, SharedChandelierPoints, [])]
+        : name == SharedChainsName ? [new SharedPointName(SharedChainsId, SharedChainsPoints, [new SharedPointAttribute(PointSetConstraintCompilation.InvMassColumn)])] // #193
+        : [];
 
     /// <summary>Every shared name the samples read, for tools and tests that compile all samples.</summary>
     public static IReadOnlyList<SharedPointName> AllSharedNames => Names.SelectMany(SharedNames).ToArray();

@@ -793,11 +793,16 @@ For groups and runtime mapping use `libera_graph_describe_group`,
 - Constraints without particles: put **Constrain Points** (`PointSetConstrain`)
   between a Point Set's source and its Point Set Output in the Attribute graph
   (`stretchTopology`/`bendTopology` name ◆ topologies whose Source is that Point
-  Set, e.g. closed Point Order; `gravity` vector3 plus the solver settings). The
+  Set, e.g. closed Point Order; `gravity` vector3 plus the solver settings;
+  `field` names a ◇ Field whose Force times `fieldStrength` is added to gravity). The
   Constraint then owns the points and publishes the constrained set under the
   set's name. Point Attributes Float columns `InvMass` (0 pins), `RestScale`
   and `Tension` (written) are used when declared. Not for splines, Skeletal
-  Meshes, shared points or Topology Points. Sample: `DirectRubberBand`.
+  Meshes or Topology Points. Sample: `DirectRubberBand`. On shared points every
+  publisher is one chain in the order of its points and takes it away when it
+  goes; register `InvMass` as an attribute of the shared name to pin the hook.
+  Sample: `DirectSharedChains` (one effect, every chandelier's chain, World Field
+  wind).
 - Where links broke: **Event Points** (`PointSetEvents`) with `events` =
   `broken`, `system` = a CPU particle system with a Constraint Solver or a
   constrained Point Set, `breakStretch` above 1. One point a link, one frame

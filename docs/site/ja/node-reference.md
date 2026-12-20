@@ -4479,7 +4479,7 @@ title: 標準ノード図鑑
 <span id="node-pointsetconstrain"></span>
 #### Constrain Points（点を拘束）
 
-`PointSetConstrain` — この Point Set の点の位置を Constraint が持ちます。毎フレーム点は Gravity で動き、つながりの長さへ引き戻され、拘束後の点が Point Set の名前で公開されるので、Topology・Draw などすべての読み手は拘束後の点を見ます。Stretch links（任意で Bend links）には Source がこの Point Set の ◆ トポロジーを選びます（例: Source → Point Order → Topology Output）。つながりはトポロジーが前のフレームの終わりに作ったもので、休止長はつながりが最初に現れたときの長さです。Point Attributes の列: InvMass（Float、0 で点をソースの位置に固定、既定 1）、RestScale（Float、その点のつながりの休止長の倍率、既定 1）、Tension（Float、書き込み: 点のつながりがどれだけ伸びているか、0 = 休止）。Break Stretch が 1 より大きいと、休止長 × Break Stretch を超えたつながりが切れます。同じ並びに Constraint Shape カード（平面、球、箱、最大 8 枚）を置くと、毎回の反復の中で点を押さえます。Collide radius はどの形からもその距離だけ離し、Collide friction（0〜1）は形の上の滑りを弱めます。Procedural Model・Engine Mesh・External Points・固定した点で使えます。パーティクルは Update の Constraint Solver を使います。例: Procedural Model（Disk）→ Sort Points → Point Attributes（InvMass）→ Constrain Points → Point Set Output、Point Order で縁を ◆ Band にし Direct Ribbon で描きます（サンプル DirectRubberBand）。
+`PointSetConstrain` — この Point Set の点の位置を Constraint が持ちます。毎フレーム点は Gravity と、Field で ◇ を選んだときはその Force（点の位置で読み、Field の強さを掛ける）で動き、つながりの長さへ引き戻され、拘束後の点が Point Set の名前で公開されるので、Topology・Draw などすべての読み手は拘束後の点を見ます。Stretch links（任意で Bend links）には Source がこの Point Set の ◆ トポロジーを選びます（例: Source → Point Order → Topology Output）。つながりはトポロジーが前のフレームの終わりに作ったもので、休止長はつながりが最初に現れたときの長さです。Point Attributes の列: InvMass（Float、0 で点をソースの位置に固定、既定 1）、RestScale（Float、その点のつながりの休止長の倍率、既定 1）、Tension（Float、書き込み: 点のつながりがどれだけ伸びているか、0 = 休止）。Break Stretch が 1 より大きいと、休止長 × Break Stretch を超えたつながりが切れます。同じ並びに Constraint Shape カード（平面、球、箱、最大 8 枚）を置くと、毎回の反復の中で点を押さえます。Collide radius はどの形からもその距離だけ離し、Collide friction（0〜1）は形の上の滑りを弱めます。Procedural Model・Engine Mesh・External Points・共有ポイント・固定した点で使えます。パーティクルは Update の Constraint Solver を使います。共有ポイントでは Point Source 1 つが 1 本の鎖で、順番は点の順です。なくなった Point Source の鎖はすぐに消えます。例: Procedural Model（Disk）→ Sort Points → Point Attributes（InvMass）→ Constrain Points → Point Set Output、Point Order で縁を ◆ Band にし Direct Ribbon で描きます（サンプル DirectRubberBand）。
 
 - **入力:** ソース `value`: `Model`
 - **出力:** 点 `points`: `Model`
@@ -4488,6 +4488,8 @@ title: 標準ノード図鑑
   - Stretch links（伸びのつながり） `stretchTopology` (`string`): `""`
   - Bend links（曲げのつながり） `bendTopology` (`string`): `""`
   - 重力 `gravity` (`vector3`): `[0, -9.81, 0]`
+  - Field `field` (`string`): `""`
+  - Field の強さ `fieldStrength` (`float`): `1`
   - Iterations（反復回数） `iterations` (`int`): `8`
   - Substeps（サブステップ） `substeps` (`int`): `1`
   - Compliance（伸びやすさ） `compliance` (`float`): `0`
@@ -5769,7 +5771,7 @@ title: 標準ノード図鑑
 <span id="node-topologychain"></span>
 #### チェーン
 
-`TopologyChain` — 生きているパーティクルを生まれた順につなぎます（数珠のように）。「これより離れたら切る」より隣が遠いところで線を分けます（0 なら分けない）。ソースには CPU パーティクルシステムか、覚える Field を使います（Field では捕まった順につなぎます）。
+`TopologyChain` — 生きているパーティクルを生まれた順につなぎます（数珠のように）。「これより離れたら切る」より隣が遠いところで線を分けます（0 なら分けない）。ソースには CPU パーティクルシステムか、覚える Field を使います（Field では捕まった順につなぎます）。Point Set では、すべてのストリップと Point Source を通る 1 本の線になります。分けて描くには「点の順」を使います。
 
 - **入力:** 点 `points`: `Topology`
 - **出力:** 定義上の既定ピン: `Topology`
@@ -5825,7 +5827,7 @@ title: 標準ノード図鑑
 <span id="node-topologypointorder"></span>
 #### 点の順
 
-`TopologyPointOrder` — Point Set の点を、セット自身の順番どおりにつなぎます（順番は Attribute Graph の Sort Points で決めます）。Sort Points が分けたストリップごとに 1 本になります。前の点と同じ位置にある点（輪の継ぎ目）は 1 回だけつなぎます。Point Set のソース専用です（パーティクルは生まれた順の Chain を使います）。セットが変わらない間、トポロジーは一度だけ作られます。Direct Ribbon Renderer で描き、Direct Draw の Matrix で動かします。「閉じる」をオンにすると、各ストリップが輪になります。
+`TopologyPointOrder` — Point Set の点を、セット自身の順番どおりにつなぎます（順番は Attribute Graph の Sort Points で決めます）。Sort Points が分けたストリップごとに 1 本になります。前の点と同じ位置にある点（輪の継ぎ目）は 1 回だけつなぎます。Point Set のソース専用です（パーティクルは生まれた順の Chain を使います）。セットが変わらない間、トポロジーは一度だけ作られます。Direct Ribbon Renderer で描き、Direct Draw の Matrix で動かします。「閉じる」をオンにすると、各ストリップが輪になります。共有ポイントでは、Constrain Points があると Point Source ごとに 1 本、ないとすべての Point Source の点で 1 本です。
 
 - **入力:** 点 `points`: `Topology`
 - **出力:** 定義上の既定ピン: `Topology`

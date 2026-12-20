@@ -232,11 +232,12 @@ public static partial class CpuParticleCompilation
     // Attribute Graph order: u8 source (0 Procedural Model: u32 length + LFGP; 1 particles: the
     // CPU system's 16-byte id), then its World Field tags; an empty blob when nothing in the scope
     // reads or publishes one. After the tags: the Point Set Weight (see below), then the Point Attributes rule.
-    // Flags bit 2: the root Owner Matrix rows follow (4 x 16-byte value ids); tagged sets publish through it.
+    // Flags bit 2: the root Owner Matrix rows follow (4 x 16-byte value ids); tagged sets publish through it, and a
+    // Constraint's Field is read through it.
     private static readonly Guid PointSetOwnerKey = Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5d01");
 
     private static void WritePointSetTable(BinaryWriter writer, PointSetTable table, bool used, bool gpu, GraphNodeSnapshot[] systems,
-        Guid[] ownerRows, GraphSnapshot scope, IReadOnlyDictionary<string, IReadOnlyList<LiberaFx.Converter.Gpu.ConstraintShape>> solverShapes)
+        Guid[] ownerRows, GraphSnapshot scope, IReadOnlyDictionary<string, IReadOnlyList<LiberaFx.Converter.Gpu.ConstraintShape>> solverShapes, WorldFieldTable world)
     {
         if (!used || table.Sets.Count == 0)
         {
@@ -452,7 +453,7 @@ public static partial class CpuParticleCompilation
                     table_.Write(sort.StripStep);
                 }
                 // #193 Constrain Points' settings, or a Constraint Solver's shapes on its first Stretch links.
-                PointSetConstraintCompilation.Write(table_, set.Constraint, solverShapes.GetValueOrDefault(set.Name));
+                PointSetConstraintCompilation.Write(table_, set.Name, set.Constraint, solverShapes.GetValueOrDefault(set.Name), world);
             }
         }
         writer.Write((int)stream.Length);

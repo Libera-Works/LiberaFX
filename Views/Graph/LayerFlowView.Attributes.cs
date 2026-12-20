@@ -44,6 +44,7 @@ public sealed partial class LayerFlowView
                 break;
             case LiberaFx.Converter.Cpu.PointSetConstraintCompilation.Kind:
                 lines.Add(text.Get("Layers.Card.Constrain", Parameter(model, "stretchTopology")));
+                if (Parameter(model, "field").Length > 0) lines.Add(text.Get("Layers.Card.ConstrainField", Parameter(model, "field")));
                 break;
             case LiberaFx.Converter.Cpu.PointSetConstraintCompilation.ShapeKind:
                 lines.Add(text.Get(Parameter(model, "shape") switch { "sphere" => "Constraint.Shape.Sphere", "box" => "Constraint.Shape.Box", _ => "Constraint.Shape.Plane" }));

@@ -35,6 +35,7 @@ WRITERS = [
     ['--visual-check-fixtures', 'visual-check'],
     ['--moving-home-fixtures', 'moving-home'],
     ['--shared-chandelier-fixtures', 'shared-chandelier'],
+    ['--shared-chains-fixtures', 'shared-chains'],
     ['--engine-content-fixtures', 'engine-content'],
     ['--two-point-transform', 'two-point'],
     # #151 Libera.GPU.CpuSprites.Parity reads the 1k fountain (also the LiberaComparison.* benchmark fixtures).

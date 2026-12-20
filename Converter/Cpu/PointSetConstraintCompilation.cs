@@ -19,6 +19,9 @@ public sealed record PointSetConstraint(string Stretch, string Bend, int Iterati
     public int InvMassColumn { get; init; } = -1;
     public int RestScaleColumn { get; init; } = -1;
     public int TensionColumn { get; init; } = -1;
+    /// <summary>The ◇ Field whose Force, times <see cref="FieldStrength"/>, is added to Gravity at each point ("" none).</summary>
+    public string Field { get; init; } = "";
+    public double FieldStrength { get; init; } = 1;
 
     /// <summary>Whether links of ◆ <paramref name="topology"/> can break here: its lines then end at the broken ones.</summary>
     public bool Tears(string topology) => BreakStretch > 0 && (Stretch == topology || Bend == topology);
@@ -38,6 +41,10 @@ public static class PointSetConstraintCompilation
             ? graph.Nodes.Where(node => node.Kind.Value == Kind)
                 .SelectMany(node => new[] { Text(node, "stretchTopology"), Text(node, "bendTopology") }).Where(name => name.Length > 0)
             : [];
+
+    /// <summary>The Fields the Attribute Graph's Constrain Points cards read, with the card's name.</summary>
+    public static IEnumerable<(string Card, string Field)> FieldReads(GraphSnapshot? attribute) =>
+        (attribute?.Nodes ?? []).Where(node => node.Kind.Value == Kind).Select(node => (node.Name, Field: Text(node, "field"))).Where(read => read.Field.Length > 0);
 
     /// <summary>Reads and checks Constraint Shape cards (either kind), in their order. <paramref name="constraint"/> names
     /// the Constraint they belong to.</summary>
@@ -96,7 +103,10 @@ public static class PointSetConstraintCompilation
         if (friction > 1) throw new InvalidDataException(Label("Collide friction must be from 0 to 1."));
         return new PointSetConstraint(stretch, bend, Whole("iterations", 32, "Iterations"), Whole("substeps", 8, "Substeps"),
             Real("compliance", "Compliance"), Real("bendCompliance", "Bend Compliance"), damping, breakStretch, Vector("gravity", "Gravity"),
-            Real("collideRadius", "Collide radius"), friction, ReadShapes(shapes, $"Point Set '{pointSet}'"));
+            Real("collideRadius", "Collide radius"), friction, ReadShapes(shapes, $"Point Set '{pointSet}'"))
+        {
+            Field = Text(node, "field"), FieldStrength = Real("fieldStrength", "Field Strength", signed: true)
+        };
     }
 
     /// <summary>Finds the hidden link sets of set <paramref name="index"/>'s constraint and the columns it uses.</summary>
@@ -138,11 +148,13 @@ public static class PointSetConstraintCompilation
         };
     }
 
-    /// <summary>The table bytes after the sort (Core readSuffix): u8 0, u8 1 and the settings (ConstrainedPoints::read), or
-    /// u8 2 and the shapes of the Constraint Solver whose first Stretch links the set is.</summary>
-    public static void Write(BinaryWriter writer, PointSetConstraint? constraint, IReadOnlyList<ConstraintShape>? solverShapes)
+    /// <summary>The table bytes after the sort (Core readSuffix): u8 0, u8 1 and the settings (ConstrainedPoints::read), u8 3 and
+    /// the same with a Field's row and strength after them, or u8 2 and the shapes of the Constraint Solver whose first Stretch
+    /// links the set is.</summary>
+    public static void Write(BinaryWriter writer, string pointSet, PointSetConstraint? constraint, IReadOnlyList<ConstraintShape>? solverShapes, WorldFieldTable fields)
     {
-        writer.Write((byte)(constraint is not null ? 1 : solverShapes is { Count: > 0 } ? 2 : 0));
+        var field = constraint is { Field.Length: > 0 } ? FieldRow(fields, constraint.Field, pointSet) : -1;
+        writer.Write((byte)(constraint is not null ? field >= 0 ? 3 : 1 : solverShapes is { Count: > 0 } ? 2 : 0));
         if (constraint is null)
         {
             if (solverShapes is { Count: > 0 }) WriteShapes(writer, solverShapes);
@@ -162,6 +174,20 @@ public static class PointSetConstraintCompilation
         writer.Write(constraint.InvMassColumn);
         writer.Write(constraint.RestScaleColumn);
         writer.Write(constraint.TensionColumn);
+        if (field < 0) return;
+        writer.Write(field);
+        writer.Write(constraint.FieldStrength);
+    }
+
+    private static int FieldRow(WorldFieldTable fields, string name, string pointSet)
+    {
+        if (fields.Find(name) is >= 0 and var row) return row;
+        var card = $"Point Set '{pointSet}' Constrain Points Field: ";
+        if (fields.SceneDepth(name) is not null)
+            throw new InvalidDataException($"{card}◇ {name} is a Scene Depth Field, which has no force. Pick a Field that pushes.");
+        throw new InvalidDataException(card + (fields.Fields.Count == 0
+            ? $"there is no ◇ {name}: this effect has no Fields. Add it to the World Field graph first."
+            : $"there is no ◇ {name} (has: {string.Join(", ", fields.Fields.Select(item => item.Name))})."));
     }
 
     // Core readConstraintShapes.

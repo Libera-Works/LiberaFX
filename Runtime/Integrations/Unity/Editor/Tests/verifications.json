@@ -203,6 +203,12 @@
       },
       "timeoutSeconds": 600
     },
+    "LiberaFx.Unity.Editor.LiberaSharedChainsVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_SHARED_CHAINS_FIXTURES": "{fixtures}/shared-chains"
+      },
+      "timeoutSeconds": 600
+    },
     "LiberaFx.Unity.Editor.LiberaFinishVerification.Run": {
       "env": {
         "LIBERAFX_UNITY_FINISH_FIXTURES": "{fixtures}/finish"

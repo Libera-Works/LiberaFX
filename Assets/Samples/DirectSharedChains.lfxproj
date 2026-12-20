@@ -1,0 +1,1335 @@
+{
+  "FormatVersion": 1,
+  "AutoDestroyWhenIdle": true,
+  "WarmupTime": 0,
+  "WarmupFps": 60,
+  "FixedStepRate": 0,
+  "FixedStepMaxSteps": 4,
+  "PreviewRange": null,
+  "PreviewMotion": null,
+  "Nodes": [
+    {
+      "Id": "0832a00f-1171-4b50-91e6-bc4d54a261d6",
+      "Name": "Every chain",
+      "Kind": "DirectDraw",
+      "X": 0,
+      "Y": 0,
+      "Curve": null,
+      "ChildGraph": {
+        "Nodes": [
+          {
+            "Id": "0f16a626-a688-491f-952b-9ff463ca0d6f",
+            "Kind": "CpuParticleRibbonRenderer",
+            "Name": "Direct Ribbon Renderer",
+            "X": 0,
+            "Y": 0,
+            "PortType": "RenderInstance",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": {
+              "Nodes": [
+                {
+                  "Id": "bbbbe186-56c7-4fac-ab30-bd93ddeb31fd",
+                  "Kind": "RenderView",
+                  "Name": "Render View",
+                  "X": 80,
+                  "Y": 60,
+                  "PortType": "Matrix",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": null,
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "b17edf05-9d7b-4084-b392-f99a6ff37fa7",
+                  "Kind": "MatrixAxes",
+                  "Name": "Matrix Axes",
+                  "X": 420,
+                  "Y": 60,
+                  "PortType": "FloatX3",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": null,
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "c8b457c5-2a2a-475f-89f0-13cad106f9a5",
+                  "Kind": "RenderParticle",
+                  "Name": "Render Particle",
+                  "X": 80,
+                  "Y": 260,
+                  "PortType": "FloatX3",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": null,
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "b39f98fd-42db-4d8f-91c2-361aee41a188",
+                  "Kind": "RenderOutput",
+                  "Name": "Render Output",
+                  "X": 860,
+                  "Y": 140,
+                  "PortType": "FloatX3",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [
+                    {
+                      "Id": "rendererType",
+                      "Type": "string",
+                      "Value": "864fea49-8719-4c36-a7d1-1f3000000004"
+                    }
+                  ],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                }
+              ],
+              "Connections": [
+                {
+                  "SourceNodeId": "c8b457c5-2a2a-475f-89f0-13cad106f9a5",
+                  "TargetNodeId": "b39f98fd-42db-4d8f-91c2-361aee41a188",
+                  "TargetPortId": "position",
+                  "SourcePortId": "position"
+                },
+                {
+                  "SourceNodeId": "c8b457c5-2a2a-475f-89f0-13cad106f9a5",
+                  "TargetNodeId": "b39f98fd-42db-4d8f-91c2-361aee41a188",
+                  "TargetPortId": "size",
+                  "SourcePortId": "size"
+                },
+                {
+                  "SourceNodeId": "c8b457c5-2a2a-475f-89f0-13cad106f9a5",
+                  "TargetNodeId": "b39f98fd-42db-4d8f-91c2-361aee41a188",
+                  "TargetPortId": "color",
+                  "SourcePortId": "color"
+                },
+                {
+                  "SourceNodeId": "bbbbe186-56c7-4fac-ab30-bd93ddeb31fd",
+                  "TargetNodeId": "b17edf05-9d7b-4084-b392-f99a6ff37fa7",
+                  "TargetPortId": "matrix",
+                  "SourcePortId": "matrix"
+                }
+              ],
+              "ExposedItems": null,
+              "AutoDestroyWhenIdle": true,
+              "WarmupTime": 0,
+              "WarmupFps": 60,
+              "FixedStepRate": 0,
+              "FixedStepMaxSteps": 4,
+              "FixedSeed": null,
+              "GameTags": null,
+              "CurveLut": null,
+              "PreviewRange": null,
+              "PreviewMotion": null,
+              "ResourceIdentities": null,
+              "TargetEngines": null,
+              "SortGroups": null,
+              "LodLevels": null,
+              "RenderView": null,
+              "AssetId": null,
+              "EndWhenIdle": false
+            },
+            "Parameters": [
+              {
+                "Id": "topology",
+                "Type": "string",
+                "Value": "Chains"
+              },
+              {
+                "Id": "width",
+                "Type": "float",
+                "Value": 0.03
+              },
+              {
+                "Id": "tint",
+                "Type": "vector4",
+                "Value": [
+                  0.9,
+                  0.75,
+                  0.4,
+                  1
+                ]
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "c46b6557-b287-401c-8b8a-371161dcbf75",
+            "Kind": "CpuParticleInputMaterial",
+            "Name": "Particle Input Material",
+            "X": -240,
+            "Y": 0,
+            "PortType": "Material",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": null,
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          }
+        ],
+        "Connections": [
+          {
+            "SourceNodeId": "c46b6557-b287-401c-8b8a-371161dcbf75",
+            "TargetNodeId": "0f16a626-a688-491f-952b-9ff463ca0d6f",
+            "TargetPortId": "material",
+            "SourcePortId": "value"
+          }
+        ],
+        "ExposedItems": null,
+        "AutoDestroyWhenIdle": true,
+        "WarmupTime": 0,
+        "WarmupFps": 60,
+        "FixedStepRate": 0,
+        "FixedStepMaxSteps": 4,
+        "FixedSeed": null,
+        "GameTags": null,
+        "CurveLut": null,
+        "PreviewRange": null,
+        "PreviewMotion": null,
+        "ResourceIdentities": null,
+        "TargetEngines": null,
+        "SortGroups": null,
+        "LodLevels": null,
+        "RenderView": null,
+        "AssetId": null,
+        "EndWhenIdle": false
+      },
+      "Parameters": [],
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "f4cfc950-848e-4e22-8939-d7bf1b9afa41",
+      "Name": "Sample guide",
+      "Kind": "Comment",
+      "X": 460,
+      "Y": 0,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": [
+        {
+          "Id": "text",
+          "Type": "string",
+          "Value": "DirectSharedChains \u00B7 Shared Point Set \u2192 Constrain Points (Field) \u2192 World Topology \u2192 Direct Ribbon\nEvery chandelier in the level carries a Libera Point Source that publishes the points of its chain under the shared name SM_Chandelier/Chain, from the hook down, with the attribute InvMass: 0 at the hook, 1 for the other points. This one effect owns all the chains: the hook follows its chandelier, the rest hangs by Gravity and the World Field Breeze pushes it. Each Libera Point Source is one chain, in the order of its points; Point Order gives each its own line in \u25C6 Chains and the Direct Ribbon draws them. Add, move or remove chandeliers while it plays: a removed one takes its chain with it at once. The project registers SM_Chandelier/Chain with the Float attribute InvMass (libera_shared_point_names; adding the sample through MCP registers it).\n\u30EC\u30D9\u30EB\u306E\u5404\u30B7\u30E3\u30F3\u30C7\u30EA\u30A2\u306B\u306F Libera Point Source \u304C\u4ED8\u3044\u3066\u3044\u3066\u3001\u9396\u306E\u70B9\u3092\u30D5\u30C3\u30AF\u304B\u3089\u4E0B\u3078\u9806\u306B\u3001\u5171\u6709\u306E\u540D\u524D SM_Chandelier/Chain \u3067\u516C\u958B\u3057\u307E\u3059\u3002\u5C5E\u6027 InvMass \u306F\u30D5\u30C3\u30AF\u304C 0\u3001\u307B\u304B\u306E\u70B9\u304C 1 \u3067\u3059\u3002\u3053\u306E 1 \u3064\u306E\u30A8\u30D5\u30A7\u30AF\u30C8\u304C\u3059\u3079\u3066\u306E\u9396\u3092\u6301\u3061\u307E\u3059\u3002\u30D5\u30C3\u30AF\u306F\u81EA\u5206\u306E\u30B7\u30E3\u30F3\u30C7\u30EA\u30A2\u306B\u4ED8\u3044\u3066\u52D5\u304D\u3001\u6B8B\u308A\u306F Gravity \u3067\u5782\u308C\u3066 World Field \u306E Breeze \u306B\u62BC\u3055\u308C\u307E\u3059\u3002Libera Point Source 1 \u3064\u304C 1 \u672C\u306E\u9396\u3067\u3001\u9806\u756A\u306F\u70B9\u306E\u9806\u3067\u3059\u3002Point Order \u304C 1 \u672C\u305A\u3064 \u25C6 Chains \u306E\u7DDA\u306B\u3057\u3001Direct Ribbon \u304C\u63CF\u304D\u307E\u3059\u3002\u518D\u751F\u4E2D\u306B\u30B7\u30E3\u30F3\u30C7\u30EA\u30A2\u3092\u8DB3\u3057\u305F\u308A\u52D5\u304B\u3057\u305F\u308A\u6D88\u3057\u305F\u308A\u3067\u304D\u307E\u3059\u3002\u6D88\u3057\u305F\u30B7\u30E3\u30F3\u30C7\u30EA\u30A2\u306E\u9396\u306F\u3059\u3050\u306B\u6D88\u3048\u307E\u3059\u3002\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u306B SM_Chandelier/Chain \u3068 Float \u5C5E\u6027 InvMass \u3092\u767B\u9332\u3057\u3066\u304F\u3060\u3055\u3044\uFF08libera_shared_point_names\u3002MCP \u3067\u30B5\u30F3\u30D7\u30EB\u3092\u8FFD\u52A0\u3059\u308B\u3068\u767B\u9332\u3055\u308C\u307E\u3059\uFF09\u3002"
+        },
+        {
+          "Id": "width",
+          "Type": "float",
+          "Value": 680
+        },
+        {
+          "Id": "height",
+          "Type": "float",
+          "Value": 220
+        }
+      ],
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "872adf32-60b2-4b8b-9cd3-cceeb8fd6bea",
+      "Name": "Attribute Graph",
+      "Kind": "AttributeLayer",
+      "X": 0,
+      "Y": 210,
+      "Curve": null,
+      "ChildGraph": {
+        "Nodes": [
+          {
+            "Id": "a3f3dcbc-f3e8-4bfc-873c-250f55439098",
+            "Kind": "PointSetExternalPoints",
+            "Name": "Every chandelier\u0027s chain",
+            "X": 0,
+            "Y": 0,
+            "PortType": "Model",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "source",
+                "Type": "string",
+                "Value": "shared"
+              },
+              {
+                "Id": "shared",
+                "Type": "string",
+                "Value": "19300000-0000-0000-0000-0000000c0001"
+              },
+              {
+                "Id": "sharedName",
+                "Type": "string",
+                "Value": "SM_Chandelier/Chain"
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "fa873d86-3eea-404d-a813-749fec1cb04e",
+            "Kind": "PointSetConstrain",
+            "Name": "Hang and sway",
+            "X": 400,
+            "Y": 0,
+            "PortType": "Model",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "stretchTopology",
+                "Type": "string",
+                "Value": "Chains"
+              },
+              {
+                "Id": "gravity",
+                "Type": "vector3",
+                "Value": [
+                  0,
+                  -9.81,
+                  0
+                ]
+              },
+              {
+                "Id": "field",
+                "Type": "string",
+                "Value": "Breeze"
+              },
+              {
+                "Id": "fieldStrength",
+                "Type": "float",
+                "Value": 1
+              },
+              {
+                "Id": "iterations",
+                "Type": "int",
+                "Value": 16
+              },
+              {
+                "Id": "substeps",
+                "Type": "int",
+                "Value": 4
+              },
+              {
+                "Id": "damping",
+                "Type": "float",
+                "Value": 0.02
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "7d1196ef-5a1b-4065-a674-b7186bbd81f1",
+            "Kind": "PointSetOutput",
+            "Name": "Point Set",
+            "X": 800,
+            "Y": 0,
+            "PortType": "PointSetOutput",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "name",
+                "Type": "string",
+                "Value": "Links"
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          }
+        ],
+        "Connections": [
+          {
+            "SourceNodeId": "a3f3dcbc-f3e8-4bfc-873c-250f55439098",
+            "TargetNodeId": "fa873d86-3eea-404d-a813-749fec1cb04e",
+            "TargetPortId": "value",
+            "SourcePortId": "points"
+          },
+          {
+            "SourceNodeId": "fa873d86-3eea-404d-a813-749fec1cb04e",
+            "TargetNodeId": "7d1196ef-5a1b-4065-a674-b7186bbd81f1",
+            "TargetPortId": "model",
+            "SourcePortId": "points"
+          }
+        ],
+        "ExposedItems": null,
+        "AutoDestroyWhenIdle": true,
+        "WarmupTime": 0,
+        "WarmupFps": 60,
+        "FixedStepRate": 0,
+        "FixedStepMaxSteps": 4,
+        "FixedSeed": null,
+        "GameTags": null,
+        "CurveLut": null,
+        "PreviewRange": null,
+        "PreviewMotion": null,
+        "ResourceIdentities": null,
+        "TargetEngines": null,
+        "SortGroups": null,
+        "LodLevels": null,
+        "RenderView": null,
+        "AssetId": null,
+        "EndWhenIdle": false
+      },
+      "Parameters": [],
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "64b4266d-61e4-432f-a621-92ba209be530",
+      "Name": "World Topology",
+      "Kind": "TopologyLayer",
+      "X": 0,
+      "Y": 0,
+      "Curve": null,
+      "ChildGraph": {
+        "Nodes": [
+          {
+            "Id": "8679b003-882c-4697-952f-8d15216a40c9",
+            "Kind": "TopologySource",
+            "Name": "Links",
+            "X": 0,
+            "Y": 0,
+            "PortType": "Topology",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "source",
+                "Type": "string",
+                "Value": "Links"
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "a9f35ee2-cb1d-4aef-8dd0-19ae2f3fd1a6",
+            "Kind": "TopologyPointOrder",
+            "Name": "Hook to end, a line a chandelier",
+            "X": 400,
+            "Y": 0,
+            "PortType": "Topology",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "74731637-089b-4098-82dd-31890a34df23",
+            "Kind": "TopologyOutput",
+            "Name": "Chains",
+            "X": 800,
+            "Y": 0,
+            "PortType": "TopologyOutput",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "name",
+                "Type": "string",
+                "Value": "Chains"
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          }
+        ],
+        "Connections": [
+          {
+            "SourceNodeId": "8679b003-882c-4697-952f-8d15216a40c9",
+            "TargetNodeId": "a9f35ee2-cb1d-4aef-8dd0-19ae2f3fd1a6",
+            "TargetPortId": "points",
+            "SourcePortId": null
+          },
+          {
+            "SourceNodeId": "a9f35ee2-cb1d-4aef-8dd0-19ae2f3fd1a6",
+            "TargetNodeId": "74731637-089b-4098-82dd-31890a34df23",
+            "TargetPortId": "points",
+            "SourcePortId": null
+          }
+        ],
+        "ExposedItems": null,
+        "AutoDestroyWhenIdle": true,
+        "WarmupTime": 0,
+        "WarmupFps": 60,
+        "FixedStepRate": 0,
+        "FixedStepMaxSteps": 4,
+        "FixedSeed": null,
+        "GameTags": null,
+        "CurveLut": null,
+        "PreviewRange": null,
+        "PreviewMotion": null,
+        "ResourceIdentities": null,
+        "TargetEngines": null,
+        "SortGroups": null,
+        "LodLevels": null,
+        "RenderView": null,
+        "AssetId": null,
+        "EndWhenIdle": false
+      },
+      "Parameters": null,
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "93eb6ccf-e6fe-4263-a40c-ab0ccb4aa287",
+      "Name": "World Field",
+      "Kind": "FieldLayer",
+      "X": 0,
+      "Y": 0,
+      "Curve": null,
+      "ChildGraph": {
+        "Nodes": [
+          {
+            "Id": "9807c3af-f41a-459f-a95f-d5b9b88e3d73",
+            "Kind": "WorldFieldProcedural",
+            "Name": "Breeze",
+            "X": 0,
+            "Y": 0,
+            "PortType": "Float",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "fieldName",
+                "Type": "string",
+                "Value": "Breeze"
+              },
+              {
+                "Id": "mode",
+                "Type": "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e21",
+                "Value": 0
+              },
+              {
+                "Id": "strength",
+                "Type": "float",
+                "Value": 3
+              },
+              {
+                "Id": "frequency",
+                "Type": "float",
+                "Value": 0.35
+              },
+              {
+                "Id": "octaves",
+                "Type": "int",
+                "Value": 2
+              },
+              {
+                "Id": "speed",
+                "Type": "float",
+                "Value": 0.5
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          }
+        ],
+        "Connections": [],
+        "ExposedItems": null,
+        "AutoDestroyWhenIdle": true,
+        "WarmupTime": 0,
+        "WarmupFps": 60,
+        "FixedStepRate": 0,
+        "FixedStepMaxSteps": 4,
+        "FixedSeed": null,
+        "GameTags": null,
+        "CurveLut": null,
+        "PreviewRange": null,
+        "PreviewMotion": null,
+        "ResourceIdentities": null,
+        "TargetEngines": null,
+        "SortGroups": null,
+        "LodLevels": null,
+        "RenderView": null,
+        "AssetId": null,
+        "EndWhenIdle": false
+      },
+      "Parameters": null,
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "7323ecfa-1739-5c49-4fa4-c19dc2cc0fa0",
+      "Name": "Owner Matrix",
+      "Kind": "OwnerMatrix",
+      "X": -320,
+      "Y": -160,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": null,
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    }
+  ],
+  "Connections": [
+    {
+      "SourceNodeId": "7323ecfa-1739-5c49-4fa4-c19dc2cc0fa0",
+      "TargetNodeId": "0832a00f-1171-4b50-91e6-bc4d54a261d6",
+      "TargetPortId": "drawMatrix",
+      "SourcePortId": "value"
+    }
+  ],
+  "History": {
+    "RootId": "2c56ba44-2371-43c8-b467-5a2aa4e8d8c6",
+    "CurrentNodeId": "2c56ba44-2371-43c8-b467-5a2aa4e8d8c6",
+    "TimelineRevisionId": "4740ff41-c977-4e76-bdf5-5d00af6f3e12",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "2c56ba44-2371-43c8-b467-5a2aa4e8d8c6",
+        "ParentId": null,
+        "PreferredChildId": null,
+        "Description": "DirectSharedChains",
+        "BranchName": "Main",
+        "IsPinned": false,
+        "State": {
+          "Nodes": [
+            {
+              "Id": "0832a00f-1171-4b50-91e6-bc4d54a261d6",
+              "Kind": "DirectDraw",
+              "Name": "Every chain",
+              "X": 0,
+              "Y": 0,
+              "PortType": "Float",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": {
+                "Nodes": [
+                  {
+                    "Id": "0f16a626-a688-491f-952b-9ff463ca0d6f",
+                    "Kind": "CpuParticleRibbonRenderer",
+                    "Name": "Direct Ribbon Renderer",
+                    "X": 0,
+                    "Y": 0,
+                    "PortType": "RenderInstance",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": {
+                      "Nodes": [
+                        {
+                          "Id": "bbbbe186-56c7-4fac-ab30-bd93ddeb31fd",
+                          "Kind": "RenderView",
+                          "Name": "Render View",
+                          "X": 80,
+                          "Y": 60,
+                          "PortType": "Matrix",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": null,
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "b17edf05-9d7b-4084-b392-f99a6ff37fa7",
+                          "Kind": "MatrixAxes",
+                          "Name": "Matrix Axes",
+                          "X": 420,
+                          "Y": 60,
+                          "PortType": "FloatX3",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": null,
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "c8b457c5-2a2a-475f-89f0-13cad106f9a5",
+                          "Kind": "RenderParticle",
+                          "Name": "Render Particle",
+                          "X": 80,
+                          "Y": 260,
+                          "PortType": "FloatX3",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": null,
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "b39f98fd-42db-4d8f-91c2-361aee41a188",
+                          "Kind": "RenderOutput",
+                          "Name": "Render Output",
+                          "X": 860,
+                          "Y": 140,
+                          "PortType": "FloatX3",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [
+                            {
+                              "Id": "rendererType",
+                              "Type": "string",
+                              "Value": "864fea49-8719-4c36-a7d1-1f3000000004"
+                            }
+                          ],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        }
+                      ],
+                      "Connections": [
+                        {
+                          "SourceNodeId": "c8b457c5-2a2a-475f-89f0-13cad106f9a5",
+                          "TargetNodeId": "b39f98fd-42db-4d8f-91c2-361aee41a188",
+                          "TargetPortId": "position",
+                          "SourcePortId": "position"
+                        },
+                        {
+                          "SourceNodeId": "c8b457c5-2a2a-475f-89f0-13cad106f9a5",
+                          "TargetNodeId": "b39f98fd-42db-4d8f-91c2-361aee41a188",
+                          "TargetPortId": "size",
+                          "SourcePortId": "size"
+                        },
+                        {
+                          "SourceNodeId": "c8b457c5-2a2a-475f-89f0-13cad106f9a5",
+                          "TargetNodeId": "b39f98fd-42db-4d8f-91c2-361aee41a188",
+                          "TargetPortId": "color",
+                          "SourcePortId": "color"
+                        },
+                        {
+                          "SourceNodeId": "bbbbe186-56c7-4fac-ab30-bd93ddeb31fd",
+                          "TargetNodeId": "b17edf05-9d7b-4084-b392-f99a6ff37fa7",
+                          "TargetPortId": "matrix",
+                          "SourcePortId": "matrix"
+                        }
+                      ],
+                      "ExposedItems": null,
+                      "AutoDestroyWhenIdle": true,
+                      "WarmupTime": 0,
+                      "WarmupFps": 60,
+                      "FixedStepRate": 0,
+                      "FixedStepMaxSteps": 4,
+                      "FixedSeed": null,
+                      "GameTags": null,
+                      "CurveLut": null,
+                      "PreviewRange": null,
+                      "PreviewMotion": null,
+                      "ResourceIdentities": null,
+                      "TargetEngines": null,
+                      "SortGroups": null,
+                      "LodLevels": null,
+                      "RenderView": null,
+                      "AssetId": null,
+                      "EndWhenIdle": false
+                    },
+                    "Parameters": [
+                      {
+                        "Id": "topology",
+                        "Type": "string",
+                        "Value": "Chains"
+                      },
+                      {
+                        "Id": "width",
+                        "Type": "float",
+                        "Value": 0.03
+                      },
+                      {
+                        "Id": "tint",
+                        "Type": "vector4",
+                        "Value": [
+                          0.9,
+                          0.75,
+                          0.4,
+                          1
+                        ]
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "c46b6557-b287-401c-8b8a-371161dcbf75",
+                    "Kind": "CpuParticleInputMaterial",
+                    "Name": "Particle Input Material",
+                    "X": -240,
+                    "Y": 0,
+                    "PortType": "Material",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": null,
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  }
+                ],
+                "Connections": [
+                  {
+                    "SourceNodeId": "c46b6557-b287-401c-8b8a-371161dcbf75",
+                    "TargetNodeId": "0f16a626-a688-491f-952b-9ff463ca0d6f",
+                    "TargetPortId": "material",
+                    "SourcePortId": "value"
+                  }
+                ],
+                "ExposedItems": null,
+                "AutoDestroyWhenIdle": true,
+                "WarmupTime": 0,
+                "WarmupFps": 60,
+                "FixedStepRate": 0,
+                "FixedStepMaxSteps": 4,
+                "FixedSeed": null,
+                "GameTags": null,
+                "CurveLut": null,
+                "PreviewRange": null,
+                "PreviewMotion": null,
+                "ResourceIdentities": null,
+                "TargetEngines": null,
+                "SortGroups": null,
+                "LodLevels": null,
+                "RenderView": null,
+                "AssetId": null,
+                "EndWhenIdle": false
+              },
+              "Parameters": [],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "f4cfc950-848e-4e22-8939-d7bf1b9afa41",
+              "Kind": "Comment",
+              "Name": "Sample guide",
+              "X": 460,
+              "Y": 0,
+              "PortType": "Comment",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": [
+                {
+                  "Id": "text",
+                  "Type": "string",
+                  "Value": "DirectSharedChains \u00B7 Shared Point Set \u2192 Constrain Points (Field) \u2192 World Topology \u2192 Direct Ribbon\nEvery chandelier in the level carries a Libera Point Source that publishes the points of its chain under the shared name SM_Chandelier/Chain, from the hook down, with the attribute InvMass: 0 at the hook, 1 for the other points. This one effect owns all the chains: the hook follows its chandelier, the rest hangs by Gravity and the World Field Breeze pushes it. Each Libera Point Source is one chain, in the order of its points; Point Order gives each its own line in \u25C6 Chains and the Direct Ribbon draws them. Add, move or remove chandeliers while it plays: a removed one takes its chain with it at once. The project registers SM_Chandelier/Chain with the Float attribute InvMass (libera_shared_point_names; adding the sample through MCP registers it).\n\u30EC\u30D9\u30EB\u306E\u5404\u30B7\u30E3\u30F3\u30C7\u30EA\u30A2\u306B\u306F Libera Point Source \u304C\u4ED8\u3044\u3066\u3044\u3066\u3001\u9396\u306E\u70B9\u3092\u30D5\u30C3\u30AF\u304B\u3089\u4E0B\u3078\u9806\u306B\u3001\u5171\u6709\u306E\u540D\u524D SM_Chandelier/Chain \u3067\u516C\u958B\u3057\u307E\u3059\u3002\u5C5E\u6027 InvMass \u306F\u30D5\u30C3\u30AF\u304C 0\u3001\u307B\u304B\u306E\u70B9\u304C 1 \u3067\u3059\u3002\u3053\u306E 1 \u3064\u306E\u30A8\u30D5\u30A7\u30AF\u30C8\u304C\u3059\u3079\u3066\u306E\u9396\u3092\u6301\u3061\u307E\u3059\u3002\u30D5\u30C3\u30AF\u306F\u81EA\u5206\u306E\u30B7\u30E3\u30F3\u30C7\u30EA\u30A2\u306B\u4ED8\u3044\u3066\u52D5\u304D\u3001\u6B8B\u308A\u306F Gravity \u3067\u5782\u308C\u3066 World Field \u306E Breeze \u306B\u62BC\u3055\u308C\u307E\u3059\u3002Libera Point Source 1 \u3064\u304C 1 \u672C\u306E\u9396\u3067\u3001\u9806\u756A\u306F\u70B9\u306E\u9806\u3067\u3059\u3002Point Order \u304C 1 \u672C\u305A\u3064 \u25C6 Chains \u306E\u7DDA\u306B\u3057\u3001Direct Ribbon \u304C\u63CF\u304D\u307E\u3059\u3002\u518D\u751F\u4E2D\u306B\u30B7\u30E3\u30F3\u30C7\u30EA\u30A2\u3092\u8DB3\u3057\u305F\u308A\u52D5\u304B\u3057\u305F\u308A\u6D88\u3057\u305F\u308A\u3067\u304D\u307E\u3059\u3002\u6D88\u3057\u305F\u30B7\u30E3\u30F3\u30C7\u30EA\u30A2\u306E\u9396\u306F\u3059\u3050\u306B\u6D88\u3048\u307E\u3059\u3002\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u306B SM_Chandelier/Chain \u3068 Float \u5C5E\u6027 InvMass \u3092\u767B\u9332\u3057\u3066\u304F\u3060\u3055\u3044\uFF08libera_shared_point_names\u3002MCP \u3067\u30B5\u30F3\u30D7\u30EB\u3092\u8FFD\u52A0\u3059\u308B\u3068\u767B\u9332\u3055\u308C\u307E\u3059\uFF09\u3002"
+                },
+                {
+                  "Id": "width",
+                  "Type": "float",
+                  "Value": 680
+                },
+                {
+                  "Id": "height",
+                  "Type": "float",
+                  "Value": 220
+                }
+              ],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "872adf32-60b2-4b8b-9cd3-cceeb8fd6bea",
+              "Kind": "AttributeLayer",
+              "Name": "Attribute Graph",
+              "X": 0,
+              "Y": 210,
+              "PortType": "Float",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": {
+                "Nodes": [
+                  {
+                    "Id": "a3f3dcbc-f3e8-4bfc-873c-250f55439098",
+                    "Kind": "PointSetExternalPoints",
+                    "Name": "Every chandelier\u0027s chain",
+                    "X": 0,
+                    "Y": 0,
+                    "PortType": "Model",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "source",
+                        "Type": "string",
+                        "Value": "shared"
+                      },
+                      {
+                        "Id": "shared",
+                        "Type": "string",
+                        "Value": "19300000-0000-0000-0000-0000000c0001"
+                      },
+                      {
+                        "Id": "sharedName",
+                        "Type": "string",
+                        "Value": "SM_Chandelier/Chain"
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "fa873d86-3eea-404d-a813-749fec1cb04e",
+                    "Kind": "PointSetConstrain",
+                    "Name": "Hang and sway",
+                    "X": 400,
+                    "Y": 0,
+                    "PortType": "Model",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "stretchTopology",
+                        "Type": "string",
+                        "Value": "Chains"
+                      },
+                      {
+                        "Id": "gravity",
+                        "Type": "vector3",
+                        "Value": [
+                          0,
+                          -9.81,
+                          0
+                        ]
+                      },
+                      {
+                        "Id": "field",
+                        "Type": "string",
+                        "Value": "Breeze"
+                      },
+                      {
+                        "Id": "fieldStrength",
+                        "Type": "float",
+                        "Value": 1
+                      },
+                      {
+                        "Id": "iterations",
+                        "Type": "int",
+                        "Value": 16
+                      },
+                      {
+                        "Id": "substeps",
+                        "Type": "int",
+                        "Value": 4
+                      },
+                      {
+                        "Id": "damping",
+                        "Type": "float",
+                        "Value": 0.02
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "7d1196ef-5a1b-4065-a674-b7186bbd81f1",
+                    "Kind": "PointSetOutput",
+                    "Name": "Point Set",
+                    "X": 800,
+                    "Y": 0,
+                    "PortType": "PointSetOutput",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "name",
+                        "Type": "string",
+                        "Value": "Links"
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  }
+                ],
+                "Connections": [
+                  {
+                    "SourceNodeId": "a3f3dcbc-f3e8-4bfc-873c-250f55439098",
+                    "TargetNodeId": "fa873d86-3eea-404d-a813-749fec1cb04e",
+                    "TargetPortId": "value",
+                    "SourcePortId": "points"
+                  },
+                  {
+                    "SourceNodeId": "fa873d86-3eea-404d-a813-749fec1cb04e",
+                    "TargetNodeId": "7d1196ef-5a1b-4065-a674-b7186bbd81f1",
+                    "TargetPortId": "model",
+                    "SourcePortId": "points"
+                  }
+                ],
+                "ExposedItems": null,
+                "AutoDestroyWhenIdle": true,
+                "WarmupTime": 0,
+                "WarmupFps": 60,
+                "FixedStepRate": 0,
+                "FixedStepMaxSteps": 4,
+                "FixedSeed": null,
+                "GameTags": null,
+                "CurveLut": null,
+                "PreviewRange": null,
+                "PreviewMotion": null,
+                "ResourceIdentities": null,
+                "TargetEngines": null,
+                "SortGroups": null,
+                "LodLevels": null,
+                "RenderView": null,
+                "AssetId": null,
+                "EndWhenIdle": false
+              },
+              "Parameters": [],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "64b4266d-61e4-432f-a621-92ba209be530",
+              "Kind": "TopologyLayer",
+              "Name": "World Topology",
+              "X": 0,
+              "Y": 0,
+              "PortType": "Float",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": {
+                "Nodes": [
+                  {
+                    "Id": "8679b003-882c-4697-952f-8d15216a40c9",
+                    "Kind": "TopologySource",
+                    "Name": "Links",
+                    "X": 0,
+                    "Y": 0,
+                    "PortType": "Topology",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "source",
+                        "Type": "string",
+                        "Value": "Links"
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "a9f35ee2-cb1d-4aef-8dd0-19ae2f3fd1a6",
+                    "Kind": "TopologyPointOrder",
+                    "Name": "Hook to end, a line a chandelier",
+                    "X": 400,
+                    "Y": 0,
+                    "PortType": "Topology",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "74731637-089b-4098-82dd-31890a34df23",
+                    "Kind": "TopologyOutput",
+                    "Name": "Chains",
+                    "X": 800,
+                    "Y": 0,
+                    "PortType": "TopologyOutput",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "name",
+                        "Type": "string",
+                        "Value": "Chains"
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  }
+                ],
+                "Connections": [
+                  {
+                    "SourceNodeId": "8679b003-882c-4697-952f-8d15216a40c9",
+                    "TargetNodeId": "a9f35ee2-cb1d-4aef-8dd0-19ae2f3fd1a6",
+                    "TargetPortId": "points",
+                    "SourcePortId": null
+                  },
+                  {
+                    "SourceNodeId": "a9f35ee2-cb1d-4aef-8dd0-19ae2f3fd1a6",
+                    "TargetNodeId": "74731637-089b-4098-82dd-31890a34df23",
+                    "TargetPortId": "points",
+                    "SourcePortId": null
+                  }
+                ],
+                "ExposedItems": null,
+                "AutoDestroyWhenIdle": true,
+                "WarmupTime": 0,
+                "WarmupFps": 60,
+                "FixedStepRate": 0,
+                "FixedStepMaxSteps": 4,
+                "FixedSeed": null,
+                "GameTags": null,
+                "CurveLut": null,
+                "PreviewRange": null,
+                "PreviewMotion": null,
+                "ResourceIdentities": null,
+                "TargetEngines": null,
+                "SortGroups": null,
+                "LodLevels": null,
+                "RenderView": null,
+                "AssetId": null,
+                "EndWhenIdle": false
+              },
+              "Parameters": null,
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "93eb6ccf-e6fe-4263-a40c-ab0ccb4aa287",
+              "Kind": "FieldLayer",
+              "Name": "World Field",
+              "X": 0,
+              "Y": 0,
+              "PortType": "Float",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": {
+                "Nodes": [
+                  {
+                    "Id": "9807c3af-f41a-459f-a95f-d5b9b88e3d73",
+                    "Kind": "WorldFieldProcedural",
+                    "Name": "Breeze",
+                    "X": 0,
+                    "Y": 0,
+                    "PortType": "Float",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "fieldName",
+                        "Type": "string",
+                        "Value": "Breeze"
+                      },
+                      {
+                        "Id": "mode",
+                        "Type": "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e21",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "strength",
+                        "Type": "float",
+                        "Value": 3
+                      },
+                      {
+                        "Id": "frequency",
+                        "Type": "float",
+                        "Value": 0.35
+                      },
+                      {
+                        "Id": "octaves",
+                        "Type": "int",
+                        "Value": 2
+                      },
+                      {
+                        "Id": "speed",
+                        "Type": "float",
+                        "Value": 0.5
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  }
+                ],
+                "Connections": [],
+                "ExposedItems": null,
+                "AutoDestroyWhenIdle": true,
+                "WarmupTime": 0,
+                "WarmupFps": 60,
+                "FixedStepRate": 0,
+                "FixedStepMaxSteps": 4,
+                "FixedSeed": null,
+                "GameTags": null,
+                "CurveLut": null,
+                "PreviewRange": null,
+                "PreviewMotion": null,
+                "ResourceIdentities": null,
+                "TargetEngines": null,
+                "SortGroups": null,
+                "LodLevels": null,
+                "RenderView": null,
+                "AssetId": null,
+                "EndWhenIdle": false
+              },
+              "Parameters": null,
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "7323ecfa-1739-5c49-4fa4-c19dc2cc0fa0",
+              "Kind": "OwnerMatrix",
+              "Name": "Owner Matrix",
+              "X": -320,
+              "Y": -160,
+              "PortType": "Matrix",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": null,
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            }
+          ],
+          "Connections": [
+            {
+              "SourceNodeId": "7323ecfa-1739-5c49-4fa4-c19dc2cc0fa0",
+              "TargetNodeId": "0832a00f-1171-4b50-91e6-bc4d54a261d6",
+              "TargetPortId": "drawMatrix",
+              "SourcePortId": "value"
+            }
+          ],
+          "ExposedItems": null,
+          "AutoDestroyWhenIdle": true,
+          "WarmupTime": 0,
+          "WarmupFps": 60,
+          "FixedStepRate": 0,
+          "FixedStepMaxSteps": 4,
+          "FixedSeed": null,
+          "GameTags": null,
+          "CurveLut": null,
+          "PreviewRange": null,
+          "PreviewMotion": null,
+          "ResourceIdentities": null,
+          "TargetEngines": null,
+          "SortGroups": null,
+          "LodLevels": null,
+          "RenderView": null,
+          "AssetId": null,
+          "EndWhenIdle": false
+        },
+        "ArchiveIndex": 0
+      }
+    ],
+    "Archives": []
+  },
+  "ResourceIdentities": null,
+  "TargetEngines": null,
+  "SortGroups": null,
+  "LodLevels": null,
+  "RenderView": null,
+  "AssetId": null,
+  "Dependencies": null
+}

@@ -243,11 +243,11 @@ Point Attributes cannot carry the wind: they are worked out when the set is buil
 | State | A point's position and velocity follow the point, not its slot: a slot used again by a new point starts afresh. The published order may change; the chain does not jump. |
 | Pins | `InvMass` as a registered attribute of the shared name: 0 at the hook, which then follows the chandelier. |
 | Limit | 65,536 points, 262,144 links, 16 links a point (§7); a longer shared name is cut and counted as today. |
-| Errors | A ◇ name that does not exist, or a Field with no force (colour only): compile error naming the card. |
+| Errors | A ◇ name that does not exist, or a Scene Depth Field (the only one with no force): compile error naming the card. |
 | GPU | Not in this part: GPU particles have no shared points to own. |
 | Engines | None in the runtime (Core); each gets one test scene. |
 | Tests | Native: wind moves the chain, pins follow, remove and add, slot reuse, results independent of publish order. .NET: card and errors. Three engines: the sample with two chandeliers, one removed. |
-| Sample | `CpuSharedChains`: two or more chandeliers, one World Field, one effect. |
+| Sample | `DirectSharedChains`: two or more chandeliers, one World Field, one effect. |
 
 ### 11.3 Constraint in the World and Local triangles
 
@@ -390,6 +390,18 @@ writes 1 to a declared RestScale that the author does not write, as for InvMass;
   the GPU kernels agree within 0.1 mm on every shape (`liberafx_constraint_parity_tests`). The Collide Plane fields are gone:
   `Tools/Convert-ConstraintPlanes.py` moves them into a card. Tests `liberafx_constrained_points_tests`, `--constraints`,
   `--constrain-points`, `--gpu-constraints`, and `gpu-constraint-ball` in the engines.
+- 2026-12-20: the shared chain (§11.2). The shared point registry gives a set its `point_set::Chains`: the points that
+  exist, chain after chain (name, publisher, the id's high half) in the publisher's order, and a key a point that no other
+  point ever gets; a point that comes back within the grace gets a new one. A topology over shared points that
+  a Constraint owns reads them in that order and leaves out the ones that are gone; only Point Order splits at the chains,
+  so Spatial still finds neighbours in other chains. Without a Constraint a topology reads shared points as before: actors
+  that publish one point each are still joined by a line, and a removed point stays in it for the grace.
+  `ConstrainedPoints` keeps positions, velocities and links by key and moves its state when the effect's origin
+  moves, so the chains stay in the world. The Field is table suffix 3 (suffix 1, then the Field's row and strength);
+  without one the bytes are unchanged. Sample `DirectSharedChains`; tests `liberafx_constrained_points_tests`,
+  `--shared-chains`, and in the engines `Libera.Runtime.SharedChains`, `LiberaSharedChainsVerification` and `shared_chains_smoke` (three lamps, one moves, one goes).
+- Not planned: a topology without a Constraint that leaves removed shared points out at once (choice 6 is about Constrain
+  Points only). It would change what effects draw today, so it is a question of its own.
 
 ### Stage C plan (landable)
 

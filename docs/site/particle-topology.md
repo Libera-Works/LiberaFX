@@ -47,13 +47,13 @@ A Ribbon renderer with no topology picked draws nothing. If its ◆ topology use
 | Rule | What it draws | Use it for |
 | --- | --- | --- |
 | **Trail** | Each particle leaves a line of its recent positions (**Points per trail**, 2–4096, over **Length (seconds)**), thinner and fainter toward the tail. **Length (distance, 0 off)** also caps how long the line may be: whichever limit is reached first wins, and the tail is cut smoothly between two points. When a particle dies, its trail shrinks away. | Sword slashes, sparks, missile smoke |
-| **Chain** | The live particles joined in the order they were born. **Break longer than** splits it where neighbours are far apart. | Beads, tethers, lightning from spawned points |
+| **Chain** | The live particles joined in the order they were born. **Break longer than** splits it where neighbours are far apart. On a Point Set it is one line through every strip and every Point Source; use Point Order to draw them apart. | Beads, tethers, lightning from spawned points |
 | **Radial** | A line from **Center** (a position in effect space; with a Field Source, an offset from the Field's center) to each particle. | Connection lines from a core |
 | **Spatial** | Joins particles that are close: each links to its nearest neighbours (**Neighbours per particle**, 1–64) within **Neighbour radius**. | Webs, nets, sparks arcing to each other |
 | **Shortest Path** | From the oldest particle, follows neighbour links and draws the shortest route to every particle it reaches. **Reach** limits the distance (0 unlimited); **Distance by** counts length or steps; **Fade with distance** dims far ends. | Branching lightning, spreading cracks |
 | **Neighbor Propagation** | Spreads particle colours to their neighbours over 1–4 **Passes** (average, maximum, minimum or sum, mixed in by **Blend**), then draws the neighbour links in the spread colours. | Glow passing through a swarm |
 | **Sequential** | Every live particle joined in birth order, red (oldest) to blue (newest). | Checking the spawn order |
-| **Point Order** | The points of a [Point Set](point-sets.md) joined in the set's own order, one strip for each strip [Sort Points](point-sets.md#sort-points) made. A point at the same place as the one before it (a circle's seam) is joined once. **Closed** makes every strip a ring. Only for Point Set sources. | A shape's outline, rings, spirals ([Rings without particles](point-sets.md#rings-without-particles)) |
+| **Point Order** | The points of a [Point Set](point-sets.md) joined in the set's own order, one strip for each strip [Sort Points](point-sets.md#sort-points) made. A point at the same place as the one before it (a circle's seam) is joined once. **Closed** makes every strip a ring. On [shared points](point-sets.md#shared-points) that [Constrain Points](constraints.md#shared-chains) owns, each Point Source is a strip of its own; without Constrain Points all sources are one strip. Only for Point Set sources. | A shape's outline, rings, spirals ([Rings without particles](point-sets.md#rings-without-particles)) |
 
 Two more nodes combine rules:
 
