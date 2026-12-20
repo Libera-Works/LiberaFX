@@ -187,6 +187,19 @@ engines and through the Event Points reader:
 - The attributes of the constraint solver (links, rest lengths, last position, id) are reserved words in the same record.
   Link words stay one block, so `offset + link` still works.
 
+**Status of stage 3:** part a is in. A named attribute that nothing writes is not stored and reads 0.
+
+- The last step of `GpuCompiler.Lower` (`GpuStoredAttributes`) removes it from the program and turns its reads into the constant
+  0. Every reader of the layout uses the attributes of the lowered program.
+- A write in a Spawn or Update kernel counts, also one that the compiler adds (Home, SourceColor, Orientation, InvMass). With
+  constraints, the words of the solver, Tension and Rest Scale count too. Nothing else writes a named attribute: events, Spawn
+  inheritance and game parameters only fill the fixed ones.
+- A material link to it gets a word past the last one, which reads 0. A Particle Field of it gathers the count alone, so its
+  Influence stays and its value is 0.
+- The compiled metadata lists the names (`unwrittenAttributes`). The statistics, MCP and the attribute list in the Inspector show them.
+
+Still open: every renderer and material reads any named attribute (b), and Custom0..2 leave the fixed list (c).
+
 **Limit:** 32 rows (512 bytes) a particle, `gpu-particle-stride` in `Assets/Limits/Limits.json`. The old plan said 256, but an
 existing test program has 83 named words (412 bytes today, 400 in the new layout). See question 2.
 

@@ -1,0 +1,54 @@
+using LiberaFx.Converter.Gpu;
+
+// #225 stage 3a (docs/design/particle-layout.md): a named attribute nothing writes is not stored and reads 0.
+internal static partial class Program
+{
+    private static void VerifyUnwrittenAttributes()
+    {
+        GpuProgram With(AttributeDeclaration[] named, string spawn, string update)
+        {
+            List<AttributeDeclaration> attributes = [.. ParticleAbi.Attributes, .. named];
+            var options = new DslLoweringOptions { AttributeDeclarations = attributes };
+            return GpuSamples.CreateEmitter() with
+            {
+                Id = "unwritten", Attributes = attributes,
+                Kernels = [GpuDsl.Compile(spawn, "spawn", KernelStage.Spawn, options: options), GpuDsl.Compile(update, "update", KernelStage.Update, options: options)]
+            };
+        }
+
+        AttributeDeclaration[] all = [new("A", GpuType.Float), new("B", GpuType.Float2), new("C", GpuType.Float3), new("D", GpuType.Float4),
+            new("E", GpuType.Int), new("F", GpuType.UInt), new("G", GpuType.Bool), new("H", GpuType.Int), new("I", GpuType.UInt)];
+        const string reads = "@Size = @B; @Velocity = @C; @Color = @D; @Rotation = select(@G, @A, 2.0); @H = @E; @I = @F;";
+        var none = With(all, "@Lifetime = 1;", reads);
+        var compiled = GpuCompiler.Compile(none);
+        Check(compiled.CustomFloatStride == 2 && compiled.GetExportMetadata() is { CustomAttributes.Count: 2, UnwrittenAttributes.Count: 7 },
+            "Attributes nothing writes take no space, and the compiled program names all seven.");
+        var update = GpuCompiler.Lower(none).Kernels.Single(kernel => kernel.Id == "update");
+        Check(!update.Nodes.Any(node => node.Op == GpuOp.ReadAttribute && all.Take(7).Any(item => item.Id == node.Attribute)), "No kernel reads a word that is not there.");
+        var state = ParticleAbi.Attributes.ToDictionary(item => item.Id, item => new float[ParticleAbi.FloatComponentCount(item.Type)], StringComparer.Ordinal);
+        Evaluate(update, state, new Dictionary<string, float[]>(StringComparer.Ordinal));
+        Check(state["Color"].All(value => value == 0) && state["Velocity"].All(value => value == 0) && state["Rotation"][0] == 2f &&
+            state["H"][0] == 0 && state["I"][0] == 0, "They read 0, and false.");
+
+        // Written in one stage is written; the ones after it move up.
+        var some = GpuCompiler.Compile(With(all, "@Lifetime = 1;", reads + " @C = @Position; @F = 3u;"));
+        Check(some.CustomFloatStride == 6 && some.UnwrittenAttributes.Select(item => item.Id).SequenceEqual(["A", "B", "D", "E", "G"]) &&
+            some.GetExportMetadata().CustomAttributes!.Select(item => (item.Id, item.FloatOffset)).SequenceEqual([("C", 0), ("F", 3), ("H", 4), ("I", 5)]),
+            "Only C, F, H and I are stored.");
+        Check(some.RegisterKernels.All(kernel => kernel.CustomFloatStride == 6), "Every packet has the layout of the stored attributes.");
+
+        // What the lowering writes counts: Home records the birth position, Orientation starts at the identity.
+        var lowered = GpuCompiler.Compile(With([new(GpuGoalLowering.HomeAttribute, GpuType.Float3), new(GpuOrientation.Attribute, GpuType.Float4)],
+            "@Lifetime = 1;", "@Velocity = @Home;"));
+        Check(lowered.CustomFloatStride == 7 && lowered.UnwrittenAttributes.Count == 0, "Home and Orientation are written for the author.");
+
+        // The constraint solver writes outside the program, and an absent Rest Scale would mean 1.
+        var rope = GpuConstraintSamples.CreateRope();
+        AttributeDeclaration[] solver = [new(GpuConstraints.TensionAttribute, GpuType.Float), new(GpuConstraints.RestScaleAttribute, GpuType.Float)];
+        var solved = GpuCompiler.Compile(rope with { Attributes = [.. rope.Attributes, .. solver, new("Spare", GpuType.Float)] });
+        Check(solved.CustomFloatStride == GpuCompiler.Compile(rope).CustomFloatStride + 2 && solved.Constraints is { TensionOffset: >= 0, RestScaleOffset: >= 0 } &&
+            solved.UnwrittenAttributes.Select(item => item.Id).SequenceEqual(["Spare"]), "The solver's attributes are stored; only Spare is not.");
+        var free = GpuCompiler.Compile(With(solver, "@Lifetime = 1;", "@Rotation = @Tension;"));
+        Check(free.CustomFloatStride == 0, "Without a solver nothing writes Tension.");
+    }
+}

@@ -220,12 +220,7 @@ public static partial class GpuRenderGraph
         var lowered = RenderGraphCompilation.Lower(renderer, requireUsable);
         // #127: custom attributes (Orientation) are read at their offsets in the lowered program's layout, the one
         // the engines allocate (constraints and goals add hidden attributes).
-        // A program the lowering rejects fails its own compile with a better message; read the declarations then.
-        IReadOnlyList<AttributeDeclaration> attributes;
-        try { attributes = GpuCompiler.Lower(state.Program).Attributes; }
-        catch (Exception exception) when (exception is InvalidOperationException or InvalidDataException or GpuValidationException
-            or ArgumentException or NullReferenceException)
-        { attributes = state.Program.Attributes; }
+        var attributes = GpuStoredAttributes.Of(state.Program);
         var kernel = new GpuRenderKernelBuilder(renderer, attributes: attributes).Build(lowered);
         var compiled = GpuRenderKernel.Compile(kernel, attributes);
         return new GpuRenderProgram(Convert.ToBase64String(compiled.SerializeLittleEndian()), lowered.Stride,

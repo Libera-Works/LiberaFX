@@ -121,6 +121,8 @@ public sealed class StatisticsMcpTools
                 reasonText = engine.Value == "batch" ? null : GpuBatchReport.Describe(engine.Value)
             })
         }),
+        // #225: named attributes of GPU particles that nothing writes: not stored, every reader gets 0.
+        gpuUnwrittenAttributes = (report.GpuUnwritten ?? []).Select(row => new { systemId = row.SystemId, name = row.Name, attributes = row.Attributes }),
         // #300: the Sprite, Model and Decal Renderers whose draws do not merge with other effects, and why.
         unmerged = (report.Unmerged ?? []).Select(row => new { nodeId = row.NodeId, name = row.Name, reason = row.Reason }),
         budget = report.Budget?.Describe(),

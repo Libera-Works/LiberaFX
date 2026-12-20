@@ -664,7 +664,10 @@ internal static class GpuParticleEditorTests
             new() { Action = "write", KernelId = updateKernel.Id, Write = new("w_heat", "Heat", "c_heat") },
             new() { Action = "write", KernelId = updateKernel.Id, Write = new("w_tpos", "TargetPos", "c_tpos") });
         Check(extVm.TryCompile(out var extCompiled), "Extended custom attributes compile");
-        Check(extCompiled!.CustomFloatStride == 8, "Extended custom attributes use an 8-float custom stride");
+        Check(extCompiled!.CustomFloatStride == 4 && extCompiled.UnwrittenAttributes.Select(a => a.Id).SequenceEqual(["IsSpecial", "Phase", "UvOffset"]),
+            "Heat and TargetPos take 4 words; attributes nothing writes take none (#225)");
+        Check(JsonSerializer.Serialize(extCompiled.GetExportMetadata(), JsonSerializerOptions.Web).Contains("\"unwrittenAttributes\":[\"IsSpecial\",\"Phase\",\"UvOffset\"]"),
+            "The compiled program names the attributes it does not store");
         extVm.Edit(new() { Action = "attribute-rename", NodeId = "Heat", Text = "Thermal" });
         Check(extVm.State.Program.Attributes.Any(a => a.Id == "Thermal") &&
               extVm.State.Program.Kernels.First(k => k.Stage == KernelStage.Update).Writes.Any(w => w.Attribute == "Thermal"),

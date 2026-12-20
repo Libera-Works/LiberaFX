@@ -265,7 +265,7 @@ Renderer to crossfade frames in slow motion.
    and connect its output to a compatible input. Select a node to inspect and edit its
    settings (including `X / Y / Z / W` vector components, result type, and custom attributes) in the main **Inspector** panel.
 3. Drag from **Particle Stage Input** pins (`Position`, `Velocity`, `Age`, custom attributes, **Particle ID**) and **Emitter State Input** pins (`DeltaTime`, `Time`, `Emitter Matrix`, `Delta Matrix`, `Emitter Position`) into math nodes, and wire results into **Stage Output** pins (`Position`, `Velocity`, `Color`, `Size`, `Rotation`, `Age`, `Lifetime`, or custom attributes).
-   When no node is selected, the **Inspector** shows the stage settings: in Update, **Customize Age Update** (Age otherwise advances by itself); the **Custom Attributes** list, where **+ Add Custom Attribute** adds a named, typed attribute; and **Alive**. How many particles are born is set in the [Emission](cpu-particles.md#emission-host-graph) graph, not here.
+   When no node is selected, the **Inspector** shows the stage settings: in Update, **Customize Age Update** (Age otherwise advances by itself); the **Custom Attributes** list, where **+ Add Custom Attribute** adds a named, typed attribute (one that no kernel writes takes no memory and reads 0; the list says so); and **Alive**. How many particles are born is set in the [Emission](cpu-particles.md#emission-host-graph) graph, not here.
    Check **Diagnostics** for mismatched types, missing inputs, or invalid flow.
 
 Drag from an output pin to an input pin (or from an input to an output) to connect nodes. Connecting a new

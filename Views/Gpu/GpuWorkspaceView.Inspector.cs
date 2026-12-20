@@ -660,6 +660,7 @@ public partial class GpuWorkspaceView : UserControl
             row.Children.Add(removeCustom);
             WritesPanel.Children.Add(row);
         }
+        var storedAttributes = GpuStoredAttributes.Of(vm.State.Program);
         foreach (var customAttr in vm.State.Program.Attributes.Where(a => !ParticleAbi.IsBuiltinAttribute(a.Id)))
         {
             var attrId = customAttr.Id;
@@ -695,6 +696,12 @@ public partial class GpuWorkspaceView : UserControl
             Grid.SetColumn(removeCustom, 2);
             row.Children.Add(removeCustom);
             WritesPanel.Children.Add(row);
+            if (storedAttributes.All(attribute => attribute.Id != attrId))
+                WritesPanel.Children.Add(new TextBlock
+                {
+                    Name = "UnwrittenAttribute", Tag = attrId, Text = LocalizationService.Shared.Get("Gpu.UnwrittenAttribute"),
+                    TextWrapping = Avalonia.Media.TextWrapping.Wrap, Opacity = 0.7
+                });
         }
         var customNameBox = new TextBox
         {

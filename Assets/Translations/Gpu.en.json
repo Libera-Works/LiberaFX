@@ -195,6 +195,7 @@
   "Gpu.CustomAttributes": "Custom Attributes",
   "Gpu.AddCustomAttribute": "+ Add Custom Attribute",
   "Gpu.CustomAttributeName": "Custom attribute name",
+  "Gpu.UnwrittenAttribute": "Nothing writes it yet: it takes no space and reads 0.",
   "Gpu.ExportedSource": "Exported source · GPU not executed",
   "Gpu.FlowSummaryCompiled": "Authored flow order validated by source compilation · RuntimeExecuted=false · no live trace",
   "Gpu.FlowSummaryUncompiled": "Authored flow order only · source compilation unavailable · runtime order not established",

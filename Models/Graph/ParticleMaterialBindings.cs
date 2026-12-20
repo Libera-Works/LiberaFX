@@ -11,11 +11,18 @@ public sealed record ParticleMaterialCustomSource(string Attribute, int Slot, in
 
 public static class ParticleMaterialBindings
 {
-    public static ParticleMaterialCustomSource[] GpuSources(IReadOnlyList<LiberaFx.Converter.Gpu.AttributeDeclaration> attributes)
+    /// <summary>The named attributes of a GPU program as material sources, at their places in the compiled particle.</summary>
+    public static ParticleMaterialCustomSource[] GpuSources(LiberaFx.Converter.Gpu.GpuProgram program) =>
+        GpuSources(program.Attributes, LiberaFx.Converter.Gpu.GpuStoredAttributes.Of(program));
+
+    private static ParticleMaterialCustomSource[] GpuSources(IReadOnlyList<LiberaFx.Converter.Gpu.AttributeDeclaration> attributes,
+        IReadOnlyList<LiberaFx.Converter.Gpu.AttributeDeclaration> stored)
     {
-        var layout = LiberaFx.Converter.Gpu.ParticleAbi.ComputeExtendedLayout(attributes);
+        var layout = LiberaFx.Converter.Gpu.ParticleAbi.ComputeExtendedLayout(stored);
+        // #225: the words after a particle's last one read 0 in every engine's material, as an attribute that nothing writes does.
+        int Offset(string id) => layout.Offsets.TryGetValue(id, out var place) ? place.FloatOffset : layout.FloatStride;
         return attributes.Where(a => !LiberaFx.Converter.Gpu.ParticleAbi.IsBuiltinAttribute(a.Id)).Select(a => new ParticleMaterialCustomSource(
-            $"GpuCustom:{LiberaFx.Converter.Gpu.ParticleAbi.AttributeKey(a):N}", 3 + layout.Offsets[a.Id].FloatOffset,
+            $"GpuCustom:{LiberaFx.Converter.Gpu.ParticleAbi.AttributeKey(a):N}", 3 + Offset(a.Id),
             LiberaFx.Converter.Gpu.ParticleAbi.FloatComponentCount(a.Type), a.Id, (int)a.Type <= 3 ? (int)a.Type : 0)).ToArray();
     }
     public static ParticleMaterialBinding ResolveGpuSource(ParticleMaterialBinding binding, IReadOnlyList<ParticleMaterialCustomSource> sources)

@@ -588,7 +588,7 @@ public static class GpuProgramDeliveryService
                 RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unreal);
                 delivery = delivery with { FieldSource = new GpuFieldSource(fieldTags, GpuFieldReadback.Cell(node), GpuFieldReadback.Slots) };
             }
-            if (GpuParticleFieldBinding.Resolve(node, delivery.Metadata.CustomAttributes) is { Count: > 0 } particleFields)
+            if (GpuParticleFieldBinding.Resolve(node, compiled) is { Count: > 0 } particleFields)
                 delivery = delivery with { ParticleFields = particleFields };
             if (GpuConstraintLinks.Deliver(node, delivery.TopologyDraws) is { } linkDraws)
                 delivery = delivery with { TopologyDraws = linkDraws };

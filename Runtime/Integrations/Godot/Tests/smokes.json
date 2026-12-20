@@ -2510,6 +2510,14 @@
         {
           "from": "pm/TwoParticles.lfxp",
           "to": "TwoParticles.lfxp"
+        },
+        {
+          "from": "pm/GpuRendererLinked.lfxp",
+          "to": "GpuRendererLinked.lfxp"
+        },
+        {
+          "from": "pm/GpuTyped.lfxp",
+          "to": "GpuTyped.lfxp"
         }
       ],
       "repoFiles": [],
@@ -2520,8 +2528,7 @@
       "window": true,
       "env": {},
       "args": [],
-      "timeoutSeconds": 180,
-      "$comment": "LIBERAFX_PARTICLE_MATERIAL_GPU / _GPU_PAIR are optional GPU packages and are left unset."
+      "timeoutSeconds": 180
     },
     "point_set_engine_mesh_smoke": {
       "files": [

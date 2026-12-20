@@ -242,7 +242,7 @@ GPU Model Renderer では、モデルとマテリアルの種類をそろえま�
    **Emitter State Input** のピン（`DeltaTime`・`Time`・`Emitter Matrix`・`Delta Matrix`・`Emitter Position`）から計算ノードへつなぎ、
    結果を **ステージ出力** のピン（`Position`・`Velocity`・`Color`・`Size`・`Rotation`・`Age`・`Lifetime`・カスタム属性）へつなぎます。
    ノードを選んでいないときは、**インスペクター** にステージの設定が出ます。Update では **Age 更新をノード化**（しなければ Age は自動で進みます）、
-   **カスタム属性** の一覧（**+ カスタム属性を追加** で名前と型を付けて追加）、**Alive** です。
+   **カスタム属性** の一覧（**+ カスタム属性を追加** で名前と型を付けて追加。どのカーネルも書き込まない属性は、メモリーを使わず、読むと 0 になり、一覧にその旨が出ます）、**Alive** です。
    生まれる数はここではなく [Emission](cpu-particles.md#emission-host-graph) グラフで決めます。
    型の不一致、入力不足、フローの不正は **診断** で確認します。
 

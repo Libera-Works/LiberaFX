@@ -30,18 +30,27 @@ func run() -> void:
 	camera.current = true
 	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	viewport.add_child(player)
-	if not check(player.play_package(FileAccess.get_file_as_bytes("res://TwoParticles.lfxp")) == 0, "Particle package failed: " + player.get_gpu_error()):
-		return
+	# The CPU batch, GPU Custom2, and GPU named values of four types. GpuTyped also adds an attribute that nothing writes
+	# (#225): the particle has no word for it, so the values are right only when it reads 0.
+	for package: String in ["TwoParticles", "GpuRendererLinked", "GpuTyped"]:
+		if not await verify(player, viewport, package):
+			return
+	print("PASS particle material: distinct values in one CPU and one GPU batch, GPU Custom2, an unwritten value reads 0, real framebuffer, stop disappearance")
+	quit(0)
+
+func verify(player: Variant, viewport: SubViewport, package: String) -> bool:
+	if not check(player.play_package(FileAccess.get_file_as_bytes("res://%s.lfxp" % package)) == 0, "%s failed: " % package + player.get_gpu_error()):
+		return false
 	player.set_process(false)
 	var advanced: int = player.advance(0.1)
-	if not check(advanced == 0, "Particle advance failed (%d): " % advanced + player.get_gpu_error()):
-		return
+	if not check(advanced == 0, "%s: advance failed (%d): " % [package, advanced] + player.get_gpu_error()):
+		return false
+	await process_frame
 	await process_frame
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var image := viewport.get_texture().get_image()
-	load("res://liberafx_test_capture.gd").save(image, "image")
-	var gpu := OS.get_environment("LIBERAFX_PARTICLE_MATERIAL_GPU") == "1"
+	load("res://liberafx_test_capture.gd").save(image, package)
 	var left := 0.0
 	var right := 0.0
 	for y in range(256):
@@ -50,20 +59,16 @@ func run() -> void:
 				left += image.get_pixel(x, y).r
 			else:
 				right += image.get_pixel(x, y).r
-	image.save_png("res://particle-material.png")
-	var gpu_pair := OS.get_environment("LIBERAFX_PARTICLE_MATERIAL_GPU_PAIR") == "1"
-	if gpu and not gpu_pair:
+	var single := package == "GpuRendererLinked"
+	if single:
 		var center := image.get_pixel(128, 128).r
 		if not check(center > 0.1 and center < 0.9, "GPU Custom2 mapping failed: %f" % center):
-			return
-	elif not check(left > 10.0 and right > left * 2.0, "Named per-particle values did not reach a single batch: left=%f right=%f" % [left, right]):
-		return
+			return false
+	elif not check(left > 10.0 and right > left * 2.0, "%s: named per-particle values did not reach a single batch: left=%f right=%f" % [package, left, right]):
+		return false
 	player.stop()
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var stopped := viewport.get_texture().get_image()
-	load("res://liberafx_test_capture.gd").save(stopped, "stopped")
-	if not check(stopped.get_pixel(128 if gpu and not gpu_pair else 166, 128).r < 0.01, "Stopped particle batch remained visible"):
-		return
-	print("PASS particle material: distinct values in one GPU batch, real Vulkan framebuffer, stop disappearance" if gpu_pair else "PASS particle material: mapped Custom2, real Vulkan framebuffer, stop disappearance" if gpu else "PASS particle material: distinct scalar values in one CPU batch, real Vulkan framebuffer, stop disappearance")
-	quit(0)
+	load("res://liberafx_test_capture.gd").save(stopped, package + "-stopped")
+	return check(stopped.get_pixel(128 if single else 166, 128).r < 0.01, "%s: the stopped particle batch remained visible" % package)

@@ -97,13 +97,14 @@ public static class GpuCompiler
         var lowered = Lower(snapshot);
         var loweredDiagnostics = Validate(lowered, limits);
         if (loweredDiagnostics.Count != 0) throw new GpuValidationException(loweredDiagnostics);
-        return new CompiledGpuProgram(lowered, canonicalJson);
+        return new CompiledGpuProgram(lowered, canonicalJson, GpuStoredAttributes.Unwritten(snapshot, lowered.Attributes));
     }
     public static CompiledGpuProgram Compile(string json, GpuLimits? limits = null) => Compile(Parse(json, limits), limits);
 
     /// <summary>
     /// The program as the engines run it: matrices as rows (#182), emitter shapes, goals, constraints, the Orientation default (#127) and
-    /// scalability lowered. Its attributes fix the custom attribute layout that Render Graph kernels read.
+    /// scalability lowered, without the named attributes that nothing writes (#225). Its attributes fix the custom attribute
+    /// layout that Render Graph kernels read.
     /// </summary>
     public static GpuProgram Lower(GpuProgram program)
     {
@@ -113,7 +114,7 @@ public static class GpuCompiler
         program = GpuEmitterShapeLowering.LowerSpawnShape(program);
         program = GpuLowering.Run(GpuGoalLowering.Record(program), GpuLoweringStage.Normal);
         program = GpuOrientation.Lower(GpuConstraints.Lower(program));
-        return GpuLowering.Run(program, GpuLoweringStage.Late);
+        return GpuStoredAttributes.Lower(GpuLowering.Run(program, GpuLoweringStage.Late));
     }
 
     private static GpuValidationException Error(string code, string message) => new([new(code, message)]);

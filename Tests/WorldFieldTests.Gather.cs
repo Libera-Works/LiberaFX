@@ -86,6 +86,13 @@ internal static partial class WorldFieldTests
         var wrongAttribute = Fields([Kind(WorldFieldTable.GatherKind, "Heat", ("system", "Sparks"), ("channel", 2d), ("attribute", "Missing"))]);
         Expect(() => SpawnableGroupPackage.Compile(wrongAttribute with { Nodes = [.. wrongAttribute.Nodes, GpuSparks("Sparks")] }),
             "no float custom attribute of that name");
+        // #225: an attribute nothing writes is not stored. Its field counts the particles (Influence) and its sums stay 0.
+        var silent = SpawnableGroupPackage.Compile(gpuFields with { Nodes = [.. gpuFields.Nodes, GpuSparks("Sparks", writeHeat: false)] });
+        var silentJson = global::System.Text.Encoding.UTF8.GetString(silent.RootGpuPrograms);
+        var silentEntry = FindArray(JsonDocument.Parse(silentJson).RootElement, "particleFields")!.Value[0];
+        Require(silentEntry.GetProperty("channel").GetInt32() == 0 && silentJson.Contains("\"unwrittenAttributes\":[\"Heat\"]") &&
+            WorldFieldTable.Extract(gpuEffect).Fields[0].Gather!.Channel == WorldFieldGatherChannel.Attribute,
+            "A Particle Field of an attribute nothing writes gathers the count only: " + silentEntry);
     }
 
     private static JsonElement? FindArray(JsonElement element, string name)
@@ -102,13 +109,13 @@ internal static partial class WorldFieldTests
         return null;
     }
 
-    private static GraphNodeSnapshot GpuSparks(string name)
+    private static GraphNodeSnapshot GpuSparks(string name, bool writeHeat = true)
     {
         var state = new GpuEditorState();
         var heat = new AttributeDeclaration("Heat", GpuType.Float3) { Key = Guid.NewGuid() };
-        var spawn = GpuDsl.Compile("@Position = float3(0, 0, 0); @Lifetime = 100; @Heat = float3(1, 2, 3);", "spawn", KernelStage.Spawn,
+        var spawn = GpuDsl.Compile("@Position = float3(0, 0, 0); @Lifetime = 100;" + (writeHeat ? " @Heat = float3(1, 2, 3);" : ""), "spawn", KernelStage.Spawn,
             options: new DslLoweringOptions { AttributeDeclarations = [.. state.Program.Attributes, heat] });
-        var update = GpuDsl.Compile("@Velocity = float3(0, 0, 0); @Heat = @Heat;", "update", KernelStage.Update,
+        var update = GpuDsl.Compile("@Velocity = float3(0, 0, 0);" + (writeHeat ? " @Heat = @Heat;" : ""), "update", KernelStage.Update,
             options: new DslLoweringOptions { AttributeDeclarations = [.. state.Program.Attributes, heat] });
         state = state with
         {

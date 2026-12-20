@@ -137,6 +137,14 @@ internal static class StatisticsTests
         Require(childrenJson.Contains("\"storage\":\"sharedGpuPool\"") && childrenJson.Contains("\"slotBytes\":") &&
             children.GpuBatch is [{ Engines: var engines, SlotBytes: > 0 }] && engines.Values.All(engine => engine == "batch"),
             "MCP gpuBatch: every engine batches, in the shared GPU pool: " + childrenJson);
+        // #225: a named attribute nothing writes is in the report, with its system.
+        Require(children.GpuUnwritten is [] && childrenJson.Contains("\"gpuUnwrittenAttributes\":[]"), "every attribute of the children is written");
+        var spare = EffectStatisticsMeasurement.Measure(DrawOrderTests.GpuChildrenDocument(change: program => program with
+            { Attributes = [.. program.Attributes, new("Heat", LiberaFx.Converter.Gpu.GpuType.Float)] }), library, 0.1);
+        Require(spare.GpuUnwritten is [{ Name: "Child sparks", Attributes: ["Heat"] }] && spare.GpuBatch![0].SlotBytes == children.GpuBatch![0].SlotBytes &&
+            spare.Lines().Count(line => line == "GPU Child sparks: nothing writes Heat, so it is not stored and reads 0") == 1 &&
+            JsonSerializer.Serialize(LiberaFx.Services.Mcp.StatisticsMcpTools.Describe(spare)).Contains("\"attributes\":[\"Heat\"]"),
+            "the report names Heat: " + string.Join(" | ", spare.Lines()));
         // #300: a wired Engine Material parameter is named with its renderer, through Core as in the engines.
         Require(children.Unmerged is [], "a package without wired material parameters merges");
         var wiredDirectory = Directory.CreateTempSubdirectory("liberafx-unmerged").FullName;

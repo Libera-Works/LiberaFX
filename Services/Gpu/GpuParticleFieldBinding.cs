@@ -75,20 +75,27 @@ public static class GpuParticleFieldBinding
     }
 
     /// <summary>The program's particleFields entries: attribute names resolved against its compiled custom attributes.</summary>
-    public static IReadOnlyList<GpuParticleFieldGather>? Resolve(GraphNodeSnapshot node, IReadOnlyList<GpuCustomAttributeMetadata>? attributes)
+    public static IReadOnlyList<GpuParticleFieldGather>? Resolve(GraphNodeSnapshot node, CompiledGpuProgram program)
     {
         if (Read(node) is not { } feeds) return null;
+        var attributes = program.GetExportMetadata().CustomAttributes;
         return feeds.Select(feed =>
         {
             var entry = new GpuParticleFieldGather(feed.Field, feed.BoxMin, feed.Cell, feed.Dims, feed.Channel);
             if (feed.Channel != (int)WorldFieldGatherChannel.Attribute) return entry;
+            // #225: nothing writes the attribute, so it is not stored. Counting the particles alone leaves the sums at 0, the
+            // cells a gather of zeros gives; Core reads them by the field's own channel.
+            if (program.UnwrittenAttributes.Any(item => item.Id == feed.Attribute && IsFloat(item.Type)))
+                return entry with { Channel = (int)WorldFieldGatherChannel.Density };
             var attribute = attributes?.FirstOrDefault(item => item.Id == feed.Attribute);
-            if (attribute is null || attribute.Type is not (GpuType.Float or GpuType.Float2 or GpuType.Float3 or GpuType.Float4))
+            if (attribute is null || !IsFloat(attribute.Type))
                 throw new InvalidDataException($"A Particle Field gathers attribute '{feed.Attribute}' of GPU particle '{node.Name}', which has no float custom attribute of that name" +
                     (attributes is { Count: > 0 } all ? $" (has: {string.Join(", ", all.Select(item => item.Id))})." : "."));
             return entry with { CustomOffset = attribute.FloatOffset, CustomWidth = Math.Min(3, ParticleAbi.FloatComponentCount(attribute.Type)) };
         }).ToArray();
     }
+
+    private static bool IsFloat(GpuType type) => type is GpuType.Float or GpuType.Float2 or GpuType.Float3 or GpuType.Float4;
 
     /// <summary>
     /// What a Particle Field node's lag note says (the editor localizes it): no source in its scope; a CPU source (1 frame

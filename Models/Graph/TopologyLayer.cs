@@ -469,7 +469,7 @@ public static partial class TopologyLayer
             var state = LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(system);
             return new ParticleRoute(system.Id, "custom", 0, 0, 0, capacity, 1, 1, 0, 1, Gpu: true)
             {
-                GpuProgram = LiberaFx.Converter.Cpu.CustomTopologyCompilation.CompileGpu(rule, state.Program.Attributes)
+                GpuProgram = LiberaFx.Converter.Cpu.CustomTopologyCompilation.CompileGpu(rule, LiberaFx.Converter.Gpu.GpuStoredAttributes.Of(state.Program))
             };
         }
         var route = Rule(rule, name, capacity) with { System = system.Id, Gpu = true };

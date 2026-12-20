@@ -87,7 +87,7 @@ public static class UnrealGpuExporter
             compiled.Flow.Where(flow => flow.Kind == FlowKind.RenderSprite)
                 .Select(flow => new UnrealGpuRendererBinding(flow.Id)).ToArray();
         var defaultGraph = new UnrealGpuRenderGraph(
-            Convert.ToBase64String(GpuRenderKernel.Compile(GpuRenderKernel.DefaultSprite(), program.Attributes).SerializeLittleEndian()),
+            Convert.ToBase64String(GpuRenderKernel.Compile(GpuRenderKernel.DefaultSprite(), GpuStoredAttributes.Of(program)).SerializeLittleEndian()),
             GpuRenderKernel.SpriteStride,
             GpuRenderKernel.SpriteOutputs.Select(output => new UnrealGpuRenderOutput(output.Id, output.Offset, output.Width, output.Space)).ToArray());
         renderers = renderers.Select(binding => binding is null || binding.RenderGraph is not null ? binding : binding with { RenderGraph = defaultGraph }).ToArray()!;

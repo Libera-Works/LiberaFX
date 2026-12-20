@@ -27,6 +27,9 @@ public sealed record GpuExportMetadata
     public bool DynamicSpawnRate { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<GpuCustomAttributeMetadata>? CustomAttributes { get; init; }
+    /// <summary>#225: for reports (GpuUnwrittenReport); no engine reads it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? UnwrittenAttributes { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool EmitterMatrix { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -73,8 +76,11 @@ public sealed class CompiledGpuProgram
     public GpuConstraintMetadata? Constraints => GpuConstraints.Metadata(snapshot);
     public IReadOnlyList<GpuDiagnostic> Diagnostics { get; } = Array.AsReadOnly(Array.Empty<GpuDiagnostic>());
     private readonly GpuProgram snapshot;
-    internal CompiledGpuProgram(GpuProgram p, string json)
+    /// <summary>#225: the named attributes nothing writes. They take no space and every reader gets 0.</summary>
+    public IReadOnlyList<AttributeDeclaration> UnwrittenAttributes { get; }
+    internal CompiledGpuProgram(GpuProgram p, string json, IReadOnlyList<AttributeDeclaration> unwritten)
     {
+        UnwrittenAttributes = unwritten;
         snapshot = p; ProgramId = p.Id; Capacity = p.Capacity; CanonicalJson = json; ContentHash = GpuHash.Of(json);
         Kernels = Array.AsReadOnly(p.Kernels.Select((k, i) => new KernelMetadata(
             k.Id, k.Stage, 64, (p.Capacity + 63) / 64)
@@ -108,6 +114,7 @@ public sealed class CompiledGpuProgram
             CustomAttributes = CustomFloatStride > 0 ? snapshot.Attributes.Where(a => !ParticleAbi.IsBuiltinAttribute(a.Id))
                 .OrderBy(a => a.Id, StringComparer.Ordinal).Select(a => new GpuCustomAttributeMetadata(a.Id, ParticleAbi.AttributeKey(a), a.Type,
                     ParticleAbi.ComputeExtendedLayout(snapshot.Attributes).Offsets[a.Id].FloatOffset)).ToArray() : null,
+            UnwrittenAttributes = UnwrittenAttributes.Count > 0 ? UnwrittenAttributes.Select(a => a.Id).ToArray() : null,
             SpawnRate = snapshot.SpawnRate,
             Constraints = GpuConstraints.Metadata(snapshot),
             ContentHash = ContentHash,

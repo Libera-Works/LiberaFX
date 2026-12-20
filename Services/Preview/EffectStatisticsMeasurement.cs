@@ -39,7 +39,8 @@ public sealed record StatisticsCounterRow(string Id, string Kind, string Title, 
 public sealed record EffectStatisticsReport(double Seconds, int Frames, double AdvanceAverageMs, double AdvanceMaxMs,
     ulong PeakCpuParticles, NativeEffectStatistics Last, IReadOnlyList<StatisticsSystemRow> Systems,
     IReadOnlyList<StatisticsCounterRow> Counters, StatisticsBudget? Budget = null, EffectCpuCostReport? CpuCost = null,
-    IReadOnlyList<GpuBatchRow>? GpuBatch = null, IReadOnlyList<MaterialMergeRow>? Unmerged = null)
+    IReadOnlyList<GpuBatchRow>? GpuBatch = null, IReadOnlyList<MaterialMergeRow>? Unmerged = null,
+    IReadOnlyList<GpuUnwrittenRow>? GpuUnwritten = null)
 {
     public bool HasDrops => Counters.Any(counter => counter.Value > 0);
 
@@ -75,6 +76,8 @@ public sealed record EffectStatisticsReport(double Seconds, int Frames, double A
             lines.Add("Shared GPU pools: " + string.Join(", ", pooled.Select(row =>
                 $"{row.Name} ({row.TemplateName}) {Bytes((ulong)row.SlotBytes)} a running system")) +
                 " (a pool grows by chunks and keeps an emptied chunk 2 s)");
+        // #225: named attributes nothing writes: a reader of one sees 0 and finds the reason here.
+        lines.AddRange((GpuUnwritten ?? []).Select(row => $"GPU {row.Name}: nothing writes {string.Join(", ", row.Attributes)}, so it is not stored and reads 0"));
         // #300: renderers whose material is each effect's own.
         lines.AddRange((Unmerged ?? []).Select(row => $"Not merged: {row.Name}: {row.Reason}"));
         lines.AddRange(Counters.Where(counter => counter.Value > 0).Select(counter =>
@@ -138,7 +141,8 @@ public static class EffectStatisticsMeasurement
             : null;
         return new(time, played,
             last.AdvanceCount == 0 ? 0 : last.AdvanceTotalNs / (double)last.AdvanceCount / 1e6, last.AdvanceMaxNs / 1e6,
-            peak, last, systems, Counters(last.Counters), budget.Build(), cost, gpuBatch, unmerged);
+            peak, last, systems, Counters(last.Counters), budget.Build(), cost, gpuBatch, unmerged,
+            GpuUnwrittenReport.Read(package, names));
     }
 
     /// <summary>The counters with their registry entries (engine counters read 0 in the editor).</summary>

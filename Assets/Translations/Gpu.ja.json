@@ -195,6 +195,7 @@
   "Gpu.CustomAttributes": "カスタム属性",
   "Gpu.AddCustomAttribute": "+ カスタム属性を追加",
   "Gpu.CustomAttributeName": "カスタム属性名",
+  "Gpu.UnwrittenAttribute": "まだどこからも書き込まれていません。容量は使わず、読むと 0 になります。",
   "Gpu.ExportedSource": "ソース出力完了（GPU未実行）",
   "Gpu.FlowSummaryCompiled": "保存された順序はソース検証済み（実行トレースなし）",
   "Gpu.FlowSummaryUncompiled": "保存された順序のみ（実行順は未確定）",

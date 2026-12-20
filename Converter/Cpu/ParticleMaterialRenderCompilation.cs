@@ -135,7 +135,7 @@ internal static class ParticleMaterialRenderCompilation
                 var materialNode = nodes[material.Value];
                 var parameters = ParticleMaterialBindings.Parameters(ProceduralResourceSchema.ReadEffective(materialNode));
                 Specialize(scene, material.Value, node.Id, flow.Id, bindings, gpu: true,
-                    gpuSources: ParticleMaterialBindings.GpuSources(state.Program.Attributes), declaredParameters: parameters);
+                    gpuSources: ParticleMaterialBindings.GpuSources(state.Program), declaredParameters: parameters);
                 changed = true;
             }
         }
