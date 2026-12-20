@@ -3,7 +3,7 @@ using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Converter.Cpu;
 
-internal enum GeometryOperation : uint { Shape, Modifier, Merge, Group, Keep }
+internal enum GeometryOperation : uint { Shape, Modifier, Merge, Group, Keep, CopyToPoints }
 
 /// <summary>How a Group step chooses its points or triangles; the numbers are those of GroupRule in LbGeometryPlan.h.</summary>
 internal sealed record GeometryGroupRule
@@ -22,6 +22,22 @@ internal sealed record GeometryGroupRule
     public uint Run { get; init; } = 1;
 }
 
+/// <summary>How a Copy to Points step places its copies; the numbers are those of CopyRule in LbGeometryPlan.h.</summary>
+internal sealed record GeometryCopyRule
+{
+    /// <summary>0: the places of the second input, 1: points the runtime hands over.</summary>
+    public uint Source { get; init; }
+    public uint Slot { get; init; }
+    public uint Count { get; init; }
+    public bool Moving { get; init; }
+    public bool Align { get; init; } = true;
+    public bool Animated { get; init; }
+    public uint Seed { get; init; }
+    public float[] Scale { get; init; } = [1, 1];
+    public float[] RotationFrom { get; init; } = [0, 0, 0];
+    public float[] RotationTo { get; init; } = [0, 0, 0];
+}
+
 /// <summary>One step of a geometry plan. Inputs are the numbers of earlier steps.</summary>
 internal sealed record GeometryStep(GeometryOperation Operation, params uint[] Inputs)
 {
@@ -30,6 +46,7 @@ internal sealed record GeometryStep(GeometryOperation Operation, params uint[] I
     public ProceduralRecipe? Shape { get; init; }
     public ProceduralModifier? Modifier { get; init; }
     public GeometryGroupRule? Rule { get; init; }
+    public GeometryCopyRule? Copies { get; init; }
 }
 
 /// <summary>
@@ -83,6 +100,7 @@ internal static class GeometryPlanWriter
             case GeometryOperation.Shape: Write(writer, step.Shape!); break;
             case GeometryOperation.Modifier: Write(writer, step.Modifier!); break;
             case GeometryOperation.Group: Write(writer, step.Rule!); break;
+            case GeometryOperation.CopyToPoints: Write(writer, step.Copies!); break;
         }
     }
 
@@ -112,6 +130,14 @@ internal static class GeometryPlanWriter
         Write(writer, rule.Minimum, 3); Write(writer, rule.Maximum, 3); Write(writer, rule.Direction, 3);
         writer.Write(rule.AngleDegrees);
         writer.Write(rule.First); writer.Write(rule.Every); writer.Write(rule.Run);
+    }
+
+    private static void Write(BinaryWriter writer, GeometryCopyRule rule)
+    {
+        writer.Write(rule.Source); writer.Write(rule.Slot); writer.Write(rule.Count);
+        writer.Write(rule.Moving ? 1u : 0u); writer.Write(rule.Align ? 1u : 0u); writer.Write(rule.Animated ? 1u : 0u);
+        writer.Write(rule.Seed);
+        Write(writer, rule.Scale, 2); Write(writer, rule.RotationFrom, 3); Write(writer, rule.RotationTo, 3);
     }
 
     private static void Write(BinaryWriter writer, float[] values, int count)

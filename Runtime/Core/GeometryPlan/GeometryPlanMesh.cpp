@@ -168,6 +168,32 @@ static void buildKeep(const PlanData& plan, const Node& node, const Step& step, 
     mesh.topology = keptTopology(topology, scratch.elements.data(), mesh);
 }
 
+// The first vertex of each weld; every weld has one.
+static auto placesOf(const model::Topology& topology) -> std::vector<std::uint32_t>
+{
+    auto out = std::vector<std::uint32_t>(topology.weldCount);
+    for (auto i = topology.vertexCount; i-- > 0;)
+    {
+        out[topology.welds[i]] = i;
+    }
+    return out;
+}
+
+static void buildCopies(const PlanData& plan, const Node& node, const Step& step, Mesh& mesh)
+{
+    const auto& topology = *plan.meshes[node.inputs[0]].topology;
+    if (step.operation == Operation::Modifier)
+    {
+        const auto mirror = step.modifier.kind == LIBERA_MOD_MIRROR;
+        mesh.topology = model::copiedTopology(topology, mirror ? 2 : step.modifier.count, mirror);
+        return;
+    }
+    const auto given = step.copies.source == PointSource::Given;
+    mesh.points = given ? std::vector<std::uint32_t>{} : placesOf(*plan.meshes[node.inputs[1]].topology);
+    mesh.topology = model::copiedTopology(topology,
+        given ? step.copies.count : static_cast<std::uint32_t>(mesh.points.size()), false);
+}
+
 auto buildMesh(const PlanData& plan, std::uint32_t index, const Step& step, Scratch& scratch, Mesh& mesh) -> Result
 {
     const auto& node = plan.layout.nodes[index];
@@ -184,10 +210,7 @@ auto buildMesh(const PlanData& plan, std::uint32_t index, const Step& step, Scra
     const auto& input = plan.meshes[node.inputs[0]];
     switch (node.mapping)
     {
-    case Mapping::Copies:
-        mesh.topology = step.modifier.kind == LIBERA_MOD_MIRROR ? model::copiedTopology(*input.topology, 2, true) :
-            model::copiedTopology(*input.topology, step.modifier.count, false);
-        break;
+    case Mapping::Copies: buildCopies(plan, node, step, mesh); break;
     case Mapping::Split: mesh.topology = model::subdividedTopology(*input.topology, mesh.stage); break;
     case Mapping::Shell: mesh.topology = model::solidifiedTopology(*input.topology, mesh.stage); break;
     case Mapping::Listed: buildKeep(plan, node, step, scratch, mesh); break;

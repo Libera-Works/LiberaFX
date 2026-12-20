@@ -10,7 +10,7 @@ namespace model = liberafx::procedural_model;
 // How the points and triangles of a step that changes their count come from its input.
 enum class Mapping : std::uint32_t {
     Same,   // the input's mesh, shared
-    Copies, // Array, Mirror beside the original: i modulo the input's count
+    Copies, // Array, Mirror beside the original, Copy to Points: i modulo the input's count
     Split,  // Subdivide: the input's points, then one a edge; four triangles a triangle
     Shell,  // Solidify: two copies, then four points and two triangles a boundary edge
     Listed, // Keep: Mesh::points and Mesh::triangles
@@ -30,6 +30,7 @@ struct Node {
     bool changesPositions = false, changesFlips = false, changesPivot = false; // while playing
     bool readsPivot = false, readsNormals = false;
     std::uint32_t pivotShape = 0; // the node the pivot comes from
+    std::uint32_t points = 0;     // Copy to Points: at most so many
     bool used = false;            // the result needs it
     bool keepsValues = false, keepsMesh = false; // kept after the plan is built
     auto changes() const -> bool { return changesPositions || changesFlips || changesPivot || changingGroups != 0; }
@@ -52,7 +53,7 @@ struct Mesh {
     std::shared_ptr<const model::Topology> topology;
     std::shared_ptr<const std::vector<Uv>> uvs;
     model::Stage stage;                           // Split and Shell: the edges
-    std::vector<std::uint32_t> points, triangles; // Listed
+    std::vector<std::uint32_t> points, triangles; // Listed; Copy to Points: the first vertex of each place of input 1
     std::vector<model::SourceSample> samples;     // Source
 };
 
@@ -63,6 +64,11 @@ struct Values {
     std::array<const std::uint8_t*, kLbMaxGeometryGroups> groups{};
     model::Bounds bounds;
     model::Vec3 pivot;
+};
+
+// Points from outside, in the order of the Point Set.
+struct GivenPoints {
+    std::vector<model::Vec3> positions, normals;
 };
 
 struct Buffers {
@@ -98,6 +104,7 @@ struct PlanData {
     std::vector<Mesh> meshes; // a node
     std::vector<Buffers> buffers;
     std::vector<Values> values; // at time 0
+    std::vector<GivenPoints> given; // a node; moving ones stand at the origin
     Published initial;
     std::uint64_t id = 0, bytes = 0;
 };
@@ -109,6 +116,8 @@ struct InstanceData {
     std::vector<Buffers> buffers;
     std::vector<Values> values;
     std::vector<Changes> changes;
+    std::vector<GivenPoints> given; // a node: the moving ones
+    bool waitsForPoints = false;
     Scratch scratch;
     Published published;
     std::array<std::vector<std::uint8_t>, kLbMaxGeometryGroups> groups;
@@ -121,6 +130,8 @@ struct InstanceData {
 
 auto compileLayout(const Step* steps, std::uint32_t count, const Limits& limits, Layout& layout, Failure& failure) -> Result;
 auto validParameters(const Step& step) -> bool;
+// The step takes points from outside: those that move, or those that do not.
+auto takesPoints(const Step& step, bool moving) -> bool;
 // The step moves by itself as time goes on.
 auto readsTime(const Step& step) -> bool;
 
@@ -135,6 +146,7 @@ struct Run {
     bool building; // the plan itself: fixed columns too
     const Values* values;
     const Changes* changes;
+    const GivenPoints* given;
     Scratch& scratch;
 };
 auto runNode(const Run& run, std::uint32_t node, Buffers& own, Values& out, Changes& changed) -> Result;

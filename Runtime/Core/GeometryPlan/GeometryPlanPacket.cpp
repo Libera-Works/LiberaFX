@@ -60,7 +60,7 @@ static auto readStep(Words& words, std::uint32_t index, Step& step) -> Problem
 {
     step = {};
     words.all(step.operation, step.inputCount);
-    if (!words.ok || step.operation > Operation::Keep)
+    if (!words.ok || step.operation > Operation::CopyToPoints)
     {
         return Problem::Packet;
     }
@@ -93,6 +93,11 @@ static auto readStep(Words& words, std::uint32_t index, Step& step) -> Problem
         auto& r = step.rule;
         words.all(r.domain, r.test, r.combine, r.invert, r.animated, r.minimum, r.maximum, r.direction, r.angleDegrees,
             r.first, r.every, r.run);
+    }
+    else if (step.operation == Operation::CopyToPoints)
+    {
+        auto& c = step.copies;
+        words.all(c.source, c.slot, c.count, c.moving, c.align, c.animated, c.seed, c.scale, c.rotationFrom, c.rotationTo);
     }
     return !words.ok ? Problem::Packet : validParameters(step) ? Problem::None : Problem::Parameters;
 }

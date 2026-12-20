@@ -1,11 +1,13 @@
 # Geometry plan
 
-A geometry plan builds a mesh from a graph: shapes and modifiers as steps, branches, Merge, and groups. It is step G2 of
+A geometry plan builds a mesh from a graph: shapes and modifiers as steps, branches, Merge, groups, and Copy to Points. It
+is step G2, and the Core part of G3, of
 [issue #192](https://github.com/Libera-Works/LiberaFX/issues/192). This page is for people who work on Core or on the
 converter.
 
 **State.** Every procedural model in a package is a geometry plan: a Procedural Model node becomes a Shape step and one
-Modifier step for each modifier. Merge, Group and Keep are in Core and in the packet, but no node writes them yet. Tests:
+Modifier step for each modifier. Merge, Group, Keep and Copy to Points are in Core and in the packet, but no node
+writes them yet. Tests:
 `liberafx_geometry_plan_tests`, `liberafx_geometry_plan_packet_tests`.
 
 Files: `Runtime/include/liberafx/LbGeometryPlan.h`, `Runtime/Core/GeometryPlan/`, `Runtime/tests/GeometryPlan*`,
@@ -24,6 +26,7 @@ A plan is a list of up to 64 steps. An input of a step is the number of an earli
 | Merge | 1 to 8 | The inputs after one another. Nothing is welded between them. The pivot is the first input's |
 | Group | 1 | Writes one group by a rule |
 | Keep | 1 | Keeps the triangles of a group and the points they use. `invertGroup` keeps the other triangles |
+| Copy to Points | 2, or 1 | One copy of the first input at each point of the second input, or at each point handed over from outside |
 
 A chain of one shape and its modifiers gives the same bits as the procedural model that the plan replaced
 (`libera_procedural_model_create` and `_evaluate`): positions, normals, tangents, UVs, indices, bounds and pivot.
@@ -55,6 +58,40 @@ The result replaces what the group holds, or is joined to it, cut with it or tak
 - Modifiers that add points (Array, Subdivide, Solidify, Mirror beside the original) take no group. Keep the part, modify
   it, keep the rest, and Merge. This way there is one rule for what happens at the border of the group.
 
+## Copy to Points
+
+The points come from one of two places:
+
+| Points | What they are |
+| --- | --- |
+| A mesh (input 2) | Its places. Vertices that a UV seam or a hard edge splits are one point, so a box with one segment has 8. The normal of a place is the middle of the normals of its vertices |
+| Given | Positions and normals that the caller hands over, for example from a Point Set. Without normals, all point along +Y |
+
+Each copy is scaled, turned about its own X, Y and Z, stood up along the normal of its point, and put on the point. Then its
+pivot is on the point.
+
+- **Normal.** `align` turns +Y of the mesh the shortest way to the normal. A normal of length 0 counts as +Y. With `align`
+  off, all copies stand upright.
+- **Scale and rotation** lie between two ends. The seed and the number of the point decide where, and nothing else does. So a
+  point keeps its numbers when points are added after it.
+- The pivot of the result is the pivot of the points' mesh. With given points it is the pivot of the copied mesh.
+- Groups of the copied mesh come along. Groups of the points do not.
+- To copy to a part of a mesh, put a Keep before it.
+
+**The number of points is fixed when the plan is created.** For given points the step says it (`count`), and any other number
+is refused (`Points`). Given points are of two kinds:
+
+| `moving` | Handed to | Limits |
+| --- | --- | --- |
+| 0 | `Plan::create`. They belong to the plan like the steps: the same steps and points are the same plan | Fixed mesh |
+| 1 | `Instance::evaluate`. They are copied and compared, so points that did not move cost no work. The first `evaluate` needs them; later ones may leave them out | Changing mesh |
+
+No caller hands points over yet. A package whose plan needs them does not draw, and `Failure` says `Points`.
+
+One evaluate of 64 copies of a 256-vertex leaf (16,384 vertices, all points moved) takes about 0.45 ms, and 0.0004 ms when no
+point moved. An Array with the same number of copies takes about 0.5 ms. (Windows, Release, best of 600, on a machine that did
+other work too.)
+
 ## The packet
 
 A package carries the steps as an LFGP packet: 32-bit little-endian words, at most 12 KB. A chain with 16 modifiers takes
@@ -67,6 +104,7 @@ A package carries the steps as an LFGP packet: 32-bit little-endian words, at mo
 | + Shape | the 20 words of `LiberaProceduralModelDescriptor` |
 | + Modifier | the 24 words of `LiberaProceduralModelModifier` |
 | + Group | the 18 words of `GroupRule` |
+| + Copy to Points | the 15 words of `CopyRule`. Given points are not in the packet |
 
 The order of the fields is in two places: `GeometryPlanWriter.cs` writes it and `GeometryPlanPacket.cpp` reads it. The
 generator for the GPU particle record (#291) cannot hold it, because that one describes fixed rows of 16 bytes and a
@@ -112,7 +150,7 @@ The number of points of a step is fixed when the plan is created. A Keep on a gr
 
 | What | Limit |
 | --- | --- |
-| Steps, inputs of a Merge, groups | 64, 8, 16 |
+| Steps, inputs of a Merge, groups, sets of given points | 64, 8, 16, 8 |
 | Mesh that stays fixed | 65,536 vertices, 131,072 triangles |
 | Mesh that changes while playing | 16,384 vertices, 32,768 triangles |
 | Memory of a plan with one instance | 32 MB |
@@ -122,6 +160,6 @@ The limits hold for every step, not only for the result. `predict` gives upper b
 
 ## What comes next
 
-The nodes that write Merge, Group and Keep.
+The nodes that write Merge, Group, Keep and Copy to Points, and the callers that hand a Point Set to a plan.
 
 UV1 and colour have no column yet, because no step writes them: UV1 repeats UV0 and the colour is white, as in every shape.

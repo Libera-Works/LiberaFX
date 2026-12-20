@@ -17,6 +17,9 @@ using Uv = std::array<float, 2>;
 void deformPositions(const LiberaProceduralModelModifier& modifier, const Vec3* positions, const Uv* uvs,
     const std::uint8_t* selected, std::uint32_t count, const Bounds& bounds, Vec3 pivot, double time, Vec3* out);
 auto copyTransform(const LiberaProceduralModelModifier& modifier, std::uint32_t copy, Vec3 pivot) -> Affine;
+// Scaled, turned by `degrees` about X, Y and Z, then with +Y turned the shortest way to `up` (length 1), and with
+// `pivot` on `point`.
+auto placeTransform(Vec3 point, Vec3 up, Vec3 degrees, float scale, Vec3 pivot) -> Affine;
 
 // Outer and inner surface distance of Solidify along the shared displacement.
 inline auto solidifyDistance(const LiberaProceduralModelModifier& m, bool outer) -> float

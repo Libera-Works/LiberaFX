@@ -8,8 +8,13 @@ static_assert(sizeof(GroupRule) == sizeof(GroupRule::domain) + sizeof(GroupRule:
     sizeof(GroupRule::invert) + sizeof(GroupRule::animated) + sizeof(GroupRule::minimum) + sizeof(GroupRule::maximum) +
     sizeof(GroupRule::direction) + sizeof(GroupRule::angleDegrees) + sizeof(GroupRule::first) + sizeof(GroupRule::every) +
     sizeof(GroupRule::run), "GroupRule has padding or a member that is not in this sum");
+static_assert(sizeof(CopyRule) == sizeof(CopyRule::source) + sizeof(CopyRule::slot) + sizeof(CopyRule::count) +
+    sizeof(CopyRule::moving) + sizeof(CopyRule::align) + sizeof(CopyRule::animated) + sizeof(CopyRule::seed) +
+    sizeof(CopyRule::scale) + sizeof(CopyRule::rotationFrom) + sizeof(CopyRule::rotationTo),
+    "CopyRule has padding or a member that is not in this sum");
 static_assert(sizeof(Step) == sizeof(Step::operation) + sizeof(Step::inputCount) + sizeof(Step::inputs) +
-    sizeof(Step::group) + sizeof(Step::invertGroup) + sizeof(Step::shape) + sizeof(Step::modifier) + sizeof(Step::rule),
+    sizeof(Step::group) + sizeof(Step::invertGroup) + sizeof(Step::shape) + sizeof(Step::modifier) + sizeof(Step::rule) +
+    sizeof(Step::copies),
     "Step has padding or a member that is not in this sum");
 
 static auto within(const float* values, std::uint32_t count, float limit) -> bool
@@ -38,9 +43,25 @@ static auto validRule(const GroupRule& rule) -> bool
     return rule.test != GroupTest::Normal || model::dot(direction, direction) > 1.e-12f;
 }
 
+static auto validCopies(const CopyRule& rule) -> bool
+{
+    const auto given = rule.source == PointSource::Given;
+    return rule.source <= PointSource::Given && rule.moving <= 1 && rule.align <= 1 && rule.animated <= 1 &&
+        (given ? rule.slot < kLbMaxGeometryPointSets && rule.count != 0 && rule.count <= LIBERA_PROCEDURAL_MAX_VERTICES :
+            rule.slot == 0 && rule.count == 0 && rule.moving == 0) &&
+        within(rule.scale, 2, model::kLbMaximumCoordinate) && rule.scale[0] >= 0 && rule.scale[1] >= 0 &&
+        within(rule.rotationFrom, 3, model::kLbMaximumCoordinate) && within(rule.rotationTo, 3, model::kLbMaximumCoordinate);
+}
+
+auto takesPoints(const Step& step, bool moving) -> bool
+{
+    return step.operation == Operation::CopyToPoints && step.copies.source == PointSource::Given &&
+        (step.copies.moving != 0) == moving;
+}
+
 auto validParameters(const Step& step) -> bool
 {
-    if (step.operation > Operation::Keep || step.inputCount > kLbMaxGeometryInputs || step.invertGroup > 1 ||
+    if (step.operation > Operation::CopyToPoints || step.inputCount > kLbMaxGeometryInputs || step.invertGroup > 1 ||
         step.group < kLbNoGeometryGroup || step.group >= static_cast<std::int32_t>(kLbMaxGeometryGroups))
     {
         return false;
@@ -73,6 +94,10 @@ auto validParameters(const Step& step) -> bool
         expected.invertGroup = step.invertGroup;
         valid = valid && step.group >= 0;
         break;
+    case Operation::CopyToPoints:
+        expected.copies = step.copies;
+        valid = step.inputCount == (step.copies.source == PointSource::Mesh ? 2u : 1u) && validCopies(step.copies);
+        break;
     }
     return valid && std::memcmp(&expected, &step, sizeof(step)) == 0;
 }
@@ -101,10 +126,11 @@ static auto usesPivot(const LiberaProceduralModelModifier& m) -> bool
         m.kind != LIBERA_MOD_SUBDIVIDE && m.kind != LIBERA_MOD_SOLIDIFY;
 }
 
-// Everything the inputs decide about the node; its own step adds to it after this.
-static auto joinInputs(const std::vector<Node>& nodes, Node& node) -> Problem
+// Everything the first `inputCount` inputs, whose meshes the node takes over, decide about it; its own step adds to it
+// after this.
+static auto joinInputs(const std::vector<Node>& nodes, std::uint32_t inputCount, Node& node) -> Problem
 {
-    for (auto i = 0u; i < node.inputCount; ++i)
+    for (auto i = 0u; i < inputCount; ++i)
     {
         const auto& input = nodes[node.inputs[i]];
         if (((input.triangleGroups ^ node.triangleGroups) & input.groups & node.groups) != 0)
@@ -120,6 +146,7 @@ static auto joinInputs(const std::vector<Node>& nodes, Node& node) -> Problem
         node.counts.triangles += input.counts.triangles;
         node.counts.edges += input.counts.edges;
         node.counts.boundary += input.counts.boundary;
+        node.counts.places += input.counts.places;
     }
     if (node.inputCount != 0)
     {
@@ -181,9 +208,28 @@ static auto describeGroup(const Step& step, Node& node) -> Problem
     return Problem::None;
 }
 
+static void describeCopies(const Step& step, const std::vector<Node>& nodes, Node& node)
+{
+    const auto& rule = step.copies;
+    node.mapping = Mapping::Copies;
+    node.readsPivot = true;
+    node.changesPositions |= rule.animated != 0 || rule.moving != 0 || node.changesPivot;
+    node.points = rule.count;
+    if (rule.source == PointSource::Mesh)
+    {
+        const auto& points = nodes[node.inputs[1]];
+        node.points = static_cast<std::uint32_t>(points.counts.places);
+        node.readsNormals = rule.align != 0;
+        node.changesPositions |= points.changesPositions || (node.readsNormals && points.changesFlips);
+        node.pivotShape = points.pivotShape;
+        node.changesPivot = points.changesPivot;
+    }
+    node.counts = model::copiedCounts(node.counts, node.points);
+}
+
 static auto describe(const Step& step, const std::vector<Node>& nodes, Node& node) -> Problem
 {
-    const auto joined = joinInputs(nodes, node);
+    const auto joined = joinInputs(nodes, step.operation == Operation::CopyToPoints ? 1 : node.inputCount, node);
     if (joined != Problem::None)
     {
         return joined;
@@ -224,6 +270,7 @@ static auto describe(const Step& step, const std::vector<Node>& nodes, Node& nod
         node.counts.boundary = node.counts.edges; // a cut opens edges that were inside
         break;
     case Operation::Merge: node.mapping = Mapping::Joined; break;
+    case Operation::CopyToPoints: describeCopies(step, nodes, node); break;
     }
     node.writesPositions = node.writesFlips = true;
     node.writesGroups = node.groups;
@@ -277,7 +324,7 @@ static auto meshBytes(const Node& node) -> std::uint64_t
     case Mapping::Split: return topologyAndUvs + c.vertices * 8; // one edge a new point
     case Mapping::Shell: return topologyAndUvs + c.vertices * 3; // twelve bytes a boundary edge of four points
     case Mapping::Listed: return topologyAndUvs + c.vertices * 4 + c.triangles * 4;
-    default: return topologyAndUvs;
+    default: return topologyAndUvs + std::uint64_t{node.points} * 4;
     }
 }
 
@@ -294,7 +341,8 @@ static auto groupBytes(const Node& node, std::uint32_t mask) -> std::uint64_t
 static auto retainedBytes(const Layout& layout, std::uint32_t stepCount) -> std::uint64_t
 {
     auto bytes = std::uint64_t{2 * stepCount * sizeof(Step) + sizeof(PlanData) + sizeof(InstanceData)} +
-        layout.nodes.size() * (sizeof(Node) + sizeof(Mesh) + 2 * sizeof(Buffers) + 2 * sizeof(Values) + sizeof(Changes));
+        layout.nodes.size() * (sizeof(Node) + sizeof(Mesh) + 2 * sizeof(Buffers) + 2 * sizeof(Values) + sizeof(Changes) +
+            2 * sizeof(GivenPoints));
     const auto& result = layout.nodes[layout.result];
     for (const auto& node : layout.nodes)
     {
@@ -306,6 +354,8 @@ static auto retainedBytes(const Layout& layout, std::uint32_t stepCount) -> std:
         }
         // A mesh belongs to the node that made it: its readers count it once too often at most.
         bytes += node.used && node.keepsMesh ? meshBytes(node) : 0;
+        // Given points: the plan's, and the instance's when they move.
+        bytes += node.used && node.inputCount == 1 ? std::uint64_t{node.points} * 2 * 2 * sizeof(model::Vec3) : 0;
         bytes += (node.used && node.writesPositions && node.changesPositions ? c.vertices * sizeof(model::Vec3) : 0) +
             (node.used && node.writesFlips && node.changesFlips ? c.triangles : 0) +
             (node.used ? groupBytes(node, node.writesGroups & node.changingGroups) : 0);

@@ -4,14 +4,18 @@
 
 namespace liberafx::procedural_model {
 
-static auto rotateAxis(Vec3 p, std::uint32_t axis, float angle) -> Vec3
+static auto rotateAxis(Vec3 p, std::uint32_t axis, float sine, float cosine) -> Vec3
 {
     const auto b = (axis + 1) % 3, c = (axis + 2) % 3;
-    const auto sine = liberafx::math::deterministic::sin(angle), cosine = liberafx::math::deterministic::cos(angle);
     const auto x = p[b], y = p[c];
     p[b] = x * cosine - y * sine;
     p[c] = x * sine + y * cosine;
     return p;
+}
+
+static auto rotateAxis(Vec3 p, std::uint32_t axis, float angle) -> Vec3
+{
+    return rotateAxis(p, axis, liberafx::math::deterministic::sin(angle), liberafx::math::deterministic::cos(angle));
 }
 
 static auto rotateEuler(Vec3 p, Vec3 angles) -> Vec3
@@ -45,6 +49,35 @@ auto copyTransform(const LiberaProceduralModelModifier& m, std::uint32_t copy, V
         offset = offset + rotateAxis(radius, m.axis, angle);
     }
     out.translation = pivot + offset - out.x * pivot.x - out.y * pivot.y - out.z * pivot.z;
+    return out;
+}
+
+auto placeTransform(Vec3 point, Vec3 up, Vec3 degrees, float scale, Vec3 pivot) -> Affine
+{
+    auto out = Affine{};
+    for (auto axis = 0u; axis < 3; ++axis)
+    {
+        if (degrees[axis] == 0)
+        {
+            continue;
+        }
+        const auto angle = degrees[axis] * kLbDegrees;
+        const auto sine = liberafx::math::deterministic::sin(angle), cosine = liberafx::math::deterministic::cos(angle);
+        out.x = rotateAxis(out.x, axis, sine, cosine);
+        out.y = rotateAxis(out.y, axis, sine, cosine);
+        out.z = rotateAxis(out.z, axis, sine, cosine);
+    }
+    const auto around = Vec3{up.z, 0, -up.x}; // +Y x up
+    const auto turned = [&](Vec3 v)
+    {
+        // Straight down every axis is as short; this one is X.
+        return up.y < -.999999f ? Vec3{v.x, -v.y, -v.z} :
+            v * up.y + cross(around, v) + around * (dot(around, v) / (1 + up.y));
+    };
+    out.x = turned(out.x) * scale;
+    out.y = turned(out.y) * scale;
+    out.z = turned(out.z) * scale;
+    out.translation = point - out.x * pivot.x - out.y * pivot.y - out.z * pivot.z;
     return out;
 }
 

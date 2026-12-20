@@ -1,5 +1,6 @@
 #include "GeometryPlanInternal.h"
 #include "liberafx/math/LbDeterministicMath.h"
+#include "liberafx/procedural/LbProceduralNoise.h"
 
 namespace liberafx::geometry_plan {
 
@@ -30,14 +31,16 @@ struct Columns {
     void store(std::uint32_t i, model::Vec3 n, model::Vec3, float) { normals[i] = n; }
 };
 
-// scratch.normals = the smooth normals of the input.
-static void inputNormals(const NodeRun& n)
+// scratch.normals = the smooth normals of an input.
+static void smoothNormals(const Mesh& mesh, const Values& values, Scratch& scratch)
 {
-    const auto* flips = n.in.flips;
-    model::rebuildNormalsOf(*n.input.topology, n.run.scratch.sums, false,
-        Columns{n.in.positions, n.input.uvs->data(), n.run.scratch.normals.data()},
+    const auto* flips = values.flips;
+    model::rebuildNormalsOf(*mesh.topology, scratch.sums, false,
+        Columns{values.positions, mesh.uvs->data(), scratch.normals.data()},
         [=](std::size_t triangle) { return flips != nullptr && flips[triangle] != 0; });
 }
+
+static void inputNormals(const NodeRun& n) { smoothNormals(n.input, n.in, n.run.scratch); }
 
 // scratch.points = the input's points a modifier moves; null: all of them. A point that shares its place with a
 // selected one goes along, or a deformation would open the seam.
@@ -191,8 +194,64 @@ static void runModifier(const NodeRun& n, std::vector<model::Vec3>& out)
     model::deformPositions(m, positions, n.input.uvs->data(), selected, inputCount, bounds, center, n.run.time, out.data());
 }
 
+// scratch.sums.normalSums = one normal a place of the mesh: the middle of the normals its vertices have.
+static void placeNormals(const Mesh& mesh, const Values& values, Scratch& scratch)
+{
+    smoothNormals(mesh, values, scratch);
+    const auto& topology = *mesh.topology;
+    auto& sums = scratch.sums.normalSums;
+    std::fill_n(sums.begin(), topology.weldCount, model::Vec3{});
+    for (auto i = 0u; i < topology.vertexCount; ++i)
+    {
+        auto& sum = sums[topology.welds[i]];
+        sum = sum + scratch.normals[i];
+    }
+}
+
+// 0 to 1 for a number of a copy (0 to 2: the angles, 3: the scale). More points leave those before them as they were.
+static auto randomOf(std::uint32_t point, std::uint32_t number, std::uint32_t seed) -> float
+{
+    return procedural_noise::unit(procedural_noise::hash(static_cast<std::int32_t>(point & 4095u),
+        static_cast<std::int32_t>(point >> 12), static_cast<std::int32_t>(number), seed));
+}
+
+static void runCopyToPoints(const NodeRun& n, std::vector<model::Vec3>& out)
+{
+    const auto& rule = n.run.step.copies;
+    const auto given = rule.source == PointSource::Given;
+    const auto* positions = given ? n.run.given->positions.data() : n.run.values[n.node.inputs[1]].positions;
+    const auto* normals = given ? n.run.given->normals.data() : n.run.scratch.sums.normalSums.data();
+    if (n.node.readsNormals)
+    {
+        placeNormals(n.run.plan.meshes[n.node.inputs[1]], n.run.values[n.node.inputs[1]], n.run.scratch);
+    }
+    const auto count = given ? rule.count : static_cast<std::uint32_t>(n.mesh.points.size());
+    const auto inputCount = n.input.topology->vertexCount;
+    auto next = out.begin();
+    for (auto point = 0u; point < count; ++point)
+    {
+        auto degrees = model::Vec3{};
+        for (auto axis = 0u; axis < 3; ++axis)
+        {
+            degrees[axis] = procedural_noise::mix(rule.rotationFrom[axis], rule.rotationTo[axis], randomOf(point, axis, rule.seed));
+        }
+        const auto matrix = model::placeTransform(positions[given ? point : n.mesh.points[point]],
+            rule.align != 0 ? model::normalized(normals[point]) : model::Vec3{0, 1, 0}, degrees,
+            procedural_noise::mix(rule.scale[0], rule.scale[1], randomOf(point, 3, rule.seed)), n.in.pivot);
+        for (auto i = 0u; i < inputCount; ++i)
+        {
+            *next++ = matrix.apply(n.in.positions[i]);
+        }
+    }
+}
+
 static void runPositions(const NodeRun& n, std::vector<model::Vec3>& out)
 {
+    if (n.run.step.operation == Operation::CopyToPoints)
+    {
+        runCopyToPoints(n, out);
+        return;
+    }
     switch (n.node.mapping)
     {
     case Mapping::Source:
@@ -494,14 +553,16 @@ auto runNode(const Run& run, std::uint32_t index, Buffers& own, Values& out, Cha
 {
     const auto& node = run.plan.layout.nodes[index];
     const auto isShape = node.mapping == Mapping::Source;
+    const auto copies = run.step.operation == Operation::CopyToPoints;
     const auto first = isShape ? index : node.inputs[0];
+    const auto pivotFrom = copies ? node.inputs[node.inputCount - 1] : first;
     auto n = NodeRun{run, node, run.plan.meshes[index], run.plan.meshes[first], run.values[first], {}};
     for (auto i = 0u; i < node.inputCount; ++i)
     {
         const auto& input = run.changes[node.inputs[i]];
         n.moved.positions |= input.positions;
         n.moved.flips |= input.flips;
-        n.moved.groups |= input.groups;
+        n.moved.groups |= copies && i != 0 ? 0 : input.groups; // the points' groups do not come along
     }
     n.moved.pivot = !isShape && run.changes[first].pivot;
     changed = {};
@@ -532,8 +593,8 @@ auto runNode(const Run& run, std::uint32_t index, Buffers& own, Values& out, Cha
         changed.pivot = std::memcmp(&before, &out.pivot, sizeof(before)) != 0;
         return status;
     }
-    out.pivot = n.in.pivot;
-    changed.pivot = n.moved.pivot;
+    out.pivot = run.values[pivotFrom].pivot;
+    changed.pivot = run.changes[pivotFrom].pivot;
     if (!node.writesFlips)
     {
         out.flips = n.in.flips;

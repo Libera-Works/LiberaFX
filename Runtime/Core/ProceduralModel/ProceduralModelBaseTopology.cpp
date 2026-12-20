@@ -64,6 +64,36 @@ static auto gridWeld(const LiberaProceduralModelDescriptor& d, std::uint32_t pat
         (static_cast<std::uint64_t>(y) * (d.segmentsU + 1) + x);
 }
 
+auto shapePlaces(const LiberaProceduralModelDescriptor& d) -> std::uint64_t
+{
+    const auto u = static_cast<std::uint64_t>(d.segmentsU), v = static_cast<std::uint64_t>(d.segmentsV);
+    if (d.shape == LIBERA_SHAPE_BOX)
+    {
+        return 6 * u * u + 2;
+    }
+    const auto columns = periodicU(d.shape) ? u : u + 1, rows = periodicV(d.shape) ? v : v + 1;
+    auto places = columns * rows;
+    switch (d.shape) // rows and columns that gridWeld puts in one place
+    {
+    case LIBERA_SHAPE_SPHERE: case LIBERA_SHAPE_CAPSULE: places -= 2 * (columns - 1); break;
+    case LIBERA_SHAPE_CONE: case LIBERA_SHAPE_SPIKE: case LIBERA_SHAPE_HEMISPHERE: case LIBERA_SHAPE_DISK:
+        places -= columns - 1;
+        break;
+    case LIBERA_SHAPE_LEAF: case LIBERA_SHAPE_SLASH: case LIBERA_SHAPE_SWIRL: places -= 2 * (rows - 1); break;
+    default: break;
+    }
+    const auto capped = (d.flags & LIBERA_PROCEDURAL_CAPPED) != 0;
+    switch (d.shape) // the middle of each cap; the tip of a cone is a place already
+    {
+    case LIBERA_SHAPE_CYLINDER: case LIBERA_SHAPE_FLARE: case LIBERA_SHAPE_COIL: case LIBERA_SHAPE_DOUBLE_HELIX:
+        places += capped ? 2 : 0;
+        break;
+    case LIBERA_SHAPE_CONE: case LIBERA_SHAPE_SPIKE: case LIBERA_SHAPE_HEMISPHERE: places += capped ? 1 : 0; break;
+    default: break;
+    }
+    return d.shape == LIBERA_SHAPE_CROSS || d.shape == LIBERA_SHAPE_DOUBLE_HELIX ? places * 2 : places;
+}
+
 static auto reverseGrid(std::uint32_t shape, std::uint32_t patch) -> bool
 {
     if (shape == LIBERA_SHAPE_BOX)

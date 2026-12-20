@@ -20,6 +20,7 @@ namespace liberafx::geometry_plan {
 inline constexpr std::uint32_t kLbMaxGeometrySteps = 64; // one bit each in Statistics::lastSteps
 inline constexpr std::uint32_t kLbMaxGeometryInputs = 8;
 inline constexpr std::uint32_t kLbMaxGeometryGroups = 16;
+inline constexpr std::uint32_t kLbMaxGeometryPointSets = 8;
 inline constexpr std::int32_t kLbNoGeometryGroup = -1;
 inline constexpr std::uint32_t kLbGeometryChangedGroups = 16; // beside LIBERA_PROCEDURAL_CHANGED_*
 
@@ -29,6 +30,7 @@ enum class Operation : std::uint32_t {
     Merge,    // 1 to 8 inputs after one another; nothing is welded between them
     Group,    // writes the group `group` by Step::rule
     Keep,     // keeps the triangles of `group`, and the points they use
+    CopyToPoints, // one copy of input 0 at each point of input 1 or of a Point Set, by Step::copies
 };
 
 enum class GroupDomain : std::uint32_t { Point, Triangle };
@@ -52,6 +54,31 @@ struct GroupRule {
     std::uint32_t first = 0, every = 1, run = 1;
 };
 
+enum class PointSource : std::uint32_t {
+    Mesh,  // the places of input 1; vertices that a seam or a hard edge splits are one point
+    Given, // Points handed to Plan::create or Instance::evaluate, for example a Point Set
+};
+
+// Each copy is scaled, turned about its own X, Y and Z, stood up along the point's normal, and put with its pivot on the
+// point. Scale and rotation lie between two ends; where is decided by the seed and the number of the point alone.
+struct CopyRule {
+    PointSource source = PointSource::Mesh;
+    std::uint32_t slot = 0, count = 0;  // Given: which of the points handed over, and exactly how many it has
+    std::uint32_t moving = 0;           // Given, 0 or 1: evaluate gets the points, not create
+    std::uint32_t align = 1;            // 0 or 1: +Y of the mesh turns to the point's normal
+    std::uint32_t animated = 0;         // 0 or 1: the numbers below may change while playing
+    std::uint32_t seed = 0;
+    float scale[2]{1, 1};               // not negative
+    float rotationFrom[3]{}, rotationTo[3]{}; // degrees
+};
+
+// Points from outside, three floats each. No normals: all point along +Y.
+struct Points {
+    const float* positions = nullptr;
+    const float* normals = nullptr;
+    std::uint32_t count = 0;
+};
+
 // The steps are in order: an input is the index of an earlier step, and the last step is the result. Steps the result
 // does not need are checked but never run. Members an operation does not use stay at their defaults.
 struct Step {
@@ -64,6 +91,7 @@ struct Step {
     LiberaProceduralModelDescriptor shape{};
     LiberaProceduralModelModifier modifier{};
     GroupRule rule{};
+    CopyRule copies{};
 };
 static_assert(std::is_trivially_copyable<Step>::value, "steps are compared and copied as bytes");
 
@@ -78,6 +106,7 @@ enum class Problem : std::uint32_t {
     NotFinite,
     NotAnimated,       // evaluate: a value changed that its step does not mark as animated
     Packet,            // readPacket: not a packet of this version, cut off, or bytes left over
+    Points,            // the points of a Copy to Points are missing, not as many as it says, or not finite
 };
 struct Failure {
     Problem problem = Problem::None;
@@ -116,9 +145,10 @@ class Instance; // before the friend below, which could mean a class of this nam
 class LIBERA_RUNTIME_CORE_API Plan final {
 public:
     // Builds every mesh that stays fixed, and the result at time 0, or takes the plan of the same steps and limits that
-    // is in use already. Any thread. On an error `plan` is unchanged.
+    // is in use already. Any thread. On an error `plan` is unchanged. `points` is indexed by CopyRule::slot; they are
+    // copied, and belong to the plan like the steps. Moving ones are not read here.
     static Result create(const Step* steps, std::uint32_t count, const Limits& limits, Plan& plan,
-        Failure* failure = nullptr) noexcept;
+        Failure* failure = nullptr, const Points* points = nullptr, std::uint32_t pointSets = 0) noexcept;
     explicit operator bool() const noexcept { return data_ != nullptr; }
 
 private:
@@ -150,9 +180,11 @@ public:
     // `steps` are the plan's, with new numbers in steps marked animated; null with count 0 for the plan's own numbers.
     // Works out only the steps whose numbers changed
     // and those that read what they change. `changed` takes LIBERA_PROCEDURAL_CHANGED_* and kLbGeometryChangedGroups.
+    // `points` are those of the moving Copy to Points, by CopyRule::slot; they are copied and compared. The first
+    // evaluate needs them, later ones may leave them out (null) to keep the last ones.
     // On an error the view stays.
     Result evaluate(const Step* steps, std::uint32_t count, double time, std::uint32_t& changed,
-        Failure* failure = nullptr) noexcept;
+        Failure* failure = nullptr, const Points* points = nullptr, std::uint32_t pointSets = 0) noexcept;
     // Valid until the next evaluate that changes something. vertexRevision counts values, indexRevision the shape.
     LiberaProceduralModelView view() const noexcept;
     Group group(std::uint32_t number) const noexcept;

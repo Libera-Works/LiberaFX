@@ -103,10 +103,13 @@ struct EvaluationWork {
     std::vector<Vec3> normalSums, tangentSums, bitangentSums;
 };
 
-// Counts that a plan of steps adds up before it builds anything; edges and boundary are upper bounds.
+// Counts that a plan of steps adds up before it builds anything; edges, boundary and places are upper bounds.
 struct MeshCounts {
     std::uint64_t vertices = 0, triangles = 0, edges = 0, boundary = 0;
+    std::uint64_t places = 0; // welds: vertices that a seam splits count once
 };
+// The exact number of welds buildBase gives a shape.
+auto shapePlaces(const LiberaProceduralModelDescriptor& descriptor) -> std::uint64_t;
 auto shapeCounts(const LiberaProceduralModelDescriptor& descriptor) -> MeshCounts;
 auto copiedCounts(const MeshCounts& counts, std::uint32_t copies) -> MeshCounts;
 auto subdividedCounts(const MeshCounts& counts) -> MeshCounts;

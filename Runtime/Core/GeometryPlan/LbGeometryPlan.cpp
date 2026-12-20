@@ -26,6 +26,16 @@ static auto buffersBytes(const std::vector<Buffers>& all) -> std::uint64_t
     return bytes;
 }
 
+static auto givenBytes(const std::vector<GivenPoints>& all) -> std::uint64_t
+{
+    auto bytes = vectorBytes(all);
+    for (const auto& given : all)
+    {
+        bytes += vectorBytes(given.positions) + vectorBytes(given.normals);
+    }
+    return bytes;
+}
+
 static auto publishedBytes(const Published& published) -> std::uint64_t
 {
     return vectorBytes(published.vertices) + vectorBytes(published.indices);
@@ -34,7 +44,7 @@ static auto publishedBytes(const Published& published) -> std::uint64_t
 static auto planBytes(const PlanData& plan) -> std::uint64_t
 {
     auto bytes = sizeof(plan) + vectorBytes(plan.layout.nodes) + vectorBytes(plan.steps) + vectorBytes(plan.values) +
-        vectorBytes(plan.meshes) + buffersBytes(plan.buffers) + publishedBytes(plan.initial);
+        vectorBytes(plan.meshes) + buffersBytes(plan.buffers) + publishedBytes(plan.initial) + givenBytes(plan.given);
     for (auto i = std::size_t{}; i < plan.meshes.size(); ++i)
     {
         const auto& mesh = plan.meshes[i];
@@ -49,6 +59,69 @@ static auto planBytes(const PlanData& plan) -> std::uint64_t
     return bytes;
 }
 
+// What the caller hands over, by CopyRule::slot.
+struct PointSets {
+    const Points* sets;
+    std::uint32_t count;
+    auto of(const Step& step) const -> const Points& { return sets[step.copies.slot]; }
+};
+
+static auto vectorAt(const float* values, std::uint32_t i) -> model::Vec3
+{
+    return {values[i * 3], values[i * 3 + 1], values[i * 3 + 2]};
+}
+
+// Every step that takes such points finds them, as many as it says and finite. The steps are valid.
+static auto checkPoints(const Step* steps, std::uint32_t count, bool moving, const PointSets& points, Failure& failure) -> Result
+{
+    for (auto i = 0u; i < count; ++i)
+    {
+        if (!takesPoints(steps[i], moving))
+        {
+            continue;
+        }
+        const auto& rule = steps[i].copies;
+        auto good = points.sets != nullptr && rule.slot < points.count && points.of(steps[i]).count == rule.count &&
+            points.of(steps[i]).positions != nullptr;
+        for (auto point = 0u; good && point < rule.count; ++point)
+        {
+            const auto& set = points.of(steps[i]);
+            good = model::finite(vectorAt(set.positions, point)) &&
+                (set.normals == nullptr || model::finite(vectorAt(set.normals, point)));
+        }
+        if (!good)
+        {
+            failure = {Problem::Points, i};
+            return Result::InvalidArgument;
+        }
+    }
+    return Result::Ok;
+}
+
+static auto samePoints(const GivenPoints& held, const Points& points) -> bool
+{
+    for (auto i = 0u; i < points.count; ++i)
+    {
+        const auto position = vectorAt(points.positions, i);
+        const auto normal = points.normals != nullptr ? vectorAt(points.normals, i) : model::Vec3{0, 1, 0};
+        if (std::memcmp(&held.positions[i], &position, sizeof(position)) != 0 ||
+            std::memcmp(&held.normals[i], &normal, sizeof(normal)) != 0)
+        {
+            return false;
+        }
+    }
+    return held.positions.size() == points.count;
+}
+
+static void copyPoints(const Points& points, GivenPoints& out)
+{
+    for (auto i = 0u; i < points.count; ++i)
+    {
+        out.positions[i] = vectorAt(points.positions, i);
+        out.normals[i] = points.normals != nullptr ? vectorAt(points.normals, i) : model::Vec3{0, 1, 0};
+    }
+}
+
 static auto failureOf(Result status, std::uint32_t step) -> Failure
 {
     return {status == Result::NonFinite ? Problem::NotFinite : Problem::Parameters, step};
@@ -57,7 +130,7 @@ static auto failureOf(Result status, std::uint32_t step) -> Failure
 // Engines find the meshes they made by a plan's id.
 static auto nextId = std::atomic<std::uint64_t>{1};
 
-static auto build(const Step* steps, std::uint32_t count, const Limits& limits, Failure& failure,
+static auto build(const Step* steps, std::uint32_t count, const Limits& limits, const PointSets& points, Failure& failure,
     std::shared_ptr<const PlanData>& result) -> Result
 {
     auto plan = std::make_shared<PlanData>();
@@ -73,6 +146,7 @@ static auto build(const Step* steps, std::uint32_t count, const Limits& limits, 
     plan->meshes.resize(nodes);
     plan->buffers.resize(nodes);
     plan->values.resize(nodes);
+    plan->given.resize(nodes);
     auto scratch = Scratch{};
     allocateScratch(layout, scratch);
     const auto changes = std::vector<Changes>(nodes);
@@ -84,6 +158,16 @@ static auto build(const Step* steps, std::uint32_t count, const Limits& limits, 
             continue;
         }
         const auto& step = plan->steps[node.step];
+        if (takesPoints(step, false) || takesPoints(step, true))
+        {
+            auto& given = plan->given[i];
+            given.positions.resize(step.copies.count);
+            given.normals.resize(step.copies.count, model::Vec3{0, 1, 0});
+            if (takesPoints(step, false))
+            {
+                copyPoints(points.of(step), given);
+            }
+        }
         const auto built = buildMesh(*plan, i, step, scratch, plan->meshes[i]);
         if (built != Result::Ok)
         {
@@ -91,7 +175,8 @@ static auto build(const Step* steps, std::uint32_t count, const Limits& limits, 
             return built;
         }
         auto changed = Changes{};
-        const auto run = Run{*plan, step, nullptr, 0, true, true, plan->values.data(), changes.data(), scratch};
+        const auto run = Run{*plan, step, nullptr, 0, true, true, plan->values.data(), changes.data(),
+            &plan->given[i], scratch};
         const auto status = runNode(run, i, plan->buffers[i], plan->values[i], changed);
         if (status != Result::Ok)
         {
@@ -123,20 +208,44 @@ static auto build(const Step* steps, std::uint32_t count, const Limits& limits, 
 static auto planMutex = std::mutex{};
 static auto livePlans = std::unordered_multimap<std::uint64_t, std::weak_ptr<const PlanData>>{};
 
-static auto hashOf(const Step* steps, std::uint32_t count) -> std::uint64_t
+static auto hashOf(const Step* steps, std::uint32_t count, const PointSets& points) -> std::uint64_t
 {
-    const auto* bytes = reinterpret_cast<const std::uint8_t*>(steps);
     auto hash = std::uint64_t{14695981039346656037u};
-    for (auto i = std::size_t{}; i < count * sizeof(Step); i += 4)
+    const auto add = [&](const void* data, std::size_t size)
     {
-        auto word = std::uint32_t{};
-        std::memcpy(&word, bytes + i, 4);
-        hash = (hash ^ word) * 1099511628211u;
+        for (auto i = std::size_t{}; i < size; i += 4)
+        {
+            auto word = std::uint32_t{};
+            std::memcpy(&word, static_cast<const std::uint8_t*>(data) + i, 4);
+            hash = (hash ^ word) * 1099511628211u;
+        }
+    };
+    add(steps, count * sizeof(Step));
+    for (auto i = 0u; i < count; ++i)
+    {
+        if (takesPoints(steps[i], false))
+        {
+            add(points.of(steps[i]).positions, steps[i].copies.count * sizeof(model::Vec3));
+        }
     }
     return hash;
 }
 
-static auto findPlan(std::uint64_t hash, const Step* steps, std::uint32_t count, const Limits& limits)
+static auto holdsPoints(const PlanData& plan, const PointSets& points) -> bool
+{
+    for (auto i = std::size_t{}; i < plan.given.size(); ++i)
+    {
+        const auto& node = plan.layout.nodes[i];
+        const auto& step = plan.steps[node.step];
+        if (node.used && takesPoints(step, false) && !samePoints(plan.given[i], points.of(step)))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+static auto findPlan(std::uint64_t hash, const Step* steps, std::uint32_t count, const Limits& limits, const PointSets& points)
     -> std::shared_ptr<const PlanData>
 {
     auto [item, end] = livePlans.equal_range(hash);
@@ -149,7 +258,7 @@ static auto findPlan(std::uint64_t hash, const Step* steps, std::uint32_t count,
             continue;
         }
         if (plan->steps.size() == count && std::memcmp(plan->steps.data(), steps, count * sizeof(Step)) == 0 &&
-            std::memcmp(&plan->limits, &limits, sizeof(limits)) == 0)
+            std::memcmp(&plan->limits, &limits, sizeof(limits)) == 0 && holdsPoints(*plan, points))
         {
             return plan;
         }
@@ -158,7 +267,7 @@ static auto findPlan(std::uint64_t hash, const Step* steps, std::uint32_t count,
     return nullptr;
 }
 
-static auto obtain(const Step* steps, std::uint32_t count, const Limits& limits, Failure& failure,
+static auto obtain(const Step* steps, std::uint32_t count, const Limits& limits, const PointSets& points, Failure& failure,
     std::shared_ptr<const PlanData>& result) -> Result
 {
     if (steps == nullptr || count == 0 || count > kLbMaxGeometrySteps)
@@ -166,24 +275,36 @@ static auto obtain(const Step* steps, std::uint32_t count, const Limits& limits,
         failure = {Problem::Order, 0};
         return Result::InvalidArgument;
     }
-    const auto hash = hashOf(steps, count);
+    for (auto i = 0u; i < count; ++i)
+    {
+        if (!validParameters(steps[i]))
+        {
+            return build(steps, count, limits, points, failure, result); // which refuses it and says why
+        }
+    }
+    const auto checked = checkPoints(steps, count, false, points, failure);
+    if (checked != Result::Ok)
+    {
+        return checked;
+    }
+    const auto hash = hashOf(steps, count, points);
     {
         const auto lock = std::lock_guard<std::mutex>{planMutex};
-        if (auto found = findPlan(hash, steps, count, limits))
+        if (auto found = findPlan(hash, steps, count, limits, points))
         {
             result = std::move(found);
             return Result::Ok;
         }
     }
     auto built = std::shared_ptr<const PlanData>{};
-    const auto status = build(steps, count, limits, failure, built);
+    const auto status = build(steps, count, limits, points, failure, built);
     if (status != Result::Ok)
     {
         return status;
     }
     const auto lock = std::lock_guard<std::mutex>{planMutex};
     // Another thread may have built the same plan meanwhile.
-    if (auto found = findPlan(hash, steps, count, limits))
+    if (auto found = findPlan(hash, steps, count, limits, points))
     {
         result = std::move(found);
         return Result::Ok;
@@ -201,7 +322,7 @@ static auto instanceBytes(const InstanceData& data) -> std::uint64_t
 {
     const auto& scratch = data.scratch;
     auto bytes = sizeof(data) + vectorBytes(data.steps) + vectorBytes(data.values) + vectorBytes(data.changes) +
-        buffersBytes(data.buffers) + publishedBytes(data.published) + vectorBytes(scratch.sums.normalSums) +
+        buffersBytes(data.buffers) + publishedBytes(data.published) + givenBytes(data.given) + vectorBytes(scratch.sums.normalSums) +
         vectorBytes(scratch.sums.tangentSums) + vectorBytes(scratch.sums.bitangentSums) + vectorBytes(scratch.normals) +
         vectorBytes(scratch.points) + vectorBytes(scratch.elements) + vectorBytes(scratch.welds);
     for (const auto& group : data.groups)
@@ -223,6 +344,7 @@ static void allocateInstance(InstanceData& data)
         data.changes.resize(layout.nodes.size());
         allocateScratch(layout, data.scratch);
         data.published = plan.initial;
+        data.given.resize(layout.nodes.size());
     }
     data.published.pivot = plan.initial.pivot;
     for (auto i = std::size_t{}; i < data.buffers.size(); ++i)
@@ -231,6 +353,11 @@ static void allocateInstance(InstanceData& data)
         if (!node.used || !node.changes())
         {
             continue;
+        }
+        if (takesPoints(plan.steps[node.step], true))
+        {
+            data.given[i] = plan.given[i];
+            data.waitsForPoints = true;
         }
         const auto& topology = *plan.meshes[i].topology;
         const auto triangles = topology.triangles();
@@ -277,6 +404,13 @@ static auto movesAnimatedNumbers(const Step& planned, const Step& now) -> bool
         expected.rule.every = planned.rule.every;
         expected.rule.run = planned.rule.run;
     }
+    else if (planned.operation == Operation::CopyToPoints && planned.copies.animated != 0)
+    {
+        expected.copies.seed = planned.copies.seed;
+        std::copy_n(planned.copies.scale, 2, expected.copies.scale);
+        std::copy_n(planned.copies.rotationFrom, 3, expected.copies.rotationFrom);
+        std::copy_n(planned.copies.rotationTo, 3, expected.copies.rotationTo);
+    }
     return std::memcmp(&expected, &planned, sizeof(planned)) == 0;
 }
 
@@ -305,6 +439,22 @@ static auto findDirtySteps(const InstanceData& data, const Step* steps, double t
     return Result::Ok;
 }
 
+// Takes the moving points over and adds the steps whose points differ to `dirty`. The points are checked.
+static void takePoints(InstanceData& data, const PointSets& points, std::uint64_t& dirty)
+{
+    for (auto i = std::size_t{}; i < data.given.size(); ++i)
+    {
+        const auto& node = data.plan->layout.nodes[i];
+        const auto& step = data.plan->steps[node.step];
+        if (node.used && takesPoints(step, true) && !samePoints(data.given[i], points.of(step)))
+        {
+            copyPoints(points.of(step), data.given[i]);
+            dirty |= std::uint64_t{1} << node.step;
+        }
+    }
+    data.waitsForPoints = false;
+}
+
 static auto runChanging(InstanceData& data, const Step* steps, double time, std::uint64_t dirty, Failure& failure) -> Result
 {
     const auto& plan = *data.plan;
@@ -316,7 +466,8 @@ static auto runChanging(InstanceData& data, const Step* steps, double time, std:
             continue;
         }
         const auto run = Run{plan, steps[node.step], data.rebuild ? nullptr : &data.steps[node.step], time,
-            (dirty >> node.step & 1u) != 0, false, data.values.data(), data.changes.data(), data.scratch};
+            (dirty >> node.step & 1u) != 0, false, data.values.data(), data.changes.data(),
+            takesPoints(steps[node.step], true) ? &data.given[i] : &plan.given[i], data.scratch};
         const auto status = runNode(run, i, data.buffers[i], data.values[i], data.changes[i]);
         if (status != Result::Ok)
         {
@@ -354,13 +505,24 @@ static auto publishChanges(InstanceData& data, const Changes& moved) -> std::uin
     return changed;
 }
 
-static auto evaluateSteps(InstanceData& data, const Step* steps, double time, std::uint32_t& changed, Failure& failure) -> Result
+static auto evaluateSteps(InstanceData& data, const Step* steps, double time, const PointSets& points, std::uint32_t& changed,
+    Failure& failure) -> Result
 {
     auto dirty = std::uint64_t{};
     const auto found = findDirtySteps(data, steps, time, dirty, failure);
     if (found != Result::Ok)
     {
         return found;
+    }
+    if (points.sets != nullptr || data.waitsForPoints)
+    {
+        const auto& planned = data.plan->steps;
+        const auto status = checkPoints(planned.data(), static_cast<std::uint32_t>(planned.size()), true, points, failure);
+        if (status != Result::Ok)
+        {
+            return status;
+        }
+        takePoints(data, points, dirty);
     }
     const auto& layout = data.plan->layout;
     const auto& result = layout.nodes[layout.result];
@@ -446,9 +608,10 @@ Result predict(const Step* steps, std::uint32_t count, const Limits& limits, Cou
     });
 }
 
-Result Plan::create(const Step* steps, std::uint32_t count, const Limits& limits, Plan& plan, Failure* failure) noexcept
+Result Plan::create(const Step* steps, std::uint32_t count, const Limits& limits, Plan& plan, Failure* failure,
+    const Points* points, std::uint32_t pointSets) noexcept
 {
-    return guarded(failure, [&](Failure& found) { return obtain(steps, count, limits, found, plan.data_); });
+    return guarded(failure, [&](Failure& found) { return obtain(steps, count, limits, {points, pointSets}, found, plan.data_); });
 }
 
 Instance::Instance() noexcept = default;
@@ -472,7 +635,8 @@ Result Instance::create(const Plan& plan, Instance& instance) noexcept
     });
 }
 
-Result Instance::evaluate(const Step* steps, std::uint32_t count, double time, std::uint32_t& changed, Failure* failure) noexcept
+Result Instance::evaluate(const Step* steps, std::uint32_t count, double time, std::uint32_t& changed, Failure* failure,
+    const Points* points, std::uint32_t pointSets) noexcept
 {
     return guarded(failure, [&](Failure& found)
     {
@@ -486,7 +650,7 @@ Result Instance::evaluate(const Step* steps, std::uint32_t count, double time, s
             found = {Problem::Parameters, 0};
             return Result::InvalidArgument;
         }
-        return evaluateSteps(*data_, steps, time, changed, found);
+        return evaluateSteps(*data_, steps, time, {points, pointSets}, changed, found);
     });
 }
 

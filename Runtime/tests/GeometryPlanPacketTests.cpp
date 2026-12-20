@@ -48,7 +48,7 @@ static auto bytesOf(const Words& words) -> std::vector<std::uint8_t>
 // The same steps as in GeometryPlanWriterTests.cs.
 static auto expected() -> std::vector<Step>
 {
-    auto steps = std::vector<Step>(6);
+    auto steps = std::vector<Step>(7);
     auto& d = steps[0].shape;
     d = {1, 8, 12, 5, {1.5f, 2.5f, 3.5f}, .25f, 270, 4, .125f, 4,
         LIBERA_PROCEDURAL_CAPPED | LIBERA_PROCEDURAL_TANGENTS | LIBERA_PROCEDURAL_ANIMATED_BASE, {.5f, .6f, .7f}, 0, 0, 14, 0};
@@ -84,6 +84,10 @@ static auto expected() -> std::vector<Step>
     steps[5].modifier.kind = LIBERA_MOD_TWIST;
     steps[5].modifier.flags = LIBERA_MOD_ENABLED;
     steps[5].modifier.count = 1;
+    steps[6].operation = Operation::CopyToPoints;
+    steps[6].inputCount = 1;
+    steps[6].inputs[0] = 5;
+    steps[6].copies = {PointSource::Given, 3, 41, 1, 0, 1, 78, {.8f, 1.6f}, {4.1f, 4.2f, 4.3f}, {5.1f, 5.2f, 5.3f}};
     return steps;
 }
 
@@ -107,7 +111,7 @@ static void everyField()
     LIBERAFX_CHECK(counts.vertices != 0 && counts.changing == 1);
     auto plan = Plan{};
     auto instance = Instance{};
-    LIBERAFX_CHECK(Plan::create(steps.data(), 6, {}, plan) == Result::Ok && Instance::create(plan, instance) == Result::Ok);
+    LIBERAFX_CHECK(Plan::create(steps.data(), 7, {}, plan) == Result::Ok && Instance::create(plan, instance) == Result::Ok);
 }
 
 // Refused without taking memory, and the output is unchanged.
@@ -157,8 +161,8 @@ static void cutAndWrongHeaders()
     refused(changed(2, 0), Problem::Order);
     refused(changed(2, 65), Problem::Order);
     refused(changed(2, 0xffffffffu), Problem::Order);
-    refused(changed(2, 5), Problem::Packet); // a step left over
-    refused(changed(2, 7), Problem::Packet); // a step too few
+    refused(changed(2, 6), Problem::Packet); // a step left over
+    refused(changed(2, 8), Problem::Packet); // a step too few
     refused(changed(3, 0xffffffffu), Problem::Packet);
     refused(std::vector<std::uint8_t>(kLbMaxGeometryPacketBytes + 4), Problem::Packet);
     auto steps = std::vector<Step>{};
@@ -169,7 +173,8 @@ static void cutAndWrongHeaders()
 static void wrongSteps()
 {
     const auto group = std::size_t{28}, modifier = group + 23; // words: the header 4, the shape 24, the Group step 23
-    refused(changed(4, 5), Problem::Packet);
+    const auto copies = fixture().size() - 15;                 // the numbers of the last step
+    refused(changed(4, 6), Problem::Packet);
     refused(changed(5, 9), Problem::Order);
     refused(changed(5, 0xffffffffu), Problem::Order);
     refused(changed(group + 2, 1), Problem::Order); // its own number
@@ -179,11 +184,22 @@ static void wrongSteps()
     refused(changed(group + 4, 2), Problem::Parameters);
     refused(changed(group + 5, 2), Problem::Parameters); // the domain
     refused(changed(modifier + 5, LIBERA_MOD_COUNT), Problem::Parameters);
+    refused(changed(copies, 2), Problem::Parameters); // the source
+    refused(changed(copies, 0), Problem::Parameters); // a mesh, which needs a second input
+    refused(changed(copies + 1, 8), Problem::Parameters);
+    refused(changed(copies + 2, 0), Problem::Parameters);
+    refused(changed(copies + 2, 0xffffffffu), Problem::Parameters);
+    for (const auto flag : {3u, 4u, 5u})
+    {
+        refused(changed(copies + flag, 2), Problem::Parameters);
+    }
     for (const auto bad : {0x7fc00000u, 0x7f800000u, 0xff800000u})
     {
         refused(changed(12, bad), Problem::Parameters);             // size.x
         refused(changed(group + 10, bad), Problem::Parameters);     // minimum.x
         refused(changed(modifier + 13, bad), Problem::Parameters);  // values[0]
+        refused(changed(copies + 7, bad), Problem::Parameters);     // scale
+        refused(changed(copies + 14, bad), Problem::Parameters);    // rotationTo.z
     }
 }
 
@@ -213,7 +229,7 @@ static void damaged()
         if (readPacket(bytes.data(), bytes.size(), steps, counts) == Result::Ok)
         {
             ++accepted;
-            LIBERAFX_CHECK(counts.retainedBytes <= LIBERA_PROCEDURAL_MAX_WORK_BYTES && steps.size() == 6);
+            LIBERAFX_CHECK(counts.retainedBytes <= LIBERA_PROCEDURAL_MAX_WORK_BYTES && steps.size() == 7);
         }
         else
         {

@@ -106,6 +106,26 @@ static auto keep(std::uint32_t input, std::int32_t number, std::uint32_t invert 
     return out;
 }
 
+static auto copies(std::uint32_t mesh, std::uint32_t points) -> Step
+{
+    auto out = Step{};
+    out.operation = Operation::CopyToPoints;
+    out.inputCount = 2;
+    out.inputs[0] = mesh;
+    out.inputs[1] = points;
+    return out;
+}
+
+static auto copiesToGiven(std::uint32_t mesh, std::uint32_t number, std::uint32_t moving = 0) -> Step
+{
+    auto out = copies(mesh, 0);
+    out.inputCount = 1;
+    out.copies.source = PointSource::Given;
+    out.copies.count = number;
+    out.copies.moving = moving;
+    return out;
+}
+
 static auto with(Step step, std::int32_t number, std::uint32_t invert = 0) -> Step
 {
     step.group = number;
@@ -115,11 +135,11 @@ static auto with(Step step, std::int32_t number, std::uint32_t invert = 0) -> St
 
 static auto count(const Steps& steps) -> std::uint32_t { return static_cast<std::uint32_t>(steps.size()); }
 
-static auto create(const Steps& steps) -> Instance
+static auto create(const Steps& steps, const Points* points = nullptr, std::uint32_t sets = 0) -> Instance
 {
     auto plan = Plan{};
     auto failure = Failure{};
-    const auto status = Plan::create(steps.data(), count(steps), {}, plan, &failure);
+    const auto status = Plan::create(steps.data(), count(steps), {}, plan, &failure, points, sets);
     if (status != Result::Ok)
     {
         std::cerr << "create failed: problem " << static_cast<int>(failure.problem) << " step " << failure.step << '\n';
@@ -728,6 +748,392 @@ static void sameBitsEverywhere()
 
 }
 
+namespace plan_tests {
+
+static auto at(const LiberaProceduralModelView& view, std::uint32_t vertex, std::uint32_t axis) -> float
+{
+    return view.vertices[vertex].position[axis];
+}
+
+static auto near(float a, float b, float tolerance = 2.e-5f) -> bool { return std::abs(a - b) <= tolerance; }
+
+// Every shape: as many copies as the mesh has places, which predict knows exactly, and each stands on its place.
+static void copiesOnEveryShape()
+{
+    const auto petal = shape(LIBERA_SHAPE_LEAF);
+    const auto one = create({petal});
+    for (auto kind = 0u; kind < LIBERA_SHAPE_COUNT; ++kind)
+    {
+        for (const auto flags : {0u, 1u, 3u})
+        {
+            for (const auto segments : {1u, 2u, 5u})
+            {
+                auto points = shape(kind, flags);
+                points.shape.segmentsU = segments;
+                points.shape.segmentsV = kind % 2 == 0 ? segments : 3;
+                auto small = petal;
+                small.shape.segmentsU = 1;
+                small.shape.segmentsV = 1;
+                auto step = copies(0, 1);
+                step.copies.align = 0;
+                const auto steps = Steps{small, points, step};
+                const auto instance = create(steps);
+                const auto view = instance.view();
+                auto counts = Counts{};
+                LIBERAFX_CHECK(predict(steps.data(), 3, {}, counts) == Result::Ok);
+                LIBERAFX_CHECK(counts.vertices == view.vertexCount && counts.indices == view.indexCount);
+                LIBERAFX_CHECK(view.vertexCount % create({small}).view().vertexCount == 0);
+            }
+        }
+    }
+    // Not turned or scaled: the mesh, moved so that its pivot is on the point.
+    auto step = copies(0, 1);
+    step.copies.align = 0;
+    auto box = shape(LIBERA_SHAPE_BOX);
+    box.shape.segmentsU = 4;
+    const auto corners = create({box});
+    const auto instance = create({petal, box, step});
+    const auto view = instance.view(), mesh = one.view();
+    const auto number = view.vertexCount / mesh.vertexCount;
+    LIBERAFX_CHECK(number == 6 * 4 * 4 + 2 && view.indexCount == number * mesh.indexCount);
+    for (auto point = 0u; point < number; ++point)
+    {
+        const auto first = point * mesh.vertexCount;
+        auto found = false;
+        for (auto i = 0u; i < corners.view().vertexCount; ++i)
+        {
+            auto close = true;
+            for (auto axis = 0u; axis < 3; ++axis)
+            {
+                close = close && near(at(view, first, axis) - at(mesh, 0, axis) + mesh.pivot[axis], at(corners.view(), i, axis));
+            }
+            found = found || close;
+        }
+        LIBERAFX_CHECK(found);
+        for (auto i = 0u; i < mesh.vertexCount; ++i)
+        {
+            for (auto axis = 0u; axis < 3; ++axis)
+            {
+                LIBERAFX_CHECK(near(at(view, first + i, axis) - at(view, first, axis), at(mesh, i, axis) - at(mesh, 0, axis)));
+                LIBERAFX_CHECK(near(view.vertices[first + i].normal[axis], mesh.vertices[i].normal[axis], 1.e-3f));
+            }
+            LIBERAFX_CHECK(std::memcmp(view.vertices[first + i].uv, mesh.vertices[i].uv, sizeof(mesh.vertices[i].uv)) == 0);
+        }
+        for (auto i = 0u; i < mesh.indexCount; ++i)
+        {
+            LIBERAFX_CHECK(view.indices[point * mesh.indexCount + i] == mesh.indices[i] + first);
+        }
+    }
+    LIBERAFX_CHECK(std::memcmp(view.pivot, corners.view().pivot, sizeof(view.pivot)) == 0);
+}
+
+// A thin stick along +Y: its two ends show where a copy stands and how it is turned.
+static auto stick() -> Step
+{
+    auto out = shape(LIBERA_SHAPE_CYLINDER, LIBERA_PROCEDURAL_TANGENTS);
+    out.shape.segmentsU = 3;
+    out.shape.segmentsV = 1;
+    out.shape.size[0] = out.shape.size[2] = .01f;
+    out.shape.size[1] = 1;
+    return out;
+}
+
+static void copiesFollowNormals()
+{
+    const float positions[]{0, 0, 0, 5, 0, 0, 0, 5, 0, 0, 0, 5, 3, 3, 3, 1, 1, 1};
+    const float normals[]{0, 2, 0, 1, 0, 0, 0, -3, 0, 0, 0, -1, 1, 1, 1, 0, 0, 0}; // any length; none is +Y
+    const auto points = Points{positions, normals, 6};
+    const auto steps = Steps{stick(), copiesToGiven(0, 6)};
+    const auto instance = create(steps, &points, 1);
+    const auto single = create({stick()});
+    const auto view = instance.view(), mesh = single.view();
+    const auto size = mesh.vertexCount;
+    LIBERAFX_CHECK(view.vertexCount == size * 6);
+    for (auto point = 0u; point < 6; ++point)
+    {
+        auto length = std::sqrt(normals[point * 3] * normals[point * 3] + normals[point * 3 + 1] * normals[point * 3 + 1] +
+            normals[point * 3 + 2] * normals[point * 3 + 2]);
+        for (auto i = 0u; i < size; ++i)
+        {
+            for (auto axis = 0u; axis < 3; ++axis)
+            {
+                const auto up = length > 0 ? normals[point * 3 + axis] / length : axis == 1 ? 1.0f : 0.0f;
+                const auto along = at(mesh, i, 1) - mesh.pivot[1];
+                LIBERAFX_CHECK(near(at(view, point * size + i, axis), positions[point * 3 + axis] + up * along, .0101f));
+            }
+        }
+    }
+    // No mirroring: each copy keeps its winding, so a volume stays positive.
+    for (auto i = 0u; i < mesh.indexCount * 6; ++i)
+    {
+        LIBERAFX_CHECK(view.indices[i] == mesh.indices[i % mesh.indexCount] + i / mesh.indexCount * size);
+    }
+    // Without normals, and with align off, all stand along +Y.
+    auto upright = steps;
+    upright[1].copies.align = 0;
+    const auto bare = Points{positions, nullptr, 6};
+    same(create(upright, &points, 1).view(), create(steps, &bare, 1).view());
+}
+
+// The places of a mesh handed over as a Point Set give the bits that the mesh itself gives.
+static void givenPointsAreAMeshs()
+{
+    const auto source = shape(LIBERA_SHAPE_PLANE);
+    const auto plane = create({source});
+    auto positions = std::vector<float>{}, normals = std::vector<float>{};
+    for (auto i = 0u; i < plane.view().vertexCount; ++i)
+    {
+        const auto& vertex = plane.view().vertices[i];
+        positions.insert(positions.end(), vertex.position, vertex.position + 3);
+        normals.insert(normals.end(), vertex.normal, vertex.normal + 3);
+    }
+    const auto number = plane.view().vertexCount;
+    const auto fromMesh = [&](bool align)
+    {
+        auto a = copies(0, 1), b = copiesToGiven(0, number);
+        for (auto* step : {&a, &b})
+        {
+            step->copies.align = align ? 1 : 0;
+            step->copies.seed = 5;
+            step->copies.scale[0] = .25f;
+            step->copies.rotationTo[1] = 360;
+        }
+        b.copies.slot = 1;
+        const auto points = std::vector<Points>{{}, {positions.data(), normals.data(), number}};
+        const auto x = create({shape(LIBERA_SHAPE_LEAF), source, a});
+        const auto y = create({shape(LIBERA_SHAPE_LEAF), b}, points.data(), 2);
+        LIBERAFX_CHECK(x.view().vertexCount == y.view().vertexCount);
+        LIBERAFX_CHECK(std::memcmp(x.view().vertices, y.view().vertices, x.view().vertexCount * sizeof(*x.view().vertices)) == 0);
+        LIBERAFX_CHECK(std::memcmp(x.view().indices, y.view().indices, x.view().indexCount * 4) == 0);
+    };
+    fromMesh(true);
+    fromMesh(false);
+}
+
+static void copiesVary()
+{
+    auto positions = std::vector<float>{};
+    for (auto i = 0u; i < 5000; ++i)
+    {
+        positions.insert(positions.end(), {static_cast<float>(i), 0, 0});
+    }
+    auto points = Points{positions.data(), nullptr, 5000};
+    auto steps = Steps{stick(), copiesToGiven(0, 5000)};
+    auto& rule = steps[1].copies;
+    rule.scale[0] = .5f;
+    rule.scale[1] = 2;
+    rule.rotationTo[2] = 90;
+    const auto first = create(steps, &points, 1);
+    const auto mesh = create({stick()});
+    const auto size = mesh.view().vertexCount;
+    // The length of each stick is its scale; every tenth of the range is used about as often.
+    auto found = std::vector<std::uint32_t>(10);
+    const auto lengthOf = [&](const Instance& instance, std::uint32_t point)
+    {
+        auto square = 0.0f;
+        const auto from = point * size, to = from + size - 1;
+        for (auto axis = 0u; axis < 3; ++axis)
+        {
+            const auto d = at(instance.view(), to, axis) - at(instance.view(), from, axis);
+            square += d * d;
+        }
+        return std::sqrt(square);
+    };
+    for (auto point = 0u; point < 5000; ++point)
+    {
+        const auto length = lengthOf(first, point);
+        LIBERAFX_CHECK(length > .499f && length < 2.01f);
+        ++found[std::min(9u, static_cast<std::uint32_t>((length - .5f) / .15f))];
+    }
+    for (const auto number : found)
+    {
+        LIBERAFX_CHECK(number > 400 && number < 600);
+    }
+    // Fewer points: the ones that stay keep their numbers. Another seed: other numbers.
+    auto fewer = steps;
+    fewer[1].copies.count = points.count = 4200;
+    const auto less = create(fewer, &points, 1);
+    LIBERAFX_CHECK(std::memcmp(less.view().vertices, first.view().vertices, 4200 * size * sizeof(*first.view().vertices)) == 0);
+    fewer[1].copies.seed = 1;
+    LIBERAFX_CHECK(!near(lengthOf(create(fewer, &points, 1), 0), lengthOf(first, 0)));
+}
+
+static void copiesRunOnlyWhenNeeded()
+{
+    // 0 petal (live base), 1 ring - 2 bend (live), 3 copies - 4 twist (fixed numbers)
+    auto steps = Steps{shape(LIBERA_SHAPE_LEAF), shape(LIBERA_SHAPE_RING), modifier(LIBERA_MOD_BEND, 1, LIBERA_MOD_ANIMATED),
+        copies(0, 2), modifier(LIBERA_MOD_TWIST, 3)};
+    for (auto i = 0; i < 2; ++i)
+    {
+        steps[i].shape.segmentsU = 8;
+        steps[i].shape.segmentsV = 2;
+    }
+    steps[0].shape.flags |= LIBERA_PROCEDURAL_ANIMATED_BASE;
+    steps[3].copies.animated = 1;
+    auto instance = create(steps);
+    const auto ran = [&] { return instance.statistics().lastSteps; };
+    const auto before = allocations.load();
+    LIBERAFX_CHECK(evaluate(instance, steps) == 0 && ran() == 0);
+    steps[3].copies.rotationTo[1] = 40;
+    LIBERAFX_CHECK(evaluate(instance, steps) != 0 && ran() == 0b11000u);
+    steps[2].modifier.values[0] = 20;
+    LIBERAFX_CHECK(evaluate(instance, steps) != 0 && ran() == 0b11100u);
+    steps[0].shape.size[0] = 2;
+    steps[3].copies.seed = 9;
+    steps[3].copies.scale[0] = 0;
+    LIBERAFX_CHECK(evaluate(instance, steps) != 0 && ran() == 0b11001u);
+    LIBERAFX_CHECK(allocations.load() == before && instance.view().indexRevision == 1);
+    same(instance.view(), create(steps).view());
+    auto changed = std::uint32_t{};
+    auto failure = Failure{};
+    auto other = steps;
+    other[3].copies.align = 0;
+    LIBERAFX_CHECK(instance.evaluate(other.data(), count(other), 0, changed, &failure) == Result::InvalidArgument);
+    LIBERAFX_CHECK(failure.problem == Problem::NotAnimated && failure.step == 3);
+    // Only the points turn round: the copies follow the normals, and the points' groups do not come along.
+    auto turning = Steps{shape(LIBERA_SHAPE_LEAF), shape(LIBERA_SHAPE_PLANE), modifier(LIBERA_MOD_TRANSFORM, 1, LIBERA_MOD_ANIMATED),
+        boxGroup(2, 4, GroupDomain::Point, 0, 100), boxGroup(0, 2, GroupDomain::Triangle, 0, 100), copies(4, 3)};
+    auto turned = create(turning);
+    LIBERAFX_CHECK(turned.group(4).values == nullptr && turned.group(2).count == turned.view().indexCount / 3);
+    turning[2].modifier.values[6] = -1;
+    LIBERAFX_CHECK(evaluate(turned, turning) == (LIBERA_PROCEDURAL_CHANGED_VERTICES | LIBERA_PROCEDURAL_CHANGED_BOUNDS));
+    same(turned.view(), create(turning).view());
+}
+
+static void movingPoints()
+{
+    auto positions = std::vector<float>(300), normals = std::vector<float>(300);
+    const auto move = [&](float offset)
+    {
+        for (auto i = 0u; i < 100; ++i)
+        {
+            positions[i * 3] = static_cast<float>(i);
+            positions[i * 3 + 1] = offset;
+            normals[i * 3] = offset;
+            normals[i * 3 + 1] = 1;
+        }
+    };
+    move(1);
+    const auto points = Points{positions.data(), normals.data(), 100};
+    const auto steps = Steps{stick(), copiesToGiven(0, 100, 1), modifier(LIBERA_MOD_TWIST, 1)};
+    auto fixed = steps;
+    fixed[1].copies.moving = 0;
+    auto a = create(steps), b = create(steps);
+    LIBERAFX_CHECK(a.view().definitionId == b.view().definitionId);
+    auto changed = std::uint32_t{};
+    auto failure = Failure{};
+    const auto run = [&](Instance& instance, const Points* from, std::uint32_t sets = 1)
+    {
+        return instance.evaluate(nullptr, 0, 0, changed, &failure, from, sets);
+    };
+    const auto before = allocations.load();
+    LIBERAFX_CHECK(run(a, nullptr) == Result::InvalidArgument && failure.problem == Problem::Points && failure.step == 1);
+    LIBERAFX_CHECK(run(a, &points) == Result::Ok && changed != 0 && a.statistics().lastSteps == 0b110u);
+    LIBERAFX_CHECK(run(a, &points) == Result::Ok && changed == 0 && a.statistics().lastSteps == 0);
+    LIBERAFX_CHECK(run(a, nullptr) == Result::Ok && changed == 0);
+    LIBERAFX_CHECK(allocations.load() == before && b.view().vertexRevision == 1);
+    same(a.view(), create(fixed, &points, 1).view());
+    move(2);
+    const auto again = allocations.load();
+    LIBERAFX_CHECK(run(a, &points) == Result::Ok && changed != 0 && allocations.load() == again);
+    same(a.view(), create(fixed, &points, 1).view());
+    // Wrong points change nothing.
+    const auto revision = a.view().vertexRevision;
+    auto wrong = points;
+    const auto refused = [&](const Points* from, std::uint32_t sets)
+    {
+        LIBERAFX_CHECK(run(a, from, sets) == Result::InvalidArgument && failure.problem == Problem::Points);
+        auto plan = Plan{};
+        LIBERAFX_CHECK(Plan::create(fixed.data(), count(fixed), {}, plan, &failure, from, sets) == Result::InvalidArgument);
+        LIBERAFX_CHECK(failure.problem == Problem::Points && failure.step == 1 && !plan);
+    };
+    refused(&points, 0);
+    wrong.count = 99;
+    refused(&wrong, 1);
+    wrong = {nullptr, normals.data(), 100};
+    refused(&wrong, 1);
+    normals[299] = std::nanf("");
+    refused(&points, 1);
+    normals[299] = 0;
+    positions[150] = 2000000;
+    refused(&points, 1);
+    positions[150] = 50;
+    LIBERAFX_CHECK(run(a, &points) == Result::Ok && changed == 0 && a.view().vertexRevision == revision);
+}
+
+static void givenPointsBelongToThePlan()
+{
+    float positions[]{0, 0, 0, 1, 0, 0}, normals[]{0, 1, 0, 1, 0, 0};
+    const auto points = Points{positions, normals, 2};
+    const auto steps = Steps{stick(), copiesToGiven(0, 2)};
+    const auto first = create(steps, &points, 1), second = create(steps, &points, 1);
+    LIBERAFX_CHECK(first.view().definitionId == second.view().definitionId);
+    normals[0] = 1; // the plan has its own copy
+    const auto third = create(steps, &points, 1);
+    LIBERAFX_CHECK(third.view().definitionId != first.view().definitionId);
+    positions[3] = 2;
+    LIBERAFX_CHECK(create(steps, &points, 1).view().definitionId != third.view().definitionId);
+}
+
+static void copyRefusals()
+{
+    const auto base = shape(LIBERA_SHAPE_PLANE);
+    const auto bad = [&](auto edit, bool given)
+    {
+        auto step = given ? copiesToGiven(0, 4) : copies(0, 0);
+        edit(step.copies);
+        refuses({base, step}, Problem::Parameters, 1);
+    };
+    for (const auto given : {false, true})
+    {
+        bad([](CopyRule& r) { r.align = 2; }, given);
+        bad([](CopyRule& r) { r.moving = 2; }, given);
+        bad([](CopyRule& r) { r.animated = 2; }, given);
+        bad([](CopyRule& r) { r.scale[0] = -.1f; }, given);
+        bad([](CopyRule& r) { r.scale[1] = std::nanf(""); }, given);
+        bad([](CopyRule& r) { r.rotationTo[2] = 1.e9f; }, given);
+        bad([](CopyRule& r) { r.slot = kLbMaxGeometryPointSets; }, given);
+        bad([](CopyRule& r) { r.source = static_cast<PointSource>(2); }, given);
+    }
+    bad([](CopyRule& r) { r.count = 4; }, false);
+    bad([](CopyRule& r) { r.moving = 1; }, false);
+    bad([](CopyRule& r) { r.count = 0; }, true);
+    bad([](CopyRule& r) { r.count = LIBERA_PROCEDURAL_MAX_VERTICES + 1; }, true);
+    auto one = copies(0, 0);
+    one.inputCount = 1;
+    refuses({base, one}, Problem::Parameters, 1);
+    refuses({base, with(copies(0, 0), 1)}, Problem::Parameters, 1);
+    refuses({base, copies(0, 1)}, Problem::Order, 1);
+    // The plane has 78 places, so 78 x 78 vertices; a third step multiplies them again.
+    refuses({base, copies(0, 0), copies(0, 1)}, Problem::Limit, 2);
+    refuses({base, modifier(LIBERA_MOD_BEND, 0, LIBERA_MOD_ANIMATED), modifier(LIBERA_MOD_ARRAY, 1), copies(0, 2)}, Problem::Limit, 3);
+    LIBERAFX_CHECK(create({base, modifier(LIBERA_MOD_ARRAY, 0), copies(0, 1)}).view().vertexCount == 78 * 78 * 3);
+    // No points, or nothing to copy: an empty mesh.
+    const auto none = boxGroup(0, 0, GroupDomain::Point, 50, 60);
+    LIBERAFX_CHECK(create({base, none, keep(1, 0), copies(0, 2)}).view().vertexCount == 0);
+    LIBERAFX_CHECK(create({base, none, keep(1, 0), copies(2, 0)}).view().vertexCount == 0);
+}
+
+static void copiesSameBitsEverywhere()
+{
+    auto step = copies(0, 2);
+    step.copies.seed = 11;
+    step.copies.scale[0] = .4f;
+    for (auto axis = 0; axis < 3; ++axis)
+    {
+        step.copies.rotationFrom[axis] = -20;
+        step.copies.rotationTo[axis] = 70.0f + static_cast<float>(axis) * 100;
+    }
+    auto sphere = shape(LIBERA_SHAPE_SPHERE);
+    const auto instance = create({shape(LIBERA_SHAPE_LEAF), sphere, modifier(LIBERA_MOD_NOISE, 1), step,
+        modifier(LIBERA_MOD_SWIRL, 3)});
+    auto hash = kLbHashStart;
+    addView(hash, instance.view());
+    expect(hash, 7731709177244780624ull, "copies", 0);
+}
+
+}
+
 int main()
 {
     using namespace plan_tests;
@@ -747,6 +1153,15 @@ int main()
     samePlanIsShared();
     feedsPointSets();
     sameBitsEverywhere();
+    copiesOnEveryShape();
+    copiesFollowNormals();
+    givenPointsAreAMeshs();
+    copiesVary();
+    copiesRunOnlyWhenNeeded();
+    movingPoints();
+    givenPointsBelongToThePlan();
+    copyRefusals();
+    copiesSameBitsEverywhere();
     std::cout << "geometry plan tests passed\n";
     return 0;
 }

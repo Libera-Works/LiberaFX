@@ -69,23 +69,25 @@ auto shapeCounts(const LiberaProceduralModelDescriptor& d) -> MeshCounts
     out.triangles += caps * capSegments;
     out.edges += caps * (2 * capSegments + 1);
     out.boundary += caps * (capSegments + 2);
+    out.places = shapePlaces(d);
     return out;
 }
 
 auto copiedCounts(const MeshCounts& c, std::uint32_t copies) -> MeshCounts
 {
-    return {c.vertices * copies, c.triangles * copies, c.edges * copies, c.boundary * copies};
+    return {c.vertices * copies, c.triangles * copies, c.edges * copies, c.boundary * copies, c.places * copies};
 }
 
 auto subdividedCounts(const MeshCounts& c) -> MeshCounts
 {
-    return {c.vertices + c.edges, c.triangles * 4, 2 * c.edges + 3 * c.triangles, c.boundary * 2};
+    return {c.vertices + c.edges, c.triangles * 4, 2 * c.edges + 3 * c.triangles, c.boundary * 2,
+        c.places + c.edges};
 }
 
 auto solidifiedCounts(const MeshCounts& c) -> MeshCounts
 {
     return {2 * c.vertices + 4 * c.boundary, 2 * c.triangles + 2 * c.boundary, 2 * c.edges + 5 * c.boundary,
-        c.boundary * 6};
+        c.boundary * 6, 2 * c.places};
 }
 
 }

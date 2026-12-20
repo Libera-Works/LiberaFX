@@ -225,7 +225,8 @@ nothing new is compiled.
 - **Order in a frame:** after Topology is updated, before drawing. A geometry that reads a Point Set made later in the
   order gets the previous step's value, as Constraint does. A geometry that reads itself through Point Sets is refused
   at compile time.
-- **Engines:** the result leaves through today's `libera_procedural_model_view`. Engines need no change at first.
+- **Engines:** the result leaves through `Instance::view` of the [geometry plan](geometry-plan.md), in one place for every
+  engine (`LbProceduralAdapter.h`).
 - **Point Sets:** the result is named in the Attribute graph as a Procedural Model is now. One gap to close: a
   Procedural Model with connected inputs is refused there today (`Converter/Cpu/PointSetTable.cs`).
 - **Into geometry:** Copy to Points and Sweep read a Point Set by name, so particles, curves and engine meshes work at
@@ -340,7 +341,7 @@ Starts after stage 2 and does not need stages 3 to 6. The two lines can run at t
 | --- | --- | --- | --- |
 | G1 | Model data becomes a graph: shapes and modifiers as nodes, both displays. One line only, same mesh as today. The recipe class is deleted | Equal vertices for all shapes and modifiers | Nothing in flight |
 | G2 | Geometry plan: branches, **Merge**, groups, shared columns. First the library in Core, then the converter that writes plans and the callers that read them; the old procedural model functions go | Equal on every engine; no memory taken after the first frame; not slower than the old model | New Core files need the Unreal wrapper files |
-| G3 | **Copy to Points** and Point Sets as input and output, connected inputs allowed | Petals sample; loop refused | Point Set files. Check #193 |
+| G3 | **Copy to Points** and Point Sets as input and output, connected inputs allowed. The Core part is in ([geometry plan](geometry-plan.md#copy-to-points)); nodes and Point Set names are not | Petals sample; loop refused | Point Set files. Check #193 |
 | G4 | **Sweep** along a curve | Tornado sample | None |
 | G5 | **Point Compute** | Shockwave sample; bits equal to Point Attributes | `LbPointRule.cpp` (also touched by stage 4) |
 | G6 | Three times of building, frame limit, counters, measurements | Each case built when it should be; over-limit test | Limits file, engine statistics |

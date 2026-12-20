@@ -42,7 +42,10 @@ internal static class GeometryPlanWriterTests
             new(GeometryOperation.Modifier, 0) { Modifier = modifier },
             new(GeometryOperation.Merge, 0, 1, 2),
             new(GeometryOperation.Group, 3) { Group = 2, Rule = new GeometryGroupRule() },
-            new(GeometryOperation.Modifier, 4) { Group = 2, InvertGroup = true, Modifier = modifier with { Kind = 0, Flags = 1, Count = 1 } }
+            new(GeometryOperation.Modifier, 4) { Group = 2, InvertGroup = true, Modifier = modifier with { Kind = 0, Flags = 1, Count = 1 } },
+            new(GeometryOperation.CopyToPoints, 5) { Copies = new GeometryCopyRule { Source = 1, Slot = 3, Count = 41, Moving = true,
+                Align = false, Animated = true, Seed = 78, Scale = [.8f, 1.6f], RotationFrom = [4.1f, 4.2f, 4.3f],
+                RotationTo = [5.1f, 5.2f, 5.3f] } }
         ];
     }
 
@@ -69,7 +72,8 @@ internal static class GeometryPlanWriterTests
             [shape, new(GeometryOperation.Merge, 1)],
             [shape, new(GeometryOperation.Keep, 0) { Group = 16 }],
             [shape, new(GeometryOperation.Merge, 0, 0, 0, 0, 0, 0, 0, 0, 0)],
-            [shape with { Shape = new ProceduralRecipe { Size = [1, 1] } }]
+            [shape with { Shape = new ProceduralRecipe { Size = [1, 1] } }],
+            [shape, new(GeometryOperation.CopyToPoints, 0, 0) { Copies = new GeometryCopyRule { Scale = [1] } }]
         })
         {
             try { GeometryPlanWriter.Encode(bad); }
