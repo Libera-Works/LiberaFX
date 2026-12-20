@@ -1179,6 +1179,12 @@ void ULiberaGpuEffectRuntime::SetGpuLiveOnly(bool enabled)
     ENQUEUE_RENDER_COMMAND(LiberaGpuLiveOnly)([enabled](FRHICommandListImmediate&) { GLiberaGpuLiveOnly = enabled; });
 }
 
+void ULiberaGpuEffectRuntime::SetGpuStaged(bool enabled)
+{
+    check(IsInGameThread());
+    ENQUEUE_RENDER_COMMAND(LiberaGpuStaged)([enabled](FRHICommandListImmediate&) { GLiberaGpuStaged = enabled; });
+}
+
 bool ULiberaGpuEffectRuntime::IsGpuBatching()
 {
     return GLiberaGpuBatching;

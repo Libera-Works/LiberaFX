@@ -1,5 +1,6 @@
 // #300 (docs/design/shared-materials.md, section 4): named material parameters of every GPU-written sprite and model instance.
 #include "LiberaGpuShaders.h"
+#include "LiberaGpuStages.h"
 #include "Gpu/LiberaGpuCpuSprites.h"
 #include "RenderGraphUtils.h"
 #include "liberafx/LbDrawDescription.h"
@@ -32,6 +33,8 @@ class FLiberaGpuInstanceParametersCS : public FGlobalShader
 };
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuInstanceParametersCS, "/LiberaGpu/Private/LiberaGpuInstanceParameters.usf", "Write", SF_Compute);
 
+LIBERA_GPU_STAGE_PASS(FLiberaGpuInstanceParametersStagePass, FLiberaGpuInstanceParametersCS::FParameters)
+
 static std::atomic<uint64> GLiberaInstanceParameterDispatches{0};
 
 uint64 LiberaGpuInstanceParameterDispatches()
@@ -52,7 +55,7 @@ void LiberaGpuSetStepParameters(FLiberaGpuFlowStep& step, const liberafx::draw::
 }
 
 FRDGBufferRef AddLiberaGpuInstanceParameters(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FRDGBufferRef outputs,
-    int32 count, int32 parts, bool partMajor, FRDGBufferSRVRef order, bool sorted)
+    int32 count, int32 parts, bool partMajor, FRDGBufferSRVRef order, bool sorted, FLiberaGpuStages* stages)
 {
     const auto blocks = step.ParameterOffsets.Num();
     if (blocks == 0 || blocks > FLiberaGpuInstanceParametersCS::kLbValueVectors || step.ParameterValues.Num() != blocks * 4)
@@ -76,7 +79,8 @@ FRDGBufferRef AddLiberaGpuInstanceParameters(FRDGBuilder& graph, const FLiberaGp
         pass->LiberaGpuParametersValues[block] = FVector4f(step.ParameterValues[block * 4], step.ParameterValues[block * 4 + 1],
             step.ParameterValues[block * 4 + 2], step.ParameterValues[block * 4 + 3]);
     }
-    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaGpu.InstanceParameters"),
+    AddLiberaGpuStageDispatch<FLiberaGpuInstanceParametersStagePass>(graph, stages, ELiberaGpuStage::InstanceParameters, 0,
+        RDG_EVENT_NAME("LiberaGpu.InstanceParameters"),
         TShaderMapRef<FLiberaGpuInstanceParametersCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel)), pass,
         FIntVector(FMath::DivideAndRoundUp(instanceCount, 64), 1, 1));
     GLiberaInstanceParameterDispatches.fetch_add(1, std::memory_order_relaxed);

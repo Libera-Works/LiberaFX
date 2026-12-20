@@ -50,6 +50,7 @@ public static partial class DrawOrderTests
         foreach (var slots in (uint[])[256, 1024, 4096, 16384, 65536])
             foreach (var alive in (int[])[1, 25, 75, 100])
                 WriteGpuChildrenFixture(directory, $"gpu-live-{slots}-{alive}.lfxp", slots, slots * alive / 100.0 / 2); // 2 s life
+        WriteGpuChildrenFixture(directory, "gpu-live-256-100-sorted.lfxp", 256, 128, "ViewDepth");
         foreach (var alive in (int[])[2, 10])
             WriteGpuChildrenFixture(directory, $"gpu-live-16384-{alive}-curl.lfxp", 16384, 8192, program: program => GpuLiveCurl(program, alive));
         WriteGpuChildrenFixture(directory, "gpu-live-100000-100-curl.lfxp", 100_000, 50_000, program: program => GpuLiveCurl(program, 100));

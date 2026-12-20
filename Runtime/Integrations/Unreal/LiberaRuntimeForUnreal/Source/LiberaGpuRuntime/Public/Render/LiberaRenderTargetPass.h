@@ -12,6 +12,7 @@
 #include "RHIResources.h"
 #include "Templates/Function.h"
 
+class FLiberaGpuStages;
 class FSceneView;
 class FPrimitiveSceneProxy;
 struct FMeshBatch;
@@ -41,8 +42,9 @@ struct FLiberaRenderTargetGpuInstances
 };
 
 /** Render thread: builds a GPU sprite renderer's instances for the view (its Render Graph for that camera). False when
-    the program has nothing to draw (stopped, no particles yet). */
-using FLiberaRenderTargetGpuSource = TFunction<bool(FRDGBuilder&, const FSceneView&, FLiberaRenderTargetGpuInstances&)>;
+    the program has nothing to draw (stopped, no particles yet). The stages that the slot's GPU systems share, or null: its
+    passes are then added when they are flushed (#336, LiberaGpuStages.h). */
+using FLiberaRenderTargetGpuSource = TFunction<bool(FRDGBuilder&, const FSceneView&, FLiberaRenderTargetGpuInstances&, FLiberaGpuStages*)>;
 
 /** A sprite renderer's material for a render target draw: a Procedural Material program (Count > 0) evaluated by the
     Procedural module's interpreter, or none (Count 0: the instance colour, as the default sprite's white texture). */

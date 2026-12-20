@@ -2,7 +2,10 @@
 // Sprites draw as engine quad instances with their material (LiberaGpuModelRenderer.cpp); the
 // billboard raster only renders particles in tests and verification.
 #include "LiberaGpuState.h"
+#include "LiberaGpuStages.h"
 #include "Misc/Base64.h"
+
+LIBERA_GPU_STAGE_PASS(FLiberaGpuRenderGraphStagePass, FLiberaGpuRenderGraphCS::FParameters)
 
 // #128: engine-wide GPU time for "stat gpu" (per effect GPU time is not measured: limit gpu-time-per-effect).
 DECLARE_GPU_STAT_NAMED(LiberaFxGpuRenderGraph, TEXT("LiberaFX GPU Render Graph"));
@@ -158,7 +161,8 @@ FRDGBufferSRVRef LiberaGpuRenderGraphCustom(FRDGBuilder& graph, FRDGBufferSRVRef
 }
 
 FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef particles, FRDGBufferSRVRef customData, int32 count,
-    const FLiberaGpuRenderView& render, ERHIFeatureLevel::Type featureLevel, const TCHAR* profileName, uint32 particleBase)
+    const FLiberaGpuRenderView& render, ERHIFeatureLevel::Type featureLevel, const TCHAR* profileName, uint32 particleBase,
+    FLiberaGpuStages* stages)
 {
     const auto* step = render.Step;
     FRDGBufferRef program = nullptr, registers = nullptr, outputs = nullptr;
@@ -187,8 +191,11 @@ FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef p
         evaluate->LiberaGpuRenderRows[row + 4] = FVector4f(render.Draw.M[row][0], render.Draw.M[row][1], render.Draw.M[row][2], render.Draw.M[row][3]);
     }
     TShaderMapRef<FLiberaGpuRenderGraphCS> evaluator(shaderMap);
-    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.RenderGraph", profileName), evaluator, evaluate,
-        FIntVector(FMath::DivideAndRoundUp(count, 64), 1, 1));
+    const auto groups = FIntVector(FMath::DivideAndRoundUp(count, 64), 1, 1);
+    if (stages)
+        stages->Add<FLiberaGpuRenderGraphStagePass>(ELiberaGpuStage::RenderGraph, 0, evaluator, evaluate, groups);
+    else
+        FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.RenderGraph", profileName), evaluator, evaluate, groups);
     return outputs;
 }
 

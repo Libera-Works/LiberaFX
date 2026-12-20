@@ -44,7 +44,8 @@ bool FLiberaGpuChildrenTest::RunTest(const FString&)
     // only these cases (0 children: the package as it plays), rounds of every mode in turn, every second round backwards
     // ("GPU-LIVE|" lines: ms per frame (median), thread groups of the simulation, ms without the last wait for the GPU): the
     // simulation alone, then, with LIBERAFX_GPU_LIVE_DRAWN=1, ("-drawn" after the package's name) with one 512 x 512 view of the
-    // effect a frame. LIBERAFX_GPU_LIVE_MODES: spawn = the shipped way (Spawn over its range), full = every slot.
+    // effect a frame. LIBERAFX_GPU_LIVE_MODES: spawn = the shipped way (Spawn over its range), full = every slot,
+    // apart = the shipped way but one system after the other, without shared stages (#336).
     // LIBERAFX_GPU_LIVE_WARMUP: frames until the population is steady.
     const auto liveCases = FPlatformMisc::GetEnvironmentVariable(TEXT("LIBERAFX_GPU_LIVE_CASES"));
     const auto run = [&](const FString& file, bool batched, int32 liveChildren = INDEX_NONE) -> bool
@@ -180,6 +181,7 @@ bool FLiberaGpuChildrenTest::RunTest(const FString&)
                         const auto round = turnIndex / modes.Num(), at = turnIndex % modes.Num();
                         const auto& mode = modes[round % 2 == 0 ? at : modes.Num() - 1 - at];
                         ULiberaGpuEffectRuntime::SetGpuLiveOnly(mode != TEXT("full"));
+                        ULiberaGpuEffectRuntime::SetGpuStaged(mode != TEXT("apart"));
                         tick(10);
                         const auto groupsBefore = LiberaGpuReadDispatchCounts().SimulationGroups;
                         const auto turn = tick(Frames * 2);
@@ -190,6 +192,7 @@ bool FLiberaGpuChildrenTest::RunTest(const FString&)
                     }
                 }
                 ULiberaGpuEffectRuntime::SetGpuLiveOnly(true);
+                ULiberaGpuEffectRuntime::SetGpuStaged(true);
                 return true;
             }
             const auto times = tick(Frames);

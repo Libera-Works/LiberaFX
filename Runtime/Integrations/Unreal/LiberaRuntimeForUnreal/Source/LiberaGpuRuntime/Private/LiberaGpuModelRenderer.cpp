@@ -8,10 +8,11 @@
 //   3. LiberaGpuModelSceneWriter.usf writes them into the ISM primitive's GPU Scene instances
 //      (the FScene::UpdatePrimitiveInstancesFromCompute pattern of Engine/Plugins/PCG).
 #include "LiberaGpuState.h"
+#include "LiberaGpuStages.h"
 #include "GPUSceneWriter.h"
 #include "Misc/EngineVersionComparison.h"
-#include "Misc/ScopeExit.h"
 #include "PrimitiveSceneDesc.h"
+#include "RenderGraphBlackboard.h"
 #include "SceneInterface.h"
 
 class FLiberaGpuModelInstancesCS : public FGlobalShader
@@ -66,6 +67,9 @@ class FLiberaGpuSpriteInstancesCS : public FGlobalShader
 };
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuSpriteInstancesCS, "/LiberaGpu/Private/LiberaGpuSpriteInstances.usf", "Instances", SF_Compute);
 
+LIBERA_GPU_STAGE_PASS(FLiberaGpuModelInstancesStagePass, FLiberaGpuModelInstancesCS::FParameters)
+LIBERA_GPU_STAGE_PASS(FLiberaGpuSpriteInstancesStagePass, FLiberaGpuSpriteInstancesCS::FParameters)
+
 static const uint32 kLbNoDrawnSlot = 0;
 
 class FLiberaGpuModelSceneWriterCS : public FGlobalShader
@@ -114,7 +118,8 @@ IMPLEMENT_GLOBAL_SHADER(FLiberaGpuModelSceneWriterCS, "/LiberaGpu/Private/Libera
 
 FRDGBufferRef AddLiberaGpuSpriteInstancesBuild(FRDGBuilder& graph, FRDGBufferRef timeline, const FLiberaGpuFlowStep& step,
     FRDGBufferSRVRef particles, FRDGBufferRef outputs, int32 count, int32 parts, const FVector4f rows[6], FRDGBufferRef instances,
-    FRDGBufferSRVRef order, bool sorted, bool cpuSprite, FRDGBufferRef* drawnSlots, uint32 particleBase)
+    FRDGBufferSRVRef order, bool sorted, bool cpuSprite, FRDGBufferRef* drawnSlots, uint32 particleBase,
+    FLiberaGpuStages* stages)
 {
     const auto instanceCount = count * parts;
     auto extra = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(instanceCount) * 4u), TEXT("LiberaGpu.SpriteChannels"));
@@ -141,7 +146,8 @@ FRDGBufferRef AddLiberaGpuSpriteInstancesBuild(FRDGBuilder& graph, FRDGBufferRef
     build->LiberaGpuSpriteMoreSlots = FUintVector4(step.RenderSizeSlot, step.RenderColorSlot, cpuSprite ? 1u : 0u, 0);
     build->LiberaGpuSpriteSpriteInfo = FUintVector4(uint32(parts), step.bFrameBlend ? 1u : 0u, step.bSpriteAnimation ? 1u : 0u, sorted ? 1u : 0u);
     for (auto row = 0; row < 6; ++row) build->LiberaGpuSpriteRows[row] = rows[row];
-    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaGpu.SpriteInstances.Build"),
+    AddLiberaGpuStageDispatch<FLiberaGpuSpriteInstancesStagePass>(graph, stages, ELiberaGpuStage::SpriteInstances, 0,
+        RDG_EVENT_NAME("LiberaGpu.SpriteInstances.Build"),
         TShaderMapRef<FLiberaGpuSpriteInstancesCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel)), build,
         FIntVector(FMath::DivideAndRoundUp(instanceCount, 64), 1, 1));
     return extra;
@@ -149,7 +155,7 @@ FRDGBufferRef AddLiberaGpuSpriteInstancesBuild(FRDGBuilder& graph, FRDGBufferRef
 
 void AddLiberaGpuModelInstancesBuild(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FRDGBufferSRVRef particles,
     FRDGBufferRef outputs, int32 count, const FVector4f rows[6], FRDGBufferRef instances, FRDGBufferSRVRef order, bool sorted,
-    uint32 particleBase)
+    uint32 particleBase, FLiberaGpuStages* stages)
 {
     auto build = graph.AllocParameters<FLiberaGpuModelInstancesCS::FParameters>();
     build->LiberaGpuModelParticles = particles;
@@ -162,7 +168,8 @@ void AddLiberaGpuModelInstancesBuild(FRDGBuilder& graph, const FLiberaGpuFlowSte
     build->LiberaGpuModelSlots = FUintVector4(step.RenderPositionSlot, step.RenderRightSlot, step.RenderUpSlot, step.RenderZAxisSlot);
     build->LiberaGpuModelMoreSlots = FUintVector4(step.RenderScaleSlot, step.RenderColorSlot, sorted ? 1u : 0u, 0);
     for (auto row = 0; row < 6; ++row) build->LiberaGpuModelRows[row] = rows[row];
-    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaGpu.ModelInstances.Build"),
+    AddLiberaGpuStageDispatch<FLiberaGpuModelInstancesStagePass>(graph, stages, ELiberaGpuStage::ModelInstances, 0,
+        RDG_EVENT_NAME("LiberaGpu.ModelInstances.Build"),
         TShaderMapRef<FLiberaGpuModelInstancesCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel)), build,
         FIntVector(FMath::DivideAndRoundUp(count, 64), 1, 1));
 }
@@ -251,6 +258,124 @@ int32 ULiberaGpuEffectRuntime::GetStepInstanceCount(const FString& flowId) const
     return State->Capacity * (!step->bModel && step->bSpriteAnimation ? FMath::Max(step->SpritePartCount, 1) : 1);
 }
 
+bool GLiberaGpuStaged = true; // SetGpuStaged
+
+namespace
+{
+// One pending scene write. The scene's write delegate owns it, so a write that will never run (a newer one took its
+// place, the primitive or the scene is gone) is no longer built either.
+struct FLiberaGpuInstanceWork
+{
+    const FSceneInterface* Scene = nullptr; // compared only
+    // #274: weak, so a stopped effect's state and particle buffers go at once; the scene runs the write when it next
+    // updates GPU Scene (a scene that is not drawn keeps it pending), which must not keep them alive.
+    TWeakPtr<FLiberaGpuState, ESPMode::ThreadSafe> State;
+    FString FlowId;
+    FMatrix CameraInverseView = FMatrix::Identity;
+    FVector CameraOrigin = FVector::ZeroVector;
+    FVector4d CameraProjection = FVector4d(0, 0, 0, 0);
+    float Time = 0;
+    int32 Instances = 0; // of the primitive: every slot and sprite part
+};
+
+// The instance buffers of one write; Instances is null when there is nothing to draw.
+struct FLiberaGpuBuiltInstances
+{
+    TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe> State;
+    const FLiberaGpuFlowStep* Step = nullptr;
+    FRDGBufferRef Instances = nullptr, Extra = nullptr, Parameters = nullptr;
+    int32 Count = 0;
+};
+
+// Writes whose instances an earlier write of the same GPU Scene update has built (it lives as long as that update's graph).
+struct FLiberaGpuInstanceStages
+{
+    TMap<const FLiberaGpuInstanceWork*, FLiberaGpuBuiltInstances> Built;
+};
+
+}
+RDG_REGISTER_BLACKBOARD_STRUCT(FLiberaGpuInstanceStages);
+
+namespace
+{
+TArray<TWeakPtr<FLiberaGpuInstanceWork, ESPMode::ThreadSafe>> GLiberaGpuPendingInstances; // render thread
+
+// The Render Graph, the sort and the instances of one write: graph passes of its own, or dispatches in stages.
+FLiberaGpuBuiltInstances BuildLiberaGpuInstances(FRDGBuilder& graph, const FLiberaGpuInstanceWork& work, FLiberaGpuStages* stages)
+{
+    const auto state = work.State.Pin();
+    if (!state) return {};
+    const auto* step = state->Flow.FindByPredicate([&](const auto& item) { return item.Id == work.FlowId; });
+    const auto count = state->Capacity;
+    if (!step || count <= 0) return {};
+    // Write only from the particles of the current scope, not from a sealed or adopted buffer.
+    const auto consumer = FLiberaGpuParticleConsumerLease::AcquireLegacy(state->ParticleResources);
+    if (!consumer || !consumer->Owner->ParticleBuffer()) return {};
+    if (stages) stages->Begin(graph, work.Instances);
+    const auto particles = graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnParticles())); // #250
+    const auto customData = consumer->Owner->DrawnCustom() ? graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnCustom())) : nullptr;
+    const auto particleBase = consumer->Owner->DrawnBase(); // #278
+    const auto render = state->RenderView(work.CameraInverseView, work.CameraOrigin, work.Time, *step, work.CameraProjection);
+    const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, customData, count, render, GMaxRHIFeatureLevel,
+        *state->ProfileName, particleBase, stages);
+    if (!outputs) return {};
+    const auto sprite = !step->bModel;
+    const auto parts = sprite && step->bSpriteAnimation ? FMath::Max(step->SpritePartCount, 1) : 1;
+    auto built = FLiberaGpuBuiltInstances{};
+    built.State = state;
+    built.Step = step;
+    built.Count = count * parts;
+    built.Instances = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(built.Count) * 4u),
+        sprite ? TEXT("LiberaGpu.SpriteInstances") : TEXT("LiberaGpu.ModelInstances"));
+    FVector4f rows[6];
+    LiberaGpuInstanceRows(render, sprite, rows);
+    auto sorted = false;
+    const auto order = AddLiberaGpuParticleSort(graph, particles, outputs, count, *step, render.View, sorted, nullptr,
+        particleBase, stages);
+    if (sprite)
+    {
+        built.Extra = AddLiberaGpuSpriteInstancesBuild(graph, state->SpriteBuffer(graph, *step), *step, particles, outputs, count,
+            parts, rows, built.Instances, order, sorted, false, nullptr, particleBase, stages);
+    }
+    else
+    {
+        AddLiberaGpuModelInstancesBuild(graph, *step, particles, outputs, count, rows, built.Instances, order, sorted, particleBase,
+            stages);
+    }
+    built.Parameters = AddLiberaGpuInstanceParameters(graph, *step, outputs, count, parts, false, order, sorted, stages); // #300
+    if (stages)
+        for (auto* buffer : {built.Instances, built.Extra, built.Parameters}) stages->AddResult(buffer);
+    return built;
+}
+
+// The instances of work, from the stages it shares with other pending writes of its scene. The first write of a group builds
+// the whole group; a write alone has the passes it had without stages.
+FLiberaGpuBuiltInstances TakeLiberaGpuInstances(FRDGBuilder& graph,
+    const TSharedRef<FLiberaGpuInstanceWork, ESPMode::ThreadSafe>& work)
+{
+    auto& built = graph.Blackboard.GetOrCreate<FLiberaGpuInstanceStages>().Built;
+    auto result = FLiberaGpuBuiltInstances{};
+    if (built.RemoveAndCopyValue(&work.Get(), result)) return result;
+    auto group = TArray<TSharedRef<FLiberaGpuInstanceWork, ESPMode::ThreadSafe>>{work};
+    auto total = int64(work->Instances);
+    GLiberaGpuPendingInstances.RemoveAll([&](const auto& item)
+    {
+        const auto other = item.Pin();
+        if (!other || other == work) return true;
+        if (!GLiberaGpuStaged || other->Scene != work->Scene || total + other->Instances > kLbStageGroupInstances) return false;
+        total += other->Instances;
+        group.Add(other.ToSharedRef());
+        return true;
+    });
+    if (group.Num() == 1) return BuildLiberaGpuInstances(graph, *work, nullptr);
+    auto stages = FLiberaGpuStages{};
+    for (const auto& item : group) built.Add(&item.Get(), BuildLiberaGpuInstances(graph, *item, &stages));
+    stages.Flush(graph);
+    built.RemoveAndCopyValue(&work.Get(), result);
+    return result;
+}
+}
+
 bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimitiveSceneDesc* primitive,
     const FString& flowId, const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection,
     float time)
@@ -259,59 +384,35 @@ bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimi
     if (!State || !scene || !primitive || !primitive->GetSceneProxy() || !bIsPlaying ||
         !State->Flow.ContainsByPredicate([&](const auto& step) { return step.Id == flowId && step.Kind == TEXT("RenderSprite"); }))
         return false;
-    // #274: weak, so a stopped effect's state and particle buffers go at once; the scene runs the write when it next
-    // updates GPU Scene (a scene that is not drawn keeps it pending), which must not keep them alive.
-    auto weakState = TWeakPtr<FLiberaGpuState, ESPMode::ThreadSafe>(State);
-    const auto primitiveInstances = GetStepInstanceCount(flowId);
+    const auto work = MakeShared<FLiberaGpuInstanceWork, ESPMode::ThreadSafe>();
+    work->Scene = scene;
+    work->State = State;
+    work->FlowId = flowId;
+    work->CameraInverseView = cameraInverseView;
+    work->CameraOrigin = cameraOrigin;
+    work->CameraProjection = cameraProjection;
+    work->Time = time;
+    work->Instances = GetStepInstanceCount(flowId);
+    ENQUEUE_RENDER_COMMAND(LiberaGpuPendingInstances)(
+        [pending = TWeakPtr<FLiberaGpuInstanceWork, ESPMode::ThreadSafe>(work)](FRHICommandListImmediate&)
+    {
+        // A scene that is not drawn takes nothing from the list: drop what was replaced before the array would grow.
+        if (GLiberaGpuPendingInstances.Num() == GLiberaGpuPendingInstances.Max())
+            GLiberaGpuPendingInstances.RemoveAll([](const auto& item) { return !item.IsValid(); });
+        GLiberaGpuPendingInstances.Add(pending);
+    });
     PRAGMA_DISABLE_DEPRECATION_WARNINGS // Experimental since 5.6; Engine/Plugins/PCG uses it the same way.
     scene->UpdatePrimitiveInstancesFromCompute(primitive, FGPUSceneWriteDelegate::CreateLambda(
-        [weakState, flowId, cameraInverseView, cameraOrigin, cameraProjection, time, primitiveInstances](FRDGBuilder& graph,
-            const FGPUSceneWriteDelegateParams& params)
+        [work](FRDGBuilder& graph, const FGPUSceneWriteDelegateParams& params)
     {
         if (params.PersistentPrimitiveId == uint32(INDEX_NONE) || params.InstanceSceneDataOffset == uint32(INDEX_NONE)) return;
-        // #335: a write without particles shows nothing, instead of the instances of an earlier frame.
-        auto written = false;
-        ON_SCOPE_EXIT { if (!written) AddLiberaGpuInstanceSceneHide(graph, params, primitiveInstances); };
-        const auto state = weakState.Pin();
-        if (!state) return;
-        const auto* step = state->Flow.FindByPredicate([&](const auto& item) { return item.Id == flowId; });
-        const auto count = state->Capacity;
-        if (!step || count <= 0) return;
-        // Write only from the particles of the current scope, not from a sealed or adopted buffer.
-        const auto consumer = FLiberaGpuParticleConsumerLease::AcquireLegacy(state->ParticleResources);
-        if (!consumer || !consumer->Owner->ParticleBuffer()) return;
         RDG_EVENT_SCOPE(graph, "LiberaGpu.RendererInstances");
-        const auto featureLevel = GMaxRHIFeatureLevel;
-        const auto particles = graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnParticles())); // #250
-        const auto customData = consumer->Owner->DrawnCustom() ? graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnCustom())) : nullptr;
-        const auto particleBase = consumer->Owner->DrawnBase(); // #278
-        const auto render = state->RenderView(cameraInverseView, cameraOrigin, time, *step, cameraProjection);
-        const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, customData, count, render, featureLevel, *state->ProfileName,
-            particleBase);
-        if (!outputs) return;
-        const auto sprite = !step->bModel;
-        const auto parts = sprite && step->bSpriteAnimation ? FMath::Max(step->SpritePartCount, 1) : 1;
-        const auto instanceCount = count * parts;
-        auto instances = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(instanceCount) * 4u),
-            sprite ? TEXT("LiberaGpu.SpriteInstances") : TEXT("LiberaGpu.ModelInstances"));
-        FVector4f rows[6];
-        LiberaGpuInstanceRows(render, sprite, rows);
-        FRDGBufferRef extra = nullptr;
-        auto sorted = false;
-        const auto order = AddLiberaGpuParticleSort(graph, particles, outputs, count, *step, render.View, sorted, nullptr,
-            particleBase);
-        if (sprite)
-        {
-            extra = AddLiberaGpuSpriteInstancesBuild(graph, state->SpriteBuffer(graph, *step), *step, particles, outputs, count,
-                parts, rows, instances, order, sorted, false, nullptr, particleBase);
-        }
-        else
-        {
-            AddLiberaGpuModelInstancesBuild(graph, *step, particles, outputs, count, rows, instances, order, sorted, particleBase);
-        }
-        const auto parameters = AddLiberaGpuInstanceParameters(graph, *step, outputs, count, parts, false, order, sorted); // #300
-        AddLiberaGpuInstanceSceneWrite(graph, params, instances, extra, instanceCount, state->HostOrigin, nullptr, parameters, *step);
-        written = true;
+        const auto built = TakeLiberaGpuInstances(graph, work);
+        if (built.Instances)
+            AddLiberaGpuInstanceSceneWrite(graph, params, built.Instances, built.Extra, built.Count, built.State->HostOrigin, nullptr,
+                built.Parameters, *built.Step);
+        else // #335: a write without particles shows nothing, instead of the instances of an earlier frame.
+            AddLiberaGpuInstanceSceneHide(graph, params, work->Instances);
     }));
     PRAGMA_ENABLE_DEPRECATION_WARNINGS
     return true;
@@ -322,7 +423,8 @@ FLiberaRenderTargetGpuSource ULiberaGpuEffectRuntime::GetRenderTargetSpriteSourc
     check(IsInGameThread());
     if (!State || !bIsPlaying) return {};
     auto state = State.ToSharedRef();
-    return [state, flowId](FRDGBuilder& graph, const FSceneView& view, FLiberaRenderTargetGpuInstances& output) -> bool
+    return [state, flowId](FRDGBuilder& graph, const FSceneView& view, FLiberaRenderTargetGpuInstances& output,
+        FLiberaGpuStages* stages) -> bool
     {
         // Private selected verification draws through its own path; render targets use the shared particles.
         if (state->PrivateSelection.load()) return false;
@@ -332,6 +434,8 @@ FLiberaRenderTargetGpuSource ULiberaGpuEffectRuntime::GetRenderTargetSpriteSourc
         if (!step || count <= 0) return false;
         const auto consumer = FLiberaGpuParticleConsumerLease::AcquireLegacy(state->ParticleResources);
         if (!consumer || !consumer->Owner->ParticleBuffer()) return false;
+        const auto parts = step->bSpriteAnimation ? FMath::Max(step->SpritePartCount, 1) : 1;
+        if (stages) stages->Begin(graph, count * parts); // #336
         RDG_EVENT_SCOPE(graph, "LiberaGpu.RenderTargetSprites");
         const auto particles = graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnParticles())); // #250
         const auto customData = consumer->Owner->DrawnCustom() ? graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnCustom())) : nullptr;
@@ -339,18 +443,19 @@ FLiberaRenderTargetGpuSource ULiberaGpuEffectRuntime::GetRenderTargetSpriteSourc
         // The Render Graph for this view's camera (a camera-facing quad faces every view it is drawn in).
         const auto render = state->RenderView(view, *step);
         const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, customData, count, render, view.GetFeatureLevel(), *state->ProfileName,
-            particleBase);
+            particleBase, stages);
         if (!outputs) return false;
-        const auto parts = step->bSpriteAnimation ? FMath::Max(step->SpritePartCount, 1) : 1;
         FVector4f rows[6];
         LiberaGpuInstanceRows(render, true, rows);
         const auto instances = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(count * parts) * 4u),
             TEXT("LiberaGpu.RenderTargetSpriteInstances"));
         auto sorted = false;
         const auto order = AddLiberaGpuParticleSort(graph, particles, outputs, count, *step, render.View, sorted, nullptr,
-            particleBase);
+            particleBase, stages);
         output.Custom = AddLiberaGpuSpriteInstancesBuild(graph, state->SpriteBuffer(graph, *step), *step, particles, outputs,
-            count, parts, rows, instances, order, sorted, false, nullptr, particleBase);
+            count, parts, rows, instances, order, sorted, false, nullptr, particleBase, stages);
+        if (stages)
+            for (auto* buffer : {instances, output.Custom}) stages->AddResult(buffer);
         output.Instances = instances;
         output.Count = uint32(count * parts);
         output.CustomStride = 4;

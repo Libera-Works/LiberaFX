@@ -19,8 +19,8 @@ be left out (0: the package as it plays). A package must keep its number of livi
 1/60 s pass before the first round. A relative package path is looked up in the files the script has just written with --test-bin,
 then in --fixtures: each build gets the packages of its own converter, because a changed format refuses the other's.
 
-Modes: spawn = as shipped (Spawn runs over its range); full = a thread for every slot in Spawn too. Each case plays once and then
-takes 5 rounds of some hundred frames in every mode in turn.
+Modes: spawn = as shipped (Spawn runs over its range); full = a thread for every slot in Spawn too; apart = as shipped, but drawn one
+system after the other, without the shared stages of #336 (Unity and Unreal, with --drawn). Each case plays once and then takes 5 rounds of some hundred frames in every mode in turn.
 
 --base: another checkout that has this version of the engine tests. The two builds take turns, first one and then the other first;
 each run starts the engines anew, so at least 4 runs are the default. The table then shows new - base.
@@ -207,17 +207,21 @@ def report(engine: str, rows: list[dict], compared: bool) -> None:
         print(head + f'{base:.3f} | {new:.3f} | {difference(pairs["ms"])} | {percent} | {difference(pairs["CPU"])} | '
             f'{difference(pairs["GPU wait"])} | ' + ' -> '.join(f'{statistics.median(row["groups"] for row in here[build]):.0f}'
             for build in ('base', 'new')) + ' |')
-    if not {'full', 'spawn'} <= {row['mode'] for row in rows}:
-        return
-    print(f'\n{engine}: spawn - full, paired rounds')
+    for other in ('full', 'apart'):
+        if {other, 'spawn'} <= {row['mode'] for row in rows}:
+            report_modes(engine, rows, other)
+
+
+def report_modes(engine: str, rows: list[dict], other: str) -> None:
+    print(f'\n{engine}: spawn - {other}, paired rounds')
     print('| Case | Children | Drawn | Build | ms | CPU | GPU wait |')
     print('|---|---|---|---|---|---|---|')
-    for key in dict.fromkeys((*case(row)[:3], row['build']) for row in rows):
-        modes = {mode: {(row['run'], row['round']): row for row in rows if (*case(row)[:3], row['build']) == key and row['mode'] == mode}
-            for mode in ('full', 'spawn')}
-        both = [(modes['spawn'][at], modes['full'][at]) for at in modes['full'] if at in modes['spawn']]
+    for key in dict.fromkeys((row['case'], row['children'], row['drawn'], row['build']) for row in rows):
+        modes = {mode: {(row['run'], row['round']): row for row in rows
+            if (row['case'], row['children'], row['drawn'], row['build']) == key and row['mode'] == mode} for mode in (other, 'spawn')}
+        both = [(modes['spawn'][at], modes[other][at]) for at in modes[other] if at in modes['spawn']]
         print(f'| {key[0]} | {key[1]} | {"yes" if key[2] else "no"} | {key[3]} | ' +
-            ' | '.join(difference([value(spawn) - value(full) for spawn, full in both]) for value in VALUES.values()) + ' |')
+            ' | '.join(difference([value(spawn) - value(before) for spawn, before in both]) for value in VALUES.values()) + ' |')
 
 
 def measure(args: argparse.Namespace) -> int:
@@ -289,7 +293,7 @@ def main() -> int:
     parser.add_argument('--plan', choices=('layout', 'live', 'all'))
     parser.add_argument('--cases', default='', help='slots:live percent:children[:curl|:curlarc],... of --gpu-live-timing-fixtures')
     parser.add_argument('--packages', type=packages, default=[], help='<name>=<file>.lfxp[:children],...')
-    parser.add_argument('--modes', type=lambda text: listed(text, ('full', 'spawn')), default=['spawn'])
+    parser.add_argument('--modes', type=lambda text: listed(text, ('full', 'apart', 'spawn')), default=['spawn'])
     parser.add_argument('--drawn', action='store_true')
     parser.add_argument('--warmup', type=int, default=300, help='frames of 1/60 s before the first round, at least 150')
     parser.add_argument('--runs', type=int, default=4)

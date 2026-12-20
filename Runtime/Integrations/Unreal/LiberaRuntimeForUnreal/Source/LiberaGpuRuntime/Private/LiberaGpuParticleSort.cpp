@@ -2,6 +2,7 @@
 // Graph, LiberaGpuParticleSort.usf (shader SDK gpu-particle-sort) writes one key per entry of a power-of-two table and
 // a bitonic network sorts it; the instance kernels then draw slot Order[rank].y at rank.
 #include "LiberaGpuState.h"
+#include "LiberaGpuStages.h"
 
 #include "liberafx/LbParticleSort.h"
 
@@ -62,10 +63,19 @@ LIBERA_GPU_SORT_KERNEL(Bases)
 LIBERA_GPU_SORT_KERNEL(Scatter)
 #undef LIBERA_GPU_SORT_KERNEL
 
+// Every kernel of the sort has these parameters. A system's n-th pass runs with the others' n-th pass.
+LIBERA_GPU_STAGE_PASS(FLiberaGpuParticleSortStagePass, FLiberaGpuParticleSortKeysCS::FParameters)
+
 FRDGBufferSRVRef AddLiberaGpuParticleSort(FRDGBuilder& graph, FRDGBufferSRVRef particles, FRDGBufferRef outputs,
     int32 count, const FLiberaGpuFlowStep& step, const FMatrix44f& view, bool& sorted, const uint32* planOverride,
-    uint32 particleBase)
+    uint32 particleBase, FLiberaGpuStages* stages)
 {
+    auto passIndex = 0;
+    const auto dispatch = [&](FRDGEventName&& event, const auto& shader, FLiberaGpuParticleSortKeysCS::FParameters* parameters, FIntVector groups)
+    {
+        AddLiberaGpuStageDispatch<FLiberaGpuParticleSortStagePass>(graph, stages, ELiberaGpuStage::Sort, passIndex++, MoveTemp(event),
+            shader, parameters, groups);
+    };
     sorted = step.SortMode > 0 && step.SortMode < 5 && count > 1 && outputs;
     if (!sorted)
     {
@@ -142,8 +152,7 @@ FRDGBufferSRVRef AddLiberaGpuParticleSort(FRDGBuilder& graph, FRDGBufferSRVRef p
             parameters->LiberaGpuParticleSortPlan = planView;
             parameters->LiberaGpuParticleSortDigits = digitsView;
             parameters->LiberaGpuParticleSortCounts = countsView;
-            FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s", name), shader, parameters,
-                FIntVector(FMath::DivideAndRoundUp(FMath::Max(threads, 1u), 64u), 1, 1));
+            dispatch(RDG_EVENT_NAME("%s", name), shader, parameters, FIntVector(FMath::DivideAndRoundUp(FMath::Max(threads, 1u), 64u), 1, 1));
         };
         pass(TShaderMapRef<FLiberaGpuParticleSortClearCS>(shaderMap), TEXT("LiberaGpu.ParticleSort.Clear"), FMath::Max(countWords, size));
         pass(TShaderMapRef<FLiberaGpuParticleSortDigitsCS>(shaderMap), TEXT("LiberaGpu.ParticleSort.Digits"), uint32(count));
@@ -154,8 +163,8 @@ FRDGBufferSRVRef AddLiberaGpuParticleSort(FRDGBuilder& graph, FRDGBufferSRVRef p
             parameters->LiberaGpuParticleSortPlan = planView;
             parameters->LiberaGpuParticleSortDigits = digitsView;
             parameters->LiberaGpuParticleSortCounts = countsView;
-            FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaGpu.ParticleSort.Bases"),
-                TShaderMapRef<FLiberaGpuParticleSortBasesCS>(shaderMap), parameters, FIntVector(1, 1, 1));
+            dispatch(RDG_EVENT_NAME("LiberaGpu.ParticleSort.Bases"), TShaderMapRef<FLiberaGpuParticleSortBasesCS>(shaderMap), parameters,
+                FIntVector(1, 1, 1));
         }
         pass(TShaderMapRef<FLiberaGpuParticleSortScatterCS>(shaderMap), TEXT("LiberaGpu.ParticleSort.Scatter"), uint32(count));
         return graph.CreateSRV(keys);
@@ -163,16 +172,14 @@ FRDGBufferSRVRef AddLiberaGpuParticleSort(FRDGBuilder& graph, FRDGBufferSRVRef p
     const auto groups = FIntVector(FMath::DivideAndRoundUp(size, 64u), 1, 1);
     auto* keysParameters = graph.AllocParameters<FLiberaGpuParticleSortKeysCS::FParameters>();
     fill(keysParameters, 0, 0);
-    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaGpu.ParticleSort.Keys"),
-        TShaderMapRef<FLiberaGpuParticleSortKeysCS>(shaderMap), keysParameters, groups);
+    dispatch(RDG_EVENT_NAME("LiberaGpu.ParticleSort.Keys"), TShaderMapRef<FLiberaGpuParticleSortKeysCS>(shaderMap), keysParameters, groups);
     // log2(N)(log2(N)+1)/2 compare-exchange passes of the bitonic network.
     for (auto k = 2u; k <= size; k <<= 1)
         for (auto j = k >> 1; j > 0; j >>= 1)
         {
             auto* parameters = graph.AllocParameters<FLiberaGpuParticleSortKeysCS::FParameters>();
             fill(parameters, j, k);
-            FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaGpu.ParticleSort.Step"),
-                TShaderMapRef<FLiberaGpuParticleSortStepCS>(shaderMap), parameters, groups);
+            dispatch(RDG_EVENT_NAME("LiberaGpu.ParticleSort.Step"), TShaderMapRef<FLiberaGpuParticleSortStepCS>(shaderMap), parameters, groups);
         }
     return graph.CreateSRV(keys);
 }

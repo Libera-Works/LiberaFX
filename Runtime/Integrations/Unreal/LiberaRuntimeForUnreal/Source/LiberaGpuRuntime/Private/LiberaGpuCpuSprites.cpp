@@ -272,7 +272,8 @@ FLiberaRenderTargetGpuSource FLiberaGpuCpuSprites::RenderTargetSource(
     auto step = Step.ToSharedRef();
     auto resources = Resources.ToSharedRef();
     const auto parts = Parts();
-    return [step, resources, frame, parts](FRDGBuilder& graph, const FSceneView&, FLiberaRenderTargetGpuInstances& output) -> bool
+    return [step, resources, frame, parts](FRDGBuilder& graph, const FSceneView&, FLiberaRenderTargetGpuInstances& output,
+        FLiberaGpuStages*) -> bool
     {
         // The CPU evaluator's one view (frame.View), as the CPU path's quads: a slot is not per camera.
         const auto count = frame->Count * parts;

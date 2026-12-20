@@ -411,14 +411,17 @@ FVector4f LiberaGpuRenderProjection(const FVector4d& hostProjection, const liber
 FMatrix44f LiberaGpuRenderViewMatrix(const FMatrix& inverseView, const FVector& origin,
     const liberafx::CoordinateBasis* basis, const FVector* effectOrigin = nullptr);
 
+class FLiberaGpuStages;
+
 /// #168 the draw order of a Sprite / Model renderer with a Sort Mode (gpu-particle-sort, LiberaGpuParticleSort.cpp): the
 /// sorted (key, slot) table for the Render Graph outputs and view (LiberaGpuRenderViewMatrix), or a one-entry dummy with
 /// sorted false (no Sort Mode, fewer than two slots). The instance kernels read it as their Order input.
 /// #226: a step with Sort method Cells / Buckets and a Fixed box runs the counting-sort kernels with Core's per-frame plan
 /// (planOverride: a 528-word plan to use instead, for the fixture test).
+/// stages (#336, here and below; null: graph passes of its own): the dispatches join the stages of a group of systems.
 FRDGBufferSRVRef AddLiberaGpuParticleSort(FRDGBuilder& graph, FRDGBufferSRVRef particles, FRDGBufferRef outputs,
     int32 count, const FLiberaGpuFlowStep& step, const FMatrix44f& view, bool& sorted, const uint32* planOverride = nullptr,
-    uint32 particleBase = 0);
+    uint32 particleBase = 0, FLiberaGpuStages* stages = nullptr);
 
 struct FGPUSceneWriteDelegateParams;
 
@@ -428,14 +431,15 @@ struct FGPUSceneWriteDelegateParams;
 /// sprite's particles (part-major instances, the CPU instance random). Returns the channels buffer.
 FRDGBufferRef AddLiberaGpuSpriteInstancesBuild(FRDGBuilder& graph, FRDGBufferRef timeline, const FLiberaGpuFlowStep& step,
     FRDGBufferSRVRef particles, FRDGBufferRef outputs, int32 count, int32 parts, const FVector4f rows[6], FRDGBufferRef instances,
-    FRDGBufferSRVRef order, bool sorted, bool cpuSprite = false, FRDGBufferRef* drawnSlots = nullptr, uint32 particleBase = 0);
+    FRDGBufferSRVRef order, bool sorted, bool cpuSprite = false, FRDGBufferRef* drawnSlots = nullptr, uint32 particleBase = 0,
+    FLiberaGpuStages* stages = nullptr);
 
 /// A GPU or (#285 stage 2) CPU Model Renderer's instances (three host rows relative to the origin, colour) from one Render
 /// Graph evaluation: LiberaGpuModelInstances.usf over count slots in the step's draw order (order is the sorted table
 /// when sorted).
 void AddLiberaGpuModelInstancesBuild(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FRDGBufferSRVRef particles,
     FRDGBufferRef outputs, int32 count, const FVector4f rows[6], FRDGBufferRef instances, FRDGBufferSRVRef order, bool sorted,
-    uint32 particleBase = 0);
+    uint32 particleBase = 0, FLiberaGpuStages* stages = nullptr);
 
 /// #300: the step's material parameters, from Core's description.
 void LiberaGpuSetStepParameters(FLiberaGpuFlowStep& step, const liberafx::draw::MaterialParameters& parameters);
@@ -444,7 +448,7 @@ void LiberaGpuSetStepParameters(FLiberaGpuFlowStep& step, const liberafx::draw::
 /// the instance kernel's order; partMajor: a CPU sprite's), ParameterOffsets.Num() float4 per instance. Null, and no pass,
 /// for a step without parameters.
 FRDGBufferRef AddLiberaGpuInstanceParameters(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FRDGBufferRef outputs,
-    int32 count, int32 parts, bool partMajor, FRDGBufferSRVRef order, bool sorted);
+    int32 count, int32 parts, bool partMajor, FRDGBufferSRVRef order, bool sorted, FLiberaGpuStages* stages = nullptr);
 
 /// Effect world to host world (rows 0-2), then the model's own space back to effect space (rows 3-5): a model keeps
 /// its host size (the CPU Model Renderer's conjugation); the sprite quad is authored in effect units (identity).
@@ -489,7 +493,8 @@ auto RegisterLiberaGpuSelectedConsumer(
 /// a one-word stand-in, which is only right for graphs that read no custom attribute.
 /// particleBase (#278): the first particle of a pooled system's slot in particles and customData (0 for own buffers).
 FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef particles, FRDGBufferSRVRef customData, int32 count,
-    const FLiberaGpuRenderView& render, ERHIFeatureLevel::Type featureLevel, const TCHAR* profileName, uint32 particleBase = 0);
+    const FLiberaGpuRenderView& render, ERHIFeatureLevel::Type featureLevel, const TCHAR* profileName, uint32 particleBase = 0,
+    FLiberaGpuStages* stages = nullptr);
 
 /// #265: the batch form of AddLiberaGpuRenderGraphPass: segments (11 float4 per member) and segmentOf (one member index
 /// per particle) give each particle its member's view and draw rows, Draw scale, quality tier and LOD Fade; render

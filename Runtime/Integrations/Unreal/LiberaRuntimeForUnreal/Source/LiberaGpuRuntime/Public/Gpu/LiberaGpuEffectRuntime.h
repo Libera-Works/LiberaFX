@@ -26,6 +26,8 @@ struct FLiberaGpuDispatchCounts
     uint64 LiveParticleResources = 0;
     /// #309: thread groups (64 particle slots) of the Spawn and Update passes, a running count.
     uint64 SimulationGroups = 0;
+    /// #336: groups of drawn systems that shared their stages, and the systems in them.
+    uint64 StageGroups = 0, StagedSystems = 0;
 };
 LIBERAGPURUNTIME_API FLiberaGpuDispatchCounts LiberaGpuReadDispatchCounts();
 class ULiberaFluidOutputTexture;
@@ -96,6 +98,9 @@ public:
     /// #309 (docs/design/gpu-live-particles.md): simulation passes over the particles they concern only (default) or over
     /// every slot (comparisons; the results are the same, bit for bit).
     static void SetGpuLiveOnly(bool enabled);
+    /// #336 (docs/design/gpu-small-systems.md): the Render Graphs, sorts and instances of several systems stage by stage
+    /// (default) or one system after the other (comparisons; the results are the same, bit for bit).
+    static void SetGpuStaged(bool enabled);
     /// #278: the shared GPU particle pools (LiberaGpuPool.h): pools, allocated and used slots, and their bytes
     /// (particles and custom data). Any thread.
     static void ReadGpuPoolTotals(uint64& pools, uint64& slots, uint64& usedSlots, uint64& bytes, uint64& usedBytes);

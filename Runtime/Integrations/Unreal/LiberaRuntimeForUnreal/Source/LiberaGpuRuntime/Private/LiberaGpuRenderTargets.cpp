@@ -3,6 +3,7 @@
 // meshes with their own materials (LiberaGpuRenderTargetMeshes.cpp).
 #include "Render/LiberaRenderTargetPass.h"
 #include "LiberaGpuRenderTargetMeshes.h"
+#include "LiberaGpuStages.h"
 
 #include "DataDrivenShaderPlatformInfo.h"
 #include "FXRenderingUtils.h"
@@ -128,6 +129,10 @@ FRDGTextureRef AddLiberaRenderTargetSlotPasses(FRDGBuilder& Graph, const FSceneV
     };
     TArray<FDraw> draws;
     auto hasMeshes = false;
+    auto gpuDraws = 0;
+    for (const auto& item : Draws) gpuDraws += !item.Meshes && item.Sprites && item.Sprites->Gpu ? 1 : 0;
+    auto stages = FLiberaGpuStages{};
+    auto* shared = GLiberaGpuStaged && gpuDraws > 1 ? &stages : nullptr; // #336
     for (const auto& item : Draws)
     {
         auto draw = FDraw{};
@@ -146,7 +151,7 @@ FRDGTextureRef AddLiberaRenderTargetSlotPasses(FRDGBuilder& Graph, const FSceneV
         if (sprites->Gpu)
         {
             auto gpu = FLiberaRenderTargetGpuInstances{};
-            if (!sprites->Gpu(Graph, View, gpu) || !gpu.Instances || !gpu.Custom || gpu.Count == 0) continue;
+            if (!sprites->Gpu(Graph, View, gpu, shared) || !gpu.Instances || !gpu.Custom || gpu.Count == 0) continue;
             draw.Instances = gpu.Instances;
             draw.Custom = gpu.Custom;
             draw.Count = gpu.Count;
@@ -168,6 +173,7 @@ FRDGTextureRef AddLiberaRenderTargetSlotPasses(FRDGBuilder& Graph, const FSceneV
         }
         draws.Add(draw);
     }
+    stages.Flush(Graph);
     if (draws.IsEmpty())
     {
         // In Use with nothing drawn this frame: the kept content stays (its consumer still reads it).
