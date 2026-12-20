@@ -25,6 +25,17 @@ namespace LiberaFx.Tests;
 
 internal static class GpuParticleEditorTests
 {
+    // #109: a Scalability node has five values, more than any other saved node.
+    private static void ScalabilityNodeChecks()
+    {
+        var graph = new GraphWorkspaceViewModel(new());
+        var particle = GpuParticleEditorService.Create(graph);
+        GpuParticleEditorService.Apply(graph, particle.Id, [new() { Action = "add", KernelId = "update",
+            Node = new() { Id = "tiers", Op = GpuOp.Scalability, Type = GpuType.Float, Value = [0.25, 0.5, 1, 1, 1] } }], requireValid: true);
+        Check(GpuParticleEditorService.ReadProgram(graph.CreateSnapshot().Nodes.Single(n => n.Id == particle.Id)).Kernels
+            .Single(k => k.Id == "update").Nodes.Single(n => n.Id == "tiers").Value.Count == 5, "A GPU Particle keeps a Scalability node");
+    }
+
     private static void GpuRenderGraphChecks(GraphWorkspaceViewModel graph, Guid container, string flow)
     {
         var gpu = graph.CreateSnapshot().Nodes.Single(n => n.Id == container);
@@ -325,6 +336,7 @@ internal static class GpuParticleEditorTests
 
     public static void Run()
     {
+        ScalabilityNodeChecks();
         Fluid2DAuthoringTests.Run();
         VerifyFlowVisualization();
         VerifyOldProgramVersionsRejected();

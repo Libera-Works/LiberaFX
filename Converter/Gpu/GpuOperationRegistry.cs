@@ -58,6 +58,9 @@ public static partial class GpuOperationRegistry
     /// own with an initializer: each would build all of them.
     /// </summary>
     public static IReadOnlyDictionary<GpuOp, GpuOperationDescriptor> Operations => Table.Value;
+    /// <summary>The most values a node can have in a saved state: four components, or what the operator's handler declares.
+    /// One that counts them itself (-1) gets a plain size limit here.</summary>
+    public static int MaxValues(GpuOp op) => GpuNodePacks.Table.Checks(op)?.Payload(op).Values switch { null => 4, < 0 => 64, var count => Math.Max(4, count.Value) };
     /// <summary>Whether this process has built the descriptors; tests guard that a conversion without GPU operators does not.</summary>
     public static bool Built { get; private set; }
 
