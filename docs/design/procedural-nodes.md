@@ -1,6 +1,7 @@
 # Procedural nodes: one graph for textures, materials and, later, geometry (#114, #192)
 
-Status: plan, 2026-12-20. Stages 1 and 2 are built. Section 8 has the questions for the user; P1 to P4 are answered.
+Status: plan, 2026-12-20. Stages 1 and 2 are built. Section 8 has the questions for the user; P9 to P12 (Sweep) are open,
+and P5 and P7 have no recorded answer.
 Builds on [procedural resources](../procedural-resources.md), [node availability](node-availability.md),
 [shared contracts](shared-contracts.md) (one operation table, node packs) and
 [Point Sets & Attributes](point-sets-attributes.md).
@@ -342,7 +343,7 @@ Starts after stage 2 and does not need stages 3 to 6. The two lines can run at t
 | G1 | Model data becomes a graph: shapes and modifiers as nodes, both displays. One line only, same mesh as today. The recipe class is deleted | Equal vertices for all shapes and modifiers | Nothing in flight |
 | G2 | Geometry plan: branches, **Merge**, groups, shared columns. First the library in Core, then the converter that writes plans and the callers that read them; the old procedural model functions go | Equal on every engine; no memory taken after the first frame; not slower than the old model | New Core files need the Unreal wrapper files |
 | G3 | **Copy to Points** and Point Sets as input and output, connected inputs allowed. The Core part is in ([geometry plan](geometry-plan.md#copy-to-points)); nodes and Point Set names are not | Petals sample; loop refused | Point Set files. Check #193 |
-| G4 | **Sweep** along a curve | Tornado sample | None |
+| G4 | **Sweep** along a curve ([plan](#sweep-g4)) | Tornado sample | Core's curve code (#105), read only |
 | G5 | **Point Compute** | Shockwave sample; bits equal to Point Attributes | `LbPointRule.cpp` (also touched by stage 4) |
 | G6 | Three times of building, frame limit, counters, measurements | Each case built when it should be; over-limit test | Limits file, engine statistics |
 | G7 | Revolve, Scatter, Extrude, tools for normals, UV and colour; hit shield sample | One test per node | None |
@@ -406,7 +407,9 @@ reads, as a card with two inputs does in a texture. Edits in the stack keep the 
 - A modifier added below a card goes into the branch of that card.
 - A Merge or a Copy to Points added there reads the card, and a new small Shape as its second input.
 - Removing a Merge or a Copy to Points keeps the first input and removes what was only there for the others.
-- A Shape that a step needs cannot be removed, and a card cannot move out of its branch. The error names the other step.
+- A card can move to another branch. A Shape starts a branch and does not move.
+- Two edits are refused, and the error names the other step: removing a Shape that a step needs, and moving a step to a place
+  that is only there for it (such as the points of the Copy to Points that moves).
 
 An input "that appears when the last one is wired" is the field `after` of an input port in the node's JSON: the id of the input
 that must be wired first. The editor hides the port until then. The converter reads it like any other.
@@ -434,8 +437,7 @@ that must be wired first. The editor hides the port until then. The converter re
 merged in: one flower. Copy to Points puts a flower on each point of a Sphere with few segments, standing along the normals.
 Scale and turn vary a little. The bend is a pin that opens all flowers. The petals of one flower are an Array and not copies,
 because a copy turns its +Y the shortest way to the normal: around a ring, some petals would lie flat and others stand on
-edge. `procedural_resources` and its
-twins in Unreal and Unity draw the sample.
+edge. `procedural_resources` and its twins in Unreal and Unity draw the sample.
 
 **How it is built.** One evaluator and one packet, as now:
 
@@ -443,8 +445,12 @@ twins in Unreal and Unity draw the sample.
 - `LbProceduralAdapter.h` asks the engine for a Point Set by name, beside the values it asks for now, and hands its points to
   the plan. This is the only thing that engines add.
 - The converter does not know how many points an engine mesh has. So the packet will allow the number 0, which means "as many as
-  the Point Set has"; the adapter puts the number in before it creates the plan. The limits are then checked at load, and the
-  effect log names the node.
+  the Point Set has"; the adapter puts the number in before it creates the plan. The limits are then checked when the points
+  arrive, and the message names the model.
+- A model with points from a Point Set is built at the first update that has them, and draws nothing until then, as with a missing
+  Engine Mesh. One message names the Procedural Model and the Point Set. Points that arrive after Play make the model appear.
+- The points are read once: a Copy to Points does not follow points that move. A model without a Point Set keeps today's way and
+  cost.
 - The saved recipe of a Procedural Model goes away, as it did for textures and materials. The same script converts projects.
 
 **Order of work:** (1) the graph replaces the recipe with the same geometry from every model, Shape and modifiers only; (2) Merge
@@ -453,6 +459,86 @@ and Copy to Points from a geometry, with the sample; (3) points from a Point Set
 **Past assets:** 18 of them hold an edited Procedural Model, and step 1 changes them. 11 are among the 18 files of #114 and may be
 converted (P8). 7 are not: CpuMeshSurface, CpuPointAttributes, CpuPointSetField, CpuPointSetFieldTopology, CpuPointSetTopology,
 DirectRubberBand and FieldWebLines. The user allowed these 7 too (P8). No other past asset may change.
+
+#### Sweep (G4)
+
+Plan, 2026-12-20. Nothing of it is built. P9 to P12 in section 8 ask the user what is open; this text shows the recommended
+answers.
+
+**What the user gets.** **Sweep** moves a cross-section along a path and makes one skin from it: a tornado, a tentacle, a tube, a
+flat trail. It is one node, and one card in the stack. It starts a branch, as a Shape does, and every modifier, Merge and Copy to
+Points works after it.
+
+| Group | Values |
+| --- | --- |
+| **Path** | Path from (P9): *Line* (Length), *Circle* (Radius; closed), *Helix* (Radius from and to, Height, Turns) or *Point Set* (the name of a spline in the Attribute graph). Segments: 1 to 256 |
+| **Cross-section** | Section (P10): *Round* (Sides 3 to 128, so 3 is a triangle and 4 a square; Sweep of the circle in degrees, 360 is closed) or *Strip* (flat, Sides 1 to 128 across). Cap ends, for a closed Round on an open path |
+| **Along the path** (P11) | Radius, with a curve from start to end. Twist in degrees, with a curve from start to end. Start and End: the part of the path that is drawn, 0 to 1 |
+| **Texture** | U goes around the section, 0 to 1. V goes along the path: *Stretch* (0 to 1) or *Tile* (metres for one repeat) |
+
+Rules that need no choice:
+
+- **The rings stand at equal distances** along the part that is drawn. Their number is Segments + 1, whatever the path is. So the
+  number of points is fixed, also when the path or its part changes.
+- **Frames** are those of a spline Point Set ([spline Point Sets](spline-point-sets.md)): carried along without extra roll, with
+  the roll and up direction of the knots on top. A circle has no jump where its ends meet. The scale of a knot multiplies the
+  radius.
+- **The line goes up** (+Y) from the origin, as a Cylinder with its pivot at the base. The helix turns around +Y. The circle lies on
+  the ground. A spline stays where it is. The pivot is the start of the path.
+- **Normals** follow the skin, also where the radius grows. The editor does not mend a skin that goes through itself: that happens
+  when the radius is larger than the bend of the path. The docs say it.
+- **A twist on a closed path** must end on a whole step of the section (a square: 90 degrees), or the last ring does not meet the
+  first. This is a warning with the nearest fitting numbers, not an error, because it can be wanted on a Strip.
+- **Tube shapes of today stay.** Coil, Torus and Cylinder have their own cards. They are not turned into a Sweep.
+
+**What can change while playing.** Radius, Twist, Start and End can be pins ("Expose as pin"), so a beam can grow and a tornado can
+tighten. The two curves are fixed at export. With a wired pin the limits are those of a model that changes while playing.
+
+**A path from a Point Set.** Only a spline can be a path: a Procedural Spline, or an Engine Spline from the game (P12). Until the game
+gives the spline, the model draws nothing, and one message names the model and the Point Set. Particles are not a path: a Ribbon
+draws those, with any number of points.
+
+| Limit | Value |
+| --- | --- |
+| Segments, Sides | 256, 128 |
+| Vertices | (Segments + 1) x (Sides + 1), and the caps. The limits of every step hold: 65,536, or 16,384 when the model changes while playing. A tornado with 64 segments and 32 sides has 2,145 |
+| Sets of points and paths in one model | 8 together, as today for points |
+| Knots of a path | 4,096 (a spline Point Set can have more) |
+
+| Error | Text |
+| --- | --- |
+| Unknown Point Set | 'Sweep' reads the Point Set 'Path', which this effect does not have. |
+| Not a spline | 'Sweep' cannot use the Point Set 'Disk' as its path: it is not a spline. |
+| Nothing to draw | 'Sweep' has Start 0.8 and End 0.2: End must be larger. (A pin that does this while playing draws nothing.) |
+| Too many vertices | As for every step; it names the node |
+
+**What Core needs.**
+
+- **One new step, `Sweep`,** without an input, with its own record: the path, the section, radius, twist, start, end, texture, and
+  one radius and one twist number for each ring. The converter reads the two curves at the rings, so Core gets numbers and no
+  curve. At most 2 x 257 numbers, 2 KB of the 12 KB packet; a model with several long sweeps can reach the packet's limit, and the
+  error then says so.
+- **One way to walk a path.** Line, circle and helix become knots of a curve set inside Core, and the code of the spline Point Sets
+  (`LbPointSetCurve.cpp`) gives the frame at each ring, for them as for a spline. It uses the deterministic maths already, so every
+  engine gets the same bits. How exactly a circle of 8 knots a turn follows a true circle has to be measured first; more knots are
+  the remedy.
+- **A path from outside** goes the way that part 3 makes for points: the adapter asks for the Point Set and hands it over. The plan
+  keeps the curve set, whose copies share their data. A spline that moves goes to `Instance::evaluate`, like moving points.
+- **The rest of the plan stays.** The index list, the welds and the UV columns never change while playing, except V with *Tile* when
+  the length changes; so *Tile* with a changing path writes the UV column too. The counts for the limits are those of a Cylinder.
+- The sizes are in two places, as for the shapes: the layout in Core and `GeometryBudget.cs`. A test compares them for this step.
+
+**Engines** change nothing for Line, Circle and Helix: they get a mesh, as now. A path from a Point Set needs what part 3 adds.
+
+**Sample: tornado** (`DirectTornado`). A line of 4 m, a radius curve that is narrow at the ground, a twist, then a Noise along the axis
+that moves with time. Start and End grow it out of the ground. The model tests of the three engines draw it.
+
+**Tests.** Core: a line with a constant radius has the points of a Cylinder; a circle has those of a Torus within a given distance;
+no jump at a closed end; part of a path; a scale and a roll from the knots; damaged packets; no memory taken after the first
+evaluate. Converter: every field, the ring numbers of both curves. Editor: the card, the node, undo, every error.
+
+**Order of work:** (1) Sweep with Line, Circle and Helix: Core, converter, node, docs, sample. It does not touch
+`LbProceduralAdapter.h`. (2) The path from a Point Set, after part 3. Each lands alone.
 
 ## 7. Considered and refused
 
@@ -561,6 +647,48 @@ same geometry (equal LFGP packets, or an equal evaluated mesh where a packet dif
 | (c) | #192 only; maths in textures later |
 
 Why: they touch different files, and the trial has to wait for #225 and #318 anyway.
+
+**P9. Where does the path of a Sweep come from?**
+
+| | Option |
+| --- | --- |
+| **(a) recommended** | Choose it on the Sweep itself: Line, Circle, Helix, or a spline from the Attribute graph |
+| (b) | Only a spline from the Attribute graph |
+| (c) | A separate Path node with its own kind of wire into the Sweep |
+
+Why: a tornado or a ring needs no second graph then, and the stack still shows one card. With (c) two sweeps can share one path, but
+every simple case needs two nodes and the user has one more wire type to learn. It can be added later without changing (a).
+
+**P10. Which cross-sections does the first version have?**
+
+| | Option |
+| --- | --- |
+| **(a) recommended** | Round with a number of sides (triangle, square, tube, half tube) and a flat strip |
+| (b) | Also an outline that you draw yourself, as a second spline |
+
+Why: these cover tornado, tentacle, tube, beam and trail. A drawn outline needs rules for its size, direction, corners and caps. It is
+on the list of #192 and can follow.
+
+**P11. How do width and twist change along the path?**
+
+| | Option |
+| --- | --- |
+| **(a) recommended** | A curve for each, from the start to the end of the path, as the width of a Ribbon has |
+| (b) | Only a start and an end number |
+
+Why: a tornado is narrow, then wide, then open. Two numbers give only a cone. The curves themselves are fixed at export; the
+numbers they multiply (Radius, Twist) can be wired.
+
+**P12. When the game moves an Engine Spline while the effect plays, does the Sweep follow it?**
+
+| | Option |
+| --- | --- |
+| **(a) recommended** | Yes. The number of rings stays the same, only the points move |
+| (b) | No. It is read once, when it arrives, as the points of a Copy to Points are |
+
+Why: a spline that the game owns is mostly wired because it moves (a rope, a tentacle, a beam that bends). The cost is the lower limit
+of 16,384 vertices for such a model, and the work for the skin in each frame in which the spline moves. A Copy to Points is
+different: there the number of points can change, and with it the size of the mesh.
 
 **Can start without answers:** most of stage 1 (the owner graph, node definitions and the compiler; P1 is needed for the
 pins, P4 before it lands), G2's Core part as a separate library with its own tests, and stage 3 once #225 and #318 are
