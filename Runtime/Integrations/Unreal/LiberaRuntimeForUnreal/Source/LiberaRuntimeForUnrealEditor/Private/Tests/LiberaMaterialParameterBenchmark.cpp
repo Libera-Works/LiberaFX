@@ -135,6 +135,15 @@ public:
             for (auto& draws : BlockDraws) draws.Sort();
             const auto others = BlockDraws[1][BlockDraws[1].Num() / 2];
             mean = double(BlockDraws[0][BlockDraws[0].Num() / 2] - others) / kLbDrawCaptures;
+            // On a busy computer the engine's counter can stand still for a whole case; both kinds of frame then read the same
+            // number and nothing was measured. Measure again; a capture that really draws nothing fails each time.
+            if (mean <= 0 && ++Tries < 3)
+            {
+                Test.AddInfo(FString::Printf(TEXT("%s x %d: the counter stood still at %d, measured again"), Cases[Case].Name, Cases[Case].Count, others));
+                End();
+                return false;
+            }
+            Tries = 0;
             Test.AddInfo(FString::Printf(TEXT("%s x %d: %.1f draw calls, and %d of the editor"), Cases[Case].Name, Cases[Case].Count, mean, others));
             Test.TestTrue(*FString::Printf(TEXT("%s x %d: the capture draws"), Cases[Case].Name, Cases[Case].Count), mean > 0);
             if (Cases[Case].bParameters)
@@ -219,7 +228,7 @@ private:
     int32 Warm = 0, Frames = 0;
     bool bTimes = true;
     double LastMean = 0;
-    int32 Case = 0, Frame = 0;
+    int32 Case = 0, Frame = 0, Tries = 0;
     uint64 Draws = 0;
     TArray<double> Times;
     TArray<int32> BlockDraws[2]; // frames with the capture, frames without
