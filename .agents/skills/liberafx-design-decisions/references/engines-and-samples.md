@@ -19,6 +19,7 @@ Engine targets and versions (Unreal latest two, Unity 6.3 LTS + 7.0, Godot 4.8 m
 
 ## Documentation site
 
+- **The engine plugins are reference implementations** (user, 2026-12-22, #366): Core is the product, and Unreal, Unity and Godot show how an engine uses it. Their folder is to be called `Plugins`, not `Integrations` (*why:* "integration" sounds as if Libera had to be built into the engine). A studio may write its own; keep `docs/site/custom-engine.md` equal in rank to the three.
 - **Pages publishes two versions** (#288, 2026-12-17): the root is built from the latest release tag; `/dev/` is built from `main` with an "unreleased" banner on every page. Docs still change in the same commit as the code (`liberafx-docs-sync`); they appear under `/dev/` at once and at the root when a release is tagged. Do not move docs to a separate branch. *Why:* the root must match what users downloaded, while the user and people building from source review `/dev/`.
 - The top page holds only the download line, the hero and the card grids (`liberafx-docs-sync` §3).
 - Engine comparison results stay local, not in the public docs (2026-12-16).
