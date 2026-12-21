@@ -265,9 +265,9 @@ vec2 LiberaMathReduce(float x)
     y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.636619772 + 0.5);
     float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
-    float q = n - 4.0 * floor(n * 0.25);
 )LFX"
-R"LFX(    return vec2(r, q);
+R"LFX(    float q = n - 4.0 * floor(n * 0.25);
+    return vec2(r, q);
 }
 float LiberaMathKernelSin(float r)
 {
@@ -2017,9 +2017,9 @@ vec2 LiberaMathReduce(float x)
     y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.636619772 + 0.5);
     float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
-    float q = n - 4.0 * floor(n * 0.25);
 )LFX"
-R"LFX(    return vec2(r, q);
+R"LFX(    float q = n - 4.0 * floor(n * 0.25);
+    return vec2(r, q);
 }
 float LiberaMathKernelSin(float r)
 {

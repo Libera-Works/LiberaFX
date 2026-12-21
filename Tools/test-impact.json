@@ -23,7 +23,7 @@
       ]
     },
     "native-build": {
-      "title": "Build Runtime/ with tests and the liberafx_native interop library",
+      "title": "Build Core/ with tests and the liberafx_native interop library",
       "steps": [
         {
           "$comment": "No fixture root (#255): native-fixture-ctest sets it for its own run, and this resets it, so native-ctest never registers a test against stale fixtures.",
@@ -165,7 +165,7 @@
     },
     "native-fixture-ctest": {
       "tier": "L2",
-      "title": "The native tests that read compiler fixtures (label fixture, #255): Runtime/ configured with LIBERAFX_RUNTIME_FIXTURE_ROOT = the regenerated fixtures; a skipped test (exit 77) fails the suite",
+      "title": "The native tests that read compiler fixtures (label fixture, #255): Core/ configured with LIBERAFX_RUNTIME_FIXTURE_ROOT = the regenerated fixtures; a skipped test (exit 77) fails the suite",
       "requires": ["fixtures-regen"],
       "setup": ["native-build"],
       "steps": [

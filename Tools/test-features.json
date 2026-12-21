@@ -20,7 +20,7 @@
   "layers": {
     "ui": ["Editor/Views/**", "**/*.axaml", "Editor/Assets/Translations/**"],
     "editor": ["Editor/ViewModels/**"],
-    "compiler": ["Converter/Cpu/**", "Editor/Services/Dependencies/**", "Editor/Models/Dependencies/**", "Editor/Services/Gpu/**", "Editor/Services/Procedural/**", "Editor/Services/PointSets/**", "Editor/Services/Materials/**", "Editor/Services/Sprite/**", "Editor/Services/Preview/**", "Editor/Models/Graph/**", "Editor/Models/Resources/**", "Editor/Assets/Nodes/**", "Editor/Assets/Enums/**", "Editor/Assets/Modules/**", "Editor/Assets/Polymorphism/**", "Editor/Assets/Tags/**", "Editor/Assets/Engines/**", "Gpu/**", "Converter/**", "SDK/*.json", "Converter/Cli/**"],
+    "compiler": ["Converter/Cpu/**", "Editor/Services/Dependencies/**", "Editor/Models/Dependencies/**", "Editor/Services/Gpu/**", "Editor/Services/Procedural/**", "Editor/Services/PointSets/**", "Editor/Services/Materials/**", "Editor/Services/Sprite/**", "Editor/Services/Preview/**", "Editor/Models/Graph/**", "Editor/Models/Resources/**", "Editor/Assets/Nodes/**", "Editor/Assets/Enums/**", "Editor/Assets/Modules/**", "Editor/Assets/Polymorphism/**", "Editor/Assets/Tags/**", "Editor/Assets/Engines/**", "Converter/**", "SDK/*.json", "Converter/Cli/**"],
     "runtime": ["Core/**", "Plugins/**", "SDK/LiberaFx.Shaders.Abstractions/**", "SDK/LiberaFx.Shaders.Backends/**"]
   },
   "sharedStyles": {
@@ -28,7 +28,7 @@
     "tests": ["--window-layout", "--settings-fonts", "--gpu-editor", "--graph-ux"]
   },
   "ownership": {
-    "required": ["Editor/Views/**", "Editor/ViewModels/**", "Editor/Models/**", "Editor/Services/**", "Editor/Assets/Translations/**", "Editor/Assets/Nodes/**", "Editor/Assets/Enums/**", "Editor/Assets/Tags/**", "Editor/Assets/Polymorphism/**", "Editor/App.axaml", "Editor/App.axaml.cs", "Core/**", "SDK/LiberaFx.Shaders.Abstractions/**", "SDK/LiberaFx.Shaders.Backends/**", "Gpu/**", "Converter/**", "SDK/*.json", "Converter/Cli/**"],
+    "required": ["Editor/Views/**", "Editor/ViewModels/**", "Editor/Models/**", "Editor/Services/**", "Editor/Assets/Translations/**", "Editor/Assets/Nodes/**", "Editor/Assets/Enums/**", "Editor/Assets/Tags/**", "Editor/Assets/Polymorphism/**", "Editor/App.axaml", "Editor/App.axaml.cs", "Core/**", "SDK/LiberaFx.Shaders.Abstractions/**", "SDK/LiberaFx.Shaders.Backends/**", "Converter/**", "SDK/*.json"],
     "everything": [
       "Core/CMakeLists.txt",
       "Core/tests/cmake/shared.cmake",
@@ -663,13 +663,11 @@
         "Editor/Services/Samples/MatrixGraphAuthoring.cs",
         "Editor/Services/Samples/SampleOwnerWiring.cs",
         "Editor/Services/Assets/BillboardGraphLibrary.cs",
-        "Core/Source/LbBuiltinMatrixNodes.cpp",
         "Core/Source/LbMatrixMath.cpp",
         "Core/Source/LbCoordinateBasis.cpp",
         "Core/Source/LbInteropCoordinates.cpp",
         "Core/include/liberafx/math/LbMatrixMath.h",
         "Core/include/liberafx/LbCoordinateBasis.h",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealBuiltinMatrixNodes.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealMatrixMath.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCoordinateBasis.cpp",
         "Plugins/Unity/Runtime/Interop/LiberaFxCoordinates*.cs",
@@ -1373,7 +1371,6 @@
         "Plugins/Godot/src/Gpu/Shaders/LiberaGpuParticle.*",
         "Plugins/Godot/src/Gpu/Shaders/LgpkBillboard.gdshader.inc",
         "Plugins/Godot/src/Gpu/Shaders/LgpkParticleCustom.gdshader.inc",
-        "Plugins/Unity/Runtime/Gpu/LiberaGeneratedTextureManifest.cs",
         "Plugins/Unity/Runtime/Gpu/LiberaGpuBillboardSubmission.cs",
         "Plugins/Unity/Runtime/Gpu/LiberaGpuGenerationEpoch.cs",
         "Plugins/Unity/Runtime/Gpu/LiberaGpuMetadata.cs",
@@ -3356,7 +3353,6 @@
         "Plugins/Unity/Runtime/Render/LiberaFxRenderGraph.cs",
         "Plugins/Unity/Runtime/Render/LiberaFxRenderNodeResolution.cs",
         "Plugins/Unity/Runtime/Render/LiberaFxRenderOrdering.cs",
-        "Plugins/Unity/Runtime/Render/LiberaFxRenderParsing.cs",
         "Plugins/Unity/Runtime/Render/LiberaFxRenderPayload*.cs",
         "Plugins/Unity/Runtime/Render/LiberaFxRenderScope.cs",
         "Plugins/Unity/Runtime/Render/LiberaFxRenderSubmission.cs",
@@ -3849,7 +3845,6 @@
       "paths": [
         "Editor/Models/Graph/DirectDrawSchema.cs",
         "Editor/Services/Samples/DirectDrawAuthoring.cs",
-        "Plugins/Unity/Runtime/Render/LiberaFxDirectRenderNodeInstance.cs",
         "Tests/DirectDrawShrinkTests.cs",
         "Tests/DirectDrawTests.cs",
         "Tests/DirectDrawLifecycleTests.cs",
@@ -5516,6 +5511,13 @@
         "Tools/Test-RenderedDocumentation.py",
         "Tools/Stage-DocumentationVersion.py",
         "Tools/Test-DocumentationLinks.py",
+        "Converter/README.md",
+        "Core/README.md",
+        "Editor/README.md",
+        "Plugins/README.md",
+        "SDK/README.md",
+        "Tests/README.md",
+        "Tools/README.md",
         "Tools/Update-DocumentationScreenshots.py",
         "Tools/Capture-PrivateDocumentation.py",
         "Tools/Test-DocumentationTools.py"

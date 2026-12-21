@@ -251,9 +251,9 @@ void StepMain(uvec3 id)
     uvec2 a = _Keys[i];
     uvec2 b = _Keys[partner];
     bool ascending = (i & step.y) == 0u;
-    if (ascending == LiberaGpuSortBefore(b, a))
 )LFX"
-R"LFX(    {
+R"LFX(    if (ascending == LiberaGpuSortBefore(b, a))
+    {
         _Keys[i]=b;
         _Keys[partner]=a;
     }
@@ -580,9 +580,9 @@ void StepMain(uvec3 id)
     uvec2 a = _Keys[i];
     uvec2 b = _Keys[partner];
     bool ascending = (i & step.y) == 0u;
-    if (ascending == LiberaGpuSortBefore(b, a))
 )LFX"
-R"LFX(    {
+R"LFX(    if (ascending == LiberaGpuSortBefore(b, a))
+    {
         _Keys[i]=b;
         _Keys[partner]=a;
     }
@@ -909,9 +909,9 @@ void StepMain(uvec3 id)
     uvec2 a = _Keys[i];
     uvec2 b = _Keys[partner];
     bool ascending = (i & step.y) == 0u;
-    if (ascending == LiberaGpuSortBefore(b, a))
 )LFX"
-R"LFX(    {
+R"LFX(    if (ascending == LiberaGpuSortBefore(b, a))
+    {
         _Keys[i]=b;
         _Keys[partner]=a;
     }
@@ -1238,9 +1238,9 @@ void StepMain(uvec3 id)
     uvec2 a = _Keys[i];
     uvec2 b = _Keys[partner];
     bool ascending = (i & step.y) == 0u;
-    if (ascending == LiberaGpuSortBefore(b, a))
 )LFX"
-R"LFX(    {
+R"LFX(    if (ascending == LiberaGpuSortBefore(b, a))
+    {
         _Keys[i]=b;
         _Keys[partner]=a;
     }
@@ -1567,9 +1567,9 @@ void StepMain(uvec3 id)
     uvec2 a = _Keys[i];
     uvec2 b = _Keys[partner];
     bool ascending = (i & step.y) == 0u;
-    if (ascending == LiberaGpuSortBefore(b, a))
 )LFX"
-R"LFX(    {
+R"LFX(    if (ascending == LiberaGpuSortBefore(b, a))
+    {
         _Keys[i]=b;
         _Keys[partner]=a;
     }
@@ -1896,9 +1896,9 @@ void StepMain(uvec3 id)
     uvec2 a = _Keys[i];
     uvec2 b = _Keys[partner];
     bool ascending = (i & step.y) == 0u;
-    if (ascending == LiberaGpuSortBefore(b, a))
 )LFX"
-R"LFX(    {
+R"LFX(    if (ascending == LiberaGpuSortBefore(b, a))
+    {
         _Keys[i]=b;
         _Keys[partner]=a;
     }
@@ -2225,9 +2225,9 @@ void StepMain(uvec3 id)
     uvec2 a = _Keys[i];
     uvec2 b = _Keys[partner];
     bool ascending = (i & step.y) == 0u;
-    if (ascending == LiberaGpuSortBefore(b, a))
 )LFX"
-R"LFX(    {
+R"LFX(    if (ascending == LiberaGpuSortBefore(b, a))
+    {
         _Keys[i]=b;
         _Keys[partner]=a;
     }

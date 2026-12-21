@@ -276,9 +276,9 @@ vec2 LiberaMathReduce(float x)
 }
 float LiberaMathKernelSin(float r)
 {
-    float z = r * r;
 )LFX"
-R"LFX(    return r + (r * z) * (-1.666665454e-01 + z * (8.332156058e-03 + z * -1.951463236e-04));
+R"LFX(    float z = r * r;
+    return r + (r * z) * (-1.666665454e-01 + z * (8.332156058e-03 + z * -1.951463236e-04));
 }
 float LiberaMathKernelCos(float r)
 {
@@ -515,9 +515,9 @@ vec2 LiberaGpuNormalize(vec2 a)
 {
     if (!LiberaGpuIsFinite(a)) return vec2(0.0, 0.0);
     float m = max(abs(a.x), abs(a.y));
-    if (!(m > 0.0)) return vec2(0.0, 0.0);
 )LFX"
-R"LFX(    vec2 s = a / m;
+R"LFX(    if (!(m > 0.0)) return vec2(0.0, 0.0);
+    vec2 s = a / m;
     return s * inversesqrt(dot(s, s));
 }
 vec3 LiberaGpuNormalize(vec3 a)
@@ -1815,9 +1815,9 @@ vec2 LiberaMathReduce(float x)
 }
 float LiberaMathKernelSin(float r)
 {
-    float z = r * r;
 )LFX"
-R"LFX(    return r + (r * z) * (-1.666665454e-01 + z * (8.332156058e-03 + z * -1.951463236e-04));
+R"LFX(    float z = r * r;
+    return r + (r * z) * (-1.666665454e-01 + z * (8.332156058e-03 + z * -1.951463236e-04));
 }
 float LiberaMathKernelCos(float r)
 {
@@ -2054,9 +2054,9 @@ vec2 LiberaGpuNormalize(vec2 a)
 {
     if (!LiberaGpuIsFinite(a)) return vec2(0.0, 0.0);
     float m = max(abs(a.x), abs(a.y));
-    if (!(m > 0.0)) return vec2(0.0, 0.0);
 )LFX"
-R"LFX(    vec2 s = a / m;
+R"LFX(    if (!(m > 0.0)) return vec2(0.0, 0.0);
+    vec2 s = a / m;
     return s * inversesqrt(dot(s, s));
 }
 vec3 LiberaGpuNormalize(vec3 a)
@@ -3354,9 +3354,9 @@ vec2 LiberaMathReduce(float x)
 }
 float LiberaMathKernelSin(float r)
 {
-    float z = r * r;
 )LFX"
-R"LFX(    return r + (r * z) * (-1.666665454e-01 + z * (8.332156058e-03 + z * -1.951463236e-04));
+R"LFX(    float z = r * r;
+    return r + (r * z) * (-1.666665454e-01 + z * (8.332156058e-03 + z * -1.951463236e-04));
 }
 float LiberaMathKernelCos(float r)
 {
@@ -3593,9 +3593,9 @@ vec2 LiberaGpuNormalize(vec2 a)
 {
     if (!LiberaGpuIsFinite(a)) return vec2(0.0, 0.0);
     float m = max(abs(a.x), abs(a.y));
-    if (!(m > 0.0)) return vec2(0.0, 0.0);
 )LFX"
-R"LFX(    vec2 s = a / m;
+R"LFX(    if (!(m > 0.0)) return vec2(0.0, 0.0);
+    vec2 s = a / m;
     return s * inversesqrt(dot(s, s));
 }
 vec3 LiberaGpuNormalize(vec3 a)

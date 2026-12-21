@@ -274,11 +274,11 @@ vec3 LiberaMetaballToHostDir(vec3 d)
     vec4 r2 = pc.Rows[2];
     vec3 hd = vec3(dot(r0.xyz, d), dot(r1.xyz, d), dot(r2.xyz, d));
     float len = length(hd);
-    return len > 1e-5 ? (hd / len) : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(    return len > 1e-5 ? (hd / len) : vec3(0.0, 1.0, 0.0);
 }
 
-)LFX"
-R"LFX(uvec3 LiberaMetaballCornerOffset(uint c)
+uvec3 LiberaMetaballCornerOffset(uint c)
 {
     uint x = (c == 1u || c == 2u || c == 5u || c == 6u) ? 1u : 0u;
     uint y = c >= 4u ? 1u : 0u;
@@ -821,10 +821,10 @@ vec3 LiberaMetaballToHostDir(vec3 d)
     vec4 r2 = pc.Rows[2];
     vec3 hd = vec3(dot(r0.xyz, d), dot(r1.xyz, d), dot(r2.xyz, d));
     float len = length(hd);
-    return len > 1e-5 ? (hd / len) : vec3(0.0, 1.0, 0.0);
-}
 )LFX"
-R"LFX(
+R"LFX(    return len > 1e-5 ? (hd / len) : vec3(0.0, 1.0, 0.0);
+}
+
 uvec3 LiberaMetaballCornerOffset(uint c)
 {
     uint x = (c == 1u || c == 2u || c == 5u || c == 6u) ? 1u : 0u;
@@ -1368,11 +1368,11 @@ vec3 LiberaMetaballToHostDir(vec3 d)
     vec4 r2 = pc.Rows[2];
     vec3 hd = vec3(dot(r0.xyz, d), dot(r1.xyz, d), dot(r2.xyz, d));
     float len = length(hd);
-    return len > 1e-5 ? (hd / len) : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(    return len > 1e-5 ? (hd / len) : vec3(0.0, 1.0, 0.0);
 }
 
-)LFX"
-R"LFX(uvec3 LiberaMetaballCornerOffset(uint c)
+uvec3 LiberaMetaballCornerOffset(uint c)
 {
     uint x = (c == 1u || c == 2u || c == 5u || c == 6u) ? 1u : 0u;
     uint y = c >= 4u ? 1u : 0u;
@@ -1915,10 +1915,10 @@ vec3 LiberaMetaballToHostDir(vec3 d)
     vec4 r2 = pc.Rows[2];
     vec3 hd = vec3(dot(r0.xyz, d), dot(r1.xyz, d), dot(r2.xyz, d));
     float len = length(hd);
-    return len > 1e-5 ? (hd / len) : vec3(0.0, 1.0, 0.0);
-}
 )LFX"
-R"LFX(
+R"LFX(    return len > 1e-5 ? (hd / len) : vec3(0.0, 1.0, 0.0);
+}
+
 uvec3 LiberaMetaballCornerOffset(uint c)
 {
     uint x = (c == 1u || c == 2u || c == 5u || c == 6u) ? 1u : 0u;
@@ -2462,10 +2462,10 @@ vec3 LiberaMetaballToHostDir(vec3 d)
     vec4 r2 = pc.Rows[2];
     vec3 hd = vec3(dot(r0.xyz, d), dot(r1.xyz, d), dot(r2.xyz, d));
     float len = length(hd);
-    return len > 1e-5 ? (hd / len) : vec3(0.0, 1.0, 0.0);
-}
 )LFX"
-R"LFX(
+R"LFX(    return len > 1e-5 ? (hd / len) : vec3(0.0, 1.0, 0.0);
+}
+
 uvec3 LiberaMetaballCornerOffset(uint c)
 {
     uint x = (c == 1u || c == 2u || c == 5u || c == 6u) ? 1u : 0u;
@@ -3009,11 +3009,11 @@ vec3 LiberaMetaballToHostDir(vec3 d)
     vec4 r2 = pc.Rows[2];
     vec3 hd = vec3(dot(r0.xyz, d), dot(r1.xyz, d), dot(r2.xyz, d));
     float len = length(hd);
-    return len > 1e-5 ? (hd / len) : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(    return len > 1e-5 ? (hd / len) : vec3(0.0, 1.0, 0.0);
 }
 
-)LFX"
-R"LFX(uvec3 LiberaMetaballCornerOffset(uint c)
+uvec3 LiberaMetaballCornerOffset(uint c)
 {
     uint x = (c == 1u || c == 2u || c == 5u || c == 6u) ? 1u : 0u;
     uint y = c >= 4u ? 1u : 0u;
@@ -3556,11 +3556,11 @@ vec3 LiberaMetaballToHostDir(vec3 d)
     vec4 r2 = pc.Rows[2];
     vec3 hd = vec3(dot(r0.xyz, d), dot(r1.xyz, d), dot(r2.xyz, d));
     float len = length(hd);
-    return len > 1e-5 ? (hd / len) : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(    return len > 1e-5 ? (hd / len) : vec3(0.0, 1.0, 0.0);
 }
 
-)LFX"
-R"LFX(uvec3 LiberaMetaballCornerOffset(uint c)
+uvec3 LiberaMetaballCornerOffset(uint c)
 {
     uint x = (c == 1u || c == 2u || c == 5u || c == 6u) ? 1u : 0u;
     uint y = c >= 4u ? 1u : 0u;
