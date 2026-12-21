@@ -408,6 +408,9 @@ internal static class GraphFlowLayoutTests
                     var clock = System.Diagnostics.Stopwatch.StartNew();
                     graph.EnterGraph(graph.Nodes.Single(node => node.Name == names[^1]));
                     var model = clock.Elapsed.TotalMilliseconds;
+                    Dispatcher.UIThread.RunJobs(DispatcherPriority.Loaded); // everything before the filling of the outlines
+                    var shown = clock.Elapsed.TotalMilliseconds;
+                    var outlines = view.GetVisualDescendants().OfType<GraphNodeView>().Count(card => card.IsOutline);
                     Dispatcher.UIThread.RunJobs();
                     var jobs = clock.Elapsed.TotalMilliseconds;
                     window.UpdateLayout();
@@ -416,7 +419,7 @@ internal static class GraphFlowLayoutTests
                     var all = clock.Elapsed.TotalMilliseconds;
                     var cards = view.GetVisualDescendants().OfType<GraphNodeView>().ToArray();
                     Console.WriteLine($"round {round} visit {visit}: {graph.Nodes.Count} nodes, {cards.Length} cards, {cards.Sum(card => card.GetVisualDescendants().Count())} controls; " +
-                        $"model {model:0}, jobs {jobs - model:0}, layout {layout - jobs:0}, after {all - layout:0}, all {all:0} ms");
+                        $"model {model:0}, shown {shown:0} ({outlines} outlines), jobs {jobs - model:0}, layout {layout - jobs:0}, after {all - layout:0}, all {all:0} ms");
                     graph.NavigateToGraph(names.Length - 1);
                     Pump(window);
                 }

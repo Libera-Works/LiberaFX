@@ -21,7 +21,15 @@
         </Style>
     </UserControl.Styles>
     <Grid>
-    <viewsControls:LazyPart When="{Binding ShowStandardNodeBody}">
+    <!-- While a large graph opens, a card is its outline and its name until its turn comes (GraphNodeViewTemplate). -->
+    <Border x:Name="Outline" IsVisible="False" Width="{Binding RenderedWidth}" BorderThickness="2" CornerRadius="4"
+            Background="{DynamicResource EffectSurfaceBrush}" BorderBrush="{Binding BorderBrush}">
+        <Border VerticalAlignment="Top" Padding="8" MinHeight="40" Background="{DynamicResource EffectBorderBrush}">
+            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                       Foreground="{DynamicResource EffectForegroundBrush}" />
+        </Border>
+    </Border>
+    <viewsControls:LazyPart x:Name="CardPart" When="{Binding ShowStandardNodeBody}">
         <Border x:Name="NodeBody" Width="{Binding RenderedWidth}"
                 Background="{DynamicResource EffectSurfaceBrush}"
                 BorderBrush="{Binding BorderBrush}"

@@ -50,16 +50,36 @@ public partial class GraphNodeView : UserControl
         RegisterInputDrag();
         LayoutUpdated += (_, _) =>
         {
-            if (_anchorsDirty) UpdatePortAnchors();
+            if (_anchorsDirty && !IsOutline) UpdatePortAnchors();
         };
         SizeChanged += (_, _) =>
         {
             _anchorsDirty = true;
-            if (DataContext is not GraphNodeViewModel node) return;
+            if (IsOutline || DataContext is not GraphNodeViewModel node) return;
             node.RenderedHeight = Bounds.Height;
             var editor = this.FindAncestorOfType<GraphEditorView>();
             if (editor is not null) Dispatcher.UIThread.Post(editor.UpdateCanvasExtent);
         };
+    }
+
+    /// <summary>Whether the card shows only its outline and its name.</summary>
+    internal bool IsOutline { get; private set; }
+
+    internal void ShowOutline(GraphNodeViewModel node)
+    {
+        IsOutline = true;
+        Outline.Height = Services.Project.GraphFlowLayout.Bounds(node).Height;
+        Outline.IsVisible = true;
+        CardPart.Held = true;
+    }
+
+    internal void ShowCard()
+    {
+        if (!IsOutline) return;
+        IsOutline = false;
+        Outline.IsVisible = false;
+        CardPart.Held = false;
+        _anchorsDirty = true;
     }
 
     private void UpdatePortAnchors()

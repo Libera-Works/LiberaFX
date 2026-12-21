@@ -20,6 +20,23 @@ public sealed class LazyPart : Decorator
 
     [Content, TemplateContent] public object? Part { get; set; }
 
+    private Control? _kept;
+    private bool _held;
+
+    /// <summary>Keeps the part out of the view for now, also when it was made before: to show many views one after another.</summary>
+    public bool Held
+    {
+        get => _held;
+        set
+        {
+            if (_held == value) return;
+            _held = value;
+            if (value) (_kept, Child) = (Child, null);
+            else if (_kept is not null) (Child, _kept) = (_kept, null);
+            else if (When) Make();
+        }
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -37,6 +54,6 @@ public sealed class LazyPart : Decorator
     // The bindings of this control can come before its content.
     private void Make()
     {
-        if (Child is null && Part is not null) Child = TemplateContent.Load(Part)?.Result;
+        if (!_held && Child is null && Part is not null) Child = TemplateContent.Load(Part)?.Result;
     }
 }

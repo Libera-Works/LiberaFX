@@ -15,24 +15,71 @@ using LiberaFx.Views.Procedural;
 using System.Text.Json;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Avalonia.Controls.Templates;
 using Avalonia.Threading;
 
 namespace LiberaFx.Views.Graph;
 
+/// <summary>
+/// The cards of a graph. A card is kept for as long as its node. In a large graph (#364) the first cards come at once and
+/// the others as outlines, which are filled one after another, from the middle of the view outwards, while the editor
+/// stays usable.
+/// </summary>
 public sealed class GraphNodeViewTemplate : IDataTemplate
 {
+    private const int LargeGraph = 40;
+    private const double AtOnce = 40, PerStep = 12; // milliseconds
     private readonly ConditionalWeakTable<GraphNodeViewModel, GraphNodeView> _cache = new();
+    private readonly List<GraphNodeView> _outlines = [];
+    private long _start;
+    private bool _filling;
 
     public Control? Build(object? param)
     {
         if (param is not GraphNodeViewModel node) return null;
-        if (_cache.TryGetValue(node, out var existing) && existing.Parent is null)
-            return existing;
-        var view = new GraphNodeView();
-        _cache.AddOrUpdate(node, view);
+        if (!_cache.TryGetValue(node, out var view) || view.Parent is not null)
+        {
+            view = new GraphNodeView();
+            _cache.AddOrUpdate(node, view);
+        }
+        view.ShowCard();
+        if (node.IsComment || node.IsReroute || node.Workspace.Nodes.Count < LargeGraph) return view;
+        if (!_filling)
+        {
+            _filling = true;
+            _start = Stopwatch.GetTimestamp();
+            Dispatcher.UIThread.Post(() => Fill(true), DispatcherPriority.Background);
+        }
+        if (Stopwatch.GetElapsedTime(_start).TotalMilliseconds > AtOnce)
+        {
+            view.ShowOutline(node);
+            _outlines.Add(view);
+        }
         return view;
+    }
+
+    private void Fill(bool first)
+    {
+        // The graph can have been left in the meantime.
+        _outlines.RemoveAll(view => !view.IsOutline || !view.IsAttachedToVisualTree());
+        if (first && _outlines.FirstOrDefault()?.FindAncestorOfType<GraphEditorView>() is { } editor)
+        {
+            var middle = editor.ViewCenter;
+            double Away(GraphNodeView view) => view.DataContext is GraphNodeViewModel node
+                ? Math.Pow(node.DisplayX + node.RenderedWidth / 2 - middle.X, 2) + Math.Pow(node.DisplayY - middle.Y, 2) : 0;
+            _outlines.Sort((a, b) => Away(b).CompareTo(Away(a))); // the nearest is the last, which is taken first
+        }
+        var step = Stopwatch.GetTimestamp();
+        while (_outlines.Count > 0 && Stopwatch.GetElapsedTime(step).TotalMilliseconds < PerStep)
+        {
+            _outlines[^1].ShowCard();
+            _outlines[^1].UpdateLayout();
+            _outlines.RemoveAt(_outlines.Count - 1);
+        }
+        if (_outlines.Count > 0) Dispatcher.UIThread.Post(() => Fill(false), DispatcherPriority.Background);
+        else _filling = false;
     }
 
     public bool Match(object? data) => data is GraphNodeViewModel;
@@ -59,6 +106,9 @@ public partial class GraphEditorView : UserControl
     public double OriginY => _graphOrigin.Y;
     private readonly ScaleTransform _graphScale = new(1, 1);
     private bool _viewportInitialized;
+    /// <summary>The place in the graph that is in the middle of the view.</summary>
+    internal Point ViewCenter => new((GraphScrollViewer.Offset.X + GraphScrollViewer.Viewport.Width / 2) / _zoom - _graphOrigin.X,
+        (GraphScrollViewer.Offset.Y + GraphScrollViewer.Viewport.Height / 2) / _zoom - _graphOrigin.Y);
     private bool _isSelecting;
     private Point _selectionStart;
     private GraphNodeViewModel[] _selectionBefore = [];
