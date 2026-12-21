@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "LbPointRule.cpp"
+#include "PointSets/LbPointRule.cpp"

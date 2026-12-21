@@ -1,4 +1,4 @@
-#include "../LbInteropInternal.h"
+#include "../Interop/LbInteropInternal.h"
 #include "liberafx/LbParticleSort.h"
 #include "liberafx/LbRenderGraph.h"
 

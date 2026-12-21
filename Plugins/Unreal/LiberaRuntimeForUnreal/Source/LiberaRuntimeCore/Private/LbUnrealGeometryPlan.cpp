@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "GeometryPlan/LbGeometryPlan.cpp"
+#include "Procedural/LbGeometryPlan.cpp"

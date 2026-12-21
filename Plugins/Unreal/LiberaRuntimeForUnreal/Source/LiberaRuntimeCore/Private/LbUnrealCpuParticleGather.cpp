@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "CpuParticles/LbCpuParticleGather.cpp"
+#include "Particles/LbCpuParticleGather.cpp"

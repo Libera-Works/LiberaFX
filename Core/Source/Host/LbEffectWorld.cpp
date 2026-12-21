@@ -1,7 +1,7 @@
 #include "liberafx/LbEffectWorld.h"
 #include "LbCostTiming.h"
-#include "LbWorldField.h"
-#include "LbSharedPointSetsInternal.h"
+#include "../Fields/LbWorldField.h"
+#include "../PointSets/LbSharedPointSetsInternal.h"
 #include "LbEffectWorldBudget.h"
 #include <algorithm>
 #include <array>

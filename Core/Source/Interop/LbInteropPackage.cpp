@@ -2,7 +2,7 @@
 #if defined(LIBERA_INTEROP_BUILD)
 #include "liberafx/LbInteropPackage.h"
 #include "liberafx/LbSpawnablePackage.h"
-#include "LbPackageLibraries.h"
+#include "../Package/LbPackageLibraries.h"
 
 #include <algorithm>
 #include <array>

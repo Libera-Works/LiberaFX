@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "LbGpuPointSetSource.cpp"
+#include "PointSets/LbGpuPointSetSource.cpp"

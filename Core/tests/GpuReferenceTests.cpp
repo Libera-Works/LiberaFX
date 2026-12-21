@@ -3,7 +3,7 @@
 // (LiberaMath.lsl, the bits of Core's fast functions), the noise (the CPU noise nodes' twin) and Decompose Transform.
 #include "liberafx/LbInteropMath.h"
 #include "liberafx/math/LbFastMath.h"
-#include "../Source/LbFieldNoise.h"
+#include "../Source/Fields/LbFieldNoise.h"
 
 #include <cmath>
 #include <cstdint>

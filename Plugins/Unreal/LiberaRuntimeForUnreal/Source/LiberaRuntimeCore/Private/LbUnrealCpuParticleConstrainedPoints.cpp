@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "CpuParticles/LbCpuParticleConstrainedPoints.cpp"
+#include "Particles/LbCpuParticleConstrainedPoints.cpp"

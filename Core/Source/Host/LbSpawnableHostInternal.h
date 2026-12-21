@@ -1,8 +1,8 @@
 #pragma once
 
 #include "LbCostTiming.h"
-#include "LbCpuTopologyContinuationInternal.h"
-#include "LbWorldField.h"
+#include "../Topology/LbCpuTopologyContinuationInternal.h"
+#include "../Fields/LbWorldField.h"
 #include "liberafx/LbBuiltinSignals.h"
 #include "liberafx/LbEffectLifecycle.h"
 #include "liberafx/LbSpawnableHost.h"

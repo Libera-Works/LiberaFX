@@ -1,4 +1,4 @@
-#include "../Source/CpuParticles/LbCpuParticlesInternal.h"
+#include "../Source/Particles/LbCpuParticlesInternal.h"
 #include "ModelPacket.h"
 #include "liberafx/LbPointSet.h"
 #include "liberafx/LbProceduralModel.h"

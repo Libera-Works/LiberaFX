@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "ProceduralModel/LbProceduralPixel.cpp"
+#include "Procedural/LbProceduralPixel.cpp"

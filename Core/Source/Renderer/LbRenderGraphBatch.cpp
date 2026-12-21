@@ -2,9 +2,9 @@
 // steps and running them over a block of particles. Every step does what the interpreter does for one particle
 // (LbVfxInstanceEvaluation.cpp, CustomNodeCalls.inl) with the same float operations in the same order.
 #include "LbRenderGraphBatch.h"
-#include "../CpuParticles/LbCpuParticleBatchDecode.h"
-#include "../CpuParticles/LbCpuParticleBatchKernels.h"
-#include "../LbCurveLut.h"
+#include "../Particles/LbCpuParticleBatchDecode.h"
+#include "../Particles/LbCpuParticleBatchKernels.h"
+#include "../Math/LbCurveLut.h"
 
 #include <algorithm>
 #include <cmath>

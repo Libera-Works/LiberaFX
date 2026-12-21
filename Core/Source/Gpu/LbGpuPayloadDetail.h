@@ -7,7 +7,7 @@
 
 #include "liberafx/gpu/LbGpuPayload.h"
 #include "liberafx/detail/LbJson.h"
-#include "LbDrawDescriptionDetail.h"
+#include "../Renderer/LbDrawDescriptionDetail.h"
 
 #include <cstdint>
 #include <optional>

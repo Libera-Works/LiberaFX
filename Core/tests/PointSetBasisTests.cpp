@@ -4,7 +4,7 @@
 #include "liberafx/LbPointSet.h"
 #include "liberafx/LbProceduralModel.h"
 #include "liberafx/LbSpawnableHost.h"
-#include "../Source/LbSpawnableHostInternal.h"
+#include "../Source/Host/LbSpawnableHostInternal.h"
 #include "TestCheck.h"
 #include <array>
 #include <cmath>

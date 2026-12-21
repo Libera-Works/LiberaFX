@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "CpuParticles/LbCpuParticleSlots.cpp"
+#include "Particles/LbCpuParticleSlots.cpp"

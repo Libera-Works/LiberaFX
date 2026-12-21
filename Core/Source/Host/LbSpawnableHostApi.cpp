@@ -3,7 +3,7 @@
 #include "liberafx/LbEffectWorld.h"
 #include "liberafx/detail/LbJson.h"
 #include "liberafx/LbTicks.h"
-#include "LbWorldFieldFluids.h"
+#include "../Fields/LbWorldFieldFluids.h"
 #include "liberafx/host/LbPackagePreviewContract.h"
 #include <algorithm>
 #include <array>

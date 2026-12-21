@@ -1,10 +1,10 @@
 // CPU particle batch plan (#144 stage 4): decoding a stage program into column steps, and the Update/Spawn drivers.
 // The kernels are in LbCpuParticleBatchKernels.cpp. Design: docs/design/vm-typed-values.md, "Batch (SoA)".
 #include "LbCpuParticlesInternal.h"
-#include "../LbVfxProgramAccess.h"
-#include "../LbVfxRuntimeValueInternal.h"
+#include "../Vm/LbVfxProgramAccess.h"
+#include "../Vm/LbVfxRuntimeValueInternal.h"
 #include "LbCpuParticleBatchDecode.h"
-#include "../LbLogicalNodes.h"
+#include "../Vm/LbLogicalNodes.h"
 #include "liberafx/LbBuiltinSignals.h"
 
 #include <algorithm>

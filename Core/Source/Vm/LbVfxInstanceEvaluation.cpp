@@ -1,8 +1,8 @@
 // The typed interpreter (#144): a switch over table operations and system instructions.
 #include "LbVfxRuntimeInternal.h"
-#include "LbCurveLut.h"
+#include "../Math/LbCurveLut.h"
 #include "liberafx/LbTicks.h"
-#include "LbPhaseTimers.h"
+#include "../Host/LbPhaseTimers.h"
 
 #include "liberafx/LbVmReference.h"
 

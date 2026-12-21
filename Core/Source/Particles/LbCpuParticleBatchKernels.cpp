@@ -4,10 +4,10 @@
 // across particles only, so batch and interpreter results are bit-identical. Table operations without a column
 // kernel gather each particle's words and call the same reference function as the interpreter.
 #include "liberafx/math/LbFloatPolicy.h"
-#include "../LbPhaseTimers.h"
+#include "../Host/LbPhaseTimers.h"
 #include "LbCpuParticlesInternal.h"
-#include "../LbVfxRuntimeValueInternal.h"
-#include "../LbCurveLut.h"
+#include "../Vm/LbVfxRuntimeValueInternal.h"
+#include "../Math/LbCurveLut.h"
 #include "liberafx/LbVmReference.h"
 #include "LbCpuParticleBatchKernels.h"
 

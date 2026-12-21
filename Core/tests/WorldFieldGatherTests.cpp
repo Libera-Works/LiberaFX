@@ -1,5 +1,5 @@
-#include "../Source/LbWorldField.h"
-#include "../Source/LbWorldFieldGather.h"
+#include "../Source/Fields/LbWorldField.h"
+#include "../Source/Fields/LbWorldFieldGather.h"
 #include "liberafx/LbParticleField.h"
 #include <algorithm>
 #include "TestCheck.h"

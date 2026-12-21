@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "LbParticleSprite.cpp"
+#include "Renderer/Sprite/LbParticleSprite.cpp"

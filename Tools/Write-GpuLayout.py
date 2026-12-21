@@ -57,8 +57,8 @@ SHADERS = {".lsl", ".hlsl", ".usf", ".ush", ".shader", ".compute", ".cginc", ".i
 TEST_SHADERS = SHADERS | {".cpp", ".h"}
 # file -> (how many lines, reason).
 ALLOWED: dict[str, tuple[int, str]] = {
-    "Core/Source/LbInteropCpuSpriteGpu.cpp": (1, "the size of another struct"),
-    "Core/Source/LbInteropPostProcess.cpp": (1, "the size of another struct"),
+    "Core/Source/Interop/LbInteropCpuSpriteGpu.cpp": (1, "the size of another struct"),
+    "Core/Source/Interop/LbInteropPostProcess.cpp": (1, "the size of another struct"),
     "Core/include/liberafx/LbProceduralModel.h": (1, "the size of another struct"),
     "Core/include/liberafx/gpu/LbGpuVerificationInterop.h": (1, "the size of another struct"),
     "Core/include/liberafx/LbTopologyCompute.h": (1, "the record in the C ABI; Core asserts that it is the same"),

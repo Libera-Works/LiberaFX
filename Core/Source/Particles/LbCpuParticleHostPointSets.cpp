@@ -1,4 +1,4 @@
-#include "../LbSpawnableHostInternal.h"
+#include "../Host/LbSpawnableHostInternal.h"
 #include "liberafx/LbPointSet.h"
 #include <algorithm>
 #include <cmath>

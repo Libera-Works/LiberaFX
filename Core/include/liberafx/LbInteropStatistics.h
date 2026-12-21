@@ -157,7 +157,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_statis
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_counters(
     LiberaSpawnableHostHandle host, uint64_t* counters, uint32_t capacity, uint32_t* count);
 /* #271: the editor's CPU cost measurement of one host (docs/design/thread-provider.md has the threads; the sections
-   are in Core/Source/LbCostTiming.h). set_cost_timing(1) starts counting from zero, 0 (the default) stops: off, no
+   are in Core/Source/Host/LbCostTiming.h). set_cost_timing(1) starts counting from zero, 0 (the default) stops: off, no
    clock is read. Owner thread, between advances. cost_timing copies the cumulative nanoseconds since it was turned on
    (zeros while off); costTiming->structSize at least 8. The rest of each advance (parent graph, Spawn and Signal
    routing, scheduling) is totalNs minus the three sections. An effect world counts each timed host's share of its

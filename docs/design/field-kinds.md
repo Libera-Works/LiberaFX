@@ -50,7 +50,7 @@
 - **Noise**: q = (p − Offset) × 周波数 + 流れる速さ × 時間 ×(1,1,1)。Force = カール ノイズ(q, seed, オクターブ, gain 0.5) × Strength（カール ノイズの RMS の大きさは約 0.5 なので、Strength はおよそ典型的な押す強さの 2 倍）、Influence = (FBM(q, hash(seed ^ 0x5bd1e995)) + 1) / 2。Inside = 1、Distance = 0。
 - **Gradient**: t = clamp(dot(p − Offset, End) / |End|², 0, 1)。Influence = Along = t、Force = End の向き × Strength × t、Tangent = End の向き、最寄り点 = Offset + End × t、Inside = 生の t が 0〜1 のとき 1。
 - **Radial**: d = |p − Offset|、Influence = (1 − d / Radius)^Falloff（d < Radius）、Force = 外向き × Strength × Influence。
-- ノイズは GpuSupport.lsl の勾配ノイズ / FBM / カール ノイズと同じ式。Fluid のシェーダーは WorldField.lsl だけを import するので、WorldField.lsl に `LiberaWorldField` 接頭辞で複製した。CPU は `Core/Source/LbFieldNoise.h`（float で同じ計算）。
+- ノイズは GpuSupport.lsl の勾配ノイズ / FBM / カール ノイズと同じ式。Fluid のシェーダーは WorldField.lsl だけを import するので、WorldField.lsl に `LiberaWorldField` 接頭辞で複製した。CPU は `Core/Source/Fields/LbFieldNoise.h`（float で同じ計算）。
 - GPU パック: 1 語目 = パターン、3 = 半径、4〜6 = End、8〜10 = 原点、11 = 周波数、12 = オクターブ、13 = シード、14 = 速さ、15 = Falloff、17 = 時間、19 = 強さ。
 
 ## 6. Derived Field（完了 2026-12-09）
@@ -68,7 +68,7 @@
 - ノード `WorldFieldSimulation`、`solver`: 0 **Velocity**、1 **Fluid**。Offset、Half size（`extent`）、Cell size（`cell`）、Decay（秒、0 で残る）、Diffusion（0〜1）、Strength。入力ピン **Source**（Field）。
 - 格子はバインド空間で軸平行、セル数は 1 軸 64、合計 32768 まで（コンパイラとネイティブの両方で検査）。状態は消費者（CPU パーティクル ワールド）の `Memory::velocity` に残り、毎回の bind で 1 ステップ進む（dt は最大 0.1 秒。時間が戻るとやり直し）。
 - 1 ステップ: (1) 各セル中心で Source の Force × dt を足す (2) セミラグランジュ移流 (3) 6 近傍の平均へ Diffusion だけ寄せる（壁の外は静止） (4) Fluid ならヤコビ法 20 回で圧力を解き、発散を取り除く (5) Decay。Simulation の Source に Simulation はつなげない。
-  - 実装（#298）: `Core/Source/LbWorldFieldSimulation.cpp`。格子は外側に 1 セルの縁（静止）を持つので、隣を読むときに範囲を調べない。作業用の格子は Frame が持って使い回す。計算の順番は縁の無い式と同じで、結果のビットも同じ（`liberafx_world_field_grid_tests` が素朴な実装と比べる）。
+  - 実装（#298）: `Core/Source/Fields/LbWorldFieldSimulation.cpp`。格子は外側に 1 セルの縁（静止）を持つので、隣を読むときに範囲を調べない。作業用の格子は Frame が持って使い回す。計算の順番は縁の無い式と同じで、結果のビットも同じ（`liberafx_world_field_grid_tests` が素朴な実装と比べる）。
 - 読み: 三線形補間で Velocity、Force = Velocity × Strength、Influence = min(1, |Velocity|)、Inside = 箱の中。
 - GPU: CPU が進めた格子を Linger と同じブロック（20 語目）で詰め、シェーダーは同じ補間（`LiberaWorldFieldGrid`）で読む。
 - **Fluid 2D / 3D の速度を World Field として出すこと**（エンジンの GPU 格子の読み戻し）は、この Simulation Field（CPU の小さな流体）で代わりにした。エンジンの流体の公開は §7.1 の Fluid Field で行う。

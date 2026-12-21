@@ -1,5 +1,5 @@
 #include "LbNoiseNodes.h"
-#include "../LbFieldNoise.h"
+#include "../Fields/LbFieldNoise.h"
 #include <cmath>
 #include <cstdint>
 

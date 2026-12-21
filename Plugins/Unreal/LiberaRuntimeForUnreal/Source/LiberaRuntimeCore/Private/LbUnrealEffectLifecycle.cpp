@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "LbEffectLifecycle.cpp"
+#include "Host/LbEffectLifecycle.cpp"

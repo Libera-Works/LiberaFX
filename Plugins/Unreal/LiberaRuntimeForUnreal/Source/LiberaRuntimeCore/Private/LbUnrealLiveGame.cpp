@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "LbLiveGame.cpp"
+#include "Live/LbLiveGame.cpp"

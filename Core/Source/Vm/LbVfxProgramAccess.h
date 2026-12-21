@@ -2,7 +2,7 @@
 // Read-only access to a loaded Program's blocks for Core planners that decode the typed instruction stream
 // (the CPU particle batch plan, #144 stage 4). Program::load has validated every block it exposes.
 #include "LbVfxRuntimeBinaryInternal.h"
-#include "LbCurveLut.h"
+#include "../Math/LbCurveLut.h"
 #include "liberafx/LbTicks.h"
 
 namespace liberafx::vfx_runtime_detail {

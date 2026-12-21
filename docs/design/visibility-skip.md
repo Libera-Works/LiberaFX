@@ -33,7 +33,7 @@ per-frame render data of cards that were not. The simulation never stops; whethe
 
 ## 2. Core
 
-`liberafx/LbDrawVisibility.h` (`DrawVisibilityTracker`, `Core/Source/LbDrawVisibility.cpp`): `update(drawKey, seenLastFrame)`
+`liberafx/LbDrawVisibility.h` (`DrawVisibilityTracker`, `Core/Source/Renderer/LbDrawVisibility.cpp`): `update(drawKey, seenLastFrame)`
 returns whether to build, and counts built and skipped frames per card and in total. C ABI
 `liberafx/LbInteropDrawVisibility.h`: `libera_draw_visibility_create / release / update / set_enabled / counters /
 totals / forget`. Tests: ctest `liberafx_draw_visibility_tests`, .NET `--visibility-skip` (C ABI).

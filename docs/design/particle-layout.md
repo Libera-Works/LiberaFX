@@ -55,7 +55,7 @@ rotation, Custom0), `seedAlive` (uint4: seed, alive, Custom1, Custom2). Alive is
 | `gpu/LbGpuVerificationTopology.h`, `gpu/LbGpuVerificationInterop.h` | many `* 80 + 68` | H |
 | `LbGpuBatch.h/.cpp` | reads packet words to choose the batch | no bytes of the record |
 
-**CPU particles** (`Core/Source/CpuParticles/LbCpuParticlesInternal.h`, `ParticleStorage`) are separate columns (one array
+**CPU particles** (`Core/Source/Particles/LbCpuParticlesInternal.h`, `ParticleStorage`) are separate columns (one array
 for each value), with numbered custom channels. They do not use the GPU record. The only link is the upload above.
 
 ### 2.3 Converter and editor (C#)

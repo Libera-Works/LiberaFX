@@ -1,7 +1,7 @@
 #include "LbCpuParticlesInternal.h"
-#include "../LbPhaseTimers.h"
-#include "../LbLogicalNodes.h"
-#include "../LbVfxProgramAccess.h"
+#include "../Host/LbPhaseTimers.h"
+#include "../Vm/LbLogicalNodes.h"
+#include "../Vm/LbVfxProgramAccess.h"
 #include "liberafx/LbTicks.h"
 #include "liberafx/math/LbMatrixMath.h"
 

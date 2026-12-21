@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "LbRibbonTopologyCompute.cpp"
+#include "Renderer/Ribbon/LbRibbonTopologyCompute.cpp"

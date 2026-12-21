@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "LbSpawnableHostInstanceLoop.cpp"
+#include "Host/LbSpawnableHostInstanceLoop.cpp"

@@ -1,9 +1,9 @@
 #pragma once
 
 #include "liberafx/LbVfxRuntime.h"
-#include "Collision/LbCollideNodes.h"
-#include "Noise/LbNoiseNodes.h"
-#include "QuaternionRandom/LbQuaternionRandomNodes.h"
+#include "../Particles/LbCollideNodes.h"
+#include "../Math/LbNoiseNodes.h"
+#include "../Math/QuaternionRandom/LbQuaternionRandomNodes.h"
 #include <array>
 
 namespace liberafx::builtin_node_detail

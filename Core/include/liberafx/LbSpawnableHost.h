@@ -207,7 +207,7 @@ public:
     Result setValuedSignalFiringsPerFrame(std::uint32_t limit) noexcept;
     // #263: the limit in use, for engines that show it next to SignalValueRejects (the editor preview warning).
     std::uint32_t valuedSignalFiringsPerFrame() const noexcept;
-    // #271 (Core/Source/LbCostTiming.h): the editor's CPU cost measurement. On starts counting from zero, off (the
+    // #271 (Core/Source/Host/LbCostTiming.h): the editor's CPU cost measurement. On starts counting from zero, off (the
     // default) stops reading clocks. Owner thread, between advances.
     void setCostTiming(bool on);
     // Zeros while off.

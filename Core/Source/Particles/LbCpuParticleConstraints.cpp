@@ -5,7 +5,7 @@
 // point computes its own correction from the previous iteration's positions, so the result does not depend on the
 // order of the points. ConstraintSolver binds the core to a CPU particle system (positions written back).
 #include "LbCpuParticlesInternal.h"
-#include "../LbRibbonTopologyInternal.h"
+#include "../Renderer/Ribbon/LbRibbonTopologyInternal.h"
 #include "liberafx/LbGpuPointSetSource.h"
 #include "liberafx/math/LbDeterministicMath.h"
 

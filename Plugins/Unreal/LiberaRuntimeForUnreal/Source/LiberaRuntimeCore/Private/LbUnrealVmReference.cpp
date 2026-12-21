@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "LbVmReference.cpp"
+#include "Vm/LbVmReference.cpp"

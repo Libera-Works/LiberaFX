@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "QuaternionRandom/LbQuaternionMath.cpp"
+#include "Math/QuaternionRandom/LbQuaternionMath.cpp"

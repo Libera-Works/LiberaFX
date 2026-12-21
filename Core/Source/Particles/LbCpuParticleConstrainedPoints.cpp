@@ -4,7 +4,7 @@
 // ConstraintCore (the same solver the CPU particle Constraint Solver uses), and publishes the constrained set in the
 // source's place: Topology, Draw and the other readers see the constrained points.
 #include "LbCpuParticlesInternal.h"
-#include "../LbRibbonTopologyInternal.h"
+#include "../Renderer/Ribbon/LbRibbonTopologyInternal.h"
 
 namespace liberafx::cpu_particle_detail {
 namespace constrained_points_detail {

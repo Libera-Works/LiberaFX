@@ -21,7 +21,7 @@ struct LiberaParticle
 };
 #endif
 // GPU particles as Topology sources (#82 W6-2): the GPU twin of the rules in
-// Core/Source/LbRibbonTopology.cpp. Trail keeps a short history per particle
+// Core/Source/Renderer/Ribbon/LbRibbonTopology.cpp. Trail keeps a short history per particle
 // slot; Build turns the live particles into strips of points (Trail, Chain or
 // Radial) and packs them with atomics; Args writes the indirect draw arguments.
 // GpuTopologyDraw draws them. Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -745,7 +745,7 @@ float LiberaTopologyEmitted(float emitted, float step)
 }
 
 // #149 Max Length (Center.w; the Trail rule has no center): the GPU twin of liberafx::ribbon_trail::cutToLength
-// (Core/Source/LbRibbonTrail.h). Whole segments past the length drop from the tail; the oldest kept point then moves
+// (Core/Source/Renderer/Ribbon/LbRibbonTrail.h). Whole segments past the length drop from the tail; the oldest kept point then moves
 // along its segment (position, width, color; it keeps its time) so the trail is exactly that long.
 uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
 {
@@ -1342,7 +1342,7 @@ struct LiberaParticle
 };
 #endif
 // GPU particles as Topology sources (#82 W6-2): the GPU twin of the rules in
-// Core/Source/LbRibbonTopology.cpp. Trail keeps a short history per particle
+// Core/Source/Renderer/Ribbon/LbRibbonTopology.cpp. Trail keeps a short history per particle
 // slot; Build turns the live particles into strips of points (Trail, Chain or
 // Radial) and packs them with atomics; Args writes the indirect draw arguments.
 // GpuTopologyDraw draws them. Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -2066,7 +2066,7 @@ float LiberaTopologyEmitted(float emitted, float step)
 }
 
 // #149 Max Length (Center.w; the Trail rule has no center): the GPU twin of liberafx::ribbon_trail::cutToLength
-// (Core/Source/LbRibbonTrail.h). Whole segments past the length drop from the tail; the oldest kept point then moves
+// (Core/Source/Renderer/Ribbon/LbRibbonTrail.h). Whole segments past the length drop from the tail; the oldest kept point then moves
 // along its segment (position, width, color; it keeps its time) so the trail is exactly that long.
 uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
 {
@@ -2663,7 +2663,7 @@ struct LiberaParticle
 };
 #endif
 // GPU particles as Topology sources (#82 W6-2): the GPU twin of the rules in
-// Core/Source/LbRibbonTopology.cpp. Trail keeps a short history per particle
+// Core/Source/Renderer/Ribbon/LbRibbonTopology.cpp. Trail keeps a short history per particle
 // slot; Build turns the live particles into strips of points (Trail, Chain or
 // Radial) and packs them with atomics; Args writes the indirect draw arguments.
 // GpuTopologyDraw draws them. Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -3387,7 +3387,7 @@ float LiberaTopologyEmitted(float emitted, float step)
 }
 
 // #149 Max Length (Center.w; the Trail rule has no center): the GPU twin of liberafx::ribbon_trail::cutToLength
-// (Core/Source/LbRibbonTrail.h). Whole segments past the length drop from the tail; the oldest kept point then moves
+// (Core/Source/Renderer/Ribbon/LbRibbonTrail.h). Whole segments past the length drop from the tail; the oldest kept point then moves
 // along its segment (position, width, color; it keeps its time) so the trail is exactly that long.
 uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
 {
@@ -3984,7 +3984,7 @@ struct LiberaParticle
 };
 #endif
 // GPU particles as Topology sources (#82 W6-2): the GPU twin of the rules in
-// Core/Source/LbRibbonTopology.cpp. Trail keeps a short history per particle
+// Core/Source/Renderer/Ribbon/LbRibbonTopology.cpp. Trail keeps a short history per particle
 // slot; Build turns the live particles into strips of points (Trail, Chain or
 // Radial) and packs them with atomics; Args writes the indirect draw arguments.
 // GpuTopologyDraw draws them. Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -4708,7 +4708,7 @@ float LiberaTopologyEmitted(float emitted, float step)
 }
 
 // #149 Max Length (Center.w; the Trail rule has no center): the GPU twin of liberafx::ribbon_trail::cutToLength
-// (Core/Source/LbRibbonTrail.h). Whole segments past the length drop from the tail; the oldest kept point then moves
+// (Core/Source/Renderer/Ribbon/LbRibbonTrail.h). Whole segments past the length drop from the tail; the oldest kept point then moves
 // along its segment (position, width, color; it keeps its time) so the trail is exactly that long.
 uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
 {
@@ -5305,7 +5305,7 @@ struct LiberaParticle
 };
 #endif
 // GPU particles as Topology sources (#82 W6-2): the GPU twin of the rules in
-// Core/Source/LbRibbonTopology.cpp. Trail keeps a short history per particle
+// Core/Source/Renderer/Ribbon/LbRibbonTopology.cpp. Trail keeps a short history per particle
 // slot; Build turns the live particles into strips of points (Trail, Chain or
 // Radial) and packs them with atomics; Args writes the indirect draw arguments.
 // GpuTopologyDraw draws them. Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -6029,7 +6029,7 @@ float LiberaTopologyEmitted(float emitted, float step)
 }
 
 // #149 Max Length (Center.w; the Trail rule has no center): the GPU twin of liberafx::ribbon_trail::cutToLength
-// (Core/Source/LbRibbonTrail.h). Whole segments past the length drop from the tail; the oldest kept point then moves
+// (Core/Source/Renderer/Ribbon/LbRibbonTrail.h). Whole segments past the length drop from the tail; the oldest kept point then moves
 // along its segment (position, width, color; it keeps its time) so the trail is exactly that long.
 uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
 {
@@ -6626,7 +6626,7 @@ struct LiberaParticle
 };
 #endif
 // GPU particles as Topology sources (#82 W6-2): the GPU twin of the rules in
-// Core/Source/LbRibbonTopology.cpp. Trail keeps a short history per particle
+// Core/Source/Renderer/Ribbon/LbRibbonTopology.cpp. Trail keeps a short history per particle
 // slot; Build turns the live particles into strips of points (Trail, Chain or
 // Radial) and packs them with atomics; Args writes the indirect draw arguments.
 // GpuTopologyDraw draws them. Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -7350,7 +7350,7 @@ float LiberaTopologyEmitted(float emitted, float step)
 }
 
 // #149 Max Length (Center.w; the Trail rule has no center): the GPU twin of liberafx::ribbon_trail::cutToLength
-// (Core/Source/LbRibbonTrail.h). Whole segments past the length drop from the tail; the oldest kept point then moves
+// (Core/Source/Renderer/Ribbon/LbRibbonTrail.h). Whole segments past the length drop from the tail; the oldest kept point then moves
 // along its segment (position, width, color; it keeps its time) so the trail is exactly that long.
 uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
 {

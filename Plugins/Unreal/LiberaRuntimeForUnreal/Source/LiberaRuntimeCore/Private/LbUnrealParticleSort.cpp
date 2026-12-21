@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "LbParticleSort.cpp"
+#include "Particles/LbParticleSort.cpp"

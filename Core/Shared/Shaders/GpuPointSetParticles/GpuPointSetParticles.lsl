@@ -1,7 +1,7 @@
 // GPU particles as a Point Set source (#140, docs/design/gpu-point-set-sources.md): the live particles of one system,
 // in slot order, written as a Point Set region. Count counts each chunk's live slots, Scan turns the counts into
 // offsets, Write writes each chunk from its offset. The arithmetic is liberafx::gpu_point_set::publishParticles
-// (Core/Source/LbGpuPointSetSource.cpp) line by line. Portable Libera shader source: see docs/design/shader-sdk.md.
+// (Core/Source/PointSets/LbGpuPointSetSource.cpp) line by line. Portable Libera shader source: see docs/design/shader-sdk.md.
 LIBERA_DECLARATIONS
 
 bool LiberaPointSetParticleLive(LiberaParticle p)

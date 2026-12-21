@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "RenderGraph/LbCpuSpriteGpu.cpp"
+#include "Renderer/Sprite/LbCpuSpriteGpu.cpp"

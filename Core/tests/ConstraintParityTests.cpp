@@ -18,8 +18,8 @@
 // The links a step breaks are compared too: the CPU's list against the Events copies the GPU Solve pass writes (#193).
 // Step 45 has dt = 0 (links only bind). Each step compares positions, velocities, Tension and the link words.
 // collideShapes then drops two ropes on every kind of Constraint Shape, outside and inside, with a radius and friction.
-#include "../Source/CpuParticles/LbCpuParticlesInternal.h"
-#include "../Source/LbRibbonTopologyInternal.h"
+#include "../Source/Particles/LbCpuParticlesInternal.h"
+#include "../Source/Renderer/Ribbon/LbRibbonTopologyInternal.h"
 #include <algorithm>
 #include <array>
 #include <cmath>

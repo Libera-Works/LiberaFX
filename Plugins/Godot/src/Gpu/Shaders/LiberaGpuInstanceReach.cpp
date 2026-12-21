@@ -5,7 +5,7 @@ const char* const kLbGpuInstanceReach =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
-// Core's cpuSpriteGpuReach on the GPU (Core/Source/RenderGraph/LbCpuSpriteGpu.cpp): the largest distance along any axis
+// Core's cpuSpriteGpuReach on the GPU (Core/Source/Renderer/Sprite/LbCpuSpriteGpu.cpp): the largest distance along any axis
 // by which a drawn instance's mesh box passes the box of the particles' positions. Keep the two in step.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 layout(set=0,binding=0,std430) buffer InstancesBlock { vec4 _Instances[]; };

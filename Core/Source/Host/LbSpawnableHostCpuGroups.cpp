@@ -6,7 +6,7 @@
 // Anything in between that needs one of those worlds (an instance ended or destroyed by a pump, a read) advances that
 // one first (flushCpuStep); GuardedCpuWorld stops test builds that miss such a place.
 #include "LbSpawnableHostInternal.h"
-#include "CpuParticles/LbCpuParticleParallel.h"
+#include "../Particles/LbCpuParticleParallel.h"
 #include "LbPhaseTimers.h"
 
 #include <algorithm>

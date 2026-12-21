@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "LbSharedPointSets.cpp"
+#include "PointSets/LbSharedPointSets.cpp"

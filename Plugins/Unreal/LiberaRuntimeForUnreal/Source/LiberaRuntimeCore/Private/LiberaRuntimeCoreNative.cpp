@@ -1,3 +1,3 @@
 #include "HAL/Platform.h"
-#include "LbVfxProgram.cpp"
-#include "LbVfxInstance.cpp"
+#include "Vm/LbVfxProgram.cpp"
+#include "Vm/LbVfxInstance.cpp"

@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "LbBuiltinSignalNodes.cpp"
+#include "Vm/LbBuiltinSignalNodes.cpp"

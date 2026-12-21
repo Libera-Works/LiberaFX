@@ -30,120 +30,120 @@ else()
     add_compile_options(-ffp-contract=off -fno-fast-math)
 endif()
 add_library(liberafx_runtime STATIC
-    Source/LbVfxProgram.cpp
-    Source/LbVfxInstance.cpp
-    Source/LbVfxInstanceSignals.cpp
-    Source/LbVfxInstanceEvaluation.cpp
-    Source/LbVfxInstanceParameters.cpp
-    Source/LbLivePreview.cpp
-    Source/LbJson.cpp
-    Source/LbDrawDescription.cpp
-    Source/LbDrawLevels.cpp
-    Source/LbParticleSort.cpp
-    Source/LbDrawDescriptionRibbon.cpp
-    Source/LbDrawDescriptionProcedural.cpp
-    Source/LbMaterialParameters.cpp
-    Source/LbGpuPayload.cpp
-    Source/LbGpuPayloadCodec.cpp
-    Source/LbGpuPayloadFluid.cpp
-    Source/LbGpuPayloadOperators.cpp
-    Source/LbGpuPayloadPacket.cpp
-    Source/LbGpuPayloadProgram.cpp
-    Source/LbGpuBatch.cpp
-    Source/LbGpuPayloadTopology.cpp
-    Source/LbFrameInputs.cpp
-    Source/LbDrawPlacement.cpp
-    Source/LbLiveGame.cpp
-    Source/LbAssetOverrides.cpp
-    Source/LbBuiltinNodes.cpp
-    Source/LbBuiltinMathNodes.cpp
-    Source/LbBuiltinSignalNodes.cpp
-    Source/LbBuiltinTimeNodes.cpp
-    Source/LbMatrixMath.cpp
-    Source/LbDeterministicMath.cpp
-    Source/LbFastMath.cpp
-    Source/LbTicks.cpp
-    Source/LbTypedMath.cpp
-    Source/LbTypedRotation.cpp
-    Source/LbVmReference.cpp
-    Source/LbMathDeterminism.cpp
-    Source/LbCoordinateBasis.cpp
-    Source/LbField.cpp
-    Source/LbBake.cpp
-    Source/LbWorldField.cpp
-    Source/LbWorldFieldLinger.cpp
-    Source/LbWorldFieldPoints.cpp
-    Source/LbWorldFieldKinds.cpp
-    Source/LbWorldFieldSimulation.cpp
-    Source/LbWorldFieldExternal.cpp
-    Source/LbWorldFieldSdf.cpp
-    Source/LbPostProcess.cpp
-    Source/LbSpawnableHostPostProcess.cpp
-    Source/LbPointSetFreeze.cpp
-    Source/LbGpuPointSetSource.cpp
-    Source/LbWorldFieldFluids.cpp
-    Source/LbWorldFieldGather.cpp
-    Source/LbPointSet.cpp
-    Source/LbPointSetCurve.cpp
-    Source/LbPointSetSort.cpp
-    Source/LbSharedPointSets.cpp
-    Source/LbPointSetTexture.cpp
-    Source/LbPointRule.cpp
-    Source/LbRuntimeProfile.cpp
-    Source/LbDelayNode.cpp
-    Source/LbGeneratorPool.cpp
-    Source/LbGeneratorPoolEvaluation.cpp
-    Source/LbNamedIo.cpp
-    Source/LbNamedIoProperties.cpp
-    Source/LbNamedIoExecution.cpp
-    Source/LbNamedIoEvents.cpp
-    Source/LbEffectLifecycle.cpp
-    Source/LbSpawnablePackage.cpp
-    Source/LbPackageLibraries.cpp
-    Source/LbSpawnableHost.cpp
-    Source/LbSpawnableHostExecution.cpp
-    Source/LbSpawnableHostInitialize.cpp
-    Source/LbSpawnableHostScheduling.cpp
-    Source/LbSpawnableHostFinish.cpp
-    Source/LbSpawnableHostApi.cpp
-    Source/LbSpawnableHostAdvance.cpp
-    Source/LbSpawnableHostInputs.cpp
-    Source/LbSpawnableHostFixedStep.cpp
-    Source/LbSpawnableHostPool.cpp
-    Source/LbSpawnableHostParticleFields.cpp
-    Source/LbSpawnableHostStatistics.cpp
-    Source/LbSpawnableHostQualityStops.cpp
-    Source/LbSpawnableHostGameTags.cpp
-    Source/LbEffectWorld.cpp
-    Source/LbEffectWorldBudget.cpp Source/LbThreads.cpp)
-target_sources(liberafx_runtime PRIVATE Source/LbPreparedPlayback.cpp)
-target_sources(liberafx_runtime PRIVATE Source/LbParticleSprite.cpp)
-target_sources(liberafx_runtime PRIVATE Source/LbRibbonProfile.cpp)
-target_sources(liberafx_runtime PRIVATE Source/LbTopology.cpp)
-target_sources(liberafx_runtime PRIVATE Source/LbTopologyNeighbors.cpp)
-target_sources(liberafx_runtime PRIVATE Source/LbTopologyPaths.cpp)
-target_sources(liberafx_runtime PRIVATE Source/LbTopologyComponents.cpp)
-target_sources(liberafx_runtime PRIVATE Source/LbTopologySequential.cpp)
-target_sources(liberafx_runtime PRIVATE Source/LbCpuTopologyEvents.cpp)
-target_sources(liberafx_runtime PRIVATE Source/LbSpawnableHostReuse.cpp)
-target_sources(liberafx_runtime PRIVATE Source/LbSpawnableHostCpuGroups.cpp)
-target_sources(liberafx_runtime PRIVATE Source/LbSpawnableHostInstanceLoop.cpp Source/LbGeneratorPoolFrame.cpp) # #276
-target_sources(liberafx_runtime PRIVATE Source/LbLogicalNodes.cpp)
-target_sources(liberafx_runtime PRIVATE Source/LbInstanceSession.cpp)
-target_sources(liberafx_runtime PRIVATE Source/LbPhasePrimitives.cpp)
-target_sources(liberafx_runtime PRIVATE Source/LbMetaballMesher.cpp)
-target_sources(liberafx_runtime PRIVATE Source/LbPreviewConnectionInvitation.cpp)
-target_sources(liberafx_runtime PRIVATE Source/LbDrawVisibility.cpp)
-target_sources(liberafx_runtime PRIVATE Source/LbRenderViews.cpp)
+    Source/Vm/LbVfxProgram.cpp
+    Source/Vm/LbVfxInstance.cpp
+    Source/Vm/LbVfxInstanceSignals.cpp
+    Source/Vm/LbVfxInstanceEvaluation.cpp
+    Source/Vm/LbVfxInstanceParameters.cpp
+    Source/Live/LbLivePreview.cpp
+    Source/Package/LbJson.cpp
+    Source/Renderer/LbDrawDescription.cpp
+    Source/Renderer/LbDrawLevels.cpp
+    Source/Particles/LbParticleSort.cpp
+    Source/Renderer/LbDrawDescriptionRibbon.cpp
+    Source/Renderer/LbDrawDescriptionProcedural.cpp
+    Source/Renderer/LbMaterialParameters.cpp
+    Source/Gpu/LbGpuPayload.cpp
+    Source/Gpu/LbGpuPayloadCodec.cpp
+    Source/Gpu/LbGpuPayloadFluid.cpp
+    Source/Gpu/LbGpuPayloadOperators.cpp
+    Source/Gpu/LbGpuPayloadPacket.cpp
+    Source/Gpu/LbGpuPayloadProgram.cpp
+    Source/Gpu/LbGpuBatch.cpp
+    Source/Gpu/LbGpuPayloadTopology.cpp
+    Source/Host/LbFrameInputs.cpp
+    Source/Renderer/LbDrawPlacement.cpp
+    Source/Live/LbLiveGame.cpp
+    Source/Host/LbAssetOverrides.cpp
+    Source/Vm/LbBuiltinNodes.cpp
+    Source/Vm/LbBuiltinMathNodes.cpp
+    Source/Vm/LbBuiltinSignalNodes.cpp
+    Source/Vm/LbBuiltinTimeNodes.cpp
+    Source/Math/LbMatrixMath.cpp
+    Source/Math/LbDeterministicMath.cpp
+    Source/Math/LbFastMath.cpp
+    Source/Host/LbTicks.cpp
+    Source/Math/LbTypedMath.cpp
+    Source/Math/LbTypedRotation.cpp
+    Source/Vm/LbVmReference.cpp
+    Source/Math/LbMathDeterminism.cpp
+    Source/Math/LbCoordinateBasis.cpp
+    Source/Fields/LbField.cpp
+    Source/Package/LbBake.cpp
+    Source/Fields/LbWorldField.cpp
+    Source/Fields/LbWorldFieldLinger.cpp
+    Source/Fields/LbWorldFieldPoints.cpp
+    Source/Fields/LbWorldFieldKinds.cpp
+    Source/Fields/LbWorldFieldSimulation.cpp
+    Source/Fields/LbWorldFieldExternal.cpp
+    Source/Fields/LbWorldFieldSdf.cpp
+    Source/Renderer/LbPostProcess.cpp
+    Source/Host/LbSpawnableHostPostProcess.cpp
+    Source/PointSets/LbPointSetFreeze.cpp
+    Source/PointSets/LbGpuPointSetSource.cpp
+    Source/Fields/LbWorldFieldFluids.cpp
+    Source/Fields/LbWorldFieldGather.cpp
+    Source/PointSets/LbPointSet.cpp
+    Source/PointSets/LbPointSetCurve.cpp
+    Source/PointSets/LbPointSetSort.cpp
+    Source/PointSets/LbSharedPointSets.cpp
+    Source/PointSets/LbPointSetTexture.cpp
+    Source/PointSets/LbPointRule.cpp
+    Source/Host/LbRuntimeProfile.cpp
+    Source/Vm/LbDelayNode.cpp
+    Source/Host/LbGeneratorPool.cpp
+    Source/Host/LbGeneratorPoolEvaluation.cpp
+    Source/Host/LbNamedIo.cpp
+    Source/Host/LbNamedIoProperties.cpp
+    Source/Host/LbNamedIoExecution.cpp
+    Source/Host/LbNamedIoEvents.cpp
+    Source/Host/LbEffectLifecycle.cpp
+    Source/Package/LbSpawnablePackage.cpp
+    Source/Package/LbPackageLibraries.cpp
+    Source/Host/LbSpawnableHost.cpp
+    Source/Host/LbSpawnableHostExecution.cpp
+    Source/Host/LbSpawnableHostInitialize.cpp
+    Source/Host/LbSpawnableHostScheduling.cpp
+    Source/Host/LbSpawnableHostFinish.cpp
+    Source/Host/LbSpawnableHostApi.cpp
+    Source/Host/LbSpawnableHostAdvance.cpp
+    Source/Host/LbSpawnableHostInputs.cpp
+    Source/Host/LbSpawnableHostFixedStep.cpp
+    Source/Host/LbSpawnableHostPool.cpp
+    Source/Host/LbSpawnableHostParticleFields.cpp
+    Source/Host/LbSpawnableHostStatistics.cpp
+    Source/Host/LbSpawnableHostQualityStops.cpp
+    Source/Host/LbSpawnableHostGameTags.cpp
+    Source/Host/LbEffectWorld.cpp
+    Source/Host/LbEffectWorldBudget.cpp Source/Host/LbThreads.cpp)
+target_sources(liberafx_runtime PRIVATE Source/Host/LbPreparedPlayback.cpp)
+target_sources(liberafx_runtime PRIVATE Source/Renderer/Sprite/LbParticleSprite.cpp)
+target_sources(liberafx_runtime PRIVATE Source/Renderer/Ribbon/LbRibbonProfile.cpp)
+target_sources(liberafx_runtime PRIVATE Source/Topology/LbTopology.cpp)
+target_sources(liberafx_runtime PRIVATE Source/Topology/LbTopologyNeighbors.cpp)
+target_sources(liberafx_runtime PRIVATE Source/Topology/LbTopologyPaths.cpp)
+target_sources(liberafx_runtime PRIVATE Source/Topology/LbTopologyComponents.cpp)
+target_sources(liberafx_runtime PRIVATE Source/Topology/LbTopologySequential.cpp)
+target_sources(liberafx_runtime PRIVATE Source/Topology/LbCpuTopologyEvents.cpp)
+target_sources(liberafx_runtime PRIVATE Source/Host/LbSpawnableHostReuse.cpp)
+target_sources(liberafx_runtime PRIVATE Source/Host/LbSpawnableHostCpuGroups.cpp)
+target_sources(liberafx_runtime PRIVATE Source/Host/LbSpawnableHostInstanceLoop.cpp Source/Host/LbGeneratorPoolFrame.cpp) # #276
+target_sources(liberafx_runtime PRIVATE Source/Vm/LbLogicalNodes.cpp)
+target_sources(liberafx_runtime PRIVATE Source/Host/LbInstanceSession.cpp)
+target_sources(liberafx_runtime PRIVATE Source/Vm/LbPhasePrimitives.cpp)
+target_sources(liberafx_runtime PRIVATE Source/Renderer/Metaball/LbMetaballMesher.cpp)
+target_sources(liberafx_runtime PRIVATE Source/Live/LbPreviewConnectionInvitation.cpp)
+target_sources(liberafx_runtime PRIVATE Source/Renderer/LbDrawVisibility.cpp)
+target_sources(liberafx_runtime PRIVATE Source/Renderer/LbRenderViews.cpp)
 target_compile_definitions(liberafx_runtime PUBLIC LIBERA_RIBBON_STATIC=1)
-include("${CMAKE_CURRENT_SOURCE_DIR}/Source/CpuParticles/CpuParticles.cmake")
-include("${CMAKE_CURRENT_SOURCE_DIR}/Source/RenderGraph/RenderGraph.cmake")
-include("${CMAKE_CURRENT_SOURCE_DIR}/Source/ProceduralModel/ProceduralModel.cmake")
-include("${CMAKE_CURRENT_SOURCE_DIR}/Source/GeometryPlan/GeometryPlan.cmake")
-include("${CMAKE_CURRENT_SOURCE_DIR}/Source/QuaternionRandom/QuaternionRandomNodes.cmake")
-target_sources(liberafx_runtime PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Source/Noise/LbNoiseNodes.cpp)
-target_sources(liberafx_runtime PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Source/Collision/LbCollideNodes.cpp)
-target_sources(liberafx_runtime PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Source/Collision/LbSceneDepthCollide.cpp)
+include("${CMAKE_CURRENT_SOURCE_DIR}/Source/Particles/CpuParticles.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/Source/Renderer/RenderGraph.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/Source/Procedural/ProceduralModel.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/Source/Procedural/GeometryPlan.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/Source/Math/QuaternionRandom/QuaternionRandomNodes.cmake")
+target_sources(liberafx_runtime PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Source/Math/LbNoiseNodes.cpp)
+target_sources(liberafx_runtime PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Source/Particles/LbCollideNodes.cpp)
+target_sources(liberafx_runtime PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Source/Particles/LbSceneDepthCollide.cpp)
 include("${CMAKE_CURRENT_SOURCE_DIR}/Source/UnityCheck.cmake")
 add_library(LiberaRuntimeCore ALIAS liberafx_runtime)
 target_include_directories(liberafx_runtime PUBLIC include)
@@ -166,9 +166,9 @@ option(LIBERAFX_BUILD_INTEROP "Build the native C ABI plugin" ON)
 # point whether or not its own code calls it, and the static library's copies are never pulled in beside them.
 # Without the DLL (engine builds such as Godot) they are plain static code, and nothing extra is exported.
 set(LIBERAFX_EXPORTED_C_SOURCES
-    Source/LbRibbonDraw.cpp Source/LbRibbonTopology.cpp Source/LbRibbonTopologyCompute.cpp Source/LbRibbonTopologyCustom.cpp
-    Source/ProceduralModel/LbProceduralPixel.cpp
-    Source/GeometryPlan/GeometryPlanPreview.cpp)
+    Source/Renderer/Ribbon/LbRibbonDraw.cpp Source/Renderer/Ribbon/LbRibbonTopology.cpp Source/Renderer/Ribbon/LbRibbonTopologyCompute.cpp Source/Renderer/Ribbon/LbRibbonTopologyCustom.cpp
+    Source/Procedural/LbProceduralPixel.cpp
+    Source/Procedural/GeometryPlanPreview.cpp)
 if(LIBERAFX_BUILD_INTEROP)
     add_library(liberafx_exported_c OBJECT ${LIBERAFX_EXPORTED_C_SOURCES})
     # The runtime's own settings (generator expressions, so later additions such as LIBERAFX_MATH_FORCE_SCALAR count).
@@ -187,39 +187,39 @@ endif()
 set(LIBERAFX_PROJECT_NODE_SOURCES "" CACHE STRING "Project C++ sources (absolute paths) for native adapters")
 if(LIBERAFX_BUILD_INTEROP)
     add_library(liberafx_native SHARED
-        Source/LbInterop.cpp
-        Source/LbInteropInstance.cpp
-        Source/LbInteropEffectLifecycle.cpp
-        Source/LbInteropGameIo.cpp
-        Source/LbInteropSprite.cpp
-        Source/LbInteropGeneratorPool.cpp
-        Source/LbInteropSpawnableHost.cpp
-        Source/LbInteropSpawnableHostPool.cpp
-        Source/LbInteropEffectWorld.cpp
-        Source/LbInteropThreads.cpp
-        Source/LbInteropCoordinates.cpp
-        Source/LbInteropSession.cpp)
+        Source/Interop/LbInterop.cpp
+        Source/Interop/LbInteropInstance.cpp
+        Source/Interop/LbInteropEffectLifecycle.cpp
+        Source/Interop/LbInteropGameIo.cpp
+        Source/Interop/LbInteropSprite.cpp
+        Source/Interop/LbInteropGeneratorPool.cpp
+        Source/Interop/LbInteropSpawnableHost.cpp
+        Source/Interop/LbInteropSpawnableHostPool.cpp
+        Source/Interop/LbInteropEffectWorld.cpp
+        Source/Interop/LbInteropThreads.cpp
+        Source/Interop/LbInteropCoordinates.cpp
+        Source/Interop/LbInteropSession.cpp)
     target_compile_options(liberafx_native PRIVATE ${LIBERAFX_HIDDEN_NAME_ERRORS})
-    target_sources(liberafx_native PRIVATE Source/CpuParticles/LbInteropCpuParticles.cpp Source/LbInteropPointSetCurve.cpp)
-    target_sources(liberafx_native PRIVATE Source/LbInteropMetaball.cpp)
-    target_sources(liberafx_native PRIVATE Source/LbInteropRuntimeProfile.cpp)
-    target_sources(liberafx_native PRIVATE Source/LbInteropBudget.cpp)
-    target_sources(liberafx_native PRIVATE Source/LbInteropGameTags.cpp)
-    target_sources(liberafx_native PRIVATE Source/LbInteropDrawVisibility.cpp)
-    target_sources(liberafx_native PRIVATE Source/LbInteropStatistics.cpp)
-    target_sources(liberafx_native PRIVATE Source/LbInteropPostProcess.cpp)
-    target_sources(liberafx_native PRIVATE Source/LbInteropParticleFields.cpp)
-    target_sources(liberafx_native PRIVATE Source/LbInteropGpuPointSets.cpp)
-    target_sources(liberafx_native PRIVATE Source/RenderGraph/LbInteropRenderGraph.cpp)
-    target_sources(liberafx_native PRIVATE Source/LbInteropGpuVerification.cpp)
-    target_sources(liberafx_native PRIVATE Source/LbInteropMath.cpp)
+    target_sources(liberafx_native PRIVATE Source/Particles/LbInteropCpuParticles.cpp Source/Interop/LbInteropPointSetCurve.cpp)
+    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropMetaball.cpp)
+    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropRuntimeProfile.cpp)
+    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropBudget.cpp)
+    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropGameTags.cpp)
+    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropDrawVisibility.cpp)
+    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropStatistics.cpp)
+    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropPostProcess.cpp)
+    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropParticleFields.cpp)
+    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropGpuPointSets.cpp)
+    target_sources(liberafx_native PRIVATE Source/Renderer/LbInteropRenderGraph.cpp)
+    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropGpuVerification.cpp)
+    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropMath.cpp)
     include("${CMAKE_CURRENT_SOURCE_DIR}/Source/Gpu/GpuReference.cmake")
-    target_sources(liberafx_native PRIVATE Source/LbInteropPackage.cpp Source/LbInteropDrawDescription.cpp Source/LbInteropGpuPayload.cpp Source/LbInteropFrameInputs.cpp Source/LbInteropLiveGame.cpp
-        Source/LbInteropAssetOverrides.cpp Source/LbInteropCustomNodes.cpp Source/LbInteropPlayback.cpp
-        Source/LbInteropAdapters.cpp Source/LbInteropPreview.cpp
-        Source/LbInteropParticleSprite.cpp Source/LbInteropRenderViews.cpp Source/LbInteropCpuSpriteGpu.cpp
-        Source/LbInteropFluid.cpp Source/LbInteropGpuLayout.cpp
-        Source/LbInteropHooks.cpp)
+    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropPackage.cpp Source/Interop/LbInteropDrawDescription.cpp Source/Interop/LbInteropGpuPayload.cpp Source/Interop/LbInteropFrameInputs.cpp Source/Interop/LbInteropLiveGame.cpp
+        Source/Interop/LbInteropAssetOverrides.cpp Source/Interop/LbInteropCustomNodes.cpp Source/Interop/LbInteropPlayback.cpp
+        Source/Interop/LbInteropAdapters.cpp Source/Interop/LbInteropPreview.cpp
+        Source/Interop/LbInteropParticleSprite.cpp Source/Interop/LbInteropRenderViews.cpp Source/Interop/LbInteropCpuSpriteGpu.cpp
+        Source/Interop/LbInteropFluid.cpp Source/Interop/LbInteropGpuLayout.cpp
+        Source/Interop/LbInteropHooks.cpp)
     # The exported ribbon and procedural entry points (see LIBERAFX_EXPORTED_C_SOURCES): the same objects as the static library's.
     target_sources(liberafx_native PRIVATE $<TARGET_OBJECTS:liberafx_exported_c>)
     target_compile_definitions(liberafx_native PRIVATE LIBERA_PROCEDURAL_API=LIBERA_INTEROP_API)
@@ -257,7 +257,6 @@ if(LIBERAFX_BUILD_BENCHMARKS)
     target_link_libraries(liberafx_particle_host_benchmarks PRIVATE liberafx_runtime)
     add_executable(liberafx_particle_phase_benchmarks benchmarks/ParticlePhaseBenchmarks.cpp)
     target_link_libraries(liberafx_particle_phase_benchmarks PRIVATE liberafx_runtime)
-    target_include_directories(liberafx_particle_phase_benchmarks PRIVATE Core)
     add_executable(liberafx_render_graph_benchmarks benchmarks/RenderGraphBenchmarks.cpp)
     target_link_libraries(liberafx_render_graph_benchmarks PRIVATE liberafx_runtime)
     add_executable(liberafx_math_backend_benchmarks benchmarks/MathBackendBenchmarks.cpp)

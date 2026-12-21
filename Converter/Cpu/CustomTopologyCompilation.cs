@@ -7,7 +7,7 @@ namespace LiberaFx.Converter.Cpu;
 
 /// <summary>
 /// Compiles a Custom Topology's rule graph (custom-topology-plan) into the "LFTP" binary the
-/// runtime reads (Core/Source/LbRibbonTopologyCustom.cpp). The rule graph runs once per live
+/// runtime reads (Core/Source/Renderer/Ribbon/LbRibbonTopologyCustom.cpp). The rule graph runs once per live
 /// point. Its topology nodes become host-computed inputs: Topology Point Index / Count / Size,
 /// Nearest Point and Point By Birth Offset are custom slots the runtime fills before it runs
 /// the graph; Position, Color and ID are ordinary Render Particle reads. The rest is compiled

@@ -1,5 +1,5 @@
 // World Field sampling for GPU particles (#82 W6-1): the GPU twin of
-// world_field::sample (Core/Source/LbWorldField.cpp), reading the bindings that
+// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
 // world_field::pack laid out. Keep the two in step; the Unreal test
 // Libera.Runtime.WorldField compares them.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -78,7 +78,7 @@ LiberaWorldFieldSample LiberaWorldFieldEmptySample()
 }
 
 // Procedural Field noise: GpuSupport.lsl's gradient / FBM / curl noise, copied so the Fluid shaders (which import
-// this file alone) have it too. The CPU twin is Core/Source/LbFieldNoise.h.
+// this file alone) have it too. The CPU twin is Core/Source/Fields/LbFieldNoise.h.
 uint LiberaWorldFieldHash(uint x)
 {
     x ^= x >> 16u;

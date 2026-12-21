@@ -7,7 +7,7 @@
   "source": "WorldField.lsl",
   // #144: deterministic shader math (sin, cos, exp, pow ... see docs/design/vm-typed-values.md).
   "imports": [ "../GpuShared/LiberaMath.lsl" ],
-  // The packed bindings (world_field::pack in Core/Source/LbWorldField.h), one uint per word.
+  // The packed bindings (world_field::pack in Core/Source/Fields/LbWorldField.h), one uint per word.
   "resources": [ { "name": "WorldFieldData", "kind": "buffer", "type": "uint" } ],
   // Words in Data (GetDimensions is avoided: it breaks in the SM5 path through SPIR-V).
   "constants": [ { "name": "WorldFieldWordCount", "type": "uint" } ],

@@ -38,7 +38,7 @@ internal static class CoreValues
 
     public static uint ParticleSeed(uint systemSeed, ulong id) => libera_random_particle_seed(systemSeed, id);
 
-    // Built-in node type ids, in UUID text byte order (Core/Source/LbBuiltin*Nodes.cpp, Noise/LbNoiseNodes.cpp).
+    // Built-in node type ids, in UUID text byte order (Core/Source/Vm/LbBuiltin*Nodes.cpp, Core/Source/Math/LbNoiseNodes.cpp).
     private static byte[] MathNode(byte id) => [0x74, 0x30, 0x5a, 0xc1, 0x91, 0xb2, 0x4c, 0x33, 0x8d, 0x44, 0, 0, 0, 0, 0, id];
     private static byte[] NoiseNode(byte id) => [0x5e, 0x1d, 0x01, 0x66, 0x7a, 0x1d, 0x4e, 0x2b, 0x9c, 0x3f, 0, 0, 0, 0, 0, id];
 

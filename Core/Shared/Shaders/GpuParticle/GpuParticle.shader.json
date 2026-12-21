@@ -24,7 +24,7 @@
     // Fluid 3D volume fields (docs/design/fluid-3d.md §6.1): the one Fluid3D producer's Published
     // buffer, two float4 per cell: [i] = effect-axis velocity xyz, density w; [cells + i] = temperature, smoke, water.
     { "name": "VolumeFields", "kind": "buffer", "type": "float4" },
-    // World Fields (W6-1): the packed bindings of world_field::pack (Core/Source/LbWorldField.h),
+    // World Fields (W6-1): the packed bindings of world_field::pack (Core/Source/Fields/LbWorldField.h),
     // then the scope's Point Sets (point_set::packGpu, header word 26).
     { "name": "WorldFieldData", "kind": "buffer", "type": "uint" },
     // #175 GPU Event Points (docs/design/event-points.md §6): 2 x Capacity particle copies when header word 14

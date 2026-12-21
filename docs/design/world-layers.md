@@ -551,7 +551,7 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
   - 画面: グラフ上部の Field / Topology / Effect タブ、新規作成時の 3 枚のカード（矢印なし）、タグのチェックボックスの木（検索、タグを追加、一覧にないタグを赤で表示）。
   - テスト: `--tags`、`--graph-layers`。`--emission-graphs` は変更前から失敗している（Undo の比較）。
 - W2（2026-12-06）:
-  - ネイティブ: `Core/Source/LbWorldField.h/.cpp`。EffectWorld の各フレームの最初に、全インスタンスのタグ付き CPU パーティクル（ワールド座標）と公開された Attractor を集めたスナップショットを作り、各 CPU パーティクルワールドに束ねる（定義ごとに一様グリッド）。実行順やワーカーに結果が左右されない。フレームの終わりに外す。
+  - ネイティブ: `Core/Source/Fields/LbWorldField.h/.cpp`。EffectWorld の各フレームの最初に、全インスタンスのタグ付き CPU パーティクル（ワールド座標）と公開された Attractor を集めたスナップショットを作り、各 CPU パーティクルワールドに束ねる（定義ごとに一様グリッド）。実行順やワーカーに結果が左右されない。フレームの終わりに外す。
   - ホスト: `SpawnableHost::setWorldMatrix`（C ABI `libera_spawnable_host_set_world_matrix`、既定は単位行列）。ルートとテンプレートインスタンスの CPU ワールドの両方が対象。単独で advance したホストは自分だけのワールドになる（Exclude this effect をオフにした Field だけが値を持つ。プレビューもこれで動く）。**2026-12-08（#92）で廃止**: `setWorldMatrix` は無くなり、Field の読み書きはシステムごとの Draw Matrix（CPU パッケージ v9 の draw 行、GPU は `setGpuFieldSourceDrawMatrix`）で座標を変換する。オーナーの位置は暗黙には入らず、Owner Matrix を Emitter / Draw Matrix につないだときだけ追従する。
   - CPU パッケージ: システムごとのタグ（エフェクトのタグ ∪ ノードのタグ）と Field 表。今はどちらも常に入る（Field もタグも無ければ 0 個）。
   - Field グラフのノード: Collect Libera Particles / Publish Attractor / Collect Libera Fields（`layers: ["field"]`）。Effect グラフの CPU ノード World Field（名前で Field を参照）は、非表示の読み取り（op 0x70 スカラー、0x72 Vector3）に下ろす。
@@ -568,7 +568,7 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
   - テスト: `--topology`。
 - W3-2（2026-12-06、ネイティブで一本化。Unreal 先行）:
   - 方針: パーティクルのリボンも Ribbon Draw が描く。点を帯にするのは Point List / History と同じ `libera_ribbon_generate_ribbon`。前からある CPU リボンの仕組み（`LbCpuRibbonOwner` / `Playback` / `CpuConsumer` など）は、移し終えたら外す。
-  - ネイティブ: `Core/Source/LbRibbonTopology.cpp`（C ABI は `LbRibbonDraw.h` の `libera_ribbon_topology_*`）。毎フレーム、システムの生きているパーティクル（`LiberaCpuParticleSnapshot`）を受け取り、Chain（生まれた順、`maxSegment` より離れたら切る）か Trail（パーティクルごとの過去の位置。死んだら尾が縮んで消える）で帯の列を作る。幅は粒の size.x、色は粒の色に、Ribbon Draw の Width / Tint を掛ける。テスト: `liberafx_ribbon_topology_tests`。
+  - ネイティブ: `Core/Source/Renderer/Ribbon/LbRibbonTopology.cpp`（C ABI は `LbRibbonDraw.h` の `libera_ribbon_topology_*`）。毎フレーム、システムの生きているパーティクル（`LiberaCpuParticleSnapshot`）を受け取り、Chain（生まれた順、`maxSegment` より離れたら切る）か Trail（パーティクルごとの過去の位置。死んだら尾が縮んで消える）で帯の列を作る。幅は粒の size.x、色は粒の色に、Ribbon Draw の Width / Tint を掛ける。テスト: `liberafx_ribbon_topology_tests`。
   - 共通のアダプター（`LbRibbonAdapter.h`）に particles モードと、パーティクルを読む関数を足した。Unreal はアダプターに、描画と同じ範囲（ルート / 子インスタンス）の `ReadCpuParticleBatch` を渡すだけ。HDR の粒の色は頂点色のために 0..1 に丸める。
   - エディター: Topology グラフに Trail（点の数、長さ秒）と Chain（これより離れたら切る）。CPU パーティクルシステムに Source 名。`TopologyLayer.Lower` は、ソースがパーティクルなら配線せず、Ribbon Draw の非表示パラメーター `particleTopology` にシステムと規則を入れる。レンダー設定の ribbon は `sourceKind: "particles"`、`sourceNodeId` = システムの ID（CPU パッケージのシステム ID と同じ）、`topology { rule, trailPoints, maxAge, maxSegment, maxParticles }`。パーティクルに規則が無い、Point List / History に規則がある、容量が 65536 を超える、はエラー。
   - テスト: `--topology`、Unreal `Libera.Runtime.TopologyRibbon`（`--topology-fixtures` の噴水だけ / Trail / Chain を実 RHI で再生し、リボンの分だけ送る量が増えることを確かめた）。

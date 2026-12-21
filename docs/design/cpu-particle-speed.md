@@ -105,7 +105,7 @@ inside Unreal, on the same fixture (`engine-fountain-template.lfxp`, ~15,835 liv
 ### Tools
 
 - `LIBERAFX_PHASE_TIMERS` (CMake option, off by default; never in shipped builds) compiles scoped timers into Core
-  (`Core/Source/LbPhaseTimers.h`): host advance → world advance → system tick → inputs / Update / emission /
+  (`Core/Source/Host/LbPhaseTimers.h`): host advance → world advance → system tick → inputs / Update / emission /
   Spawn / finish, and inside the batch path the value kernels and the per-particle commands. Value steps are also
   counted per step kind and VM op (custom-node calls per node type) in TSC cycles. With the option on, the counters
   are exported from Core so the Unreal test module reads the same ones.
@@ -198,7 +198,7 @@ The main cost is engine-independent: `RenderGraphEvaluator::evaluate` runs the w
 
 ### Fix 2a: Render Graph evaluation in blocks of 32
 
-`RenderGraphEvaluator` decodes its graph once (`Core/Source/RenderGraph/LbRenderGraphBatch.cpp`) into the CPU particle batch
+`RenderGraphEvaluator` decodes its graph once (`Core/Source/Renderer/LbRenderGraphBatch.cpp`) into the CPU particle batch
 plan's column steps (#144 stage 4: the same `ColumnMap` decode and the same table kernels, now shared through
 `LbCpuParticleBatchDecode.h` and `LbCpuParticleBatchKernels.h`). Per call, every constant column is refilled from
 the instance's defaults (the view, draw and projection rows); per block, the Particle and Particle Custom input

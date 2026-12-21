@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "LbSpawnableHostParticleFields.cpp"
+#include "Host/LbSpawnableHostParticleFields.cpp"

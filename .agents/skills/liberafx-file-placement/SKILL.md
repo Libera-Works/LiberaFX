@@ -28,8 +28,12 @@ each engine**. Files of different features piled up in one folder are a defect, 
 
 Use these names in `Core/Source`, `Core/tests`, and inside each plugin's runtime, editor and test folders:
 
-`Interop`, `Host`, `Vm`, `Math`, `Particles`, `Ribbons`, `Topology`, `Draw`, `PointSets`, `Fields`, `Fluids`, `Gpu`,
-`Package`, `Live`
+`Interop`, `Host`, `Vm`, `Math`, `Particles`, `Topology`, `Procedural`, `Renderer`, `PointSets`, `Fields`, `Fluids`,
+`Gpu`, `Package`, `Live`
+
+`Renderer` has a folder per renderer the editor shows (`Sprite`, `Metaball`, `Ribbon`, …), named as in the editor;
+what every renderer shares (draw descriptions, draw levels, Render Graph, post-process) stays in `Renderer` itself (user,
+2026-12-22). A new renderer gets its own folder.
 
 - A new file goes into the folder of its feature. Pick by what the file is *about*, not by who calls it.
 - A feature in Core and in an engine has the same folder name in both (`Core/Source/PointSets`,
@@ -46,7 +50,9 @@ Use these names in `Core/Source`, `Core/tests`, and inside each plugin's runtime
   before adding the next file of the other feature, and say so in the issue.
 - A file split in a refactoring (for example past 1000 lines) stays one group: its parts go next to each other in
   the same feature folder, named after the original (`LbSpawnableHost.cpp`, `LbSpawnableHostInputs.cpp`, …).
-- Do not make a folder for one or two files; put them in the nearest feature.
+- Do not make a folder for one or two files; put them in the nearest feature. Kinds the editor shows (a renderer)
+  are the exception: each has its folder, however small, so it is found by its name and the next one is easy to add. Kinds the editor shows (a renderer)
+  are the exception: each has its folder, however small, so it is found by its name and the next one is easy to add.
 - Splits and moves are their own commits (see 5), never inside a feature change.
 
 ## 4. Public headers of Core

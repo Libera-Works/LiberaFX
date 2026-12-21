@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "LbGpuBatch.cpp"
+#include "Gpu/LbGpuBatch.cpp"

@@ -9,7 +9,7 @@ One definition, written three times and checked against the same known answers:
 
 | Where | File | Test |
 | --- | --- | --- |
-| CPU (Core) | `Core/include/liberafx/math/LbRandomMath.h`, `Core/Source/QuaternionRandom/LbRandomMath.cpp` | `liberafx_quaternion_random_tests` |
+| CPU (Core) | `Core/include/liberafx/math/LbRandomMath.h`, `Core/Source/Math/QuaternionRandom/LbRandomMath.cpp` | `liberafx_quaternion_random_tests` |
 | GPU interpreter (shader SDK) | `Core/Shared/Shaders/GpuShared/Random.lsl` | engines, through the module sample |
 | Tools (compiler constants, tests) | `Converter/Gpu/GpuRandom.cs` holds the reserved samples and streams only; values come from Core over the C ABI (`libera_random_*`, #291) | `LiberaFx.Converter.Gpu.Tests` "Shared CPU/GPU random rule" |
 

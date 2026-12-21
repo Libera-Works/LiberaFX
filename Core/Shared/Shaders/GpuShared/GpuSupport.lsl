@@ -313,7 +313,7 @@ float3 LiberaGpuCurlNoise(float3 p, uint seed, int octaves, float gain)
     return float3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
-// #182 Decompose Transform (interpreter opcode 66): the CPU Decompose Transform (Core/Source/LbTypedRotation.cpp
+// #182 Decompose Transform (interpreter opcode 66): the CPU Decompose Transform (Core/Source/Math/LbTypedRotation.cpp
 // decompose, then quaternionFromEuler) on a matrix given as its rows (column vectors, translation in w). The columns are
 // scaled by a power of two, each must be longer than 2^-20 of the longest, the axes orthogonal within 2^-12 and the
 // determinant +-1; a reflection goes onto the X scale; the angles must rebuild the matrix. selector: 0 position,

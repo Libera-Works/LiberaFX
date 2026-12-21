@@ -1,6 +1,6 @@
 #include "LbWorldField.h"
-#include "LbCostTiming.h"
-#include "LbPhaseTimers.h"
+#include "../Host/LbCostTiming.h"
+#include "../Host/LbPhaseTimers.h"
 #include "LbWorldFieldFluids.h"
 #include "LbWorldFieldSdf.h"
 #include "LbWorldFieldKinds.h"

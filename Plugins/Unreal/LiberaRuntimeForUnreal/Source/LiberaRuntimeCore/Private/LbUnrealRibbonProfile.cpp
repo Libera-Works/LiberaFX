@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "LbRibbonProfile.cpp"
+#include "Renderer/Ribbon/LbRibbonProfile.cpp"

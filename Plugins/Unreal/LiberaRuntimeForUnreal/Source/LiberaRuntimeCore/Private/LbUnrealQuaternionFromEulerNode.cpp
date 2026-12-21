@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "QuaternionRandom/LbQuaternionFromEulerNode.cpp"
+#include "Math/QuaternionRandom/LbQuaternionFromEulerNode.cpp"

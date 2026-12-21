@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "LbSpawnableHostGameTags.cpp"
+#include "Host/LbSpawnableHostGameTags.cpp"

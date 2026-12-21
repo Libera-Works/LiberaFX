@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "LbPointSetSort.cpp"
+#include "PointSets/LbPointSetSort.cpp"

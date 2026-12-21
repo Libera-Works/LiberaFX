@@ -1,6 +1,6 @@
 #include "LbCpuParticlesInternal.h"
-#include "../LbCostTiming.h"
-#include "../LbPhaseTimers.h"
+#include "../Host/LbCostTiming.h"
+#include "../Host/LbPhaseTimers.h"
 #include "liberafx/math/LbRandomMath.h"
 #include "liberafx/LbGpuPointSetSource.h"
 

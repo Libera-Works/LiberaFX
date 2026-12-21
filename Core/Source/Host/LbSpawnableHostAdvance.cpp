@@ -1,5 +1,5 @@
 // SpawnableHost frame advance (boundaries, frames, strict driver) and host quality.
-#include "CpuParticles/LbCpuParticleParallel.h"
+#include "../Particles/LbCpuParticleParallel.h"
 #include "LbSpawnableHostInternal.h"
 #include "LbPhaseTimers.h"
 #include "liberafx/host/LbPackagePreviewContract.h"

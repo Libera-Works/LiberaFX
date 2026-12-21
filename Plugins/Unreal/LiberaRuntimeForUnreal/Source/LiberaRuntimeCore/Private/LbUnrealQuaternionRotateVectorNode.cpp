@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "QuaternionRandom/LbQuaternionRotateVectorNode.cpp"
+#include "Math/QuaternionRandom/LbQuaternionRotateVectorNode.cpp"

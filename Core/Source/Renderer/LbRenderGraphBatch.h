@@ -4,7 +4,7 @@
 // blocks of 32 particles with the same kernels, so a block gives the bits the interpreter gives one particle at a
 // time. The evaluator (LbRenderGraphEvaluator.cpp) fills the input columns and reads the output columns.
 #include "LbRenderGraphInternal.h"
-#include "../CpuParticles/LbCpuParticleBatchPlan.h"
+#include "../Particles/LbCpuParticleBatchPlan.h"
 
 #include <vector>
 

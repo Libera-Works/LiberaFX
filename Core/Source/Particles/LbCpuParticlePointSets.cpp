@@ -1,5 +1,5 @@
 #include "LbCpuParticlesInternal.h"
-#include "../LbPackageLibraries.h"
+#include "../Package/LbPackageLibraries.h"
 #include "liberafx/LbBake.h"
 #include "liberafx/LbGpuPointSetSource.h"
 #include <algorithm>

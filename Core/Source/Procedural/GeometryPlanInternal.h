@@ -2,7 +2,7 @@
 
 #include "liberafx/LbGeometryPlan.h"
 #include "liberafx/LbPointSet.h"
-#include "../ProceduralModel/ProceduralModelKernels.h"
+#include "ProceduralModelKernels.h"
 
 namespace liberafx::geometry_plan {
 

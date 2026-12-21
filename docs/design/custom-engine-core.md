@@ -22,7 +22,7 @@ the Unreal, Unity and Godot adapters each re-implement moves into Core, reachabl
 
 | Item | Where |
 |---|---|
-| GPU verification host interop moved from `Plugins/Unity/Native` into Core | `Core/Source/LbInteropGpuVerification.cpp` |
+| GPU verification host interop moved from `Plugins/Unity/Native` into Core | `Core/Source/Interop/LbInteropGpuVerification.cpp` |
 | Package metadata (target engine, version, template / Game I/O port counts, flags) | `libera_package_read_info`, `LbInteropPackage.h`; Unity importer uses it |
 | Pool options carry the per-host limits (`maxActivePerTemplate`, `memoryBudgetBytesPerTemplate`; 0 = default) | `LiberaSpawnableHostPoolOptions` |
 | C++20 build option | `Core/CMakeLists.txt` |
@@ -150,7 +150,7 @@ name is malformed JSON.
    both through Core since 2026-12-11: `ReadDraws` takes `describeRender`'s descriptions, and the Spawnable, package
    import, resource keys, fluid prewarm and the GPU effect asset (`readGpuProgram`) take `readGpuPayload`'s programs;
    Unreal only resolves assets, checks material parameters and picks engine materials. Procedural resources moved into
-   `describeRender` 2026-12-11 (`Core/Source/LbDrawDescriptionProcedural.cpp`, `RenderDescription::procedural`): Core
+   `describeRender` 2026-12-11 (`Core/Source/Renderer/LbDrawDescriptionProcedural.cpp`, `RenderDescription::procedural`): Core
    decodes each definition (a model as an LFGP packet, see [geometry-plan.md](geometry-plan.md); a texture or material as
    PFX1), checks its inputs (ids 1..128 bytes and unique, three per pixel operation, for a model only the connected ones, finite defaults within 1e6, canonical source ids), material texture slots (Procedural Texture
    producers in the same configuration) and every draw reference (`proceduralModel` only on Model renderers, each

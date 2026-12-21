@@ -45,8 +45,8 @@ Saturate, Invert, Channel).
 | Compile | Maps RGBA outputs, removes unused rows, writes the "PFX1" binary (4096 bytes at most) | `Converter/Cpu/ProceduralPixelCompilation.cs`, `ProceduralDefinitionWriter.cs` |
 | GPU, texture | Compute shader, loop over the rows, every value is a float4 | `Core/Shared/Shaders/Procedural/Procedural.lsl`, `PixelInterpreter.lsl` |
 | GPU, material | The same loop runs **in every pixel** that is drawn, in all three engines | generated from the same source |
-| CPU, pixel | A **second, hand-written copy** of the shader. Used by editor previews, and in games by Point Texture | `Core/Source/ProceduralModel/LbProceduralPixel.cpp`, `LbPointRule.cpp` |
-| CPU, model | Plan, stages, welds and normals in Core. Keeps the part that does not change. Same vertices in every engine | `Core/Source/ProceduralModel/`, `LbProceduralModel.h` |
+| CPU, pixel | A **second, hand-written copy** of the shader. Used by editor previews, and in games by Point Texture | `Core/Source/Procedural/LbProceduralPixel.cpp`, `LbPointRule.cpp` |
+| CPU, model | Plan, stages, welds and normals in Core. Keeps the part that does not change. Same vertices in every engine | `Core/Source/Procedural/`, `LbProceduralModel.h` |
 
 Two facts limit growth:
 

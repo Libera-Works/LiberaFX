@@ -3,7 +3,7 @@
 #include "liberafx/LbDrawDescription.h"
 #include "liberafx/LbParticleSort.h"
 #include "LbDrawDescriptionDetail.h"
-#include "LbGpuPayloadDetail.h"
+#include "../Gpu/LbGpuPayloadDetail.h"
 #include "liberafx/LbFormatVersions.h"
 
 #include <algorithm>

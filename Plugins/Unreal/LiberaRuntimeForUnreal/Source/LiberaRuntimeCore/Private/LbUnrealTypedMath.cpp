@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "LbTypedMath.cpp"
+#include "Math/LbTypedMath.cpp"

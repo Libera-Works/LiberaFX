@@ -32,8 +32,8 @@ public class LiberaRuntimeCore : ModuleRules
         {
             coreRoot = Path.GetFullPath(File.ReadAllText(developmentPath).Trim());
         }
-        if (!File.Exists(Path.Combine(coreRoot, "Source", "LbVfxProgram.cpp")) ||
-            !File.Exists(Path.Combine(coreRoot, "Source", "LbVfxInstance.cpp")))
+        if (!File.Exists(Path.Combine(coreRoot, "Source", "Vm", "LbVfxProgram.cpp")) ||
+            !File.Exists(Path.Combine(coreRoot, "Source", "Vm", "LbVfxInstance.cpp")))
         {
             throw new BuildException("LiberaRuntimeCore sources are missing. Use Install-LiberaRuntimeForUnreal.py (copy or --link).");
         }

@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "LbTypedRotation.cpp"
+#include "Math/LbTypedRotation.cpp"

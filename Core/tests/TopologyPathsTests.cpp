@@ -2,7 +2,7 @@
 #include "liberafx/LbTopologyRibbon.h"
 #include "liberafx/LbTopologySequential.h"
 #include "liberafx/LbRibbonDraw.h"
-#include "../Source/LbRibbonCountsInternal.h"
+#include "../Source/Renderer/Ribbon/LbRibbonCountsInternal.h"
 #include <algorithm>
 #include <array>
 #include <cmath>

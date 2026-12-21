@@ -1,6 +1,6 @@
 // #139 GPU payloads (liberafx/gpu/LbGpuPayload.h): one GPU particle program's delivery: metadata, kernels and their
 // packets, resources (FlowMap, Field, Scene Depth and generated slots), constraints and renderer bindings.
-#include "LbDrawDescriptionDetail.h"
+#include "../Renderer/LbDrawDescriptionDetail.h"
 #include "LbGpuPayloadDetail.h"
 #include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbGpuPointSetSource.h"

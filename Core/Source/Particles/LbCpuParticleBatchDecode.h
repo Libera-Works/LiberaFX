@@ -2,8 +2,8 @@
 // Decoding a typed VM program into batch columns (#144 stage 4), shared by the CPU particle batch plan
 // (LbCpuParticleBatch.cpp) and the batched Render Graph evaluation (#151, RenderGraph/LbRenderGraphBatch.cpp).
 #include "LbCpuParticleBatchPlan.h"
-#include "../LbVfxProgramAccess.h"
-#include "../LbVfxRuntimeValueInternal.h"
+#include "../Vm/LbVfxProgramAccess.h"
+#include "../Vm/LbVfxRuntimeValueInternal.h"
 
 #include <algorithm>
 #include <utility>

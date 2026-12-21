@@ -66,12 +66,12 @@ call them; only tests and a few constants did. **Stage 1c removed every row belo
 | C# | Native twin | Used by |
 |---|---|---|
 | `GpuMath.cs` (guarded abs/floor/mod/pow/exp/log, Fast dispatch) | `LiberaMath.lsl` / GPU interpreter rules | `LiberaFx.Converter.Gpu.Tests` (Constraint, Goal, MathNoise), `Tests/MorphColorTests.cs` |
-| `GpuShaderMath.cs` (statement-for-statement twin of `LiberaMath.lsl`, `F*` = Core `LbFastMath`) | `Core/Source/LbFastMath.cpp`, `LiberaMath.lsl` | `FastMathTwinTests.cs` (digests), `MathNoiseTests.cs`, `GpuMath.cs` |
-| `GpuDecompose.cs` (matrix decompose, Euler ↔ quaternion) | `Core/Source/LbTypedRotation.cpp` | `MathNoiseTests.cs`, `MatrixTests.cs` |
-| `GpuNoise.cs` (gradient / fractal noise) | `Core/Source/Noise/`, noise `.lsl` | `MathNoiseTests.cs`, `Tests/NoiseNodeTests.cs` |
+| `GpuShaderMath.cs` (statement-for-statement twin of `LiberaMath.lsl`, `F*` = Core `LbFastMath`) | `Core/Source/Math/LbFastMath.cpp`, `LiberaMath.lsl` | `FastMathTwinTests.cs` (digests), `MathNoiseTests.cs`, `GpuMath.cs` |
+| `GpuDecompose.cs` (matrix decompose, Euler ↔ quaternion) | `Core/Source/Math/LbTypedRotation.cpp` | `MathNoiseTests.cs`, `MatrixTests.cs` |
+| `GpuNoise.cs` (gradient / fractal noise) | `Core/Source/Math/LbNoiseNodes.*`, noise `.lsl` | `MathNoiseTests.cs`, `Tests/NoiseNodeTests.cs` |
 | `GpuRandom.cs` (sample streams, particle seed) | Core shared random (`docs/design/shared-random.md`), `Random.lsl` | stream **constants** in `GpuEmitterShapeLowering.cs` and `Editor/Services/Gpu/GpuRenderGraph.cs` (keep); value functions in `GpuRandomTests.cs`, `Tests/ParticleRandomTests.cs`, `Tests/GpuModuleTests.cs` |
 | `Editor/Models/Graph/FCurve.cs` `Evaluate` (key interpolation in double) | Core's curve evaluation (`LbVfxInstanceEvaluation.cpp`, exact-keys mode) | `FCurveLut.Bake` (the LUT is baked from the C# evaluation), curve previews |
-| `Converter/Cpu/WorldFieldTable.Sdf.cs`, `Editor/Services/Bake/SdfBaker.cs` | `Core/Source/LbWorldFieldSdf.cpp` | to check in stage 3: may be a bake-only computation with no runtime twin |
+| `Converter/Cpu/WorldFieldTable.Sdf.cs`, `Editor/Services/Bake/SdfBaker.cs` | `Core/Source/Fields/LbWorldFieldSdf.cpp` | to check in stage 3: may be a bake-only computation with no runtime twin |
 
 Editor UI maths (colour wheel, timeline, viewport, preview motion pad) is not a runtime value and stays in C#.
 
@@ -182,7 +182,7 @@ Not generated, cross-checked instead: the C++ structs that mirror particle words
 
 ## 4. C# calls the native Core (decision 2)
 
-The C ABI as built (stage 1c, `LbInteropMath.h`, `Core/Source/LbInteropMath.cpp`):
+The C ABI as built (stage 1c, `LbInteropMath.h`, `Core/Source/Interop/LbInteropMath.cpp`):
 
 ```c
 /* The generated VM table: its size and one row (types, offsets, batch). */

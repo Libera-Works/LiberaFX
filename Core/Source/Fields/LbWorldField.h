@@ -1,5 +1,5 @@
 #pragma once
-#include "Collision/LbSceneDepthCollide.h"
+#include "../Particles/LbSceneDepthCollide.h"
 #include "liberafx/LbField.h"
 #include "liberafx/LbBake.h"
 

@@ -1,5 +1,5 @@
 #include "LbRenderGraphBatch.h"
-#include "../LbVfxProgramAccess.h"
+#include "../Vm/LbVfxProgramAccess.h"
 #include "liberafx/LbCpuSpriteGpu.h"
 #include <algorithm>
 #include <cmath>

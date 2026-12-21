@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "Noise/LbNoiseNodes.cpp"
+#include "Math/LbNoiseNodes.cpp"

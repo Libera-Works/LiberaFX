@@ -2,7 +2,7 @@
 #include "ProgramFixture.h"
 #include "CustomInvocationFixture.h"
 #include "CustomNodeProgramFixture.h"
-#include "../Source/QuaternionRandom/LbQuaternionRandomNodes.h"
+#include "../Source/Math/QuaternionRandom/LbQuaternionRandomNodes.h"
 #include "liberafx/math/LbQuaternionMath.h"
 #include "liberafx/math/LbRandomMath.h"
 #include "TestCheck.h"

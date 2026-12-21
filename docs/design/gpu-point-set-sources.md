@@ -19,7 +19,7 @@ Status: implemented (#140, split from #101). Builds on `point-sets-attributes.md
 
 ## 2. Core guarantees (the meaning)
 
-Everything below is in Core (`liberafx/LbGpuPointSetSource.h`, `Core/Source/LbGpuPointSetSource.cpp`) and in the shader modules that mirror it (`GpuPointSetParticles`, `GpuPointSetTopology`, `GpuPointSetInstall`).
+Everything below is in Core (`liberafx/LbGpuPointSetSource.h`, `Core/Source/PointSets/LbGpuPointSetSource.cpp`) and in the shader modules that mirror it (`GpuPointSetParticles`, `GpuPointSetTopology`, `GpuPointSetInstall`).
 
 ### 2.1 The point a particle becomes
 

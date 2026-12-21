@@ -7,7 +7,7 @@ namespace LiberaFx.Converter.Cpu;
 
 /// <summary>
 /// Compiles a Point Attributes card's value graph (#106) into the "LFPA" binary the runtime reads
-/// (Core/Source/CpuParticles/LbCpuParticlePointRules.cpp). The graph runs once per point when its
+/// (Core/Source/Particles/LbCpuParticlePointRules.cpp). The graph runs once per point when its
 /// Point Set is built. Point Set Point's Position, Normal and Color become Render Particle reads
 /// (position, velocity, color); Index, Count, Fraction, U, V, Point Noise and the four lanes of each
 /// Point Texture (#102, docs/design/morph-colors.md) are custom slots the runtime fills first. The rest
@@ -34,7 +34,7 @@ public static class PointAttributeCompilation
 
     public static bool IsTextureNode(GraphNodeKind kind) => kind.Value == TextureKind;
 
-    // Values match SlotKind in Core/Source/LbPointRule.cpp. Texture: Octaves = lane | UV1 << 2 | clamp << 3, Seed = the
+    // Values match SlotKind in Core/Source/PointSets/LbPointRule.cpp. Texture: Octaves = lane | UV1 << 2 | clamp << 3, Seed = the
     // texture's index in the table.
     private enum SlotKind : byte { Index = 0, Count = 1, Fraction = 2, U = 3, V = 4, Noise = 5, Texture = 6 }
     private readonly record struct Slot(SlotKind Kind, byte Octaves, uint Seed, double Frequency);

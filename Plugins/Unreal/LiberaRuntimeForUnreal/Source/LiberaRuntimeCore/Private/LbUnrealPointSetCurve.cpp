@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "LbPointSetCurve.cpp"
+#include "PointSets/LbPointSetCurve.cpp"

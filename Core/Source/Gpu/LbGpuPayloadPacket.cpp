@@ -5,7 +5,7 @@
 #include "LbGpuPayloadDetail.h"
 #include "liberafx/gpu/LbGpuInstructions.generated.h"
 #include "liberafx/gpu/LbGpuParticleLayout.h"
-#include "LbCurveLut.h"
+#include "../Math/LbCurveLut.h"
 
 #include <algorithm>
 #include <cmath>

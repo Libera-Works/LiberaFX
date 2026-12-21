@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "LbVfxInstanceParameters.cpp"
+#include "Vm/LbVfxInstanceParameters.cpp"

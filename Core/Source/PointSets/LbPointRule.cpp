@@ -1,5 +1,5 @@
 #include "LbPointRule.h"
-#include "LbFieldNoise.h"
+#include "../Fields/LbFieldNoise.h"
 #include "liberafx/LbRenderGraph.h"
 #include "liberafx/host/LbProceduralAdapter.h"
 #include <cmath>

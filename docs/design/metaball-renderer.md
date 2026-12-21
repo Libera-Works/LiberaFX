@@ -54,7 +54,7 @@ For each active particle $i$ with center $c_i$, radius $r_i > 0$, weight $w_i > 
 - Fixture generator in `Tests/` (`--metaball-fixture <dir>` or part of renderer fixtures) producing CPU and GPU metaball test packages.
 
 ### 4.3 C++ Core (CPU Metaball Mesher)
-- `Core/include/liberafx/LbMetaballMesher.h` & `Core/Source/LbMetaballMesher.cpp` (+ `LbUnrealMetaballMesher.cpp` wrapper).
+- `Core/include/liberafx/LbMetaballMesher.h` & `Core/Source/Renderer/Metaball/LbMetaballMesher.cpp` (+ `LbUnrealMetaballMesher.cpp` wrapper).
 - Input: array of metaball spheres (`position[3]`, `radius`, `weight`, `color[4]`), `isoLevel`, `voxelSize`, `maxGridResolution`.
 - Steps:
   1. Compute tight AABB of active spheres (`radius > 0`, `weight > 0`), padded by 1 voxel.

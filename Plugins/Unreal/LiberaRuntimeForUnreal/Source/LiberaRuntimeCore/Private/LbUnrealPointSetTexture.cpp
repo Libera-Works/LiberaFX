@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "LbPointSetTexture.cpp"
+#include "PointSets/LbPointSetTexture.cpp"

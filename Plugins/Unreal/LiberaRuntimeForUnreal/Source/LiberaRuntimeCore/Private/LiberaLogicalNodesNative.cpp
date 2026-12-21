@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "LbLogicalNodes.cpp"
+#include "Vm/LbLogicalNodes.cpp"

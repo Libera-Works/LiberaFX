@@ -8,7 +8,7 @@
 // #151: the hash also covers age, lifetime and the published events; each system's stages are listed with their path.
 #include "../tests/TestThreads.h"
 #include "liberafx/LbSpawnableHost.h"
-#include "LbPhaseTimers.h"
+#include "../Source/Host/LbPhaseTimers.h"
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
