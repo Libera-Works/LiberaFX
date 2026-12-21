@@ -122,7 +122,7 @@ def updates(installer: Path, root: Path, plugin: Path) -> None:
 
 
 def make_fixture(root: Path) -> Path:
-    """The Runtime folder of a repository that can be changed, with a Core file that has no wrapper; returns its installer."""
+    """A repository that can be changed, with a Core file that has no wrapper; returns its installer."""
     runtime, real = root / 'Fixture/Runtime', paths.REPOSITORY / 'Runtime'
     installer = runtime.parent / UNREAL_INSTALLER
     installer.parent.mkdir(parents=True)
@@ -172,7 +172,7 @@ def links(installer: Path, project: Path, plugin: Path) -> None:
     install(installer, project, '--link', '--update')
     check(packaging.is_link(plugin), 'The development installation is not a link.')
     marker = Path((live / '.libera-core-source-path').read_text(encoding='utf-8-sig').strip())
-    check(marker == installer.parents[2], f'The linked plugin takes Core from {marker}.')
+    check(marker == installer.parents[2] / 'Runtime', f'The linked plugin takes Core from {marker}.')
     install(installer, project, '--link')
     (live / NATIVE).write_bytes((live / NATIVE).read_bytes() + b'\n// Live edit')
     check((plugin / NATIVE).read_bytes().endswith(b'// Live edit'), 'An edit of the sources does not show through the link.')
