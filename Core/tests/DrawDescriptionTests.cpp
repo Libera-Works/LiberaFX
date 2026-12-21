@@ -3,7 +3,7 @@
 #include "ModelPacket.h"
 #include "liberafx/LbDrawDescription.h"
 #include "liberafx/LbSpawnablePackage.h"
-#include "../Core/LbDrawDescriptionDetail.h"
+#include "../Source/LbDrawDescriptionDetail.h"
 
 #include <cstdio>
 #include <cstdlib>

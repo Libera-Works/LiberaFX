@@ -2,7 +2,7 @@
 #include "liberafx/LbRibbonDraw.h"
 #include "liberafx/LbRibbonUv.h"
 #include "liberafx/host/LbRibbonAdapter.h"
-#include "../Core/LbRibbonTopologyInternal.h"
+#include "../Source/LbRibbonTopologyInternal.h"
 #include "TopologyComputeEmulator.h"
 #include "TestCheck.h"
 #include <array>

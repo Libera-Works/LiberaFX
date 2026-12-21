@@ -1,4 +1,4 @@
-#include "../Core/LbWorldField.h"
+#include "../Source/LbWorldField.h"
 #include "liberafx/math/LbDeterministicMath.h"
 #include "TestCheck.h"
 #include <algorithm>

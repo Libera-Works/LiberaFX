@@ -1,5 +1,5 @@
-#include "../Core/LbFieldNoise.h"
-#include "../Core/LbWorldField.h"
+#include "../Source/LbFieldNoise.h"
+#include "../Source/LbWorldField.h"
 #include "TestCheck.h"
 #include <cmath>
 #include <cstring>

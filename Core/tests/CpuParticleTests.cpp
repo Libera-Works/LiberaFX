@@ -5,8 +5,8 @@
 #include "liberafx/LbSpawnableHostPool.h"
 #include "liberafx/LbCpuTopologyEvents.h"
 #include "liberafx/LbTopologySequential.h"
-#include "../Core/LbCpuTopologyContinuationInternal.h"
-#include "../Core/CpuParticles/LbCpuParticlesInternal.h"
+#include "../Source/LbCpuTopologyContinuationInternal.h"
+#include "../Source/CpuParticles/LbCpuParticlesInternal.h"
 #include <algorithm>
 #include <array>
 #include "TestCheck.h"

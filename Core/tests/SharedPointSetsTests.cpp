@@ -1,8 +1,8 @@
 // #201 Shared Point Sets (docs/design/shared-point-sets.md): the registry the shared effect world owns (stable slots,
 // Alive, the grace before a slot is free again, schemas, missing attributes, origins), the Point Set table's Shared
 // Points source (kind 12) and the EffectWorld / C ABI entry points.
-#include "../Core/LbSharedPointSetsInternal.h"
-#include "../Core/CpuParticles/LbCpuParticlesInternal.h"
+#include "../Source/LbSharedPointSetsInternal.h"
+#include "../Source/CpuParticles/LbCpuParticlesInternal.h"
 #include "TestCheck.h"
 #include "liberafx/LbCoordinateBasis.h"
 #include "liberafx/LbEffectWorld.h"

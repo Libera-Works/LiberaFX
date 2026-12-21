@@ -1,4 +1,4 @@
-#include "../Core/LbWorldField.h"
+#include "../Source/LbWorldField.h"
 #include "TestCheck.h"
 #include <cmath>
 #include <cstring>

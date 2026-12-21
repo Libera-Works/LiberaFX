@@ -11,7 +11,7 @@
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbSpawnableHostPool.h"
 #include "liberafx/LbStatistics.h"
-#include "../Core/LbPhaseTimers.h"
+#include "../Source/LbPhaseTimers.h"
 
 #include <algorithm>
 #include <array>

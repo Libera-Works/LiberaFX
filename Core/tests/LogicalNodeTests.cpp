@@ -4,7 +4,7 @@
 #include "liberafx/LbGeneratorPool.h"
 #include "liberafx/LbNamedIo.h"
 #include "liberafx/LbSpawnableHost.h"
-#include "../Core/LbLogicalNodes.h"
+#include "../Source/LbLogicalNodes.h"
 
 
 #include <array>

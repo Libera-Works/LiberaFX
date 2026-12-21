@@ -1,5 +1,5 @@
-#include "../Core/LbWorldField.h"
-#include "../Core/LbWorldFieldFluids.h"
+#include "../Source/LbWorldField.h"
+#include "../Source/LbWorldFieldFluids.h"
 #include "TestCheck.h"
 #include <cmath>
 #include <cstring>

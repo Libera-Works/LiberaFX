@@ -2,12 +2,12 @@
 // #292: the World Field and noise bodies as they were before they were sped up (batch 10), kept as the reference the
 // bit tests compare with. Do not optimize or fix this file: a change of the formulas is made in Core and in
 // WorldField.lsl, and then here.
-#include "../Core/LbFieldNoise.h"
-#include "../Core/LbWorldField.h"
-#include "../Core/LbWorldFieldFluids.h"
-#include "../Core/LbWorldFieldInternal.h"
-#include "../Core/LbWorldFieldKinds.h"
-#include "../Core/LbWorldFieldSdf.h"
+#include "../Source/LbFieldNoise.h"
+#include "../Source/LbWorldField.h"
+#include "../Source/LbWorldFieldFluids.h"
+#include "../Source/LbWorldFieldInternal.h"
+#include "../Source/LbWorldFieldKinds.h"
+#include "../Source/LbWorldFieldSdf.h"
 #include "liberafx/math/LbDeterministicMath.h"
 #include "liberafx/math/LbFloatPolicy.h"
 

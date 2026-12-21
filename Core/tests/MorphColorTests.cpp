@@ -1,4 +1,4 @@
-#include "../Core/LbPointRule.h"
+#include "../Source/LbPointRule.h"
 #include "liberafx/LbPointSet.h"
 #include "liberafx/LbProceduralModel.h"
 #include "TestCheck.h"

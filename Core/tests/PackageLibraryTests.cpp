@@ -2,7 +2,7 @@
 // every {"$library":"<key>"} in a JSON blob is replaced by its entry, references to no entry and unused entries are
 // refused. With a fixture (particle-sprite/cpu-sequence.lfxp) the loader expands it and a corrupted key or payload is
 // refused.
-#include "../Core/LbPackageLibraries.h"
+#include "../Source/LbPackageLibraries.h"
 #include "liberafx/LbLibraries.h"
 #include "liberafx/LbDrawDescription.h"
 #include "liberafx/LbSpawnablePackage.h"

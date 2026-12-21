@@ -1,7 +1,7 @@
 // #175 CPU scene-depth collision: the GPU Scene Depth steps on a CPU depth image (a floor and a wall seen from a
 // camera), the particle-space transform (a scaled Draw Matrix), and EffectWorld::setSceneDepth's checks and host
 // basis conversion (the same floor given in Unity and Unreal coordinates collides alike).
-#include "../Core/Collision/LbSceneDepthCollide.h"
+#include "../Source/Collision/LbSceneDepthCollide.h"
 #include "TestCheck.h"
 #include "liberafx/LbCoordinateBasis.h"
 #include "liberafx/LbEffectWorld.h"
