@@ -389,7 +389,7 @@ internal static partial class MaterialParameterFixtures
         // The pin of a name the list lacks stays in the editor, so its wire does too.
         var output = Renamed("cpu-sprite", "studio.params/Gone").Nodes.SelectMany(node => node.ChildGraph?.Nodes ?? []).SelectMany(node => node.ChildGraph?.Nodes ?? [])
             .Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
-        Require(RenderGraphSchema.Effective(GraphNodeDefinition.Find(output.Kind)!, output.Parameters).InputPorts.Any(port => port.Id == "param_Gone"),
+        Require(RenderGraphSchema.Effective(GraphNodeDefinition.Find(output.Kind)!, output.Parameters).InputPorts!.Any(port => port.Id == "param_Gone"),
             "an unknown name keeps its pin");
         Require(LiberaMaterialParameters.Items.Select(item => item.Channel).SequenceEqual([0, 4, 8, 12, 16]), "LIBERA FX's own list is channels 0-19");
     }

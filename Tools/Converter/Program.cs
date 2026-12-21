@@ -212,7 +212,7 @@ internal static class Converter
             Console.WriteLine($"{input} [{flowMap}] -> {output} (scale {flowResult.Scale.ToString(System.Globalization.CultureInfo.InvariantCulture)} m/s)");
             return 0;
         }
-        var node = LiberaFx.Services.Bake.FieldBaker.FindFieldNode(project.Graph, field)
+        var node = LiberaFx.Services.Bake.FieldBaker.FindFieldNode(project.Graph, field!)
             ?? throw new InvalidDataException($"'{field}' is not a Simulation Field of this project.");
         var saved = LiberaFx.Services.Bake.FieldBaker.SettingsFrom(node);
         var settings = saved with { Seconds = seconds ?? saved.Seconds, FramesPerSecond = fps ?? saved.FramesPerSecond, Loop = loop ?? saved.Loop };

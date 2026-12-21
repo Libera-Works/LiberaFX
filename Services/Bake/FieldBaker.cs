@@ -75,7 +75,7 @@ public static class FieldBaker
                 values.AddRange(grid);
             }
             var size = dims!.Select(axis => axis * cell).ToArray();
-            var header = new BakeFile.Header(BakeFile.BakeKind.FieldSequence, 3, dims, frames,
+            var header = new BakeFile.Header(BakeFile.BakeKind.FieldSequence, 3, dims!, frames,
                 frames > 1 ? settings.FramesPerSecond : 0, settings.Loop, [1, 0, 0, 0],
                 size.Select(extent => -extent / 2).ToArray(), size, 0,
                 BakeFile.SourceHash(SourceDescription(graph, settings)));

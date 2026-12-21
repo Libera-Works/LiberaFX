@@ -64,7 +64,7 @@ internal static class InstanceMatrixUiTests
         launch = workspace.GetNode(launch.Id);
         var pin = launch.OutputPorts.SingleOrDefault(port => port.Id == SpawnableGroupSchema.OutputPortId(output.Id));
         Require(pin is not null && pin.PortType == "Matrix", "The group must show a Matrix output for its Group Output (Matrix).");
-        Require(GraphMatrixTypes.Compatible(pin.PortType, workspace.GetNode(burst.Id).InputPorts
+        Require(GraphMatrixTypes.Compatible(pin!.PortType, workspace.GetNode(burst.Id).InputPorts
                 .Single(port => port.Id == InstanceMatrixLowering.PortId).PortType),
             "The Matrix output must fit the sibling's Instance Matrix pin.");
     }

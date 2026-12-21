@@ -222,7 +222,7 @@
                 <WrapPanel x:Name="LibraryBar" Orientation="Horizontal" ItemSpacing="6" LineSpacing="4">
                     <TextBlock Classes="editor-label" Text="{Binding LibraryStatus}" VerticalAlignment="Center"/>
                     <TextBox x:Name="LibraryNameBox" Width="140" Text="{Binding LibraryName}"
-                             Watermark="{DynamicResource Text.Sprite.Library.NameHint}"/>
+                             PlaceholderText="{DynamicResource Text.Sprite.Library.NameHint}"/>
                     <Button Classes="editor-action" Content="{DynamicResource Text.Sprite.Library.SaveAs}" Click="OnSaveAsLibrary"/>
                     <ComboBox x:Name="LibraryAssetBox" MinWidth="140" ItemsSource="{Binding LibraryAssets}"
                               SelectedItem="{Binding SelectedLibraryAsset}" DisplayMemberBinding="{Binding Name}"/>

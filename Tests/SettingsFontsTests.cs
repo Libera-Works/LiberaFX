@@ -221,7 +221,7 @@ internal static class SettingsFontsTests
         using var bitmap = new RenderTargetBitmap(new PixelSize(
             (int)Math.Ceiling(window.Bounds.Width), (int)Math.Ceiling(window.Bounds.Height)));
         bitmap.Render(window);
-        bitmap.Save(Path.Combine(directory, name + ".png"));
+        bitmap.Save(Path.Combine(directory, name + ".png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
     }
 
     private static void Require(bool condition, string message)

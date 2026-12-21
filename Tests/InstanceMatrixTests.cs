@@ -79,7 +79,7 @@ internal static partial class InstanceMatrixTests
 
         var definition = SpawnableGroupSchema.Effective(GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.SpawnableGroup),
             wiredGroup.ChildGraph);
-        Require(definition.InputPorts.Any(port => port.Id == InstanceMatrixLowering.PortId && port.PortType == "Matrix"),
+        Require(definition.InputPorts!.Any(port => port.Id == InstanceMatrixLowering.PortId && port.PortType == "Matrix"),
             "Every Spawnable Group shows the Instance Matrix pin.");
     }
 

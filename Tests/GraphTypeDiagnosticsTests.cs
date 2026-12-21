@@ -32,7 +32,7 @@ public static class GraphTypeDiagnosticsTests
                 "Without a presenter the compiler reports English text and the diagnostics as data.");
             GraphTypeDiagnostics.Presenter = GraphConversionPresentation.DescribeMismatches;
             var shown = Reject();
-            var expected = string.Join(Environment.NewLine, diagnostics.Select(problem =>
+            var expected = string.Join(Environment.NewLine, diagnostics!.Select(problem =>
                 LocalizationService.Shared.Get("Messages.GraphCompileMismatch", problem.NodeId, problem.InputPortId ?? "input",
                     problem.SourceNodeId, problem.SourceType, problem.ExpectedType) + " " + GraphConversionPresentation.Describe(problem.Conversion)));
             Require(shown.Message == expected, "The editor shows the localized mismatch message: " + shown.Message);

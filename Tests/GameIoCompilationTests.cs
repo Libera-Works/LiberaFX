@@ -457,7 +457,7 @@ public static class GameIoCompilationTests
 
         var definition = GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.InputSignal);
         Require(GameIoSchema.Effective(definition, hit.Parameters).GetOutputPortType("value") == "FloatX3" &&
-                GameIoSchema.Effective(definition, plain.Parameters).OutputPorts.All(port => port.Id != "value") &&
+                GameIoSchema.Effective(definition, plain.Parameters).OutputPorts!.All(port => port.Id != "value") &&
                 GameIoSchema.Effective(GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.OutputSignal),
                     pong.Parameters).GetInputPortType("value") == "Float",
             "A signal's Value type must add a Value pin of that type, and None none.");

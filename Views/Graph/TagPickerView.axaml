@@ -5,7 +5,7 @@
              x:DataType="vmGraph:TagPickerViewModel"
              Width="320">
     <StackPanel Spacing="8" Margin="8">
-        <TextBox Text="{Binding Search}" Watermark="{DynamicResource Text.Layers.SearchTags}"
+        <TextBox Text="{Binding Search}" PlaceholderText="{DynamicResource Text.Layers.SearchTags}"
                  AutomationProperties.Name="{DynamicResource Text.Layers.SearchTags}" />
         <!-- Tree of checkboxes; checking a parent adds the parent tag itself. -->
         <TreeView ItemsSource="{Binding Roots}" MaxHeight="320" IsVisible="{Binding !IsSearching}">
@@ -39,7 +39,7 @@
             </ItemsControl>
         </StackPanel>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
-            <TextBox Text="{Binding NewTag}" Watermark="Ki.Goku" AutomationProperties.Name="{DynamicResource Text.Layers.AddTag}" />
+            <TextBox Text="{Binding NewTag}" PlaceholderText="Ki.Goku" AutomationProperties.Name="{DynamicResource Text.Layers.AddTag}" />
             <Button Grid.Column="1" Content="{DynamicResource Text.Layers.AddTag}" Command="{Binding AddTagCommand}" IsEnabled="{Binding !HasError}" />
         </Grid>
         <TextBlock Text="{Binding Error}" IsVisible="{Binding HasError}" Foreground="#E05050" TextWrapping="Wrap" />

@@ -91,12 +91,12 @@ public static class GameIoSchema
             return kind == GraphNodeKind.InputSignal
                 ? definition with
                 {
-                    OutputPorts = [.. definition.OutputPorts.Where(port => port.Id != "value"),
+                    OutputPorts = [.. definition.OutputPorts!.Where(port => port.Id != "value"),
                         new GraphOutputPortDefinition("value", "Value", signalType, GraphPortCategory.Parameter)]
                 }
                 : definition with
                 {
-                    InputPorts = [.. definition.InputPorts.Where(port => port.Id != "value"),
+                    InputPorts = [.. definition.InputPorts!.Where(port => port.Id != "value"),
                         new GraphInputPortDefinition("value", "Value", signalType, GraphPortCategory.Parameter)]
                 };
         }

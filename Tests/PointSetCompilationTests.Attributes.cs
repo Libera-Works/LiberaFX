@@ -105,7 +105,7 @@ internal static partial class PointSetCompilationTests
                 new NodeParameterSnapshot(PointAttributeColumns.Parameter, "string", System.Text.Json.JsonSerializer.SerializeToElement("Glow:Float"))]
         };
         var pins = RenderGraphSchema.Effective(GraphNodeDefinition.Find(output.Kind)!, declared.Parameters);
-        Require(pins.InputPorts.Any(port => port.Id == "attr_Glow" && port.PortType == "Float"), "The Render Output grows an attr_Glow pin.");
+        Require(pins.InputPorts!.Any(port => port.Id == "attr_Glow" && port.PortType == "Float"), "The Render Output grows an attr_Glow pin.");
         var newValue = value with
         {
             Nodes = value.Nodes.Select(node => node.Id == output.Id ? declared : node).ToArray(),

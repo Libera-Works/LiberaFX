@@ -62,8 +62,8 @@ public partial class SettingsWindow
             Text = string.Join(", ", preset.Bands.Select(band => band.ToString("0.###", CultureInfo.InvariantCulture))),
             Width = 220
         };
-        Localize(name, TextBox.WatermarkProperty, "QualityLod.Settings.PresetName");
-        Localize(bands, TextBox.WatermarkProperty, "QualityLod.Settings.PresetBands");
+        Localize(name, TextBox.PlaceholderTextProperty, "QualityLod.Settings.PresetName");
+        Localize(bands, TextBox.PlaceholderTextProperty, "QualityLod.Settings.PresetBands");
         var remove = new Button();
         Localize(remove, ContentProperty, "QualityLod.Settings.Remove");
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { name, bands, remove } };

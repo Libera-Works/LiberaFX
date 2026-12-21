@@ -148,7 +148,7 @@ public partial class GpuWorkspaceView
         }
         TextBox Name(string name, string value, Func<string, GpuConstraintSettings> apply)
         {
-            var box = new TextBox { Name = name, Text = value, Watermark = "◆" };
+            var box = new TextBox { Name = name, Text = value, PlaceholderText = "◆" };
             void Apply()
             {
                 var next = box.Text?.Trim() ?? "";

@@ -5,7 +5,6 @@ using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LiberaFx.Models.Graph;

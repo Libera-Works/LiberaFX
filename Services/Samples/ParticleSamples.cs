@@ -911,6 +911,6 @@ public static partial class ParticleSamples
     // A sample's Field source: its tags, and Write to World Field on (off by default).
     internal static IReadOnlyList<NodeParameterSnapshot> WritingToWorldField(IReadOnlyList<NodeParameterSnapshot>? parameters,
         IReadOnlyList<string> tags) =>
-        [.. GraphLayers.WithTags(parameters, tags).Where(parameter => parameter.Id != LiberaFx.Converter.Cpu.WorldFieldTable.WriteParameter),
+        [.. GraphLayers.WithTags(parameters, tags)!.Where(parameter => parameter.Id != LiberaFx.Converter.Cpu.WorldFieldTable.WriteParameter),
             new NodeParameterSnapshot(LiberaFx.Converter.Cpu.WorldFieldTable.WriteParameter, "bool", System.Text.Json.JsonSerializer.SerializeToElement(true))];
 }

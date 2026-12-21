@@ -28,8 +28,8 @@ public sealed class EffectNodeMcpTools
                 {
                     nodeId = node.Id,
                     name = node.Name,
-                    inputs = node.Definition.InputPorts?.Select(port => new { id = port.Id, port.Name, type = port.PortType.ToString() }),
-                    outputs = node.Definition.OutputPorts?.Select(port => new { id = port.Id, port.Name, type = port.PortType.ToString() })
+                    inputs = node.Definition.InputPorts?.Select(port => new { id = port.Id, port.Name, type = port.PortType }),
+                    outputs = node.Definition.OutputPorts?.Select(port => new { id = port.Id, port.Name, type = port.PortType })
                 }, JsonOptions);
             }
             catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException or InvalidOperationException or UnauthorizedAccessException)

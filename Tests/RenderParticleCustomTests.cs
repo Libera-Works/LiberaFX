@@ -105,7 +105,7 @@ internal static class RenderParticleCustomTests
 
     private static GraphNodeSnapshot Read(string name, GpuType type) => Node() with { Parameters = RenderParticleCustomSchema.Choose(null, name, type) };
 
-    private static string Port(GraphNodeSnapshot node) => DynamicPinSchema.Effective(GraphNodeDefinition.Find(node.Kind)!, node.Parameters).OutputPorts!.Single().PortType;
+    private static string Port(GraphNodeSnapshot node) => DynamicPinSchema.Effective(GraphNodeDefinition.Find(node.Kind)!, node.Parameters).OutputPorts!.Single().PortType!;
 
     // The value reaches the size: a Float directly, a vector by its X.
     private static GraphNodeSnapshot Renderer(GraphNodeSnapshot? read)

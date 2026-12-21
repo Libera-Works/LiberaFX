@@ -15,7 +15,7 @@ namespace LiberaFx.Unity
         public int version, partCount;
         public double[] values = Array.Empty<double>();
         [NonSerialized] private IntPtr native;
-        [NonSerialized] private double[] configured;
+        [NonSerialized] private double[] configured = Array.Empty<double>();
 
         ~ParticleSpriteAnimation()
         {
@@ -29,7 +29,7 @@ namespace LiberaFx.Unity
             if (native != IntPtr.Zero && ReferenceEquals(configured, values)) return;
             if (native != IntPtr.Zero) NativeParticleSprite.libera_particle_sprite_animation_destroy(native);
             native = IntPtr.Zero;
-            configured = null;
+            configured = Array.Empty<double>();
             if (values.Length == 0 && partCount == 0) return;
             int result;
             fixed (double* data = values)

@@ -240,7 +240,7 @@ public static class RenderGraphCompilation
                 nodes.Add(new GraphNodeSnapshot(composed, compose.Kind, compose.Name, output.X - 100, output.Y, compose.PortType, compose.PortCategory));
                 for (var lane = 0; lane < lanes.Count; lane++)
                     if (lanes[lane].Length != 0) // "" = zero (ModelParticleValues)
-                        edges.Add(new(ParticleValue(lanes[lane], output.X - 200, output.Y), composed, compose.InputPorts[lane].Id, null));
+                        edges.Add(new(ParticleValue(lanes[lane], output.X - 200, output.Y), composed, compose.InputPorts![lane].Id, null));
                 edges.Add(new(composed, id, null, compose.OutputPorts![0].Id));
             }
             outputs.Add(new(id, slot.Id, slot.Width, slot.Space, offset));

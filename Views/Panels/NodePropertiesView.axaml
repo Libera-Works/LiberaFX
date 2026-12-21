@@ -143,7 +143,7 @@
             <StackPanel Spacing="6">
                 <TextBlock Classes="editor-heading" Text="{DynamicResource Text.GameTags.Title}" />
                 <TextBox x:Name="RootGameTagsBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="48"
-                         Watermark="Battle.Enemy, Cutscene.Keep"
+                         PlaceholderText="Battle.Enemy, Cutscene.Keep"
                          Text="{Binding RootGameTags, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                          IsEnabled="{Binding CanEditRootWarmup}" />
                 <TextBlock Text="{DynamicResource Text.GameTags.Help}" TextWrapping="Wrap"
@@ -432,7 +432,7 @@
                            VerticalAlignment="Center" Opacity="0.8" />
                 <!-- #215 Point Set libraries -->
                 <TextBox Text="{Binding PointSetLibraryName}" Width="160" IsVisible="{Binding CanSavePointSetLibrary}"
-                         Watermark="{DynamicResource Text.PointSet.Library.NameHint}" />
+                         PlaceholderText="{DynamicResource Text.PointSet.Library.NameHint}" />
                 <Button Classes="editor-action" Content="{DynamicResource Text.PointSet.Library.Save}"
                         IsVisible="{Binding CanSavePointSetLibrary}" Click="OnSavePointSetLibraryClick"
                         ToolTip.Tip="{DynamicResource Text.PointSet.Library.SaveHelp}" />

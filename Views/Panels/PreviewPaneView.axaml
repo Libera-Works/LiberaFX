@@ -126,7 +126,7 @@
                         <TextBlock Classes="editor-label" VerticalAlignment="Center"
                                    Text="{DynamicResource Text.Panels.StatisticsBudgetProfile}" />
                         <TextBox Grid.Column="1" Name="StatisticsBudgetProfileBox"
-                                 Watermark="{DynamicResource Text.Panels.StatisticsBudgetProfileHint}"
+                                 PlaceholderText="{DynamicResource Text.Panels.StatisticsBudgetProfileHint}"
                                  Text="{Binding Main.StatisticsBudgetProfile, Mode=TwoWay}" />
                     </Grid>
                     <TextBlock Classes="editor-label" Text="{Binding Main.StatisticsStatus}" TextWrapping="Wrap"

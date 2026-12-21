@@ -131,7 +131,7 @@
                          AutomationProperties.Name="{DynamicResource Text.Timeline.TimeScale}" />
                 <TextBlock Classes="editor-label" Text="{DynamicResource Text.Timeline.PreviewFrameRate}" />
                 <TextBox Classes="editor-field" Width="46" TextAlignment="Right"
-                         Watermark="—"
+                         PlaceholderText="—"
                          Text="{Binding PreviewFrameRateText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                          ToolTip.Tip="{DynamicResource Text.Timeline.PreviewFrameRateHelp}"
                          AutomationProperties.Name="{DynamicResource Text.Timeline.PreviewFrameRate}" />

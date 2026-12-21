@@ -434,7 +434,7 @@ void rebuildShortestPath(LiberaRibbonTopology& topology, const std::vector<Liber
     using Item = std::pair<float, std::uint32_t>;
     auto queue = std::priority_queue<Item, std::vector<Item>, std::greater<Item>>{};
     distances[0] = 0;
-    queue.push({0, 0});
+    queue.push({0.0f, 0u});
     while (!queue.empty())
     {
         const auto [d, index] = queue.top();

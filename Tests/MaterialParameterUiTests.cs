@@ -48,7 +48,7 @@ internal static class MaterialParameterUiTests
             boxes[1].IsChecked = true;
             Dispatcher.UIThread.RunJobs();
             Require(MaterialParameterPins.Text(node().Parameters) == "studio.params/Glow", "the box writes the name: " + MaterialParameterPins.Text(node().Parameters));
-            Require(node().Definition.InputPorts.Any(port => port.Id == MaterialParameterPins.PinId("studio.params/Glow")), "the name has a pin");
+            Require(node().Definition.InputPorts!.Any(port => port.Id == MaterialParameterPins.PinId("studio.params/Glow")), "the name has a pin");
             Capture(window, captureDirectory, "render-output-parameters");
             graph.History.Undo();
             Dispatcher.UIThread.RunJobs();

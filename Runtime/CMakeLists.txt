@@ -16,7 +16,8 @@ endif()
 # base instruction set, so compilers use it there unless told not to; x64 builds without -mfma never do.
 # The Godot and Unity native builds take these targets as they are.
 if(MSVC)
-    add_compile_options(/fp:precise)
+    # The sources are UTF-8 without a BOM; without this the compiler reads them in the code page of the PC (932 in Japan: C4819).
+    add_compile_options(/utf-8 /fp:precise)
     if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
         # /fp:precise means contraction "on" in clang-cl; turn it off (the warning about overriding it is expected).
         add_compile_options(-Wno-overriding-option /clang:-ffp-contract=off)

@@ -94,8 +94,8 @@ public sealed class AssetReferenceIndex
                             Add(new("unassigned:" + source.Resource.Key + ":" + node.Id, ReferenceResourceKind.Unassigned,
                                 node.Name, assetClass), "assetPath");
                         else Binding(path, assetClass, "assetPath");
-                        var schema = RenderNodeSchema.Read(definition, node.Parameters);
-                        foreach (var material in RenderNodeSchema.ReadMaterials(definition, node.Parameters)
+                        var schema = RenderNodeSchema.Read(definition!, node.Parameters);
+                        foreach (var material in RenderNodeSchema.ReadMaterials(definition!, node.Parameters)
                                      .Where(slot => slot.Path.Length > 0))
                             Binding(material.Path, "material", $"material[{material.Slot}]");
                         foreach (var parameter in schema.Where(item => item.Kind == "texture"))

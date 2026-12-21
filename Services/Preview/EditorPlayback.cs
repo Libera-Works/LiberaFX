@@ -217,12 +217,12 @@ public sealed partial class EditorPlayback : ObservableObject, IDisposable
     public string StartText
     {
         get => FormatTime(_start / _fps);
-        set { if (value?.Trim() != StartText) ParseTime(value, start => SetUserRange(start * _fps, _end)); }
+        set { if (value?.Trim() != StartText) ParseTime(value ?? "", start => SetUserRange(start * _fps, _end)); }
     }
     public string EndText
     {
         get => _endless ? "∞" : FormatTime(_end / _fps);
-        set { if (value?.Trim() != EndText) ParseTime(value, end => SetUserRange(_start, end * _fps)); }
+        set { if (value?.Trim() != EndText) ParseTime(value ?? "", end => SetUserRange(_start, end * _fps)); }
     }
     public string FpsText { get => Number(_fps); set => Parse(value, SetFps); }
     public bool Loop

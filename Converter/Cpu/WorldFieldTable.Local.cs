@@ -91,10 +91,10 @@ public sealed partial record WorldFieldTable
         scopes ??= RootScopes;
         var rows = Enumerable.Range(0, Fields.Count).Where(row => Fields[row].IsLocal).ToArray();
         writer.Write((uint)rows.Length);
+        Span<byte> id = stackalloc byte[16];
         foreach (var row in rows)
         {
             writer.Write((uint)row);
-            Span<byte> id = stackalloc byte[16];
             Fields[row].LocalId!.Value.TryWriteBytes(id, bigEndian: true, out _);
             writer.Write(id);
             var depth = IndexOf(scopes, Fields[row].LocalScope);

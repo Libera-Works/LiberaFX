@@ -95,7 +95,7 @@ public static class PointSetLibraryColumns
             if (node.Kind.Value == "PointSetRead")
             {
                 foreach (var edge in graph.Connections)
-                    if (edge.SourceNodeId == node.Id) names.Add(edge.SourcePortId);
+                    if (edge.SourceNodeId == node.Id && edge.SourcePortId is { } port) names.Add(port);
             }
             else if (node.Kind.Value == "PointSetReadAttribute")
                 names.Add(PointAttributeReadSchema.Name(node.Parameters));
