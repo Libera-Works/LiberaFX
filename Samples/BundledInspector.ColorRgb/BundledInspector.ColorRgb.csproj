@@ -10,7 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Inspector.ColorRgb\RgbPlugin.cs" Link="RgbPlugin.cs" />
-    <ProjectReference Include="..\..\LiberaFx.Inspector.Abstractions\LiberaFx.Inspector.Abstractions.csproj" />
+    <ProjectReference Include="..\..\SDK\LiberaFx.Inspector.Abstractions\LiberaFx.Inspector.Abstractions.csproj" />
     <PackageReference Include="Avalonia" Version="12.1.6" />
   </ItemGroup>
   <Import Project="..\BundledPlugin.targets" />

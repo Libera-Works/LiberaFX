@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\LiberaFx.Extensions.Abstractions\LiberaFx.Extensions.Abstractions.csproj" />
+    <ProjectReference Include="..\..\SDK\LiberaFx.Extensions.Abstractions\LiberaFx.Extensions.Abstractions.csproj" />
     <None Include="liberafx-extension.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

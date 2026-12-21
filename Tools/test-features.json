@@ -20,15 +20,15 @@
   "layers": {
     "ui": ["Views/**", "**/*.axaml", "Assets/Translations/**"],
     "editor": ["ViewModels/**"],
-    "compiler": ["Converter/Cpu/**", "Services/Dependencies/**", "Models/Dependencies/**", "Services/Gpu/**", "Services/Procedural/**", "Services/PointSets/**", "Services/Materials/**", "Services/Sprite/**", "Services/Preview/**", "Models/Graph/**", "Models/Resources/**", "Assets/Nodes/**", "Assets/Enums/**", "Assets/Modules/**", "Assets/Polymorphism/**", "Assets/Tags/**", "Assets/Engines/**", "Gpu/**", "Converter/**", "SDK/**", "Tools/Converter/**"],
-    "runtime": ["Core/**", "Plugins/**", "LiberaFx.Shaders.Abstractions/**", "LiberaFx.Shaders.Backends/**"]
+    "compiler": ["Converter/Cpu/**", "Services/Dependencies/**", "Models/Dependencies/**", "Services/Gpu/**", "Services/Procedural/**", "Services/PointSets/**", "Services/Materials/**", "Services/Sprite/**", "Services/Preview/**", "Models/Graph/**", "Models/Resources/**", "Assets/Nodes/**", "Assets/Enums/**", "Assets/Modules/**", "Assets/Polymorphism/**", "Assets/Tags/**", "Assets/Engines/**", "Gpu/**", "Converter/**", "SDK/*.json", "Tools/Converter/**"],
+    "runtime": ["Core/**", "Plugins/**", "SDK/LiberaFx.Shaders.Abstractions/**", "SDK/LiberaFx.Shaders.Backends/**"]
   },
   "sharedStyles": {
     "paths": ["Views/EditorChrome.axaml", "App.axaml"],
     "tests": ["--window-layout", "--settings-fonts", "--gpu-editor", "--graph-ux"]
   },
   "ownership": {
-    "required": ["Views/**", "ViewModels/**", "Models/**", "Services/**", "Assets/Translations/**", "Assets/Nodes/**", "Assets/Enums/**", "Assets/Tags/**", "Assets/Polymorphism/**", "App.axaml", "App.axaml.cs", "Core/**", "LiberaFx.Shaders.Abstractions/**", "LiberaFx.Shaders.Backends/**", "Gpu/**", "Converter/**", "SDK/**", "Tools/Converter/**"],
+    "required": ["Views/**", "ViewModels/**", "Models/**", "Services/**", "Assets/Translations/**", "Assets/Nodes/**", "Assets/Enums/**", "Assets/Tags/**", "Assets/Polymorphism/**", "App.axaml", "App.axaml.cs", "Core/**", "SDK/LiberaFx.Shaders.Abstractions/**", "SDK/LiberaFx.Shaders.Backends/**", "Gpu/**", "Converter/**", "SDK/*.json", "Tools/Converter/**"],
     "everything": [
       "Core/CMakeLists.txt",
       "Core/tests/cmake/shared.cmake",
@@ -254,7 +254,7 @@
         "Core/tests/cmake/format-versions.cmake",
         "Models/FormatVersions.cs",
         "Core/include/liberafx/LbFormatVersions.h",
-        "SDK/**",
+        "SDK/*.json",
         "Tests/FormatVersionContractTests.cs",
         "Core/tests/SpawnablePackageVersionTests.cpp"
       ],
@@ -327,8 +327,8 @@
       "group": "core",
       "summary": "Portable .lsl shader modules and the generator/backends that emit HLSL, Unreal .usf, Godot and Unity sources plus the common GPU interpreter core.",
       "paths": [
-        "LiberaFx.Shaders.Abstractions/**",
-        "LiberaFx.Shaders.Backends/**",
+        "SDK/LiberaFx.Shaders.Abstractions/**",
+        "SDK/LiberaFx.Shaders.Backends/**",
         "Tools/Converter/ShaderCommand.cs",
         "Core/Shared/Shaders/GpuShared/**",
         "Core/Shared/Shaders/GpuRecordedReceipt/**",
@@ -5435,8 +5435,8 @@
       "group": "tooling",
       "summary": "Editor extension host, provider contracts, inspector plugins, bundled VCS provider and the Anything search.",
       "paths": [
-        "LiberaFx.Extensions.Abstractions/**",
-        "LiberaFx.Inspector.Abstractions/**",
+        "SDK/LiberaFx.Extensions.Abstractions/**",
+        "SDK/LiberaFx.Inspector.Abstractions/**",
         "Services/Extensions/AnythingSearch.cs",
         "Services/Extensions/EditorExtensionHost.cs",
         "Services/Extensions/ExtensionPackagePolicy.cs",

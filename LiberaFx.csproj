@@ -43,10 +43,7 @@
     <Compile Remove="Converter\Gpu\**\*.cs" />
     <Compile Remove="Converter\Gpu.Tests\**\*.cs" />
     <Compile Remove="Samples\**\*.cs" />
-    <Compile Remove="LiberaFx.Inspector.Abstractions\**\*.cs" />
-    <Compile Remove="LiberaFx.Extensions.Abstractions\**\*.cs" />
-    <Compile Remove="LiberaFx.Shaders.Abstractions\**\*.cs" />
-    <Compile Remove="LiberaFx.Shaders.Backends\**\*.cs" />
+    <Compile Remove="SDK\**\*.cs" />
     <Folder Include="Models\" />
     <AvaloniaResource Include="Assets\**" Exclude="Assets\Inspectors\**" />
     <AvaloniaResource Include="Core\Shared\MaterialParameters\*.json" Link="Assets\MaterialParameters\%(Filename)%(Extension)" />
@@ -75,8 +72,8 @@
                       ReferenceOutputAssembly="false" />
     <ProjectReference Include="Samples\BundledInspector.ColorRgb\BundledInspector.ColorRgb.csproj"
                       ReferenceOutputAssembly="false" />
-    <ProjectReference Include="LiberaFx.Inspector.Abstractions\LiberaFx.Inspector.Abstractions.csproj" />
-    <ProjectReference Include="LiberaFx.Extensions.Abstractions\LiberaFx.Extensions.Abstractions.csproj" />
+    <ProjectReference Include="SDK\LiberaFx.Inspector.Abstractions\LiberaFx.Inspector.Abstractions.csproj" />
+    <ProjectReference Include="SDK\LiberaFx.Extensions.Abstractions\LiberaFx.Extensions.Abstractions.csproj" />
     <ProjectReference Include="Converter\Gpu\LiberaFx.Converter.Gpu.csproj" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.0" />

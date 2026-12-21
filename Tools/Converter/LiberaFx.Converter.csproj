@@ -14,7 +14,7 @@
   <Import Project="..\Packaging\PublishedFiles.targets" />
   <ItemGroup>
     <ProjectReference Include="..\..\Converter\Gpu\LiberaFx.Converter.Gpu.csproj" />
-    <ProjectReference Include="..\..\LiberaFx.Shaders.Backends\LiberaFx.Shaders.Backends.csproj" />
+    <ProjectReference Include="..\..\SDK\LiberaFx.Shaders.Backends\LiberaFx.Shaders.Backends.csproj" />
     <Compile Include="..\..\Models\Commands\UndoHistoryArchive.cs" Link="Models\Commands\UndoHistoryArchive.cs" />
     <Compile Include="..\..\Models\Commands\UndoRedoManager.Archives.cs" Link="Models\Commands\UndoRedoManager.Archives.cs" />
     <Compile Include="..\..\Services\Bake\BakeFile.cs" Link="Services\Bake\BakeFile.cs" />

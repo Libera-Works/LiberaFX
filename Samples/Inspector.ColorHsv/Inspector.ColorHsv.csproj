@@ -7,7 +7,7 @@
     <RootNamespace>LiberaFx.SampleInspectors.ColorHsv</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\LiberaFx.Inspector.Abstractions\LiberaFx.Inspector.Abstractions.csproj" />
+    <ProjectReference Include="..\..\SDK\LiberaFx.Inspector.Abstractions\LiberaFx.Inspector.Abstractions.csproj" />
     <PackageReference Include="Avalonia" Version="12.1.6" />
   </ItemGroup>
   <ItemGroup>

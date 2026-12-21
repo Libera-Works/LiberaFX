@@ -17,7 +17,7 @@
     <None Update="PastAssets\**\*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="PastAssets\**\*.lfxproj" Link="PastAssets\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\LiberaFx.csproj" />
-    <ProjectReference Include="..\LiberaFx.Shaders.Backends\LiberaFx.Shaders.Backends.csproj" />
+    <ProjectReference Include="..\SDK\LiberaFx.Shaders.Backends\LiberaFx.Shaders.Backends.csproj" />
     <ProjectReference Include="..\Gpu\LiberaGpu.UnrealExport\LiberaGpu.UnrealExport.csproj" />
     <ProjectReference Include="..\Samples\Extensions.RedmineCrash\Extensions.RedmineCrash.csproj" />
     <None Include="..\Core\examples\**\*.json"

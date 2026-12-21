@@ -15,7 +15,7 @@ the layer of each changed file:
 Tests have layers too: **ui** (the .NET switches that drive the feature's views), **logic** (the other
 .NET switches), **native** (ctest) and **engine** (Unreal, Godot, Unity).
 
-Every tracked file under `Views/**`, `ViewModels/**`, `Models/**`, `Services/**`, `Assets/Translations/**`, `Assets/Nodes/**`, `Assets/Enums/**`, `Assets/Tags/**`, `Assets/Polymorphism/**`, `App.axaml`, `App.axaml.cs`, `Core/**`, `LiberaFx.Shaders.Abstractions/**`, `LiberaFx.Shaders.Backends/**`, `Gpu/**`, `Converter/**`, `SDK/**`, `Tools/Converter/**` must belong to a feature (`Select-Tests.py --check` fails otherwise). Files shared by every feature, such as the C ABI,
+Every tracked file under `Views/**`, `ViewModels/**`, `Models/**`, `Services/**`, `Assets/Translations/**`, `Assets/Nodes/**`, `Assets/Enums/**`, `Assets/Tags/**`, `Assets/Polymorphism/**`, `App.axaml`, `App.axaml.cs`, `Core/**`, `SDK/LiberaFx.Shaders.Abstractions/**`, `SDK/LiberaFx.Shaders.Backends/**`, `Gpu/**`, `Converter/**`, `SDK/*.json`, `Tools/Converter/**` must belong to a feature (`Select-Tests.py --check` fails otherwise). Files shared by every feature, such as the C ABI,
 the draw description, frame inputs, JSON and the engine plugin manifests, are listed instead under
 `ownership.everything` and run every test (82 entries).
 
@@ -406,7 +406,7 @@ Version constants and compatibility contract shared by the editor, the package w
 
 - Depends on: nothing
 - Used by: `spawnable-package`, `vfx-program`
-- Files: `Core/tests/cmake/format-versions.cmake`, `Models/FormatVersions.cs`, `Core/include/liberafx/LbFormatVersions.h`, `SDK/**`, `Tests/FormatVersionContractTests.cs`, `Core/tests/SpawnablePackageVersionTests.cpp`
+- Files: `Core/tests/cmake/format-versions.cmake`, `Models/FormatVersions.cs`, `Core/include/liberafx/LbFormatVersions.h`, `SDK/*.json`, `Tests/FormatVersionContractTests.cs`, `Core/tests/SpawnablePackageVersionTests.cpp`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
@@ -432,7 +432,7 @@ Portable .lsl shader modules and the generator/backends that emit HLSL, Unreal .
 
 - Depends on: nothing
 - Used by: `fluid-2d`, `fluid-3d`, `gpu-particles`, `particle-sort`, `point-sets`, `post-process`, `procedural-resources`, `render-targets`, `scene-depth`, `world-field`
-- Files: `LiberaFx.Shaders.Abstractions/**`, `LiberaFx.Shaders.Backends/**`, `Tools/Converter/ShaderCommand.cs`, `Core/Shared/Shaders/GpuShared/**`, `Core/Shared/Shaders/GpuRecordedReceipt/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuInterpreter.usf`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuRecordedReceipt.usf`, `Plugins/Godot/src/Gpu/Shaders/LiberaGpuRecordedReceipt.*`, `Plugins/Unity/Runtime/Resources/LiberaShaders.manifest.json`, `Plugins/Unity/Runtime/Resources/LiberaParticleReceipt.compute`, `Plugins/Unity/Runtime/Gpu/LiberaComputeClone.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuRecordedReceipt.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuInterpreterProbe.cs`, `Tests/ShaderSdkTests.cs`, `Tests/ShaderSdkTests.Dialect.cs`, `Tests/Fixtures/ShaderSdk/**`
+- Files: `SDK/LiberaFx.Shaders.Abstractions/**`, `SDK/LiberaFx.Shaders.Backends/**`, `Tools/Converter/ShaderCommand.cs`, `Core/Shared/Shaders/GpuShared/**`, `Core/Shared/Shaders/GpuRecordedReceipt/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuInterpreter.usf`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuRecordedReceipt.usf`, `Plugins/Godot/src/Gpu/Shaders/LiberaGpuRecordedReceipt.*`, `Plugins/Unity/Runtime/Resources/LiberaShaders.manifest.json`, `Plugins/Unity/Runtime/Resources/LiberaParticleReceipt.compute`, `Plugins/Unity/Runtime/Gpu/LiberaComputeClone.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuRecordedReceipt.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuInterpreterProbe.cs`, `Tests/ShaderSdkTests.cs`, `Tests/ShaderSdkTests.Dialect.cs`, `Tests/Fixtures/ShaderSdk/**`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
@@ -1870,7 +1870,7 @@ Editor extension host, provider contracts, inspector plugins, bundled VCS provid
 
 - Depends on: `editor-shell`
 - Used by: `chat`, `crash-reporting`
-- Files: `LiberaFx.Extensions.Abstractions/**`, `LiberaFx.Inspector.Abstractions/**`, `Services/Extensions/AnythingSearch.cs`, `Services/Extensions/EditorExtensionHost.cs`, `Services/Extensions/ExtensionPackagePolicy.cs`, `Services/Extensions/InspectorEditors.cs`, `Services/Extensions/InspectorPlugin*.cs`, `Views/Windows/AnythingSearchWindow.cs`, `Views/Controls/ParameterEditorHost.cs`, `Tests/ExtensionHostTests.cs`, `Tests/InspectorPluginTests.cs`, `Tests/AnythingSearchTests.cs`
+- Files: `SDK/LiberaFx.Extensions.Abstractions/**`, `SDK/LiberaFx.Inspector.Abstractions/**`, `Services/Extensions/AnythingSearch.cs`, `Services/Extensions/EditorExtensionHost.cs`, `Services/Extensions/ExtensionPackagePolicy.cs`, `Services/Extensions/InspectorEditors.cs`, `Services/Extensions/InspectorPlugin*.cs`, `Views/Windows/AnythingSearchWindow.cs`, `Views/Controls/ParameterEditorHost.cs`, `Tests/ExtensionHostTests.cs`, `Tests/InspectorPluginTests.cs`, `Tests/AnythingSearchTests.cs`
 - Translations: `Extensions.*`, `Search.*`
 
 | Layer | Kind | Tests |

@@ -6,7 +6,7 @@
     <AssemblyName>LiberaFx.Sample.RedmineCrash</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\LiberaFx.Extensions.Abstractions\LiberaFx.Extensions.Abstractions.csproj" />
+    <ProjectReference Include="..\..\SDK\LiberaFx.Extensions.Abstractions\LiberaFx.Extensions.Abstractions.csproj" />
     <None Update="liberafx-extension.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
