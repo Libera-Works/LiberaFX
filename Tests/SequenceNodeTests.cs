@@ -97,7 +97,7 @@ internal static class SequenceNodeTests
         try
         {
             Pump(window);
-            Click(view.FindControl<IconButton>("SequenceAddOutputButton")!, window);
+            Click(view.Part<IconButton>("SequenceAddOutputButton")!, window);
             Require(sequence.OutputPorts.Select(port => port.Id).SequenceEqual(["then_0", "then_1", "then_2"]),
                 "The real add button did not create stable ordered Sequence outputs.");
             Require(view.GetVisualDescendants().OfType<Border>().Count(border =>
@@ -112,7 +112,7 @@ internal static class SequenceNodeTests
                 graph.History.CurrentNodeId == beforeRejected, "A Signal output accepted a second destination.");
             Require(graph.TryConnectNodes(sequence, sink, out _, sourcePortId: "then_0"),
                 "A Signal input did not accept a second sender.");
-            Click(view.FindControl<IconButton>("SequenceRemoveOutputButton")!, window);
+            Click(view.Part<IconButton>("SequenceRemoveOutputButton")!, window);
             Require(sequence.OutputPorts.Count == 2 && graph.Connections.Count == 1 &&
                 graph.Connections.Single().SourcePortId == "then_0",
                 "Removing the last pin did not remove only its own connection.");

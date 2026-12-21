@@ -72,7 +72,7 @@ internal static class PreviewSignalSendTests
             window.Show();
             try
             {
-                var button = view.FindControl<Button>("PreviewSignalSendButton")!;
+                var button = view.Part<Button>("PreviewSignalSendButton")!;
                 foreach (var language in localization.Languages)
                 {
                     localization.SelectedLanguage = language;
@@ -140,7 +140,7 @@ internal static class PreviewSignalSendTests
                 try
                 {
                     Pump(window);
-                    var button = view.FindControl<Button>("PreviewSignalSendButton")!;
+                    var button = view.Part<Button>("PreviewSignalSendButton")!;
                     var initial = Latest(host);
                     Invoke(button);
                     Require(ReferenceEquals(initial, Latest(host)) &&

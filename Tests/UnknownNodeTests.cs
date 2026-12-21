@@ -57,7 +57,7 @@ internal static class UnknownNodeTests
         {
             host.Show();
             Dispatcher.UIThread.RunJobs();
-            var unknownPanel = nodeControl.FindControl<Border>("UnknownNodePanel");
+            var unknownPanel = nodeControl.Part<Border>("UnknownNodePanel");
             Require(unknownPanel is { IsVisible: true }, "GraphNodeView must show UnknownNodePanel for an unknown node.");
         }
         finally

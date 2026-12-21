@@ -53,8 +53,8 @@ internal static class CommentMarkupTests
         try
         {
             Dispatcher.UIThread.RunJobs();
-            if (view.FindControl<TextBox>("CommentSource")!.IsVisible ||
-                !view.FindControl<CommentMarkupView>("CommentPreview")!.IsVisible)
+            if (view.Part<TextBox>("CommentSource")!.IsVisible ||
+                !view.Part<CommentMarkupView>("CommentPreview")!.IsVisible)
                 throw new InvalidOperationException("Markdown comments do not display their formatted preview.");
             var task = view.GetVisualDescendants().OfType<CheckBox>().Single(check => Equals(check.Tag, parsed[1].TaskOffset));
             task.IsChecked = true;

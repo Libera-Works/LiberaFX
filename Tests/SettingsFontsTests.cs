@@ -117,7 +117,7 @@ internal static class SettingsFontsTests
         {
             Dispatcher.UIThread.RunJobs();
             var node = view.GetVisualDescendants().OfType<GraphNodeView>().Single(item => item.DataContext == comment);
-            var source = node.FindControl<TextBox>("CommentSource")!;
+            var source = node.Part<TextBox>("CommentSource")!;
             Require(source.FontSize == 21, "A comment without its own size uses the Settings comment size.");
             graph.SetParameter(comment, "fontSize", System.Text.Json.JsonSerializer.SerializeToElement(30d));
             graph.SetParameter(comment, "fontFamily", System.Text.Json.JsonSerializer.SerializeToElement("Courier New"));

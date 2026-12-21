@@ -4,6 +4,7 @@ using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
@@ -19,11 +20,25 @@ namespace LiberaFx.Views.Graph;
 
 public partial class GraphNodeView : UserControl
 {
+    // The parts of a comment: a card of another kind does not have them (LazyPart). The fields that are generated from
+    // the names in the markup are null for the same reason: use these.
+    private TextBox SourceBox => Part<TextBox>("CommentSource")!;
+    private CommentMarkupView FormattedText => Part<CommentMarkupView>("CommentPreview")!;
+    private IconButton EditButton => Part<IconButton>("EditCommentButton")!;
+    private Grid TextArea => Part<Grid>("CommentBody")!;
+    private Image PictureView => Part<Image>("EmbeddedImage")!;
+    private TextBlock PictureStatus => Part<TextBlock>("ImageStatus")!;
+
+    /// <summary>A named part of this card; null while the card does not have it.</summary>
+    internal T? Part<T>(string name) where T : Control =>
+        this.GetLogicalDescendants().OfType<T>().FirstOrDefault(part => part.Name == name);
+
     private void DetachImageNode()
     {
-        if (_imageNode is not null) _imageNode.PropertyChanged -= OnImageNodeChanged;
+        if (_imageNode is null) return;
+        _imageNode.PropertyChanged -= OnImageNodeChanged;
         _imageNode = null;
-        EmbeddedImage.Source = null;
+        PictureView.Source = null;
         _commentBitmap?.Dispose();
         _commentBitmap = null;
     }
@@ -42,7 +57,7 @@ public partial class GraphNodeView : UserControl
     private void UpdateCommentFont()
     {
         if (_imageNode is not { } node) return;
-        foreach (var control in new Control[] { CommentSource, CommentPreview })
+        foreach (var control in new Control[] { SourceBox, FormattedText })
         {
             if (string.IsNullOrWhiteSpace(node.CommentFontFamily))
                 control.Bind(TextElement.FontFamilyProperty, control.GetResourceObservable("EditorCommentFontFamily"));
@@ -58,46 +73,46 @@ public partial class GraphNodeView : UserControl
     private void UpdateCommentBody()
     {
         var formatted = _imageNode?.HasFormattedComment == true;
-        CommentSource.IsVisible = !formatted || _editingComment;
-        CommentPreview.IsVisible = formatted && !_editingComment;
-        EditCommentButton.Icon = _editingComment ? Models.Appearance.EditorIcon.Check : Models.Appearance.EditorIcon.Settings;
+        SourceBox.IsVisible = !formatted || _editingComment;
+        FormattedText.IsVisible = formatted && !_editingComment;
+        EditButton.Icon = _editingComment ? Models.Appearance.EditorIcon.Check : Models.Appearance.EditorIcon.Settings;
     }
 
     internal bool IsBlankCommentArea(PointerEventArgs e)
     {
         if (DataContext is not GraphNodeViewModel { IsComment: true } ||
-            !new Rect(CommentBody.Bounds.Size).Contains(e.GetPosition(CommentBody)) ||
+            !new Rect(TextArea.Bounds.Size).Contains(e.GetPosition(TextArea)) ||
             e.Source is not Visual source ||
             source.GetSelfAndVisualAncestors().Any(visual => visual is ScrollBar or CheckBox))
         {
             return false;
         }
 
-        if (CommentSource.IsVisible && CommentSource.FindDescendantOfType<Avalonia.Controls.Presenters.TextPresenter>() is { } text &&
-            !string.IsNullOrWhiteSpace(CommentSource.Text))
+        if (SourceBox.IsVisible && SourceBox.FindDescendantOfType<Avalonia.Controls.Presenters.TextPresenter>() is { } text &&
+            !string.IsNullOrWhiteSpace(SourceBox.Text))
         {
             return !text.TextLayout.HitTestPoint(e.GetPosition(text)).IsInside;
         }
 
-        return !CommentPreview.IsVisible ||
-            !source.GetSelfAndVisualAncestors().TakeWhile(visual => visual != CommentPreview)
+        return !FormattedText.IsVisible ||
+            !source.GetSelfAndVisualAncestors().TakeWhile(visual => visual != FormattedText)
                 .OfType<TextBlock>().Any(label => label.TextLayout.HitTestPoint(e.GetPosition(label)).IsInside);
     }
 
     internal bool ShouldFocusGraphOnBlankComment(PointerPressedEventArgs e) =>
-        !_editingComment && CommentSource.IsVisible && !string.IsNullOrWhiteSpace(CommentSource.Text) &&
+        DataContext is GraphNodeViewModel { IsComment: true } && !_editingComment && SourceBox.IsVisible && !string.IsNullOrWhiteSpace(SourceBox.Text) &&
         IsBlankCommentArea(e);
 
     internal bool TryScrollComment(PointerWheelEventArgs e)
     {
         if (DataContext is not GraphNodeViewModel { IsComment: true } ||
-            !new Rect(CommentBody.Bounds.Size).Contains(e.GetPosition(CommentBody)))
+            !new Rect(TextArea.Bounds.Size).Contains(e.GetPosition(TextArea)))
         {
             return false;
         }
 
-        var viewer = CommentSource.IsVisible ? CommentSource.FindDescendantOfType<ScrollViewer>()
-            : CommentPreview.Content as ScrollViewer;
+        var viewer = SourceBox.IsVisible ? SourceBox.FindDescendantOfType<ScrollViewer>()
+            : FormattedText.Content as ScrollViewer;
         if (viewer is null || viewer.Extent.Height <= viewer.Viewport.Height)
         {
             return false;
@@ -110,10 +125,10 @@ public partial class GraphNodeView : UserControl
 
     private void OnEditCommentClick(object? sender, RoutedEventArgs e)
     {
-        if (_editingComment && _imageNode is { } node) node.CommentText = CommentSource.Text ?? "";
+        if (_editingComment && _imageNode is { } node) node.CommentText = SourceBox.Text ?? "";
         _editingComment = !_editingComment;
         UpdateCommentBody();
-        if (_editingComment) CommentSource.Focus();
+        if (_editingComment) SourceBox.Focus();
         e.Handled = true;
     }
 
@@ -127,13 +142,13 @@ public partial class GraphNodeView : UserControl
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
         if (_imageStatusKey is { } key)
-            ImageStatus.Text = LocalizationService.Shared.Get(key);
+            PictureStatus.Text = LocalizationService.Shared.Get(key);
     }
 
     private void SetImageStatus(string? key, string? externalMessage = null)
     {
         _imageStatusKey = key;
-        ImageStatus.Text = key is null
+        PictureStatus.Text = key is null
             ? externalMessage ?? ""
             : LocalizationService.Shared.Get(key);
     }
@@ -153,7 +168,7 @@ public partial class GraphNodeView : UserControl
 
     private void UpdateCommentImage()
     {
-        EmbeddedImage.Source = null;
+        PictureView.Source = null;
         _commentBitmap?.Dispose();
         _commentBitmap = null;
         SetImageStatus(null);
@@ -171,7 +186,7 @@ public partial class GraphNodeView : UserControl
                 return;
             }
             _commentBitmap = bitmap;
-            EmbeddedImage.Source = bitmap;
+            PictureView.Source = bitmap;
         }
         catch (Exception ex) when (ex is FormatException or ArgumentException or IOException or InvalidDataException or
                                    InvalidOperationException or NotSupportedException)

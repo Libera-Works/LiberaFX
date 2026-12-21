@@ -21,9 +21,7 @@ public partial class GraphNodeView : UserControl
     private void OnHeaderPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (e.Source is Visual source &&
-            (ReferenceEquals(source, DetailsToggle) || source.GetVisualAncestors().Contains(DetailsToggle) ||
-             ReferenceEquals(source, AdvancedToggle) || source.GetVisualAncestors().Contains(AdvancedToggle) ||
-             source.GetSelfAndVisualAncestors().OfType<Button>().Any()))
+            source.GetSelfAndVisualAncestors().OfType<Button>().Any()) // the toggles of the header are buttons too
             return;
 
         if (DataContext is not GraphNodeViewModel node ||

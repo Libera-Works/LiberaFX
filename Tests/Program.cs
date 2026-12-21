@@ -1853,7 +1853,7 @@ internal static class Program
             var png = Convert.FromBase64String(
                 "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVQIHWP8DwQMQMD4HwgYgAAAV9UH+14vURUAAAAASUVORK5CYII=");
             Import(png);
-            if (view.FindControl<Image>("EmbeddedImage")!.Source is null)
+            if (view.Part<Image>("EmbeddedImage")!.Source is null)
                 throw new InvalidOperationException("Valid comment image did not render.");
             var definition = node.Definition.Parameters.Single(item => item.Id == "image");
             var largePng = CreateLargeImage(PngBitmapEncoderOptions.Default);
@@ -1861,8 +1861,8 @@ internal static class Program
                 throw new InvalidOperationException("Large image fixture is too small.");
             Import(largePng);
             var original = node.GetParameterValue(definition).GetString();
-            if (view.FindControl<Image>("EmbeddedImage")!.Source is null ||
-                !view.FindControl<TextBlock>("ImageStatus")!.Text!.Contains("optimized") ||
+            if (view.Part<Image>("EmbeddedImage")!.Source is null ||
+                !view.Part<TextBlock>("ImageStatus")!.Text!.Contains("optimized") ||
                 Convert.FromBase64String(original!).Length > CommentImage.MaximumBytes)
                 throw new InvalidOperationException("A large PNG was not optimized and displayed.");
             var largeJpeg = CreateLargeImage(new JpegBitmapEncoderOptions { Quality = 100 });
@@ -1871,21 +1871,21 @@ internal static class Program
             Import(largeJpeg);
             original = node.GetParameterValue(definition).GetString();
             var embeddedJpeg = Convert.FromBase64String(original!);
-            if (view.FindControl<Image>("EmbeddedImage")!.Source is null ||
-                !view.FindControl<TextBlock>("ImageStatus")!.Text!.Contains("optimized") ||
+            if (view.Part<Image>("EmbeddedImage")!.Source is null ||
+                !view.Part<TextBlock>("ImageStatus")!.Text!.Contains("optimized") ||
                 embeddedJpeg.Length > CommentImage.MaximumBytes ||
                 embeddedJpeg[0] != 255 || embeddedJpeg[1] != 216)
                 throw new InvalidOperationException("A large JPEG was not optimized and displayed.");
             Import(new byte[CommentImage.MaximumSourceBytes + 1]);
-            if (!view.FindControl<TextBlock>("ImageStatus")!.Text!.Contains("16 MiB") ||
+            if (!view.Part<TextBlock>("ImageStatus")!.Text!.Contains("16 MiB") ||
                 node.GetParameterValue(definition).GetString() != original)
                 throw new InvalidOperationException("Oversized image was not safely rejected.");
             Import([0, 1, 2, 3]);
-            if (!view.FindControl<TextBlock>("ImageStatus")!.Text!.Contains("PNG or JPEG") ||
+            if (!view.Part<TextBlock>("ImageStatus")!.Text!.Contains("PNG or JPEG") ||
                 node.GetParameterValue(definition).GetString() != original)
                 throw new InvalidOperationException("Invalid image was not safely rejected.");
             Import(png[..24]);
-            if (string.IsNullOrEmpty(view.FindControl<TextBlock>("ImageStatus")!.Text) ||
+            if (string.IsNullOrEmpty(view.Part<TextBlock>("ImageStatus")!.Text) ||
                 node.GetParameterValue(definition).GetString() != original)
                 throw new InvalidOperationException("Truncated image was not safely rejected.");
             Console.WriteLine("Comment image import checks passed.");

@@ -21,461 +21,514 @@
         </Style>
     </UserControl.Styles>
     <Grid>
-    <Border x:Name="NodeBody" Width="{Binding RenderedWidth}" IsVisible="{Binding ShowStandardNodeBody}"
-            Background="{DynamicResource EffectSurfaceBrush}"
-            BorderBrush="{Binding BorderBrush}"
-            ToolTip.Tip="{Binding DiagnosticToolTip}"
-            AutomationProperties.HelpText="{Binding DiagnosticText}"
-            BorderThickness="2"
-            CornerRadius="4">
-        <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto"
-              Background="Transparent"
-              PointerPressed="OnHeaderPointerPressed"
-              PointerMoved="OnHeaderPointerMoved"
-              PointerReleased="OnHeaderPointerReleased"
-              PointerCaptureLost="OnHeaderPointerCaptureLost">
-            <Border Grid.Row="0"
-                    x:Name="NodeHeader"
-                    IsVisible="{Binding !IsReroute}"
-                    Padding="8"
-                    Background="{DynamicResource EffectBorderBrush}"
-                    ToolTip.Tip="{Binding HeaderHelpToolTip}"
-                    AutomationProperties.HelpText="{Binding HeaderHelp}"
-                    PointerPressed="OnHeaderPointerPressed"
-                    PointerMoved="OnHeaderPointerMoved"
-                    PointerReleased="OnHeaderPointerReleased"
-                    PointerCaptureLost="OnHeaderPointerCaptureLost">
-                <StackPanel Spacing="3">
-                    <DockPanel>
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" Margin="6,0,0,0"
-                                    VerticalAlignment="Center" IsVisible="{Binding HasInlineWorkspace}">
-                            <viewsControls:IconButton MinWidth="24" MinHeight="24" Width="24" Height="24" Padding="0" Icon="Group" Click="OnToggleInlineClick"
-                                              ToolTip.Tip="{DynamicResource Text.Inline.Toggle}"
-                                              AutomationProperties.Name="{DynamicResource Text.Inline.Toggle}" />
-                            <viewsControls:IconButton MinWidth="24" MinHeight="24" Width="24" Height="24" Padding="0" Icon="Frame" Click="OnMaximizeInlineClick"
-                                              ToolTip.Tip="{DynamicResource Text.Inline.Maximize}"
-                                              AutomationProperties.Name="{DynamicResource Text.Inline.Maximize}" />
-                        </StackPanel>
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" Margin="6,0,0,0"
-                                    VerticalAlignment="Center" IsVisible="{Binding IsVisibilityToggleable}">
-                            <ToggleButton MinWidth="24" MinHeight="24" Width="24" Height="24" Padding="0"
-                                          VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                                          IsChecked="{Binding IsPreviewSolo, Mode=TwoWay}"
-                                          ToolTip.Tip="{DynamicResource Text.Preview.Solo}"
-                                          AutomationProperties.Name="{DynamicResource Text.Preview.Solo}">
-                                <viewsControls:EditorIconView Icon="Solo" Width="14" Height="14" Stretch="Uniform" />
-                            </ToggleButton>
-                            <ToggleButton MinWidth="24" MinHeight="24" Width="24" Height="24" Padding="0"
-                                          VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                                          IsChecked="{Binding IsPreviewMuted, Mode=TwoWay}"
-                                          ToolTip.Tip="{DynamicResource Text.Preview.Mute}"
-                                          AutomationProperties.Name="{DynamicResource Text.Preview.Mute}">
-                                <viewsControls:EditorIconView Icon="Mute" Width="14" Height="14" Stretch="Uniform" />
-                            </ToggleButton>
-                        </StackPanel>
-                        <ToggleButton x:Name="DetailsToggle" DockPanel.Dock="Right"
-                                      MinWidth="24" MinHeight="24" Width="24" Height="24" Padding="0" Margin="6,0,0,0"
-                                      VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                                      IsVisible="{Binding HasExpandableParameters}"
-                                      IsChecked="{Binding IsDetailsExpanded, Mode=TwoWay}"
-                                      ToolTip.Tip="{DynamicResource Text.Panels.ShowHideNodeParameters}"
-                                      AutomationProperties.Name="{DynamicResource Text.Panels.ShowHideNodeParameters}">
-                            <Grid>
-                                <TextBlock Text="▸" IsVisible="{Binding !IsDetailsExpanded}"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                <TextBlock Text="▾" IsVisible="{Binding IsDetailsExpanded}"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Grid>
-                        </ToggleButton>
-                        <ToggleButton x:Name="AdvancedToggle" DockPanel.Dock="Right" IsVisible="{Binding HasAdvanced}"
-                                      MinHeight="24" Height="24" Padding="8,0" Margin="6,0,0,0"
-                                      VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                                      FontSize="{DynamicResource EditorSmallFontSize}"
-                                      IsChecked="{Binding IsAdvancedExpanded, Mode=TwoWay}"
-                                      Content="{DynamicResource Text.Panels.Advanced}"
-                                      ToolTip.Tip="{Binding AdvancedSummary}"
-                                      AutomationProperties.Name="{DynamicResource Text.Panels.Advanced}"
-                                      AutomationProperties.HelpText="{Binding AdvancedSummary}" />
-                        <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DisplayName}"
-                                   Foreground="{DynamicResource EffectForegroundBrush}" FontWeight="SemiBold" />
-                    </DockPanel>
-                    <TextBlock Text="{Binding AdvancedSummary}" IsVisible="{Binding HasAdvanced}"
-                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding AdvancedSummary}"
-                               FontSize="{DynamicResource EditorTinyFontSize}"
-                               Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-                </StackPanel>
-            </Border>
-            <StackPanel x:Name="LifecycleSummaryPanel" Grid.Row="1" Margin="8,4,8,2" Spacing="2"
-                        IsVisible="{Binding IsLifecycleNode}"
-                        ToolTip.Tip="{Binding LifecycleSummaryHelp}"
-                        AutomationProperties.HelpText="{Binding LifecycleSummaryHelp}">
-                <Border HorizontalAlignment="Left" Padding="4,1" CornerRadius="3"
-                        BorderBrush="{Binding LifecycleAccentBrush}" BorderThickness="1">
-                    <TextBlock Text="{Binding LifecycleRoleLabel}" FontSize="{DynamicResource EditorTinyFontSize}"
-                               Foreground="{Binding LifecycleAccentBrush}"
-                               TextTrimming="CharacterEllipsis" />
+    <viewsControls:LazyPart When="{Binding ShowStandardNodeBody}">
+        <Border x:Name="NodeBody" Width="{Binding RenderedWidth}"
+                Background="{DynamicResource EffectSurfaceBrush}"
+                BorderBrush="{Binding BorderBrush}"
+                ToolTip.Tip="{Binding DiagnosticToolTip}"
+                AutomationProperties.HelpText="{Binding DiagnosticText}"
+                BorderThickness="2"
+                CornerRadius="4">
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto"
+                  Background="Transparent"
+                  PointerPressed="OnHeaderPointerPressed"
+                  PointerMoved="OnHeaderPointerMoved"
+                  PointerReleased="OnHeaderPointerReleased"
+                  PointerCaptureLost="OnHeaderPointerCaptureLost">
+                <Border Grid.Row="0"
+                        x:Name="NodeHeader"
+                        IsVisible="{Binding !IsReroute}"
+                        Padding="8"
+                        Background="{DynamicResource EffectBorderBrush}"
+                        ToolTip.Tip="{Binding HeaderHelpToolTip}"
+                        AutomationProperties.HelpText="{Binding HeaderHelp}"
+                        PointerPressed="OnHeaderPointerPressed"
+                        PointerMoved="OnHeaderPointerMoved"
+                        PointerReleased="OnHeaderPointerReleased"
+                        PointerCaptureLost="OnHeaderPointerCaptureLost">
+                    <StackPanel Spacing="3">
+                        <DockPanel>
+                            <viewsControls:LazyPart DockPanel.Dock="Right" When="{Binding HasInlineWorkspace}">
+                                <StackPanel Orientation="Horizontal" Spacing="4" Margin="6,0,0,0"
+                                            VerticalAlignment="Center">
+                                    <viewsControls:IconButton MinWidth="24" MinHeight="24" Width="24" Height="24" Padding="0" Icon="Group" Click="OnToggleInlineClick"
+                                                      ToolTip.Tip="{DynamicResource Text.Inline.Toggle}"
+                                                      AutomationProperties.Name="{DynamicResource Text.Inline.Toggle}" />
+                                    <viewsControls:IconButton MinWidth="24" MinHeight="24" Width="24" Height="24" Padding="0" Icon="Frame" Click="OnMaximizeInlineClick"
+                                                      ToolTip.Tip="{DynamicResource Text.Inline.Maximize}"
+                                                      AutomationProperties.Name="{DynamicResource Text.Inline.Maximize}" />
+                                </StackPanel>
+                            </viewsControls:LazyPart>
+                            <viewsControls:LazyPart DockPanel.Dock="Right" When="{Binding IsVisibilityToggleable}">
+                                <StackPanel Orientation="Horizontal" Spacing="2" Margin="6,0,0,0"
+                                            VerticalAlignment="Center">
+                                    <ToggleButton MinWidth="24" MinHeight="24" Width="24" Height="24" Padding="0"
+                                                  VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                                  IsChecked="{Binding IsPreviewSolo, Mode=TwoWay}"
+                                                  ToolTip.Tip="{DynamicResource Text.Preview.Solo}"
+                                                  AutomationProperties.Name="{DynamicResource Text.Preview.Solo}">
+                                        <viewsControls:EditorIconView Icon="Solo" Width="14" Height="14" Stretch="Uniform" />
+                                    </ToggleButton>
+                                    <ToggleButton MinWidth="24" MinHeight="24" Width="24" Height="24" Padding="0"
+                                                  VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                                  IsChecked="{Binding IsPreviewMuted, Mode=TwoWay}"
+                                                  ToolTip.Tip="{DynamicResource Text.Preview.Mute}"
+                                                  AutomationProperties.Name="{DynamicResource Text.Preview.Mute}">
+                                        <viewsControls:EditorIconView Icon="Mute" Width="14" Height="14" Stretch="Uniform" />
+                                    </ToggleButton>
+                                </StackPanel>
+                            </viewsControls:LazyPart>
+                            <viewsControls:LazyPart DockPanel.Dock="Right" When="{Binding HasExpandableParameters}">
+                                <ToggleButton x:Name="DetailsToggle"
+                                              MinWidth="24" MinHeight="24" Width="24" Height="24" Padding="0" Margin="6,0,0,0"
+                                              VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                              IsChecked="{Binding IsDetailsExpanded, Mode=TwoWay}"
+                                              ToolTip.Tip="{DynamicResource Text.Panels.ShowHideNodeParameters}"
+                                              AutomationProperties.Name="{DynamicResource Text.Panels.ShowHideNodeParameters}">
+                                    <Grid>
+                                        <TextBlock Text="▸" IsVisible="{Binding !IsDetailsExpanded}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        <TextBlock Text="▾" IsVisible="{Binding IsDetailsExpanded}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
+                                </ToggleButton>
+                            </viewsControls:LazyPart>
+                            <viewsControls:LazyPart DockPanel.Dock="Right" When="{Binding HasAdvanced}">
+                                <ToggleButton x:Name="AdvancedToggle"
+                                              MinHeight="24" Height="24" Padding="8,0" Margin="6,0,0,0"
+                                              VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                              FontSize="{DynamicResource EditorSmallFontSize}"
+                                              IsChecked="{Binding IsAdvancedExpanded, Mode=TwoWay}"
+                                              Content="{DynamicResource Text.Panels.Advanced}"
+                                              ToolTip.Tip="{Binding AdvancedSummary}"
+                                              AutomationProperties.Name="{DynamicResource Text.Panels.Advanced}"
+                                              AutomationProperties.HelpText="{Binding AdvancedSummary}" />
+                            </viewsControls:LazyPart>
+                            <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DisplayName}"
+                                       Foreground="{DynamicResource EffectForegroundBrush}" FontWeight="SemiBold" />
+                        </DockPanel>
+                        <viewsControls:LazyPart When="{Binding HasAdvanced}">
+                            <TextBlock Text="{Binding AdvancedSummary}"
+                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding AdvancedSummary}"
+                                       FontSize="{DynamicResource EditorTinyFontSize}"
+                                       Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                        </viewsControls:LazyPart>
+                    </StackPanel>
                 </Border>
-                <TextBlock x:Name="LifecycleSummaryLabel" Text="{Binding LifecycleSummary}"
-                           FontSize="{DynamicResource EditorSmallFontSize}" Foreground="{DynamicResource EffectForegroundBrush}"
-                           TextTrimming="CharacterEllipsis" />
-            </StackPanel>
-            <Border x:Name="UnknownNodePanel" Grid.Row="1" Margin="8,4" Padding="4,2" CornerRadius="3"
-                    IsVisible="{Binding IsUnknownNode}" BorderBrush="{Binding UnknownNodeBrush}" BorderThickness="1"
-                    ToolTip.Tip="{DynamicResource Text.Editor.UnknownNode.Help}"
-                    AutomationProperties.HelpText="{DynamicResource Text.Editor.UnknownNode.Help}">
-                <TextBlock Text="{Binding UnknownNodeText}" TextWrapping="Wrap" Foreground="{Binding UnknownNodeBrush}"
-                           FontSize="{DynamicResource EditorSmallFontSize}" />
-            </Border>
-            <TextBlock Grid.Row="1" Margin="8,4" IsVisible="{Binding IsSequence}" TextWrapping="Wrap"
-                       Text="{DynamicResource Text.Editor.Sequence.Hint}"
-                       Foreground="{DynamicResource EffectMutedForegroundBrush}" FontSize="{DynamicResource EditorSmallFontSize}" />
-            <TextBlock Grid.Row="1" Margin="8,4" IsVisible="{Binding IsPreviewDebugDraw}"
-                       Text="{Binding PreviewDebugDrawStatus}" TextWrapping="Wrap" FontSize="{DynamicResource EditorSmallFontSize}"
-                       Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-            <TextBlock Grid.Row="1" Margin="8,4" IsVisible="{Binding IsFieldCollect}"
-                       Text="{Binding FieldReadbackSummary}" TextWrapping="Wrap" FontSize="{DynamicResource EditorSmallFontSize}"
-                       Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-            <TextBlock Grid.Row="1" Margin="8,4" IsVisible="{Binding IsCpuSpriteDraw}"
-                       Text="{Binding CpuSpriteDrawSummary}" TextWrapping="Wrap" FontSize="{DynamicResource EditorSmallFontSize}"
-                       Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-            <Grid Grid.Row="2"
-                  Margin="8"
-                  IsVisible="{Binding HasPorts}"
-                  ColumnDefinitions="*,12,Auto">
-                <StackPanel Orientation="Horizontal"
-                            Spacing="4"
-                            IsVisible="{Binding HasVisibleLegacyInput}"
-                            VerticalAlignment="Center">
-                    <Button Width="18"
-                            Height="18"
-                            Padding="0"
-                            Tag="InputPort"
-                            Background="Transparent"
-                            Command="{Binding SelectInputPortCommand}">
-                        <Ellipse Width="9" Height="9"
-                                 HorizontalAlignment="Center"
-                                 VerticalAlignment="Center"
-                                 IsHitTestVisible="False"
-                                 Fill="{Binding PortBrush}" />
-                    </Button>
-                    <TextBlock Text="{DynamicResource Text.Panels.Input}"
-                               VerticalAlignment="Center"
-                               Foreground="{DynamicResource EffectForegroundBrush}" />
-                </StackPanel>
-                <ItemsControl ItemsSource="{Binding VisibleInputPortItems}" IsVisible="{Binding HasCustomInputs}"
-                              Grid.ColumnSpan="{Binding InputColumnSpan}"
-                              HorizontalAlignment="Stretch" VerticalAlignment="Top">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="vmGraph:GraphInputPortItem">
-                            <StackPanel Spacing="0">
-                                <Border IsVisible="{Binding HasGroupHeader}"
-                                        BorderBrush="{DynamicResource EditorChromeDividerBrush}"
-                                        BorderThickness="0,0,0,1"
-                                        Margin="2,5,4,2" Padding="0,0,0,2">
-                                    <TextBlock Text="{Binding GroupHeader}"
-                                               FontSize="{DynamicResource EditorSmallFontSize}" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource EffectMutedForegroundBrush}"
-                                               TextTrimming="CharacterEllipsis" />
-                                </Border>
-                                <Grid ColumnDefinitions="18,*" ColumnSpacing="4" Height="24" Margin="{Binding RowMargin}">
-                                    <Button Width="18" Height="18" Padding="0" Tag="{Binding Port}"
-                                            Background="Transparent" Click="OnCustomInputClick">
+                <viewsControls:LazyPart Grid.Row="1" When="{Binding IsLifecycleNode}">
+                    <StackPanel x:Name="LifecycleSummaryPanel" Margin="8,4,8,2" Spacing="2"
+                                ToolTip.Tip="{Binding LifecycleSummaryHelp}"
+                                AutomationProperties.HelpText="{Binding LifecycleSummaryHelp}">
+                        <Border HorizontalAlignment="Left" Padding="4,1" CornerRadius="3"
+                                BorderBrush="{Binding LifecycleAccentBrush}" BorderThickness="1">
+                            <TextBlock Text="{Binding LifecycleRoleLabel}" FontSize="{DynamicResource EditorTinyFontSize}"
+                                       Foreground="{Binding LifecycleAccentBrush}"
+                                       TextTrimming="CharacterEllipsis" />
+                        </Border>
+                        <TextBlock x:Name="LifecycleSummaryLabel" Text="{Binding LifecycleSummary}"
+                                   FontSize="{DynamicResource EditorSmallFontSize}" Foreground="{DynamicResource EffectForegroundBrush}"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </viewsControls:LazyPart>
+                <viewsControls:LazyPart Grid.Row="1" When="{Binding IsUnknownNode}">
+                    <Border x:Name="UnknownNodePanel" Margin="8,4" Padding="4,2" CornerRadius="3" BorderBrush="{Binding UnknownNodeBrush}" BorderThickness="1"
+                            ToolTip.Tip="{DynamicResource Text.Editor.UnknownNode.Help}"
+                            AutomationProperties.HelpText="{DynamicResource Text.Editor.UnknownNode.Help}">
+                        <TextBlock Text="{Binding UnknownNodeText}" TextWrapping="Wrap" Foreground="{Binding UnknownNodeBrush}"
+                                   FontSize="{DynamicResource EditorSmallFontSize}" />
+                    </Border>
+                </viewsControls:LazyPart>
+                <viewsControls:LazyPart Grid.Row="1" When="{Binding IsSequence}">
+                    <TextBlock Margin="8,4" TextWrapping="Wrap"
+                               Text="{DynamicResource Text.Editor.Sequence.Hint}"
+                               Foreground="{DynamicResource EffectMutedForegroundBrush}" FontSize="{DynamicResource EditorSmallFontSize}" />
+                </viewsControls:LazyPart>
+                <viewsControls:LazyPart Grid.Row="1" When="{Binding IsPreviewDebugDraw}">
+                    <TextBlock Margin="8,4"
+                               Text="{Binding PreviewDebugDrawStatus}" TextWrapping="Wrap" FontSize="{DynamicResource EditorSmallFontSize}"
+                               Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                </viewsControls:LazyPart>
+                <viewsControls:LazyPart Grid.Row="1" When="{Binding IsFieldCollect}">
+                    <TextBlock Margin="8,4"
+                               Text="{Binding FieldReadbackSummary}" TextWrapping="Wrap" FontSize="{DynamicResource EditorSmallFontSize}"
+                               Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                </viewsControls:LazyPart>
+                <viewsControls:LazyPart Grid.Row="1" When="{Binding IsCpuSpriteDraw}">
+                    <TextBlock Margin="8,4"
+                               Text="{Binding CpuSpriteDrawSummary}" TextWrapping="Wrap" FontSize="{DynamicResource EditorSmallFontSize}"
+                               Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                </viewsControls:LazyPart>
+                <Grid Grid.Row="2"
+                      Margin="8"
+                      IsVisible="{Binding HasPorts}"
+                      ColumnDefinitions="*,12,Auto">
+                    <viewsControls:LazyPart When="{Binding HasVisibleLegacyInput}">
+                        <StackPanel Orientation="Horizontal"
+                                    Spacing="4"
+                                    VerticalAlignment="Center">
+                            <Button Width="18"
+                                    Height="18"
+                                    Padding="0"
+                                    Tag="InputPort"
+                                    Background="Transparent"
+                                    Command="{Binding SelectInputPortCommand}">
+                                <Ellipse Width="9" Height="9"
+                                         HorizontalAlignment="Center"
+                                         VerticalAlignment="Center"
+                                         IsHitTestVisible="False"
+                                         Fill="{Binding PortBrush}" />
+                            </Button>
+                            <TextBlock Text="{DynamicResource Text.Panels.Input}"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource EffectForegroundBrush}" />
+                        </StackPanel>
+                    </viewsControls:LazyPart>
+                    <ItemsControl ItemsSource="{Binding VisibleInputPortItems}" IsVisible="{Binding HasCustomInputs}"
+                                  Grid.ColumnSpan="{Binding InputColumnSpan}"
+                                  HorizontalAlignment="Stretch" VerticalAlignment="Top">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vmGraph:GraphInputPortItem">
+                                <StackPanel Spacing="0">
+                                    <viewsControls:LazyPart When="{Binding HasGroupHeader}">
+                                        <Border
+                                                BorderBrush="{DynamicResource EditorChromeDividerBrush}"
+                                                BorderThickness="0,0,0,1"
+                                                Margin="2,5,4,2" Padding="0,0,0,2">
+                                            <TextBlock Text="{Binding GroupHeader}"
+                                                       FontSize="{DynamicResource EditorSmallFontSize}" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource EffectMutedForegroundBrush}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </Border>
+                                    </viewsControls:LazyPart>
+                                    <Grid ColumnDefinitions="18,*" ColumnSpacing="4" Height="24" Margin="{Binding RowMargin}">
+                                        <Button Width="18" Height="18" Padding="0" Tag="{Binding Port}"
+                                                Background="Transparent" Click="OnCustomInputClick">
+                                            <Ellipse Width="9" Height="9"
+                                                     HorizontalAlignment="Center"
+                                                     VerticalAlignment="Center"
+                                                     IsHitTestVisible="False">
+                                                <Ellipse.Fill>
+                                                    <MultiBinding Converter="{StaticResource PortBrushConverter}">
+                                                        <Binding Path="Port.Category" />
+                                                        <Binding Path="$parent[viewsGraph:GraphNodeView].((vmGraph:GraphNodeViewModel)DataContext).PortBrush" />
+                                                    </MultiBinding>
+                                                </Ellipse.Fill>
+                                            </Ellipse>
+                                        </Button>
+                                        <TextBlock Grid.Column="1" Text="{Binding Label}" VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Port.ToolTip}" />
+                                    </Grid>
+                                    <viewsControls:LazyPart>
+                                        <viewsControls:LazyPart.When>
+                                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                <Binding Path="Parameter" Converter="{x:Static ObjectConverters.IsNotNull}" />
+                                                <Binding Path="!Parameter.HasConnection" FallbackValue="False" />
+                                            </MultiBinding>
+                                        </viewsControls:LazyPart.When>
+                                        <Border Margin="18,0,4,4">
+                                            <viewsControls:ParameterEditorHost DataContext="{Binding Parameter}"
+                                                                               Compact="True"
+                                                                               WrapVectorComponents="False" />
+                                        </Border>
+                                    </viewsControls:LazyPart>
+                                    <viewsControls:LazyPart When="{Binding HasAutomaticText}">
+                                        <TextBlock Margin="18,0,4,4"
+                                                   Text="{Binding AutomaticText}"
+                                                   FontSize="{DynamicResource EditorSmallFontSize}"
+                                                   Foreground="{DynamicResource EffectMutedForegroundBrush}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </viewsControls:LazyPart>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Grid Grid.Column="{Binding OutputColumn}" Grid.ColumnSpan="{Binding OutputColumnSpan}"
+                          ColumnDefinitions="Auto,*" ColumnSpacing="4" HorizontalAlignment="Stretch" VerticalAlignment="Top">
+                        <viewsControls:LazyPart When="{Binding IsPreviewSignal}">
+                            <viewsControls:IconButton x:Name="PreviewSignalSendButton" Icon="Play"
+                                              Width="24" Height="24" MinWidth="24" MinHeight="24" Padding="3"
+                                              ToolTip.Tip="{Binding PreviewSignalSendHelp}"
+                                              Command="{Binding SendPreviewSignalCommand}"
+                                              AutomationProperties.Name="{DynamicResource Text.Editor.SignalSend.AccessibleName}"
+                                              AutomationProperties.HelpText="{Binding PreviewSignalSendHelp}" />
+                        </viewsControls:LazyPart>
+                    <Grid Grid.Column="1" HorizontalAlignment="Stretch">
+                    <viewsControls:LazyPart When="{Binding HasLegacyOutput}">
+                        <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
+                            <TextBlock Text="{DynamicResource Text.Panels.Output}"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource EffectForegroundBrush}" />
+                            <Border Width="18" Height="18"
+                                    Background="Transparent"
+                                    Tag="OutputPort"
+                                    PointerPressed="OnOutputPointerPressed"
+                                    PointerMoved="OnOutputPointerMoved"
+                                    PointerReleased="OnOutputPointerReleased"
+                                    PointerCaptureLost="OnOutputPointerCaptureLost">
+                                <Ellipse Width="9" Height="9"
+                                         HorizontalAlignment="Center"
+                                         VerticalAlignment="Center"
+                                         IsHitTestVisible="False"
+                                         Fill="{Binding PortBrush}" />
+                            </Border>
+                        </StackPanel>
+                    </viewsControls:LazyPart>
+                    <ItemsControl ItemsSource="{Binding VisibleOutputPorts}"
+                                  IsVisible="{Binding HasCustomOutputs}"
+                                  HorizontalAlignment="Stretch" VerticalAlignment="Top">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="graph:GraphOutputPortDefinition">
+                                <Grid ColumnDefinitions="*,18" ColumnSpacing="4" Height="24">
+                                    <TextBlock Text="{Binding Name}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                                    <Border Grid.Column="1" Width="18" Height="18" Background="Transparent" Tag="{Binding}"
+                                            PointerPressed="OnOutputPointerPressed"
+                                            PointerMoved="OnOutputPointerMoved"
+                                            PointerReleased="OnOutputPointerReleased"
+                                            PointerCaptureLost="OnOutputPointerCaptureLost">
                                         <Ellipse Width="9" Height="9"
                                                  HorizontalAlignment="Center"
                                                  VerticalAlignment="Center"
                                                  IsHitTestVisible="False">
                                             <Ellipse.Fill>
                                                 <MultiBinding Converter="{StaticResource PortBrushConverter}">
-                                                    <Binding Path="Port.Category" />
+                                                    <Binding Path="Category" />
                                                     <Binding Path="$parent[viewsGraph:GraphNodeView].((vmGraph:GraphNodeViewModel)DataContext).PortBrush" />
                                                 </MultiBinding>
                                             </Ellipse.Fill>
                                         </Ellipse>
-                                    </Button>
-                                    <TextBlock Grid.Column="1" Text="{Binding Label}" VerticalAlignment="Center"
-                                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Port.ToolTip}" />
+                                    </Border>
                                 </Grid>
-                                <Border Margin="18,0,4,4">
-                                    <Border.IsVisible>
-                                        <MultiBinding Converter="{x:Static BoolConverters.And}">
-                                            <Binding Path="Parameter" Converter="{x:Static ObjectConverters.IsNotNull}" />
-                                            <Binding Path="!Parameter.HasConnection" FallbackValue="False" />
-                                        </MultiBinding>
-                                    </Border.IsVisible>
-                                    <viewsControls:ParameterEditorHost DataContext="{Binding Parameter}"
-                                                                       Compact="True"
-                                                                       WrapVectorComponents="False" />
-                                </Border>
-                                <TextBlock Margin="18,0,4,4" IsVisible="{Binding HasAutomaticText}"
-                                           Text="{Binding AutomaticText}"
-                                           FontSize="{DynamicResource EditorSmallFontSize}"
-                                           Foreground="{DynamicResource EffectMutedForegroundBrush}"
-                                           TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <Grid Grid.Column="{Binding OutputColumn}" Grid.ColumnSpan="{Binding OutputColumnSpan}"
-                      ColumnDefinitions="Auto,*" ColumnSpacing="4" HorizontalAlignment="Stretch" VerticalAlignment="Top">
-                    <viewsControls:IconButton x:Name="PreviewSignalSendButton" Icon="Play"
-                                      Width="24" Height="24" MinWidth="24" MinHeight="24" Padding="3"
-                                      IsVisible="{Binding IsPreviewSignal}"
-                                      ToolTip.Tip="{Binding PreviewSignalSendHelp}"
-                                      Command="{Binding SendPreviewSignalCommand}"
-                                      AutomationProperties.Name="{DynamicResource Text.Editor.SignalSend.AccessibleName}"
-                                      AutomationProperties.HelpText="{Binding PreviewSignalSendHelp}" />
-                <Grid Grid.Column="1" HorizontalAlignment="Stretch">
-                <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right" IsVisible="{Binding HasLegacyOutput}">
-                    <TextBlock Text="{DynamicResource Text.Panels.Output}"
-                               VerticalAlignment="Center"
-                               Foreground="{DynamicResource EffectForegroundBrush}" />
-                    <Border Width="18" Height="18"
-                            Background="Transparent"
-                            Tag="OutputPort"
-                            PointerPressed="OnOutputPointerPressed"
-                            PointerMoved="OnOutputPointerMoved"
-                            PointerReleased="OnOutputPointerReleased"
-                            PointerCaptureLost="OnOutputPointerCaptureLost">
-                        <Ellipse Width="9" Height="9"
-                                 HorizontalAlignment="Center"
-                                 VerticalAlignment="Center"
-                                 IsHitTestVisible="False"
-                                 Fill="{Binding PortBrush}" />
-                    </Border>
-                </StackPanel>
-                <ItemsControl ItemsSource="{Binding VisibleOutputPorts}"
-                              IsVisible="{Binding HasCustomOutputs}"
-                              HorizontalAlignment="Stretch" VerticalAlignment="Top">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="graph:GraphOutputPortDefinition">
-                            <Grid ColumnDefinitions="*,18" ColumnSpacing="4" Height="24">
-                                <TextBlock Text="{Binding Name}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
-                                <Border Grid.Column="1" Width="18" Height="18" Background="Transparent" Tag="{Binding}"
-                                        PointerPressed="OnOutputPointerPressed"
-                                        PointerMoved="OnOutputPointerMoved"
-                                        PointerReleased="OnOutputPointerReleased"
-                                        PointerCaptureLost="OnOutputPointerCaptureLost">
-                                    <Ellipse Width="9" Height="9"
-                                             HorizontalAlignment="Center"
-                                             VerticalAlignment="Center"
-                                             IsHitTestVisible="False">
-                                        <Ellipse.Fill>
-                                            <MultiBinding Converter="{StaticResource PortBrushConverter}">
-                                                <Binding Path="Category" />
-                                                <Binding Path="$parent[viewsGraph:GraphNodeView].((vmGraph:GraphNodeViewModel)DataContext).PortBrush" />
-                                            </MultiBinding>
-                                        </Ellipse.Fill>
-                                    </Ellipse>
-                                </Border>
-                            </Grid>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                </Grid>
-                </Grid>
-            </Grid>
-            <TextBlock x:Name="GroupHintLabel" Grid.Row="3" Margin="8,0,8,6" IsVisible="{Binding ShowGroupHint}"
-                       Text="{Binding OriginalNodeName}"
-                       FontSize="{DynamicResource EditorSmallFontSize}"
-                       HorizontalAlignment="Center"
-                       Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-            <TextBlock x:Name="PortTypeLabel" Grid.Row="3" Margin="8,0,8,6"
-                       Text="{Binding OriginalNodeName}"
-                       IsVisible="{Binding ShowPortType}"
-                       FontSize="{DynamicResource EditorSmallFontSize}"
-                       HorizontalAlignment="Center"
-                       Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-            <Border x:Name="CollapsedResizeGrip" Grid.Row="3" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                    Padding="6,1" Background="Transparent" Cursor="BottomRightCorner"
-                    IsVisible="{Binding ShowCollapsedResizeGrip}"
-                    ToolTip.Tip="{DynamicResource Text.Inline.Resize}"
-                    AutomationProperties.Name="{DynamicResource Text.Inline.Resize}"
-                    PointerPressed="OnResizePressed" PointerMoved="OnResizeMoved"
-                    PointerReleased="OnResizeReleased" PointerCaptureLost="OnResizeCaptureLost">
-                <TextBlock Text="◢" Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-            </Border>
-            <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Left"
-                        Margin="8,2,8,6" Spacing="4" IsVisible="{Binding ShowInlineDynamicInputs}">
-                <viewsControls:IconButton x:Name="DynamicAddInputButton" Icon="Add"
-                                  Command="{Binding AddDynamicInputCommand}"
-                                  ToolTip.Tip="{DynamicResource Text.Editor.DynamicPins.AddInput}"
-                                  AutomationProperties.Name="{DynamicResource Text.Editor.DynamicPins.AddInput}" />
-                <viewsControls:IconButton x:Name="DynamicRemoveInputButton" Icon="Remove"
-                                  Command="{Binding RemoveDynamicInputCommand}"
-                                  ToolTip.Tip="{DynamicResource Text.Editor.DynamicPins.RemoveInput}"
-                                  AutomationProperties.Name="{DynamicResource Text.Editor.DynamicPins.RemoveInput}" />
-            </StackPanel>
-            <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right"
-                        Margin="8,2,8,6" Spacing="4" IsVisible="{Binding ShowInlineDynamicOutputs}">
-                <viewsControls:IconButton x:Name="SequenceAddOutputButton" Icon="Add"
-                                  Command="{Binding AddDynamicOutputCommand}"
-                                  ToolTip.Tip="{DynamicResource Text.Editor.DynamicPins.AddOutput}"
-                                  AutomationProperties.Name="{DynamicResource Text.Editor.DynamicPins.AddOutput}" />
-                <viewsControls:IconButton x:Name="SequenceRemoveOutputButton" Icon="Remove"
-                                  Command="{Binding RemoveDynamicOutputCommand}"
-                                  ToolTip.Tip="{DynamicResource Text.Editor.DynamicPins.RemoveOutput}"
-                                  AutomationProperties.Name="{DynamicResource Text.Editor.DynamicPins.RemoveOutput}" />
-            </StackPanel>
-            <Border Grid.Row="4" IsVisible="{Binding HasConstantEditor}" Padding="8,2,8,8">
-                <ItemsControl x:Name="ConstantEditors" ItemsSource="{Binding VisibleInlineParameters}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="vmGraph:NodeParameterEditorViewModel">
-                            <viewsControls:ParameterEditorHost Compact="True" WrapVectorComponents="False" />
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </Border>
-            <Border Grid.Row="4" Padding="8,5" IsVisible="{Binding ShowConnectedAdvancedInlineParameters}"
-                    BorderThickness="0,1,0,0" BorderBrush="{DynamicResource EffectBorderBrush}">
-                <ItemsControl ItemsSource="{Binding ConnectedAdvancedInlineParameters}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="vmGraph:NodeParameterEditorViewModel">
-                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,2">
-                                <TextBlock Text="{Binding Name}"
-                                           Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-                                <TextBlock Grid.Column="1" Text="{Binding InlineDisplayValue}"
-                                           ToolTip.Tip="{Binding InlineDisplayValue}"
-                                           HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"
-                                           Foreground="{DynamicResource EffectForegroundBrush}" />
-                            </Grid>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </Border>
-            <Border Grid.Row="4" Padding="8,5"
-                    BorderThickness="0,1,0,0" BorderBrush="{DynamicResource EffectBorderBrush}">
-                <Border.IsVisible>
-                    <MultiBinding Converter="{x:Static BoolConverters.And}">
-                        <Binding Path="IsDetailsExpanded" />
-                        <Binding Path="HasExpandableParameters" />
-                    </MultiBinding>
-                </Border.IsVisible>
-                <ItemsControl ItemsSource="{Binding VisibleInlineParameters}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="vmGraph:NodeParameterEditorViewModel">
-                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,2">
-                                <TextBlock Text="{Binding Name}"
-                                           VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="140"
-                                           Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-                                <viewsControls:ParameterEditorHost Grid.Column="1"
-                                                                   Compact="True"
-                                                                   WrapVectorComponents="True" />
-                            </Grid>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </Border>
-            <StackPanel Grid.Row="5" Margin="8,0,8,8" Spacing="3" IsVisible="{Binding HasPicture}">
-                <Border HorizontalAlignment="Center" Width="96" Height="96" CornerRadius="3" ClipToBounds="True"
-                        BorderThickness="1" BorderBrush="{DynamicResource EffectBorderBrush}"
-                        AutomationProperties.Name="{DynamicResource Text.Procedural.NodePicture}">
-                    <Grid>
-                        <viewsControls:ColorSwatch Color="Transparent" />
-                        <Image x:Name="NodePicture" Source="{Binding Picture}" Stretch="Uniform" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                     </Grid>
-                </Border>
-                <TextBlock Text="{Binding PictureNote}" IsVisible="{Binding HasPictureNote}" TextWrapping="Wrap" TextAlignment="Center"
-                           ToolTip.Tip="{DynamicResource Text.Procedural.PictureValuesHelp}"
-                           FontSize="{DynamicResource EditorSmallFontSize}"
-                           Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-                <TextBlock Text="{Binding PictureProblem}" IsVisible="{Binding HasPictureProblem}" TextWrapping="Wrap"
-                           FontSize="{DynamicResource EditorSmallFontSize}"
-                           Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-            </StackPanel>
-            <Grid Grid.Row="5" IsVisible="{Binding IsInlineExpanded}" RowDefinitions="*,Auto">
-                <viewsGraph:InlineGraphHost Height="{Binding InlineHeight}" ClipToBounds="True" />
-                <Border Grid.Row="1" HorizontalAlignment="Right" Padding="6,1" Background="Transparent"
-                        Cursor="BottomRightCorner"
-                        ToolTip.Tip="{DynamicResource Text.Inline.Resize}"
-                        AutomationProperties.Name="{DynamicResource Text.Inline.Resize}"
-                        PointerPressed="OnResizePressed" PointerMoved="OnResizeMoved"
-                        PointerReleased="OnResizeReleased" PointerCaptureLost="OnResizeCaptureLost">
-                    <TextBlock Text="◢" Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-                </Border>
-            </Grid>
-        </Grid>
-    </Border>
-    <!-- The dot draws a wire; the ring around it, larger than it looks, moves the reroute. The node itself stays 24 x 24. -->
-    <Grid x:Name="RerouteBody" IsVisible="{Binding IsReroute}" Width="24" Height="24" ClipToBounds="False"
-          ToolTip.Tip="{Binding DiagnosticToolTip}"
-          AutomationProperties.HelpText="{Binding DiagnosticText}">
-        <Border x:Name="RerouteGrip" Classes="reroute-grip" Margin="-12,-4" CornerRadius="16" Cursor="SizeAll"
-                PointerPressed="OnHeaderPointerPressed"
-                PointerMoved="OnHeaderPointerMoved"
-                PointerReleased="OnHeaderPointerReleased"
-                PointerCaptureLost="OnHeaderPointerCaptureLost" />
-        <Ellipse Width="20" Height="20"
-                 Stroke="{Binding BorderBrush}"
-                 StrokeThickness="2"
-                 IsVisible="{Binding IsSelected}"
-                 IsHitTestVisible="False" />
-        <Ellipse Width="10" Height="10"
-                 Fill="{Binding PortBrush}"
-                 IsHitTestVisible="False" />
-        <Button Width="6" Height="10"
-                HorizontalAlignment="Left" VerticalAlignment="Center"
-                Padding="0" Background="Transparent" BorderThickness="0"
-                Tag="{Binding RerouteInputPort}"
-                Click="OnCustomInputClick" />
-        <Border x:Name="RerouteDot" Width="16" Height="16" CornerRadius="8"
-                HorizontalAlignment="Center" VerticalAlignment="Center"
-                Background="Transparent" Cursor="Cross"
-                Tag="{Binding RerouteOutputPort}"
-                PointerPressed="OnOutputPointerPressed"
-                PointerMoved="OnOutputPointerMoved"
-                PointerReleased="OnOutputPointerReleased"
-                PointerCaptureLost="OnOutputPointerCaptureLost" />
-    </Grid>
-    <Border IsVisible="{Binding IsComment}" Width="{Binding CommentWidth}" Height="{Binding CommentHeight}"
-            BorderBrush="{Binding BorderBrush}" BorderThickness="2" CornerRadius="5"
-            Background="{DynamicResource EffectSelectionFillBrush}">
-        <Grid RowDefinitions="Auto,*,Auto">
-            <Border x:Name="CommentHeader" Padding="8,5" Background="{DynamicResource EffectBorderBrush}"
-                    PointerPressed="OnHeaderPointerPressed" PointerMoved="OnHeaderPointerMoved"
-                    PointerReleased="OnHeaderPointerReleased" PointerCaptureLost="OnHeaderPointerCaptureLost">
-                <DockPanel>
-                    <viewsControls:IconButton x:Name="EditCommentButton" DockPanel.Dock="Right" Icon="Edit" Padding="5,0"
-                                      IsVisible="{Binding HasFormattedComment}" Click="OnEditCommentClick"
-                                      ToolTip.Tip="{DynamicResource Text.Comments.EditSource}"
-                                      AutomationProperties.Name="{DynamicResource Text.Comments.EditSource}" />
-                    <viewsControls:IconButton DockPanel.Dock="Right" Icon="Delete" Padding="5,0"
-                                      Click="OnRemoveImageClick"
-                                      ToolTip.Tip="{DynamicResource Text.Panels.RemoveCommentImage}"
-                                      AutomationProperties.Name="{DynamicResource Text.Panels.RemoveCommentImage}" />
-                    <viewsControls:IconButton DockPanel.Dock="Right" Icon="Image" Padding="5,0"
-                                      Click="OnAddImageClick"
-                                      ToolTip.Tip="{DynamicResource Text.Panels.EmbedCommentImage}"
-                                      AutomationProperties.Name="{DynamicResource Text.Panels.EmbedCommentImage}" />
-                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"
-                               Foreground="{DynamicResource EffectForegroundBrush}" />
-                </DockPanel>
-            </Border>
-            <Grid x:Name="CommentBody" Grid.Row="1" ColumnDefinitions="*,Auto">
-                <TextBox x:Name="CommentSource" Margin="8" AcceptsReturn="True" TextWrapping="Wrap" MaxLength="4096"
-                         Text="{Binding CommentText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
-                         PlaceholderText="{DynamicResource Text.Panels.WriteComment}" VerticalContentAlignment="Top" />
-                <viewsControls:CommentMarkupView x:Name="CommentPreview" Margin="8" IsVisible="False"
-                                         Text="{Binding CommentText}" Format="{Binding CommentStyle}"
-                                         TaskChanged="OnCommentTaskChanged" />
-                <StackPanel Grid.Column="1" MaxWidth="{Binding CommentPictureWidth}" Margin="4">
-                    <Image x:Name="EmbeddedImage" MaxHeight="{Binding CommentPictureHeight}"
-                           Stretch="Uniform" IsHitTestVisible="False" />
-                    <TextBlock x:Name="ImageStatus" TextWrapping="Wrap" FontSize="{DynamicResource EditorTinyFontSize}"
+                    </Grid>
+                </Grid>
+                <viewsControls:LazyPart Grid.Row="3" When="{Binding ShowGroupHint}">
+                    <TextBlock x:Name="GroupHintLabel" Margin="8,0,8,6"
+                               Text="{Binding OriginalNodeName}"
+                               FontSize="{DynamicResource EditorSmallFontSize}"
+                               HorizontalAlignment="Center"
                                Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-                </StackPanel>
+                </viewsControls:LazyPart>
+                <viewsControls:LazyPart Grid.Row="3" When="{Binding ShowPortType}">
+                    <TextBlock x:Name="PortTypeLabel" Margin="8,0,8,6"
+                               Text="{Binding OriginalNodeName}"
+                               FontSize="{DynamicResource EditorSmallFontSize}"
+                               HorizontalAlignment="Center"
+                               Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                </viewsControls:LazyPart>
+                <viewsControls:LazyPart Grid.Row="3" When="{Binding ShowCollapsedResizeGrip}">
+                    <Border x:Name="CollapsedResizeGrip" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                            Padding="6,1" Background="Transparent" Cursor="BottomRightCorner"
+                            ToolTip.Tip="{DynamicResource Text.Inline.Resize}"
+                            AutomationProperties.Name="{DynamicResource Text.Inline.Resize}"
+                            PointerPressed="OnResizePressed" PointerMoved="OnResizeMoved"
+                            PointerReleased="OnResizeReleased" PointerCaptureLost="OnResizeCaptureLost">
+                        <TextBlock Text="◢" Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                    </Border>
+                </viewsControls:LazyPart>
+                <viewsControls:LazyPart Grid.Row="3" When="{Binding ShowInlineDynamicInputs}">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left"
+                                Margin="8,2,8,6" Spacing="4">
+                        <viewsControls:IconButton x:Name="DynamicAddInputButton" Icon="Add"
+                                          Command="{Binding AddDynamicInputCommand}"
+                                          ToolTip.Tip="{DynamicResource Text.Editor.DynamicPins.AddInput}"
+                                          AutomationProperties.Name="{DynamicResource Text.Editor.DynamicPins.AddInput}" />
+                        <viewsControls:IconButton x:Name="DynamicRemoveInputButton" Icon="Remove"
+                                          Command="{Binding RemoveDynamicInputCommand}"
+                                          ToolTip.Tip="{DynamicResource Text.Editor.DynamicPins.RemoveInput}"
+                                          AutomationProperties.Name="{DynamicResource Text.Editor.DynamicPins.RemoveInput}" />
+                    </StackPanel>
+                </viewsControls:LazyPart>
+                <viewsControls:LazyPart Grid.Row="3" When="{Binding ShowInlineDynamicOutputs}">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                                Margin="8,2,8,6" Spacing="4">
+                        <viewsControls:IconButton x:Name="SequenceAddOutputButton" Icon="Add"
+                                          Command="{Binding AddDynamicOutputCommand}"
+                                          ToolTip.Tip="{DynamicResource Text.Editor.DynamicPins.AddOutput}"
+                                          AutomationProperties.Name="{DynamicResource Text.Editor.DynamicPins.AddOutput}" />
+                        <viewsControls:IconButton x:Name="SequenceRemoveOutputButton" Icon="Remove"
+                                          Command="{Binding RemoveDynamicOutputCommand}"
+                                          ToolTip.Tip="{DynamicResource Text.Editor.DynamicPins.RemoveOutput}"
+                                          AutomationProperties.Name="{DynamicResource Text.Editor.DynamicPins.RemoveOutput}" />
+                    </StackPanel>
+                </viewsControls:LazyPart>
+                <viewsControls:LazyPart Grid.Row="4" When="{Binding HasConstantEditor}">
+                    <Border Padding="8,2,8,8">
+                        <ItemsControl x:Name="ConstantEditors" ItemsSource="{Binding VisibleInlineParameters}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="vmGraph:NodeParameterEditorViewModel">
+                                    <viewsControls:ParameterEditorHost Compact="True" WrapVectorComponents="False" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </viewsControls:LazyPart>
+                <viewsControls:LazyPart Grid.Row="4" When="{Binding ShowConnectedAdvancedInlineParameters}">
+                    <Border Padding="8,5"
+                            BorderThickness="0,1,0,0" BorderBrush="{DynamicResource EffectBorderBrush}">
+                        <ItemsControl ItemsSource="{Binding ConnectedAdvancedInlineParameters}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="vmGraph:NodeParameterEditorViewModel">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,2">
+                                        <TextBlock Text="{Binding Name}"
+                                                   Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding InlineDisplayValue}"
+                                                   ToolTip.Tip="{Binding InlineDisplayValue}"
+                                                   HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource EffectForegroundBrush}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </viewsControls:LazyPart>
+                <viewsControls:LazyPart Grid.Row="4">
+                    <viewsControls:LazyPart.When>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="IsDetailsExpanded" />
+                            <Binding Path="HasExpandableParameters" />
+                        </MultiBinding>
+                    </viewsControls:LazyPart.When>
+                    <Border Padding="8,5"
+                            BorderThickness="0,1,0,0" BorderBrush="{DynamicResource EffectBorderBrush}">
+                        <ItemsControl ItemsSource="{Binding VisibleInlineParameters}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="vmGraph:NodeParameterEditorViewModel">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,2">
+                                        <TextBlock Text="{Binding Name}"
+                                                   VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="140"
+                                                   Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                                        <viewsControls:ParameterEditorHost Grid.Column="1"
+                                                                           Compact="True"
+                                                                           WrapVectorComponents="True" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </viewsControls:LazyPart>
+                <viewsControls:LazyPart Grid.Row="5" When="{Binding HasPicture}">
+                    <StackPanel Margin="8,0,8,8" Spacing="3">
+                        <Border HorizontalAlignment="Center" Width="96" Height="96" CornerRadius="3" ClipToBounds="True"
+                                BorderThickness="1" BorderBrush="{DynamicResource EffectBorderBrush}"
+                                AutomationProperties.Name="{DynamicResource Text.Procedural.NodePicture}">
+                            <Grid>
+                                <viewsControls:ColorSwatch Color="Transparent" />
+                                <Image x:Name="NodePicture" Source="{Binding Picture}" Stretch="Uniform" />
+                            </Grid>
+                        </Border>
+                        <TextBlock Text="{Binding PictureNote}" IsVisible="{Binding HasPictureNote}" TextWrapping="Wrap" TextAlignment="Center"
+                                   ToolTip.Tip="{DynamicResource Text.Procedural.PictureValuesHelp}"
+                                   FontSize="{DynamicResource EditorSmallFontSize}"
+                                   Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                        <TextBlock Text="{Binding PictureProblem}" IsVisible="{Binding HasPictureProblem}" TextWrapping="Wrap"
+                                   FontSize="{DynamicResource EditorSmallFontSize}"
+                                   Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                    </StackPanel>
+                </viewsControls:LazyPart>
+                <viewsControls:LazyPart Grid.Row="5" When="{Binding IsInlineExpanded}">
+                    <Grid RowDefinitions="*,Auto">
+                        <viewsGraph:InlineGraphHost Height="{Binding InlineHeight}" ClipToBounds="True" />
+                        <Border Grid.Row="1" HorizontalAlignment="Right" Padding="6,1" Background="Transparent"
+                                Cursor="BottomRightCorner"
+                                ToolTip.Tip="{DynamicResource Text.Inline.Resize}"
+                                AutomationProperties.Name="{DynamicResource Text.Inline.Resize}"
+                                PointerPressed="OnResizePressed" PointerMoved="OnResizeMoved"
+                                PointerReleased="OnResizeReleased" PointerCaptureLost="OnResizeCaptureLost">
+                            <TextBlock Text="◢" Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                        </Border>
+                    </Grid>
+                </viewsControls:LazyPart>
             </Grid>
-            <Border Grid.Row="2" Width="20" Height="20" HorizontalAlignment="Right"
-                    Background="Transparent" Cursor="BottomRightCorner"
-                    PointerPressed="OnResizePressed" PointerMoved="OnResizeMoved"
-                    PointerReleased="OnResizeReleased" PointerCaptureLost="OnResizeCaptureLost"
-                    ToolTip.Tip="{DynamicResource Text.Panels.ResizeComment}"
-                    AutomationProperties.Name="{DynamicResource Text.Panels.ResizeComment}">
-                <TextBlock Text="◢" HorizontalAlignment="Center"
-                           Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-            </Border>
+        </Border>
+    </viewsControls:LazyPart>
+    <!-- The dot draws a wire; the ring around it, larger than it looks, moves the reroute. The node itself stays 24 x 24. -->
+    <viewsControls:LazyPart When="{Binding IsReroute}">
+        <Grid x:Name="RerouteBody" Width="24" Height="24" ClipToBounds="False"
+              ToolTip.Tip="{Binding DiagnosticToolTip}"
+              AutomationProperties.HelpText="{Binding DiagnosticText}">
+            <Border x:Name="RerouteGrip" Classes="reroute-grip" Margin="-12,-4" CornerRadius="16" Cursor="SizeAll"
+                    PointerPressed="OnHeaderPointerPressed"
+                    PointerMoved="OnHeaderPointerMoved"
+                    PointerReleased="OnHeaderPointerReleased"
+                    PointerCaptureLost="OnHeaderPointerCaptureLost" />
+            <Ellipse Width="20" Height="20"
+                     Stroke="{Binding BorderBrush}"
+                     StrokeThickness="2"
+                     IsVisible="{Binding IsSelected}"
+                     IsHitTestVisible="False" />
+            <Ellipse Width="10" Height="10"
+                     Fill="{Binding PortBrush}"
+                     IsHitTestVisible="False" />
+            <Button Width="6" Height="10"
+                    HorizontalAlignment="Left" VerticalAlignment="Center"
+                    Padding="0" Background="Transparent" BorderThickness="0"
+                    Tag="{Binding RerouteInputPort}"
+                    Click="OnCustomInputClick" />
+            <Border x:Name="RerouteDot" Width="16" Height="16" CornerRadius="8"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="Transparent" Cursor="Cross"
+                    Tag="{Binding RerouteOutputPort}"
+                    PointerPressed="OnOutputPointerPressed"
+                    PointerMoved="OnOutputPointerMoved"
+                    PointerReleased="OnOutputPointerReleased"
+                    PointerCaptureLost="OnOutputPointerCaptureLost" />
         </Grid>
-    </Border>
+    </viewsControls:LazyPart>
+    <viewsControls:LazyPart When="{Binding IsComment}">
+        <Border Width="{Binding CommentWidth}" Height="{Binding CommentHeight}"
+                BorderBrush="{Binding BorderBrush}" BorderThickness="2" CornerRadius="5"
+                Background="{DynamicResource EffectSelectionFillBrush}">
+            <Grid RowDefinitions="Auto,*,Auto">
+                <Border x:Name="CommentHeader" Padding="8,5" Background="{DynamicResource EffectBorderBrush}"
+                        PointerPressed="OnHeaderPointerPressed" PointerMoved="OnHeaderPointerMoved"
+                        PointerReleased="OnHeaderPointerReleased" PointerCaptureLost="OnHeaderPointerCaptureLost">
+                    <DockPanel>
+                        <viewsControls:IconButton x:Name="EditCommentButton" DockPanel.Dock="Right" Icon="Edit" Padding="5,0"
+                                          IsVisible="{Binding HasFormattedComment}" Click="OnEditCommentClick"
+                                          ToolTip.Tip="{DynamicResource Text.Comments.EditSource}"
+                                          AutomationProperties.Name="{DynamicResource Text.Comments.EditSource}" />
+                        <viewsControls:IconButton DockPanel.Dock="Right" Icon="Delete" Padding="5,0"
+                                          Click="OnRemoveImageClick"
+                                          ToolTip.Tip="{DynamicResource Text.Panels.RemoveCommentImage}"
+                                          AutomationProperties.Name="{DynamicResource Text.Panels.RemoveCommentImage}" />
+                        <viewsControls:IconButton DockPanel.Dock="Right" Icon="Image" Padding="5,0"
+                                          Click="OnAddImageClick"
+                                          ToolTip.Tip="{DynamicResource Text.Panels.EmbedCommentImage}"
+                                          AutomationProperties.Name="{DynamicResource Text.Panels.EmbedCommentImage}" />
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource EffectForegroundBrush}" />
+                    </DockPanel>
+                </Border>
+                <Grid x:Name="CommentBody" Grid.Row="1" ColumnDefinitions="*,Auto">
+                    <TextBox x:Name="CommentSource" Margin="8" AcceptsReturn="True" TextWrapping="Wrap" MaxLength="4096"
+                             Text="{Binding CommentText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                             PlaceholderText="{DynamicResource Text.Panels.WriteComment}" VerticalContentAlignment="Top" />
+                    <viewsControls:CommentMarkupView x:Name="CommentPreview" Margin="8" IsVisible="False"
+                                             Text="{Binding CommentText}" Format="{Binding CommentStyle}"
+                                             TaskChanged="OnCommentTaskChanged" />
+                    <StackPanel Grid.Column="1" MaxWidth="{Binding CommentPictureWidth}" Margin="4">
+                        <Image x:Name="EmbeddedImage" MaxHeight="{Binding CommentPictureHeight}"
+                               Stretch="Uniform" IsHitTestVisible="False" />
+                        <TextBlock x:Name="ImageStatus" TextWrapping="Wrap" FontSize="{DynamicResource EditorTinyFontSize}"
+                                   Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                    </StackPanel>
+                </Grid>
+                <Border Grid.Row="2" Width="20" Height="20" HorizontalAlignment="Right"
+                        Background="Transparent" Cursor="BottomRightCorner"
+                        PointerPressed="OnResizePressed" PointerMoved="OnResizeMoved"
+                        PointerReleased="OnResizeReleased" PointerCaptureLost="OnResizeCaptureLost"
+                        ToolTip.Tip="{DynamicResource Text.Panels.ResizeComment}"
+                        AutomationProperties.Name="{DynamicResource Text.Panels.ResizeComment}">
+                    <TextBlock Text="◢" HorizontalAlignment="Center"
+                               Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                </Border>
+            </Grid>
+        </Border>
+    </viewsControls:LazyPart>
     </Grid>
 </UserControl>

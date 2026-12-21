@@ -324,7 +324,7 @@ internal static class GpuParticleDragTests
             Wheel(cpuScroll, window, 1); Frame(window);
             Wheel(gpuScroll, gpuWindow, Math.Log(Zoom(cpu) / Zoom(gpu)) / Math.Log(1.15)); Frame(gpuWindow);
             var cpuNode = cpu.GetVisualDescendants().OfType<GraphNodeView>().Single(v => v.DataContext == node);
-            var header = cpuNode.FindControl<Control>("NodeHeader")!;
+            var header = cpuNode.Part<Control>("NodeHeader")!;
             var cpuStart = header.TranslatePoint(new Point(40, 12), window)!.Value;
             var gpuStart = gpuBorder.TranslatePoint(new Point(40, 12), gpuWindow)!.Value;
             var gpuCanvas = gpu.FindControl<Canvas>("NodeCanvas")!;

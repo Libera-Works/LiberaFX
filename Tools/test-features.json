@@ -5038,6 +5038,7 @@
         "Views/Controls/VectorComponentPanel.cs",
         "Services/Project/CardSize.cs",
         "Services/Project/GraphColumns.cs",
+        "Views/Controls/LazyPart.cs",
         "Services/Project/GraphPlanBlocks.cs",
         "Services/Project/GraphFlowLayout.cs",
         "Services/Project/SnapshotLayout.cs",

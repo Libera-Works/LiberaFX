@@ -304,7 +304,7 @@ internal static class GraphUxTests
                 new(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased), KeyModifiers.None, MouseButton.Left));
             Require(child.PendingOutputNode is null, "Cancelled connection left pending state.");
             var targetView = inner.GetVisualDescendants().OfType<GraphNodeView>().Single(node => ReferenceEquals(node.DataContext, target));
-            var header = targetView.FindControl<Border>("NodeHeader")!;
+            var header = targetView.Part<Border>("NodeHeader")!;
             var dragStart = header.TranslatePoint(new Point(20, 10), window)!.Value;
             var dragEnd = new Point(Math.Min(window.Bounds.Width - 40, right + 100), dragStart.Y);
             var dragPointer = new Pointer(702, PointerType.Mouse, true);

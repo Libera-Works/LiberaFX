@@ -126,7 +126,7 @@ internal static class LifecycleNodePresentationTests
         try
         {
             Dispatcher.UIThread.RunJobs();
-            var groupBody = groupView.FindControl<Border>("NodeBody")
+            var groupBody = groupView.Part<Border>("NodeBody")
                 ?? throw new InvalidOperationException("Graph Group body was not found.");
             RaiseDoubleClick(groupBody, window, KeyModifiers.None);
             Check(!graph.IsRootGraph, "Double-clicking a group's non-interactive body must enter it.");
@@ -135,7 +135,7 @@ internal static class LifecycleNodePresentationTests
             signal = graph.GetNode(signal.Id);
             signalView.DataContext = signal;
             Dispatcher.UIThread.RunJobs();
-            RaiseDoubleClick(signalView.FindControl<Border>("NodeBody")!, window, KeyModifiers.None);
+            RaiseDoubleClick(signalView.Part<Border>("NodeBody")!, window, KeyModifiers.None);
             Check(graph.IsRootGraph, "Double-clicking an ordinary Signal node must not navigate.");
 
             group = graph.GetNode(group.Id);
@@ -146,9 +146,9 @@ internal static class LifecycleNodePresentationTests
             RaiseDoubleClick(input, window, KeyModifiers.None);
             Check(graph.IsRootGraph, "Double-clicking an interactive group port must not enter the group.");
 
-            RaiseDoubleClick(groupView.FindControl<Border>("NodeBody")!, window, KeyModifiers.Control);
+            RaiseDoubleClick(groupView.Part<Border>("NodeBody")!, window, KeyModifiers.Control);
             Check(graph.IsRootGraph, "Control-modified group double-click must preserve selection gestures.");
-            RaiseDoubleClick(groupView.FindControl<Border>("NodeBody")!, window, KeyModifiers.Shift);
+            RaiseDoubleClick(groupView.Part<Border>("NodeBody")!, window, KeyModifiers.Shift);
             Check(graph.IsRootGraph, "Shift-modified group double-click must not be consumed as navigation.");
         }
         finally

@@ -77,7 +77,7 @@ internal static class GodotPackagePreviewTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
-        var sendButton = view.FindControl<Button>("PreviewSignalSendButton")!;
+        var sendButton = view.Part<Button>("PreviewSignalSendButton")!;
 
         var projectRoot = Path.Combine(Path.GetTempPath(), "LiberaFx-Godot-WSS-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(projectRoot);
@@ -249,7 +249,7 @@ internal static class GodotPackagePreviewTests
         window = new Window { Width = 400, Height = 400, Content = view };
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        var sendButton = view.FindControl<Button>("PreviewSignalSendButton")!;
+        var sendButton = view.Part<Button>("PreviewSignalSendButton")!;
 
         try
         {

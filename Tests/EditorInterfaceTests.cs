@@ -96,7 +96,7 @@ internal static class EditorInterfaceTests
                 var fields = view.GetVisualDescendants().OfType<ParameterEditorHost>()
                     .Where(host => host.Compact).SelectMany(host => host.GetVisualDescendants().OfType<TextBox>()).ToArray();
                 if (fields.Length != count || fields.Any(field => !field.IsEffectivelyVisible || !field.IsEnabled) ||
-                    view.FindControl<ToggleButton>("DetailsToggle")!.IsVisible || node.HasLegacyInput)
+                    view.Part<ToggleButton>("DetailsToggle") is { IsEffectivelyVisible: true } || node.HasLegacyInput)
                     throw new InvalidOperationException(kind + " must show editable values without expanding details or exposing an input.");
                 var before = graph.History.CurrentNodeId;
                 fields[^1].Focus();
@@ -304,23 +304,23 @@ internal static class EditorInterfaceTests
         try
         {
             Dispatcher.UIThread.RunJobs();
-            if (!scalarView.FindControl<TextBlock>("PortTypeLabel")!.IsEffectivelyVisible ||
+            if (!scalarView.Part<TextBlock>("PortTypeLabel")!.IsEffectivelyVisible ||
                 scalar.DisplayPortType != "Scalar" ||
-                !gpuView.FindControl<TextBlock>("PortTypeLabel")!.IsEffectivelyVisible ||
-                gpuView.FindControl<TextBlock>("PortTypeLabel")!.Text != "GPU Particle" ||
-                !spawnView.FindControl<TextBlock>("PortTypeLabel")!.IsEffectivelyVisible ||
-                spawnView.FindControl<TextBlock>("GroupHintLabel")!.IsEffectivelyVisible ||
+                !gpuView.Part<TextBlock>("PortTypeLabel")!.IsEffectivelyVisible ||
+                gpuView.Part<TextBlock>("PortTypeLabel")!.Text != "GPU Particle" ||
+                !spawnView.Part<TextBlock>("PortTypeLabel")!.IsEffectivelyVisible ||
+                spawnView.Part<TextBlock>("GroupHintLabel") is { IsEffectivelyVisible: true } ||
                 gpu.HasLegacyInput || gpu.HasLegacyOutput ||
                 graph.TryConnectNodes(gpu, target, out _, "a"))
                 throw new InvalidOperationException("GPU containers must not present or expose scalar ports.");
             localization.SelectedLanguage = localization.Languages.Single(item => item.Id == "ja");
             Dispatcher.UIThread.RunJobs();
-            if (gpuView.FindControl<TextBlock>("PortTypeLabel")!.Text != gpu.OriginalNodeName ||
+            if (gpuView.Part<TextBlock>("PortTypeLabel")!.Text != gpu.OriginalNodeName ||
                 !GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()))
                 throw new InvalidOperationException("GPU container label localization changed graph data.");
             graph.RenameNode(gpu, "aaa");
             Dispatcher.UIThread.RunJobs();
-            if (gpuView.FindControl<TextBlock>("PortTypeLabel")!.Text != gpu.OriginalNodeName)
+            if (gpuView.Part<TextBlock>("PortTypeLabel")!.Text != gpu.OriginalNodeName)
                 throw new InvalidOperationException("Renaming must retain the original node type in the footer.");
         }
         finally { localization.SelectedLanguage = language; window.Close(); }
@@ -364,7 +364,7 @@ internal static class EditorInterfaceTests
                 Dispatcher.UIThread.RunJobs();
                 for (var index = 0; index < entries.Length; index++)
                 {
-                    var header = views[index].FindControl<Border>("NodeHeader")!;
+                    var header = views[index].Part<Border>("NodeHeader")!;
                     var expected = localization.Get(entries[index].Key);
                     var tooltip = ToolTip.GetTip(header)?.ToString();
                     if (!header.IsEffectivelyVisible || tooltip is null ||
