@@ -27,6 +27,12 @@ public partial class GraphNodeView : UserControl
             return;
         }
 
+        // The dot of a reroute covers its middle: Ctrl selects there as on any other card.
+        if (node.IsReroute && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            OnHeaderPointerPressed(sender, e);
+            return;
+        }
         if (e.KeyModifiers.HasFlag(KeyModifiers.Alt))
         {
             var outputPortId = port.Tag is GraphOutputPortDefinition op ? op.Id : null;
@@ -125,6 +131,12 @@ public partial class GraphNodeView : UserControl
         else if (moved)
         {
             source.Workspace.CancelConnection();
+        }
+        else if (source.IsReroute)
+        {
+            // A click on the dot selects the reroute.
+            source.Workspace.CancelConnection();
+            source.Workspace.SelectNode(source);
         }
 
         e.Handled = true;

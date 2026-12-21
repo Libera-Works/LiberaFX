@@ -159,11 +159,23 @@ public partial class GpuWorkspaceView : UserControl
                     inputsPanel.Children.Add(row);
                 }
 
+                var reroute = n.Op == GpuOp.Reroute;
                 var portsGrid = new Grid
                 {
-                    ColumnDefinitions = n.Op == GpuOp.Reroute ? new ColumnDefinitions("Auto,4,Auto") : new ColumnDefinitions("*,8,*"),
-                    Margin = n.Op == GpuOp.Reroute ? new Thickness(2) : new Thickness(6, 6)
+                    ColumnDefinitions = new ColumnDefinitions(reroute ? "Auto,0,Auto" : "*,8,*"),
+                    Margin = reroute ? new Thickness(10, 4, 0, 4) : new Thickness(6, 6)
                 };
+                if (reroute)
+                {
+                    // The dot in the middle draws a wire; the rest of the card moves it (#358). Wires end at the narrow input beside it.
+                    output.Width = output.Height = output.MinWidth = output.MinHeight = 20;
+                    output.Cursor = new Cursor(StandardCursorType.Cross);
+                    outputRow.Background = null;
+                    inputs[0].Width = inputs[0].MinWidth = 6;
+                    inputs[0].Height = inputs[0].MinHeight = 20;
+                    inputs[0].Content = null;
+                    inputLabels[0].Margin = default;
+                }
                 portsGrid.Children.Add(inputsPanel);
                 Grid.SetColumn(outputRow, 2);
                 portsGrid.Children.Add(outputRow);
@@ -499,6 +511,12 @@ public partial class GpuWorkspaceView : UserControl
         UpdateWireGeometry(_wireVisuals);
         UpdateStageOutputAnchors();
     }
+    private void ToggleNodeSelection(NodeVisual visual)
+    {
+        if (!_selectedNodes.Add(visual.Model.Id)) _selectedNodes.Remove(visual.Model.Id);
+        _selection = _selectedNodes.LastOrDefault();
+        UpdateSelectionStyles(); BuildInspector();
+    }
     private void BeginDrag(NodeVisual visual, PointerPressedEventArgs e)
     {
         if (IsInteractiveSource(e.Source as Visual, visual.Border) ||
@@ -508,9 +526,7 @@ public partial class GpuWorkspaceView : UserControl
         Focus();
         if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
-            if (!_selectedNodes.Add(visual.Model.Id)) _selectedNodes.Remove(visual.Model.Id);
-            _selection = _selectedNodes.LastOrDefault();
-            UpdateSelectionStyles(); BuildInspector(); e.Handled = true; return;
+            ToggleNodeSelection(visual); e.Handled = true; return;
         }
         SelectVisualNode(visual.Model.Id, preserveGroup: true);
         // Coordinates belong to the stationary canvas, never the translating captured node.
@@ -649,6 +665,13 @@ public partial class GpuWorkspaceView : UserControl
     private void BeginConnectionDrag(NodeVisual source, PointerPressedEventArgs e)
     {
         if (!e.GetCurrentPoint(source.Output).Properties.IsLeftButtonPressed) return;
+        // The dot of a reroute covers its middle: Ctrl selects there as on any other card.
+        if (source.Model.Op == GpuOp.Reroute && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            ToggleNodeSelection(source);
+            e.Handled = true;
+            return;
+        }
         FinishDrag(commit: false);
         CancelConnectionDrag();
         SelectVisualNode(source.Model.Id);

@@ -6,10 +6,20 @@
              xmlns:graph="using:LiberaFx.Models.Graph"
              x:Class="LiberaFx.Views.Graph.GraphNodeView"
              PointerPressed="OnNodePointerPressed"
+             ClipToBounds="{Binding !IsReroute}"
              x:DataType="vmGraph:GraphNodeViewModel">
     <UserControl.Resources>
         <viewsGraph:GraphPortBrushConverter x:Key="PortBrushConverter" />
     </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="Border.reroute-grip">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Grid#RerouteBody:pointerover > Border.reroute-grip">
+            <Setter Property="BorderBrush" Value="{DynamicResource EffectBorderBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+    </UserControl.Styles>
     <Grid>
     <Border x:Name="NodeBody" Width="{Binding RenderedWidth}" IsVisible="{Binding ShowStandardNodeBody}"
             Background="{DynamicResource EffectSurfaceBrush}"
@@ -387,14 +397,15 @@
             </Grid>
         </Grid>
     </Border>
-    <Grid x:Name="RerouteBody" IsVisible="{Binding IsReroute}" Width="24" Height="24"
-          Background="Transparent" Cursor="SizeAll"
+    <!-- The dot draws a wire; the ring around it, larger than it looks, moves the reroute. The node itself stays 24 x 24. -->
+    <Grid x:Name="RerouteBody" IsVisible="{Binding IsReroute}" Width="24" Height="24" ClipToBounds="False"
           ToolTip.Tip="{Binding DiagnosticToolTip}"
-          AutomationProperties.HelpText="{Binding DiagnosticText}"
-          PointerPressed="OnHeaderPointerPressed"
-          PointerMoved="OnHeaderPointerMoved"
-          PointerReleased="OnHeaderPointerReleased"
-          PointerCaptureLost="OnHeaderPointerCaptureLost">
+          AutomationProperties.HelpText="{Binding DiagnosticText}">
+        <Border x:Name="RerouteGrip" Classes="reroute-grip" Margin="-12,-4" CornerRadius="16" Cursor="SizeAll"
+                PointerPressed="OnHeaderPointerPressed"
+                PointerMoved="OnHeaderPointerMoved"
+                PointerReleased="OnHeaderPointerReleased"
+                PointerCaptureLost="OnHeaderPointerCaptureLost" />
         <Ellipse Width="20" Height="20"
                  Stroke="{Binding BorderBrush}"
                  StrokeThickness="2"
@@ -408,9 +419,9 @@
                 Padding="0" Background="Transparent" BorderThickness="0"
                 Tag="{Binding RerouteInputPort}"
                 Click="OnCustomInputClick" />
-        <Border Width="8" Height="12"
-                HorizontalAlignment="Right" VerticalAlignment="Center"
-                Background="Transparent" Cursor="Hand"
+        <Border x:Name="RerouteDot" Width="16" Height="16" CornerRadius="8"
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                Background="Transparent" Cursor="Cross"
                 Tag="{Binding RerouteOutputPort}"
                 PointerPressed="OnOutputPointerPressed"
                 PointerMoved="OnOutputPointerMoved"

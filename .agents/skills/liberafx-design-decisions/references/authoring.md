@@ -28,6 +28,10 @@
 - **Twist has a Speed** (#192; user, 2026-12-20): degrees per second, 0 by default, a pin like the Speed of Wave. It adds the same turn at every place, so the twist travels along the axis and never gets tighter (*why:* a band whose edge-on places run along it, without turning the whole effect).
 - **Geometry graphs of a Procedural Model: the order** (#192; user, 2026-12-20; `docs/design/procedural-nodes.md` §8, P6): Merge and Copy to Points first, then Sweep, then Point Compute (*why:* the first two work with every shape of today, so they give the most new looks for the least work).
 - **A Procedural Model on the points of a Point Set** (#192; 2026-12-20; `docs/design/procedural-nodes.md` "The first geometry graph"): built at the first update that has the points, empty until then, one message with both names, never an error. The points are read once. Such a model is not shared between effects, and it cannot be the source of a Point Set (*why:* no circle can be made, and nothing has to follow).
+- **A reroute draws from its dot and moves from the area around it** (#358, 2026-12-21), the same in the CPU and the GPU
+  graph. The dot has the wires because splitting one value to several nodes is what a reroute is for; the area around it is
+  larger than it looks and shows on hover, so moving stays easy. Ctrl and a click on the dot selects. Wires of one output
+  that are selected together share one reroute. A Signal still has one destination (*use Sequence*).
 
 ## Project and team data
 

@@ -448,15 +448,19 @@ public sealed partial class GraphWorkspaceViewModel
             ?? throw new InvalidOperationException(LocalizationService.Shared.Get("Messages.RerouteUnavailable"));
         var commands = new List<IUndoableCommand>();
         var created = new List<GraphNodeViewModel>();
-        foreach (var connection in selected)
+        // Wires from one output share one reroute, which stands before the nearest of their ends (#358).
+        foreach (var bundle in selected.GroupBy(connection => (connection.Source, connection.SourcePortId)))
         {
-            var midpoint = new Point((connection.StartX + connection.EndX) / 2,
-                (connection.StartY + connection.EndY) / 2);
-            var reroute = new GraphNodeViewModel(this, definition, definition.Name, midpoint.X - 12, midpoint.Y - 12);
+            var wires = bundle.ToArray();
+            var place = wires.Length == 1
+                ? new Point((wires[0].StartX + wires[0].EndX) / 2, (wires[0].StartY + wires[0].EndY) / 2)
+                : new Point((wires[0].StartX + wires.Min(wire => wire.EndX)) / 2, wires[0].StartY);
+            var reroute = new GraphNodeViewModel(this, definition, definition.Name, place.X - 12, place.Y - 12);
             created.Add(reroute);
-            commands.Add(new InsertRerouteCommand(this, connection, reroute,
-                new GraphConnectionViewModel(connection.Source, reroute, "in", connection.SourcePortId),
-                new GraphConnectionViewModel(reroute, connection.Target, connection.TargetPortId, "out")));
+            for (var index = 0; index < wires.Length; index++)
+                commands.Add(new InsertRerouteCommand(this, wires[index], reroute,
+                    index == 0 ? new GraphConnectionViewModel(wires[0].Source, reroute, "in", wires[0].SourcePortId) : null,
+                    new GraphConnectionViewModel(reroute, wires[index].Target, wires[index].TargetPortId, "out")));
         }
         ExecuteEdit(new CompositeUndoableCommand(LocalizationService.Shared.Get("Messages.History.InsertReroutes"), commands));
         SetSelection(created);
@@ -538,11 +542,12 @@ public sealed partial class GraphWorkspaceViewModel
         return null;
     }
 
+    /// <param name="first">The wire into the reroute; null when an earlier command of the edit has added the reroute.</param>
     private sealed class InsertRerouteCommand(
         GraphWorkspaceViewModel graph,
         GraphConnectionViewModel original,
         GraphNodeViewModel reroute,
-        GraphConnectionViewModel first,
+        GraphConnectionViewModel? first,
         GraphConnectionViewModel second) : IUndoableCommand
     {
         private int _originalIndex;
@@ -553,16 +558,22 @@ public sealed partial class GraphWorkspaceViewModel
         {
             _originalIndex = graph.Connections.IndexOf(original);
             graph.RemoveConnection(original);
-            graph.AddNode(reroute, graph.Nodes.Count);
-            graph.AddConnection(first, graph.Connections.Count);
+            if (first is not null)
+            {
+                graph.AddNode(reroute, graph.Nodes.Count);
+                graph.AddConnection(first, graph.Connections.Count);
+            }
             graph.AddConnection(second, graph.Connections.Count);
         }
 
         public void Undo()
         {
             graph.RemoveConnection(second);
-            graph.RemoveConnection(first);
-            graph.RemoveNode(reroute);
+            if (first is not null)
+            {
+                graph.RemoveConnection(first);
+                graph.RemoveNode(reroute);
+            }
             graph.AddConnection(original, _originalIndex >= 0 ? _originalIndex : graph.Connections.Count);
         }
     }

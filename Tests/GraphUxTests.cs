@@ -110,9 +110,9 @@ internal static class GraphUxTests
         Require(GraphSceneLayer.IntersectsConnection(wires[0], new Rect(wires[0].StartX - 1, wires[0].StartY - 1, 2, 2)),
             "Marquee must intersect wire geometry.");
         graph.InsertReroutesOnConnections(graph.SelectedConnections.ToArray());
-        Require(graph.Nodes.Count(node => node.IsReroute) == 2 && graph.Connections.Count == 4, "Bulk reroute failed.");
+        Require(graph.Nodes.Count(node => node.IsReroute) == 1 && graph.Connections.Count == 3, "Wires of one output must share one reroute.");
         Require(graph.History.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()), "Bulk reroute was not one undo step.");
-        Require(graph.History.Redo() && graph.Nodes.Count(node => node.IsReroute) == 2, "Bulk reroute redo failed.");
+        Require(graph.History.Redo() && graph.Nodes.Count(node => node.IsReroute) == 1, "Bulk reroute redo failed.");
         Require(graph.History.Undo(), "Undo reroute failed.");
         var oneId = one.Id;
         var remainingWire = graph.Connections.Single(edge => edge.Target.Id == two.Id);
@@ -209,7 +209,7 @@ internal static class GraphUxTests
             Require(menu.IsVisible, "Reroute context action is not available on the selected wire.");
             menu.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             contextPointer.Capture(null);
-            Require(graph.Nodes.Count(node => node.IsReroute) == 2, "Context menu did not reroute all selected wires.");
+            Require(graph.Nodes.Count(node => node.IsReroute) == 1 && graph.Connections.All(edge => edge.Source.IsReroute || edge.Target.IsReroute), "Context menu did not reroute all selected wires.");
             Require(graph.History.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()),
                 "Context bulk reroute was not one undo step.");
             window.UpdateLayout(); Dispatcher.UIThread.RunJobs();
