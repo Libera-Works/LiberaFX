@@ -261,7 +261,7 @@ public static class PointAttributeCompilation
                 definition.PortCategory, Parameters: parameters.Length == 0 ? null : parameters);
         }
         var point = Node(PointKind, 60, 60);
-        var noise = Node(NoiseKind, 60, 300);
+        var noise = Node(NoiseKind, 60, 420);
         var output = Node(RenderGraphSchema.OutputKind, 420, 120, new NodeParameterSnapshot(RenderGraphSchema.RendererTypeParameter, "string",
             JsonSerializer.SerializeToElement(owner.TypeId.ToString("D"))));
         return new GraphSnapshot([point, noise, output], [new(point.Id, output.Id, "color", "color")]);

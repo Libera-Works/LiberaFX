@@ -43,6 +43,15 @@ internal static class GraphColumns
             if (sweep < Sweeps - 1) for (var c = 0; c < columns.Length; c++) Settle(columns[c], inputs);
         }
 
+        // Parts of the graph that settled far apart: a band with no node in any column keeps only three gaps.
+        var bottom = double.NegativeInfinity;
+        var closed = 0d;
+        foreach (var i in Enumerable.Range(0, boxes.Count).OrderBy(i => y[i]).ToArray())
+        {
+            if (bottom > double.NegativeInfinity) closed += Math.Max(0, y[i] - bottom - 3 * verticalGap);
+            bottom = Math.Max(bottom, y[i] + boxes[i].Height);
+            y[i] -= closed;
+        }
         var top = y.DefaultIfEmpty(0).Min();
         var result = new Dictionary<Guid, (double, double)>();
         var x = 0d;

@@ -135,7 +135,7 @@ public static class CpuParticleSchema
         }
         if (ParticleEmission.IsStage(kind)) return ParticleEmission.Create(Guid.NewGuid(), 30, 0).ChildGraph!;
         var entry = Node("CpuParticleStageEvent", 80, 60);
-        var output = Node("CpuParticleAttributesOutput", Name(kind) == "CpuParticleUpdate" ? 780 : 960, 60);
+        var output = Node("CpuParticleAttributesOutput", Name(kind) == "CpuParticleUpdate" ? 890 : 1060, 60);
         if (Name(kind) == "CpuParticleUpdate")
         {
             var input = Node("CpuParticleAttributesInput", 80, 210);

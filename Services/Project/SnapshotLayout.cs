@@ -5,8 +5,7 @@ namespace LiberaFx.Services.Project;
 /// <summary>Where the nodes of a graph made in code go (#358): <see cref="GraphColumns"/>, and the comments at the right.</summary>
 internal static class SnapshotLayout
 {
-    // As wide as the widest sample node (a CPU Particle card with a long renderer pin), so columns never overlap.
-    private const int NodeWidth = 300, ColumnGap = 100, RowGap = 40;
+    private const int ColumnGap = 90, RowGap = 30;
 
     /// <summary>
     /// The graph and the graphs inside it.
@@ -21,9 +20,11 @@ internal static class SnapshotLayout
     public static IEnumerable<string> Problems(IReadOnlyList<GraphNodeSnapshot> all, IReadOnlyList<GraphConnectionSnapshot> edges)
     {
         var cards = all.Where(node => node.Kind != GraphNodeKind.Comment).ToArray();
+        var sizes = Sizes(cards, edges);
         for (var i = 0; i < cards.Length; i++)
             for (var j = i + 1; j < cards.Length; j++)
-                if (Math.Abs(cards[i].X - cards[j].X) < 200 && Math.Abs(cards[i].Y - cards[j].Y) < 84)
+                if (cards[i].X < cards[j].X + sizes[cards[j].Id].Width && cards[j].X < cards[i].X + sizes[cards[i].Id].Width &&
+                    cards[i].Y < cards[j].Y + sizes[cards[j].Id].Height && cards[j].Y < cards[i].Y + sizes[cards[i].Id].Height)
                     yield return $"{cards[i].Name} and {cards[j].Name} overlap";
         var byId = cards.ToDictionary(node => node.Id);
         foreach (var edge in edges)
@@ -31,27 +32,26 @@ internal static class SnapshotLayout
                 yield return $"{source.Name} to {target.Name} goes back";
     }
 
+    public static IReadOnlyDictionary<Guid, CardSize.Card> Sizes(IReadOnlyList<GraphNodeSnapshot> nodes, IReadOnlyList<GraphConnectionSnapshot> edges)
+    {
+        var inputs = edges.ToLookup(edge => edge.TargetNodeId, edge => edge.TargetPortId ?? "");
+        var outputs = edges.ToLookup(edge => edge.SourceNodeId, edge => edge.SourcePortId ?? "");
+        return nodes.ToDictionary(node => node.Id, node => CardSize.Of(node, inputs[node.Id].ToHashSet(), outputs[node.Id].ToHashSet()));
+    }
+
     public static GraphNodeSnapshot[] Arrange(IReadOnlyList<GraphNodeSnapshot> all, IReadOnlyList<GraphConnectionSnapshot> edges)
     {
         var nodes = all.Where(node => node.Kind != GraphNodeKind.Comment).ToArray();
-        var ports = nodes.ToDictionary(node => node.Id, Ports);
+        var sizes = Sizes(nodes, edges);
         var places = GraphColumns.Place(
-            nodes.Select(node => new GraphColumns.Box(node.Id, NodeWidth, 84 + 24 * Math.Max(ports[node.Id].Inputs.Length, ports[node.Id].Outputs.Length))).ToArray(),
-            edges.Where(edge => ports.ContainsKey(edge.SourceNodeId) && ports.ContainsKey(edge.TargetNodeId))
+            nodes.Select(node => new GraphColumns.Box(node.Id, sizes[node.Id].Width, sizes[node.Id].Height)).ToArray(),
+            edges.Where(edge => sizes.ContainsKey(edge.SourceNodeId) && sizes.ContainsKey(edge.TargetNodeId))
                 .Select(edge => new GraphColumns.Wire(edge.SourceNodeId, edge.TargetNodeId,
-                    PinHeight(ports[edge.SourceNodeId].Outputs, edge.SourcePortId), PinHeight(ports[edge.TargetNodeId].Inputs, edge.TargetPortId))).ToArray(),
+                    sizes[edge.SourceNodeId].Output(edge.SourcePortId), sizes[edge.TargetNodeId].Input(edge.TargetPortId))).ToArray(),
             ColumnGap, RowGap);
-        var right = places.Count > 0 ? places.Values.Max(place => place.X) + NodeWidth + ColumnGap : 0;
+        var right = places.Select(place => place.Value.X + sizes[place.Key].Width).DefaultIfEmpty(0).Max();
         var commentRow = 0;
-        return all.Select(node => places.TryGetValue(node.Id, out var place) ? node with { X = place.X, Y = place.Y }
-            : node with { X = right + 60, Y = commentRow++ * 240 }).ToArray();
+        return all.Select(node => places.TryGetValue(node.Id, out var place) ? node with { X = Math.Round(place.X), Y = place.Y }
+            : node with { X = right + 150, Y = commentRow++ * 240 }).ToArray();
     }
-
-    private static (string[] Inputs, string[] Outputs) Ports(GraphNodeSnapshot node)
-    {
-        var definition = GraphNodeDefinition.Find(node.Kind);
-        return (definition?.InputPorts?.Select(port => port.Id).ToArray() ?? [], definition?.OutputPorts?.Select(port => port.Id).ToArray() ?? []);
-    }
-
-    private static double PinHeight(string[] ports, string? id) => 60 + 24 * Math.Max(0, Array.IndexOf(ports, id));
 }

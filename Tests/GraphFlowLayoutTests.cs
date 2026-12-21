@@ -62,6 +62,7 @@ internal static class GraphFlowLayoutTests
         VerifyPlanAndGeometry();
         VerifyRerouteAndHorizontalPlacement();
         VerifyColumns();
+        VerifyCardSizes();
         VerifyBundledLayout();
         Console.WriteLine("Deterministic flow layout, scope/fixed guards, stale previews, plans, geometry and Undo/Redo passed.");
     }
@@ -99,7 +100,10 @@ internal static class GraphFlowLayoutTests
         var modules = new StandardGroupAssetLibrary().LoadAll(out _);
         Require(modules.Count > 0, "No standard modules.");
         foreach (var module in modules) Check(module.Graph, "Module " + module.Name);
-        Require(problems.Count == 0, $"{problems.Count} layout problems in the samples and modules: " + string.Join("; ", problems.Take(12)));
+        // What a new node starts with.
+        foreach (var definition in GraphNodeDefinition.All)
+            if (CpuParticleSchema.HasChild(definition.Kind)) Check(CpuParticleSchema.CreateChild(definition.Kind), "New " + definition.TypeName);
+        Require(problems.Count == 0, $"{problems.Count} layout problems in the samples, the modules and new nodes: " + string.Join("; ", problems.Take(12)));
         Console.WriteLine($"Sample layout: {graphs} graphs.");
 
         void Check(GraphSnapshot graph, string path)
@@ -191,6 +195,93 @@ internal static class GraphFlowLayoutTests
             CaptureReview(view, "flow-group.png");
             Require(GraphSnapshot.ContentEquals(snapshot, graph.CreateSnapshot()),
                 "Framing a wide graph or selected node must not reposition it.");
+        }
+        finally { window.Close(); }
+    }
+
+    // The size a layout reckons with, against the real card: each kind of node in the samples, with each set of wired inputs.
+    public static void VerifyCardSizes(int part = -1)
+    {
+        var root = AppContext.BaseDirectory;
+        while (!Directory.Exists(Path.Combine(root, "Assets", "Samples"))) root = Path.GetDirectoryName(root) ?? throw new DirectoryNotFoundException("Assets/Samples");
+        var seen = new HashSet<string>();
+        var problems = new List<string>();
+        var measured = 0;
+        var view = new GraphEditorView();
+        var window = new Window { Width = 3600, Height = 1500, Content = view };
+        window.Show();
+        try
+        {
+            foreach (var file in Directory.GetFiles(Path.Combine(root, "Assets", "Samples"), "*.lfxproj").Order().Where((_, index) => index % 4 == part || part < 0))
+            {
+                using var stream = new MemoryStream(File.ReadAllBytes(file));
+                var whole = new ProjectFileService().LoadAsync(stream).GetAwaiter().GetResult().Graph;
+                var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+                workspace.InitializeFromSnapshot(whole);
+                view.DataContext = null;
+                Visit(whole, workspace, []);
+            }
+        }
+        finally { window.Close(); }
+        Require(problems.Count == 0, $"{problems.Count} of {measured} cards have another size than the layout reckons with: " + string.Join("; ", problems.Take(400)));
+        Console.WriteLine($"Card sizes: {measured} kinds of card.");
+
+        void Visit(GraphSnapshot graph, GraphWorkspaceViewModel workspace, Guid[] path)
+        {
+            var wires = graph.Connections.ToLookup(edge => edge.TargetNodeId, edge => edge.TargetPortId ?? "");
+            var fresh = graph.Nodes.Where(node => node.Kind != GraphNodeKind.Comment && seen.Add(node.Kind.Value + ":" + string.Join(",", wires[node.Id].Order()))).Select(node => node.Id).ToHashSet();
+            if (fresh.Count > 0)
+            {
+                workspace.NavigateToNode(path, fresh.First());
+                view.DataContext = workspace;
+                Pump(window);
+                view.FrameAll();
+                Pump(window);
+                var sizes = SnapshotLayout.Sizes(graph.Nodes, graph.Connections);
+                foreach (var card in view.GetVisualDescendants().OfType<GraphNodeView>())
+                    if (card.DataContext is GraphNodeViewModel node && fresh.Contains(node.Id))
+                    {
+                        measured++;
+                        var size = sizes[node.Id];
+                        if (size.Width < card.Bounds.Width - 4 || size.Height < card.Bounds.Height - 4 || size.Height > card.Bounds.Height + 60 || size.Width > card.Bounds.Width + 220)
+                            problems.Add($"{node.Definition.Kind.Value} [{string.Join(",", wires[node.Id])}] is {card.Bounds.Width:0} x {card.Bounds.Height:0}, not {size.Width:0} x {size.Height:0}");
+                    }
+            }
+            foreach (var node in graph.Nodes) if (node.ChildGraph is { } child) Visit(child, workspace, [.. path, node.Id]);
+        }
+    }
+
+    /// <summary>Draws one graph of a project in the real editor view, and lists the cards that lie on each other there.</summary>
+    public static void Show(string project, string path, string image)
+    {
+        _ = new ThemeSettingsService();
+        using var stream = new MemoryStream(File.ReadAllBytes(project));
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        graph.InitializeFromSnapshot(new ProjectFileService().LoadAsync(stream).GetAwaiter().GetResult().Graph);
+        foreach (var name in path.Split('/', StringSplitOptions.RemoveEmptyEntries)) graph.EnterGraph(graph.Nodes.Single(node => node.Name == name));
+        var view = new GraphEditorView { DataContext = graph };
+        var window = new Window { Width = 3600, Height = 1500, Content = view };
+        window.Show();
+        try
+        {
+            Pump(window);
+            view.FrameAll();
+            Pump(window);
+            var cards = view.GetVisualDescendants().OfType<GraphNodeView>().Where(card => card.DataContext is GraphNodeViewModel { IsComment: false })
+                .Select(card => (Node: (GraphNodeViewModel)card.DataContext!, card.Bounds.Width, card.Bounds.Height)).ToArray();
+            Console.WriteLine($"{cards.Length} of {graph.Nodes.Count} cards drawn; widest {cards.Max(card => card.Width):0}, tallest {cards.Max(card => card.Height):0}");
+            foreach (var card in cards)
+            {
+                var estimate = GraphFlowLayout.Bounds(card.Node);
+                Console.WriteLine($"card {card.Node.Definition.Kind.Value} {card.Width:0} x {card.Height:0}, ports {card.Node.InputPorts.Count}/{card.Node.OutputPorts.Count}, layout {estimate.Width:0} x {estimate.Height:0}");
+            }
+            var boxes = cards.Select(card => (card.Node.Name, Box: new Rect(card.Node.X, card.Node.Y, card.Width, card.Height))).ToArray();
+            for (var i = 0; i < boxes.Length; i++)
+                for (var j = i + 1; j < boxes.Length; j++)
+                    if (boxes[i].Box.Intersects(boxes[j].Box)) Console.WriteLine($"overlap {boxes[i].Name} | {boxes[j].Name}: {boxes[i].Box.Intersect(boxes[j].Box).Size}");
+            using var bitmap = new RenderTargetBitmap(new PixelSize(3600, 1500));
+            bitmap.Render(view);
+            bitmap.Save(image, PngBitmapEncoderOptions.Default);
         }
         finally { window.Close(); }
     }

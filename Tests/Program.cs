@@ -118,6 +118,19 @@ internal static class Program
             SampleRegeneration.Run(regeneratedSamples);
             return;
         }
+        if (args is ["--show-graph", var shownProject, var shownPath, var shownImage])
+        {
+            InitializeIsolatedUi();
+            GraphFlowLayoutTests.Show(shownProject, shownPath, shownImage);
+            return;
+        }
+        if (args is ["--card-sizes", var cardSizePart])
+        {
+            InitializeIsolatedUi();
+            _ = new LiberaFx.Services.Settings.ThemeSettingsService();
+            GraphFlowLayoutTests.VerifyCardSizes(int.Parse(cardSizePart));
+            return;
+        }
         if (args is ["--relayout-samples", var relayoutFolder])
         {
             SampleRegeneration.Relayout(relayoutFolder);

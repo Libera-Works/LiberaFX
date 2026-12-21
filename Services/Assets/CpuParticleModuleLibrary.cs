@@ -470,13 +470,13 @@ public static partial class CpuParticleModuleLibrary
                 particleDef.PortType, particleDef.PortCategory,
                 ChildGraph: CpuParticleSchema.CreateChild(particleDef.Kind));
 
-        return new GraphSnapshot(
+        return Project.SnapshotLayout.ArrangeAll(new GraphSnapshot(
             [inputNode, identityNode, particleNode],
             [
                 new GraphConnectionSnapshot(inputId, particleId, "emitterMatrix",
                     inputDef.OutputPorts?.FirstOrDefault()?.Id),
                 new GraphConnectionSnapshot(identityId, particleId, "drawMatrix", "value")
-            ]);
+            ]));
     }
 
     private sealed class Builder(string scope)

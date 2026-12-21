@@ -1,0 +1,81 @@
+using LiberaFx.Models.Graph;
+
+namespace LiberaFx.Services.Project;
+
+/// <summary>
+/// How large a card is in the graph view, from its definition and its wires, for a layout made without the view (#358).
+/// It follows GraphNodeViewModel.RenderedWidth and the rows of GraphNodeView; GraphFlowLayoutTests compares it with real cards.
+/// </summary>
+internal static class CardSize
+{
+    private const double Header = 84, Row = 24, Field = 31, Advanced = 18;
+
+    internal readonly record struct Card(double Width, double Height, IReadOnlyDictionary<string, double> Inputs, IReadOnlyDictionary<string, double> Outputs)
+    {
+        public double Input(string? id) => Inputs.GetValueOrDefault(id ?? "", 58);
+        public double Output(string? id) => Outputs.GetValueOrDefault(id ?? "", 58);
+    }
+
+    public static Card Of(GraphNodeSnapshot node, IReadOnlySet<string> wiredInputs, IReadOnlySet<string> wiredOutputs)
+    {
+        if (GraphNodeDefinition.Find(node.Kind) is not { } found) return new(300, 200, new Dictionary<string, double>(), new Dictionary<string, double>());
+        var definition = GroupBoundarySchema.Effective(SpawnableGroupSchema.Effective(
+            DynamicPinSchema.Effective(SequenceSchema.Effective(GameIoSchema.Effective(
+                RenderNodeSchema.Effective(found, node.Parameters), node.Parameters), node.Parameters), node.Parameters), node.ChildGraph), node.ChildGraph);
+        var inputs = (definition.InputPorts ?? []).Where(port => wiredInputs.Contains(port.Id) ||
+            !port.Hidden && !port.Advanced && !definition.IsAdvancedInput(port.Id) && (port.After is not { } before || wiredInputs.Contains(before))).ToArray();
+        var outputs = (definition.OutputPorts ?? []).Where(port => !port.Advanced || wiredOutputs.Contains(port.Id)).ToArray();
+        var parameters = definition.Parameters.Where(parameter => !parameter.Hidden).ToArray();
+        var constant = node.Kind.Value is "Float" or "FloatX2" or "FloatX3" or "FloatX4" or "Int32" or "Bool";
+        var advanced = parameters.Any(parameter => parameter.Advanced) || (definition.InputPorts ?? []).Any(port => definition.IsAdvancedInput(port.Id)) ||
+            (definition.OutputPorts ?? []).Any(port => port.Advanced);
+
+        var top = 58 + (advanced ? Advanced : 0);
+        var inputPins = new Dictionary<string, double>();
+        var y = top;
+        var field = 0d;
+        var fields = false;
+        foreach (var port in inputs)
+        {
+            if (port.HasGroupHeader) y += Row;
+            inputPins[port.Id] = y;
+            y += Row;
+            if (parameters.FirstOrDefault(parameter => parameter.Id == port.Id) is not { } parameter) continue;
+            fields = true;
+            if (wiredInputs.Contains(port.Id)) continue;
+            y += Field;
+            field = Math.Max(field, parameter.Type switch { "vector4" or "color" => 360, "vector3" => 280, "vector2" => 210, _ => 0 });
+        }
+        foreach (var parameter in parameters.Where(parameter => !parameter.Advanced))
+            field = Math.Max(field, parameter.Type switch { "vector4" => 340, "vector3" => 260, "vector2" => 190, _ => 0 });
+        var outputPins = new Dictionary<string, double>();
+        for (var i = 0; i < outputs.Length; i++) outputPins[outputs[i].Id] = top + i * Row;
+        var (minWidth, extra) = Special(node.Kind.Value);
+        var height = Math.Max(y, top + Math.Max(1, outputs.Length) * Row) + Header - 58 + (constant ? 50 : 0) + extra;
+
+        static double Names(IEnumerable<string> names) => names.Select(name => name.Length * 7.5 + 32).DefaultIfEmpty(0).Max();
+        var left = definition.InputPorts is null ? 77 : Names(inputs.Select(port => port.Name));
+        var right = definition.OutputPorts is null ? 77 : Names(outputs.Select(port => port.Name));
+        var needed = left > 0 && right > 0 ? Math.Max(left, right) * 2 + 28 : left + right + 28;
+        if (field > 0 && right > 0) field += right + 20;
+        var header = 16 + Math.Clamp(node.Name.Length * 7.8 + 12, 64, 180) + 58 + 56 + (parameters.Length > 0 && !constant ? 30 : 0) + (advanced ? 76 : 0);
+        if (node.ChildGraph is null) header -= 58 + 56;
+        var width = Math.Clamp(Math.Ceiling(Math.Max(needed, field)), Math.Max(!constant && fields ? 280 : 240, Math.Max(minWidth, Math.Max(field, header))), 620);
+        return new(width, height, inputPins, outputPins);
+    }
+
+    // What a kind of card shows besides its pins and fields: a picture, buttons, a hint, or long names.
+    private static (double Width, double Height) Special(string kind) => kind switch
+    {
+        "CpuParticle" => (443, 62), "GpuParticle" => (300, 64), "DirectDraw" => (296, 34), "SpawnableGroup" => (0, 46), "GraphGroup" => (0, 30),
+        "CpuParticleAttributesOutput" => (0, 32), "RenderOutput" => (272, 22), "Sequence" => (0, 36), "Delay" => (0, 42), "LifeTime" => (0, 38),
+        "CurrentCamera" => (406, 0), "e9778c40-209b-4ce8-918d-35c000000001" => (0, 6), "PointSetCurveFollow" => (0, 10), "ProceduralModel" => (320, 2), "ProceduralMaterial" => (0, 14), "Fluid3D" => (284, 2), "Fluid2D" => (306, 2), "CurlNoise" => (380, 0),
+        "ImageResult" => (0, 100), "GeometryShape" or "GeometryCopyToPoints" => (372, 108),
+        _ when kind.StartsWith("Image", StringComparison.Ordinal) => (0, 84),
+        "GeometrySweep" => (0, 134),
+        _ when kind.StartsWith("Geometry", StringComparison.Ordinal) => (0, 108),
+        "WorldFieldGather" => (0, 22), "WorldFieldComposite" => (0, 10),
+        _ when kind.StartsWith("WorldFieldCollect", StringComparison.Ordinal) => (0, 34),
+        _ => (0, 0)
+    };
+}
