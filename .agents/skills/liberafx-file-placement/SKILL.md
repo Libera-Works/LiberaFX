@@ -1,0 +1,73 @@
+---
+name: liberafx-file-placement
+description: Where a file of LIBERA FX goes — the top folders, the feature folders shared by Core and the three engine plugins, the public headers, tests, and how to move files. Read before adding, splitting, renaming or moving any file, and when a folder has many files side by side.
+---
+
+# LIBERA FX file placement
+
+The user's rule (2026-12-22, #366): a reader finds a feature by its folder, and finds it **at the same place in Core and in
+each engine**. Files that pile up side by side in one folder are a defect, even when everything builds.
+
+## 1. Top folders
+
+| Folder | What is in it |
+|---|---|
+| `Editor/` | the editor (.NET, Avalonia). `Editor/Extensions/` holds the extensions that ship with it |
+| `Converter/` | graph → package: `Cpu`, `Gpu`, `Gpu.Nodes`, `Cli` (command line), `UnrealExport` |
+| `Core/` | the runtime (C++). The product; the plugins only feed and draw it |
+| `Plugins/{Unreal,Unity,Godot}/` | reference implementations for engines |
+| `SDK/` | what editor extensions are built against |
+| `Samples/` | extensions to start from (effect samples are `Editor/Assets/Samples`) |
+| `Skills/`, `Tests/`, `Tools/`, `docs/` | as named |
+
+- Words: a **plugin** goes into a game engine; an **extension** is added to the editor. Never mix them.
+- Every top folder has a `README.md` of about 10 to 20 lines (`Tools/Test-DocumentationLinks.py` fails without it).
+- No new top folder without the user. No source file at the repository root.
+
+## 2. Feature folders, the same everywhere
+
+Use these names in `Core/Source`, `Core/tests`, and inside each plugin's runtime, editor and test folders:
+
+`Interop`, `Host`, `Vm`, `Math`, `Particles`, `Ribbons`, `Topology`, `Draw`, `PointSets`, `Fields`, `Fluids`, `Gpu`,
+`Package`, `Live`
+
+- A new file goes into the folder of its feature. Pick by what the file is *about*, not by who calls it.
+- A feature in Core and in an engine has the same folder name in both (`Core/Source/PointSets`,
+  Unreal `Private/PointSets`, Unity `Runtime/PointSets`, Godot `src/PointSets`).
+- Tests sit in the same feature folder name under the test folder of that place.
+- A new name is a decision: ask the user, then add it to this list the same day.
+- Engine-only folders keep engine words where the engine has them (Unreal `Components`, `Assets`; Unity `Importers`).
+
+## 3. When a folder gets full
+
+- More than about **15 files directly in one folder** (not counting Unity `.meta`): split it into feature folders
+  **before** adding another file. Say so in the issue.
+- Do not make a folder for one or two files; put them in the nearest feature.
+- Splits and moves are their own commits (see 5), never inside a feature change.
+
+## 4. Public headers of Core
+
+Three levels (user, 2026-12-22):
+
+| Where | For whom | Promise |
+|---|---|---|
+| `liberafx/LiberaFX.h` | anyone in a hurry: includes every entry below | stable |
+| `liberafx/<Feature>.h` (no `Lb` prefix: `Package.h`, `Playback.h`, `PointSets.h` …) | a custom engine; the C interface | stable: the only promise |
+| `liberafx/engine/…` | engines that compile Core in (the three plugins) | may change between versions |
+
+A header only Core uses is not public: it lives in `Core/Source`. Until #366 has moved them, the old flat
+`liberafx/Lb*.h` stay; do not add new ones there.
+
+## 5. How to move files
+
+1. A commit with **moves only** (`git mv`; `git show --stat -M100%` shows 0 insertions and 0 deletions).
+2. A commit that changes every reference: build files, includes, scripts, `Tools/test-*.json`, skills, docs. Also the
+   GitHub workflows (`Tools/Test-DocumentationLinks.py` checks the paths they use) and generated files (run the
+   `Tools/Write-*.py` writers and `Converter/Cli shaders`).
+3. The full test run with all three engines before landing. Compare outputs when the move should change nothing
+   (file list of the built editor, assembly types).
+- **Unity**: move the `.meta` file with its file, never let Unity create a new one: the GUID is how scenes find a
+  script or asset. A lost GUID breaks users' projects.
+- User-facing docs describe the shipped editor and SDK, not the repository: `Assets/Samples` in a page about the
+  installed editor stays `Assets/Samples`.
+- Past release notes and measurements keep the names of their time.

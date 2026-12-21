@@ -25,6 +25,7 @@ Decisions about **how the work is done** live in the process skills, not here:
 | A new feature's promises (domains independent, contract first) | `liberafx-new-feature` |
 | An issue end to end | `liberafx-issue-delivery` |
 | Engine targets and versions, Core vs engine split, coding rules | `liberafx-cross-engine-feature` (§0 for engines) |
+| Where a file goes: top folders, feature folders shared by Core and the engines, public headers, moving files | `liberafx-file-placement` |
 | Tests, engine runs, locks, timings, captures | `liberafx-local-test-suites` |
 | Docs: what to update, top page, Pages | `liberafx-docs-sync`, `liberafx-documentation` |
 | Releases | `liberafx-distribution-ci` |
