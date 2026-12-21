@@ -34,6 +34,16 @@ public sealed record UndoHistoryArchive(Guid Id, int Count, int UncompressedByte
         cancellationToken.ThrowIfCancellationRequested();
         return new(Guid.NewGuid(), states.Count, bytes, memory.ToArray());
     }
+    /// <summary>This block with every state passed through <paramref name="rewrite"/>, under the same identity; the block
+    /// itself when no state changes (the function then returns its argument).</summary>
+    internal UndoHistoryArchive Rewrite(Func<GraphSnapshot, GraphSnapshot> rewrite)
+    {
+        var before = ReadAll();
+        var after = before.Select(rewrite).ToArray();
+        if (before.Zip(after).All(pair => ReferenceEquals(pair.First, pair.Second))) return this;
+        var block = Compress(after);
+        return this with { UncompressedBytes = block.UncompressedBytes, Data = block.Data };
+    }
     internal long MemoryBytes
     {
         get
@@ -141,6 +151,21 @@ public sealed record UndoRedoHistoryEntry
 
 public sealed record UndoRedoHistorySnapshot
 {
+    /// <summary>The history with every state, the compressed ones too, passed through <paramref name="rewrite"/>
+    /// (#353: a saved project's Effect node paths follow its folder in the history as in the graph).</summary>
+    public UndoRedoHistorySnapshot Rewrite(Func<GraphSnapshot, GraphSnapshot> rewrite)
+    {
+        var blocks = Archives.ToDictionary(block => block.Id, block => block.Rewrite(rewrite));
+        return new(RootId, CurrentNodeId, TimelineRevisionId, NextBranchNumber, Entries.Select(entry =>
+        {
+            var copy = new UndoRedoHistoryEntry(entry.Id, entry.ParentId, entry.PreferredChildId, entry.Description,
+                entry.BranchName, entry.IsPinned, entry.UncompressedState is { } state ? rewrite(state) : null,
+                entry.ArchiveId, entry.ArchiveIndex);
+            if (entry.ArchiveId is { } id) copy.AttachArchive(blocks[id]);
+            return copy;
+        }).ToArray(), Archives.Select(block => blocks[block.Id]).ToArray());
+    }
+
     public Guid RootId { get; init; }
     public Guid CurrentNodeId { get; init; }
     public Guid TimelineRevisionId { get; init; }

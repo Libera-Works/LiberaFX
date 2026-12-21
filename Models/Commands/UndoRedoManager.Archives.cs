@@ -28,6 +28,25 @@ public sealed partial class UndoRedoManager
         finally { cts.Dispose(); }
     }
 
+    /// <summary>Passes every state of the history, the compressed ones too, through <paramref name="rewrite"/>. It is no
+    /// edit: entries, branches and the current position stay (#353: the project moved to another folder).</summary>
+    public void RewriteStates(Func<GraphSnapshot, GraphSnapshot> rewrite)
+    {
+        ArgumentNullException.ThrowIfNull(rewrite);
+        if (_disposed) return;
+        CancelCompression(); // a block being compressed now holds the states from before
+        var blocks = _nodesById.Values.Select(node => node.Archive).OfType<UndoHistoryArchive>()
+            .DistinctBy(block => block.Id).ToDictionary(block => block.Id, block => block.Rewrite(rewrite));
+        foreach (var node in _nodesById.Values)
+        {
+            if (node.Archive is { } archive) node.Archive = blocks[archive.Id];
+            else if (node.UncompressedState is { } state) node.UncompressedState = rewrite(state);
+        }
+        foreach (var id in _expandedArchives.Where(blocks.ContainsKey)) blocks[id].SetExpanded(true);
+        OnStateChanged();
+        QueueColdCompression();
+    }
+
     private void QueueColdCompression()
     {
         if (_disposed || _compressionPending || _nodesById.Count < CompressionBlockSize * 2) return;

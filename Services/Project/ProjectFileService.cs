@@ -33,12 +33,17 @@ public sealed class ProjectFileService
         workspace.AssetId ??= Guid.NewGuid();
         // #184: an Effect node saves only its reference and its interface; its content stays in its own file.
         var snapshot = EffectNodeAssets.StripCopies(workspace.CreateSnapshot());
+        var history = workspace.History.CreateSnapshot(forSaving: true);
         if (targetPath is not null)
-            snapshot = EffectNodeAssets.RebaseLinks(snapshot, workspace.ProjectFilePath, targetPath);
+        {
+            // The history too (#353): a project whose graph is not its history's current state is refused when it opens.
+            var from = workspace.ProjectFilePath;
+            snapshot = EffectNodeAssets.RebaseLinks(snapshot, from, targetPath);
+            history = history.Rewrite(state => EffectNodeAssets.RebaseLinks(state, from, targetPath));
+        }
         GraphValidator.ValidateDocument(snapshot);
         if (snapshot.ResourceIdentities is { } resourceIdentities)
             ResourceIdentityStore.Validate(resourceIdentities);
-        var history = workspace.History.CreateSnapshot(forSaving: true);
         var document = new LiberaFxProjectDocument
         {
             FormatVersion = CurrentFormatVersion,

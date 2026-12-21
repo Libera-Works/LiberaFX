@@ -89,8 +89,42 @@ public static class ProjectDocumentReader
         ValidateGraph(graph);
         if (document.History is null)
             throw new InvalidDataException("The project file is missing its history timeline.");
-        if (document.History is { } history) ValidateHistory(history, graph);
-        return new LoadedLiberaFxProject(graph, document.History) { Dependencies = document.Dependencies };
+        var history = WithGraphsEffectPaths(document.History, graph);
+        ValidateHistory(history, graph);
+        return new LoadedLiberaFxProject(graph, history) { Dependencies = document.Dependencies };
+    }
+
+    // #353: until 2026.12.579 a first save, or a save to another folder, wrote the new Effect node paths into the graph but
+    // not into the history, and the file was refused here. The graph's paths are the right ones, so the history takes them;
+    // a file that differs in anything else is still refused.
+    private static UndoRedoHistorySnapshot WithGraphsEffectPaths(UndoRedoHistorySnapshot history, GraphSnapshot graph)
+    {
+        if (history.Entries?.FirstOrDefault(entry => entry?.Id == history.CurrentNodeId) is not { } current ||
+            GraphSnapshot.ContentEquals(current.State, graph)) return history;
+        var paths = new Dictionary<Guid, string>();
+        Collect(graph);
+        if (paths.Count == 0 || !GraphSnapshot.ContentEquals(Rewrite(current.State), graph)) return history;
+        return history.Rewrite(Rewrite);
+
+        void Collect(GraphSnapshot scope)
+        {
+            foreach (var node in scope.Nodes)
+                if (EffectNodeSchema.Read(node) is { } link) paths[node.Id] = link.Path;
+                else if (node.ChildGraph is { } child) Collect(child);
+        }
+
+        GraphSnapshot Rewrite(GraphSnapshot scope)
+        {
+            var nodes = scope.Nodes.Select(node =>
+            {
+                if (EffectNodeSchema.Read(node) is { } link)
+                    return paths.TryGetValue(node.Id, out var path) && path != link.Path
+                        ? EffectNodeSchema.WithLink(node, link with { Path = path }) : node;
+                return node.ChildGraph is { } child && Rewrite(child) is var inner && !ReferenceEquals(inner, child)
+                    ? node with { ChildGraph = inner } : node;
+            }).ToArray();
+            return nodes.Zip(scope.Nodes).All(pair => ReferenceEquals(pair.First, pair.Second)) ? scope : scope with { Nodes = nodes };
+        }
     }
 
     private static void ValidateHistory(UndoRedoHistorySnapshot history, GraphSnapshot graph)

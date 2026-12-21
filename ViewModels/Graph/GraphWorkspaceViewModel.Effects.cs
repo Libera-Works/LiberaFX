@@ -83,13 +83,21 @@ public sealed partial class GraphWorkspaceViewModel
     }
 
     /// <summary>#184: after this project was saved to another folder (<paramref name="previousProjectPath"/> was its
-    /// file before), its Effect node paths are rewritten to stay relative to the new folder, as the file was saved.</summary>
+    /// file before), its Effect node paths are rewritten to stay relative to the new folder, as the file was saved; the
+    /// undo history's too (#353), which may hold Effect nodes the graph has no longer.</summary>
     public void RebaseEffectLinks(string? previousProjectPath)
     {
-        if (ProjectFilePath is not { } current || !HasEffectNodes(_document._rootSnapshot)) return;
-        var before = CreateSnapshot();
-        var after = EffectNodeAssets.RebaseLinks(before, previousProjectPath, current);
-        if (!ReferenceEquals(before, after)) RestoreSnapshotForCommand(after);
+        if (ProjectFilePath is not { } current || string.Equals(Folder(previousProjectPath), Folder(current),
+                StringComparison.OrdinalIgnoreCase)) return;
+        if (HasEffectNodes(_document._rootSnapshot))
+        {
+            var before = CreateSnapshot();
+            var after = EffectNodeAssets.RebaseLinks(before, previousProjectPath, current);
+            if (!ReferenceEquals(before, after)) RestoreSnapshotForCommand(after);
+        }
+        _history.RewriteStates(state => EffectNodeAssets.RebaseLinks(state, previousProjectPath, current));
+
+        static string? Folder(string? project) => project is null ? null : Path.GetDirectoryName(Path.GetFullPath(project));
     }
 
     /// <summary>#184: the selection for the clipboard, with Effect node paths made absolute (the paste may land in a

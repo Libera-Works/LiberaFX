@@ -1,12 +1,15 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Avalonia.Threading;
+using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Models.Project;
 using LiberaFx.Services.Assets;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Project;
+using LiberaFx.ViewModels.Graph;
 
 // #180/#184 Effect node (docs/design/effect-node.md): another effect file played inside this one as a Spawnable Group.
 // Covers the expansion (Game I/O pins, Matrix, end when idle), the reference (saved as the interface only, follows the
@@ -25,6 +28,7 @@ internal static class EffectNodeTests
         {
             Copy(folder);
             Link(folder);
+            SaveAndReopen(folder);
             Nested(folder);
             Cycles(folder);
             Package(folder);
@@ -160,6 +164,88 @@ internal static class EffectNodeTests
                 EffectNodeSchema.Read(EffectNodeAssets.RebaseLinks(clipboard, null, Path.Combine(folder, "sub", "other.lfxproj"))
                     .Nodes.Single(item => item.Id == node.Id))!.Path == "../linked.lfxproj",
             "The clipboard carries absolute paths; pasting makes them relative to the target project.");
+    }
+
+    // A project with an Effect node opens again after every kind of save, and its undo history goes with it: the saved
+    // history and the one in the editor follow the project's new folder like the graph does.
+    private static void SaveAndReopen(string folder)
+    {
+        var childPath = Write(folder, "saved-child.lfxproj", Child(Guid.NewGuid()));
+        var first = Path.Combine(folder, "saved-parent.lfxproj");
+        var moved = Path.Combine(folder, "moved", "saved-parent.lfxproj");
+        Directory.CreateDirectory(Path.GetDirectoryName(moved)!);
+        var files = new ProjectFileService();
+        foreach (var archived in new[] { false, true })
+        {
+            using var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+            using var document = new GraphDocumentViewModel(graph);
+            var effect = graph.AddEffectNode(childPath, 0, 0);
+            // Enough steps that the block with the first ones is compressed (UndoRedoManager.CompressionBlockSize).
+            var steps = archived ? UndoRedoManager.CompressionBlockSize * 2 + 20 : 2;
+            for (var step = 0; step < steps; step++) graph.CreateNode(GraphNodeKind.Float);
+            graph.History.PendingCompressionTask.GetAwaiter().GetResult(); Dispatcher.UIThread.RunJobs();
+            Require(graph.History.GetStats().CompressedEntries > 0 == archived, "The long history has a compressed block.");
+            var added = graph.History.GetItems()[1].Id; // the entry right after the Effect node was placed
+
+            // Never saved -> its first file -> the same file again -> another folder -> that file again.
+            foreach (var (path, link) in new[] { (first, "saved-child.lfxproj"), (first, "saved-child.lfxproj"),
+                         (moved, "../saved-child.lfxproj"), (moved, "../saved-child.lfxproj") })
+            {
+                var what = $"{(archived ? "Compressed" : "Short")} history, {Path.GetRelativePath(folder, path)}";
+                var bytes = Save(files, document, path);
+                var loaded = Load(bytes);
+                Require(LinkOf(loaded.Graph, effect.Id) == link, $"{what}: the graph's path follows the folder.");
+                Require(loaded.History!.Entries.All(entry => LinkOf(entry.State, effect.Id) is not { } saved || saved == link),
+                    $"{what}: every state of the saved history has the graph's path.");
+                Require(!document.IsDirty, $"{what}: nothing is left to save.");
+                // Until 2026.12.579 the history kept the paths from before the save: such a file opens too, with the graph's
+                // paths, and one that differs in more than that is still refused.
+                var broken = Load(Edit(bytes, state => EffectNodeAssets.RebaseLinks(state, path, null)));
+                Require(broken.History!.Entries.All(entry => LinkOf(entry.State, effect.Id) is not { } healed || healed == link),
+                    $"{what}: a file saved by an older version opens with the graph's paths.");
+                Require(Throws(() => Load(Edit(bytes, state => EffectNodeAssets.RebaseLinks(state, path, null) with { WarmupTime = 1 })),
+                    "does not match its saved history"), $"{what}: another difference is refused.");
+                using var reopened = new GraphWorkspaceViewModel(new UndoRedoManager()) { ProjectFileKey = new Uri(path).AbsoluteUri };
+                reopened.InitializeFromSnapshot(loaded.Graph);
+                reopened.History.LoadSnapshot(loaded.History);
+                foreach (var editor in new[] { graph, reopened })
+                {
+                    var now = editor.History.CurrentNodeId;
+                    Require(editor.History.NavigateTo(added) && LinkOf(editor.CreateSnapshot(), effect.Id) == link &&
+                            !editor.EffectStatuses().Single().Missing, $"{what}: an old state finds the effect's file.");
+                    Require(editor.History.Undo() && LinkOf(editor.CreateSnapshot(), effect.Id) is null && editor.History.Redo() &&
+                            LinkOf(editor.CreateSnapshot(), effect.Id) == link && editor.History.NavigateTo(now),
+                        $"{what}: Undo and Redo pass the Effect node.");
+                }
+            }
+        }
+    }
+
+    private static string? LinkOf(GraphSnapshot graph, Guid node) =>
+        graph.Nodes.FirstOrDefault(item => item.Id == node) is { } found ? EffectNodeSchema.Read(found)?.Path : null;
+
+    // As the editor saves (MainViewModel.SaveActiveProjectAsAsync).
+    private static byte[] Save(ProjectFileService files, GraphDocumentViewModel document, string path)
+    {
+        using var buffer = new MemoryStream();
+        var previous = document.Workspace.ProjectFilePath;
+        var saved = files.SaveAsync(buffer, document.Workspace, path).GetAwaiter().GetResult();
+        document.MarkSaved(Path.GetFileName(path), new Uri(path).AbsoluteUri, saved.Graph, saved.History);
+        document.Workspace.RebaseEffectLinks(previous);
+        return buffer.ToArray();
+    }
+
+    // The saved file with every state of its history changed, and not its graph.
+    private static byte[] Edit(byte[] bytes, Func<GraphSnapshot, GraphSnapshot> change)
+    {
+        var document = JsonSerializer.Deserialize<LiberaFxProjectDocument>(bytes, Options)!;
+        return JsonSerializer.SerializeToUtf8Bytes(document with { History = document.History!.Rewrite(change) }, Options);
+    }
+
+    private static LoadedLiberaFxProject Load(byte[] bytes)
+    {
+        using var stream = new MemoryStream(bytes);
+        return ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
     }
 
     // #184: a child that plays a grandchild: both expand from their files when the parent is built, and a change two
