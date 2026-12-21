@@ -9,6 +9,7 @@ Each release keeps its own page. Update the editor, converter and engine SDKs to
 
 | Version | Released | Changes |
 | --- | --- | --- |
+| [2026.12.583 Preview](releases/2026.12.583.md) | 2026-12-21 | Fix: a project with an Effect node opens again after its first save or a save to another folder, files saved by the two versions before too. From 2026.12.579, no conversion and no new export. |
 | [2026.12.579 Preview](releases/2026.12.579.md) | 2026-12-21 | Procedural graphs with Merge, Copy to Points and Sweep, a Constraint graph with shapes and tearing, materials that decide the blending (Opaque and Masked too), ribbon materials in pixels, values by name, your own node packs, faster start and new samples. Projects need two conversion scripts; export every effect again. |
 | [2026.12.574 Preview](releases/2026.12.574.md) | 2026-12-20 | Standard modules, noise and collision, events between particles, Decal and rebuilt Ribbon renderers, Effect nodes, Quality and LOD, split screen, signals with a value, game tags, Finish, fixed steps, shared draws and materials. Projects need converting and some parts rebuilding; export every effect again. |
 | [2026.12.469 Preview](releases/2026.12.469.md) | 2026-12-12 | Bit-identical CPU results on every platform, a typed VM (faster, smaller CPU particles), large worlds and exact time, growing prepared pools, render targets and Post Process, Draw Order, camera and orientation, constraints, goals, SDF and baking, custom engines, UE 5.8 / 5.9. |
