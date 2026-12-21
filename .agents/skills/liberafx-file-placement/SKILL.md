@@ -1,12 +1,12 @@
 ---
 name: liberafx-file-placement
-description: Where a file of LIBERA FX goes — the top folders, the feature folders shared by Core and the three engine plugins, the public headers, tests, and how to move files. Read before adding, splitting, renaming or moving any file, and when a folder has many files side by side.
+description: Where a file of LIBERA FX goes — the top folders, the feature folders shared by Core and the three engine plugins, the public headers, tests, and how to move files. Read before adding, splitting, renaming or moving any file, and when one folder mixes features.
 ---
 
 # LIBERA FX file placement
 
 The user's rule (2026-12-22, #366): a reader finds a feature by its folder, and finds it **at the same place in Core and in
-each engine**. Files that pile up side by side in one folder are a defect, even when everything builds.
+each engine**. Files of different features piled up in one folder are a defect, even when everything builds.
 
 ## 1. Top folders
 
@@ -38,10 +38,14 @@ Use these names in `Core/Source`, `Core/tests`, and inside each plugin's runtime
 - A new name is a decision: ask the user, then add it to this list the same day.
 - Engine-only folders keep engine words where the engine has them (Unreal `Components`, `Assets`; Unity `Importers`).
 
-## 3. When a folder gets full
+## 3. Group by meaning, not by count
 
-- More than about **15 files directly in one folder** (not counting Unity `.meta`): split it into feature folders
-  **before** adding another file. Say so in the issue.
+- A folder holds what belongs together. There is no file limit: a feature with many files keeps them side by side,
+  and a folder is never split only because it is long.
+- Split when a folder holds **more than one feature**: files a reader would look for under different names. Split
+  before adding the next file of the other feature, and say so in the issue.
+- A file split in a refactoring (for example past 1000 lines) stays one group: its parts go next to each other in
+  the same feature folder, named after the original (`LbSpawnableHost.cpp`, `LbSpawnableHostInputs.cpp`, …).
 - Do not make a folder for one or two files; put them in the nearest feature.
 - Splits and moves are their own commits (see 5), never inside a feature change.
 

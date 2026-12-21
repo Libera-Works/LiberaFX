@@ -27,7 +27,7 @@ Read the skill for the area before editing:
 | Shaders / `.lsl` | `liberafx-shader-sdk` |
 | Editor UI | `liberafx-editor-ui` |
 | Effects, samples | `liberafx-game-effects` |
-| A new file, or a folder with many files side by side | `liberafx-file-placement` |
+| A new file, or a folder that mixes features | `liberafx-file-placement` |
 | Large moves and splits | `liberafx-structural-refactoring`, then `liberafx-file-placement` §5 |
 | Engine-visible behaviour | `liberafx-engine-differences` |
 
