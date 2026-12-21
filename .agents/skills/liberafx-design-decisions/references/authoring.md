@@ -63,3 +63,4 @@
 - **Firm up what exists before adding nodes** (user, 2026-12-21): make samples a game would really use, and fix the bugs and gaps that turn up while making them. More tests alone do not do this.
 - **MCP answers the difficulty of a node tool** (user, 2026-12-21, #354): asking for "a hit mark" should give one that looks like a game's. This needs one skill per kind of effect, the hit mark first.
 - **Show what is special to Libera in samples** (user, 2026-12-21, #355): particles that never die and move between Goals (`CpuDroneShow`), make way for a World Field, and remember a hit (`CpuDroneShowBreak`).
+- **The light of an effect is a glow ball, not a real light** (user, 2026-12-21, #354): effects rarely emit real lights; a soft additive sprite in the element's colour, there from the first frame, is the normal way. Do not list a missing Light Renderer as a gap of hit marks.
