@@ -1,0 +1,219 @@
+{
+  "asset": "CpuDroneShowBreak",
+  "load": {
+    "problems": [],
+    "nodes": 178,
+    "connections": 207,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 2,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 2,
+      "proceduralResources": 2,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 87459,
+    "packageSha256": "9dad4f15f4ef0ffe1aaef6b4c3fc31407bee8ed17c25e23cd6aa164079237f3f"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Drones",
+            "count": 420,
+            "min": [
+              -6.09,
+              0.15,
+              -2.73
+            ],
+            "max": [
+              6.09,
+              0.15,
+              2.73
+            ],
+            "mean": [
+              0,
+              0.15,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Visitor",
+            "count": 1,
+            "min": [
+              3.5048,
+              9.7423,
+              0.4345
+            ],
+            "max": [
+              3.5048,
+              9.7423,
+              0.4345
+            ],
+            "mean": [
+              3.5048,
+              9.7423,
+              0.4345
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Drones",
+            "count": 420,
+            "min": [
+              -6.09,
+              0.15,
+              -2.73
+            ],
+            "max": [
+              6.09,
+              0.15,
+              2.73
+            ],
+            "mean": [
+              0,
+              0.15,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Visitor",
+            "count": 1,
+            "min": [
+              6.4562,
+              10.6833,
+              0.8363
+            ],
+            "max": [
+              6.4562,
+              10.6833,
+              0.8363
+            ],
+            "mean": [
+              6.4562,
+              10.6833,
+              0.8363
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Drones",
+            "count": 420,
+            "min": [
+              -6.09,
+              0.15,
+              -2.73
+            ],
+            "max": [
+              6.09,
+              0.3535,
+              2.73
+            ],
+            "mean": [
+              -0.0004,
+              0.164,
+              -0.0004
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Visitor",
+            "count": 1,
+            "min": [
+              8.9962,
+              9.6715,
+              1.4259
+            ],
+            "max": [
+              8.9962,
+              9.6715,
+              1.4259
+            ],
+            "mean": [
+              8.9962,
+              9.6715,
+              1.4259
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Drones",
+            "count": 420,
+            "min": [
+              -6.015,
+              0.1943,
+              -2.725
+            ],
+            "max": [
+              6.0146,
+              5.0225,
+              2.7346
+            ],
+            "mean": [
+              -0.0246,
+              1.4863,
+              -0.0064
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Visitor",
+            "count": 1,
+            "min": [
+              6.0792,
+              6.5887,
+              1.595
+            ],
+            "max": [
+              6.0792,
+              6.5887,
+              1.595
+            ],
+            "mean": [
+              6.0792,
+              6.5887,
+              1.595
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

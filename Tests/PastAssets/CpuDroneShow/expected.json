@@ -1,0 +1,139 @@
+{
+  "asset": "CpuDroneShow",
+  "load": {
+    "problems": [],
+    "nodes": 111,
+    "connections": 132,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 1,
+      "proceduralResources": 1,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 58373,
+    "packageSha256": "4ec78bdd731ea4da758a1b57676eeb0301c449403134c31b1b10e6a96443648e"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Drones",
+            "count": 420,
+            "min": [
+              -6.09,
+              0.15,
+              -2.73
+            ],
+            "max": [
+              6.09,
+              0.15,
+              2.73
+            ],
+            "mean": [
+              0,
+              0.15,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Drones",
+            "count": 420,
+            "min": [
+              -6.09,
+              0.15,
+              -2.73
+            ],
+            "max": [
+              6.09,
+              0.15,
+              2.73
+            ],
+            "mean": [
+              0,
+              0.15,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Drones",
+            "count": 420,
+            "min": [
+              -6.09,
+              0.15,
+              -2.73
+            ],
+            "max": [
+              6.09,
+              0.3535,
+              2.73
+            ],
+            "mean": [
+              -0.0004,
+              0.164,
+              -0.0004
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Drones",
+            "count": 420,
+            "min": [
+              -6.015,
+              0.1943,
+              -2.725
+            ],
+            "max": [
+              6.0146,
+              5.0225,
+              2.7346
+            ],
+            "mean": [
+              -0.0246,
+              1.4863,
+              -0.0064
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
