@@ -8,7 +8,7 @@
 #endif
 #include <algorithm>
 #include <array>
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <cstdint>
 #include <cstring>
 #include <filesystem>

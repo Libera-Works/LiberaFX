@@ -458,7 +458,7 @@ Float max(Float a, Float b) { return a > b ? a : b; }
 Float clamp(Float v, Float low, Float high) { return v < low ? low : v > high ? high : v; }
 #define float Float
 #define float4 Float4
-#include "../Shared/Shaders/GpuShared/GpuRibbonUv.lsl"
+#include "../../Shared/Shaders/GpuShared/GpuRibbonUv.lsl"
 #undef float
 #undef float4
 }

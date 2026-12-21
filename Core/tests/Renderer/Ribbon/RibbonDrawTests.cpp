@@ -1,7 +1,7 @@
 #include "liberafx/LbRibbonDraw.h"
 #include "liberafx/LbRibbonUv.h"
 #include <array>
-#include "TestCheck.h"
+#include "../../TestCheck.h"
 #include <cmath>
 #include <cstring>
 #include <limits>

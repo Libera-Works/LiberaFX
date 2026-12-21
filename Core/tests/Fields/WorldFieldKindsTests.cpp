@@ -1,6 +1,6 @@
-#include "../Source/Fields/LbFieldNoise.h"
-#include "../Source/Fields/LbWorldField.h"
-#include "TestCheck.h"
+#include "../../Source/Fields/LbFieldNoise.h"
+#include "../../Source/Fields/LbWorldField.h"
+#include "../TestCheck.h"
 #include <cmath>
 #include <cstring>
 #include <string>

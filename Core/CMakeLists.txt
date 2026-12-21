@@ -261,7 +261,6 @@ if(LIBERAFX_BUILD_BENCHMARKS)
     target_link_libraries(liberafx_render_graph_benchmarks PRIVATE liberafx_runtime)
     add_executable(liberafx_math_backend_benchmarks benchmarks/MathBackendBenchmarks.cpp)
     target_link_libraries(liberafx_math_backend_benchmarks PRIVATE liberafx_runtime)
-    target_include_directories(liberafx_math_backend_benchmarks PRIVATE tests)
     target_compile_definitions(liberafx_math_backend_benchmarks PRIVATE
         LIBERAFX_MATH_BENCHMARK_CONFIGURATION="$<CONFIG>")
     add_executable(liberafx_fast_math_benchmarks benchmarks/FastMathBenchmarks.cpp)

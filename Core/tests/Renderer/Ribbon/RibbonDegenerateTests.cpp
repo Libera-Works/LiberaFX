@@ -6,7 +6,7 @@
 // with the corner placement of GpuTopologyDraw.lsl; it must place the same corners as the CPU strip wherever the CPU
 // strip has a side of its own, and fall back by the same rule where it has none.
 #include "liberafx/LbRibbonDraw.h"
-#include "TestCheck.h"
+#include "../../TestCheck.h"
 #include <algorithm>
 #include <cfloat>
 #include <cmath>

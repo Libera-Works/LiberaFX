@@ -1,7 +1,7 @@
 // An effect from a pool starts with the Point Sets of a new one, whatever the last one left (#193): Particle Points,
 // Event Points and the CPU copy of a GPU source hold nothing of the last life, and the second life has the same points in
 // every frame. Arguments: the compiled samples and the Point Set fixtures.
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include "liberafx/LbGpuPointSetSource.h"
 #include "liberafx/LbInterop.h"
 #include <array>

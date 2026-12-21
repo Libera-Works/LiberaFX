@@ -4,7 +4,7 @@
 #include "liberafx/LbInteropAdapters.h"
 #include "liberafx/LbInteropCustomNodes.h"
 #include "liberafx/LbInteropPlayback.h"
-#include "TopologyComputeEmulator.h"
+#include "../Topology/TopologyComputeEmulator.h"
 
 #include <cmath>
 #include <cstdio>

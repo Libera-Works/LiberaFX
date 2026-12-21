@@ -39,7 +39,7 @@ and the Ribbon renderer's **Loop** setting closes every strip it draws on top of
 - Draw, Surface and Render mask bit 31 (`LiberaTopologyStripFirst`) and wrap the Catmull-Rom neighbours over the seam
   (`LiberaTopologyStripBefore` / `After`). Render evaluates the seam as the first point and copies the first point's
   final values (including the packed Normal) onto it, so the join cannot twist.
-- `Core/tests/RibbonLoopTests.cpp` runs the Build kernel through the C++ shim against the CPU generator (points,
+- `Core/tests/Renderer/Ribbon/RibbonLoopTests.cpp` runs the Build kernel through the C++ shim against the CPU generator (points,
   seam, segments and U in Stretch, Tile and 3-Slice).
 
 ## Engines

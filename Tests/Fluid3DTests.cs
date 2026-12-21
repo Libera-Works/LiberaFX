@@ -3,7 +3,7 @@ using LiberaFx.Converter.Gpu;
 namespace LiberaFx.Tests;
 
 // Fluid 3D (docs/design/fluid-3d.md): settings, pass plan, stepping, the constant / node
-// layouts, and the fixture the native contract test (Core/tests/Fluid3DContractTests.cpp)
+// layouts, and the fixture the native contract test (Core/tests/Gpu/Fluid3DContractTests.cpp)
 // compares against LbFluid3D.h.
 public static class Fluid3DTests
 {

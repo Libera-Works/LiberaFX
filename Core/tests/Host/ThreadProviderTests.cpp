@@ -5,8 +5,8 @@
 // Without fixtures (the everyday native-ctest) the same comparison runs on 120 effects built here: CPU systems with
 // empty programs (emission, ids, ages, retirement and the scheduling of the three phases, no particle math).
 #include <thread>
-#include "ProgramFixture.h"
-#include "TestThreads.h"
+#include "../Vm/ProgramFixture.h"
+#include "../TestThreads.h"
 #include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbEffectWorld.h"
 #include "liberafx/LbSpawnableHost.h"

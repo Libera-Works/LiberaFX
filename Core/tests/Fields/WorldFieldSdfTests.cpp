@@ -1,6 +1,6 @@
-#include "../Source/Fields/LbWorldField.h"
-#include "../Source/Fields/LbWorldFieldSdf.h"
-#include "TestCheck.h"
+#include "../../Source/Fields/LbWorldField.h"
+#include "../../Source/Fields/LbWorldFieldSdf.h"
+#include "../TestCheck.h"
 #include <cmath>
 #include <cstdio>
 #include <cstring>

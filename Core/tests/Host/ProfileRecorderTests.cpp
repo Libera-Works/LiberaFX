@@ -1,7 +1,7 @@
 #include "liberafx/platform/LbProfileRecorder.h"
 #include "liberafx/LbVfxRuntime.h"
 #include <array>
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <thread>
 
 namespace {

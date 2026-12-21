@@ -1,12 +1,12 @@
 // #128 limits and costs (docs/design/limits-and-costs.md): the limit registry generated from Editor/Assets/Limits/Limits.json
 // and one effect's statistics (advance timing, engine report, engine-counted drops). CPU particle counts and drops per
 // system are covered in CpuParticleTests (world) and the .NET --statistics suite (host through the C ABI).
-#include "ProgramFixture.h"
+#include "../Vm/ProgramFixture.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbStatistics.h"
 #include <algorithm>
 #include <array>
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <cstring>
 #include <memory>
 #include <set>

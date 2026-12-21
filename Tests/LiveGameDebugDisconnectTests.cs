@@ -6,7 +6,7 @@ internal static class LiveGameDebugDisconnectTests
 {
     public static void Run()
     {
-        // The debug lease itself (attach, takeover, late disconnect) is Core's: Core/tests/LiveGameTests.cpp.
+        // The debug lease itself (attach, takeover, late disconnect) is Core's: Core/tests/Live/LiveGameTests.cpp.
         var oldEndpoint = JsonSerializer.Deserialize<LiveGameEndpoint>(
             """{"protocol":1,"session":"0123456789abcdef0123456789abcdef","engine":"Unity","transport":"isolated-local-spool","supportedUpdate":"restart-root-render-v1-v2","process":1}""",
             new JsonSerializerOptions(JsonSerializerDefaults.Web))!;

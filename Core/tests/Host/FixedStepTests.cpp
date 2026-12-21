@@ -7,7 +7,7 @@
 #include "liberafx/LbInterop.h"
 #include "liberafx/LbRibbonDraw.h"
 #include "liberafx/LbSpawnableHost.h"
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <algorithm>
 #include <array>
 #include <cmath>

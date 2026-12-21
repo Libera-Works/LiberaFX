@@ -4,7 +4,7 @@
 #include "liberafx/LbVfxRuntime.h"
 #include "liberafx/platform/LbProfileRecorder.h"
 
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <array>
 #include <cmath>
 #include <cstdint>

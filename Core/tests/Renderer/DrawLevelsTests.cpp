@@ -4,7 +4,7 @@
 #include "liberafx/LbDrawLevels.h"
 #include "liberafx/LbInteropDrawDescription.h"
 #include "liberafx/detail/LbJson.h"
-#include "TestCheck.h"
+#include "../TestCheck.h"
 
 #include <cstdio>
 #include <string>

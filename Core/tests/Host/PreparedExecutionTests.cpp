@@ -1,5 +1,5 @@
-#include "TestThreads.h"
-#include "ProgramFixture.h"
+#include "../TestThreads.h"
+#include "../Vm/ProgramFixture.h"
 #include "liberafx/LbEffectWorld.h"
 #include "liberafx/LbSpawnableHostPool.h"
 #include <algorithm>

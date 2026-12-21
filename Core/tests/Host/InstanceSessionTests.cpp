@@ -1,8 +1,8 @@
-#include "ProgramFixture.h"
+#include "../Vm/ProgramFixture.h"
 #include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbInstanceSession.h"
 #include <array>
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <chrono>
 #include <cstring>
 #include <thread>

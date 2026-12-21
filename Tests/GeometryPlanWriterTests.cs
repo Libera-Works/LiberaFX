@@ -6,7 +6,7 @@ using LiberaFx.Models.Graph;
 namespace LiberaFx.Tests;
 
 /// <summary>
-/// #192: the LFGP writer against Core/tests/GeometryPlanPacketFixture.h, which Core's reader is tested with too. Every
+/// #192: the LFGP writer against Core/tests/Procedural/GeometryPlanPacketFixture.h, which Core's reader is tested with too. Every
 /// field has another value, so a field that moved on one side fails here or in liberafx_geometry_plan_packet_tests.
 /// </summary>
 internal static class GeometryPlanWriterTests

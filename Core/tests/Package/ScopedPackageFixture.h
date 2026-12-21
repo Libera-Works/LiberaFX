@@ -1,6 +1,6 @@
 #pragma once
 // Small hand-built spawnable packages: a root Signal that spawns one child with a Life Time of 2 seconds.
-#include "ProgramFixture.h"
+#include "../Vm/ProgramFixture.h"
 #include "liberafx/LbBuiltinSignals.h"
 #include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbSpawnableHost.h"

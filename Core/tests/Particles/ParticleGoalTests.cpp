@@ -3,7 +3,7 @@
 #include "liberafx/LbInterop.h"
 #include <algorithm>
 #include <array>
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <cmath>
 #include <cstdint>
 #include <filesystem>

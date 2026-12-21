@@ -1,6 +1,6 @@
 // #309 (docs/design/gpu-live-particles.md §6): the threads of a Spawn dispatch over the spawn ranges only. Core's reference
 // of LiberaGpuSpawnThread (GpuParticle.lsl) runs each slot's range once, in order, and nothing else.
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include "liberafx/gpu/LbGpuBatch.h"
 
 #include <cstdio>

@@ -2,7 +2,7 @@
 
 This is a standalone, caller-buffer CPU path preparation API in
 `LbRibbonProfile.h` / `LbRibbonProfile.cpp`. The runtime and focused test
-source `tests/RibbonProfileTests.cpp` are registered in CMake, and an Unreal
+source `tests/Renderer/Ribbon/RibbonProfileTests.cpp` are registered in CMake, and an Unreal
 Core source forwarding unit is provided. The explicit `buildRibbon` profile
 overload uses this preparation with separate per-path scratch; existing
 overloads remain profile-free. The CPU Ribbon owner has explicit profile support with owned keys and bounded

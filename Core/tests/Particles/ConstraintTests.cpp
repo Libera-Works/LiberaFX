@@ -5,7 +5,7 @@
 // predicts a 1.8x stretch, past the break ratio.
 #include "liberafx/LbInterop.h"
 #include <array>
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <cmath>
 #include <cstdint>
 #include <filesystem>

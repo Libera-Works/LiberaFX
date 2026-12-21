@@ -1,4 +1,4 @@
-#include "ProgramFixture.h"
+#include "../Vm/ProgramFixture.h"
 #include "liberafx/LbLivePreview.h"
 #include "liberafx/host/LbPackagePreviewContract.h"
 

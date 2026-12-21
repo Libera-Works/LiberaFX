@@ -5,10 +5,10 @@
 // Constraint Shapes (§12): every kind, outside and inside, with a radius and friction, and the limit of 8.
 // Shared Points (§11.2): a chain a publisher, state that follows the point, chains that go at once, a moving effect.
 // Event Points of broken links (§11.1): one event a link, by id pair, read one frame after the break, at most 4096 a step.
-#include "../Source/Particles/LbCpuParticlesInternal.h"
-#include "../Source/PointSets/LbSharedPointSetsInternal.h"
-#include "ProgramFixture.h"
-#include "TestCheck.h"
+#include "../../Source/Particles/LbCpuParticlesInternal.h"
+#include "../../Source/PointSets/LbSharedPointSetsInternal.h"
+#include "../Vm/ProgramFixture.h"
+#include "../TestCheck.h"
 #include "liberafx/LbCpuParticles.h"
 #include "liberafx/LbFormatVersions.h"
 #include <algorithm>

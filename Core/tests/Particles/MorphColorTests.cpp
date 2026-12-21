@@ -1,7 +1,7 @@
-#include "../Source/PointSets/LbPointRule.h"
+#include "../../Source/PointSets/LbPointRule.h"
 #include "liberafx/LbPointSet.h"
 #include "liberafx/LbProceduralModel.h"
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <cmath>
 #include <cstdio>
 #include <cstring>

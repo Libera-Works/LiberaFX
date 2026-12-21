@@ -7,7 +7,7 @@
 #include <initializer_list>
 #include <limits>
 #include <utility>
-#include "TestCheck.h"
+#include "../TestCheck.h"
 
 namespace liberafx::topology_tests {
 using namespace topology;

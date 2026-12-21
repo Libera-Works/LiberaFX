@@ -1,4 +1,4 @@
-#include "TestThreads.h"
+#include "../TestThreads.h"
 #include "liberafx/LbEffectWorld.h"
 #include "liberafx/host/LbPreparedPlayback.h"
 #include <array>

@@ -1,7 +1,7 @@
 #include "liberafx/LbHostSignalContext.h"
 #include "liberafx/LbVfxRuntime.h"
 #include "liberafx/LbSpawnableHost.h"
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <limits>
 #include <cstdlib>
 #include <cstdio>

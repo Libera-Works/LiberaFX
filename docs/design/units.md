@@ -109,7 +109,7 @@ size = Draw scale only, GPU ribbon width × units, padding and sort offset × un
 
 ## Tests
 
-* Core `liberafx_units_basis_parity_tests` (`Core/tests/UnitsBasisParityTests.cpp`): the same effect under the
+* Core `liberafx_units_basis_parity_tests` (`Core/tests/Math/UnitsBasisParityTests.cpp`): the same effect under the
   Unity, Unreal and Godot bases — Owner Matrix (CpuFountain-100), external Field (FieldActorSwarm), spatial Game I/O,
   placement, and a Render Graph frame (`hostFrame`: camera round trip, effect outputs equal across bases, host
   position / directions / size = the effect values × the basis).

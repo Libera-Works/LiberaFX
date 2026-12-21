@@ -91,7 +91,7 @@ inline float4 asfloat(uint4 v) { return {asfloat(v.x), asfloat(v.y), asfloat(v.z
 inline uint asuint(float v) { uint u; std::memcpy(&u, &v, sizeof u); return u; }
 inline uint asuint(double v) { return asuint(float(v)); }
 
-#include "GpuLayoutShader.generated.h"
+#include "../Gpu/GpuLayoutShader.generated.h"
 #define LIBERA_DECLARATIONS                                                                                 \
     struct Context {                                                                                        \
         std::vector<LiberaParticle> Particles;                                                              \
@@ -121,21 +121,21 @@ inline uint atomicCompareExchange(uint& target, uint compare, uint value)
     return old;
 }
 #define out // out parameters: only functions the kernels do not call have them
-#include "../Shared/Shaders/GpuShared/Random.lsl"
-#include "../Shared/Shaders/GpuShared/RibbonMaterialValues.lsl"
-#include "../Shared/Shaders/GpuShared/RibbonParticleRows.lsl"
-#include "../Shared/Shaders/GpuShared/GpuRibbonUv.lsl"
-#include "../Shared/Shaders/GpuTopologyStrip/GpuTopologyStrip.lsl"
+#include "../../Shared/Shaders/GpuShared/Random.lsl"
+#include "../../Shared/Shaders/GpuShared/RibbonMaterialValues.lsl"
+#include "../../Shared/Shaders/GpuShared/RibbonParticleRows.lsl"
+#include "../../Shared/Shaders/GpuShared/GpuRibbonUv.lsl"
+#include "../../Shared/Shaders/GpuTopologyStrip/GpuTopologyStrip.lsl"
 // The SDK puts imports after the declarations; here the context follows them, so Points goes through a function.
 inline float4& pointsAt(uint index);
 #define LIBERA_LOAD(resource, index) pointsAt(index)
 #define LIBERA_STORE(resource, index, value) (pointsAt(index) = (value))
-#include "../Shared/Shaders/GpuShared/GpuRibbonSpare.lsl"
+#include "../../Shared/Shaders/GpuShared/GpuRibbonSpare.lsl"
 #undef LIBERA_LOAD
 #undef LIBERA_STORE
 #define LIBERA_LOAD(resource, index) (g->resource.at(index))
 #define LIBERA_STORE(resource, index, value) (g->resource.at(index) = (value))
-#include "../Shared/Shaders/GpuTopology/GpuTopology.lsl"
+#include "../../Shared/Shaders/GpuTopology/GpuTopology.lsl"
 inline float4& pointsAt(uint index) { return g->Points.at(index); }
 #undef out
 #undef LIBERA_DECLARATIONS

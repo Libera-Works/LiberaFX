@@ -2,7 +2,7 @@
 #include "liberafx/host/LbProceduralCache.h"
 #include "liberafx/procedural/LbParticleMaterial.h"
 #include "ModelPacket.h"
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <atomic>
 #include <cstdlib>
 #include <new>

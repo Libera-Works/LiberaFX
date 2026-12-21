@@ -1,6 +1,6 @@
-#include "TestThreads.h"
-#include "ProgramFixture.h"
-#include "../Source/Fields/LbWorldField.h"
+#include "../TestThreads.h"
+#include "../Vm/ProgramFixture.h"
+#include "../../Source/Fields/LbWorldField.h"
 #include "liberafx/LbSpawnableHostPool.h"
 #include "liberafx/LbEffectWorld.h"
 #include <algorithm>

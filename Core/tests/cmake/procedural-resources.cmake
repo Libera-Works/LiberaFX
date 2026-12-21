@@ -1,10 +1,10 @@
 # Native test registration for the "procedural-resources" feature (Tools/test-features.json).
 # Included by Core/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Core/tests/cmake/README.txt.
-add_executable(liberafx_procedural_tests tests/ProceduralResourceTests.cpp)
+add_executable(liberafx_procedural_tests tests/Procedural/ProceduralResourceTests.cpp)
 target_link_libraries(liberafx_procedural_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_procedural_tests COMMAND liberafx_procedural_tests)
 if(LIBERAFX_BUILD_INTEROP)
-    add_executable(liberafx_interop_adapters_tests tests/InteropAdaptersTests.cpp)
+    add_executable(liberafx_interop_adapters_tests tests/Interop/InteropAdaptersTests.cpp)
     target_link_libraries(liberafx_interop_adapters_tests PRIVATE liberafx_native)
     target_compile_features(liberafx_interop_adapters_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
     if(LIBERAFX_RUNTIME_FIXTURE_ROOT)

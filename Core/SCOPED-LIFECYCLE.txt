@@ -86,7 +86,7 @@ there is no future boundary. The caller must handle this case explicitly, e.g.
 select End now rather than waiting forever. EndRequestState counts independent
 arrivals without automatically coalescing them or selecting an End policy.
 
-Example in tests/PhasePrimitivesTests.cpp: one caller-owned PhaseClock selects
+Example in tests/Vm/PhasePrimitivesTests.cpp: one caller-owned PhaseClock selects
 Start (10), Loop (20), End (30); loop begins at overall age 1 with length 2.
 Request at age 5 arms AFTER boundary 2, so End is selected at age 7, not 5.
 The same API also demonstrates immediate End on request. Neither destroys the

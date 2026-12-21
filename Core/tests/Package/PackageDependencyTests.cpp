@@ -4,7 +4,7 @@
 #include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbInteropAssetOverrides.h"
 #include "liberafx/LbInteropPackage.h"
-#include "TestCheck.h"
+#include "../TestCheck.h"
 
 #include <cstddef>
 #include <cstdint>

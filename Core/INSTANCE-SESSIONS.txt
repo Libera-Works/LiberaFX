@@ -242,7 +242,7 @@ allocator OOM, not return a fabricated successful request.
 
 ## Source tests / deferred verification
 
-`tests/InstanceSessionTests.cpp` adds native work-buffer creation, failed and
+`tests/Host/InstanceSessionTests.cpp` adds native work-buffer creation, failed and
 successful restart, alias rejection, unsupported preserve-state, natural expiry,
 stale generation and foreign incarnation/nonce, duplicate resource claim,
 completion backpressure, shutdown refusal, evaluation/destroy overlap, and

@@ -4,7 +4,7 @@
 // Speed / 60. Fixture: `CommentImageSmokeTests --spawn-timing-fixtures <root>/spawn-timing`
 // (spawn-timing.lfxp and spawn-timing.txt). Without the fixture folder the test skips (77).
 #include "liberafx/LbInterop.h"
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <array>
 #include <cmath>
 #include <cstdint>

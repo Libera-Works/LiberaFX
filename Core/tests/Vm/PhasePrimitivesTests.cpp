@@ -1,5 +1,5 @@
 #include "liberafx/LbPhasePrimitives.h"
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <limits>
 
 namespace {

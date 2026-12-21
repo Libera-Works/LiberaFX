@@ -13,7 +13,7 @@ internal static partial class Program
         Check(GpuParticleSort.SortBits(-2f) < GpuParticleSort.SortBits(-1f) && GpuParticleSort.SortBits(-1f) < GpuParticleSort.SortBits(0f) &&
             GpuParticleSort.SortBits(0f) < GpuParticleSort.SortBits(3f) && GpuParticleSort.SortBits(3f) < GpuParticleSort.SortBits(float.PositiveInfinity),
             "Sortable float bits");
-        // The particles of Core/tests/ParticleSortTests.cpp (ties broken by slot here: slots 2 and 4 share depth 5).
+        // The particles of Core/tests/Particles/ParticleSortTests.cpp (ties broken by slot here: slots 2 and 4 share depth 5).
         Vector3[] positions = [new(0, 0, 2), new(0, 0, 8), new(0, 0, 5), new(6, 0, 1), new(0, 0, 5), new(0, 0, -3)];
         float[] ages = [0.5f, 3, 1, 2, 1, 0.25f];
         var alive = Enumerable.Repeat(true, positions.Length).ToArray();

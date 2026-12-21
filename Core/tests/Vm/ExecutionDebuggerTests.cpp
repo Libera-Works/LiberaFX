@@ -1,7 +1,7 @@
 #include "liberafx/LbExecutionDebugger.h"
 #include "liberafx/host/LbExecutionDebugProtocol.h"
 #include <atomic>
-#include "TestCheck.h"
+#include "../TestCheck.h"
 
 int main()
 {

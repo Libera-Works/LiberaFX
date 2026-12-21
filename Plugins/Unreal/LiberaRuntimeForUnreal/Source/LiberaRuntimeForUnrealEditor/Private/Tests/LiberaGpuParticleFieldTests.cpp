@@ -3,7 +3,7 @@
 #include "liberafx/LbParticleField.h"
 
 // Particle Field (#120, docs/design/field-kinds.md §10.6): Core reads the GPU program's particleFields entries
-// (liberafx::gpu_payload, Core/tests/GpuPayloadTests.cpp); here the grid rows map a Draw Matrix the way the CPU
+// (liberafx::gpu_payload, Core/tests/Gpu/GpuPayloadTests.cpp); here the grid rows map a Draw Matrix the way the CPU
 // gather does. Fixture-free; the GPU gather itself runs in the integrator's real-RHI pass.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuParticleFieldReadTest, "Libera.Runtime.GpuParticleFieldRead",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

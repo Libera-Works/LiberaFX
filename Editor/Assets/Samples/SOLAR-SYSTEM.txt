@@ -52,6 +52,6 @@ from rows, that every Draw Matrix comes from a Transform, and the parent links
 motion fixtures solar/ and solar-spin-changed/ (program.lfxp + checks.txt):
 each body's drawn matrix applied to the origin and the X/Y/Z unit points at
 times 0, pi/2 and 10, against the analytic motion above.
-Core/tests/SolarSystemMatrixTests.cpp runs them in the production VM
+Core/tests/Math/SolarSystemMatrixTests.cpp runs them in the production VM
 (ctest liberafx_solar_system_tests, liberafx_solar_system_spin_tests, and
 liberafx_matrix_rows_tests for the VM's row-vector matrix math).

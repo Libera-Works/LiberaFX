@@ -1,9 +1,9 @@
-#include "ProgramFixture.h"
+#include "../Vm/ProgramFixture.h"
 #include "liberafx/LbCoordinateBasis.h"
 #include "liberafx/LbSpawnableHost.h"
 #include <algorithm>
 #include <array>
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <cmath>
 #include <cstring>
 #include <limits>

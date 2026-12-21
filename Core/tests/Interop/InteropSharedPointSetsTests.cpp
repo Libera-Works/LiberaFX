@@ -1,7 +1,7 @@
 // #201 Shared Point Sets through the C ABI (liberafx/LbInterop.h): publish under a name with an Unreal basis, the schema,
 // the stats, removing a publisher and invalid calls.
 #include "liberafx/LbInterop.h"
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <cstdint>
 #include <cstdio>
 

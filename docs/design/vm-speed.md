@@ -350,7 +350,7 @@ with the same base (3 rounds, 300 warm-up + 600 frames, median ms per frame):
 | `FieldVortexPuff` | 0.597 | 0.589 (−1 %) |
 | `CpuMatrix-10000` (table ops, few Calls) | 2.916 | 2.992 (+3 %, rounds 2.91–3.01: drift) |
 
-**Faster bodies (batch 11, built).** The former bodies are frozen in `Core/tests/WorldFieldReference.h`;
+**Faster bodies (batch 11, built).** The former bodies are frozen in `Core/tests/Fields/WorldFieldReference.h`;
 `liberafx_node_body_bits_tests` compares every output bit with them, for every changed shape, each output alone and all
 together, on random positions, lattice points, cell borders, exact ties and outside the reach.
 

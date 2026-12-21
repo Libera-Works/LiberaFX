@@ -1,6 +1,6 @@
-#include "../Source/Fields/LbWorldField.h"
+#include "../../Source/Fields/LbWorldField.h"
 #include "liberafx/LbWorldFieldPack.h"
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <cmath>
 #include <cstring>
 #include <string>

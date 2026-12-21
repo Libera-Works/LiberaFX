@@ -9,7 +9,7 @@
 // - host frame values: one sprite Render Graph seen by the same camera given in each engine's units gives host
 //   positions, directions and sizes that differ only by the basis (x100 and the axes for Unreal), and a camera in host
 //   units reaches the graph as the same effect-space view (projection lengths divided by the units).
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include "liberafx/LbCoordinateBasis.h"
 #include "liberafx/LbCpuParticles.h"
 #include "liberafx/LbEffectWorld.h"

@@ -4,7 +4,7 @@
 // (sourceDrawRows), a Direct Draw's card its own (drawRows) on the producer's simulation positions.
 #include "liberafx/host/LbRibbonAdapter.h"
 #include <array>
-#include "TestCheck.h"
+#include "../../TestCheck.h"
 #include <cmath>
 #include <cstdio>
 #include <map>

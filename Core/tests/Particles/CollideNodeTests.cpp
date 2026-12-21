@@ -1,9 +1,9 @@
 // #167 Collide Plane / Sphere / Box: push-out, bounce, friction, inside containers, the solid box's nearest face,
 // guards and registration as built-in nodes. The GPU Collide Shape lowering is checked against the same cases in
 // Converter/Gpu.Tests (CollideShapeTests.cs).
-#include "../Source/Particles/LbCollideNodes.h"
-#include "CustomInvocationFixture.h"
-#include "TestCheck.h"
+#include "../../Source/Particles/LbCollideNodes.h"
+#include "../Vm/CustomInvocationFixture.h"
+#include "../TestCheck.h"
 #include "liberafx/LbVfxRuntime.h"
 #include <array>
 #include <cmath>

@@ -18,8 +18,8 @@
 // The links a step breaks are compared too: the CPU's list against the Events copies the GPU Solve pass writes (#193).
 // Step 45 has dt = 0 (links only bind). Each step compares positions, velocities, Tension and the link words.
 // collideShapes then drops two ropes on every kind of Constraint Shape, outside and inside, with a radius and friction.
-#include "../Source/Particles/LbCpuParticlesInternal.h"
-#include "../Source/Renderer/Ribbon/LbRibbonTopologyInternal.h"
+#include "../../Source/Particles/LbCpuParticlesInternal.h"
+#include "../../Source/Renderer/Ribbon/LbRibbonTopologyInternal.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -85,7 +85,7 @@ inline float asfloat(uint v) { float f; std::memcpy(&f, &v, sizeof f); return f;
 inline uint asuint(float v) { uint u; std::memcpy(&u, &v, sizeof u); return u; }
 inline uint liberaAtomicAdd(uint& word, uint value) { const auto old = word; word += value; return old; }
 
-#include "GpuLayoutShader.generated.h"
+#include "../Gpu/GpuLayoutShader.generated.h"
 #define LIBERA_DECLARATIONS                                                                                 \
     struct Context {                                                                                        \
         std::vector<LiberaParticle> Particles;                                                              \
@@ -112,7 +112,7 @@ inline uint liberaAtomicAdd(uint& word, uint value) { const auto old = word; wor
 #define LIBERA_ATOMIC_OR(resource, index, value) (g->resource[index] |= (value))
 #define LIBERA_LOAD(resource, index) (g->resource[index])
 #define LIBERA_STORE(resource, index, value) (g->resource[index] = (value))
-#include "../Shared/Shaders/GpuConstraint/GpuConstraint.lsl"
+#include "../../Shared/Shaders/GpuConstraint/GpuConstraint.lsl"
 #undef LIBERA_DECLARATIONS
 #undef LIBERA_KERNELS
 #undef LIBERA_LOOP

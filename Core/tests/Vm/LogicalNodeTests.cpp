@@ -4,12 +4,12 @@
 #include "liberafx/LbGeneratorPool.h"
 #include "liberafx/LbNamedIo.h"
 #include "liberafx/LbSpawnableHost.h"
-#include "../Source/Vm/LbLogicalNodes.h"
+#include "../../Source/Vm/LbLogicalNodes.h"
 
 
 #include <array>
 #include <algorithm>
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>

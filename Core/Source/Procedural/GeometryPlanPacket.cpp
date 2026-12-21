@@ -56,7 +56,7 @@ struct Words {
     void all(T&... values) { (read(values), ...); }
 };
 
-// Converter/Cpu/GeometryPlanWriter.cs writes the same fields in the same order; Core/tests/GeometryPlanPacketFixture.h
+// Converter/Cpu/GeometryPlanWriter.cs writes the same fields in the same order; Core/tests/Procedural/GeometryPlanPacketFixture.h
 // is a packet with another value in every field, which both sides are tested with.
 static auto readStep(Words& words, std::uint32_t index, Step& step) -> Problem
 {

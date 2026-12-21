@@ -1,7 +1,7 @@
 # Native test registration for the "live-game" feature (Tools/test-features.json).
 # Included by Core/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Core/tests/cmake/README.txt.
 if(LIBERAFX_BUILD_INTEROP)
-    add_executable(liberafx_interop_asset_override_tests tests/InteropAssetOverrideTests.cpp)
+    add_executable(liberafx_interop_asset_override_tests tests/Interop/InteropAssetOverrideTests.cpp)
     target_link_libraries(liberafx_interop_asset_override_tests PRIVATE liberafx_native)
     target_compile_features(liberafx_interop_asset_override_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
     add_test(NAME liberafx_interop_asset_override_tests COMMAND liberafx_interop_asset_override_tests)
@@ -34,10 +34,10 @@ if(LIBERAFX_BUILD_INTEROP)
             -P ${CMAKE_CURRENT_SOURCE_DIR}/examples/MinimalAdapter/CompareLog.cmake)
     endif()
 endif()
-add_executable(liberafx_live_game_tests tests/LiveGameTests.cpp)
+add_executable(liberafx_live_game_tests tests/Live/LiveGameTests.cpp)
 target_link_libraries(liberafx_live_game_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_live_game_tests COMMAND liberafx_live_game_tests)
-add_executable(liberafx_asset_override_tests tests/AssetOverrideTests.cpp)
+add_executable(liberafx_asset_override_tests tests/Host/AssetOverrideTests.cpp)
 target_link_libraries(liberafx_asset_override_tests PRIVATE liberafx_runtime)
 # #141: with fixtures it also lists the engine assets of compiler packages (model-draw, samples).
 add_test(NAME liberafx_asset_override_tests COMMAND liberafx_asset_override_tests ${LIBERAFX_RUNTIME_FIXTURE_ROOT})

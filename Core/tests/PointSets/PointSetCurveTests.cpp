@@ -1,5 +1,5 @@
 #include "liberafx/LbPointSet.h"
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <cmath>
 #include <cstring>
 #include <limits>

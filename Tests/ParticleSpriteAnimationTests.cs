@@ -43,7 +43,7 @@ internal static class ParticleSpriteAnimationTests
 
     private static void VerifyManagedParity()
     {
-        // C-02 parity vectors (matching Core/tests/ParticleSpriteTests.cpp)
+        // C-02 parity vectors (matching Core/tests/Renderer/Sprite/ParticleSpriteTests.cpp)
         double[] values =
         [
             10, 4, 3, 2, 7, 2, 64, 32, 1, 1, 0, 0,

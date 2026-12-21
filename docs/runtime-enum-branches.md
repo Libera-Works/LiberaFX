@@ -33,7 +33,7 @@ to output-only selection, and inactive render instructions are not evaluated
 as a workaround. Engine rendering/preview behavior for Enum branches is not
 implemented by this runtime slice.
 
-The focused native test source is `Core/tests/EnumBranchTests.cpp`; its CMake
+The focused native test source is `Core/tests/Vm/EnumBranchTests.cpp`; its CMake
 target is `liberafx_enum_branch_tests`. `Tests/RuntimeEnumBranchTests.cs`
 produces an isolated converter fixture when called with an absolute output
 directory.

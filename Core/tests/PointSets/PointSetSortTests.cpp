@@ -3,8 +3,8 @@
 #include "liberafx/LbPointSet.h"
 #include "liberafx/LbProceduralModel.h"
 #include "liberafx/LbRibbonDraw.h"
-#include "ModelPacket.h"
-#include "TestCheck.h"
+#include "../Procedural/ModelPacket.h"
+#include "../TestCheck.h"
 #include <cmath>
 #include <cstdint>
 #include <vector>

@@ -1,14 +1,14 @@
 # Native test registration for the "builtin-nodes" feature (Tools/test-features.json).
 # Included by Core/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Core/tests/cmake/README.txt.
-add_executable(liberafx_quaternion_random_tests tests/QuaternionRandomTests.cpp)
+add_executable(liberafx_quaternion_random_tests tests/Math/QuaternionRandomTests.cpp)
 target_link_libraries(liberafx_quaternion_random_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_quaternion_random_tests COMMAND liberafx_quaternion_random_tests)
-add_executable(liberafx_noise_node_tests tests/NoiseNodeTests.cpp)
+add_executable(liberafx_noise_node_tests tests/Math/NoiseNodeTests.cpp)
 target_link_libraries(liberafx_noise_node_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_noise_node_tests COMMAND liberafx_noise_node_tests)
-add_executable(liberafx_vector_math_tests tests/VectorMathTests.cpp)
+add_executable(liberafx_vector_math_tests tests/Math/VectorMathTests.cpp)
 target_link_libraries(liberafx_vector_math_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_vector_math_tests COMMAND liberafx_vector_math_tests)
-add_executable(liberafx_builtin_math_tests tests/BuiltinMathTests.cpp)
+add_executable(liberafx_builtin_math_tests tests/Vm/BuiltinMathTests.cpp)
 target_link_libraries(liberafx_builtin_math_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_builtin_math_tests COMMAND liberafx_builtin_math_tests)

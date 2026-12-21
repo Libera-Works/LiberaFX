@@ -1,9 +1,9 @@
 # Native test registration for the "vm-typed-math" feature (Tools/test-features.json).
 # Included by Core/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Core/tests/cmake/README.txt.
-add_executable(liberafx_deterministic_math_tests tests/DeterministicMathTests.cpp)
+add_executable(liberafx_deterministic_math_tests tests/Math/DeterministicMathTests.cpp)
 target_link_libraries(liberafx_deterministic_math_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_deterministic_math_tests COMMAND liberafx_deterministic_math_tests)
-add_executable(liberafx_typed_math_tests tests/TypedMathTests.cpp)
+add_executable(liberafx_typed_math_tests tests/Math/TypedMathTests.cpp)
 target_link_libraries(liberafx_typed_math_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_typed_math_tests COMMAND liberafx_typed_math_tests)
 find_package(Python3 COMPONENTS Interpreter QUIET)
@@ -19,7 +19,7 @@ string(REGEX REPLACE "([0-9]+\\.[0-9]+(e[-+]?[0-9]+)?)([^0-9a-zA-Z_])" "\\1f\\3"
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/generated/LiberaMath.lsl.inl" "${LIBERAFX_MATH_LSL}")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Shared/Shaders/GpuShared/LiberaMath.lsl")
-add_executable(liberafx_gpu_math_parity_tests tests/GpuMathParityTests.cpp)
+add_executable(liberafx_gpu_math_parity_tests tests/Gpu/GpuMathParityTests.cpp)
 target_include_directories(liberafx_gpu_math_parity_tests PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(liberafx_gpu_math_parity_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_gpu_math_parity_tests COMMAND liberafx_gpu_math_parity_tests)
@@ -31,19 +31,19 @@ string(REGEX REPLACE "([0-9]+\\.[0-9]+(e[-+]?[0-9]+)?)([^0-9a-zA-Z_])" "\\1f\\3"
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/generated/CurveLut.lsl.inl" "${LIBERAFX_CURVE_LUT_LSL}")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Shared/Shaders/GpuShared/GpuInterpreterCore.lsl")
-add_executable(liberafx_curve_lut_tests tests/CurveLutTests.cpp)
+add_executable(liberafx_curve_lut_tests tests/Math/CurveLutTests.cpp)
 target_include_directories(liberafx_curve_lut_tests PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(liberafx_curve_lut_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_curve_lut_tests COMMAND liberafx_curve_lut_tests)
 # #291 the C ABI for tools: VM operations by number (libera_vm_evaluate) and authored F-Curves (libera_curve_sample).
 if(LIBERAFX_BUILD_INTEROP)
-    add_executable(liberafx_interop_math_tests tests/InteropMathTests.cpp)
+    add_executable(liberafx_interop_math_tests tests/Interop/InteropMathTests.cpp)
     target_link_libraries(liberafx_interop_math_tests PRIVATE liberafx_native liberafx_runtime)
     target_compile_features(liberafx_interop_math_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
     add_test(NAME liberafx_interop_math_tests COMMAND liberafx_interop_math_tests)
     # #291 the GPU interpreter's operand-only operations, compiled from the shader source into liberafx_native.
     if(LIBERAFX_GPU_REFERENCE)
-        add_executable(liberafx_gpu_reference_tests tests/GpuReferenceTests.cpp)
+        add_executable(liberafx_gpu_reference_tests tests/Gpu/GpuReferenceTests.cpp)
         target_link_libraries(liberafx_gpu_reference_tests PRIVATE liberafx_native liberafx_runtime)
         target_compile_features(liberafx_gpu_reference_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
         add_test(NAME liberafx_gpu_reference_tests COMMAND liberafx_gpu_reference_tests)

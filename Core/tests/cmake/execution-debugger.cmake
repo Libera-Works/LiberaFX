@@ -1,10 +1,10 @@
 # Native test registration for the "execution-debugger" feature (Tools/test-features.json).
 # Included by Core/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Core/tests/cmake/README.txt.
-add_executable(liberafx_execution_debugger_runtime_tests tests/ExecutionDebuggerRuntimeTests.cpp)
+add_executable(liberafx_execution_debugger_runtime_tests tests/Vm/ExecutionDebuggerRuntimeTests.cpp)
 target_link_libraries(liberafx_execution_debugger_runtime_tests PRIVATE liberafx_runtime Threads::Threads)
 add_test(NAME liberafx_execution_debugger_runtime_tests COMMAND liberafx_execution_debugger_runtime_tests)
 set_tests_properties(liberafx_execution_debugger_runtime_tests PROPERTIES SKIP_RETURN_CODE 77)
-add_executable(liberafx_execution_debugger_tests tests/ExecutionDebuggerTests.cpp)
+add_executable(liberafx_execution_debugger_tests tests/Vm/ExecutionDebuggerTests.cpp)
 target_link_libraries(liberafx_execution_debugger_tests PRIVATE liberafx_runtime Threads::Threads)
 add_test(NAME liberafx_execution_debugger_tests COMMAND liberafx_execution_debugger_tests)
 if(LIBERAFX_RUNTIME_FIXTURE_ROOT)

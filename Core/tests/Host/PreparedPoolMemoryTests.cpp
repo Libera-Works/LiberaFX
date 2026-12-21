@@ -5,8 +5,8 @@
 // - The pool's byte estimate tracks the counted bytes, and a shared budget caps what a cache prepares.
 // - trim gives a grown pool's idle hosts back (hosts in use untouched), the pool grows again afterwards, and the
 //   automatic shrinking (trimIfIdle, off unless given seconds) waits for the pool to stay quiet.
-#include "CountingAllocator.h"
-#include "TestCheck.h"
+#include "../CountingAllocator.h"
+#include "../TestCheck.h"
 #include "liberafx/host/LbPreparedPlayback.h"
 #include <array>
 #include <chrono>

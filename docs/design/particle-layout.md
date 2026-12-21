@@ -401,7 +401,7 @@ instruction size.
 | `Core/include/liberafx/gpu/LbGpuLayout.generated.h` | constants, offsets, read and write functions; used by Core, Unreal and Godot |
 | `Core/Shared/Shaders/GpuShared/GpuLayout.generated.lsl` | struct, get and set functions |
 | `Core/Shared/Shaders/GpuShared/GpuInstructions.generated.lsl` | instruction names, from `Operations.json`; made by `Write-VmOperations.py` |
-| `Core/tests/GpuLayoutShader.generated.h` | the same as C++, for the native tests that compile shader modules |
+| `Core/tests/Gpu/GpuLayoutShader.generated.h` | the same as C++, for the native tests that compile shader modules |
 | `Converter/Gpu/GpuLayout.generated.cs` | the fixed attributes, slots, struct |
 | `Plugins/Unity/Runtime/Gpu/LiberaGpuLayout.generated.cs` | the same for the Unity package, and the C# type of one particle |
 | `Plugins/Godot/Tests/gpu_particles.generated.gd` | read functions for the Godot smokes |

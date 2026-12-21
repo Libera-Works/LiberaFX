@@ -1047,7 +1047,7 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
   - Engines: Unity snapshot struct and Godot test hooks follow the float snapshot; Unreal needs only the two new
     wrappers. None compiled or run.
   - `liberafx_math_backend_benchmarks` loads again (#151, 2026-12-16): its compact description is expanded into the
-    typed layout by `Core/tests/ProgramFixture.h`, and the VM rows are checked against the same steps in float.
+    typed layout by `Core/tests/Vm/ProgramFixture.h`, and the VM rows are checked against the same steps in float.
 - 2026-12-12: bound stage inputs batch (after #148 wired every generated Spawn to the Emitter Matrix).
   - The planner rejected every stage with package I/O, so the shipped samples' Spawn (Emitter Input → Decompose
     Transform → position) fell back to the interpreter with per-slot VMs. Bound inputs (io kind 0 with a root source:

@@ -1,4 +1,4 @@
-#include "ProgramFixture.h"
+#include "../Vm/ProgramFixture.h"
 #include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbSpawnablePackage.h"
 

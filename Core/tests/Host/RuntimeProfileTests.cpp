@@ -2,7 +2,7 @@
 #include "liberafx/LbRuntimeProfile.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbVfxRuntime.h"
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <cstring>
 #include <string>
 

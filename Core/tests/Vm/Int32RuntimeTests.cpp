@@ -4,7 +4,7 @@
 
 #include "ProgramFixture.h"
 #include <array>
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <cstdint>
 #include <cstdlib>
 #include <fstream>

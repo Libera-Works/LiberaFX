@@ -1,8 +1,8 @@
 // #292: the sped-up World Field and noise bodies give exactly the bits of the bodies they replaced
 // (WorldFieldReference.h), for every Field shape, for a reader of everything and for a reader of one part, and for
 // positions on ties, cell borders and outside the reach. With --time it prints nanoseconds a sample instead.
-#include "TestCheck.h"
-#include "WorldFieldReference.h"
+#include "../TestCheck.h"
+#include "../Fields/WorldFieldReference.h"
 
 #include <chrono>
 #include <cstdio>

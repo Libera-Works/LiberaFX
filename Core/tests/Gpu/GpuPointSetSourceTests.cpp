@@ -1,6 +1,6 @@
 #include "liberafx/LbGpuPointSetSource.h"
 #include "liberafx/gpu/LbGpuLayout.generated.h"
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <cmath>
 #include <cstdio>
 #include <cstring>

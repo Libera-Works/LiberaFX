@@ -8,7 +8,7 @@ using LiberaFx.Converter.Cpu;
 /// <summary>
 /// #230: the bundled SolarSystem sample builds every frame with Transform nodes (Parent + Position / Rotation in
 /// degrees / Scale), no row-built matrices. The fixture checks each drawn body's matrix in the production VM
-/// against the analytic motion (Core/tests/SolarSystemMatrixTests.cpp, ctest liberafx_solar_system_tests).
+/// against the analytic motion (Core/tests/Math/SolarSystemMatrixTests.cpp, ctest liberafx_solar_system_tests).
 /// </summary>
 internal static class SolarSystemSampleTests
 {

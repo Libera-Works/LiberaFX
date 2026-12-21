@@ -1,11 +1,11 @@
 # Native test registration for the "geometry-plan" feature (Tools/test-features.json).
 # Included by Core/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Core/tests/cmake/README.txt.
-add_executable(liberafx_geometry_plan_tests tests/GeometryPlanTests.cpp)
+add_executable(liberafx_geometry_plan_tests tests/Procedural/GeometryPlanTests.cpp)
 target_link_libraries(liberafx_geometry_plan_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_geometry_plan_tests COMMAND liberafx_geometry_plan_tests)
-add_executable(liberafx_geometry_plan_packet_tests tests/GeometryPlanPacketTests.cpp)
+add_executable(liberafx_geometry_plan_packet_tests tests/Procedural/GeometryPlanPacketTests.cpp)
 target_link_libraries(liberafx_geometry_plan_packet_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_geometry_plan_packet_tests COMMAND liberafx_geometry_plan_packet_tests)
-add_executable(liberafx_geometry_plan_sweep_tests tests/GeometryPlanSweepTests.cpp)
+add_executable(liberafx_geometry_plan_sweep_tests tests/Procedural/GeometryPlanSweepTests.cpp)
 target_link_libraries(liberafx_geometry_plan_sweep_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_geometry_plan_sweep_tests COMMAND liberafx_geometry_plan_sweep_tests)

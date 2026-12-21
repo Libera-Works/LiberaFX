@@ -1,8 +1,8 @@
-#include "../Source/Fields/LbWorldField.h"
-#include "../Source/Fields/LbWorldFieldGather.h"
+#include "../../Source/Fields/LbWorldField.h"
+#include "../../Source/Fields/LbWorldFieldGather.h"
 #include "liberafx/LbParticleField.h"
 #include <algorithm>
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <cmath>
 #include <cstdint>
 #include <cstring>

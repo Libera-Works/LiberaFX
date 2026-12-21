@@ -1,5 +1,5 @@
-#include "ProgramFixture.h"
-#include "ScopedPackageFixture.h"
+#include "../Vm/ProgramFixture.h"
+#include "../Package/ScopedPackageFixture.h"
 #include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbSpawnableHostPool.h"
@@ -11,7 +11,7 @@
 #include "liberafx/LbPhasePrimitives.h"
 #include <algorithm>
 #include <array>
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <cstring>
 #include <utility>
 #include <vector>

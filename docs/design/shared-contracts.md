@@ -86,7 +86,7 @@ Editor UI maths (colour wheel, timeline, viewport, preview motion pad) is not a 
 | 12 `.lsl` particle structs (until stage 1b; now one generated struct): `LiberaParticle` (GpuInterpreterCore) and `LiberaConstraintParticle`, `LiberaGatherParticle`, `LiberaFieldParticle`, `LiberaMetaballParticle`, `LiberaModelParticle`, `LiberaBlendParticle`, `LiberaSortParticle`, `LiberaPointSetParticle`, `LiberaReceiptParticle`, `LiberaSpriteParticle`, `LiberaTopologyParticle` | the five `float4/uint4` rows (`positionAge`, `velocityLifetime`, `color`, `sizeRotation`, `seedAlive`) |
 | `GpuParticle.lsl` `LiberaGpuDiscontinuityRow() { return 16u; }`, `LiberaGpuEmitterDeltaRow() { return 22u; }`, `slot < 12u` | FieldMappings rows, built-in attribute count |
 | C++ structs `LbGpuPointSetSource.h`, `LbTopologyCompute.h`, `LbCpuSpriteGpu.h` (`seedAlive[4]`, word comments) | the particle words |
-| `Core/tests/GpuContractParityTests.cpp` | the same numbers again, as literals |
+| `Core/tests/Gpu/GpuContractParityTests.cpp` | the same numbers again, as literals |
 
 Godot and Unreal glue include `LbGpuParticleLayout.h` and so follow it; Unity's C# and every shader do not.
 

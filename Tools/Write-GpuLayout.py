@@ -23,7 +23,7 @@ UNITY_SHADER = "Plugins/Unity/Runtime/Resources/LiberaGpuLayout.generated.hlsl"
 UNREAL_SHADER = "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuLayout.generated.ush"
 GODOT_SHADER = "Plugins/Godot/src/Gpu/Shaders/LgpkLayout.generated.glsl.inc"
 GODOT_TESTS = "Plugins/Godot/Tests/gpu_particles.generated.gd"
-NATIVE_TESTS = "Core/tests/GpuLayoutShader.generated.h"
+NATIVE_TESTS = "Core/tests/Gpu/GpuLayoutShader.generated.h"
 BANNER = "Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT."
 
 ROW_LANES = 4

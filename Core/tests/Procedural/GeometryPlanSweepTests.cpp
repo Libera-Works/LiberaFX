@@ -2,7 +2,7 @@
 // closed, and what changes while playing changes nothing else.
 #include "liberafx/LbGeometryPlan.h"
 #include "liberafx/LbPointSet.h"
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <algorithm>
 #include <atomic>
 #include <cmath>

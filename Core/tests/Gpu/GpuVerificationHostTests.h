@@ -1,6 +1,6 @@
 #pragma once
 #include "liberafx/gpu/LbGpuVerificationHost.h"
-#include "ProgramFixture.h"
+#include "../Vm/ProgramFixture.h"
 #include <limits>
 
 // Real Host forceTerminate generates the payload; ONLY the receipt below is

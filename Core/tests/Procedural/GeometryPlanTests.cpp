@@ -2,7 +2,7 @@
 // partial runs do what docs/design/geometry-plan.md says.
 #include "liberafx/LbGeometryPlan.h"
 #include "liberafx/LbPointSet.h"
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <algorithm>
 #include <atomic>
 #include <cmath>

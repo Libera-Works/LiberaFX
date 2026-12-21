@@ -1,4 +1,4 @@
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include "ProgramFixture.h"
 #include "liberafx/LbExecutionDebugger.h"
 #include "liberafx/LbVmOperations.generated.h"

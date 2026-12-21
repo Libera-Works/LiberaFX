@@ -5,7 +5,7 @@
 #include "liberafx/LbSpawnablePackage.h"
 #include "liberafx/math/LbMatrixMath.h"
 #include <array>
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <cmath>
 #include <cstdint>
 #include <cstring>

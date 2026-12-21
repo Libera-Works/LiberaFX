@@ -1,5 +1,5 @@
 #include "liberafx/LbLifetime.h"
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <cmath>
 #include <limits>
 

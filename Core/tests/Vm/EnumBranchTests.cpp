@@ -3,7 +3,7 @@
 #include "ProgramFixture.h"
 
 #include <array>
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <cmath>
 #include <cstddef>
 #include <cstdint>

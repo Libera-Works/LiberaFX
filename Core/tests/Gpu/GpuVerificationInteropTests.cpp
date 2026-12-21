@@ -2,7 +2,7 @@
 #include "liberafx/gpu/LbGpuVerificationInterop.h"
 #include "liberafx/gpu/LbGpuVerificationHost.h"
 #include "liberafx/LbRuntimeResult.h"
-#include "ProgramFixture.h"
+#include "../Vm/ProgramFixture.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>

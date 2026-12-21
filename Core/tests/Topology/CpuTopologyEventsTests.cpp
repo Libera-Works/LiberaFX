@@ -3,7 +3,7 @@
 #include <array>
 #include <limits>
 #include <utility>
-#include "TestCheck.h"
+#include "../TestCheck.h"
 
 namespace {
 using namespace liberafx;

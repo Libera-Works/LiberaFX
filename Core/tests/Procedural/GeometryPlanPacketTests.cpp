@@ -2,7 +2,7 @@
 #include "liberafx/LbGeometryPlan.h"
 #include "liberafx/LbPointSet.h"
 #include "GeometryPlanPacketFixture.h"
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <array>
 #include <atomic>
 #include <cstdlib>

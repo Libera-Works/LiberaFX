@@ -3,7 +3,7 @@
 // run; whatever a corrupted program does load runs inside its own buffers. Every Parameter built-in, the Collide
 // nodes (7-8 inputs, 3 outputs) included, also loads and runs in its real shape.
 #include "CustomNodeProgramFixture.h"
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include "liberafx/LbVfxRuntime.h"
 
 #include <cstdint>

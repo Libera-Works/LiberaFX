@@ -1,9 +1,9 @@
-#include "../Source/Particles/LbCpuParticlesInternal.h"
-#include "ModelPacket.h"
+#include "../../Source/Particles/LbCpuParticlesInternal.h"
+#include "../Procedural/ModelPacket.h"
 #include "liberafx/LbPointSet.h"
 #include "liberafx/LbProceduralModel.h"
 #include <array>
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <cmath>
 #include <cstring>
 #include <limits>

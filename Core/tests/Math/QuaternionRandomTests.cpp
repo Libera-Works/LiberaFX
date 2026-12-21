@@ -1,11 +1,11 @@
 #include "liberafx/LbSpawnablePackage.h"
-#include "ProgramFixture.h"
-#include "CustomInvocationFixture.h"
-#include "CustomNodeProgramFixture.h"
-#include "../Source/Math/QuaternionRandom/LbQuaternionRandomNodes.h"
+#include "../Vm/ProgramFixture.h"
+#include "../Vm/CustomInvocationFixture.h"
+#include "../Vm/CustomNodeProgramFixture.h"
+#include "../../Source/Math/QuaternionRandom/LbQuaternionRandomNodes.h"
 #include "liberafx/math/LbQuaternionMath.h"
 #include "liberafx/math/LbRandomMath.h"
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <cmath>
 #include <cstdlib>
 #include <cstdio>

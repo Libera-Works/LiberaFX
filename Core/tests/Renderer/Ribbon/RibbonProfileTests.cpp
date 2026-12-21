@@ -4,7 +4,7 @@
 #include <cfloat>
 #include <limits>
 #include <vector>
-#include "TestCheck.h"
+#include "../../TestCheck.h"
 
 namespace {
 using namespace liberafx;

@@ -568,7 +568,7 @@ Targets for one small effect (Direct Draw sprite or a few CPU particles):
 | Allocation on acquire / return / steady frame | none | none |
 | Draws | one per card and material across playbacks | one per playback (below) |
 
-`Core/tests/PreparedPoolMemoryTests.cpp` (ctest
+`Core/tests/Host/PreparedPoolMemoryTests.cpp` (ctest
 `liberafx_prepared_pool_memory_tests`) keeps the bounds: a sprite host under
 24 KiB with the estimate within 2×, three 12-host cycles without allocation,
 growth to 40 hosts, Fireworks under 16 MiB for 16 hosts (under 1 MiB a host),

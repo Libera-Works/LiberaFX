@@ -4,7 +4,7 @@
 // nodes give through a Particle Input: x = the phase (1, 2, 3), y = Phase Time. The life is what Spawn read:
 // 1000 x phase + Phase Time. Batching on and off, 1, 2 and 8 lanes and a fixed step.
 #include "liberafx/LbSpawnableHost.h"
-#include "TestThreads.h"
+#include "../TestThreads.h"
 
 #include <algorithm>
 #include <array>

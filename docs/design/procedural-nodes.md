@@ -68,7 +68,7 @@ Two facts limit growth:
   stage. Undo works. There is **no** copy and paste of stages, no search, and no MCP tool except writing the whole
   string.
 - Tests: `Tests/ProceduralResourceTests.cs`, `Tests/ProceduralTexturePreviewTests.cs`,
-  `Core/tests/ProceduralResourceTests.cpp`, and smoke tests in the three engines (feature `procedural-resources`).
+  `Core/tests/Procedural/ProceduralResourceTests.cpp`, and smoke tests in the three engines (feature `procedural-resources`).
 
 ### What can be reused as it is
 

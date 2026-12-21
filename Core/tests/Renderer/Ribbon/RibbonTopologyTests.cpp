@@ -1,5 +1,5 @@
 #include "liberafx/LbRibbonDraw.h"
-#include "TestCheck.h"
+#include "../../TestCheck.h"
 #include <cmath>
 #include <cstdint>
 #include <limits>

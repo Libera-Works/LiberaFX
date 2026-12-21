@@ -1,6 +1,6 @@
 #include "liberafx/host/LbPreviewConnectionInvitation.h"
 
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <string>
 
 int main()

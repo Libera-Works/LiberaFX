@@ -1,7 +1,7 @@
 # Native test registration for the "cpu-particles" feature (Tools/test-features.json).
 # Included by Core/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Core/tests/cmake/README.txt.
-add_executable(liberafx_cpu_particle_tests tests/CpuParticleTests.cpp)
-add_executable(liberafx_cpu_particle_batch_tests tests/CpuParticleBatchTests.cpp)
+add_executable(liberafx_cpu_particle_tests tests/Particles/CpuParticleTests.cpp)
+add_executable(liberafx_cpu_particle_batch_tests tests/Particles/CpuParticleBatchTests.cpp)
 target_link_libraries(liberafx_cpu_particle_batch_tests PRIVATE liberafx_runtime)
 if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
     set(batch "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/batch")
@@ -42,7 +42,7 @@ endif()
 set_tests_properties(liberafx_cpu_particle_batch_tests liberafx_cpu_particle_batch_logic_tests liberafx_cpu_particle_batch_event_tests
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 360)
 # #316: Current Phase and Phase Time in the particle stages are the owner's.
-add_executable(liberafx_cpu_particle_phase_tests tests/CpuParticlePhaseTests.cpp)
+add_executable(liberafx_cpu_particle_phase_tests tests/Particles/CpuParticlePhaseTests.cpp)
 target_link_libraries(liberafx_cpu_particle_phase_tests PRIVATE liberafx_runtime)
 if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
     add_test(NAME liberafx_cpu_particle_phase_tests COMMAND liberafx_cpu_particle_phase_tests "${batch}/CpuPhase.lfxp" "${batch}/CpuPhase.ids")

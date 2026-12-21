@@ -1,7 +1,7 @@
 // #290 (docs/design/game-api.md §6): Finish, its time, and what it does that Stop does not.
-#include "ScopedPackageFixture.h"
+#include "../Package/ScopedPackageFixture.h"
 #include "liberafx/LbSpawnableHostPool.h"
-#include "TestCheck.h"
+#include "../TestCheck.h"
 #include <cmath>
 #include <cstdio>
 #include <limits>

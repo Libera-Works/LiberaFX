@@ -2,7 +2,7 @@
 #include "liberafx/LbTopologyRibbon.h"
 #include "liberafx/LbTopologySequential.h"
 #include "liberafx/LbRibbonDraw.h"
-#include "../Source/Renderer/Ribbon/LbRibbonCountsInternal.h"
+#include "../../Source/Renderer/Ribbon/LbRibbonCountsInternal.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -10,7 +10,7 @@
 #include <cstring>
 #include <limits>
 #include <vector>
-#include "TestCheck.h"
+#include "../TestCheck.h"
 
 namespace {
 using namespace liberafx;

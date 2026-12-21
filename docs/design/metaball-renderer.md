@@ -62,7 +62,7 @@ For each active particle $i$ with center $c_i$, radius $r_i > 0$, weight $w_i > 
   3. Splat each sphere only into its local AABB of grid vertices, accumulating `density` and `density * color`.
   4. Run Marching Cubes over `(nx - 1) x (ny - 1) x (nz - 1)` cells, interpolating edge positions, central-difference normals, and blended vertex colors.
 - Output: flat vertex array (`position`, `normal`, `uv`, `color`) and triangle `indices` in effect space (transformed to host space by the engine glue).
-- Covered by native `ctest` in `Core/tests/MetaballMesherTests.cpp`.
+- Covered by native `ctest` in `Core/tests/Renderer/Metaball/MetaballMesherTests.cpp`.
 
 ### 4.4 Shader SDK (GPU Metaball)
 - `Core/Shared/Shaders/GpuMetaball/GpuMetaball.shader.json` + `GpuMetaball.lsl`.

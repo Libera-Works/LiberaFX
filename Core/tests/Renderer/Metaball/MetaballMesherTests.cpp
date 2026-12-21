@@ -1,6 +1,6 @@
 #include "liberafx/LbMetaballMesher.h"
 
-#include "TestCheck.h"
+#include "../../TestCheck.h"
 #include <cmath>
 #include <cstdio>
 #include <limits>

@@ -1,6 +1,6 @@
 #include "liberafx/host/LbRibbonAdapter.h"
 #include <algorithm>
-#include "TestCheck.h"
+#include "../../TestCheck.h"
 #include <cmath>
 #include <vector>
 
