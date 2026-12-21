@@ -1,6 +1,10 @@
-# Standalone inspector examples
+# Samples
 
-The two projects in this directory reference only `LiberaFx.Inspector.Abstractions`
+Extensions of the editor to start from. Effect samples are in [Editor/Assets/Samples](../Editor/Assets/Samples).
+
+## Standalone inspector examples
+
+`Inspector.ColorRgb` and `Inspector.ColorHsv` reference only `LiberaFx.Inspector.Abstractions`
 and Avalonia UI packages. They do not reference the LIBERA FX application or its
 ViewModels. Build each project independently, then add its output folder from
 Settings → Plugins → Inspectors. The output folder contains `liberafx-inspector.json`,

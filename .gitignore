@@ -18,12 +18,13 @@ TestResults/
 .github/skills/
 *.md
 !/README.md
+!/*/README.md
 !/docs/**/*.md
 !/Skills/**/*.md
 !/.agents/**/*.md
 .mcp.json
 .vscode/mcp.json
-Assets/Inspectors/
+/Editor/Assets/Inspectors/
 /Plugins/Unreal/LiberaRuntimeForUnreal/.libera-core-source-path
 /Plugins/Unreal/LiberaRuntimeForUnreal/Binaries/
 /Plugins/Unreal/LiberaRuntimeForUnreal/Intermediate/
