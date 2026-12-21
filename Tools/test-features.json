@@ -5040,6 +5040,8 @@
         "Services/Project/GraphColumns.cs",
         "Services/Project/GraphFlowLayout.cs",
         "Services/Project/SnapshotLayout.cs",
+        "Services/Samples/SampleBlocks.cs",
+        "Services/Samples/SampleSketch.cs",
         "Services/Assets/NodeFavoritesService.cs",
         "Services/Assets/LocalProjectCatalog.cs",
         "Tests/GraphUxTests.cs",

@@ -54,7 +54,14 @@ public static class GraphFlowLayout
         var order = nodes.Select((node, index) => (node.Id, index)).ToDictionary(item => item.Id, item => item.index);
         var byId = nodes.ToDictionary(node => node.Id);
         var bounds = nodes.ToDictionary(node => node.Id, Bounds);
-        var fixedNodes = nodes.Where(node => fixedIds.Contains(node.Id) || node.IsComment).Select(node => node.Id).ToHashSet();
+        // A comment with cards inside is a frame (#358): the frame and its cards move as one, and the cards keep their places in it.
+        var frames = new Dictionary<Guid, Guid>();
+        foreach (var comment in nodes.Where(node => node.IsComment))
+            foreach (var card in nodes.Where(node => !node.IsComment && bounds[comment.Id].Contains(bounds[node.Id])))
+                frames.TryAdd(card.Id, comment.Id);
+        if (frames.Count > 0 && mode == GraphLayoutMode.Flow && !nodes.Any(node => fixedIds.Contains(node.Id)))
+            return ArrangeFrames(nodes, edges, obstacles, origin, bounds, frames);
+        var fixedNodes = nodes.Where(node => fixedIds.Contains(node.Id) || node.IsComment || frames.ContainsKey(node.Id)).Select(node => node.Id).ToHashSet();
         var incoming = nodes.ToDictionary(node => node.Id, _ => new List<GraphConnectionSnapshot>());
         var outgoing = nodes.ToDictionary(node => node.Id, _ => new List<GraphConnectionSnapshot>());
         foreach (var edge in edges.Where(edge => byId.ContainsKey(edge.SourceNodeId) && byId.ContainsKey(edge.TargetNodeId)))
@@ -143,5 +150,55 @@ public static class GraphFlowLayout
         }
         return nodes.Select(node => new GraphLayoutMove(node.Id, node.X, node.Y, placed[node.Id].X, placed[node.Id].Y,
             bounds[node.Id].Width, bounds[node.Id].Height, fixedNodes.Contains(node.Id))).ToArray();
+    }
+
+    // Two frames may use values of each other, which no order from left to right can show: the later wires give way.
+    private static GraphColumns.Wire[] Forward(IEnumerable<GraphColumns.Wire> wires)
+    {
+        var next = new Dictionary<Guid, HashSet<Guid>>();
+        bool Reaches(Guid from, Guid to) => from == to || next.TryGetValue(from, out var targets) && targets.Any(target => Reaches(target, to));
+        return [.. wires.Where(wire =>
+        {
+            if (next.TryGetValue(wire.Source, out var known) && known.Contains(wire.Target)) return true;
+            if (Reaches(wire.Target, wire.Source)) return false;
+            if (!next.TryAdd(wire.Source, [wire.Target])) next[wire.Source].Add(wire.Target);
+            return true;
+        })];
+    }
+
+    private static GraphLayoutMove[] ArrangeFrames(IReadOnlyList<GraphNodeViewModel> nodes, IReadOnlyList<GraphConnectionSnapshot> edges,
+        IReadOnlyList<GraphNodeViewModel> obstacles, Point origin, Dictionary<Guid, Rect> bounds, Dictionary<Guid, Guid> frames)
+    {
+        Guid Owner(Guid id) => frames.GetValueOrDefault(id, id);
+        var byId = nodes.ToDictionary(node => node.Id);
+        // Frames are linked by wires and by the names of their reroutes.
+        var declared = nodes.Where(node => node.IsNamedRerouteDeclaration).ToLookup(node => node.DisplayName);
+        var wires = edges.Where(edge => byId.ContainsKey(edge.SourceNodeId) && byId.ContainsKey(edge.TargetNodeId))
+            .Select(edge => (Source: edge.SourceNodeId, Target: edge.TargetNodeId, From: byId[edge.SourceNodeId].OutputAnchor(edge.SourcePortId).Y,
+                To: byId[edge.TargetNodeId].InputAnchor(edge.TargetPortId).Y))
+            .Concat(nodes.Where(node => node.IsNamedRerouteUsage && declared[node.DisplayName].Any())
+                .Select(node => (Source: declared[node.DisplayName].First().Id, Target: node.Id, From: 0d, To: 0d)))
+            .Where(wire => Owner(wire.Source) != Owner(wire.Target))
+            .Select(wire => new GraphColumns.Wire(Owner(wire.Source), Owner(wire.Target),
+                bounds[wire.Source].Y - bounds[Owner(wire.Source)].Y + wire.From, bounds[wire.Target].Y - bounds[Owner(wire.Target)].Y + wire.To)).ToArray();
+        var units = nodes.Where(node => node.IsComment ? frames.ContainsValue(node.Id) : !frames.ContainsKey(node.Id)).ToArray();
+        var places = GraphColumns.Place(units.Select(node => new GraphColumns.Box(node.Id, bounds[node.Id].Width, bounds[node.Id].Height)).ToArray(),
+            Forward(wires), HorizontalGap, VerticalGap);
+        var blockers = obstacles.Concat(nodes.Where(node => node.IsComment && !frames.ContainsValue(node.Id))).Select(Bounds).ToArray();
+        var down = 0d;
+        while (blockers.Where(box => units.Any(node => box.Inflate(VerticalGap / 2).Intersects(new Rect(origin.X + places[node.Id].X,
+                   origin.Y + places[node.Id].Y + down, bounds[node.Id].Width, bounds[node.Id].Height)))).ToArray() is { Length: > 0 } hits)
+        {
+            var next = hits.Max(box => box.Bottom) + VerticalGap - origin.Y;
+            if (next <= down || !double.IsFinite(next)) throw new ArgumentException("Coordinates are too large for safe layout.");
+            down = next;
+        }
+        return nodes.Select(node =>
+        {
+            var (box, unit) = (bounds[node.Id], bounds[Owner(node.Id)]);
+            var moves = places.TryGetValue(Owner(node.Id), out var place);
+            return new GraphLayoutMove(node.Id, node.X, node.Y, moves ? origin.X + place.X + box.X - unit.X : node.X,
+                moves ? origin.Y + place.Y + down + box.Y - unit.Y : node.Y, box.Width, box.Height, !moves);
+        }).ToArray();
     }
 }

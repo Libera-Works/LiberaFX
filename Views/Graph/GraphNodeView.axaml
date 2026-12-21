@@ -459,8 +459,8 @@
                 <viewsControls:CommentMarkupView x:Name="CommentPreview" Margin="8" IsVisible="False"
                                          Text="{Binding CommentText}" Format="{Binding CommentStyle}"
                                          TaskChanged="OnCommentTaskChanged" />
-                <StackPanel Grid.Column="1" MaxWidth="160" Margin="4">
-                    <Image x:Name="EmbeddedImage" MaxWidth="160" MaxHeight="120"
+                <StackPanel Grid.Column="1" MaxWidth="{Binding CommentPictureWidth}" Margin="4">
+                    <Image x:Name="EmbeddedImage" MaxHeight="{Binding CommentPictureHeight}"
                            Stretch="Uniform" IsHitTestVisible="False" />
                     <TextBlock x:Name="ImageStatus" TextWrapping="Wrap" FontSize="{DynamicResource EditorTinyFontSize}"
                                Foreground="{DynamicResource EffectMutedForegroundBrush}" />

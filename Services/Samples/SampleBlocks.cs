@@ -12,6 +12,7 @@ namespace LiberaFx.Services.Samples;
 internal sealed class SampleBlocks
 {
     private readonly List<(string Title, string Text)> _blocks = [];
+    private readonly Dictionary<string, byte[]> _pictures = [];
     private readonly Dictionary<Guid, string> _block = [];
     private string? _current;
 
@@ -20,6 +21,8 @@ internal sealed class SampleBlocks
         if (_blocks.All(block => block.Title != title)) _blocks.Add((title, text));
         _current = title;
     }
+
+    public void Picture(byte[] png) => _pictures[_current!] = png;
 
     public void Take(Guid node) { if (_current is { } title) _block[node] = title; }
 
@@ -74,7 +77,8 @@ internal sealed class SampleBlocks
         foreach (var (title, text) in _blocks)
         {
             var frame = new GraphNodeSnapshot(Guid.NewGuid(), comment.Kind, title, 0, 0, comment.PortType, comment.PortCategory,
-                Parameters: [new("text", "string", JsonSerializer.SerializeToElement(text))]);
+                Parameters: [new("text", "string", JsonSerializer.SerializeToElement(text)),
+                    .. _pictures.TryGetValue(title, out var png) ? new NodeParameterSnapshot[] { new("image", "commentImage", JsonSerializer.SerializeToElement(Convert.ToBase64String(png))) } : []]);
             foreach (var node in nodes.Where(node => node.Kind != GraphNodeKind.Comment && block[node.Id] == title)) frames[node.Id] = frame.Id;
             nodes.Add(frame);
         }

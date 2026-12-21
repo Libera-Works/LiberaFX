@@ -95,6 +95,7 @@ public static partial class ParticleSamples
         g.Wire(turned, figure, "rotation", "value");
 
         g.Block("Place on the pad", "30 columns on the ground, the start and the end of the show.\n地面に 30 列。ショーの始まりと終わりの場所です。");
+        g.Picture(SampleSketch.Dots([.. Enumerable.Range(0, Drones).Select(i => (i % 30 - 14.5, i / 30 * 1.6 - 10.4, 0d))], padColour));
         var (goal, goalPort) = (PadPlace(g), (string?)"value");
         g.Block("Colour now", "The same steps as the Goal, for the colour.\nGoal と同じ順番で、色を変えます。");
         var pad = goal;
@@ -118,6 +119,7 @@ public static partial class ParticleSamples
             {
                 g.Block(name, name == "Butterfly" ? "The wings beat: farther from the body, farther to and fro.\n羽ばたきます。体から遠いほど大きく動きます。"
                     : "The place of this drone on the line of the shape.\nこの粒の、形の線の上での場所です。");
+                g.Picture(SampleSketch.Line(formations[i].Knots, name != "Globe", formations[i].Colour));
                 var line = g.Add("PointSetCurveSample", name, ("pointSet", "string", name));
                 g.Wire(place, line, "u");
                 var inRow = g.Add("MultiplyVector3", name + " by row");

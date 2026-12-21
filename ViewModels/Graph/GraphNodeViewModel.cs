@@ -234,6 +234,9 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         p.Id == InlineExpandedId && p.Type == "bool")?.Value.ValueKind == JsonValueKind.True));
     public double InlineWidth => _previewWidth ?? InlineNumber(InlineWidthId, 640, 280, 2400);
     public double InlineHeight => _previewHeight ?? InlineNumber(InlineHeightId, 380, 160, 1600);
+    // The picture of a comment grows with its frame, from 160 x 120 to 320 x 240.
+    public double CommentPictureWidth => Math.Clamp(CommentWidth / 4, 160, 320);
+    public double CommentPictureHeight => CommentPictureWidth * .75;
     public double RenderedWidth => IsComment ? CommentWidth : IsReroute ? 24 : IsInlineExpanded ? InlineWidth : CalculatedNodeWidth;
 
     private double CalculatedNodeWidth
@@ -860,6 +863,8 @@ public sealed partial class GraphNodeViewModel : ObservableObject
             OnPropertyChanged(nameof(CommentFontFamily));
             OnPropertyChanged(nameof(CommentFontSize));
             OnPropertyChanged(nameof(CommentWidth));
+            OnPropertyChanged(nameof(CommentPictureWidth));
+            OnPropertyChanged(nameof(CommentPictureHeight));
             OnPropertyChanged(nameof(CommentHeight));
             OnPropertyChanged(nameof(RenderedWidth));
             OnPropertyChanged(nameof(IsLocked));
@@ -990,6 +995,8 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     {
         SetProperty(ref _previewWidth, Math.Clamp(width, 180, MaxCommentSize), nameof(CommentWidth));
         SetProperty(ref _previewHeight, Math.Clamp(height, 80, MaxCommentSize), nameof(CommentHeight));
+        OnPropertyChanged(nameof(CommentPictureWidth));
+        OnPropertyChanged(nameof(CommentPictureHeight));
         OnPropertyChanged(nameof(RenderedWidth));
     }
 
@@ -999,6 +1006,8 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         _previewHeight = null;
         OnPropertyChanged(nameof(CommentWidth));
         OnPropertyChanged(nameof(CommentHeight));
+        OnPropertyChanged(nameof(CommentPictureWidth));
+        OnPropertyChanged(nameof(CommentPictureHeight));
         OnPropertyChanged(nameof(RenderedWidth));
     }
 

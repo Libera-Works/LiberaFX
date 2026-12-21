@@ -628,6 +628,8 @@ public static partial class ParticleSamples
         public GraphSnapshot Graph => _blocks.Build(_nodes, _edges);
         // From here on, new nodes belong to this block (#358). A name used before goes on with that block.
         public void Block(string title, string text = "") => _blocks.Begin(title, text);
+        // The picture of the current block, in the corner of its frame.
+        public void Picture(byte[] png) => _blocks.Picture(png);
         public Guid Add(string kind, string name, params (string Id, string Type, object Value)[] values)
         {
             var definition = GraphNodeDefinition.All.Single(item =>

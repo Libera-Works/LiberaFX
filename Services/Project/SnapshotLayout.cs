@@ -73,8 +73,9 @@ internal static class SnapshotLayout
                 edges.Where(edge => Owner(edge.SourceNodeId) == frame.Id && Owner(edge.TargetNodeId) == frame.Id).ToArray());
             var top = FrameHeader + (Text(frame, "text") is { Length: > 0 } text ? (text.Count(c => c == '\n') + 1) * 20 + 20 : 0);
             foreach (var card in inside) placed[card.Id] = card with { X = card.X + FrameEdge, Y = card.Y + top };
-            var width = Math.Max(420, inside.Max(card => card.X + sizes[card.Id].Width) + 2 * FrameEdge);
-            var height = inside.Max(card => card.Y + sizes[card.Id].Height) + top + FrameEdge;
+            // A picture is at the right of the cards (GraphNodeViewModel.CommentPictureWidth).
+            var width = Math.Max(420, inside.Max(card => card.X + sizes[card.Id].Width) + 2 * FrameEdge + (Text(frame, "image").Length > 0 ? 330 : 0));
+            var height = Math.Max(300, inside.Max(card => card.Y + sizes[card.Id].Height) + top + FrameEdge);
             placed[frame.Id] = frame with { Parameters = [.. (frame.Parameters ?? []).Where(value => value.Id is not ("width" or "height")),
                 new("width", "float", JsonSerializer.SerializeToElement(width)), new("height", "float", JsonSerializer.SerializeToElement(height))] };
             boxes.Add(new(frame.Id, width, height));

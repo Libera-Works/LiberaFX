@@ -26,7 +26,7 @@ public sealed partial class GraphWorkspaceViewModel
             Nodes.Where(node => !selectedIds.Contains(node.Id)).ToArray(), fixedIds, layout,
             new Point(originX ?? nodes.Min(node => node.X), originY ?? nodes.Min(node => node.Y)));
         var warnings = new List<string>();
-        if (Nodes.Any(node => node.IsComment)) warnings.Add("Comment frames stay fixed and are not resized. Review their coverage.");
+        if (Nodes.Any(node => node.IsComment)) warnings.Add("A comment frame moves with the cards inside it and is not resized; other comments stay fixed.");
         if (fixedIds.Count > 0) warnings.Add("Fixed positions may prevent all connections from flowing left to right.");
         var preview = new GraphLayoutPreview(Guid.NewGuid(), mode, moves, warnings);
         if (_layoutPreviews.Count >= 4) _layoutPreviews.Clear();

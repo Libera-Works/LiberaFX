@@ -62,9 +62,57 @@ internal static class GraphFlowLayoutTests
         VerifyPlanAndGeometry();
         VerifyRerouteAndHorizontalPlacement();
         VerifyColumns();
+        VerifyFrames();
         VerifyCardSizes();
         VerifyBundledLayout();
         Console.WriteLine("Deterministic flow layout, scope/fixed guards, stale previews, plans, geometry and Undo/Redo passed.");
+    }
+
+    // #358: a comment frame and the cards inside it move as one, in the order of their named reroutes; also when two frames use each other.
+    private static void VerifyFrames()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        void Set(GraphNodeViewModel node, string id, string type, JsonElement value) => graph.History.Execute(new SetNodeParametersCommand(node, node.Parameters,
+            [.. (node.Parameters ?? []).Where(item => item.Id != id), new NodeParameterSnapshot(id, type, value)], "Set " + id));
+        GraphNodeViewModel Reroute(string kind, string name, double x, double y)
+        {
+            var node = graph.CreateNode(new GraphNodeKind(kind), x, y);
+            Set(node, "name", "string", JsonSerializer.SerializeToElement(name));
+            return graph.GetNode(node.Id);
+        }
+        // The frame that uses the value stands at the left of the one that makes it.
+        var use = graph.CreateNode(GraphNodeKind.Comment, 0, 0);
+        var make = graph.CreateNode(GraphNodeKind.Comment, 1500, 40);
+        foreach (var frame in new[] { use, make })
+        {
+            Set(graph.GetNode(frame.Id), "width", "float", JsonSerializer.SerializeToElement(1200d));
+            Set(graph.GetNode(frame.Id), "height", "float", JsonSerializer.SerializeToElement(800d));
+        }
+        var declaration = Reroute("NamedRerouteDeclaration", "speed", 2100, 180);
+        var usage = Reroute("NamedRerouteUsage", "speed", 60, 120);
+        var sum = graph.CreateNode(GraphNodeKind.Add, 600, 200);
+        var value = graph.CreateNode(GraphNodeKind.Float, 1560, 160);
+        Require(graph.TryConnectNodes(graph.GetNode(usage.Id), graph.GetNode(sum.Id), out _, "a", "out") &&
+            graph.TryConnectNodes(graph.GetNode(value.Id), graph.GetNode(declaration.Id), out _, "in", null), "Frame fixture wiring failed.");
+        Check();
+        // Now the first frame also makes a value for the second one: still arranged, without an error.
+        var back = Reroute("NamedRerouteDeclaration", "back", graph.GetNode(use.Id).X + 60, graph.GetNode(use.Id).Y + 500);
+        Reroute("NamedRerouteUsage", "back", graph.GetNode(make.Id).X + 60, graph.GetNode(make.Id).Y + 500);
+        Require(graph.TryConnectNodes(graph.GetNode(sum.Id), back, out _, "in"), "Frame fixture back wiring failed.");
+        Check(false);
+
+        void Check(bool ordered = true)
+        {
+            var before = graph.Nodes.ToDictionary(node => node.Id, node => new Point(node.X, node.Y));
+            var frames = SnapshotLayout.Frames(graph.CreateSnapshot().Nodes, graph.CreateSnapshot().Connections);
+            Require(frames.Count == graph.Nodes.Count(node => !node.IsComment), "Every card of the fixture must lie in a frame.");
+            graph.ApplyLayout(graph.PreviewLayout(graph.Nodes.Select(node => node.Id).ToArray()).PreviewId);
+            var (left, right) = (GraphFlowLayout.Bounds(graph.GetNode(make.Id)), GraphFlowLayout.Bounds(graph.GetNode(use.Id)));
+            Require(!left.Intersects(right) && (!ordered || left.Right < right.X), "The frame that makes a value must stand before the one that uses it.");
+            foreach (var (card, frame) in frames)
+                Require((new Point(graph.GetNode(card).X, graph.GetNode(card).Y) - before[card]) == (new Point(graph.GetNode(frame).X, graph.GetNode(frame).Y) - before[frame]),
+                    "A card must keep its place in its frame.");
+        }
     }
 
     // #358: a constant stands beside the node that uses it, in the order of the pins, and not at the left edge.
@@ -110,6 +158,18 @@ internal static class GraphFlowLayoutTests
         {
             graphs++;
             problems.AddRange(SnapshotLayout.Problems(graph.Nodes, graph.Connections).Select(problem => path + ": " + problem));
+            // A graph in blocks: every card in a frame, and the frames beside each other.
+            var framed = SnapshotLayout.Frames(graph.Nodes, graph.Connections);
+            if (framed.Count > 0)
+            {
+                foreach (var loose in graph.Nodes.Where(node => node.Kind != GraphNodeKind.Comment && !framed.ContainsKey(node.Id)))
+                    problems.Add($"{path}: {loose.Name} is in no frame");
+                var areas = graph.Nodes.Where(node => framed.Values.Contains(node.Id)).Select(node => (node.Name, Area: new Rect(node.X, node.Y,
+                    node.Parameters!.Single(value => value.Id == "width").Value.GetDouble(), node.Parameters!.Single(value => value.Id == "height").Value.GetDouble()))).ToArray();
+                for (var i = 0; i < areas.Length; i++)
+                    for (var j = i + 1; j < areas.Length; j++)
+                        if (areas[i].Area.Intersects(areas[j].Area)) problems.Add($"{path}: the frames {areas[i].Name} and {areas[j].Name} overlap");
+            }
             foreach (var node in graph.Nodes) if (node.ChildGraph is { } child) Check(child, path + "/" + node.Name);
         }
     }
