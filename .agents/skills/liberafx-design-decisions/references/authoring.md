@@ -49,3 +49,6 @@
 
 - The product's value is carrying an effect to another engine without rework. Engine independence is promised in three tiers: same nodes and operations (holds), same motion and timing (numeric three-engine tests per reference effect), same look (engine-dependent — show where tuning is needed). Trust tests (reopen = same, replay = same, export = preview) come after the base features (2026-12-12).
 - "Where am I stuck" help (why not connected, why a value does not change, current scope, CPU vs GPU availability) is usability, not polish.
+- **Firm up what exists before adding nodes** (user, 2026-12-21): make samples a game would really use, and fix the bugs and gaps that turn up while making them. More tests alone do not do this.
+- **MCP answers the difficulty of a node tool** (user, 2026-12-21, #354): asking for "a hit mark" should give one that looks like a game's. This needs one skill per kind of effect, the hit mark first.
+- **Show what is special to Libera in samples** (user, 2026-12-21, #355): particles that never die and move between Goals (`CpuDroneShow`), make way for a World Field, and remember a hit (`CpuDroneShowBreak`).
