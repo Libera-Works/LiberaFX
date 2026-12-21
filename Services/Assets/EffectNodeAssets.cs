@@ -203,7 +203,7 @@ public static partial class EffectNodeAssets
             bodies[key] = child;
             return child;
         }
-        if (!GraphSnapshot.EquivalentIgnoringIds(child, body)) return child;
+        if (!GraphSnapshot.EquivalentIgnoringIds(child, body, ignorePlaces: true)) return child;
         var map = new Dictionary<Guid, Guid>();
         void Map(GraphSnapshot from, GraphSnapshot to)
         {

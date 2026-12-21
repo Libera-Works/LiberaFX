@@ -610,6 +610,6 @@ public static partial class CpuParticleModuleLibrary
             return id;
         }
 
-        public GraphSnapshot Build() => new([.. _nodes], [.. _edges]) { ExposedItems = _exposed.Count == 0 ? null : [.. _exposed] };
+        public GraphSnapshot Build() => new(Project.SnapshotLayout.Arrange(_nodes, _edges), [.. _edges]) { ExposedItems = _exposed.Count == 0 ? null : [.. _exposed] };
     }
 }

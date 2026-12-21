@@ -23,7 +23,7 @@ public static partial class ParticleSamples
             .. GlowTrailNames, .. ReferenceNames, .. CollideNames, CpuDriftHome, GpuDriftHome, GpuDecalSplats, GpuStandardModules,
             ElementHitsName, BulletHellName, PetalsName, TornadoName, VineName, SplineBeamName, RibbonDustName, PointSetBandName, DroneShowName, DroneShowBreakName];
 
-    public static GraphSnapshot Create(string name) => SampleLayout.ArrangeAll(SampleOwnerWiring.Wire(CreateAuthored(name), name));
+    public static GraphSnapshot Create(string name) => Services.Project.SnapshotLayout.ArrangeAll(SampleOwnerWiring.Wire(CreateAuthored(name), name));
 
     /// <summary>The sample before <see cref="SampleOwnerWiring"/> places it at the owner.</summary>
     internal static GraphSnapshot CreateAuthored(string name)
@@ -624,7 +624,7 @@ public static partial class ParticleSamples
     {
         private readonly List<GraphNodeSnapshot> _nodes = [];
         private readonly List<GraphConnectionSnapshot> _edges = [];
-        public GraphSnapshot Graph => new(SampleLayout.Arrange(_nodes, _edges), _edges.ToArray());
+        public GraphSnapshot Graph => new(Services.Project.SnapshotLayout.Arrange(_nodes, _edges), _edges.ToArray());
         public Guid Add(string kind, string name, params (string Id, string Type, object Value)[] values)
         {
             var definition = GraphNodeDefinition.All.Single(item =>

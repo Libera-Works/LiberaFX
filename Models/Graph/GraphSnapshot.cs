@@ -87,7 +87,15 @@ public sealed record GraphSnapshot(
         return JsonSerializer.Serialize(left) == JsonSerializer.Serialize(right);
     }
 
-    public static bool EquivalentIgnoringIds(GraphSnapshot left, GraphSnapshot right)
+    /// <summary>The graph with every node at 0, 0, to compare what it does and not how it is arranged.</summary>
+    public static GraphSnapshot WithoutPlaces(GraphSnapshot graph) => graph with
+    {
+        Nodes = graph.Nodes.Select(node => node with { X = 0, Y = 0, ChildGraph = node.ChildGraph is { } child ? WithoutPlaces(child) : null }).ToArray()
+    };
+
+    /// <param name="ignorePlaces">Where the nodes stand does not count either: a copy of a module that was arranged
+    /// again since is still the same module (#358).</param>
+    public static bool EquivalentIgnoringIds(GraphSnapshot left, GraphSnapshot right, bool ignorePlaces = false)
     {
         if (left.AutoDestroyWhenIdle != right.AutoDestroyWhenIdle || left.EndWhenIdle != right.EndWhenIdle ||
             !left.WarmupTime.Equals(right.WarmupTime) ||
@@ -105,6 +113,7 @@ public sealed record GraphSnapshot(
         {
             var a = left.Nodes[index];
             var b = right.Nodes[index];
+            if (ignorePlaces) b = b with { X = a.X, Y = a.Y };
             if (!ids.TryAdd(a.Id, b.Id) ||
                 a with { Id = Guid.Empty, Curve = null, ChildGraph = null, Parameters = null, GroupOverrides = null, SignalKeys = null } !=
                 b with { Id = Guid.Empty, Curve = null, ChildGraph = null, Parameters = null, GroupOverrides = null, SignalKeys = null } ||
@@ -114,7 +123,7 @@ public sealed record GraphSnapshot(
                 (a.Curve is null) != (b.Curve is null) ||
                 (a.Curve is not null && !a.Curve.Keys.SequenceEqual(b.Curve!.Keys)) ||
                 (a.ChildGraph is null) != (b.ChildGraph is null) ||
-                (a.ChildGraph is not null && !EquivalentIgnoringIds(a.ChildGraph, b.ChildGraph!)))
+                (a.ChildGraph is not null && !EquivalentIgnoringIds(a.ChildGraph, b.ChildGraph!, ignorePlaces)))
                 return false;
         }
         if (!GroupExposedItems.Equal(left.ExposedItems, right.ExposedItems, ids)) return false;

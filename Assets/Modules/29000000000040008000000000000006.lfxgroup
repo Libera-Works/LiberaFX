@@ -3,11 +3,11 @@
   "Graph": {
     "Nodes": [
       { "Id": "29060000-0000-4000-8000-000000000001", "Kind": "FloatFCurve", "Name": "X", "X": 0, "Y": 0, "PortType": "Float", "PortCategory": "Parameter", "Curve": { "Keys": [{ "Id": "29060000-0000-4000-8000-000000000011", "TimeSeconds": 0, "Value": 0, "InSlope": 0, "OutSlope": 0, "Interpolation": "Linear" }] } },
-      { "Id": "29060000-0000-4000-8000-000000000002", "Kind": "FloatFCurve", "Name": "Y", "X": 0, "Y": 140, "PortType": "Float", "PortCategory": "Parameter", "Curve": { "Keys": [{ "Id": "29060000-0000-4000-8000-000000000012", "TimeSeconds": 0, "Value": 0, "InSlope": 0, "OutSlope": 0, "Interpolation": "Linear" }] } },
-      { "Id": "29060000-0000-4000-8000-000000000003", "Kind": "FloatFCurve", "Name": "Z", "X": 0, "Y": 280, "PortType": "Float", "PortCategory": "Parameter", "Curve": { "Keys": [{ "Id": "29060000-0000-4000-8000-000000000013", "TimeSeconds": 0, "Value": 0, "InSlope": 0, "OutSlope": 0, "Interpolation": "Linear" }] } },
-      { "Id": "29060000-0000-4000-8000-000000000005", "Kind": "ComposeVector4", "Name": "Compose", "X": 280, "Y": 0, "PortType": "FloatX4", "PortCategory": "Parameter" },
-      { "Id": "29060000-0000-4000-8000-000000000006", "Kind": "Vector4ToVector3", "Name": "To Vec3", "X": 560, "Y": 0, "PortType": "FloatX3", "PortCategory": "Parameter" },
-      { "Id": "29060000-0000-4000-8000-000000000007", "Kind": "GroupOutputVector3", "Name": "Value", "X": 840, "Y": 0, "PortType": "FloatX3", "PortCategory": "Parameter" }
+      { "Id": "29060000-0000-4000-8000-000000000002", "Kind": "FloatFCurve", "Name": "Y", "X": 0, "Y": 148, "PortType": "Float", "PortCategory": "Parameter", "Curve": { "Keys": [{ "Id": "29060000-0000-4000-8000-000000000012", "TimeSeconds": 0, "Value": 0, "InSlope": 0, "OutSlope": 0, "Interpolation": "Linear" }] } },
+      { "Id": "29060000-0000-4000-8000-000000000003", "Kind": "FloatFCurve", "Name": "Z", "X": 0, "Y": 296, "PortType": "Float", "PortCategory": "Parameter", "Curve": { "Keys": [{ "Id": "29060000-0000-4000-8000-000000000013", "TimeSeconds": 0, "Value": 0, "InSlope": 0, "OutSlope": 0, "Interpolation": "Linear" }] } },
+      { "Id": "29060000-0000-4000-8000-000000000005", "Kind": "ComposeVector4", "Name": "Compose", "X": 400, "Y": 124, "PortType": "FloatX4", "PortCategory": "Parameter" },
+      { "Id": "29060000-0000-4000-8000-000000000006", "Kind": "Vector4ToVector3", "Name": "To Vec3", "X": 800, "Y": 124, "PortType": "FloatX3", "PortCategory": "Parameter" },
+      { "Id": "29060000-0000-4000-8000-000000000007", "Kind": "GroupOutputVector3", "Name": "Value", "X": 1200, "Y": 124, "PortType": "FloatX3", "PortCategory": "Parameter" }
     ],
     "Connections": [
       { "SourceNodeId": "29060000-0000-4000-8000-000000000001", "TargetNodeId": "29060000-0000-4000-8000-000000000005", "TargetPortId": "r" },

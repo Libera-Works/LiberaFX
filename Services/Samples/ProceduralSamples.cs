@@ -6,7 +6,7 @@ namespace LiberaFx.Services.Samples;
 /// <summary>Synthetic source graphs: no imported model, image, or engine resource mapping.</summary>
 public static class ProceduralSamples
 {
-    public static GraphSnapshot Create(string name) => SampleLayout.ArrangeAll(SampleOwnerWiring.Wire(CreateAuthored(name), "Procedural" + name));
+    public static GraphSnapshot Create(string name) => Services.Project.SnapshotLayout.ArrangeAll(SampleOwnerWiring.Wire(CreateAuthored(name), "Procedural" + name));
 
     /// <summary>The sample before <see cref="SampleOwnerWiring"/> places it at the owner.</summary>
     internal static GraphSnapshot CreateAuthored(string name)

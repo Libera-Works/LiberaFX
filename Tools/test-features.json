@@ -5038,7 +5038,7 @@
         "Views/Controls/VectorComponentPanel.cs",
         "Services/Project/GraphColumns.cs",
         "Services/Project/GraphFlowLayout.cs",
-        "Services/Samples/SampleLayout.cs",
+        "Services/Project/SnapshotLayout.cs",
         "Services/Assets/NodeFavoritesService.cs",
         "Services/Assets/LocalProjectCatalog.cs",
         "Tests/GraphUxTests.cs",

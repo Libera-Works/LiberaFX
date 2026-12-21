@@ -21,7 +21,7 @@
           ]
         }
       },
-      { "Id": "29040000-0000-4000-8000-000000000002", "Kind": "GroupOutputFloat", "Name": "Curve Value", "X": 300, "Y": 0, "PortType": "Float", "PortCategory": "Parameter" }
+      { "Id": "29040000-0000-4000-8000-000000000002", "Kind": "GroupOutputFloat", "Name": "Curve Value", "X": 400, "Y": 0, "PortType": "Float", "PortCategory": "Parameter" }
     ],
     "Connections": [
       { "SourceNodeId": "29040000-0000-4000-8000-000000000001", "TargetNodeId": "29040000-0000-4000-8000-000000000002" }

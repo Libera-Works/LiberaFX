@@ -6,6 +6,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Mcp;
 using LiberaFx.Services.Project;
 using LiberaFx.Services.Samples;
@@ -61,7 +62,7 @@ internal static class GraphFlowLayoutTests
         VerifyPlanAndGeometry();
         VerifyRerouteAndHorizontalPlacement();
         VerifyColumns();
-        VerifySampleLayout();
+        VerifyBundledLayout();
         Console.WriteLine("Deterministic flow layout, scope/fixed guards, stale previews, plans, geometry and Undo/Redo passed.");
     }
 
@@ -83,8 +84,8 @@ internal static class GraphFlowLayoutTests
         throw new InvalidOperationException("A cycle must be refused.");
     }
 
-    // Every graph of every sample: wires go to the right, and nothing overlaps (the insides of modules belong to the modules).
-    private static void VerifySampleLayout()
+    // Every graph of every sample and standard module: wires go to the right, and nothing overlaps.
+    private static void VerifyBundledLayout()
     {
         var root = AppContext.BaseDirectory;
         while (!Directory.Exists(Path.Combine(root, "Assets", "Samples"))) root = Path.GetDirectoryName(root) ?? throw new DirectoryNotFoundException("Assets/Samples");
@@ -95,14 +96,17 @@ internal static class GraphFlowLayoutTests
             using var stream = new MemoryStream(File.ReadAllBytes(file));
             Check(new ProjectFileService().LoadAsync(stream).GetAwaiter().GetResult().Graph, Path.GetFileNameWithoutExtension(file));
         }
-        Require(problems.Count == 0, $"{problems.Count} layout problems in the samples: " + string.Join("; ", problems.Take(12)));
+        var modules = new StandardGroupAssetLibrary().LoadAll(out _);
+        Require(modules.Count > 0, "No standard modules.");
+        foreach (var module in modules) Check(module.Graph, "Module " + module.Name);
+        Require(problems.Count == 0, $"{problems.Count} layout problems in the samples and modules: " + string.Join("; ", problems.Take(12)));
         Console.WriteLine($"Sample layout: {graphs} graphs.");
 
         void Check(GraphSnapshot graph, string path)
         {
             graphs++;
-            problems.AddRange(SampleLayout.Problems(graph.Nodes, graph.Connections).Select(problem => path + ": " + problem));
-            foreach (var node in graph.Nodes) if (node is { ChildGraph: { } child, GroupAsset: null }) Check(child, path + "/" + node.Name);
+            problems.AddRange(SnapshotLayout.Problems(graph.Nodes, graph.Connections).Select(problem => path + ": " + problem));
+            foreach (var node in graph.Nodes) if (node.ChildGraph is { } child) Check(child, path + "/" + node.Name);
         }
     }
 

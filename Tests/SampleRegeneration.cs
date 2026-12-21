@@ -49,13 +49,13 @@ internal static class SampleRegeneration
     }
 
     /// <summary>
-    /// Arranges the graphs of the saved samples (#358, <see cref="SampleLayout.ArrangeAll"/>). Only X and Y change;
+    /// Arranges the graphs of the samples or modules in a folder (#358, <see cref="SnapshotLayout.ArrangeAll"/>). Only X and Y change;
     /// ids and settings stay.
     /// </summary>
     public static void Relayout(string samples)
     {
         var options = new JsonSerializerOptions { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
-        foreach (var file in Directory.GetFiles(samples, "*.lfxproj").Order())
+        foreach (var file in Directory.GetFiles(samples, "*.lfx*").Order())
         {
             var document = JsonNode.Parse(File.ReadAllText(file))!;
             var graphs = 0;
@@ -68,10 +68,10 @@ internal static class SampleRegeneration
             {
                 if (json is JsonArray array) { foreach (var item in array) Visit(item); return; }
                 if (json is not JsonObject value) return;
-                if (value["GroupAsset"] is null) foreach (var item in value.ToArray()) Visit(item.Value);
+                foreach (var item in value.ToArray()) Visit(item.Value);
                 if (value["Nodes"] is not JsonArray nodes || value["Connections"] is not JsonArray edges) return;
                 var (before, wires) = (nodes.Deserialize<GraphNodeSnapshot[]>(options)!, edges.Deserialize<GraphConnectionSnapshot[]>(options)!);
-                var placed = SampleLayout.Arrange(before, wires);
+                var placed = SnapshotLayout.Arrange(before, wires);
                 if (placed.Zip(before).All(pair => pair.First.X == pair.Second.X && pair.First.Y == pair.Second.Y)) return;
                 for (var i = 0; i < placed.Length; i++) { nodes[i]!["X"] = (long)placed[i].X; nodes[i]!["Y"] = (long)placed[i].Y; }
                 graphs++;
@@ -109,7 +109,7 @@ internal static class SampleRegeneration
 
     private static void Save(string path, GraphSnapshot snapshot)
     {
-        snapshot = SampleLayout.ArrangeAll(snapshot);
+        snapshot = SnapshotLayout.ArrangeAll(snapshot);
         GraphValidator.Validate(snapshot);
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         graph.InitializeFromSnapshot(snapshot);

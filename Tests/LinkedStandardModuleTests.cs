@@ -28,6 +28,7 @@ internal static class LinkedStandardModuleTests
     {
         EveryStandardModule();
         SameIdInALibrary();
+        AnOlderArrangementIsTheSameModule();
         RegisteredModule();
         LiveTransfer();
         SamplesKeepTheirPackages();
@@ -71,6 +72,31 @@ internal static class LinkedStandardModuleTests
             Write(asset with { Revision = asset.Revision + 1 });
             Refused(() => Resolve(Linked(asset), [library]), "conflicting asset", $"another revision of '{asset.Name}'");
         }
+    }
+
+    // #358: the standard modules were arranged again. A project or a library saved before that still builds.
+    private static void AnOlderArrangementIsTheSameModule()
+    {
+        static GraphSnapshot Moved(GraphSnapshot graph) => graph with
+        { Nodes = graph.Nodes.Select((node, index) => node with { X = index * 220 + 80, Y = 120 }).ToArray() };
+        var module = StandardModuleInstance.Create(CpuParticleModuleLibrary.InitializeParticleId, Guid.NewGuid(), null, 0, 0);
+        var input = module.Node.ChildGraph!.Nodes.First(node => node.Kind.Value == "GroupInputFloat");
+        var definition = GraphNodeDefinition.Find(new("Float"))!;
+        var constant = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, "Constant", 0, 0, definition.PortType, definition.PortCategory);
+        GraphSnapshot Use(GraphSnapshot copy) => new([constant, module.Node with { ChildGraph = copy }],
+            [new(constant.Id, module.Node.Id, GroupBoundarySchema.InputPortId(input.Id), definition.OutputPorts?.FirstOrDefault()?.Id)]);
+        var now = new GroupCompilationResolver([]).Resolve(Use(module.Node.ChildGraph!));
+        var before = new GroupCompilationResolver([]).Resolve(Use(Moved(module.Node.ChildGraph!)));
+        Require(GraphSnapshot.ContentEquals(now, before), "A copy saved before a module was arranged again must resolve to the same module.");
+        Refused(() => new GroupCompilationResolver([]).Resolve(Use(module.Node.ChildGraph! with
+            { Nodes = [.. module.Node.ChildGraph!.Nodes.Select(node => node with { Name = node.Name + " changed" })] })), "cannot be matched", "a copy with other content");
+
+        var library = new GroupAssetLibrary(Path.Combine(AppDataDirectory.Root, "linked-standard-modules-older"));
+        var asset = new StandardGroupAssetLibrary().Load(CpuParticleModuleLibrary.NormalizeAgeId);
+        Directory.CreateDirectory(Path.GetDirectoryName(library.PathFor(asset.Id))!);
+        File.WriteAllBytes(library.PathFor(asset.Id), GroupAssetLibrary.SerializeAsset(asset with { Graph = Moved(asset.Graph) }));
+        Require(GraphSnapshot.EquivalentIgnoringIds(asset.Graph, Resolve(Linked(asset), [library]).ChildGraph!, ignorePlaces: true),
+            "A library copy that is only arranged differently is no conflict.");
     }
 
     private static void RegisteredModule()

@@ -15,7 +15,7 @@ public static class GameEffectTemplates
 
     /// <summary>Built from the unwired samples; whatever the template leaves unplaced then follows the owner (#92).</summary>
     public static GraphSnapshot Create(string archetype, double duration = 1, string theme = "auto") =>
-        SampleLayout.ArrangeAll(SampleOwnerWiring.Wire(CreateUnplaced(archetype, duration, theme), "GameEffect" + archetype));
+        Services.Project.SnapshotLayout.ArrangeAll(SampleOwnerWiring.Wire(CreateUnplaced(archetype, duration, theme), "GameEffect" + archetype));
 
     private static GraphSnapshot CreateUnplaced(string archetype, double duration, string theme)
     {

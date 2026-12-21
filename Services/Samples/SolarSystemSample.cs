@@ -58,7 +58,7 @@ public static class SolarSystemSample
         // Moon parents to Earth's frame (not its spinning body), so Earth's spin does not carry the Moon.
         var moonFrame = Frame("Moon", earth, 100, 2.0);
         Draw("Moon", Body("Moon", moonFrame, 0.3, 0.13), [0.8, 0.85, 0.9, 1], SphereAsset);
-        return SampleLayout.ArrangeAll(graph.Snapshot);
+        return Services.Project.SnapshotLayout.ArrangeAll(graph.Snapshot);
 
         // Orbit (rotates the parent's space with time) → frame (moved out by the radius).
         MatrixGraphAuthoring.Output Frame(string name, MatrixGraphAuthoring.Output parent, double radius, double speed)

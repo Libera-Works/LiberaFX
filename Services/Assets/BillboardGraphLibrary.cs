@@ -90,7 +90,7 @@ public static class BillboardGraphLibrary
         private readonly List<GraphNodeSnapshot> _nodes = [];
         private readonly List<GraphConnectionSnapshot> _connections = [];
         private readonly List<GroupExposedItem> _exposed = [];
-        public GraphSnapshot Snapshot => new(_nodes.ToArray(), _connections.ToArray(), _exposed.ToArray());
+        public GraphSnapshot Snapshot => new(Project.SnapshotLayout.Arrange(_nodes, _connections), _connections.ToArray(), _exposed.ToArray());
         private Guid Id(string name) => new(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Billboard.v1:{module}:{name}")).AsSpan(0, 16));
 
         public Output Node(string kind, string name, params (string Id, string Type, object Value)[] parameters)

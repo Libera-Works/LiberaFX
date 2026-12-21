@@ -154,7 +154,7 @@ public sealed partial class GraphWorkspaceViewModel
                     try
                     {
                         var baseline = catalog.LoadRevision(reference.Id, reference.Revision);
-                        changed = !GraphSnapshot.EquivalentIgnoringIds(baseline.Graph, child);
+                        changed = !GraphSnapshot.EquivalentIgnoringIds(baseline.Graph, child, ignorePlaces: baseline.Locked);
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
                     {
@@ -280,7 +280,7 @@ public sealed partial class GraphWorkspaceViewModel
                         }
 
                         if (node.GroupOverrides is not { Count: > 0 } &&
-                            GraphSnapshot.EquivalentIgnoringIds(baseline.Graph, child))
+                            GraphSnapshot.EquivalentIgnoringIds(baseline.Graph, child, ignorePlaces: baseline.Locked))
                         {
                             var replacement = CloneGraph(current.Graph);
                             if (node.Kind == GraphNodeKind.SpawnableGroup || node.Kind == GraphNodeKind.GraphGroup)
@@ -315,7 +315,7 @@ public sealed partial class GraphWorkspaceViewModel
                         throw new InvalidOperationException($"Group '{node.Name}' changed again; check for updates again.");
                     }
 
-                    if (!GraphSnapshot.EquivalentIgnoringIds(baseline.Graph, child))
+                    if (!GraphSnapshot.EquivalentIgnoringIds(baseline.Graph, child, ignorePlaces: baseline.Locked))
                     {
                         throw new InvalidOperationException($"Group '{node.Name}' has local changes.");
                     }

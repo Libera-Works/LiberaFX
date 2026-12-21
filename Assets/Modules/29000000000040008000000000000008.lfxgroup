@@ -3,12 +3,12 @@
   "Graph": {
     "Nodes": [
       { "Id": "29080000-0000-4000-8000-000000000001", "Kind": "FloatFCurve", "Name": "R", "X": 0, "Y": 0, "PortType": "Float", "PortCategory": "Parameter", "Curve": { "Keys": [{ "Id": "29080000-0000-4000-8000-000000000011", "TimeSeconds": 0, "Value": 1, "InSlope": 0, "OutSlope": 0, "Interpolation": "Linear" }] } },
-      { "Id": "29080000-0000-4000-8000-000000000002", "Kind": "FloatFCurve", "Name": "G", "X": 0, "Y": 140, "PortType": "Float", "PortCategory": "Parameter", "Curve": { "Keys": [{ "Id": "29080000-0000-4000-8000-000000000012", "TimeSeconds": 0, "Value": 1, "InSlope": 0, "OutSlope": 0, "Interpolation": "Linear" }] } },
-      { "Id": "29080000-0000-4000-8000-000000000003", "Kind": "FloatFCurve", "Name": "B", "X": 0, "Y": 280, "PortType": "Float", "PortCategory": "Parameter", "Curve": { "Keys": [{ "Id": "29080000-0000-4000-8000-000000000013", "TimeSeconds": 0, "Value": 1, "InSlope": 0, "OutSlope": 0, "Interpolation": "Linear" }] } },
-      { "Id": "29080000-0000-4000-8000-000000000004", "Kind": "FloatFCurve", "Name": "A", "X": 0, "Y": 420, "PortType": "Float", "PortCategory": "Parameter", "Curve": { "Keys": [{ "Id": "29080000-0000-4000-8000-000000000014", "TimeSeconds": 0, "Value": 1, "InSlope": 0, "OutSlope": 0, "Interpolation": "Linear" }] } },
-      { "Id": "29080000-0000-4000-8000-000000000005", "Kind": "ComposeVector4", "Name": "Compose", "X": 280, "Y": 0, "PortType": "FloatX4", "PortCategory": "Parameter" },
-      { "Id": "29080000-0000-4000-8000-000000000006", "Kind": "Vector4ToColor", "Name": "To Color", "X": 560, "Y": 0, "PortType": "Color", "PortCategory": "Parameter" },
-      { "Id": "29080000-0000-4000-8000-000000000007", "Kind": "GroupOutputColor", "Name": "Color", "X": 840, "Y": 0, "PortType": "Color", "PortCategory": "Parameter" }
+      { "Id": "29080000-0000-4000-8000-000000000002", "Kind": "FloatFCurve", "Name": "G", "X": 0, "Y": 148, "PortType": "Float", "PortCategory": "Parameter", "Curve": { "Keys": [{ "Id": "29080000-0000-4000-8000-000000000012", "TimeSeconds": 0, "Value": 1, "InSlope": 0, "OutSlope": 0, "Interpolation": "Linear" }] } },
+      { "Id": "29080000-0000-4000-8000-000000000003", "Kind": "FloatFCurve", "Name": "B", "X": 0, "Y": 296, "PortType": "Float", "PortCategory": "Parameter", "Curve": { "Keys": [{ "Id": "29080000-0000-4000-8000-000000000013", "TimeSeconds": 0, "Value": 1, "InSlope": 0, "OutSlope": 0, "Interpolation": "Linear" }] } },
+      { "Id": "29080000-0000-4000-8000-000000000004", "Kind": "FloatFCurve", "Name": "A", "X": 0, "Y": 444, "PortType": "Float", "PortCategory": "Parameter", "Curve": { "Keys": [{ "Id": "29080000-0000-4000-8000-000000000014", "TimeSeconds": 0, "Value": 1, "InSlope": 0, "OutSlope": 0, "Interpolation": "Linear" }] } },
+      { "Id": "29080000-0000-4000-8000-000000000005", "Kind": "ComposeVector4", "Name": "Compose", "X": 400, "Y": 186, "PortType": "FloatX4", "PortCategory": "Parameter" },
+      { "Id": "29080000-0000-4000-8000-000000000006", "Kind": "Vector4ToColor", "Name": "To Color", "X": 800, "Y": 186, "PortType": "Color", "PortCategory": "Parameter" },
+      { "Id": "29080000-0000-4000-8000-000000000007", "Kind": "GroupOutputColor", "Name": "Color", "X": 1200, "Y": 186, "PortType": "Color", "PortCategory": "Parameter" }
     ],
     "Connections": [
       { "SourceNodeId": "29080000-0000-4000-8000-000000000001", "TargetNodeId": "29080000-0000-4000-8000-000000000005", "TargetPortId": "r" },

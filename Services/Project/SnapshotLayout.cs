@@ -1,20 +1,19 @@
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Project;
 
-namespace LiberaFx.Services.Samples;
+namespace LiberaFx.Services.Project;
 
 /// <summary>Where the nodes of a graph made in code go (#358): <see cref="GraphColumns"/>, and the comments at the right.</summary>
-internal static class SampleLayout
+internal static class SnapshotLayout
 {
     // As wide as the widest sample node (a CPU Particle card with a long renderer pin), so columns never overlap.
     private const int NodeWidth = 300, ColumnGap = 100, RowGap = 40;
 
     /// <summary>
-    /// The graph and the graphs inside it. The inside of a module belongs to the module and keeps its places.
+    /// The graph and the graphs inside it.
     /// </summary>
     public static GraphSnapshot ArrangeAll(GraphSnapshot graph)
     {
-        var nodes = graph.Nodes.Select(node => node is { ChildGraph: { } child, GroupAsset: null } ? node with { ChildGraph = ArrangeAll(child) } : node).ToArray();
+        var nodes = graph.Nodes.Select(node => node.ChildGraph is { } child ? node with { ChildGraph = ArrangeAll(child) } : node).ToArray();
         return graph with { Nodes = Arrange(nodes, graph.Connections) };
     }
 
