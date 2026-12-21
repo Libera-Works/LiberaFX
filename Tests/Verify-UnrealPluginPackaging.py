@@ -60,7 +60,7 @@ def check_contents(plugin: Path) -> None:
     check('LbVfxProgram.cpp' in core and sources(packaged, '*.cpp') == core, 'The Core sources in the plugin are not those of the repository.')
     included = Counter()
     for wrapper in (plugin / WRAPPERS).rglob('*.cpp'):
-        included.update(name.removeprefix('Core/') for name in re.findall(r'^#include "([^"]+\.cpp)"', wrapper.read_text(encoding='utf-8-sig'), re.MULTILINE))
+        included.update(name.removeprefix('Source/') for name in re.findall(r'^#include "([^"]+\.cpp)"', wrapper.read_text(encoding='utf-8-sig'), re.MULTILINE))
     # The C ABI (LbInterop*.cpp) is for the native library; the Unreal module calls Core directly.
     wrong = [f'{name} {included[name]} times' for name in core if included[name] != (0 if name.rsplit('/', 1)[-1].startswith('LbInterop') else 1)]
     check(not wrong, f"The plugin must compile each Core file once, and none of the C ABI, but compiles: {', '.join(wrong)}")

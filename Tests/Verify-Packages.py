@@ -44,7 +44,7 @@ def unity(work: Path) -> str:
     artifact.mkdir()
     export('Unity', artifact / 'Source')
     shutil.copy2(artifact / 'Source/VERSION.json', artifact)
-    call('cmake', '-S', artifact / 'Source/Runtime', '-B', build)
+    call('cmake', '-S', artifact / 'Source/Core', '-B', build)
     call('cmake', '--build', build, '--config', 'Release', '--target', 'liberafx_native', '--parallel', '4')
     (artifact / 'Native' / library).parent.mkdir(parents=True)
     shutil.copy2(build / 'Release/liberafx_native.dll', artifact / 'Native' / library)
