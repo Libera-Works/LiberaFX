@@ -5,7 +5,7 @@ size costs time (§4.5), so stages 3 and 4 are worth doing. Section 10 lists the
 
 This note replaces two older plans where they differ:
 - "Part B: the declared particle layout" and the LGPK note in [vm-typed-values.md](vm-typed-values.md);
-- the `Assets/Gpu/Layout.json` sketch in [shared-contracts.md](shared-contracts.md) §3.2.
+- the `Editor/Assets/Gpu/Layout.json` sketch in [shared-contracts.md](shared-contracts.md) §3.2.
 
 Stage 1 puts a pointer to this note in both. Related: [gpu-children.md](gpu-children.md) (pools, batches),
 [gpu-backends.md](../gpu-backends.md), [limits-and-costs.md](limits-and-costs.md).
@@ -37,7 +37,7 @@ rotation, Custom0), `seedAlive` (uint4: seed, alive, Custom1, Custom2). Alive is
 
 | Place | What it holds | |
 |---|---|---|
-| `Assets/Vm/Operations.json`, `Tools/Write-VmOperations.py` (l. 213-220) | the instruction numbers; stride 80 is a constant in the script and part of the table hash | source |
+| `Editor/Assets/Vm/Operations.json`, `Tools/Write-VmOperations.py` (l. 213-220) | the instruction numbers; stride 80 is a constant in the script and part of the table hash | source |
 | `Core/include/liberafx/gpu/LbGpuInstructions.generated.h` | `kLbGpuTableParticleStride`, the hash | G |
 | `Converter/Gpu/GpuInstructionOpcode.generated.cs` | numbers, hash | G |
 | The interpreter shaders (`GpuInterpreterCore.lsl`, `GpuParticle.lsl`, `GpuRenderGraphEval.lsl`, `GpuTopologyCustom.lsl`) | instruction numbers as bare literals; the generator only checks that they exist | H, checked |
@@ -66,11 +66,11 @@ for each value), with numbered custom channels. They do not use the GPU record. 
 | `Converter/Gpu/RegisterBytecode.cs` | slot enum; slot of a named attribute = 12 + its word | H |
 | `Converter/Gpu/GpuCompiler.cs` (l. 157-166) | every program must declare all 12 fixed attributes | H |
 | `Converter/Gpu/CompiledGpuProgram.cs`, `GpuConstraints.cs` | metadata: stride, custom stride, named attribute offsets | uses `ParticleAbi` |
-| `Services/Gpu/GpuRenderGraph.cs` (l. 578) | Render Particle Custom read only Custom0..2 on GPU (until stage 3b) | H |
-| `Services/Gpu/GpuRenderGraph.CpuSprite.cs`, `GpuPointSetSources.cs` (l. 214), `Services/Preview/GpuBatchReport.cs` (l. 18) | literal 80 or the fixed list | H |
-| `Models/Graph/ParticleMaterialBindings.cs`, `Views/Graph/ParticleMaterialBindingsView.cs` | material links to Custom0..2 and `GpuCustom:<key>` | H |
-| `Views/Gpu/GpuWorkspaceView.Inspector.cs`, `.StageNodes.cs`, `Assets/Translations/Gpu.*.json` | names and lists in the editor | H |
-| `Services/Mcp/GpuParticleMcpTools.cs` | gives out `ParticleAbi.Attributes` | uses `ParticleAbi` |
+| `Editor/Services/Gpu/GpuRenderGraph.cs` (l. 578) | Render Particle Custom read only Custom0..2 on GPU (until stage 3b) | H |
+| `Editor/Services/Gpu/GpuRenderGraph.CpuSprite.cs`, `GpuPointSetSources.cs` (l. 214), `Editor/Services/Preview/GpuBatchReport.cs` (l. 18) | literal 80 or the fixed list | H |
+| `Editor/Models/Graph/ParticleMaterialBindings.cs`, `Editor/Views/Graph/ParticleMaterialBindingsView.cs` | material links to Custom0..2 and `GpuCustom:<key>` | H |
+| `Editor/Views/Gpu/GpuWorkspaceView.Inspector.cs`, `.StageNodes.cs`, `Editor/Assets/Translations/Gpu.*.json` | names and lists in the editor | H |
+| `Editor/Services/Mcp/GpuParticleMcpTools.cs` | gives out `ParticleAbi.Attributes` | uses `ParticleAbi` |
 
 ### 2.4 Shaders (`Core/Shared/Shaders`)
 
@@ -98,7 +98,7 @@ for each value), with numbered custom channels. They do not use the GPU record. 
   for a particle that just died.
 - **Tests that decode bytes:** 7 native files, about 15 .NET files, 18 Godot smokes, 20 Unreal test files, and 29 files in
   the Unity `Editor` folder that use the C# struct.
-- **Samples:** 21 `Assets/Samples` and 18 `Tests/PastAssets` projects list Custom0..2 (every GPU program must, §2.3). Only
+- **Samples:** 21 `Editor/Assets/Samples` and 18 `Tests/PastAssets` projects list Custom0..2 (every GPU program must, §2.3). Only
   `GpuGlowTrails` uses one (Custom0 = the particle id).
 - **Docs:** `gpu-backends.md`, `gpu-resource-plan.md`, `particle-material.md`, `ENGINE_PARITY_MATRIX.md`,
   `design/gpu-children.md`, `design/topology-backend.md`, `site/custom-engine.md`, `site/render-graph.md` (and Japanese),
@@ -218,7 +218,7 @@ Still open: Render Particle Custom and material values by name on GPU ribbons (t
 fixed list (c): the topology kernels copy them from the record for a ribbon's material, so ribbons must read names first. A CPU
 sprite's upload keeps its instance random in the word of Custom1; it needs another place, for example Seed, which is free there.
 
-**Limit:** 32 rows (512 bytes) a particle, `gpu-particle-stride` in `Assets/Limits/Limits.json`. The old plan said 256, but an
+**Limit:** 32 rows (512 bytes) a particle, `gpu-particle-stride` in `Editor/Assets/Limits/Limits.json`. The old plan said 256, but an
 existing test program has 83 named words (412 bytes today, 400 in the new layout). See question 2.
 
 ### 3.5 How the readers find their values
@@ -389,7 +389,7 @@ Percent is the mean of the runs' differences. A "-" was not run.
 
 ## 5. One definition, generated copies
 
-**Source:** `Assets/Gpu/Layout.json` (JSON with comments, like the other definitions). It holds the rows, the fixed attributes
+**Source:** `Editor/Assets/Gpu/Layout.json` (JSON with comments, like the other definitions). It holds the rows, the fixed attributes
 (name, type, row, lane, default, slot number), the bits of the layout word, the limit, packet header word numbers and the
 instruction size.
 

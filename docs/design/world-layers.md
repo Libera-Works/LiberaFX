@@ -69,7 +69,7 @@ Ki.Goku      Ki.Krillin      Element.Fire      Team.Ally
 タグをただの文字列にすると、打ち間違いやコピー時に混ざった空白で、気づかないまま一致しなくなる。そこで、タグは一覧から選ぶ。
 
 ```
-Assets/Tags/Core.tags.json     Libera が同梱するタグ（例: Libera.Wind、Libera.Heat）
+Editor/Assets/Tags/Core.tags.json     Libera が同梱するタグ（例: Libera.Wind、Libera.Heat）
 <グループライブラリのフォルダー>/Project.tags.json  プロジェクトが足すタグ
         ↓ ツール起動時と設定の再読み込み時にマージ
 エディター内のタグ一覧（木構造）
@@ -251,7 +251,7 @@ Field / Topology の対応範囲は、使っているソースの対応範囲の
 
 ### 6.2 グラフの種類ごとの制限と、性質の照合
 
-今のトポロジーのグラフ（`Models/Graph/ParticleTopologyGraph.cs`）は持ち主のパーティクルシステムのパラメーターとして保存され、点の出どころは暗黙で「自分」である。ルートでは出どころが複数あるので、ソースのノードを明示する。画面は同じものを使い、置けるノードを制限する。
+今のトポロジーのグラフ（`Editor/Models/Graph/ParticleTopologyGraph.cs`）は持ち主のパーティクルシステムのパラメーターとして保存され、点の出どころは暗黙で「自分」である。ルートでは出どころが複数あるので、ソースのノードを明示する。画面は同じものを使い、置けるノードを制限する。
 
 | | パーティクルのトポロジー | ルートのトポロジー |
 |---|---|---|
@@ -402,7 +402,7 @@ MyField/
   MyField.lhlsl     GPU 用: 中間シェーダーで書いたサンプリング関数
 ```
 
-- 今のノード定義 JSON（`Assets/Nodes/*.json`）と同じ書き方にする。エディターは自動でノードとピンを出す。
+- 今のノード定義 JSON（`Editor/Assets/Nodes/*.json`）と同じ書き方にする。エディターは自動でノードとピンを出す。
 - **適合テストキット:** 同じ点を CPU 版と GPU 版でサンプリングして一致するかを検査する。作った人が正しく拡張できたかを自分で確かめられる。
 - トポロジーのソースや規則も、同じ形で足せるようにする（後の段階）。
 
@@ -545,8 +545,8 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
 ## 16. 進捗メモ
 
 - W1（2026-12-06）:
-  - タグ: `Models/Graph/LiberaTags.cs`（書式検査、行番号つき診断、マージ、親の補完、転送、Any/All/None）、`Assets/Tags/Core.tags.json`、`Services/Assets/TagCatalog.cs`（アクティブなプロジェクトのグループライブラリのフォルダーにある `Project.tags.json` を、起動時・プロジェクト切り替え時・ファイル変更時にマージ）。
-  - 3 つのグラフ: `Models/Graph/GraphLayers.cs`。Field / Topology グラフは、ルートにある非表示のコンテナノード（`FieldLayer` / `TopologyLayer`）の子グラフとして持つ。既存のパス処理、Undo、保存、コピー、MCP がそのまま使える。Effect のキャンバスには出さず、コンパイル時に外す。ノード定義の `places`（#121、[node-availability.md](node-availability.md)。旧 `layers` を置き換え）で置けるグラフを決め、検証と Add Node で照合する。プロジェクト形式 30。
+  - タグ: `Editor/Models/Graph/LiberaTags.cs`（書式検査、行番号つき診断、マージ、親の補完、転送、Any/All/None）、`Editor/Assets/Tags/Core.tags.json`、`Editor/Services/Assets/TagCatalog.cs`（アクティブなプロジェクトのグループライブラリのフォルダーにある `Project.tags.json` を、起動時・プロジェクト切り替え時・ファイル変更時にマージ）。
+  - 3 つのグラフ: `Editor/Models/Graph/GraphLayers.cs`。Field / Topology グラフは、ルートにある非表示のコンテナノード（`FieldLayer` / `TopologyLayer`）の子グラフとして持つ。既存のパス処理、Undo、保存、コピー、MCP がそのまま使える。Effect のキャンバスには出さず、コンパイル時に外す。ノード定義の `places`（#121、[node-availability.md](node-availability.md)。旧 `layers` を置き換え）で置けるグラフを決め、検証と Add Node で照合する。プロジェクト形式 30。
   - タグの保存: ノードのパラメーター `liberafxTags`（型 `liberaTags`）。エフェクトのタグは Field コンテナに付ける。
   - 画面: グラフ上部の Field / Topology / Effect タブ、新規作成時の 3 枚のカード（矢印なし）、タグのチェックボックスの木（検索、タグを追加、一覧にないタグを赤で表示）。
   - テスト: `--tags`、`--graph-layers`。`--emission-graphs` は変更前から失敗している（Undo の比較）。
@@ -562,7 +562,7 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
   - 残り: エディターのプレビューで複数エフェクト（他のエフェクトを代役として置く）、Unity / Godot のワールド行列。
 - W3-1（2026-12-06、エディターとコンパイラーのみ。エンジンに渡す形は変えない）:
   - ノード: Topology グラフの Source（`source` = Source 名）と Topology Output（`name` = ◆名前、入力 `points`）。Ribbon Point List / Point History に `sourceName`、Ribbon Draw に `topology`。Ribbon Draw の `points` 入力は非表示（`inputPorts[].hidden`。つながっているときだけ出る）。
-  - `Models/Graph/TopologyLayer.cs`: `Lower` はコンパイルの前（`StripLayers` の直前）に、◆名前 → Topology Output → Source → 同じグラフにある Source 名の producer を解決し、producer → Ribbon Draw の内部の配線に戻して `topology` を外す。前と同じパッケージになり、二度かけても変わらない。名前の重複、Source の未接続、見つからない名前はエラー。
+  - `Editor/Models/Graph/TopologyLayer.cs`: `Lower` はコンパイルの前（`StripLayers` の直前）に、◆名前 → Topology Output → Source → 同じグラフにある Source 名の producer を解決し、producer → Ribbon Draw の内部の配線に戻して `topology` を外す。前と同じパッケージになり、二度かけても変わらない。名前の重複、Source の未接続、見つからない名前はエラー。
   - 移行（プロジェクト形式 31）: 前の版で配線した producer → Ribbon Draw は、開くときに Source 名（ノード名から）、Topology グラフの Source → Topology Output、Ribbon Draw の ◆名前に置き換える。ID は名前から決まるので、履歴の状態とも一致する。グループアセットの中身は配線のまま（そのままコンパイルできる）。
   - Add Node ▸ Topology ▸ ◆名前（Field の ◇名前と共通の `NamedNodePreset`）。
   - テスト: `--topology`。
@@ -598,5 +598,5 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
   - D3D11（Unity）の教訓: `[loop]` の中でベクトルの成分に動的な添字で書くと「can't unroll loops marked with loop attribute」になる。select の式で書く。
   - 流体への風（§4.6）: Fluid 2D の World の力。`Fluid2D.lsl` が `WorldField.lsl` を読み込み、セルの中心（範囲の中心からのメートル）を `WorldForces[4..6]` でエフェクト空間へ移して読み、`[7..8]` で範囲の軸へ戻して ApplyForces / ShallowWater に足す。数は `ForceNodes[0].z`。ネイティブの uniform は 672 バイト（`setFluid2DDomainToEffect`）。エディターは `worldFieldIndices` を流体の項目に出す。各エンジンは毎フレームその範囲の World Field の語と「範囲 → 面 → ワールド → エフェクト」の行列を渡す。確認: Unreal `Libera.Runtime.Spawnable.FluidWind`、Unity `LiberaFluidWindVerification`、Godot `fluid_2d_wind_smoke.gd`（FluidSmoke と FluidWind。1/60 秒 × 120 ステップで 3 エンジンが一致：濃さ 1287.155 / 325.966、重心 0.2385）。Unity のバッチモードは `Time.captureDeltaTime` で刻みを固定する（固定しないと 2 秒で 7000 フレーム以上回り、結果が変わる）。
   - UI: Field ノードの設定を選択肢（enum `WorldFieldShape` / `Push` / `Time` / `Combine` / `Match` / `ParticleShape`）にし、効かない設定は灰色（`enabledWhen` に `notEquals` を追加）。`--field-ui-review` が実際の Inspector を英日で描いて確かめる。
-  - サンプル（`Services/Samples/ParticleSamples.Fields.cs`、`Assets/Samples`）: FieldExplosion（Blast: 点、強さ -50、一瞬 0.15 秒、物理、Linger 1.5。砂ぼこりは Air で Libera.Wind を読む）、FieldPlasmaBall（Sparks を半径 1 の球面に保ち、Arcs が覚えて Radial で放電の線。Hand は Collect External Shapes で強さ -40、届く距離 3）。タグ Libera.Hand / Libera.Spark を Core に追加。テスト `--world-fields` の `FieldSamples`（Linger ありは爆発の後も広がり続ける、剛体への衝撃 1 回、手があると火花の平均 x が 0.14 → 0.52）。
+  - サンプル（`Editor/Services/Samples/ParticleSamples.Fields.cs`、`Editor/Assets/Samples`）: FieldExplosion（Blast: 点、強さ -50、一瞬 0.15 秒、物理、Linger 1.5。砂ぼこりは Air で Libera.Wind を読む）、FieldPlasmaBall（Sparks を半径 1 の球面に保ち、Arcs が覚えて Radial で放電の線。Hand は Collect External Shapes で強さ -40、届く距離 3）。タグ Libera.Hand / Libera.Spark を Core に追加。テスト `--world-fields` の `FieldSamples`（Linger ありは爆発の後も広がり続ける、剛体への衝撃 1 回、手があると火花の平均 x が 0.14 → 0.52）。
   - 残り: 残る風の Fluid 2D への書き込みと移流、Unity の URP での実カメラ深度の確認、サンプルのエンジン上での見た目の確認。

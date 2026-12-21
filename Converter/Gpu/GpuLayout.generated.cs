@@ -1,4 +1,4 @@
-// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 namespace LiberaFx.Converter.Gpu;
 
 /// <summary>The fixed attributes' slots in an LGPK packet; a named attribute has the next ones.</summary>

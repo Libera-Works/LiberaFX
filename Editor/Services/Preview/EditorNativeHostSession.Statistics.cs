@@ -13,7 +13,7 @@ public sealed record NativeStagePath(CpuBatchFallback Fallback, Guid Node, ulong
 public sealed record NativeSystemStatistics(Guid SystemId, uint Scopes, ulong Particles, ulong Capacity, ulong Bytes,
     ulong DroppedSpawns, ulong DroppedEvents, ulong DroppedSignals, NativeStagePath? Spawn = null, NativeStagePath? Update = null);
 
-/// <summary>One effect's statistics (LiberaEffectStatistics); Counters follow Assets/Limits/Limits.json "counters".</summary>
+/// <summary>One effect's statistics (LiberaEffectStatistics); Counters follow Editor/Assets/Limits/Limits.json "counters".</summary>
 public sealed record NativeEffectStatistics(uint Systems, uint Scopes, ulong CpuParticles, ulong CpuCapacity, ulong CpuBytes,
     ulong AdvanceCount, ulong AdvanceLastNs, ulong AdvanceMaxNs, ulong AdvanceTotalNs,
     ulong GpuCapacity, ulong GpuBytes, ulong GpuTimeNs, bool GpuTimeValid, ulong Vertices, ulong RenderBytes, ulong Instances,

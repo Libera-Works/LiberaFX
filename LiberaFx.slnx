@@ -1,14 +1,15 @@
 <Solution>
+  <Folder Name="/Editor/">
+    <Project Path="Editor/LiberaFx.csproj" />
+  </Folder>
+  <Folder Name="/Editor/Extensions/">
+    <Project Path="Editor/Extensions/BundledInspector.ColorRgb/BundledInspector.ColorRgb.csproj" />
+    <Project Path="Editor/Extensions/Extensions.Git/Extensions.Git.csproj" />
+  </Folder>
   <Folder Name="/Converter/">
+    <Project Path="Converter/Cli/LiberaFx.Converter.csproj" />
     <Project Path="Converter/Gpu/LiberaFx.Converter.Gpu.csproj" />
-  </Folder>
-  <Folder Name="/Gpu/">
-    <Project Path="Gpu/LiberaGpu.UnrealExport/LiberaGpu.UnrealExport.csproj" />
-  </Folder>
-  <Folder Name="/Samples/">
-    <Project Path="Samples/BundledInspector.ColorRgb/BundledInspector.ColorRgb.csproj" />
-    <Project Path="Samples/Extensions.Git/Extensions.Git.csproj" />
-    <Project Path="Samples/Extensions.RedmineCrash/Extensions.RedmineCrash.csproj" />
+    <Project Path="Converter/UnrealExport/LiberaGpu.UnrealExport.csproj" />
   </Folder>
   <Folder Name="/SDK/">
     <Project Path="SDK/LiberaFx.Extensions.Abstractions/LiberaFx.Extensions.Abstractions.csproj" />
@@ -16,12 +17,10 @@
     <Project Path="SDK/LiberaFx.Shaders.Abstractions/LiberaFx.Shaders.Abstractions.csproj" />
     <Project Path="SDK/LiberaFx.Shaders.Backends/LiberaFx.Shaders.Backends.csproj" />
   </Folder>
+  <Folder Name="/Samples/">
+    <Project Path="Samples/Extensions.RedmineCrash/Extensions.RedmineCrash.csproj" />
+  </Folder>
   <Folder Name="/Tests/">
     <Project Path="Tests/CommentImageSmokeTests.csproj" />
   </Folder>
-  <Folder Name="/Tools/" />
-  <Folder Name="/Tools/Converter/">
-    <Project Path="Tools/Converter/LiberaFx.Converter.csproj" />
-  </Folder>
-  <Project Path="LiberaFx.csproj" />
 </Solution>

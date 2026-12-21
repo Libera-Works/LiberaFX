@@ -1,6 +1,6 @@
 """Write the generated "usable nodes" lists in the documentation from the node definitions' places (#121).
 
-Every node definition (Assets/Nodes/*.json) says where it is usable in its "places" object
+Every node definition (Editor/Assets/Nodes/*.json) says where it is usable in its "places" object
 (docs/design/node-availability.md). This script rewrites the blocks between
 
     <!-- node-availability:<place>:begin -->
@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSETS = ROOT / "Assets"
+ASSETS = ROOT / "Editor/Assets"
 PAGES = ("render-graph.md",)
 
 PLACES = ("effect", "spawnable", "emission", "particle", "cpuStage", "gpuStage", "cpuRender", "gpuRender",

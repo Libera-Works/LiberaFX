@@ -353,7 +353,7 @@ internal static class NodeAvailabilityTests
     // docs/site/render-graph.md (+ ja) list the GPU Render Graph nodes from the definitions (Tools/Write-NodeAvailability.py).
     private static void VerifyDocs()
     {
-        var english = Path.Combine("Assets", "Translations");
+        var english = Path.Combine("Editor", "Assets", "Translations");
         var names = Directory.EnumerateFiles(english, "*.en.json")
             .SelectMany(path => JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path))!)
             .GroupBy(pair => pair.Key).ToDictionary(group => group.Key, group => group.Last().Value);
@@ -375,7 +375,7 @@ internal static class NodeAvailabilityTests
     private static void VerifySamples()
     {
         var count = 0;
-        foreach (var file in Directory.EnumerateFiles(Path.Combine("Assets", "Samples"), "*.lfxproj"))
+        foreach (var file in Directory.EnumerateFiles(Path.Combine("Editor", "Assets", "Samples"), "*.lfxproj"))
         {
             using var stream = File.OpenRead(file);
             var loaded = Task.Run(() => ProjectDocumentReader.LoadAsync(stream)).GetAwaiter().GetResult();

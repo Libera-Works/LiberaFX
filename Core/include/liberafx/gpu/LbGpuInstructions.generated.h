@@ -1,4 +1,4 @@
-// Generated from Assets/Vm/Operations.json by Tools/Write-VmOperations.py. DO NOT EDIT.
+// Generated from Editor/Assets/Vm/Operations.json by Tools/Write-VmOperations.py. DO NOT EDIT.
 // #291 GPU packet (LGPK) instruction opcodes: the numbers the GPU interpreters dispatch on.
 #pragma once
 
@@ -82,7 +82,7 @@ inline constexpr std::uint32_t kLbGpuBuiltInPacketHash = 0x62bb7842u; // LGPK he
 inline constexpr std::uint32_t kLbGpuTableInstructionBytes = 32;
 inline constexpr std::uint32_t kLbGpuTableParticleStride = 80;
 
-// The CPU VM operation (group or id in Assets/Vm/Operations.json) an instruction shares its meaning with.
+// The CPU VM operation (group or id in Editor/Assets/Vm/Operations.json) an instruction shares its meaning with.
 struct LbGpuInstructionInfo final {
     LbGpuInstruction op;
     const char* id;

@@ -25,7 +25,7 @@ Read in the source at `3d57a5dd9`. Section 9 lists what was not checked.
 
 | Fact | Where |
 | --- | --- |
-| The whole stack is one JSON **string** in the hidden node parameter `proceduralState` (64 KiB at most) | `Models/Graph/ProceduralResourceSchema.cs` (`ProceduralRecipe`) |
+| The whole stack is one JSON **string** in the hidden node parameter `proceduralState` (64 KiB at most) | `Editor/Models/Graph/ProceduralResourceSchema.cs` (`ProceduralRecipe`) |
 | A pixel operation has a kind number, two inputs given as **earlier row numbers**, and 12 values. Compose hides its third and fourth input inside the values | same (`ProceduralPixelOperation`) |
 | So the data is already a graph, but only of two-input rows in a fixed order. Moving a row renumbers the others | same |
 | Every value exists twice (recipe and `stage_<id>_<block>` parameters), and every value always has an outside pin `stage_<id>_p<i>` | same |
@@ -64,7 +64,7 @@ Two facts limit growth:
 
 ### Editing and tests
 
-- `Views/Procedural/ProceduralWorkspaceView.cs` is a private screen: cards, add menu, drag to reorder, one preview per
+- `Editor/Views/Procedural/ProceduralWorkspaceView.cs` is a private screen: cards, add menu, drag to reorder, one preview per
   stage. Undo works. There is **no** copy and paste of stages, no search, and no MCP tool except writing the whole
   string.
 - Tests: `Tests/ProceduralResourceTests.cs`, `Tests/ProceduralTexturePreviewTests.cs`,
@@ -75,9 +75,9 @@ Two facts limit growth:
 | Part | State |
 | --- | --- |
 | Owner node with an ordinary `ChildGraph` | Used by renderers, Custom Topology, Point Attributes |
-| Node canvas (`Views/Graph/GraphEditorView*`) | Undo, copy and paste, search, comments, reroutes, groups, missing nodes are kept |
+| Node canvas (`Editor/Views/Graph/GraphEditorView*`) | Undo, copy and paste, search, comments, reroutes, groups, missing nodes are kept |
 | "Which node is usable where" (`places` in node JSON) | Menus, search, red frames, compile errors, MCP and docs all follow it |
-| Cards drawn from an ordinary graph (`Views/Graph/LayerFlowView.cs`) | Used by Field, Topology and Attribute. Good pattern; the procedural cards need their previews |
+| Cards drawn from an ordinary graph (`Editor/Views/Graph/LayerFlowView.cs`) | Used by Field, Topology and Attribute. Good pattern; the procedural cards need their previews |
 | MCP graph tools | Work on child graphs |
 | Maths nodes | Most exist (Add to Normalize, vector forms, Break, Compose). Remap does not, and Step, Cross and Dot need checks against the table |
 | GPU instruction body (`GpuInterpreterCore.lsl`) | Takes values that are already loaded, so another loop can call it |
@@ -282,7 +282,7 @@ How cost is kept down:
 - **Geometry:** one kept result per node, but only where a fixed part meets a changing part; other steps work in place.
   No memory is taken while playing after the first build.
 
-Limits. All go into `Assets/Limits/Limits.json` with a message at the node:
+Limits. All go into `Editor/Assets/Limits/Limits.json` with a message at the node:
 
 | Limit | Today | Proposal |
 | --- | --- | --- |
@@ -354,7 +354,7 @@ Starts after stage 2 and does not need stages 3 to 6. The two lines can run at t
 | Work | Files | What we do |
 | --- | --- | --- |
 | #225 (particle layout) | `GpuShared`, `Converter/Gpu`, `GpuReference.cmake` | Stage 3 waits |
-| #318, #319 (operation table) | `Converter/Gpu.Nodes/operators.json`, `Assets/Vm/Operations.json`, `GpuRenderGraph*.cs` | Stage 3 after #318, stage 4 after #319 |
+| #318, #319 (operation table) | `Converter/Gpu.Nodes/operators.json`, `Editor/Assets/Vm/Operations.json`, `GpuRenderGraph*.cs` | Stage 3 after #318, stage 4 after #319 |
 | #309 (engine GPU particle files) | Engine GPU folders | Only stage 4, other files of the same plugins |
 | #315 (scripts to Python) | `Tools/`, test lists | New scripts are Python; small conflicts in lists |
 | #300 (material parameters) | Engine material files | Stage 4 waits until it lands |
@@ -384,7 +384,7 @@ in `CardGraph.OpensAsNodes`.
 #### The first geometry graph (G1 with Merge and Copy to Points)
 
 This is what the user gets first. All three parts of the order below are built: the graph with Shape, the modifiers,
-Merge and Copy to Points from a geometry (`ProceduralGeometryGraph`, `Assets/Nodes/Geometry*.json`), and points from a Point
+Merge and Copy to Points from a geometry (`ProceduralGeometryGraph`, `Editor/Assets/Nodes/Geometry*.json`), and points from a Point
 Set (`Converter/Cpu/GeometryPointSetBinding.cs`). The Core part: [geometry plan](geometry-plan.md).
 
 A Procedural Model opens like a texture or a material: as **Stack** or as **Nodes**, with the same switch, undo and "Expose
@@ -564,7 +564,7 @@ draws those, with any number of points.
 whole Point Set (part 3 handed over its places), and the adapter takes the places or the curve.
 
 **Parameter type `curve`.** The two curves are values of the node: a list of keys with `time`, `value`, `in`, `out` and `interpolation`. The
-stack, the Inspector and the GPU editor use one curve control (`Views/Controls/CurveKeysEditor.cs`).
+stack, the Inspector and the GPU editor use one curve control (`Editor/Views/Controls/CurveKeysEditor.cs`).
 
 **Sample: tornado** (`DirectTornado`). A line of 4 m, a radius curve that is narrow at the ground, a twist, then a Noise along the axis
 that moves with time. End grows it out of the ground. A second, wider Sweep with the same Noise is around it. Both skins are Masked

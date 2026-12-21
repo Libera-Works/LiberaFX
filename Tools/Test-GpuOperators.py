@@ -1,4 +1,4 @@
-"""Tests the check between Converter/Gpu.Nodes/operators.json and Assets/Vm/Operations.json (#318)."""
+"""Tests the check between Converter/Gpu.Nodes/operators.json and Editor/Assets/Vm/Operations.json (#318)."""
 import copy
 import json
 import pathlib
@@ -7,7 +7,7 @@ import unittest
 from liberatools import gpu_operators
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-GPU = json.loads((ROOT / "Assets/Vm/Operations.json").read_text(encoding="utf-8"))["gpuInstructions"]
+GPU = json.loads((ROOT / "Editor/Assets/Vm/Operations.json").read_text(encoding="utf-8"))["gpuInstructions"]
 PACK = json.loads((ROOT / "Converter/Gpu.Nodes/operators.json").read_text(encoding="utf-8"))
 
 

@@ -1,6 +1,6 @@
 # GPU standard modules (#175 box 5, #170 on the GPU)
 
-The CPU standard modules (#170, `Services/Assets/CpuParticleModuleLibrary.Common.cs`) are locked Graph Groups of CPU
+The CPU standard modules (#170, `Editor/Services/Assets/CpuParticleModuleLibrary.Common.cs`) are locked Graph Groups of CPU
 nodes. GPU particles run kernels on the shared interpreter, so they cannot host those groups. This note records how
 the same modules reach GPU particles.
 

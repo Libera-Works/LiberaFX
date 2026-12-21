@@ -3,7 +3,7 @@
 Status: design written 2026-12-15. Stage 1 (#227 Sprite Animation library) and Stage 2 (#215 Point Set library)
 follow; progress is recorded in §10.
 
-Related: Graph Group libraries (`Services/Assets/GroupAssetLibrary.cs`, `effect-node.md`), shared Point Sets
+Related: Graph Group libraries (`Editor/Services/Assets/GroupAssetLibrary.cs`, `effect-node.md`), shared Point Sets
 (`shared-point-sets.md`, #201), the dependency graph (`dependency-graph.md`, #203) and its hard-dependency checks
 (#217), project settings (#216), sprite materials (`sprite-materials.md`, #95).
 
@@ -31,7 +31,7 @@ form:
   they can be edited, like standard Groups.
 - **Identity is the GUID.** The name is for display and for the asset-rooted names of Point Sets; renaming an asset
   keeps every reference.
-- Code: `Services/Assets/LibraryAssetStore.cs` is the kind-independent store (validate, read, save with revision,
+- Code: `Editor/Services/Assets/LibraryAssetStore.cs` is the kind-independent store (validate, read, save with revision,
   archive, lock, list). Each kind adds a small record with its payload and validation. `GroupAssetLibrary` stays as it
   is; the store copies its file rules, and Groups can move onto it later without a format change.
 
@@ -41,7 +41,7 @@ A reference is `{ id, revision }` plus the **embedded copy** of the payload, exa
 
 - The node keeps the copy, so an effect opens, previews and compiles without the library. That is what a teammate
   without the library folder, a sample, an MCP client and a build machine get.
-- The compiler (editor, live preview, `Tools/Converter`) loads the **latest** revision from the library folders and
+- The compiler (editor, live preview, `Converter/Cli`) loads the **latest** revision from the library folders and
   uses it instead of the copy. When the asset is missing, the build stops with "library asset not found" unless the
   converter is told to use the embedded copies (`--embedded-groups`, renamed in meaning to "embedded library
   copies"; it covers all three kinds).
@@ -251,8 +251,8 @@ engine loads it with the effect; nothing to do in the engines. No soft option.
 
 - [x] Design (this note).
 - [x] Stage 1, #227 (code, .NET and native tests; engine pass running):
-  - `LibraryAssetStore<T>` (`Services/Assets/LibraryAssetStore.cs`), `SpriteAnimationAsset` / `SpriteLibraryLink` and the
-    compile-time resolution (`Services/Sprite/SpriteAnimationLibrary.cs`, hooked into `GroupCompilationResolver` unless
+  - `LibraryAssetStore<T>` (`Editor/Services/Assets/LibraryAssetStore.cs`), `SpriteAnimationAsset` / `SpriteLibraryLink` and the
+    compile-time resolution (`Editor/Services/Sprite/SpriteAnimationLibrary.cs`, hooked into `GroupCompilationResolver` unless
     the embedded copies are used). CPU Sprite renderer: hidden `spriteLibrary` parameter; GPU: `GpuRendererSettings.SpriteLibrary`.
   - Package library block (header flag 64): C# writer/reader `SpawnableGroupPackageBinary.Libraries.cs` (every
     `"spriteAnimation":{...}` is extracted, content-addressed, and expanded again on read); Core

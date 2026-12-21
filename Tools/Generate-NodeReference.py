@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSETS = ROOT / "Assets"
+ASSETS = ROOT / "Editor/Assets"
 sys.dont_write_bytecode = True
 _SPEC = importlib.util.spec_from_file_location("node_availability", Path(__file__).with_name("Write-NodeAvailability.py"))
 AVAILABILITY = importlib.util.module_from_spec(_SPEC)

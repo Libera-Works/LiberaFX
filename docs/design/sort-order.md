@@ -117,10 +117,10 @@ Implementation (#130, decided 2026-12-10):
 - The anchor is the scope owner (effect / Spawnable instance) in this version; a choice of anchor (a named point, a
   bounds centre) is additive later. A Spawnable instance has no transform of its own yet, so every engine uses the
   effect owner's point for its sort, LOD distance and bounds; #262 gives each instance its Instance Matrix.
-- Done in the editor, compiler and package (2026-12-10): `Models/Graph/DrawOrder.cs` (scopes, sections, ranks),
+- Done in the editor, compiler and package (2026-12-10): `Editor/Models/Graph/DrawOrder.cs` (scopes, sections, ranks),
   `DrawOrderEdits.cs` (Draw Stack edits, append rule), `Converter/Cpu/DrawOrderLowering.cs` (runs first on the
   authored document: sortGroup → group index, sortOrder → dense rank, read by `RenderTargets.Resolve`),
-  `Views/Graph/DrawStackView.cs`, MCP `libera_draw_order*`, tests `--draw-order`. Global Order is limited to
+  `Editor/Views/Graph/DrawStackView.cs`, MCP `libera_draw_order*`, tests `--draw-order`. Global Order is limited to
   −128..127 (the narrowest engine priority, Godot render_priority); at most 16 groups per scope.
 - Godot (2026-12-11): `Render/LiberaFxGodotDrawOrder.{h,cpp}` reads `group` / `order` / `sortGroups` (absent = 0);
   CPU sprite / model / metaball and ribbon instances sit at the anchor with the draw basis and positions shifted into

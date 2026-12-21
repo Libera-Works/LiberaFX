@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "Tools" / "test-features.json"
 PAGE = ROOT / "docs" / "design" / "feature-graph.md"
 KINDS = [("dotnet", ".NET"), ("ctest", "ctest"), ("unreal", "Unreal"), ("godot", "Godot"), ("unity", "Unity")]
-TRANSLATIONS = ROOT / "Assets" / "Translations"
+TRANSLATIONS = ROOT / "Editor" / "Assets" / "Translations"
 
 
 def problems(data):
@@ -63,7 +63,7 @@ def problems(data):
     if TRANSLATIONS.is_dir():
         prefixes = {path.name.split(".")[0] for path in TRANSLATIONS.glob("*.json")}
         for prefix in sorted(prefixes - set(translations)):
-            errors.append(f"translations: no feature for Assets/Translations/{prefix}.*.json")
+            errors.append(f"translations: no feature for Editor/Assets/Translations/{prefix}.*.json")
         for prefix in sorted(set(translations) - prefixes):
             errors.append(f"translations: {prefix} has no files")
     state = {}
@@ -190,7 +190,7 @@ def render(data):
     translations = data.get("translations", {})
     if translations:
         lines += ["## Translation files", "",
-                  "`Assets/Translations/<Prefix>.<lang>.json` selects the UI tests of the feature that owns the prefix.", "",
+                  "`Editor/Assets/Translations/<Prefix>.<lang>.json` selects the UI tests of the feature that owns the prefix.", "",
                   "| Prefix | Feature |", "| --- | --- |"]
         lines += [f"| `{prefix}` | `{owner}` |" for prefix, owner in sorted(translations.items())]
         lines.append("")

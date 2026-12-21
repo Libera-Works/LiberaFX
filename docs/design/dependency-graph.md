@@ -75,7 +75,7 @@ so the editor can jump to it.
 
 ## 4. Where each layer holds it
 
-- **Editor:** `ProjectDependencyIndex` (Services/Dependencies) builds the graph from the **project folders**: the
+- **Editor:** `ProjectDependencyIndex` (Editor/Services/Dependencies) builds the graph from the **project folders**: the
   folder of every open effect and the active project's group library folder, recursively, plus the open
   documents' current (unsaved) state, which wins over the file on disk. It is rebuilt when a document is saved,
   opened or closed, and on demand. Files that cannot be read are listed, not dropped silently. Limits: 256

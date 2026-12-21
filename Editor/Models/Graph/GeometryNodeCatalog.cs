@@ -2,7 +2,7 @@ namespace LiberaFx.Models.Graph;
 
 /// <summary>
 /// Stable identities of the geometry nodes: the nodes of a Procedural Model's graph (#192,
-/// docs/design/procedural-nodes.md). Their definitions, with the step each one makes, are Assets/Nodes/Geometry*.json.
+/// docs/design/procedural-nodes.md). Their definitions, with the step each one makes, are Editor/Assets/Nodes/Geometry*.json.
 /// </summary>
 public static class GeometryNodeCatalog
 {

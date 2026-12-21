@@ -31,7 +31,7 @@ inline constexpr std::uint64_t kLbGpuMaxWorkBytes = 256ull * 1024ull * 1024ull;
 inline constexpr std::uint32_t kLbGpuMaxParticlesPerPlayer = 1'000'000u;
 inline constexpr std::uint32_t kLbGpuMaxFlowSteps = 64u;
 // Texture slots of one GPU Particle program (Spawn + Update): flow maps, Fluid 2D fields, Fluid 3D volumes and
-// Scene Depth each take one (limit gpu-texture-slots, Assets/Limits/Limits.json; GpuLimits.MaxTextureSlots).
+// Scene Depth each take one (limit gpu-texture-slots, Editor/Assets/Limits/Limits.json; GpuLimits.MaxTextureSlots).
 // The kernel binds FlowMap0-3 (GpuParticle.shader.json); more is a compile error.
 inline constexpr std::uint32_t kLbGpuMaxFlowResources = 4u;
 inline constexpr std::uint32_t kLbGpuMaxFlowBytes = 32u * 1024u * 1024u;

@@ -17,7 +17,7 @@ The contract is `docs/design/shader-sdk.md`; read it before changing a module. T
   - Bump the module `version` when its binding layout changes.
   - Document the data layout in the `.shader.json` comments, because every engine reads it.
 - **Generate and verify.**
-  - Generate with `dotnet run --project Tools/Converter/LiberaFx.Converter.csproj -c Release -- shaders`. Commit the generated files together with the module.
+  - Generate with `dotnet run --project Converter/Cli/LiberaFx.Converter.csproj -c Release -- shaders`. Commit the generated files together with the module.
   - A Godot output is two files: the `.h` at the declared path only declares `extern const char* const kLb<Symbol>;`, and the `.cpp` beside it holds the text. The manifest lists the `.cpp` under `sources`, and the GDExtension CMake compiles every listed source, so a new module needs no CMake edit (the manifest is a configure dependency: the next build reconfigures).
   - Check with `-- shaders --verify` (fails on stale outputs) and the .NET suite `--shader-sdk` (DXC compiles every HLSL kernel).
   - `--shader-sdk-godot <godot.exe>` compiles the GLSL and gdshader outputs in a real Godot. It launches an engine, so ask first locally. CI runs it in the `shader-sdk-godot` job (Godot 4.8 for Linux, software Vulkan), and CI sets `LIBERAFX_REQUIRE_DXC=1` so a missing DXC fails `--shader-sdk` instead of skipping.
@@ -45,7 +45,7 @@ The contract is `docs/design/shader-sdk.md`; read it before changing a module. T
   - Record the binding count in the `.shader.json` comments, and check it in all three engines.
 - **Engine binding.**
   - After generating, wire the new kernel in each engine's glue (UE first, then Godot and Unity).
-  - A new GPU instruction takes the next free number in `Assets/Vm/Operations.json` (0..1023, never reused or changed) and, as
+  - A new GPU instruction takes the next free number in `Editor/Assets/Vm/Operations.json` (0..1023, never reused or changed) and, as
     an operator, an entry in `Converter/Gpu.Nodes/operators.json` (inputs, defaults, type policy, #318), then `python Tools/Write-VmOperations.py`. This changes the instruction table hash, so every package must be exported again
     and the packet fixtures regenerated (#294, `docs/design/shared-contracts.md` §8.6).
   - Unreal also needs any new opcode in `LiberaGpuEffectAssetValidation.cpp`, and `builtin:*` resource tokens are skipped in resource keys.

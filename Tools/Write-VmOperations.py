@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the VM operation tables from Assets/Vm/Operations.json (#144): the C++ header
+"""Write the VM operation tables from Editor/Assets/Vm/Operations.json (#144): the C++ header
 Core/include/liberafx/LbVmOperations.generated.h and the C# table Converter/Cpu/VmOperations.generated.cs.
 #291 (docs/design/shared-contracts.md): also the GPU packet instruction opcodes (the file's gpuInstructions part):
 Core/include/liberafx/gpu/LbGpuInstructions.generated.h and Converter/Gpu/GpuInstructionOpcode.generated.cs,
@@ -21,7 +21,7 @@ import sys
 from liberatools import gpu_operators
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SOURCE = ROOT / "Assets" / "Vm" / "Operations.json"
+SOURCE = ROOT / "Editor" / "Assets" / "Vm" / "Operations.json"
 TARGET = ROOT / "Core" / "include" / "liberafx" / "LbVmOperations.generated.h"
 CSHARP_TARGET = ROOT / "Converter" / "Cpu" / "VmOperations.generated.cs"
 GPU_TARGET = ROOT / "Core" / "include" / "liberafx" / "gpu" / "LbGpuInstructions.generated.h"
@@ -97,7 +97,7 @@ def render() -> str:
     types, operations, system = parse(data)
     type_names = {entry["suffix"]: entry["name"] for entry in types}
     lines = [
-        "// Generated from Assets/Vm/Operations.json by Tools/Write-VmOperations.py. DO NOT EDIT.",
+        "// Generated from Editor/Assets/Vm/Operations.json by Tools/Write-VmOperations.py. DO NOT EDIT.",
         "#pragma once",
         "",
         "#include <cstdint>",
@@ -167,7 +167,7 @@ def render_csharp() -> str:
     types, operations, system = parse(data)
     type_names = {entry["suffix"]: entry["name"] for entry in types}
     lines = [
-        "// Generated from Assets/Vm/Operations.json by Tools/Write-VmOperations.py. DO NOT EDIT.",
+        "// Generated from Editor/Assets/Vm/Operations.json by Tools/Write-VmOperations.py. DO NOT EDIT.",
         "namespace LiberaFx.Converter.Cpu;",
         "",
         "/// <summary>VM value types, numbered as in the C++ LbVmType and the custom node ABI.</summary>",
@@ -256,7 +256,7 @@ def parse_gpu(data):
 def render_gpu() -> str:
     entries = parse_gpu(json.loads(SOURCE.read_text(encoding="utf-8")))
     lines = [
-        "// Generated from Assets/Vm/Operations.json by Tools/Write-VmOperations.py. DO NOT EDIT.",
+        "// Generated from Editor/Assets/Vm/Operations.json by Tools/Write-VmOperations.py. DO NOT EDIT.",
         "// #291 GPU packet (LGPK) instruction opcodes: the numbers the GPU interpreters dispatch on.",
         "#pragma once",
         "",
@@ -279,7 +279,7 @@ def render_gpu() -> str:
               f"inline constexpr std::uint32_t kLbGpuTableInstructionBytes = {GPU_INSTRUCTION_BYTES};",
               f"inline constexpr std::uint32_t kLbGpuTableParticleStride = {GPU_PARTICLE_STRIDE};",
               "",
-              "// The CPU VM operation (group or id in Assets/Vm/Operations.json) an instruction shares its meaning with.",
+              "// The CPU VM operation (group or id in Editor/Assets/Vm/Operations.json) an instruction shares its meaning with.",
               "struct LbGpuInstructionInfo final {",
               "    LbGpuInstruction op;",
               "    const char* id;",
@@ -301,7 +301,7 @@ def instruction_names(entries) -> list[str]:
 def render_gpu_csharp() -> str:
     entries = parse_gpu(json.loads(SOURCE.read_text(encoding="utf-8")))
     lines = [
-        "// Generated from Assets/Vm/Operations.json by Tools/Write-VmOperations.py. DO NOT EDIT.",
+        "// Generated from Editor/Assets/Vm/Operations.json by Tools/Write-VmOperations.py. DO NOT EDIT.",
         "namespace LiberaFx.Converter.Gpu;",
         "",
         "/// <summary>#291 GPU packet (LGPK) instruction opcodes, as the GPU interpreters dispatch on them",
@@ -333,7 +333,7 @@ def render_gpu_csharp() -> str:
 
 def node_definitions() -> dict[str, dict]:
     """LIBERA FX's node definitions by kind."""
-    nodes = [json.loads(path.read_text(encoding="utf-8-sig")) for path in sorted((ROOT / "Assets" / "Nodes").rglob("*.json"))]
+    nodes = [json.loads(path.read_text(encoding="utf-8-sig")) for path in sorted((ROOT / "Editor" / "Assets" / "Nodes").rglob("*.json"))]
     return {node["kind"]: node for node in nodes if isinstance(node, dict) and node.get("namespace") == "LiberaFx"}
 
 

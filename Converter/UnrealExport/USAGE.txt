@@ -44,6 +44,6 @@ half-extents):
   };
   var bundle = UnrealGpuExporter.Compile(program, paths, renderers);
 
-Tests: Gpu/LiberaGpu.UnrealExport.Tests (shape and binding rules) and the .NET
+Tests: Converter/UnrealExport.Tests (shape and binding rules) and the .NET
 switch --gpu-program-export, which reads the exported bytes through the native
 library (LIBERAFX_NATIVE_TEST_LIBRARY).

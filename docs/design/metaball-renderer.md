@@ -43,8 +43,8 @@ For each active particle $i$ with center $c_i$, radius $r_i > 0$, weight $w_i > 
 ## 4. Architecture Across Layers
 
 ### 4.1 Definition & Editor
-- `Assets/Nodes/CpuParticleMetaballRenderer.json`: `rendererTarget: "Cpu"`, `rendererCards` for `cpuParticle` ("CPU Metaball Renderer") and `directDraw` ("Direct Metaball Renderer"), `inputPorts`: `material`, `parameters`: `isoLevel`, `voxelSize`, `maxGridResolution`, `particleMaterialBindings`.
-- `Assets/Nodes/GpuParticleMetaballRenderer.json`: `rendererTarget: "Gpu"`, `rendererCards` for `gpuParticle` ("GPU Metaball Renderer"), `parameters`: `flowId`, `materialSchema`, `isoLevel`, `voxelSize`, `maxGridResolution`.
+- `Editor/Assets/Nodes/CpuParticleMetaballRenderer.json`: `rendererTarget: "Cpu"`, `rendererCards` for `cpuParticle` ("CPU Metaball Renderer") and `directDraw` ("Direct Metaball Renderer"), `inputPorts`: `material`, `parameters`: `isoLevel`, `voxelSize`, `maxGridResolution`, `particleMaterialBindings`.
+- `Editor/Assets/Nodes/GpuParticleMetaballRenderer.json`: `rendererTarget: "Gpu"`, `rendererCards` for `gpuParticle` ("GPU Metaball Renderer"), `parameters`: `flowId`, `materialSchema`, `isoLevel`, `voxelSize`, `maxGridResolution`.
 - `RenderGraphSchema.CreateDefault`: wires `particle.position -> position` and `particle.color -> color` (no billboard `MatrixAxes` needed).
 - `GpuSpriteRenderer` enum / `GpuRenderGraph` / `GpuParticleEditorService`: add `Metaball` renderer option alongside `Sprite` and `Model`.
 

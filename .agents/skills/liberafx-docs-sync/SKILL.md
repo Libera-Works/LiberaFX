@@ -22,7 +22,7 @@ Map what changed to everything that describes it, and update all of them:
 
 | What changed | Update |
 | --- | --- |
-| A node (added, renamed, ports, parameters, defaults, limits) | `Assets/Nodes/*.json` help text and `Assets/Translations/*.{en,ja}.json`; supplemental text in `Tools/Generate-NodeReference.py` when needed; the feature page that uses it |
+| A node (added, renamed, ports, parameters, defaults, limits) | `Editor/Assets/Nodes/*.json` help text and `Editor/Assets/Translations/*.{en,ja}.json`; supplemental text in `Tools/Generate-NodeReference.py` when needed; the feature page that uses it |
 | A feature, behavior or UI flow | Its feature page in `docs/site/` **and** `docs/site/ja/`; screenshots if the visible UI changed; `glossary.md` for new terms |
 | A new feature with no page | A new page (EN + JA) and an entry in `docs/site/_data/navigation.json`; link it from the related pages |
 | Samples | The pages and tutorials that name the sample; the sample list in `libera_create_particle_sample`'s description |
@@ -66,14 +66,14 @@ verification sentences on feature pages.
 Never copy claims from design notes or older pages. For each statement about
 behavior, find where the code decides it:
 
-- Nodes, ports, parameters, defaults: `Assets/Nodes/*.json`, `Assets/Enums/`,
-  `Models/Graph/` (for example `GraphLayers.cs`, `TopologyLayer.cs`).
-- Editor flows and labels: `Views/`, `ViewModels/`, `Assets/Translations/`.
+- Nodes, ports, parameters, defaults: `Editor/Assets/Nodes/*.json`, `Editor/Assets/Enums/`,
+  `Editor/Models/Graph/` (for example `GraphLayers.cs`, `TopologyLayer.cs`).
+- Editor flows and labels: `Editor/Views/`, `Editor/ViewModels/`, `Editor/Assets/Translations/`.
   Quote the visible UI label in the user's language.
 - Compilation and limits: `Converter/Cpu/`, `Core/Source/`.
 - Engines: `Plugins/<Engine>/` and their `USAGE.txt`.
-- Samples: `Services/Samples/` (generators) and `Assets/Samples/`.
-- MCP tools: `Services/Mcp/` (names, descriptions, what they actually write).
+- Samples: `Editor/Services/Samples/` (generators) and `Editor/Assets/Samples/`.
+- MCP tools: `Editor/Services/Mcp/` (names, descriptions, what they actually write).
 
 If a page and the code disagree, fix the page. If the code looks wrong, report
 it to the user instead of documenting the bug as intended behavior.
@@ -92,7 +92,7 @@ it to the user instead of documenting the bug as intended behavior.
 3. For each page: read EN and JA, check every claim (step 2), fix wrong or
    outdated text, remove instructions for removed features, and make EN and JA
    say the same thing.
-4. Find gaps: compare node groups in `Assets/Nodes`, the root cards and
+4. Find gaps: compare node groups in `Editor/Assets/Nodes`, the root cards and
    samples with the pages and navigation. Every user-facing feature needs a
    page or a section that explains what it is for, how to use it and its
    limits. Write the missing ones.

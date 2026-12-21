@@ -5,7 +5,7 @@ using LiberaFx.Services.Settings;
 namespace LiberaFx.Tests;
 
 // #216: the render target slots and the shared Point Set names live in the project settings file whose full path each
-// user sets on the team project ("Project settings file", Services/Settings/ProjectSettingsFile.cs). Two people who
+// user sets on the team project ("Project settings file", Editor/Services/Settings/ProjectSettingsFile.cs). Two people who
 // point at the same file (each with their own team profiles on their own machine) see the same lists; the file can be
 // anywhere (a share, a repository), not in the Group library directory; unset, one local default file is used.
 // Nothing is read from the old profile fields.

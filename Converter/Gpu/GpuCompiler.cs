@@ -221,7 +221,7 @@ public static class GpuCompiler
                     Add("FieldProvider", $"Field '{field.Name}' value type does not match its provider output.");
             }
         }
-        // Limit gpu-texture-slots (Assets/Limits/Limits.json): the kernel binds 4 textures; the editor cites the limit by code.
+        // Limit gpu-texture-slots (Editor/Assets/Limits/Limits.json): the kernel binds 4 textures; the editor cites the limit by code.
         if (p.Kernels.All(k => k?.Nodes is not null && k.Nodes.All(n => n is not null)) && (p.Fields?.All(f => f is not null) ?? true) &&
             p.Resources.All(r => r is not null) && GpuFieldSlots.Resources(p).Count is var slots && slots > limits.MaxTextureSlots)
             Add("TextureSlots", $"A GPU Particle reads at most {limits.MaxTextureSlots} textures (flow maps, Fluid 2D and Fluid 3D fields, " +

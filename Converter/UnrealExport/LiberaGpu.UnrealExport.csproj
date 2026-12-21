@@ -6,6 +6,6 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\Converter\Gpu\LiberaFx.Converter.Gpu.csproj" />
+    <ProjectReference Include="..\Gpu\LiberaFx.Converter.Gpu.csproj" />
   </ItemGroup>
 </Project>

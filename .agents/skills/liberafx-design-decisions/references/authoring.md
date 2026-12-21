@@ -43,7 +43,7 @@
 ## Project and team data
 
 - **Team-shared project settings** (`project.lfxsettings`: render target slots, shared Point Set names, …) are found by a **user setting holding its file path** (#216, 2026-12-15). Not tied to the repository or the library folder; new team-shared settings go into that file.
-- **Engine resources** (#97, 2026-12-09): each resource (mesh, material, texture) is set from the engines connected to the editor (none connected = cannot be set). Export writes every enabled target engine, always with the engine in the file name (`Name.unreal.lfxp`, `.unity`, `.godot`), needs no engine connection; the package records its engine and an engine refuses another engine's package. Engines are JSON definitions (`Assets/Engines/*.json`): adding an engine needs only a definition file; browsing and asset data are the engine plugin's job.
+- **Engine resources** (#97, 2026-12-09): each resource (mesh, material, texture) is set from the engines connected to the editor (none connected = cannot be set). Export writes every enabled target engine, always with the engine in the file name (`Name.unreal.lfxp`, `.unity`, `.godot`), needs no engine connection; the package records its engine and an engine refuses another engine's package. Engines are JSON definitions (`Editor/Assets/Engines/*.json`): adding an engine needs only a definition file; browsing and asset data are the engine plugin's job.
 
 ## Live editing
 

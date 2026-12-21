@@ -229,7 +229,7 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
   mapping, `builtin:distortion-ring`, editor menus (#121 rule), docs EN/JA, MCP, tests and fixtures (2026-12-10).
   As built: slots live in the active team project's file (the user's Project settings file, a full path,
   usually `project.lfxsettings`, `renderTargetSlots`, #216; unset: one local default file; defaults and the two
-  target-card definitions in `Assets/RenderTargets/RenderTargets.json`); a renderer's Target is its hidden
+  target-card definitions in `Editor/Assets/RenderTargets/RenderTargets.json`); a renderer's Target is its hidden
   `renderTarget` string (`""` = Framebuffer, else a slot name), card eligibility is `rendererCards.<place>.targets`
   in node JSON; each scope's render configuration lists `renderTargetSlots`; the RGBA mapping is lowered to pixel
   operation 46 (Output Channels) and the ring is operation 47 (Distortion Ring, `LiberaDistortionRing`). Engines get
@@ -323,7 +323,7 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
   them (Unreal: the dynamic proxy's batches; Unity: `LiberaFxRenderTargetMeshDraw`; Godot: the layer view). Fixtures
   `direct-metaball-distortion.lfxp` (the DirectMetaball sample at (1, 2, 3)) and `gpu-metaball-distortion.lfxp`
   (`RenderTargetMeshFixtures`), checked by `--render-targets` and each engine's slot test.
-  Samples done (#132, `Services/Samples/ParticleSamples.RenderTargets.cs`): `DistortionShockwave` (a CPU particle,
+  Samples done (#132, `Editor/Services/Samples/ParticleSamples.RenderTargets.cs`): `DistortionShockwave` (a CPU particle,
   one quad every 2 s, Render Graph grows the quad and fades alpha, `builtin:distortion-ring`) and
   `DistortionTrailFade` (a Direct Draw ring orbiting the owner, Strength `0.05 × (1 − f)`, plus a Direct Draw fade
   quad first in the slot with blend override Multiply: Render View places it at twice the near distance and sizes it

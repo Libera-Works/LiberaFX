@@ -24,7 +24,7 @@ change makes old, in both languages:
 | Kind | Examples |
 | --- | --- |
 | Code identifiers | class, method, node kind, parameter id, enum value, control `Name` |
-| UI labels | menu, button, card, inspector label — EN **and** JA text from `Assets/Translations` |
+| UI labels | menu, button, card, inspector label — EN **and** JA text from `Editor/Assets/Translations` |
 | Translation keys | `Procedural.Palette.*`, `Cpu.Flow.RemoveRenderer` |
 | Numbers and defaults | capacities, limits, versions, timings (`256`, `5.7`, `4.7.2`) |
 | Terms in prose | "palette", "left list", "Distortion Renderer card", 「左の一覧」 |
@@ -63,7 +63,7 @@ Then, for each hit:
 
 Text search misses UI built in code. For a UI rework also:
 
-- open the changed views' code (`Views/**/*.cs`, `.axaml`) and check that the
+- open the changed views' code (`Editor/Views/**/*.cs`, `.axaml`) and check that the
   old controls' construction code is gone, not just skipped;
 - list `x:Name`/`Name =` values in the changed views and confirm each is still
   used by the new layout;
@@ -79,6 +79,6 @@ Text search misses UI built in code. For a UI rework also:
 - [ ] Tests drive the new behaviour; removed behaviour has no tests left.
 - [ ] Home cards (`docs/site/index.md`, `ja/index.md`) have plain text only — no code spans (the rendered-pages check rejects them).
 - [ ] **No compiler warnings** (user, 2026-12-21): C# and C++, on Windows, Linux and macOS. CI and `Tools/Select-Tests.py` set `LIBERAFX_WARNINGS_AS_ERRORS`, which makes a warning an error (`Directory.Build.props`, `Core/CMakeLists.txt`). Fix the cause; do not switch a warning off without a written reason. Sources are UTF-8 without a BOM and MSVC gets `/utf-8`, so a PC with code page 932 builds without C4819.
-- [ ] `python Tools/Test-DocumentationLinks.py` passes; the converter still builds (`Tools/Converter/LiberaFx.Converter.csproj` links individual editor files).
+- [ ] `python Tools/Test-DocumentationLinks.py` passes; the converter still builds (`Converter/Cli/LiberaFx.Converter.csproj` links individual editor files).
 
 Report what the sweep found and removed, so the reviewer can see the old way is gone.

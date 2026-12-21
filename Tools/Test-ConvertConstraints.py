@@ -32,7 +32,7 @@ def walk(value):
 
 def sample(name, kind, fields=PLANE):
     """A saved sample with the fields on its Constraint card."""
-    document = json.loads((ROOT / f"Assets/Samples/{name}.lfxproj").read_text(encoding="utf-8-sig"))
+    document = json.loads((ROOT / f"Editor/Assets/Samples/{name}.lfxproj").read_text(encoding="utf-8-sig"))
     for item in walk(document):
         if item.get("Kind") == kind:
             item["Parameters"] = item["Parameters"] + copy.deepcopy(fields)
@@ -207,7 +207,7 @@ class Convert(unittest.TestCase):
         self.assertIn("b.lfxproj", result.stderr)
 
     def test_samples_need_nothing(self):
-        result = run("--dry-run", ROOT / "Assets/Samples")
+        result = run("--dry-run", ROOT / "Editor/Assets/Samples")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("0 of ", result.stdout)
 

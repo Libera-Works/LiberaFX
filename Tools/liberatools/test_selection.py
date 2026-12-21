@@ -18,7 +18,7 @@ REQUIRED_BY = 'required by'
 # #315: the main logic of every script is Python, for all systems.
 SYSTEM_SCRIPT = re.compile(r'\.(ps1|psm1|psd1|sh|bash|zsh|bat|cmd|vbs)', re.IGNORECASE)
 SYSTEM_SCRIPT_NOTE = '(a script for one system; write it in Python)'
-TRANSLATION = re.compile(r'Assets/Translations/([A-Za-z0-9]+)\.[A-Za-z-]+\.json')
+TRANSLATION = re.compile(r'Editor/Assets/Translations/([A-Za-z0-9]+)\.[A-Za-z-]+\.json')
 
 
 class Globs:
@@ -160,7 +160,7 @@ def check_ownership(repository: Path, graph: FeatureGraph) -> tuple[bool, list[s
         return False, [f'FAIL: git lists no files in {repository}']
     orphans = [path for path in tracked if graph.required.match(path) and not graph.everything.match(path) and not graph.shared_styles.match(path)
                and not any(globs.match(path) for globs, _ in graph.views) and not graph.owners(path)]
-    views = [path for path in tracked if re.search(r'^Views/.*\.(cs|axaml)$', path)]
+    views = [path for path in tracked if re.search(r'^Editor/Views/.*\.(cs|axaml)$', path)]
     untested = [path for path in views if not (found := graph.ui_tests(path)) or not found.driven]
     lines = [f'Ownership check: {len(tracked)} tracked files, {len(views)} view files.']
     if untested:

@@ -132,7 +132,7 @@ size = Draw scale only, GPU ribbon width × units, padding and sort offset × un
 
 ## The engine definition is the basis (#204) {#engine-definition}
 
-Each engine's basis is written once, in its engine definition (`Assets/Engines/<engine>.json`, or
+Each engine's basis is written once, in its engine definition (`Editor/Assets/Engines/<engine>.json`, or
 `<data root>/LiberaFx/Engines/<engine>.json` for an engine of your own):
 
 ```json

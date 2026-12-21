@@ -6,8 +6,8 @@ using System.Text;
 
 namespace LiberaFx.Converter.Gpu;
 
-// GpuInstructionOpcode: GpuInstructionOpcode.generated.cs (from Assets/Vm/Operations.json, #291).
-// GpuAttributeSlot: GpuLayout.generated.cs (from Assets/Gpu/Layout.json, #291).
+// GpuInstructionOpcode: GpuInstructionOpcode.generated.cs (from Editor/Assets/Vm/Operations.json, #291).
+// GpuAttributeSlot: GpuLayout.generated.cs (from Editor/Assets/Gpu/Layout.json, #291).
 public enum GpuUniformSlot : uint
 {
     DeltaTime = 0, Time = 1, EmitterPosition = 2,

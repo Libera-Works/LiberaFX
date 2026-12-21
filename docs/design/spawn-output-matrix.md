@@ -6,7 +6,7 @@ Destroy → Spawn route, so a firework burst could not be anchored at the point 
 
 ## Authoring
 
-- `Assets/Nodes/SpawnOutputMatrix.json`: Group Output (Matrix), usable in a Spawnable Group; input `a` (Matrix,
+- `Editor/Assets/Nodes/SpawnOutputMatrix.json`: Group Output (Matrix), usable in a Spawnable Group; input `a` (Matrix,
   unconnected = identity). The group gets a Matrix output pin like the other Group Outputs.
 - Its pin may be wired, on the existing Destroy → Spawn route, into the sibling's **Instance Matrix** pin or a
   **Spawn Input (Matrix)** pin. The value is the source instance's matrix when it ends (captured, like every Destroy

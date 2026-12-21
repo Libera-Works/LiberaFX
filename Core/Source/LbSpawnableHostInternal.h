@@ -25,7 +25,7 @@ namespace liberafx::json { class Value; }
 #include <vector>
 
 namespace liberafx {
-// #144 stage 5: the reserved World matrix property an unconnected placement reads (Models/Graph/WorldOriginLowering.cs).
+// #144 stage 5: the reserved World matrix property an unconnected placement reads (Editor/Models/Graph/WorldOriginLowering.cs).
 inline constexpr const char *kLbWorldOriginProperty = "__LFX_WORLD_ORIGIN";
 }
 namespace liberafx::spawnable_host_detail {

@@ -221,7 +221,7 @@ public sealed class ResourceIdentityRenderContext : IRenderResourceBindingContex
                 throw new InvalidDataException($"Resource {use.ResourceId}: invalid Godot res:// path.");
             EngineAssetPath.Validate(binding.Value);
         }
-        // #97: another engine (Assets/Engines or the data root's Engines folder) delivers its own format as is.
+        // #97: another engine (Editor/Assets/Engines or the data root's Engines folder) delivers its own format as is.
         else if (EngineTargets.Find(resolver.Project.Engine) is { } engine && resolver.Project.Engine is not ("Unreal" or "Unity" or "Godot") &&
                  binding.Format == engine.BindingFormat)
         {

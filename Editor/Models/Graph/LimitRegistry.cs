@@ -6,7 +6,7 @@ namespace LiberaFx.Models.Graph;
 /// <summary>A limit class: temporary (lifted later), guard (feature not available yet), constraint (real limit).</summary>
 public sealed record LimitClassInfo(string Id, string Title, string Summary);
 
-/// <summary>One limit a user can hit (Assets/Limits/Limits.json, docs/design/limits-and-costs.md).</summary>
+/// <summary>One limit a user can hit (Editor/Assets/Limits/Limits.json, docs/design/limits-and-costs.md).</summary>
 public sealed record LimitInfo(string Id, string Class, string Title, string Value, string Behavior, string Description,
     string Fix, IReadOnlyList<string> DiagnosticCodes);
 
@@ -14,7 +14,7 @@ public sealed record LimitInfo(string Id, string Class, string Title, string Val
 public sealed record StatisticsCounterInfo(int Index, string Id, string Kind, string Limit, string Source, string Title);
 
 /// <summary>
-/// #128 / #94 section 6: the one registry of limits, read from Assets/Limits/Limits.json. Compile errors cite it
+/// #128 / #94 section 6: the one registry of limits, read from Editor/Assets/Limits/Limits.json. Compile errors cite it
 /// (<see cref="Cite"/>), GPU diagnostics map to it by code, and statistics counters name the limit that caused a drop.
 /// </summary>
 public static class LimitRegistry

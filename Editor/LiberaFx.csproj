@@ -15,11 +15,13 @@
     <!-- Visual Studio's build acceleration copies the compiled assembly before Avalonia weaves the XAML into it,
          which starts the editor with "No precompiled XAML found for LiberaFx.App". -->
     <AccelerateBuildsInVisualStudio>false</AccelerateBuildsInVisualStudio>
+    <!-- The bundled extensions are projects of their own. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);Extensions\**</DefaultItemExcludes>
     <ApplicationIcon>Assets\Brand\LiberaFx.ico</ApplicationIcon>
   </PropertyGroup>
   <!-- #291: liberafx_native, built and copied beside the editor (shared with the command-line converter). -->
-  <Import Project="Tools\Packaging\Native\LiberaFxNative.targets" />
-  <Import Project="Tools\Packaging\PublishedFiles.targets" />
+  <Import Project="..\Tools\Packaging\Native\LiberaFxNative.targets" />
+  <Import Project="..\Tools\Packaging\PublishedFiles.targets" />
 
   <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
     <Optimize>false</Optimize>
@@ -34,19 +36,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Remove="build\**\*.cs" />
-    <Compile Remove="Tools\**\*.cs" />
-    <Compile Remove="Tests\**\*.cs" />
-    <Compile Remove="Core\**\*.cs" />
-    <Compile Remove="Plugins\**\*.cs" />
-    <Compile Remove="Gpu\**\*.cs" />
-    <Compile Remove="Converter\Gpu\**\*.cs" />
-    <Compile Remove="Converter\Gpu.Tests\**\*.cs" />
-    <Compile Remove="Samples\**\*.cs" />
-    <Compile Remove="SDK\**\*.cs" />
+    <Compile Include="..\Converter\Cpu\**\*.cs" Link="Converter\Cpu\%(RecursiveDir)%(Filename)%(Extension)" />
     <Folder Include="Models\" />
     <AvaloniaResource Include="Assets\**" Exclude="Assets\Inspectors\**" />
-    <AvaloniaResource Include="Core\Shared\MaterialParameters\*.json" Link="Assets\MaterialParameters\%(Filename)%(Extension)" />
+    <AvaloniaResource Include="..\Core\Shared\MaterialParameters\*.json" Link="Assets\MaterialParameters\%(Filename)%(Extension)" />
     <None Update="Assets\Nodes\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\Polymorphism\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\Enums\*.json" CopyToOutputDirectory="PreserveNewest" />
@@ -60,21 +53,20 @@
     <Content Include="Assets\Samples\*.lfxproj" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Samples\*.txt" CopyToOutputDirectory="PreserveNewest" />
     <!-- #222: About > Licenses shows the third-party notices of this editor (generated: python Tools/Write-ThirdPartyNotices.py). -->
-    <None Include="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Update="Skills\**\*.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\Skills\**\*.md" Link="Skills\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- The user guides ship as Docs/ so MCP clients can read the documentation of this editor version (libera_docs_*). -->
-    <None Remove="docs\site\**\*.md" />
-    <None Include="docs\site\**\*.md" Exclude="docs\site\_*\**" Link="Docs\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\docs\site\**\*.md" Exclude="..\docs\site\_*\**" Link="Docs\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="Samples\Extensions.Git\Extensions.Git.csproj"
+    <ProjectReference Include="Extensions\Extensions.Git\Extensions.Git.csproj"
                       ReferenceOutputAssembly="false" />
-    <ProjectReference Include="Samples\BundledInspector.ColorRgb\BundledInspector.ColorRgb.csproj"
+    <ProjectReference Include="Extensions\BundledInspector.ColorRgb\BundledInspector.ColorRgb.csproj"
                       ReferenceOutputAssembly="false" />
-    <ProjectReference Include="SDK\LiberaFx.Inspector.Abstractions\LiberaFx.Inspector.Abstractions.csproj" />
-    <ProjectReference Include="SDK\LiberaFx.Extensions.Abstractions\LiberaFx.Extensions.Abstractions.csproj" />
-    <ProjectReference Include="Converter\Gpu\LiberaFx.Converter.Gpu.csproj" />
+    <ProjectReference Include="..\SDK\LiberaFx.Inspector.Abstractions\LiberaFx.Inspector.Abstractions.csproj" />
+    <ProjectReference Include="..\SDK\LiberaFx.Extensions.Abstractions\LiberaFx.Extensions.Abstractions.csproj" />
+    <ProjectReference Include="..\Converter\Gpu\LiberaFx.Converter.Gpu.csproj" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.0" />
     <PackageReference Include="Avalonia" Version="12.1.6" />

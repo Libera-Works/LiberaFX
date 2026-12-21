@@ -12,7 +12,7 @@ end-to-end behavior.
 
 ## Existing curve investigation
 
-`Models/Graph/FCurve.cs` stores ordered keys with a time, value, incoming and
+`Editor/Models/Graph/FCurve.cs` stores ordered keys with a time, value, incoming and
 outgoing slopes and weights, and the left key's Constant (0), Linear (1), or
 Cubic (2) interpolation. Values outside the key domain clamp to the endpoint.
 An exact internal Constant right key yields that right key's value. Cubic with

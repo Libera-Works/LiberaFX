@@ -75,7 +75,7 @@ auto defaultShader(bool additive) -> godot::Ref<godot::Shader>;
 // lodFade (here and below): the program has the LOD Fade operation (resolveMaterialFormat).
 auto proceduralCpuShader(procedural_adapter::Blend blend, bool lodFade = false) -> godot::Ref<godot::Shader>;
 // A procedural model drawn by a CPU model renderer: the Procedural Material (or white) times the instance color.
-// values: the draw passes the particle values the program reads (#337, Models/Graph/ModelParticleValues.cs); only then the
+// values: the draw passes the particle values the program reads (#337, Editor/Models/Graph/ModelParticleValues.cs); only then the
 // shader has the instance uniform that says where they are.
 auto proceduralModelShader(procedural_adapter::Blend blend, bool doubleSided, bool lodFade = false, bool values = false) -> godot::Ref<godot::Shader>;
 auto includeText() -> godot::String;

@@ -217,7 +217,7 @@ void Values::place(const godot::RID& instance, std::uint32_t firstMember)
 {
     if (!instance.is_valid()) return;
     const auto& layout = *layout_;
-    // As LiberaParameterAt reads it (Services/Materials/MaterialParameterFiles.Godot.cs).
+    // As LiberaParameterAt reads it (Editor/Services/Materials/MaterialParameterFiles.Godot.cs).
     const auto value = range_ ? godot::Vector4i(static_cast<std::int32_t>(range_->first() + firstMember * layout.texels() + 1),
         static_cast<std::int32_t>(layout.texels()), layout.sprite ? static_cast<std::int32_t>(1u + 256u * kLbSpriteBlocks) : 0,
         static_cast<std::int32_t>(layout.parameters.firstChannel / 4)) : godot::Vector4i(-1, 0, 0, 0);

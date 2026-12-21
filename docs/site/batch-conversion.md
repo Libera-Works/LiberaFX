@@ -213,7 +213,7 @@ See the [identity format and snapshot specification](https://github.com/Libera-W
 The equivalent repository command is:
 
 ```powershell
-dotnet run --project Tools\Converter -- batch "C:\FX\Source" "C:\FX\Build" --embedded-groups
+dotnet run --project Converter\Cli -- batch "C:\FX\Source" "C:\FX\Build" --embedded-groups
 ```
 
 This requires the repository's .NET SDK/build dependencies. A bundled release

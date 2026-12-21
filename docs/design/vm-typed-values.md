@@ -306,7 +306,7 @@ Not equivalent and stated as such: the timing runs in the Editor's Play Mode (th
 - Bool → Float; Location → Vector4.
 - Matrix has no value type. `Width()` throws for Matrix.
 
-### Matrix lowering (`Models/Graph/GraphMatrixLowering.cs`)
+### Matrix lowering (`Editor/Models/Graph/GraphMatrixLowering.cs`)
 
 **Where it runs**
 - `GraphPolymorphism.LowerWithOutputs` runs it before every compile: VM, Render Graph, GPU, parameter deltas and MCP.
@@ -704,7 +704,7 @@ Signals, branches and phases keep their current semantics but use the same opera
 ### Opcode × type specialisation
 
 **One operation table**
-- The operation table is `Assets/Vm/Operations.json`. Each entry gives:
+- The operation table is `Editor/Assets/Vm/Operations.json`. Each entry gives:
   - the operation;
   - the operand types;
   - the result record layout;
@@ -969,7 +969,7 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
 | Stage | Content | Tests |
 |---|---|---|
 | **0. Baseline and design** | This document, `Tools/Measure-VmBaseline.py`, the `CpuMatrix` fixtures | Baseline recorded above |
-| **1. Core typed math, float policy, deterministic math** | `LbFloatPolicy.h`, CMake flags and Unreal `FPSemantics`. `LbDeterministicMath` (the float transcendental library) and `LbTypedMath` (Float2..4, Matrix3x3/3x4/4x4 and quaternion operations in float, with the edge cases above). `Assets/Vm/Operations.json` and `Tools/Write-VmOperations.py` (C++ header now; C# in stage 2; `.lsl` in stage 6). The C ABI `libera_math_determinism_check`. | New ctests: `liberafx_deterministic_math_tests` (golden bits, accuracy, special values, contraction probe) and `liberafx_typed_math_tests` (singular 3x3/3x4/4x4, near-singular scale invariance, non-finite input, decompose failure and reflection, quaternion zero length and slerp near ±1, 4x4→3x4, double-reference comparison, golden bits). `Write-VmOperations.py --check`. |
+| **1. Core typed math, float policy, deterministic math** | `LbFloatPolicy.h`, CMake flags and Unreal `FPSemantics`. `LbDeterministicMath` (the float transcendental library) and `LbTypedMath` (Float2..4, Matrix3x3/3x4/4x4 and quaternion operations in float, with the edge cases above). `Editor/Assets/Vm/Operations.json` and `Tools/Write-VmOperations.py` (C++ header now; C# in stage 2; `.lsl` in stage 6). The C ABI `libera_math_determinism_check`. | New ctests: `liberafx_deterministic_math_tests` (golden bits, accuracy, special values, contraction probe) and `liberafx_typed_math_tests` (singular 3x3/3x4/4x4, near-singular scale invariance, non-finite input, decompose failure and reflection, quaternion zero length and slerp near ±1, 4x4→3x4, double-reference comparison, golden bits). `Write-VmOperations.py --check`. |
 | **2. Compiler** | `GraphValueType` gains Matrix3x3/3x4/4x4 (Quaternion stays Float4). Matrix port types in node JSON, conversion nodes, polymorphic matrix nodes. New LFXB (`CODE`/`CNST`/`VALS`/`NODE`/`SMAP`/`PMAP`), liveness allocation, opcode × type selection. `GraphMatrixLowering` is used only by the GPU path until stage 6. Live parameter delta via `PMAP`. | .NET: program shape tests, the type diagnostics VM test (#121 availability), `--cpu-particles`, `--int32`, `--game-io`, `--live-game-fixtures`, `--time-contract` |
 | **3. Interpreter and custom ABI v2** | `Program::load` and the work layout, `switch` dispatch, matrix ops, removal of `LbBuiltinMatrixNodes` descriptors, custom ABI v2 (C++ and C), debugger capture | ctest: interop package, int32, execution debugger runtime, instance Game I/O, interop custom nodes (#139 tests), math backend benchmark |
 | **4. Batch, float particle storage, snapshot** | SoA float columns, table-driven batch kernels incl. matrices, custom batch entry, `CpuParticleSnapshot` float, `CpuParticleBinaryOptimizer` | `liberafx_cpu_particle_batch_tests` (batch = interpreter bit for bit, all CI fixtures plus `CpuMatrix`). Benchmark against the baseline: CpuFountain automatic not slower, and `CpuMatrix` automatic must now take the batch path. |
@@ -984,7 +984,7 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
   - `LbFloatPolicy.h`; CMake FP flags; Unreal `FPSemantics = Precise`.
   - `LbDeterministicMath` (`LbDeterministicMath.h/.cpp`): every function within 1 ulp of the correctly rounded float result on the sampled ranges (0 ulp measured against the double C library); signed zero, NaN, infinity and `pow` special cases as C. `sinCosDegrees` reduces in degrees, so multiples of 90° are exact and sin 30° is exactly 0.5.
   - `LbTypedMath` (`LbTypedMath.h`, `LbTypedMath.cpp`, `LbTypedRotation.cpp`, `LbTypedMathInternal.h`).
-  - `Assets/Vm/Operations.json` (70 operations) → `Tools/Write-VmOperations.py` → `LbVmOperations.generated.h` (`LbVmType`, `LbVmOp`, `kLbVmOperations` with input/output types and result offsets). `LbVmReference` evaluates any operation by id; Int32 overflow and division by zero are errors.
+  - `Editor/Assets/Vm/Operations.json` (70 operations) → `Tools/Write-VmOperations.py` → `LbVmOperations.generated.h` (`LbVmType`, `LbVmOp`, `kLbVmOperations` with input/output types and result offsets). `LbVmReference` evaluates any operation by id; Int32 overflow and division by zero are errors.
   - `LbMathDeterminism` (golden digests: 4096 inputs per function, 256 per operation, from splitmix64) and the C ABI `libera_math_determinism_check` (`LbInteropMath.h`).
   - Tests: `liberafx_deterministic_math_tests`, `liberafx_typed_math_tests`, `liberafx_vm_operations_generated`; feature `vm-typed-math` in `Tools/test-features.json`. Golden bits are equal for MSVC x64 and clang-cl 22 with AVX2+FMA, and in the Unreal module: `Libera.Runtime.MathDeterminism` (in `LiberaRuntimeCore`, so it runs the code built with that module's `FPSemantics = Precise`) passes on UE 5.9 with MSVC x64 (2026-12-12; `FPSemantics` exists in UE 5.8 and 5.9). Not yet run: ARM64, gcc.
 - 2026-12-12: stages 2 and 3 done together (compiler and interpreter land as one format change).

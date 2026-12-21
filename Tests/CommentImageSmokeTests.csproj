@@ -11,14 +11,14 @@
     <!-- #139: the Unity sprite timeline samples through Core (liberafx_native); its P/Invoke declarations come along. -->
     <Compile Include="..\Plugins\Unity\Runtime\Interop\LiberaFxNativeParticleSprite.cs" Link="Contracts\LiberaFxNativeParticleSprite.cs" />
     <!-- #300: the converter's "parameters" command, run in the test process (exit codes). -->
-    <Compile Include="..\Tools\Converter\ParametersCommand.cs" Link="Contracts\ParametersCommand.cs" />
+    <Compile Include="..\Converter\Cli\ParametersCommand.cs" Link="Contracts\ParametersCommand.cs" />
     <None Update="Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- #117 past assets: read from the repository when run there, else from this copy (docs/design/past-assets.md). -->
     <None Update="PastAssets\**\*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="PastAssets\**\*.lfxproj" Link="PastAssets\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <ProjectReference Include="..\LiberaFx.csproj" />
+    <ProjectReference Include="..\Editor\LiberaFx.csproj" />
     <ProjectReference Include="..\SDK\LiberaFx.Shaders.Backends\LiberaFx.Shaders.Backends.csproj" />
-    <ProjectReference Include="..\Gpu\LiberaGpu.UnrealExport\LiberaGpu.UnrealExport.csproj" />
+    <ProjectReference Include="..\Converter\UnrealExport\LiberaGpu.UnrealExport.csproj" />
     <ProjectReference Include="..\Samples\Extensions.RedmineCrash\Extensions.RedmineCrash.csproj" />
     <None Include="..\Core\examples\**\*.json"
           Link="Core\examples\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

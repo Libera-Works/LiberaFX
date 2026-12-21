@@ -247,7 +247,7 @@ same compiler-produced ModelDraw Cube package described in both adapters'
 Generate effects in the authoring repository, not in the exported SDK:
 
 ```powershell
-dotnet run --project Tools\Converter -- convert C:\Effects\input.lfxproj C:\Effects\effect.lfxp
+dotnet run --project Converter\Cli -- convert C:\Effects\input.lfxproj C:\Effects\effect.lfxp
 ```
 
 | Step | Unity | Unreal | Godot |

@@ -58,7 +58,7 @@ class Convert(unittest.TestCase):
             self.assertEqual(good.read_bytes(), before)
 
     def test_samples_are_converted(self):
-        result = run("--dry-run", ROOT / "Assets")
+        result = run("--dry-run", ROOT / "Editor/Assets")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("\n0 of ", "\n" + result.stdout)
 

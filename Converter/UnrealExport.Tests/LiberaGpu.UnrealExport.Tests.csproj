@@ -7,6 +7,6 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\LiberaGpu.UnrealExport\LiberaGpu.UnrealExport.csproj" />
+    <ProjectReference Include="..\UnrealExport\LiberaGpu.UnrealExport.csproj" />
   </ItemGroup>
 </Project>

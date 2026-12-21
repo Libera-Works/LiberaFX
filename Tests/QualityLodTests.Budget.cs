@@ -8,7 +8,7 @@ using LiberaFx.Views.Graph;
 
 namespace LiberaFx.Tests;
 
-// #233 the Budget section of the Quality and LOD page (docs/design/quality-lod.md §8.3, Views/Graph/QualityLodBudget.cs):
+// #233 the Budget section of the Quality and LOD page (docs/design/quality-lod.md §8.3, Editor/Views/Graph/QualityLodBudget.cs):
 // the group picker lists the project's budget groups, the priority box commits on Enter (clamped), When over budget
 // stores Hide / Stop / Never; each edit is one undo step, and a read-only document disables the controls.
 public static partial class QualityLodTests

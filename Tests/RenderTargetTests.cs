@@ -161,7 +161,7 @@ public static class RenderTargetTests
     /// <summary>
     /// Engines ship the default slot list beside their plugin (Unreal: Resources/RenderTargets.json, read by
     /// ULiberaRenderTargetSubsystem; Godot: RenderTargets.json, compiled into the GDExtension; Unity: Runtime/Resources/LiberaRenderTargets.json, read by
-    /// LiberaFxRenderTargetSlots); each copy must equal Assets/RenderTargets/RenderTargets.json.
+    /// LiberaFxRenderTargetSlots); each copy must equal Editor/Assets/RenderTargets/RenderTargets.json.
     /// </summary>
     private static void EngineCopies()
     {
@@ -170,14 +170,14 @@ public static class RenderTargetTests
             for (var directory = new DirectoryInfo(start); directory is not null && root is null; directory = directory.Parent)
                 if (File.Exists(Path.Combine(directory.FullName, "LiberaFx.slnx"))) root = directory.FullName;
         if (root is null) throw new InvalidOperationException("Run from the repository: the engines' copies of the render target list are compared there.");
-        var source = File.ReadAllText(Path.Combine(root, "Assets", "RenderTargets", "RenderTargets.json")).ReplaceLineEndings("\n");
+        var source = File.ReadAllText(Path.Combine(root, "Editor", "Assets", "RenderTargets", "RenderTargets.json")).ReplaceLineEndings("\n");
         foreach (var copy in new[] { Path.Combine("Plugins", "Unreal", "LiberaRuntimeForUnreal", "Resources", "RenderTargets.json"),
                      Path.Combine("Plugins", "Godot", "RenderTargets.json"),
                      Path.Combine("Plugins", "Unity", "Runtime", "Resources", "LiberaRenderTargets.json") })
         {
             var path = Path.Combine(root, copy);
             Require(File.Exists(path) && File.ReadAllText(path).ReplaceLineEndings("\n") == source,
-                $"{copy} must be a copy of Assets/RenderTargets/RenderTargets.json (engines read the default slots from it).");
+                $"{copy} must be a copy of Editor/Assets/RenderTargets/RenderTargets.json (engines read the default slots from it).");
         }
     }
 
@@ -234,7 +234,7 @@ public static class RenderTargetTests
         Require(RenderTargets.Cards.Count == 2 &&
             RenderTargets.Card(RenderTargets.Framebuffer) is { Removable: true, PicksSlot: false } &&
             RenderTargets.Card(RenderTargets.RenderTexture) is { Removable: true, PicksSlot: true },
-            "Target cards come from Assets/RenderTargets: Framebuffer and Render Texture (picks a slot), both removable.");
+            "Target cards come from Editor/Assets/RenderTargets: Framebuffer and Render Texture (picks a slot), both removable.");
         foreach (var typeName in new[] { "CpuParticleSpriteDraw", "CpuParticleModelDraw", "CpuParticleMetaballRenderer", RibbonRendererSchema.CpuKindName,
                      "GpuParticleSpriteRenderer", "GpuParticleModelRenderer", "GpuParticleMetaballRenderer", RibbonRendererSchema.GpuKindName })
         {

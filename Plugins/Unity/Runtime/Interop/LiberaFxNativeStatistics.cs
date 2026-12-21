@@ -93,7 +93,7 @@ namespace LiberaFx.Unity
         public IReadOnlyList<LiberaFxStatisticsCounter> Counters { get; internal set; } = Array.Empty<LiberaFxStatisticsCounter>();
     }
 
-    /// <summary>One entry of the limit registry (Assets/Limits/Limits.json in the editor).</summary>
+    /// <summary>One entry of the limit registry (Editor/Assets/Limits/Limits.json in the editor).</summary>
     public readonly struct LiberaFxLimit
     {
         public LiberaFxLimit(string id, string limitClass, string title, string value)

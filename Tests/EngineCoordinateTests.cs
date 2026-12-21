@@ -6,7 +6,7 @@ using LiberaFx.Services.PointSets;
 
 namespace LiberaFx.Tests;
 
-// #204 (docs/design/units.md#engine-definition): the engine definition (Assets/Engines/<engine>.json) is the one
+// #204 (docs/design/units.md#engine-definition): the engine definition (Editor/Assets/Engines/<engine>.json) is the one
 // place an engine's space is written. These checks hold the built-in adapters' defaults to it, check the editor's
 // validation and handedness against Core, and run an engine of its own (Z up, left-handed, centimetres) through
 // Core's conversion and the editor's Engine Mesh preview.

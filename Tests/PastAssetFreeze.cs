@@ -23,7 +23,7 @@ internal static class PastAssetFreeze
             var name = Path.GetFileNameWithoutExtension(sample);
             if (Folder(pastAssets, name) is not { } folder) continue;
             File.Copy(sample, Path.Combine(folder, name + ProjectFileService.FileExtension));
-            Describe(folder, $"Assets/Samples/{name}{ProjectFileService.FileExtension}", today, commit, "bundled sample");
+            Describe(folder, $"Editor/Assets/Samples/{name}{ProjectFileService.FileExtension}", today, commit, "bundled sample");
         }
         Save(pastAssets, "FeatureRenderTargets", RenderTargetDocument(), today, commit,
             "CPU sprite, GPU sprite and Direct Draw renderers drawing into the Distortion render target slot with the distortion-ring material");

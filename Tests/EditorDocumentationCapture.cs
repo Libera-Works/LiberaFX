@@ -26,7 +26,7 @@ internal static class EditorDocumentationCapture
             throw new ArgumentException("Supply an absolute, new documentation capture directory.");
         Directory.CreateDirectory(directory);
         // The repository's samples, not the copy in the build output, which may be older.
-        var sample = Path.Combine(FindRepository(), "Assets", "Samples",
+        var sample = Path.Combine(FindRepository(), "Editor", "Assets", "Samples",
             (Environment.GetEnvironmentVariable("LFX_DOC_SAMPLE") ?? "CpuFountain") + ".lfxproj");
         var text = LocalizationService.Shared;
         var originalLanguage = text.SelectedLanguage;
@@ -139,7 +139,7 @@ internal static class EditorDocumentationCapture
 
         void CaptureScreen(string sampleName, Action<GraphWorkspaceViewModel> open, Type viewType, string name, bool trim = true)
         {
-            var path = Path.Combine(FindRepository(), "Assets", "Samples", sampleName + ".lfxproj");
+            var path = Path.Combine(FindRepository(), "Editor", "Assets", "Samples", sampleName + ".lfxproj");
             var document = main.Documents.FirstOrDefault(item => string.Equals(item.Workspace.ProjectFilePath, path, StringComparison.OrdinalIgnoreCase));
             if (document is null)
             {

@@ -69,7 +69,7 @@ auto collide(CustomNodeInvocation& call) noexcept -> Result
     return Result::Ok;
 }
 
-// Type ids 5e1d0167-7a1d-4e2b-9c3f-0000000000NN (Assets/Nodes/Collide{Plane,Sphere,Box}.json).
+// Type ids 5e1d0167-7a1d-4e2b-9c3f-0000000000NN (Editor/Assets/Nodes/Collide{Plane,Sphere,Box}.json).
 auto collideDescriptor(unsigned id, CollideShape shape, Result (*function)(CustomNodeInvocation&) noexcept) noexcept -> CustomNodeDescriptor
 {
     auto descriptor = CustomNodeDescriptor{};

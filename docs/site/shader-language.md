@@ -263,8 +263,8 @@ Every `.lsl` source, profile-level `inserts` snippet, and backend `imports` file
 - **Generate and verify**:
 
 ```sh
-dotnet run --project Tools/Converter/LiberaFx.Converter.csproj -c Release -- shaders
-dotnet run --project Tools/Converter/LiberaFx.Converter.csproj -c Release -- shaders --verify
+dotnet run --project Converter/Cli/LiberaFx.Converter.csproj -c Release -- shaders
+dotnet run --project Converter/Cli/LiberaFx.Converter.csproj -c Release -- shaders --verify
 ```
 
 - **Compiler verification**:

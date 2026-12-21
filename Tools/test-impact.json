@@ -19,7 +19,7 @@
       "title": "Build the .NET test binary",
       "steps": [
         { "run": ["dotnet", "build", "Tests/CommentImageSmokeTests.csproj", "-c", "Release", "-o", "{bin}"] },
-        { "run": ["dotnet", "restore", "Tools/Converter/LiberaFx.Converter.csproj"] }
+        { "run": ["dotnet", "restore", "Converter/Cli/LiberaFx.Converter.csproj"] }
       ]
     },
     "native-build": {
@@ -50,7 +50,7 @@
       "tier": "L0",
       "title": "Shader SDK drift check (generated outputs up to date) and DXC compile of every HLSL kernel",
       "steps": [
-        { "run": ["dotnet", "run", "--project", "Tools/Converter/LiberaFx.Converter.csproj", "-c", "Release", "--", "shaders", "--verify"] },
+        { "run": ["dotnet", "run", "--project", "Converter/Cli/LiberaFx.Converter.csproj", "-c", "Release", "--", "shaders", "--verify"] },
         {
           "run": ["dotnet", "run", "--project", "Tests/CommentImageSmokeTests.csproj", "-c", "Release", "--", "--shader-sdk"],
           "env": { "LIBERAFX_DATA_ROOT": "{data}" },
@@ -63,7 +63,7 @@
       "title": "LiberaFx.Converter.Gpu and Unreal export contract tests",
       "steps": [
         { "run": ["dotnet", "run", "--project", "Converter/Gpu.Tests/LiberaFx.Converter.Gpu.Tests.csproj"] },
-        { "run": ["dotnet", "run", "--project", "Gpu/LiberaGpu.UnrealExport.Tests/LiberaGpu.UnrealExport.Tests.csproj"] }
+        { "run": ["dotnet", "run", "--project", "Converter/UnrealExport.Tests/LiberaGpu.UnrealExport.Tests.csproj"] }
       ]
     },
     "engine-parity": {
@@ -320,45 +320,45 @@
     {
       "name": "Compiler, package and format writers, node and schema definitions",
       "globs": [
-        "Converter/Cpu/**", "Services/Gpu/**", "Services/Procedural/**", "Services/PointSets/**", "Services/Materials/**", "Services/Sprite/**",
-        "Services/Assets/EnginePackageExport.cs", "Services/Assets/EngineResourceBindings.cs", "Services/Assets/ResourceIdentity*.cs",
-        "Models/Graph/**", "Models/Resources/**", "Models/Dependencies/**", "Services/Dependencies/**",
-        "Assets/Nodes/**", "Assets/Enums/**", "Assets/Modules/**", "Assets/Polymorphism/**", "Assets/Tags/**", "Assets/Engines/**",
-        "Converter/Gpu/**", "Converter/Gpu.Nodes/**", "Tools/Converter/**", "LiberaFx.csproj", "LiberaFx.slnx", "SDK/*.json",
-        "Assets/Vm/**", "Tools/Write-VmOperations.py", "Tools/liberatools/gpu_operators.py", "Assets/Gpu/**", "Tools/Write-GpuLayout.py", "Services/Native/**", "Tools/Packaging/Native/**"
+        "Converter/Cpu/**", "Editor/Services/Gpu/**", "Editor/Services/Procedural/**", "Editor/Services/PointSets/**", "Editor/Services/Materials/**", "Editor/Services/Sprite/**",
+        "Editor/Services/Assets/EnginePackageExport.cs", "Editor/Services/Assets/EngineResourceBindings.cs", "Editor/Services/Assets/ResourceIdentity*.cs",
+        "Editor/Models/Graph/**", "Editor/Models/Resources/**", "Editor/Models/Dependencies/**", "Editor/Services/Dependencies/**",
+        "Editor/Assets/Nodes/**", "Editor/Assets/Enums/**", "Editor/Assets/Modules/**", "Editor/Assets/Polymorphism/**", "Editor/Assets/Tags/**", "Editor/Assets/Engines/**",
+        "Converter/Gpu/**", "Converter/Gpu.Nodes/**", "Converter/Cli/**", "Editor/LiberaFx.csproj", "LiberaFx.slnx", "SDK/*.json",
+        "Editor/Assets/Vm/**", "Tools/Write-VmOperations.py", "Tools/liberatools/gpu_operators.py", "Editor/Assets/Gpu/**", "Tools/Write-GpuLayout.py", "Editor/Services/Native/**", "Tools/Packaging/Native/**"
       ],
       "exclude": ["**/*.txt", "**/*.md"],
       "suites": ["@allButPackaging"]
     },
     {
       "name": "Live preview and package preview protocol",
-      "globs": ["Services/Preview/**"],
+      "globs": ["Editor/Services/Preview/**"],
       "suites": ["dotnet-smoke", "engine-parity", "native-ctest", "fixtures-regen", "@engines"]
     },
     {
       "name": "Limit registry (read by the .NET LimitRegistry; the native runtime and the engines read it only through LbLimits.generated.h, whose own change selects them)",
-      "globs": ["Assets/Limits/**"],
+      "globs": ["Editor/Assets/Limits/**"],
       "suites": ["dotnet-smoke", "native-ctest"]
     },
     {
       "name": "Authoring samples (sample fixtures feed the engines)",
-      "globs": ["Assets/Samples/**", "Services/Samples/**"],
+      "globs": ["Editor/Assets/Samples/**", "Editor/Services/Samples/**"],
       "suites": ["dotnet-smoke", "fixtures-regen", "@engines"]
     },
     {
       "name": "Editor UI, settings, MCP and extensions",
       "globs": [
-        "App.axaml", "App.axaml.cs", "Program.cs", "ViewLocator.cs", "app.manifest",
-        "Views/**", "ViewModels/**", "Models/*.cs", "Models/Appearance/**", "Models/Commands/**", "Models/Project/**",
-        "Services/Assets/**", "Services/Crash/**", "Services/Extensions/**", "Services/Mcp/**", "Services/Project/**", "Services/Settings/**",
-        "SDK/LiberaFx.Extensions.Abstractions/**", "SDK/LiberaFx.Inspector.Abstractions/**", "Samples/**", "Skills/**",
-        "Assets/ColorSchemes/**", "Assets/Brand/**", "Assets/Translations/**", "Assets/*.ico"
+        "Editor/App.axaml", "Editor/App.axaml.cs", "Editor/Program.cs", "Editor/ViewLocator.cs", "Editor/app.manifest",
+        "Editor/Views/**", "Editor/ViewModels/**", "Editor/Models/*.cs", "Editor/Models/Appearance/**", "Editor/Models/Commands/**", "Editor/Models/Project/**",
+        "Editor/Services/Assets/**", "Editor/Services/Crash/**", "Editor/Services/Extensions/**", "Editor/Services/Mcp/**", "Editor/Services/Project/**", "Editor/Services/Settings/**",
+        "SDK/LiberaFx.Extensions.Abstractions/**", "SDK/LiberaFx.Inspector.Abstractions/**", "Editor/Extensions/**", "Samples/**", "Skills/**",
+        "Editor/Assets/ColorSchemes/**", "Editor/Assets/Brand/**", "Editor/Assets/Translations/**", "Editor/Assets/*.ico"
       ],
       "suites": ["dotnet-smoke"]
     },
     {
       "name": "Node reference and site inputs",
-      "globs": ["Assets/Translations/**", "Assets/Brand/LiberaFx.ico"],
+      "globs": ["Editor/Assets/Translations/**", "Editor/Assets/Brand/LiberaFx.ico"],
       "suites": ["docs-pages"]
     },
     {
@@ -389,7 +389,7 @@
     },
     {
       "name": "GPU Unreal export",
-      "globs": ["Gpu/LiberaGpu.UnrealExport/**", "Gpu/LiberaGpu.UnrealExport.Tests/**"],
+      "globs": ["Converter/UnrealExport/**", "Converter/UnrealExport.Tests/**"],
       "suites": ["gpu-core", "unreal"]
     },
     {
@@ -479,7 +479,7 @@
       "name": "Third-party notices (generated license files, About > Licenses)",
       "globs": [
         "THIRD-PARTY-NOTICES.txt", "Plugins/Godot/THIRD-PARTY-NOTICES.txt", "Tools/Write-ThirdPartyNotices.py",
-        "Tools/ThirdParty/**", "Tools/Copy-DotnetRuntimeNotices.*", "Services/Settings/ThirdPartyNotices.cs"
+        "Tools/ThirdParty/**", "Tools/Copy-DotnetRuntimeNotices.*", "Editor/Services/Settings/ThirdPartyNotices.cs"
       ],
       "suites": ["dotnet-smoke", "packaging-verify"]
     },
@@ -504,12 +504,12 @@
     },
     {
       "name": "Documentation",
-      "globs": ["docs/**", "README.md", ".github/workflows/*.yml", "Tools/Test-DocumentationLinks.*", "Tools/Update-DocumentationScreenshots.*", "Tools/Capture-PrivateDocumentation.*", "Tools/Test-DocumentationTools.py"],
+      "globs": ["docs/**", "README.md", "*/README.md", ".github/workflows/*.yml", "Tools/Test-DocumentationLinks.*", "Tools/Update-DocumentationScreenshots.*", "Tools/Capture-PrivateDocumentation.*", "Tools/Test-DocumentationTools.py"],
       "suites": ["docs-links"]
     },
     {
       "name": "Sample test programs (#305)",
-      "globs": ["Samples/CrashRecoveryChecks/**", "Services/Crash/**", "Samples/Extensions.CodexResponses/**", "Samples/Extensions.CodexResponses.Tests/**"],
+      "globs": ["Samples/CrashRecoveryChecks/**", "Editor/Services/Crash/**", "Samples/Extensions.CodexResponses/**", "Samples/Extensions.CodexResponses.Tests/**"],
       "suites": ["sample-programs"]
     },
     {
@@ -592,7 +592,7 @@
       "name": "Notes, agent procedures and other tools (no automated check)",
       "globs": ["Tools/Stress-UnrealReadbacks.py", "Tools/Benchmarks/measure-gpu-live.py", "Tools/Benchmarks/Unity/**",
         ".agents/**", "AGENTS.md", "CLAUDE.md", ".gitignore", ".gitattributes", "LICENSE", "GPU-EDITOR-USAGE.txt",
-        "Core/*.md", "Core/*.txt", "Core/Source/**/*.md", "Core/include/**/*.md", "Plugins/**/*.txt", "Plugins/**/*.md", "Gpu/**/*.txt", "Gpu/**/*.md", "Converter/**/*.txt", "Converter/**/*.md", "Assets/**/*.txt", "Assets/**/*.md",
+        "Core/*.md", "Core/*.txt", "Core/Source/**/*.md", "Core/include/**/*.md", "Plugins/**/*.txt", "Plugins/**/*.md", "Converter/**/*.txt", "Converter/**/*.md", "Editor/Assets/**/*.txt", "Editor/Assets/**/*.md",
         "Tools/Generate-ProjectIcon.py"
       ],
       "suites": []

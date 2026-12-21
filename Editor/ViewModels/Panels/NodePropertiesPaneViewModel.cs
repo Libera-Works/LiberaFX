@@ -100,7 +100,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
     public string RootWarmupSummary => WarmupSettings.FormatSummary(_graph.WarmupTime, _graph.WarmupFps);
 
     // #97 target engines (docs/design/engine-resources.md): every resource slot holds one asset per target engine.
-    // One check box per known engine (Assets/Engines plus the data root's Engines folder).
+    // One check box per known engine (Editor/Assets/Engines plus the data root's Engines folder).
     public IReadOnlyList<TargetEngineOption> TargetEngineOptions => _targetEngineOptions ??=
         EngineTargets.Definitions.Select(engine => new TargetEngineOption(this, engine)).ToArray();
     private IReadOnlyList<TargetEngineOption>? _targetEngineOptions;

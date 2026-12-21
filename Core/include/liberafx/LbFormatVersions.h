@@ -4,7 +4,7 @@
 
 // Every file, package and binary format the runtime reads. Prerelease rule (docs/design/format-versions.md):
 // all formats stay at version 1 until RC and there are no old-format readers; the tool and the runtimes
-// always ship together and binaries are re-cooked. Mirrors Models/FormatVersions.cs in the editor.
+// always ship together and binaries are re-cooked. Mirrors Editor/Models/FormatVersions.cs in the editor.
 namespace liberafx::formatVersions {
 
 // LFXP spawnable package container layout.

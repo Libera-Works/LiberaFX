@@ -78,7 +78,7 @@ internal static partial class Program
                 Check(Marshal.OffsetOf<LiberaGpuParticle>(nameof(LiberaGpuParticle.SizeRotation)).ToInt32() == 48, "Size offset");
                 Check(Marshal.OffsetOf<LiberaGpuParticle>(nameof(LiberaGpuParticle.Seed)).ToInt32() == 64, "Seed offset");
                 Check(Marshal.OffsetOf<LiberaGpuParticle>(nameof(LiberaGpuParticle.Alive)).ToInt32() == 68, "Alive offset");
-                // #291: the generated layout (Assets/Gpu/Layout.json) says the same, value by value.
+                // #291: the generated layout (Editor/Assets/Gpu/Layout.json) says the same, value by value.
                 Check(GpuParticleLayout.Stride == 80 && GpuParticleLayout.Words == 20 && ParticleAbi.Stride == GpuParticleLayout.Stride, "Generated stride");
                 int[] offsets = [GpuParticleLayout.PositionOffset, GpuParticleLayout.VelocityOffset, GpuParticleLayout.ColorOffset,
                     GpuParticleLayout.SizeOffset, GpuParticleLayout.RotationOffset, GpuParticleLayout.AgeOffset, GpuParticleLayout.LifetimeOffset,

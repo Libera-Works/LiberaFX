@@ -38,9 +38,9 @@ User decisions (2026-12-17, issue #291):
 
 | Definition | Generator | Outputs | Check |
 |---|---|---|---|
-| `Assets/Vm/Operations.json` (CPU VM operations × types, result records, batch eligibility, system instructions) | `Tools/Write-VmOperations.py` | `Core/include/liberafx/LbVmOperations.generated.h`, `Converter/Cpu/VmOperations.generated.cs` | ctest `liberafx_vm_operations_generated` (`--check`) |
-| `Assets/Limits/Limits.json` (limits and the counters they drive) | `Tools/Write-LimitsHeader.py` | `Core/include/liberafx/LbLimits.generated.h`; the editor and MCP read the JSON | `--check` in CI |
-| `Core/Shared/Shaders/**/*.shader.json` + `.lsl` (Shader SDK modules) | `Tools/Converter` `shaders` command (`LiberaFx.Shaders.Backends`) | Unity `.compute`, Unreal `.usf`, Godot `Shaders/*.cpp` | `shaders --verify` |
+| `Editor/Assets/Vm/Operations.json` (CPU VM operations × types, result records, batch eligibility, system instructions) | `Tools/Write-VmOperations.py` | `Core/include/liberafx/LbVmOperations.generated.h`, `Converter/Cpu/VmOperations.generated.cs` | ctest `liberafx_vm_operations_generated` (`--check`) |
+| `Editor/Assets/Limits/Limits.json` (limits and the counters they drive) | `Tools/Write-LimitsHeader.py` | `Core/include/liberafx/LbLimits.generated.h`; the editor and MCP read the JSON | `--check` in CI |
+| `Core/Shared/Shaders/**/*.shader.json` + `.lsl` (Shader SDK modules) | `Converter/Cli` `shaders` command (`LiberaFx.Shaders.Backends`) | Unity `.compute`, Unreal `.usf`, Godot `Shaders/*.cpp` | `shaders --verify` |
 
 `Operations.json` already does what decision 3 asks for **on the CPU side**: the C++ opcode enum and the C# opcode table
 both come from it. The `.lsl` table was planned for #144 stage 6 and was never built.
@@ -53,7 +53,7 @@ both come from it. The `.lsl` table was planned for #144 stage 6 and was never b
 | `Core/Shared/Shaders/` interpreters: `GpuShared/GpuInterpreterCore.lsl` (`op == 19u` … `op >= 70u && op <= 76u`), `GpuParticle.lsl` (18, 52–59, 69), `GpuRenderGraph/GpuRenderGraphEval.lsl`, `GpuTopologyCustom.lsl`, `GpuTopologyRender.lsl` (1, 2, 18) | the same numbers as literals | engine GPU suites and `GpuMathParityTests` (math only) |
 | `Converter/Gpu/GpuOperators.generated.cs` `enum GpuOp` (0..76; hand-written in `Model.cs` until #318) | authoring node kinds of the GPU graph. Where a node becomes one instruction the number is the same; Spring, Arrive, Scalability, Collide Shape, Transform Point / Direction, Emitter shapes, F-Curve and Reroute are lowered or replaced before packets | converter-internal; never read by a runtime |
 | `Converter/Gpu.Nodes/operators.json` (until #318 C# in `GpuOperationRegistry.cs`) | per-node input ports, defaults, type policy, display and DSL names | `Write-VmOperations.py --check` against `Operations.json` |
-| `Assets/Vm/Operations.json` | CPU typed opcodes for the same operations under other names (`AddF3`, `FastFunction` …) | nothing links a GPU instruction to its CPU operation |
+| `Editor/Assets/Vm/Operations.json` | CPU typed opcodes for the same operations under other names (`AddF3`, `FastFunction` …) | nothing links a GPU instruction to its CPU operation |
 
 There is no table saying "GPU `Add` (3) is CPU `Add*`". The CPU and GPU sides each have their own number space, which is
 fine. What is missing is one record per **operation** that both number spaces hang from.
@@ -69,9 +69,9 @@ call them; only tests and a few constants did. **Stage 1c removed every row belo
 | `GpuShaderMath.cs` (statement-for-statement twin of `LiberaMath.lsl`, `F*` = Core `LbFastMath`) | `Core/Source/LbFastMath.cpp`, `LiberaMath.lsl` | `FastMathTwinTests.cs` (digests), `MathNoiseTests.cs`, `GpuMath.cs` |
 | `GpuDecompose.cs` (matrix decompose, Euler ↔ quaternion) | `Core/Source/LbTypedRotation.cpp` | `MathNoiseTests.cs`, `MatrixTests.cs` |
 | `GpuNoise.cs` (gradient / fractal noise) | `Core/Source/Noise/`, noise `.lsl` | `MathNoiseTests.cs`, `Tests/NoiseNodeTests.cs` |
-| `GpuRandom.cs` (sample streams, particle seed) | Core shared random (`docs/design/shared-random.md`), `Random.lsl` | stream **constants** in `GpuEmitterShapeLowering.cs` and `Services/Gpu/GpuRenderGraph.cs` (keep); value functions in `GpuRandomTests.cs`, `Tests/ParticleRandomTests.cs`, `Tests/GpuModuleTests.cs` |
-| `Models/Graph/FCurve.cs` `Evaluate` (key interpolation in double) | Core's curve evaluation (`LbVfxInstanceEvaluation.cpp`, exact-keys mode) | `FCurveLut.Bake` (the LUT is baked from the C# evaluation), curve previews |
-| `Converter/Cpu/WorldFieldTable.Sdf.cs`, `Services/Bake/SdfBaker.cs` | `Core/Source/LbWorldFieldSdf.cpp` | to check in stage 3: may be a bake-only computation with no runtime twin |
+| `GpuRandom.cs` (sample streams, particle seed) | Core shared random (`docs/design/shared-random.md`), `Random.lsl` | stream **constants** in `GpuEmitterShapeLowering.cs` and `Editor/Services/Gpu/GpuRenderGraph.cs` (keep); value functions in `GpuRandomTests.cs`, `Tests/ParticleRandomTests.cs`, `Tests/GpuModuleTests.cs` |
+| `Editor/Models/Graph/FCurve.cs` `Evaluate` (key interpolation in double) | Core's curve evaluation (`LbVfxInstanceEvaluation.cpp`, exact-keys mode) | `FCurveLut.Bake` (the LUT is baked from the C# evaluation), curve previews |
+| `Converter/Cpu/WorldFieldTable.Sdf.cs`, `Editor/Services/Bake/SdfBaker.cs` | `Core/Source/LbWorldFieldSdf.cpp` | to check in stage 3: may be a bake-only computation with no runtime twin |
 
 Editor UI maths (colour wheel, timeline, viewport, preview motion pad) is not a runtime value and stays in C#.
 
@@ -81,7 +81,7 @@ Editor UI maths (colour wheel, timeline, viewport, preview motion pad) is not a 
 |---|---|
 | `Core/include/liberafx/gpu/LbGpuParticleLayout.h` | stride 80, uniform 48 B, packet header 64 B, instruction 32 B, register and flow limits, FieldMappings rows (16, 22, 27), attribute types, uniform names and offsets |
 | `Core/include/liberafx/LbInteropGpuLayout.h` | the C view of the same constants (`LiberaGpuParticleLayout`) |
-| `Converter/Gpu/Model.cs` (`Stride = 80`), `CompiledGpuProgram.cs` (`ParticleStride = 80`), `Services/Preview/GpuBatchReport.cs` (`* 80`) | stride |
+| `Converter/Gpu/Model.cs` (`Stride = 80`), `CompiledGpuProgram.cs` (`ParticleStride = 80`), `Editor/Services/Preview/GpuBatchReport.cs` (`* 80`) | stride |
 | `Plugins/Unity/Runtime/**/*.cs` | 35 literal `80`s (ComputeBuffer strides, byte counts) |
 | 12 `.lsl` particle structs (until stage 1b; now one generated struct): `LiberaParticle` (GpuInterpreterCore) and `LiberaConstraintParticle`, `LiberaGatherParticle`, `LiberaFieldParticle`, `LiberaMetaballParticle`, `LiberaModelParticle`, `LiberaBlendParticle`, `LiberaSortParticle`, `LiberaPointSetParticle`, `LiberaReceiptParticle`, `LiberaSpriteParticle`, `LiberaTopologyParticle` | the five `float4/uint4` rows (`positionAge`, `velocityLifetime`, `color`, `sizeRotation`, `seedAlive`) |
 | `GpuParticle.lsl` `LiberaGpuDiscontinuityRow() { return 16u; }`, `LiberaGpuEmitterDeltaRow() { return 22u; }`, `slot < 12u` | FieldMappings rows, built-in attribute count |
@@ -92,7 +92,7 @@ Godot and Unreal glue include `LbGpuParticleLayout.h` and so follow it; Unity's 
 
 ## 3. The definitions
 
-### 3.1 Operators: extend `Assets/Vm/Operations.json`
+### 3.1 Operators: extend `Editor/Assets/Vm/Operations.json`
 
 One file stays the operator definition. It gains a `gpuInstructions` part; there is no second operator file. Built in
 stage 1a:
@@ -137,7 +137,7 @@ Checks (stage 1a):
 - `GpuContractParityTests` checks that the C++ table is in opcode order and that every `cpu` link names an entry of
   `kLbVmOperations`.
 
-### 3.2 GPU particle and packet layout: `Assets/Gpu/Layout.json`
+### 3.2 GPU particle and packet layout: `Editor/Assets/Gpu/Layout.json`
 
 Built differently from this sketch: see [particle-layout.md](particle-layout.md) §5. The file holds the particle record only.
 
@@ -175,7 +175,7 @@ Not generated, cross-checked instead: the C++ structs that mirror particle words
 
 ### 3.3 Format of every definition
 
-- JSON with comments (`.json`, read by the existing loaders), under `Assets/<Area>/`. One file per contract area.
+- JSON with comments (`.json`, read by the existing loaders), under `Editor/Assets/<Area>/`. One file per contract area.
 - Generators are Python 3 in `Tools/Write-*.py`, standard library only, deterministic output, `--check` mode.
 - Generated files carry `Generated from … by …. DO NOT EDIT.` and are committed (engines and the Unreal plugin build
   without Python).
@@ -212,12 +212,12 @@ double   libera_random_unit(uint32_t seed, uint32_t sampleIndex, uint32_t stream
 - **The editor and the command-line converter both ship `liberafx_native` beside the program and load it** (user
   2026-12-18). Both convert through the same Core, so a package converted by either has the same bits. The build rule
   is shared: `Tools/Packaging/Native/LiberaFxNative.targets` (imported by `LiberaFx.csproj` and
-  `Tools/Converter/LiberaFx.Converter.csproj`) runs CMake's incremental build through `BuildNativeLibrary.cmake`, which
+  `Converter/Cli/LiberaFx.Converter.csproj`) runs CMake's incremental build through `BuildNativeLibrary.cmake`, which
   locks the build directory so a solution build never builds it twice at once, and copies the library to the output
   and publish folders. The release workflow copies the same library into `Editor` and `Converter`.
-- C# reaches Core through `Services/Native/CoreLibrary.cs` (it finds the library as the preview does:
+- C# reaches Core through `Editor/Services/Native/CoreLibrary.cs` (it finds the library as the preview does:
   `LIBERAFX_PREVIEW_NATIVE_LIBRARY`, beside the program, or `Core/build-native` in a checkout).
-- `FCurve.Evaluate` and the table bake (`FCurveLut.Bake`) call `libera_curve_sample` (`Models/Graph/CoreCurve.cs`);
+- `FCurve.Evaluate` and the table bake (`FCurveLut.Bake`) call `libera_curve_sample` (`Editor/Models/Graph/CoreCurve.cs`);
   the C# evaluator is gone. `Tests/CurveLutTests.cs` holds the digest of 400 random curves' samples and tables as the
   C# evaluator gave them, so the move kept every bit. `FCurve.ExpandWeightedCurves` (splitting weighted segments
   for the package: the CPU program, the GPU render graph, live parameter changes) calls `libera_curve_expand_weighted`;
@@ -258,8 +258,8 @@ double   libera_random_unit(uint32_t seed, uint32_t sampleIndex, uint32_t stream
 |---|---|---|
 | GPU converter | `Gpu/LiberaGpu.Core/` (assembly and namespace `LiberaGpu.Core`, 43 `.cs`) | graph → GPU program, packets, HLSL lowering |
 | CPU converter | `Services/Compilation/` (75 files, namespace `LiberaFx.Services.Compilation`) inside the editor assembly `LiberaFx.csproj` | graph → `.lfxp` bytecode, package |
-| CLI | `Tools/Converter/LiberaFx.Converter.csproj` (links 197 editor files one by one; references `LiberaGpu.Core`) | the user-facing converter: projects → packages, `shaders` |
-| Unreal export | `Gpu/LiberaGpu.UnrealExport/` | GPU bundles for Unreal |
+| CLI | `Converter/Cli/LiberaFx.Converter.csproj` (links 197 editor files one by one; references `LiberaGpu.Core`) | the user-facing converter: projects → packages, `shaders` |
+| Unreal export | `Converter/UnrealExport/` | GPU bundles for Unreal |
 
 The word "converter" is already the CLI's name in docs and release notes ("editor, converter and SDKs"). The new
 names must not make the CLI ambiguous.
@@ -281,11 +281,11 @@ names must not make the CLI ambiguous.
 (recommended, staged).**
 
 - GPU: `Gpu/LiberaGpu.Core/` → `Converter/Gpu/` (assembly and namespace `LiberaFx.Converter.Gpu`). Its tests go to
-  `Converter/Gpu.Tests/`. The Unreal export stays in `Gpu/LiberaGpu.UnrealExport/` (an exporter, not a converter) or
+  `Converter/Gpu.Tests/`. The Unreal export stays in `Converter/UnrealExport/` (an exporter, not a converter) or
   moves to `Converter/Gpu.UnrealExport/` with it.
 - CPU: `Services/Compilation/` → `Converter/Cpu/`, namespace `LiberaFx.Converter.Cpu`. It **stays compiled into the
   editor assembly** for now: a folder and namespace move, no dependency split. The #270 converter IR goes there.
-- CLI: stays `Tools/Converter/` (`LiberaFx.Converter`). The two layers read as parts of the converter, which is what
+- CLI: stays `Converter/Cli/` (`LiberaFx.Converter`). The two layers read as parts of the converter, which is what
   they are: the CLI is the converter run without the editor.
 - Cost: about 600 files, all mechanical, in two commits (GPU, then CPU). Engine shaders are regenerated once, so one
   engine run per engine.
@@ -307,7 +307,7 @@ land, then the full batch run. It stays in commits separate from any functional 
 
 **Done (2026-12-18):** `Gpu/LiberaGpu.Core/` is `Converter/Gpu/` (`LiberaFx.Converter.Gpu`), its tests
 `Converter/Gpu.Tests/`; `Services/Compilation/` is `Converter/Cpu/` (`LiberaFx.Converter.Cpu`, still compiled into the editor
-assembly). The Unreal export stays in `Gpu/LiberaGpu.UnrealExport/`; the CLI stays `Tools/Converter/`. The tables above
+assembly). The Unreal export stays in `Converter/UnrealExport/`; the CLI stays `Converter/Cli/`. The tables above
 keep the names they were written with.
 
 ## 7. GPU side and `EffectWorld`: who owns what
@@ -331,7 +331,7 @@ Facts (2026-12-18):
 | GPU buffers, textures, pools, dispatch, readback, their lifetime and release on stop / world teardown | engine GPU runtime | release at once on stop (#274 follow-up decision); one pool keyed by program content (#278) |
 | Per-frame CPU inputs the GPU reads (owner / emitter matrices, spawn rates, discontinuities, World Field GPU data, Scene Depth binding) | Core produces (`SpawnableHost`, `libera_spawnable_host_world_field_gpu_data`), engine uploads | Core never touches a GPU API |
 | Frame inputs, World Field snapshot, shared Point Sets, scheduling and threads, budget | `EffectWorld` | CPU only |
-| Contract definitions (§3) | `Assets/Vm/Operations.json`, `Assets/Gpu/Layout.json` | owned by Core; the converter and the engines consume generated output |
+| Contract definitions (§3) | `Editor/Assets/Vm/Operations.json`, `Editor/Assets/Gpu/Layout.json` | owned by Core; the converter and the engines consume generated output |
 
 Proposed `EffectWorld` split, with no rewrite and no behaviour change:
 
@@ -434,7 +434,7 @@ The CPU side stays on the custom node ABI.
 - `renderGraph: true` (#320): a GPU Render Graph may use the operator.
 - `renderNodes` (#319) names the Render Graph nodes that are exactly this operator, as a node kind, or `{ "node", "inputs" }` when
   the operator takes the node's input ports in another order. A node that is several operators is one entry in
-  `Services/Gpu/GpuRenderGraph.Nodes.cs`. A new operator therefore needs no change in a switch of the Render Graph. The link is
+  `Editor/Services/Gpu/GpuRenderGraph.Nodes.cs`. A new operator therefore needs no change in a switch of the Render Graph. The link is
   here and not in the node's own JSON, so the format that projects write for their nodes does not change before #320.
 - **The JSON is not read at run time.** `Tools/Write-VmOperations.py` (`Tools/liberatools/gpu_operators.py`) turns it and the numbers
   into `Converter/Gpu/GpuOperators.generated.cs`: the `GpuOp` enum, the descriptors and every full name as a constant. Reading the
@@ -584,7 +584,7 @@ engine's number differs from the key, writes the engine's number into the loaded
 numbers as keys, so for the built-in pack nothing is rewritten. The GPU sees numbers only: no cost per frame, and no
 shader change.
 
-**Numbers.** 0..1023 belong to `libera.nodes.gpu`: a number in `Assets/Vm/Operations.json` is never reused or changed,
+**Numbers.** 0..1023 belong to `libera.nodes.gpu`: a number in `Editor/Assets/Vm/Operations.json` is never reused or changed,
 a new operator takes the next free one (the numbers in `withoutInstruction` are taken), and `Tools/Write-VmOperations.py` refuses one outside the range. Packs start at
 1024, numbered by pack id, then operator id (ordinal order), up to 65535 (the packet's 16 bits). A pack's numbers may
 therefore change when a project adds another pack; names make packages survive that.
@@ -617,7 +617,7 @@ converted with it. The 18 frozen past assets with GPU Particles were converted o
 |---|---|---|---|
 | **0** | This note; decisions recorded | no | — |
 | **1a** (done) | `Operations.json` `gpuInstructions`; the generator writes the C++ table and the C# `GpuInstructionOpcode` (same 63 numbers as the hand-written enum) and scans the interpreter shaders | no | `--check` (shader scan included); .NET build; `GpuContractParityTests` (order, CPU links) |
-| **1b** | `GpuInstructions.generated.lsl`, interpreter literals → names; `Assets/Gpu/Layout.json` and its outputs (C++, `.lsl` struct, C#, Unity C#) | no | `shaders --verify`; `GpuContractParityTests` reads the JSON; **engine GPU suites (3 engines)** because shader text changes |
+| **1b** | `GpuInstructions.generated.lsl`, interpreter literals → names; `Editor/Assets/Gpu/Layout.json` and its outputs (C++, `.lsl` struct, C#, Unity C#) | no | `shaders --verify`; `GpuContractParityTests` reads the JSON; **engine GPU suites (3 engines)** because shader text changes |
 | **1c** (done) | C ABI (§4) and `CoreLibrary`; the converter CLI ships and loads Core; `FCurve` (evaluation, table bake, weighted expansion) through Core; the GPU interpreter's operand-only maths compiled from the shader into Core; move the twin tests to the ABI; delete the C# twins | no | ctest for the ABI; the moved .NET tests; fixtures-regen; packaging-verify |
 | **2** | Rename per §6 (GPU half, then CPU half) | **yes** | full .NET; `shaders --verify`; engine run once |
 | **3** | Operator vectors and the CPU / GPU difference tests over every linked operation (§5); the SDF bake through Core | no | new ctest; engine GPU suites |

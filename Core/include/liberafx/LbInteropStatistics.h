@@ -4,7 +4,7 @@
 /* #128 / #94 section 6: limits and costs (docs/design/limits-and-costs.md, liberafx/LbStatistics.h).
    One effect's statistics (a spawnable host): CPU time of advance, CPU particles, capacity and bytes, what the engine
    reported (GPU capacity, bytes and time, vertices), and the counters of every drop, truncation and skip. Limits and
-   counters come from Assets/Limits/Limits.json (liberafx/LbLimits.generated.h).
+   counters come from Editor/Assets/Limits/Limits.json (liberafx/LbLimits.generated.h).
    Structs start with structSize: the caller sets the size it knows and the runtime reads or writes at most that many
    bytes, so fields are only ever added at the end. Owner thread of the host, between advances. */
 

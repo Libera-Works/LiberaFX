@@ -36,7 +36,7 @@ public static class EngineMeshPreviews
         Changed?.Invoke(preview.Identity);
     }
 
-    // #204: the basis a mesh is converted with. The engine definition (Assets/Engines/<engine>.json) is the basis; an
+    // #204: the basis a mesh is converted with. The engine definition (Editor/Assets/Engines/<engine>.json) is the basis; an
     // engine may name the basis of the data it sent (axes, unitsPerMetre). When both exist and differ, the data's own
     // basis converts it (an adapter bug or a game override of the basis) and warning says so. Neither: an error.
     public static LiberaFx.Models.Graph.EngineCoordinates ChooseBasis(string? engine,

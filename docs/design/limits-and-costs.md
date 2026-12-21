@@ -12,7 +12,7 @@ User page: `docs/site/limits-and-costs.md`.
 
 ## Registry
 
-`Assets/Limits/Limits.json` is the single source:
+`Editor/Assets/Limits/Limits.json` is the single source:
 
 - `classes`: `temporary` (lifted later), `guard` (a feature that does not exist yet), `constraint` (memory, API, index
   or capacity). Display names: "temporary limit", "feature not available yet", "real constraint".
@@ -21,7 +21,7 @@ User page: `docs/site/limits-and-costs.md`.
 - `counters`: in native slot order: id, kind (drop, truncation, skip), limit id, source (runtime or engine), title.
 
 `Tools/Write-LimitsHeader.py` writes `Core/include/liberafx/LbLimits.generated.h` (`--check` in CI). The editor
-loads the JSON (`Models/Graph/LimitRegistry.cs`); `LimitRegistry.Cite(id)` appends ` [limit <id>: <class>]` to a
+loads the JSON (`Editor/Models/Graph/LimitRegistry.cs`); `LimitRegistry.Cite(id)` appends ` [limit <id>: <class>]` to a
 message and `CiteDiagnostic(code)` does it for GPU compiler diagnostics. The converter links the same class and embeds
 the JSON. The `--limits` test checks that the native registry (C ABI) matches the JSON.
 
@@ -76,10 +76,10 @@ runtimes are separate components, so their capacity is not reported to the host.
 
 The editor has no renderer: **Preview → Statistics and limits → Measure** compiles the document, plays it on the native
 runtime (`EditorNativeHostSession`) for N seconds at 60 fps and shows CPU time, systems and counters
-(`Services/Preview/EffectStatisticsMeasurement.cs`). The Limits expander lists the registry. MCP: `libera_limits`,
+(`Editor/Services/Preview/EffectStatisticsMeasurement.cs`). The Limits expander lists the registry. MCP: `libera_limits`,
 `libera_statistics(seconds)`.
 
-#271 CPU cost on this machine (`Services/Preview/EffectCpuCostMeasurement.cs`): after the statistics run, the editor plays
+#271 CPU cost on this machine (`Editor/Services/Preview/EffectCpuCostMeasurement.cs`): after the statistics run, the editor plays
 the package twice more inside a native effect world, on one thread and on min(8, logical cores) lanes (Form B worker
 threads the editor starts, docs/design/thread-provider.md), each with a 1 s warm-up that is not counted (an effect that
 ends within it is timed over its whole life). It times each frame's `libera_effect_world_advance` (mean, p95, max) and

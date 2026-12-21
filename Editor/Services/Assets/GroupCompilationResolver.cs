@@ -6,7 +6,7 @@ namespace LiberaFx.Services.Assets;
 
 /// <summary>
 /// Expands linked groups to their latest library revision (shared-libraries.md §1.2). The standard modules are always
-/// known, as in the editor: the files of Assets/Modules, the ones made in code and the registered ones (#331). When the
+/// known, as in the editor: the files of Editor/Assets/Modules, the ones made in code and the registered ones (#331). When the
 /// same id is in more than one library, equal content is accepted and different content stops the build.
 /// </summary>
 /// <param name="standard">The standard modules; null = the shipped ones. The editor passes its own, which also holds

@@ -90,7 +90,7 @@ internal static partial class PreviewProtocolTests
     {
         var fountainPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "CpuFountain.lfxproj");
         if (!File.Exists(fountainPath))
-            fountainPath = Path.GetFullPath(Path.Combine("Assets", "Samples", "CpuFountain.lfxproj"));
+            fountainPath = Path.GetFullPath(Path.Combine("Editor", "Assets", "Samples", "CpuFountain.lfxproj"));
         using var stream = File.OpenRead(fountainPath);
         var snapshot = Task.Run(() => ProjectDocumentReader.LoadAsync(stream)).GetAwaiter().GetResult().Graph;
         var package = LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(snapshot, includePreviewSignalKeys: true);

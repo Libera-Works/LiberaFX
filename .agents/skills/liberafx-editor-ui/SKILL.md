@@ -5,11 +5,11 @@ description: Enforce consistent sizing, layout, inspector routing, context-menu 
 
 # LIBERA FX Editor UI Guidelines
 
-Apply these rules whenever creating or modifying any Avalonia view, control, inspector, or flow editor in `Views/` and `ViewModels/`.
+Apply these rules whenever creating or modifying any Avalonia view, control, inspector, or flow editor in `Editor/Views/` and `Editor/ViewModels/`.
 
 ## 1. Control Heights & Alignment
 
-Match `Views/EditorChrome.axaml` across both XAML and C# code-behind views:
+Match `Editor/Views/EditorChrome.axaml` across both XAML and C# code-behind views:
 
 - **Inputs (`TextBox`, `ComboBox`, `NumericUpDown`)**:
   - `MinHeight = 26` (prefer `Height = 26` for single-line inputs in inspector grids), `Padding = new Thickness(6, 3)`, `VerticalContentAlignment = VerticalAlignment.Center`.
@@ -49,4 +49,4 @@ Match `Views/EditorChrome.axaml` across both XAML and C# code-behind views:
 
 - **Never cache theme brushes in constructors** (`DrawStackView`, `LayerFlowView`, `LocalFieldView`, `GpuWorkspaceView`). Always resolve via `DynamicResource` / `GetResourceObservable(...)` or `ThemeBrush(...)` on render/refresh so Dark/Light/scheme switches update immediately.
 - Never hardcode error colors (`OrangeRed`) or magic font sizes (`11`); use theme resources (`EffectErrorBrush`, `EditorCaptionFontSize`, `EditorBodyFontSize`).
-- Keep `Assets/Translations/*.en.json` and `*.ja.json` in sync for every visible label, badge, tooltip, and stage description.
+- Keep `Editor/Assets/Translations/*.en.json` and `*.ja.json` in sync for every visible label, badge, tooltip, and stage description.

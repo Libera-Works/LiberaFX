@@ -27,7 +27,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_math_determinism_chec
    tests call these instead of re-implementing the maths, so a folded constant, a preview or a baked table gets the
    runtime's bits. Pure functions: any thread. */
 
-/* One VM table operation (Assets/Vm/Operations.json, liberafx/LbVmOperations.generated.h). Strings are static. */
+/* One VM table operation (Editor/Assets/Vm/Operations.json, liberafx/LbVmOperations.generated.h). Strings are static. */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaVmOperationInfo {
     const char* id;            /* "AddF3" */
     const char* operation;     /* "Add" */

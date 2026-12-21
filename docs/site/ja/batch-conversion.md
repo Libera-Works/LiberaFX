@@ -193,7 +193,7 @@ snapshot はそのプロジェクトのリソース・プロパティの厳密�
 リポジトリのルートからは、同じ変換を次のように実行できます。
 
 ```powershell
-dotnet run --project Tools\Converter -- batch "C:\FX\Source" "C:\FX\Build" --embedded-groups
+dotnet run --project Converter\Cli -- batch "C:\FX\Source" "C:\FX\Build" --embedded-groups
 ```
 
 こちらはリポジトリ所定の .NET SDK とビルド環境が必要です。

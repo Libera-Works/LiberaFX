@@ -8,7 +8,7 @@ namespace LiberaFx.Models.Graph;
 // Target card above it does. Every renderer node stores its Target in the hidden "renderTarget" parameter that the
 // definition loader adds to every definition with renderer cards: "" is the Framebuffer, any other value the name
 // of a render target slot of the project. The Target cards in the editor group the renderer cards by that value.
-// Target card definitions, the known consumers and the default slot list are data: Assets/RenderTargets.
+// Target card definitions, the known consumers and the default slot list are data: Editor/Assets/RenderTargets.
 
 /// <summary>One channel of a render target slot: what a material author writes there (documentation only).</summary>
 public sealed record RenderTargetChannel(string Label = "", string Range = RenderTargetChannel.Unit)

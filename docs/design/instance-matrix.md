@@ -15,9 +15,9 @@ Every Spawnable Group instance has its own transform, its **Instance Matrix**. D
 
 ## Authoring and compilation
 
-- `Assets/Nodes/SpawnableGroup.json`: input port `instanceMatrix` (Matrix) and the parameter
+- `Editor/Assets/Nodes/SpawnableGroup.json`: input port `instanceMatrix` (Matrix) and the parameter
   `instanceMatrixBinding` (Capture at spawn = 0, the default / Live = 1), like a Spawn Input's binding mode.
-- `Assets/Nodes/InstanceMatrix.json`: the read node, usable inside a Spawnable Group only, any number of times.
+- `Editor/Assets/Nodes/InstanceMatrix.json`: the read node, usable inside a Spawnable Group only, any number of times.
 - `InstanceMatrixLowering` (runs inside `OwnerMatrixLowering.Lower`, before `SpawnInputMatrixLowering`): every
   Spawnable Group whose pin is connected or that holds an Instance Matrix node gets one hidden Spawn Input (Matrix) with
   a derived id; the edge into the group's `instanceMatrix` port moves to that input's port, and every Instance Matrix

@@ -135,7 +135,7 @@ internal static class GpuProgramExportTests
 
         IReadOnlyList<LiberaFx.Services.Assets.EnginePackageExport.EnginePackage> Convert(string name)
         {
-            using var stream = new MemoryStream(File.ReadAllBytes(Path.Combine(repositoryRoot, "Assets", "Samples", name + ".lfxproj")));
+            using var stream = new MemoryStream(File.ReadAllBytes(Path.Combine(repositoryRoot, "Editor", "Assets", "Samples", name + ".lfxproj")));
             var project = LiberaFx.Services.Project.ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
             return LiberaFx.Services.Assets.EnginePackageExport.Compile(project.Graph, name);
         }
@@ -164,7 +164,7 @@ internal static class GpuProgramExportTests
             "another instruction table is refused by pack name");
 
         // A project saved with bare names: the error gives the GPU Particle, its node, the name and the command.
-        var sample = File.ReadAllText(Path.Combine(repositoryRoot, "Assets", "Samples", "GpuCurl100k.lfxproj"))
+        var sample = File.ReadAllText(Path.Combine(repositoryRoot, "Editor", "Assets", "Samples", "GpuCurl100k.lfxproj"))
             .Replace("\"libera.nodes.gpu/", "\"", StringComparison.Ordinal);
         var shown = "";
         try

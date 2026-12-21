@@ -1,6 +1,6 @@
 # 小さな実例：生成して、動かし、消す
 
-同梱の `Assets\Samples\Fireworks.lfxproj` を読む入口です。
+同梱の `Editor\Assets\Samples\Fireworks.lfxproj` を読む入口です。
 サンプルは読むだけでも利用でき、エンジンへの接続や外部AIサービスは不要です。
 
 まずルートで生成SignalとSpawnableの関係を見ます。次にSpawnableへ入り、

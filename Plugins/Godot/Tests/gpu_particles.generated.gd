@@ -1,4 +1,4 @@
-# Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+# Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 # A buffer of GPU particles that a smoke has read back (docs/design/particle-layout.md). Load it with
 # preload("res://gpu_particles.generated.gd").
 extends RefCounted

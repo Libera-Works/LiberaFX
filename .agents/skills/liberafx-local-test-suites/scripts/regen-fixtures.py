@@ -145,7 +145,7 @@ def write_tool_fixtures(steps: Steps) -> None:
     ribbon = [sys.executable, str(tests / 'CreateRibbonSmokeFixture.py'), '--base-package', str(out / 'spawnable/spawnable.adapter.lfxp')]
     steps.run('ribbon fixture', [*ribbon, '--output-package', str(out / 'ribbon/ribbon.lfxp')])
     steps.run('camera-failure-plane fixture', [*ribbon, '--output-package', str(out / 'ribbon/camera-failure-plane.lfxp'), '--camera-facing', '--include-model'])
-    steps.run('converter: clock', ['dotnet', 'run', '--project', str(repo / 'Tools/Converter'), '--', 'convert', str(tests / 'clock.lfxproj'), str(out / 'clock/clock.lfxp')])
+    steps.run('converter: clock', ['dotnet', 'run', '--project', str(repo / 'Converter/Cli'), '--', 'convert', str(tests / 'clock.lfxproj'), str(out / 'clock/clock.lfxp')])
     gpu_tests = ['dotnet', 'run', '--project', str(repo / 'Converter/Gpu.Tests'), '--']
     steps.run('gpu-core export', [*gpu_tests, '--export', str(out / 'gpu-core')])
     steps.run('gpu-fluid export', [*gpu_tests, '--export-fluid', str(out / 'gpu-fluid')])

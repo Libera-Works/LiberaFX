@@ -1,4 +1,4 @@
-// #337: the particle values of a Procedural Model's instance for its pixel program (Models/Graph/ModelParticleValues.cs):
+// #337: the particle values of a Procedural Model's instance for its pixel program (Editor/Models/Graph/ModelParticleValues.cs):
 // LIBERA FX's own material parameters, with the custom lanes in the three flipbook parameters. Zero where the draw passes
 // none (a metaball, a program that reads none). Included after LiberaGpuModel.hlsl where the shader draws GPU models.
 #ifndef LIBERA_MODEL_PARTICLE_INCLUDED

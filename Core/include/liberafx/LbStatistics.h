@@ -2,7 +2,7 @@
 
 // #128 / #94 section 6: limits and costs (docs/design/limits-and-costs.md). Statistics of one effect (one
 // SpawnableHost) and of its CPU Particle systems, plus the counters that count every drop, truncation and skip.
-// Limit ids, classes and counters come from Assets/Limits/Limits.json through LbLimits.generated.h.
+// Limit ids, classes and counters come from Editor/Assets/Limits/Limits.json through LbLimits.generated.h.
 
 #include "liberafx/LbLimits.generated.h"
 #include <array>
@@ -25,7 +25,7 @@ enum class StatisticsCounter : std::uint32_t {
     Count = 9
 };
 static_assert(static_cast<std::uint32_t>(StatisticsCounter::Count) == limits::kLbCounterCount,
-    "StatisticsCounter must follow the counters of Assets/Limits/Limits.json");
+    "StatisticsCounter must follow the counters of Editor/Assets/Limits/Limits.json");
 
 // #151: why a CPU Particle stage (Spawn or Update) ran on the interpreter instead of the batch path (blocks of 32
 // particles over columns, docs/design/cpu-particle-speed.md). None: the last step ran on the batch path. The values

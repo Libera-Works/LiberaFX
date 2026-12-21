@@ -1,7 +1,7 @@
 """The GPU operators of the built-in node pack (#318, docs/design/shared-contracts.md 8.2).
 
 Converter/Gpu.Nodes/operators.json holds what a graph node of each operator has (inputs, defaults, type policy, names);
-Assets/Vm/Operations.json holds the numbers. `operators` reads both, checks them against each other and fills in the
+Editor/Assets/Vm/Operations.json holds the numbers. `operators` reads both, checks them against each other and fills in the
 defaults; `render_csharp` writes Converter/Gpu/GpuOperators.generated.cs. Called by Tools/Write-VmOperations.py."""
 import json
 import math
@@ -143,7 +143,7 @@ def render_nodes(found: list[dict], definitions: dict[str, dict]) -> list[tuple[
         for entry in item["renderNodes"]:
             where = f"operators.json, {item['id']}, renderNodes, {entry['id']}"
             node = definitions.get(entry["id"])
-            require(node is not None, f"{where}: Assets/Nodes has no such node")
+            require(node is not None, f"{where}: Editor/Assets/Nodes has no such node")
             ports = [port["id"] for port in node.get("inputPorts", [])]
             inputs = ports if entry["inputs"] is None else entry["inputs"]
             require(set(inputs) <= set(ports), f"{where}: the node's input ports are {', '.join(ports)}")
@@ -181,7 +181,7 @@ def render_outputs(item: dict) -> str:
 def render_csharp(gpu: dict, pack: dict, pack_id: str, definitions: dict[str, dict]) -> str:
     found = operators(gpu, pack)
     lines = [
-        "// Generated from Converter/Gpu.Nodes/operators.json and Assets/Vm/Operations.json by Tools/Write-VmOperations.py. DO NOT EDIT.",
+        "// Generated from Converter/Gpu.Nodes/operators.json and Editor/Assets/Vm/Operations.json by Tools/Write-VmOperations.py. DO NOT EDIT.",
         "namespace LiberaFx.Converter.Gpu;",
         "",
         "/// <summary>The operators of a GPU graph. One that becomes one packet instruction has its number",

@@ -3,8 +3,8 @@
 Status: decided 2026-12-10 (before RC). The package shape is frozen with the RC; chunking and culling checks stay in #85
 (after RC).
 
-Done in the editor, compiler and package (2026-12-11): `Models/Graph/RendererBounds.cs` (parameters, resolve,
-validation, payload), `Models/Graph/RendererParameters.cs` (the four parameters on every renderer definition; GPU-only
+Done in the editor, compiler and package (2026-12-11): `Editor/Models/Graph/RendererBounds.cs` (parameters, resolve,
+validation, payload), `Editor/Models/Graph/RendererParameters.cs` (the four parameters on every renderer definition; GPU-only
 definitions — every renderer card `gpuParticle` — offer Fixed only), `bounds` written next to `target` by every
 renderer entry (CPU particle and Direct Draw entries, Ribbon draws, GPU renderer bindings, GPU topology draws), docs
 `draw-order.md#bounds`, tests `--bounds`. A Ribbon renderer (CPU, GPU and Direct cards) defaults to Auto; drawing GPU

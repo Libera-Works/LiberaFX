@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="Assets/Brand/LiberaFx.png" width="112" alt="LIBERA FX logo">
+  <img src="Editor/Assets/Brand/LiberaFx.png" width="112" alt="LIBERA FX logo">
 </p>
 <h1 align="center">LIBERA FX</h1>
 <p align="center"><strong>Author effects in graphs. Play them in-engine.</strong></p>
@@ -59,10 +59,10 @@
 Needs the .NET 10 SDK, CMake 3.16 or later and a C++17 compiler (Visual Studio 2022 with C++ on Windows). The editor build also builds the native runtime.
 
 ```
-dotnet run --project LiberaFx.csproj -c Release
+dotnet run --project Editor/LiberaFx.csproj -c Release
 ```
 
-If the editor stops at start with `No precompiled XAML found for LiberaFx.App`, the XAML was not compiled into the build: delete the `bin` and `obj` folders and build again with `dotnet build LiberaFx.csproj`. Visual Studio's build acceleration causes this and is turned off in the project.
+If the editor stops at start with `No precompiled XAML found for LiberaFx.App`, the XAML was not compiled into the build: delete the `bin` and `obj` folders and build again with `dotnet build Editor/LiberaFx.csproj`. Visual Studio's build acceleration causes this and is turned off in the project.
 
 To use the Unreal plugin from these sources, link it into your project once (Python 3.11 or later). Unreal builds it when you open the project, and `git pull` updates it:
 

@@ -6,6 +6,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\LiberaFx.csproj" />
+    <ProjectReference Include="..\..\Editor\LiberaFx.csproj" />
   </ItemGroup>
 </Project>

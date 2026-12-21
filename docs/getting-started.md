@@ -5,7 +5,7 @@ LIBERA FXは、値・Signal・寿命をグラフで組み合わせる作者用�
 グラフの画像、コンパイル成功、転送成功だけを「描画確認済み」とは扱いません。
 
 1. 配布されたエディターと対応するランタイムSDKを用意します。
-2. まず同梱の `Assets\Samples\Fireworks.lfxproj` を開き、
+2. まず同梱の `Editor\Assets\Samples\Fireworks.lfxproj` を開き、
    発生側のSignal、Spawnable内の値、Life Timeを確認します。
 3. プロジェクトを別名保存してから編集します。共有Groupをその場で更新したり、
    利用者の未保存文書を閉じたりする必要はありません。

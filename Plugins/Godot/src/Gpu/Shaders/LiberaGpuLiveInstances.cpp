@@ -7,7 +7,7 @@ R"LFX(
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 // The GPU particle record (docs/design/particle-layout.md).
 // The packet slot of a program's first named attribute word.
 #define LIBERA_PARTICLE_NAMED_SLOT 12u
@@ -269,7 +269,7 @@ R"LFX(
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 // The GPU particle record (docs/design/particle-layout.md).
 // The packet slot of a program's first named attribute word.
 #define LIBERA_PARTICLE_NAMED_SLOT 12u
@@ -531,7 +531,7 @@ R"LFX(
 layout(local_size_x=1,local_size_y=1,local_size_z=1) in;
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 // The GPU particle record (docs/design/particle-layout.md).
 // The packet slot of a program's first named attribute word.
 #define LIBERA_PARTICLE_NAMED_SLOT 12u
@@ -793,7 +793,7 @@ R"LFX(
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 // The GPU particle record (docs/design/particle-layout.md).
 // The packet slot of a program's first named attribute word.
 #define LIBERA_PARTICLE_NAMED_SLOT 12u

@@ -14,1285 +14,1285 @@
   },
   "nodes": [
     {
-      "file": "Assets/Modules/c2000000000040008000000000000001.lfxgroup",
+      "file": "Editor/Assets/Modules/c2000000000040008000000000000001.lfxgroup",
       "node": "c2010000-0000-4000-8000-000000000001",
       "kind": "ProceduralTexture",
       "program": "a3342a5433e1fb18"
     },
     {
-      "file": "Assets/Samples/BulletHell.lfxproj",
+      "file": "Editor/Assets/Samples/BulletHell.lfxproj",
       "node": "749657a9-bf17-42ea-bc10-4c3d39c482b5",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/BulletHell.lfxproj",
+      "file": "Editor/Assets/Samples/BulletHell.lfxproj",
       "node": "5c1c6c7f-b643-42b1-a561-a4f961d3b987",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CameraDustAhead.lfxproj",
+      "file": "Editor/Assets/Samples/CameraDustAhead.lfxproj",
       "node": "6128cd12-f33b-4ee4-a4a6-ebcb3c0dc84e",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CameraDustAhead.lfxproj",
+      "file": "Editor/Assets/Samples/CameraDustAhead.lfxproj",
       "node": "49419229-329d-4904-8b0c-518780550f3d",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CameraRainVolume.lfxproj",
+      "file": "Editor/Assets/Samples/CameraRainVolume.lfxproj",
       "node": "c8769fad-2930-4fab-accf-ec84ea48a52a",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CameraRainVolume.lfxproj",
+      "file": "Editor/Assets/Samples/CameraRainVolume.lfxproj",
       "node": "87f8db37-a8c6-4b22-b918-c1d97e13dc91",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CameraSnowFollow.lfxproj",
+      "file": "Editor/Assets/Samples/CameraSnowFollow.lfxproj",
       "node": "05f98750-c792-47d3-9e1b-f86166174c5b",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CameraSnowFollow.lfxproj",
+      "file": "Editor/Assets/Samples/CameraSnowFollow.lfxproj",
       "node": "f57d0380-e5f7-49ed-8fbb-d877b3e51190",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuCollideRain.lfxproj",
+      "file": "Editor/Assets/Samples/CpuCollideRain.lfxproj",
       "node": "0a02ddbb-ace1-4be3-86ef-0cd383d5025a",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuCollideRain.lfxproj",
+      "file": "Editor/Assets/Samples/CpuCollideRain.lfxproj",
       "node": "55f75c25-6fe9-4113-9a13-6d5f84a7c4c5",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuCollideRain.lfxproj",
+      "file": "Editor/Assets/Samples/CpuCollideRain.lfxproj",
       "node": "592d0a02-362b-426a-95f4-0940c447c234",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuCollideRain.lfxproj",
+      "file": "Editor/Assets/Samples/CpuCollideRain.lfxproj",
       "node": "f0af4052-06fa-4737-b306-d8cacc85736b",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuCollideSceneDepth.lfxproj",
+      "file": "Editor/Assets/Samples/CpuCollideSceneDepth.lfxproj",
       "node": "7f526c34-42e7-4504-9695-7806d9303100",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuCollideSceneDepth.lfxproj",
+      "file": "Editor/Assets/Samples/CpuCollideSceneDepth.lfxproj",
       "node": "8d7cfb0e-3e0c-4d7f-aeee-719fb92df0e6",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuCollideSparks.lfxproj",
+      "file": "Editor/Assets/Samples/CpuCollideSparks.lfxproj",
       "node": "7cab801f-dda5-4cf3-a6cc-b47df39b2b1b",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuCollideSparks.lfxproj",
+      "file": "Editor/Assets/Samples/CpuCollideSparks.lfxproj",
       "node": "f5988781-d398-4586-a295-a5d4e6318b69",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuConstraintCloth.lfxproj",
+      "file": "Editor/Assets/Samples/CpuConstraintCloth.lfxproj",
       "node": "dbeaba80-5736-4603-91ef-916c71bc601a",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuConstraintCloth.lfxproj",
+      "file": "Editor/Assets/Samples/CpuConstraintCloth.lfxproj",
       "node": "1ecf034a-482b-4423-ab22-1fe4cf0b72a4",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuConstraintRope.lfxproj",
+      "file": "Editor/Assets/Samples/CpuConstraintRope.lfxproj",
       "node": "904b4d9c-9837-4bfd-9fbc-f5dfa72e8aa5",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuConstraintRope.lfxproj",
+      "file": "Editor/Assets/Samples/CpuConstraintRope.lfxproj",
       "node": "5dbba4f5-4abe-4524-94e7-7cb5cf4f0d95",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuCurveSweep.lfxproj",
+      "file": "Editor/Assets/Samples/CpuCurveSweep.lfxproj",
       "node": "db7a929c-f7d7-4906-9da0-437a9276a604",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuCurveSweep.lfxproj",
+      "file": "Editor/Assets/Samples/CpuCurveSweep.lfxproj",
       "node": "3494a164-958d-419b-a357-0589eea3ce43",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuDriftHome.lfxproj",
+      "file": "Editor/Assets/Samples/CpuDriftHome.lfxproj",
       "node": "a9c96de2-0bc5-41aa-9603-817a645511a4",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuDriftHome.lfxproj",
+      "file": "Editor/Assets/Samples/CpuDriftHome.lfxproj",
       "node": "0abb4281-6f49-4ec3-9385-cd7eea52b212",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuEventRainSplash.lfxproj",
+      "file": "Editor/Assets/Samples/CpuEventRainSplash.lfxproj",
       "node": "2d1c643f-d035-4f38-8004-e12f05e02ff3",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuEventRainSplash.lfxproj",
+      "file": "Editor/Assets/Samples/CpuEventRainSplash.lfxproj",
       "node": "9461682c-2b45-45b4-a7e4-98e69d8e6d63",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuEventRainSplash.lfxproj",
+      "file": "Editor/Assets/Samples/CpuEventRainSplash.lfxproj",
       "node": "3d854084-bb03-4bfe-9cbf-40156270dac6",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuEventRainSplash.lfxproj",
+      "file": "Editor/Assets/Samples/CpuEventRainSplash.lfxproj",
       "node": "3b3ae6dc-f295-4100-b4a4-2b1b5e5d1144",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuFountain.lfxproj",
+      "file": "Editor/Assets/Samples/CpuFountain.lfxproj",
       "node": "b6484fdf-fb41-4844-8e65-7c971061d0fb",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuFountain.lfxproj",
+      "file": "Editor/Assets/Samples/CpuFountain.lfxproj",
       "node": "be74cdad-7644-42a8-ba46-c3659ba4188c",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuGlowTrails.lfxproj",
+      "file": "Editor/Assets/Samples/CpuGlowTrails.lfxproj",
       "node": "21ae196d-9d91-4125-a543-b8e6f9ed2e2d",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuGlowTrails.lfxproj",
+      "file": "Editor/Assets/Samples/CpuGlowTrails.lfxproj",
       "node": "b0385ea9-78f5-41ba-bee1-29c711460ec1",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuGlowTrails.lfxproj",
+      "file": "Editor/Assets/Samples/CpuGlowTrails.lfxproj",
       "node": "13ae5edb-779d-4a79-b49e-197191485024",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuGlowTrails.lfxproj",
+      "file": "Editor/Assets/Samples/CpuGlowTrails.lfxproj",
       "node": "3f265e81-b72c-4bed-b152-e534fd4aeb7e",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuLogoMorph.lfxproj",
+      "file": "Editor/Assets/Samples/CpuLogoMorph.lfxproj",
       "node": "6917f153-8956-475e-80b0-bfe1bbe54002",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuLogoMorph.lfxproj",
+      "file": "Editor/Assets/Samples/CpuLogoMorph.lfxproj",
       "node": "87967969-bca6-48f2-b9bf-b35fabf11b8d",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuLogoMorph.lfxproj",
+      "file": "Editor/Assets/Samples/CpuLogoMorph.lfxproj",
       "node": "45675a3e-f2fd-47ae-b499-1f5994f36977",
       "kind": "ProceduralTexture",
       "program": "c855cd7bc4f290e3"
     },
     {
-      "file": "Assets/Samples/CpuLogoMorph.lfxproj",
+      "file": "Editor/Assets/Samples/CpuLogoMorph.lfxproj",
       "node": "2d8314d3-d830-45b8-9a9f-e3db081648e2",
       "kind": "ProceduralTexture",
       "program": "85603a3a64cc4cca"
     },
     {
-      "file": "Assets/Samples/CpuMeshSurface.lfxproj",
+      "file": "Editor/Assets/Samples/CpuMeshSurface.lfxproj",
       "node": "c63355e4-69a8-4cb5-a0b8-20c72ae76a76",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuMeshSurface.lfxproj",
+      "file": "Editor/Assets/Samples/CpuMeshSurface.lfxproj",
       "node": "2a8143d2-b4ac-4ade-a362-c26cd8c2d51f",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuParticlePoints.lfxproj",
+      "file": "Editor/Assets/Samples/CpuParticlePoints.lfxproj",
       "node": "2ae4d114-cb25-4402-9145-0d4b11afc154",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuParticlePoints.lfxproj",
+      "file": "Editor/Assets/Samples/CpuParticlePoints.lfxproj",
       "node": "b0d5df87-df44-4c06-920f-57ede2ad8d31",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuParticlePoints.lfxproj",
+      "file": "Editor/Assets/Samples/CpuParticlePoints.lfxproj",
       "node": "c48195c4-88a0-4391-959f-ed097e9682fc",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuParticlePoints.lfxproj",
+      "file": "Editor/Assets/Samples/CpuParticlePoints.lfxproj",
       "node": "e6f51d99-3405-4af8-b910-d187b6c5fb81",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuPointAttributes.lfxproj",
+      "file": "Editor/Assets/Samples/CpuPointAttributes.lfxproj",
       "node": "14d7afe4-17c2-4d53-9e76-d1a059ccb082",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuPointAttributes.lfxproj",
+      "file": "Editor/Assets/Samples/CpuPointAttributes.lfxproj",
       "node": "ee1fe6a1-9179-48a3-b21d-345765e2888f",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuPointSetField.lfxproj",
+      "file": "Editor/Assets/Samples/CpuPointSetField.lfxproj",
       "node": "fecb498e-a399-49ed-a098-d176db7dcb1d",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuPointSetField.lfxproj",
+      "file": "Editor/Assets/Samples/CpuPointSetField.lfxproj",
       "node": "3cb35bf1-fb56-4292-91dc-de9740f33a50",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuPointSetFieldTopology.lfxproj",
+      "file": "Editor/Assets/Samples/CpuPointSetFieldTopology.lfxproj",
       "node": "267da17c-3c68-4f69-b68e-b37e267b7d9e",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuPointSetFieldTopology.lfxproj",
+      "file": "Editor/Assets/Samples/CpuPointSetFieldTopology.lfxproj",
       "node": "a1856776-74a6-461b-b375-b80dbda3ec54",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuPointSetMorph.lfxproj",
+      "file": "Editor/Assets/Samples/CpuPointSetMorph.lfxproj",
       "node": "6626e00a-7aa5-465e-99be-bc6b10aa0c0a",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuPointSetMorph.lfxproj",
+      "file": "Editor/Assets/Samples/CpuPointSetMorph.lfxproj",
       "node": "dfabc40d-16aa-48d5-b724-3bf872f8e295",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuPointSetTopology.lfxproj",
+      "file": "Editor/Assets/Samples/CpuPointSetTopology.lfxproj",
       "node": "031dbefe-043d-4a44-8bdc-be9e488affea",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuPointSetTopology.lfxproj",
+      "file": "Editor/Assets/Samples/CpuPointSetTopology.lfxproj",
       "node": "94eb13bd-fb5c-4739-bb7d-a5f7ce321c4b",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuRadial.lfxproj",
+      "file": "Editor/Assets/Samples/CpuRadial.lfxproj",
       "node": "8b28dc54-23e3-4899-8d5f-f35ca44e7b16",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuRadial.lfxproj",
+      "file": "Editor/Assets/Samples/CpuRadial.lfxproj",
       "node": "87647b55-921b-4ff4-8009-c0965e82e465",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuRibbonGlow.lfxproj",
+      "file": "Editor/Assets/Samples/CpuRibbonGlow.lfxproj",
       "node": "9f23dd16-d1cd-4705-b0e0-39e02e0e047c",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuRibbonGlow.lfxproj",
+      "file": "Editor/Assets/Samples/CpuRibbonGlow.lfxproj",
       "node": "71749d29-37e6-4bc1-987a-690528d7237e",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuRibbonGlow.lfxproj",
+      "file": "Editor/Assets/Samples/CpuRibbonGlow.lfxproj",
       "node": "9b77c02f-c920-4663-aeb1-4bec01e83515",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuRibbonGlow.lfxproj",
+      "file": "Editor/Assets/Samples/CpuRibbonGlow.lfxproj",
       "node": "e1f3716b-30fd-4d49-a740-a9417e2471c4",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuSharedChandelier.lfxproj",
+      "file": "Editor/Assets/Samples/CpuSharedChandelier.lfxproj",
       "node": "9ba89b11-8148-4d06-b246-69a680ba2f27",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuSharedChandelier.lfxproj",
+      "file": "Editor/Assets/Samples/CpuSharedChandelier.lfxproj",
       "node": "28ffcfff-e8a6-48d8-b414-dcf8dec43576",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuTopologyRibbons.lfxproj",
+      "file": "Editor/Assets/Samples/CpuTopologyRibbons.lfxproj",
       "node": "23031ea4-38c3-47f6-b5f5-ee5f4650cc83",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuTopologyRibbons.lfxproj",
+      "file": "Editor/Assets/Samples/CpuTopologyRibbons.lfxproj",
       "node": "4b32b51a-09be-48a0-aa99-9eba50aaf2ff",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuTopologyRibbons.lfxproj",
+      "file": "Editor/Assets/Samples/CpuTopologyRibbons.lfxproj",
       "node": "721b5731-bb6a-4c27-82a7-ff40f18f1984",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuTopologyRibbons.lfxproj",
+      "file": "Editor/Assets/Samples/CpuTopologyRibbons.lfxproj",
       "node": "fd758cdc-3e72-442a-98f1-ab3db15b2771",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuTopologyRibbons.lfxproj",
+      "file": "Editor/Assets/Samples/CpuTopologyRibbons.lfxproj",
       "node": "7e1e6e46-5513-4aab-b0e0-26fcccb53cd6",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuTopologyRibbons.lfxproj",
+      "file": "Editor/Assets/Samples/CpuTopologyRibbons.lfxproj",
       "node": "46534cec-d88b-47cf-844e-718d4e2c4730",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuTopologyRibbons.lfxproj",
+      "file": "Editor/Assets/Samples/CpuTopologyRibbons.lfxproj",
       "node": "056430cf-96e5-42c5-84c2-af766bf5c8ff",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuTopologyRibbons.lfxproj",
+      "file": "Editor/Assets/Samples/CpuTopologyRibbons.lfxproj",
       "node": "a29622fd-e348-4ad6-89be-ba6bc71a8ae0",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuTopologyRibbons.lfxproj",
+      "file": "Editor/Assets/Samples/CpuTopologyRibbons.lfxproj",
       "node": "b52be2e8-faa8-484a-b128-b09e8afc893d",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/CpuTopologyRibbons.lfxproj",
+      "file": "Editor/Assets/Samples/CpuTopologyRibbons.lfxproj",
       "node": "550926eb-c185-462d-a615-586be4386ef5",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/DirectBeamBetweenPoints.lfxproj",
+      "file": "Editor/Assets/Samples/DirectBeamBetweenPoints.lfxproj",
       "node": "bd414ef3-7b87-45f7-bc49-bd26e9466f01",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/DirectBeamBetweenPoints.lfxproj",
+      "file": "Editor/Assets/Samples/DirectBeamBetweenPoints.lfxproj",
       "node": "33e36d01-298a-48d6-be5a-3297dbcbb854",
       "kind": "ProceduralMaterial",
       "program": "542259ef41c707f8"
     },
     {
-      "file": "Assets/Samples/DirectBeamBetweenPoints.lfxproj",
+      "file": "Editor/Assets/Samples/DirectBeamBetweenPoints.lfxproj",
       "node": "6cd936a2-f91f-4b88-8f9d-696054744dfb",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/DirectBeamBetweenPoints.lfxproj",
+      "file": "Editor/Assets/Samples/DirectBeamBetweenPoints.lfxproj",
       "node": "d67800b6-3eef-4793-a5b5-23dd66d89b88",
       "kind": "ProceduralMaterial",
       "program": "542259ef41c707f8"
     },
     {
-      "file": "Assets/Samples/DistortionShockwave.lfxproj",
+      "file": "Editor/Assets/Samples/DistortionShockwave.lfxproj",
       "node": "5090118c-239b-4f5a-bdd8-d2928868e7ea",
       "kind": "ProceduralMaterial",
       "program": "e044824191740d6c"
     },
     {
-      "file": "Assets/Samples/DistortionTrailFade.lfxproj",
+      "file": "Editor/Assets/Samples/DistortionTrailFade.lfxproj",
       "node": "50906163-dd4c-49de-ad26-f08978981bc5",
       "kind": "ProceduralMaterial",
       "program": "006b9fcaa00a8ab3"
     },
     {
-      "file": "Assets/Samples/DistortionTrailFade.lfxproj",
+      "file": "Editor/Assets/Samples/DistortionTrailFade.lfxproj",
       "node": "c8145d41-a833-46e4-aa1c-2b6ececd6b9e",
       "kind": "ProceduralMaterial",
       "program": "e044824191740d6c"
     },
     {
-      "file": "Assets/Samples/ElementHits.lfxproj",
+      "file": "Editor/Assets/Samples/ElementHits.lfxproj",
       "node": "53128a7d-9524-485a-9317-406317590472",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ElementHits.lfxproj",
+      "file": "Editor/Assets/Samples/ElementHits.lfxproj",
       "node": "eaff4f20-1eff-45b0-af04-fc7daf1b9585",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/ElementHits.lfxproj",
+      "file": "Editor/Assets/Samples/ElementHits.lfxproj",
       "node": "50d29379-b153-4531-afba-080f27801a36",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ElementHits.lfxproj",
+      "file": "Editor/Assets/Samples/ElementHits.lfxproj",
       "node": "841e36d3-dcc8-4654-a417-262217ffa503",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/ElementHits.lfxproj",
+      "file": "Editor/Assets/Samples/ElementHits.lfxproj",
       "node": "4732ece2-500c-454d-8116-05ef9b97f503",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ElementHits.lfxproj",
+      "file": "Editor/Assets/Samples/ElementHits.lfxproj",
       "node": "62b0c985-5bdc-424e-b2ed-59204d4e9943",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/FieldActorSwarm.lfxproj",
+      "file": "Editor/Assets/Samples/FieldActorSwarm.lfxproj",
       "node": "7172e082-ccbc-473c-be52-f413c1591df7",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/FieldActorSwarm.lfxproj",
+      "file": "Editor/Assets/Samples/FieldActorSwarm.lfxproj",
       "node": "ce34da8b-a5d4-4fbb-be63-80cd2bb3a9ed",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/FieldActorSwarm.lfxproj",
+      "file": "Editor/Assets/Samples/FieldActorSwarm.lfxproj",
       "node": "45863306-b57d-48f6-baf6-9c8d138f9e45",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/FieldActorSwarm.lfxproj",
+      "file": "Editor/Assets/Samples/FieldActorSwarm.lfxproj",
       "node": "c7723a8c-fe8d-4d70-afe9-199fc70aec22",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/FieldActorSwarm.lfxproj",
+      "file": "Editor/Assets/Samples/FieldActorSwarm.lfxproj",
       "node": "928e5486-ad7b-4a40-833a-102bfae7f0a6",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/FieldActorSwarm.lfxproj",
+      "file": "Editor/Assets/Samples/FieldActorSwarm.lfxproj",
       "node": "f8d03b85-00ed-4e78-9707-369b371659c7",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/FieldExplosion.lfxproj",
+      "file": "Editor/Assets/Samples/FieldExplosion.lfxproj",
       "node": "dd066658-1b9c-41bc-bfaf-318f5c590a67",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/FieldExplosion.lfxproj",
+      "file": "Editor/Assets/Samples/FieldExplosion.lfxproj",
       "node": "848e1a26-c928-4b94-a35f-cc4ee673dfd5",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/FieldExplosion.lfxproj",
+      "file": "Editor/Assets/Samples/FieldExplosion.lfxproj",
       "node": "dbe647d1-d92b-43d5-aa6d-fe97531cbc58",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/FieldExplosion.lfxproj",
+      "file": "Editor/Assets/Samples/FieldExplosion.lfxproj",
       "node": "25f8a825-37c1-4a04-a951-29ab7e5ec28e",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/FieldFluidCarry.lfxproj",
+      "file": "Editor/Assets/Samples/FieldFluidCarry.lfxproj",
       "node": "972e3ad3-5915-4c1f-9734-78ad9300b991",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/FieldFluidCarry.lfxproj",
+      "file": "Editor/Assets/Samples/FieldFluidCarry.lfxproj",
       "node": "3fd4548e-b741-4a66-b91b-1e8a63d403cd",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/FieldImplodeExplode.lfxproj",
+      "file": "Editor/Assets/Samples/FieldImplodeExplode.lfxproj",
       "node": "22c29f0f-7a5f-4403-b117-2537e088832e",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/FieldImplodeExplode.lfxproj",
+      "file": "Editor/Assets/Samples/FieldImplodeExplode.lfxproj",
       "node": "279e14dc-03db-4207-8a8e-54ae12b6bb54",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/FieldNoiseSphere.lfxproj",
+      "file": "Editor/Assets/Samples/FieldNoiseSphere.lfxproj",
       "node": "67da5e1f-d8e2-4291-bba9-b631fe6e86ab",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/FieldNoiseSphere.lfxproj",
+      "file": "Editor/Assets/Samples/FieldNoiseSphere.lfxproj",
       "node": "77cdf52f-915f-432b-9052-7e8afcd2c6b4",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/FieldParentExplosion.lfxproj",
+      "file": "Editor/Assets/Samples/FieldParentExplosion.lfxproj",
       "node": "7cf55e39-7078-46ff-a055-1231ed59267d",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/FieldParentExplosion.lfxproj",
+      "file": "Editor/Assets/Samples/FieldParentExplosion.lfxproj",
       "node": "ae6a74f6-09c7-4ab0-b92e-2af57265fd11",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/FieldParentExplosion.lfxproj",
+      "file": "Editor/Assets/Samples/FieldParentExplosion.lfxproj",
       "node": "22a869d5-4e94-4c83-b726-e903ca5d43b1",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/FieldParentExplosion.lfxproj",
+      "file": "Editor/Assets/Samples/FieldParentExplosion.lfxproj",
       "node": "dc7fb2ed-1109-44c2-a3ba-b675d09e5559",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/FieldParticleVortex.lfxproj",
+      "file": "Editor/Assets/Samples/FieldParticleVortex.lfxproj",
       "node": "5a7659d7-7e26-49ef-afdf-32731beaad03",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/FieldParticleVortex.lfxproj",
+      "file": "Editor/Assets/Samples/FieldParticleVortex.lfxproj",
       "node": "cc71ffaf-8da2-4a9c-8241-4a66ddaf6188",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/FieldParticleVortex.lfxproj",
+      "file": "Editor/Assets/Samples/FieldParticleVortex.lfxproj",
       "node": "c56471d5-f7f9-4e1a-94ba-bef3eaf540fd",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/FieldParticleVortex.lfxproj",
+      "file": "Editor/Assets/Samples/FieldParticleVortex.lfxproj",
       "node": "09a31171-735c-41c5-8cc1-a451cd82a867",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/FieldPlasmaBall.lfxproj",
+      "file": "Editor/Assets/Samples/FieldPlasmaBall.lfxproj",
       "node": "7716e9ca-9dfe-4bda-9601-8a62edf6045c",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/FieldPlasmaBall.lfxproj",
+      "file": "Editor/Assets/Samples/FieldPlasmaBall.lfxproj",
       "node": "5d77cdfe-cf99-45e5-a335-63a5fb1a2dc2",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/FieldVortexPuff.lfxproj",
+      "file": "Editor/Assets/Samples/FieldVortexPuff.lfxproj",
       "node": "046f928d-2964-4913-aece-7e7a07b55463",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/FieldVortexPuff.lfxproj",
+      "file": "Editor/Assets/Samples/FieldVortexPuff.lfxproj",
       "node": "dffd3913-ac81-40ec-a041-f886cc4e813b",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/FieldWebLines.lfxproj",
+      "file": "Editor/Assets/Samples/FieldWebLines.lfxproj",
       "node": "010bc396-d82c-4cee-b56f-fda3abf94fe4",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/FieldWebLines.lfxproj",
+      "file": "Editor/Assets/Samples/FieldWebLines.lfxproj",
       "node": "d4e165ec-dc01-495f-abd5-57f9c928a797",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/FieldWebLines.lfxproj",
+      "file": "Editor/Assets/Samples/FieldWebLines.lfxproj",
       "node": "11b1dfd0-b1e1-4609-8fc9-1e6edac90df9",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/FieldWebLines.lfxproj",
+      "file": "Editor/Assets/Samples/FieldWebLines.lfxproj",
       "node": "a3daa588-c04d-4a04-afe2-4330c14b9215",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/GpuCollideSplash.lfxproj",
+      "file": "Editor/Assets/Samples/GpuCollideSplash.lfxproj",
       "node": "3fd76a9e-24e5-474b-9443-9e5453d93e55",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/GpuCollideSplash.lfxproj",
+      "file": "Editor/Assets/Samples/GpuCollideSplash.lfxproj",
       "node": "8faa649b-3566-476f-8065-01cbc9bae689",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/GpuCurlTurbulence.lfxproj",
+      "file": "Editor/Assets/Samples/GpuCurlTurbulence.lfxproj",
       "node": "8fb9352a-74ac-4996-a7c8-ed7c065ff3b6",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/GpuCurlTurbulence.lfxproj",
+      "file": "Editor/Assets/Samples/GpuCurlTurbulence.lfxproj",
       "node": "49cf30ec-d755-4806-b677-5c5aa903af2d",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/GpuFluidVelocity.lfxproj",
+      "file": "Editor/Assets/Samples/GpuFluidVelocity.lfxproj",
       "node": "8bdf2c13-32a6-4293-b885-bacbd7b3dea2",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/GpuFluidVelocity.lfxproj",
+      "file": "Editor/Assets/Samples/GpuFluidVelocity.lfxproj",
       "node": "721cccc6-6779-4d2a-97e8-79c65ebc0fe0",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/GpuLogoMorph.lfxproj",
+      "file": "Editor/Assets/Samples/GpuLogoMorph.lfxproj",
       "node": "09789f3a-cb29-4868-a9fe-4facc6b3e148",
       "kind": "ProceduralTexture",
       "program": "c855cd7bc4f290e3"
     },
     {
-      "file": "Assets/Samples/GpuLogoMorph.lfxproj",
+      "file": "Editor/Assets/Samples/GpuLogoMorph.lfxproj",
       "node": "95b1543f-f815-4122-87f8-1f197761626c",
       "kind": "ProceduralTexture",
       "program": "85603a3a64cc4cca"
     },
     {
-      "file": "Assets/Samples/GpuStandardModules.lfxproj",
+      "file": "Editor/Assets/Samples/GpuStandardModules.lfxproj",
       "node": "668cb14c-39ae-4d68-9462-48a28e959de2",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/GpuStandardModules.lfxproj",
+      "file": "Editor/Assets/Samples/GpuStandardModules.lfxproj",
       "node": "eb1c23a5-ee62-4a0c-b857-c051e1f159b1",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/HitFlash.lfxproj",
+      "file": "Editor/Assets/Samples/HitFlash.lfxproj",
       "node": "bda27b0d-c63f-4738-a964-eb019dee13dc",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/HitFlash.lfxproj",
+      "file": "Editor/Assets/Samples/HitFlash.lfxproj",
       "node": "0d4dcd81-8795-45c8-a731-7e036f75a39a",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/ProceduralBeam.lfxproj",
+      "file": "Editor/Assets/Samples/ProceduralBeam.lfxproj",
       "node": "21a0dda3-27a5-4a80-b8c2-432e098b489f",
       "kind": "ProceduralTexture",
       "program": "53ae8589e868fd00"
     },
     {
-      "file": "Assets/Samples/ProceduralBeam.lfxproj",
+      "file": "Editor/Assets/Samples/ProceduralBeam.lfxproj",
       "node": "7b5d3f64-e1f5-4f4b-8284-45fd0341c58d",
       "kind": "ProceduralMaterial",
       "program": "542259ef41c707f8"
     },
     {
-      "file": "Assets/Samples/ProceduralShockwave.lfxproj",
+      "file": "Editor/Assets/Samples/ProceduralShockwave.lfxproj",
       "node": "8cf36cb9-bf46-453c-b9cc-310cd2d579ab",
       "kind": "ProceduralTexture",
       "program": "53ae8589e868fd00"
     },
     {
-      "file": "Assets/Samples/ProceduralShockwave.lfxproj",
+      "file": "Editor/Assets/Samples/ProceduralShockwave.lfxproj",
       "node": "8eb9b4f5-3fea-4ffc-b75a-53851732d909",
       "kind": "ProceduralMaterial",
       "program": "542259ef41c707f8"
     },
     {
-      "file": "Assets/Samples/ProceduralSlash.lfxproj",
+      "file": "Editor/Assets/Samples/ProceduralSlash.lfxproj",
       "node": "1c248383-388a-498b-b385-50c20937e57b",
       "kind": "ProceduralTexture",
       "program": "53ae8589e868fd00"
     },
     {
-      "file": "Assets/Samples/ProceduralSlash.lfxproj",
+      "file": "Editor/Assets/Samples/ProceduralSlash.lfxproj",
       "node": "99360fdc-159d-4d45-bec7-47c3e39d6a9b",
       "kind": "ProceduralMaterial",
       "program": "542259ef41c707f8"
     },
     {
-      "file": "Assets/Samples/ReferenceAura.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceAura.lfxproj",
       "node": "c4e186bc-dc10-430e-999a-8f053e2ce263",
       "kind": "ProceduralTexture",
       "program": "a7564eeccc934fef"
     },
     {
-      "file": "Assets/Samples/ReferenceAura.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceAura.lfxproj",
       "node": "1c9e0686-6eaa-44b1-9c0e-177a97430de1",
       "kind": "ProceduralMaterial",
       "program": "517861a5d56def7f"
     },
     {
-      "file": "Assets/Samples/ReferenceAura.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceAura.lfxproj",
       "node": "3caa25a4-70eb-43d4-9eb1-0c56859da255",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferenceAura.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceAura.lfxproj",
       "node": "5364ff66-9af1-48b4-9ed3-44484ec7edcc",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/ReferenceAura.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceAura.lfxproj",
       "node": "2ea47888-e982-43e5-b6d5-0e3452fbe40e",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferenceAura.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceAura.lfxproj",
       "node": "9355b906-0a59-4054-a96b-8784286497eb",
       "kind": "ProceduralMaterial",
       "program": "542259ef41c707f8"
     },
     {
-      "file": "Assets/Samples/ReferenceBeam.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceBeam.lfxproj",
       "node": "c0c7b003-b22c-4bea-846f-eced9a496d1e",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferenceBeam.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceBeam.lfxproj",
       "node": "db866843-6b10-4872-a96f-5beef6fbf076",
       "kind": "ProceduralMaterial",
       "program": "542259ef41c707f8"
     },
     {
-      "file": "Assets/Samples/ReferenceBeam.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceBeam.lfxproj",
       "node": "5a735d90-4beb-4da0-92ea-7265784a2d9c",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferenceBeam.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceBeam.lfxproj",
       "node": "8952a6ae-1527-4b4a-a38f-c31bedc66e33",
       "kind": "ProceduralMaterial",
       "program": "542259ef41c707f8"
     },
     {
-      "file": "Assets/Samples/ReferenceBeam.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceBeam.lfxproj",
       "node": "44b1babb-ca84-4726-bea6-339e31fa6c66",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferenceBeam.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceBeam.lfxproj",
       "node": "d0d7532e-8f48-43ab-a6db-94fec7a168f3",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/ReferenceBeam.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceBeam.lfxproj",
       "node": "ed359416-20b3-4371-beb2-3f22ed0eed56",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferenceBeam.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceBeam.lfxproj",
       "node": "cc154742-391b-4743-96a2-437d9bea930a",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/ReferenceBeam.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceBeam.lfxproj",
       "node": "2442a033-2df7-4a9d-aa85-067c476da927",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferenceBeam.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceBeam.lfxproj",
       "node": "32870f19-e615-4dee-9929-57a89b205c96",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/ReferenceExplosion.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceExplosion.lfxproj",
       "node": "e726dbc0-7a9e-4050-a8fd-f87771c4bb1d",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferenceExplosion.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceExplosion.lfxproj",
       "node": "70090b49-4b84-46d0-8458-0e263beba990",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/ReferenceExplosion.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceExplosion.lfxproj",
       "node": "0f6b35a5-5be7-43f4-9705-d73874609ab8",
       "kind": "ProceduralTexture",
       "program": "a7564eeccc934fef"
     },
     {
-      "file": "Assets/Samples/ReferenceExplosion.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceExplosion.lfxproj",
       "node": "b943a01e-1b39-4e07-839f-43d11a2f0b37",
       "kind": "ProceduralMaterial",
       "program": "517861a5d56def7f"
     },
     {
-      "file": "Assets/Samples/ReferenceExplosion.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceExplosion.lfxproj",
       "node": "f0a4caae-9aaa-407f-abd3-d26ca80ea772",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferenceExplosion.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceExplosion.lfxproj",
       "node": "5380fce9-e393-4f3c-9d97-7d173bd91419",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/ReferenceExplosion.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceExplosion.lfxproj",
       "node": "f9786804-1985-45fb-998b-c01717485df5",
       "kind": "ProceduralTexture",
       "program": "a7564eeccc934fef"
     },
     {
-      "file": "Assets/Samples/ReferenceExplosion.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceExplosion.lfxproj",
       "node": "9851a89c-c625-4683-9ce8-36a6ae93dcca",
       "kind": "ProceduralMaterial",
       "program": "517861a5d56def7f"
     },
     {
-      "file": "Assets/Samples/ReferenceExplosion.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceExplosion.lfxproj",
       "node": "4e5604b0-9faa-4748-9cc1-0c19df44fced",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferenceExplosion.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceExplosion.lfxproj",
       "node": "1c1ba3f5-d618-49b3-9210-e373648b3e8a",
       "kind": "ProceduralMaterial",
       "program": "542259ef41c707f8"
     },
     {
-      "file": "Assets/Samples/ReferenceFire.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceFire.lfxproj",
       "node": "e6191bf0-ceb0-4505-a508-182f2d596bb2",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferenceFire.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceFire.lfxproj",
       "node": "196a7a35-8247-419d-859d-876266f43d1e",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/ReferenceFire.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceFire.lfxproj",
       "node": "b4dac7e0-f8b0-4b1c-9c9e-c90c9b0f428a",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferenceFire.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceFire.lfxproj",
       "node": "933dd2a6-5d97-4156-b9cb-a1c27cc38f9c",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/ReferenceFire.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceFire.lfxproj",
       "node": "fe62d730-8ad4-4360-ae29-37cef2628673",
       "kind": "ProceduralTexture",
       "program": "a7564eeccc934fef"
     },
     {
-      "file": "Assets/Samples/ReferenceFire.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceFire.lfxproj",
       "node": "ee55f032-8deb-442b-88ce-a83efeb500f2",
       "kind": "ProceduralMaterial",
       "program": "517861a5d56def7f"
     },
     {
-      "file": "Assets/Samples/ReferenceHitImpact.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceHitImpact.lfxproj",
       "node": "e1457be3-c541-4be5-8d07-b51e12fc137c",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferenceHitImpact.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceHitImpact.lfxproj",
       "node": "b0c1578a-0f55-47ca-904a-64a599fd48cc",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/ReferenceHitImpact.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceHitImpact.lfxproj",
       "node": "527d636e-bdea-4beb-b4a8-063c39725c05",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferenceHitImpact.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceHitImpact.lfxproj",
       "node": "af1074db-5c7c-4ce9-b9e2-af7af809ab9b",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/ReferenceHitImpact.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceHitImpact.lfxproj",
       "node": "6e8453e3-f8f0-4e3e-839e-7fc392a947a1",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferenceHitImpact.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceHitImpact.lfxproj",
       "node": "73247456-4270-4d4f-a98c-87146eb5a7c2",
       "kind": "ProceduralMaterial",
       "program": "542259ef41c707f8"
     },
     {
-      "file": "Assets/Samples/ReferenceLandingDust.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceLandingDust.lfxproj",
       "node": "5841eec7-252d-4b76-9bab-a89fd8ce6814",
       "kind": "ProceduralTexture",
       "program": "a7564eeccc934fef"
     },
     {
-      "file": "Assets/Samples/ReferenceLandingDust.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceLandingDust.lfxproj",
       "node": "ef451ded-6ed4-4c5f-b6fc-9a2b9c0cd469",
       "kind": "ProceduralMaterial",
       "program": "517861a5d56def7f"
     },
     {
-      "file": "Assets/Samples/ReferenceLandingDust.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceLandingDust.lfxproj",
       "node": "a8633984-0b8e-46fd-b85b-d3e7a73fe228",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferenceLandingDust.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceLandingDust.lfxproj",
       "node": "c3c63129-be31-4e89-9e72-5d1b0800c969",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/ReferenceMagicCircle.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceMagicCircle.lfxproj",
       "node": "5e8008d3-5d7e-4a8b-83d1-5549bdda6b07",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferenceMagicCircle.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceMagicCircle.lfxproj",
       "node": "a6d9d4ba-3102-4705-8bd5-b746f942eab5",
       "kind": "ProceduralMaterial",
       "program": "542259ef41c707f8"
     },
     {
-      "file": "Assets/Samples/ReferenceMagicCircle.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceMagicCircle.lfxproj",
       "node": "0250afd5-72a6-4800-a6f6-6e35467c4af4",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferenceMagicCircle.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceMagicCircle.lfxproj",
       "node": "f6bf2b0e-263a-41b6-9c60-04d6dc04c2bb",
       "kind": "ProceduralMaterial",
       "program": "542259ef41c707f8"
     },
     {
-      "file": "Assets/Samples/ReferenceMagicCircle.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceMagicCircle.lfxproj",
       "node": "af562439-3880-4a1b-916c-b89d40691ecb",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferenceMagicCircle.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceMagicCircle.lfxproj",
       "node": "91d53d43-91c5-4f99-b7bf-a4ca514f6291",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/ReferenceMuzzleFlash.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceMuzzleFlash.lfxproj",
       "node": "2b1a7de6-e716-4b6c-a7f8-73d8fc8e6e69",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferenceMuzzleFlash.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceMuzzleFlash.lfxproj",
       "node": "54f6cbfa-def0-41fb-8bc2-4fefed9b0c31",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/ReferenceMuzzleFlash.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceMuzzleFlash.lfxproj",
       "node": "efcce8d2-fb1c-4ae1-9ff1-f252a8f2691e",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferenceMuzzleFlash.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceMuzzleFlash.lfxproj",
       "node": "d3a74a2b-2ee0-41af-b0a8-4376c4024c21",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/ReferenceMuzzleFlash.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceMuzzleFlash.lfxproj",
       "node": "875a7092-0703-461e-b2bf-a4cd2f810f0b",
       "kind": "ProceduralTexture",
       "program": "a7564eeccc934fef"
     },
     {
-      "file": "Assets/Samples/ReferenceMuzzleFlash.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceMuzzleFlash.lfxproj",
       "node": "c7ba3fc0-6452-4838-b50b-22a690b61f72",
       "kind": "ProceduralMaterial",
       "program": "517861a5d56def7f"
     },
     {
-      "file": "Assets/Samples/ReferencePortal.lfxproj",
+      "file": "Editor/Assets/Samples/ReferencePortal.lfxproj",
       "node": "9535a6e4-f045-4d03-8deb-25ee18d31c8a",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferencePortal.lfxproj",
+      "file": "Editor/Assets/Samples/ReferencePortal.lfxproj",
       "node": "08440016-dc68-4fe8-a239-887d42c04dbc",
       "kind": "ProceduralMaterial",
       "program": "542259ef41c707f8"
     },
     {
-      "file": "Assets/Samples/ReferencePortal.lfxproj",
+      "file": "Editor/Assets/Samples/ReferencePortal.lfxproj",
       "node": "5fdb3da1-62f3-4459-90e0-12a72dd94ccb",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferencePortal.lfxproj",
+      "file": "Editor/Assets/Samples/ReferencePortal.lfxproj",
       "node": "ba398884-2041-4531-94cd-7ff49a886771",
       "kind": "ProceduralMaterial",
       "program": "542259ef41c707f8"
     },
     {
-      "file": "Assets/Samples/ReferencePortal.lfxproj",
+      "file": "Editor/Assets/Samples/ReferencePortal.lfxproj",
       "node": "c95bee2b-c550-40b9-8961-2a8f74d85fec",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferencePortal.lfxproj",
+      "file": "Editor/Assets/Samples/ReferencePortal.lfxproj",
       "node": "1f7277ae-4935-41fe-b876-a1c617db782b",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/ReferenceRainSnow.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceRainSnow.lfxproj",
       "node": "374e42f1-7d2e-4acb-b864-52568971dd10",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferenceRainSnow.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceRainSnow.lfxproj",
       "node": "12e173be-db2a-4aff-b2c0-2af50e74c040",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/ReferenceRainSnow.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceRainSnow.lfxproj",
       "node": "52738df3-3bad-4305-b0fa-4874b0ab9bcd",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferenceRainSnow.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceRainSnow.lfxproj",
       "node": "6f67b3c0-9a20-4819-be4d-946d4e666e99",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/ReferenceSmoke.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceSmoke.lfxproj",
       "node": "3724720b-88c9-4848-a7ff-7687e702d905",
       "kind": "ProceduralTexture",
       "program": "a7564eeccc934fef"
     },
     {
-      "file": "Assets/Samples/ReferenceSmoke.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceSmoke.lfxproj",
       "node": "192540bc-79c8-41d8-9c64-a169165578ae",
       "kind": "ProceduralMaterial",
       "program": "517861a5d56def7f"
     },
     {
-      "file": "Assets/Samples/ReferenceSparks.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceSparks.lfxproj",
       "node": "271a8005-489f-4a1b-98f7-51b421d323d1",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferenceSparks.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceSparks.lfxproj",
       "node": "af1b88ff-1e45-4ab1-9fa1-523342570a6f",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/ReferenceSplash.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceSplash.lfxproj",
       "node": "c3f40fc3-a3a2-422a-ad98-352bd9cfa85b",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferenceSplash.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceSplash.lfxproj",
       "node": "4aa41b11-2e9c-4ca0-88dd-a6a1782c9bfc",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/ReferenceSplash.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceSplash.lfxproj",
       "node": "031852aa-8456-4d48-bd90-47fe320b7308",
       "kind": "ProceduralTexture",
       "program": "a7564eeccc934fef"
     },
     {
-      "file": "Assets/Samples/ReferenceSplash.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceSplash.lfxproj",
       "node": "8aa22072-0b27-4532-b5de-e72fbf85783f",
       "kind": "ProceduralMaterial",
       "program": "517861a5d56def7f"
     },
     {
-      "file": "Assets/Samples/ReferenceSplash.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceSplash.lfxproj",
       "node": "22f4f3a7-cc10-4a0b-9398-e2ecb3646787",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferenceSplash.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceSplash.lfxproj",
       "node": "8a5db169-4657-4b4a-8da0-a173d5a8a131",
       "kind": "ProceduralMaterial",
       "program": "542259ef41c707f8"
     },
     {
-      "file": "Assets/Samples/ReferenceTrail.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceTrail.lfxproj",
       "node": "95d0cb68-3cff-438a-bd0a-55e4c391f287",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferenceTrail.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceTrail.lfxproj",
       "node": "cbf0d858-2728-4d3a-ba73-797626e66495",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/ReferenceTrail.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceTrail.lfxproj",
       "node": "819efea5-baa2-4e8d-8f9a-2346cda98ae4",
       "kind": "ProceduralTexture",
       "program": "08e2a8a4c950a151"
     },
     {
-      "file": "Assets/Samples/ReferenceTrail.lfxproj",
+      "file": "Editor/Assets/Samples/ReferenceTrail.lfxproj",
       "node": "b231bc1d-3e9a-4e76-a790-f5715f252d32",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"

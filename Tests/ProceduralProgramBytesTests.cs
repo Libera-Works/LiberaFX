@@ -86,9 +86,9 @@ internal static class ProceduralProgramBytesTests
     {
         var programs = new SortedDictionary<string, string>(StringComparer.Ordinal);
         var entries = new List<Entry>();
-        foreach (var path in new[] { Path.Combine(root, "Assets", "Samples"), Path.Combine(root, "Tests", "PastAssets") }
+        foreach (var path in new[] { Path.Combine(root, "Editor", "Assets", "Samples"), Path.Combine(root, "Tests", "PastAssets") }
             .SelectMany(folder => Directory.GetFiles(folder, "*" + ProjectFileService.FileExtension, SearchOption.AllDirectories))
-            .Concat(Directory.GetFiles(Path.Combine(root, "Assets", "Modules"), "*.lfxgroup"))
+            .Concat(Directory.GetFiles(Path.Combine(root, "Editor", "Assets", "Modules"), "*.lfxgroup"))
             .Order(StringComparer.Ordinal))
         {
             var file = Path.GetRelativePath(root, path).Replace('\\', '/');
@@ -161,7 +161,7 @@ internal static class ProceduralProgramBytesTests
     {
         for (var directory = new DirectoryInfo(Environment.CurrentDirectory); directory is not null; directory = directory.Parent)
             if (Directory.Exists(Path.Combine(directory.FullName, "Tests", "PastAssets")) &&
-                Directory.Exists(Path.Combine(directory.FullName, "Assets", "Samples"))) return directory.FullName;
-        throw new InvalidOperationException("Run from the repository: Assets/Samples and Tests/PastAssets were not found.");
+                Directory.Exists(Path.Combine(directory.FullName, "Editor", "Assets", "Samples"))) return directory.FullName;
+        throw new InvalidOperationException("Run from the repository: Editor/Assets/Samples and Tests/PastAssets were not found.");
     }
 }

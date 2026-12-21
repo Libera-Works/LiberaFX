@@ -34,7 +34,7 @@ Every feature must work on each target below. Record new per-engine decisions in
 
 ## 1. Definition and editor
 
-- **Node data.** Nodes are data: `Assets/Nodes/<Node>.json` (typeId, ports, settings, `enabledWhen`) plus the built-in id list.
+- **Node data.** Nodes are data: `Editor/Assets/Nodes/<Node>.json` (typeId, ports, settings, `enabledWhen`) plus the built-in id list.
   - Renderer card names and eligibility come from the JSON `rendererCards` (`cpuParticle` / `gpuParticle` / `directDraw`).
   - Never use a C# switch on type names: projects must be able to add renderers without changing the tool.
 - **Rendering rules.**
@@ -43,12 +43,12 @@ Every feature must work on each target below. Record new per-engine decisions in
   - With no material or texture, every engine draws exactly the same plain shape (untextured quad × colour, decal box × colour); no engine adds a built-in glow, soft disc or soft edge (#282, 2026-12-17).
   - The rest of the drawing decisions (one Draw Matrix per point, per-view evaluation, channels): `liberafx-design-decisions` → `references/drawing.md`.
   - Per-instance colour goes to materials as custom data: Unreal PerInstanceCustomData 0-3, Godot `INSTANCE_CUSTOM`, Unity `_LiberaCustomData`.
-- **Lowering.** Compound nodes lower into existing primitives in `Models/Graph/*Schema.cs` before compilation. For example, Direct Draw becomes a one-particle CPU particle. Lowering keeps engines unchanged where possible.
+- **Lowering.** Compound nodes lower into existing primitives in `Editor/Models/Graph/*Schema.cs` before compilation. For example, Direct Draw becomes a one-particle CPU particle. Lowering keeps engines unchanged where possible.
 - **Editor rules.** Editor view-model rules (what can be added where) read the same definition data. Add a small VM test for any rule a user can hit from the UI.
 
 ## 2. Compiler and package
 
-- **Prerelease policy.** The tool version is the runtime version: no `_vN` names and no readers for old formats. Change the format and regenerate samples (`Assets/Samples/*.lfxproj`) instead.
+- **Prerelease policy.** The tool version is the runtime version: no `_vN` names and no readers for old formats. Change the format and regenerate samples (`Editor/Assets/Samples/*.lfxproj`) instead.
 - **Fixtures.** Add or extend a `Tests/` fixture writer (`--<feature>-fixture(s) <dir>`) that compiles a small graph and asserts the package shape. For example, every procedural model has its procedural resources, and generated textures carry the draw node id. Engine tests consume only these fixtures.
 - **Package fields.** When a package gains a field the engines read, check every consumer path in the same change: CPU particle renders, GPU programs and live-restart validation.
 
@@ -84,7 +84,7 @@ Every feature must work on each target below. Record new per-engine decisions in
   - Run the affected .NET suites, then the full set (`liberafx-local-test-suites`).
   - Rebuild the engines and run their full automation.
   - Report anything still failing.
-- **Feature graph.** Add the feature to `Tools/test-features.json`, or extend the feature it belongs to: its files in every layer, the features it depends on, every new test (.NET switch, ctest, Unreal test path, Godot smoke, Unity method) and one or two smoke tests per kind. List the .NET switches that drive its editor views in `ui` (and a `views[]` entry for a view they do not cover), and map new `Assets/Translations` prefixes in `translations`; `python Tools/Select-Tests.py --check` must pass. Then run `python Tools/Write-FeatureGraph.py`. A feature is not done until its tests are registered there.
+- **Feature graph.** Add the feature to `Tools/test-features.json`, or extend the feature it belongs to: its files in every layer, the features it depends on, every new test (.NET switch, ctest, Unreal test path, Godot smoke, Unity method) and one or two smoke tests per kind. List the .NET switches that drive its editor views in `ui` (and a `views[]` entry for a view they do not cover), and map new `Editor/Assets/Translations` prefixes in `translations`; `python Tools/Select-Tests.py --check` must pass. Then run `python Tools/Write-FeatureGraph.py`. A feature is not done until its tests are registered there.
 - **Docs.** Update the user docs (EN and JA) and the design doc's progress section.
 - **Commit.**
   - Stage explicitly, by pathspec.

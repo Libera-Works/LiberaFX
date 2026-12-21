@@ -2,7 +2,7 @@ namespace LiberaFx.Models.Graph;
 
 /// <summary>
 /// Stable identities of the image nodes: the nodes of a Procedural Texture's or Material's graph (#114,
-/// docs/design/procedural-nodes.md). Their definitions, with the operator each one runs, are Assets/Nodes/Image*.json.
+/// docs/design/procedural-nodes.md). Their definitions, with the operator each one runs, are Editor/Assets/Nodes/Image*.json.
 /// </summary>
 public static class ImageNodeCatalog
 {

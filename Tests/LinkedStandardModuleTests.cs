@@ -141,7 +141,7 @@ internal static class LinkedStandardModuleTests
         {
             var saved = Sample(name);
             if (!All(saved).Any(node => node.GroupAsset is not null)) continue;
-            // As Tools/Converter does: what the resolver leaves out comes from the project.
+            // As Converter/Cli does: what the resolver leaves out comes from the project.
             var resolved = new GroupCompilationResolver([]).Resolve(saved, SamplePath(name)) with
             {
                 ResourceIdentities = saved.ResourceIdentities, TargetEngines = saved.TargetEngines, SortGroups = saved.SortGroups,

@@ -78,11 +78,11 @@ def main():
     run(TOOLS / "Stage-Documentation.py", target, "--source-root", content)
     shutil.copyfile(ROOT / "docs/site/_layouts/bilingual.html", target / "_layouts/bilingual.html")
     shutil.copyfile(ROOT / "docs/site/assets/css/liberadark.css", target / "assets/css/liberadark.css")
-    shutil.copyfile(ROOT / "Assets/Brand/LiberaFx.ico", target / "assets/libera-fx.ico")
+    shutil.copyfile(ROOT / "Editor/Assets/Brand/LiberaFx.ico", target / "assets/libera-fx.ico")
     copy_images(content, target)
     generator = content / "Tools/Generate-NodeReference.py"
     if content == ROOT or not generator.is_file():
-        run(TOOLS / "Generate-NodeReference.py", target, "--assets", content / "Assets")
+        run(TOOLS / "Generate-NodeReference.py", target, "--assets", content / "Editor/Assets")
     else:
         run(generator, target)
     for language in ("", "ja"):

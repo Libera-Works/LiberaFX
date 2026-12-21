@@ -21,7 +21,7 @@ The worker never commits to `main` and never pushes `main`.
   - `Core/Source/**`, `Core/include/**`, `Plugins/**` (runtime, ABI, engine glue)
   - `.github/workflows/**` (CI) and `docs/site/releases/**`, `docs/site/ja/releases/**` (release notes)
   - anything an open main-session issue is changing right now (for example a #144 stage, #153)
-- Good worker tasks: editor UI (`Views/`, `ViewModels/`, `Assets/Translations/`), editor-only models and services, documentation wording, small cleanups from a review, editor-contained issues.
+- Good worker tasks: editor UI (`Editor/Views/`, `Editor/ViewModels/`, `Editor/Assets/Translations/`), editor-only models and services, documentation wording, small cleanups from a review, editor-contained issues.
 - Heavy engine jobs take the **lock of their engine** (`Tools/liberatools/engine_lock.py`: `unreal`, `unity`, `godot`), so only one build, packaging or test run per engine happens at a time, while different engines run side by side. The packaging scripts and the engine test runners (`run-ue-tests.py`, `run-unity-verifications.py`, `run-godot-smokes.py`) take theirs themselves and wait while someone else holds it; `Select-Tests --run --include-engines` runs the engines and packaging side by side. Run any other engine command through `python Tools/Invoke-WithEngineLock.py --engine <unreal|unity|godot> --purpose "<what>" -- <program> <arguments>`; check the holders with `--status`. A lock-taking script started inside that wrapper shares its parent's lock rather than waiting on it. The lock is freed when the process that holds it ends. Keep engine runs targeted while working on a feature (only the tests the change selects); run everything once when the work is integrated. All scratch goes under `G:\libera_agent_test_work_space\b<N>\<task>` (the folder of the batch, `liberafx-coordinator` §1.7), never drive C.
 
 ## 2. Worker rules
@@ -60,7 +60,7 @@ Not done / unsure: <...>
 - Files stay under about 1000 lines (split by responsibility; generated files exempt).
 - No empty or swallowing `catch`; catch only the expected exception types.
 - One user action = one undo step (use the history's compound edit when an action makes several edits).
-- `Tools/Converter/LiberaFx.Converter.csproj` links individual `Models/` and `Services/` files: a new type used by a linked file must be linked too, or the converter (and CI) stops compiling.
+- `Converter/Cli/LiberaFx.Converter.csproj` links individual `Editor/Models/` and `Editor/Services/` files: a new type used by a linked file must be linked too, or the converter (and CI) stops compiling.
 - Tests updated for moved/renamed controls; new behaviour has a test.
 - No company, product or project names from anyone's past employment in public text.
 - Commit messages describe what changed; agent commits end with the attribution line the session requires.

@@ -1,4 +1,4 @@
-// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 #ifndef LIBERA_GPU_LAYOUT_INCLUDED_TYPES
 #define LIBERA_GPU_LAYOUT_INCLUDED_TYPES
 // The packet slot of a program's first named attribute word.

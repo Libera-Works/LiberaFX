@@ -126,8 +126,8 @@ Suggested **later**, user-authorized commands (substitute isolated paths; do not
 run against an open user's engine project):
 
 ```powershell
-dotnet build LiberaFx.csproj --artifacts-path "<isolated-root>\dotnet"
-dotnet build Tools/Converter/LiberaFx.Converter.csproj --artifacts-path "<isolated-root>\converter"
+dotnet build Editor/LiberaFx.csproj --artifacts-path "<isolated-root>\dotnet"
+dotnet build Converter/Cli/LiberaFx.Converter.csproj --artifacts-path "<isolated-root>\converter"
 $env:LIBERAFX_DATA_ROOT = "<isolated-root>\data"
 dotnet run --project Tests/CommentImageSmokeTests.csproj -- --preview-debug "<isolated-root>\debug-fixture"
 cmake -S Core -B "<isolated-root>\native" -DLIBERAFX_BUILD_TESTS=ON
@@ -204,7 +204,7 @@ independently of the engine acceptance runs above.
 
 - Assets: `Nodes/DebugText.json`, `Nodes/DebugModel.json`,
   `Translations/DebugDraw.en.json`, `Translations/DebugDraw.ja.json`.
-- Models/Graph: additive UUID entries in `GraphNodeDefinition.cs`;
+- Editor/Models/Graph: additive UUID entries in `GraphNodeDefinition.cs`;
   four-row terminal routing in `GraphMatrixLowering.cs`.
 - Converter/Cpu: `PreviewDebugDraw.cs`, `VfxProgram.cs`,
   `SpawnableGroupPackage.cs`, `RenderProgramBindings.cs`.
@@ -222,12 +222,12 @@ independently of the engine acceptance runs above.
   `Private/LiberaEditorDebugDraw.h`, `LiberaEditorPreviewSession.cpp/.h`,
   `Private/Tests/LiberaDebugDrawTests.cpp`.
 - Tests: `PreviewDebugDrawTests.cs`, additive selector in `Program.cs`.
-- `Tools/Converter/LiberaFx.Converter.csproj`, this handoff.
+- `Converter/Cli/LiberaFx.Converter.csproj`, this handoff.
 
 Additional disconnect-only source ownership:
 
 - `Services/LiveGameSpoolClient.cs`, `ViewModels/LiveGameWindowViewModel.cs`,
-  `Assets/Translations/LiveGame.en.json` and `.ja.json`.
+  `Editor/Assets/Translations/LiveGame.en.json` and `.ja.json`.
 - Unity Runtime: `LiveGameDebugLease.cs`,
   `LiberaFxSpawnableComponent.PreviewDebug.cs`, the minimal partial declaration
   and two scope creation arguments in `LiberaFxSpawnableComponent.cs`,

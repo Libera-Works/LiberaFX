@@ -136,7 +136,7 @@ Size0.1, actual runtime Spawn/Update/Pause/Resume, the production explicit
 builtin texture resolver, a 200cm perspective camera and framebuffer readback.
 It compares sizeScale100 vs1 and actual alpha vs additive framebuffer colors.
 Regenerate the canonical starter fixture with:
-  dotnet run --project Gpu\LiberaGpu.UnrealExport.Tests\LiberaGpu.UnrealExport.Tests.csproj
+  dotnet run --project Converter\UnrealExport.Tests\LiberaGpu.UnrealExport.Tests.csproj
     -- --white-fixture <plugin>\Source\LiberaGpuRuntime\Private\Tests\Fixtures\white-emitter.lfxgpu
 Package-write test is opt-in for isolated projects ONLY:
   -LiberaGpuWriteBindingFixture
@@ -250,9 +250,9 @@ never uploads per-particle updates or performs readback.
 Regenerate owned canonical fixtures after a Core helper/contract change (each
 <name>.kernels.json is a list of packets evaluated one by one, not a program):
   dotnet run --project Converter\Gpu.Tests\LiberaFx.Converter.Gpu.Tests.csproj
-    -- --export Gpu\LiberaGpu.UnrealExport.Tests\GeneratedCore
-  dotnet run --project Gpu\LiberaGpu.UnrealExport.Tests\LiberaGpu.UnrealExport.Tests.csproj
-    -- --ue-fixtures Gpu\LiberaGpu.UnrealExport.Tests\GeneratedCore
+    -- --export Converter\UnrealExport.Tests\GeneratedCore
+  dotnet run --project Converter\UnrealExport.Tests\LiberaGpu.UnrealExport.Tests.csproj
+    -- --ue-fixtures Converter\UnrealExport.Tests\GeneratedCore
     Plugins\Unreal\LiberaRuntimeForUnreal\Source\LiberaGpuRuntime\Private\Tests\Fixtures
 Remove only that known GeneratedCore directory afterward. Re-run UBT and GPU
 automation; source export, Unity execution and standalone DXC do not establish

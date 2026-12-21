@@ -1,4 +1,4 @@
-// Generated from Assets/Vm/Operations.json by Tools/Write-VmOperations.py. DO NOT EDIT.
+// Generated from Editor/Assets/Vm/Operations.json by Tools/Write-VmOperations.py. DO NOT EDIT.
 #pragma once
 
 #include <cstdint>

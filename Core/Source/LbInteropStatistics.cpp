@@ -10,7 +10,7 @@
 using namespace liberafx::interop_detail;
 
 static_assert(LIBERA_STATISTICS_COUNTER_COUNT == liberafx::limits::kLbCounterCount,
-    "LIBERA_STATISTICS_* must follow the counters of Assets/Limits/Limits.json");
+    "LIBERA_STATISTICS_* must follow the counters of Editor/Assets/Limits/Limits.json");
 static_assert(LIBERA_STATISTICS_COUNTER_COUNT <= LIBERA_STATISTICS_COUNTER_SLOTS, "grow the counter slots");
 static_assert(sizeof(LiberaEffectStatistics) == 320, "LiberaEffectStatistics layout is ABI");
 static_assert(sizeof(LiberaSystemStatistics) == 144, "LiberaSystemStatistics layout is ABI");

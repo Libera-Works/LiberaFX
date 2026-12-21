@@ -1,4 +1,4 @@
-// Generated from Assets/Limits/Limits.json by Tools/Write-LimitsHeader.py. DO NOT EDIT.
+// Generated from Editor/Assets/Limits/Limits.json by Tools/Write-LimitsHeader.py. DO NOT EDIT.
 #pragma once
 
 #include <cstdint>

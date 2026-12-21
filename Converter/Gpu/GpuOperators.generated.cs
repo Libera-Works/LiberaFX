@@ -1,4 +1,4 @@
-// Generated from Converter/Gpu.Nodes/operators.json and Assets/Vm/Operations.json by Tools/Write-VmOperations.py. DO NOT EDIT.
+// Generated from Converter/Gpu.Nodes/operators.json and Editor/Assets/Vm/Operations.json by Tools/Write-VmOperations.py. DO NOT EDIT.
 namespace LiberaFx.Converter.Gpu;
 
 /// <summary>The operators of a GPU graph. One that becomes one packet instruction has its number

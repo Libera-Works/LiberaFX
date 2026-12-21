@@ -14,7 +14,7 @@ holds one `ProjectResourceBinding` per engine project; a `ResourceUse` ties a no
 - `GraphSnapshot.TargetEngines` (root only, saved in the `.lfxproj`): a subset of the known engines; missing
   means all of them. Edited in the inspector's root effect settings (**Target engines**), undoable; at least one
   stays on.
-- **Engines are definition files** (`EngineTargets`). The built-ins are `Assets/Engines/{unreal,unity,godot}.json`;
+- **Engines are definition files** (`EngineTargets`). The built-ins are `Editor/Assets/Engines/{unreal,unity,godot}.json`;
   more are read from `<data root>/LiberaFx/Engines/*.json` (`LIBERAFX_DATA_ROOT`, else LocalApplicationData).
   A definition gives `id` (the name the engine's plugin reports when it connects), `displayName`, `fileSuffix`
   (package file names), `bindingFormat` (how its asset references are stored), `binding` (`path`: the asset path

@@ -30,7 +30,7 @@ A worker knows only its prompt. Every brief states:
 1. In the worktree: `git rebase main`. On main: `git merge --ff-only <branch>`. Never create a merge commit.
 2. `git worktree remove --force <path>`, then `git branch -D <branch>`. "Permission denied" on deleting the directory is harmless.
 3. **Recurring conflicts are append-only lists. Keep both sides, in a stable order:**
-   - the node-id map in `Models/Graph/GraphNodeDefinition.cs`
+   - the node-id map in `Editor/Models/Graph/GraphNodeDefinition.cs`
    - the sample `Names` in `ParticleSamples.cs` (and similar sample registries)
    - the sample list in the `AssetMcpTools.cs` description string (it is often inserted twice: check both)
    - `docs/site/engine-differences.md` and `docs/site/ja/engine-differences.md`
@@ -38,7 +38,7 @@ A worker knows only its prompt. Every brief states:
    - the sections of design docs that both branches extended
 4. **Regenerate rather than merge generated files:**
    - the feature graph: `python Tools/Write-FeatureGraph.py`
-   - shaders: `dotnet run --project Tools/Converter/LiberaFx.Converter.csproj -c Release -- shaders`, then `-- shaders --verify`
+   - shaders: `dotnet run --project Converter/Cli/LiberaFx.Converter.csproj -c Release -- shaders`, then `-- shaders --verify`
    - limits: `LbLimits.generated.h`, through its generator
    
    Commit the regeneration separately.

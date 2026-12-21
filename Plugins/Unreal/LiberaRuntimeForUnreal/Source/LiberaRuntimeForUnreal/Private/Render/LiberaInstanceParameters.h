@@ -15,7 +15,7 @@ inline int32 ExtraFloats(const liberafx::draw::MaterialParameters& parameters, i
 }
 
 // ParticleValuesEnabled of a Procedural Model's material (#337): 0 = its instances end at the colour, so every other value is
-// zero; 3 = channels 4-15 hold its particles' custom lanes (Models/Graph/ModelParticleValues.cs); 2 = they hold none.
+// zero; 3 = channels 4-15 hold its particles' custom lanes (Editor/Models/Graph/ModelParticleValues.cs); 2 = they hold none.
 inline float ModelValues(const liberafx::draw::MaterialParameters& parameters)
 {
     return parameters.empty() ? 0.0f : parameters.firstChannel < 16 ? 3.0f : 2.0f;

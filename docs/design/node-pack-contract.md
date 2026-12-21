@@ -391,5 +391,5 @@ Step 1, the unknown names, is §5. With it #320 is complete; #323 builds on it.
 Done when every sample, past asset and fixture is byte-identical, start and conversion are not slower, and no interface offers a way to
 compute a value.
 
-**The issue names stage 1b of #291 as a precondition.** Its definition (`Assets/Gpu/Layout.json`) exists since request 0089 of the local CI. We see no
+**The issue names stage 1b of #291 as a precondition.** Its definition (`Editor/Assets/Gpu/Layout.json`) exists since request 0089 of the local CI. We see no
 need for it here: a handler returns words, not memory layouts. #326 does need it, because a project shader includes the layout.

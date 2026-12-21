@@ -159,7 +159,7 @@ Local Field（エフェクトの中だけで読む Field）に、World Field と
 
 ### 10.6 第 2 段階: 粒から作る Field（Particle Field、2026-12-11 実装）
 
-- **ノード:** Field の新しい種類 **Particle Field**（`WorldFieldGather`、Kind 10、`Assets/Nodes/WorldFieldGather.json`）。places `field` と `localField`。パラメーター: Field 名、Particle system（同じスコープの CPU / GPU パーティクル システムの名前。World Field グラフならルート）、Gather（Density / Velocity / Attribute、enum `WorldFieldGatherChannel`）、Attribute（GPU は属性の名前、CPU はカスタム スロットの番号）、Attribute lanes（CPU だけ、1〜3。GPU は属性の型から）、Offset、Half size、Cell size、Full density（1 セルの粒の数。影響度 = 粒の数 ÷ Full density、1 まで）、Strength。
+- **ノード:** Field の新しい種類 **Particle Field**（`WorldFieldGather`、Kind 10、`Editor/Assets/Nodes/WorldFieldGather.json`）。places `field` と `localField`。パラメーター: Field 名、Particle system（同じスコープの CPU / GPU パーティクル システムの名前。World Field グラフならルート）、Gather（Density / Velocity / Attribute、enum `WorldFieldGatherChannel`）、Attribute（GPU は属性の名前、CPU はカスタム スロットの番号）、Attribute lanes（CPU だけ、1〜3。GPU は属性の型から）、Offset、Half size、Cell size、Full density（1 セルの粒の数。影響度 = 粒の数 ÷ Full density、1 まで）、Strength。
   - 元のシステムは名前で、Field のスコープ（Local ならその Spawnable Group、World ならルート）の中から探す（グラフ グループの中も。入れ子の Spawnable Group とレイヤーは見ない）。無い・同名が 2 つ・CPU の Attribute が番号でない・GPU の属性が無いか float 系でない、はコンパイル エラー。
 - **力:** Density は密度の勾配を下る向き（混み合ったセルから押しのける）。中心差分 / (2 × cell)、箱の外は 0。Velocity と Attribute は平均 × min(1, 密度 / Full density)（粒が少ないセルでは弱まる）。Force = xyz × Strength、影響度 = min(1, 密度 / Full density)。
 - **格子:** 軸平行の箱（中心 = Offset、エフェクトの空間。bind の世界で軸平行）。dims = ceil(2 × Half size / cell)、1 軸 64、合計 32768 まで（コンパイラとネイティブで検査）。1 フィールドが集める粒は 65536 個まで。CPU は ID の小さい順に打ち切り（`truncated`）、GPU はスロットの先頭から 65536 個（どちらも超えたぶんは捨てる）。

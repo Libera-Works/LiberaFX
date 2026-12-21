@@ -7,7 +7,7 @@ using LiberaFx.Services.Project;
 
 namespace LiberaFx.Tests;
 
-// #128 / #94 section 6 (docs/design/limits-and-costs.md): the limit registry (Assets/Limits/Limits.json) as the editor,
+// #128 / #94 section 6 (docs/design/limits-and-costs.md): the limit registry (Editor/Assets/Limits/Limits.json) as the editor,
 // the MCP tools and the native runtime read it, and an effect's statistics through the C ABI the engines use.
 internal static class StatisticsTests
 {

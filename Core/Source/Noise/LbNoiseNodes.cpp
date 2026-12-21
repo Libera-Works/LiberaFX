@@ -101,7 +101,7 @@ auto curlNoise(CustomNodeInvocation& call) noexcept -> Result
     return Result::Ok;
 }
 
-// Type ids 5e1d0166-7a1d-4e2b-9c3f-0000000000NN (Assets/Nodes/{GradientNoise,Fbm,Turbulence,CurlNoise}.json).
+// Type ids 5e1d0166-7a1d-4e2b-9c3f-0000000000NN (Editor/Assets/Nodes/{GradientNoise,Fbm,Turbulence,CurlNoise}.json).
 auto noiseDescriptor(unsigned id, unsigned inputCount, unsigned outputWidth, Result (*function)(CustomNodeInvocation&) noexcept) noexcept
     -> CustomNodeDescriptor
 {

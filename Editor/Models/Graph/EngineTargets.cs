@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace LiberaFx.Models.Graph;
 
 // #97 (docs/design/engine-resources.md): an engine LIBERA FX can target. The editor needs only this much; browsing,
-// asset details and resolving references are the engine's side of the connection. Built-ins are Assets/Engines
+// asset details and resolving references are the engine's side of the connection. Built-ins are Editor/Assets/Engines
 // (Unreal, Unity, Godot); another engine is one more JSON file in <data root>/LiberaFx/Engines.
 //   id            the engine name the connection's hello sends and the package records ("Unreal")
 //   fileSuffix    the exported package name: Name.<fileSuffix>.lfxp

@@ -14,7 +14,7 @@
 
 共有物は最後の利用者が解放すると破棄されます。参照する生成物も必要な間は保持します。共有キャッシュの登録数は 256 件までです。静的な生成物は値が変わらなければ再ディスパッチせず、通常のテクスチャー再生で CPU への読み戻しは行いません。
 
-`Assets/Samples/ProceduralSlash.lfxproj`、`ProceduralShockwave.lfxproj`、`ProceduralBeam.lfxproj` は外部アセット不要のサンプルです。見た目の最終確認には各エンジンのプレビューを使います。
+`Editor/Assets/Samples/ProceduralSlash.lfxproj`、`ProceduralShockwave.lfxproj`、`ProceduralBeam.lfxproj` は外部アセット不要のサンプルです。見た目の最終確認には各エンジンのプレビューを使います。
 
 上限はモデル 16 モディファイヤー、静的モデル 65,536 頂点・131,072 三角形、アニメーションモデル 16,384 頂点・32,768 三角形です。テクスチャーは標準 256²、最大 1024²、32 処理、ノイズ 8 オクターブ、マテリアルのテクスチャー参照は 4 つまでです。上限超過はエラーになり、形状の切り捨てやアニメーションの自動停止では回避しません。初期のマテリアルは Unlit、Alpha/Additive、両面/片面に対応します。
 
@@ -32,7 +32,7 @@ Identical static resources share their retained mesh or GPU output across effect
 
 The cache holds at most 256 weak entries. Active consumers retain leases, including dependency leases. The last consumer releases the resource; idle cache entries do not retain GPU allocations.
 
-The three `Assets/Samples/Procedural*.lfxproj` projects demonstrate a slash, shockwave and beam. Use the engine preview for final appearance. Model limits are 16 modifiers, 65,536 vertices / 131,072 triangles for static output and 16,384 vertices / 32,768 triangles for animated output. Pixel graphs allow 32 operations, 8 noise octaves and 4 sampled textures. Texture resolution defaults to 256² and is bounded at 1024². Over-budget configurations report errors. Initial materials support unlit Alpha/Additive rendering and single/double-sided geometry.
+The three `Editor/Assets/Samples/Procedural*.lfxproj` projects demonstrate a slash, shockwave and beam. Use the engine preview for final appearance. Model limits are 16 modifiers, 65,536 vertices / 131,072 triangles for static output and 16,384 vertices / 32,768 triangles for animated output. Pixel graphs allow 32 operations, 8 noise octaves and 4 sampled textures. Texture resolution defaults to 256² and is bounded at 1024². Over-budget configurations report errors. Initial materials support unlit Alpha/Additive rendering and single/double-sided geometry.
 
 ## Node definition metadata
 

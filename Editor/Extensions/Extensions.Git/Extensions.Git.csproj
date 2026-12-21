@@ -7,7 +7,7 @@
     <BundledPluginManifest>liberafx-extension.json</BundledPluginManifest>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\SDK\LiberaFx.Extensions.Abstractions\LiberaFx.Extensions.Abstractions.csproj" />
+    <ProjectReference Include="..\..\..\SDK\LiberaFx.Extensions.Abstractions\LiberaFx.Extensions.Abstractions.csproj" />
   </ItemGroup>
   <Import Project="..\BundledPlugin.targets" />
 </Project>

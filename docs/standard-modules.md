@@ -7,7 +7,7 @@ modules, assets, namespaced stack definitions, or interchange formats.
 
 ## Authoring
 
-The standard groups are bundled in `Assets/Modules` and appear in a new
+The standard groups are bundled in `Editor/Assets/Modules` and appear in a new
 project's node catalog and graph quick search without configuring a project
 group folder. Search `Euler`, `velocity`, `direction`, `F-Curve`, or the listed
 `billboard`, `camera`, or Japanese keywords. Selecting a group shows its typed sockets, public controls,
@@ -98,7 +98,7 @@ issue.
 
 ### Standard asset registration
 
-File-backed modules use `Assets/Modules/manifest.json` plus one
+File-backed modules use `Editor/Assets/Modules/manifest.json` plus one
 `<stable-id-without-hyphens>.lfxgroup` asset. The Billboard manifest entry
 uses the deterministic graph in `Services/BillboardGraphLibrary.cs`.
 Runtime providers can register

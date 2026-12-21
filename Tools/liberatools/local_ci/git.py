@@ -142,7 +142,7 @@ class Page:
     sources: tuple[str, ...]   # all that the script reads
 
 
-GENERATED = (Page('docs/design/feature-graph.md', 'Tools/Write-FeatureGraph.py', ('Tools/test-features.json', 'Assets/Translations')),)
+GENERATED = (Page('docs/design/feature-graph.md', 'Tools/Write-FeatureGraph.py', ('Tools/test-features.json', 'Editor/Assets/Translations')),)
 GENERATOR_SECONDS = 60
 _written: dict[tuple[str, ...], str] = {}   # what the same script made of the same sources
 

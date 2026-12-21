@@ -6,7 +6,7 @@
     "components: software that is not a NuGet package of the release projects. products: tool = editor + converter archive, godot = the Godot copy-ready folder.",
     "allowed: SPDX ids a shipped package may use. Anything else (unknown, GPL, LGPL, AGPL, ...) fails the generator and the --third-party-notices test."
   ],
-  "projects": ["LiberaFx.csproj", "Tools/Converter/LiberaFx.Converter.csproj"],
+  "projects": ["Editor/LiberaFx.csproj", "Converter/Cli/LiberaFx.Converter.csproj"],
   "allowed": ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "OFL-1.1", "Zlib", "ISC"],
   "excluded": {
     "AvaloniaUI.DiagnosticsSupport": "Debug builds only: LiberaFx.csproj sets IncludeAssets=None and PrivateAssets=All outside Debug, so the release publish holds none of its files.",

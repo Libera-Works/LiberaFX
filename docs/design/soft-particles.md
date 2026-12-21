@@ -46,7 +46,7 @@ length (m)** (`softDistance`, `cameraFadeStart`, `cameraFadeLength`, default 0 =
 sprite material only (`builtin:default-sprite-alpha`, no Material connected):
 
 - The compiler writes `softParticles: {distance, cameraFadeStart, cameraFadeLength}` on the sprite draw
-  (`cpuParticles[]`) or the GPU `rendererBindings[]` entry when a fade is on (`Services/Sprite/SpriteSoftParticles.cs`).
+  (`cpuParticles[]`) or the GPU `rendererBindings[]` entry when a fade is on (`Editor/Services/Sprite/SpriteSoftParticles.cs`).
   Out of range (distance 0..100, start and length 0..10000) or set with a Material connected is a compile error.
 - Core reads it into `draw::SoftParticles` (`Draw::soft`, `gpu_payload::Renderer::soft`) and refuses it on any other
   material; the C ABI appends `softDistance, cameraFadeStart, cameraFadeLength` to `LiberaDrawInfo` and

@@ -30,7 +30,7 @@ namespace LiberaFx.Unity
         public string[] GameTags { get => gameTags; set => gameTags = value ?? Array.Empty<string>(); }
         /// <summary>#289: advance by unscaled time (Time.timeScale ignored).</summary>
         public bool UseUnscaledTime { get => useUnscaledTime; set => useUnscaledTime = value; }
-        [SerializeField, Tooltip("#204: where the effect's X, Y and Z point in this scene and how many units a metre is. Unity's default comes from Assets/Engines/unity.json; change it for a game with its own space. Applies from the next Play.")]
+        [SerializeField, Tooltip("#204: where the effect's X, Y and Z point in this scene and how many units a metre is. Unity's default comes from Editor/Assets/Engines/unity.json; change it for a game with its own space. Applies from the next Play.")]
         private CoordinateBasis coordinateBasis = CoordinateBasis.Unity;
         /// <summary>#204: this game's coordinate basis (Unity's default: CoordinateBasis.Unity). Applies from the next
         /// Play; an invalid basis (an axis repeated or out of 1..3, units not positive) throws.</summary>

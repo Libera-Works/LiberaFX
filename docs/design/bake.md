@@ -67,14 +67,14 @@ unchanged:
 
 ## 3. Stage 1 — done
 
-- LFBK reader/writer in C# (`Services/Bake/BakeFile.cs`) and C++ (`liberafx/LbBake.h`, `liberafx_bake_tests`).
+- LFBK reader/writer in C# (`Editor/Services/Bake/BakeFile.cs`) and C++ (`liberafx/LbBake.h`, `liberafx_bake_tests`).
 - Simulation Field **Play Baked** (`playBaked`, with the LFBK in the hidden `kLbBakedData` parameter, type `kLbBakedData`,
   base64, at most 64 Mi characters). The compiler writes solver 2 (Baked) followed by u32 length + LFBK into the
   package's Simulation entry; the live solver choice stays on the node so turning Play Baked off goes back to it.
   Playback picks the frame by effect time (hold the last, or loop) and blends linearly; it fills the same grid the
   live solver fills, so CPU sampling and the GPU grid block are unchanged (every engine plays it without new glue).
   Limits as the live grid: velocity (3) or velocity + density (4) channels, cubic cells, ≤ 64 a side, ≤ 32768 cells.
-- Baker (`Services/Bake/FieldBaker.cs`): runs the graph headless (Play Baked ignored) at 1/60 s from 0 s and reads
+- Baker (`Editor/Services/Bake/FieldBaker.cs`): runs the graph headless (Play Baked ignored) at 1/60 s from 0 s and reads
   the grid after each recorded frame through `libera_spawnable_host_world_field_grid`. Settings on the node:
   `bakeSeconds` (≤ 120), `bakeFps` (a divisor of 60), `bakeLoop`. The source hash covers the graph without the
   bake's own parameters plus the settings; a mismatch shows "out of date". Same steps → same bytes (tested).

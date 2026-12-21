@@ -25,7 +25,7 @@ int main() {
         std::cerr << "GPU ABI layout constants mismatch\n";
         return 1;
     }
-    // #291: the record of Assets/Gpu/Layout.json, value by value, so a wrong row or lane there fails here and not in an engine.
+    // #291: the record of Editor/Assets/Gpu/Layout.json, value by value, so a wrong row or lane there fails here and not in an engine.
     if (kLbGpuParticleWords != 20u || kLbGpuParticlePositionOffset != 0u || kLbGpuParticleAgeOffset != 12u ||
         kLbGpuParticleVelocityOffset != 16u || kLbGpuParticleLifetimeOffset != 28u || kLbGpuParticleColorOffset != 32u ||
         kLbGpuParticleSizeOffset != 48u || kLbGpuParticleRotationOffset != 56u || kLbGpuParticleCustom0Offset != 60u ||
@@ -151,7 +151,7 @@ int main() {
             return 1;
         }
     }
-    // #291: the GPU opcode table (generated from Assets/Vm/Operations.json) is in opcode order, and each CPU link names
+    // #291: the GPU opcode table (generated from Editor/Assets/Vm/Operations.json) is in opcode order, and each CPU link names
     // a CPU VM operation group or id of the same file.
     for (auto index = 0u; index < std::size(kLbGpuInstructions); ++index)
     {

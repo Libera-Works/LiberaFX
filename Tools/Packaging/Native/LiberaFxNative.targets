@@ -1,6 +1,6 @@
 <Project>
   <!-- #291: the native Core (liberafx_native) beside the program, for the editor (LiberaFx.csproj) and the command-line
-       converter (Tools/Converter) alike: both compute values through it, so both convert to the same bits. One build
+       converter (Converter/Cli) alike: both compute values through it, so both convert to the same bits. One build
        directory serves both; BuildNativeLibrary.cmake locks it, so a solution build never builds it twice at once. -->
   <PropertyGroup>
     <NativeRuntimeSourceDir>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\..\Core'))</NativeRuntimeSourceDir>

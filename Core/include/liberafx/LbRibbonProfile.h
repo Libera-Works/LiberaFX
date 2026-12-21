@@ -6,7 +6,7 @@
 namespace liberafx::topology {
 
 // Semantic keys, not a bytecode, GPU buffer ABI or serialized file format.
-// Explicit numeric interpolation values match Models/Graph/FCurve.cs, not the
+// Explicit numeric interpolation values match Editor/Models/Graph/FCurve.cs, not the
 // differently numbered GpuCurveData interpolation.
 enum class RibbonProfileInterpolation : std::uint32_t { Constant = 0, Linear = 1, Cubic = 2 };
 

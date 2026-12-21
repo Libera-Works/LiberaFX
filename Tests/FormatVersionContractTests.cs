@@ -5,7 +5,7 @@ using LiberaFx.Models;
 using LiberaFx.Converter.Gpu;
 
 
-// #117 §3: the format versions in the editor (Models/FormatVersions.cs), the GPU core mirrors, the C++ runtime
+// #117 §3: the format versions in the editor (Editor/Models/FormatVersions.cs), the GPU core mirrors, the C++ runtime
 // (LbFormatVersions.h), SDK/compatibility.json and the stored projects and group assets all agree; before RC every one
 // is 1 (docs/design/format-versions.md).
 internal static class FormatVersionContractTests
@@ -49,7 +49,7 @@ internal static class FormatVersionContractTests
             "SDK/compatibility.json names the same bytecode, package and GPU payload versions as the code.");
 
         var stale = new List<string>();
-        foreach (var path in Directory.EnumerateFiles(Path.Combine(root, "Assets"), "*.*", SearchOption.AllDirectories)
+        foreach (var path in Directory.EnumerateFiles(Path.Combine(root, "Editor", "Assets"), "*.*", SearchOption.AllDirectories)
                      .Where(path => path.EndsWith(".lfxproj", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".lfxgroup", StringComparison.OrdinalIgnoreCase)))
         {
             using var document = JsonDocument.Parse(File.ReadAllText(path));

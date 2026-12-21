@@ -55,14 +55,14 @@ A domain is self-contained and meets the others only through explicit data (doma
 
 ## 4. Editor
 
-- `GraphLayers.LocalTopologyKind` (hidden container, `Assets/Nodes/LocalTopologyLayer.json`, places effect / spawnable);
+- `GraphLayers.LocalTopologyKind` (hidden container, `Editor/Assets/Nodes/LocalTopologyLayer.json`, places effect / spawnable);
   its child graph is place `topology`, so the topology nodes need no new place. `LocalFieldScope.TopologyContainer`
   records it per scope.
 - The Local screen (the former Local Field screen) shows, per scope, a Local Field card and a Local Topology card with
   their ◆ / ◇ names and Edit Graph. `GraphWorkspaceViewModel.EnterLocalTopologyGraph(scopePath)` adds the container in one
   undoable step and opens the card flow. MCP: `libera_graph_enter` with `localTopology`.
 - Add Node ▸ ◆ name lists World Topology, the Local Topologies the current scope can see, and particle topologies.
-- The root page is computed by `RootFlow.Build(GraphSnapshot)` (`Models/Graph/RootFlow.cs`): the Point Set badges, which
+- The root page is computed by `RootFlow.Build(GraphSnapshot)` (`Editor/Models/Graph/RootFlow.cs`): the Point Set badges, which
   Attribute arrows are used, each triangle's used connections and the read / write lines to Effect. The view only draws it.
   #245: the view draws every possible arrow faint and the used ones strong (class `used`); the cards are World Graph and
   Local Graph, and each Field / Topology tile holds its count and the Edit button that opens that graph.

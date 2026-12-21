@@ -9,7 +9,7 @@ using ModelContextProtocol.Server;
 namespace LiberaFx.Services.Mcp;
 
 // #128 / #94 section 6: limits and costs for AI clients (docs/design/limits-and-costs.md). The limit registry
-// (Assets/Limits/Limits.json) and a measurement of the active effect on the native runtime.
+// (Editor/Assets/Limits/Limits.json) and a measurement of the active effect on the native runtime.
 [McpServerToolType]
 public sealed class StatisticsMcpTools
 {

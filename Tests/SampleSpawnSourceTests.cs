@@ -22,7 +22,7 @@ internal static class SampleSpawnSourceTests
         foreach (var name in GameEffectTemplates.Names)
             checkedSystems += Verify("GameEffect" + name, GameEffectTemplates.Create(name, GameEffectTemplates.DefaultDuration(name)));
         checkedSystems += Verify("Fireworks (writer)", FireworksSample.Create());
-        foreach (var file in Directory.EnumerateFiles(Path.Combine("Assets", "Samples"), "*.lfxproj"))
+        foreach (var file in Directory.EnumerateFiles(Path.Combine("Editor", "Assets", "Samples"), "*.lfxproj"))
         {
             using var stream = File.OpenRead(file);
             var loaded = Task.Run(() => ProjectDocumentReader.LoadAsync(stream)).GetAwaiter().GetResult();

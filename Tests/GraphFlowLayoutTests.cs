@@ -138,10 +138,10 @@ internal static class GraphFlowLayoutTests
     private static void VerifyBundledLayout()
     {
         var root = AppContext.BaseDirectory;
-        while (!Directory.Exists(Path.Combine(root, "Assets", "Samples"))) root = Path.GetDirectoryName(root) ?? throw new DirectoryNotFoundException("Assets/Samples");
+        while (!Directory.Exists(Path.Combine(root, "Editor", "Assets", "Samples"))) root = Path.GetDirectoryName(root) ?? throw new DirectoryNotFoundException("Editor/Assets/Samples");
         var graphs = 0;
         var problems = new List<string>();
-        foreach (var file in Directory.GetFiles(Path.Combine(root, "Assets", "Samples"), "*.lfxproj").Order())
+        foreach (var file in Directory.GetFiles(Path.Combine(root, "Editor", "Assets", "Samples"), "*.lfxproj").Order())
         {
             using var stream = new MemoryStream(File.ReadAllBytes(file));
             Check(new ProjectFileService().LoadAsync(stream).GetAwaiter().GetResult().Graph, Path.GetFileNameWithoutExtension(file));
@@ -302,7 +302,7 @@ internal static class GraphFlowLayoutTests
     public static void VerifyCardSizes(int part = -1)
     {
         var root = AppContext.BaseDirectory;
-        while (!Directory.Exists(Path.Combine(root, "Assets", "Samples"))) root = Path.GetDirectoryName(root) ?? throw new DirectoryNotFoundException("Assets/Samples");
+        while (!Directory.Exists(Path.Combine(root, "Editor", "Assets", "Samples"))) root = Path.GetDirectoryName(root) ?? throw new DirectoryNotFoundException("Editor/Assets/Samples");
         var seen = new HashSet<string>();
         var problems = new List<string>();
         var measured = 0;
@@ -311,7 +311,7 @@ internal static class GraphFlowLayoutTests
         window.Show();
         try
         {
-            foreach (var file in Directory.GetFiles(Path.Combine(root, "Assets", "Samples"), "*.lfxproj").Order().Where((_, index) => index % 4 == part || part < 0))
+            foreach (var file in Directory.GetFiles(Path.Combine(root, "Editor", "Assets", "Samples"), "*.lfxproj").Order().Where((_, index) => index % 4 == part || part < 0))
             {
                 using var stream = new MemoryStream(File.ReadAllBytes(file));
                 var whole = new ProjectFileService().LoadAsync(stream).GetAwaiter().GetResult().Graph;

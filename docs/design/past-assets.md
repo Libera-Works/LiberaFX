@@ -18,7 +18,7 @@ Tests/PastAssets/<Name>/
 ```
 
 Frozen on 2026-12-11 (commit ff5d1dae):
-- every bundled sample in `Assets/Samples` (the editor's sample list loads that folder), 39 projects: CPU particles,
+- every bundled sample in `Editor/Assets/Samples` (the editor's sample list loads that folder), 39 projects: CPU particles,
   constraints, curves and Point Sets, topology, World Field, fluids, GPU particles, Spawnables (Fireworks,
   AfterimageGate), Direct Draw and procedural materials;
 - three hand-built documents (`Tests/PastAssetFreeze.cs`) for features no sample shows yet:
@@ -154,7 +154,7 @@ the copy next to the binary. A full run takes a few seconds.
 
 ## Adding an asset
 
-- A sample: add it to `Assets/Samples`, then run
+- A sample: add it to `Editor/Assets/Samples`, then run
   `--past-assets-freeze <repo>/Tests/PastAssets <repo>/Assets/Samples <commit>`; it copies only samples that have no
   folder yet and never overwrites one.
 - A real effect: create `Tests/PastAssets/<Name>/`, copy the `.lfxproj` in unchanged and write `asset.json`

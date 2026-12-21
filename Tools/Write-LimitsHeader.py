@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write Core/include/liberafx/LbLimits.generated.h from Assets/Limits/Limits.json (#128, limits-and-costs.md).
+"""Write Core/include/liberafx/LbLimits.generated.h from Editor/Assets/Limits/Limits.json (#128, limits-and-costs.md).
 
 The native runtime and the engines read limit ids, classes and the statistics counters from this header, so the data
 lives in one JSON file. Run after editing Limits.json; --check fails when the header is out of date (the .NET --limits
@@ -10,7 +10,7 @@ import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SOURCE = ROOT / "Assets" / "Limits" / "Limits.json"
+SOURCE = ROOT / "Editor" / "Assets" / "Limits" / "Limits.json"
 TARGET = ROOT / "Core" / "include" / "liberafx" / "LbLimits.generated.h"
 CLASSES = ["temporary", "guard", "constraint"]
 
@@ -25,7 +25,7 @@ def render() -> str:
     counters = data["counters"]
     ids = [limit["id"] for limit in limits]
     lines = [
-        "// Generated from Assets/Limits/Limits.json by Tools/Write-LimitsHeader.py. DO NOT EDIT.",
+        "// Generated from Editor/Assets/Limits/Limits.json by Tools/Write-LimitsHeader.py. DO NOT EDIT.",
         "#pragma once",
         "",
         "#include <cstdint>",

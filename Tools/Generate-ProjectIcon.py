@@ -1,7 +1,7 @@
 """Generates the .lfxproj document icon from the brand icon.
 
 A light page with a folded corner and the LIBERA FX mark, so a project file reads as a document of the
-app rather than the app itself. Writes Assets/Brand/LiberaFxProject.ico (Windows) and .icns (macOS).
+app rather than the app itself. Writes Editor/Assets/Brand/LiberaFxProject.ico (Windows) and .icns (macOS).
 
     python Tools/Generate-ProjectIcon.py
 """
@@ -9,7 +9,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter
 
-BRAND = Path(__file__).resolve().parent.parent / "Assets" / "Brand"
+BRAND = Path(__file__).resolve().parent.parent / "Editor" / "Assets" / "Brand"
 SIZE = 1024
 
 

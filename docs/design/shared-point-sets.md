@@ -55,8 +55,8 @@ writes out (the editor says so next to the write setting).
 
 ### 3.1 The editor (Stage B)
 
-- **Registry:** the team project holds the list (`Models/Graph/SharedPointNames.cs`) in its project settings file,
-  with the render target slots (#112; #216, `Services/Settings/ProjectSettingsFile.cs`): the team profile stores only
+- **Registry:** the team project holds the list (`Editor/Models/Graph/SharedPointNames.cs`) in its project settings file,
+  with the render target slots (#112; #216, `Editor/Services/Settings/ProjectSettingsFile.cs`): the team profile stores only
   the file's full path ("Project settings file", anywhere: a team share, a repository); unset, one default file in the
   local settings folder (not shared). The file is read again on every dependency refresh and when the path changes,
   re-read before every save, written as deterministic JSON; the per-user team profile keeps no list: `{id, name, attributes [{name, type Float..Float4}], members?}`. Validation:

@@ -142,7 +142,7 @@ Pattern matrix (which combination suits what):
 | Distant rain sheets | large Direct Draw quads or a second wrap volume with a big box | Position and yaw | nothing | Camera |
 | Effect on a character that teleports | owner-attached | — | Kind / Distance → kill + burst | Auto |
 
-Samples (`Assets/Samples`, frozen in past assets): `CameraRainVolume`, `CameraSnowFollow`, `CameraDustAhead`.
+Samples (`Editor/Assets/Samples`, frozen in past assets): `CameraRainVolume`, `CameraSnowFollow`, `CameraDustAhead`.
 
 **Next: camera-velocity compensation.** Streaks drawn with Facing (Velocity) use the particle's world velocity; seen
 from a fast camera, rain should stretch by `velocity − camera velocity`. The Render View has no velocity today. Plan:

@@ -3,7 +3,7 @@
 Status: implemented, 2026-12-11 (before RC). The `places` field of the node definition JSON is a file-format change:
 it replaces the old `layers` field. Prerelease policy applies (no reader for the old field).
 
-Each node definition (`Assets/Nodes/*.json`, project node definitions) declares the places where it is usable. One
+Each node definition (`Editor/Assets/Nodes/*.json`, project node definitions) declares the places where it is usable. One
 source of truth serves:
 
 - the menus: right click > Add Node, the Node Catalog panel, node search, the candidates when a wire is dropped on
@@ -17,8 +17,8 @@ source of truth serves:
 - the documentation: the "Usable in" line of every node in the node reference (`Tools/Generate-NodeReference.py`) and
   the generated GPU Render Graph list in `docs/site/render-graph.md` (`Tools/Write-NodeAvailability.py`).
 
-Code: `Models/Graph/NodePlaces.cs` (format), `Models/Graph/NodeAvailability.cs` (rules),
-`ViewModels/Graph/GraphWorkspaceViewModel.Availability.cs` (editor diagnostics). Tests: `--node-availability`.
+Code: `Editor/Models/Graph/NodePlaces.cs` (format), `Editor/Models/Graph/NodeAvailability.cs` (rules),
+`Editor/ViewModels/Graph/GraphWorkspaceViewModel.Availability.cs` (editor diagnostics). Tests: `--node-availability`.
 
 ## 1. Places
 

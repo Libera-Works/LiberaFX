@@ -173,7 +173,7 @@ def spread(folder: Path) -> None:
         return {'id': name, 'paths': [f'{name}/**'], 'dependsOn': list(depends), 'smoke': {'dotnet': [f'--{name}-s'], 'godot': [f'{name}_s']},
                 'tests': {'dotnet': [f'--{name}', f'--{name}-s', f'--{name}-view'], 'godot': [name, f'{name}_s']}, 'ui': [f'--{name}-view']}
     data = {'features': [feature('base'), feature('middle', 'base'), feature('top', 'middle'), feature('other')], 'translations': {'Base': 'base'},
-            'layers': {'ui': ['**/*.axaml', 'Assets/Translations/**'], 'editor': ['**/Vm*'], 'compiler': [], 'runtime': ['**/*.cpp']},
+            'layers': {'ui': ['**/*.axaml', 'Editor/Assets/Translations/**'], 'editor': ['**/Vm*'], 'compiler': [], 'runtime': ['**/*.cpp']},
             'views': [{'paths': ['base/Mapped.axaml'], 'tests': ['--mapped'], 'driven': False}], 'sharedStyles': {'paths': ['App.axaml'], 'tests': ['--styles']},
             'ownership': {'required': ['loose/**'], 'everything': ['loose/all.*']}}
     file = folder / 'spread.json'
@@ -187,7 +187,7 @@ def spread(folder: Path) -> None:
             ('base/a.cpp', every_base + smokes, ['base', 'base_s', 'middle_s', 'top_s'], ''), ('base/VmA.cs', every_base + smokes, [], ''),
             ('middle/a.cpp', ['--middle', '--middle-s', '--middle-view', '--top-s'], ['middle', 'middle_s', 'top_s'], ''),
             ('base/View.axaml', ['--base-view'], [], ''), ('base/Mapped.axaml', ['--mapped'], [], 'no_ui_test'), ('App.axaml', ['--styles'], [], ''),
-            ('Assets/Translations/Base.ja.json', ['--base-view'], [], ''), ('new/View.axaml', ['--styles'], [], 'unassigned'),
+            ('Editor/Assets/Translations/Base.ja.json', ['--base-view'], [], ''), ('new/View.axaml', ['--styles'], [], 'unassigned'),
             ('loose/a.cpp', None, None, 'unassigned'), ('loose/all.cpp', None, None, ''), ('loose/VmA.cs', None, [], 'unassigned')):
         found = Selection(paths.REPOSITORY, own_map, made_up, Request(paths=[path]))
         noted = [name for name in ('no_ui_test', 'unassigned') if getattr(found, name)]

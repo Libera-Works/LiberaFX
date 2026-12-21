@@ -1,4 +1,4 @@
-// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 // GpuLayout.generated.lsl for the native tests that compile shader modules as C++. Include it in the
 // namespace that has float2, float3, float4 and uint4.
 struct LiberaParticle

@@ -8,7 +8,7 @@ Status: rule in force, 2026-12-10. It applies to every file, package and binary 
 - **There are no old-format readers.** The editor and the runtimes read only version 1 and reject every other value with an "unsupported version" error. A change that breaks a format updates the writer, every reader, the samples and the fixtures in the same commit.
 - **Version names do not appear in code.** No `_vN` or `V2` identifiers, no `if (version >= N)` feature gates, and no comments of the form "added in version N".
 - **The numbers live in one place per language.**
-  - C#: `Models/FormatVersions.cs`. LiberaFx.Converter.Gpu cannot reference Models, so it mirrors two of these values: `GpuExportMetadata.CurrentVersion` and `CompiledRegisterKernel.PacketVersion`.
+  - C#: `Editor/Models/FormatVersions.cs`. LiberaFx.Converter.Gpu cannot reference Models, so it mirrors two of these values: `GpuExportMetadata.CurrentVersion` and `CompiledRegisterKernel.PacketVersion`.
   - C++: `Core/include/liberafx/LbFormatVersions.h` (`liberafx::formatVersions`).
   - Engine glue: compares against these constants, or against the literal `1` where it cannot include the header.
   - SDK: `SDK/compatibility.json` records the same numbers.

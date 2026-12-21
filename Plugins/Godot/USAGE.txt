@@ -120,7 +120,7 @@ than Windows use Advanced > Paste Invitation / Paste Certificate.
 
 Convert graphs offline using the authoring repository:
 
-  dotnet run --project Tools\Converter -- convert path\input.lfxproj path\effect.lfxp
+  dotnet run --project Converter\Cli -- convert path\input.lfxproj path\effect.lfxp
 
 Play the exported `.lfxp` package from GDScript on the main thread after the player has entered the tree. Use the package-only entry point; the file suffix does not bypass package validation:
 
@@ -440,7 +440,7 @@ Render targets
 CPU, GPU and Direct Draw sprites (Procedural Material or default sprite
 material) under a Render Texture target draw into their slot, never into the
 scene. The GDExtension embeds the default slot list (RenderTargets.json, a copy
-of Assets/RenderTargets/RenderTargets.json); every slot gets a texture of each
+of Editor/Assets/RenderTargets/RenderTargets.json); every slot gets a texture of each
 view's size unless auto-create is turned off. Bind slots with the static methods
 of LiberaRenderTargets:
 

@@ -2,7 +2,7 @@
 
     python Tools/Test-ConvertProceduralGraphs.py [--write-table]
 
---write-table writes the script's table of image and geometry nodes from Assets/Nodes; the test fails when it is out of date.
+--write-table writes the script's table of image and geometry nodes from Editor/Assets/Nodes; the test fails when it is out of date.
 """
 import json
 import pathlib
@@ -21,10 +21,10 @@ NOISE, TINT = (f"1140000{i}-0000-4000-8000-0000000000aa" for i in range(2))
 
 
 def with_table(text):
-    """The script's text with the tables of the image and geometry nodes as Assets/Nodes has them."""
+    """The script's text with the tables of the image and geometry nodes as Editor/Assets/Nodes has them."""
     def table(name, prefix, operator, port, first):
         nodes = {}
-        for file in (ROOT / "Assets/Nodes").glob(prefix + "*.json"):
+        for file in (ROOT / "Editor/Assets/Nodes").glob(prefix + "*.json"):
             node = json.loads(file.read_text(encoding="utf-8"))
             if operator not in node:
                 continue
@@ -307,7 +307,7 @@ class Convert(unittest.TestCase):
         self.assertTrue(text == with_table(text), "run python Tools/Test-ConvertProceduralGraphs.py --write-table")
 
     def test_samples_are_converted(self):
-        result = run("--dry-run", ROOT / "Assets")
+        result = run("--dry-run", ROOT / "Editor/Assets")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("0 of ", result.stdout)
 

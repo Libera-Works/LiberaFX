@@ -263,8 +263,8 @@ void SimulateMain(uint3 id)
 - **生成と鮮度チェック**：
 
 ```sh
-dotnet run --project Tools/Converter/LiberaFx.Converter.csproj -c Release -- shaders
-dotnet run --project Tools/Converter/LiberaFx.Converter.csproj -c Release -- shaders --verify
+dotnet run --project Converter/Cli/LiberaFx.Converter.csproj -c Release -- shaders
+dotnet run --project Converter/Cli/LiberaFx.Converter.csproj -c Release -- shaders --verify
 ```
 
 - **コンパイラ検証**：

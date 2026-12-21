@@ -75,17 +75,17 @@ internal static class PreviewStatisticsTests
     private static byte[] Statistics(long sequence, string counters, string limits) =>
         Utf8($$"""{"type":"statistics","programSequence":{{sequence}},"counters":{{counters}},"limits":{{limits}}}""");
 
-    // The repository's Assets/Translations, found upward from the test binary.
+    // The repository's Editor/Assets/Translations, found upward from the test binary.
     private static string Translations()
     {
         for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
         {
-            var candidate = Path.Combine(folder.FullName, "Assets", "Translations");
+            var candidate = Path.Combine(folder.FullName, "Editor", "Assets", "Translations");
             if (File.Exists(Path.Combine(candidate, "Connections.en.json"))) return candidate;
         }
-        var current = Path.Combine(Environment.CurrentDirectory, "Assets", "Translations");
+        var current = Path.Combine(Environment.CurrentDirectory, "Editor", "Assets", "Translations");
         if (Directory.Exists(current)) return current;
-        throw new DirectoryNotFoundException("Assets/Translations not found above " + AppContext.BaseDirectory);
+        throw new DirectoryNotFoundException("Editor/Assets/Translations not found above " + AppContext.BaseDirectory);
     }
 
     private static byte[] Utf8(string text) => Encoding.UTF8.GetBytes(text);

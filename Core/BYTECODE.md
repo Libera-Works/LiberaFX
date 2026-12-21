@@ -109,7 +109,7 @@ Each instruction starts with a u32: `op` (bits 0-15, `LbVmOp`), flags (bits 16-2
 Operands follow as u32. A **destination** is a work word offset. A **source** is a work word offset, or a constant pool
 offset with bit 31 set. A binary operation is 16 bytes.
 
-Table operations (`Assets/Vm/Operations.json`, ids 1 to `kLbVmOpCount - 1`) take `dst, source...` with exactly one
+Table operations (`Editor/Assets/Vm/Operations.json`, ids 1 to `kLbVmOpCount - 1`) take `dst, source...` with exactly one
 source per declared input. Their types are fixed by the opcode, so the interpreter needs no width byte. The system
 instructions follow the table:
 
