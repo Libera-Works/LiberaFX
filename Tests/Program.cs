@@ -118,6 +118,11 @@ internal static class Program
             SampleRegeneration.Run(regeneratedSamples);
             return;
         }
+        if (args is ["--relayout-samples", var relayoutFolder])
+        {
+            SampleRegeneration.Relayout(relayoutFolder);
+            return;
+        }
         if (args is ["--regenerate-samples", var particleSampleFolder, _, ..])
         {
             InitializeIsolatedUi();

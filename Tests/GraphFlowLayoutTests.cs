@@ -8,6 +8,7 @@ using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Mcp;
 using LiberaFx.Services.Project;
+using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Views.Graph;
@@ -59,7 +60,50 @@ internal static class GraphFlowLayoutTests
         }
         VerifyPlanAndGeometry();
         VerifyRerouteAndHorizontalPlacement();
+        VerifyColumns();
+        VerifySampleLayout();
         Console.WriteLine("Deterministic flow layout, scope/fixed guards, stale previews, plans, geometry and Undo/Redo passed.");
+    }
+
+    // #358: a constant stands beside the node that uses it, in the order of the pins, and not at the left edge.
+    private static void VerifyColumns()
+    {
+        var ids = Enumerable.Range(0, 7).Select(index => new Guid(index + 1, 0, 0, new byte[8])).ToArray();
+        var boxes = ids.Select(id => new GraphColumns.Box(id, 200, 100)).ToArray();
+        // 0 -> 1 -> 2 -> 3 is the chain; 4 and 5 are constants of 3 (5 in the upper pin), 6 is a constant of 1.
+        GraphColumns.Wire[] wires = [new(ids[0], ids[1], 50, 60), new(ids[1], ids[2], 50, 60), new(ids[2], ids[3], 50, 60),
+            new(ids[4], ids[3], 50, 108), new(ids[5], ids[3], 50, 84), new(ids[6], ids[1], 50, 84)];
+        var places = GraphColumns.Place(boxes, wires, 100, 40);
+        Require(places[ids[4]].X == places[ids[2]].X && places[ids[5]].X == places[ids[2]].X && places[ids[6]].X == places[ids[0]].X,
+            "A constant must stand in the column just before the node that uses it.");
+        Require(places[ids[2]].Y < places[ids[5]].Y && places[ids[5]].Y < places[ids[4]].Y, "Inputs must stand in the order of the pins.");
+        Require(places.Values.Min(place => place.Y) == 0 && places.Values.Min(place => place.X) == 0, "The arrangement must start at 0, 0.");
+        try { GraphColumns.Place(boxes, [.. wires, new(ids[3], ids[0], 50, 60)], 100, 40); }
+        catch (ArgumentException) { return; }
+        throw new InvalidOperationException("A cycle must be refused.");
+    }
+
+    // Every graph of every sample: wires go to the right, and nothing overlaps (the insides of modules belong to the modules).
+    private static void VerifySampleLayout()
+    {
+        var root = AppContext.BaseDirectory;
+        while (!Directory.Exists(Path.Combine(root, "Assets", "Samples"))) root = Path.GetDirectoryName(root) ?? throw new DirectoryNotFoundException("Assets/Samples");
+        var graphs = 0;
+        var problems = new List<string>();
+        foreach (var file in Directory.GetFiles(Path.Combine(root, "Assets", "Samples"), "*.lfxproj").Order())
+        {
+            using var stream = new MemoryStream(File.ReadAllBytes(file));
+            Check(new ProjectFileService().LoadAsync(stream).GetAwaiter().GetResult().Graph, Path.GetFileNameWithoutExtension(file));
+        }
+        Require(problems.Count == 0, $"{problems.Count} layout problems in the samples: " + string.Join("; ", problems.Take(12)));
+        Console.WriteLine($"Sample layout: {graphs} graphs.");
+
+        void Check(GraphSnapshot graph, string path)
+        {
+            graphs++;
+            problems.AddRange(SampleLayout.Problems(graph.Nodes, graph.Connections).Select(problem => path + ": " + problem));
+            foreach (var node in graph.Nodes) if (node is { ChildGraph: { } child, GroupAsset: null }) Check(child, path + "/" + node.Name);
+        }
     }
 
     private static void VerifyRerouteAndHorizontalPlacement()

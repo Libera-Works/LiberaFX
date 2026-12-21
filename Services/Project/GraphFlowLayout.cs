@@ -62,26 +62,18 @@ public static class GraphFlowLayout
             incoming[edge.TargetNodeId].Add(edge);
             outgoing[edge.SourceNodeId].Add(edge);
         }
-        var remaining = incoming.ToDictionary(pair => pair.Key, pair => pair.Value.Count);
-        var levels = nodes.ToDictionary(node => node.Id, _ => 0);
-        var ready = new SortedSet<int>(nodes.Where(node => remaining[node.Id] == 0).Select(node => order[node.Id]));
-        var visited = 0;
-        while (ready.Count > 0)
-        {
-            var index = ready.Min;
-            ready.Remove(index);
-            var source = nodes[index].Id;
-            visited++;
-            foreach (var edge in outgoing[source])
-            {
-                levels[edge.TargetNodeId] = Math.Max(levels[edge.TargetNodeId], levels[source] + 1);
-                if (--remaining[edge.TargetNodeId] == 0) ready.Add(order[edge.TargetNodeId]);
-            }
-        }
-        if (visited != nodes.Count) throw new ArgumentException("Cannot lay out a cyclic graph.");
+        // The same columns as in the sample graphs (#358): a node stands just before the first node that uses it.
+        var columns = GraphColumns.Place(
+            nodes.Where(node => !node.IsComment).Select(node => new GraphColumns.Box(node.Id, bounds[node.Id].Width, bounds[node.Id].Height)).ToArray(),
+            outgoing.Values.SelectMany(list => list).Select(edge => new GraphColumns.Wire(edge.SourceNodeId, edge.TargetNodeId,
+                byId[edge.SourceNodeId].OutputAnchor(edge.SourcePortId).Y,
+                byId[edge.TargetNodeId].InputAnchor(edge.TargetPortId).Y)).ToArray(),
+            HorizontalGap, VerticalGap);
+        // Fixed nodes keep their places, so the others follow them and not the free arrangement.
+        var free = !nodes.Any(node => !node.IsComment && fixedNodes.Contains(node.Id));
         var placed = fixedNodes.ToDictionary(id => id, id => bounds[id]);
         var blockers = obstacles.Select(node => (Node: node, Bounds: Bounds(node))).ToArray();
-        double DesiredY(GraphNodeViewModel node) => incoming[node.Id]
+        double DesiredY(GraphNodeViewModel node) => free && columns.TryGetValue(node.Id, out var own) ? origin.Y + own.Y : incoming[node.Id]
             .Where(edge => placed.ContainsKey(edge.SourceNodeId))
             .Select(edge => placed[edge.SourceNodeId].Y +
                 byId[edge.SourceNodeId].OutputAnchor(edge.SourcePortId).Y - node.InputAnchor(edge.TargetPortId).Y)
@@ -109,10 +101,10 @@ public static class GraphFlowLayout
         var compactTop = origin.Y;
         var compactRowBottom = compactTop;
         var compactColumn = 0;
-        foreach (var layer in nodes.GroupBy(node => mode == GraphLayoutMode.Flow ? levels[node.Id] : 0).OrderBy(group => group.Key))
+        foreach (var layer in nodes.GroupBy(node => mode == GraphLayoutMode.Flow && columns.TryGetValue(node.Id, out var place) ? place.X : 0).OrderBy(group => group.Key))
         {
             foreach (var node in layer
-                         .OrderBy(node => mode == GraphLayoutMode.Flow
+                         .OrderBy(node => mode == GraphLayoutMode.Flow && !free
                              ? (node.Definition.PortCategory == GraphPortCategory.Signal || node.IsLifecycleNode ? 0 : 1)
                              : 0)
                          .ThenBy(node => mode == GraphLayoutMode.Flow ? DesiredY(node) : order[node.Id])

@@ -23,7 +23,7 @@ public static partial class ParticleSamples
             .. GlowTrailNames, .. ReferenceNames, .. CollideNames, CpuDriftHome, GpuDriftHome, GpuDecalSplats, GpuStandardModules,
             ElementHitsName, BulletHellName, PetalsName, TornadoName, VineName, SplineBeamName, RibbonDustName, PointSetBandName, DroneShowName, DroneShowBreakName];
 
-    public static GraphSnapshot Create(string name) => SampleOwnerWiring.Wire(CreateAuthored(name), name);
+    public static GraphSnapshot Create(string name) => SampleLayout.ArrangeAll(SampleOwnerWiring.Wire(CreateAuthored(name), name));
 
     /// <summary>The sample before <see cref="SampleOwnerWiring"/> places it at the owner.</summary>
     internal static GraphSnapshot CreateAuthored(string name)
@@ -622,52 +622,9 @@ public static partial class ParticleSamples
 
     private sealed class Builder
     {
-        // Wider than the widest sample node (a CPU Particle card with a long renderer pin), so columns never overlap.
-        private const int ColumnWidth = 400;
         private readonly List<GraphNodeSnapshot> _nodes = [];
         private readonly List<GraphConnectionSnapshot> _edges = [];
-        public GraphSnapshot Graph
-        {
-            get
-            {
-                var nonComments = _nodes.Where(n => n.Kind != GraphNodeKind.Comment).ToArray();
-                var depth = nonComments.ToDictionary(n => n.Id, _ => 0);
-                for (var pass = 0; pass < nonComments.Length; pass++)
-                {
-                    var changed = false;
-                    foreach (var edge in _edges)
-                    {
-                        if (depth.TryGetValue(edge.SourceNodeId, out var srcDepth) &&
-                            depth.TryGetValue(edge.TargetNodeId, out var dstDepth) &&
-                            dstDepth <= srcDepth)
-                        {
-                            depth[edge.TargetNodeId] = srcDepth + 1;
-                            changed = true;
-                        }
-                    }
-                    if (!changed) break;
-                }
-                var rowByDepth = new Dictionary<int, int>();
-                var laidOut = new List<GraphNodeSnapshot>(_nodes.Count);
-                var maxDepth = depth.Count > 0 ? depth.Values.Max() : 0;
-                var commentRow = 0;
-                foreach (var n in _nodes)
-                {
-                    if (n.Kind == GraphNodeKind.Comment)
-                    {
-                        laidOut.Add(n with { X = (maxDepth + 1) * ColumnWidth + 60, Y = commentRow++ * 240 });
-                    }
-                    else
-                    {
-                        var col = depth[n.Id];
-                        var row = rowByDepth.GetValueOrDefault(col);
-                        rowByDepth[col] = row + 1;
-                        laidOut.Add(n with { X = col * ColumnWidth, Y = row * 210 });
-                    }
-                }
-                return new(laidOut.ToArray(), _edges.ToArray());
-            }
-        }
+        public GraphSnapshot Graph => new(SampleLayout.Arrange(_nodes, _edges), _edges.ToArray());
         public Guid Add(string kind, string name, params (string Id, string Type, object Value)[] values)
         {
             var definition = GraphNodeDefinition.All.Single(item =>

@@ -165,6 +165,9 @@ public static class ParticleEmission
                 var external = graph.Connections.Any(e => e.TargetNodeId == node.Id && e.TargetPortId is "burstTrigger" or "burstCount");
                 var stage = Create(node.Id, gpu is null ? Value("rate", 30) : gpu.SpawnRate ?? 100,
                     gpu is null ? Value("burst", 0) : gpu.InitialBurst ?? 0, Value("burstCount", 0), external);
+                // Above the cards that are there already, when its usual place is taken (#358).
+                if (node.ChildGraph?.Nodes is { Count: > 0 } others && others.Any(n => Math.Abs(n.X - stage.X) < 300 && Math.Abs(n.Y - stage.Y) < 124))
+                    stage = stage with { X = others.Min(n => n.X), Y = others.Min(n => n.Y) - 148 };
                 node = node with { ChildGraph = (node.ChildGraph ?? new([], [])) with
                     { Nodes = [stage, .. node.ChildGraph?.Nodes ?? []] } };
                 if (external)

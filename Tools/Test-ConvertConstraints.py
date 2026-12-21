@@ -112,10 +112,11 @@ class Convert(unittest.TestCase):
         return document
 
     def test_cards_of_update_move_into_the_constraint_graph(self):
-        # The bundled rope, back in its old form, becomes the bundled rope but for the container's own id.
+        # The bundled rope, back in its old form, becomes the bundled rope but for the container's own id and the places of the cards.
         def plain(document):
             for graph in walk(document):
                 for node in graph.get("Nodes") or []:
+                    node.pop("X", None), node.pop("Y", None)
                     if node.get("Kind") == "ParticleConstraintLayer":
                         node["Id"] = "layer"
                 if graph.get("Nodes"):
