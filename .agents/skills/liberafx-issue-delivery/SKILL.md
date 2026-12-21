@@ -27,7 +27,8 @@ Read the skill for the area before editing:
 | Shaders / `.lsl` | `liberafx-shader-sdk` |
 | Editor UI | `liberafx-editor-ui` |
 | Effects, samples | `liberafx-game-effects` |
-| Large moves and splits | `liberafx-structural-refactoring` |
+| A new file, or a folder with many files side by side | `liberafx-file-placement` |
+| Large moves and splits | `liberafx-structural-refactoring`, then `liberafx-file-placement` §5 |
 | Engine-visible behaviour | `liberafx-engine-differences` |
 
 Cadence: write → commit → write → commit → … → test once → push. Before each commit only check that it compiles. Repository rules: no anonymous namespaces in Core (`<file>_detail`), `kLb` header constants, a new Core `.cpp` needs its Unreal wrapper, files under about 1000 lines, no names from anyone's past employers in public text.
