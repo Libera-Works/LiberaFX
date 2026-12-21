@@ -194,7 +194,7 @@ publish its required alignment and validate it. Never reinterpret packed wire
 bytes, sprite colors or float3 vertex fields as aligned SIMD vectors.
 For repeatable managed contract tests (no Unity assemblies or packages needed),
 put the matching native DLL directory on PATH and run:
-  dotnet run --project Runtime\Integrations\Unity\Tests\LiberaFx.InteropTests.csproj
+  dotnet run --project Plugins\Unity\Tests\LiberaFx.InteropTests.csproj
 The test calls Marshal size/offset validation and checks real batched POD results,
 program retention, defaults, atlas/quad transfers and steady-state managed GC.
 Optionally copy Tests into Unity too; its Editor-only asmdef adds

@@ -56,10 +56,10 @@ def make_repository(root: Path) -> Path:
         'Runtime/examples/CustomNodes/CustomScaleNode.cpp': '', 'Runtime/Core/LbA.cpp': 'a', 'Runtime/Core/Ünicode.cpp': 'u', 'Runtime/include/liberafx.h': 'h',
         # What a checkout has beside its sources.
         'Runtime/Core/bin/x.cpp': '', 'Runtime/Core/Obj/x.cpp': '', 'Runtime/Core/__pycache__/x.py': '', 'Runtime/Core/a.DLL': '', 'Runtime/Core/.hidden': '',
-        'Runtime/tests/t.cpp': '', 'Runtime/Integrations/Unity/package.json': '{"name": "works.libera.liberafx"}', 'Runtime/Integrations/Unity/USAGE.txt': '',
-        'Runtime/Integrations/Unity/GPU-USAGE.txt': '', 'Runtime/Integrations/Unity/Runtime/LiberaFx.Unity.asmdef': '{}',
-        'Runtime/Integrations/Unity/Editor/LiberaFx.Unity.Editor.asmdef': '{}', 'Runtime/Integrations/Unity/Editor/Tests/T.cs': '', packaging.UNREAL_INSTALLER: '',
-        **{f'Runtime/Integrations/Godot/{item}': '' for item in godot.items},
+        'Runtime/tests/t.cpp': '', 'Plugins/Unity/package.json': '{"name": "works.libera.liberafx"}', 'Plugins/Unity/USAGE.txt': '',
+        'Plugins/Unity/GPU-USAGE.txt': '', 'Plugins/Unity/Runtime/LiberaFx.Unity.asmdef': '{}',
+        'Plugins/Unity/Editor/LiberaFx.Unity.Editor.asmdef': '{}', 'Plugins/Unity/Editor/Tests/T.cs': '', packaging.UNREAL_INSTALLER: '',
+        **{f'Plugins/Godot/{item}': '' for item in godot.items},
         **{f'Tools/Packaging/Unity/{Path(place).name}.meta': 'guid' for place in (*unity.required.values(), *unity.optional.values())}})
     git(root.parent, 'init', '-q', str(root))
     git(root, 'add', '-A', '-f')
@@ -97,7 +97,7 @@ def export(repository: Path, folder: Path) -> None:
     (folder / 'Unity').mkdir()
     packaging.export_sdk(repository, 'Unity', folder / 'Unity/Source')
     unity = listed(folder / 'Unity/Source')
-    check({'Runtime/Integrations/Unity/Editor/Tests/T.cs', 'Runtime/examples/CustomNodes/CustomScale.json'} < unity and not any('Godot' in name for name in unity),
+    check({'Plugins/Unity/Editor/Tests/T.cs', 'Runtime/examples/CustomNodes/CustomScale.json'} < unity and not any('Godot' in name for name in unity),
           f'The Unity export has {unity}.')
     check('buildVersion' not in packaging.read_json(folder / 'Unity/Source/VERSION.json'), 'An export without a build version names one.')
     # Refusals leave nothing behind.

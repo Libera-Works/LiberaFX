@@ -64,7 +64,7 @@ def build_godot(folder: Path, state: Path) -> None:
     """The binary is written again only when the source changed, as a real build tool does. stub-state/stuck makes it miss that
     until the build folder is deleted."""
     library = next(folder.glob('*liberafx_godot.*'), None)
-    source = text_of(REPOSITORY / 'Runtime/Integrations/Godot/src/extension.cpp')
+    source = text_of(REPOSITORY / 'Plugins/Godot/src/extension.cpp')
     if library and (text_of(library) == source or (state / 'stuck').exists()):
         return
     folder.mkdir(parents=True, exist_ok=True)

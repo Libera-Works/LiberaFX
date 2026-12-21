@@ -23,7 +23,7 @@ GB = 1024 ** 3
 failures: list[str] = []
 real_start = engine_run.start
 
-GODOT_TESTS = paths.REPOSITORY / 'Runtime/Integrations/Godot/Tests'
+GODOT_TESTS = paths.REPOSITORY / 'Plugins/Godot/Tests'
 FAKE = r'''
 import json, os, re, sys, time
 from pathlib import Path
@@ -133,7 +133,7 @@ GODOT_SMOKES = {
 
 
 def godot_repository(root: Path) -> Path:
-    folder = root / 'repo/Runtime/Integrations/Godot'
+    folder = root / 'repo/Plugins/Godot'
     write(folder / 'Tests/smokes.json', json.dumps({'smokes': GODOT_SMOKES}))
     for name in ('Tests/project.godot', 'Tests/good.gd', 'liberafx.gdextension', 'icon.png', 'plugin.cfg', 'liberafx_player.gd', 'shaders/a.glsl'):
         write(folder / name)
@@ -215,7 +215,7 @@ def unity_files(root: Path) -> Path:
 
 def unity(root: Path) -> None:
     repo, project, output = root / 'repo', unity_files(root), root / 'out'
-    write(repo / 'Runtime/Integrations/Unity/Editor/Tests/verifications.json', json.dumps({'verifications': UNITY_VERIFICATIONS}))
+    write(repo / 'Plugins/Unity/Editor/Tests/verifications.json', json.dumps({'verifications': UNITY_VERIFICATIONS}))
     write(root / 'fixtures/a.json', '{"list": [0, {"id": "seven"}]}')
     program = write(root / 'bin' / TEST_PROGRAM)
     bench = Bench(root / 'bench', 'run-unity-verifications', [
@@ -284,7 +284,7 @@ def unity_shards(root: Path) -> None:
 
 def unity_staging(root: Path) -> None:
     repo, project = root / 'repo', unity_files(root)
-    source, target = repo / 'Runtime/Integrations/Unity', project / 'Assets/LiberaFx'
+    source, target = repo / 'Plugins/Unity', project / 'Assets/LiberaFx'
     for name in ('Runtime/A.cs', 'Runtime/A.cs.meta', 'X.csproj', 'package.json', 'Tests/bin/t.dll'):
         write(source / name, name)
     for name in ('Runtime/Gone.cs', 'Runtime/Gone.cs.meta', 'Runtime.meta', 'Dead/x.cs'):
@@ -371,7 +371,7 @@ def link_folder(link: Path, target: Path) -> None:
 
 def unreal_staging(root: Path) -> None:
     repo, project = root / 'repo', write(root / 'p/T.uproject')
-    source, target = repo / 'Runtime/Integrations/Unreal/LiberaRuntimeForUnreal', root / 'p/Plugins/LiberaRuntimeForUnreal'
+    source, target = repo / 'Plugins/Unreal/LiberaRuntimeForUnreal', root / 'p/Plugins/LiberaRuntimeForUnreal'
     write(source / 'LiberaRuntimeForUnreal.uplugin', 'plugin')
     write(source / 'Source/a.cpp', 'new')
     write(target / 'Binaries/keep.dll')

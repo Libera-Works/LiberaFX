@@ -131,7 +131,7 @@ Deleted, because nothing used them any more:
 
 - `Tests/Invoke-Issue71Acceptance.ps1`: the one-time acceptance run of #71. It used names that are gone (the Unity package, the plugin and its tests before
   the rename, one editor version), so it could not pass. The engine suites cover what it checked.
-- `Runtime/Integrations/Godot/Tests/RunFluid2DBatch.ps1`: ran eight smokes that `run-godot-smokes.py` runs from `smokes.json`.
+- `Plugins/Godot/Tests/RunFluid2DBatch.ps1`: ran eight smokes that `run-godot-smokes.py` runs from `smokes.json`.
 - `Tools/Select-Tests.ps1` (see stage 3) and `Tools/LiberaToolsBridge.py`: their last callers are Python.
 
 The others keep their names, with two exceptions: `review-preflight` is one script instead of two, and `Tools/Invoke-LocalVerification.ps1` became
@@ -177,7 +177,7 @@ For commands written down elsewhere. The names that users meet were in the notes
 
 ## Stage 7: the Unreal installer
 
-`Runtime/Integrations/Unreal/Install-LiberaRuntimeForUnreal.py` is run with `python` on every system; there is no starter for one system
+`Plugins/Unreal/Install-LiberaRuntimeForUnreal.py` is run with `python` on every system; there is no starter for one system
 (user, 2026-12-20): macOS and Linux usually have Python, and on Windows an installation from the sources is for developers, who can install it.
 The plugin folders of a release, prebuilt or source, are copied and need neither Python nor the installer.
 

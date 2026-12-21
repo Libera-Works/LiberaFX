@@ -30,7 +30,7 @@ from . import processes, unity_template
 from .test_skips import Skip
 from .unity_project import editor_data, hub_folder, read_json
 
-PACKAGE = 'Runtime/Integrations/Unity'
+PACKAGE = 'Plugins/Unity'
 SUITE = 'unity-compile'
 # Every release before 6000 that has a ..._OR_NEWER symbol, then the minor versions of the finished major ones.
 _OLD_RELEASES = {5: range(3, 7), 2017: range(1, 5), 2018: range(1, 5), 2019: range(1, 5), 2020: range(1, 4), 2021: range(1, 4),

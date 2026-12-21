@@ -91,7 +91,7 @@ graphics SDK library is required.
 Build from an x64 Visual Studio developer shell with CMake, Ninja, Python,
 and a separate godot-cpp checkout that provides the 4.8 API:
 
-  cmake -S Runtime\Integrations\Godot -B C:\LiberaBuild\Godot -G Ninja -DCMAKE_BUILD_TYPE=Release -DGODOT_CPP_DIR=C:\src\godot-cpp
+  cmake -S Plugins\Godot -B C:\LiberaBuild\Godot -G Ninja -DCMAKE_BUILD_TYPE=Release -DGODOT_CPP_DIR=C:\src\godot-cpp
   cmake --build C:\LiberaBuild\Godot
 
 Without -DGODOT_CPP_DIR, CMake uses the GODOT_CPP_DIR environment variable,
@@ -432,7 +432,7 @@ shared CPU references and LGPK packets in a fresh scratch project, then
 dispatches the generated GpuParticle shader (src\Gpu\Shaders\LiberaGpuParticle.h)
 and compares readback:
 
-  python Runtime/Integrations/Godot/Tests/RunGpuCanonical.py --artifact-directory C:/LiberaBuild/GodotCanonical --godot-executable C:/Godot/godot_console.exe
+  python Plugins/Godot/Tests/RunGpuCanonical.py --artifact-directory C:/LiberaBuild/GodotCanonical --godot-executable C:/Godot/godot_console.exe
 
 Render targets
 --------------
@@ -587,7 +587,7 @@ Ribbon dynamic-mesh smoke:
 1. Generate `spawnable.adapter.lfxp` as described in the root/child
    Direct Draw model regression above.
 2. Create an isolated synthetic Ribbon package:
-   python Runtime/Integrations/Godot/Tests/CreateRibbonSmokeFixture.py
+   python Plugins/Godot/Tests/CreateRibbonSmokeFixture.py
      --base-package C:/LiberaBuild/Fixtures/spawnable.adapter.lfxp
      --output-package C:/LiberaBuild/Smoke/ribbon.lfxp
    Copy `Tests\ribbon_render_submission_smoke.gd` to the same scratch

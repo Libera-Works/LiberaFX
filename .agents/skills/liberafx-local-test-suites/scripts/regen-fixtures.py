@@ -141,7 +141,7 @@ def write_tool_fixtures(steps: Steps) -> None:
     out, repo = steps.output, paths.REPOSITORY
     for folder in ('ribbon', 'clock'):
         (out / folder).mkdir(exist_ok=True)
-    tests = repo / 'Runtime/Integrations/Godot/Tests'
+    tests = repo / 'Plugins/Godot/Tests'
     ribbon = [sys.executable, str(tests / 'CreateRibbonSmokeFixture.py'), '--base-package', str(out / 'spawnable/spawnable.adapter.lfxp')]
     steps.run('ribbon fixture', [*ribbon, '--output-package', str(out / 'ribbon/ribbon.lfxp')])
     steps.run('camera-failure-plane fixture', [*ribbon, '--output-package', str(out / 'ribbon/camera-failure-plane.lfxp'), '--camera-facing', '--include-model'])

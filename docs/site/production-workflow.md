@@ -92,7 +92,7 @@ Close Unreal and copy a `LiberaRuntimeForUnreal` folder to
   in the source, but they are not built or tested and may not compile.
 - Neither needs Python. Only an installation from the LIBERA FX repository or the
   SDK's `Source` folder does (Python 3.11 or later, on every system), in
-  `Runtime/Integrations/Unreal`:
+  `Plugins/Unreal`:
   `python Install-LiberaRuntimeForUnreal.py --project-path "C:/YourProject/YourProject.uproject"`.
 
 See the [installation and verification reference](engine-integration.md).

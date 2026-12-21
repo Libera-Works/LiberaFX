@@ -4,7 +4,7 @@
 
 The everyday project links the plugin with a junction, but builds for two engine versions would then share the plugin's
 Binaries and Intermediate (local-test-suites skill, Unreal): this project gets its own copy instead. Mirrors
-Runtime/Integrations/Unreal/LiberaRuntimeForUnreal into <project>/Plugins/LiberaRuntimeForUnreal, keeps that copy's own
+Plugins/Unreal/LiberaRuntimeForUnreal into <project>/Plugins/LiberaRuntimeForUnreal, keeps that copy's own
 Binaries and Intermediate (so rebuilds stay incremental), and writes the gitignored .libera-core-source-path (the checkout's
 Runtime folder) into the copy, as a linked development plugin has."""
 import argparse
@@ -21,7 +21,7 @@ SOURCE_PATH = '.libera-core-source-path'
 def stage(repo: Path, project: Path) -> Path:
     if project.suffix != '.uproject' or not project.is_file():
         raise ValueError(f'Not an Unreal project file: {project}')
-    source, target = repo / 'Runtime/Integrations/Unreal' / PLUGIN, project.parent / 'Plugins' / PLUGIN
+    source, target = repo / 'Plugins/Unreal' / PLUGIN, project.parent / 'Plugins' / PLUGIN
     if not (source / f'{PLUGIN}.uplugin').is_file():
         raise ValueError(f'The plugin was not found in {source}')
     if target.is_symlink() or target.is_junction():

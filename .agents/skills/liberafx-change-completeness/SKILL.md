@@ -39,7 +39,7 @@ past release notes and dated "passed on …" records, which stay as history):
 
 ```
 git grep -n -i -e "<old name>" -e "<old JA label>" -- . ':!docs/site/releases' ':!docs/site/ja/releases'
-git grep -n -w "<old number>" -- docs Runtime/Integrations/*/USAGE.txt README.md SDK
+git grep -n -w "<old number>" -- docs Plugins/*/USAGE.txt README.md SDK
 ```
 
 Then, for each hit:

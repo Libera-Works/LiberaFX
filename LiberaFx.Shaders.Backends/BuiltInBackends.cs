@@ -29,7 +29,7 @@ public sealed class UnrealShaderBackend : BuiltInShaderBackend
 {
     public override string Id => "unreal";
     public override string Name => "Unreal Engine (USF)";
-    public override string PluginRoot => "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal";
+    public override string PluginRoot => "Plugins/Unreal/LiberaRuntimeForUnreal";
 
     public override ShaderOutput Emit(ShaderModule module, string profile, ShaderEmitContext context)
     {
@@ -48,7 +48,7 @@ public sealed class UnityShaderBackend : BuiltInShaderBackend
 {
     public override string Id => "unity";
     public override string Name => "Unity (HLSL)";
-    public override string PluginRoot => "Runtime/Integrations/Unity";
+    public override string PluginRoot => "Plugins/Unity";
     // Unity packages need a .meta per file; this one is committed next to the manifest.
     public override string ManifestPath => "Runtime/Resources/" + ShaderSdk.ManifestFileName;
 
@@ -126,7 +126,7 @@ public sealed class GodotShaderBackend : BuiltInShaderBackend
 {
     public override string Id => "godot";
     public override string Name => "Godot (GLSL / shading language)";
-    public override string PluginRoot => "Runtime/Integrations/Godot";
+    public override string PluginRoot => "Plugins/Godot";
 
     public override ShaderOutput Emit(ShaderModule module, string profile, ShaderEmitContext context)
     {

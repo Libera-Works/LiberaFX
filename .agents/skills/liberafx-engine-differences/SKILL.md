@@ -47,8 +47,8 @@ tutorials) keep their per-engine instructions.
 
 ## Before adding or changing a row
 
-1. Find the code that decides it: `Runtime/Integrations/Unreal/`,
-   `Runtime/Integrations/Unity/`, `Runtime/Integrations/Godot/` (adapters,
+1. Find the code that decides it: `Plugins/Unreal/`,
+   `Plugins/Unity/`, `Plugins/Godot/` (adapters,
    bindings, `USAGE.txt`) and the shared `Runtime/Core/`.
 2. For ? (not verified), look for the engine's tests (Unity `Editor/Tests`,
    Unreal automation tests, Godot test hooks/scenes). If a test exists, it is

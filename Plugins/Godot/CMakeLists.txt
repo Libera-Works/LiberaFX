@@ -4,7 +4,7 @@ project(LiberaFxGodot LANGUAGES CXX)
 # godot-cpp: -DGODOT_CPP_DIR, else the GODOT_CPP_DIR environment variable, else .ci/godot-cpp in the repository
 # (where CI checks it out). The value found is cached, so a build folder keeps it.
 if(NOT GODOT_CPP_DIR)
-    set(_libera_godot_cpp_candidates "$ENV{GODOT_CPP_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/../../../.ci/godot-cpp")
+    set(_libera_godot_cpp_candidates "$ENV{GODOT_CPP_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/../../.ci/godot-cpp")
     foreach(_candidate IN LISTS _libera_godot_cpp_candidates)
         if(_candidate AND IS_DIRECTORY "${_candidate}/gdextension")
             get_filename_component(_candidate "${_candidate}" ABSOLUTE)
@@ -26,7 +26,7 @@ add_subdirectory("${GODOT_CPP_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/godot-cpp")
 
 set(LIBERAFX_BUILD_INTEROP OFF)
 set(LIBERAFX_BUILD_TESTS OFF)
-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../.." "${CMAKE_CURRENT_BINARY_DIR}/core")
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../Runtime" "${CMAKE_CURRENT_BINARY_DIR}/core")
 # LiberaRuntimeCore includes all five Core/CpuParticles sources via CpuParticles.cmake.
 # The renderer uses SpawnableHost directly and the static Ribbon C ABI.
 

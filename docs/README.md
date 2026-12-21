@@ -33,7 +33,7 @@ implementation contracts and development evidence for SDK contributors.
 - [Particle materials, attributes and FlipbookUV](particle-material.md)
 
 - [SDK distribution and compatibility](sdk-distribution.md)
-- [Unity integration](../Runtime/Integrations/Unity/USAGE.txt), [Unreal integration](../Runtime/Integrations/Unreal/USAGE.txt), and [Godot integration](../Runtime/Integrations/Godot/USAGE.txt)
+- [Unity integration](../Plugins/Unity/USAGE.txt), [Unreal integration](../Plugins/Unreal/USAGE.txt), and [Godot integration](../Plugins/Godot/USAGE.txt)
 
 ## Formats and authoring contracts
 

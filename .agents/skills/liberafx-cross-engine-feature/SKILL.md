@@ -64,7 +64,7 @@ Every feature must work on each target below. Record new per-engine decisions in
 
 - **Order.** Unreal, then Godot, then Unity. Each engine needs a test that uses the shared fixtures:
   - Unreal: `Libera.*` automation.
-  - Godot: `Runtime/Integrations/Godot/Tests/*_smoke.gd`.
+  - Godot: `Plugins/Godot/Tests/*_smoke.gd`.
   - Unity: `LiberaFx.Unity.Editor.*Verification.Run`.
 - **Geometry checks.**
   - Watch the coordinate conventions: Draw Matrix rows are column-vector with the translation in w.

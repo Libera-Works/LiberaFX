@@ -14,9 +14,9 @@ LIBERA FXは、値・Signal・寿命をグラフで組み合わせる作者用�
 5. Previewを有効にしてTimelineを再生し、エンジン側の実際の描画とエラーを確認します。
 
 細かな手順と対応範囲は[SDKの導入と配布](sdk-distribution.md)、
-[Unity手順](../Runtime/Integrations/Unity/USAGE.txt)、
-[Unreal手順](../Runtime/Integrations/Unreal/USAGE.txt)、
-[Godot手順](../Runtime/Integrations/Godot/USAGE.txt)を参照してください。
+[Unity手順](../Plugins/Unity/USAGE.txt)、
+[Unreal手順](../Plugins/Unreal/USAGE.txt)、
+[Godot手順](../Plugins/Godot/USAGE.txt)を参照してください。
 Unity 7000系での過去の確認とUnity 6での現行機能の確認は別です。
 Godotでは Windows x86-64 で CPU バイトコードの単体再生に加え、対応範囲内の
 Spawnable パッケージ、描画、ローカルプレビューを利用できます。

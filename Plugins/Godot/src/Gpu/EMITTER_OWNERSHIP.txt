@@ -565,7 +565,7 @@ that guarantee or discover foreign aliases.
 
 CPU owner confirms its current synchronous private retirement barrier updates
 Host in place and is NONTRANSACTIONAL; it is not prepared Host/GPU publication.
-See Runtime/Integrations/PREPARED-PLAYBACK-CONTRACT.txt for proposed
+See Plugins/PREPARED-PLAYBACK-CONTRACT.txt for proposed
 concrete PlaybackStamp, PreparedHostFrame, ValidatedPlaybackCommit,
 PublishedPlaybackFrame, HostEventBatch and EventCursor ownership/ACK contracts.
 That document is design only. General Host, queue capacity reservations,
@@ -586,7 +586,7 @@ retirement still does NOT cancel descendants.
 Unity now uses the same real C++ root verifier via an internal native handle
 bridge, UE on GT via its existing Core dependency. Their selected owners retain
 the Host through their existing GPU consumer retirement; neither binds the
-ordinary Player Host. See Runtime/Integrations/PREPARED-PLAYBACK-CONTRACT.txt,
+ordinary Player Host. See Plugins/PREPARED-PLAYBACK-CONTRACT.txt,
 "Implemented ROOT-ONLY private subset", for exact APIs, reservations and limits.
 The batch pull/ACK protocol retains synthetic multi-entry DATA checks; the
 explicit terminal control now produces one real root ForceTerminated batch.

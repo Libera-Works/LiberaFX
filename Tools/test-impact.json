@@ -192,7 +192,7 @@
       "setup": ["native-build"],
       "steps": [
         {
-          "run": ["dotnet", "run", "--project", "Runtime/Integrations/Unity/Tests/LiberaFx.InteropTests.csproj", "-c", "Release", "-p:LiberaFxNative={native}"],
+          "run": ["dotnet", "run", "--project", "Plugins/Unity/Tests/LiberaFx.InteropTests.csproj", "-c", "Release", "-p:LiberaFxNative={native}"],
           "env": {
             "LIBERAFX_INSTANCE_GAMEIO_FIXTURES": "{fixtures}/gameio",
             "LIBERAFX_EFFECT_WORLD_FIXTURE": "{fixtures}/batch/CpuFountain-aot-100.lfxp",
@@ -269,9 +269,9 @@
         {
           "$comment": "Configure and build under the godot lock (other Godot runs share the machine).",
           "run": ["{python}", "Tools/Invoke-WithEngineLock.py", "--engine", "godot", "--purpose", "Godot GDExtension build (Select-Tests)",
-                  "--", "cmake", "-S", "Runtime/Integrations/Godot", "-B", "{godotBuildDir}", "-DLIBERAFX_GODOT_TEST_HOOKS=ON", "--then", "cmake", "--build", "{godotBuildDir}", "--config", "Release"]
+                  "--", "cmake", "-S", "Plugins/Godot", "-B", "{godotBuildDir}", "-DLIBERAFX_GODOT_TEST_HOOKS=ON", "--then", "cmake", "--build", "{godotBuildDir}", "--config", "Release"]
         },
-        { "run": ["{python}", "Runtime/Integrations/Godot/Tests/RunGpuCanonical.py", "--artifact-directory", "{work}/godot-canonical", "--godot-executable", "{godotExe}"] },
+        { "run": ["{python}", "Plugins/Godot/Tests/RunGpuCanonical.py", "--artifact-directory", "{work}/godot-canonical", "--godot-executable", "{godotExe}"] },
         { "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/run-godot-smokes.py", "--godot-exe", "{godotExe}", "--build-dir", "{godotBuildDir}", "--fixtures", "{fixtures}", "--output", "{work}/godot", "--smokes", "{godotSmokes}", "--test-bin", "{bin}"] }
       ]
     },
@@ -409,60 +409,60 @@
     },
     {
       "name": "Unreal glue",
-      "globs": ["Runtime/Integrations/Unreal/**"],
+      "globs": ["Plugins/Unreal/**"],
       "exclude": ["**/*.txt", "**/*.md"],
       "suites": ["unreal"]
     },
     {
       "name": "What the shipped Unreal plugin is built from (Core and its headers select every suite)",
       "globs": [
-        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/**", "Runtime/Integrations/Unreal/**/*.uplugin", "Runtime/Integrations/Unreal/Install-*",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/**", "Plugins/Unreal/**/*.uplugin", "Plugins/Unreal/Install-*",
         "Tools/Export-EngineSdk.*", "Tools/Build-UnrealBinaryPlugin.*", "Tools/liberatools/packaging.py", "Tools/Build-UnrealShippedPlugin.py", "Tools/liberatools/unreal_ship_build.py"
       ],
       "suites": ["unreal-ship"]
     },
     {
       "name": "Godot glue",
-      "globs": ["Runtime/Integrations/Godot/**"],
+      "globs": ["Plugins/Godot/**"],
       "exclude": ["**/*.txt", "**/*.md"],
       "suites": ["godot"]
     },
     {
       "name": "Unity C# and its assembly definitions, and what compiles them",
-      "globs": ["Runtime/Integrations/Unity/**/*.cs", "Runtime/Integrations/Unity/**/*.asmdef", "Tools/Compile-UnityPackage.py", "Tools/liberatools/unity_compile.py",
+      "globs": ["Plugins/Unity/**/*.cs", "Plugins/Unity/**/*.asmdef", "Tools/Compile-UnityPackage.py", "Tools/liberatools/unity_compile.py",
         "Tools/liberatools/unity_project.py", "Tools/liberatools/unity_template.py", "Tools/test-skip-allowlist.json"],
       "suites": ["unity-compile"]
     },
     {
       "name": "Unity glue",
-      "globs": ["Runtime/Integrations/Unity/**"],
+      "globs": ["Plugins/Unity/**"],
       "exclude": ["**/*.txt", "**/*.md"],
       "suites": ["unity"]
     },
     {
       "name": "Generated Shader SDK outputs inside an engine (drift check)",
       "globs": [
-        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/**", "Runtime/Integrations/*/**/LiberaShaders.manifest.json*",
-        "Runtime/Integrations/Unity/**/*.compute", "Runtime/Integrations/Godot/src/Gpu/Shaders/**", "Runtime/Integrations/Godot/src/**/*ShaderSource.h",
-        "Runtime/Integrations/Godot/src/**/*ShaderSource.cpp"
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/**", "Plugins/*/**/LiberaShaders.manifest.json*",
+        "Plugins/Unity/**/*.compute", "Plugins/Godot/src/Gpu/Shaders/**", "Plugins/Godot/src/**/*ShaderSource.h",
+        "Plugins/Godot/src/**/*ShaderSource.cpp"
       ],
       "suites": ["shader-sdk"]
     },
     {
       "name": "Unity sources compiled into the .NET tests",
       "globs": [
-        "Runtime/Integrations/Unity/Runtime/Render/LiberaFxParticleSpriteAnimation.cs",
-        "Runtime/Integrations/Unity/Runtime/LiveGame/LiveGameDebugLease.cs"
+        "Plugins/Unity/Runtime/Render/LiberaFxParticleSpriteAnimation.cs",
+        "Plugins/Unity/Runtime/LiveGame/LiveGameDebugLease.cs"
       ],
       "suites": ["dotnet-smoke"]
     },
     {
       "name": "Engine package descriptors and installers",
       "globs": [
-        "Runtime/Integrations/Unreal/**/*.uplugin", "Runtime/Integrations/Unreal/**/*.Build.cs", "Runtime/Integrations/Unreal/Install-*",
-        "Runtime/Integrations/Godot/CMakeLists.txt", "Runtime/Integrations/Godot/liberafx.gdextension",
-        "Runtime/Integrations/Godot/build_profile.json", "Runtime/Integrations/Godot/plugin.cfg",
-        "Runtime/Integrations/Unity/package.json", "Runtime/Integrations/Unity/**/*.asmdef"
+        "Plugins/Unreal/**/*.uplugin", "Plugins/Unreal/**/*.Build.cs", "Plugins/Unreal/Install-*",
+        "Plugins/Godot/CMakeLists.txt", "Plugins/Godot/liberafx.gdextension",
+        "Plugins/Godot/build_profile.json", "Plugins/Godot/plugin.cfg",
+        "Plugins/Unity/package.json", "Plugins/Unity/**/*.asmdef"
       ],
       "suites": ["packaging-verify"]
     },
@@ -478,7 +478,7 @@
     {
       "name": "Third-party notices (generated license files, About > Licenses)",
       "globs": [
-        "THIRD-PARTY-NOTICES.txt", "Runtime/Integrations/Godot/THIRD-PARTY-NOTICES.txt", "Tools/Write-ThirdPartyNotices.py",
+        "THIRD-PARTY-NOTICES.txt", "Plugins/Godot/THIRD-PARTY-NOTICES.txt", "Tools/Write-ThirdPartyNotices.py",
         "Tools/ThirdParty/**", "Tools/Copy-DotnetRuntimeNotices.*", "Services/Settings/ThirdPartyNotices.cs"
       ],
       "suites": ["dotnet-smoke", "packaging-verify"]
@@ -514,7 +514,7 @@
     },
     {
       "name": "Unity interop without Unity (#305)",
-      "globs": ["Runtime/Integrations/Unity/Tests/**", "Runtime/Integrations/Unity/Runtime/Interop/**", "Runtime/include/liberafx/**", "Runtime/Core/**/LbInterop*.cpp"],
+      "globs": ["Plugins/Unity/Tests/**", "Plugins/Unity/Runtime/Interop/**", "Runtime/include/liberafx/**", "Runtime/Core/**/LbInterop*.cpp"],
       "suites": ["unity-interop"]
     },
     {
@@ -569,7 +569,7 @@
     },
     {
       "name": "Unity staging runner",
-      "globs": [".agents/skills/liberafx-local-test-suites/scripts/stage-unity.py", "Tools/liberatools/unity_template.py", "Tools/liberatools/unity_project.py", "Tools/liberatools/files.py", "Tools/Test-UnityLibraryTemplate.py", ".agents/skills/liberafx-local-test-suites/scripts/run-unity-verifications.py", "Runtime/Integrations/Unity/Editor/Tests/verifications.json"],
+      "globs": [".agents/skills/liberafx-local-test-suites/scripts/stage-unity.py", "Tools/liberatools/unity_template.py", "Tools/liberatools/unity_project.py", "Tools/liberatools/files.py", "Tools/Test-UnityLibraryTemplate.py", ".agents/skills/liberafx-local-test-suites/scripts/run-unity-verifications.py", "Plugins/Unity/Editor/Tests/verifications.json"],
       "suites": ["unity", "docs-links"]
     },
     {
@@ -592,7 +592,7 @@
       "name": "Notes, agent procedures and other tools (no automated check)",
       "globs": ["Tools/Stress-UnrealReadbacks.py", "Tools/Benchmarks/measure-gpu-live.py", "Tools/Benchmarks/Unity/**",
         ".agents/**", "AGENTS.md", "CLAUDE.md", ".gitignore", ".gitattributes", "LICENSE", "GPU-EDITOR-USAGE.txt",
-        "Runtime/*.md", "Runtime/*.txt", "Runtime/Core/**/*.md", "Runtime/include/**/*.md", "Runtime/Integrations/**/*.txt", "Runtime/Integrations/**/*.md", "Gpu/**/*.txt", "Gpu/**/*.md", "Converter/**/*.txt", "Converter/**/*.md", "Assets/**/*.txt", "Assets/**/*.md",
+        "Runtime/*.md", "Runtime/*.txt", "Runtime/Core/**/*.md", "Runtime/include/**/*.md", "Plugins/**/*.txt", "Plugins/**/*.md", "Gpu/**/*.txt", "Gpu/**/*.md", "Converter/**/*.txt", "Converter/**/*.md", "Assets/**/*.txt", "Assets/**/*.md",
         "Tools/Generate-ProjectIcon.py"
       ],
       "suites": []

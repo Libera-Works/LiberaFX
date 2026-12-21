@@ -25,7 +25,7 @@ public class LiberaGpuRuntime : ModuleRules
             coreInclude = Path.Combine(linkedRuntime, "include");
         }
         if (!File.Exists(Path.Combine(coreInclude, "liberafx", "gpu", "LbFluid2D.h")))
-            coreInclude = Path.GetFullPath(Path.Combine(pluginRoot, "..", "..", "..", "..", "Runtime", "include"));
+            coreInclude = Path.GetFullPath(Path.Combine(pluginRoot, "..", "..", "..", "Runtime", "include"));
         if (!File.Exists(Path.Combine(coreInclude, "liberafx", "gpu", "LbFluid2D.h")))
             throw new BuildException("The shared Libera fluid runtime contract include is missing.");
         PublicIncludePaths.Add(coreInclude);

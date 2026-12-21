@@ -82,7 +82,7 @@ Editor UI maths (colour wheel, timeline, viewport, preview motion pad) is not a 
 | `Runtime/include/liberafx/gpu/LbGpuParticleLayout.h` | stride 80, uniform 48 B, packet header 64 B, instruction 32 B, register and flow limits, FieldMappings rows (16, 22, 27), attribute types, uniform names and offsets |
 | `Runtime/include/liberafx/LbInteropGpuLayout.h` | the C view of the same constants (`LiberaGpuParticleLayout`) |
 | `Converter/Gpu/Model.cs` (`Stride = 80`), `CompiledGpuProgram.cs` (`ParticleStride = 80`), `Services/Preview/GpuBatchReport.cs` (`* 80`) | stride |
-| `Runtime/Integrations/Unity/Runtime/**/*.cs` | 35 literal `80`s (ComputeBuffer strides, byte counts) |
+| `Plugins/Unity/Runtime/**/*.cs` | 35 literal `80`s (ComputeBuffer strides, byte counts) |
 | 12 `.lsl` particle structs (until stage 1b; now one generated struct): `LiberaParticle` (GpuInterpreterCore) and `LiberaConstraintParticle`, `LiberaGatherParticle`, `LiberaFieldParticle`, `LiberaMetaballParticle`, `LiberaModelParticle`, `LiberaBlendParticle`, `LiberaSortParticle`, `LiberaPointSetParticle`, `LiberaReceiptParticle`, `LiberaSpriteParticle`, `LiberaTopologyParticle` | the five `float4/uint4` rows (`positionAge`, `velocityLifetime`, `color`, `sizeRotation`, `seedAlive`) |
 | `GpuParticle.lsl` `LiberaGpuDiscontinuityRow() { return 16u; }`, `LiberaGpuEmitterDeltaRow() { return 22u; }`, `slot < 12u` | FieldMappings rows, built-in attribute count |
 | C++ structs `LbGpuPointSetSource.h`, `LbTopologyCompute.h`, `LbCpuSpriteGpu.h` (`seedAlive[4]`, word comments) | the particle words |
@@ -166,7 +166,7 @@ Generated:
 | `Runtime/include/liberafx/gpu/LbGpuLayout.generated.h` (included by `LbGpuParticleLayout.h`) | the hand-written constants; the derived ones (`kLbGpuDiscontinuityRow` …) are computed by the generator, not by hand |
 | `Runtime/Shared/Shaders/GpuShared/GpuLayout.generated.lsl` | one `struct LiberaParticle` and the row functions; the 11 per-kernel copies use it (a kernel that names its struct differently gets a `typedef`-style alias in the dialects, or is renamed) |
 | `Gpu/<converter>/GpuLayout.generated.cs` | `Model.cs` `Stride`, `CompiledGpuProgram.ParticleStride` default, `GpuBatchReport` |
-| `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuLayout.generated.cs` | the 35 literal `80`s and the row offsets in Unity C# |
+| `Plugins/Unity/Runtime/Gpu/LiberaGpuLayout.generated.cs` | the 35 literal `80`s and the row offsets in Unity C# |
 | `LbInteropGpuLayout.h` (C ABI) | stays hand-written; its values come from the generated header, and a ctest compares the C view with the JSON |
 
 Not generated, cross-checked instead: the C++ structs that mirror particle words for CPU-side upload

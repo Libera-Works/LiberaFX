@@ -51,7 +51,7 @@ internal static class GodotEditorPreviewTests
         var addon = Path.Combine(projectRoot, "addons", "liberafx");
         Directory.CreateDirectory(Path.Combine(addon, "bin"));
         Directory.CreateDirectory(Path.Combine(addon, "shaders"));
-        var godotSource = Path.Combine(repository, "Runtime", "Integrations", "Godot");
+        var godotSource = Path.Combine(repository, "Plugins", "Godot");
         foreach (var name in new[] { "liberafx.gdextension", "plugin.cfg", "icon.png" })
             File.Copy(Path.Combine(godotSource, name), Path.Combine(addon, name));
         foreach (var script in Directory.GetFiles(godotSource, "liberafx_*.gd"))

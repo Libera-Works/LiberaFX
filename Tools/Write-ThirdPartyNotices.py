@@ -4,7 +4,7 @@
 Outputs (checked in, shipped by the release packaging):
   THIRD-PARTY-NOTICES.txt                               editor + converter (every shipped NuGet package of the
                                                          release projects, the Inter font, the .NET runtimes)
-  Runtime/Integrations/Godot/THIRD-PARTY-NOTICES.txt    the Godot copy-ready folder (godot-cpp)
+  Plugins/Godot/THIRD-PARTY-NOTICES.txt    the Godot copy-ready folder (godot-cpp)
 
 The NuGet packages come from the restored release projects (obj/project.assets.json of each project in
 Tools/ThirdParty/manifest.json), so transitive packages are included. License texts come from the package
@@ -27,7 +27,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 THIRD_PARTY = ROOT / "Tools" / "ThirdParty"
 TOOL_OUTPUT = ROOT / "THIRD-PARTY-NOTICES.txt"
-GODOT_OUTPUT = ROOT / "Runtime" / "Integrations" / "Godot" / "THIRD-PARTY-NOTICES.txt"
+GODOT_OUTPUT = ROOT / "Plugins" / "Godot" / "THIRD-PARTY-NOTICES.txt"
 RULE = "=" * 79
 LICENSE_FILE = re.compile(r"(?i)^licen[cs]e(\.(txt|md))?$")
 NOTICE_FILE = re.compile(r"(?i)^(third-?party-?notices|thirdpartynotices)(\.(txt|md))?$")

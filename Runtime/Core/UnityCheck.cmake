@@ -5,7 +5,7 @@
 option(LIBERAFX_UNITY_CHECK "Compile the Core files Unreal wraps as single unity translation units" OFF)
 if(LIBERAFX_UNITY_CHECK)
     set(_lfxWrapperDir
-        "${CMAKE_CURRENT_SOURCE_DIR}/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private")
+        "${CMAKE_CURRENT_SOURCE_DIR}/../Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private")
     file(GLOB _lfxWrappers "${_lfxWrapperDir}/LbUnreal*.cpp")
     if(NOT _lfxWrappers)
         message(FATAL_ERROR "LIBERAFX_UNITY_CHECK: no Unreal wrappers under ${_lfxWrapperDir}")

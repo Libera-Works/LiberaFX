@@ -3,7 +3,7 @@
     "Godot smoke manifest. One entry per test script in this folder; run each as: godot --path <project> --rendering-method <renderer> [--headless when window is false] --script res://<key>.gd -- <args>.",
     "files[].from is relative to the fixtures root written by .agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.py; repoFiles[].from is repo-relative; every to is relative to res://.",
     "Extensions: directory=true on a file entry copies the folder's contents into to ('.' = res:// root). extension=false stages the smoke in a project without the GDExtension. testHooks=true means the smoke calls _test_* methods, so the extension must be built with LIBERAFX_GODOT_TEST_HOOKS.",
-    "Every entry also needs the extension staged at res://liberafx.gdextension (with its bin folder) unless its $comment says otherwise; the addon sources live in Runtime/Integrations/Godot.",
+    "Every entry also needs the extension staged at res://liberafx.gdextension (with its bin folder) unless its $comment says otherwise; the addon sources live in Plugins/Godot.",
     "Placeholders: {fixtures}, {artifacts} (an existing per-entry output folder), {repo}, {project}, {godot} (the Godot executable), {dll} (the staged GDExtension).",
     "d3d12: renderers the smoke also runs with on Direct3D 12 (--rendering-driver d3d12, the default of new Windows projects since Godot 4.6; every other run uses the test project's driver, Vulkan). SKIP {gpu:d3d12} where Godot cannot use it.",
     "manual: a measurement; -Smokes all leaves it out, run it by name under the measure lock (liberafx-local-test-suites skill, Manual timings). Tools/test-features.json lists it under unassigned.",
@@ -222,7 +222,7 @@
       "files": [],
       "repoFiles": [
         {
-          "from": "Runtime/Integrations/Godot/liberafx_resource_adapter.gd",
+          "from": "Plugins/Godot/liberafx_resource_adapter.gd",
           "to": "liberafx_resource_adapter.gd"
         }
       ],
@@ -1092,7 +1092,7 @@
       ],
       "repoFiles": [
         {
-          "from": "Runtime/Integrations/Godot/Tests/fluid_2d_gpu_smoke.gd",
+          "from": "Plugins/Godot/Tests/fluid_2d_gpu_smoke.gd",
           "to": "fluid_2d_gpu_smoke.gd"
         }
       ],
@@ -1123,7 +1123,7 @@
       ],
       "repoFiles": [
         {
-          "from": "Runtime/Integrations/Godot/Tests/fluid_2d_gpu_smoke.gd",
+          "from": "Plugins/Godot/Tests/fluid_2d_gpu_smoke.gd",
           "to": "fluid_2d_gpu_smoke.gd"
         }
       ],
@@ -1150,7 +1150,7 @@
       ],
       "repoFiles": [
         {
-          "from": "Runtime/Integrations/Godot/Tests/fluid_2d_gpu_smoke.gd",
+          "from": "Plugins/Godot/Tests/fluid_2d_gpu_smoke.gd",
           "to": "fluid_2d_gpu_smoke.gd"
         }
       ],
@@ -1277,7 +1277,7 @@
       ],
       "repoFiles": [
         {
-          "from": "Runtime/Integrations/Godot/Tests/fluid_2d_gpu_smoke.gd",
+          "from": "Plugins/Godot/Tests/fluid_2d_gpu_smoke.gd",
           "to": "fluid_2d_gpu_smoke.gd"
         }
       ],
@@ -1326,7 +1326,7 @@
       ],
       "repoFiles": [
         {
-          "from": "Runtime/Integrations/Godot/Tests/fluid_2d_gpu_smoke.gd",
+          "from": "Plugins/Godot/Tests/fluid_2d_gpu_smoke.gd",
           "to": "fluid_2d_gpu_smoke.gd"
         }
       ],
@@ -1365,7 +1365,7 @@
       ],
       "repoFiles": [
         {
-          "from": "Runtime/Integrations/Godot/Tests/fluid_2d_gpu_smoke.gd",
+          "from": "Plugins/Godot/Tests/fluid_2d_gpu_smoke.gd",
           "to": "fluid_2d_gpu_smoke.gd"
         }
       ],
@@ -1388,7 +1388,7 @@
       ],
       "repoFiles": [
         {
-          "from": "Runtime/Integrations/Godot/Tests/fluid_2d_gpu_smoke.gd",
+          "from": "Plugins/Godot/Tests/fluid_2d_gpu_smoke.gd",
           "to": "fluid_2d_gpu_smoke.gd"
         }
       ],
@@ -1452,7 +1452,7 @@
       "files": [],
       "repoFiles": [
         {
-          "from": "Runtime/Integrations/Godot/liberafx_live_preview.gd",
+          "from": "Plugins/Godot/liberafx_live_preview.gd",
           "to": "liberafx_live_preview.gd"
         }
       ],
@@ -1498,7 +1498,7 @@
       ],
       "repoFiles": [
         {
-          "from": "Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuParticle.cpp",
+          "from": "Plugins/Godot/src/Gpu/Shaders/LiberaGpuParticle.cpp",
           "to": "LiberaGpuParticle.cpp"
         }
       ],
@@ -2654,7 +2654,7 @@
       ],
       "repoFiles": [
         {
-          "from": "Runtime/Integrations/Godot/liberafx_package_preview.gd",
+          "from": "Plugins/Godot/liberafx_package_preview.gd",
           "to": "liberafx_package_preview.gd"
         }
       ],
@@ -3261,7 +3261,7 @@
       ],
       "repoFiles": [
         {
-          "from": "Runtime/Integrations/Godot/shaders",
+          "from": "Plugins/Godot/shaders",
           "to": "addons/liberafx/shaders",
           "directory": true
         }
@@ -3533,11 +3533,11 @@
       ],
       "repoFiles": [
         {
-          "from": "Runtime/Integrations/Godot/liberafx_library_import.gd",
+          "from": "Plugins/Godot/liberafx_library_import.gd",
           "to": "liberafx_library_import.gd"
         },
         {
-          "from": "Runtime/Integrations/Godot/liberafx_package.gd",
+          "from": "Plugins/Godot/liberafx_package.gd",
           "to": "liberafx_package.gd"
         }
       ],

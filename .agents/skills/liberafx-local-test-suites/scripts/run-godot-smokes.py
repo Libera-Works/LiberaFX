@@ -1,5 +1,5 @@
 """Stages a fresh Godot project with the GDExtension and runs the Godot smokes listed in
-Runtime/Integrations/Godot/Tests/smokes.json, each with its own fixtures, renderers and environment.
+Plugins/Godot/Tests/smokes.json, each with its own fixtures, renderers and environment.
 
   python run-godot-smokes.py --godot-exe <console exe> --build-dir <godot build dir> --fixtures <regen-fixtures output>
       --output <work folder> [--smokes a,b | all] [--renderers mobile,forward_plus] [--test-bin <folder>] [--rendering-driver d3d12]
@@ -30,7 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[4] / 'Tools'))
 from liberatools import crash_dialogs, engine_lock, engine_run, files, paths, processes, test_captures, test_skips
 from liberatools.engine_run import Exit, Result, RunError
 
-GODOT = Path('Runtime/Integrations/Godot')
+GODOT = Path('Plugins/Godot')
 EXTENSION = 'liberafx_godot.dll' if processes.WINDOWS else 'libliberafx_godot.dylib' if processes.MAC else 'libliberafx_godot.so'
 
 

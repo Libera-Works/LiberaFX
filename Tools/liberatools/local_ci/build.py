@@ -14,9 +14,9 @@ from .. import files, processes
 from . import git, store
 from .store import CannotRun, Ci
 
-_PLUGIN = 'Runtime/Integrations/Unreal/LiberaRuntimeForUnreal'
+_PLUGIN = 'Plugins/Unreal/LiberaRuntimeForUnreal'
 _SOURCES = {
-    'godot': ['Runtime/Core', 'Runtime/include', 'Runtime/Integrations/Godot'],
+    'godot': ['Runtime/Core', 'Runtime/include', 'Plugins/Godot'],
     'unreal': ['Runtime/Core', 'Runtime/include', f'{_PLUGIN}/Source'],
     'unity': ['Runtime/Core', 'Runtime/include', 'Runtime/CMakeLists.txt']}   # its library; scripts are compiled by Unity itself
 # Only files a compiler reads: a changed text file must not look like a change that needs a new binary.
@@ -167,7 +167,7 @@ def connect_unreal(ci: Ci) -> None:
     """The project sees the plugin of the CI's worktree through a link, so a checkout is all it takes to change the sources."""
     if not ci.config.unrealProject:
         raise CannotRun('There is no Unreal project for the CI yet: run LocalCi.py prepare --unreal-source <project>.uproject once.')
-    script, project = ci.worktree / 'Runtime/Integrations/Unreal/Install-LiberaRuntimeForUnreal.py', str(Path(ci.config.unrealProject).parent)
+    script, project = ci.worktree / 'Plugins/Unreal/Install-LiberaRuntimeForUnreal.py', str(Path(ci.config.unrealProject).parent)
     command = [sys.executable, '-B', str(script), '--project-path', project, '--link']
     if not script.is_file():   # a commit from before #315 stage 7
         command = ['pwsh', '-NoProfile', '-File', str(script.with_suffix('.ps1')), '-ProjectPath', project, '-Link']

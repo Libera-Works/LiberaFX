@@ -38,6 +38,7 @@
     <Compile Remove="Tools\**\*.cs" />
     <Compile Remove="Tests\**\*.cs" />
     <Compile Remove="Runtime\**\*.cs" />
+    <Compile Remove="Plugins\**\*.cs" />
     <Compile Remove="Gpu\**\*.cs" />
     <Compile Remove="Converter\Gpu\**\*.cs" />
     <Compile Remove="Converter\Gpu.Tests\**\*.cs" />

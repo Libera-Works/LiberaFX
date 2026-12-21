@@ -25,8 +25,8 @@ from liberatools.local_ci import tests as ci_tests
 
 TOOLS = Path(__file__).resolve().parent
 BATCH = 'batch/1'
-SMOKES = 'Runtime/Integrations/Godot/Tests/smokes.json'
-GODOT_SOURCE = 'Runtime/Integrations/Godot/src/extension.cpp'
+SMOKES = 'Plugins/Godot/Tests/smokes.json'
+GODOT_SOURCE = 'Plugins/Godot/src/extension.cpp'
 
 
 def check(condition, what: str) -> None:

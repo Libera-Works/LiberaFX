@@ -102,7 +102,7 @@ for each value), with numbered custom channels. They do not use the GPU record. 
   `GpuGlowTrails` uses one (Custom0 = the particle id).
 - **Docs:** `gpu-backends.md`, `gpu-resource-plan.md`, `particle-material.md`, `ENGINE_PARITY_MATRIX.md`,
   `design/gpu-children.md`, `design/topology-backend.md`, `site/custom-engine.md`, `site/render-graph.md` (and Japanese),
-  `Runtime/Integrations/*/USAGE.txt`, `GPU-USAGE.txt`, `PREPARED-PLAYBACK-CONTRACT.txt`.
+  `Plugins/*/USAGE.txt`, `GPU-USAGE.txt`, `PREPARED-PLAYBACK-CONTRACT.txt`.
 
 ## 3. The new record
 
@@ -403,8 +403,8 @@ instruction size.
 | `Runtime/Shared/Shaders/GpuShared/GpuInstructions.generated.lsl` | instruction names, from `Operations.json`; made by `Write-VmOperations.py` |
 | `Runtime/tests/GpuLayoutShader.generated.h` | the same as C++, for the native tests that compile shader modules |
 | `Converter/Gpu/GpuLayout.generated.cs` | the fixed attributes, slots, struct |
-| `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuLayout.generated.cs` | the same for the Unity package, and the C# type of one particle |
-| `Runtime/Integrations/Godot/Tests/gpu_particles.generated.gd` | read functions for the Godot smokes |
+| `Plugins/Unity/Runtime/Gpu/LiberaGpuLayout.generated.cs` | the same for the Unity package, and the C# type of one particle |
+| `Plugins/Godot/Tests/gpu_particles.generated.gd` | read functions for the Godot smokes |
 
 The engine shaders are then generated from the `.lsl` as now.
 

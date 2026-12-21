@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 TESTS = Path(__file__).resolve().parent
-REPOSITORY = TESTS.parents[3]
+REPOSITORY = TESTS.parents[2]
 sys.path.insert(0, str(REPOSITORY / 'Tools'))
 from liberatools import engine_lock, engine_run, files, processes
 

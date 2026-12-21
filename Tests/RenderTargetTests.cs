@@ -171,9 +171,9 @@ public static class RenderTargetTests
                 if (File.Exists(Path.Combine(directory.FullName, "LiberaFx.slnx"))) root = directory.FullName;
         if (root is null) throw new InvalidOperationException("Run from the repository: the engines' copies of the render target list are compared there.");
         var source = File.ReadAllText(Path.Combine(root, "Assets", "RenderTargets", "RenderTargets.json")).ReplaceLineEndings("\n");
-        foreach (var copy in new[] { Path.Combine("Runtime", "Integrations", "Unreal", "LiberaRuntimeForUnreal", "Resources", "RenderTargets.json"),
-                     Path.Combine("Runtime", "Integrations", "Godot", "RenderTargets.json"),
-                     Path.Combine("Runtime", "Integrations", "Unity", "Runtime", "Resources", "LiberaRenderTargets.json") })
+        foreach (var copy in new[] { Path.Combine("Plugins", "Unreal", "LiberaRuntimeForUnreal", "Resources", "RenderTargets.json"),
+                     Path.Combine("Plugins", "Godot", "RenderTargets.json"),
+                     Path.Combine("Plugins", "Unity", "Runtime", "Resources", "LiberaRenderTargets.json") })
         {
             var path = Path.Combine(root, copy);
             Require(File.Exists(path) && File.ReadAllText(path).ReplaceLineEndings("\n") == source,

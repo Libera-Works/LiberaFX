@@ -109,7 +109,7 @@ internal static partial class ShaderSdkTests
                 !item.Output.Content.Contains("R\"LFX(", StringComparison.Ordinal) &&
                 Regex.Matches(item.Output.Content, @"^extern const char\* const kLb\w+;$", RegexOptions.Multiline).Count ==
                     Regex.Matches(item.Output.Sources[0].Content, @"^const char\* const kLb\w+ =$", RegexOptions.Multiline).Count &&
-                manifests[Path.Combine("Runtime/Integrations/Godot", ShaderSdk.ManifestFileName)].Contains(
+                manifests[Path.Combine("Plugins/Godot", ShaderSdk.ManifestFileName)].Contains(
                     $"\"sources\": [\n        \"{item.Output.Sources[0].Path}\"", StringComparison.Ordinal)) &&
             shaders.Where(item => item.Backend.Id != "godot").All(item => item.Output.Sources.Count == 0) &&
             !manifests.Where(item => !item.Key.Contains("Godot", StringComparison.Ordinal)).Any(item => item.Value.Contains("\"sources\"", StringComparison.Ordinal)),
@@ -275,7 +275,7 @@ internal static partial class ShaderSdkTests
         }
     }
 
-    private const string GodotShaders = "Runtime/Integrations/Godot/src/Gpu/Shaders";
+    private const string GodotShaders = "Plugins/Godot/src/Gpu/Shaders";
 
     // The text of a hand-written .inc as the C++ compiler reads it: its raw literals and those of its includes, in order.
     private static string RawLiterals(string file) => string.Concat(
@@ -493,7 +493,7 @@ ParticleMaterialValues MakeParticle()
                     compiles.Add((shader.Backend.Id, variant, source, entry, profile, version));
             }
             // Every compile has its own file, so they run in parallel (DXC is single-threaded per file).
-            var unityInclude = Path.Combine(RepositoryRoot(), "Runtime", "Integrations", "Unity", "Runtime", "Resources");
+            var unityInclude = Path.Combine(RepositoryRoot(), "Plugins", "Unity", "Runtime", "Resources");
             var failures = new System.Collections.Concurrent.ConcurrentBag<(int Index, string Message)>();
             Parallel.For(0, compiles.Count, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) }, index =>
             {

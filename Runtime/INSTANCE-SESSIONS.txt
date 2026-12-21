@@ -302,7 +302,7 @@ settles; existing module dependencies already include LiberaRuntimeCore.
 Unity native plugin must be refreshed with the parent-built DLL exposing the new
 session symbols before invoking the managed wrapper. No existing LiberaFxNative.cs
 edit or old test Main hook is necessary. Dedicated managed compile project:
-Runtime/Integrations/Unity/Tests/LiberaFx.InstanceSessionTests.csproj.
+Plugins/Unity/Tests/LiberaFx.InstanceSessionTests.csproj.
 Keep output/intermediate paths outside the source tree. No project build target
 starts the managed contract runner or generates fixtures. Unity asmdefs discover
 the new runtime/test source files; the Editor menu is

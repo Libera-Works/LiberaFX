@@ -18,7 +18,7 @@ The worker never commits to `main` and never pushes `main`.
 
 - **An issue with the label `並列禁止` runs alone** (user, 2026-12-22, #366): it touches files everywhere, such as a move of folders. While it is open and started, begin no other task, make no branch and land nothing else; before it starts, land or park what is running. A parked branch is rebased afterwards. Set the label on such an issue when you file it.
 - Pick work that does not overlap the reviewer's current work. Ask the reviewer which areas are busy; by default these are **reserved for the main session**:
-  - `Runtime/Core/**`, `Runtime/include/**`, `Runtime/Integrations/**` (runtime, ABI, engine glue)
+  - `Runtime/Core/**`, `Runtime/include/**`, `Plugins/**` (runtime, ABI, engine glue)
   - `.github/workflows/**` (CI) and `docs/site/releases/**`, `docs/site/ja/releases/**` (release notes)
   - anything an open main-session issue is changing right now (for example a #144 stage, #153)
 - Good worker tasks: editor UI (`Views/`, `ViewModels/`, `Assets/Translations/`), editor-only models and services, documentation wording, small cleanups from a review, editor-contained issues.

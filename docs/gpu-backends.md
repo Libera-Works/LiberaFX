@@ -79,7 +79,7 @@ Root and child scopes own separate buffers/textures and read their own authored
 draw Matrix rows. Fixed-capacity draws bypass CPU bounds culling, and command
 processing currently synchronizes the main/render threads. This is a basis for
 resource sharing, not implemented cross-container field binding. See the
-[Godot integration guide](../Runtime/Integrations/Godot/USAGE.txt) for
+[Godot integration guide](../Plugins/Godot/USAGE.txt) for
 admission limits and device verification.
 
 ## Adding and distributing a backend
@@ -112,7 +112,7 @@ rather than be guessed from available fields.
 The canonical exporter supplies typed math, noise and FlowMap inputs and
 reference outputs. Use Unity's `LiberaGpuMathNoiseVerification.Run`, Unreal's
 `Libera.GPU.Compute` automation cases, and Godot's
-[canonical Vulkan harness](../Runtime/Integrations/Godot/Tests/GPU_CANONICAL.txt)
+[canonical Vulkan harness](../Plugins/Godot/Tests/GPU_CANONICAL.txt)
 for device readback. Test draw placement separately with billboard framebuffer
 tests. Compiler tests alone do not establish device parity. Standalone engines
 and console SDKs are not covered by these tests. For a console target, validate the actual target
@@ -125,6 +125,6 @@ readback. `Libera.GPU.Render.BillboardFramebuffer` also passed on both RHIs.
 D3D12 diagnostic readback submits the RHI work before polling for completion;
 production dispatch does not wait on these diagnostic fences.
 
-See the [Unity GPU guide](../Runtime/Integrations/Unity/GPU-USAGE.txt) and
-[Unreal integration guide](../Runtime/Integrations/Unreal/USAGE.txt) for
+See the [Unity GPU guide](../Plugins/Unity/GPU-USAGE.txt) and
+[Unreal integration guide](../Plugins/Unreal/USAGE.txt) for
 engine-specific fixture and runtime instructions.

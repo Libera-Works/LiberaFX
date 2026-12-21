@@ -20,7 +20,7 @@ from pathlib import Path
 from . import engine_run, files, processes
 
 PLUGIN = 'LiberaRuntimeForUnreal'
-UNREAL_INSTALLER = 'Runtime/Integrations/Unreal/Install-LiberaRuntimeForUnreal.py'
+UNREAL_INSTALLER = 'Plugins/Unreal/Install-LiberaRuntimeForUnreal.py'
 BUILD_VERSION = re.compile(r'[0-9]{4}\.([1-9]|1[0-2])\.[1-9][0-9]*')
 ENGINES = ('Core', 'Unity', 'Unreal', 'Godot')
 EPIC_GAMES = Path('C:/Program Files/Epic Games')
@@ -121,7 +121,7 @@ def zip_folder(source: Path, target: Path, prefix: str = '') -> None:
 # --- The SDK sources of an engine --------------------------------------------------------------------------------------------
 def source_files(repository: Path, engine: str) -> list[str]:
     """The exported files, relative to the repository with forward slashes."""
-    roots = ['Runtime/Core', 'Runtime/include', *([f'Runtime/Integrations/{engine}'] if engine != 'Core' else [])]
+    roots = ['Runtime/Core', 'Runtime/include', *([f'Plugins/{engine}'] if engine != 'Core' else [])]
     found = [*_EXTRA_FILES, *(_EXAMPLE_FILES if engine != 'Core' else ())]
     for root in roots:
         refuse_links(repository / root)
@@ -200,7 +200,7 @@ def stage_copy_ready(repository: Path, engine: str, artifact: Path) -> None:
     target = artifact / wanted.folder
     if target.exists():
         raise PackagingFailed(f'The copy-ready folder already exists: {target}')
-    adapter = source / f'Runtime/Integrations/{engine}'
+    adapter = source / f'Plugins/{engine}'
     copies = [(adapter / item, target / item) for item in wanted.items] + [(source / name, target / name) for name in ('VERSION.json', 'LICENSE')]
     for library, place in [*wanted.required.items(), *((library, place) for library, place in wanted.optional.items() if (native / library).exists())]:
         copies.append((native / library, target / place))

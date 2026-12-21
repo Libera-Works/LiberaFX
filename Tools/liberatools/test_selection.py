@@ -149,8 +149,8 @@ def check_ownership(repository: Path, graph: FeatureGraph) -> tuple[bool, list[s
     the lines to print."""
     # An engine test in no feature never runs and nobody notices (#305): a feature lists it, or "unassigned" says why not.
     unlisted = []
-    for kind, file, key in (('godot', 'Runtime/Integrations/Godot/Tests/smokes.json', 'smokes'),
-                            ('unity', 'Runtime/Integrations/Unity/Editor/Tests/verifications.json', 'verifications')):
+    for kind, file, key in (('godot', 'Plugins/Godot/Tests/smokes.json', 'smokes'),
+                            ('unity', 'Plugins/Unity/Editor/Tests/verifications.json', 'verifications')):
         listed = {name for feature in graph.features for name in graph.tests(feature, kind)}
         listed |= {entry['name'] for entry in graph.data['unassigned'] if entry['kind'] == kind}
         entries = json.loads((repository / file).read_text(encoding='utf-8-sig'))[key]

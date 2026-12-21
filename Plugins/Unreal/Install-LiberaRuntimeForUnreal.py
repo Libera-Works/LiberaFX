@@ -102,7 +102,7 @@ def copy(source: Path, target: Path) -> None:
 class Installation:
     def __init__(self, given: Path):
         here = long(Path(__file__).parent)
-        self.source, self.core, self.usage = here / PLUGIN, here.parents[1], here / 'USAGE.txt'
+        self.source, self.core, self.usage = here / PLUGIN, here.parents[1] / 'Runtime', here / 'USAGE.txt'
         self.project = self.find_project(long(given))
         self.plugins = self.project.parent / 'Plugins'
         self.target = self.plugins / PLUGIN

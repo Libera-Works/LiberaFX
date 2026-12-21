@@ -80,7 +80,7 @@ internal static class EngineCoordinateTests
         }
 
         // Unity's managed mirror.
-        var unity = Read("Runtime", "Integrations", "Unity", "Runtime", "Interop", "LiberaFxCoordinates.cs");
+        var unity = Read("Plugins", "Unity", "Runtime", "Interop", "LiberaFxCoordinates.cs");
         foreach (var engine in new[] { "Unity", "Unreal", "Godot" })
         {
             var match = Regex.Match(unity, $@"public static CoordinateBasis {engine} => new CoordinateBasis \{{ axisX = (-?\d), axisY = (-?\d), axisZ = (-?\d), unitsPerMetre = ([\d.]+) \}};");
@@ -89,14 +89,14 @@ internal static class EngineCoordinateTests
                 [int.Parse(match.Groups[1].Value), int.Parse(match.Groups[2].Value), int.Parse(match.Groups[3].Value)],
                 Units(match.Groups[4].Value));
         }
-        var component = Read("Runtime", "Integrations", "Unity", "Runtime", "Spawnable", "LiberaFxSpawnableComponent.cs");
+        var component = Read("Plugins", "Unity", "Runtime", "Spawnable", "LiberaFxSpawnableComponent.cs");
         Require(component.Contains("private CoordinateBasis coordinateBasis = CoordinateBasis.Unity;", StringComparison.Ordinal),
             "Unity's spawnable component does not default to CoordinateBasis.Unity.");
 
         // Unreal's component properties.
         foreach (var header in new[] { "LiberaEffectComponent.h", "LiberaSpawnableComponent.h" })
         {
-            var text = Read("Runtime", "Integrations", "Unreal", "LiberaRuntimeForUnreal", "Source", "LiberaRuntimeForUnreal",
+            var text = Read("Plugins", "Unreal", "LiberaRuntimeForUnreal", "Source", "LiberaRuntimeForUnreal",
                 "Public", "Components", header);
             var axes = Regex.Match(text, @"FIntVector EffectAxes = FIntVector\(([-\d, ]+)\);");
             var units = Regex.Match(text, @"double HostUnitsPerMetre = ([\d.]+);");
@@ -105,10 +105,10 @@ internal static class EngineCoordinateTests
         }
 
         // Godot's player and its editor resource adapter (the Engine Mesh it sends names its basis).
-        var player = Read("Runtime", "Integrations", "Godot", "src", "Player", "LiberaFxGodotPlayer.h");
+        var player = Read("Plugins", "Godot", "src", "Player", "LiberaFxGodotPlayer.h");
         Require(player.Contains("CoordinateBasis coordinateBasis_ = CoordinateBasis::godot();", StringComparison.Ordinal),
             "Godot's player does not default to CoordinateBasis::godot().");
-        var adapter = Read("Runtime", "Integrations", "Godot", "liberafx_resource_adapter.gd");
+        var adapter = Read("Plugins", "Godot", "liberafx_resource_adapter.gd");
         var godotAxes = Regex.Match(adapter, @"reply\[""axes""\] = \[([-\d, ]+)\]");
         var godotUnits = Regex.Match(adapter, @"reply\[""unitsPerMetre""\] = ([\d.]+)");
         Require(godotAxes.Success && godotUnits.Success, "Godot's resource adapter does not name its mesh basis.");

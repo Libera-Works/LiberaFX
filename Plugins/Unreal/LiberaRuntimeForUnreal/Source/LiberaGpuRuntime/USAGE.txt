@@ -253,7 +253,7 @@ Regenerate owned canonical fixtures after a Core helper/contract change (each
     -- --export Gpu\LiberaGpu.UnrealExport.Tests\GeneratedCore
   dotnet run --project Gpu\LiberaGpu.UnrealExport.Tests\LiberaGpu.UnrealExport.Tests.csproj
     -- --ue-fixtures Gpu\LiberaGpu.UnrealExport.Tests\GeneratedCore
-    Runtime\Integrations\Unreal\LiberaRuntimeForUnreal\Source\LiberaGpuRuntime\Private\Tests\Fixtures
+    Plugins\Unreal\LiberaRuntimeForUnreal\Source\LiberaGpuRuntime\Private\Tests\Fixtures
 Remove only that known GeneratedCore directory afterward. Re-run UBT and GPU
 automation; source export, Unity execution and standalone DXC do not establish
 UE execution of these appended operations.

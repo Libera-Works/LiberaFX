@@ -457,7 +457,7 @@ internal static partial class MaterialParameterFixtures
     // The plugins' own files are what the generator writes (LiberaFxConverter parameters --libera).
     private static void ShippedFiles()
     {
-        var integrations = Path.Combine(GodotPackagePreviewTests.FindRepositoryRoot(), "Runtime", "Integrations");
+        var integrations = Path.Combine(GodotPackagePreviewTests.FindRepositoryRoot(), "Plugins");
         foreach (var (engine, folder) in new[] { (MaterialParameterEngine.Unity, "Unity/Runtime/LiberaParams"), (MaterialParameterEngine.Unreal, "Unreal/LiberaRuntimeForUnreal/Shaders/Public/LiberaParams"),
             (MaterialParameterEngine.Godot, "Godot/shaders/params") })
         {

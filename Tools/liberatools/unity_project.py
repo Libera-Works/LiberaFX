@@ -96,7 +96,7 @@ def batch_arguments(project: Path, method: str, major: int, draws: bool = False)
 # --- Staging -----------------------------------------------------------------------------------------------------
 def stage_package(repo: Path, project: Path, native_library: Path | None) -> None:
     """Copies the repository's Unity package into an isolated project, with the packages and settings the checks need."""
-    source, target = repo / 'Runtime/Integrations/Unity', project / 'Assets/LiberaFx'
+    source, target = repo / 'Plugins/Unity', project / 'Assets/LiberaFx'
     # Tracked .meta files carry fixed GUIDs and must come along; build outputs must not.
     files.sync_tree(source, target, skip_folders=('bin', 'obj'), skip_files=('*.csproj', 'package.json'))
     for stale in ('Tests/bin', 'Tests/obj'):

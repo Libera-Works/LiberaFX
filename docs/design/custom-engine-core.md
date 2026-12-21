@@ -8,7 +8,7 @@ the Unreal, Unity and Godot adapters each re-implement moves into Core, reachabl
 
 ## Rules
 
-- `liberafx_native` is built from Core sources only. No file under `Runtime/Integrations/` is compiled into it.
+- `liberafx_native` is built from Core sources only. No file under `Plugins/` is compiled into it.
 - Core comments and headers describe engines as examples ("Unity today"), never as the owner of an API.
 - Every new C ABI struct that may grow starts with `uint32_t structSize` (set by the caller to `sizeof`); Core
   writes only the fields that fit, so a host built against an older, shorter struct keeps working. C++ uses the same
@@ -22,7 +22,7 @@ the Unreal, Unity and Godot adapters each re-implement moves into Core, reachabl
 
 | Item | Where |
 |---|---|
-| GPU verification host interop moved from `Integrations/Unity/Native` into Core | `Core/LbInteropGpuVerification.cpp` |
+| GPU verification host interop moved from `Plugins/Unity/Native` into Core | `Core/LbInteropGpuVerification.cpp` |
 | Package metadata (target engine, version, template / Game I/O port counts, flags) | `libera_package_read_info`, `LbInteropPackage.h`; Unity importer uses it |
 | Pool options carry the per-host limits (`maxActivePerTemplate`, `memoryBudgetBytesPerTemplate`; 0 = default) | `LiberaSpawnableHostPoolOptions` |
 | C++20 build option | `Runtime/CMakeLists.txt` |

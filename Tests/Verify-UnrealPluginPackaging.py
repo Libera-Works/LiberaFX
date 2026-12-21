@@ -68,7 +68,7 @@ def check_contents(plugin: Path) -> None:
     # plugin, which no engine test builds: a tools-only file would break every user's build unnoticed.
     generated = sources(plugin / WRAPPERS, 'Generated/*.cpp')
     check(not generated, f"Core files without a wrapper in LiberaRuntimeCore/Private: {[(plugin / WRAPPERS / name).read_text().splitlines()[1] for name in generated]}")
-    repository = paths.REPOSITORY / 'Runtime/Integrations/Unreal' / PLUGIN
+    repository = paths.REPOSITORY / 'Plugins/Unreal' / PLUGIN
     missing = [name for name in sources(repository / 'Shaders', '*.us?') if not (plugin / 'Shaders' / name).is_file()]
     check((repository / 'Shaders').is_dir() and not missing, f'Shaders are missing: {missing}')
 

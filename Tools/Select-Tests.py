@@ -43,7 +43,7 @@ already set. An option on the command line wins.
 Examples:
   python Tools/Select-Tests.py
   python Tools/Select-Tests.py --base HEAD~3 --show-commands
-  python Tools/Select-Tests.py --paths Runtime/Integrations/Godot/src/Foo.cpp
+  python Tools/Select-Tests.py --paths Plugins/Godot/src/Foo.cpp
   python Tools/Select-Tests.py --check
   python Tools/Select-Tests.py --run --engines None
   python Tools/Select-Tests.py --run --only-suite gpu-core,docs-links

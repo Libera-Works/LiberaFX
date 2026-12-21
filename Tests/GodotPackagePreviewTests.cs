@@ -88,7 +88,7 @@ internal static class GodotPackagePreviewTests
         try
         {
             var repositoryRoot = FindRepositoryRoot();
-            var godotSource = Path.Combine(repositoryRoot, "Runtime", "Integrations", "Godot");
+            var godotSource = Path.Combine(repositoryRoot, "Plugins", "Godot");
             Directory.CreateDirectory(Path.Combine(projectRoot, "bin"));
             File.Copy(Path.Combine(godotSource, "liberafx.gdextension"),
                 Path.Combine(projectRoot, "liberafx.gdextension"));
@@ -376,7 +376,7 @@ internal static class GodotPackagePreviewTests
         {
             for (var directory = new DirectoryInfo(start); directory is not null; directory = directory.Parent)
             {
-                if (File.Exists(Path.Combine(directory.FullName, "Runtime", "Integrations", "Godot",
+                if (File.Exists(Path.Combine(directory.FullName, "Plugins", "Godot",
                         "liberafx.gdextension")))
                     return directory.FullName;
             }

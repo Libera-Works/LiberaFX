@@ -467,7 +467,7 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           $build = Join-Path $env:RUNNER_TEMP 'godot-native-build'
           $godotCpp = Join-Path $env:GITHUB_WORKSPACE '.ci/godot-cpp'
-          $cmakeArgs = @('-S', 'Runtime/Integrations/Godot', '-B', $build, '-DCMAKE_BUILD_TYPE=Release', "-DGODOT_CPP_DIR=$godotCpp")
+          $cmakeArgs = @('-S', 'Plugins/Godot', '-B', $build, '-DCMAKE_BUILD_TYPE=Release', "-DGODOT_CPP_DIR=$godotCpp")
           if ('${{ matrix.rid }}' -eq 'osx-arm64') { $cmakeArgs += '-DCMAKE_OSX_ARCHITECTURES=arm64' }
           cmake @cmakeArgs
           cmake --build $build --target liberafx_godot --parallel 2
@@ -515,7 +515,7 @@ jobs:
           python Tools/Build-UnrealBinaryPlugin.py --output-directory (Join-Path $env:RUNNER_TEMP 'ue-dryrun') --dry-run --build-version '${{ needs.version.outputs.value }}'
           $project = Join-Path (New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'unreal-project')).FullName 'Smoke.uproject'
           Set-Content -LiteralPath $project -Value '{"FileVersion":3,"EngineAssociation":"5.9","Modules":[]}'
-          python (Join-Path $env:RUNNER_TEMP 'sdk/Source/Runtime/Integrations/Unreal/Install-LiberaRuntimeForUnreal.py') --project-path $project
+          python (Join-Path $env:RUNNER_TEMP 'sdk/Source/Plugins/Unreal/Install-LiberaRuntimeForUnreal.py') --project-path $project
           $plugin = Join-Path (Split-Path -Parent $project) 'Plugins/LiberaRuntimeForUnreal'
           Move-Item -LiteralPath $plugin -Destination (Join-Path $env:RUNNER_TEMP 'sdk/LiberaRuntimeForUnreal')
       - name: Build Unity Windows x64 native bridge
@@ -551,7 +551,7 @@ jobs:
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $build = Join-Path $env:RUNNER_TEMP 'godot-build'
-          $source = Join-Path $env:RUNNER_TEMP 'sdk/Source/Runtime/Integrations/Godot'
+          $source = Join-Path $env:RUNNER_TEMP 'sdk/Source/Plugins/Godot'
           $godotCpp = Join-Path $env:GITHUB_WORKSPACE '.ci/godot-cpp'
           cmake -S $source -B $build -G 'Visual Studio 17 2022' -A x64 "-DGODOT_CPP_DIR=$godotCpp"
           cmake --build $build --config Release --target liberafx_godot --parallel 2

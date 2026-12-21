@@ -3,7 +3,7 @@ Godot Vulkan canonical math/noise readback
 
 With Python 3.12, .NET 10+ and a Godot 4.8 console executable:
 
-  python Runtime/Integrations/Godot/Tests/RunGpuCanonical.py --artifact-directory C:/LiberaBuild/GodotCanonical
+  python Plugins/Godot/Tests/RunGpuCanonical.py --artifact-directory C:/LiberaBuild/GodotCanonical
     --godot-executable C:/path/to/Godot_v4.8-stable_win64_console.exe
 
 The artifact directory is made new; only one that this script made is replaced. Managed sources, restore/build

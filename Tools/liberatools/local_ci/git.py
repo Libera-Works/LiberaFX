@@ -287,15 +287,15 @@ def test_exists(ci: Ci, commit: str, test: str) -> bool:
         return re.search(rf'"{re.escape(name)}"\s*:\s*\{{', text) is not None
     match kind:
         case 'godot':
-            return _has_text(ci, commit, f'"{name}":', 'Runtime/Integrations/Godot/Tests/smokes.json')
+            return _has_text(ci, commit, f'"{name}":', 'Plugins/Godot/Tests/smokes.json')
         case 'unity':
-            return _has_text(ci, commit, f'"{name}":', 'Runtime/Integrations/Unity/Editor/Tests/verifications.json')
+            return _has_text(ci, commit, f'"{name}":', 'Plugins/Unity/Editor/Tests/verifications.json')
         case 'dotnet':
             return _has_text(ci, commit, f'"{name}"', 'Tests/Program.cs')
         case 'ctest':
             found = _has_text(ci, commit, name, 'Runtime/tests/cmake')
         case 'unreal':   # a path may name a group of tests
-            found = _has_text(ci, commit, f'"{name}', 'Runtime/Integrations/Unreal')
+            found = _has_text(ci, commit, f'"{name}', 'Plugins/Unreal')
         case _:
             return False
     # Names that a loop makes are written out only in the feature graph.

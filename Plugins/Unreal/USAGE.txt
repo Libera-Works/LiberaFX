@@ -603,7 +603,7 @@ Explicit local automation (disabled by default)
   These opt-ins are for local validation, not production asset discovery.
 
 Optional example project plugin
-  From this repository, copy Runtime\Integrations\Unreal\Examples\LiberaProjectNodes
+  From this repository, copy Plugins\Unreal\Examples\LiberaProjectNodes
   into your project's Plugins directory.
   Its native parameter Scale and signal Route match
   Runtime\examples\CustomNodes\CustomScale.json and CustomRoute.json in this repo.

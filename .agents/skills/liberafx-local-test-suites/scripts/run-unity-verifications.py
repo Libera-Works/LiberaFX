@@ -1,4 +1,4 @@
-"""Runs the Unity verifications listed in Runtime/Integrations/Unity/Editor/Tests/verifications.json, one Unity batch process
+"""Runs the Unity verifications listed in Plugins/Unity/Editor/Tests/verifications.json, one Unity batch process
 each (a project can be open in only one Unity at a time), with each one's fixture variables. Stage the project first with
 stage-unity.py.
 
@@ -33,7 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[4] / 'Tools'))
 from liberatools import crash_dialogs, engine_lock, engine_run, files, paths, processes, test_captures, test_skips, unity_project, unity_template
 from liberatools.engine_run import Exit, Result, RunError
 
-MANIFEST = 'Runtime/Integrations/Unity/Editor/Tests/verifications.json'
+MANIFEST = 'Plugins/Unity/Editor/Tests/verifications.json'
 PROJECT_FOLDERS = ('Assets', 'Packages', 'ProjectSettings')
 SHARD = 'LIBERAFX_UNITY_SHARD'
 WARMUP = '(shader warm-up)'

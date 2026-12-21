@@ -272,7 +272,7 @@ players needs the original `.lfxproj` or the Converter.
 ## Unity entry point
 
 For a source-only install, in Unity Package Manager use **Add package from disk** and select
-`Runtime\Integrations\Unity\package.json` in the export. This is a local package,
+`Plugins\Unity\package.json` in the export. This is a local package,
 not an online package registry. The existing runtime/editor asmdefs separate
 editor tooling from player code and enable the unsafe native bridge.
 The source-only root asmdef excludes standalone .NET tooling/test sources from
@@ -341,7 +341,7 @@ all three engine adapters.
 
 | Engine | Where to register native implementations |
 | --- | --- |
-| Unreal | Call `FLiberaNativeNodes::Register` from a separate project module's `StartupModule`, before loading effects. See `Runtime/Integrations/Unreal/Examples/LiberaProjectNodes`. |
+| Unreal | Call `FLiberaNativeNodes::Register` from a separate project module's `StartupModule`, before loading effects. See `Plugins/Unreal/Examples/LiberaProjectNodes`. |
 | Unity | Build the C ABI plugin from the source SDK with `-DLIBERAFX_PROJECT_NODE_SOURCES=<absolute-source-path>` and replace the bundled native library with the result for each target platform. |
 | Godot | Build the GDExtension from the source SDK with the same CMake option and replace the matching extension library. Keep the `.gdextension` and DLL layout unchanged. |
 
@@ -489,13 +489,13 @@ not part of CPU stepping.
 
 ## Godot entry point
 
-Build `Runtime\Integrations\Godot` from the staged source with a separate
+Build `Plugins\Godot` from the staged source with a separate
 `godot-cpp` checkout supplying the 4.8 API: pass `-DGODOT_CPP_DIR=<checkout>`,
 set the `GODOT_CPP_DIR` environment variable, or put it in `.ci\godot-cpp`. Copy `liberafx.gdextension` and
 the matching DLL into the Godot project and add a `LiberaEffectPlayer` node.
 Convert `.lfxproj` to `.lfxp` using the Converter from the full authoring
 repository before copying the bytecode into the project. See the included
-`Runtime\Integrations\Godot\USAGE.txt` for exact build, installation, and smoke
+`Plugins\Godot\USAGE.txt` for exact build, installation, and smoke
 test commands.
 
 The Godot adapter accepts `.lfxp` Spawnable packages. It exposes named Game I/O, explicit Godot resource bindings, CPU rendering, supported root/child GPU billboards, and package live preview and execution debugging. See its `USAGE.txt` and `LIVE_PREVIEW.txt` for subset and rendering-device requirements. Headless playback and real Vulkan GPU execution have been exercised on Godot 4.7.2 Windows x86-64; exported players have not

@@ -67,7 +67,7 @@ If the editor stops at start with `No precompiled XAML found for LiberaFx.App`, 
 To use the Unreal plugin from these sources, link it into your project once (Python 3.11 or later). Unreal builds it when you open the project, and `git pull` updates it:
 
 ```
-python Runtime/Integrations/Unreal/Install-LiberaRuntimeForUnreal.py --project-path "C:/YourProject/YourProject.uproject" --link
+python Plugins/Unreal/Install-LiberaRuntimeForUnreal.py --project-path "C:/YourProject/YourProject.uproject" --link
 ```
 
 <hr>

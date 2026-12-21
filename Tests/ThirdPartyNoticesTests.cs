@@ -65,7 +65,7 @@ internal static class ThirdPartyNoticesTests
         Require(notices.Contains("SIL OPEN FONT LICENSE Version 1.1", StringComparison.Ordinal), "The OFL text of the Inter font is missing.");
         Require(notices.Contains("Apache License", StringComparison.Ordinal), "The Apache-2.0 text (ModelContextProtocol) is missing.");
 
-        var godot = File.ReadAllText(Path.Combine(root, "Runtime", "Integrations", "Godot", "THIRD-PARTY-NOTICES.txt"));
+        var godot = File.ReadAllText(Path.Combine(root, "Plugins", "Godot", "THIRD-PARTY-NOTICES.txt"));
         Require(godot.Contains("godot-cpp", StringComparison.Ordinal) && godot.Contains("Godot Engine contributors", StringComparison.Ordinal),
             "The Godot runtime notices must name godot-cpp with its copyright.");
 

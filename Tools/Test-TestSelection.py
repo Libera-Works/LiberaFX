@@ -152,11 +152,11 @@ def selected(registered: set[str], labelled: set[str]) -> None:
     others = {'unreal-5.8', 'unreal-ship-clean', 'unity-7'}
     check(not others & set(everything.selected), 'The other engine versions are selected without being asked for.')
     check(others <= set(selection('Runtime/CMakeLists.txt', engines=engines).selected), 'The other engine versions do not follow their everyday suites.')
-    check(not others & set(selection('Runtime/Integrations/Godot/Tests/smokes.json', engines=engines).selected),
+    check(not others & set(selection('Plugins/Godot/Tests/smokes.json', engines=engines).selected),
           'A Godot-only change selects another engine version; Godot has one (4.8).')
     # What the shipped Unreal plugin is built from, also when no Unreal test is concerned.
-    for path in ('Runtime/Core/LbVfxProgram.cpp', 'Runtime/include/liberafx/liberafx.h', 'Runtime/Integrations/Unreal/Install-LiberaRuntimeForUnreal.py',
-                 'Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSharedMaterialTests.cpp',
+    for path in ('Runtime/Core/LbVfxProgram.cpp', 'Runtime/include/liberafx/liberafx.h', 'Plugins/Unreal/Install-LiberaRuntimeForUnreal.py',
+                 'Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSharedMaterialTests.cpp',
                  'Tools/Export-EngineSdk.py', 'Tools/Build-UnrealBinaryPlugin.py', 'Tools/liberatools/packaging.py'):
         check('unreal-ship' in selection(path).selected, f'{path} does not select unreal-ship.')
     # A path no rule knows selects everything; notes select nothing.
@@ -306,7 +306,7 @@ def system_scripts() -> None:
     passed, lines = found()
     check(passed, f'--check does not pass here: {lines}')
     check(not found('x.cmd')[0], '--check passes with a script and no other gap.')
-    new = ['Tools/New.ps1', 'docs/a/run.SH', 'x.cmd', '.agents/y.bat', 'Tools/Z.psm1', 'Runtime/Integrations/Unreal/Install-LiberaRuntimeForUnreal.bat']
+    new = ['Tools/New.ps1', 'docs/a/run.SH', 'x.cmd', '.agents/y.bat', 'Tools/Z.psm1', 'Plugins/Unreal/Install-LiberaRuntimeForUnreal.bat']
     passed, lines = found(*new, 'Tools/a.sh.txt', 'docs/ps1.md', 'Tools/bat')
     check(not passed and [line for line in lines if test_selection.SYSTEM_SCRIPT_NOTE in line] == [f'  {path} {test_selection.SYSTEM_SCRIPT_NOTE}' for path in new],
           f'--check does not refuse the scripts {new}: {lines}')

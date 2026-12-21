@@ -37,7 +37,7 @@ _IMPORT_ERRORS = re.compile('|'.join((
     'Failed to load the artifact')), re.IGNORECASE)
 # The shader warm-up decides what a template has compiled (#253: the cloned kernels, synchronous passes), so a change to it
 # makes the old templates stale too (#260): its text is part of the recipe.
-_WARMUP = paths.REPOSITORY / 'Runtime/Integrations/Unity/Editor/Tests/LiberaShaderWarmup.cs'
+_WARMUP = paths.REPOSITORY / 'Plugins/Unity/Editor/Tests/LiberaShaderWarmup.cs'
 
 
 def template_root() -> Path:

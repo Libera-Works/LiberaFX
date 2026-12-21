@@ -18,11 +18,11 @@ SOURCE = ROOT / "Assets" / "Gpu" / "Layout.json"
 CPP = "Runtime/include/liberafx/gpu/LbGpuLayout.generated.h"
 LSL = "Runtime/Shared/Shaders/GpuShared/GpuLayout.generated.lsl"
 CSHARP = "Converter/Gpu/GpuLayout.generated.cs"
-UNITY = "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuLayout.generated.cs"
-UNITY_SHADER = "Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuLayout.generated.hlsl"
-UNREAL_SHADER = "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuLayout.generated.ush"
-GODOT_SHADER = "Runtime/Integrations/Godot/src/Gpu/Shaders/LgpkLayout.generated.glsl.inc"
-GODOT_TESTS = "Runtime/Integrations/Godot/Tests/gpu_particles.generated.gd"
+UNITY = "Plugins/Unity/Runtime/Gpu/LiberaGpuLayout.generated.cs"
+UNITY_SHADER = "Plugins/Unity/Runtime/Resources/LiberaGpuLayout.generated.hlsl"
+UNREAL_SHADER = "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuLayout.generated.ush"
+GODOT_SHADER = "Plugins/Godot/src/Gpu/Shaders/LgpkLayout.generated.glsl.inc"
+GODOT_TESTS = "Plugins/Godot/Tests/gpu_particles.generated.gd"
 NATIVE_TESTS = "Runtime/tests/GpuLayoutShader.generated.h"
 BANNER = "Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT."
 
@@ -32,7 +32,7 @@ LANE_BYTES = 4
 TYPES = {"Float": (1, 0), "UInt": (1, 2), "Bool": (1, 3), "Float2": (2, 4), "Float3": (3, 5), "Float4": (4, 6)}
 
 # The code the scan reads, tests included.
-SCANNED = ["Runtime/Core", "Runtime/include", "Runtime/Shared/Shaders", "Runtime/Integrations", "Converter/Gpu", "Services/Gpu",
+SCANNED = ["Runtime/Core", "Runtime/include", "Runtime/Shared/Shaders", "Plugins", "Converter/Gpu", "Services/Gpu",
            "Services/Preview", "Runtime/tests", "Tests", "Converter/Gpu.Tests"]
 SUFFIXES = {".cpp", ".h", ".inl", ".inc", ".cs", ".lsl", ".hlsl", ".usf", ".ush", ".shader", ".compute", ".cginc", ".gd"}
 SKIPPED = re.compile(r"/(bin|obj|ThirdParty)/|\.generated\.")
@@ -62,10 +62,10 @@ ALLOWED: dict[str, tuple[int, str]] = {
     "Runtime/include/liberafx/LbProceduralModel.h": (1, "the size of another struct"),
     "Runtime/include/liberafx/gpu/LbGpuVerificationInterop.h": (1, "the size of another struct"),
     "Runtime/include/liberafx/LbTopologyCompute.h": (1, "the record in the C ABI; Core asserts that it is the same"),
-    "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuCpuSprites.cpp": (2, "the size of a push constant block"),
-    "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuVerificationHost.cs": (1, "the size of another struct"),
-    "Runtime/Integrations/Unity/Runtime/Interop/LiberaFxNativeDescriptions.cs": (1, "the size of another struct"),
-    "Runtime/Integrations/Unity/Runtime/Interop/LiberaFxNativeTypes.cs": (3, "offsets in other structs"),
+    "Plugins/Godot/src/Gpu/LiberaFxGodotGpuCpuSprites.cpp": (2, "the size of a push constant block"),
+    "Plugins/Unity/Runtime/Gpu/LiberaGpuVerificationHost.cs": (1, "the size of another struct"),
+    "Plugins/Unity/Runtime/Interop/LiberaFxNativeDescriptions.cs": (1, "the size of another struct"),
+    "Plugins/Unity/Runtime/Interop/LiberaFxNativeTypes.cs": (3, "offsets in other structs"),
     "Services/Gpu/GpuParticleEditorService.cs": (1, "the length of a name"),
     "Services/Preview/PreviewAssetStore.cs": (1, "a byte of the PNG signature"),
     # Not replaced yet.
