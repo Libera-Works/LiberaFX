@@ -158,11 +158,12 @@ public static class GraphFlowLayout
         Guid Owner(Guid id) => frames.GetValueOrDefault(id, id);
         var byId = nodes.ToDictionary(node => node.Id);
         // Frames are linked by wires and by the names of their reroutes.
-        var declared = nodes.Where(node => node.IsNamedRerouteDeclaration).ToLookup(node => node.DisplayName);
+        static string Name(GraphNodeViewModel node) => GraphWorkspaceViewModel.GetNamedRerouteName(node) ?? "";
+        var declared = nodes.Where(node => node.IsNamedRerouteDeclaration).ToLookup(node => Name(node));
         var links = edges.Where(edge => byId.ContainsKey(edge.SourceNodeId) && byId.ContainsKey(edge.TargetNodeId))
             .Select(edge => (Source: edge.SourceNodeId, Target: edge.TargetNodeId))
-            .Concat(nodes.Where(node => node.IsNamedRerouteUsage && declared[node.DisplayName].Any())
-                .Select(node => (Source: declared[node.DisplayName].First().Id, Target: node.Id)))
+            .Concat(nodes.Where(node => node.IsNamedRerouteUsage && declared[Name(node)].Any())
+                .Select(node => (Source: declared[Name(node)].First().Id, Target: node.Id)))
             .Select(link => (Owner(link.Source), Owner(link.Target)));
         // Frames keep their order from top to bottom.
         var units = nodes.Where(node => node.IsComment ? frames.ContainsValue(node.Id) : !frames.ContainsKey(node.Id)).OrderBy(node => node.Y).ThenBy(node => node.X).ToArray();

@@ -27,6 +27,13 @@ public sealed partial class GraphWorkspaceViewModel
         }
         ValidateSpawnPlacement(plan.Nodes.Where(node => node is not null).Select(node => node.Kind));
 
+        if (plan.Blocks is { Count: > 0 })
+        {
+            plan = GraphPlanBlocks.Expand(plan, AvailableNodeDefinitions.ToArray(),
+                Nodes.Where(node => node.IsNamedRerouteDeclaration).Select(node => GetNamedRerouteName(node) ?? ""),
+                Nodes.Count == 0 ? 80 : Nodes.Max(node => GraphFlowLayout.Bounds(node).Bottom) + 80);
+        }
+
         var commands = new List<IUndoableCommand>();
         var nodesByKey = new Dictionary<string, GraphNodeViewModel>(StringComparer.Ordinal);
         for (var index = 0; index < plan.Nodes.Count; index++)
@@ -119,7 +126,7 @@ public sealed partial class GraphWorkspaceViewModel
             }
 
             if (source.Definition.GetOutputPortCategory(sourcePortId) != target.Definition.GetInputPortCategory(targetPortId) ||
-                (!source.IsPolymorphic && !target.IsPolymorphic &&
+                (!source.IsPolymorphic && !target.IsPolymorphic && !source.IsAnyReroute && !target.IsAnyReroute &&
                  source.Definition.GetOutputPortType(sourcePortId) != target.Definition.GetInputPortType(targetPortId)))
             {
                 throw new ArgumentException(

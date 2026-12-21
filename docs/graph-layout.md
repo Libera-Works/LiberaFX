@@ -18,6 +18,17 @@ contract and requires x/y. `libera_graph_create_node` also accepts `layout:
 "flow"`: without coordinates, it appends to the right of the existing graph.
 Its default compact mode preserves legacy creation behavior.
 
+## Blocks
+
+From about 15 nodes on, pass `blocks` to `libera_graph_apply_plan`: `key`,
+`title` and `text` for each task, and the `block` key on every node, without
+x/y. Each block becomes a comment frame around its nodes. Blocks stand after
+the blocks whose values they use, and from top to bottom in the given order. A
+value that another block uses goes there by a Named Reroute; a Signal keeps its
+wire. It is one Undo step. A plan of 40 nodes or more without blocks is refused.
+
+In the editor, Arrange moves a comment frame and the nodes in it as one.
+
 ## Existing nodes
 
 1. Read the active graph. For a nested Group, navigate into it first.

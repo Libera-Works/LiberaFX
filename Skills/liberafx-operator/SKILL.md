@@ -564,6 +564,25 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   undoable edit, and connection keys refer only to nodes declared in that plan.
   Use `layout: "flow"` and omit x/y for nodes that may be placed
   automatically. Existing nodes never move.
+- **Always divide a graph into blocks.** A person must be able to read what you
+  build. From about 15 nodes on, give `libera_graph_apply_plan` its `blocks`:
+  a `key`, a `title` and a `text` for each task of the graph ("Time", "Which
+  drone", "Heart", "Colour now", "Fly to the goal"), and the `block` key of
+  every node; omit x/y. LIBERA FX draws the comment frames, arranges them and
+  carries values from block to block by Named Reroutes, so wire the nodes
+  directly and do not make reroutes yourself. A plan of 40 nodes or more
+  without blocks is refused.
+  - One block, one task, about 3 to 15 nodes. Give the blocks in the order in
+    which the effect shows them; they stand from top to bottom.
+  - The text says in one or two short lines what the block does and why, in
+    the user's language. Not a list of its nodes.
+  - Name every node for its value ("Row size", "Time in the show"), not for its
+    operation ("Multiply 3"). A value that another block uses goes there
+    under this name.
+  - Repeat a node that only reads (Particle Attributes, Emitter) in each block.
+  - Build a large graph in one plan: connections reach only nodes of the
+    same plan. The GPU particle graph has no Named Reroutes; use
+    comments and short wires there.
 - **Lay graphs out left to right.** Outputs are on the right, inputs on the
   left: put producers (Owner Matrix, Procedural Texture → Procedural Material,
   math, OnStart) to the left of the nodes they feed. To tidy existing nodes,

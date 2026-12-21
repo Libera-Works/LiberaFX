@@ -15,7 +15,8 @@ using ModelContextProtocol.Server;
 namespace LiberaFx.Services.Mcp;
 
 public sealed record LiberaFxMcpPlanNode(string Key, string Kind, string Name, double? X = null, double? Y = null,
-    bool? IsPolymorphic = null);
+    bool? IsPolymorphic = null, string? Block = null);
+public sealed record LiberaFxMcpPlanBlock(string Key, string Title, string? Text = null);
 public sealed record LiberaFxMcpPlanConnection(
     string SourceKey, string TargetKey, string? TargetPortId = null, string? SourcePortId = null);
 
@@ -656,12 +657,13 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_apply_plan", Destructive = false, OpenWorld = false)]
-    [Description("Add nodes and connections in one undoable edit. layout='flow' uses dependency order, node dimensions and ports without viewport wrapping; omit x/y for automatic positions. Explicit x/y pairs are fixed. compact is an explicit four-column alternative. Default manual requires x/y and preserves existing behavior. Existing nodes never move; connection keys refer only to this plan.")]
+    [Description("Add nodes and connections in one undoable edit. layout='flow' uses dependency order, node dimensions and ports without viewport wrapping; omit x/y for automatic positions. Explicit x/y pairs are fixed. compact is an explicit four-column alternative. Default manual requires x/y and preserves existing behavior. Existing nodes never move; connection keys refer only to this plan. Divide every graph of about 15 nodes or more into blocks, one task each: a block becomes a comment frame with a title and a text around its nodes, blocks stand from top to bottom in the given order, and values between blocks become Named Reroutes by themselves. A plan of 40 nodes or more without blocks is refused.")]
     public static async Task<string> ApplyGraphPlan(
         ActiveGraphProvider activeGraph,
         [Description("Nodes with unique keys, kind and name. Omit x/y for automatic flow/compact layout; provide both to fix a position.")] IReadOnlyList<LiberaFxMcpPlanNode> nodes,
         [Description("Connections between sourceKey and targetKey from this plan; use an empty array for none.")] IReadOnlyList<LiberaFxMcpPlanConnection> connections,
-        [Description("manual, flow, or compact. Manual requires an explicit x/y pair for every node.")] string layout = "manual") =>
+        [Description("manual, flow, or compact. Manual requires an explicit x/y pair for every node.")] string layout = "manual",
+        [Description("The blocks of the graph, in the order in which the effect shows them: key, title and a text of one or two lines that says what the block does. Every node then names its block and omits x/y; layout is not used.")] IReadOnlyList<LiberaFxMcpPlanBlock>? blocks = null) =>
         await ChatMcpExecution.InvokeAsync(() =>
         {
             if (nodes is null || connections is null)
@@ -669,6 +671,11 @@ public sealed partial class LiberaFxMcpTools
             if (nodes.Any(node => node is null) || connections.Any(connection => connection is null))
                 throw new McpException("Plan arrays must not contain null entries.");
 
+            var divided = blocks is { Count: > 0 };
+            if (!divided && nodes.Count >= GraphPlanBlocks.Required)
+                throw new McpException($"A plan of {nodes.Count} nodes needs blocks: give blocks (key, title, text), one for each task, and the block key of every node. See the operator skill.");
+            if (!divided && nodes.Any(node => node.Block is not null))
+                throw new McpException("A node names a block, but the plan has no blocks.");
             GraphLayoutMode mode;
             try { mode = GraphFlowLayout.ParseMode(layout); }
             catch (ArgumentException ex) { throw new McpException(ex.Message); }
@@ -677,14 +684,16 @@ public sealed partial class LiberaFxMcpTools
                 {
                     var kind = ParseKind(node.Kind, activeGraph.Graph);
                     if (node.X.HasValue != node.Y.HasValue ||
-                        mode == GraphLayoutMode.Manual && node.X is null)
+                        !divided && mode == GraphLayoutMode.Manual && node.X is null)
                         throw new McpException("Provide both x/y, or omit both with layout='flow' or 'compact'.");
                     return new LiberaGraphNodeSpec(node.Key, kind, node.Name, node.X ?? 0, node.Y ?? 0,
                         IsPolymorphic: node.IsPolymorphic ?? GraphPolymorphism.TryFamily(kind, out _),
-                        IsPositionFixed: node.X is not null);
+                        IsPositionFixed: node.X is not null, Block: node.Block);
                 }).ToArray(),
                 connections.Select(connection => new LiberaGraphConnectionSpec(
-                    connection.SourceKey, connection.TargetKey, connection.TargetPortId, connection.SourcePortId)).ToArray(), mode);
+                    connection.SourceKey, connection.TargetKey, connection.TargetPortId, connection.SourcePortId)).ToArray(), divided ? GraphLayoutMode.Manual : mode,
+                blocks?.Select(block => block is null ? throw new McpException("Plan arrays must not contain null entries.")
+                    : new LiberaGraphBlockSpec(block.Key, block.Title, block.Text)).ToArray());
             try
             {
                 var graph = activeGraph.Graph;

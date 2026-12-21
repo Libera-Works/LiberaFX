@@ -60,6 +60,7 @@ internal static class GraphFlowLayoutTests
             Require(GraphSnapshot.ContentEquals(loaded.Graph, graph.CreateSnapshot()), "Layout coordinates did not persist.");
         }
         VerifyPlanAndGeometry();
+        VerifyPlanBlocks();
         VerifyRerouteAndHorizontalPlacement();
         VerifyColumns();
         VerifyFrames();
@@ -198,6 +199,44 @@ internal static class GraphFlowLayoutTests
             "Undo must restore the original wire.");
         Require(graph.History.Redo() && graph.Connections.Count == 2 && graph.Nodes.Any(n => n.IsReroute),
             "Redo must reapply the reroute node.");
+    }
+
+    // An AI gives blocks; the frames, the names of the values between them and all places are made here (#358).
+    private static void VerifyPlanBlocks()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var provider = new ActiveGraphProvider(graph);
+        graph.CreateNode(GraphNodeKind.Float, 80, 80);
+        var before = graph.CreateSnapshot();
+        LiberaFxMcpPlanNode Node(string key, string kind, string? block) => new(key, kind, "Value " + key, IsPolymorphic: false, Block: block);
+        var nodes = new[] { Node("a", "Float", "first"), Node("b", "Add", "first"), Node("c", "Add", "second"), Node("d", "Add", "second"), Node("e", "Add", "third") };
+        LiberaFxMcpPlanConnection[] wires = [new("a", "b", "a"), new("b", "c", "a"), new("b", "d", "b"), new("c", "d", "a"), new("b", "e", "a"), new("d", "e", "b")];
+        LiberaFxMcpPlanBlock[] blocks = [new("first", "First", "What the first block does."), new("second", "Second"), new("third", "Third")];
+        Complete(LiberaFxMcpTools.ApplyGraphPlan(provider, nodes, wires, blocks: blocks));
+        var after = graph.CreateSnapshot();
+        var added = after.Nodes.Where(node => before.Nodes.All(old => old.Id != node.Id)).ToArray();
+        Require(added.Count(node => node.Kind == GraphNodeKind.Comment) == 3 && added.Count(node => node.Kind.Value == "NamedRerouteDeclaration") == 2 &&
+            added.Count(node => node.Kind.Value == "NamedRerouteUsage") == 3, "Three blocks, two values between them and three places that use one.");
+        var frames = SnapshotLayout.Frames(added, after.Connections);
+        Require(added.Where(node => node.Kind != GraphNodeKind.Comment).All(node => frames.ContainsKey(node.Id)) &&
+            !SnapshotLayout.Problems(added, after.Connections).Any(), "Every node of a plan with blocks is inside its frame, and none on another.");
+        Require(after.Connections.All(wire => frames[wire.SourceNodeId] == frames[wire.TargetNodeId]), "No wire goes from block to block.");
+        Require(graph.History.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()) && graph.History.Redo(), "A plan with blocks is one edit.");
+        // The same plan again: the names of its values are free ones.
+        Complete(LiberaFxMcpTools.ApplyGraphPlan(provider, nodes, wires, blocks: blocks));
+        var all = graph.CreateSnapshot();
+        Require(all.Nodes.Count(node => node.Kind.Value == "NamedRerouteDeclaration") == 4, "The second plan has its own values.");
+
+        void Refused(string why, IReadOnlyList<LiberaFxMcpPlanNode> some, IReadOnlyList<LiberaFxMcpPlanBlock>? of)
+        {
+            try { Complete(LiberaFxMcpTools.ApplyGraphPlan(provider, some, [], layout: "flow", blocks: of)); }
+            catch (ModelContextProtocol.McpException) { Require(GraphSnapshot.ContentEquals(all, graph.CreateSnapshot()), "A refused plan changed the graph."); return; }
+            throw new InvalidOperationException(why);
+        }
+        Refused("A large plan without blocks was taken.", [.. Enumerable.Range(0, 40).Select(index => Node("n" + index, "Add", null))], null);
+        Refused("A node without a block was taken.", [Node("a", "Float", null)], [blocks[0]]);
+        Refused("A block without a node was taken.", [Node("a", "Float", "first")], blocks);
+        Refused("A place inside a block was taken.", [Node("a", "Float", "first") with { X = 1, Y = 1 }], [blocks[0]]);
     }
 
     private static void VerifyPlanAndGeometry()

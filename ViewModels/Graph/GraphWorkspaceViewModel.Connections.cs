@@ -488,7 +488,7 @@ public sealed partial class GraphWorkspaceViewModel
         ExecuteEdit(new CompositeUndoableCommand(LocalizationService.Shared.Get("Messages.History.RemoveReroute"), commands));
     }
 
-    private static string? GetNamedRerouteName(GraphNodeViewModel node) =>
+    internal static string? GetNamedRerouteName(GraphNodeViewModel node) =>
         node.Parameters?.FirstOrDefault(p => p.Id == "name")?.Value is
             { ValueKind: System.Text.Json.JsonValueKind.String } value
             ? value.GetString()?.Trim()

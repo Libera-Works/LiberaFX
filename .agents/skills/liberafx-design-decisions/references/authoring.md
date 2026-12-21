@@ -37,7 +37,8 @@
   that only read the particle are repeated in each block. In code: `g.Block(title, text)`. The blocks stand in the order in which the effect shows them, from top to bottom (user). The arrangement does the rest, and
   Arrange in the editor moves a frame with its cards. A frame has a picture where a shape says more than words
   (`g.Picture`), drawn from the data that the sample uses (*why: the drone Update, 98 nodes in one strip, made its reader despair;
-  in ten blocks the same nodes read as simple*). An AI never makes pixels for a comment: it says what to draw, Libera draws (#362).
+  in ten blocks the same nodes read as simple*). An AI that builds a graph
+  must do the same (user): `blocks` of `libera_graph_apply_plan`, and a plan of 40 nodes or more without them is refused. An AI never makes pixels for a comment: it says what to draw, Libera draws (#362).
 
 ## Project and team data
 
