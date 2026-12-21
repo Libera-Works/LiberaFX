@@ -130,7 +130,7 @@ dotnet build LiberaFx.csproj --artifacts-path "<isolated-root>\dotnet"
 dotnet build Tools/Converter/LiberaFx.Converter.csproj --artifacts-path "<isolated-root>\converter"
 $env:LIBERAFX_DATA_ROOT = "<isolated-root>\data"
 dotnet run --project Tests/CommentImageSmokeTests.csproj -- --preview-debug "<isolated-root>\debug-fixture"
-cmake -S Runtime -B "<isolated-root>\native" -DLIBERAFX_BUILD_TESTS=ON
+cmake -S Core -B "<isolated-root>\native" -DLIBERAFX_BUILD_TESTS=ON
 cmake --build "<isolated-root>\native" --config Debug
 ctest --test-dir "<isolated-root>\native" -C Debug -R liberafx_debug_draw_queue_tests --output-on-failure
 ```

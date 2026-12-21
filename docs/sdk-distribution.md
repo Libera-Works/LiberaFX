@@ -283,7 +283,7 @@ Build `liberafx_native` from the exported Runtime CMake project with tests off.
 For Windows x64, run from the SDK export root with the Visual Studio C++ tools:
 
 ```powershell
-cmake -S Runtime -B C:\SdkBuild\Unity -G "Visual Studio 17 2022" -A x64 -DLIBERAFX_BUILD_TESTS=OFF
+cmake -S Core -B C:\SdkBuild\Unity -G "Visual Studio 17 2022" -A x64 -DLIBERAFX_BUILD_TESTS=OFF
 cmake --build C:\SdkBuild\Unity --config Release --target liberafx_native
 ```
 

@@ -59,7 +59,7 @@ The C ABI covers the spawnable host, Game I/O, events, CPU particle readback, Po
 ## Step 1: build Core
 
 ```sh
-cmake -S Runtime -B build -DLIBERAFX_BUILD_INTEROP=ON -DLIBERAFX_BUILD_TESTS=ON
+cmake -S Core -B build -DLIBERAFX_BUILD_INTEROP=ON -DLIBERAFX_BUILD_TESTS=ON
 cmake --build build --config Release
 ctest --test-dir build -C Release
 ```

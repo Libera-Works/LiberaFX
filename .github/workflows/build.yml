@@ -102,7 +102,7 @@ jobs:
           dotnet run --project Tests/CommentImageSmokeTests.csproj -c Release --no-build -- --cpu-particles
           # The generators load the uninstrumented interop library; the ASan build below is only for the tests.
           dotnet build Tests/CommentImageSmokeTests.csproj -c Release -o $bin
-          cmake -S Runtime -B $plain -DLIBERAFX_BUILD_INTEROP=ON
+          cmake -S Core -B $plain -DLIBERAFX_BUILD_INTEROP=ON
           cmake --build $plain --config Release --target liberafx_native --parallel 2
           $env:LIBERAFX_TEST_BIN = $bin
           $env:LIBERAFX_PREVIEW_NATIVE_LIBRARY = Join-Path $plain 'Release/liberafx_native.dll'
@@ -110,7 +110,7 @@ jobs:
           python .agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.py $fixtureRoot
           Remove-Item Env:LIBERAFX_PREVIEW_NATIVE_LIBRARY, Env:LIBERAFX_NATIVE_TEST_LIBRARY
           # Instrument only this disposable test build; exported SDKs remain normal Release builds.
-          cmake -S Runtime -B $build -DLIBERAFX_BUILD_TESTS=ON -DLIBERAFX_BUILD_INTEROP=ON "-DLIBERAFX_RUNTIME_FIXTURE_ROOT=$fixtureRoot" '-DCMAKE_CXX_FLAGS=/fsanitize=address /Zi /EHsc' '-DCMAKE_EXE_LINKER_FLAGS=/DEBUG /INCREMENTAL:NO'
+          cmake -S Core -B $build -DLIBERAFX_BUILD_TESTS=ON -DLIBERAFX_BUILD_INTEROP=ON "-DLIBERAFX_RUNTIME_FIXTURE_ROOT=$fixtureRoot" '-DCMAKE_CXX_FLAGS=/fsanitize=address /Zi /EHsc' '-DCMAKE_EXE_LINKER_FLAGS=/DEBUG /INCREMENTAL:NO'
           cmake --build $build --config Release --parallel 2
           $compilerInfo = Get-ChildItem (Join-Path $build 'CMakeFiles') -Filter CMakeCXXCompiler.cmake -Recurse | Select-Object -First 1
           $compilerPath = [regex]::Match((Get-Content $compilerInfo.FullName -Raw), 'set\(CMAKE_CXX_COMPILER "([^"]+)"\)').Groups[1].Value
@@ -342,14 +342,14 @@ jobs:
           persist-credentials: false
       - name: Build and test portable Core with Clang
         run: |
-          cmake -S Runtime -B "$RUNNER_TEMP/core-build" -G Ninja \
+          cmake -S Core -B "$RUNNER_TEMP/core-build" -G Ninja \
             -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Debug -DLIBERAFX_BUILD_TESTS=ON
           cmake --build "$RUNNER_TEMP/core-build" --parallel 2
           ctest --test-dir "$RUNNER_TEMP/core-build" --output-on-failure --no-tests=error -LE fixture
       - name: Compile Core as Unreal unity translation units
         # Unreal may merge Core files into one translation unit; a name two files share must fail here first.
         run: |
-          cmake -S Runtime -B "$RUNNER_TEMP/unity-check" -G Ninja \
+          cmake -S Core -B "$RUNNER_TEMP/unity-check" -G Ninja \
             -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Debug -DLIBERAFX_UNITY_CHECK=ON
           cmake --build "$RUNNER_TEMP/unity-check" --target liberafx_unity_check liberafx_unity_check_reverse
       - name: Stage Core SDK
@@ -390,7 +390,7 @@ jobs:
           persist-credentials: false
       - name: Build and test portable Core
         run: |
-          cmake -S Runtime -B "$RUNNER_TEMP/core-build" \
+          cmake -S Core -B "$RUNNER_TEMP/core-build" \
             -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DLIBERAFX_BUILD_TESTS=ON
           cmake --build "$RUNNER_TEMP/core-build" --parallel 4
           # The two tests that compare bits across compilers must be among them.

@@ -420,7 +420,7 @@ Draw sprite and CameraDustAhead; TIMING lines give the renderer update per frame
 ### Rerun
 
 ```powershell
-cmake -S Runtime -B <dir> -DLIBERAFX_BUILD_BENCHMARKS=ON -DLIBERAFX_PHASE_TIMERS=ON
+cmake -S Core -B <dir> -DLIBERAFX_BUILD_BENCHMARKS=ON -DLIBERAFX_PHASE_TIMERS=ON
 cmake --build <dir> --config Release --target liberafx_particle_phase_benchmarks
 <dir>/Release/liberafx_particle_phase_benchmarks <fixtures>/engine-fountain-template.lfxp 600 600
 <dir>/Release/liberafx_render_graph_benchmarks <fixtures>/engine-fountain-template.lfxp 16384 60

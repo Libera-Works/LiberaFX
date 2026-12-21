@@ -62,7 +62,7 @@ Build the smoke-test project in Release, using an isolated absolute
 
 ```powershell
 CommentImageSmokeTests.exe --particle-benchmark-fixtures G:/LfxV/new-benchmark-fixtures
-cmake -S Runtime -B Core/build-perf -DLIBERAFX_BUILD_BENCHMARKS=ON
+cmake -S Core -B Core/build-perf -DLIBERAFX_BUILD_BENCHMARKS=ON
 cmake --build Core/build-perf --config Release --target liberafx_particle_host_benchmarks
 Core/build-perf/Release/liberafx_particle_host_benchmarks.exe G:/LfxV/new-benchmark-fixtures/CpuFountain-10000.lfxp 8 120
 Core/build-perf/Release/liberafx_particle_host_benchmarks.exe G:/LfxV/new-benchmark-fixtures/CpuFountain-10000.lfxp 8 120 --interpreter

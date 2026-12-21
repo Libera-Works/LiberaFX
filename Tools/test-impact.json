@@ -504,7 +504,7 @@
     },
     {
       "name": "Documentation",
-      "globs": ["docs/**", "README.md", "Tools/Test-DocumentationLinks.*", "Tools/Update-DocumentationScreenshots.*", "Tools/Capture-PrivateDocumentation.*", "Tools/Test-DocumentationTools.py"],
+      "globs": ["docs/**", "README.md", ".github/workflows/*.yml", "Tools/Test-DocumentationLinks.*", "Tools/Update-DocumentationScreenshots.*", "Tools/Capture-PrivateDocumentation.*", "Tools/Test-DocumentationTools.py"],
       "suites": ["docs-links"]
     },
     {

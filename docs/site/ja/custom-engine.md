@@ -59,7 +59,7 @@ C ABI は、スポーナブルホスト、Game I/O、イベント、CPU パー�
 ## ステップ 1：Core をビルドする
 
 ```sh
-cmake -S Runtime -B build -DLIBERAFX_BUILD_INTEROP=ON -DLIBERAFX_BUILD_TESTS=ON
+cmake -S Core -B build -DLIBERAFX_BUILD_INTEROP=ON -DLIBERAFX_BUILD_TESTS=ON
 cmake --build build --config Release
 ctest --test-dir build -C Release
 ```

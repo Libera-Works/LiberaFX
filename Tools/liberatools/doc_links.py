@@ -52,3 +52,12 @@ def broken(repository: Path) -> list[str]:
 def linked(repository: Path) -> set[Path]:
     """Every place in the repository that a document links to."""
     return {path for document in documents(repository) for target in targets(document) if (path := resolve(repository, document, target))}
+
+
+def missing_in_workflows(repository: Path) -> list[str]:
+    """What GitHub alone builds or runs must exist: no local test goes through the workflows (#366, a moved folder). sdk/ is the SDK a job downloads."""
+    written = re.compile(r'(?:cmake -S |(?<![\w./$-]))((?<=cmake -S )[\w./-]+|(?:[\w.-]+/)+[\w.-]+\.(?:csproj|slnx|py)|[\w.-]+\.(?:csproj|slnx))')
+    return [f'{file.relative_to(repository).as_posix()}:{number}: missing: {name}'
+            for file in sorted((repository / '.github/workflows').glob('*.yml'))
+            for number, line in enumerate(file.read_text(encoding='utf-8').splitlines(), 1)
+            for name in written.findall(line) if not name.startswith('sdk/') and not (repository / name).exists()]

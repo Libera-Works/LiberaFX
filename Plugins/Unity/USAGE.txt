@@ -70,7 +70,7 @@ when only the static Core library is needed. LIBERAFX_BUILD_TESTS=ON also
 includes the bridge ownership, alignment, evaluation and allocation checks.
 
 Example Windows commands from the repository:
-  cmake -S Runtime -B build\native -DLIBERAFX_BUILD_TESTS=ON
+  cmake -S Core -B build\native -DLIBERAFX_BUILD_TESTS=ON
   cmake --build build\native --config Release --target liberafx_native liberafx_interop_tests
   ctest --test-dir build\native -C Release -R liberafx_interop_tests --output-on-failure
 Use Debug for the test's MSVC shared-CRT allocation hook: it checks that 10,000
