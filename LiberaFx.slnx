@@ -2,6 +2,9 @@
   <Folder Name="/Converter/">
     <Project Path="Converter/Gpu/LiberaFx.Converter.Gpu.csproj" />
   </Folder>
+  <Folder Name="/Gpu/">
+    <Project Path="Gpu/LiberaGpu.UnrealExport/LiberaGpu.UnrealExport.csproj" />
+  </Folder>
   <Folder Name="/Samples/">
     <Project Path="Samples/BundledInspector.ColorRgb/BundledInspector.ColorRgb.csproj" />
     <Project Path="Samples/Extensions.Git/Extensions.Git.csproj" />

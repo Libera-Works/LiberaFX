@@ -65,7 +65,7 @@ internal sealed class SampleBlocks
                 }
                 block[copy] = target;
             }
-            edges.Add(repeat ? wire with { SourceNodeId = copy } : new(copy, wire.TargetNodeId, wire.TargetPortId, "out"));
+            edges.Add(repeat ? wire with { SourceNodeId = copy } : new GraphConnectionSnapshot(copy, wire.TargetNodeId, wire.TargetPortId, "out"));
         }
         // A repeated reader that its own block does not use.
         var idle = copies.Keys.Where(key => key.Item2 is null && nodes.Any(node => node.Id == copies[key] && node.Kind == byId[key.Item1].Kind))
