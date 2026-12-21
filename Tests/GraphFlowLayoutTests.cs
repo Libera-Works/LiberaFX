@@ -385,6 +385,46 @@ internal static class GraphFlowLayoutTests
         finally { window.Close(); }
     }
 
+    /// <summary>How long the editor takes to open a graph inside a node: the first time, and again after leaving it.</summary>
+    public static void OpenTimes(string project, string path)
+    {
+        _ = new ThemeSettingsService();
+        using var stream = new MemoryStream(File.ReadAllBytes(project));
+        var whole = new ProjectFileService().LoadAsync(stream).GetAwaiter().GetResult().Graph;
+        var names = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        for (var round = 0; round < 3; round++)
+        {
+            var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+            graph.InitializeFromSnapshot(whole);
+            var view = new GraphEditorView { DataContext = graph };
+            var window = new Window { Width = 1600, Height = 900, Content = view };
+            window.Show();
+            try
+            {
+                foreach (var name in names[..^1]) graph.EnterGraph(graph.Nodes.Single(node => node.Name == name));
+                Pump(window);
+                for (var visit = 0; visit < 2; visit++)
+                {
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                    graph.EnterGraph(graph.Nodes.Single(node => node.Name == names[^1]));
+                    var model = clock.Elapsed.TotalMilliseconds;
+                    Dispatcher.UIThread.RunJobs();
+                    var jobs = clock.Elapsed.TotalMilliseconds;
+                    window.UpdateLayout();
+                    var layout = clock.Elapsed.TotalMilliseconds;
+                    Dispatcher.UIThread.RunJobs();
+                    var all = clock.Elapsed.TotalMilliseconds;
+                    var cards = view.GetVisualDescendants().OfType<GraphNodeView>().ToArray();
+                    Console.WriteLine($"round {round} visit {visit}: {graph.Nodes.Count} nodes, {cards.Length} cards, {cards.Sum(card => card.GetVisualDescendants().Count())} controls; " +
+                        $"model {model:0}, jobs {jobs - model:0}, layout {layout - jobs:0}, after {all - layout:0}, all {all:0} ms");
+                    graph.NavigateToGraph(names.Length - 1);
+                    Pump(window);
+                }
+            }
+            finally { window.Close(); }
+        }
+    }
+
     private static void Pump(Window window)
     {
         Dispatcher.UIThread.RunJobs();
