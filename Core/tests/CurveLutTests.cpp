@@ -1,6 +1,6 @@
 // #270 F-Curve tables (docs/design/vm-speed.md, "F-Curve tables"):
 //  - Core's integer round to float (curveLutRoundToFloat) equals the IEEE conversion for every tested uint;
-//  - the CurveLut section of Runtime/Shared/Shaders/GpuShared/GpuInterpreterCore.lsl, compiled here as C++ through a small HLSL shim, gives the same bits
+//  - the CurveLut section of Core/Shared/Shaders/GpuShared/GpuInterpreterCore.lsl, compiled here as C++ through a small HLSL shim, gives the same bits
 //    as Core's curveLutLookup for 8, 16 and 24 bit tables (packed across word boundaries), at and between samples,
 //    before and after the range and for NaN, with and without step markers (a held sample holds to the next one);
 //  - the lookup stays inside [bias, bias + levels * 256 * unit] and reads the sample values at the samples' steps.

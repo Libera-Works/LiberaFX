@@ -380,7 +380,7 @@ def unreal_staging(root: Path) -> None:
     code, text = bench.run('--repo', repo, '--unreal-project', project)
     staged = {path.relative_to(target).as_posix() for path in target.rglob('*') if path.is_file()}
     check(code == 0 and staged == {'LiberaRuntimeForUnreal.uplugin', 'Source/a.cpp', 'Binaries/keep.dll', '.libera-core-source-path'}, f'Unreal staging: {staged} {text}')
-    check((target / '.libera-core-source-path').read_text() == str(repo / 'Runtime'), 'Unreal staging: the path of the sources')
+    check((target / '.libera-core-source-path').read_text() == str(repo / 'Core'), 'Unreal staging: the path of the sources')
     copy, times = target / 'Source/a.cpp', (source / 'Source/a.cpp').stat()
     write(copy, 'NEW')   # same size and time as the source: a second staging has no reason to touch it
     os.utime(copy, ns=(times.st_atime_ns, times.st_mtime_ns))

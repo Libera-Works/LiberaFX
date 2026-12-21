@@ -6,7 +6,7 @@
 //
 // The pragmas hold even when an engine compiles Core with its own flags (Unreal builds Core inside LiberaRuntimeCore).
 // The build flags (/fp:precise, -ffp-contract=off -fno-fast-math, Unreal FPSemantics Precise) are the second line.
-// GCC ignores the standard pragma, so GCC builds rely on -ffp-contract=off from Runtime/CMakeLists.txt.
+// GCC ignores the standard pragma, so GCC builds rely on -ffp-contract=off from Core/CMakeLists.txt.
 
 #include <cfloat>
 #include <limits>

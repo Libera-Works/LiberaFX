@@ -55,7 +55,7 @@ renderer and frame. No allocation after the first frame (the scratch grows with 
 
 ## 5. GPU
 
-- Shader SDK module `gpu-particle-sort` (`Runtime/Shared/Shaders/GpuParticleSort`): **Keys** writes (sortable key bits,
+- Shader SDK module `gpu-particle-sort` (`Core/Shared/Shaders/GpuParticleSort`): **Keys** writes (sortable key bits,
   slot) for a power-of-two table (dead slots and padding 0xffffffff, last); **Step** is one bitonic compare-exchange pass
   for (j, k). log2(N)·(log2(N)+1)/2 Step dispatches sort N entries; the network gives the same result on every GPU.
 - `LiberaFx.Converter.Gpu.GpuParticleSort` is the CPU twin (gpu-core test: keys, the network against a stable sort, dead slots,

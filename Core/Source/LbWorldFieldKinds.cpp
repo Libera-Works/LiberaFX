@@ -1,6 +1,6 @@
 // Field kinds (docs/design/field-kinds.md): Composite and Procedural Fields, and reading a Simulation Field
 // (its step is LbWorldFieldSimulation.cpp).
-// The GPU twin is Runtime/Shared/Shaders/WorldField/WorldField.lsl; keep the two in step.
+// The GPU twin is Core/Shared/Shaders/WorldField/WorldField.lsl; keep the two in step.
 #include "LbWorldFieldKinds.h"
 #include "liberafx/math/LbDeterministicMath.h"
 

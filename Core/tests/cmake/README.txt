@@ -1,17 +1,17 @@
 Native test registration (#238)
 
-Runtime/CMakeLists.txt includes every *.cmake file in this folder when LIBERAFX_BUILD_TESTS is ON.
+Core/CMakeLists.txt includes every *.cmake file in this folder when LIBERAFX_BUILD_TESTS is ON.
 Each file registers the native tests (add_executable, add_test, set_tests_properties) of one feature
 of Tools/test-features.json and is named after that feature's id; the feature lists the file in its
 paths. Tools/Select-Tests.py therefore selects only that feature's tests (and the smoke tests of the
 features that depend on it) when a registration changes, instead of every suite, which is what a change
-to Runtime/CMakeLists.txt itself selects.
+to Core/CMakeLists.txt itself selects.
 
 Adding a native test:
-- Put the test source in Runtime/tests/ and register it in Runtime/tests/cmake/<feature>.cmake.
+- Put the test source in Core/tests/ and register it in Core/tests/cmake/<feature>.cmake.
 - List the test name under that feature's tests.ctest in Tools/test-features.json.
 - A new feature gets a new file here and the path in its feature entry (the folder is globbed with
-  CONFIGURE_DEPENDS, so the build picks a new file up without editing Runtime/CMakeLists.txt).
+  CONFIGURE_DEPENDS, so the build picks a new file up without editing Core/CMakeLists.txt).
 
 shared.cmake holds tests that no feature lists yet (JSON, frame inputs, several C ABI tests). It is in
 the ownership "everything" list, so changing it runs every ctest. Move a test out of it once a feature
@@ -19,7 +19,7 @@ lists the test.
 
 Files are included in alphabetical order inside the LIBERAFX_BUILD_TESTS block, with the same variables
 (LIBERAFX_RUNTIME_FIXTURE_ROOT, LIBERAFX_BUILD_INTEROP, LIBERAFX_CXX_STANDARD) and source directory as
-Runtime/CMakeLists.txt. Keep a test's add_test and set_tests_properties in the same file.
+Core/CMakeLists.txt. Keep a test's add_test and set_tests_properties in the same file.
 
 A test that reads compiler fixtures (registered with LIBERAFX_RUNTIME_FIXTURE_ROOT, in an
 if(LIBERAFX_RUNTIME_FIXTURE_ROOT) block, or exiting 77 without them) is listed in the file's

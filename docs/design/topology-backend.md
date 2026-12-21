@@ -11,7 +11,7 @@ Status: implemented in Core, the C ABI and the three engines (see Progress at th
   - **Parent** (default): follow the particle type. CPU particles build their topology on the CPU, GPU particles on
     the GPU. This is the behaviour before #88.
   - **ComputeOnly**: CPU particles build their topology with the same compute kernels GPU particles use
-    (`Runtime/Shared/Shaders/GpuTopology/GpuTopology.lsl`).
+    (`Core/Shared/Shaders/GpuTopology/GpuTopology.lsl`).
 - The issue's third value, **Hybrid**, is not shipped: with GPU particles always on the GPU it would mean the same
   thing as ComputeOnly, and two names for one behaviour only confuse. The issue text predates this decision.
 - When compute is not available, the CPU path runs and a diagnostic says why (below).

@@ -36,7 +36,7 @@ LIBERA FX には Unreal Engine、Unity、Godot 向けのアダプターがあり
 
 Core の公開面は 2 つです。
 
-- **C++**（`Runtime/include/liberafx/`）：`LbSpawnableHost.h`、`LbSpawnablePackage.h`、`LbRenderGraph.h`、`LbCpuParticles.h`、`LbRenderViews.h` と `liberafx/host/` 以下のヘルパー。Unreal と Godot のアダプターはこちらを使います。エンジンが C++ ならこちらです。
+- **C++**（`Core/include/liberafx/`）：`LbSpawnableHost.h`、`LbSpawnablePackage.h`、`LbRenderGraph.h`、`LbCpuParticles.h`、`LbRenderViews.h` と `liberafx/host/` 以下のヘルパー。Unreal と Godot のアダプターはこちらを使います。エンジンが C++ ならこちらです。
 - **C ABI**（`LbInterop.h` と、`LbInteropPackage.h`、`LbInteropSession.h`、`LbInteropStatistics.h`、`LbInteropDrawVisibility.h`、`LbRibbonDraw.h`、`LbPostProcess.h`）。共有ライブラリ `liberafx_native` が公開します。Unity のアダプターはこれだけを使います。マネージドやスクリプトのホスト、安定したバイナリ境界が必要なときはこちらです。どの呼び出しも `LiberaResult` を返し、ハンドルは不透明な 64 ビット値です。起動時に `libera_abi_version` を確認してください。
 
 C ABI は、スポーナブルホスト、Game I/O、イベント、CPU パーティクルの読み出し、Point Set の入力、Field、Render Graph、スプライトとリボンのヘルパー、ポストプロセス、統計をカバーします。#139 からは、以前は C++ にしかなかった機能も、それぞれ専用のヘッダーで使えます。
@@ -50,7 +50,7 @@ C ABI は、スポーナブルホスト、Game I/O、イベント、CPU パー�
 | `LbInteropParticleSprite.h` | スプライトアニメーションのサンプル。マテリアルのフリップブックのチャンネルも含む（`libera_particle_sprite_animation_*`） |
 | `LbInteropCpuSpriteGpu.h` | CPU スプライトをエンジンの GPU スプライトの経路で描く（#151）。描画の GPU プログラム（`libera_render_description_draw_cpu_sprite_gpu`、パケットと入力のリスト）、アップロード用の CPU パーティクルの詰め込み（`libera_cpu_sprite_gpu_pack`）、Auto バウンズのヘルパー（`libera_cpu_sprite_gpu_position_box`、`_reach`、`_size_reach`） |
 | `LbInteropRenderViews.h` | Render View の規則（名前、カメラの一覧、ステレオの中心、同じビューの判定）と、World Field を使う側の行列（`libera_world_field_set_consumer_matrix`） |
-| `LbInteropMath.h` | 決定性の確認（`libera_math_determinism_check`）。ビルドのテストで一度呼んでください。Core の CPU の結果は、fast-math も融合積和（FMA）も使わないときだけ全プラットフォームでビット単位で一致します。一致しないときは、コンパイラのフラグが `Runtime/CMakeLists.txt` と違っています。ツール向けに、Core 自身の値も返します。番号で選んだ VM の演算 1 つ（`libera_vm_operation_info`、`libera_vm_evaluate`）と、作ったままの F-Curve の指定した時刻での値（`libera_curve_sample`）と、重み付きの区間をパッケージと同じ形に分けたキー（`libera_curve_expand_weighted`）、状態を持たない組み込みノード（`libera_builtin_node_evaluate`）、共通の乱数の規則（`libera_random_*`）です |
+| `LbInteropMath.h` | 決定性の確認（`libera_math_determinism_check`）。ビルドのテストで一度呼んでください。Core の CPU の結果は、fast-math も融合積和（FMA）も使わないときだけ全プラットフォームでビット単位で一致します。一致しないときは、コンパイラのフラグが `Core/CMakeLists.txt` と違っています。ツール向けに、Core 自身の値も返します。番号で選んだ VM の演算 1 つ（`libera_vm_operation_info`、`libera_vm_evaluate`）と、作ったままの F-Curve の指定した時刻での値（`libera_curve_sample`）と、重み付きの区間をパッケージと同じ形に分けたキー（`libera_curve_expand_weighted`）、状態を持たない組み込みノード（`libera_builtin_node_evaluate`）、共通の乱数の規則（`libera_random_*`）です |
 | `LbInteropFluid.h` | Fluid 2D / 3D のパスの計画、サブステップ、シェーダーの定数、Fluid Field の格子、Fluid のグリッドプール |
 | `LbInteropGpuLayout.h` | GPU パーティクルのレイアウトの定数と、Particle Field の格子 |
 | `LbInteropHooks.h` | どのプラットフォームでも使える実行デバッグのフックと、プロファイラーのマーカー |
@@ -67,8 +67,8 @@ ctest --test-dir build -C Release
 - `liberafx_runtime`（別名 `LiberaRuntimeCore`）は **静的** ライブラリです。C++17、スレッド、位置独立コード、シンボル非公開。C++ API を使うなら、エンジンのモジュールにリンクします。
 - `liberafx_native` は C ABI を持つ **共有** ライブラリです（`LIBERAFX_BUILD_INTEROP`、既定で ON）。Core のソースだけからビルドし、特定のエンジンのファイルは含みません。
 - オプション：`LIBERAFX_PROJECT_NODE_SOURCES`（プロジェクトの C++ ノード）、`LIBERAFX_BUILD_TESTS`、`LIBERAFX_BUILD_BENCHMARKS`、`LIBERAFX_MATH_FORCE_SCALAR`（SIMD なし。特殊なターゲット向け）、`LIBERAFX_CXX_STANDARD`（下限の `17` か `20`。`20` は Unreal のプラグインと同じく Core とテストを C++20 でビルドします）。
-- エンジンが CMake を使わないときは、CMake のリスト（`Runtime/CMakeLists.txt` と、そこから読み込む `*.cmake`）にあるソースを自分のビルドでコンパイルします。Unreal のプラグインは Core のファイル 1 つにつきラッパーの `.cpp` を 1 つ置いてこれをしています。C++17 以上でそれらのファイルをコンパイルできるビルドシステムなら何でもかまいません。
-- 新しいコンパイラーやプラットフォームでは、まずネイティブテスト（`Runtime/tests`、約 80 本）を流してください。エンジンは要りません。
+- エンジンが CMake を使わないときは、CMake のリスト（`Core/CMakeLists.txt` と、そこから読み込む `*.cmake`）にあるソースを自分のビルドでコンパイルします。Unreal のプラグインは Core のファイル 1 つにつきラッパーの `.cpp` を 1 つ置いてこれをしています。C++17 以上でそれらのファイルをコンパイルできるビルドシステムなら何でもかまいません。
+- 新しいコンパイラーやプラットフォームでは、まずネイティブテスト（`Core/tests`、約 80 本）を流してください。エンジンは要りません。
 
 ## ステップ 2：エディターにエンジンを登録する {#engine-definition}
 
@@ -99,7 +99,7 @@ ctest --test-dir build -C Release
 
 最小限は、パッケージを読み、ホストを作り、毎フレーム進めることです。
 
-**最小アダプターから始めてください。** `Runtime/examples/MinimalAdapter/MinimalAdapter.c` は、書き出したパッケージをエンジンなしで再生します。C 言語で、C ABI だけを使っています。スコープごとの描画、プロシージャルのリソース、GPU ペイロードを説明として読み（`libera_render_describe`、`libera_render_description_procedural*`、`libera_gpu_payload_read`）、下のフレームの流れを回し、ライフサイクルのイベントでスコープを開け閉めし、エンジンならバッファーを埋める場所でパーティクルの数をログに書きます。ネイティブテストと一緒にビルドされます（`liberafx_minimal_adapter <package.lfxp> [frames] [fps]`）。ログを書いている各段を、あなたのエンジンのコードに置き換えていきます。
+**最小アダプターから始めてください。** `Core/examples/MinimalAdapter/MinimalAdapter.c` は、書き出したパッケージをエンジンなしで再生します。C 言語で、C ABI だけを使っています。スコープごとの描画、プロシージャルのリソース、GPU ペイロードを説明として読み（`libera_render_describe`、`libera_render_description_procedural*`、`libera_gpu_payload_read`）、下のフレームの流れを回し、ライフサイクルのイベントでスコープを開け閉めし、エンジンならバッファーを埋める場所でパーティクルの数をログに書きます。ネイティブテストと一緒にビルドされます（`liberafx_minimal_adapter <package.lfxp> [frames] [fps]`）。ログを書いている各段を、あなたのエンジンのコードに置き換えていきます。
 
 ```cpp
 #include <liberafx/LbSpawnablePackage.h>
@@ -170,7 +170,7 @@ Core は描画コールを渡しません。渡すのは **データと規則** 
 
 ## ステップ 5：シェーダーとマテリアル
 
-ランタイムのシェーダーはすべて移植可能なモジュールです（`Runtime/Shared/Shaders/<Module>/<Module>.shader.json` と `.lsl`、約 30 個）。コンバーターの `shaders` コマンドが、**バックエンド**（`LiberaFx.Shaders.Backends`）を通して各エンジンの言語に変換します：Unreal の USF、Unity の HLSL/compute、Godot の GLSL。自分のエンジンでは、次のどちらかです。
+ランタイムのシェーダーはすべて移植可能なモジュールです（`Core/Shared/Shaders/<Module>/<Module>.shader.json` と `.lsl`、約 30 個）。コンバーターの `shaders` コマンドが、**バックエンド**（`LiberaFx.Shaders.Backends`）を通して各エンジンの言語に変換します：Unreal の USF、Unity の HLSL/compute、Godot の GLSL。自分のエンジンでは、次のどちらかです。
 
 - 合う出力をそのまま使う（HLSL と GLSL の出力は、バインディングのマニフェスト `LiberaShaders.manifest.json` 付きのふつうのシェーダーコードです。Godot の GLSL は、カーネルごとの定数を宣言する C++ のヘッダーと、本文を持つ隣の `.cpp` の組で、`.cpp` はマニフェストの `sources` に載ります）。
 - バックエンドを書く：`IShaderBackend`（`LiberaFx.Shaders.Abstractions`）を実装し、`mycompany.myengine` のような id を付けて、`LiberaFxConverter shaders --plugins <dir>` で読み込みます。[Libera 中間シェーダー言語 (.lsl)](shader-language.md) と `docs/design/shader-sdk.md` を参照してください。
@@ -220,7 +220,7 @@ GPU プログラムの JSON は自分でパースしないでください。`rea
 - C++：`host::LiveGameEngine`（パッケージのバイト列から再生を隠した状態で `create`、`commit` で表示）と `host::LiveGamePlayback`（`naturalEnd`、`finished`、`renderCount`、`clearDebugDraw`）を実装し、`LiveGameEndpoint::open(root, "<engine>", session, processId)` を一度、`pump(engine)` を毎フレーム呼びます（`liberafx/host/LbLiveGame.h`）。
 - C ABI：コールバック表 `LiberaLiveGameEngine` を埋め、`libera_live_game_create`、`libera_live_game_endpoint_open`、`libera_live_game_endpoint_pump` を使います（`liberafx/LbInteropLiveGame.h`）。Core がコールバックを呼ぶのは `process`、`pump`、シャットダウンの中だけで、所有スレッドから、ロックを持たずに呼びます。
 
-開発ビルドで、明示的にオプトインしたときだけ、既存の専用の絶対パスのフォルダーで動かしてください。信頼の境界と規則は `Runtime/LIVE-GAME-SESSIONS.txt` にあります。エンジン側でいちばん短いのは Godot のノード `LiberaLiveGameEndpoint`（`src/Player/LiberaFxGodotLiveGame.cpp`）です。
+開発ビルドで、明示的にオプトインしたときだけ、既存の専用の絶対パスのフォルダーで動かしてください。信頼の境界と規則は `Core/LIVE-GAME-SESSIONS.txt` にあります。エンジン側でいちばん短いのは Godot のノード `LiberaLiveGameEndpoint`（`src/Player/LiberaFxGodotLiveGame.cpp`）です。
 
 ### アセットの上書き（遊びながら調整） {#asset-overrides}
 
@@ -251,7 +251,7 @@ LIBERA FX はシミュレーション用のスレッドを自分では作りま�
 ## アダプターを確かめる
 
 - 自分のコンパイラーとプラットフォームでの **ネイティブテスト**（`ctest`）。
-- **最小アダプターのログ**：`LIBERAFX_RUNTIME_FIXTURE_ROOT` を設定すると、`ctest` が最小アダプターでフィクスチャを再生し、ログを `Runtime/examples/MinimalAdapter/expected/*.log` と比べます（スコープごとの描画、プロシージャルのリソース、GPU のプログラム・レンダラー・リソース・流体、そしてフレームごとのイベント、スコープ、パーティクルの数）。あなたのアダプターから同じ値をログに書けば、これと比べられます。意図した変更のあとは、`CompareLog.cmake -DUPDATE=1` で期待するログを書き直します。
+- **最小アダプターのログ**：`LIBERAFX_RUNTIME_FIXTURE_ROOT` を設定すると、`ctest` が最小アダプターでフィクスチャを再生し、ログを `Core/examples/MinimalAdapter/expected/*.log` と比べます（スコープごとの描画、プロシージャルのリソース、GPU のプログラム・レンダラー・リソース・流体、そしてフレームごとのイベント、スコープ、パーティクルの数）。あなたのアダプターから同じ値をログに書けば、これと比べられます。意図した変更のあとは、`CompareLog.cmake -DUPDATE=1` で期待するログを書き直します。
 - **フィクスチャ**：テストプログラムが機能ごとにパッケージを書き出します（`--spawnable-adapter-fixtures`、`--cpu-particle-fixture`、`--draw-order-fixtures`、`--bounds-fixtures`、`--point-set-fixtures`、`--render-target-fixtures` など。`Tests/Program.cs`）。3 つのアダプターは同じフィクスチャを再生し、同じ期待値と比べています。あなたのアダプターも同じことができます。
 - **GPU の基準テスト**（`Converter/Gpu.Tests`）が、インタープリターの出すべき結果を決めています。
 - `Tools/test-features.json` は、機能ごとに各エンジンのどのテストが確かめているかを対応づけています。チェックリストとして使ってください。

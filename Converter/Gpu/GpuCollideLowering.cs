@@ -5,7 +5,7 @@ namespace LiberaFx.Converter.Gpu;
 /// without a Field. Inputs position, velocity, settings (radius, bounce, friction), center (plane point, ball or box
 /// center) and size (plane normal, (ball radius, -, -) or box half size); Value = [shape, inside]; ComponentIndex
 /// 0 position, 1 velocity, 2 hit (Float 0 or 1). An authoring operation: GpuCompiler.Lower replaces it with existing
-/// typed math, so the engines need no new opcode. The steps are Runtime/Core/Collision/LbCollideNodes.cpp's (the CPU
+/// typed math, so the engines need no new opcode. The steps are Core/Source/Collision/LbCollideNodes.cpp's (the CPU
 /// Collide Plane / Sphere / Box nodes), and the response is the Scene Depth Collide's.
 /// </summary>
 public static class GpuCollideLowering

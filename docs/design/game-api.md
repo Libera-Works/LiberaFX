@@ -14,8 +14,8 @@ Short paths used below:
 
 | Short | Path |
 | --- | --- |
-| `Host*` | `Runtime/Core/LbSpawnableHost*.cpp` |
-| `LbInterop*.h` | `Runtime/include/liberafx/` |
+| `Host*` | `Core/Source/LbSpawnableHost*.cpp` |
+| `LbInterop*.h` | `Core/include/liberafx/` |
 | UE `Spawnable*`, `Effect*` | `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/{Public,Private}/Components/Libera{Spawnable,Effect}Component*` |
 | Unity `Component*` | `Plugins/Unity/Runtime/Spawnable/LiberaFxSpawnableComponent*.cs` |
 | Godot `Player*` | `Plugins/Godot/src/Player/LiberaFxGodotPlayer*` |

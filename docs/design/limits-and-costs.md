@@ -20,7 +20,7 @@ User page: `docs/site/limits-and-costs.md`.
   `BackendBudget`, `BackendOpcode`) and engines.
 - `counters`: in native slot order: id, kind (drop, truncation, skip), limit id, source (runtime or engine), title.
 
-`Tools/Write-LimitsHeader.py` writes `Runtime/include/liberafx/LbLimits.generated.h` (`--check` in CI). The editor
+`Tools/Write-LimitsHeader.py` writes `Core/include/liberafx/LbLimits.generated.h` (`--check` in CI). The editor
 loads the JSON (`Models/Graph/LimitRegistry.cs`); `LimitRegistry.Cite(id)` appends ` [limit <id>: <class>]` to a
 message and `CiteDiagnostic(code)` does it for GPU compiler diagnostics. The converter links the same class and embeds
 the JSON. The `--limits` test checks that the native registry (C ABI) matches the JSON.
@@ -83,7 +83,7 @@ runtime (`EditorNativeHostSession`) for N seconds at 60 fps and shows CPU time, 
 the package twice more inside a native effect world, on one thread and on min(8, logical cores) lanes (Form B worker
 threads the editor starts, docs/design/thread-provider.md), each with a 1 s warm-up that is not counted (an effect that
 ends within it is timed over its whole life). It times each frame's `libera_effect_world_advance` (mean, p95, max) and
-reads the host's cost timing (`Runtime/Core/LbCostTiming.h`, C ABI `libera_spawnable_host_set_cost_timing` /
+reads the host's cost timing (`Core/Source/LbCostTiming.h`, C ABI `libera_spawnable_host_set_cost_timing` /
 `libera_spawnable_host_cost_timing`). The timing is per host, opt-in and off by default (one thread-local read and a
 branch per scope; no clock reads in games). Sections are exclusive (a scope inside another counts in its own only):
 Particles (`CpuParticleWorld::advance` minus its Point Set part), Children (`spawnRoute`, `finishRetiredInstance`),

@@ -505,7 +505,7 @@ only pace those pixel checks. No assertion has been executed or observed.
 
 Shared Host / Unity / Unreal boundary (CPU owner coordination required)
 ----------------------------------------------------------------------
-Runtime/Core/LbSpawnableHost* and LbCpu* were NOT edited. Ordinary Player VM,
+Core/Source/LbSpawnableHost* and LbCpu* were NOT edited. Ordinary Player VM,
 children, clock and externally delivered events still advance before GPU work.
 The limited time/lifetime replay helper cannot clone external callbacks, child/
 CPU state or rewind already delivered events. No generic replay was attempted.

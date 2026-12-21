@@ -34,7 +34,7 @@ struct LiberaParticle
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 #endif
 // A GPU ribbon's Render Graph (#128): the GPU twin of LbRibbonAdapter::evaluateRenderGraph and the strip frame of
-// Runtime/include/liberafx/LbRibbonFrame.h. Each built point is a particle with the point's position (effect world),
+// Core/include/liberafx/LbRibbonFrame.h. Each built point is a particle with the point's position (effect world),
 // size (width, width) and colour; Tangent is its unit strip direction (the CPU's libera_ribbon_tangents walk: the
 // next distinct point minus the previous one, one-sided at the strip ends, zero for a single point). Evaluate writes
 // the outputs only (neighbours are read while other points evaluate); Frame then walks each strip on one thread, keeps
@@ -115,7 +115,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Runtime/Core/LbFastMath.cpp (liberafx_gpu_math_parity_tests compiles this file as C++ and compares the bits).
+// Core/Source/LbFastMath.cpp (liberafx_gpu_math_parity_tests compiles this file as C++ and compares the bits).
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -265,9 +265,9 @@ vec2 LiberaMathReduce(float x)
     y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.636619772 + 0.5);
     float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
+    float q = n - 4.0 * floor(n * 0.25);
 )LFX"
-R"LFX(    float q = n - 4.0 * floor(n * 0.25);
-    return vec2(r, q);
+R"LFX(    return vec2(r, q);
 }
 float LiberaMathKernelSin(float r)
 {
@@ -779,7 +779,7 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
     return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
-// #182 Decompose Transform (interpreter opcode 66): the CPU Decompose Transform (Runtime/Core/LbTypedRotation.cpp
+// #182 Decompose Transform (interpreter opcode 66): the CPU Decompose Transform (Core/Source/LbTypedRotation.cpp
 // decompose, then quaternionFromEuler) on a matrix given as its rows (column vectors, translation in w). The columns are
 // scaled by a power of two, each must be longer than 2^-20 of the longest, the axes orthogonal within 2^-12 and the
 // determinant +-1; a reflection goes onto the X scale; the angles must rebuild the matrix. selector: 0 position,
@@ -982,7 +982,7 @@ uint LiberaGpuConstantWord(uint k)
 }
 
 // BEGIN CurveLut (#270 F-Curve tables, docs/design/vm-speed.md "F-Curve tables"; compiled as C++ by
-// liberafx_curve_lut_tests): Core's curveLutLookup (Runtime/Core/LbCurveLut.h) and GpuCurveTable.Lookup operation for
+// liberafx_curve_lut_tests): Core's curveLutLookup (Core/Source/LbCurveLut.h) and GpuCurveTable.Lookup operation for
 // operation. Samples are 8, 16 or 24 bit levels packed low bits first into the constant words from `first`;
 // header = (time min, steps per second, unit, bias). The integer interpolation, the integer round to float and the
 // multiply by the power-of-two unit are exact, so the only rounding is the final add and a compiler that fuses
@@ -1193,9 +1193,9 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             else if (op == 25u) r = LiberaGpuSign(value);
             else r = LiberaGpuMod(value, asint(b.x));
             result = uvec4(asuint(r), 0u, 0u, 0u);
+        }
 )LFX"
-R"LFX(        }
-        else if (type == 2u)
+R"LFX(        else if (type == 2u)
         {
             uint r = 0u;
             if (op == 19u) r = LiberaGpuAbs(a.x);
@@ -1786,7 +1786,7 @@ struct LiberaParticle
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 #endif
 // A GPU ribbon's Render Graph (#128): the GPU twin of LbRibbonAdapter::evaluateRenderGraph and the strip frame of
-// Runtime/include/liberafx/LbRibbonFrame.h. Each built point is a particle with the point's position (effect world),
+// Core/include/liberafx/LbRibbonFrame.h. Each built point is a particle with the point's position (effect world),
 // size (width, width) and colour; Tangent is its unit strip direction (the CPU's libera_ribbon_tangents walk: the
 // next distinct point minus the previous one, one-sided at the strip ends, zero for a single point). Evaluate writes
 // the outputs only (neighbours are read while other points evaluate); Frame then walks each strip on one thread, keeps
@@ -1867,7 +1867,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Runtime/Core/LbFastMath.cpp (liberafx_gpu_math_parity_tests compiles this file as C++ and compares the bits).
+// Core/Source/LbFastMath.cpp (liberafx_gpu_math_parity_tests compiles this file as C++ and compares the bits).
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -2017,9 +2017,9 @@ vec2 LiberaMathReduce(float x)
     y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.636619772 + 0.5);
     float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
+    float q = n - 4.0 * floor(n * 0.25);
 )LFX"
-R"LFX(    float q = n - 4.0 * floor(n * 0.25);
-    return vec2(r, q);
+R"LFX(    return vec2(r, q);
 }
 float LiberaMathKernelSin(float r)
 {
@@ -2531,7 +2531,7 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
     return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
-// #182 Decompose Transform (interpreter opcode 66): the CPU Decompose Transform (Runtime/Core/LbTypedRotation.cpp
+// #182 Decompose Transform (interpreter opcode 66): the CPU Decompose Transform (Core/Source/LbTypedRotation.cpp
 // decompose, then quaternionFromEuler) on a matrix given as its rows (column vectors, translation in w). The columns are
 // scaled by a power of two, each must be longer than 2^-20 of the longest, the axes orthogonal within 2^-12 and the
 // determinant +-1; a reflection goes onto the X scale; the angles must rebuild the matrix. selector: 0 position,
@@ -2734,7 +2734,7 @@ uint LiberaGpuConstantWord(uint k)
 }
 
 // BEGIN CurveLut (#270 F-Curve tables, docs/design/vm-speed.md "F-Curve tables"; compiled as C++ by
-// liberafx_curve_lut_tests): Core's curveLutLookup (Runtime/Core/LbCurveLut.h) and GpuCurveTable.Lookup operation for
+// liberafx_curve_lut_tests): Core's curveLutLookup (Core/Source/LbCurveLut.h) and GpuCurveTable.Lookup operation for
 // operation. Samples are 8, 16 or 24 bit levels packed low bits first into the constant words from `first`;
 // header = (time min, steps per second, unit, bias). The integer interpolation, the integer round to float and the
 // multiply by the power-of-two unit are exact, so the only rounding is the final add and a compiler that fuses
@@ -2945,9 +2945,9 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             else if (op == 25u) r = LiberaGpuSign(value);
             else r = LiberaGpuMod(value, asint(b.x));
             result = uvec4(asuint(r), 0u, 0u, 0u);
+        }
 )LFX"
-R"LFX(        }
-        else if (type == 2u)
+R"LFX(        else if (type == 2u)
         {
             uint r = 0u;
             if (op == 19u) r = LiberaGpuAbs(a.x);

@@ -16,9 +16,9 @@ from .store import CannotRun, Ci
 
 _PLUGIN = 'Plugins/Unreal/LiberaRuntimeForUnreal'
 _SOURCES = {
-    'godot': ['Runtime/Core', 'Runtime/include', 'Plugins/Godot'],
-    'unreal': ['Runtime/Core', 'Runtime/include', f'{_PLUGIN}/Source'],
-    'unity': ['Runtime/Core', 'Runtime/include', 'Runtime/CMakeLists.txt']}   # its library; scripts are compiled by Unity itself
+    'godot': ['Core/Source', 'Core/include', 'Plugins/Godot'],
+    'unreal': ['Core/Source', 'Core/include', f'{_PLUGIN}/Source'],
+    'unity': ['Core/Source', 'Core/include', 'Core/CMakeLists.txt']}   # its library; scripts are compiled by Unity itself
 # Only files a compiler reads: a changed text file must not look like a change that needs a new binary.
 _COMPILED = re.compile(r'\.(c|cc|cpp|h|hpp|inl|cmake|cs)$|CMakeLists\.txt$')
 
@@ -55,7 +55,7 @@ def _foreign(ci: Ci, engine: str, binaries: list[Path]) -> str:
     if engine == 'unreal':
         marker = ci.worktree / _PLUGIN / '.libera-core-source-path'
         core = marker.read_text(encoding='utf-8-sig').strip() if marker.is_file() else ''
-        if core and files.full_path(core) != files.full_path(ci.worktree / 'Runtime'):
+        if core and files.full_path(core) != files.full_path(ci.worktree / 'Core'):
             return f'the plugin compiles the Core of {core}'
     if engine == 'unity':
         staged = Path(ci.config.unityProject, 'Assets/Plugins/x86_64', processes.library_name('liberafx_native'))

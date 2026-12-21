@@ -1,4 +1,4 @@
-"""What the timing scripts share: the benchmark programs of Runtime/benchmarks, and the numbers in what they print."""
+"""What the timing scripts share: the benchmark programs of Core/benchmarks, and the numbers in what they print."""
 import re
 import subprocess
 import sys
@@ -22,7 +22,7 @@ def run(what: str, command: list, log: Path | None = None, variables: dict[str, 
 
 def build_native(source: Path, build: Path, targets: list[str], logs: Path) -> dict[str, Path]:
     """The Release benchmark programs of a checkout by target name."""
-    run('cmake configure', ['cmake', '-S', source / 'Runtime', '-B', build, '-DCMAKE_BUILD_TYPE=Release', '-DLIBERAFX_BUILD_BENCHMARKS=ON'], logs / 'cmake-configure.log')
+    run('cmake configure', ['cmake', '-S', source / 'Core', '-B', build, '-DCMAKE_BUILD_TYPE=Release', '-DLIBERAFX_BUILD_BENCHMARKS=ON'], logs / 'cmake-configure.log')
     run('The native build', ['cmake', '--build', build, '--config', 'Release', '--target', *targets, '--parallel', '8'], logs / 'cmake-build.log')
     return {target: program(build, target) for target in targets}
 

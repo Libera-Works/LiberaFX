@@ -1,5 +1,5 @@
 # Native test registration for the "emit-patterns" feature (Tools/test-features.json).
-# Included by Runtime/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Runtime/tests/cmake/README.txt.
+# Included by Core/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Core/tests/cmake/README.txt.
 # #257: the ElementHits and BulletHell samples (batch fixtures) placed once and driven by signals and game points.
 # Run it by hand with --timings for the milliseconds-per-frame comparison in docs/site/emit-without-new-effects.md.
 add_executable(liberafx_emit_pattern_tests tests/EmitPatternTests.cpp)

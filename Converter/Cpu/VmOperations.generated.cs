@@ -15,7 +15,7 @@ public enum VmType : byte
     Matrix4x4 = 8,
 }
 
-/// <summary>VM opcodes: the table operations, then the system instructions (Runtime/BYTECODE.md).</summary>
+/// <summary>VM opcodes: the table operations, then the system instructions (Core/BYTECODE.md).</summary>
 public enum VmOp : ushort
 {
     None = 0,

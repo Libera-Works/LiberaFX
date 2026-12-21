@@ -1,5 +1,5 @@
 // Custom Topology on GPU particles (custom-topology-plan): the GPU twin of
-// Runtime/Core/LbRibbonTopologyCustom.cpp. Index is the birth rank among the live particles
+// Core/Source/LbRibbonTopologyCustom.cpp. Index is the birth rank among the live particles
 // (0 the oldest: the largest age, ties by slot), so the rule graph sees the same points as on
 // CPU particles. Rank and the Nearest Point search scan every slot (the host limits the capacity).
 // Portable Libera shader source: see docs/design/shader-sdk.md.

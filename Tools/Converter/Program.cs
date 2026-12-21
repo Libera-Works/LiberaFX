@@ -248,7 +248,7 @@ internal static class Converter
         writer.WriteLine("       LiberaFxConverter shaders [--verify] [--root <repository>] [--plugins <directory>]");
         writer.WriteLine("       LiberaFxConverter parameters --project <project.lfxsettings> --plugin unreal|unity|godot --outdir <directory> [--verify]");
         writer.WriteLine("Parameters: write the shader files of the project's material parameters; --verify writes nothing and exits with 1 when they are stale.");
-        writer.WriteLine("Shaders: generate engine shaders from Runtime/Shared/Shaders modules (Libera Shader SDK); --verify only reports stale files.");
+        writer.WriteLine("Shaders: generate engine shaders from Core/Shared/Shaders modules (Libera Shader SDK); --verify only reports stale files.");
     }
 
     private sealed record ExportOptions(string? ResourceMap, string Snapshot, EngineProjectIdentity Project);

@@ -131,7 +131,7 @@ Play the exported `.lfxp` package from GDScript on the main thread after the pla
 The player advances automatically with Godot's process clock. For deterministic
 stepping, call set_process(false) after play and then advance(delta_seconds).
 play and advance return numeric Core Result codes (0 = Ok; see
-Runtime\include\liberafx\LbRuntimeResult.h). An optional duration in seconds
+Core\include\liberafx\LbRuntimeResult.h). An optional duration in seconds
 limits playback; the default -1 runs until stop or scene removal. A failed
 play call preserves the current effect. Each player owns its own storage.
 read_value(node_uuid) returns the evaluated lanes as PackedFloat64Array, or

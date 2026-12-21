@@ -6,7 +6,7 @@
 namespace liberafx::math
 {
 // #213: the one random rule of LIBERA FX, shared value for value by the CPU (here), the GPU interpreter
-// (Runtime/Shared/Shaders/GpuShared/Random.lsl) and the tools, through the C ABI (libera_random_*, #291).
+// (Core/Shared/Shaders/GpuShared/Random.lsl) and the tools, through the C ABI (libera_random_*, #291).
 // Integer arithmetic only (unsigned 32-bit, wrapping); see docs/design/shared-random.md.
 //   word(seed, sample, stream) = mix(seed ^ mix(sample + 0x9e3779b9) ^ mix(stream + 0x85ebca6b))
 //   unit(seed, sample, stream) = (word >> 8) * 2^-24, in [0, 1), exact in binary32 and binary64

@@ -10,7 +10,7 @@ layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 // number), Color) and every kept segment a line, with the running length table Surface sampling reads. Count counts
 // each chunk's strip starts and kept segments (and sums their lengths), Scan turns them into offsets, Write writes each
 // chunk from its offsets. The arithmetic is liberafx::gpu_point_set::publishTopology
-// (Runtime/Core/LbGpuPointSetSource.cpp) line by line. Portable Libera shader source: see docs/design/shader-sdk.md.
+// (Core/Source/LbGpuPointSetSource.cpp) line by line. Portable Libera shader source: see docs/design/shader-sdk.md.
 layout(set=0,binding=0,std430) readonly buffer PointsBlock { vec4 _Points[]; };
 layout(set=0,binding=1,std430) readonly buffer SegmentsBlock { uint _Segments[]; };
 layout(set=0,binding=2,std430) readonly buffer CountersBlock { uint _Counters[]; };
@@ -221,7 +221,7 @@ layout(local_size_x=1,local_size_y=1,local_size_z=1) in;
 // number), Color) and every kept segment a line, with the running length table Surface sampling reads. Count counts
 // each chunk's strip starts and kept segments (and sums their lengths), Scan turns them into offsets, Write writes each
 // chunk from its offsets. The arithmetic is liberafx::gpu_point_set::publishTopology
-// (Runtime/Core/LbGpuPointSetSource.cpp) line by line. Portable Libera shader source: see docs/design/shader-sdk.md.
+// (Core/Source/LbGpuPointSetSource.cpp) line by line. Portable Libera shader source: see docs/design/shader-sdk.md.
 layout(set=0,binding=0,std430) readonly buffer PointsBlock { vec4 _Points[]; };
 layout(set=0,binding=1,std430) readonly buffer SegmentsBlock { uint _Segments[]; };
 layout(set=0,binding=2,std430) readonly buffer CountersBlock { uint _Counters[]; };
@@ -432,7 +432,7 @@ layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 // number), Color) and every kept segment a line, with the running length table Surface sampling reads. Count counts
 // each chunk's strip starts and kept segments (and sums their lengths), Scan turns them into offsets, Write writes each
 // chunk from its offsets. The arithmetic is liberafx::gpu_point_set::publishTopology
-// (Runtime/Core/LbGpuPointSetSource.cpp) line by line. Portable Libera shader source: see docs/design/shader-sdk.md.
+// (Core/Source/LbGpuPointSetSource.cpp) line by line. Portable Libera shader source: see docs/design/shader-sdk.md.
 layout(set=0,binding=0,std430) readonly buffer PointsBlock { vec4 _Points[]; };
 layout(set=0,binding=1,std430) readonly buffer SegmentsBlock { uint _Segments[]; };
 layout(set=0,binding=2,std430) readonly buffer CountersBlock { uint _Counters[]; };

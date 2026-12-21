@@ -1,5 +1,5 @@
 # Native test registration for the "dependency-graph" feature (Tools/test-features.json).
-# Included by Runtime/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Runtime/tests/cmake/README.txt.
+# Included by Core/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Core/tests/cmake/README.txt.
 if(LIBERAFX_BUILD_INTEROP)
     # #203: the package's dependency table through the C ABI.
     add_executable(liberafx_package_dependency_tests tests/PackageDependencyTests.cpp)

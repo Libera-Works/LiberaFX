@@ -23,7 +23,7 @@ Status: design, approved 2026-12-09 (Attribute layer, plain attribute names, Loc
 > **Snapshot:** this section records the code as it was surveyed before #103 started. It is kept as the design's starting point and is not updated. Engine meshes, skeletal meshes, GPU Point Sets, curves and Point Attributes exist now: see [Current implementation](#current-implementation) and the phase notes below.
 
 - **Mesh emission** works only on a Core-evaluated **Procedural Model**. The nodes are `CpuParticleInputMesh` and `CpuParticleGetMeshInfo`, which lower to `CpuParticleMesh{Position,Normal,UV,Color}` and `CpuParticleMeshVertex*`. One mesh per CPU system. Core samples it with `MeshEmissionSurface` (area-weighted triangles, barycentrics) in `LbMeshEmission.cpp`, rebuilding when the model's vertex revision changes. No engine mesh is read and there is no GPU mesh emission.
-- **Procedural Model** is generated in Core (`Runtime/Core/ProceduralModel`). Each vertex has position, normal, tangent, uv, uv2 and colour, with `uint32` triangles. Engines build native meshes from the same view.
+- **Procedural Model** is generated in Core (`Core/Source/ProceduralModel`). Each vertex has position, normal, tangent, uv, uv2 and colour, with `uint32` triangles. Engines build native meshes from the same view.
 - **Skeleton:** only the skeletal pose source (one bone matrix as named I/O). No skinning.
 - **Topology** nodes carry position, group and order, plus a `NodeRef` back to a particle; no per-point payload.
 - **Fields:** a Local Field provider has one descriptor per value. World Field samples are a fixed struct.
@@ -37,7 +37,7 @@ This design generalises the existing mesh emission; it does not sit beside it. F
 
 Where the plan below and the code differ, the code is:
 
-- **Domains:** `Point` and `Primitive` only (`Domain` in `Runtime/include/liberafx/LbPointSet.h`). Bones are a weight (Point Set Weight, Bones (skin weight)) on Skeletal Mesh sources, not a domain.
+- **Domains:** `Point` and `Primitive` only (`Domain` in `Core/include/liberafx/LbPointSet.h`). Bones are a weight (Point Set Weight, Bones (skin weight)) on Skeletal Mesh sources, not a domain.
 - **Sources:** Procedural Model, Engine Mesh, Skeletal Mesh (skinned on CPU and GPU, morphs), particle systems, Topology, Procedural Spline, Engine Spline and External Points, read by CPU and GPU particles in Unreal, Unity and Godot.
 - **Point Attributes (#106):** the compiler turns a set's point attributes into the Render Graph **Color** of the particles born on them.
 - **User attribute columns (#107):** a Point Attributes card also declares named, typed columns; particles read them by name with **Read Point Attribute**. See [User attribute columns](#user-attribute-columns-107).
@@ -130,7 +130,7 @@ On particles, the Location is one attribute:
 - **Bone Indices / Bone Weights** are Read columns 24/25 (GPU attributes 8/9 → runtime columns 24/25, `LiberaPointSetReadBones`): the point's four bones and weights; a primitive location uses the corner with the largest barycentric; unskinned sets read 0.
 - Samples `CpuPointSetMorph` and `GpuPointSetMorph`; test `--point-set-morph` (count = sphere points, particle i lands on torus point ⌊i × nB ÷ nA⌋, a weighted half counts and picks 175 points).
 
-The GPU versions are Shader SDK modules (`Runtime/Shared/Shaders/PointSet/PointSet.lsl`), ops 57 Sample, 58 Read and 59 Count. They need no new engine binding: Core appends the scope's Point Sets to the World Field GPU block that every engine already uploads each frame (`point_set::packGpu`, located by header word 26):
+The GPU versions are Shader SDK modules (`Core/Shared/Shaders/PointSet/PointSet.lsl`), ops 57 Sample, 58 Read and 59 Count. They need no new engine binding: Core appends the scope's Point Sets to the World Field GPU block that every engine already uploads each frame (`point_set::packGpu`, located by header word 26):
 
     block + 0          set count
     block + 1 + 12*s   points, triangles, offsets of Position, Normal, Tangent, UV0, UV1, Color,

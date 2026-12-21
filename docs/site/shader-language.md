@@ -8,7 +8,7 @@ title: Libera Shader Language (.lsl)
 
 > **Audience:** shader and engine programmers adding or modifying LIBERA FX runtime shaders, or writing a custom `IShaderBackend`.
 
-**Libera Shader Language (`.lsl`)** is the portable intermediate shader format used by the **Libera Shader SDK**. Instead of maintaining separate hand-written HLSL, Compute, GLSL, and `.gdshader` files for Unreal Engine, Unity, and Godot, each runtime shader is authored once as a `.shader.json` declaration and a `.lsl` source file under `Runtime/Shared/Shaders/`, and the converter generates each engine's shader files and binding manifest.
+**Libera Shader Language (`.lsl`)** is the portable intermediate shader format used by the **Libera Shader SDK**. Instead of maintaining separate hand-written HLSL, Compute, GLSL, and `.gdshader` files for Unreal Engine, Unity, and Godot, each runtime shader is authored once as a `.shader.json` declaration and a `.lsl` source file under `Core/Shared/Shaders/`, and the converter generates each engine's shader files and binding manifest.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -20,12 +20,12 @@ title: Libera Shader Language (.lsl)
 
 ## Module layout and imports
 
-Every shader module lives in its own folder under `Runtime/Shared/Shaders/<Module>/`:
+Every shader module lives in its own folder under `Core/Shared/Shaders/<Module>/`:
 
 - **`<Module>.shader.json`**: module declaration (resources, constants, kernels or raster passes, profiles, and per-backend outputs). JSON comments (`//`, `/* ... */`) and trailing commas are allowed.
 - **`<Module>.lsl`**: portable shader source referenced by `source`. Must reside inside the module folder.
 - **`snippets/`**: optional engine-specific or shared snippet files referenced by `inserts`, `before`, and `after`. Must reside inside the module folder.
-- **Shared `.lsl` files** (such as `Runtime/Shared/Shaders/GpuShared/GpuSupport.lsl` and `GpuInterpreterCore.lsl`): included via `imports` (or `profiles.<profile>.backends.<id>.imports`). Paths are relative to the module folder and must stay inside `Runtime/Shared/Shaders/`.
+- **Shared `.lsl` files** (such as `Core/Shared/Shaders/GpuShared/GpuSupport.lsl` and `GpuInterpreterCore.lsl`): included via `imports` (or `profiles.<profile>.backends.<id>.imports`). Paths are relative to the module folder and must stay inside `Core/Shared/Shaders/`.
 
 ### Import splicing
 

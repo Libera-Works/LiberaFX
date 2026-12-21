@@ -4,7 +4,7 @@ using LiberaFx.Converter.Gpu;
 
 // Constraint System (#108, #193 stage C, docs/design/constraint-domain.md) on GPU particles: settings validation,
 // lowering (InvMass, hidden solver words), export metadata, and a managed twin of the GpuConstraint kernels
-// (Runtime/Shared/Shaders/GpuConstraint/GpuConstraint.lsl) that runs the sample programs step by step on
+// (Core/Shared/Shaders/GpuConstraint/GpuConstraint.lsl) that runs the sample programs step by step on
 // slot-addressed buffers laid out by the compiled metadata, in float32 like the GPU. The links come from a topology the
 // twin builds at the end of every step, as an engine builds the link topology draws: a GPU Chain (ring order, younger
 // next, segments past ChainBreak split) or the cloth's grid; Reset, Gather and Link then fill the link slots.

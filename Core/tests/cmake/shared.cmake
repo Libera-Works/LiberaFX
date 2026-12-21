@@ -1,5 +1,5 @@
 # Native test registration for the "shared" feature (Tools/test-features.json).
-# Included by Runtime/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Runtime/tests/cmake/README.txt.
+# Included by Core/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Core/tests/cmake/README.txt.
 if(LIBERAFX_BUILD_INTEROP)
     if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
         add_test(NAME liberafx_interop_draw_description_fixture_tests

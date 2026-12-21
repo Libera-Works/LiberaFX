@@ -50,7 +50,7 @@
 - **Noise**: q = (p − Offset) × 周波数 + 流れる速さ × 時間 ×(1,1,1)。Force = カール ノイズ(q, seed, オクターブ, gain 0.5) × Strength（カール ノイズの RMS の大きさは約 0.5 なので、Strength はおよそ典型的な押す強さの 2 倍）、Influence = (FBM(q, hash(seed ^ 0x5bd1e995)) + 1) / 2。Inside = 1、Distance = 0。
 - **Gradient**: t = clamp(dot(p − Offset, End) / |End|², 0, 1)。Influence = Along = t、Force = End の向き × Strength × t、Tangent = End の向き、最寄り点 = Offset + End × t、Inside = 生の t が 0〜1 のとき 1。
 - **Radial**: d = |p − Offset|、Influence = (1 − d / Radius)^Falloff（d < Radius）、Force = 外向き × Strength × Influence。
-- ノイズは GpuSupport.lsl の勾配ノイズ / FBM / カール ノイズと同じ式。Fluid のシェーダーは WorldField.lsl だけを import するので、WorldField.lsl に `LiberaWorldField` 接頭辞で複製した。CPU は `Runtime/Core/LbFieldNoise.h`（float で同じ計算）。
+- ノイズは GpuSupport.lsl の勾配ノイズ / FBM / カール ノイズと同じ式。Fluid のシェーダーは WorldField.lsl だけを import するので、WorldField.lsl に `LiberaWorldField` 接頭辞で複製した。CPU は `Core/Source/LbFieldNoise.h`（float で同じ計算）。
 - GPU パック: 1 語目 = パターン、3 = 半径、4〜6 = End、8〜10 = 原点、11 = 周波数、12 = オクターブ、13 = シード、14 = 速さ、15 = Falloff、17 = 時間、19 = 強さ。
 
 ## 6. Derived Field（完了 2026-12-09）
@@ -68,7 +68,7 @@
 - ノード `WorldFieldSimulation`、`solver`: 0 **Velocity**、1 **Fluid**。Offset、Half size（`extent`）、Cell size（`cell`）、Decay（秒、0 で残る）、Diffusion（0〜1）、Strength。入力ピン **Source**（Field）。
 - 格子はバインド空間で軸平行、セル数は 1 軸 64、合計 32768 まで（コンパイラとネイティブの両方で検査）。状態は消費者（CPU パーティクル ワールド）の `Memory::velocity` に残り、毎回の bind で 1 ステップ進む（dt は最大 0.1 秒。時間が戻るとやり直し）。
 - 1 ステップ: (1) 各セル中心で Source の Force × dt を足す (2) セミラグランジュ移流 (3) 6 近傍の平均へ Diffusion だけ寄せる（壁の外は静止） (4) Fluid ならヤコビ法 20 回で圧力を解き、発散を取り除く (5) Decay。Simulation の Source に Simulation はつなげない。
-  - 実装（#298）: `Runtime/Core/LbWorldFieldSimulation.cpp`。格子は外側に 1 セルの縁（静止）を持つので、隣を読むときに範囲を調べない。作業用の格子は Frame が持って使い回す。計算の順番は縁の無い式と同じで、結果のビットも同じ（`liberafx_world_field_grid_tests` が素朴な実装と比べる）。
+  - 実装（#298）: `Core/Source/LbWorldFieldSimulation.cpp`。格子は外側に 1 セルの縁（静止）を持つので、隣を読むときに範囲を調べない。作業用の格子は Frame が持って使い回す。計算の順番は縁の無い式と同じで、結果のビットも同じ（`liberafx_world_field_grid_tests` が素朴な実装と比べる）。
 - 読み: 三線形補間で Velocity、Force = Velocity × Strength、Influence = min(1, |Velocity|)、Inside = 箱の中。
 - GPU: CPU が進めた格子を Linger と同じブロック（20 語目）で詰め、シェーダーは同じ補間（`LiberaWorldFieldGrid`）で読む。
 - **Fluid 2D / 3D の速度を World Field として出すこと**（エンジンの GPU 格子の読み戻し）は、この Simulation Field（CPU の小さな流体）で代わりにした。エンジンの流体の公開は §7.1 の Fluid Field で行う。
@@ -163,7 +163,7 @@ Local Field（エフェクトの中だけで読む Field）に、World Field と
   - 元のシステムは名前で、Field のスコープ（Local ならその Spawnable Group、World ならルート）の中から探す（グラフ グループの中も。入れ子の Spawnable Group とレイヤーは見ない）。無い・同名が 2 つ・CPU の Attribute が番号でない・GPU の属性が無いか float 系でない、はコンパイル エラー。
 - **力:** Density は密度の勾配を下る向き（混み合ったセルから押しのける）。中心差分 / (2 × cell)、箱の外は 0。Velocity と Attribute は平均 × min(1, 密度 / Full density)（粒が少ないセルでは弱まる）。Force = xyz × Strength、影響度 = min(1, 密度 / Full density)。
 - **格子:** 軸平行の箱（中心 = Offset、エフェクトの空間。bind の世界で軸平行）。dims = ceil(2 × Half size / cell)、1 軸 64、合計 32768 まで（コンパイラとネイティブで検査）。1 フィールドが集める粒は 65536 個まで。CPU は ID の小さい順に打ち切り（`truncated`）、GPU はスロットの先頭から 65536 個（どちらも超えたぶんは捨てる）。
-- **CPU と GPU で同じ結果にする方法:** 各粒を周り 8 セルへ cloud-in-cell の重みで足すとき、**固定小数点の整数で足す**（`Runtime/include/liberafx/LbParticleField.h` の `scatter`、`GpuFieldGather.lsl` は同じ式）。セル 1 つは 4 語（重み u32、値 i32 × 3）。
+- **CPU と GPU で同じ結果にする方法:** 各粒を周り 8 セルへ cloud-in-cell の重みで足すとき、**固定小数点の整数で足す**（`Core/include/liberafx/LbParticleField.h` の `scatter`、`GpuFieldGather.lsl` は同じ式）。セル 1 つは 4 語（重み u32、値 i32 × 3）。
   - 設計時の 2^16 / 2^10 / ±512 では 65536 粒で int32 があふれるので、**重み = floor(w × 2^15 + 0.5)（u32）、値 = floor(clamp(v, ±511) × w × 2^6 + 0.5)（i32、u32 のビットで足す）** にした。65536 × 2^15 ≤ 2^31、65536 × 511 × 2^6 < 2^31。非有限の値は 0。
   - 整数の足し算は順番に依存しないので、CPU（どの順でも）と GPU（`InterlockedAdd`）でビット単位で同じ格子になる（ネイティブ `liberafx_world_field_gather_tests` で前後逆順・シェーダーの式の写しが一致、GPU の格子を渡すと CPU と同じ）。
   - 読み: 格子は 1 枚の Fluid Field（`world_field::Fluid`）に直して、`CollectFluids` と同じ `sampleFluids` で読む。GPU のパックも Kind 語 8（CollectFluids）・格子 1 枚として書くので `WorldField.lsl` は変えていない。

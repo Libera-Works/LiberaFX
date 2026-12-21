@@ -606,9 +606,9 @@ Optional example project plugin
   From this repository, copy Plugins\Unreal\Examples\LiberaProjectNodes
   into your project's Plugins directory.
   Its native parameter Scale and signal Route match
-  Runtime\examples\CustomNodes\CustomScale.json and CustomRoute.json in this repo.
+  Core\examples\CustomNodes\CustomScale.json and CustomRoute.json in this repo.
   Copy those JSON files into the editor project's configured NodeDirectory.
-  Runtime\examples\Graphs contains matching graph fixtures.
+  Core\examples\Graphs contains matching graph fixtures.
   The example module registers its descriptors before default-phase asset loads;
   it does not add project-specific types to the editor's always-visible Core list.
 

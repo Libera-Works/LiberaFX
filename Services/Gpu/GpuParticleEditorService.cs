@@ -892,7 +892,7 @@ public static class GpuParticleEditorService
         if (state.Fluid3D is { } volume)
         {
             if (Diagnostics(state) is { Count: > 0 } errors) throw new GpuValidationException(errors);
-            // The kernels are the shader SDK module Runtime/Shared/Shaders/Fluid3D (fixed, not per effect).
+            // The kernels are the shader SDK module Core/Shared/Shaders/Fluid3D (fixed, not per effect).
             return format == "json" ? Fluid3DCompiler.Serialize(volume)
                 : throw new ArgumentException("A 3D fluid exports its settings as json; its shaders come from the shader SDK module Fluid3D.");
         }
@@ -903,7 +903,7 @@ public static class GpuParticleEditorService
             {
                 throw new GpuValidationException(errors);
             }
-            // The kernels are the shader SDK module Runtime/Shared/Shaders/Fluid2D (fixed, not per effect).
+            // The kernels are the shader SDK module Core/Shared/Shaders/Fluid2D (fixed, not per effect).
             return format == "json" ? Fluid2DCompiler.Serialize(fluid)
                 : throw new ArgumentException("A 2D fluid exports its settings as json; its shaders come from the shader SDK module Fluid2D.");
         }

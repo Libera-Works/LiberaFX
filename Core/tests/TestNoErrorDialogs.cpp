@@ -1,4 +1,4 @@
-// Linked into every native test executable (Runtime/CMakeLists.txt): a failed check or a debug-CRT assert
+// Linked into every native test executable (Core/CMakeLists.txt): a failed check or a debug-CRT assert
 // prints to stderr and ends the process instead of opening a modal dialog. Without it a failing Debug test
 // waits on "abort() has been called" until someone closes the dialog, and ctest shows it only at its timeout.
 #if defined(_MSC_VER)

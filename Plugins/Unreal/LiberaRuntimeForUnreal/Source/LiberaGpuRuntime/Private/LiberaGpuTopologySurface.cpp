@@ -17,7 +17,7 @@ class FLiberaGpuTopologySurfaceExpandCS final : public FGlobalShader
 public:
     DECLARE_GLOBAL_SHADER(FLiberaGpuTopologySurfaceExpandCS);
     SHADER_USE_PARAMETER_STRUCT(FLiberaGpuTopologySurfaceExpandCS, FGlobalShader);
-    // Generated from Runtime/Shared/Shaders/GpuTopologySurface (gpu-topology-surface).
+    // Generated from Core/Shared/Shaders/GpuTopologySurface (gpu-topology-surface).
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaGpuTopologySurfacePoints)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuTopologySurfaceSegments)

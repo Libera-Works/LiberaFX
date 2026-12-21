@@ -3,7 +3,7 @@ namespace LiberaFx.Models;
 /// <summary>
 /// Every file, package and binary format written by the tool. Prerelease rule (docs/design/format-versions.md):
 /// all formats stay at version 1 until RC and the tool and runtimes only read version 1; there are no
-/// old-format readers. The C++ runtime mirrors these values in Runtime/include/liberafx/LbFormatVersions.h.
+/// old-format readers. The C++ runtime mirrors these values in Core/include/liberafx/LbFormatVersions.h.
 /// </summary>
 public static class FormatVersions
 {

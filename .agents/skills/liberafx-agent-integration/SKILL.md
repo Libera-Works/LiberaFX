@@ -34,7 +34,7 @@ A worker knows only its prompt. Every brief states:
    - the sample `Names` in `ParticleSamples.cs` (and similar sample registries)
    - the sample list in the `AssetMcpTools.cs` description string (it is often inserted twice: check both)
    - `docs/site/engine-differences.md` and `docs/site/ja/engine-differences.md`
-   - the test targets in `Runtime/tests/cmake/<feature>.cmake` (one file per feature since #238, so conflicts are rarer)
+   - the test targets in `Core/tests/cmake/<feature>.cmake` (one file per feature since #238, so conflicts are rarer)
    - the sections of design docs that both branches extended
 4. **Regenerate rather than merge generated files:**
    - the feature graph: `python Tools/Write-FeatureGraph.py`

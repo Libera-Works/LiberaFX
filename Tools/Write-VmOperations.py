@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Write the VM operation tables from Assets/Vm/Operations.json (#144): the C++ header
-Runtime/include/liberafx/LbVmOperations.generated.h and the C# table Converter/Cpu/VmOperations.generated.cs.
+Core/include/liberafx/LbVmOperations.generated.h and the C# table Converter/Cpu/VmOperations.generated.cs.
 #291 (docs/design/shared-contracts.md): also the GPU packet instruction opcodes (the file's gpuInstructions part):
-Runtime/include/liberafx/gpu/LbGpuInstructions.generated.h and Converter/Gpu/GpuInstructionOpcode.generated.cs,
+Core/include/liberafx/gpu/LbGpuInstructions.generated.h and Converter/Gpu/GpuInstructionOpcode.generated.cs,
 #318: also the GPU operators of the built-in node pack, from Converter/Gpu.Nodes/operators.json and the numbers here, into
 Converter/Gpu/GpuOperators.generated.cs (Tools/liberatools/gpu_operators.py); an operator missing in one of the two files
 is an error. And a scan of the GPU interpreter shaders: every number they compare `op` with must be a listed opcode, and every listed
@@ -22,19 +22,19 @@ from liberatools import gpu_operators
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "Assets" / "Vm" / "Operations.json"
-TARGET = ROOT / "Runtime" / "include" / "liberafx" / "LbVmOperations.generated.h"
+TARGET = ROOT / "Core" / "include" / "liberafx" / "LbVmOperations.generated.h"
 CSHARP_TARGET = ROOT / "Converter" / "Cpu" / "VmOperations.generated.cs"
-GPU_TARGET = ROOT / "Runtime" / "include" / "liberafx" / "gpu" / "LbGpuInstructions.generated.h"
+GPU_TARGET = ROOT / "Core" / "include" / "liberafx" / "gpu" / "LbGpuInstructions.generated.h"
 GPU_CSHARP_TARGET = ROOT / "Converter" / "Gpu" / "GpuInstructionOpcode.generated.cs"
 GPU_OPERATORS = ROOT / "Converter" / "Gpu.Nodes" / "operators.json"
 GPU_OPERATORS_TARGET = ROOT / "Converter" / "Gpu" / "GpuOperators.generated.cs"
 # The shaders that interpret LGPK instructions (WorldField.lsl has an `op` of its own: SDF combine modes).
 GPU_INTERPRETERS = [
-    "Runtime/Shared/Shaders/GpuShared/GpuInterpreterCore.lsl",
-    "Runtime/Shared/Shaders/GpuParticle/GpuParticle.lsl",
-    "Runtime/Shared/Shaders/GpuRenderGraph/GpuRenderGraphEval.lsl",
-    "Runtime/Shared/Shaders/GpuTopologyCustom/GpuTopologyCustom.lsl",
-    "Runtime/Shared/Shaders/GpuTopologyRender/GpuTopologyRender.lsl",
+    "Core/Shared/Shaders/GpuShared/GpuInterpreterCore.lsl",
+    "Core/Shared/Shaders/GpuParticle/GpuParticle.lsl",
+    "Core/Shared/Shaders/GpuRenderGraph/GpuRenderGraphEval.lsl",
+    "Core/Shared/Shaders/GpuTopologyCustom/GpuTopologyCustom.lsl",
+    "Core/Shared/Shaders/GpuTopologyRender/GpuTopologyRender.lsl",
 ]
 OP_EQUALS = re.compile(r"\bop\s*==\s*(\d+)u")
 OP_RANGE = re.compile(r"\bop\s*>=\s*(\d+)u\s*&&\s*op\s*<=\s*(\d+)u")
@@ -119,7 +119,7 @@ def render() -> str:
     for index, op_id in enumerate(system, start=len(operations) + 1):
         lines.append(f"    {op_id} = {index},")
     lines += ["};", "",
-              "// Table operations are 1 .. kLbVmOpCount - 1; the system instructions (Runtime/BYTECODE.md) follow them.",
+              "// Table operations are 1 .. kLbVmOpCount - 1; the system instructions (Core/BYTECODE.md) follow them.",
               f"inline constexpr std::uint16_t kLbVmOpCount = {len(operations) + 1};",
               f"inline constexpr std::uint16_t kLbVmFirstSystemOp = {len(operations) + 1};",
               f"inline constexpr std::uint16_t kLbVmOpLimit = {len(operations) + len(system) + 1};",
@@ -177,7 +177,7 @@ def render_csharp() -> str:
     ]
     for index, entry in enumerate(types, start=1):
         lines.append(f"    {entry['name']} = {index},")
-    lines += ["}", "", "/// <summary>VM opcodes: the table operations, then the system instructions (Runtime/BYTECODE.md).</summary>",
+    lines += ["}", "", "/// <summary>VM opcodes: the table operations, then the system instructions (Core/BYTECODE.md).</summary>",
               "public enum VmOp : ushort", "{", "    None = 0,"]
     for index, operation in enumerate(operations, start=1):
         lines.append(f"    {operation['id']} = {index},")
@@ -305,7 +305,7 @@ def render_gpu_csharp() -> str:
         "namespace LiberaFx.Converter.Gpu;",
         "",
         "/// <summary>#291 GPU packet (LGPK) instruction opcodes, as the GPU interpreters dispatch on them",
-        "/// (Runtime/include/liberafx/gpu/LbGpuInstructions.generated.h has the same numbers).</summary>",
+        "/// (Core/include/liberafx/gpu/LbGpuInstructions.generated.h has the same numbers).</summary>",
         "public enum GpuInstructionOpcode : uint",
         "{",
     ]

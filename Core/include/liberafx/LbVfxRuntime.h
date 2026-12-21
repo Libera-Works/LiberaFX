@@ -413,7 +413,7 @@ public:
         return updateAsync(time, scheduler.enqueue, scheduler.context);
     }
     // Slots are A/B (0/1) for operations and the declared input port index for custom, logical and
-    // matrix nodes (Runtime/BYTECODE.md, PMAP).
+    // matrix nodes (Core/BYTECODE.md, PMAP).
     Result setParameter(const std::uint8_t nodeId[16], std::uint8_t inputSlot,
                         std::uint8_t component, double value) noexcept;
     // Capture targets must not have a connected producer, which would mask

@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using LiberaFx.Converter.Gpu;
 
 // #213 (docs/design/shared-random.md): one random rule for the CPU and the GPU interpreter, read here from Core over
-// the C ABI (#291). The known answers are the ones Runtime/tests/QuaternionRandomTests.cpp checks.
+// the C ABI (#291). The known answers are the ones Core/tests/QuaternionRandomTests.cpp checks.
 internal static partial class Program
 {
     private static void VerifySharedRandom()

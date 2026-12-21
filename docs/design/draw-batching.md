@@ -60,7 +60,7 @@ per-particle member index (`SegmentOf`, written with the pack, so the kernel nee
 | 8 | xyz: the member's origin minus the batch origin, in effect space; w: Draw scale (uniform 21) |
 | 9 | x: quality tier + 1 as float bits (uniform 22) |
 
-`Runtime/Shared/Shaders/GpuRenderGraph/GpuRenderGraphEval.lsl` holds the Render Graph interpreter as one function
+`Core/Shared/Shaders/GpuRenderGraph/GpuRenderGraphEval.lsl` holds the Render Graph interpreter as one function
 that takes these values; `GpuRenderGraph` passes its constants (single draws, unchanged results) and the new module
 `GpuRenderGraphBatch` passes each particle's segment, then moves the particle's position output by the member's origin
 offset. Every position is then relative to the batch origin, and the sort and sprite-instance kernels run once for the

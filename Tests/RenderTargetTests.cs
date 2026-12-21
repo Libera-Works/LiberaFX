@@ -507,7 +507,7 @@ public static class RenderTargetTests
 
     private static bool Near(double a, double b, double epsilon = 1e-4) => Math.Abs(a - b) <= epsilon;
 
-    // LiberaDistortionRing (Runtime/Shared/Shaders/Distortion/Distortion.lsl) transcribed: the reference for the preset.
+    // LiberaDistortionRing (Core/Shared/Shaders/Distortion/Distortion.lsl) transcribed: the reference for the preset.
     private static (double X, double Y) Ring(double u, double v, double radius, double width)
     {
         static double Smooth(double lo, double hi, double x)

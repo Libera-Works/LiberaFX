@@ -19,7 +19,7 @@ internal static partial class ShaderSdkTests
         var root = RepositoryRoot();
         Dialect(root);
         DeterministicMathScan(root);
-        var modules = ShaderModule.LoadAll(Path.Combine(root, "Runtime/Shared/Shaders"));
+        var modules = ShaderModule.LoadAll(Path.Combine(root, "Core/Shared/Shaders"));
         var shaders = ShaderGenerator.Generate(modules, BuiltInShaderBackends.CreateRegistry());
         Require(shaders.Count(item => item.Module.Id == "procedural") == 6, "The procedural module has 6 outputs.");
         // W6-1: the World Field library, Unreal first (Unity and Godot come with W8).
@@ -168,7 +168,7 @@ internal static partial class ShaderSdkTests
     public static void RunGodot(string godot)
     {
         var root = RepositoryRoot();
-        var modules = ShaderModule.LoadAll(Path.Combine(root, "Runtime/Shared/Shaders"))
+        var modules = ShaderModule.LoadAll(Path.Combine(root, "Core/Shared/Shaders"))
             .Append(ShaderModule.Load(Path.Combine(root, "Tests/Fixtures/ShaderSdk/Raster/Raster.shader.json")))
             .Append(ShaderModule.Load(Path.Combine(root, DialectFixture)));
         var shaders = ShaderGenerator.Generate(modules, BuiltInShaderBackends.CreateRegistry()).Where(item => item.Backend.Id == "godot");

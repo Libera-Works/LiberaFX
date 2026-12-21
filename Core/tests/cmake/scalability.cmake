@@ -1,5 +1,5 @@
 # Native test registration for the "scalability" feature (Tools/test-features.json).
-# Included by Runtime/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Runtime/tests/cmake/README.txt.
+# Included by Core/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Core/tests/cmake/README.txt.
 if(LIBERAFX_BUILD_INTEROP)
     add_executable(liberafx_draw_levels_tests tests/DrawLevelsTests.cpp)
     target_link_libraries(liberafx_draw_levels_tests PRIVATE liberafx_runtime liberafx_native)

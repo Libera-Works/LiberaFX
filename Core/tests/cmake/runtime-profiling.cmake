@@ -1,5 +1,5 @@
 # Native test registration for the "runtime-profiling" feature (Tools/test-features.json).
-# Included by Runtime/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Runtime/tests/cmake/README.txt.
+# Included by Core/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Core/tests/cmake/README.txt.
 add_executable(liberafx_runtime_profile_tests tests/RuntimeProfileTests.cpp)
 target_link_libraries(liberafx_runtime_profile_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_runtime_profile_tests COMMAND liberafx_runtime_profile_tests)

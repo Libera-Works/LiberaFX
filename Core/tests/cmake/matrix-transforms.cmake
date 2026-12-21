@@ -1,5 +1,5 @@
 # Native test registration for the "matrix-transforms" feature (Tools/test-features.json).
-# Included by Runtime/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Runtime/tests/cmake/README.txt.
+# Included by Core/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Core/tests/cmake/README.txt.
 # #162 units: the same effect under the Unreal (cm, Z up) and Unity (m, Y up) bases; fixtures add played effects.
 add_executable(liberafx_units_basis_parity_tests tests/UnitsBasisParityTests.cpp)
 target_link_libraries(liberafx_units_basis_parity_tests PRIVATE liberafx_runtime)

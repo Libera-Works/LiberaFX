@@ -10,7 +10,7 @@ class FLiberaSceneDepthLinearizeCS final : public FGlobalShader
 public:
     DECLARE_GLOBAL_SHADER(FLiberaSceneDepthLinearizeCS);
     SHADER_USE_PARAMETER_STRUCT(FLiberaSceneDepthLinearizeCS, FGlobalShader);
-    // Generated from Runtime/Shared/Shaders/SceneDepth (scene-depth).
+    // Generated from Core/Shared/Shaders/SceneDepth (scene-depth).
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
         SHADER_PARAMETER_RDG_TEXTURE(Texture2D<float4>, LiberaSceneDepthDepth)
         SHADER_PARAMETER_RDG_TEXTURE_UAV(RWTexture2D<float4>, LiberaSceneDepthOutput)

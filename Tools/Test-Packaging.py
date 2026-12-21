@@ -51,12 +51,12 @@ def git(repository: Path, *arguments: str) -> str:
 def make_repository(root: Path) -> Path:
     unity, godot = packaging.COPY_READY['Unity'], packaging.COPY_READY['Godot']
     write(root, {
-        'LICENSE': 'MIT', 'Runtime/CMakeLists.txt': '', 'SDK/compatibility.json': json.dumps(COMPATIBILITY), 'docs/sdk-distribution.md': '',
-        'docs/runtime-shared-simulation.md': '', 'docs/particle-performance.md': '', 'Runtime/examples/CustomNodes/CustomScale.json': '{}',
-        'Runtime/examples/CustomNodes/CustomScaleNode.cpp': '', 'Runtime/Core/LbA.cpp': 'a', 'Runtime/Core/Ünicode.cpp': 'u', 'Runtime/include/liberafx.h': 'h',
+        'LICENSE': 'MIT', 'Core/CMakeLists.txt': '', 'SDK/compatibility.json': json.dumps(COMPATIBILITY), 'docs/sdk-distribution.md': '',
+        'docs/runtime-shared-simulation.md': '', 'docs/particle-performance.md': '', 'Core/examples/CustomNodes/CustomScale.json': '{}',
+        'Core/examples/CustomNodes/CustomScaleNode.cpp': '', 'Core/Source/LbA.cpp': 'a', 'Core/Source/Ünicode.cpp': 'u', 'Core/include/liberafx.h': 'h',
         # What a checkout has beside its sources.
-        'Runtime/Core/bin/x.cpp': '', 'Runtime/Core/Obj/x.cpp': '', 'Runtime/Core/__pycache__/x.py': '', 'Runtime/Core/a.DLL': '', 'Runtime/Core/.hidden': '',
-        'Runtime/tests/t.cpp': '', 'Plugins/Unity/package.json': '{"name": "works.libera.liberafx"}', 'Plugins/Unity/USAGE.txt': '',
+        'Core/Source/bin/x.cpp': '', 'Core/Source/Obj/x.cpp': '', 'Core/Source/__pycache__/x.py': '', 'Core/Source/a.DLL': '', 'Core/Source/.hidden': '',
+        'Core/tests/t.cpp': '', 'Plugins/Unity/package.json': '{"name": "works.libera.liberafx"}', 'Plugins/Unity/USAGE.txt': '',
         'Plugins/Unity/GPU-USAGE.txt': '', 'Plugins/Unity/Runtime/LiberaFx.Unity.asmdef': '{}',
         'Plugins/Unity/Editor/LiberaFx.Unity.Editor.asmdef': '{}', 'Plugins/Unity/Editor/Tests/T.cs': '', packaging.UNREAL_INSTALLER: '',
         **{f'Plugins/Godot/{item}': '' for item in godot.items},
@@ -82,8 +82,8 @@ def remove_link(link: Path) -> None:
 def export(repository: Path, folder: Path) -> None:
     out = folder / 'Core'
     packaging.export_sdk(repository, 'Core', out, '2026.12.3')
-    always = {'LICENSE', 'Runtime/CMakeLists.txt', 'SDK/compatibility.json', 'docs/sdk-distribution.md', 'docs/runtime-shared-simulation.md',
-              'docs/particle-performance.md', 'Runtime/Core/LbA.cpp', 'Runtime/Core/Ünicode.cpp', 'Runtime/include/liberafx.h'}
+    always = {'LICENSE', 'Core/CMakeLists.txt', 'SDK/compatibility.json', 'docs/sdk-distribution.md', 'docs/runtime-shared-simulation.md',
+              'docs/particle-performance.md', 'Core/Source/LbA.cpp', 'Core/Source/Ünicode.cpp', 'Core/include/liberafx.h'}
     check(listed(out) == always | {'VERSION.json', 'sdk-manifest.json'}, f'The Core export has {sorted(listed(out))}.')
     about = {'schemaVersion': 1, 'engine': 'Core', 'sdkVersion': '0.1.0', 'sourceRevision': git(repository, 'rev-parse', 'HEAD'), 'uncommittedSource': False,
              'nativeAbi': 1, 'buildVersion': '2026.12.3'}
@@ -97,7 +97,7 @@ def export(repository: Path, folder: Path) -> None:
     (folder / 'Unity').mkdir()
     packaging.export_sdk(repository, 'Unity', folder / 'Unity/Source')
     unity = listed(folder / 'Unity/Source')
-    check({'Plugins/Unity/Editor/Tests/T.cs', 'Runtime/examples/CustomNodes/CustomScale.json'} < unity and not any('Godot' in name for name in unity),
+    check({'Plugins/Unity/Editor/Tests/T.cs', 'Core/examples/CustomNodes/CustomScale.json'} < unity and not any('Godot' in name for name in unity),
           f'The Unity export has {unity}.')
     check('buildVersion' not in packaging.read_json(folder / 'Unity/Source/VERSION.json'), 'An export without a build version names one.')
     # Refusals leave nothing behind.
@@ -111,15 +111,15 @@ def export(repository: Path, folder: Path) -> None:
     make_link(link, folder)
     fails('does not follow links', packaging.export_sdk, repository, 'Core', link / 'out')
     remove_link(link)
-    make_link(repository / 'Runtime/Core/linked', folder)
+    make_link(repository / 'Core/Source/linked', folder)
     fails('does not follow links', packaging.export_sdk, repository, 'Core', folder / 'out', allow_dirty=True)
-    remove_link(repository / 'Runtime/Core/linked')
-    write(repository, {'Runtime/Core/LbNew.cpp': ''})
+    remove_link(repository / 'Core/Source/linked')
+    write(repository, {'Core/Source/LbNew.cpp': ''})
     fails('Commit source changes first', packaging.export_sdk, repository, 'Core', folder / 'out')
     packaging.export_sdk(repository, 'Core', folder / 'dirty', allow_dirty=True)
     check(packaging.read_json(folder / 'dirty/VERSION.json')['uncommittedSource'] is True, 'A dirty export does not say so.')
     files.remove_tree(folder / 'dirty')
-    (repository / 'Runtime/Core/LbNew.cpp').unlink()
+    (repository / 'Core/Source/LbNew.cpp').unlink()
     (repository / 'docs/sdk-distribution.md').unlink()
     fails('Missing SDK input: docs/sdk-distribution.md', packaging.export_sdk, repository, 'Core', folder / 'out', allow_dirty=True)
     git(repository, 'checkout', '-q', '.')
@@ -202,10 +202,10 @@ def copy_ready(repository: Path, folder: Path) -> None:
     manifest = (unity / 'Source/sdk-manifest.json').read_text(encoding='utf-8')
     wrong('bytes of a file differ', 'Source/LICENSE', 'another')
     wrong('Missing file of the SDK manifest', 'Source/LICENSE', None)
-    wrong('does not name: Runtime/Core/more.cpp', 'Source/Runtime/Core/more.cpp', '')
+    wrong('does not name: Core/Source/more.cpp', 'Source/Core/Source/more.cpp', '')
     wrong("is for 'Godot'", 'Source/sdk-manifest.json', manifest.replace('"engine": "Unity"', '"engine": "Godot"'))
     wrong('names no files', 'Source/sdk-manifest.json', '{"engine": "Unity", "files": []}')
-    for path in ('Runtime\\\\CMakeLists.txt', '../VERSION.json', '/LICENSE', 'C:/LICENSE'):
+    for path in ('Core\\\\CMakeLists.txt', '../VERSION.json', '/LICENSE', 'C:/LICENSE'):
         wrong('must be relative, with forward slashes', 'Source/sdk-manifest.json', manifest.replace('"LICENSE"', f'"{path}"'))
     wrong('does not match Source/sdk-manifest.json', 'VERSION.json', '{"engine": "Unity", "sourceRevision": "0"}')
     wrong('file of the Unity package', f'{inside}/GPU-USAGE.txt', None)

@@ -293,7 +293,7 @@ def test_exists(ci: Ci, commit: str, test: str) -> bool:
         case 'dotnet':
             return _has_text(ci, commit, f'"{name}"', 'Tests/Program.cs')
         case 'ctest':
-            found = _has_text(ci, commit, name, 'Runtime/tests/cmake')
+            found = _has_text(ci, commit, name, 'Core/tests/cmake')
         case 'unreal':   # a path may name a group of tests
             found = _has_text(ci, commit, f'"{name}', 'Plugins/Unreal')
         case _:

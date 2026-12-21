@@ -3,7 +3,7 @@
 // number), Color) and every kept segment a line, with the running length table Surface sampling reads. Count counts
 // each chunk's strip starts and kept segments (and sums their lengths), Scan turns them into offsets, Write writes each
 // chunk from its offsets. The arithmetic is liberafx::gpu_point_set::publishTopology
-// (Runtime/Core/LbGpuPointSetSource.cpp) line by line. Portable Libera shader source: see docs/design/shader-sdk.md.
+// (Core/Source/LbGpuPointSetSource.cpp) line by line. Portable Libera shader source: see docs/design/shader-sdk.md.
 LIBERA_DECLARATIONS
 
 uint LiberaPointSetTopologyKept()

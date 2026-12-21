@@ -1,5 +1,5 @@
 // A GPU ribbon's Render Graph (#128): the GPU twin of LbRibbonAdapter::evaluateRenderGraph and the strip frame of
-// Runtime/include/liberafx/LbRibbonFrame.h. Each built point is a particle with the point's position (effect world),
+// Core/include/liberafx/LbRibbonFrame.h. Each built point is a particle with the point's position (effect world),
 // size (width, width) and colour; Tangent is its unit strip direction (the CPU's libera_ribbon_tangents walk: the
 // next distinct point minus the previous one, one-sided at the strip ends, zero for a single point). Evaluate writes
 // the outputs only (neighbours are read while other points evaluate); Frame then walks each strip on one thread, keeps

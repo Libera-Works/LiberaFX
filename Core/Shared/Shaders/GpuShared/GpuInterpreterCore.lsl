@@ -40,7 +40,7 @@ uint LiberaGpuConstantWord(uint k)
 }
 
 // BEGIN CurveLut (#270 F-Curve tables, docs/design/vm-speed.md "F-Curve tables"; compiled as C++ by
-// liberafx_curve_lut_tests): Core's curveLutLookup (Runtime/Core/LbCurveLut.h) and GpuCurveTable.Lookup operation for
+// liberafx_curve_lut_tests): Core's curveLutLookup (Core/Source/LbCurveLut.h) and GpuCurveTable.Lookup operation for
 // operation. Samples are 8, 16 or 24 bit levels packed low bits first into the constant words from `first`;
 // header = (time min, steps per second, unit, bias). The integer interpolation, the integer round to float and the
 // multiply by the power-of-two unit are exact, so the only rounding is the final add and a compiler that fuses

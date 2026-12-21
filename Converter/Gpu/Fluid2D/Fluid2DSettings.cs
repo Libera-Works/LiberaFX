@@ -347,7 +347,7 @@ public static class Fluid2DCompiler
     /// <summary>The model and force constants (liberafx::gpu::Fluid2DUniforms): 32 float4, nine World force float4 and the World Field word count.</summary>
     public const int UniformBytes = 672;
 
-    // The kernels are the fixed shader SDK module Runtime/Shared/Shaders/Fluid2D.
+    // The kernels are the fixed shader SDK module Core/Shared/Shaders/Fluid2D.
     public const string ShaderModuleId = "fluid-2d";
 
     public static Fluid2DExportMetadata Metadata(Fluid2DSettings settings)

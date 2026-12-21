@@ -38,7 +38,7 @@ rotation, Custom0), `seedAlive` (uint4: seed, alive, Custom1, Custom2). Alive is
 | Place | What it holds | |
 |---|---|---|
 | `Assets/Vm/Operations.json`, `Tools/Write-VmOperations.py` (l. 213-220) | the instruction numbers; stride 80 is a constant in the script and part of the table hash | source |
-| `Runtime/include/liberafx/gpu/LbGpuInstructions.generated.h` | `kLbGpuTableParticleStride`, the hash | G |
+| `Core/include/liberafx/gpu/LbGpuInstructions.generated.h` | `kLbGpuTableParticleStride`, the hash | G |
 | `Converter/Gpu/GpuInstructionOpcode.generated.cs` | numbers, hash | G |
 | The interpreter shaders (`GpuInterpreterCore.lsl`, `GpuParticle.lsl`, `GpuRenderGraphEval.lsl`, `GpuTopologyCustom.lsl`) | instruction numbers as bare literals; the generator only checks that they exist | H, checked |
 
@@ -55,7 +55,7 @@ rotation, Custom0), `seedAlive` (uint4: seed, alive, Custom1, Custom2). Alive is
 | `gpu/LbGpuVerificationTopology.h`, `gpu/LbGpuVerificationInterop.h` | many `* 80 + 68` | H |
 | `LbGpuBatch.h/.cpp` | reads packet words to choose the batch | no bytes of the record |
 
-**CPU particles** (`Runtime/Core/CpuParticles/LbCpuParticlesInternal.h`, `ParticleStorage`) are separate columns (one array
+**CPU particles** (`Core/Source/CpuParticles/LbCpuParticlesInternal.h`, `ParticleStorage`) are separate columns (one array
 for each value), with numbered custom channels. They do not use the GPU record. The only link is the upload above.
 
 ### 2.3 Converter and editor (C#)
@@ -72,7 +72,7 @@ for each value), with numbered custom channels. They do not use the GPU record. 
 | `Views/Gpu/GpuWorkspaceView.Inspector.cs`, `.StageNodes.cs`, `Assets/Translations/Gpu.*.json` | names and lists in the editor | H |
 | `Services/Mcp/GpuParticleMcpTools.cs` | gives out `ParticleAbi.Attributes` | uses `ParticleAbi` |
 
-### 2.4 Shaders (`Runtime/Shared/Shaders`)
+### 2.4 Shaders (`Core/Shared/Shaders`)
 
 - **Their own copy of the struct (H), 13 files:** `GpuShared/GpuInterpreterCore.lsl`, and the modules `GpuConstraint`,
   `GpuFieldGather`, `GpuFieldReduce`, `GpuLiveInstances` (Godot only), `GpuMetaball`, `GpuModelInstances`,
@@ -398,10 +398,10 @@ instruction size.
 
 | Output | Contents |
 |---|---|
-| `Runtime/include/liberafx/gpu/LbGpuLayout.generated.h` | constants, offsets, read and write functions; used by Core, Unreal and Godot |
-| `Runtime/Shared/Shaders/GpuShared/GpuLayout.generated.lsl` | struct, get and set functions |
-| `Runtime/Shared/Shaders/GpuShared/GpuInstructions.generated.lsl` | instruction names, from `Operations.json`; made by `Write-VmOperations.py` |
-| `Runtime/tests/GpuLayoutShader.generated.h` | the same as C++, for the native tests that compile shader modules |
+| `Core/include/liberafx/gpu/LbGpuLayout.generated.h` | constants, offsets, read and write functions; used by Core, Unreal and Godot |
+| `Core/Shared/Shaders/GpuShared/GpuLayout.generated.lsl` | struct, get and set functions |
+| `Core/Shared/Shaders/GpuShared/GpuInstructions.generated.lsl` | instruction names, from `Operations.json`; made by `Write-VmOperations.py` |
+| `Core/tests/GpuLayoutShader.generated.h` | the same as C++, for the native tests that compile shader modules |
 | `Converter/Gpu/GpuLayout.generated.cs` | the fixed attributes, slots, struct |
 | `Plugins/Unity/Runtime/Gpu/LiberaGpuLayout.generated.cs` | the same for the Unity package, and the C# type of one particle |
 | `Plugins/Godot/Tests/gpu_particles.generated.gd` | read functions for the Godot smokes |

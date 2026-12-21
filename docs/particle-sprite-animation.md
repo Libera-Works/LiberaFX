@@ -44,8 +44,8 @@ Use a new absolute fixture directory:
 
 ```powershell
 dotnet run --project Tests/CommentImageSmokeTests.csproj -c Release -- --particle-sprite G:/LfxV/sprite-fixtures-new
-cmake --build Runtime/build-native --config Release --target liberafx_particle_sprite_tests
-Runtime/build-native/Release/liberafx_particle_sprite_tests.exe G:/LfxV/sprite-fixtures-new/sequence.bin G:/LfxV/sprite-fixtures-new/composition.bin
+cmake --build Core/build-native --config Release --target liberafx_particle_sprite_tests
+Core/build-native/Release/liberafx_particle_sprite_tests.exe G:/LfxV/sprite-fixtures-new/sequence.bin G:/LfxV/sprite-fixtures-new/composition.bin
 ```
 
 The authoring check compares sampling against the original Sprite editor data,

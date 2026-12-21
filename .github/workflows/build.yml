@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 env:
-  LIBERAFX_WARNINGS_AS_ERRORS: 1 # Directory.Build.props and Runtime/CMakeLists.txt read it
+  LIBERAFX_WARNINGS_AS_ERRORS: 1 # Directory.Build.props and Core/CMakeLists.txt read it
 
 jobs:
   version:
@@ -119,7 +119,7 @@ jobs:
           $env:PATH = (Split-Path $asanRuntime) + [IO.Path]::PathSeparator + $env:PATH
           $env:ASAN_OPTIONS = 'halt_on_error=1:alloc_dealloc_mismatch=1'
           # #255/#260: every test that reads fixtures carries the ctest label fixture (liberafx_fixture_tests in
-          # Runtime/tests/cmake/*.cmake), so a new one runs here under ASan without editing this list.
+          # Core/tests/cmake/*.cmake), so a new one runs here under ASan without editing this list.
           ctest --test-dir $build -C Release --output-on-failure --no-tests=error --timeout 300 -L fixture -j 2
           & (Join-Path $build 'Release/liberafx_particle_sprite_tests.exe') (Join-Path $sprite 'sequence.bin') (Join-Path $sprite 'composition.bin')
           & (Join-Path $build 'Release/liberafx_interop_package_tests.exe') --cpu $fixtures
@@ -242,7 +242,7 @@ jobs:
               '-p:PublishReadyToRun=true', '-p:PublishReadyToRunComposite=true')
           dotnet publish LiberaFx.csproj -c Release -r $env:TARGET_RID --self-contained true -o $editor @publishProperties
           $nativeBuild = Join-Path $env:RUNNER_TEMP 'editor-native-build'
-          $nativeArgs = @('-S', 'Runtime', '-B', $nativeBuild, '-DCMAKE_BUILD_TYPE=Release')
+          $nativeArgs = @('-S', 'Core', '-B', $nativeBuild, '-DCMAKE_BUILD_TYPE=Release')
           if ($env:TARGET_RID -eq 'osx-arm64') { $nativeArgs += '-DCMAKE_OSX_ARCHITECTURES=arm64' }
           cmake @nativeArgs
           if ($env:TARGET_RID -eq 'win-x64') {
@@ -423,7 +423,7 @@ jobs:
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $build = Join-Path $env:RUNNER_TEMP 'unity-native-build'
-          $cmakeArgs = @('-S', 'Runtime', '-B', $build, '-DCMAKE_BUILD_TYPE=Release')
+          $cmakeArgs = @('-S', 'Core', '-B', $build, '-DCMAKE_BUILD_TYPE=Release')
           if ('${{ matrix.rid }}' -eq 'osx-arm64') { $cmakeArgs += '-DCMAKE_OSX_ARCHITECTURES=arm64' }
           cmake @cmakeArgs
           cmake --build $build --target liberafx_native --parallel 2
@@ -524,7 +524,7 @@ jobs:
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $build = Join-Path $env:RUNNER_TEMP 'unity-build'
-          cmake -S (Join-Path $env:RUNNER_TEMP 'sdk/Source/Runtime') -B $build -G 'Visual Studio 17 2022' -A x64
+          cmake -S (Join-Path $env:RUNNER_TEMP 'sdk/Source/Core') -B $build -G 'Visual Studio 17 2022' -A x64
           cmake --build $build --config Release --target liberafx_native --parallel 2
           $native = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'sdk/Native/win-x64')
           Copy-Item -LiteralPath (Join-Path $build 'Release/liberafx_native.dll') -Destination $native.FullName

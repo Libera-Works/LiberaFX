@@ -1,4 +1,4 @@
-"""Checks the helpers for live game sessions (Runtime/tools/Invoke-LiveGameSession.py, New-LiveGameSessionRoot.py). A thread plays
+"""Checks the helpers for live game sessions (Core/tools/Invoke-LiveGameSession.py, New-LiveGameSessionRoot.py). A thread plays
 the game's end of the spool folder; the real one is tested by the native and engine tests."""
 import base64
 import json
@@ -14,7 +14,7 @@ from pathlib import Path
 
 from liberatools import files, paths, processes
 
-SCRIPTS = paths.REPOSITORY / 'Runtime/tools'
+SCRIPTS = paths.REPOSITORY / 'Core/tools'
 TARGET = '00000000000000ab:0000000000000001'
 failures = []
 

@@ -1,5 +1,5 @@
 # Native test registration for the "large-worlds" feature (Tools/test-features.json).
-# Included by Runtime/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Runtime/tests/cmake/README.txt.
+# Included by Core/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Core/tests/cmake/README.txt.
 if(LIBERAFX_BUILD_INTEROP)
     # #144 stage 5: exact ticks, instance origin O (far-origin equality), World Position, World Field origin F.
     add_executable(liberafx_large_world_tests tests/LargeWorldTests.cpp)

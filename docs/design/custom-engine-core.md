@@ -22,18 +22,18 @@ the Unreal, Unity and Godot adapters each re-implement moves into Core, reachabl
 
 | Item | Where |
 |---|---|
-| GPU verification host interop moved from `Plugins/Unity/Native` into Core | `Core/LbInteropGpuVerification.cpp` |
+| GPU verification host interop moved from `Plugins/Unity/Native` into Core | `Core/Source/LbInteropGpuVerification.cpp` |
 | Package metadata (target engine, version, template / Game I/O port counts, flags) | `libera_package_read_info`, `LbInteropPackage.h`; Unity importer uses it |
 | Pool options carry the per-host limits (`maxActivePerTemplate`, `memoryBudgetBytesPerTemplate`; 0 = default) | `LiberaSpawnableHostPoolOptions` |
-| C++20 build option | `Runtime/CMakeLists.txt` |
+| C++20 build option | `Core/CMakeLists.txt` |
 | Core JSON reader (strict, escapes, depth 64) | `liberafx/detail/LbJson.h` |
 | Render configuration → draw descriptions, C++ and C ABI | `LbDrawDescription.h`, `LbInteropDrawDescription.h`; 313 fixture configurations pass |
 | Camera views, Owner Matrix, owner discontinuities, QueueRejected retry, emission window | `host/LbFrameInputs.h`, `LbInteropFrameInputs.h` |
-| GPU program JSON (one scope: containers, manifest, render configuration) → checked payload, C++ and C ABI; Godot uses it | `gpu/LbGpuPayload.h`, `LbInteropGpuPayload.h`; `Core/LbGpuPayload*.cpp`; 316 fixture GPU scopes pass |
+| GPU program JSON (one scope: containers, manifest, render configuration) → checked payload, C++ and C ABI; Godot uses it | `gpu/LbGpuPayload.h`, `LbInteropGpuPayload.h`; `Core/Source/LbGpuPayload*.cpp`; 316 fixture GPU scopes pass |
 
 ## C ABI gaps 1–17 closed (#139, 2026-12-11)
 
-The audit below found 17 C++-only features. Each now has a C ABI with a native ctest (`Runtime/tests/Interop*Tests.cpp`):
+The audit below found 17 C++-only features. Each now has a C ABI with a native ctest (`Core/tests/Interop*Tests.cpp`):
 
 | # | Feature | C ABI |
 |---|---|---|
@@ -150,7 +150,7 @@ name is malformed JSON.
    both through Core since 2026-12-11: `ReadDraws` takes `describeRender`'s descriptions, and the Spawnable, package
    import, resource keys, fluid prewarm and the GPU effect asset (`readGpuProgram`) take `readGpuPayload`'s programs;
    Unreal only resolves assets, checks material parameters and picks engine materials. Procedural resources moved into
-   `describeRender` 2026-12-11 (`Core/LbDrawDescriptionProcedural.cpp`, `RenderDescription::procedural`): Core
+   `describeRender` 2026-12-11 (`Core/Source/LbDrawDescriptionProcedural.cpp`, `RenderDescription::procedural`): Core
    decodes each definition (a model as an LFGP packet, see [geometry-plan.md](geometry-plan.md); a texture or material as
    PFX1), checks its inputs (ids 1..128 bytes and unique, three per pixel operation, for a model only the connected ones, finite defaults within 1e6, canonical source ids), material texture slots (Procedural Texture
    producers in the same configuration) and every draw reference (`proceduralModel` only on Model renderers, each
@@ -158,7 +158,7 @@ name is malformed JSON.
    else InsufficientWork; `proceduralVersion` above 1 is UnsupportedBinary). The `proceduralModel` scene node the
    compiler no longer emits is rejected. Unreal, Godot and Unity build from it and read no procedural JSON.
 2. Done 2026-12-11: Unreal, Godot and Unity use `FrameInputs`, `scopeEmissionWindow` and Core's sort stack; Godot uses `resolveBounds` (Unreal and Unity keep their engine-space bounds code on the same rule).
-3. Done 2026-12-11: `Runtime/examples/MinimalAdapter` (C, C ABI only) plays fixtures and compares its log with
+3. Done 2026-12-11: `Core/examples/MinimalAdapter` (C, C ABI only) plays fixtures and compares its log with
    `expected/*.log`; `advanceFrame` / `libera_frame_inputs_advance` run publish → advance → drain in one call, with
    the C ABI drain outside the registry lock.
 4. Done 2026-12-11: live preview is selected by the engine definition JSON (`preview` block). Live Game is in Core
@@ -166,4 +166,4 @@ name is malformed JSON.
    a transfer to the next spawned instance of a game's own effect (not only session-owned playbacks) is #141:
    phase A (Core registry `host/LbAssetOverrides.h`, C ABI `LbInteropAssetOverrides.h`, the endpoint's
    `asset-override` / `asset-revoke` / `asset-revoke-all`, package asset identity, editor Transfer, Unreal glue) is
-   done; Unity (C ABI) and Godot (C++) glue are phase B. See `Runtime/LIVE-GAME-SESSIONS.txt`, "Asset overrides".
+   done; Unity (C ABI) and Godot (C++) glue are phase B. See `Core/LIVE-GAME-SESSIONS.txt`, "Asset overrides".

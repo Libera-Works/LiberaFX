@@ -591,7 +591,7 @@ libera_post_process_merge(entries, used, block, &active);  // active == 0 なら
 - **Godot**：コンポジターエフェクト `LiberaPostProcessEffect` が、半透明の描画のあと、トーンマッピングの前に動きます（Forward+。シーンの色が RGBA16F である必要があります）。プレイヤーが、カメラの Compositor（WorldEnvironment に Compositor があればそちら）に自動で足します。自分で足してもかまいません。ブルームはまだ反映しません。
 - **Unity**：ビルトインのパイプラインでは、カメラのコマンドバッファーが自動で足されます。URP 17 以降では、レンダラーのアセットに **Libera Fx Post Process Feature** を足してください。URP では、ブルームの変化量もカメラの Bloom に足します。HDRP には対応していません。
 
-Godot と Unity は、ブロックのすべてを Libera 共通の合成シェーダー（`Runtime/Shared/Shaders/PostProcess`）でかけます。Unreal も、放射ブラーには同じシェーダーを使います。平行投影のカメラにも反映します。画面の外の判定とブラーの中心は、平行投影の高さで計算します。サンプル **HitFlash**（`Assets/Samples/HitFlash.lfxproj`）では、一定の間隔の脈動で、フラッシュ、放射ブラー、色収差、ビネットが動きます。パーティクルによるゆがみは[Render Target](render-targets.md)で作ります。Render Texture ターゲットの下のレンダラーがスロットに書き、スロットの読み手（`builtin:distortion-composite`）が映像をゆがめます。パッケージには各レンダラーの `target` とスコープの `renderTargetSlots` が入ります。3 つのエンジンとも、スロットへ描き、ディストーション合成を実行します。スロットはゲームが割り当てます。Unreal は **Libera Render Target Subsystem**（[Unreal でのスロット](render-targets.md#slots-in-unreal)）、Unity は `LiberaFxRenderTargetSlots`、Godot は `LiberaRenderTargets` を使います（各エンジンが描けるものは[エンジンごとの違い](engine-differences.md)を参照してください）。
+Godot と Unity は、ブロックのすべてを Libera 共通の合成シェーダー（`Core/Shared/Shaders/PostProcess`）でかけます。Unreal も、放射ブラーには同じシェーダーを使います。平行投影のカメラにも反映します。画面の外の判定とブラーの中心は、平行投影の高さで計算します。サンプル **HitFlash**（`Assets/Samples/HitFlash.lfxproj`）では、一定の間隔の脈動で、フラッシュ、放射ブラー、色収差、ビネットが動きます。パーティクルによるゆがみは[Render Target](render-targets.md)で作ります。Render Texture ターゲットの下のレンダラーがスロットに書き、スロットの読み手（`builtin:distortion-composite`）が映像をゆがめます。パッケージには各レンダラーの `target` とスコープの `renderTargetSlots` が入ります。3 つのエンジンとも、スロットへ描き、ディストーション合成を実行します。スロットはゲームが割り当てます。Unreal は **Libera Render Target Subsystem**（[Unreal でのスロット](render-targets.md#slots-in-unreal)）、Unity は `LiberaFxRenderTargetSlots`、Godot は `LiberaRenderTargets` を使います（各エンジンが描けるものは[エンジンごとの違い](engine-differences.md)を参照してください）。
 
 ## トポロジーのバックエンド {#topology-backend}
 
@@ -607,7 +607,7 @@ CPU パーティクルのトポロジーをどこで作るかは、エフェク�
 
 ## 独自ホストでのリボンの頂点生成 {#ribbon-geometry-in-a-custom-host}
 
-上の各エンジン向けレンダラーはリボンを自動で描きます。独自のホストでは、`Runtime/include/liberafx/LbRibbonDraw.h` の C API で同じジオメトリを作れます。
+上の各エンジン向けレンダラーはリボンを自動で描きます。独自のホストでは、`Core/include/liberafx/LbRibbonDraw.h` の C API で同じジオメトリを作れます。
 
 * `libera_ribbon_generate` は、呼び出し側が持つ点・頂点・32 bit インデックスのバッファーを受け取ります。空のバッファーで呼ぶと必要な数を返すので、確保してからもう一度呼びます。異なる点ごとに頂点 2 つ、区間ごとにインデックス 6 つを書き、メモリーは確保しません。点は最大 4096 個で、バッファーは重ねられません。
 * ネイティブプラグインには `LIBERA_INTEROP_BUILD`、静的なホストには `LIBERA_RIBBON_STATIC` でビルドします。共有モジュールでは `LIBERA_RIBBON_API` をそのモジュールのエクスポート用マクロに定義します。

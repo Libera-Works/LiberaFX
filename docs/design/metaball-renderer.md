@@ -54,7 +54,7 @@ For each active particle $i$ with center $c_i$, radius $r_i > 0$, weight $w_i > 
 - Fixture generator in `Tests/` (`--metaball-fixture <dir>` or part of renderer fixtures) producing CPU and GPU metaball test packages.
 
 ### 4.3 C++ Core (CPU Metaball Mesher)
-- `Runtime/include/liberafx/LbMetaballMesher.h` & `Runtime/Core/LbMetaballMesher.cpp` (+ `LbUnrealMetaballMesher.cpp` wrapper).
+- `Core/include/liberafx/LbMetaballMesher.h` & `Core/Source/LbMetaballMesher.cpp` (+ `LbUnrealMetaballMesher.cpp` wrapper).
 - Input: array of metaball spheres (`position[3]`, `radius`, `weight`, `color[4]`), `isoLevel`, `voxelSize`, `maxGridResolution`.
 - Steps:
   1. Compute tight AABB of active spheres (`radius > 0`, `weight > 0`), padded by 1 voxel.
@@ -62,10 +62,10 @@ For each active particle $i$ with center $c_i$, radius $r_i > 0$, weight $w_i > 
   3. Splat each sphere only into its local AABB of grid vertices, accumulating `density` and `density * color`.
   4. Run Marching Cubes over `(nx - 1) x (ny - 1) x (nz - 1)` cells, interpolating edge positions, central-difference normals, and blended vertex colors.
 - Output: flat vertex array (`position`, `normal`, `uv`, `color`) and triangle `indices` in effect space (transformed to host space by the engine glue).
-- Covered by native `ctest` in `Runtime/tests/MetaballMesherTests.cpp`.
+- Covered by native `ctest` in `Core/tests/MetaballMesherTests.cpp`.
 
 ### 4.4 Shader SDK (GPU Metaball)
-- `Runtime/Shared/Shaders/GpuMetaball/GpuMetaball.shader.json` + `GpuMetaball.lsl`.
+- `Core/Shared/Shaders/GpuMetaball/GpuMetaball.shader.json` + `GpuMetaball.lsl`.
 - Density and colour accumulate as fixed-point `uint` (scaled by `4096.0`) with `LIBERA_ATOMIC_ADD`; the bounds use `LIBERA_ATOMIC_MIN` / `LIBERA_ATOMIC_MAX` on order-preserving float encodings (single hardware atomics, no compare-exchange retry loop).
 - A sphere takes part only when its position, radius, weight and colour are finite and radius and weight are positive (the same rule as Core's mesher).
 - Kernels, in dispatch order:

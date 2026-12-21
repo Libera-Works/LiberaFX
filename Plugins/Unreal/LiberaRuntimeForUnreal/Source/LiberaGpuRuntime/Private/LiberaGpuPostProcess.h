@@ -1,5 +1,5 @@
 // Post Process composite shader (docs/design/post-process.md #112): the global shader class of the generated
-// LiberaPostProcess.usf (Runtime/Shared/Shaders/PostProcess, post-process@1). IMPLEMENT_GLOBAL_SHADER lives in
+// LiberaPostProcess.usf (Core/Shared/Shaders/PostProcess, post-process@1). IMPLEMENT_GLOBAL_SHADER lives in
 // LiberaGpuShaders.cpp. Parameter names must match the generated .usf.
 #pragma once
 

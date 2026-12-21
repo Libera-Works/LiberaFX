@@ -1,5 +1,5 @@
 // Constraint Solver CPU/GPU parity (#108, docs/design/constraints.md). The GPU kernels are the shared shader
-// source itself (Runtime/Shared/Shaders/GpuConstraint/GpuConstraint.lsl, which the Shader SDK turns into the
+// source itself (Core/Shared/Shaders/GpuConstraint/GpuConstraint.lsl, which the Shader SDK turns into the
 // Unreal, Unity and Godot shaders), compiled here as C++ through a small HLSL shim and dispatched one thread at a
 // time like an engine does: Spawn -> Begin -> Update -> Solve x (Substeps x Iterations) -> Finish. The CPU side is
 // the CPU particle solver (LbCpuParticleConstraints.cpp) on the same particles. Both take their links from Topology

@@ -404,10 +404,10 @@ class Selection:
 
     def _split_ctests(self) -> tuple[list[str], list[str]]:
         """#255: the selected ctests that native-ctest runs, and those labelled fixture (liberafx_fixture_tests(...) in
-        Runtime/tests/cmake/*.cmake)."""
+        Core/tests/cmake/*.cmake)."""
         if 'ctest' not in self.scope:
             return [], []
-        labelled = [name for file in sorted((self.repository / 'Runtime/tests/cmake').glob('*.cmake'))
+        labelled = [name for file in sorted((self.repository / 'Core/tests/cmake').glob('*.cmake'))
                     for names in re.findall(r'liberafx_fixture_tests\(([^)]*)\)', file.read_text(encoding='utf-8-sig')) for name in names.split()]
         fixture = [name for name in self.scope['ctest'] if any(is_cmake_name(pattern, name) for pattern in labelled)]
         if not fixture and self.reasons.pop('native-fixture-ctest', None):

@@ -20,7 +20,7 @@ vec4 packHeader(uint a, uint b) {
 #endif
 layout(push_constant, std430) uniform PublishParameters { uint count; uint customStride; uint columns; uint stride;
     uint renderStride; uint renderTexels; uint particleBase; uint pad1; } publish;
-// A particle's random value: LiberaParticleRandom of Runtime/Shared/Shaders/GpuShared/Random.lsl (#213).
+// A particle's random value: LiberaParticleRandom of Core/Shared/Shaders/GpuShared/Random.lsl (#213).
 uint publishHash(uint x) {
     x ^= x >> 16u; x *= 0x7feb352du; x ^= x >> 15u; x *= 0x846ca68bu;
     return x ^ (x >> 16u);

@@ -1,5 +1,5 @@
 # Native test registration for the "vm-typed-math" feature (Tools/test-features.json).
-# Included by Runtime/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Runtime/tests/cmake/README.txt.
+# Included by Core/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Core/tests/cmake/README.txt.
 add_executable(liberafx_deterministic_math_tests tests/DeterministicMathTests.cpp)
 target_link_libraries(liberafx_deterministic_math_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_deterministic_math_tests COMMAND liberafx_deterministic_math_tests)
@@ -11,7 +11,7 @@ if(Python3_Interpreter_FOUND)
     add_test(NAME liberafx_vm_operations_generated
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/../Tools/Write-VmOperations.py" --check)
 endif()
-# #144 GPU math (Runtime/Shared/Shaders/GpuShared/LiberaMath.lsl) compiled as C++: Fast functions bit-identical to
+# #144 GPU math (Core/Shared/Shaders/GpuShared/LiberaMath.lsl) compiled as C++: Fast functions bit-identical to
 # Core's LbFastMath, accurate functions within the stated tolerance of LbDeterministicMath. The .lsl literals get an
 # f suffix first, so the C++ build evaluates in float as the shader does.
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/Shared/Shaders/GpuShared/LiberaMath.lsl" LIBERAFX_MATH_LSL)
@@ -23,7 +23,7 @@ add_executable(liberafx_gpu_math_parity_tests tests/GpuMathParityTests.cpp)
 target_include_directories(liberafx_gpu_math_parity_tests PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(liberafx_gpu_math_parity_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_gpu_math_parity_tests COMMAND liberafx_gpu_math_parity_tests)
-# #270 F-Curve tables: Core's lookup (Runtime/Core/LbCurveLut.h) and the GPU's (the CurveLut section of
+# #270 F-Curve tables: Core's lookup (Core/Source/LbCurveLut.h) and the GPU's (the CurveLut section of
 # GpuShared/GpuInterpreterCore.lsl, compiled as C++ the same way as LiberaMath.lsl above) give the same bits.
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/Shared/Shaders/GpuShared/GpuInterpreterCore.lsl" LIBERAFX_CURVE_LUT_LSL)
 string(REGEX MATCH "// BEGIN CurveLut.*// END CurveLut" LIBERAFX_CURVE_LUT_LSL "${LIBERAFX_CURVE_LUT_LSL}")

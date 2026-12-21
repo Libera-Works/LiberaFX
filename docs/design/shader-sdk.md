@@ -10,7 +10,7 @@
 |---|---|
 | 手書きで 3 エンジン分 | GPU リボン、トポロジー、ビルボード、レシート、インタープリター |
 | C# の文字列で HLSL と GLSL の両方を組み立てる | `Fluid2DShaders`（`#define float4 vec4` などで共通部分を共有） |
-| PowerShell の正規表現で HLSL を GLSL / gdshader に書き換える | `Runtime/tools/Generate-ProceduralShaders.ps1` |
+| PowerShell の正規表現で HLSL を GLSL / gdshader に書き換える | `Core/tools/Generate-ProceduralShaders.ps1` |
 | `ShaderEmitter` の中で出力形式を決め打ちする | `ShaderFormat { HlslInclude, Usf, UnityCompute }` |
 | 同じファイルをコピーする | `LiberaGpuSupport.hlsl`（3 か所） |
 
@@ -28,7 +28,7 @@
 | 契約 | `LiberaFx.Shaders.Abstractions`（新規、UI 非依存） | `ShaderSdk`（版と ABI）、`ShaderModule`（モジュールの形）、`IShaderBackend`、`ShaderOutput` |
 | 共通処理 | 同上 | モジュールの読み込み、ポータブル規則の検査、生成ファイルのヘッダーと一覧 |
 | 標準バックエンド | `LiberaFx.Shaders.Backends`（新規） | `unreal`（.usf / .ush）、`unity`（.compute / .hlsl）、`godot`（RenderingDevice の GLSL、gdshader） |
-| モジュール | `Runtime/Shared/Shaders/<Module>/` | `<Module>.shader.json`（宣言）、`<Module>.lsl`（ポータブルなソース）、`snippets/`（エンジンの断片） |
+| モジュール | `Core/Shared/Shaders/<Module>/` | `<Module>.shader.json`（宣言）、`<Module>.lsl`（ポータブルなソース）、`snippets/`（エンジンの断片） |
 | 生成 | コンバーター `LiberaFxConverter shaders` | すべてのモジュールを、すべての標準バックエンドで生成する。`--verify` は差分があれば失敗 |
 | 外部バックエンド | プラグインフォルダー＋ `liberafx-shader-backend.json` | Inspector プラグインと同じ読み込み方（マニフェストを先に読み、契約の ApiVersion を確かめる） |
 
@@ -36,7 +36,7 @@
 
 ### 3.1 宣言（`<Module>.shader.json`）
 
-実物は `Runtime/Shared/Shaders/Procedural/Procedural.shader.json`。要点だけ抜くと:
+実物は `Core/Shared/Shaders/Procedural/Procedural.shader.json`。要点だけ抜くと:
 
 ```json
 {
@@ -83,7 +83,7 @@
   - `material`: 関数だけを、エンジンのマテリアル / シェーダーから使うライブラリとして出す。書き込みリソースは宣言しない。
   - `backends.<id>`: `declareResources`（false ならリソース宣言をバックエンドの断片に任せる）、`contextParams` / `contextArgs`、`before` / `after`（エンジンのコードの断片。宣言の直後 / ファイルの最後）、`inserts`（`LIBERA_INSERT(name)` の差し替え）、`loads` / `samples` / `constants`（組み込みの展開を、`{0}`, `{1}` を引数にしたテンプレートで置き換える。`material` だけ）。
   - 断片（snippets）はエンジンの言語で書く。ポータブル規則の検査は、ソース、全バックエンド共通の `inserts`、バックエンドごとの `imports`（`.lsl`）にかける。
-- **imports**: 共有する `.lsl` を差し込む（シェーダーのルート `Runtime/Shared/Shaders/` からの相対パスでもよい。例 `"../GpuShared/GpuSupport.lsl"`）。差し込む側のモジュールのリソースと定数を使って書く。各ファイルの `LIBERA_DECLARATIONS` より前（構造体など）は宣言の前に、後ろは宣言の後に、`imports` の順で入る。差し込むファイルに `LIBERA_KERNELS` は書けない。バックエンドごとの `backends.<id>.imports` も同じ規則で、そのバックエンドの出力にだけ入る（例：`RenderTargetSprite` の godot 出力は `Procedural/PixelInterpreter.lsl` を差し込み、そのリソースと定数をバックエンドの `loads` / `constants` テンプレートで自分のものに読み替える。#131）。
+- **imports**: 共有する `.lsl` を差し込む（シェーダーのルート `Core/Shared/Shaders/` からの相対パスでもよい。例 `"../GpuShared/GpuSupport.lsl"`）。差し込む側のモジュールのリソースと定数を使って書く。各ファイルの `LIBERA_DECLARATIONS` より前（構造体など）は宣言の前に、後ろは宣言の後に、`imports` の順で入る。差し込むファイルに `LIBERA_KERNELS` は書けない。バックエンドごとの `backends.<id>.imports` も同じ規則で、そのバックエンドの出力にだけ入る（例：`RenderTargetSprite` の godot 出力は `Procedural/PixelInterpreter.lsl` を差し込み、そのリソースと定数をバックエンドの `loads` / `constants` テンプレートで自分のものに読み替える。#131）。
 - **passes**（`raster` プロファイル）: 頂点 + ピクセルのパス。例は `Tests/Fixtures/ShaderSdk/Raster/`。
   ```json
   "passes": [ { "name": "Ribbon",
@@ -219,7 +219,7 @@ public interface IShaderBackend
 
 - **S1（実装済み）:**
   - `LiberaFx.Shaders.Abstractions`（契約、モジュール読み込み、ポータブル規則、生成と一覧）と `LiberaFx.Shaders.Backends`（unreal / unity / godot、compute / material）を追加。
-  - プロシージャルを `Runtime/Shared/Shaders/Procedural/` のモジュールに移し、6 つの出力を SDK で生成。`Generate-ProceduralShaders.ps1` と元の `LiberaProcedural.compute` は削除。CI は `LiberaFxConverter shaders --verify` と `--shader-sdk`。
+  - プロシージャルを `Core/Shared/Shaders/Procedural/` のモジュールに移し、6 つの出力を SDK で生成。`Generate-ProceduralShaders.ps1` と元の `LiberaProcedural.compute` は削除。CI は `LiberaFxConverter shaders --verify` と `--shader-sdk`。
   - `--shader-sdk`: HLSL の全出力（Unity compute / material、Unreal compute / material の 2 種）を DXC でコンパイルして通る。
   - GLSL / gdshader の出力は `--shader-sdk-godot` で Godot 4.7.2 に通した（プロシージャルの compute / material、描画パスの試験用モジュール）。
   - Unreal を実 RHI で起動したところ、`LiberaGpuInterpreter.usf` の trace 版の `RWStructuredBuffer.GetDimensions` が SPIR-V 経由の SM5 変換で壊れることが分かった（今回の変更より前からある問題。NullRHI ではシェーダーをコンパイルしないので見えていなかった）。要素数を C++ から `LiberaGpuTraceCount` で渡す形に直した。ポータブル規則でも `.GetDimensions(` を禁止しているので、S3 で移すときに残りも無くなる。

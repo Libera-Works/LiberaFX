@@ -2,7 +2,7 @@
 [Oo]bj/
 /build/
 # Native CMake outputs and local profiler/crash captures.
-/Runtime/build-*/
+/Core/build-*/
 *.dmp
 *.etl
 .vs/
@@ -11,7 +11,7 @@ TestResults/
 *.user
 *.suo
 *.log
-!Runtime/examples/MinimalAdapter/expected/*.log
+!Core/examples/MinimalAdapter/expected/*.log
 .env
 .env.*
 !.env.example

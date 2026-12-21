@@ -1,7 +1,7 @@
 namespace LiberaFx.Converter.Gpu;
 
 /// <summary>
-/// #168 the CPU twin of the gpu-particle-sort kernels (Runtime/Shared/Shaders/GpuParticleSort, docs/design/particle-sort.md):
+/// #168 the CPU twin of the gpu-particle-sort kernels (Core/Shared/Shaders/GpuParticleSort, docs/design/particle-sort.md):
 /// the same binary32 keys, the same sortable bits and the same bitonic network, so tests can check the order the
 /// engines' GPU sort produces without a GPU. Dead slots and the padding past the capacity sort last; ties keep
 /// ascending slot index. Modes are the package's numbers: 1 view depth, 2 distance, 3 oldest first, 4 youngest first.

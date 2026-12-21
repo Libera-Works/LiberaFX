@@ -4,7 +4,7 @@ Prepared Host / GPU publication / event ACK coordination
 The final "Bounded normal-progress / GPU topology connection" section records
 the current PRIVATE implementation; earlier milestones are historical limits.
 GPU/CPU coordination with CPU owner 541b473a-5e18-48ef-bebb-903d865f9510.
-No Runtime/Core/LbSpawnableHost* or LbCpu* implementation is changed here.
+No Core/Source/LbSpawnableHost* or LbCpu* implementation is changed here.
 
 The experimental GPU Ribbon (ordered/Trail/Cross mesh producers, private
 LFGD/cooked carriers, presentation lanes and their specs) was removed in #82

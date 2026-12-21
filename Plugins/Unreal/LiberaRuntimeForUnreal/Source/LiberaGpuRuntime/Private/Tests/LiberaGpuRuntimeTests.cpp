@@ -1369,7 +1369,7 @@ bool FLiberaGpuFlowMapReadbackTest::RunTest(const FString& parameters)
     texture->UpdateResource();
     FlushRenderingCommands();
 
-    // Core reads and checks FlowMap2D slots (Runtime/tests/GpuPayloadTests.cpp); here the packet samples one texture.
+    // Core reads and checks FlowMap2D slots (Core/tests/GpuPayloadTests.cpp); here the packet samples one texture.
     FTestParticle input;
     input.PositionAge = FVector4f(-0.5f, 0.5f, 0, 0);
     input.VelocityLifetime.W = 1000;

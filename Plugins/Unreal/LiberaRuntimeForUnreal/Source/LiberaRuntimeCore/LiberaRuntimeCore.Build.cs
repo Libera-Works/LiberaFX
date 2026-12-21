@@ -32,16 +32,16 @@ public class LiberaRuntimeCore : ModuleRules
         {
             coreRoot = Path.GetFullPath(File.ReadAllText(developmentPath).Trim());
         }
-        if (!File.Exists(Path.Combine(coreRoot, "Core", "LbVfxProgram.cpp")) ||
-            !File.Exists(Path.Combine(coreRoot, "Core", "LbVfxInstance.cpp")))
+        if (!File.Exists(Path.Combine(coreRoot, "Source", "LbVfxProgram.cpp")) ||
+            !File.Exists(Path.Combine(coreRoot, "Source", "LbVfxInstance.cpp")))
         {
             throw new BuildException("LiberaRuntimeCore sources are missing. Use Install-LiberaRuntimeForUnreal.py (copy or --link).");
         }
 
         PublicIncludePaths.Add(Path.Combine(coreRoot, "include"));
         PrivateIncludePaths.Add(coreRoot);
-        PrivateIncludePaths.Add(Path.Combine(coreRoot, "Core"));
-        foreach (var directory in new[] { "Core", "include" })
+        PrivateIncludePaths.Add(Path.Combine(coreRoot, "Source"));
+        foreach (var directory in new[] { "Source", "include" })
         {
             ExternalDependencies.AddRange(Directory.GetFiles(Path.Combine(coreRoot, directory), "*", SearchOption.AllDirectories));
         }

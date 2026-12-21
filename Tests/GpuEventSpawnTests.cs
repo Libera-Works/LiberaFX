@@ -11,7 +11,7 @@ namespace LiberaFx.Tests;
 
 // #212 indirect GPU spawn (docs/design/gpu-event-spawn.md): the Emission lowering (Events so far × K → eventSpawn),
 // the rejected shapes, the package Core loads, and the C# twin of the PrepareSpawn kernel against the CPU semantics
-// (the same vectors as Core's LbGpuEventSpawn.h in Runtime/tests/GpuEventSpawnTests.cpp).
+// (the same vectors as Core's LbGpuEventSpawn.h in Core/tests/GpuEventSpawnTests.cpp).
 internal static class GpuEventSpawnTests
 {
     public static void Run()

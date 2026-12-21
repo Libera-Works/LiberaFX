@@ -85,7 +85,7 @@ public enum GpuOp
     ArriveColor = 64,
     /// <summary>#167: settings = radius, bounce, friction; Value = [shape (0 plane, 1 sphere, 2 box), inside (0 or 1)]; ComponentIndex 0 position, 1 velocity, 2 hit (Float). Lowered to existing math before packets (GpuCollideLowering).</summary>
     CollideShape = 65,
-    /// <summary>#182: a matrix into position, rotation and scale, as the CPU Decompose Transform (Runtime/Core/LbTypedRotation.cpp). Authored with one Matrix input; GpuMatrixLowering gives it the four Float4 rows (maxInputs). ComponentIndex (packet aux) = the output, in the CPU node's port order: rotation in degrees (X roll, Y pitch, Z yaw), scale with the reflection sign on X, valid 1 TRS or 0 failure (every output then reads zero, the quaternion identity), quaternion x, y, z, w.</summary>
+    /// <summary>#182: a matrix into position, rotation and scale, as the CPU Decompose Transform (Core/Source/LbTypedRotation.cpp). Authored with one Matrix input; GpuMatrixLowering gives it the four Float4 rows (maxInputs). ComponentIndex (packet aux) = the output, in the CPU node's port order: rotation in degrees (X roll, Y pitch, Z yaw), scale with the reflection sign on X, valid 1 TRS or 0 failure (every output then reads zero, the quaternion identity), quaternion x, y, z, w.</summary>
     DecomposeTransform = 66,
     /// <summary>#182: rows * (v, 1), as on the CPU. Lowered to Dot and Compose before packets (GpuMatrixLowering).</summary>
     TransformPoint = 67,

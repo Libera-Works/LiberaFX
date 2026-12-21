@@ -9,7 +9,7 @@ namespace LiberaFx.Tests;
 
 // Particle Goal (#99, docs/design/particle-goal.md): CPU Target / Target Color / Home channels, Spring and
 // Arrive lowering, and the GPU ops through the editor service. Numeric GPU checks live in
-// Converter/Gpu.Tests (GoalTests); CPU runtime checks in Runtime/tests/ParticleGoalTests.cpp.
+// Converter/Gpu.Tests (GoalTests); CPU runtime checks in Core/tests/ParticleGoalTests.cpp.
 public static class ParticleGoalTests
 {
     // The first system's custom channel count in a CPU payload: version, system count, then the system

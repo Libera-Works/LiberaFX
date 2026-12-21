@@ -74,7 +74,7 @@ One mechanism for CPU, GPU and Direct ribbons in every engine:
 - **The pixel** reads rows `row` and `row + 1` and calls the shared function, the only place the rule of §3 is written:
 
 ```
-// Runtime/Shared/Shaders/GpuShared/RibbonMaterialValues.lsl, part of the procedural pixel program of every engine
+// Core/Shared/Shaders/GpuShared/RibbonMaterialValues.lsl, part of the procedural pixel program of every engine
 float4 LiberaRibbonStandard(float4 a, float4 b, float t);   // lerp, but w (Random) = a.w
 float4 LiberaRibbonCustom(float4 a, float4 b, float t);     // lerp
 float  LiberaRibbonRepeatU(float u, float repeat);          // §5

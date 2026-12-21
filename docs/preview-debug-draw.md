@@ -102,7 +102,7 @@ The helper is source-linked only into the contract test project, not the editor.
 
 Engine and runtime regressions:
 
-- `Runtime/tests/DebugDrawQueueTests.cpp`: bounds, per-instance identity,
+- `Core/tests/DebugDrawQueueTests.cpp`: bounds, per-instance identity,
   copied strings, atomic rejection/retry and empty-frame cleanup.
 - `Libera.Editor.DebugDraw.WorldAndCleanup`: real isolated UE text component,
   world translation, stale sequence/retransfer/clear/destructor ownership.
@@ -213,8 +213,8 @@ independently of the engine acceptance runs above.
   `PreviewProtocol.cs`, `ResourceIdentityExport.cs`.
 - ViewModels/Views: `MainViewModel.PreviewDebugDraw.cs`, `GraphNodeViewModel.cs`,
   `PreviewPaneView.axaml`, `GraphNodeView.axaml`.
-- Core: `Runtime/include/liberafx/platform/LbDebugDrawQueue.h`,
-  `Runtime/tests/DebugDrawQueueTests.cpp`, `Runtime/CMakeLists.txt`.
+- Core: `Core/include/liberafx/platform/LbDebugDrawQueue.h`,
+  `Core/tests/DebugDrawQueueTests.cpp`, `Core/CMakeLists.txt`.
 - Unity Runtime: `LiberaFxDebugDrawInstance.cs`, `LiberaFxRenderPayload.cs`,
   `LiberaFxRenderScope.cs`; Editor/Tests: `LiberaFxDebugDrawVerification.cs`.
 - UE runtime: `Public/LiberaDebugDrawScope.h`, `Private/LiberaDebugDrawScope.cpp`,

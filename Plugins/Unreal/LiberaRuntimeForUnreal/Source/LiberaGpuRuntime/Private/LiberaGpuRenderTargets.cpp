@@ -20,7 +20,7 @@
 #include "TextureResource.h"
 
 BEGIN_SHADER_PARAMETER_STRUCT(FLiberaRenderTargetSpriteParameters, )
-    // Generated from Runtime/Shared/Shaders/RenderTargetSprite (render-target-sprite).
+    // Generated from Core/Shared/Shaders/RenderTargetSprite (render-target-sprite).
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaRenderTargetSpriteInstances)
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaRenderTargetSpriteCustom)
     SHADER_PARAMETER_RDG_TEXTURE(Texture2D<float4>, LiberaRenderTargetSpriteSceneDepth)

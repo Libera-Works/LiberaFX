@@ -38,9 +38,9 @@ User decisions (2026-12-17, issue #291):
 
 | Definition | Generator | Outputs | Check |
 |---|---|---|---|
-| `Assets/Vm/Operations.json` (CPU VM operations × types, result records, batch eligibility, system instructions) | `Tools/Write-VmOperations.py` | `Runtime/include/liberafx/LbVmOperations.generated.h`, `Converter/Cpu/VmOperations.generated.cs` | ctest `liberafx_vm_operations_generated` (`--check`) |
-| `Assets/Limits/Limits.json` (limits and the counters they drive) | `Tools/Write-LimitsHeader.py` | `Runtime/include/liberafx/LbLimits.generated.h`; the editor and MCP read the JSON | `--check` in CI |
-| `Runtime/Shared/Shaders/**/*.shader.json` + `.lsl` (Shader SDK modules) | `Tools/Converter` `shaders` command (`LiberaFx.Shaders.Backends`) | Unity `.compute`, Unreal `.usf`, Godot `Shaders/*.cpp` | `shaders --verify` |
+| `Assets/Vm/Operations.json` (CPU VM operations × types, result records, batch eligibility, system instructions) | `Tools/Write-VmOperations.py` | `Core/include/liberafx/LbVmOperations.generated.h`, `Converter/Cpu/VmOperations.generated.cs` | ctest `liberafx_vm_operations_generated` (`--check`) |
+| `Assets/Limits/Limits.json` (limits and the counters they drive) | `Tools/Write-LimitsHeader.py` | `Core/include/liberafx/LbLimits.generated.h`; the editor and MCP read the JSON | `--check` in CI |
+| `Core/Shared/Shaders/**/*.shader.json` + `.lsl` (Shader SDK modules) | `Tools/Converter` `shaders` command (`LiberaFx.Shaders.Backends`) | Unity `.compute`, Unreal `.usf`, Godot `Shaders/*.cpp` | `shaders --verify` |
 
 `Operations.json` already does what decision 3 asks for **on the CPU side**: the C++ opcode enum and the C# opcode table
 both come from it. The `.lsl` table was planned for #144 stage 6 and was never built.
@@ -50,7 +50,7 @@ both come from it. The `.lsl` table was planned for #144 stage 6 and was never b
 | Copy | What it holds | Kept equal by |
 |---|---|---|
 | `Converter/Gpu/RegisterBytecode.cs` `enum GpuInstructionOpcode` (63 opcodes, 0..77) | the **packet contract**: the numbers in LGPK instructions | nothing but review (until stage 1a) |
-| `Runtime/Shared/Shaders/` interpreters: `GpuShared/GpuInterpreterCore.lsl` (`op == 19u` … `op >= 70u && op <= 76u`), `GpuParticle.lsl` (18, 52–59, 69), `GpuRenderGraph/GpuRenderGraphEval.lsl`, `GpuTopologyCustom.lsl`, `GpuTopologyRender.lsl` (1, 2, 18) | the same numbers as literals | engine GPU suites and `GpuMathParityTests` (math only) |
+| `Core/Shared/Shaders/` interpreters: `GpuShared/GpuInterpreterCore.lsl` (`op == 19u` … `op >= 70u && op <= 76u`), `GpuParticle.lsl` (18, 52–59, 69), `GpuRenderGraph/GpuRenderGraphEval.lsl`, `GpuTopologyCustom.lsl`, `GpuTopologyRender.lsl` (1, 2, 18) | the same numbers as literals | engine GPU suites and `GpuMathParityTests` (math only) |
 | `Converter/Gpu/GpuOperators.generated.cs` `enum GpuOp` (0..76; hand-written in `Model.cs` until #318) | authoring node kinds of the GPU graph. Where a node becomes one instruction the number is the same; Spring, Arrive, Scalability, Collide Shape, Transform Point / Direction, Emitter shapes, F-Curve and Reroute are lowered or replaced before packets | converter-internal; never read by a runtime |
 | `Converter/Gpu.Nodes/operators.json` (until #318 C# in `GpuOperationRegistry.cs`) | per-node input ports, defaults, type policy, display and DSL names | `Write-VmOperations.py --check` against `Operations.json` |
 | `Assets/Vm/Operations.json` | CPU typed opcodes for the same operations under other names (`AddF3`, `FastFunction` …) | nothing links a GPU instruction to its CPU operation |
@@ -66,12 +66,12 @@ call them; only tests and a few constants did. **Stage 1c removed every row belo
 | C# | Native twin | Used by |
 |---|---|---|
 | `GpuMath.cs` (guarded abs/floor/mod/pow/exp/log, Fast dispatch) | `LiberaMath.lsl` / GPU interpreter rules | `LiberaFx.Converter.Gpu.Tests` (Constraint, Goal, MathNoise), `Tests/MorphColorTests.cs` |
-| `GpuShaderMath.cs` (statement-for-statement twin of `LiberaMath.lsl`, `F*` = Core `LbFastMath`) | `Runtime/Core/LbFastMath.cpp`, `LiberaMath.lsl` | `FastMathTwinTests.cs` (digests), `MathNoiseTests.cs`, `GpuMath.cs` |
-| `GpuDecompose.cs` (matrix decompose, Euler ↔ quaternion) | `Runtime/Core/LbTypedRotation.cpp` | `MathNoiseTests.cs`, `MatrixTests.cs` |
-| `GpuNoise.cs` (gradient / fractal noise) | `Runtime/Core/Noise/`, noise `.lsl` | `MathNoiseTests.cs`, `Tests/NoiseNodeTests.cs` |
+| `GpuShaderMath.cs` (statement-for-statement twin of `LiberaMath.lsl`, `F*` = Core `LbFastMath`) | `Core/Source/LbFastMath.cpp`, `LiberaMath.lsl` | `FastMathTwinTests.cs` (digests), `MathNoiseTests.cs`, `GpuMath.cs` |
+| `GpuDecompose.cs` (matrix decompose, Euler ↔ quaternion) | `Core/Source/LbTypedRotation.cpp` | `MathNoiseTests.cs`, `MatrixTests.cs` |
+| `GpuNoise.cs` (gradient / fractal noise) | `Core/Source/Noise/`, noise `.lsl` | `MathNoiseTests.cs`, `Tests/NoiseNodeTests.cs` |
 | `GpuRandom.cs` (sample streams, particle seed) | Core shared random (`docs/design/shared-random.md`), `Random.lsl` | stream **constants** in `GpuEmitterShapeLowering.cs` and `Services/Gpu/GpuRenderGraph.cs` (keep); value functions in `GpuRandomTests.cs`, `Tests/ParticleRandomTests.cs`, `Tests/GpuModuleTests.cs` |
 | `Models/Graph/FCurve.cs` `Evaluate` (key interpolation in double) | Core's curve evaluation (`LbVfxInstanceEvaluation.cpp`, exact-keys mode) | `FCurveLut.Bake` (the LUT is baked from the C# evaluation), curve previews |
-| `Converter/Cpu/WorldFieldTable.Sdf.cs`, `Services/Bake/SdfBaker.cs` | `Runtime/Core/LbWorldFieldSdf.cpp` | to check in stage 3: may be a bake-only computation with no runtime twin |
+| `Converter/Cpu/WorldFieldTable.Sdf.cs`, `Services/Bake/SdfBaker.cs` | `Core/Source/LbWorldFieldSdf.cpp` | to check in stage 3: may be a bake-only computation with no runtime twin |
 
 Editor UI maths (colour wheel, timeline, viewport, preview motion pad) is not a runtime value and stays in C#.
 
@@ -79,14 +79,14 @@ Editor UI maths (colour wheel, timeline, viewport, preview motion pad) is not a 
 
 | Copy | Holds |
 |---|---|
-| `Runtime/include/liberafx/gpu/LbGpuParticleLayout.h` | stride 80, uniform 48 B, packet header 64 B, instruction 32 B, register and flow limits, FieldMappings rows (16, 22, 27), attribute types, uniform names and offsets |
-| `Runtime/include/liberafx/LbInteropGpuLayout.h` | the C view of the same constants (`LiberaGpuParticleLayout`) |
+| `Core/include/liberafx/gpu/LbGpuParticleLayout.h` | stride 80, uniform 48 B, packet header 64 B, instruction 32 B, register and flow limits, FieldMappings rows (16, 22, 27), attribute types, uniform names and offsets |
+| `Core/include/liberafx/LbInteropGpuLayout.h` | the C view of the same constants (`LiberaGpuParticleLayout`) |
 | `Converter/Gpu/Model.cs` (`Stride = 80`), `CompiledGpuProgram.cs` (`ParticleStride = 80`), `Services/Preview/GpuBatchReport.cs` (`* 80`) | stride |
 | `Plugins/Unity/Runtime/**/*.cs` | 35 literal `80`s (ComputeBuffer strides, byte counts) |
 | 12 `.lsl` particle structs (until stage 1b; now one generated struct): `LiberaParticle` (GpuInterpreterCore) and `LiberaConstraintParticle`, `LiberaGatherParticle`, `LiberaFieldParticle`, `LiberaMetaballParticle`, `LiberaModelParticle`, `LiberaBlendParticle`, `LiberaSortParticle`, `LiberaPointSetParticle`, `LiberaReceiptParticle`, `LiberaSpriteParticle`, `LiberaTopologyParticle` | the five `float4/uint4` rows (`positionAge`, `velocityLifetime`, `color`, `sizeRotation`, `seedAlive`) |
 | `GpuParticle.lsl` `LiberaGpuDiscontinuityRow() { return 16u; }`, `LiberaGpuEmitterDeltaRow() { return 22u; }`, `slot < 12u` | FieldMappings rows, built-in attribute count |
 | C++ structs `LbGpuPointSetSource.h`, `LbTopologyCompute.h`, `LbCpuSpriteGpu.h` (`seedAlive[4]`, word comments) | the particle words |
-| `Runtime/tests/GpuContractParityTests.cpp` | the same numbers again, as literals |
+| `Core/tests/GpuContractParityTests.cpp` | the same numbers again, as literals |
 
 Godot and Unreal glue include `LbGpuParticleLayout.h` and so follow it; Unity's C# and every shader do not.
 
@@ -123,9 +123,9 @@ Generated by the one generator, `Tools/Write-VmOperations.py`:
 | Output | Content |
 |---|---|
 | `LbVmOperations.generated.h`, `VmOperations.generated.cs` (existing) | unchanged |
-| `Runtime/include/liberafx/gpu/LbGpuInstructions.generated.h` (stage 1a) | `enum class LbGpuInstruction`, `kLbGpuInstructionLimit`, `kLbGpuInstructions` (op, id, CPU link) |
+| `Core/include/liberafx/gpu/LbGpuInstructions.generated.h` (stage 1a) | `enum class LbGpuInstruction`, `kLbGpuInstructionLimit`, `kLbGpuInstructions` (op, id, CPU link) |
 | `Converter/Gpu/GpuInstructionOpcode.generated.cs` (stage 1a) | `enum GpuInstructionOpcode`; replaces the hand-written enum, with the same 63 numbers |
-| `Runtime/Shared/Shaders/GpuShared/GpuInstructions.generated.lsl` (stage 1b) | named constants imported by the interpreter shaders; the `op == 19u` literals become names |
+| `Core/Shared/Shaders/GpuShared/GpuInstructions.generated.lsl` (stage 1b) | named constants imported by the interpreter shaders; the `op == 19u` literals become names |
 | C ABI (stage 1c) | `libera_vm_operation_info` / `libera_vm_evaluate` (§4). Their declarations are hand-written once; the table they serve is generated |
 
 Checks (stage 1a):
@@ -163,8 +163,8 @@ Generated:
 
 | Output | Replaces |
 |---|---|
-| `Runtime/include/liberafx/gpu/LbGpuLayout.generated.h` (included by `LbGpuParticleLayout.h`) | the hand-written constants; the derived ones (`kLbGpuDiscontinuityRow` …) are computed by the generator, not by hand |
-| `Runtime/Shared/Shaders/GpuShared/GpuLayout.generated.lsl` | one `struct LiberaParticle` and the row functions; the 11 per-kernel copies use it (a kernel that names its struct differently gets a `typedef`-style alias in the dialects, or is renamed) |
+| `Core/include/liberafx/gpu/LbGpuLayout.generated.h` (included by `LbGpuParticleLayout.h`) | the hand-written constants; the derived ones (`kLbGpuDiscontinuityRow` …) are computed by the generator, not by hand |
+| `Core/Shared/Shaders/GpuShared/GpuLayout.generated.lsl` | one `struct LiberaParticle` and the row functions; the 11 per-kernel copies use it (a kernel that names its struct differently gets a `typedef`-style alias in the dialects, or is renamed) |
 | `Gpu/<converter>/GpuLayout.generated.cs` | `Model.cs` `Stride`, `CompiledGpuProgram.ParticleStride` default, `GpuBatchReport` |
 | `Plugins/Unity/Runtime/Gpu/LiberaGpuLayout.generated.cs` | the 35 literal `80`s and the row offsets in Unity C# |
 | `LbInteropGpuLayout.h` (C ABI) | stays hand-written; its values come from the generated header, and a ctest compares the C view with the JSON |
@@ -182,7 +182,7 @@ Not generated, cross-checked instead: the C++ structs that mirror particle words
 
 ## 4. C# calls the native Core (decision 2)
 
-The C ABI as built (stage 1c, `LbInteropMath.h`, `Runtime/Core/LbInteropMath.cpp`):
+The C ABI as built (stage 1c, `LbInteropMath.h`, `Core/Source/LbInteropMath.cpp`):
 
 ```c
 /* The generated VM table: its size and one row (types, offsets, batch). */
@@ -216,7 +216,7 @@ double   libera_random_unit(uint32_t seed, uint32_t sampleIndex, uint32_t stream
   locks the build directory so a solution build never builds it twice at once, and copies the library to the output
   and publish folders. The release workflow copies the same library into `Editor` and `Converter`.
 - C# reaches Core through `Services/Native/CoreLibrary.cs` (it finds the library as the preview does:
-  `LIBERAFX_PREVIEW_NATIVE_LIBRARY`, beside the program, or `Runtime/build-native` in a checkout).
+  `LIBERAFX_PREVIEW_NATIVE_LIBRARY`, beside the program, or `Core/build-native` in a checkout).
 - `FCurve.Evaluate` and the table bake (`FCurveLut.Bake`) call `libera_curve_sample` (`Models/Graph/CoreCurve.cs`);
   the C# evaluator is gone. `Tests/CurveLutTests.cs` holds the digest of 400 random curves' samples and tables as the
   C# evaluator gave them, so the move kept every bit. `FCurve.ExpandWeightedCurves` (splitting weighted segments
@@ -227,7 +227,7 @@ double   libera_random_unit(uint32_t seed, uint32_t sampleIndex, uint32_t stream
 - Constant folding in the #270 converter IR (pass 4) uses `libera_vm_evaluate`, in the editor and in the CLI alike.
 - The GPU interpreter's operand-only operations (`LiberaGpuPureOperation` in `GpuInterpreterCore.lsl`, with
   `GpuSupport.lsl`, `LiberaMath.lsl` and `Random.lsl`) are compiled **from the shader source** into `liberafx_native`
-  and exposed as `libera_gpu_pure_operation` (`Runtime/Core/Gpu/`: `GpuReference.cmake` turns the shader text into C++
+  and exposed as `libera_gpu_pure_operation` (`Core/Source/Gpu/`: `GpuReference.cmake` turns the shader text into C++
   at configure time, `LbLslCpp.h` is the small shader-language layer). So the GPU's expected values have one source,
   the shader itself: the gpu-core tests (`Converter/Gpu.Tests/CoreGpu.cs`) and the engine reference cases
   (`math.reference.json`, `noise.reference.json`, written by `--export`) read it there. A GPU may still round differently
@@ -240,7 +240,7 @@ double   libera_random_unit(uint32_t seed, uint32_t sampleIndex, uint32_t stream
 
 ## 5. CPU / GPU difference tests over the whole operator set
 
-- The generator writes `Runtime/tests/fixtures/operator-vectors.bin` metadata: for each operation linked in
+- The generator writes `Core/tests/fixtures/operator-vectors.bin` metadata: for each operation linked in
   `Operations.json`, its types and a vector set (zero, ±0, ±1, ±min normal, subnormals, ±max, ±inf, NaN, near-π
   multiples, integer overflow edges, a splitmix64 sample).
 - ctest runs each vector through `evaluateReference` (CPU) and the `.lsl` interpreter through the C++ shim (the

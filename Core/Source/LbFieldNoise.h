@@ -14,7 +14,7 @@
 #endif
 
 // Procedural Field noise (docs/design/field-kinds.md) and the CPU noise nodes (#166): the CPU twin of the gradient, FBM and curl noise in
-// Runtime/Shared/Shaders/WorldField/WorldField.lsl (itself a copy of GpuSupport.lsl's, so Fluid shaders that
+// Core/Shared/Shaders/WorldField/WorldField.lsl (itself a copy of GpuSupport.lsl's, so Fluid shaders that
 // import WorldField.lsl without GpuSupport.lsl have it too). Float arithmetic, as on the GPU.
 namespace liberafx::world_field::noise
 {

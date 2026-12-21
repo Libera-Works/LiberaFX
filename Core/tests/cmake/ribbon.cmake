@@ -1,5 +1,5 @@
 # Native test registration for the "ribbon" feature (Tools/test-features.json).
-# Included by Runtime/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Runtime/tests/cmake/README.txt.
+# Included by Core/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Core/tests/cmake/README.txt.
 add_executable(liberafx_ribbon_profile_tests tests/RibbonProfileTests.cpp)
 target_link_libraries(liberafx_ribbon_profile_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_ribbon_profile_tests COMMAND liberafx_ribbon_profile_tests)
@@ -36,7 +36,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/Shared/Shaders/GpuTopologyStrip/GpuTopolo
         file(WRITE "${generated}/${name}.lsl.inl" "${text}")
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}")
     endforeach()
-    target_include_directories(liberafx_ribbon_degenerate_tests PRIVATE "${generated}" "${CMAKE_CURRENT_SOURCE_DIR}/Core/Gpu")
+    target_include_directories(liberafx_ribbon_degenerate_tests PRIVATE "${generated}" "${CMAKE_CURRENT_SOURCE_DIR}/Source/Gpu")
     target_compile_definitions(liberafx_ribbon_degenerate_tests PRIVATE LIBERAFX_RIBBON_GPU_STRIP=1)
 endif()
 add_test(NAME liberafx_ribbon_degenerate_tests COMMAND liberafx_ribbon_degenerate_tests)

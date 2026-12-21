@@ -101,7 +101,7 @@ A single quiet run just before the full sweep gave CpuFountain-10000 / 1 host 0.
 
 Math backend (`liberafx_math_backend_benchmarks`, defaults, median ns/op), from the same run:
 
-Not measured in this run (the session was stopped before it). The last recorded numbers are in `Runtime/MATH-BACKEND-MEASUREMENTS.md`: VM about 6.5-7.5 ns per instruction against 2.65-4.4 ns direct, `invertMatrix` about 41-45 ns, `decomposeTransform` about 58-79 ns, and no consistent SIMD win. The script runs it with its defaults on the next run.
+Not measured in this run (the session was stopped before it). The last recorded numbers are in `Core/MATH-BACKEND-MEASUREMENTS.md`: VM about 6.5-7.5 ns per instruction against 2.65-4.4 ns direct, `invertMatrix` about 41-45 ns, `decomposeTransform` about 58-79 ns, and no consistent SIMD win. The script runs it with its defaults on the next run.
 
 ### After #144 (rerun 2026-12-15)
 
@@ -195,7 +195,7 @@ The interpreter is about 3.9x slower and automatic mode about 3x. The 10.5 ms in
 ### GPU
 
 There is no GPU throughput harness:
-- `Runtime/benchmarks` only covers the CPU.
+- `Core/benchmarks` only covers the CPU.
 - `gpuTimeNs` in the statistics ABI (`LbStatistics.h`) is never filled by an engine.
 - Unreal has only `stat gpu` scopes ("LiberaFX GPU Simulate", "Render Graph").
 
@@ -272,7 +272,7 @@ Not equivalent and stated as such: the timing runs in the Editor's Play Mode (th
 - **Visual check (Unity 6000.3.30f1, URP, D3D11, frame 180, `unity-fountain-frame180.png`).** Both fountains reach the same apex (about 1.27 m = 5² / 2·9.81) and fall the same way. Shuriken had 899 live particles at frame 180 (300/s for 3 s).
 - **Open: the LIBERA FX fountain played at the world origin, not at its GameObject (x = +1.5).** The package has the Owner Matrix port, the component samples the transform before every advance, and the capture also calls `SynchronizeOwnerTransform()`. This needs a look in the Unity integration (not changed here). `docs/site/first-fountain.md` promises that the sample follows its owner.
 - **Memory per instance (not affected by machine load; smoke run).** LIBERA FX `cpuBytes` is 258,000 bytes per host for the 1k variant, both at 0 and at about 1,000 particles: storage is preallocated for the container's capacity, which is 2,000 in this variant. Shuriken grew by about 14 KB per instance in the Unity allocator. Capacity sizing therefore dominates LIBERA FX instance memory. This matters for the "many instances × few particles" case, where the sample's default capacity of 4,096 is the cost.
-- **The shipped Fountain sample does not take the batch plan (inferred, to confirm with a counter).** In the smoke run, automatic and interpreter mode cost the same for the sample graph. Reading `System::buildBatch` (`Runtime/Core/CpuParticles/LbCpuParticleBatch.cpp`) explains why: it rejects the stage, and the sample uses a Normalize Age group, an FCurve, Vector4 → Color and the Integrate Motion value node, and none of these is on the batch whitelist. The benchmark fixture `CpuFountain-<n>` is a narrower "fusable" graph, so the baseline table above overstates what users get from the batch path. Stage 4 should take the sample graph as its acceptance case.
+- **The shipped Fountain sample does not take the batch plan (inferred, to confirm with a counter).** In the smoke run, automatic and interpreter mode cost the same for the sample graph. Reading `System::buildBatch` (`Core/Source/CpuParticles/LbCpuParticleBatch.cpp`) explains why: it rejects the stage, and the sample uses a Normalize Age group, an FCurve, Vector4 → Color and the Integrate Motion value node, and none of these is on the batch whitelist. The benchmark fixture `CpuFountain-<n>` is a narrower "fusable" graph, so the baseline table above overstates what users get from the batch path. Stage 4 should take the sample graph as its acceptance case.
 
 ## Today (what the code does)
 
@@ -603,7 +603,7 @@ The promise (decision 1): the same package, the same inputs and the same step se
 
   | Build | Flags |
   |---|---|
-  | `Runtime/CMakeLists.txt` (every target: `liberafx_runtime`, `liberafx_native` and the tests; Godot and the Unity native plugin build them as they are) | MSVC `/fp:precise`; clang-cl `/fp:precise /clang:-ffp-contract=off`; clang and gcc `-ffp-contract=off -fno-fast-math` |
+  | `Core/CMakeLists.txt` (every target: `liberafx_runtime`, `liberafx_native` and the tests; Godot and the Unity native plugin build them as they are) | MSVC `/fp:precise`; clang-cl `/fp:precise /clang:-ffp-contract=off`; clang and gcc `-ffp-contract=off -fno-fast-math` |
   | Unreal `LiberaRuntimeCore.Build.cs` | `FPSemantics = FPSemanticsMode.Precise`. UBT's MSVC default is `/fp:fast` (`VCToolChain.cs`, "Default is imprecise FP semantics"). Precise gives `/fp:precise` on MSVC and `-ffp-contract=off` on clang (`ClangToolChain.cs`). The module already uses `NoPCHs`, which the override requires. |
 
 **2. Fixed operation order.**
@@ -789,7 +789,7 @@ Signals, branches and phases keep their current semantics but use the same opera
 - The per-instruction `DeviceMemoryBarrier()` is removed. Each thread only reads registers it wrote itself, so program order is enough. Removing the barrier is verified in stage 6.
 
 **`.lsl` types**
-- New portable structs in a shared module `Runtime/Shared/Shaders/Common/LbMatrix.lsl`:
+- New portable structs in a shared module `Core/Shared/Shaders/Common/LbMatrix.lsl`:
   - `LbMatrix3x3 { float3 r0, r1, r2; }`
   - `LbMatrix3x4 { float4 r0, r1, r2; }`
   - `LbMatrix4x4 { float4 r0, r1, r2, r3; }`
@@ -988,7 +988,7 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
   - `LbMathDeterminism` (golden digests: 4096 inputs per function, 256 per operation, from splitmix64) and the C ABI `libera_math_determinism_check` (`LbInteropMath.h`).
   - Tests: `liberafx_deterministic_math_tests`, `liberafx_typed_math_tests`, `liberafx_vm_operations_generated`; feature `vm-typed-math` in `Tools/test-features.json`. Golden bits are equal for MSVC x64 and clang-cl 22 with AVX2+FMA, and in the Unreal module: `Libera.Runtime.MathDeterminism` (in `LiberaRuntimeCore`, so it runs the code built with that module's `FPSemantics = Precise`) passes on UE 5.9 with MSVC x64 (2026-12-12; `FPSemantics` exists in UE 5.8 and 5.9). Not yet run: ARM64, gcc.
 - 2026-12-12: stages 2 and 3 done together (compiler and interpreter land as one format change).
-  - Format: `Runtime/BYTECODE.md` (32-byte header, `NODE`/`SMAP`/`CODE`/`CNST`/`VALS`/`PMAP`/`TYPE`/`CURV`/`CLUT`, then `LFEB`,
+  - Format: `Core/BYTECODE.md` (32-byte header, `NODE`/`SMAP`/`CODE`/`CNST`/`VALS`/`PMAP`/`TYPE`/`CURV`/`CLUT`, then `LFEB`,
     optional `LFIO`, `LFLE`). An instruction is a 4-byte header plus 4 bytes per operand: a binary Float op is 16 bytes,
     a Move 12 (old records: 256 bytes). `LFTY` is gone; parameter types come from `PMAP`. Version stays 1; no old reader.
   - Interpreter: `Program::load` validates every block and builds into a local (a failed load leaves the caller's
@@ -1047,7 +1047,7 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
   - Engines: Unity snapshot struct and Godot test hooks follow the float snapshot; Unreal needs only the two new
     wrappers. None compiled or run.
   - `liberafx_math_backend_benchmarks` loads again (#151, 2026-12-16): its compact description is expanded into the
-    typed layout by `Runtime/tests/ProgramFixture.h`, and the VM rows are checked against the same steps in float.
+    typed layout by `Core/tests/ProgramFixture.h`, and the VM rows are checked against the same steps in float.
 - 2026-12-12: bound stage inputs batch (after #148 wired every generated Spawn to the Emitter Matrix).
   - The planner rejected every stage with package I/O, so the shipped samples' Spawn (Emitter Input → Decompose
     Transform → position) fell back to the interpreter with per-slot VMs. Bound inputs (io kind 0 with a root source:
@@ -1114,7 +1114,7 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
 - 2026-12-15: stage 6 (scoped, with the user via the coordinator) and the Fast math request. The rest of the original
   stage 6 (word-major typed registers, the 32-byte GPU instruction, the declared particle layout and layout-driven
   readers) moved to its own issue, #225.
-  - **GPU math.** `Runtime/Shared/Shaders/GpuShared/LiberaMath.lsl` holds float-only, fixed-order sin, cos, tan, exp,
+  - **GPU math.** `Core/Shared/Shaders/GpuShared/LiberaMath.lsl` holds float-only, fixed-order sin, cos, tan, exp,
     exp2, log, log2, pow, atan, atan2, asin and acos, plus vector helpers. Every `.lsl` calls them instead of the
     hardware functions: 14 modules import the file. The GPU interpreter's Sin and Cos run per lane. Results no longer
     depend on the GPU vendor's transcendental approximations. The tools read the interpreter's values from this source
@@ -1212,7 +1212,7 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
   - **All graphs, one math.** Core calls only `liberafx::math::deterministic` (now with double overloads, hypot and
     cbrt) or `fast`; `std::sin/cos/exp/log/pow/atan2/hypot/cbrt` were replaced in particles, Matrix Euler, Point
     Sets, Ribbon profile, World Field decay, Procedural Model/Pixel and Quaternion/Random. `ShaderSdkTests`
-    (`--shader-sdk`) scans Runtime/Core and every `.lsl` and fails on a new library or hardware call.
+    (`--shader-sdk`) scans Core/Source and every `.lsl` and fails on a new library or hardware call.
   - Closed in #144 (2026-12-15): the GPU far-origin placement test (`Libera.Runtime.LargeWorld.GpuFarOriginPlacement`),
     the three-engine runs of the extended math probe (±1e30 included), the `Measure-VmBaseline.py` rerun ("After
     #144" above); no fixture or past-asset value moved, so nothing was re-frozen.

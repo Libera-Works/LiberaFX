@@ -20,7 +20,7 @@
     <ProjectReference Include="..\LiberaFx.Shaders.Backends\LiberaFx.Shaders.Backends.csproj" />
     <ProjectReference Include="..\Gpu\LiberaGpu.UnrealExport\LiberaGpu.UnrealExport.csproj" />
     <ProjectReference Include="..\Samples\Extensions.RedmineCrash\Extensions.RedmineCrash.csproj" />
-    <None Include="..\Runtime\examples\**\*.json"
-          Link="Runtime\examples\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Core\examples\**\*.json"
+          Link="Core\examples\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

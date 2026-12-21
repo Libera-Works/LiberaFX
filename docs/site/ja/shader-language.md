@@ -8,7 +8,7 @@ title: Libera 中間シェーダー言語（.lsl）
 
 > **対象：** ランタイムシェーダーの追加・変更を行うシェーダー／エンジンプログラマー、または独自の `IShaderBackend` を実装する開発者向け。
 
-**Libera 中間シェーダー言語（`.lsl`）** は、**Libera Shader SDK** で使うエンジン非依存のシェーダー記述形式です。Unreal Engine・Unity・Godot 向けに HLSL・Compute・GLSL・`.gdshader` を手書きで 3 回書く代わりに、`Runtime/Shared/Shaders/` 配下に `.shader.json`（宣言）と `.lsl`（ポータブルなソース）を 1 回だけ記述し、コンバーターから各エンジン用のシェーダーファイルとバインディング一覧（`LiberaShaders.manifest.json`）を生成します。
+**Libera 中間シェーダー言語（`.lsl`）** は、**Libera Shader SDK** で使うエンジン非依存のシェーダー記述形式です。Unreal Engine・Unity・Godot 向けに HLSL・Compute・GLSL・`.gdshader` を手書きで 3 回書く代わりに、`Core/Shared/Shaders/` 配下に `.shader.json`（宣言）と `.lsl`（ポータブルなソース）を 1 回だけ記述し、コンバーターから各エンジン用のシェーダーファイルとバインディング一覧（`LiberaShaders.manifest.json`）を生成します。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
@@ -20,12 +20,12 @@ title: Libera 中間シェーダー言語（.lsl）
 
 ## モジュール構成とインポート
 
-各シェーダーモジュールは `Runtime/Shared/Shaders/<Module>/` 配下の独立したフォルダーに置きます。
+各シェーダーモジュールは `Core/Shared/Shaders/<Module>/` 配下の独立したフォルダーに置きます。
 
 - **`<Module>.shader.json`**：モジュールの宣言（リソース、定数、カーネルまたは描画パス、プロファイル、バックエンドごとの出力先）。JSON 内のコメント（`//`、`/* ... */`）や末尾のカンマも使用できます。
 - **`<Module>.lsl`**：`source` で指定するポータブルなシェーダーソース。モジュールフォルダー内に配置します。
 - **`snippets/`**：`inserts`・`before`・`after` で参照するスニペット群。モジュールフォルダー内に配置します。
-- **共有 `.lsl` ファイル**（`Runtime/Shared/Shaders/GpuShared/GpuSupport.lsl`、`GpuInterpreterCore.lsl` など）：`imports`（または `profiles.<profile>.backends.<id>.imports`）で読み込みます。パスはモジュールフォルダーからの相対パスで、`Runtime/Shared/Shaders/` 内に収める必要があります。
+- **共有 `.lsl` ファイル**（`Core/Shared/Shaders/GpuShared/GpuSupport.lsl`、`GpuInterpreterCore.lsl` など）：`imports`（または `profiles.<profile>.backends.<id>.imports`）で読み込みます。パスはモジュールフォルダーからの相対パスで、`Core/Shared/Shaders/` 内に収める必要があります。
 
 ### `imports` の差し込み規則
 

@@ -7,7 +7,7 @@ namespace LiberaFx.Services.Preview;
 /// <summary>
 /// #271: one run of the CPU cost measurement: <see cref="Threads"/> threads (1: the effect alone on one thread; more:
 /// the editor's worker threads as its lanes), the measured frames after the warm-up, the whole frame in ms (mean,
-/// 95th percentile, max) and the mean of each section a frame (Runtime/Core/LbCostTiming.h). #298: World Fields are
+/// 95th percentile, max) and the mean of each section a frame (Core/Source/LbCostTiming.h). #298: World Fields are
 /// inside Field/Topology, the lingering wind and the Simulation Fields inside World Fields.
 /// </summary>
 public sealed record CpuCostRun(int Threads, int Frames, double MeanMs, double P95Ms, double MaxMs, double ParticlesMs,

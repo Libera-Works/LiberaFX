@@ -8,7 +8,7 @@ class FLiberaGpuInstanceReachCS : public FGlobalShader
     DECLARE_GLOBAL_SHADER(FLiberaGpuInstanceReachCS);
     SHADER_USE_PARAMETER_STRUCT(FLiberaGpuInstanceReachCS, FGlobalShader);
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        // Generated from Runtime/Shared/Shaders/GpuInstanceReach (gpu-instance-reach).
+        // Generated from Core/Shared/Shaders/GpuInstanceReach (gpu-instance-reach).
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaGpuReachInstances)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuReachReach)
         SHADER_PARAMETER(uint32, LiberaGpuReachInstanceCount)

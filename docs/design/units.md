@@ -6,7 +6,7 @@ Status: done 2026-12-14. User docs: `docs/site/engine-differences.md#units` and 
 
 Effects are authored and simulated in **metres** (1 unit = 1 m, X right, Y up, Z forward). Every value with a length
 or a speed is converted **exactly once** between effect space and the engine, at the border, by the effect's
-`CoordinateBasis {axes, unitsPerMetre}` (`Runtime/include/liberafx/LbCoordinateBasis.h`):
+`CoordinateBasis {axes, unitsPerMetre}` (`Core/include/liberafx/LbCoordinateBasis.h`):
 
 | Engine | Basis | Units per metre |
 | --- | --- | --- |
@@ -109,7 +109,7 @@ size = Draw scale only, GPU ribbon width × units, padding and sort offset × un
 
 ## Tests
 
-* Core `liberafx_units_basis_parity_tests` (`Runtime/tests/UnitsBasisParityTests.cpp`): the same effect under the
+* Core `liberafx_units_basis_parity_tests` (`Core/tests/UnitsBasisParityTests.cpp`): the same effect under the
   Unity, Unreal and Godot bases — Owner Matrix (CpuFountain-100), external Field (FieldActorSwarm), spatial Game I/O,
   placement, and a Render Graph frame (`hostFrame`: camera round trip, effect outputs equal across bases, host
   position / directions / size = the effect values × the basis).

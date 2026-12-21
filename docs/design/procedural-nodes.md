@@ -43,10 +43,10 @@ Saturate, Invert, Channel).
 | Path | How | Where |
 | --- | --- | --- |
 | Compile | Maps RGBA outputs, removes unused rows, writes the "PFX1" binary (4096 bytes at most) | `Converter/Cpu/ProceduralPixelCompilation.cs`, `ProceduralDefinitionWriter.cs` |
-| GPU, texture | Compute shader, loop over the rows, every value is a float4 | `Runtime/Shared/Shaders/Procedural/Procedural.lsl`, `PixelInterpreter.lsl` |
+| GPU, texture | Compute shader, loop over the rows, every value is a float4 | `Core/Shared/Shaders/Procedural/Procedural.lsl`, `PixelInterpreter.lsl` |
 | GPU, material | The same loop runs **in every pixel** that is drawn, in all three engines | generated from the same source |
-| CPU, pixel | A **second, hand-written copy** of the shader. Used by editor previews, and in games by Point Texture | `Runtime/Core/ProceduralModel/LbProceduralPixel.cpp`, `LbPointRule.cpp` |
-| CPU, model | Plan, stages, welds and normals in Core. Keeps the part that does not change. Same vertices in every engine | `Runtime/Core/ProceduralModel/`, `LbProceduralModel.h` |
+| CPU, pixel | A **second, hand-written copy** of the shader. Used by editor previews, and in games by Point Texture | `Core/Source/ProceduralModel/LbProceduralPixel.cpp`, `LbPointRule.cpp` |
+| CPU, model | Plan, stages, welds and normals in Core. Keeps the part that does not change. Same vertices in every engine | `Core/Source/ProceduralModel/`, `LbProceduralModel.h` |
 
 Two facts limit growth:
 
@@ -58,7 +58,7 @@ Two facts limit growth:
 ### Cache
 
 - Textures and models that depend on nothing live are shared by their content
-  (`Runtime/include/liberafx/host/LbProceduralCache.h`). Names and ids are not part of the key.
+  (`Core/include/liberafx/host/LbProceduralCache.h`). Names and ids are not part of the key.
 - Materials share a program in Unity. In Unreal and Godot that is a later stage of
   [shared materials](shared-materials.md).
 
@@ -68,7 +68,7 @@ Two facts limit growth:
   stage. Undo works. There is **no** copy and paste of stages, no search, and no MCP tool except writing the whole
   string.
 - Tests: `Tests/ProceduralResourceTests.cs`, `Tests/ProceduralTexturePreviewTests.cs`,
-  `Runtime/tests/ProceduralResourceTests.cpp`, and smoke tests in the three engines (feature `procedural-resources`).
+  `Core/tests/ProceduralResourceTests.cpp`, and smoke tests in the three engines (feature `procedural-resources`).
 
 ### What can be reused as it is
 
@@ -154,7 +154,7 @@ If B is too slow in materials: keep only the operations that a pixel can use in 
 the one table. The data model does not change.
 
 **CPU side.** Previews and Point Texture must give the same answer. Proposal: build the C++ version **from the shader
-source**, as the reference for GPU particles already is (`Runtime/Core/Gpu/GpuReference.cmake`), and commit the generated
+source**, as the reference for GPU particles already is (`Core/Source/Gpu/GpuReference.cmake`), and commit the generated
 file, because exported engine plugins carry no shader source. The 410-line hand copy is deleted.
 
 ### 2.4 How a project adds its own operation
@@ -190,7 +190,7 @@ Sweep ───────┘                                  ├→ Point Set
 ### 3.2 Geometry between nodes
 
 Core already has a structure for points, triangles and named columns: the Point Set geometry
-(`Runtime/include/liberafx/LbPointSet.h`). **A Geometry wire carries that structure**, so a result becomes a Point Set
+(`Core/include/liberafx/LbPointSet.h`). **A Geometry wire carries that structure**, so a result becomes a Point Set
 without a copy or a second model of a mesh.
 
 | Part | Content |

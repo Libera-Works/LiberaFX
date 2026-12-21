@@ -8,7 +8,7 @@ description: Add or change a LIBERA FX runtime shader through the Libera Shader 
 The contract is `docs/design/shader-sdk.md`; read it before changing a module. This skill is the working checklist.
 
 - **Never hand-write an engine shader.**
-  - Every runtime shader is a module under `Runtime/Shared/Shaders/<Module>/` (`<Module>.shader.json` plus `<Module>.lsl`). Shared code goes in `GpuShared/*.lsl`, listed in `imports`.
+  - Every runtime shader is a module under `Core/Shared/Shaders/<Module>/` (`<Module>.shader.json` plus `<Module>.lsl`). Shared code goes in `GpuShared/*.lsl`, listed in `imports`.
   - The only exceptions are engine glue that has no portable meaning (for example the Unreal GPU Scene writer `.usf`). Keep that glue thin.
 - **Where shaders ship** (2026-12-06). Fixed runtime shaders are generated into each engine plugin; shaders generated per effect travel inside the package. Compatibility goes by the **shader ABI** number written in every generated file's banner (`docs/design/shader-sdk.md`), not by exact version match: editor and plugin versions must match only when the shader ABI changes. Change the ABI number when a change breaks that contract.
 - **Declaring a module.**

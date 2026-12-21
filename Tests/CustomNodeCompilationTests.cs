@@ -84,15 +84,15 @@ public static class CustomNodeCompilationTests
 
     internal static string FindExampleDirectory()
     {
-        var packaged = Path.Combine(AppContext.BaseDirectory, "Runtime", "examples", "CustomNodes");
+        var packaged = Path.Combine(AppContext.BaseDirectory, "Core", "examples", "CustomNodes");
         if (File.Exists(Path.Combine(packaged, "CustomScale.json"))) return packaged;
         for (DirectoryInfo? directory = new(Environment.CurrentDirectory);
              directory is not null; directory = directory.Parent)
         {
-            var candidate = Path.Combine(directory.FullName, "Runtime", "examples", "CustomNodes");
+            var candidate = Path.Combine(directory.FullName, "Core", "examples", "CustomNodes");
             if (File.Exists(Path.Combine(candidate, "CustomScale.json"))) return candidate;
         }
-        throw new DirectoryNotFoundException("Runtime/examples/CustomNodes was not found from the working directory.");
+        throw new DirectoryNotFoundException("Core/examples/CustomNodes was not found from the working directory.");
     }
 
     private static void Require(bool condition, string message)

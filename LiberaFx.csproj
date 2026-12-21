@@ -37,7 +37,7 @@
     <Compile Remove="build\**\*.cs" />
     <Compile Remove="Tools\**\*.cs" />
     <Compile Remove="Tests\**\*.cs" />
-    <Compile Remove="Runtime\**\*.cs" />
+    <Compile Remove="Core\**\*.cs" />
     <Compile Remove="Plugins\**\*.cs" />
     <Compile Remove="Gpu\**\*.cs" />
     <Compile Remove="Converter\Gpu\**\*.cs" />
@@ -49,7 +49,7 @@
     <Compile Remove="LiberaFx.Shaders.Backends\**\*.cs" />
     <Folder Include="Models\" />
     <AvaloniaResource Include="Assets\**" Exclude="Assets\Inspectors\**" />
-    <AvaloniaResource Include="Runtime\Shared\MaterialParameters\*.json" Link="Assets\MaterialParameters\%(Filename)%(Extension)" />
+    <AvaloniaResource Include="Core\Shared\MaterialParameters\*.json" Link="Assets\MaterialParameters\%(Filename)%(Extension)" />
     <None Update="Assets\Nodes\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\Polymorphism\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\Enums\*.json" CopyToOutputDirectory="PreserveNewest" />

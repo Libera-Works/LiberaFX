@@ -216,7 +216,7 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
 - [x] Unreal Screen block: `ULiberaPostProcessSubsystem` + `FWorldSceneViewExtension::SetupView` change
   `FinalPostProcessSettings` (exposure bias, saturation, contrast, tint, vignette, fringe, colour offset, bloom);
   `Libera.Runtime.PostProcess` (2026-12-10).
-- [x] Composite module `Runtime/Shared/Shaders/PostProcess` (distortion, radial blur, aberration, colour;
+- [x] Composite module `Core/Shared/Shaders/PostProcess` (distortion, radial blur, aberration, colour;
   Options.x = 0 skips the colour part for Unreal, which applies it natively) (2026-12-10).
 - [x] Unreal radial blur: `AddLiberaPostProcessPass` in LiberaGpuRuntime from `PrePostProcessPass_RenderThread`;
   blocks reach the render thread per `FSceneView::GetViewKey()` (`FLiberaPostProcessViewBlocks`).

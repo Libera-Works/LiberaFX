@@ -27,7 +27,7 @@ namespace liberafx::gpu {
 // destruction of this whitelisted portable CPU-only state may follow resource
 // retirement on another thread, only after all CPU operations relinquish it.
 // A prepared frame alone grants neither commit authority nor event publication.
-// The few typed programs (Runtime/BYTECODE.md) this facade builds and audits: one Float custom parameter node, one
+// The few typed programs (Core/BYTECODE.md) this facade builds and audits: one Float custom parameter node, one
 // custom Signal node without inputs, or one constant Float node, each with its own value words.
 struct TypedProgramWriter final {
     struct Node final {
@@ -497,7 +497,7 @@ private:
             return value;
         };
         const auto count = read(8);
-        // Typed blocks NODE, SMAP, CODE, CNST, VALS, PMAP, TYPE, CURV, CLUT (Runtime/BYTECODE.md).
+        // Typed blocks NODE, SMAP, CODE, CNST, VALS, PMAP, TYPE, CURV, CLUT (Core/BYTECODE.md).
         const char* tags[] = {"NODE", "SMAP", "CODE", "CNST", "VALS", "PMAP", "TYPE", "CURV", "CLUT"};
         std::size_t offsets[9]{}, sizes[9]{};
         auto cursor = std::size_t{32};

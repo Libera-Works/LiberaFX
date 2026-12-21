@@ -1,5 +1,5 @@
 # Native test registration for the "game-io" feature (Tools/test-features.json).
-# Included by Runtime/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Runtime/tests/cmake/README.txt.
+# Included by Core/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Core/tests/cmake/README.txt.
 add_executable(liberafx_scene_binding_tests tests/SceneBindingTests.cpp)
 target_link_libraries(liberafx_scene_binding_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_scene_binding_tests COMMAND liberafx_scene_binding_tests)

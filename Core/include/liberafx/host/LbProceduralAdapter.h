@@ -57,7 +57,7 @@ struct Definition
     std::vector<Input> inputs;
 };
 
-// A material's blend as one number for its pixel shader (Runtime/Shared/Shaders/Procedural/Surface.lsl): -2 Alpha or
+// A material's blend as one number for its pixel shader (Core/Shared/Shaders/Procedural/Surface.lsl): -2 Alpha or
 // Additive, -1 Opaque, else a masked material's cutoff.
 inline auto surfaceValue(const Definition& definition) -> float
 {

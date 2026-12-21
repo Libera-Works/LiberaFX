@@ -4,7 +4,7 @@
 #include "LiberaGpuTopology.h"
 
 BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuConstraintParameters, )
-    // Generated from Runtime/Shared/Shaders/GpuConstraint (gpu-constraint@3). Every kernel binds the whole set, in the
+    // Generated from Core/Shared/Shaders/GpuConstraint (gpu-constraint@3). Every kernel binds the whole set, in the
     // module's order.
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<LiberaParticle>, LiberaGpuConstraintParticles)
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuConstraintCustomData)

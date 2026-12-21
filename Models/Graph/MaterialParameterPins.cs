@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace LiberaFx.Models.Graph;
 
-/// <summary>One entry of LIBERA FX's own list (Runtime/Shared/MaterialParameters/libera.params.json).</summary>
+/// <summary>One entry of LIBERA FX's own list (Core/Shared/MaterialParameters/libera.params.json).</summary>
 /// <param name="Sprite">The Sprite Renderers always pass it.</param>
 /// <param name="Model">The Model Renderers always pass it.</param>
 /// <param name="Fill">The particle attribute of each lane, when a renderer passes it only on request; null = it cannot.</param>

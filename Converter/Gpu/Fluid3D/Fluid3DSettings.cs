@@ -98,7 +98,7 @@ public enum Fluid3DPass
 public sealed record Fluid3DDispatch(Fluid3DPass Pass, Fluid3DField? Read0 = null,
     Fluid3DField? Read1 = null, Fluid3DField? Write0 = null, Fluid3DField? Write1 = null)
 {
-    // Kernel names of the SDK module Runtime/Shared/Shaders/Fluid3D.
+    // Kernel names of the SDK module Core/Shared/Shaders/Fluid3D.
     public string Kernel => Pass.ToString();
 }
 

@@ -1,5 +1,5 @@
 # Native test registration for the "constraints" feature (Tools/test-features.json).
-# Included by Runtime/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Runtime/tests/cmake/README.txt.
+# Included by Core/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Core/tests/cmake/README.txt.
 # Constraint Solver CPU/GPU parity (#108): the shared GpuConstraint.lsl kernels, compiled as C++ through an HLSL shim,
 # against the CPU solver on the same setup.
 add_executable(liberafx_constraint_parity_tests tests/ConstraintParityTests.cpp)

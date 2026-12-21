@@ -1,4 +1,4 @@
-// Core's cpuSpriteGpuReach on the GPU (Runtime/Core/RenderGraph/LbCpuSpriteGpu.cpp): the largest distance along any axis
+// Core's cpuSpriteGpuReach on the GPU (Core/Source/RenderGraph/LbCpuSpriteGpu.cpp): the largest distance along any axis
 // by which a drawn instance's mesh box passes the box of the particles' positions. Keep the two in step.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 LIBERA_DECLARATIONS

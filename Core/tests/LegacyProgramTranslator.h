@@ -2,7 +2,7 @@
 
 // Tests only. Many native tests describe their programs in the earlier fixed 256-byte record layout (one record per
 // node: opcode, widths, two inline inputs or four custom inputs, inline double defaults). The runtime reads only the
-// typed layout (Runtime/BYTECODE.md), so this helper rewrites such a description into it, node for node: node indices,
+// typed layout (Core/BYTECODE.md), so this helper rewrites such a description into it, node for node: node indices,
 // LFEB, LFIO and LFLE stay as they are. Every value gets its own words (no liveness sharing).
 
 #include "liberafx/LbVfxRuntime.h"

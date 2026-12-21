@@ -77,7 +77,7 @@ class FLiberaGpuInterpreterCS : public FGlobalShader
     SHADER_USE_PARAMETER_STRUCT(FLiberaGpuInterpreterCS, FGlobalShader);
 
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        // Generated from Runtime/Shared/Shaders/GpuParticle (gpu-particle). Binding budget (GpuParticle.shader.json):
+        // Generated from Core/Shared/Shaders/GpuParticle (gpu-particle). Binding budget (GpuParticle.shader.json):
         // 9 of SM5's 64 SRVs (5 read-only buffers, 4 flow-map textures) and 6 of its 8 UAVs.
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<LiberaParticle>, LiberaGpuParticles)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuCustomData)
@@ -330,7 +330,7 @@ class FLiberaGpuRenderGraphCS : public FGlobalShader
     DECLARE_GLOBAL_SHADER(FLiberaGpuRenderGraphCS);
     SHADER_USE_PARAMETER_STRUCT(FLiberaGpuRenderGraphCS, FGlobalShader);
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        // Generated from Runtime/Shared/Shaders/GpuRenderGraph (gpu-render-graph).
+        // Generated from Core/Shared/Shaders/GpuRenderGraph (gpu-render-graph).
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuRenderParticles)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuRenderCustomData)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuRenderInstructions)
@@ -360,7 +360,7 @@ class FLiberaGpuRenderGraphBatchCS : public FGlobalShader
     DECLARE_GLOBAL_SHADER(FLiberaGpuRenderGraphBatchCS);
     SHADER_USE_PARAMETER_STRUCT(FLiberaGpuRenderGraphBatchCS, FGlobalShader);
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        // Generated from Runtime/Shared/Shaders/GpuRenderGraphBatch (gpu-render-graph-batch).
+        // Generated from Core/Shared/Shaders/GpuRenderGraphBatch (gpu-render-graph-batch).
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuRenderBatchParticles)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuRenderBatchCustomData)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuRenderBatchInstructions)

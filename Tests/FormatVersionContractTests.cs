@@ -26,7 +26,7 @@ internal static class FormatVersionContractTests
             .ToDictionary(field => field.Name, field => Convert.ToInt64(field.GetValue(null)), StringComparer.Ordinal);
         Require(csharp.Count >= 14 && csharp.Values.All(value => value == 1), $"Every editor format is version 1 before RC: {Describe(csharp)}.");
 
-        var header = File.ReadAllText(Path.Combine(root, "Runtime", "include", "liberafx", "LbFormatVersions.h"));
+        var header = File.ReadAllText(Path.Combine(root, "Core", "include", "liberafx", "LbFormatVersions.h"));
         var native = Regex.Matches(header, @"inline\s+constexpr\s+std::uint\d+_t\s+(\w+)\s*=\s*(\d+)\s*;")
             .ToDictionary(match => match.Groups[1].Value, match => long.Parse(match.Groups[2].Value), StringComparer.Ordinal);
         Require(native.Count >= 9, $"LbFormatVersions.h declares the runtime formats: {Describe(native)}.");

@@ -10,7 +10,7 @@ reaches the result becomes one step, inputs first ([procedural-nodes.md](procedu
 given from outside are in Core and in the packet, but no node writes them yet. Tests:
 `liberafx_geometry_plan_tests`, `liberafx_geometry_plan_packet_tests`.
 
-Files: `Runtime/include/liberafx/LbGeometryPlan.h`, `Runtime/Core/GeometryPlan/`, `Runtime/tests/GeometryPlan*`,
+Files: `Core/include/liberafx/LbGeometryPlan.h`, `Core/Source/GeometryPlan/`, `Core/tests/GeometryPlan*`,
 `Converter/Cpu/GeometryPlanWriter.cs`, `Tests/GeometryPlanWriterTests.cs`. Callers: `LbProceduralAdapter.h` (procedural
 resources, the same code in every engine), `LbCpuParticlePointSets.cpp` (a model as a Point Set) and
 `ProceduralMeshPreview.cs` (the editor's preview, through `libera_geometry_plan_*`).
@@ -32,7 +32,7 @@ A plan is a list of up to 64 steps. An input of a step is the number of an earli
 A chain of one shape and its modifiers gives the same bits as the procedural model that the plan replaced
 (`libera_procedural_model_create` and `_evaluate`): positions, normals, tangents, UVs, indices, bounds and pivot.
 `GeometryPlanTests.cpp` keeps hashes of the old results for every shape with every modifier and for 400 random chains. The
-arithmetic of the shapes and modifiers is in `Runtime/Core/ProceduralModel/`.
+arithmetic of the shapes and modifiers is in `Core/Source/ProceduralModel/`.
 
 ## Groups
 

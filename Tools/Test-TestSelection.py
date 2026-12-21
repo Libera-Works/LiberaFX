@@ -1,7 +1,7 @@
 """Checks Tools/Select-Tests.py: what it selects, how it runs it, and the data it reads (#238).
 
-Native tests are registered per feature in Runtime/tests/cmake/<feature>.cmake. This check fails when:
-- Runtime/CMakeLists.txt registers a test itself (add_test belongs in Runtime/tests/cmake/);
+Native tests are registered per feature in Core/tests/cmake/<feature>.cmake. This check fails when:
+- Core/CMakeLists.txt registers a test itself (add_test belongs in Core/tests/cmake/);
 - a registration file is not named after a feature of Tools/test-features.json, or that feature does not list it;
 - a test registered in a feature's file is missing from that feature's tests.ctest (shared.cmake is exempt);
 - a test a feature lists under tests.ctest is registered nowhere;
@@ -10,7 +10,7 @@ Native tests are registered per feature in Runtime/tests/cmake/<feature>.cmake. 
   liberafx_fixture_tests(...), so native-ctest would skip it silently (#255);
 - a native test reads an environment variable that no registration sets, so the checks behind it never run (#305);
 - changing one feature's registration file selects more than native ctest and this check (docs-links), or misses that feature's
-  tests; changing Runtime/CMakeLists.txt itself stops selecting every suite;
+  tests; changing Core/CMakeLists.txt itself stops selecting every suite;
 - Tests/Program.cs has a layout Select-Tests cannot read, an args check naming no --switch literal, or a .NET test a feature
   lists that no switch block registers (#260: a change to one block selects only its switches);
 - the other engine versions' suites (unreal-5.8, unity-7) run without --all-engine-versions, or do not follow their everyday suite
@@ -34,7 +34,7 @@ from liberatools.test_selection import FeatureGraph, ImpactMap, Request, Selecti
 
 TOOLS = paths.REPOSITORY / 'Tools'
 SELECT = TOOLS / 'Select-Tests.py'
-REGISTRATIONS = sorted((paths.REPOSITORY / 'Runtime/tests/cmake').glob('*.cmake'))
+REGISTRATIONS = sorted((paths.REPOSITORY / 'Core/tests/cmake').glob('*.cmake'))
 failures: list[str] = []
 graph, impact = FeatureGraph(TOOLS / 'test-features.json'), ImpactMap(TOOLS / 'test-impact.json')
 
@@ -85,11 +85,11 @@ def fixture_readers(text: str) -> set[str]:
 
 def registrations() -> tuple[set[str], set[str]]:
     """Checks the files; returns every registered and every fixture-labelled name."""
-    for name in registered_tests(read('Runtime/CMakeLists.txt')):
-        failures.append(f'Runtime/CMakeLists.txt registers {name}; register it in Runtime/tests/cmake/<feature>.cmake instead.')
+    for name in registered_tests(read('Core/CMakeLists.txt')):
+        failures.append(f'Core/CMakeLists.txt registers {name}; register it in Core/tests/cmake/<feature>.cmake instead.')
     registered, labelled = set(), set()
     for file in REGISTRATIONS:
-        names, shown = registered_tests(read(file)), f'Runtime/tests/cmake/{file.name}'
+        names, shown = registered_tests(read(file)), f'Core/tests/cmake/{file.name}'
         registered.update(names)
         if file.stem == 'shared':
             continue
@@ -105,10 +105,10 @@ def registrations() -> tuple[set[str], set[str]]:
         return any(is_cmake_name(pattern, name) for pattern in registered)
     for feature in graph.features:
         for name in graph.tests(feature, 'ctest'):
-            check(is_registered(name), f"Feature '{feature}' lists ctest {name}, which no Runtime/tests/cmake/*.cmake registers.")
+            check(is_registered(name), f"Feature '{feature}' lists ctest {name}, which no Core/tests/cmake/*.cmake registers.")
     # #255: the tests a registration file must label fixture, and the ones it labels.
     for file in REGISTRATIONS:
-        shown = f'Runtime/tests/cmake/{file.name}'
+        shown = f'Core/tests/cmake/{file.name}'
         own = {name for _, body in calls(read(file), 'liberafx_fixture_tests') for name in body.split()}
         labelled |= own
         for name in fixture_readers(read(file)):
@@ -119,10 +119,10 @@ def registrations() -> tuple[set[str], set[str]]:
             check(is_registered(name), f'{shown} labels {name} fixture, but no file registers it.')
     # #305: checks behind a variable nobody sets never run, and the test still passes.
     text = '\n'.join(map(read, REGISTRATIONS))
-    for file in [file for file in (paths.REPOSITORY / 'Runtime/tests').rglob('*') if file.suffix in ('.cpp', '.h')]:
+    for file in [file for file in (paths.REPOSITORY / 'Core/tests').rglob('*') if file.suffix in ('.cpp', '.h')]:
         for variable in re.findall(r'getenv\("([A-Z0-9_]+)"\)', file.read_text(encoding='utf-8', errors='replace')):
             check(re.search(rf'\b{variable}=', text),
-                  f'Runtime/tests/{file.name} reads {variable}, which no Runtime/tests/cmake registration sets: its checks never run (#305).')
+                  f'Core/tests/{file.name} reads {variable}, which no Core/tests/cmake registration sets: its checks never run (#305).')
     return registered, labelled
 
 
@@ -134,7 +134,7 @@ def selection(path: str, **request) -> Selection:
 def selected(registered: set[str], labelled: set[str]) -> None:
     # A few representative features: one plain, one inside the interop block, one with fixture-bound tests.
     for feature in ('bake', 'live-game', 'cpu-particles'):
-        path = f'Runtime/tests/cmake/{feature}.cmake'
+        path = f'Core/tests/cmake/{feature}.cmake'
         check((paths.REPOSITORY / path).is_file(), f'Missing {path}.')
         found = selection(path)
         own = graph.tests(feature, 'ctest')
@@ -144,18 +144,18 @@ def selected(registered: set[str], labelled: set[str]) -> None:
         check(set(found.selected) == expected, f'{path} selects {found.selected}; expected only {sorted(expected)}.')
         check(set(own) <= set(found.scope['ctest']), f"{path} does not select its own tests {set(own) - set(found.scope['ctest'])}.")
         check(len(found.scope['ctest']) < len(registered), f'{path} selects every ctest.')
-    everything = selection('Runtime/CMakeLists.txt')
+    everything = selection('Core/CMakeLists.txt')
     for suite in ('native-ctest', 'dotnet-smoke', 'unreal', 'godot', 'unity', 'packaging-verify'):
-        check(suite in everything.selected, f'Runtime/CMakeLists.txt no longer selects {suite}.')
+        check(suite in everything.selected, f'Core/CMakeLists.txt no longer selects {suite}.')
     # #246: everyday runs use one version per engine; the others follow their everyday suite when asked for.
     engines = ('Unreal', 'Godot', 'Unity', 'Unreal58', 'Unity7')
     others = {'unreal-5.8', 'unreal-ship-clean', 'unity-7'}
     check(not others & set(everything.selected), 'The other engine versions are selected without being asked for.')
-    check(others <= set(selection('Runtime/CMakeLists.txt', engines=engines).selected), 'The other engine versions do not follow their everyday suites.')
+    check(others <= set(selection('Core/CMakeLists.txt', engines=engines).selected), 'The other engine versions do not follow their everyday suites.')
     check(not others & set(selection('Plugins/Godot/Tests/smokes.json', engines=engines).selected),
           'A Godot-only change selects another engine version; Godot has one (4.8).')
     # What the shipped Unreal plugin is built from, also when no Unreal test is concerned.
-    for path in ('Runtime/Core/LbVfxProgram.cpp', 'Runtime/include/liberafx/liberafx.h', 'Plugins/Unreal/Install-LiberaRuntimeForUnreal.py',
+    for path in ('Core/Source/LbVfxProgram.cpp', 'Core/include/liberafx/liberafx.h', 'Plugins/Unreal/Install-LiberaRuntimeForUnreal.py',
                  'Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSharedMaterialTests.cpp',
                  'Tools/Export-EngineSdk.py', 'Tools/Build-UnrealBinaryPlugin.py', 'Tools/liberatools/packaging.py'):
         check('unreal-ship' in selection(path).selected, f'{path} does not select unreal-ship.')
@@ -273,10 +273,10 @@ def call(*arguments, command: tuple = (sys.executable, SELECT)) -> tuple[int, st
 def as_data(folder: Path) -> None:
     """#313: the local CI asks for the selection as data and hands the names back with --tests."""
     file = folder / 'selection.json'
-    code, output = call('--paths', 'Runtime/tests/cmake/bake.cmake', '--selection-json', file)
+    code, output = call('--paths', 'Core/tests/cmake/bake.cmake', '--selection-json', file)
     data = json.loads(file.read_text(encoding='utf-8')) if file.is_file() else {'suites': [], 'tests': {}, 'why': []}
     check(code == 0 and 'docs-links' in data['suites'] and set(graph.tests('bake', 'ctest')) <= set(data['tests'].get('ctest', []))
-          and any('Runtime/tests/cmake/bake.cmake' in why['files'] for why in data['why']),
+          and any('Core/tests/cmake/bake.cmake' in why['files'] for why in data['why']),
           f'--selection-json does not name the suites, the tests and the reason of a change to bake.cmake: {output}{data}')
     code, output = call('--tests', 'godot:signal_value_smoke,suite:docs-links', '--show-commands')
     check(code == 0 and re.findall(r'^  \[(.+?)\]', output, re.MULTILINE) == ['docs-links', 'fixtures-regen', 'godot'] and 'signal_value_smoke' in output,

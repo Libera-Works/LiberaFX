@@ -3,7 +3,7 @@
        converter (Tools/Converter) alike: both compute values through it, so both convert to the same bits. One build
        directory serves both; BuildNativeLibrary.cmake locks it, so a solution build never builds it twice at once. -->
   <PropertyGroup>
-    <NativeRuntimeSourceDir>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\..\Runtime'))</NativeRuntimeSourceDir>
+    <NativeRuntimeSourceDir>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\..\Core'))</NativeRuntimeSourceDir>
     <NativeRuntimeBuildDir Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(NativeRuntimeSourceDir)\build-native</NativeRuntimeBuildDir>
     <NativeRuntimeBuildDir Condition="!$([MSBuild]::IsOSPlatform('Windows'))">$(NativeRuntimeSourceDir)\build-native\$(Configuration)</NativeRuntimeBuildDir>
     <NativePreviewLibraryFileName Condition="$([MSBuild]::IsOSPlatform('Windows'))">liberafx_native.dll</NativePreviewLibraryFileName>

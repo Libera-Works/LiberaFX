@@ -1,5 +1,5 @@
 // Point Sets for GPU particles (docs/design/point-sets-attributes.md): the GPU twin of
-// point_set::PointSet::sample and read (Runtime/Core/LbPointSet.cpp), reading the block that
+// point_set::PointSet::sample and read (Core/Source/LbPointSet.cpp), reading the block that
 // point_set::packGpu appends to the World Field data (header word 26). Keep the two in step.
 // A Location holds (set * 4 + domain, index, u, v); domain 0 is a point, 1 a triangle (a segment for
 // lines and curves, u along it).
@@ -154,7 +154,7 @@ float4 LiberaPointSetCorner(uint block, uint header, uint column, uint index, ui
 }
 
 // Curve sets (#105, header word 11 bit 8; point_set::PointSet::configureCurve and appendGpuCurve in
-// Runtime/Core/LbPointSetCurve.cpp). Word 22: 145 floats a segment: the running length at its end,
+// Core/Source/LbPointSetCurve.cpp). Word 22: 145 floats a segment: the running length at its end,
 // P0-P3 of its cubic Bezier, then 33 step ends (equal lengths) of (t, transported normal). Word 23:
 // twist, total length, then 5 floats a knot (up roll, roll, scale xyz).
 float3 LiberaPointSetCurvePoint(uint controls, float t LIBERA_CONTEXT_PARAMS)

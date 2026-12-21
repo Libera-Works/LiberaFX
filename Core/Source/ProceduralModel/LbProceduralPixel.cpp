@@ -16,7 +16,7 @@ static auto smooth(float lo, float hi, float x) -> float
 }
 static auto scalar(float x) -> Pixel { return {x, x, x, x}; }
 // The shock-wave ring of builtin:distortion-ring, as LiberaDistortionRing in the Shader SDK module Distortion
-// (Runtime/Shared/Shaders/Distortion/Distortion.lsl): the offset direction in the quad's Right / Up basis.
+// (Core/Shared/Shaders/Distortion/Distortion.lsl): the offset direction in the quad's Right / Up basis.
 static auto distortionRing(float u, float v, float radius, float width, float& x, float& y) -> void
 {
     const auto px = u * 2 - 1, py = 1 - v * 2;

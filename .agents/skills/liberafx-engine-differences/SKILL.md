@@ -49,7 +49,7 @@ tutorials) keep their per-engine instructions.
 
 1. Find the code that decides it: `Plugins/Unreal/`,
    `Plugins/Unity/`, `Plugins/Godot/` (adapters,
-   bindings, `USAGE.txt`) and the shared `Runtime/Core/`.
+   bindings, `USAGE.txt`) and the shared `Core/Source/`.
 2. For ? (not verified), look for the engine's tests (Unity `Editor/Tests`,
    Unreal automation tests, Godot test hooks/scenes). If a test exists, it is
    ✓, not ?.

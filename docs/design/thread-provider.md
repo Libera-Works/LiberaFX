@@ -191,7 +191,7 @@ the measured time of each effect.
 
 ## 8. The prepared-host pools on the game's threads (#259, as built)
 
-Core starts no thread of its own anywhere now; `liberafx_no_core_threads` (a source check of `Runtime/Core`) fails
+Core starts no thread of its own anywhere now; `liberafx_no_core_threads` (a source check of `Core/Source`) fails
 when one appears. The only exception is the execution debugger's pipe thread (editor only), marked in the source.
 
 - `Threads` has an optional background function, `background(user, task, context)`: it runs `task(context, 0)` once

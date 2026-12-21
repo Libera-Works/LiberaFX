@@ -9,7 +9,7 @@ Status: rule in force, 2026-12-10. It applies to every file, package and binary 
 - **Version names do not appear in code.** No `_vN` or `V2` identifiers, no `if (version >= N)` feature gates, and no comments of the form "added in version N".
 - **The numbers live in one place per language.**
   - C#: `Models/FormatVersions.cs`. LiberaFx.Converter.Gpu cannot reference Models, so it mirrors two of these values: `GpuExportMetadata.CurrentVersion` and `CompiledRegisterKernel.PacketVersion`.
-  - C++: `Runtime/include/liberafx/LbFormatVersions.h` (`liberafx::formatVersions`).
+  - C++: `Core/include/liberafx/LbFormatVersions.h` (`liberafx::formatVersions`).
   - Engine glue: compares against these constants, or against the literal `1` where it cannot include the header.
   - SDK: `SDK/compatibility.json` records the same numbers.
 - **Graph-shape migrations are not version readers.** Loaders still normalise some graph shapes, for example `ParticleEmission.Migrate` and `TopologyLayer.Migrate`. Those steps depend on what the graph contains, not on a version number.
@@ -56,7 +56,7 @@ All of these follow the same rule.
   - a 32-byte header, then the framed blocks NODE, SMAP, CODE, CNST, VALS, PMAP, TYPE, CURV and CLUT (#144 typed values, #270 F-Curve tables)
   - then the enum branch, optional Game I/O and logical event tables (LFEB, LFIO, LFLE); LFLE carries every Signal route
 
-  [Runtime/BYTECODE.md](../../Runtime/BYTECODE.md) is the layout. There is no reader for the earlier 256-byte records.
+  [Core/BYTECODE.md](../../Core/BYTECODE.md) is the layout. There is no reader for the earlier 256-byte records.
 - **LFXP** always carries the root and per-template dynamic-emission keep-alive flags.
 - **The CPU particle package** always has every section:
   - per system: rate source, emission byte, stages, tags, Draw Matrix rows, then the Rotation and Orientation channels (u32 each, `0xffffffff` = not stored; #127)

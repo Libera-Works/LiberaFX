@@ -1,4 +1,4 @@
-// #144 GPU math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Runtime/Shared/Shaders/GpuShared/
+// #144 GPU math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Core/Shared/Shaders/GpuShared/
 // LiberaMath.lsl, compiled here as C++ through a small HLSL shim (float literals suffixed at configure time):
 //  - the Fast functions (LiberaMathF*) give the same bits as Core's LbFastMath on an IEEE device;
 //  - the accurate functions (LiberaMath*) stay within the stated tolerance of Core's LbDeterministicMath.

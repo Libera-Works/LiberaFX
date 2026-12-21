@@ -10,7 +10,7 @@ public sealed partial class VfxProgram
 
     /// <summary>
     /// The program bytecode: LFXB version <see cref="LiberaFx.Models.FormatVersions.VfxProgram"/>, the typed layout of
-    /// Runtime/BYTECODE.md (#144). One slot per value; CPU particle stages may share words (<see cref="VfxEncodeOptions"/>).
+    /// Core/BYTECODE.md (#144). One slot per value; CPU particle stages may share words (<see cref="VfxEncodeOptions"/>).
     /// </summary>
     public byte[] ToBinary() => Encode(VfxEncodeOptions.Default);
 

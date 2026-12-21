@@ -350,7 +350,7 @@ with the same base (3 rounds, 300 warm-up + 600 frames, median ms per frame):
 | `FieldVortexPuff` | 0.597 | 0.589 (−1 %) |
 | `CpuMatrix-10000` (table ops, few Calls) | 2.916 | 2.992 (+3 %, rounds 2.91–3.01: drift) |
 
-**Faster bodies (batch 11, built).** The former bodies are frozen in `Runtime/tests/WorldFieldReference.h`;
+**Faster bodies (batch 11, built).** The former bodies are frozen in `Core/tests/WorldFieldReference.h`;
 `liberafx_node_body_bits_tests` compares every output bit with them, for every changed shape, each output alone and all
 together, on random positions, lattice points, cell borders, exact ties and outside the reach.
 
@@ -367,7 +367,7 @@ together, on random positions, lattice points, cell borders, exact ties and outs
     Each keeps its own order, so this does not reorder a sum.
 - **No FMA, checked per toolchain.** `LbFieldNoise.h` and `LbDoublePair.h` now include `LbFloatPolicy.h`, so the test
   programs that compile them outside `liberafx_runtime` are covered too. GCC ignores the pragma and is covered by
-  `-ffp-contract=off` in `Runtime/CMakeLists.txt`. `DeterministicMathTests` (`contractionOff`) fails a build that fuses;
+  `-ffp-contract=off` in `Core/CMakeLists.txt`. `DeterministicMathTests` (`contractionOff`) fails a build that fuses;
   CI runs it on Linux (clang).
 - **Ribbon** (`PolylineIndex::query`): the cell holding the position is searched first, then only cells whose box is
   nearer than the best so far. The segment budget still counts every member in reach. Of segments at exactly the same
@@ -694,7 +694,7 @@ The lookup (`GpuCurveTable.Lookup`, `LbCurveLut.h curveLutLookup`, the CurveLut 
 `unit` is the smallest power of two with `levels * 256 * unit >= max - min`, which gives up at most one bit of level
 range. The error against the sampled curve stays within `(max - min) / (2^bits - 1)` plus one interpolation step.
 
-Format: the program's `CLUT` block (Runtime/BYTECODE.md); the Curve instruction's operand 5 names the table, or
+Format: the program's `CLUT` block (Core/BYTECODE.md); the Curve instruction's operand 5 names the table, or
 `0xffffffff` for the keys. Each program keeps its own tables, with equal tables stored once. One pool per package was measured
 and dropped (2026-12-17): across the samples it would save about 0.5 KB per package, memory only, while making a
 program's load depend on its package.

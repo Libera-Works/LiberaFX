@@ -1,5 +1,5 @@
 # Native test registration for the "game-tags" feature (Tools/test-features.json).
-# Included by Runtime/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Runtime/tests/cmake/README.txt.
+# Included by Core/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Core/tests/cmake/README.txt.
 # #289: game tags, game-tag operations, Stop with a Signal name (Core and the C ABI). Both read compiler fixtures.
 add_executable(liberafx_game_tag_tests tests/GameTagTests.cpp)
 target_link_libraries(liberafx_game_tag_tests PRIVATE liberafx_runtime)

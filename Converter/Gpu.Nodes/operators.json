@@ -306,7 +306,7 @@
       "inputs": [{ "id": "matrix", "type": "Matrix" }],
       "maxInputs": 4,
       "outputs": [{ "id": "position", "type": "Float3" }, { "id": "rotation", "type": "Float3" }, { "id": "scale", "type": "Float3" }, { "id": "valid", "type": "Float" }, { "id": "quaternion", "type": "Float4" }],
-      "comment": "#182: a matrix into position, rotation and scale, as the CPU Decompose Transform (Runtime/Core/LbTypedRotation.cpp). Authored with one Matrix input; GpuMatrixLowering gives it the four Float4 rows (maxInputs). ComponentIndex (packet aux) = the output, in the CPU node's port order: rotation in degrees (X roll, Y pitch, Z yaw), scale with the reflection sign on X, valid 1 TRS or 0 failure (every output then reads zero, the quaternion identity), quaternion x, y, z, w."
+      "comment": "#182: a matrix into position, rotation and scale, as the CPU Decompose Transform (Core/Source/LbTypedRotation.cpp). Authored with one Matrix input; GpuMatrixLowering gives it the four Float4 rows (maxInputs). ComponentIndex (packet aux) = the output, in the CPU node's port order: rotation in degrees (X roll, Y pitch, Z yaw), scale with the reflection sign on X, valid 1 TRS or 0 failure (every output then reads zero, the quaternion identity), quaternion x, y, z, w."
     },
     {
       "id": "TransformPoint", "displayName": "Transform Point", "dslName": "transformPoint", "typePolicy": "MatrixTransform",

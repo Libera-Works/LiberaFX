@@ -56,7 +56,7 @@ def check_contents(plugin: Path) -> None:
     check_hashes(plugin)
     modules = {name.rsplit('/', 1)[1].removesuffix('.Build.cs') for name in sources(plugin / 'Source', '*.Build.cs')}
     check(modules == MODULES, f'The plugin has the modules {sorted(modules)}.')
-    packaged, core = plugin / CORE_IN_PLUGIN / 'Core', sources(paths.REPOSITORY / 'Runtime/Core', '*.cpp')
+    packaged, core = plugin / CORE_IN_PLUGIN / 'Source', sources(paths.REPOSITORY / 'Core/Source', '*.cpp')
     check('LbVfxProgram.cpp' in core and sources(packaged, '*.cpp') == core, 'The Core sources in the plugin are not those of the repository.')
     included = Counter()
     for wrapper in (plugin / WRAPPERS).rglob('*.cpp'):
@@ -123,13 +123,13 @@ def updates(installer: Path, root: Path, plugin: Path) -> None:
 
 def make_fixture(root: Path) -> Path:
     """A repository that can be changed, with a Core file that has no wrapper; returns its installer."""
-    runtime, real = root / 'Fixture/Runtime', paths.REPOSITORY / 'Runtime'
+    runtime, real = root / 'Fixture/Core', paths.REPOSITORY / 'Core'
     installer = runtime.parent / UNREAL_INSTALLER
     installer.parent.mkdir(parents=True)
     shutil.copy2(paths.REPOSITORY / UNREAL_INSTALLER, installer)
     (runtime.parent / 'VERSION.json').write_text('{"buildVersion": "fixture"}')
     (installer.parent / 'USAGE.txt').write_text('fixture')
-    for folder in ('Core', 'include'):
+    for folder in ('Source', 'include'):
         shutil.copytree(real / folder, runtime / folder)
     source = paths.REPOSITORY / UNREAL_INSTALLER
     (installer.parent / PLUGIN).mkdir()
@@ -137,7 +137,7 @@ def make_fixture(root: Path) -> Path:
     for folder in ('Source', 'Resources'):
         if (source.parent / PLUGIN / folder).is_dir():
             shutil.copytree(source.parent / PLUGIN / folder, installer.parent / PLUGIN / folder)
-    (runtime / 'Core/PackagingFixture.cpp').write_text('int LiberaPackagingFixture = 0;')
+    (runtime / 'Source/PackagingFixture.cpp').write_text('int LiberaPackagingFixture = 0;')
     return installer
 
 
@@ -145,7 +145,7 @@ def added_core_file(installer: Path, project: Path, plugin: Path) -> None:
     install(installer, project, '--update')
     check(all('fixture' in (plugin / name).read_text() for name in ('VERSION.json', 'USAGE.txt')), 'The plugin lacks the VERSION.json or USAGE.txt of its SDK.')
     texts = [file.read_text() for file in (plugin / WRAPPERS / 'Generated').glob('*.cpp')]
-    check(len(texts) == 1 and texts[0] == '#include "HAL/Platform.h"\n#include "Core/PackagingFixture.cpp"\n', f'A Core file without a wrapper gets: {texts}')
+    check(len(texts) == 1 and texts[0] == '#include "HAL/Platform.h"\n#include "Source/PackagingFixture.cpp"\n', f'A Core file without a wrapper gets: {texts}')
 
 
 def make_link(link: Path, target: Path) -> None:
@@ -172,7 +172,7 @@ def links(installer: Path, project: Path, plugin: Path) -> None:
     install(installer, project, '--link', '--update')
     check(packaging.is_link(plugin), 'The development installation is not a link.')
     marker = Path((live / '.libera-core-source-path').read_text(encoding='utf-8-sig').strip())
-    check(marker == installer.parents[2] / 'Runtime', f'The linked plugin takes Core from {marker}.')
+    check(marker == installer.parents[2] / 'Core', f'The linked plugin takes Core from {marker}.')
     install(installer, project, '--link')
     (live / NATIVE).write_bytes((live / NATIVE).read_bytes() + b'\n// Live edit')
     check((plugin / NATIVE).read_bytes().endswith(b'// Live edit'), 'An edit of the sources does not show through the link.')

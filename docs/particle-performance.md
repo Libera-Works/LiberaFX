@@ -62,10 +62,10 @@ Build the smoke-test project in Release, using an isolated absolute
 
 ```powershell
 CommentImageSmokeTests.exe --particle-benchmark-fixtures G:/LfxV/new-benchmark-fixtures
-cmake -S Runtime -B Runtime/build-perf -DLIBERAFX_BUILD_BENCHMARKS=ON
-cmake --build Runtime/build-perf --config Release --target liberafx_particle_host_benchmarks
-Runtime/build-perf/Release/liberafx_particle_host_benchmarks.exe G:/LfxV/new-benchmark-fixtures/CpuFountain-10000.lfxp 8 120
-Runtime/build-perf/Release/liberafx_particle_host_benchmarks.exe G:/LfxV/new-benchmark-fixtures/CpuFountain-10000.lfxp 8 120 --interpreter
+cmake -S Runtime -B Core/build-perf -DLIBERAFX_BUILD_BENCHMARKS=ON
+cmake --build Core/build-perf --config Release --target liberafx_particle_host_benchmarks
+Core/build-perf/Release/liberafx_particle_host_benchmarks.exe G:/LfxV/new-benchmark-fixtures/CpuFountain-10000.lfxp 8 120
+Core/build-perf/Release/liberafx_particle_host_benchmarks.exe G:/LfxV/new-benchmark-fixtures/CpuFountain-10000.lfxp 8 120 --interpreter
 ```
 
 The fixture directory must be new. The tool reports creation, initial emission,
@@ -568,7 +568,7 @@ Targets for one small effect (Direct Draw sprite or a few CPU particles):
 | Allocation on acquire / return / steady frame | none | none |
 | Draws | one per card and material across playbacks | one per playback (below) |
 
-`Runtime/tests/PreparedPoolMemoryTests.cpp` (ctest
+`Core/tests/PreparedPoolMemoryTests.cpp` (ctest
 `liberafx_prepared_pool_memory_tests`) keeps the bounds: a sprite host under
 24 KiB with the estimate within 2×, three 12-host cycles without allocation,
 growth to 40 hosts, Fireworks under 16 MiB for 16 hosts (under 1 MiB a host),

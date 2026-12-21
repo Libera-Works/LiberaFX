@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write Runtime/include/liberafx/LbLimits.generated.h from Assets/Limits/Limits.json (#128, limits-and-costs.md).
+"""Write Core/include/liberafx/LbLimits.generated.h from Assets/Limits/Limits.json (#128, limits-and-costs.md).
 
 The native runtime and the engines read limit ids, classes and the statistics counters from this header, so the data
 lives in one JSON file. Run after editing Limits.json; --check fails when the header is out of date (the .NET --limits
@@ -11,7 +11,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "Assets" / "Limits" / "Limits.json"
-TARGET = ROOT / "Runtime" / "include" / "liberafx" / "LbLimits.generated.h"
+TARGET = ROOT / "Core" / "include" / "liberafx" / "LbLimits.generated.h"
 CLASSES = ["temporary", "guard", "constraint"]
 
 

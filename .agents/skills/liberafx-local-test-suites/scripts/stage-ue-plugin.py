@@ -29,7 +29,7 @@ def stage(repo: Path, project: Path) -> Path:
         raise ValueError(f'{target} is a link to {target.resolve()}; this project needs its own copy of the plugin. '
                          'Remove the link (not its target) first.')
     files.sync_tree(source, target, skip_folders=('Binaries', 'Intermediate'), skip_files=(SOURCE_PATH,), purge=True)
-    (target / SOURCE_PATH).write_text(str(repo / 'Runtime'), encoding='utf-8')
+    (target / SOURCE_PATH).write_text(str(repo / 'Core'), encoding='utf-8')
     return target
 
 

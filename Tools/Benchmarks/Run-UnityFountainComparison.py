@@ -66,7 +66,7 @@ def main() -> int:
     parser.add_argument('--work-root', type=files.full_path, required=True)
     parser.add_argument('--unity-exe', type=files.full_path, required=True)
     parser.add_argument('--template-project', type=files.full_path, required=True, help='copied when <work root>/unity is not there yet')
-    parser.add_argument('--native-dll', type=files.full_path, default=paths.REPOSITORY / 'Runtime/build-native/Release' / processes.library_name('liberafx_native'))
+    parser.add_argument('--native-dll', type=files.full_path, default=paths.REPOSITORY / 'Core/build-native/Release' / processes.library_name('liberafx_native'))
     parser.add_argument('--mode', choices=METHODS, default='both')
     parser.add_argument('--skip-fixtures', action='store_true')
     parser.add_argument('--skip-stage', action='store_true')

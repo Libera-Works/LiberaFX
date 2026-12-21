@@ -102,7 +102,7 @@ def copy(source: Path, target: Path) -> None:
 class Installation:
     def __init__(self, given: Path):
         here = long(Path(__file__).parent)
-        self.source, self.core, self.usage = here / PLUGIN, here.parents[1] / 'Runtime', here / 'USAGE.txt'
+        self.source, self.core, self.usage = here / PLUGIN, here.parents[1] / 'Core', here / 'USAGE.txt'
         self.project = self.find_project(long(given))
         self.plugins = self.project.parent / 'Plugins'
         self.target = self.plugins / PLUGIN
@@ -178,7 +178,7 @@ class Installation:
                 refuse_links(file, file.parent)
                 copy(file, stage / file.name)
         bundle = stage / 'Source/ThirdParty/LiberaRuntimeCore'
-        for start, folders, end in ((self.source, ('Source', 'Resources', 'Shaders'), stage), (self.core, ('Core', 'include'), bundle)):
+        for start, folders, end in ((self.source, ('Source', 'Resources', 'Shaders'), stage), (self.core, ('Source', 'include'), bundle)):
             for folder in folders:
                 if (start / folder).is_dir():
                     refuse_links(start / folder, start)
@@ -187,8 +187,8 @@ class Installation:
         private, wrapped = stage / 'Source/LiberaRuntimeCore/Private', set()
         for wrapper in private.rglob('*.cpp'):
             for source in re.findall(r'^#include\s+"([^"\r\n]+\.cpp)"', wrapper.read_text(encoding='utf-8-sig'), re.MULTILINE):
-                wrapped.add('Core/' + source.replace('\\', '/').removeprefix('Core/'))
-        for file in sorted((bundle / 'Core').rglob('*.cpp')):
+                wrapped.add('Source/' + source.replace('\\', '/').removeprefix('Source/'))
+        for file in sorted((bundle / 'Source').rglob('*.cpp')):
             source = file.relative_to(bundle).as_posix()
             # The C ABI (LbInterop*.cpp) is for the native library: the Unreal module calls Core directly.
             if source in wrapped or file.name.startswith('LbInterop'):

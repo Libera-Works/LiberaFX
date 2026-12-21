@@ -191,7 +191,7 @@ Each file receives a SHA-256 entry in `sdk-manifest.json`, with its path from th
 logs, installation markers and engine build caches are excluded. The export
 never uploads, invokes an engine, builds, or edits an installed project.
 
-Each export preserves `Runtime\Core`, `Runtime\include`, `Runtime\CMakeLists.txt`
+Each export preserves `Core\Source`, `Core\include`, `Core\CMakeLists.txt`
 and its engine adapter's relative paths. `SDK\compatibility.json` records the
 shared ABI, bytecode/package/GPU payload versions (all 1) and actual verification boundaries.
 Compiler/editor sources are not runtime dependencies.
@@ -333,7 +333,7 @@ Use the `.lfxp` `ULiberaSpawnableAsset` and Spawnable component playback path fo
 
 ## Project-defined nodes in Spawnable packages
 
-Start with `Runtime/examples/CustomNodes/CustomScale.json`. Add the JSON to the
+Start with `Core/examples/CustomNodes/CustomScale.json`. Add the JSON to the
 editor's project node directory, or pass that directory to the converter with
 `--nodes`. Keep the JSON type UUID, ABI version, and port contract identical to
 the native descriptor. The same definition and C++ calculation can be used by

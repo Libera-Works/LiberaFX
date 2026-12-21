@@ -7,7 +7,7 @@ namespace LiberaFx.Services.Native;
 /// <summary>
 /// #291: the native Core (liberafx_native) for the values C# does not compute itself. The editor and the command-line
 /// converter both ship the library beside the program and load it here, so both convert to the same bits
-/// (LIBERAFX_PREVIEW_NATIVE_LIBRARY names another copy; a source checkout finds Runtime/build-native).
+/// (LIBERAFX_PREVIEW_NATIVE_LIBRARY names another copy; a source checkout finds Core/build-native).
 /// </summary>
 public static class CoreLibrary
 {

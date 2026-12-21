@@ -136,7 +136,7 @@ namespace LiberaFx.Unity
         internal static extern NativeResult libera_metaball_tri_table([Out] int[] table, uint capacity);
 
         // The GPU surface's vertex budget: exactly liberafx::metaball::GpuVertexBudget in
-        // Runtime/include/liberafx/LbMetaballMesher.h (clamp(res, 8, 96)^2 * 72, clamped to 49152..786432,
+        // Core/include/liberafx/LbMetaballMesher.h (clamp(res, 8, 96)^2 * 72, clamped to 49152..786432,
         // rounded down to a multiple of 3), so every engine caps a surface at the same vertex count.
         internal static int GpuVertexBudget(int maxGridResolution)
         {

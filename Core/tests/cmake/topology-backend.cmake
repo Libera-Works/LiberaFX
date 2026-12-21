@@ -1,5 +1,5 @@
 # Native test registration for the "topology-backend" feature (Tools/test-features.json).
-# Included by Runtime/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Runtime/tests/cmake/README.txt.
+# Included by Core/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Core/tests/cmake/README.txt.
 add_executable(liberafx_topology_compute_parity_tests tests/TopologyComputeParityTests.cpp)
 target_link_libraries(liberafx_topology_compute_parity_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_topology_compute_parity_tests COMMAND liberafx_topology_compute_parity_tests)

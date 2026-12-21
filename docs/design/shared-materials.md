@@ -138,7 +138,7 @@ This belongs to phase 2 of `draw-batching.md`; until then such draws share the s
 |---|---|---|
 | Names | `libera.params/<Name>` | `<owner>.params/<Name>` |
 | Channels | 0-31 | 32 and up, four per parameter |
-| Source | `Runtime/Shared/MaterialParameters/libera.params.json` | `materialParameters` in the project settings file (`project.lfxsettings`, #216) |
+| Source | `Core/Shared/MaterialParameters/libera.params.json` | `materialParameters` in the project settings file (`project.lfxsettings`, #216) |
 | Who changes it | LIBERA FX releases | Project settings in the editor, MCP |
 
 ```json

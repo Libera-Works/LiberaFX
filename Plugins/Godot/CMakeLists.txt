@@ -26,15 +26,15 @@ add_subdirectory("${GODOT_CPP_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/godot-cpp")
 
 set(LIBERAFX_BUILD_INTEROP OFF)
 set(LIBERAFX_BUILD_TESTS OFF)
-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../Runtime" "${CMAKE_CURRENT_BINARY_DIR}/core")
-# LiberaRuntimeCore includes all five Core/CpuParticles sources via CpuParticles.cmake.
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../Core" "${CMAKE_CURRENT_BINARY_DIR}/core")
+# LiberaRuntimeCore includes all five Core/Source/CpuParticles sources via CpuParticles.cmake.
 # The renderer uses SpawnableHost directly and the static Ribbon C ABI.
 
 if(DEFINED ENV{LIBERAFX_WARNINGS_AS_ERRORS})
-    set(CMAKE_COMPILE_WARNING_AS_ERROR ON) # as in Runtime/CMakeLists.txt; after godot-cpp, which has its own warnings
+    set(CMAKE_COMPILE_WARNING_AS_ERROR ON) # as in Core/CMakeLists.txt; after godot-cpp, which has its own warnings
 endif()
 if(MSVC)
-    add_compile_options(/utf-8) # as in Runtime/CMakeLists.txt
+    add_compile_options(/utf-8) # as in Core/CMakeLists.txt
 endif()
 add_library(liberafx_godot SHARED
     src/Player/LiberaFxGodot.cpp
@@ -234,7 +234,7 @@ target_include_directories(liberafx_godot PRIVATE
 target_link_libraries(liberafx_godot PRIVATE godot::cpp LiberaRuntimeCore)
 target_compile_features(liberafx_godot PRIVATE cxx_std_17)
 if(NOT MSVC)
-    # The same float rule as Core (Runtime/CMakeLists.txt): arm64 compilers fuse multiply and add unless told not to.
+    # The same float rule as Core (Core/CMakeLists.txt): arm64 compilers fuse multiply and add unless told not to.
     target_compile_options(liberafx_godot PRIVATE -ffp-contract=off)
 endif()
 option(LIBERAFX_GODOT_TEST_HOOKS "Compile isolated GPU verification hooks" OFF)

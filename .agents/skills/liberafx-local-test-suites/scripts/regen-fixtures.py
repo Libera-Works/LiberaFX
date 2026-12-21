@@ -79,7 +79,7 @@ WRITERS = [
     ['--signal-timeline', 'timeline'],
     ['--fireworks-fixtures', 'fireworks'],
     ['--source-batch-contracts'],
-    # Native ctest fixtures (Runtime/CMakeLists.txt).
+    # Native ctest fixtures (Core/CMakeLists.txt).
     ['--particle-benchmark-fixtures', 'batch'],
     ['--cpu-particle-fixture', 'fallback'],
     ['--int32'],

@@ -73,7 +73,7 @@ public static class BuiltinMathCompilationTests
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(scalarGraph)));
         Require(package.ParentBytecode.SequenceEqual(scalarProgram.ToPackageBinary()),
             "Packaging must preserve the compiled custom scalar nodes.");
-        var examples = Path.Combine(AppContext.BaseDirectory, "Runtime", "examples", "CustomNodes");
+        var examples = Path.Combine(AppContext.BaseDirectory, "Core", "examples", "CustomNodes");
         var customDefinitions = GraphNodeDefinition.LoadDirectory(examples, out var warnings);
         Require(warnings.Count == 0, "Example custom node definitions must load.");
         var custom = customDefinitions.Single(item => item.TypeName == "CustomScale");

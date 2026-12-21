@@ -4,7 +4,7 @@
 #include <array>
 
 // #166 CPU noise nodes: Gradient Noise, Fbm, Turbulence and Curl Noise. Same formulas and hashes as the GPU
-// operations (Runtime/Shared/Shaders/GpuShared/GpuSupport.lsl), through LbFieldNoise.h.
+// operations (Core/Shared/Shaders/GpuShared/GpuSupport.lsl), through LbFieldNoise.h.
 namespace liberafx::noise_node_detail
 {
 constexpr auto kLbNoiseNodeCount = 4;

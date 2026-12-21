@@ -1,7 +1,7 @@
 namespace LiberaFx.Converter.Gpu;
 
 // Embedded in generated Unity transaction kernels. Same layout as the Trace of
-// Runtime/Shared/Shaders/GpuParticle (two words per slot). Normal entry points compile without LIBERA_GPU_TRANSACTION.
+// Core/Shared/Shaders/GpuParticle (two words per slot). Normal entry points compile without LIBERA_GPU_TRANSACTION.
 internal static class GpuExecutionTraceHlsl
 {
     internal const string Source = """

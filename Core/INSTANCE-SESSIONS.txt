@@ -7,7 +7,7 @@ the current effect. This is native infrastructure, **not completed game live edi
 
 ## Public API and existing runtime integration
 
-`include/liberafx/LbInstanceSession.h`, `Core/LbInstanceSession.cpp` expose
+`include/liberafx/LbInstanceSession.h`, `Core/Source/LbInstanceSession.cpp` expose
 `InstanceSession`. It does not allocate queue, slot, instance work, or defaults
 memory. The caller supplies **exclusive**, default-constructed `InstanceSlot[]`
 and `InstanceRequestStorage[]` for the whole session lifetime. Do not share these
@@ -146,7 +146,7 @@ instead of substituting placeholder resources.
 
 ## Additive public C ABI and engine owner facades
 
-`include/liberafx/LbInteropSession.h` and `Core/LbInteropSession.cpp` provide additive
+`include/liberafx/LbInteropSession.h` and `Core/Source/LbInteropSession.cpp` provide additive
 ABI v1 exports named `libera_session_*`. No old function, structure, handle
 registry or `libera_abi_version` changes. New session/request/instance records
 contain only integer nonces, incarnation, sequence, generation and slot. The C
@@ -278,7 +278,7 @@ Minimal parent CMake integration (not applied by this agent):
 
 ```cmake
 # Within LIBERAFX_BUILD_INTEROP, after liberafx_native is declared:
-target_sources(liberafx_native PRIVATE Core/LbInteropSession.cpp)
+target_sources(liberafx_native PRIVATE Core/Source/LbInteropSession.cpp)
 # Within LIBERAFX_BUILD_TESTS AND LIBERAFX_BUILD_INTEROP:
 add_executable(liberafx_interop_session_tests tests/InteropSessionTests.cpp)
 target_link_libraries(liberafx_interop_session_tests PRIVATE liberafx_native Threads::Threads)

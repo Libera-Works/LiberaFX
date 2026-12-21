@@ -1,6 +1,6 @@
 #pragma once
 
-// #291: the subset of the portable shader language (Runtime/Shared/Shaders, docs/design/shader-sdk.md) that the GPU
+// #291: the subset of the portable shader language (Core/Shared/Shaders, docs/design/shader-sdk.md) that the GPU
 // interpreter's operand-only operations use, as C++, so the native library can compile the shader sources themselves
 // (LbInteropGpuReference.cpp) and give the GPU's values without a hand-written copy. Include LbFloatPolicy.h first.
 // The build turns the shader text into C++ first (Runtime/cmake/LiberaLslToCpp.cmake): float literals get an f suffix,

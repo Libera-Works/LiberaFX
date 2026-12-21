@@ -30,12 +30,12 @@ internal static class PreviewNativeLibrary
 #endif
                     foreach (var config in configs)
                     {
-                        var candidate = Path.Combine(dir.FullName, "Runtime", "build-native", config, fileName);
+                        var candidate = Path.Combine(dir.FullName, "Core", "build-native", config, fileName);
                         if (File.Exists(candidate)) { path = candidate; break; }
                     }
                     if (path is null && !OperatingSystem.IsWindows())
                     {
-                        var legacyCandidate = Path.Combine(dir.FullName, "Runtime", "build-native", fileName);
+                        var legacyCandidate = Path.Combine(dir.FullName, "Core", "build-native", fileName);
                         if (File.Exists(legacyCandidate)) path = legacyCandidate;
                     }
                     if (path is not null) break;

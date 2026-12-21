@@ -1,7 +1,7 @@
 // Particle Field (#120, docs/design/field-kinds.md §10.6): gathers one GPU particle system into a Particle Field's
 // grid. Every live particle adds itself to the 8 cells around it with trilinear (cloud-in-cell) weights as
 // fixed-point integers; integer atomics make the sums independent of the order threads run in. The arithmetic is
-// liberafx::particle_field::scatter (Runtime/include/liberafx/LbParticleField.h) line by line, so the CPU and the GPU
+// liberafx::particle_field::scatter (Core/include/liberafx/LbParticleField.h) line by line, so the CPU and the GPU
 // fill the same grid from the same grid coordinates. Portable Libera shader source: see docs/design/shader-sdk.md.
 LIBERA_DECLARATIONS
 

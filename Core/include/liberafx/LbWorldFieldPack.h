@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <cstring>
 
-// World Field bindings packed for the GPU (world_field::pack, Runtime/Core/LbWorldField.h) are resolved
+// World Field bindings packed for the GPU (world_field::pack, Core/Source/LbWorldField.h) are resolved
 // in effect world. Each GPU consumer (a GPU particle system, a Fluid 2D or a Fluid 3D) samples them in
 // its own simulation space, which its Draw Matrix maps to effect world (#92). Before uploading a scope's
 // block for one consumer, an engine rewrites the block's header with that consumer's Draw Matrix.

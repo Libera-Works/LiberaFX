@@ -1,5 +1,5 @@
 # Native test registration for the "lifecycle-signals" feature (Tools/test-features.json).
-# Included by Runtime/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Runtime/tests/cmake/README.txt.
+# Included by Core/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Core/tests/cmake/README.txt.
 add_executable(liberafx_host_signal_context_tests tests/HostSignalContextTests.cpp)
 target_link_libraries(liberafx_host_signal_context_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_host_signal_context_tests COMMAND liberafx_host_signal_context_tests)

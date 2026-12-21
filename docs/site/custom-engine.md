@@ -36,7 +36,7 @@ Rule of thumb: when you are about to write *logic* in the adapter (a formula, a 
 
 Core has two public surfaces:
 
-- **C++** (`Runtime/include/liberafx/`): `LbSpawnableHost.h`, `LbSpawnablePackage.h`, `LbRenderGraph.h`, `LbCpuParticles.h`, `LbRenderViews.h` and the helpers under `liberafx/host/`. The Unreal and Godot adapters use it. Choose it when your engine is C++.
+- **C++** (`Core/include/liberafx/`): `LbSpawnableHost.h`, `LbSpawnablePackage.h`, `LbRenderGraph.h`, `LbCpuParticles.h`, `LbRenderViews.h` and the helpers under `liberafx/host/`. The Unreal and Godot adapters use it. Choose it when your engine is C++.
 - **C ABI** (`LbInterop.h` and its companions `LbInteropPackage.h`, `LbInteropSession.h`, `LbInteropStatistics.h`, `LbInteropDrawVisibility.h`, `LbRibbonDraw.h`, `LbPostProcess.h`), exported by the shared library `liberafx_native`. The Unity adapter uses only this. Choose it for a managed or scripting host, or when you need a stable binary boundary. Every call returns a `LiberaResult`; handles are opaque 64-bit values; check `libera_abi_version` at startup.
 
 The C ABI covers the spawnable host, Game I/O, events, CPU particle readback, Point Set inputs, Fields, the Render Graph, sprite and ribbon helpers, post process and statistics. Since #139 it also covers what used to be C++ only, one companion header each:
@@ -50,7 +50,7 @@ The C ABI covers the spawnable host, Game I/O, events, CPU particle readback, Po
 | `LbInteropParticleSprite.h` | sprite animation sampling, including the material flipbook channels (`libera_particle_sprite_animation_*`) |
 | `LbInteropCpuSpriteGpu.h` | CPU sprites on your GPU sprite path (#151): a draw's GPU program (`libera_render_description_draw_cpu_sprite_gpu`, the packet and inputs lists), packing the CPU particles for upload (`libera_cpu_sprite_gpu_pack`) and the Auto bounds helpers (`libera_cpu_sprite_gpu_position_box`, `_reach`, `_size_reach`) |
 | `LbInteropRenderViews.h` | Render View rules (names, camera lists, stereo centre, same view) and the World Field consumer matrix (`libera_world_field_set_consumer_matrix`) |
-| `LbInteropMath.h` | the determinism check (`libera_math_determinism_check`): call it once in a test of your build. Core's CPU results are bit-identical on every platform only without fast-math and without fused multiply-add; a mismatch means your compiler flags differ from those in `Runtime/CMakeLists.txt`. Also Core's own values for tools: one VM operation by number (`libera_vm_operation_info`, `libera_vm_evaluate`) an authored F-Curve at given times (`libera_curve_sample`) and with its weighted segments split as packages hold it (`libera_curve_expand_weighted`), a stateless built-in node (`libera_builtin_node_evaluate`) and the shared random rule (`libera_random_*`) |
+| `LbInteropMath.h` | the determinism check (`libera_math_determinism_check`): call it once in a test of your build. Core's CPU results are bit-identical on every platform only without fast-math and without fused multiply-add; a mismatch means your compiler flags differ from those in `Core/CMakeLists.txt`. Also Core's own values for tools: one VM operation by number (`libera_vm_operation_info`, `libera_vm_evaluate`) an authored F-Curve at given times (`libera_curve_sample`) and with its weighted segments split as packages hold it (`libera_curve_expand_weighted`), a stateless built-in node (`libera_builtin_node_evaluate`) and the shared random rule (`libera_random_*`) |
 | `LbInteropFluid.h` | Fluid 2D / 3D plans, substeps, shader constants, the Fluid Field grid and the fluid grid pool |
 | `LbInteropGpuLayout.h` | GPU particle layout constants and the Particle Field grid |
 | `LbInteropHooks.h` | execution debug hooks on every platform and profiling markers |
@@ -67,8 +67,8 @@ ctest --test-dir build -C Release
 - `liberafx_runtime` (alias `LiberaRuntimeCore`) is a **static** library: C++17, threads, position-independent, hidden visibility. Link it into your engine module for the C++ API.
 - `liberafx_native` is the **shared** library with the C ABI (`LIBERAFX_BUILD_INTEROP`, on by default). It is built from Core sources only; no engine's files are compiled into it.
 - Options: `LIBERAFX_PROJECT_NODE_SOURCES` (your project's C++ nodes), `LIBERAFX_BUILD_TESTS`, `LIBERAFX_BUILD_BENCHMARKS`, `LIBERAFX_MATH_FORCE_SCALAR` (no SIMD, for unusual targets), `LIBERAFX_CXX_STANDARD` (`17`, the floor, or `20`: builds Core and its tests as C++20, as the Unreal plugin compiles it).
-- If your engine does not use CMake, compile the sources the CMake lists name (`Runtime/CMakeLists.txt` and the `*.cmake` files it includes) in your own build. The Unreal plugin does this with one wrapper `.cpp` per Core file; any build system that compiles those files with C++17 or later works.
-- Run the native tests (`Runtime/tests`, about 80 programs) on every new compiler and platform before anything else. They need no engine.
+- If your engine does not use CMake, compile the sources the CMake lists name (`Core/CMakeLists.txt` and the `*.cmake` files it includes) in your own build. The Unreal plugin does this with one wrapper `.cpp` per Core file; any build system that compiles those files with C++17 or later works.
+- Run the native tests (`Core/tests`, about 80 programs) on every new compiler and platform before anything else. They need no engine.
 
 ## Step 2: register the engine in the editor {#engine-definition}
 
@@ -93,7 +93,7 @@ Packages are made with the editor's export or the converter ([Batch conversion](
 
 The minimum: load the package, create a host, advance it every frame.
 
-**Start from the minimal adapter.** `Runtime/examples/MinimalAdapter/MinimalAdapter.c` plays an exported package with no engine, in C against the C ABI only: it describes each scope's draws, procedural resources and GPU payload (`libera_render_describe`, `libera_render_description_procedural*`, `libera_gpu_payload_read`), runs the frame loop below, opens and closes scopes from the lifecycle events, and logs particle counts where an engine would fill its buffers. Build it with the native tests (`liberafx_minimal_adapter <package.lfxp> [frames] [fps]`) and replace each logged step with your engine's code.
+**Start from the minimal adapter.** `Core/examples/MinimalAdapter/MinimalAdapter.c` plays an exported package with no engine, in C against the C ABI only: it describes each scope's draws, procedural resources and GPU payload (`libera_render_describe`, `libera_render_description_procedural*`, `libera_gpu_payload_read`), runs the frame loop below, opens and closes scopes from the lifecycle events, and logs particle counts where an engine would fill its buffers. Build it with the native tests (`liberafx_minimal_adapter <package.lfxp> [frames] [fps]`) and replace each logged step with your engine's code.
 
 ```cpp
 #include <liberafx/LbSpawnablePackage.h>
@@ -164,7 +164,7 @@ Then draw by renderer kind:
 
 ## Step 5: shaders and materials
 
-Every runtime shader is a portable module (`Runtime/Shared/Shaders/<Module>/<Module>.shader.json` + `.lsl`, about 30 modules). The converter's `shaders` command turns them into each engine's language through **backends** (`LiberaFx.Shaders.Backends`): Unreal USF, Unity HLSL/compute, Godot GLSL. For your engine you either
+Every runtime shader is a portable module (`Core/Shared/Shaders/<Module>/<Module>.shader.json` + `.lsl`, about 30 modules). The converter's `shaders` command turns them into each engine's language through **backends** (`LiberaFx.Shaders.Backends`): Unreal USF, Unity HLSL/compute, Godot GLSL. For your engine you either
 
 - reuse an output that already fits (the HLSL or GLSL outputs are plain shader code with a binding manifest, `LiberaShaders.manifest.json`; the Godot GLSL comes as a C++ header that declares one constant per kernel and a `.cpp` beside it that holds the text, listed under `sources` in the manifest), or
 - write a backend: implement `IShaderBackend` (`LiberaFx.Shaders.Abstractions`), give it an id like `mycompany.myengine`, and load it with `LiberaFxConverter shaders --plugins <dir>`. See [Libera Shader Language (.lsl)](shader-language.md) and `docs/design/shader-sdk.md`.
@@ -223,7 +223,7 @@ Core owns the whole protocol: the session (slots, generations, a bounded request
 - C++: implement `host::LiveGameEngine` (`create` a playback from package bytes, hidden; `commit` shows it) and `host::LiveGamePlayback` (`naturalEnd`, `finished`, `renderCount`, `clearDebugDraw`), then call `LiveGameEndpoint::open(root, "<engine>", session, processId)` once and `pump(engine)` every frame (`liberafx/host/LbLiveGame.h`).
 - C ABI: fill a `LiberaLiveGameEngine` callback table and use `libera_live_game_create`, `libera_live_game_endpoint_open` and `libera_live_game_endpoint_pump` (`liberafx/LbInteropLiveGame.h`). Core calls your callbacks only from `process`, `pump` and shutdown, on the owner thread, never under a lock.
 
-Run it only in development builds, after an explicit opt-in, with an existing private absolute folder. `Runtime/LIVE-GAME-SESSIONS.txt` has the trust boundary and the rules; the Godot node `LiberaLiveGameEndpoint` (`src/Player/LiberaFxGodotLiveGame.cpp`) is the shortest engine side to read.
+Run it only in development builds, after an explicit opt-in, with an existing private absolute folder. `Core/LIVE-GAME-SESSIONS.txt` has the trust boundary and the rules; the Godot node `LiberaLiveGameEndpoint` (`src/Player/LiberaFxGodotLiveGame.cpp`) is the shortest engine side to read.
 
 ### Asset overrides (tune while playing) {#asset-overrides}
 
@@ -267,7 +267,7 @@ Give neither and everything runs on the calling thread. Results are bit-identica
 ## Verify your adapter
 
 - **Native tests** (`ctest`) on your compiler and platform.
-- **Logs of the minimal adapter**: with `LIBERAFX_RUNTIME_FIXTURE_ROOT` set, `ctest` plays fixtures through the minimal adapter and compares each log with `Runtime/examples/MinimalAdapter/expected/*.log` (each scope's draws, procedural resources and GPU programs, renderers, resources and fluids; then events, scopes and particle counts per frame). Log the same values from your adapter to compare with it; after an intended change, rewrite the expected log with `CompareLog.cmake -DUPDATE=1`.
+- **Logs of the minimal adapter**: with `LIBERAFX_RUNTIME_FIXTURE_ROOT` set, `ctest` plays fixtures through the minimal adapter and compares each log with `Core/examples/MinimalAdapter/expected/*.log` (each scope's draws, procedural resources and GPU programs, renderers, resources and fluids; then events, scopes and particle counts per frame). Log the same values from your adapter to compare with it; after an intended change, rewrite the expected log with `CompareLog.cmake -DUPDATE=1`.
 - **Fixtures**: the test program writes packages for every feature (`--spawnable-adapter-fixtures`, `--cpu-particle-fixture`, `--draw-order-fixtures`, `--bounds-fixtures`, `--point-set-fixtures`, `--render-target-fixtures` and more; `Tests/Program.cs`). The three adapters play the same fixtures and compare against the same expectations, so yours can too.
 - **GPU canonical tests** (`Converter/Gpu.Tests`) define what the interpreter must produce.
 - `Tools/test-features.json` maps every feature to the tests that cover it in each engine; use it as a checklist.

@@ -2,8 +2,8 @@ namespace LiberaFx.Converter.Gpu;
 
 /// <summary>
 /// #213: the constants of the one random rule of LIBERA FX (docs/design/shared-random.md) that the converter writes into
-/// programs: reserved Sample Indices and streams. The rule itself is Core's (Runtime/include/liberafx/math/LbRandomMath.h,
-/// libera_random_* over the C ABI) and the GPU interpreter's (Runtime/Shared/Shaders/GpuShared/Random.lsl); C# computes
+/// programs: reserved Sample Indices and streams. The rule itself is Core's (Core/include/liberafx/math/LbRandomMath.h,
+/// libera_random_* over the C ABI) and the GPU interpreter's (Core/Shared/Shaders/GpuShared/Random.lsl); C# computes
 /// no random values (#291).
 /// </summary>
 public static class GpuRandom

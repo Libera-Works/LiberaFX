@@ -3,12 +3,12 @@ using LiberaFx.Shaders.Backends;
 
 /// <summary>
 /// "shaders": generates every engine's shaders from the portable modules in
-/// Runtime/Shared/Shaders with the built-in backends (plus external backend
+/// Core/Shared/Shaders with the built-in backends (plus external backend
 /// plugins). --verify only reports stale files (CI).
 /// </summary>
 internal static class ShaderCommand
 {
-    public const string ModulesFolder = "Runtime/Shared/Shaders";
+    public const string ModulesFolder = "Core/Shared/Shaders";
 
     public static int Run(IReadOnlyList<string> args)
     {

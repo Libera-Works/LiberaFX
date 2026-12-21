@@ -28,9 +28,9 @@ EPIC_GAMES = Path('C:/Program Files/Epic Games')
 # What a checkout holds beside its sources.
 _NOT_SOURCE_FOLDERS = {'bin', 'obj', 'binaries', 'intermediate', 'saved', '.git', 'thirdparty', '__pycache__'}
 _NOT_SOURCE_SUFFIXES = {'.dll', '.pdb', '.exe', '.so', '.a', '.lib', '.dylib', '.obj', '.o', '.log', '.tmp', '.user', '.pyc'}
-_EXTRA_FILES = ('LICENSE', 'Runtime/CMakeLists.txt', 'SDK/compatibility.json', 'docs/sdk-distribution.md', 'docs/runtime-shared-simulation.md',
+_EXTRA_FILES = ('LICENSE', 'Core/CMakeLists.txt', 'SDK/compatibility.json', 'docs/sdk-distribution.md', 'docs/runtime-shared-simulation.md',
                 'docs/particle-performance.md')
-_EXAMPLE_FILES = ('Runtime/examples/CustomNodes/CustomScale.json', 'Runtime/examples/CustomNodes/CustomScaleNode.cpp')
+_EXAMPLE_FILES = ('Core/examples/CustomNodes/CustomScale.json', 'Core/examples/CustomNodes/CustomScaleNode.cpp')
 
 
 class PackagingFailed(Exception):
@@ -121,7 +121,7 @@ def zip_folder(source: Path, target: Path, prefix: str = '') -> None:
 # --- The SDK sources of an engine --------------------------------------------------------------------------------------------
 def source_files(repository: Path, engine: str) -> list[str]:
     """The exported files, relative to the repository with forward slashes."""
-    roots = ['Runtime/Core', 'Runtime/include', *([f'Plugins/{engine}'] if engine != 'Core' else [])]
+    roots = ['Core/Source', 'Core/include', *([f'Plugins/{engine}'] if engine != 'Core' else [])]
     found = [*_EXTRA_FILES, *(_EXAMPLE_FILES if engine != 'Core' else ())]
     for root in roots:
         refuse_links(repository / root)

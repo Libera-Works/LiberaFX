@@ -2,7 +2,7 @@
 #define LIBERAFX_TOPOLOGY_COMPUTE_H
 
 /* #88 Topology backend (docs/design/topology-backend.md): a CPU particle topology (libera_ribbon_topology_*) built by
-   the GPU topology kernels (Runtime/Shared/Shaders/GpuTopology/GpuTopology.lsl) instead of the CPU.
+   the GPU topology kernels (Core/Shared/Shaders/GpuTopology/GpuTopology.lsl) instead of the CPU.
 
    Core prepares a frame (the particle records, the kernels' constants and the dispatch list); the engine runs it and
    reads the points back; Core turns the readback into the same strips libera_ribbon_topology_update builds. The

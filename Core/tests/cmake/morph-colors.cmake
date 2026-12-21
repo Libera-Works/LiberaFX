@@ -1,5 +1,5 @@
 # Native test registration for the "morph-colors" feature (Tools/test-features.json).
-# Included by Runtime/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Runtime/tests/cmake/README.txt.
+# Included by Core/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Core/tests/cmake/README.txt.
 # #102 morph colours: the Point Texture sampling rule; with fixtures (--morph-color-fixtures) the LFPA rules too.
 add_executable(liberafx_morph_color_tests tests/MorphColorTests.cpp)
 target_link_libraries(liberafx_morph_color_tests PRIVATE liberafx_runtime)

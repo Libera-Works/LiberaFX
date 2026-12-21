@@ -349,7 +349,7 @@ class SuiteRun:
     @contextlib.contextmanager
     def build_locks(self):
         """One run at a time per checkout and per work folder. The .NET builds share the checkout's obj folders and its
-        Runtime/build-native (LiberaFx.csproj builds liberafx_native there on every build), and the setup builds <work>/native:
+        Core/build-native (LiberaFx.csproj builds liberafx_native there on every build), and the setup builds <work>/native:
         two CMake builds of one build folder at once fail with "Cannot restore timestamp ... generate.stamp: access denied"
         and leave targets unbuilt. Runs in different worktrees still run side by side."""
         locks = engine_lock.EngineLocks()

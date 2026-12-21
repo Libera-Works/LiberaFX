@@ -11,7 +11,7 @@ A Procedural Material's `blend` is `alpha`, `additive`, `opaque` or `masked`. Wh
   is not the default). The material block (PFX1) has the number 0 to 3 in header word 4 and the cutoff in word 7, which must be 0
   for the other blends. Core refuses anything else (`LbDrawDescription`).
 - **One number to the shaders:** `procedural_adapter::surfaceValue`: -2 blended, -1 opaque, else the cutoff.
-  `LiberaSurfaceCut` and `LiberaSurfaceOpacity` (`Runtime/Shared/Shaders/Procedural/Surface.lsl`) are the one place that says what it means:
+  `LiberaSurfaceCut` and `LiberaSurfaceOpacity` (`Core/Shared/Shaders/Procedural/Surface.lsl`) are the one place that says what it means:
   a pixel is dropped when opacity < cutoff and kept when it is equal or more; what is drawn has alpha 1.
 - **Pass:** `writesDepth(blend)` picks the engine's opaque pass: no Draw Stack or Global Order priority, no blending, depth written. A
   renderer that sorts its particles still sorts; skipping it would need another rule in each engine's batches and GPU passes, for a setting an

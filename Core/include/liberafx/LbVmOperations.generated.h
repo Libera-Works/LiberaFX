@@ -141,7 +141,7 @@ enum class LbVmOp : std::uint16_t {
     Logical = 117,
 };
 
-// Table operations are 1 .. kLbVmOpCount - 1; the system instructions (Runtime/BYTECODE.md) follow them.
+// Table operations are 1 .. kLbVmOpCount - 1; the system instructions (Core/BYTECODE.md) follow them.
 inline constexpr std::uint16_t kLbVmOpCount = 109;
 inline constexpr std::uint16_t kLbVmFirstSystemOp = 109;
 inline constexpr std::uint16_t kLbVmOpLimit = 118;

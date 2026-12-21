@@ -12,7 +12,7 @@ class FLiberaGpuParticleBlendCS : public FGlobalShader
     DECLARE_GLOBAL_SHADER(FLiberaGpuParticleBlendCS);
     SHADER_USE_PARAMETER_STRUCT(FLiberaGpuParticleBlendCS, FGlobalShader);
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        // Generated from Runtime/Shared/Shaders/GpuParticleBlend (gpu-particle-blend).
+        // Generated from Core/Shared/Shaders/GpuParticleBlend (gpu-particle-blend).
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuParticleBlendParticles)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuParticleBlendPrevious)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<LiberaParticle>, LiberaGpuParticleBlendDrawn)

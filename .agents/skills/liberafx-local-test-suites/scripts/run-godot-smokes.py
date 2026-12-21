@@ -36,7 +36,7 @@ EXTENSION = 'liberafx_godot.dll' if processes.WINDOWS else 'libliberafx_godot.dy
 
 def warn_when_old(extension: Path, repo: Path, build: Path) -> None:
     """A GDExtension older than the last committed runtime or Godot glue change tests old code."""
-    last = subprocess.run(['git', '-C', str(repo), 'log', '-1', '--format=%ct', '--', 'Runtime/Core', 'Runtime/include', str(GODOT / 'src')],
+    last = subprocess.run(['git', '-C', str(repo), 'log', '-1', '--format=%ct', '--', 'Core/Source', 'Core/include', str(GODOT / 'src')],
                           capture_output=True, text=True).stdout.strip()
     built = extension.stat().st_mtime
     if last and built < int(last):

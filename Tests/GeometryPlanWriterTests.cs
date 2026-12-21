@@ -6,7 +6,7 @@ using LiberaFx.Models.Graph;
 namespace LiberaFx.Tests;
 
 /// <summary>
-/// #192: the LFGP writer against Runtime/tests/GeometryPlanPacketFixture.h, which Core's reader is tested with too. Every
+/// #192: the LFGP writer against Core/tests/GeometryPlanPacketFixture.h, which Core's reader is tested with too. Every
 /// field has another value, so a field that moved on one side fails here or in liberafx_geometry_plan_packet_tests.
 /// </summary>
 internal static class GeometryPlanWriterTests
@@ -15,7 +15,7 @@ internal static class GeometryPlanWriterTests
     {
         var written = GeometryPlanWriter.Encode(Steps());
         var text = Words(written);
-        var path = Path.Combine(repository, "Runtime", "tests", "GeometryPlanPacketFixture.h");
+        var path = Path.Combine(repository, "Core", "tests", "GeometryPlanPacketFixture.h");
         var wanted = Regex.Matches(File.ReadAllText(path), "0x([0-9a-f]{8})u").Select(match => match.Groups[1].Value).ToArray();
         if (!wanted.SequenceEqual(text))
             throw new InvalidOperationException("The LFGP packet differs from GeometryPlanPacketFixture.h. If the format changed, bump the version, change the reader and put this in the fixture:\n" +

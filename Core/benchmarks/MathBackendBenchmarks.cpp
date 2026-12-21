@@ -359,7 +359,7 @@ auto writeDouble(std::vector<std::uint8_t>& bytes, std::size_t offset, double va
 // Each independent effect-like chain is SourceA, SourceB, Add, Multiply,
 // Subtract, Divide, Source(copy of the connected result). All values are live.
 // Written as the compact 96-byte test description and expanded into the typed
-// program layout by the test fixture (Runtime/tests/ProgramFixture.h, #144/#151).
+// program layout by the test fixture (Core/tests/ProgramFixture.h, #144/#151).
 auto makeVmBytes(std::size_t chainCount, std::size_t width,
                  const std::vector<Vector4>& sources) -> std::vector<std::uint8_t>
 {

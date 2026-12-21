@@ -1,6 +1,6 @@
 #pragma once
 
-// #141 Tune while playing (Runtime/LIVE-GAME-SESSIONS.txt, "Asset overrides"): the editor transfers the open effect
+// #141 Tune while playing (Core/LIVE-GAME-SESSIONS.txt, "Asset overrides"): the editor transfers the open effect
 // asset to a running development game; Core keeps the package as an override for that asset until the process ends,
 // and the next host the game creates from the asset plays the override instead. Running hosts are never touched.
 //

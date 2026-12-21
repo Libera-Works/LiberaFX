@@ -4,7 +4,7 @@ This is a renderer-independent, caller-buffer C++ API, not an automatically
 executed particle feature. It does not own particles, schedule jobs, serialize
 definitions, or connect to a renderer, GPU, editor, or material system.
 For paths, ribbon geometry, and CPU particle style alignment, see
-`Runtime/TOPOLOGY-PATHS.txt`.
+`Core/TOPOLOGY-PATHS.txt`.
 
 ## Snapshot and identity
 
@@ -130,7 +130,7 @@ detectable: its owner must abandon before dropping it. The strict registry
 is used by the internal C++ Ribbon owner factories, but is not connected to
 the C ABI or engine adapters; legacy journal mode still depends on callers to
 enforce lifetime uniqueness.
-For memory and transaction details see `Runtime/TOPOLOGY-PATHS.txt` and
+For memory and transaction details see `Core/TOPOLOGY-PATHS.txt` and
 `LbSpawnableHost.h`. This is not a renderer or authoring feature.
 
 Each consumer must call `validateCpuTopologyJournal` for the capture's epoch
@@ -149,7 +149,7 @@ canonical UUID conversion via `NativeSignal.ToCanonicalBytes()`. A matching
 new native plugin is required; an older plugin is not silently substituted.
 No C ABI or managed sequential builder is provided, so a coordinator must
 implement or bridge that update before committing a capture. See
-`Runtime/TOPOLOGY-PATHS.txt`, `LbInterop.h` and `LbSpawnableHost.h` for full
+`Core/TOPOLOGY-PATHS.txt`, `LbInterop.h` and `LbSpawnableHost.h` for full
 transaction, scope, failure and ownership rules. None of these APIs submit rendering.
 
 The standalone journal reserves world-owned bounded storage when enabled; it
@@ -333,9 +333,9 @@ Not yet: Reconnect/other death policies, per-group paths (topology group
 keys), distance or lifetime break rules, weighted or graph-distance queries,
 Spline/Path sampling of arbitrary edges, GPU Particle stages. Verification:
 focused test source only, not built, run or observed in any engine:
-- Runtime/tests pathPositionTests: part-level journal -> updateSequential
+- Core/tests pathPositionTests: part-level journal -> updateSequential
   equivalence, owner rejections, overflow, NonFinite, invoke kinds.
-- Runtime/tests pathPositionWorldTests: hand-built typed stage programs in a
+- Core/tests pathPositionWorldTests: hand-built typed stage programs in a
   real CpuParticleWorld (scalar and batching-enabled creation). Spawn sets
   life from the particle ID, so a zero-life transient, same-step slot reuse,
   tail tombstones and middle deaths come from real ages; Update writes every

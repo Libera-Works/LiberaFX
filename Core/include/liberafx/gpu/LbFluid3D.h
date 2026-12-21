@@ -2,7 +2,7 @@
 
 // Fluid 3D (docs/design/fluid-3d.md). Mirrors Converter/Gpu/Fluid3D/Fluid3DSettings.cs:
 // settings validation, the per-substep pass plan, stepping and the constant/node layouts of
-// the SDK module Runtime/Shared/Shaders/Fluid3D.
+// the SDK module Core/Shared/Shaders/Fluid3D.
 
 #include <algorithm>
 #include <array>

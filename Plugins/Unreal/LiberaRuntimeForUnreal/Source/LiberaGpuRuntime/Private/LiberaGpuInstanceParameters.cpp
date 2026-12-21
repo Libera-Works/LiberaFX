@@ -14,7 +14,7 @@ class FLiberaGpuInstanceParametersCS : public FGlobalShader
     static constexpr int32 kLbOffsetVectors = int32(liberafx::draw::kLbMaxMaterialParameterBlocks + 3) / 4;
     static constexpr int32 kLbValueVectors = int32(liberafx::draw::kLbMaxMaterialParameterBlocks);
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        // Generated from Runtime/Shared/Shaders/GpuInstanceParameters (gpu-instance-parameters).
+        // Generated from Core/Shared/Shaders/GpuInstanceParameters (gpu-instance-parameters).
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float>, LiberaGpuParametersOutputs)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint2>, LiberaGpuParametersOrder)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaGpuParametersChannels)

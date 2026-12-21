@@ -15,11 +15,11 @@ internal static partial class ShaderSdkTests
     private static void DeterministicMathScan(string root)
     {
         var offenders = new List<string>();
-        foreach (var file in Directory.EnumerateFiles(Path.Combine(root, "Runtime/Core"), "*.*", SearchOption.AllDirectories)
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(root, "Core/Source"), "*.*", SearchOption.AllDirectories)
                      .Where(path => path.EndsWith(".cpp", StringComparison.Ordinal) || path.EndsWith(".h", StringComparison.Ordinal))
                      .Where(path => Path.GetFileName(path) is not ("LbDeterministicMath.cpp" or "LbFastMath.cpp")))
             Scan(file, CoreLibraryMath, offenders);
-        foreach (var file in Directory.EnumerateFiles(Path.Combine(root, "Runtime/Shared/Shaders"), "*.lsl", SearchOption.AllDirectories)
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(root, "Core/Shared/Shaders"), "*.lsl", SearchOption.AllDirectories)
                      .Where(path => Path.GetFileName(path) != "LiberaMath.lsl"))
             Scan(file, ShaderHardwareMath, offenders);
         Require(offenders.Count == 0, "Core and .lsl use the deterministic math only (#144):\n" + string.Join('\n', offenders));

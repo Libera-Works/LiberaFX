@@ -1,6 +1,6 @@
 #pragma once
 
-// The arithmetic of the modifiers, for the geometry plan (Core/GeometryPlan).
+// The arithmetic of the modifiers, for the geometry plan (Core/Source/GeometryPlan).
 #include "ProceduralModelInternal.h"
 
 namespace liberafx::procedural_model {
