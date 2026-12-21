@@ -30,6 +30,9 @@ add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../.." "${CMAKE_CURRENT_BINARY_DIR
 # LiberaRuntimeCore includes all five Core/CpuParticles sources via CpuParticles.cmake.
 # The renderer uses SpawnableHost directly and the static Ribbon C ABI.
 
+if(DEFINED ENV{LIBERAFX_WARNINGS_AS_ERRORS})
+    set(CMAKE_COMPILE_WARNING_AS_ERROR ON) # as in Runtime/CMakeLists.txt; after godot-cpp, which has its own warnings
+endif()
 if(MSVC)
     add_compile_options(/utf-8) # as in Runtime/CMakeLists.txt
 endif()

@@ -258,5 +258,6 @@ def main() -> int:
 
 
 if __name__ == '__main__':
+    os.environ.setdefault('LIBERAFX_WARNINGS_AS_ERRORS', '1')   # the builds of the suites fail on a warning, as CI
     with processes.children_end_with_me():
         sys.exit(main())

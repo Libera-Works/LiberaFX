@@ -98,10 +98,9 @@ auto readColumns(const std::uint8_t* bytes, std::size_t size, std::size_t& at, s
 
 auto key(std::uint8_t kind, const std::uint8_t* payload, std::size_t size) -> std::array<std::uint8_t, 16>
 {
-    auto hashed = std::vector<std::uint8_t>{};
-    hashed.reserve(size + 1);
-    hashed.push_back(kind);
-    if (size != 0) hashed.insert(hashed.end(), payload, payload + size);
+    auto hashed = std::vector<std::uint8_t>(size + 1);
+    hashed[0] = kind;
+    if (size != 0) std::memcpy(hashed.data() + 1, payload, size);
     const auto digest = gpu_payload::sha256Hex(hashed.data(), hashed.size());
     auto result = std::array<std::uint8_t, 16>{};
     for (auto index = std::size_t{}; index < result.size(); ++index)

@@ -58,6 +58,9 @@ func run() -> void:
 		await process_frame
 	if not check(has_effect(camera), "LiberaPostProcessEffect added to the camera's compositor"):
 		return
+	if not check(player.get_game_io_ports().any(func(port): return port["kind_name"] == "post_process"),
+			"A post process port names its kind"):
+		return
 	var during := await sample(viewport)
 	print("OBS: during centre ", during.centre, " corner ", during.corner, " effect time ", player.get_effect_time())
 	if not check(luminance(during.centre) > luminance(before.centre) * 1.2, "Exposure and flash brighten the centre"):

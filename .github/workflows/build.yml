@@ -12,6 +12,9 @@ on:
 permissions:
   contents: read
 
+env:
+  LIBERAFX_WARNINGS_AS_ERRORS: 1 # Directory.Build.props and Runtime/CMakeLists.txt read it
+
 jobs:
   version:
     name: Determine build version

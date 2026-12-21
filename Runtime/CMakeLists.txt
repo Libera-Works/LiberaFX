@@ -15,6 +15,10 @@ endif()
 # sources (LbInterop*.cpp), and the tests compute the references they compare with. arm64 has fused multiply-add in its
 # base instruction set, so compilers use it there unless told not to; x64 builds without -mfma never do.
 # The Godot and Unity native builds take these targets as they are.
+# CI and Tools/Select-Tests.py set it: LIBERA FX builds without a warning on every compiler. A plain build only shows them.
+if(DEFINED ENV{LIBERAFX_WARNINGS_AS_ERRORS})
+    set(CMAKE_COMPILE_WARNING_AS_ERROR ON)
+endif()
 if(MSVC)
     # The sources are UTF-8 without a BOM; without this the compiler reads them in the code page of the PC (932 in Japan: C4819).
     add_compile_options(/utf-8 /fp:precise)

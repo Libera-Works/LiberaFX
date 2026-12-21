@@ -158,7 +158,7 @@ Named Game I/O is available for packages:
 
 * get_game_io_ports() returns dictionaries with name, kind, kind_name, width
   and is_color. Kinds are input_property, input_signal, output_property,
-  output_signal and owner_matrix.
+  output_signal, owner_matrix and post_process.
 * set_game_property(name, PackedFloat64Array) and fire_game_signal(name)
   return Core result codes. The player feeds a package's Owner Matrix every
   frame from the nearest Node3D ancestor's global transform (plus the preview

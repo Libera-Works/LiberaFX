@@ -408,7 +408,7 @@ auto PackageRenderRenderer::applyMaterials(godot::Ref<godot::Mesh>& mesh, const 
             return Result::InvalidArgument;
         }
         auto needsInstance = std::any_of(draw.parameters.begin(), draw.parameters.end(),
-            [slot](const auto& parameter) { return parameter.slot == slot; });
+            [slot = slot](const auto& parameter) { return parameter.slot == slot; });
         if (!needsInstance) {
             duplicate->surface_set_material(slot, material);
             continue;

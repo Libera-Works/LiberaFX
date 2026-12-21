@@ -106,8 +106,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_topology_capture(
     }
     auto systemCopy = std::array<std::uint8_t, 16>{};
     std::memcpy(systemCopy.data(), systemId, systemCopy.size());
-    if (eventCapacity > std::numeric_limits<std::size_t>::max() / sizeof(NativeEvent) ||
-        nodeCapacity > std::numeric_limits<std::size_t>::max() / sizeof(Node))
+    if (static_cast<std::uint64_t>(eventCapacity) > std::numeric_limits<std::size_t>::max() / sizeof(NativeEvent) ||
+        static_cast<std::uint64_t>(nodeCapacity) > std::numeric_limits<std::size_t>::max() / sizeof(Node))
     {
         return LIBERA_ARITHMETIC_OVERFLOW;
     }
@@ -246,7 +246,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_topology_snapshot(
     }
     auto systemCopy = std::array<std::uint8_t, 16>{};
     std::memcpy(systemCopy.data(), systemId, systemCopy.size());
-    if (capacity > std::numeric_limits<std::size_t>::max() / sizeof(Node))
+    if (static_cast<std::uint64_t>(capacity) > std::numeric_limits<std::size_t>::max() / sizeof(Node))
     {
         return LIBERA_ARITHMETIC_OVERFLOW;
     }

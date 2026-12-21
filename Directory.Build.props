@@ -1,0 +1,10 @@
+<Project>
+  <!-- CI and Tools/Select-Tests.py set LIBERAFX_WARNINGS_AS_ERRORS: LIBERA FX builds without a warning. A plain build only shows
+       them. NU1901-NU1904 (a known vulnerability in a package) can appear without any change here, so they stay warnings. -->
+  <PropertyGroup Condition="'$(LIBERAFX_WARNINGS_AS_ERRORS)' != ''">
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <MSBuildTreatWarningsAsErrors>true</MSBuildTreatWarningsAsErrors>
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+    <MSBuildWarningsNotAsErrors>$(MSBuildWarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</MSBuildWarningsNotAsErrors>
+  </PropertyGroup>
+</Project>

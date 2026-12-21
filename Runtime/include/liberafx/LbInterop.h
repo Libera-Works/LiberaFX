@@ -26,6 +26,8 @@
 extern "C" {
 #endif
 
+struct LiberaProceduralModelVertex; /* LbProceduralModel.h */
+
 typedef uint64_t LiberaProgram;
 typedef uint64_t LiberaInstance;
 typedef uint64_t LiberaGeneratorPool;

@@ -113,7 +113,7 @@ void fixture(const char* path) {
             require(a==b,"Pooled ABI changed particle count.");
             if (a > 256 && !largeSnapshotChecked)
             {
-                require(a <= std::numeric_limits<std::size_t>::max() / sizeof(LiberaCpuTopologyNode),
+                require(static_cast<std::uint64_t>(a) <= std::numeric_limits<std::size_t>::max() / sizeof(LiberaCpuTopologyNode),
                     "Large topology test size overflow.");
                 auto nodes = std::vector<LiberaCpuTopologyNode>(a);
                 auto bytesNeeded = static_cast<std::size_t>(a) * sizeof(LiberaCpuTopologyNode);

@@ -315,7 +315,7 @@ void sync()
             if (const auto world = viewport->find_world_3d(); world.is_valid()) scenario = world->get_scenario().get_id();
             const auto id = std::uint64_t(camera->get_instance_id());
             auto found = std::find_if(value.views.begin(), value.views.end(),
-                [&](const auto& view) { return view.camera == id && view.slot == handle.second; });
+                [id, slot = handle.second](const auto& view) { return view.camera == id && view.slot == slot; });
             if (found == value.views.end())
             {
                 const auto exiting = callable_mp_static(&releaseCamera).bind(id);

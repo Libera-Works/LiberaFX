@@ -27,7 +27,9 @@ struct Words {
     {
         auto bits = std::uint32_t{};
         read(bits);
-        std::memcpy(&value, &bits, sizeof(value));
+        auto number = 0.0f; // copied through a local: GCC 13 warns about memcpy into the elements of a small array
+        std::memcpy(&number, &bits, sizeof(number));
+        value = number;
     }
     void read(std::int32_t& value)
     {

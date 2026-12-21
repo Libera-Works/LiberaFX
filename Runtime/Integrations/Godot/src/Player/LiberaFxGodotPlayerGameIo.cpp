@@ -241,6 +241,7 @@ String LiberaEffectPlayer::ioKindName(std::uint8_t kind)
     case NamedIoKind::OutputProperty: return "output_property";
     case NamedIoKind::OutputSignal: return "output_signal";
     case NamedIoKind::OwnerMatrix: return "owner_matrix";
+    case NamedIoKind::PostProcess: return "post_process";
     }
     return "unknown";
 }
