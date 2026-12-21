@@ -207,7 +207,7 @@ Samples:
 ![Three shells: a round one, a star and a willow](images/firework-samples.png)
 
 * `CpuEventFireworks.lfxproj`: each rocket that dies becomes 130 sparks where it died (Deaths). The remainder of Spawn Index ÷ 130 gives each spark its own direction, evenly over a sphere. The rockets' tail and the sparks' glitter start from Emit Event.
-* `CpuPointSetFireworks.lfxproj`: the burst takes the shape of a Point Set. Spark n of 140 reads the outline of a star at n ÷ 140 (Point Set **Sample Curve**) and flies that way; a strong **Drag** stops all of them in the shape.
+* `CpuPointSetFireworks.lfxproj`: the burst opens round from its centre and turns into the shape of a Point Set. Spark n of 140 reads the outline of a star at n ÷ 140 (Point Set **Sample Curve**) and keeps that place as its **Target**. All sparks leave equally fast, and a **Spring** pulls each one to its Target ([Goals](particle-goals.md)).
 * `CpuEventRainSplash.lfxproj`: in Update, a drop below the ground goes through Compare → **Emit Event** → Set Life 0, and each hit becomes 6 splash droplets.
 * `GpuFireworks.lfxproj`: a willow, all on the GPU: each GPU rocket that dies becomes 96 GPU stars that fall on long trails, with no CPU in between ([below](#gpu-event-points)).
 

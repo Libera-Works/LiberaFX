@@ -92,6 +92,18 @@ Particles can carry colour from one picture to another. Open the `CpuLogoMorph` 
 
 Edit either Procedural Texture to morph between your own logos, or pick an engine texture in a Point Texture's **Engine texture** to read an image from the engine. `GpuLogoMorph` is the same on GPU particles: `@Color` and `@TargetColor` from `pointSetRead("Color", …)` in Spawn, then `arrive` and `arriveColor` in Update.
 
+## From shape to shape without end: a drone show {#drone-show}
+
+![Lights that stand on the ground, then form a globe, a heart, a double helix and a butterfly, and land again](images/drone-show.png)
+
+A Goal may change while a particle lives. Open the `CpuDroneShow` sample: 420 lights are born once and never die. They take off, form a globe, a heart, a double helix and a butterfly that beats its wings, land, and start again.
+
+1. **Attribute Graph**: every shape is a **Procedural Spline** → **Point Set Output**.
+2. **Spawn**: each particle stands on its own place of the landing pad. **Life** is a very large number, so nobody dies.
+3. **Update**: Particle ID gives each light its place along the line (**Sample Curve**) of every shape. A row of **Lerp** nodes, one per shape, moves the light's goal to the next shape when a **Smoothstep** of the show's time opens. **Spring → Target** flies the light there. **Own delay** lets them leave one after another.
+
+The last Lerp leads back to the pad, so the show repeats without a jump. To change a shape, move its knots. To add one, add a Point Set and one more row in Update.
+
 ## Not covered here
 
 - To attract particles to a point without storing a goal, use a World Field **Attractor** ([World Fields](fields.md)).

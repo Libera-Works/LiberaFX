@@ -1568,6 +1568,8 @@
         "Services/Samples/ParticleSamples.DriftHome.cs",
         "Assets/Samples/CpuDriftHome.lfxproj",
         "Assets/Samples/GpuDriftHome.lfxproj",
+        "Services/Samples/ParticleSamples.DroneShow.cs",
+        "Assets/Samples/CpuDroneShow.lfxproj",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaMovingHomeTests.cpp",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaMovingHomeVerification.cs",
         "Runtime/Integrations/Godot/Tests/moving_home_smoke.gd"

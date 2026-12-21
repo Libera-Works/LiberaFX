@@ -700,7 +700,7 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   Count `domain` = `events` (cumulative) × K added into the Requested total; in
   Spawn, Point Set Sample `domain` vertex with Index = Floor(**Spawn Index**
   (`CpuParticleSpawnIndex`) ÷ K). Samples: `CpuEventFireworks`,
-  `CpuPointSetFireworks` (a burst in the shape of a Point Set outline),
+  `CpuPointSetFireworks` (a round burst whose sparks have Goals on a Point Set outline, so it turns into a star),
   `CpuEventRainSplash`. GPU sources (#175): `system` may name a GPU program;
   deaths record by themselves, Emit Event is the GPU op `emitEvent(condition)`
   (> 0.5 records the particle as at the step's start); GPU readers see the
@@ -723,6 +723,8 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   through materials). Logo-to-logo colour morph: `CpuLogoMorph`,
   `GpuLogoMorph` (Point Texture → Point Set Weight on Color alpha; Spawn reads
   Color from logo A and Target / Target Color from logo B; Arrive's Color).
+  Endless shape after shape: `CpuDroneShow` (Life 1e9; in Update one Lerp per
+  shape moves the goal, Spring → Target flies there; the last shape is the first).
 - To emit along a curve: use a **Procedural Spline** as the Point Set's source
   (`knots` is a JSON list of `{"position":[x,y,z]}`, Catmull-Rom by default;
   `closed` loops it). Surface sampling spreads particles evenly by length;

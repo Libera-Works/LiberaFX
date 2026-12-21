@@ -94,6 +94,18 @@ GPU パーティクル（`GpuPointSetMorph`）では、カーネルで同じこ�
 
 どちらかの Procedural Texture を編集すると自分のロゴどうしのモーフになります。Point Texture の **Engine texture** でエンジンのテクスチャを選ぶと、エンジンの画像を読みます。`GpuLogoMorph` は同じものを GPU パーティクルで作ったものです。Spawn で `pointSetRead("Color", …)` から `@Color` と `@TargetColor` を書き、Update で `arrive` と `arriveColor` を使います。
 
+## 形から形へ、終わらずに続ける：ドローンショー {#drone-show}
+
+![地上に並んだ光が、地球、ハート、二重らせん、蝶の形になり、また着陸する](../images/drone-show.png)
+
+Goal は、粒が生きている間に変えられます。サンプル `CpuDroneShow` では、420 個の光が一度だけ生まれて、消えません。離陸して、地球、ハート、二重らせん、羽ばたく蝶になり、着陸してまた始めます。
+
+1. **Attribute Graph**：形はどれも **Procedural Spline** → **Point Set Output** です。
+2. **Spawn**：粒は、離着陸の場所の自分の位置に立ちます。**Life** はとても大きな数なので、消えません。
+3. **Update**：Particle ID から、すべての形の線の上での自分の場所を読みます（**Sample Curve**）。形ごとに 1 つある **Lerp** の列が、ショーの時刻の **Smoothstep** が開くと、Goal を次の形へ移します。**Spring → Target** が光をそこへ飛ばします。**Own delay** で、少しずつずれて飛び立ちます。
+
+最後の Lerp は離着陸の場所に戻るので、つなぎ目なく繰り返します。形を変えるには、ノットを動かします。形を足すには、Point Set を 1 つと、Update に 1 行を足します。
+
 ## このページで扱わないこと
 
 - 目標を覚えずに 1 点へ引き寄せるだけなら、World Field の **Attractor** を使います（[World Field](fields.md)）。

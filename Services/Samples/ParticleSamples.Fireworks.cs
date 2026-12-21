@@ -10,7 +10,7 @@ namespace LiberaFx.Services.Samples;
 // The fireworks, one kind of shell each: the rocket's death is the burst, the light is bigger than the thing that gives it,
 // and every star throws out evenly, brakes hard, falls, changes colour and leaves glitter.
 //   CpuEventFireworks: a round shell. Event Points twice: the rockets' deaths, and Emit Event of the stars and the rockets.
-//   CpuPointSetFireworks: a shell whose stars fly to the outline of a Point Set.
+//   CpuPointSetFireworks: a shell thrown out round, whose stars each have a Goal on the outline of a Point Set.
 //   GpuFireworks: a willow, all on the GPU (#212): stars that fall on long trails.
 //   Fireworks: the shell of two Spawnable Groups; Destroy of the first spawns the second.
 public static partial class ParticleSamples
@@ -44,6 +44,7 @@ public static partial class ParticleSamples
     private static GraphSnapshot PointSetFireworks()
     {
         const int count = 140;
+        const double reach = 5.2;
         var root = new Builder();
         var sets = new Builder();
         FireRockets(root, sets, rate: .45);
@@ -56,21 +57,30 @@ public static partial class ParticleSamples
         spawn.G.Wire(index, along, "a", "value");
         var point = spawn.G.Add("PointSetCurveSample", "The shape's outline", ("pointSet", "string", "Shape"));
         spawn.G.Wire(along, point, "u");
-        spawn.Set("velocity", spawn.Scale(point, "position", spawn.Random("Speed", 4, 33, 35), "Thrown to the shape"), null);
-        spawn.Init((1.5, 2.4), [.8, .8], .4, from);
-        var update = new FireStage(true);
-        update.Move(7, -1.2);
+        // The Goal: the spark's own place on the shape, around the point where its rocket died.
+        var place = spawn.G.Add("MultiplyVector3", "Size of the shape", ("b", "vector3", new[] { reach, reach, reach }));
+        spawn.G.Wire(point, place, "a", "position");
+        spawn.Set("target", spawn.Sum(read, "Position", place, null), null);
+        // Every spark leaves equally fast, so the burst opens round; only the Goal makes it a star.
+        var way = spawn.G.Add("NormalizeVector3", "Straight out");
+        spawn.G.Wire(point, way, "a", "position");
+        spawn.Set("velocity", spawn.Scale(way, "value", spawn.Random("Speed", 4, 21, 23), "Thrown out round"), null);
+        spawn.Init((2.1, 2.7), [.8, .8], .4, from);
+        var update = new FireStage(true, sparkleChance: .1);
+        update.ToGoal(stiffness: 16, damping: 1);
         update.Size([.8, .8], .4, 1, .6, twinkle: 5);
-        update.Colour(from, to, [(0, 1), (.7, .9), (1, 0)]);
+        update.Colour(from, to, [(0, 1), (.75, .9), (1, 0)]);
         FireSystem(root, "Outline", 1024, Emission(0, "Burst", count), spawn, update, FireMaterial(root, "Glint material", GlintMaterial));
+        FireEvents(sets, "Sparkle", "Outline", "emitted");
+        FireGlitter(root, [3.4, 1.9, .8, 1]);
         var knots = sets.Add("PointSetProceduralSpline", "Star outline", ("closed", "bool", true), ("knots", "string", StarKnots()));
         sets.Wire(knots, sets.Add(PointSetTable.OutputKind, "Shape", ("name", "string", "Shape")), "model", "points");
         root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", sets.Graph);
-        root.Comment("CpuPointSetFireworks · a Point Set as the shape of a burst\n" +
-            $"The Attribute Graph holds the Point Set \"Shape\": a closed Procedural Spline, here a star of radius 1. Each rocket that dies spawns {count} sparks (see CpuEventFireworks). Spark number n of its group reads the outline at " +
-            $"n ÷ {count} (Sample Curve) and takes that position × 34 as its velocity. A strong Drag stops all of them at the same part of the way, so they stand in the shape. Change the knots for another shape.\n" +
-            $"アトリビュートグラフの Point Set「Shape」は、閉じた Procedural Spline（半径 1 の星）です。消えたロケット 1 つにつき {count} 個の火花が出ます（CpuEventFireworks を参照）。組の中の n 番目の火花は、輪郭の n ÷ {count} の位置を読み（Sample Curve）、" +
-            "その位置 × 34 を速度にします。強い Drag で全員が同じ割合の所で止まるので、その形に並びます。点を動かせば別の形になります。");
+        root.Comment("CpuPointSetFireworks · a Point Set as the Goal of a burst\n" +
+            $"The Attribute Graph holds the Point Set \"Shape\": a closed Procedural Spline, here a star of radius 1. Each rocket that dies spawns {count} sparks (see CpuEventFireworks). In Spawn, spark number n of its group reads the outline at " +
+            $"n ÷ {count} (Sample Curve): that place, {reach} m around the burst, is its Target, and it leaves in that direction, all sparks equally fast. In Update a Spring pulls each spark to its Target. So the burst opens round from the centre and turns into the star. Glitter stays behind on the way. Change the knots for another shape.\n" +
+            $"アトリビュートグラフの Point Set「Shape」は、閉じた Procedural Spline（半径 1 の星）です。消えたロケット 1 つにつき {count} 個の火花が出ます（CpuEventFireworks を参照）。Spawn では、組の中の n 番目の火花が輪郭の n ÷ {count} の位置を読みます（Sample Curve）。" +
+            $"その場所（破裂した点のまわり {reach} m）が Target で、全員が同じ速さでその向きへ飛び出します。Update では Spring が火花を Target へ引きます。中央から丸く開き、飛びながら星の形になります。通った道には Glitter が残ります。点を動かせば別の形になります。");
         return root.Graph with { AutoDestroyWhenIdle = false };
     }
 
@@ -363,6 +373,7 @@ public static partial class ParticleSamples
         public readonly Builder G = new();
         private readonly Guid _output;
         private readonly Guid _input;
+        public Guid In => _input;
 
         public FireStage(bool update, bool emitEveryStep = false, double sparkleChance = 0)
         {
@@ -501,6 +512,18 @@ public static partial class ParticleSamples
             }
             var motion = G.Add("CpuParticleIntegrateMotion", "Move", ("acceleration", "vector3", new[] { 0, gravity, 0 }));
             G.Wire(_input, motion, "position", "position"); G.Wire(moving, motion, "velocity", port); G.Wire(_input, motion, "delta", "stepDelta");
+            Set("position", motion, "position"); Set("velocity", motion, "velocity");
+        }
+
+        // Pulled to the stored Target, or to a point worked out each step; Damping Ratio 1 stops there without swinging past.
+        public void ToGoal(double stiffness, double damping, Guid? target = null)
+        {
+            var spring = G.Add("CpuParticleSpring", "Spring to the goal", ("goal", "enum:d39718f6-2089-493a-90b6-b9cab4dafad2", 0),
+                ("stiffness", "float", stiffness), ("dampingRatio", "float", damping));
+            if (target is { } point) G.Wire(point, spring, "target", "value");
+            var motion = G.Add("CpuParticleIntegrateMotion", "Move");
+            G.Wire(_input, motion, "position", "position"); G.Wire(_input, motion, "velocity", "velocity");
+            G.Wire(_input, motion, "delta", "stepDelta"); G.Wire(spring, motion, "acceleration", "acceleration");
             Set("position", motion, "position"); Set("velocity", motion, "velocity");
         }
 
