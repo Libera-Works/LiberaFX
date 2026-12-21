@@ -57,6 +57,7 @@
 
 ## Spawning, budget, quality and LOD
 
+- **Sound belongs to the engine** (user, 2026-12-21, #352): LIBERA FX plays no sound, it sends Signals; name, position and strength go in one event, a form decided together with #290. No limit of our own on how many are sent. *Why:* the engine or the sound middleware already manages volume, priority, voice count and distance.
 - **Emit ≠ instance** (#257): one `.lfxp` per element, components created at load or actor spawn, emission through Signals with values (position, timing). Creating components at fire time causes hitches; steer "spawn effect at location" requests to this pattern.
 - **Budget is opt-in and Unlimited by default** (#233, 2026-12-16); all limits unlimited = no ranking work, output identical to no budget. New scalability features default to off / unlimited / today's behaviour.
 - **LIBERA FX has its own quality setting**, passed by the game to Core; engines' own quality settings are not read (#146, 2026-12-12).
