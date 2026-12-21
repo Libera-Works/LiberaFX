@@ -57,7 +57,7 @@ internal static class SnapshotLayout
 
     /// <summary>
     /// <paramref name="frames"/>: the comment that frames a card. The cards of a frame are arranged by themselves and the
-    /// frame is made to fit; then the frames are arranged by the wires and the named reroutes between them.
+    /// frame is made to fit; then the frames stand in the order of the nodes, each after the frames whose values it uses (GraphColumns.Read).
     /// </summary>
     public static GraphNodeSnapshot[] Arrange(IReadOnlyList<GraphNodeSnapshot> all, IReadOnlyList<GraphConnectionSnapshot> edges,
         IReadOnlyDictionary<Guid, Guid> frames)
@@ -87,9 +87,7 @@ internal static class SnapshotLayout
         var links = edges.Select(edge => (Source: edge.SourceNodeId, Target: edge.TargetNodeId))
             .Concat(all.Where(node => node.Kind.Value == "NamedRerouteUsage" && named.ContainsKey(Text(node, "name")))
                 .Select(node => (Source: named[Text(node, "name")].Id, Target: node.Id)));
-        double Middle(Guid id) => placed.TryGetValue(id, out var card) ? card.Y + sizes[id].Height / 2 : sizes[id].Height / 2;
-        var places = GraphColumns.Place(boxes, [.. links.Where(link => Owner(link.Source) != Owner(link.Target))
-            .Select(link => new GraphColumns.Wire(Owner(link.Source), Owner(link.Target), Middle(link.Source), Middle(link.Target)))], 120, 60);
+        var places = GraphColumns.Read(boxes, links.Select(link => (Owner(link.Source), Owner(link.Target))), 120, 60);
         var right = boxes.Max(box => places[box.Id].X + box.Width);
         var others = 0;
         return all.Select(node => placed.TryGetValue(node.Id, out var card)

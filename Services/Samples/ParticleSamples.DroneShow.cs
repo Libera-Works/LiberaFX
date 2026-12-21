@@ -64,6 +64,8 @@ public static partial class ParticleSamples
 
         var update = new FireStage(true);
         var g = update.G;
+        // The blocks of a column stand in this order: first the pad, where the show starts and ends, then the rest as it is used.
+        g.Block("Place on the pad", "30 columns on the ground, the start and the end of the show.\n地面に 30 列。ショーの始まりと終わりの場所です。");
         g.Block("Time", "The show starts again after a while. Each drone is a little late.\nショーは繰り返します。粒ごとに少し遅れて動きます。");
         var clock = g.Add("Modulo", "Time in the show", ("b", "float", period));
         g.Wire(update.In, clock, "a", "age");
@@ -94,7 +96,7 @@ public static partial class ParticleSamples
         var figure = g.Add("Transform", "The figure in the sky", ("position", "vector3", new[] { 0, 8.2, 0 }), ("scale", "vector3", new[] { 4.6, 4.6, 4.6 }));
         g.Wire(turned, figure, "rotation", "value");
 
-        g.Block("Place on the pad", "30 columns on the ground, the start and the end of the show.\n地面に 30 列。ショーの始まりと終わりの場所です。");
+        g.Block("Place on the pad");
         g.Picture(SampleSketch.Dots([.. Enumerable.Range(0, Drones).Select(i => (i % 30 - 14.5, i / 30 * 1.6 - 10.4, 0d))], padColour));
         var (goal, goalPort) = (PadPlace(g), (string?)"value");
         g.Block("Colour now", "The same steps as the Goal, for the colour.\nGoal と同じ順番で、色を変えます。");

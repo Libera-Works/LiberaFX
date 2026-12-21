@@ -115,6 +115,35 @@ internal static class GraphColumns
         }
     }
 
+    /// <summary>
+    /// Where the frames of a graph go: each in the first column after the frames it uses, and in a column from top to bottom
+    /// in the given order, so that a graph reads in the order in which its author wrote it. A wire that closes a circle
+    /// (two frames that use each other) counts for nothing.
+    /// </summary>
+    public static IReadOnlyDictionary<Guid, (double X, double Y)> Read(IReadOnlyList<Box> boxes, IEnumerable<(Guid Source, Guid Target)> links,
+        double horizontalGap, double verticalGap)
+    {
+        var before = boxes.ToDictionary(box => box.Id, _ => new HashSet<Guid>());
+        bool Uses(Guid user, Guid used) => user == used || before[user].Any(next => Uses(next, used));
+        foreach (var (source, target) in links.Distinct())
+            if (before.ContainsKey(source) && before.ContainsKey(target) && !Uses(source, target)) before[target].Add(source);
+        var known = new Dictionary<Guid, int>();
+        int Column(Guid id) => known.TryGetValue(id, out var column) ? column : known[id] = before[id].Select(Column).DefaultIfEmpty(-1).Max() + 1;
+        var places = new Dictionary<Guid, (double, double)>();
+        var x = 0d;
+        foreach (var column in boxes.GroupBy(box => Column(box.Id)).OrderBy(group => group.Key))
+        {
+            var y = 0d;
+            foreach (var box in column)
+            {
+                places[box.Id] = (x, Math.Round(y));
+                y += box.Height + verticalGap;
+            }
+            x += column.Max(box => box.Width) + horizontalGap;
+        }
+        return places;
+    }
+
     private static int[] Columns(List<(int Node, double Own, double Other)>[] inputs, List<(int Node, double Own, double Other)>[] outputs)
     {
         var count = inputs.Length;

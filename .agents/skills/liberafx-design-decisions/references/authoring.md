@@ -34,7 +34,7 @@
   that are selected together share one reroute. A Signal still has one destination (*use Sequence*).
 - **A large sample graph is divided into blocks** (user, 2026-12-21, #358): a comment frame with a title and one line of what it
   does, in English and Japanese; a value that another block uses goes there by a Named Reroute, never by a long wire; nodes
-  that only read the particle are repeated in each block. In code: `g.Block(title, text)`. The arrangement does the rest, and
+  that only read the particle are repeated in each block. In code: `g.Block(title, text)`. The blocks stand in the order in which the effect shows them, from top to bottom (user). The arrangement does the rest, and
   Arrange in the editor moves a frame with its cards. A frame has a picture where a shape says more than words
   (`g.Picture`), drawn from the data that the sample uses (*why: the drone Update, 98 nodes in one strip, made its reader despair;
   in ten blocks the same nodes read as simple*). An AI never makes pixels for a comment: it says what to draw, Libera draws (#362).

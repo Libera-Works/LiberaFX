@@ -152,20 +152,6 @@ public static class GraphFlowLayout
             bounds[node.Id].Width, bounds[node.Id].Height, fixedNodes.Contains(node.Id))).ToArray();
     }
 
-    // Two frames may use values of each other, which no order from left to right can show: the later wires give way.
-    private static GraphColumns.Wire[] Forward(IEnumerable<GraphColumns.Wire> wires)
-    {
-        var next = new Dictionary<Guid, HashSet<Guid>>();
-        bool Reaches(Guid from, Guid to) => from == to || next.TryGetValue(from, out var targets) && targets.Any(target => Reaches(target, to));
-        return [.. wires.Where(wire =>
-        {
-            if (next.TryGetValue(wire.Source, out var known) && known.Contains(wire.Target)) return true;
-            if (Reaches(wire.Target, wire.Source)) return false;
-            if (!next.TryAdd(wire.Source, [wire.Target])) next[wire.Source].Add(wire.Target);
-            return true;
-        })];
-    }
-
     private static GraphLayoutMove[] ArrangeFrames(IReadOnlyList<GraphNodeViewModel> nodes, IReadOnlyList<GraphConnectionSnapshot> edges,
         IReadOnlyList<GraphNodeViewModel> obstacles, Point origin, Dictionary<Guid, Rect> bounds, Dictionary<Guid, Guid> frames)
     {
@@ -173,17 +159,15 @@ public static class GraphFlowLayout
         var byId = nodes.ToDictionary(node => node.Id);
         // Frames are linked by wires and by the names of their reroutes.
         var declared = nodes.Where(node => node.IsNamedRerouteDeclaration).ToLookup(node => node.DisplayName);
-        var wires = edges.Where(edge => byId.ContainsKey(edge.SourceNodeId) && byId.ContainsKey(edge.TargetNodeId))
-            .Select(edge => (Source: edge.SourceNodeId, Target: edge.TargetNodeId, From: byId[edge.SourceNodeId].OutputAnchor(edge.SourcePortId).Y,
-                To: byId[edge.TargetNodeId].InputAnchor(edge.TargetPortId).Y))
+        var links = edges.Where(edge => byId.ContainsKey(edge.SourceNodeId) && byId.ContainsKey(edge.TargetNodeId))
+            .Select(edge => (Source: edge.SourceNodeId, Target: edge.TargetNodeId))
             .Concat(nodes.Where(node => node.IsNamedRerouteUsage && declared[node.DisplayName].Any())
-                .Select(node => (Source: declared[node.DisplayName].First().Id, Target: node.Id, From: 0d, To: 0d)))
-            .Where(wire => Owner(wire.Source) != Owner(wire.Target))
-            .Select(wire => new GraphColumns.Wire(Owner(wire.Source), Owner(wire.Target),
-                bounds[wire.Source].Y - bounds[Owner(wire.Source)].Y + wire.From, bounds[wire.Target].Y - bounds[Owner(wire.Target)].Y + wire.To)).ToArray();
-        var units = nodes.Where(node => node.IsComment ? frames.ContainsValue(node.Id) : !frames.ContainsKey(node.Id)).ToArray();
-        var places = GraphColumns.Place(units.Select(node => new GraphColumns.Box(node.Id, bounds[node.Id].Width, bounds[node.Id].Height)).ToArray(),
-            Forward(wires), HorizontalGap, VerticalGap);
+                .Select(node => (Source: declared[node.DisplayName].First().Id, Target: node.Id)))
+            .Select(link => (Owner(link.Source), Owner(link.Target)));
+        // Frames keep their order from top to bottom.
+        var units = nodes.Where(node => node.IsComment ? frames.ContainsValue(node.Id) : !frames.ContainsKey(node.Id)).OrderBy(node => node.Y).ThenBy(node => node.X).ToArray();
+        var places = GraphColumns.Read(units.Select(node => new GraphColumns.Box(node.Id, bounds[node.Id].Width, bounds[node.Id].Height)).ToArray(),
+            links, HorizontalGap, VerticalGap);
         var blockers = obstacles.Concat(nodes.Where(node => node.IsComment && !frames.ContainsValue(node.Id))).Select(Bounds).ToArray();
         var down = 0d;
         while (blockers.Where(box => units.Any(node => box.Inflate(VerticalGap / 2).Intersects(new Rect(origin.X + places[node.Id].X,
