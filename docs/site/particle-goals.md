@@ -104,6 +104,18 @@ A Goal may change while a particle lives. Open the `CpuDroneShow` sample: 420 li
 
 The last Lerp leads back to the pad, so the show repeats without a jump. To change a shape, move its knots. To add one, add a Point Set and one more row in Update.
 
+### Lights that make way, and break {#drone-show-break}
+
+![A bright light flies through the heart; the lights it hit blink white and fall, and the heart has a gap](images/drone-show-break.png)
+
+`CpuDroneShowBreak` is the same show with a visitor, a bright light that flies through it.
+
+- **Make way**: the World Field `Visitor` collects that light, and `Player` collects each [Field Source](fields.md) tagged `Libera.Player` in your game. Update adds their push to the Spring, so the lights move aside and come back.
+- **Break**: a light nearer than 1.4 m is hit. **Custom 0** remembers the seconds since then. From that step on the light has no Spring, only gravity and a **Collide Plane** for the ground, and it blinks white until it goes out.
+- **Stay broken**: the place of a broken light stays empty in every later shape, until the show starts over and repairs it.
+
+In a game, delete the Visitor and put a Field Source on the player or on a projectile.
+
 ## Not covered here
 
 - To attract particles to a point without storing a goal, use a World Field **Attractor** ([World Fields](fields.md)).

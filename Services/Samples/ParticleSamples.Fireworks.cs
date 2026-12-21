@@ -374,6 +374,7 @@ public static partial class ParticleSamples
         private readonly Guid _output;
         private readonly Guid _input;
         public Guid In => _input;
+        public Guid Out => _output;
 
         public FireStage(bool update, bool emitEveryStep = false, double sparkleChance = 0)
         {

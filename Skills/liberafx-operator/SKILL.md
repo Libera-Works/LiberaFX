@@ -725,6 +725,8 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   Color from logo A and Target / Target Color from logo B; Arrive's Color).
   Endless shape after shape: `CpuDroneShow` (Life 1e9; in Update one Lerp per
   shape moves the goal, Spring → Target flies there; the last shape is the first).
+  Avoid, break, fall: `CpuDroneShowBreak` (World Field push added to the Spring;
+  Custom 0 = seconds since the hit; broken = gravity + Collide Plane, no Spring).
 - To emit along a curve: use a **Procedural Spline** as the Point Set's source
   (`knots` is a JSON list of `{"position":[x,y,z]}`, Catmull-Rom by default;
   `closed` loops it). Surface sampling spreads particles evenly by length;

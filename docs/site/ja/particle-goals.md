@@ -106,6 +106,18 @@ Goal は、粒が生きている間に変えられます。サンプル `CpuDron
 
 最後の Lerp は離着陸の場所に戻るので、つなぎ目なく繰り返します。形を変えるには、ノットを動かします。形を足すには、Point Set を 1 つと、Update に 1 行を足します。
 
+### 避けて、壊れる光 {#drone-show-break}
+
+![明るい光がハートの中を飛ぶ。当たった光は白く点滅して落ち、ハートに切れ目ができる](../images/drone-show-break.png)
+
+`CpuDroneShowBreak` は、同じショーの中を、明るい光（Visitor）が飛ぶサンプルです。
+
+- **避ける**：World Field の `Visitor` がその光を、`Player` がゲームの中の `Libera.Player` タグの [Field Source](fields.md) を集めます。Update では、その押す力を Spring に足すので、光はよけて、また戻ります。
+- **壊れる**：1.4 m より近づかれた光は壊れます。それからの秒数を **Custom 0** が覚えます。その瞬間から Spring は効かず、重力と地面の **Collide Plane** だけになり、白く点滅して、やがて消えます。
+- **壊れたまま**：壊れた光の場所は、次の形でも空いたままです。ショーが最初に戻ると直ります。
+
+ゲームでは、Visitor を消して、プレイヤーや弾に Field Source を付けてください。
+
 ## このページで扱わないこと
 
 - 目標を覚えずに 1 点へ引き寄せるだけなら、World Field の **Attractor** を使います（[World Field](fields.md)）。

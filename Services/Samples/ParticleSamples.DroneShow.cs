@@ -11,6 +11,10 @@ namespace LiberaFx.Services.Samples;
 public static partial class ParticleSamples
 {
     public const string DroneShowName = "CpuDroneShow";
+
+    /// <summary>The same show with a visitor: the drones make way for it, and one that it hits breaks, blinks and falls.</summary>
+    public const string DroneShowBreakName = "CpuDroneShowBreak";
+    private const string VisitorField = "Visitor", VisitorTag = "Libera.Visitor", PlayerField = "Player";
     public const int Drones = 420, DroneRows = 3;
     private const double DroneTurnSeconds = 6.5;
 
@@ -44,7 +48,7 @@ public static partial class ParticleSamples
         })]),
     ];
 
-    private static GraphSnapshot DroneShow()
+    private static GraphSnapshot DroneShow(bool visitor)
     {
         var root = new Builder();
         var sets = new Builder();
@@ -123,14 +127,19 @@ public static partial class ParticleSamples
         var emitter = g.Add("CpuParticleEmitterInput", "Emitter Input");
         var world = g.Add("TransformPoint", "Goal in the world");
         g.Wire(goal, world, "point", goalPort); g.Wire(emitter, world, "matrix", "matrix");
-        update.ToGoal(stiffness: 5, damping: 1, target: world);
-        var light = g.Add("Vector4ToColor", "Light colour");
-        g.Wire(colour, light, "a", colourPort);
-        update.Set("color", light, null);
+        if (visitor) MakeWay(root, update, world, colour, clock, period);
+        else
+        {
+            update.ToGoal(stiffness: 5, damping: 1, target: world);
+            var light = g.Add("Vector4ToColor", "Light colour");
+            g.Wire(colour, light, "a", colourPort);
+            update.Set("color", light, null);
+        }
 
         FireSystem(root, "Drones", 512, ParticleEmission.Create(Guid.NewGuid(), 0, Drones).ChildGraph!, spawn, update,
             FireMaterial(root, "Light material", GlintMaterial));
         root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", sets.Graph);
+        if (visitor) return WithVisitor(root);
         root.Comment("CpuDroneShow · endless particles that fly from Goal to Goal\n" +
             $"{Drones} particles are born once on a pad and never die. The Attribute Graph holds the shapes, one Point Set each. In Update, drone n reads its place on every shape's line (Sample Curve). A chain of Lerps, one per shape, moves its Goal to the next shape when that shape's time comes, " +
             "and a Spring flies the drone to its Goal. The last step is the pad again, so the show loops.\n" +
@@ -180,5 +189,122 @@ public static partial class ParticleSamples
 
         static string Knots((double X, double Y, double Z)[] points) => JsonSerializer.Serialize(points.Select(p =>
             new { position = new[] { Math.Round(p.X, 3), Math.Round(p.Y, 3), Math.Round(p.Z, 3) } }));
+    }
+
+    // Custom 0 of a drone is the seconds since it broke; 0 = it works.
+    private static void MakeWay(Builder root, FireStage update, Guid goal, Guid colour, Guid clock, double period)
+    {
+        var g = update.G;
+        var near = g.Add("Max", "How near the nearest one is (1 = there)");
+        Guid? push = null;
+        foreach (var (field, input) in new[] { (VisitorField, "a"), (PlayerField, "b") })
+        {
+            var read = g.Add("CpuParticleWorldField", field, ("field", "string", field));
+            g.Wire(read, near, input, "influence");
+            var strength = g.Add("Multiply", $"Away from the {field}", ("b", "float", -60d));
+            g.Wire(read, strength, "a", "influence");
+            var three = g.Add("ScalarToVector3", "×3");
+            g.Wire(strength, three, "a");
+            var away = g.Add("MultiplyVector3", $"Push of the {field}");
+            g.Wire(read, away, "a", "direction"); g.Wire(three, away, "b");
+            push = push is { } first ? update.Sum(first, null, away, null) : away;
+        }
+
+        // Broken since: starts with a hit, counts on, and is 0 again when the show starts over.
+        var since = g.Add("CpuParticleCustomRead", "Seconds since it broke", ("slot", "int", 0));
+        var hit = g.Add("Step", "Hit: nearer than 1.4 m", ("b", "float", 1 - 1.4 / 3));
+        g.Wire(near, hit, "a", "value");
+        var either = g.Add("Max", "Broken before, or now");
+        g.Wire(since, either, "a", "value"); g.Wire(hit, either, "b", "value");
+        var broken = g.Add("Step", "Broken (1) or not (0)", ("b", "float", 1e-6));
+        g.Wire(either, broken, "a", "value");
+        var tick = g.Add("Mad", "One step more");
+        g.Wire(broken, tick, "a", "value"); g.Wire(update.In, tick, "b", "stepDelta"); g.Wire(since, tick, "c", "value");
+        var again = g.Add("Step", "The show starts over", ("b", "float", period - .1));
+        g.Wire(clock, again, "a", "value");
+        var keep = g.Add("Subtract", "Repaired then", ("a", "float", 1d));
+        g.Wire(again, keep, "b", "value");
+        var next = g.Add("Multiply", "Seconds, kept for the next step");
+        g.Wire(tick, next, "a", "value"); g.Wire(keep, next, "b");
+        var write = g.Add("CpuParticleCustomWrite", "Remember it", ("slot", "int", 0));
+        g.Wire(update.Out, write, "signal", "then"); g.Wire(next, write, "value");
+
+        // A working drone: Spring + push. A broken one: gravity alone.
+        var spring = g.Add("CpuParticleSpring", "Spring to the goal", ("goal", "enum:d39718f6-2089-493a-90b6-b9cab4dafad2", 0),
+            ("stiffness", "float", 5d), ("dampingRatio", "float", 1d));
+        g.Wire(goal, spring, "target", "value");
+        var flies = update.Sum(spring, "acceleration", push!.Value, null);
+        var force = g.Add("LerpVector3", "Flies, or falls", ("b", "vector3", new[] { 0, -9.8, 0 }));
+        g.Wire(flies, force, "a"); g.Wire(broken, force, "c", "value");
+        var motion = g.Add("CpuParticleIntegrateMotion", "Move");
+        g.Wire(update.In, motion, "position", "position"); g.Wire(update.In, motion, "velocity", "velocity");
+        g.Wire(update.In, motion, "delta", "stepDelta"); g.Wire(force, motion, "acceleration", "value");
+        var ground = g.Add("CollidePlane", "Ground", ("normal", "vector3", new double[] { 0, 1, 0 }), ("radius", "float", .1),
+            ("bounce", "float", .45), ("friction", "float", .25));
+        g.Wire(motion, ground, "position", "position"); g.Wire(motion, ground, "velocity", "velocity");
+        update.Set("position", ground, "value"); update.Set("velocity", ground, "velocity");
+
+        // White blinks that get dark after some seconds.
+        var turns = g.Add("Multiply", "Blinks: 7 a second", ("b", "float", 7d));
+        g.Wire(since, turns, "a", "value");
+        var part = g.Add("Fraction", "Part of a blink");
+        g.Wire(turns, part, "a");
+        var dark = g.Add("Step", "Second half is dark", ("b", "float", .5));
+        g.Wire(part, dark, "a", "value");
+        var blink = g.Add("LerpVector4", "White or nearly out", ("a", "vector4", new double[] { 9, 9, 9, 1 }), ("b", "vector4", new[] { .25, .25, .25, 1 }));
+        g.Wire(dark, blink, "c", "value");
+        var tired = g.Add("Smoothstep", "Runs out of power", ("b", "float", 3d), ("c", "float", 4.5));
+        g.Wire(since, tired, "a", "value");
+        var dying = g.Add("LerpVector4", "Goes out", ("b", "vector4", new[] { .12, .13, .16, 1 }));
+        g.Wire(blink, dying, "a", "value"); g.Wire(tired, dying, "c", "value");
+        var tint = g.Add("LerpVector4", "Colour of the show, or broken");
+        g.Wire(colour, tint, "a", "value"); g.Wire(dying, tint, "b", "value"); g.Wire(broken, tint, "c", "value");
+        var light = g.Add("Vector4ToColor", "Light colour");
+        g.Wire(tint, light, "a", "value");
+        update.Set("color", light, null);
+    }
+
+    private static GraphSnapshot WithVisitor(Builder root)
+    {
+        double[] warm = [8, 7, 5, 1];
+        var spawn = new FireStage(false);
+        spawn.Set("position", spawn.G.Add("FloatX3", "Start", ("value", "vector3", new double[] { 0, 8.2, 14 })), null);
+        spawn.Set("life", spawn.G.Add("Float", "Never dies", ("value", "float", 1e9)), null);
+        spawn.Set("size", spawn.G.Add("FloatX2", "Size", ("value", "vector2", new[] { 2.4, 2.4 })), null);
+        spawn.Set("color", spawn.G.Add("Color", "Warm white", ("value", "color", warm)), null);
+        var update = new FireStage(true);
+        var g = update.G;
+        var at = g.Add("ComposeVector3", "Flies through the show");
+        foreach (var (axis, speed, reach, middle) in new[] { ("x", .8, 9d, 0d), ("y", 1.27, 2.6, 8.2), ("z", .55, 1.6, 0d) })
+        {
+            var turn = g.Add("Multiply", $"{axis}: speed", ("b", "float", speed));
+            g.Wire(update.In, turn, "a", "age");
+            var wave = g.Add("Sin", $"{axis}: to and fro");
+            g.Wire(turn, wave, "a");
+            var place = g.Add("Mad", $"{axis}: reach and middle", ("b", "float", reach), ("c", "float", middle));
+            g.Wire(wave, place, "a", "value");
+            g.Wire(place, at, axis, "value");
+        }
+        update.Set("position", at, "value");
+        FireSystem(root, "Visitor", 4, ParticleEmission.Create(Guid.NewGuid(), 0, 1).ChildGraph!, spawn, update,
+            FireMaterial(root, "Visitor material", GlintMaterial));
+        root.Comment("CpuDroneShowBreak · the drones of CpuDroneShow make way, and break when they are hit\n" +
+            "The Visitor, a bright light tagged Libera.Visitor, flies through the show. Two World Fields tell each drone how near something is: Visitor collects that light, Player collects every Libera Field Source tagged Libera.Player in the game. " +
+            "In Update their push is added to the Spring, so the drones make way and come back. A drone nearer than 1.4 m is hit: Custom 0 keeps the seconds since then. From that step on it has no Spring, only gravity and the ground (Collide Plane), and it blinks white. " +
+            "Its place in every later shape stays empty until the show starts over. In a game, remove the Visitor and put a Field Source on the player or on a projectile.\n" +
+            "明るい光 Visitor（タグ Libera.Visitor）が、ショーの中を飛びます。2 つの World Field が、近くに何かがいることを粒ごとに教えます。Visitor はその光を、Player はゲームの中の Libera.Player タグの Libera Field Source を集めます。" +
+            "Update では、その押す力を Spring に足すので、粒は避けて、また戻ります。1.4 m より近づかれた粒は壊れ、それからの秒数を Custom 0 に覚えます。その瞬間から Spring は効かず、重力と地面（Collide Plane）だけになり、白く点滅します。" +
+            "壊れた粒の場所は、ショーが最初に戻るまで、次の形でも空いたままです。ゲームでは Visitor を消し、プレイヤーや弾に Field Source を付けてください。");
+        var graph = root.Graph with { AutoDestroyWhenIdle = false };
+        graph = graph with
+        {
+            Nodes = graph.Nodes.Select(node => node.Name == "Visitor"
+                ? node with { Parameters = WritingToWorldField(node.Parameters, [VisitorTag]) } : node).ToArray()
+        };
+        graph = GraphLayers.Ensure(graph, GraphLayer.Field, out var layer);
+        var fields = new Builder();
+        fields.Add("WorldFieldCollectParticles", VisitorField, ("fieldName", "string", VisitorField), ("radius", "float", 3d), ("excludeSelf", "bool", false));
+        fields.Add("WorldFieldCollectExternal", PlayerField, ("fieldName", "string", PlayerField), ("radius", "float", 3d));
+        return WithChild(graph, layer.Id, Tagged(fields.Graph, node => [node.Name == VisitorField ? VisitorTag : ActorSwarmTag]));
     }
 }
