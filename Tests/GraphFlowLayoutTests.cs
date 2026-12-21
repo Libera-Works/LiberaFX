@@ -279,7 +279,7 @@ internal static class GraphFlowLayoutTests
             for (var i = 0; i < boxes.Length; i++)
                 for (var j = i + 1; j < boxes.Length; j++)
                     if (boxes[i].Box.Intersects(boxes[j].Box)) Console.WriteLine($"overlap {boxes[i].Name} | {boxes[j].Name}: {boxes[i].Box.Intersect(boxes[j].Box).Size}");
-            using var bitmap = new RenderTargetBitmap(new PixelSize(3600, 1500));
+            using var bitmap = new RenderTargetBitmap(new PixelSize(3 * 3600, 3 * 1500), new Vector(288, 288)); // large enough to read a part
             bitmap.Render(view);
             bitmap.Save(image, PngBitmapEncoderOptions.Default);
         }

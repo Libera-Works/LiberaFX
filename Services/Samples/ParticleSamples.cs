@@ -624,7 +624,10 @@ public static partial class ParticleSamples
     {
         private readonly List<GraphNodeSnapshot> _nodes = [];
         private readonly List<GraphConnectionSnapshot> _edges = [];
-        public GraphSnapshot Graph => new(Services.Project.SnapshotLayout.Arrange(_nodes, _edges), _edges.ToArray());
+        private readonly SampleBlocks _blocks = new();
+        public GraphSnapshot Graph => _blocks.Build(_nodes, _edges);
+        // From here on, new nodes belong to this block (#358). A name used before goes on with that block.
+        public void Block(string title, string text = "") => _blocks.Begin(title, text);
         public Guid Add(string kind, string name, params (string Id, string Type, object Value)[] values)
         {
             var definition = GraphNodeDefinition.All.Single(item =>
@@ -634,6 +637,7 @@ public static partial class ParticleSamples
                 definition.PortType, definition.PortCategory, Parameters: values.Select(value =>
                     new NodeParameterSnapshot(value.Id, value.Type, value.Value is JsonElement element
                         ? element.Clone() : JsonSerializer.SerializeToElement(value.Value))).ToArray())));
+            _blocks.Take(id);
             return id;
         }
         // A Procedural Texture, Material or Model with the graph of a recipe.
@@ -648,6 +652,7 @@ public static partial class ParticleSamples
         {
             var module = LiberaFx.Services.Assets.StandardModuleInstance.Create(moduleId, Guid.NewGuid(), name, 0, 0, settings);
             _nodes.Add(module.Node);
+            _blocks.Take(module.Node.Id);
             return module;
         }
         public Guid AddChild(string kind, string name, GraphSnapshot child,

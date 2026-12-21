@@ -64,11 +64,12 @@ public static partial class ParticleSamples
 
         var update = new FireStage(true);
         var g = update.G;
+        g.Block("Time", "The show starts again after a while. Each drone is a little late.\nショーは繰り返します。粒ごとに少し遅れて動きます。");
         var clock = g.Add("Modulo", "Time in the show", ("b", "float", period));
         g.Wire(update.In, clock, "a", "age");
-        var own = g.Add("Subtract", "Own time (they do not all leave at once)");
+        var own = g.Add("Subtract", "Own time");
         g.Wire(clock, own, "a", "value"); g.Wire(update.Random("Own delay", 31, 0, 1.1), own, "b", "value");
-        // Number → its row and its place along the line of a shape.
+        g.Block("Which drone", "Its number gives its place on the line of every shape, and its row.\n番号から、形の線の上の場所と、何列目かが決まります。");
         var number = g.Add("Subtract", "Drone number", ("b", "float", 1d));
         g.Wire(g.Add("CpuParticleId", "Particle ID"), number, "a", "value");
         var row = g.Add("Modulo", "Row", ("b", "float", (double)DroneRows));
@@ -79,9 +80,9 @@ public static partial class ParticleSamples
         g.Wire(row, inner, "a", "value");
         var scale = g.Add("Add", "Size of the row", ("b", "float", 1d));
         g.Wire(inner, scale, "a");
-        var size3 = g.Add("ScalarToVector3", "×3");
+        var size3 = g.Add("ScalarToVector3", "Row size");
         g.Wire(scale, size3, "a");
-        // The whole figure turns to and fro.
+        g.Block("Turn the figure", "Every shape stands in the sky and turns to and fro.\nどの形も空に置き、左右にゆっくり回します。");
         var swing = g.Add("Multiply", "Swing speed", ("b", "float", .55));
         g.Wire(update.In, swing, "a", "age");
         var sine = g.Add("Sin", "To and fro");
@@ -93,7 +94,9 @@ public static partial class ParticleSamples
         var figure = g.Add("Transform", "The figure in the sky", ("position", "vector3", new[] { 0, 8.2, 0 }), ("scale", "vector3", new[] { 4.6, 4.6, 4.6 }));
         g.Wire(turned, figure, "rotation", "value");
 
+        g.Block("Place on the pad", "30 columns on the ground, the start and the end of the show.\n地面に 30 列。ショーの始まりと終わりの場所です。");
         var (goal, goalPort) = (PadPlace(g), (string?)"value");
+        g.Block("Colour now", "The same steps as the Goal, for the colour.\nGoal と同じ順番で、色を変えます。");
         var pad = goal;
         var (colour, colourPort) = (g.Add("FloatX4", "Pad colour", ("value", "vector4", padColour)), (string?)null);
         var padTint = colour;
@@ -102,15 +105,19 @@ public static partial class ParticleSamples
             var begins = 1.5 + i * DroneTurnSeconds;
             var last = i == formations.Length;
             var name = last ? "Landing" : formations[i].Name;
+            GoalNow();
             var arrives = g.Add("Smoothstep", $"{name}: from {begins} s", ("b", "float", begins), ("c", "float", begins + 1.6));
             g.Wire(own, arrives, "a");
             var next = g.Add("LerpVector3", $"Goal → {name}");
             g.Wire(goal, next, "a", goalPort); g.Wire(arrives, next, "c", "value");
+            g.Block("Colour now");
             var tint = g.Add("LerpVector4", $"Colour → {name}");
             g.Wire(colour, tint, "a", colourPort); g.Wire(arrives, tint, "c", "value");
             if (last) { g.Wire(pad, next, "b", "value"); g.Wire(padTint, tint, "b"); }
             else
             {
+                g.Block(name, name == "Butterfly" ? "The wings beat: farther from the body, farther to and fro.\n羽ばたきます。体から遠いほど大きく動きます。"
+                    : "The place of this drone on the line of the shape.\nこの粒の、形の線の上での場所です。");
                 var line = g.Add("PointSetCurveSample", name, ("pointSet", "string", name));
                 g.Wire(place, line, "u");
                 var inRow = g.Add("MultiplyVector3", name + " by row");
@@ -118,12 +125,14 @@ public static partial class ParticleSamples
                 var inSky = g.Add("TransformPoint", name + " in the sky");
                 g.Wire(name == "Butterfly" ? Flap(inRow) : inRow, inSky, "point", name == "Butterfly" ? "value" : null); g.Wire(figure, inSky, "matrix", "value");
                 g.Wire(inSky, next, "b", "value");
+                g.Block("Colour now");
                 g.Wire(g.Add("FloatX4", name + " colour", ("value", "vector4", formations[i].Colour)), tint, "b");
                 var knots = sets.Add("PointSetProceduralSpline", name + " line", ("closed", "bool", name != "Globe"), ("knots", "string", Knots(formations[i].Knots)));
                 sets.Wire(knots, sets.Add(PointSetTable.OutputKind, name, ("name", "string", name)), "model", "points");
             }
             (goal, goalPort, colour, colourPort) = (next, "value", tint, "value");
         }
+        g.Block("Fly to the Goal", "A Spring pulls the drone to its Goal; it never jumps there.\nSpring が粒を Goal へ引っぱります。瞬間移動はしません。");
         var emitter = g.Add("CpuParticleEmitterInput", "Emitter Input");
         var world = g.Add("TransformPoint", "Goal in the world");
         g.Wire(goal, world, "point", goalPort); g.Wire(emitter, world, "matrix", "matrix");
@@ -148,6 +157,8 @@ public static partial class ParticleSamples
             "Spring が粒を Goal へ飛ばします。最後は元の場所に戻るので、つなぎ目なく繰り返します。\n" +
             "形を変えるには、点を動かします。形を足すには、アトリビュートグラフに Point Set を 1 つ、Update に 1 行（Sample Curve → by row → in the sky → Lerp）を足します。");
         return root.Graph with { AutoDestroyWhenIdle = false };
+
+        void GoalNow() => g.Block("Goal now", "From shape to shape: each step takes over at its time.\n決まった時刻に、次の形の場所へ切り替わります。");
 
         // Wings: the farther from the body, the farther to and fro.
         Guid Flap(Guid point)
@@ -195,6 +206,7 @@ public static partial class ParticleSamples
     private static void MakeWay(Builder root, FireStage update, Guid goal, Guid colour, Guid clock, double period)
     {
         var g = update.G;
+        g.Block("Somebody is near", "Two World Fields tell how near something is, and push the drone away.\n2 つの World Field が、近くに何かいることを教え、粒を押します。");
         var near = g.Add("Max", "How near the nearest one is (1 = there)");
         Guid? push = null;
         foreach (var (field, input) in new[] { (VisitorField, "a"), (PlayerField, "b") })
@@ -210,7 +222,7 @@ public static partial class ParticleSamples
             push = push is { } first ? update.Sum(first, null, away, null) : away;
         }
 
-        // Broken since: starts with a hit, counts on, and is 0 again when the show starts over.
+        g.Block("Broken, and since when", "Starts with a hit, counts on, and is 0 again when the show starts over.\n当たると数え始め、ショーが最初に戻ると 0 になります。");
         var since = g.Add("CpuParticleCustomRead", "Seconds since it broke", ("slot", "int", 0));
         var hit = g.Add("Step", "Hit: nearer than 1.4 m", ("b", "float", 1 - 1.4 / 3));
         g.Wire(near, hit, "a", "value");
@@ -226,10 +238,12 @@ public static partial class ParticleSamples
         g.Wire(again, keep, "b", "value");
         var next = g.Add("Multiply", "Seconds, kept for the next step");
         g.Wire(tick, next, "a", "value"); g.Wire(keep, next, "b");
+        g.Block("Colour, or the blinks of a broken one", "White blinks that get dark after some seconds.\n白く点滅し、数秒で暗くなります。");
+        g.Block("Fly, or fall", "A working drone: Spring and push. A broken one: gravity alone.\n動く粒は Spring と押す力、壊れた粒は重力だけで動きます。");
         var write = g.Add("CpuParticleCustomWrite", "Remember it", ("slot", "int", 0));
         g.Wire(update.Out, write, "signal", "then"); g.Wire(next, write, "value");
 
-        // A working drone: Spring + push. A broken one: gravity alone.
+        g.Block("Fly, or fall");
         var spring = g.Add("CpuParticleSpring", "Spring to the goal", ("goal", "enum:d39718f6-2089-493a-90b6-b9cab4dafad2", 0),
             ("stiffness", "float", 5d), ("dampingRatio", "float", 1d));
         g.Wire(goal, spring, "target", "value");
@@ -244,7 +258,7 @@ public static partial class ParticleSamples
         g.Wire(motion, ground, "position", "position"); g.Wire(motion, ground, "velocity", "velocity");
         update.Set("position", ground, "value"); update.Set("velocity", ground, "velocity");
 
-        // White blinks that get dark after some seconds.
+        g.Block("Colour, or the blinks of a broken one");
         var turns = g.Add("Multiply", "Blinks: 7 a second", ("b", "float", 7d));
         g.Wire(since, turns, "a", "value");
         var part = g.Add("Fraction", "Part of a blink");

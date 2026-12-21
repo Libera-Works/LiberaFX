@@ -1,3 +1,4 @@
+using System.Text.Json;
 using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Services.Project;
@@ -5,7 +6,7 @@ namespace LiberaFx.Services.Project;
 /// <summary>Where the nodes of a graph made in code go (#358): <see cref="GraphColumns"/>, and the comments at the right.</summary>
 internal static class SnapshotLayout
 {
-    private const int ColumnGap = 90, RowGap = 30;
+    private const int ColumnGap = 90, RowGap = 30, FrameHeader = 60, FrameEdge = 30;
 
     /// <summary>
     /// The graph and the graphs inside it.
@@ -13,7 +14,7 @@ internal static class SnapshotLayout
     public static GraphSnapshot ArrangeAll(GraphSnapshot graph)
     {
         var nodes = graph.Nodes.Select(node => node.ChildGraph is { } child ? node with { ChildGraph = ArrangeAll(child) } : node).ToArray();
-        return graph with { Nodes = Arrange(nodes, graph.Connections) };
+        return graph with { Nodes = Arrange(nodes, graph.Connections, Frames(nodes, graph.Connections)) };
     }
 
     /// <summary>Nodes on top of each other, and wires that go back to the left.</summary>
@@ -38,6 +39,69 @@ internal static class SnapshotLayout
         var outputs = edges.ToLookup(edge => edge.SourceNodeId, edge => edge.SourcePortId ?? "");
         return nodes.ToDictionary(node => node.Id, node => CardSize.Of(node, inputs[node.Id].ToHashSet(), outputs[node.Id].ToHashSet()));
     }
+
+    /// <summary>The frames of a graph as it stands: each card that lies inside a comment, with that comment.</summary>
+    public static IReadOnlyDictionary<Guid, Guid> Frames(IReadOnlyList<GraphNodeSnapshot> all, IReadOnlyList<GraphConnectionSnapshot> edges)
+    {
+        var sizes = Sizes(all, edges);
+        var frames = new Dictionary<Guid, Guid>();
+        foreach (var comment in all.Where(node => node.Kind == GraphNodeKind.Comment))
+        {
+            var (width, height) = (Number(comment, "width", 360), Number(comment, "height", 200));
+            foreach (var card in all.Where(node => node.Kind != GraphNodeKind.Comment))
+                if (card.X >= comment.X && card.Y >= comment.Y && card.X + sizes[card.Id].Width <= comment.X + width &&
+                    card.Y + sizes[card.Id].Height <= comment.Y + height) frames[card.Id] = comment.Id;
+        }
+        return frames;
+    }
+
+    /// <summary>
+    /// <paramref name="frames"/>: the comment that frames a card. The cards of a frame are arranged by themselves and the
+    /// frame is made to fit; then the frames are arranged by the wires and the named reroutes between them.
+    /// </summary>
+    public static GraphNodeSnapshot[] Arrange(IReadOnlyList<GraphNodeSnapshot> all, IReadOnlyList<GraphConnectionSnapshot> edges,
+        IReadOnlyDictionary<Guid, Guid> frames)
+    {
+        if (frames.Count == 0) return Arrange(all, edges);
+        var sizes = Sizes(all, edges);
+        var placed = new Dictionary<Guid, GraphNodeSnapshot>();
+        var boxes = new List<GraphColumns.Box>();
+        Guid Owner(Guid id) => frames.GetValueOrDefault(id, id);
+        foreach (var frame in all.Where(node => frames.Values.Contains(node.Id)))
+        {
+            var inside = Arrange(all.Where(node => Owner(node.Id) == frame.Id && node.Id != frame.Id).ToArray(),
+                edges.Where(edge => Owner(edge.SourceNodeId) == frame.Id && Owner(edge.TargetNodeId) == frame.Id).ToArray());
+            var top = FrameHeader + (Text(frame, "text") is { Length: > 0 } text ? (text.Count(c => c == '\n') + 1) * 20 + 20 : 0);
+            foreach (var card in inside) placed[card.Id] = card with { X = card.X + FrameEdge, Y = card.Y + top };
+            var width = Math.Max(420, inside.Max(card => card.X + sizes[card.Id].Width) + 2 * FrameEdge);
+            var height = inside.Max(card => card.Y + sizes[card.Id].Height) + top + FrameEdge;
+            placed[frame.Id] = frame with { Parameters = [.. (frame.Parameters ?? []).Where(value => value.Id is not ("width" or "height")),
+                new("width", "float", JsonSerializer.SerializeToElement(width)), new("height", "float", JsonSerializer.SerializeToElement(height))] };
+            boxes.Add(new(frame.Id, width, height));
+        }
+        foreach (var card in all.Where(node => node.Kind != GraphNodeKind.Comment && !frames.ContainsKey(node.Id)))
+            boxes.Add(new(card.Id, sizes[card.Id].Width, sizes[card.Id].Height));
+
+        var named = all.Where(node => node.Kind.Value == "NamedRerouteDeclaration").ToDictionary(node => Text(node, "name"));
+        var links = edges.Select(edge => (Source: edge.SourceNodeId, Target: edge.TargetNodeId))
+            .Concat(all.Where(node => node.Kind.Value == "NamedRerouteUsage" && named.ContainsKey(Text(node, "name")))
+                .Select(node => (Source: named[Text(node, "name")].Id, Target: node.Id)));
+        double Middle(Guid id) => placed.TryGetValue(id, out var card) ? card.Y + sizes[id].Height / 2 : sizes[id].Height / 2;
+        var places = GraphColumns.Place(boxes, [.. links.Where(link => Owner(link.Source) != Owner(link.Target))
+            .Select(link => new GraphColumns.Wire(Owner(link.Source), Owner(link.Target), Middle(link.Source), Middle(link.Target)))], 120, 60);
+        var right = boxes.Max(box => places[box.Id].X + box.Width);
+        var others = 0;
+        return all.Select(node => placed.TryGetValue(node.Id, out var card)
+            ? places[Owner(node.Id)] is var at && node.Id == Owner(node.Id) ? card with { X = Math.Round(at.X), Y = at.Y }
+                : card with { X = Math.Round(card.X + at.X), Y = Math.Round(card.Y + at.Y) }
+            : places.TryGetValue(node.Id, out var free) ? node with { X = Math.Round(free.X), Y = free.Y }
+            : node with { X = right + 150, Y = others++ * 240 }).ToArray();
+    }
+
+    private static string Text(GraphNodeSnapshot node, string id) =>
+        node.Parameters?.FirstOrDefault(value => value.Id == id)?.Value is { ValueKind: JsonValueKind.String } text ? text.GetString()! : "";
+    private static double Number(GraphNodeSnapshot node, string id, double fallback) =>
+        node.Parameters?.FirstOrDefault(value => value.Id == id)?.Value is { ValueKind: JsonValueKind.Number } number ? number.GetDouble() : fallback;
 
     public static GraphNodeSnapshot[] Arrange(IReadOnlyList<GraphNodeSnapshot> all, IReadOnlyList<GraphConnectionSnapshot> edges)
     {

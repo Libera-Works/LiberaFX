@@ -71,7 +71,7 @@ internal static class SampleRegeneration
                 foreach (var item in value.ToArray()) Visit(item.Value);
                 if (value["Nodes"] is not JsonArray nodes || value["Connections"] is not JsonArray edges) return;
                 var (before, wires) = (nodes.Deserialize<GraphNodeSnapshot[]>(options)!, edges.Deserialize<GraphConnectionSnapshot[]>(options)!);
-                var placed = SnapshotLayout.Arrange(before, wires);
+                var placed = SnapshotLayout.Arrange(before, wires, SnapshotLayout.Frames(before, wires));
                 if (placed.Zip(before).All(pair => pair.First.X == pair.Second.X && pair.First.Y == pair.Second.Y)) return;
                 for (var i = 0; i < placed.Length; i++) { nodes[i]!["X"] = (long)placed[i].X; nodes[i]!["Y"] = (long)placed[i].Y; }
                 graphs++;
