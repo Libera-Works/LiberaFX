@@ -191,7 +191,7 @@ GPU Particle のカーネルでは、**Collide** も SDF Field に使えます�
 
 GPU Particle のカーネルで次のように使います。
 
-- **Collide** は、シーンに当たったパーティクルを表面に押し戻して跳ね返らせます。入力は位置、速度、設定（半径、反発、摩擦）です。出力 **position**、**velocity**、**hit**（触れたとき 1）から選び、2 つの Collide で位置と速度を書き戻します。
+- **Collide** は、シーンに当たったパーティクルを表面に押し戻して跳ね返らせます。入力は位置、速度、設定（半径、反発、摩擦）です。出力 **position**、**velocity**、**hit**（触れたとき 1）から選び、2 つの Collide で位置と速度を書き戻します。**サイズから半径** をオンにすると、半径を[パーティクルの Size から](cpu-particles.md#radius-from-the-size)決めます。
 - Scene Depth のフィールドを **World Field** で読むと、**Distance**（視線方向の、表面からの高さ）、**Inside**、**Direction**（表面の法線）、**Nearest Point**（表面の点）が得られます。
 
 制限:

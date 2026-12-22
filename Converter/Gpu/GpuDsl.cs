@@ -543,26 +543,29 @@ public static class GpuDsl
                 // W7c: sceneDepth("Field:output", position) / collide("Field:output", position, velocity, settings).
                 var sceneOp = c.Name == "sceneDepth" ? GpuOp.SceneDepth : GpuOp.SceneCollide;
                 var arity = sceneOp == GpuOp.SceneDepth ? 1 : 3;
-                if (c.Arguments.Count != arity || c.Parameter is null || !GpuSceneDepth.TryParse(sceneOp, c.Parameter, out var depthField, out var depthSelector))
+                double? depthRadius = null;
+                var depthText = sceneOp == GpuOp.SceneCollide ? GpuCollideRadius.TakeSuffix(c.Parameter ?? "", out depthRadius) : c.Parameter ?? "";
+                if (c.Arguments.Count != arity || c.Parameter is null || !GpuSceneDepth.TryParse(sceneOp, depthText, out var depthField, out var depthSelector))
                     throw Error(sceneOp == GpuOp.SceneDepth
                         ? "sceneDepth needs \"Field:output\" (inside, distance, direction or nearest) and one position."
-                        : "collide needs \"Field:output\" (position, velocity or hit), a position, a velocity and (radius, bounce, friction).", c.Span, id);
+                        : "collide needs \"Field:output[:size factor]\" (position, velocity or hit), a position, a velocity and (radius, bounce, friction).", c.Span, id);
                 var arguments = c.Arguments.Select(Expression).ToArray();
                 if (arguments.Any(argument => argument.Type != GpuType.Float3))
                     throw Error($"{c.Name} inputs must be Float3.", c.Span, id, arguments[0].Id);
                 return New(new() { Op = sceneOp, Type = GpuSceneDepth.Type(sceneOp, depthSelector), Inputs = arguments.Select(argument => argument.Id).ToList(),
-                    Resource = depthField, ComponentIndex = depthSelector }, c.Span);
+                    Resource = depthField, ComponentIndex = depthSelector, RadiusFromSize = depthRadius }, c.Span);
             }
             if (c.Name == "collideShape")
             {
-                // #167: collideShape("shape[ inside]:output", position, velocity, settings, center, size).
-                if (c.Arguments.Count != 5 || c.Parameter is null || !GpuCollideLowering.TryParse(c.Parameter, out var shape, out var inside, out var shapeSelector))
-                    throw Error("collideShape needs \"plane|sphere|box[ inside]:position|velocity|hit\", a position, a velocity, (radius, bounce, friction), a center and a size.", c.Span, id);
+                // #167: collideShape("shape[ inside]:output[:size factor]", position, velocity, settings, center, size).
+                var shapeText = GpuCollideRadius.TakeSuffix(c.Parameter ?? "", out var shapeRadius);
+                if (c.Arguments.Count != 5 || c.Parameter is null || !GpuCollideLowering.TryParse(shapeText, out var shape, out var inside, out var shapeSelector))
+                    throw Error("collideShape needs \"plane|sphere|box[ inside]:position|velocity|hit[:size factor]\", a position, a velocity, (radius, bounce, friction), a center and a size.", c.Span, id);
                 var shapeArguments = c.Arguments.Select(Expression).ToArray();
                 if (shapeArguments.Any(argument => argument.Type != GpuType.Float3))
                     throw Error("collideShape inputs must be Float3.", c.Span, id, shapeArguments[0].Id);
                 return New(new() { Op = GpuOp.CollideShape, Type = GpuCollideLowering.Type(shapeSelector), Inputs = shapeArguments.Select(argument => argument.Id).ToList(),
-                    Value = [shape, inside ? 1 : 0], ComponentIndex = shapeSelector }, c.Span);
+                    Value = [shape, inside ? 1 : 0], ComponentIndex = shapeSelector, RadiusFromSize = shapeRadius }, c.Span);
             }
             if (c.Name == "decompose")
             {
@@ -714,12 +717,12 @@ public static class GpuDsl
                 GpuOp.SampleField => $"sampleField(\"{EscapeString(n.Resource!)}\", {args[0]})",
                 GpuOp.FieldInside => $"fieldInside(\"{EscapeString(n.Resource!)}\", {args[0]})",
                 GpuOp.WorldField => $"worldField(\"{EscapeString(GpuWorldFields.Format(n.Resource!, n.ComponentIndex!.Value))}\", {args[0]})",
-                GpuOp.SceneDepth or GpuOp.SceneCollide => $"{GpuOperationRegistry.Operations[n.Op].DslName}(\"{EscapeString(GpuSceneDepth.Format(n.Op, n.Resource!, n.ComponentIndex!.Value))}\", {string.Join(", ", args)})",
+                GpuOp.SceneDepth or GpuOp.SceneCollide => $"{GpuOperationRegistry.Operations[n.Op].DslName}(\"{EscapeString(GpuSceneDepth.Format(n.Op, n.Resource!, n.ComponentIndex!.Value) + GpuCollideRadius.Suffix(n.RadiusFromSize))}\", {string.Join(", ", args)})",
                 GpuOp.PointSetSample => $"pointSetSample(\"{EscapeString(n.Resource!)}:{GpuPointSets.Domains[n.ComponentIndex!.Value]}{(n.Value.Count == 1 ? ":" + n.Value[0].ToString(System.Globalization.CultureInfo.InvariantCulture) : "")}\", {args[0]})",
                 GpuOp.PointSetRead when n.Resource is not null => $"pointSetRead(\"{EscapeString(n.Resource)}:{GpuPointSets.UserTypeNames[GpuPointSets.UserWidth(n.Type) - 1]}\", {args[0]})",
                 GpuOp.PointSetRead => $"pointSetRead(\"{GpuPointSets.Attributes[n.ComponentIndex!.Value]}\", {args[0]})",
                 GpuOp.PointSetCount => $"pointSetCount(\"{EscapeString(n.Resource!)}:{(n.ComponentIndex == 0 ? "points" : "triangles")}\")",
-                GpuOp.CollideShape => $"collideShape(\"{GpuCollideLowering.Format((int)n.Value[0], n.Value[1] == 1, n.ComponentIndex!.Value)}\", {string.Join(", ", args)})",
+                GpuOp.CollideShape => $"collideShape(\"{GpuCollideLowering.Format((int)n.Value[0], n.Value[1] == 1, n.ComponentIndex!.Value)}{GpuCollideRadius.Suffix(n.RadiusFromSize)}\", {string.Join(", ", args)})",
                 GpuOp.DecomposeTransform => $"decompose(\"{GpuOperationRegistry.DecomposeOutputs[n.ComponentIndex!.Value]}\", {args[0]})",
                 GpuOp.Scalability => $"scalability({string.Join(", ", n.Value.Select(v => ((float)v).ToString("R", CultureInfo.InvariantCulture)))})",
                 GpuOp.Choose when n.ComponentIndex == 1 => $"choose(\"wrap\", {string.Join(", ", args)})",

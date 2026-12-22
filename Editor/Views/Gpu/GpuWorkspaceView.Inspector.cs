@@ -314,6 +314,24 @@ public partial class GpuWorkspaceView : UserControl
             SelectedItem = GpuSceneDepth.CollideOutputs.FirstOrDefault(pair => pair.Value == (n.ComponentIndex ?? 0)).Key,
             IsEnabled = !vm.Graph.IsReadOnly
         };
+        // #208: the radius from the particle's size, times a factor, instead of settings.x.
+        var collideSizeCheck = new CheckBox
+        {
+            Name = "CollideRadiusFromSize", Content = LocalizationService.Shared.Get("Collide.RadiusFromSize"),
+            IsChecked = n.RadiusFromSize is not null, IsEnabled = !vm.Graph.IsReadOnly
+        };
+        var collideFactorBox = new NumericUpDown
+        {
+            Name = "CollideSizeFactor", Value = (decimal)(n.RadiusFromSize ?? 1), Minimum = 0, Maximum = 1000, Increment = 0.1m,
+            IsEnabled = !vm.Graph.IsReadOnly
+        };
+        void AddCollideRadius()
+        {
+            NodeInspector.Children.Add(collideSizeCheck);
+            if (n.RadiusFromSize is null) return;
+            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Collide.SizeFactor") });
+            NodeInspector.Children.Add(collideFactorBox);
+        }
         // #167 Collide Shape: the shape (plane, sphere, box, inside a sphere or a box) and the output.
         (double Shape, double Inside)[] collideShapes = [(0, 0), (1, 0), (2, 0), (1, 1), (2, 1)];
         var collideShapeBox = new ComboBox
@@ -391,6 +409,7 @@ public partial class GpuWorkspaceView : UserControl
             NodeInspector.Children.Add(collideFieldBox);
             NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.WorldOutput") });
             NodeInspector.Children.Add(collideOutputBox);
+            AddCollideRadius();
             NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.CollideHelp"), TextWrapping = TextWrapping.Wrap });
         }
         if (n.Op == GpuOp.CollideShape)
@@ -399,6 +418,7 @@ public partial class GpuWorkspaceView : UserControl
             NodeInspector.Children.Add(collideShapeBox);
             NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.WorldOutput") });
             NodeInspector.Children.Add(collideOutputBox);
+            AddCollideRadius();
             NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Collide.ShapeHelp"), TextWrapping = TextWrapping.Wrap });
         }
         if (n.Op == GpuOp.WorldField)
@@ -474,6 +494,8 @@ public partial class GpuWorkspaceView : UserControl
                     : n.Op is GpuOp.PointSetSample or GpuOp.PointSetCount ? pointSetBox.SelectedItem as string ?? n.Resource
                     : n.Op == GpuOp.PointSetRead ? SelectedUserAttribute()?.Name
                     : nextField ?? n.Resource,
+                RadiusFromSize = n.Op is GpuOp.SceneCollide or GpuOp.CollideShape && collideSizeCheck.IsChecked == true
+                    ? (double)(collideFactorBox.Value ?? 1) : null,
                 SourceSpan = null
             };
             if (updated != n)
@@ -509,6 +531,8 @@ public partial class GpuWorkspaceView : UserControl
         collideFieldBox.SelectionChanged += (_, _) => CommitInspector();
         collideOutputBox.SelectionChanged += (_, _) => CommitInspector();
         collideShapeBox.SelectionChanged += (_, _) => CommitInspector();
+        collideSizeCheck.IsCheckedChanged += (_, _) => CommitInspector();
+        collideFactorBox.ValueChanged += (_, _) => CommitInspector();
         decomposeOutputBox.SelectionChanged += (_, _) => CommitInspector();
         chooseRangeBox.SelectionChanged += (_, _) => CommitInspector();
 

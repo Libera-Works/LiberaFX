@@ -2,7 +2,8 @@ namespace LiberaFx.Converter.Gpu;
 
 /// <summary>The settings a node of an operator may carry; anything else is the error "Payload".</summary>
 /// <param name="Values">How many numbers <see cref="GpuNode.Value"/> may have instead of none; -1 = the operator checks them.</param>
-internal readonly record struct GpuNodePayload(int Values = 0, bool Resource = false, bool Component = false, bool Curve = false);
+/// <param name="SizeRadius">Whether it may take its radius from the particle's size (<see cref="GpuNode.RadiusFromSize"/>).</param>
+internal readonly record struct GpuNodePayload(int Values = 0, bool Resource = false, bool Component = false, bool Curve = false, bool SizeRadius = false);
 
 /// <summary>#321, #322: what an operator checks itself, beside its input count and types. A lowering or an instruction handler may have it.</summary>
 internal interface IGpuOperatorChecks

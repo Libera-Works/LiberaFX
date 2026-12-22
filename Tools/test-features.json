@@ -3262,6 +3262,8 @@
         "Core/Source/Collision/LbCollideNodes.h",
         "Core/tests/Collision/CollideNodeTests.cpp",
         "Converter/Gpu/GpuCollideLowering.cs",
+        "Converter/Gpu/GpuCollideRadius.cs",
+        "Converter/Cpu/CpuParticleCompilation.CollideRadius.cs",
         "Converter/Gpu.Tests/CollideShapeTests.cs",
         "Editor/Assets/Nodes/CollidePlane.json",
         "Editor/Assets/Nodes/CollideSphere.json",
@@ -3273,6 +3275,7 @@
         "Editor/Assets/Samples/CpuCollideRain.lfxproj",
         "Editor/Assets/Samples/GpuCollideDebris.lfxproj",
         "Tests/CollideShapeTests.cs",
+        "Tests/CollideRadiusTests.cs",
         "docs/design/collide-shapes.md"
       ],
       "dependsOn": [

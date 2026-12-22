@@ -11,7 +11,7 @@ using LiberaFx.Services.Samples;
 // splash droplets through Event Points; both are deterministic. GpuCollideDebris compiles to existing opcodes only.
 // #175 CpuCollideSceneDepth: through an EffectWorld given a synthetic depth image (a floor at y = 0 seen from 10 m
 // straight above), the sparks stay on the floor; without the image they fall through it.
-internal static class CollideShapeTests
+internal static partial class CollideShapeTests
 {
     public static void Run()
     {
@@ -26,10 +26,14 @@ internal static class CollideShapeTests
             var count = Export<Count>("libera_spawnable_host_cpu_particle_count");
             var particle = Export<Particle>("libera_spawnable_host_cpu_particle_at");
 
+            // The sizes of the last play, by frame and particle.
+            var sizes = new Dictionary<(int Frame, ulong Id), Vector2>();
             // Frames 0..last at 60 Hz; per frame and per system name the particles by id (position, velocity).
-            List<Dictionary<string, Dictionary<ulong, (Vector3 Position, Vector3 Velocity)>>> Play(string sample, int last)
+            List<Dictionary<string, Dictionary<ulong, (Vector3 Position, Vector3 Velocity)>>> Play(string sample, int last) =>
+                PlayGraph(ParticleSamples.Create(sample), last);
+            List<Dictionary<string, Dictionary<ulong, (Vector3 Position, Vector3 Velocity)>>> PlayGraph(GraphSnapshot graph, int last)
             {
-                var graph = ParticleSamples.Create(sample);
+                sizes.Clear();
                 GraphValidator.ValidateDocument(graph);
                 var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
                 Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
@@ -56,6 +60,7 @@ internal static class CollideShapeTests
                                 var velocity = frames.Count > 0 && frames[^1].TryGetValue(system.Name, out var previous) &&
                                     previous.TryGetValue(id, out var before) ? (position - before.Item1) * 60 : Vector3.Zero;
                                 particles[id] = (position, velocity);
+                                sizes[(frame, id)] = new((float)CpuParticleSnapshotLayout.Lane(memory, 7), (float)CpuParticleSnapshotLayout.Lane(memory, 8));
                             }
                             bySystem[system.Name] = particles;
                         }
@@ -79,6 +84,8 @@ internal static class CollideShapeTests
             var resting = sparks[^1]["Sparks"].Values.Count(item => item.Position.Y < 0.05f && MathF.Abs(item.Velocity.Y) < 0.5f);
             Require(resting > sparks[^1]["Sparks"].Count / 2, $"Most sparks rest on the ground by 2.5 s ({resting} of {sparks[^1]["Sparks"].Count}).");
             Console.WriteLine($"  CpuCollideSparks: lowest {lowest:F4} m, {resting} of {sparks[^1]["Sparks"].Count} resting");
+
+            VerifyRadiusFromSize(graph => (PlayGraph(graph, 150).Select(frame => frame["Sparks"]).ToList(), sizes));
 
             // 2. Rain: through neither the roof nor the ground; ground Hits spawn splashes one frame later.
             var rain = Play("CpuCollideRain", 240);

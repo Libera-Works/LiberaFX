@@ -297,6 +297,32 @@ internal static class GpuParticleEditorTests
                 $"A GPU state of program version {version} (the removed experimental ribbon) is not read.");
     }
 
+    // #208: Collide Shape's Inspector turns Radius from Size on with a factor, and off again without a trace.
+    private static void VerifyCollideRadius()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var container = GpuParticleEditorService.Create(graph);
+        var view = new GpuWorkspaceView();
+        view.Open(graph, container.Id);
+        var workspace = view.Workspace!;
+        workspace.EnterKernel(workspace.State.Program.Kernels.Single(kernel => kernel.Stage == KernelStage.Update).Id);
+        var id = workspace.Add(GpuOp.CollideShape, GpuType.Float3).Id;
+        typeof(GpuWorkspaceView).GetMethod("SelectVisualNode", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(view, [id, false]);
+        GpuNode Node() => GpuParticleEditorService.ReadProgram(graph.GetNode(container.Id)).Kernels.SelectMany(kernel => kernel.Nodes).Single(node => node.Id == id);
+        IEnumerable<T> Controls<T>() where T : Avalonia.Controls.Control =>
+            view.FindControl<StackPanel>("NodeInspector")!.GetLogicalDescendants().OfType<T>();
+        CheckBox Choice() => Controls<CheckBox>().Single(box => box.Name == "CollideRadiusFromSize");
+        Check(Choice().IsChecked == false && Node().RadiusFromSize is null && !Controls<NumericUpDown>().Any(box => box.Name == "CollideSizeFactor"),
+            "A new Collide Shape reads the radius of its settings.");
+        Choice().IsChecked = true;
+        Check(Node().RadiusFromSize == 1, "The choice starts with factor 1.");
+        Controls<NumericUpDown>().Single(box => box.Name == "CollideSizeFactor").Value = 1.5m;
+        Check(Node() is { RadiusFromSize: 1.5, Value: [0, 0] }, "The factor is kept and the shape stays.");
+        Choice().IsChecked = false;
+        Check(Node().RadiusFromSize is null, "Off removes the factor.");
+        view.CloseWorkspace();
+    }
+
     private static void VerifySpriteRendererNames()
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
@@ -606,6 +632,7 @@ internal static class GpuParticleEditorTests
                 { Kind: GpuSpawnShapeKind.Box, HalfExtents: [2, 3, 4] },
             "The Spawn card shape selector and apply control persist Box dimensions");
         shapeUiView.CloseWorkspace();
+        VerifyCollideRadius();
         WorkspaceNavigationTests.Run();
         VerifyMcp();
         GpuParticleDragTests.Run();

@@ -35,6 +35,28 @@ Both follow the same steps:
 Collision is discrete: tested once per step at the moved position. A shape thinner than one step's travel can be
 passed through. The samples keep their roofs thicker than a drop's step.
 
+## Radius from the size (#208)
+
+A choice on every Collide node, off by default: `radius = min(Size.x, Size.y) × factor / 2`.
+
+* **Half**: Size is the full width and height. **The smaller side**: a radius is one number for a sprite with two; the
+  larger one lets a flat sprite float above the ground at every angle, the smaller one lets it lie there and only dips
+  the long side in while it stands upright. A size of 0 or less is a point (the radius is clamped at 0 as before).
+* **Which Size**: the one the stage writes in this step, so a growing particle is lifted in the same step and never lags
+  behind its picture. The push-out moves the position only; the velocity response is unchanged, so growing gives no speed.
+  The Size before the step is read when nothing writes it, when not every particle gets it (CPU: a Stage Output behind a
+  condition, or several of them), or when it depends on such a collision itself, which would be a circle.
+* **Units (#162)**: Size and positions are both metres in the particle's space. Draw scale belongs to a renderer, of which
+  a particle can have several, and the Draw Matrix does not size sprites, so neither is included.
+* **No new operation.** CPU: `CpuParticleCompilation.CollideRadius.cs` wires Break Vector2, Min and Multiply to Radius
+  (two operations for the stage, one and its constant for each node). GPU: `GpuCollideRadius` rewrites settings before the
+  other lowerings (at most the Size read and seven operations, which equal nodes share). SDF Collide and Scene Depth
+  Collide take the same rewritten settings. Off, packages keep every byte.
+* Stored as `radiusFromSize` and `sizeFactor` on the CPU nodes, as `RadiusFromSize` (the factor) on a GPU node, and as
+  `:size 1.5` after the output in the DSL. A wire to Radius is ignored while the choice is on.
+* The Constraint's Collide radius stays one number for the whole Constraint.
+* Tests: `--collide-shapes` (growing and shrinking sparks, native CPU against the lowered GPU kernel), Converter/Gpu.Tests.
+
 ## Kill, stop, count, spawn
 
 No extra settings: Bounce 0 + Friction 1 stops; Life × (1 − Hit) kills; Hit added to a custom attribute counts;

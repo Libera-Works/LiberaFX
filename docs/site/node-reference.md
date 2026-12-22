@@ -4065,6 +4065,8 @@ This reference covers 481 built-in authoring definitions. Some typed variants ar
   - Position `position` (`vector3`): `[0, 0, 0]`
   - Velocity `velocity` (`vector3`): `[0, 0, 0]`
   - Radius (m) `radius` (`float`): `0.05`
+  - Radius from Size `radiusFromSize` (`bool`): `false`
+  - Size Factor `sizeFactor` (`float`): `1`
   - Bounce (0-1) `bounce` (`float`): `0.5`
   - Friction (0-1) `friction` (`float`): `0.1`
   - Center `center` (`vector3`): `[0, 0, 0]`
@@ -4074,7 +4076,7 @@ This reference covers 481 built-in authoring definitions. Some typed variants ar
 <span id="node-collideplane"></span>
 #### Collide Plane
 
-`CollidePlane` — Bounces a particle off an endless plane (a ground or a wall) without a Field. Wire the particle's Position after it moved and its Velocity; the plane is Point and Normal (the side Normal points to is free). Radius is the particle's radius in metres, Bounce how much of the speed into the surface comes back (0 stops, 1 keeps it), Friction how much of the sliding speed is lost (0 to 1). Gives the Position pushed out of the plane, the Velocity after the bounce and Hit (1 when touching this step, else 0). Kill on hit: multiply Life by 1 - Hit. Count hits: add Hit to a custom attribute. Spawn from hits: Hit → Emit Event with Event Points. The same as the GPU Collide Shape.
+`CollidePlane` — Bounces a particle off an endless plane (a ground or a wall) without a Field. Wire the particle's Position after it moved and its Velocity; the plane is Point and Normal (the side Normal points to is free). Radius is the particle's radius in metres; with Radius from Size it is half the smaller side of the particle's Size × Size Factor instead, also while the size changes. Bounce is how much of the speed into the surface comes back (0 stops, 1 keeps it), Friction how much of the sliding speed is lost (0 to 1). Gives the Position pushed out of the plane, the Velocity after the bounce and Hit (1 when touching this step, else 0). Kill on hit: multiply Life by 1 - Hit. Count hits: add Hit to a custom attribute. Spawn from hits: Hit → Emit Event with Event Points. The same as the GPU Collide Shape.
 
 - **Inputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Radius (m) `radius`: `Float`, Bounce (0-1) `bounce`: `Float`, Friction (0-1) `friction`: `Float`, Point `point`: `FloatX3`, Normal `normal`: `FloatX3`
 - **Outputs:** Position `value`: `FloatX3`, Velocity `velocity`: `FloatX3`, Hit `hit`: `Float`
@@ -4083,6 +4085,8 @@ This reference covers 481 built-in authoring definitions. Some typed variants ar
   - Position `position` (`vector3`): `[0, 0, 0]`
   - Velocity `velocity` (`vector3`): `[0, 0, 0]`
   - Radius (m) `radius` (`float`): `0.05`
+  - Radius from Size `radiusFromSize` (`bool`): `false`
+  - Size Factor `sizeFactor` (`float`): `1`
   - Bounce (0-1) `bounce` (`float`): `0.5`
   - Friction (0-1) `friction` (`float`): `0.1`
   - Point `point` (`vector3`): `[0, 0, 0]`
@@ -4100,6 +4104,8 @@ This reference covers 481 built-in authoring definitions. Some typed variants ar
   - Position `position` (`vector3`): `[0, 0, 0]`
   - Velocity `velocity` (`vector3`): `[0, 0, 0]`
   - Radius (m) `radius` (`float`): `0.05`
+  - Radius from Size `radiusFromSize` (`bool`): `false`
+  - Size Factor `sizeFactor` (`float`): `1`
   - Bounce (0-1) `bounce` (`float`): `0.5`
   - Friction (0-1) `friction` (`float`): `0.1`
   - Thickness (m) `thickness` (`float`): `0.5`
@@ -4116,6 +4122,8 @@ This reference covers 481 built-in authoring definitions. Some typed variants ar
   - Position `position` (`vector3`): `[0, 0, 0]`
   - Velocity `velocity` (`vector3`): `[0, 0, 0]`
   - Radius (m) `radius` (`float`): `0.05`
+  - Radius from Size `radiusFromSize` (`bool`): `false`
+  - Size Factor `sizeFactor` (`float`): `1`
   - Bounce (0-1) `bounce` (`float`): `0.5`
   - Friction (0-1) `friction` (`float`): `0.1`
   - Center `center` (`vector3`): `[0, 0, 0]`

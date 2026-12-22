@@ -45,7 +45,7 @@ public static class GpuCollideLowering
             foreach (var node in nodes) Collide(kernel, node);
         }
 
-        public GpuNodePayload Payload(GpuOp op) => new(Values: 2, Component: true);
+        public GpuNodePayload Payload(GpuOp op) => new(Values: 2, Component: true, SizeRadius: true);
 
         public void Validate(GpuNode n, GpuNodeCheck check)
         {

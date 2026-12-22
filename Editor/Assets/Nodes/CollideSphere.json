@@ -127,7 +127,29 @@
       "name": "Radius",
       "displayNameKey": "Collide.Radius",
       "type": "float",
-      "defaultValue": 0.05
+      "defaultValue": 0.05,
+      "enabledWhen": {
+        "parameter": "radiusFromSize",
+        "equals": false
+      }
+    },
+    {
+      "id": "radiusFromSize",
+      "name": "Radius from Size",
+      "displayNameKey": "Collide.RadiusFromSize",
+      "type": "bool",
+      "defaultValue": false
+    },
+    {
+      "id": "sizeFactor",
+      "name": "Size Factor",
+      "displayNameKey": "Collide.SizeFactor",
+      "type": "float",
+      "defaultValue": 1,
+      "enabledWhen": {
+        "parameter": "radiusFromSize",
+        "equals": true
+      }
     },
     {
       "id": "bounce",

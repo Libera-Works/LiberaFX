@@ -62,6 +62,53 @@ internal static partial class Program
             "Shape text parses.");
         Check(!GpuCollideLowering.TryParse("plane inside:hit", out _, out _, out _) && !GpuCollideLowering.TryParse("cone:hit", out _, out _, out _),
             "Unknown shapes are rejected.");
+        VerifyRadiusFromSize();
+    }
+
+    // #208: with a size factor the radius is min(Size.x, Size.y) × factor / 2 of the size the kernel writes.
+    private static void VerifyRadiusFromSize()
+    {
+        static KernelGraph Kernel(string text) => GpuDsl.Compile(text, "update", KernelStage.Update);
+        static GpuProgram Program(KernelGraph kernel) => GpuSamples.CreateEmitter() with { Kernels = [GpuSamples.CreateEmitter().Kernels[0], kernel] };
+        static float[] Position(KernelGraph kernel) => EvaluateCollide(kernel, kernel.Writes.Single(write => write.Attribute == "Position").Value);
+        static KernelGraph Lower(KernelGraph kernel) => GpuCollideLowering.Lower(GpuCollideRadius.Lower(Program(kernel))).Kernels[1];
+        const string Fall = "float3(1, -1, 0), float3(0, -1, 0), float3(9, 0, 0), float3(0, 0, 0), float3(0, 1, 0)";
+        void Rests(string option, string size, float height)
+        {
+            var kernel = Kernel($"@Position = collideShape(\"plane:position{option}\", {Fall}); @Size = {size};");
+            Check(MathF.Abs(Position(Lower(kernel))[1] - height) < 1e-6f, $"Size {size}{option} rests at {height}, not at {Position(Lower(kernel))[1]}.");
+            Check(GpuDsl.Emit(kernel).Text.Contains("plane:position" + option + "\"", StringComparison.Ordinal), "The size factor is written back as DSL.");
+            GpuCompiler.Compile(Program(kernel));
+        }
+        Rests("", "float2(0.4, 0.2)", 9);
+        Rests(":size", "float2(0.4, 0.2)", 0.1f);
+        Rests(":size", "float2(0.1, 0.2)", 0.05f);
+        Rests(":size 1.5", "float2(0.4, 0.2)", 0.15f);
+        Rests(":size", "float2(0, 0.2)", 0);
+        // The size a kernel does not write, or that depends on the collision, is the size before the step.
+        foreach (var text in new[] { "", "@Size = @Size * (1 - collideShape(\"plane:hit:size\", " + Fall + "));" })
+        {
+            var lowered = GpuCollideRadius.Lower(Program(Kernel($"@Position = collideShape(\"plane:position:size\", {Fall}); " + text))).Kernels[1];
+            Check(lowered.Nodes.Any(node => node is { Op: GpuOp.ReadAttribute, Attribute: "Size" }) && lowered.Nodes.All(node => node.RadiusFromSize is null),
+                "Without a size of its own the radius reads the particle's Size.");
+            GpuCompiler.Compile(Program(Kernel($"@Position = collideShape(\"plane:position:size\", {Fall}); " + text)));
+        }
+        // Collide on a Field takes the same option; its settings keep bounce and friction.
+        var scene = Kernel("@Position = collide(\"Ground:position:size 2\", @Position, @Velocity, float3(9, 0.5, 0.1)); @Size = float2(0.3, 0.2);");
+        var collide = GpuCollideRadius.Lower(scene);
+        var settings = EvaluateCollide(collide, collide.Nodes.Single(node => node.Op == GpuOp.SceneCollide).Inputs[2]);
+        Check(settings.Zip([0.2f, 0.5f, 0.1f]).All(pair => MathF.Abs(pair.First - pair.Second) < 1e-6f), "Collide on a Field: (radius from the size, bounce, friction).");
+        Check(GpuDsl.Emit(scene).Text.Contains("Ground:position:size 2\"", StringComparison.Ordinal), "Collide writes its size factor back.");
+        // Off is absent: the program and its JSON are what they were. Other operators may not have it.
+        var plain = Program(Kernel($"@Position = collideShape(\"plane:position\", {Fall});"));
+        Check(ReferenceEquals(GpuCollideRadius.Lower(plain), plain) && !GpuCompiler.Serialize(plain).Contains("adiusFromSize", StringComparison.Ordinal),
+            "Without the option nothing changes.");
+        var sized = Program(Kernel($"@Position = collideShape(\"plane:position:size 1.5\", {Fall});"));
+        Check(GpuCompiler.Serialize(GpuCompiler.Parse(GpuCompiler.Serialize(sized))) == GpuCompiler.Serialize(sized), "The option survives JSON.");
+        var wrong = plain with { Kernels = [plain.Kernels[0], plain.Kernels[1] with { Nodes = plain.Kernels[1].Nodes.Select(node =>
+            node.Op == GpuOp.Constant ? node with { RadiusFromSize = 1 } : node).ToList() }] };
+        Check(GpuCompiler.Validate(wrong).Any(d => d.Code == "Payload"), "Only the Collide operators take a radius from the size.");
+        Check(GpuCollideRadius.TakeSuffix("Ground:size", out var none) == "Ground:size" && none is null, "An output is not taken for the option.");
     }
 
     private static void Collide(string shape, (float, float, float) position, (float, float, float) velocity, (float, float, float) settings,

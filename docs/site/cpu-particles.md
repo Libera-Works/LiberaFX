@@ -207,6 +207,7 @@ Other effects see this particle's particles only when **Write to World Field** i
 Place **Collide Plane**, **Collide Sphere** or **Collide Box** in Update to bounce particles without a Field: a ground, a wall, a ball or a crate. Wire the particle's position **after it moved** (for example the Position of **Integrate Motion**) and its Velocity, then wire the node's **Position** and **Velocity** outputs to Particle Stage Output. Chain several nodes for several shapes. Try the `CpuCollideSparks` and `CpuCollideRain` samples.
 
 * **Radius**: the particle's radius in metres; the particle stops that far from the surface.
+* **Radius from Size** (off at first): the radius follows the particle's **Size** instead, so a sprite touches the surface with its edge at every size, also while it grows or shrinks. **Size Factor** takes the place of Radius: the radius is half the smaller side of Size × Size Factor. See [below](#radius-from-the-size).
 * **Bounce** (0 to 1): how much of the speed into the surface comes back. 0 stops it there, 1 bounces without loss.
 * **Friction** (0 to 1): how much of the sliding speed is lost on each contact. Bounce 0 with Friction 1 stops the particle where it lands.
 * **Plane**: **Point** and **Normal**; the side the normal points to is free. **Sphere** and **Box**: **Center** and **Sphere Radius** or **Half Size** (axis-aligned, in the particle's space). **Inside** 1 keeps particles inside the sphere or box instead (a room or a jar).
@@ -216,6 +217,20 @@ Place **Collide Plane**, **Collide Sphere** or **Collide Box** in Update to boun
   * spawn from hits: **Compare** (Hit > 0.5) → **Emit Event**, then read the hits with [Event Points](point-sets.md#event-points), as `CpuCollideRain` does for its splashes.
 
 Collision is tested once per step at the moved position. A shape thinner than the distance a particle travels in one step (speed ÷ frame rate) can be passed through; make floors and roofs thicker than that. A particle whose centre got inside a solid box leaves through the nearest face. GPU particles use **Collide Shape**, which gives the same results; see [GPU Particles](gpu-particles.md#bounce-off-planes-spheres-and-boxes).
+
+<a id="radius-from-the-size"></a>
+### Radius from the size
+
+With **Radius from Size** on, Collide Plane, Sphere, Box and Scene Depth take the radius from the particle:
+
+`radius = min(Size X, Size Y) ÷ 2 × Size Factor`
+
+* Size is the full width and height of a sprite in metres, so half of it reaches from the centre to the edge. With two different sides the smaller one counts, so a flat or long sprite lies on the ground instead of floating above it; its long side can dip into the surface when it stands upright. To count the longer side, raise Size Factor.
+* It is the Size this stage gives the particle in the same step, so a growing particle rests on the surface without sinking in, and its speed does not change by being lifted. When only some particles get a Size there, or the Size depends on the collision's own Hit, the Size before the step counts.
+* A Size of 0 is a point: its centre touches the surface.
+* While the option is on, a wire to **Radius** is not read.
+* The renderer's Draw scale, the Draw Matrix and changes of the size in a Render Graph are not included; use Size Factor for them. For a mesh, whose Size is a scale, set Size Factor to the width of the mesh in metres.
+* It adds two small calculations for all Collide nodes of a stage and one for each node. A node with the option off costs what it did.
 
 <a id="collide-with-the-scene-depth"></a>
 ### Collide with what the camera sees

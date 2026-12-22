@@ -118,6 +118,8 @@ Flow の先頭には、このパーティクルが読める Field を一覧す�
 
 Spawn か Update の **Collide Shape** は、Field もシーンの深度も使わずに、パーティクルを平面・球・箱で跳ね返します。Inspector で **形**（平面、球、箱、球の中、箱の中）と **出力**（position、velocity、hit）を選びます。出力ごとに 1 つのノードを使い、入力は同じものをつなぎます：動いたあとの **position**、**velocity**、**settings**（半径, Bounce, Friction）、**center**（平面の点か形の中心）、**size**（平面の法線、（球の半径, 0, 0）、箱の半分の大きさ）。カーネルのテキストでは `collideShape("box inside:velocity", next, @Velocity, float3(0.05, 0.5, 0.1), center, halfSize)` と書きます。CPU の [平面に衝突・球に衝突・箱に衝突](cpu-particles.md#collide-with-planes-spheres-and-boxes) と同じ結果になり、普通の GPU の計算になるので、どのエンジンでも動きます。`GpuCollideDebris` を開いてみてください。
 
+Inspector の **サイズから半径** をオンにすると、settings の最初の数の代わりに、パーティクルの Size × **サイズの倍率** から半径を決めます。Bounce と Friction は settings のままです。決まりは [CPU のノードと同じ](cpu-particles.md#radius-from-the-size)です。1 つの衝突の出力には、すべて同じ倍率を使ってください。カーネルのテキストでは、出力のあとに `:size` か `:size 1.5` を付けます：`collideShape("plane:position:size 1.5", …)`。Scene Depth や SDF の Field を使う **Collide** にも同じ設定があります。
+
 ### イベント：死亡と Emit Event {#gpu-events}
 
 GPU システムを [イベントの点](point-sets.md#gpu-event-points) の元にできます。死亡はそのまま記録されます。それ以外の時点で記録するには、Spawn か Update に **Emit Event** を置きます。入力が 0.5 より大きいと、そのステップの始めの状態のパーティクルがイベントになります。カーネルのテキストでは `let fired = emitEvent(saturate((@Age - 0.1) * 1000));` と書きます。GPU の読み手には 1 フレーム後に、CPU の読み手には 2〜3 フレーム後に届きます。

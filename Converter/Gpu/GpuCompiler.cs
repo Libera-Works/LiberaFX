@@ -108,7 +108,7 @@ public static class GpuCompiler
     /// </summary>
     public static GpuProgram Lower(GpuProgram program)
     {
-        program = NodePackFormula.Expand(program);
+        program = GpuCollideRadius.Lower(NodePackFormula.Expand(program));
         // The steps of the converter itself stand here; those of single operators are handlers (GpuLowering).
         program = GpuMatrixLowering.RemoveMatrices(GpuLowering.Run(program, GpuLoweringStage.Early));
         program = GpuEmitterShapeLowering.LowerSpawnShape(program);
@@ -352,7 +352,8 @@ public static class GpuCompiler
                 n.Op is not (GpuOp.ReadAttribute or GpuOp.ReadAttributeById) && n.Attribute is not null ||
                 n.Op != GpuOp.ReadUniform && n.Uniform is not null ||
                 !payload.Resource && n.Resource is not null || !payload.Component && n.ComponentIndex is not null ||
-                !payload.Curve && (n.Curve is not null || n.CurveTable is not null))
+                !payload.Curve && (n.Curve is not null || n.CurveTable is not null) ||
+                n.RadiusFromSize is { } sizeFactor && !(payload.SizeRadius && double.IsFinite(sizeFactor) && Math.Abs(sizeFactor) <= 1e6))
                 Add("Payload", "Unexpected operation payload.", n.Id);
             checks?.Validate(n, check);
             if (n.Op == GpuOp.EmitEvent && k.Stage == KernelStage.Render)

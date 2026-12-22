@@ -30,7 +30,9 @@ public static class GpuWorldFieldBinding
     private static GpuProgram? BindSceneDepth(GpuProgram program, WorldFieldTable table, string owner)
     {
         var touched = false;
-        var kernels = program.Kernels.Select(kernel => kernel with
+        // #208: an SDF Collide becomes math here, so its radius from the size is taken first.
+        var kernels = program.Kernels.Select(kernel => kernel.Nodes.Any(node => GpuSdfCollide.Applies(node, table)) ? GpuCollideRadius.Lower(kernel) : kernel)
+            .Select(kernel => kernel with
         {
             Nodes = kernel.Nodes.SelectMany(node => GpuSdfCollide.Applies(node, table) ? Touch(GpuSdfCollide.Expand(node)) : [node]).Select(node =>
             {

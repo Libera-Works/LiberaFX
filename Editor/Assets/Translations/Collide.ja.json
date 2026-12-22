@@ -4,13 +4,15 @@
   "Collide.Node.CollideSphere": "球に衝突",
   "Collide.Node.CollideBox": "箱に衝突",
   "Collide.Node.CollideSceneDepth": "シーンの深度に衝突",
-  "Collide.Help.CollidePlane": "Field を使わずに、パーティクルを無限の平面（地面・壁）で跳ね返します。動いたあとのパーティクルの Position と Velocity をつなぎます。平面は Point と Normal で決め、Normal の向く側が空いている側です。Radius はパーティクルの半径（m）、Bounce は面に向かう速さがどれだけ戻るか（0 で止まる、1 でそのまま）、Friction は面に沿う速さをどれだけ失うか（0〜1）です。平面の外へ押し出した Position、跳ね返ったあとの Velocity、Hit（このステップで当たっていれば 1、ほかは 0）を出します。当たったら消す：Life に 1 - Hit を掛けます。当たった回数：Hit をカスタム属性に足します。当たった所から生む：Hit → Emit Event と Event Points。GPU の Collide Shape と同じ計算です。",
+  "Collide.Help.CollidePlane": "Field を使わずに、パーティクルを無限の平面（地面・壁）で跳ね返します。動いたあとのパーティクルの Position と Velocity をつなぎます。平面は Point と Normal で決め、Normal の向く側が空いている側です。Radius はパーティクルの半径（m）です。「サイズから半径」をオンにすると、代わりにパーティクルの Size の小さいほうの辺の半分 × サイズの倍率になり、大きさが変わる間も合わせます。Bounce は面に向かう速さがどれだけ戻るか（0 で止まる、1 でそのまま）、Friction は面に沿う速さをどれだけ失うか（0〜1）です。平面の外へ押し出した Position、跳ね返ったあとの Velocity、Hit（このステップで当たっていれば 1、ほかは 0）を出します。当たったら消す：Life に 1 - Hit を掛けます。当たった回数：Hit をカスタム属性に足します。当たった所から生む：Hit → Emit Event と Event Points。GPU の Collide Shape と同じ計算です。",
   "Collide.Help.CollideSphere": "Field を使わずに、パーティクルを球（Center、Sphere Radius）で跳ね返します。Inside を 1 にすると、球の中に閉じ込めます。Radius・Bounce・Friction と出力は「平面に衝突」と同じです。GPU の Collide Shape と同じ計算です。",
   "Collide.Help.CollideBox": "Field を使わずに、パーティクルを軸にそろった箱（Center、Half Size。パーティクルの空間）で跳ね返します。Inside を 1 にすると、箱の中に閉じ込めます。中心が箱の中に入ってしまったパーティクルは、いちばん近い面から外へ出します。Radius・Bounce・Friction と出力は「平面に衝突」と同じです。GPU の Collide Shape と同じ計算です。",
   "Collide.Help.CollideSceneDepth": "カメラに映っている物（エンジンのシーンの深度）で CPU パーティクルを跳ね返します。GPU の Collide に Scene Depth の Field をつないだときと同じ計算です。動いたあとのパーティクルの Position と Velocity をつなぎます。Radius・Bounce・Friction と出力は「平面に衝突」と同じです。Thickness（m）は、面の後ろのどこまでを当たったとみなすかで、薄い壁を抜けないようにします。当たるのは画面に映っている物だけで、エンジンは深度を 1 フレーム遅れで渡します。画面の外や、深度を渡さないエンジンでは何にも当たりません（Hit は 0）。深度は、エンジンのワールドのすべてのエフェクトで共通です。",
   "Collide.Position": "Position",
   "Collide.Velocity": "Velocity",
   "Collide.Radius": "Radius（m）",
+  "Collide.RadiusFromSize": "サイズから半径",
+  "Collide.SizeFactor": "サイズの倍率",
   "Collide.Bounce": "Bounce（0〜1）",
   "Collide.Friction": "Friction（0〜1）",
   "Collide.Point": "Point",
@@ -29,5 +31,5 @@
   "Collide.ShapeOption.2": "箱",
   "Collide.ShapeOption.3": "球の中",
   "Collide.ShapeOption.4": "箱の中",
-  "Collide.ShapeHelp": "Collide Shape は、Field を使わずにパーティクルを平面・球・箱で跳ね返します。動いたあとの position と velocity をつなぎます。settings は（半径, Bounce, Friction）、center は平面の点か形の中心、size は平面の法線、（球の半径, 0, 0）、箱の半分の大きさです。出力（position、velocity、hit）ごとに 1 つのノードを使います。CPU の「平面に衝突」「球に衝突」「箱に衝突」と同じ計算です。"
+  "Collide.ShapeHelp": "Collide Shape は、Field を使わずにパーティクルを平面・球・箱で跳ね返します。動いたあとの position と velocity をつなぎます。settings は（半径, Bounce, Friction）、center は平面の点か形の中心、size は平面の法線、（球の半径, 0, 0）、箱の半分の大きさです。「サイズから半径」をオンにすると、settings の半径の代わりに、パーティクルの Size の小さいほうの辺の半分 × サイズの倍率を使います。同じ衝突の出力には同じ倍率を入れます。出力（position、velocity、hit）ごとに 1 つのノードを使います。CPU の「平面に衝突」「球に衝突」「箱に衝突」と同じ計算です。"
 }

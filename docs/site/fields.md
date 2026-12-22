@@ -184,7 +184,7 @@ In a GPU Particle kernel, **Collide** also works on an SDF Field, with the outpu
 
 In a GPU Particle kernel:
 
-- **Collide** pushes a particle that hit the scene back onto the surface and bounces it. Its inputs are the position, the velocity and settings (radius, bounce, friction). Choose the output **position**, **velocity** or **hit** (1 when it touched), and write position and velocity back with two Collide nodes.
+- **Collide** pushes a particle that hit the scene back onto the surface and bounces it. Its inputs are the position, the velocity and settings (radius, bounce, friction). Choose the output **position**, **velocity** or **hit** (1 when it touched), and write position and velocity back with two Collide nodes. **Radius from Size** takes the radius [from the particle's Size](cpu-particles.md#radius-from-the-size).
 - **World Field** on the Scene Depth field reads **Distance** (height above the surface along the view), **Inside**, **Direction** (the surface normal) and **Nearest Point** (the surface point).
 
 Limits:

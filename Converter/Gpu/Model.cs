@@ -166,6 +166,10 @@ public sealed record GpuNode
     public GpuCurveTable? CurveTable { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<List<double>>? InputDefaults { get; init; }
+    /// <summary>#208, Collide and Collide Shape: the radius is half the particle's smaller Size times this factor, instead
+    /// of settings.x; null reads settings.x (<see cref="GpuCollideRadius"/>).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? RadiusFromSize { get; init; }
 }
 public sealed record AttributeWrite(string Id, string Attribute, string Value, TextSpan? SourceSpan = null);
 public sealed record FlowStep

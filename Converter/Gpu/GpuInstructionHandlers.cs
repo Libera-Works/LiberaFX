@@ -172,7 +172,7 @@ internal static class GpuInstructionHandlers
             new(encoding.ResourceSlot(GpuSceneDepth.SlotId), (uint)node.ComponentIndex!.Value,
                 new((float)(node.Value.Count == 1 ? node.Value[0] : GpuSceneDepth.DefaultThickness), 0, 0, 0));
 
-        public GpuNodePayload Payload(GpuOp op) => new(Values: 1, Resource: true, Component: true);
+        public GpuNodePayload Payload(GpuOp op) => new(Values: 1, Resource: true, Component: true, SizeRadius: op == GpuOp.SceneCollide);
 
         public void Validate(GpuNode n, GpuNodeCheck check)
         {

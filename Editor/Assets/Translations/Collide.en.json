@@ -4,13 +4,15 @@
   "Collide.Node.CollideSphere": "Collide Sphere",
   "Collide.Node.CollideBox": "Collide Box",
   "Collide.Node.CollideSceneDepth": "Collide Scene Depth",
-  "Collide.Help.CollidePlane": "Bounces a particle off an endless plane (a ground or a wall) without a Field. Wire the particle's Position after it moved and its Velocity; the plane is Point and Normal (the side Normal points to is free). Radius is the particle's radius in metres, Bounce how much of the speed into the surface comes back (0 stops, 1 keeps it), Friction how much of the sliding speed is lost (0 to 1). Gives the Position pushed out of the plane, the Velocity after the bounce and Hit (1 when touching this step, else 0). Kill on hit: multiply Life by 1 - Hit. Count hits: add Hit to a custom attribute. Spawn from hits: Hit → Emit Event with Event Points. The same as the GPU Collide Shape.",
+  "Collide.Help.CollidePlane": "Bounces a particle off an endless plane (a ground or a wall) without a Field. Wire the particle's Position after it moved and its Velocity; the plane is Point and Normal (the side Normal points to is free). Radius is the particle's radius in metres; with Radius from Size it is half the smaller side of the particle's Size × Size Factor instead, also while the size changes. Bounce is how much of the speed into the surface comes back (0 stops, 1 keeps it), Friction how much of the sliding speed is lost (0 to 1). Gives the Position pushed out of the plane, the Velocity after the bounce and Hit (1 when touching this step, else 0). Kill on hit: multiply Life by 1 - Hit. Count hits: add Hit to a custom attribute. Spawn from hits: Hit → Emit Event with Event Points. The same as the GPU Collide Shape.",
   "Collide.Help.CollideSphere": "Bounces a particle off a ball (Center, Sphere Radius) without a Field, or keeps it inside the ball when Inside is 1. Radius, Bounce, Friction and the outputs are as on Collide Plane. The same as the GPU Collide Shape.",
   "Collide.Help.CollideBox": "Bounces a particle off an axis-aligned box (Center, Half Size, in the particle's space) without a Field, or keeps it inside the box when Inside is 1. A particle whose centre got inside a solid box leaves through the nearest face. Radius, Bounce, Friction and the outputs are as on Collide Plane. The same as the GPU Collide Shape.",
   "Collide.Help.CollideSceneDepth": "Bounces a CPU particle off what the camera sees (the engine's scene depth), as the GPU Collide does with the Scene Depth field. Wire the particle's Position after it moved and its Velocity. Radius, Bounce, Friction and the outputs are as on Collide Plane; Thickness (m) is how far behind a surface still counts as touching it, so thin walls are not passed. Only what is on screen collides, and the engine hands the depth one frame late; outside the view, or in an engine that gives no depth, nothing is hit (Hit 0). The depth is shared by every effect of the engine world.",
   "Collide.Position": "Position",
   "Collide.Velocity": "Velocity",
   "Collide.Radius": "Radius (m)",
+  "Collide.RadiusFromSize": "Radius from Size",
+  "Collide.SizeFactor": "Size Factor",
   "Collide.Bounce": "Bounce (0-1)",
   "Collide.Friction": "Friction (0-1)",
   "Collide.Point": "Point",
@@ -29,5 +31,5 @@
   "Collide.ShapeOption.2": "Box",
   "Collide.ShapeOption.3": "Inside a sphere",
   "Collide.ShapeOption.4": "Inside a box",
-  "Collide.ShapeHelp": "Collide Shape bounces particles off a plane, a sphere or a box without a Field: wire the moved position and the velocity; settings is (radius, bounce, friction); center is the plane point or the shape's centre; size is the plane normal, (sphere radius, 0, 0) or the box half size. Use one node per output (position, velocity, hit). The same as the CPU Collide Plane / Sphere / Box nodes."
+  "Collide.ShapeHelp": "Collide Shape bounces particles off a plane, a sphere or a box without a Field: wire the moved position and the velocity; settings is (radius, bounce, friction); center is the plane point or the shape's centre; size is the plane normal, (sphere radius, 0, 0) or the box half size. Radius from Size takes the radius from half the smaller side of the particle's Size × Size Factor instead of settings. Use one node per output (position, velocity, hit), with the same factor. The same as the CPU Collide Plane / Sphere / Box nodes."
 }

@@ -176,7 +176,7 @@ public static partial class CpuParticleCompilation
             {
                 var spawnGraph = recordHome && index == 0 ? RecordGoalHome(item.Flattened) : item.Flattened;
                 if (recordSourceColor && index == 0) spawnGraph = RecordGoalSourceColor(spawnGraph);
-                var goals = LowerGoalNodes(spawnGraph);
+                var goals = LowerGoalNodes(LowerCollideRadius(spawnGraph));
                 var loweredAttrs = LowerAttributeStageNodes(LowerPointSets(LowerWorldFields(goals, world), pointSetTable, pointSetsUsed));
                 return (item.Stage, item.StageGraph, item.Entry, LoweredAttrs: loweredAttrs);
             }).ToArray();

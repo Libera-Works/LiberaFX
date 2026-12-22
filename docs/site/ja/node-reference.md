@@ -4065,6 +4065,8 @@ title: 標準ノード図鑑
   - Position `position` (`vector3`): `[0, 0, 0]`
   - Velocity `velocity` (`vector3`): `[0, 0, 0]`
   - Radius（m） `radius` (`float`): `0.05`
+  - サイズから半径 `radiusFromSize` (`bool`): `false`
+  - サイズの倍率 `sizeFactor` (`float`): `1`
   - Bounce（0〜1） `bounce` (`float`): `0.5`
   - Friction（0〜1） `friction` (`float`): `0.1`
   - Center `center` (`vector3`): `[0, 0, 0]`
@@ -4074,7 +4076,7 @@ title: 標準ノード図鑑
 <span id="node-collideplane"></span>
 #### 平面に衝突
 
-`CollidePlane` — Field を使わずに、パーティクルを無限の平面（地面・壁）で跳ね返します。動いたあとのパーティクルの Position と Velocity をつなぎます。平面は Point と Normal で決め、Normal の向く側が空いている側です。Radius はパーティクルの半径（m）、Bounce は面に向かう速さがどれだけ戻るか（0 で止まる、1 でそのまま）、Friction は面に沿う速さをどれだけ失うか（0〜1）です。平面の外へ押し出した Position、跳ね返ったあとの Velocity、Hit（このステップで当たっていれば 1、ほかは 0）を出します。当たったら消す：Life に 1 - Hit を掛けます。当たった回数：Hit をカスタム属性に足します。当たった所から生む：Hit → Emit Event と Event Points。GPU の Collide Shape と同じ計算です。
+`CollidePlane` — Field を使わずに、パーティクルを無限の平面（地面・壁）で跳ね返します。動いたあとのパーティクルの Position と Velocity をつなぎます。平面は Point と Normal で決め、Normal の向く側が空いている側です。Radius はパーティクルの半径（m）です。「サイズから半径」をオンにすると、代わりにパーティクルの Size の小さいほうの辺の半分 × サイズの倍率になり、大きさが変わる間も合わせます。Bounce は面に向かう速さがどれだけ戻るか（0 で止まる、1 でそのまま）、Friction は面に沿う速さをどれだけ失うか（0〜1）です。平面の外へ押し出した Position、跳ね返ったあとの Velocity、Hit（このステップで当たっていれば 1、ほかは 0）を出します。当たったら消す：Life に 1 - Hit を掛けます。当たった回数：Hit をカスタム属性に足します。当たった所から生む：Hit → Emit Event と Event Points。GPU の Collide Shape と同じ計算です。
 
 - **入力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Radius（m） `radius`: `Float`, Bounce（0〜1） `bounce`: `Float`, Friction（0〜1） `friction`: `Float`, Point `point`: `FloatX3`, Normal `normal`: `FloatX3`
 - **出力:** Position `value`: `FloatX3`, Velocity `velocity`: `FloatX3`, Hit `hit`: `Float`
@@ -4083,6 +4085,8 @@ title: 標準ノード図鑑
   - Position `position` (`vector3`): `[0, 0, 0]`
   - Velocity `velocity` (`vector3`): `[0, 0, 0]`
   - Radius（m） `radius` (`float`): `0.05`
+  - サイズから半径 `radiusFromSize` (`bool`): `false`
+  - サイズの倍率 `sizeFactor` (`float`): `1`
   - Bounce（0〜1） `bounce` (`float`): `0.5`
   - Friction（0〜1） `friction` (`float`): `0.1`
   - Point `point` (`vector3`): `[0, 0, 0]`
@@ -4100,6 +4104,8 @@ title: 標準ノード図鑑
   - Position `position` (`vector3`): `[0, 0, 0]`
   - Velocity `velocity` (`vector3`): `[0, 0, 0]`
   - Radius（m） `radius` (`float`): `0.05`
+  - サイズから半径 `radiusFromSize` (`bool`): `false`
+  - サイズの倍率 `sizeFactor` (`float`): `1`
   - Bounce（0〜1） `bounce` (`float`): `0.5`
   - Friction（0〜1） `friction` (`float`): `0.1`
   - 厚さ（m） `thickness` (`float`): `0.5`
@@ -4116,6 +4122,8 @@ title: 標準ノード図鑑
   - Position `position` (`vector3`): `[0, 0, 0]`
   - Velocity `velocity` (`vector3`): `[0, 0, 0]`
   - Radius（m） `radius` (`float`): `0.05`
+  - サイズから半径 `radiusFromSize` (`bool`): `false`
+  - サイズの倍率 `sizeFactor` (`float`): `1`
   - Bounce（0〜1） `bounce` (`float`): `0.5`
   - Friction（0〜1） `friction` (`float`): `0.1`
   - Center `center` (`vector3`): `[0, 0, 0]`
