@@ -13,12 +13,6 @@ namespace LiberaFx.Unity
     /// </summary>
     internal static class LiberaFxProjectShaders
     {
-        /// <summary>The interpreter that a program's instruction numbers belong to.</summary>
-        internal sealed class Interpreter
-        {
-            internal string table; // the shader has a kernel LiberaTable_<table>, so files of two converter runs do not mix
-        }
-
         [Serializable] sealed class List { public string shipped = "", table = ""; }
         [Serializable] sealed class Manifest { public Entry[] shaders = Array.Empty<Entry>(); }
         [Serializable] sealed class Entry { public string module = "", textHash = ""; }
@@ -26,11 +20,16 @@ namespace LiberaFx.Unity
         const string ListName = "LiberaProjectInterpreter", ShaderName = "LiberaProjectGpuParticle", Again = " Run LiberaFxConverter shaders --project again.";
         static readonly HashSet<string> noted = new HashSet<string>(StringComparer.Ordinal); // packs
         static bool read;
-        static Interpreter current;
+        static string current;
+        static ComputeShader simulation; // the found one, until Reset: a start of an effect does not look for it again
         static string problem = ""; // why the project's shaders are not used
 
-        /// <summary>The project's interpreter; null: the shipped one runs. Read before the first package, so that Core knows its operators.</summary>
-        internal static Interpreter Current
+        /// <summary>
+        /// The table of the project's interpreter, a hash of its functions and instruction numbers; null: the shipped one runs. The shader
+        /// has a kernel LiberaTable_&lt;table&gt;, so that files of two converter runs do not mix. Read before the first package, so that Core knows
+        /// its operators.
+        /// </summary>
+        internal static string Current
         {
             get
             {
@@ -44,7 +43,7 @@ namespace LiberaFx.Unity
             }
         }
 
-        static Interpreter Read(TextAsset asset)
+        static string Read(TextAsset asset)
         {
             var list = new List();
             try { JsonUtility.FromJsonOverwrite(asset.text, list); }
@@ -55,7 +54,7 @@ namespace LiberaFx.Unity
                 return null;
             }
             var error = NativeGpuPayload.SetProjectOperators(asset.bytes);
-            if (error == null) return new Interpreter { table = list.table };
+            if (error == null) return list.table;
             Report(ListName + ": " + error + ".");
             return null;
         }
@@ -72,20 +71,21 @@ namespace LiberaFx.Unity
         /// <summary>The particle simulation: the project's, or the shipped one. Null: missing from Resources.</summary>
         internal static ComputeShader Simulation()
         {
+            if (simulation) return simulation;
             if (Current != null)
             {
                 var own = Resources.Load<ComputeShader>(ShaderName);
                 // A kernel that does not compile is missing, or not supported once it was asked for.
                 var found = !own ? ShaderName + " is missing." + Again
                     : !own.HasKernel("Simulate") || !own.IsSupported(own.FindKernel("Simulate")) ? CompilerMessage(own) ?? ShaderName + " does not compile, or not for this GPU."
-                    : !own.HasKernel("LiberaTable_" + current.table) ? ShaderName + " and " + ListName + " are of different runs of the converter." + Again : null;
-                if (found == null) return own;
+                    : !own.HasKernel("LiberaTable_" + current) ? ShaderName + " and " + ListName + " are of different runs of the converter." + Again : null;
+                if (found == null) return simulation = own;
                 current = null;
                 NativeGpuPayload.SetProjectOperators(null);
                 Report(found);
             }
             var shipped = Resources.Load<ComputeShader>("LiberaGpuParticle");
-            return shipped && shipped.HasKernel("Simulate") ? shipped : null;
+            return simulation = shipped && shipped.HasKernel("Simulate") ? shipped : null;
         }
 
         /// <summary>
@@ -96,7 +96,7 @@ namespace LiberaFx.Unity
         {
             if (program.interpreter == null) return;
             var usable = Simulation();
-            if (usable && ReferenceEquals(program.interpreter, Current)) return;
+            if (usable && program.interpreter == Current) return;
             var packs = string.Join(", ", program.nodePacks.Select(pack => "'" + pack.Id + "' " + pack.ExportedVersion));
             throw new InvalidOperationException(Current == null
                 ? "GPU node pack " + packs + " is not in this game's shaders: " + problem
@@ -116,6 +116,7 @@ namespace LiberaFx.Unity
             read = false;
             noted.Clear();
             current = null;
+            simulation = null;
             problem = "";
         }
 

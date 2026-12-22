@@ -82,6 +82,16 @@ namespace LiberaFx.Unity.Editor
             }
             Require(alive > 0 && changing > 0 && worst < 1e-5f, $"The project's function gives the built-in values ({alive} particles, {changing} inside the curve, difference {worst}).");
 
+            // The same files imported again are the same interpreter: an effect that was prepared before still plays.
+            Play("own.lfxp", effect =>
+            {
+                Require(effect.Play() == NativeResult.Ok, "own.lfxp plays: " + effect.LastError);
+                var program = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>().Single().Program;
+                AssetDatabase.ImportAsset(List, ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
+                LiberaFxProjectShaders.Require(program);
+                Require(program.interpreter != null && LiberaFxProjectShaders.Simulation() == LiberaFxProjectShaders.Simulation(), "The project's shader is kept.");
+            });
+
             // A later version of the pack: only the list differs here, so that no shader compiles again.
             var text = File.ReadAllText(List);
             var source = JsonUtility.FromJson<Edited>(text).packs[0].source;

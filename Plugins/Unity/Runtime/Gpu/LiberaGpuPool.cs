@@ -38,14 +38,14 @@ namespace LiberaFx.Unity
             internal readonly string key;
             internal readonly int capacity, customStride, registerCount;
             internal readonly uint[][] packets;
-            internal readonly LiberaFxProjectShaders.Interpreter interpreter; // #327: null, or the one the packets' numbers belong to
+            internal readonly string interpreter; // #327: null, or the table of the one the packets' numbers belong to
             internal readonly List<Chunk> chunks = new List<Chunk>();
             internal ComputeShader simulate;
             internal int kernel;
             internal ComputeBuffer[] instructions;
             internal ComputeBuffer volumeStandIn, worldStandIn, traceStandIn, eventsStandIn, spawnStateStandIn;
             internal Pool(string key, int capacity, int customStride, int registerCount, uint[][] packets,
-                LiberaFxProjectShaders.Interpreter interpreter)
+                string interpreter)
             {
                 this.interpreter = interpreter;
                 this.key = key;
@@ -151,7 +151,7 @@ namespace LiberaFx.Unity
             Pool pool = null;
             foreach (var candidate in list)
                 if (candidate.capacity == metadata.capacity && candidate.customStride == metadata.customFloatStride &&
-                    candidate.registerCount == registerCount && ReferenceEquals(candidate.interpreter, program.interpreter) && SamePackets(candidate, program.kernelWords))
+                    candidate.registerCount == registerCount && candidate.interpreter == program.interpreter && SamePackets(candidate, program.kernelWords))
                     pool = candidate;
             if (pool == null)
             {

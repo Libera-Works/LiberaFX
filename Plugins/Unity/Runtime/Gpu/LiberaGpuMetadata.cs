@@ -49,9 +49,9 @@ namespace LiberaFx.Unity
         internal readonly uint[] renderWords;
         internal readonly int renderRegisters, renderStride;
         internal readonly LiberaFxMaterialParameters materialParameters; // #300 (null: none)
-        // #327: the project's node packs whose shader functions the packets call, and the interpreter their numbers belong to (null: none).
+        // #327: the project's node packs whose shader functions the packets call, and the table of the interpreter their numbers belong to (null: none).
         internal readonly LiberaFxNodePackUse[] nodePacks;
-        internal readonly LiberaFxProjectShaders.Interpreter interpreter;
+        internal readonly string interpreter;
         // Float offsets of position, right, up, size and color in a Render Graph output row.
         internal readonly int[] renderSlots = new int[5];
         // A GPU Model Renderer: float offsets of position, xAxis, yAxis, zAxis, scale and color instead. Its model and
