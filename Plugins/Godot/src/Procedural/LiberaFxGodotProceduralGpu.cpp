@@ -173,6 +173,13 @@ auto ProceduralGpu::initialize(const procedural_adapter::Definition& definition,
             return;
         }
         auto* device = state->device;
+        const auto problem = procedural_adapter::textureSizeProblem(state->resolution,
+            static_cast<std::uint64_t>(device->limit_get(RenderingDevice::LIMIT_MAX_TEXTURE_SIZE_2D)));
+        if (!problem.empty())
+        {
+            *detail = String::utf8(problem.c_str());
+            return;
+        }
         state->shared = procedural_gpu_detail::makeShared(*device, *detail);
         if (!state->shared)
         {
@@ -187,6 +194,12 @@ auto ProceduralGpu::initialize(const procedural_adapter::Definition& definition,
             RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT); // #357: an import reads it back
         auto view = Ref<RDTextureView>{}; view.instantiate();
         state->image = device->texture_create(format, view);
+        if (!state->image.is_valid())
+        {
+            *detail = vformat("Cannot create a Procedural Texture of %d x %d pixels (%d KiB of graphics memory).", state->resolution,
+                state->resolution, static_cast<std::int64_t>(state->resolution) * state->resolution / 128);
+            return;
+        }
         auto uniforms = TypedArray<RDUniform>{};
         auto storage = Ref<RDUniform>{}; storage.instantiate(); storage->set_binding(0);
         storage->set_uniform_type(RenderingDevice::UNIFORM_TYPE_STORAGE_BUFFER); storage->add_id(state->buffer); uniforms.append(storage);

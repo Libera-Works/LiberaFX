@@ -1,4 +1,5 @@
 #include "LiberaProceduralGpu.h"
+#include "liberafx/engine/Procedural/LbProceduralAdapter.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "TextureResource.h"
 #include "GlobalShader.h"
@@ -6,6 +7,7 @@
 #include "RenderGraphBuilder.h"
 #include "RenderGraphUtils.h"
 #include "RenderCommandFence.h"
+#include "RHIGlobals.h"
 #include "ShaderParameterStruct.h"
 #include "UObject/Package.h"
 
@@ -75,6 +77,11 @@ bool FLiberaProceduralGpu::Initialize(const LiberaProceduralPixelProgram& progra
     if (libera_procedural_pixel_validate(&program, rows.GetData(), rowCount, nullptr) != LIBERA_OK || textures.Num() != 4)
     {
         error = TEXT("Invalid procedural GPU resource limits.");
+        return false;
+    }
+    if (const auto problem = liberafx::procedural_adapter::textureSizeProblem(resolution, GetMax2DTextureDimension()); !problem.empty())
+    {
+        error = UTF8_TO_TCHAR(problem.c_str());
         return false;
     }
     Output.Reset(NewObject<UTextureRenderTarget2D>(GetTransientPackage()));

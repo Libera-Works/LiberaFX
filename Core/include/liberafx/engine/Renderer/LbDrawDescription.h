@@ -278,7 +278,8 @@ struct RowBinding final {
 };
 
 // Procedural resources (proceduralResources, proceduralVersion 1): at most 64 per render configuration, each input
-// id at most 128 bytes, retained output at most 64 MiB together.
+// id at most 128 bytes, models and programs at most 64 MiB together. The pixels of textures are not in that sum: their size is
+// the author's choice, 512 MiB for the largest, and the editor shows it.
 enum class ProceduralKind : std::uint32_t { Model = 0, Texture = 1, Material = 2 };
 inline constexpr std::size_t kLbMaxProceduralResources = 64, kLbMaxProceduralInputs = 128, kLbMaxPixelInputs = 4096;
 inline constexpr std::size_t kLbMaxProceduralInputIdBytes = 128,
@@ -303,13 +304,20 @@ struct ProceduralResource final {
     std::uint64_t retainedBytes = 0;
 };
 
+// The pixels of a Procedural Texture: RGBA16F, no mipmaps. 0 for the other kinds.
+[[nodiscard]] inline auto textureBytes(const ProceduralResource& resource) noexcept -> std::uint64_t
+{
+    const auto side = static_cast<std::uint64_t>(resource.definition.resolution);
+    return resource.kind == ProceduralKind::Texture ? side * side * 8 : 0;
+}
+
 struct RenderDescription final {
     std::string renderView = "Game";
     std::vector<std::int32_t> sortGroups; // Global Order per Sort Group
     std::vector<Draw> draws;              // scene nodes first, then CPU particle renderers, in package order
     std::vector<RowBinding> gpuDrawTransforms, gpuEmitterTransforms, gpuDiscontinuity;
     std::vector<ProceduralResource> procedural; // in package order
-    std::uint64_t proceduralBytes = 0;          // the sum of retainedBytes
+    std::uint64_t proceduralBytes = 0;          // the sum of retainedBytes without the pixels of textures (textureBytes)
     // #146/#185: which draws draw at which quality tier and LOD band (docs/design/quality-lod.md). Not present = all.
     levels::DrawLevels levels;
 };

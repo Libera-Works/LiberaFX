@@ -45,6 +45,7 @@ internal static class PictureNodeTests
             Displaces();
             Refusals();
             Flames(folder);
+            Sizes(null);
             Card(null);
             Inspector(null);
             if (folder is not null)
@@ -53,6 +54,7 @@ internal static class PictureNodeTests
                     text.SelectedLanguage = text.Languages.Single(item => item.Id == language);
                     Card(Path.Combine(folder, $"card-{language}"));
                     Inspector(Path.Combine(folder, $"nodes-{language}"));
+                    Sizes(Path.Combine(folder, $"size-{language}"));
                 }
         }
         finally { text.SelectedLanguage = original; }
@@ -242,6 +244,38 @@ internal static class PictureNodeTests
             var words = workspace.GetVisualDescendants().OfType<StackPanel>().Single(panel => panel.Name == "NodeInspector").GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToArray();
             foreach (var key in new[] { "Picture", "Map", "Mask", "ReadMapAs", "Parameter.Strength", "Parameter.Direction" })
                 Require(words.Contains(LocalizationService.Shared.Get("Procedural." + key)), $"The card of Displace shows {key}.");
+        });
+    }
+
+    // Stage F: 16 to 8,192 pixels a side, with the memory that a size costs, and no number of nodes that is too many.
+    private static void Sizes(string? picture)
+    {
+        Require(ProceduralResourceSchema.MemoryText(ProceduralResourceSchema.TextureBytes(256)) == "512 KiB" &&
+            ProceduralResourceSchema.MemoryText(ProceduralResourceSchema.TextureBytes(8192)) == "512 MiB", "The memory of a size.");
+        foreach (var size in new[] { 8, 300, 16384 })
+            Refused(() => ProceduralResourceSchema.Validate(new() { Resolution = size, Operations = [Op(5, [0])], OutputRegister = 1 }, "ProceduralTexture"),
+                $"it is {size}. [limit procedural-texture-size: real constraint]");
+        var many = Enumerable.Range(0, 300).Select(at => Op(23, [(uint)at], 1.01f)).ToArray();
+        var program = PixelProgramCompiler.Compile("ProceduralTexture", Read(Saved(Texture(many))), Texture(many), NoWires);
+        Require(program.Steps.Length is >= 300 and < 1000, "300 nodes in a row are a program: " + program.Steps.Length);
+
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var id = graph.CreateNode(new("ProceduralTexture"), 0, 0).Id;
+        graph.ApplyProceduralRecipe(graph.GetNode(id), FlamePicture.Toon());
+        var workspace = new ProceduralWorkspaceView();
+        Show(workspace, window =>
+        {
+            workspace.Open(graph, id);
+            Pump(window);
+            var inspector = workspace.GetVisualDescendants().OfType<StackPanel>().Single(panel => panel.Name == "NodeInspector");
+            var sizes = inspector.GetVisualDescendants().OfType<ComboBox>().First();
+            Require(sizes.ItemsSource!.Cast<string>().First() == "16 · 2 KiB" && sizes.ItemsSource!.Cast<string>().Last() == "8192 · 512 MiB", "Each size stands with its memory.");
+            sizes.SelectedIndex = sizes.ItemCount - 1;
+            Pump(window);
+            Require(ProceduralResourceSchema.ReadEffective(graph.CreateSnapshot().Nodes.Single()).Resolution == 8192, "8192 can be chosen.");
+            Require(workspace.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "TextureMemory").Text!.Contains("512 MiB", StringComparison.Ordinal), "The Inspector says what 8192 costs.");
+            if (picture is not null) Capture(window, picture + ".png");
+            Require(graph.History.Undo() && ProceduralResourceSchema.ReadEffective(graph.CreateSnapshot().Nodes.Single()).Resolution == 512, "The size is one undo step.");
         });
     }
 

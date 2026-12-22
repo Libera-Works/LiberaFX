@@ -185,10 +185,6 @@ public static class ProceduralPixelGraph
     /// </summary>
     public static ProceduralRecipe ToRecipe(GraphNodeKind kind, GraphSnapshot graph, IReadOnlyList<NodeParameterSnapshot>? parameters)
     {
-        var stages = graph.Nodes.Count(node => Operator(node.Kind) is not null);
-        if (stages > ProceduralResourceSchema.MaximumOperations)
-            throw new InvalidDataException("The graph of a Procedural Texture or Material can have " +
-                $"{ProceduralResourceSchema.MaximumOperations} image nodes; it has {stages}.");
         var rows = new Rows(graph, strict: true);
         var results = graph.Nodes.Where(node => IsResult(node.Kind)).ToArray();
         if (results.Length != 1)

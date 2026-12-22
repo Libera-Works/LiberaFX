@@ -165,6 +165,8 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         return false;
     }
 
+    private static string TextureMemory(int resolution) => ProceduralResourceSchema.MemoryText(ProceduralResourceSchema.TextureBytes(resolution));
+
     private string StageSummary(ProceduralRecipe r, int index)
     {
         if (index == -1)
@@ -174,7 +176,8 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 return ModelSummary(0);
             }
             var res = $"{r.Resolution}×{r.Resolution}";
-            if (ProceduralResourceSchema.Name(_node.Definition.Kind) == "ProceduralMaterial")
+            if (ProceduralResourceSchema.Name(_node.Definition.Kind) == "ProceduralTexture") res += $" · {TextureMemory(r.Resolution)}";
+            else
                 res += $" · {(r.Blend == "alpha" ? T("Alpha") : T("Additive"))}";
             var resDesc = StageDescription("ResolutionDesc");
             return string.IsNullOrEmpty(resDesc) ? res : $"{res}\n{resDesc}";
@@ -766,9 +769,19 @@ public sealed partial class ProceduralWorkspaceView : UserControl
             }
             else
             {
-                Choice(_inspector, "Resolution", new[] { "16", "32", "64", "128", "256", "512", "1024" },
-                    (int)Math.Log2(r.Resolution) - 4, i => Save(Recipe with { Resolution = 1 << (i + 4) }));
-                if (ProceduralResourceSchema.Name(_node.Definition.Kind) == "ProceduralMaterial")
+                // Only a texture keeps pixels; a material runs in the pixels of what it is on.
+                var texture = ProceduralResourceSchema.Name(_node.Definition.Kind) == "ProceduralTexture";
+                var sizes = Enumerable.Range((int)Math.Log2(ProceduralResourceSchema.MinimumResolution), 32)
+                    .Select(power => 1L << power).TakeWhile(size => size <= ProceduralResourceSchema.MaximumResolution).Select(size => (int)size).ToArray();
+                Choice(_inspector, "Resolution", sizes.Select(size => size + (texture ? $" · {TextureMemory(size)}" : "")),
+                    Array.IndexOf(sizes, r.Resolution), i => Save(Recipe with { Resolution = sizes[i] }));
+                if (texture)
+                {
+                    var memory = new TextBlock { Name = "TextureMemory", Text = string.Format(T("TextureMemory"), TextureMemory(r.Resolution)), FontSize = 11.5, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+                    memory.Bind(TextBlock.ForegroundProperty, memory.GetResourceObservable("EffectMutedForegroundBrush"));
+                    _inspector.Children.Add(memory);
+                }
+                else
                 {
                     Choice(_inspector, "Blend", new[] { T("Alpha"), T("Additive"), T("Opaque"), T("Masked") },
                         Math.Max(0, Array.IndexOf(ProceduralResourceSchema.Blends, r.Blend)),

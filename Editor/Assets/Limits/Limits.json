@@ -268,6 +268,24 @@
       "fix": "Combine screens."
     },
     {
+      "id": "procedural-texture-size",
+      "class": "constraint",
+      "title": "Procedural Texture size",
+      "value": "8,192 pixels a side (512 MiB of graphics memory)",
+      "behavior": "compileError",
+      "description": "A Procedural Texture has 16 to 8,192 pixels a side, a power of two, at 8 bytes a pixel. A device can have a lower limit of its own; the engine then does not draw what uses the texture and logs both sizes.",
+      "fix": "Choose a smaller resolution on the texture, or use the picture in a material, which keeps no pixels."
+    },
+    {
+      "id": "pixel-program-rows",
+      "class": "constraint",
+      "title": "Picture program size",
+      "value": "65,536 rows (1 MiB), about 32,000 steps",
+      "behavior": "compileError",
+      "description": "The number of image nodes in a Procedural Texture or Material is not limited. This stop is far above real use: it protects from broken files, and from pictures that are moved by themselves again and again, which doubles their steps each time.",
+      "fix": "Make a part of the picture a texture."
+    },
+    {
       "id": "procedural-resources",
       "class": "temporary",
       "title": "Procedural resources per scope",

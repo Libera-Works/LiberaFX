@@ -168,7 +168,7 @@ internal sealed class PixelProgramCompiler
             var ran = (int)PixelSource.Row((uint)_asking.Node);
             if (_values.Values.Count > PixelProgram.MaximumRows / 2)
                 throw Limit($"The picture runs more than {PixelProgram.MaximumRows / 2} steps. Pictures that are moved by themselves double " +
-                    "their steps each time: make one of them a texture.", _nodes[ran - 1]);
+                    "their steps each time: make one of them a texture." + LimitRegistry.Cite("pixel-program-rows"), _nodes[ran - 1]);
             if (_asking.MadeSteps && _counted.Add((ran, _asking.Uv))) CountRun(_nodes[ran - 1].Id, _asking.Uv);
         }
         return _answer;
@@ -581,7 +581,7 @@ internal sealed class PixelProgramCompiler
         if (output < 0) outputRegister = -1 - Start(-1 - output);
         var program = new PixelProgram(result, [.. rows], outputRegister, used, [.. bindings], Cost(steps, owners));
         return program.Rows <= PixelProgram.MaximumRows ? program
-            : throw Limit($"The picture's program has {program.Rows} rows; a program can have {PixelProgram.MaximumRows}.", null);
+            : throw Limit($"The picture's program has {program.Rows} rows; a program can have {PixelProgram.MaximumRows}." + LimitRegistry.Cite("pixel-program-rows"), null);
     }
 
     private static InvalidDataException Limit(string message, PictureNode? node) => new(message) { Data = { [LimitKey] = node?.Id ?? Guid.Empty } };

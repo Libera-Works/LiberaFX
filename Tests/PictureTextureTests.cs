@@ -82,9 +82,10 @@ internal static class PictureTextureTests
         var split = PictureTexture.Of(unused, Guid.NewGuid());
         Require(split is { Slot: 1 } && ProceduralResourceSchema.ReadEffective(split.Texture).Operations is [{ Kind: Ring }] &&
             ProceduralResourceSchema.ReadEffective(split.Material).Operations.Length == 4, "Unused nodes that a texture cannot have must stay in the material.");
-        var full = Enumerable.Range(0, ProceduralResourceSchema.MaximumOperations - 1).Select(_ => Op(Ring)).ToArray();
-        Require(PictureTexture.Of(Material(new() { OutputRegister = 1, Operations = full, OutputChannels = [From(1, 0), From(2, 1), From(3, 2), From(4, 3)] }), Guid.NewGuid()) is null,
-            "There must be room for the nodes that put the channels together.");
+        // Any number of nodes: those that put the channels together are added to a big picture too.
+        var full = Enumerable.Range(0, 500).Select(_ => Op(Ring)).ToArray();
+        Require(PictureTexture.Of(Material(new() { OutputRegister = 1, Operations = full, OutputChannels = [From(1, 0), From(2, 1), From(3, 2), From(4, 3)] }), Guid.NewGuid()) is not null,
+            "A picture of 500 nodes can become a texture.");
     }
 
     private static string Text(GraphWorkspaceViewModel graph) => JsonSerializer.Serialize(graph.CreateSnapshot());

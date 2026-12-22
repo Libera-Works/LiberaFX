@@ -68,6 +68,15 @@ struct Definition
     std::vector<PixelTarget> pixelTargets;
     std::vector<Input> inputs;
 };
+// Why a device cannot make a Procedural Texture of this size, or empty when it can. An adapter asks before it creates the texture and
+// shows the text; it never makes a smaller one instead.
+[[nodiscard]] inline auto textureSizeProblem(std::uint32_t resolution, std::uint64_t deviceMaximum) -> std::string
+{
+    if (resolution <= deviceMaximum) return {};
+    return "A Procedural Texture has " + std::to_string(resolution) + " x " + std::to_string(resolution) +
+        " pixels, but this device can create at most " + std::to_string(deviceMaximum) + " x " + std::to_string(deviceMaximum) +
+        ". Choose a smaller resolution on the texture.";
+}
 inline auto rowCount(const Definition& definition) -> std::uint32_t { return static_cast<std::uint32_t>(definition.rows.size() / 4); }
 // #341: the particle values that a material reads, as libera_procedural_pixel_particle_rows counts them.
 inline auto particleRows(const Definition& definition) -> std::uint32_t

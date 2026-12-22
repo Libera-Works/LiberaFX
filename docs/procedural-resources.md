@@ -32,7 +32,7 @@ Identical static resources share their retained mesh or GPU output across effect
 
 The cache holds at most 256 weak entries. Active consumers retain leases, including dependency leases. The last consumer releases the resource; idle cache entries do not retain GPU allocations.
 
-The three `Editor/Assets/Samples/Procedural*.lfxproj` projects demonstrate a slash, shockwave and beam. Use the engine preview for final appearance. Model limits are 16 modifiers, 65,536 vertices / 131,072 triangles for static output and 16,384 vertices / 32,768 triangles for animated output. Pixel graphs allow 32 operations, 8 noise octaves and 4 sampled textures. Texture resolution defaults to 256² and is bounded at 1024². Over-budget configurations report errors. Initial materials support unlit Alpha/Additive rendering and single/double-sided geometry.
+The three `Editor/Assets/Samples/Procedural*.lfxproj` projects demonstrate a slash, shockwave and beam. Use the engine preview for final appearance. Model limits are 16 modifiers, 65,536 vertices / 131,072 triangles for static output and 16,384 vertices / 32,768 triangles for animated output. Pixel graphs allow any number of operations, 8 noise octaves and 4 sampled textures. Texture resolution defaults to 256² and is bounded at 8192². Over-budget configurations report errors. Initial materials support unlit Alpha/Additive rendering and single/double-sided geometry.
 
 ## Node definition metadata
 

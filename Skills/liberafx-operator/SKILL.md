@@ -1063,6 +1063,10 @@ and refreshes the graph context before the next shared message.
   moves the picture on `a` by the map on `b`: a map of 0.5 moves nothing. `mask` weakens
   it by place, `strength` is in UV, `readMapAs` is `amount` (red, along `direction` in
   degrees) or `vector` (red and green). Without a picture it gives the moved UV.
+- **Size of a Procedural Texture**: its parameter `resolution` is a power of two from 16 to 8192 (default 256) and costs
+  8 bytes a pixel: 1024 is 8 MiB, 4096 is 128 MiB, 8192 is 512 MiB, once per playing effect when it moves or has a wired pin. Choose
+  the smallest that looks right. The number of image nodes is not limited; the compile error `pixel-program-rows` means make a
+  part of the picture a texture.
 - **Soft particles** (#169): in a Procedural Material, **Depth Fade** (pixel
   kind 48, Fade distance m) and **Camera Fade** (kind 49, Fade start / Fade
   length m) give 0..1; multiply alpha by them (TextureSample → AlphaMask with

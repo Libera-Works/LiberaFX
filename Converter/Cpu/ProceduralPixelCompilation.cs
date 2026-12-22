@@ -15,19 +15,26 @@ internal static class ProceduralPixelCompilation
     {
         var mapping = new uint[recipe.Operations.Length + 1];
         var operations = new List<ProceduralPixelOperation>();
-        // Inputs always are earlier rows (ProceduralResourceSchema.Validate), so this ends.
-        void Visit(uint source)
+        // Inputs always are earlier rows (ProceduralResourceSchema.Validate), so this ends. A stack and not recursion: a graph can have
+        // any number of nodes, and a chain of them can be longer than the thread's stack is deep.
+        var open = new Stack<(uint Register, IEnumerator<uint> Sources)>();
+        void Open(uint source)
         {
             var register = PixelSource.Row(source);
             if (register == 0 || mapping[register] != 0) return;
             var op = recipe.Operations[register - 1];
-            for (var c = 0; c < ProceduralResourceSchema.PixelInputCount(op.Kind); ++c)
-                Visit(ProceduralResourceSchema.PixelInput(op, c));
-            foreach (var channel in ProceduralResourceSchema.OutputChannelRegisters(op)) Visit(channel);
-            operations.Add(ProceduralResourceSchema.MapPixelInputs(op, row => mapping[row]));
+            open.Push((register, Enumerable.Range(0, ProceduralResourceSchema.PixelInputCount(op.Kind)).Select(c => ProceduralResourceSchema.PixelInput(op, c))
+                .Concat(ProceduralResourceSchema.OutputChannelRegisters(op)).ToList().GetEnumerator()));
+        }
+        Open(recipe.OutputRegister);
+        while (open.Count > 0)
+        {
+            var (register, sources) = open.Peek();
+            if (sources.MoveNext()) { Open(sources.Current); continue; }
+            open.Pop();
+            operations.Add(ProceduralResourceSchema.MapPixelInputs(recipe.Operations[register - 1], row => mapping[row]));
             mapping[register] = (uint)operations.Count;
         }
-        Visit(recipe.OutputRegister);
         return recipe with { Operations = operations.ToArray(), OutputRegister = PixelSource.Map(recipe.OutputRegister, row => mapping[row]) };
     }
     internal static HashSet<int> TextureSlots(GraphNodeSnapshot node, ProceduralRecipe recipe,

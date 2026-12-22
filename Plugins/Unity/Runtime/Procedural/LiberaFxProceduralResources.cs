@@ -121,8 +121,11 @@ namespace LiberaFx.Unity
             }
             LiberaProceduralNative.Check(LiberaProceduralNative.libera_procedural_adapter_create(description.Handle, definition.index,
                 out adapter), "creation");
-            statistics?.ReserveProcedural((long)definition.retainedBytes);
-            reservedBytes = (long)definition.retainedBytes;
+            // The pixels of a texture are the author's choice and not in the budget, as in Core (LbDrawDescription.h).
+            var budgetBytes = (long)definition.retainedBytes -
+                (definition.kind == "ProceduralTexture" ? 8L * definition.resolution * definition.resolution : 0);
+            statistics?.ReserveProcedural(budgetBytes);
+            reservedBytes = budgetBytes;
             try
             {
                 if (model)
@@ -141,11 +144,16 @@ namespace LiberaFx.Unity
                     rowBuffer = new ComputeBuffer(Math.Max(1, rows.Length), 16, ComputeBufferType.Structured);
                     rowBuffer.SetData(rows);
                     if (definition.kind != "ProceduralTexture") return; // every draw runs a material's program in its pixels (#341)
+                    // The text of Core's textureSizeProblem (LbProceduralAdapter.h).
+                    if (definition.resolution > SystemInfo.maxTextureSize)
+                        throw new NotSupportedException($"A Procedural Texture has {definition.resolution} x {definition.resolution} pixels, but this device " +
+                            $"can create at most {SystemInfo.maxTextureSize} x {SystemInfo.maxTextureSize}. Choose a smaller resolution on the texture.");
                     var output = new RenderTexture(definition.resolution, definition.resolution, 0, RenderTextureFormat.ARGBHalf,
                         RenderTextureReadWrite.Linear) { name = "Libera FX " + definition.kind, enableRandomWrite = true,
                         wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear, useMipMap = false };
                     texture = output;
-                    if (!output.Create()) throw new InvalidOperationException("Cannot allocate procedural output texture.");
+                    if (!output.Create()) throw new InvalidOperationException($"Cannot create a Procedural Texture of {definition.resolution} x " +
+                        $"{definition.resolution} pixels ({8L * definition.resolution * definition.resolution / 1024} KiB of graphics memory).");
                 }
             }
             catch { Dispose(); throw; }

@@ -388,23 +388,30 @@ public static class ProceduralResourceSchema
     public const float MapMiddle = .5f;
 
     /// <summary>The sides a Procedural Texture can have, in pixels: powers of two.</summary>
-    public const int MinimumResolution = 16, MaximumResolution = 1024;
+    public const int MinimumResolution = 16, MaximumResolution = 8192;
 
-    /// <summary>The most stages a Procedural Texture or Material can have.</summary>
-    public const int MaximumOperations = 32;
+    /// <summary>The graphics memory of a Procedural Texture: four channels of 16 bits a pixel, without mipmaps.</summary>
+    public static long TextureBytes(int resolution) => 8L * resolution * resolution;
+
+    /// <summary>A size in memory as people read it: "512 KiB", "2 MiB".</summary>
+    public static string MemoryText(long bytes) => bytes < 1 << 20
+        ? (bytes / 1024d).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " KiB"
+        : (bytes / 1048576d).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " MiB";
 
     public static void Validate(ProceduralRecipe r, string kind)
     {
         static bool Finite(float[]? values, int count) => values is not null && values.Length == count &&
             values.All(x => float.IsFinite(x) && Math.Abs(x) <= 1000000);
+        if (r.Resolution is < MinimumResolution or > MaximumResolution || (r.Resolution & (r.Resolution - 1)) != 0)
+            throw new InvalidDataException($"The resolution of a Procedural Texture is a power of two from {MinimumResolution} to {MaximumResolution}; it is {r.Resolution}." +
+                LimitRegistry.Cite("procedural-texture-size"));
         if (r.Version != 1 || r.Modifiers is null || r.Operations is null || !Finite(r.Size, 3) ||
-            !Finite(r.Pivot, 3) || r.Modifiers.Length >= ProceduralGeometryGraph.MaximumNodes || r.Operations.Length > MaximumOperations ||
+            !Finite(r.Pivot, 3) || r.Modifiers.Length >= ProceduralGeometryGraph.MaximumNodes ||
             r.Shape is < 0 or >= 24 || r.SegmentsU is < 1 or > 256 || r.SegmentsV is < 1 or > 128 ||
             r.Size.Any(x => x < 0 || x > 10000) || !float.IsFinite(r.InnerRadius) || r.InnerRadius is < 0 or > 1 ||
             !float.IsFinite(r.SweepDegrees) || r.SweepDegrees is <= 0 or > 360 ||
             !float.IsFinite(r.Turns) || r.Turns is <= 0 or > 64 ||
             !float.IsFinite(r.TubeRadius) || r.TubeRadius is < 0 or > .5f || r.PivotMode > 7 ||
-            r.Resolution is < MinimumResolution or > MaximumResolution || (r.Resolution & (r.Resolution - 1)) != 0 ||
             !Blends.Contains(r.Blend) || !float.IsFinite(r.Cutoff) || r.Cutoff is < 0 or > 1 || !float.IsFinite(r.Emission) || r.Emission is < 0 or > 64)
         {
             throw new InvalidDataException("Procedural recipe exceeds its supported limits.");
@@ -468,12 +475,12 @@ public static class ProceduralResourceSchema
             throw new InvalidDataException("Procedural pixel output register is invalid.");
         }
         if (r.OutputChannels is { } channels && (kind != "ProceduralMaterial" || channels.Length != 4 ||
-                r.Operations.Length >= MaximumOperations || channels.Any(channel => channel is null ||
+                channels.Any(channel => channel is null ||
                 channel.Register is { } register && (register < 1 || !PixelSource.IsValid(register, r.Operations, r.Operations.Length)) ||
                 channel.Channel is < 0 or > 3 || !float.IsFinite(channel.Constant) || Math.Abs(channel.Constant) > 1000000)))
         {
             throw new InvalidDataException("Procedural Material RGBA output needs four channels, each an operation's value channel " +
-                "(1..operations, X..W) or a finite constant, and room for one more operation (at most 31).");
+                "(1..operations, X..W) or a finite constant.");
         }
         if (kind == "ProceduralModel") GeometryBudget.Check(ProceduralGeometryGraph.Rows(r), _ => 0);
     }

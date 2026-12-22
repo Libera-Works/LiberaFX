@@ -239,8 +239,7 @@ auto resource(Reader& reader, const json::Value& item, const std::string& where,
     }
     // A texture's RGBA16F pixels; a material has only its program (#341: it runs in the pixels of what it is on).
     out.retainedBytes = out.kind == ProceduralKind::Model ? definition.counts.retainedBytes
-        : (out.kind == ProceduralKind::Texture ? static_cast<std::uint64_t>(definition.resolution) * definition.resolution * 8 : 0) +
-            definition.rows.size() * sizeof(float) + 16384;
+        : textureBytes(out) + definition.rows.size() * sizeof(float) + 16384;
     out.identity = procedural_adapter::staticIdentity(definition);
     return true;
 }
@@ -268,9 +267,9 @@ auto detail::procedural(Reader& reader, const json::Value& root, RenderDescripti
         if (!resource(reader, list.at(index), where, item)) return false;
         if (!byNode.emplace(item.nodeId, out.procedural.size()).second)
             return reader.fail(where + ".nodeId", "two resources have the same node id");
-        out.proceduralBytes += item.retainedBytes;
+        out.proceduralBytes += item.retainedBytes - textureBytes(item);
         if (out.proceduralBytes > kLbMaxProceduralBytes)
-            return reader.fail(where, "procedural resources exceed 64 MiB", Result::InsufficientWork);
+            return reader.fail(where, "procedural models and programs exceed 64 MiB", Result::InsufficientWork);
         waiting += item.definition.pointSets.empty() ? 0 : 1;
         out.procedural.push_back(std::move(item));
     }

@@ -58,7 +58,6 @@ public static class PictureTexture
             output = Add(together);
             channels = [.. channels!.Select((channel, lane) => channel.Register is null ? channel : channel with { Channel = lane })];
         }
-        if (moved.Count > ProceduralResourceSchema.MaximumOperations) return null;
 
         var sample = ProceduralResourceSchema.CreatePixel(TextureSample, 0);
         sample.Values[0] = free[0];

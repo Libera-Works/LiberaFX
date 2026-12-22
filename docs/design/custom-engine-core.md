@@ -154,7 +154,7 @@ name is malformed JSON.
    decodes each definition (a model as an LFGP packet, see [geometry-plan.md](geometry-plan.md); a texture or material as
    PFX1), checks its inputs (ids 1..128 bytes and unique, three per pixel operation, for a model only the connected ones, finite defaults within 1e6, canonical source ids), material texture slots (Procedural Texture
    producers in the same configuration) and every draw reference (`proceduralModel` only on Model renderers, each
-   naming a resource of its kind), and computes the constant identity and retained bytes (64 MiB per configuration,
+   naming a resource of its kind), and computes the constant identity and retained bytes (64 MiB per configuration without the pixels of textures,
    else InsufficientWork; `proceduralVersion` above 1 is UnsupportedBinary). The `proceduralModel` scene node the
    compiler no longer emits is rejected. Unreal, Godot and Unity build from it and read no procedural JSON.
 2. Done 2026-12-11: Unreal, Godot and Unity use `FrameInputs`, `scopeEmissionWindow` and Core's sort stack; Godot uses `resolveBounds` (Unreal and Unity keep their engine-space bounds code on the same rule).

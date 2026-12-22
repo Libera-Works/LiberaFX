@@ -420,7 +420,7 @@ void proceduralResources()
     require(!description.procedural[0].identity.empty() &&
         made.identity.size() > description.procedural[0].identity.size() + 4);
     require(description.procedural[0].retainedBytes == 16 * 16 * 8 + 16 + 16384 &&
-        made.retainedBytes == 16 + 16384 && description.proceduralBytes == 16 * 16 * 8 + 2 * (16 + 16384)); // a material has no texture (#341)
+        made.retainedBytes == 16 + 16384 && description.proceduralBytes == 2 * (16 + 16384)); // a material has no texture (#341)
     require(findProcedural(description, made.nodeId) == &made && description.draws[0].proceduralMaterial == made.nodeId);
     // #341: a list ribbon joins no particles, so its material reads no particle values.
     require(!description.draws[0].ribbon->particleValues && description.draws[0].ribbon->valueFloats() == 0);
@@ -524,11 +524,16 @@ void proceduralResources()
     auto node = config("");
     node.insert(node.find("\"nodes\":[") + 9, "{\"kind\":\"proceduralModel\",\"nodeId\":\"" + material + "\"},");
     rejects(node);
-    // Together at most 64 MiB (a 1024 x 1024 texture keeps 8 MiB).
+    // The pixels of a texture are the author's choice and not in the budget: 8,192 is the most, 512 MiB each.
     auto large = std::string{};
     for (auto index = 0; index < 8; ++index)
-        large += std::string(index ? "," : "") + pixelResource("2222222" + std::to_string(index) + "-2222-2222-2222-222222222222", 1, "", "", 1024);
-    require(describe(proceduralConfig(large), description, &error) == Result::InsufficientWork);
+        large += std::string(index ? "," : "") + pixelResource("2222222" + std::to_string(index) + "-2222-2222-2222-222222222222", 1, "", "", 8192);
+    require(describe(proceduralConfig(large), description, &error) == Result::Ok);
+    require(description.procedural[7].retainedBytes == 512ull * 1024 * 1024 + 16 + 16384 && description.proceduralBytes == 8 * (16 + 16384));
+    rejects(proceduralConfig(pixelResource(texture, 1, "", "", 16384)));
+    require(procedural_adapter::textureSizeProblem(8192, 8192).empty());
+    const auto problem = procedural_adapter::textureSizeProblem(8192, 4096);
+    require(problem.find("8192 x 8192") != std::string::npos && problem.find("4096 x 4096") != std::string::npos);
     std::puts("procedural: ok");
 }
 

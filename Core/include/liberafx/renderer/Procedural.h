@@ -229,8 +229,9 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaProceduralResource {
     uint32_t constant;             /* 1: its output never changes (no connected input, no animation, constant
                                       textures): it has an identity and needs one update only */
     float cutoff;                  /* a masked material draws a pixel where its opacity is this or more */
-    uint64_t retainedBytes;        /* what the evaluated model or the output texture keeps; a configuration's
-                                      resources keep at most 64 MiB together */
+    uint64_t retainedBytes;        /* what the evaluated model or the output texture keeps. A configuration's
+                                      resources keep at most 64 MiB together, without the pixels of its
+                                      textures (resolution x resolution x 8 bytes) */
 } LiberaProceduralResource;
 
 /* The procedural resources of a render configuration, in order (Core reads and checks them in libera_render_describe:

@@ -50,10 +50,11 @@ internal static class ProceduralGraphTests
         Require(ProceduralPixelGraph.PinOperations(deep.ChildGraph!).Select(op => op.Id).SequenceEqual(chain.Select(node => node.Id)),
             "Every node of a long chain comes after the one it reads.");
         Require(Pins(deep) == Pins(With([chain[0]], [])), "The pin of the first node of a long chain is still there.");
-        Rejected(() => ProceduralResourceSchema.ReadEffective(deep), $"can have 32 image nodes; it has {count}", "A chain of thousands");
+        var read = ProceduralResourceSchema.ReadEffective(deep);
+        Require(read.Operations.Length == count && ProceduralPixelCompilation.Compile(read).Operations.Length == count, "A chain of thousands is read whole.");
         var circle = With(chain.Reverse(), [.. wires, new(chain[^1].Id, chain[0].Id, input, "value")]);
         Require(ProceduralPixelGraph.PinOperations(circle.ChildGraph!).Count == count, "A long circle still has its pins.");
-        Rejected(() => ProceduralResourceSchema.ReadEffective(circle), $"it has {count}", "A long circle");
+        Rejected(() => ProceduralResourceSchema.ReadEffective(circle), "wired in a circle", "A long circle");
         foreach (var damaged in new[] { deep, circle })
         {
             using var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
@@ -62,7 +63,8 @@ internal static class ProceduralGraphTests
             new ProjectFileService().SaveAsync(stream, workspace).GetAwaiter().GetResult();
             stream.Position = 0;
             var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph;
-            Rejected(() => SpawnableGroupPackage.Compile(loaded), "32 image nodes", "Compiling a damaged graph");
+            if (damaged == deep) SpawnableGroupPackage.Compile(loaded);
+            else Rejected(() => SpawnableGroupPackage.Compile(loaded), "wired in a circle", "Compiling a damaged graph");
             using var reopened = new GraphWorkspaceViewModel(new UndoRedoManager());
             reopened.InitializeFromSnapshot(loaded);
             Require(reopened.Nodes.Single().Id == damaged.Id, "A document with a damaged graph opens.");

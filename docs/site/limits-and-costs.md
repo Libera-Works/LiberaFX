@@ -57,6 +57,8 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 | `gpu-programs-per-scope` | temporary limit | 16 GPU programs per scope |
 | `gpu-ribbon-draws` | temporary limit | 8 Ribbon renderers per GPU Particle |
 | `post-process-screens` | temporary limit | 16 Post Process Screens per effect |
+| `procedural-texture-size` | real constraint | 8,192 pixels a side for a [Procedural Texture](procedural-resources.md), 512 MiB of graphics memory; a device can have a lower limit |
+| `pixel-program-rows` | real constraint | 65,536 rows (about 32,000 steps) in the program of a Procedural Texture or Material; the number of nodes is not limited |
 | `procedural-resources` | temporary limit | 64 procedural resources per scope |
 | `composite-field-steps` | temporary limit | 8 chained Composites |
 | `render-config-size` | temporary limit | 4 MiB of render configuration per scope |

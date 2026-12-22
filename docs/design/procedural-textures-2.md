@@ -283,6 +283,11 @@ graphs with infinite, huge and tiny numbers, with and without this, in Core's CP
 | Texture size | 16 to 1,024 | 16 to 8,192, with its memory shown (8,192 is 512 MiB at 16 bits a channel) |
 | Images in one material | 4 | 16 as the target, in its own stage: each engine must be checked. More than the engine has stops the **export** |
 
+As built (stage F): the size, the number of operations and `Limits.json` (`procedural-texture-size`, `pixel-program-rows`). The pixels of a
+texture no longer count in the 64 MiB that Core allows a configuration, nor in the effect budgets of Unity (128 MiB) and Godot (256 MiB): a
+4,096 texture alone was over it. Before an engine creates a texture it asks the device (`procedural_adapter::textureSizeProblem`) and
+logs both numbers. The octaves are stage D's.
+
 A bake that would hold the GPU too long is split into bands over several submissions. This is needed: a very large program in one
 dispatch can make the system reset the graphics driver. Bands cannot help a material, so its red mark says it plainly.
 

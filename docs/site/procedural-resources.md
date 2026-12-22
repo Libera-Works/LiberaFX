@@ -435,7 +435,22 @@ vertices / 32,768 triangles. The model pivot resolves against the undeformed
 source shape and remains stable while modifiers animate.
 
 Procedural Texture defaults to 256×256; its size is a power of two from 16 to
-1024. A [noise](#noise) has up to 16 octaves. A material can sample up to four textures.
+8,192. The Inspector shows the graphics memory next to each size:
+
+| Size | Graphics memory |
+| --- | --- |
+| 256 | 512 KiB |
+| 1,024 | 8 MiB |
+| 2,048 | 32 MiB |
+| 4,096 | 128 MiB |
+| 8,192 | 512 MiB |
+
+A texture that moves or has a wired pin needs this memory once for each playing effect. A texture that never
+changes is shared. A device can have a lower limit. The engine then does not draw what uses the texture, and its log
+names both sizes; the texture never gets smaller by itself.
+
+A texture or material can have any number of steps. More steps cost more time: look at the
+mark above the preview. Only a picture of more than about 32,000 steps is refused. Each [noise](#noise) has up to 16 octaves. A material can sample up to four textures.
 Materials are unlit, with Alpha, Additive, Opaque or Masked [blending](#blending) and single- or double-sided
 geometry. Only the material decides this, on every renderer and in every engine. Over-budget recipes report errors instead of silently
 truncating geometry or freezing animation.
