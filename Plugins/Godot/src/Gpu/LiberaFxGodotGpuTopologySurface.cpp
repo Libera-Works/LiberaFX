@@ -121,7 +121,7 @@ auto attachTopologySurface(Node3D& root, const GpuTopologyDraw& draw, GpuTopolog
         material->set_shader(metaball_shaders::defaultGpuShader());
     }
     topology.material = material;
-    topology.widthScale = 2.0f * draw.sizeScale;
+    topology.widthScale = draw.sizeScale;
     const auto id = attachMetaball(root, material, topology.surface);
     if (auto* node = Object::cast_to<Node3D>(ObjectDB::get_instance(id)))
     {

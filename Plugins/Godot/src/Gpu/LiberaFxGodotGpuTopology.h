@@ -158,9 +158,9 @@ struct GpuTopologyResources {
     // Three float4 a point, then the value rows (#341), rounded up to whole points: what the points buffer holds.
     std::uint32_t pointTriples = 0;
     auto pointBytes() const -> std::uint64_t { return std::uint64_t{48} * pointTriples; }
-    // Point width (simulation units) to strip width: 2 x the draw's SizeScale; setTopologyTransform adds the units
+    // Point width (simulation units) to strip width: the draw's SizeScale; setTopologyTransform adds the units
     // per metre, since the shader widens the strip after topology_sim_to_host (#162).
-    float widthScale = 2.0f;
+    float widthScale = 1.0f;
     bool reset = true;
     // #92: rows 0..2 of simulation space -> effect world (the Ribbon renderer's Draw Matrix x the system's),
     // uploaded to the PointRows buffer (binding 6) before each build; topologies live in effect world.

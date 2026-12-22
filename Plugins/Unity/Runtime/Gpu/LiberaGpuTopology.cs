@@ -388,11 +388,11 @@ namespace LiberaFx.Unity
             properties.SetInt(PlanesId, (int)draw.Planes);
             properties.SetInt(SubdivisionsId, Mathf.Clamp((int)draw.subdivisions, 1, 16));
             properties.SetInt(SegmentCapacityId, segments.count);
-            // Point widths are Size.x × Width in simulation units; like the billboards (Size × SizeScale × 2
-            // across) the ribbon is as wide as a sprite of the same particle.
+            // Point widths are Size.x × Width in simulation units, the whole width (#378): × SizeScale the ribbon is as
+            // wide as a sprite of the same particle and as a CPU ribbon.
             // #162: the shader adds the width after _SimToHost, in host units: times the basis' units per metre
             // (the length of its first column), as Unreal's strip does.
-            properties.SetFloat(WidthToHostId, 2f * (float)draw.sizeScale * ((Vector3)effectToWorld.GetColumn(0)).magnitude);
+            properties.SetFloat(WidthToHostId, (float)draw.sizeScale * ((Vector3)effectToWorld.GetColumn(0)).magnitude);
         }
 
         /// <summary>Tests only: the counters and the first points the last step built.</summary>

@@ -242,9 +242,9 @@ void AddLiberaGpuTopologyDrawPass(FRDGBuilder& graph, const FSceneView& view, co
     parameters->VS.LiberaGpuTopologyDrawPlanes = draw.Planes();
     parameters->VS.LiberaGpuTopologyDrawSubdivisions = FMath::Clamp(draw.Subdivisions, 1u, 16u);
     parameters->VS.LiberaGpuTopologyDrawSegmentCapacity = topology.Segments->Desc.NumElements;
-    // Point widths are Size.x × Width (the Draw Matrix does not scale them); like the sprite renderer (Size × SizeScale
-    // × 2 across, × UnitsPerMetre) the ribbon is as wide as a sprite of the same particle.
-    parameters->VS.LiberaGpuTopologyDrawWidthToHost = 2.0f * draw.SizeScale * render.UnitsPerMetre;
+    // Point widths are Size.x × Width (the Draw Matrix does not scale them), the whole width (#378): × SizeScale ×
+    // UnitsPerMetre the ribbon is as wide as a sprite of the same particle and as a CPU ribbon.
+    parameters->VS.LiberaGpuTopologyDrawWidthToHost = draw.SizeScale * render.UnitsPerMetre;
     parameters->PS.LiberaGpuTopologyDrawTexture = GWhiteTexture->TextureRHI; // with a material it draws as a surface
     parameters->PS.LiberaGpuTopologyDrawLinear = TStaticSamplerState<SF_Bilinear, AM_Wrap, AM_Clamp, AM_Clamp>::GetRHI();
     parameters->PS.RenderTargets[0] = FRenderTargetBinding(target, ERenderTargetLoadAction::ELoad);

@@ -189,7 +189,7 @@ public static partial class ParticleSamples
         var topology = new GraphSnapshot([source, .. made.Nodes.Select(node => node with { Y = node.Y + 200 })],
             [new(source.Id, rule, TopologyLayer.DrawPort), .. made.Connections]);
         var flow = new Builder();
-        flow.Add(RibbonRendererSchema.GpuKindName, "GPU Ribbon Renderer", (TopologyLayer.DrawParameter, "string", "Trails"), ("width", "float", 1.3));
+        flow.Add(RibbonRendererSchema.GpuKindName, "GPU Ribbon Renderer", (TopologyLayer.DrawParameter, "string", "Trails"), ("width", "float", 2.6));
         var card = flow.Graph.Nodes.Single();
         var ribbon = card with { X = 720, Y = 600, ChildGraph = TaperAlongRibbon(card.ChildGraph!) };
         var child = particle.ChildGraph!;

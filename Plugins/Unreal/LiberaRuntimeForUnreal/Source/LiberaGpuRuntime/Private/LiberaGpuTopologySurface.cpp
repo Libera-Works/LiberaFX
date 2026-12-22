@@ -170,7 +170,7 @@ bool ULiberaGpuEffectRuntime::WriteTopologySurface(const TSharedPtr<FLiberaGpuMe
                 parameters->LiberaGpuTopologySurfaceSubdivisions = FMath::Clamp(draw.Subdivisions, 1u, 16u);
                 parameters->LiberaGpuTopologySurfaceSegmentCapacity = topology.Segments->Desc.NumElements;
                 // As the strip pass: Size.x × Width is as wide as a sprite of the same particle.
-                parameters->LiberaGpuTopologySurfaceWidthToHost = 2.0f * draw.SizeScale * render.UnitsPerMetre;
+                parameters->LiberaGpuTopologySurfaceWidthToHost = draw.SizeScale * render.UnitsPerMetre;
                 parameters->LiberaGpuTopologySurfaceMaxVertices = maxVertices;
                 FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaGpu.RibbonSurface.Expand"),
                     TShaderMapRef<FLiberaGpuTopologySurfaceExpandCS>(shaderMap), parameters,

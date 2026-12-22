@@ -177,7 +177,7 @@ public static partial class ParticleSamples
         var gpu = cardKind == RibbonRendererSchema.GpuKindName;
         var values = new List<(string, string, object)>
         {
-            (TopologyLayer.DrawParameter, "string", GlowTopology), ("width", "float", 1.6d),
+            (TopologyLayer.DrawParameter, "string", GlowTopology), ("width", "float", gpu ? 3.2d : 1.6d), // #378: the GPU trail keeps the look it had
             ("uvMode", "enum:864fea49-8719-4c36-a7d1-1f3000000e01", 4), ("repeatLength", "float", GlowRepeat)
         };
         flow.Add(cardKind, gpu ? "GPU Ribbon Renderer" : "CPU Ribbon Renderer", [.. values]);

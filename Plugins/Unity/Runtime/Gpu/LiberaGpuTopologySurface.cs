@@ -125,7 +125,7 @@ namespace LiberaFx.Unity
             expand.SetInt(SubdivisionsId, Mathf.Clamp((int)draw.subdivisions, 1, 16));
             expand.SetInt(SegmentCapacityId, segments.count);
             // As the strip shader: Size.x x Width is as wide as a sprite of the same particle, in host units (#162).
-            expand.SetFloat(WidthToHostId, 2f * draw.sizeScale * ((Vector3)effectToWorld.GetColumn(0)).magnitude);
+            expand.SetFloat(WidthToHostId, draw.sizeScale * ((Vector3)effectToWorld.GetColumn(0)).magnitude);
             expand.Dispatch(expandKernel, (MaxVertices / 6 + 63) / 64, 1, 1);
             // The quads' corner order follows the strip, not the camera: each triangle is turned to face its normal.
             glue.SetInt(FlipWindingId, 2);

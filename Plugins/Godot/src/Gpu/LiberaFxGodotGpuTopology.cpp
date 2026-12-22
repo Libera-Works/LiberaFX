@@ -327,9 +327,9 @@ void attachTopologies(Node3D& root, bool topLevel, const std::vector<GpuTopology
                 ribbon_material::bindValues(*topology.material.ptr(), topology.texture, topology.width,
                     2u + topology.pointCapacity * 3u, draw.valueRows, 1, draw.valueRows - 1u);
         }
-        // Point widths are Size.x x Width in simulation units; as Unreal and Unity, a strip is as wide as
-        // a sprite of the same particle (Size x SizeScale x 2 across).
-        topology.widthScale = 2.0f * draw.sizeScale;
+        // Point widths are Size.x x Width in simulation units, the whole width (#378): x SizeScale a strip is as wide as
+        // a sprite of the same particle and as a CPU ribbon, as in Unreal and Unity.
+        topology.widthScale = draw.sizeScale;
         topology.material->set_shader_parameter("topology_width_to_host", topology.widthScale);
         auto vertices = PackedVector3Array{};
         vertices.resize(kLbChunkVertices);
