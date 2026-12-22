@@ -147,6 +147,8 @@ auto liveGameTarget(InstanceId id) -> std::string { return hex16(id.generation) 
 
 // ---- Session ----
 
+enum class InstanceRequestKind : std::uint8_t { Create, Finish, Destroy, Replace };
+
 struct LiveGameSession::Impl final {
     struct Playback final {
         std::unique_ptr<LiveGamePlayback> effect;

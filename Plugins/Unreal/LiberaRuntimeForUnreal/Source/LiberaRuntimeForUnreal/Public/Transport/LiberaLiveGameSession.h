@@ -2,7 +2,6 @@
 
 #include "CoreMinimal.h"
 #include "LiberaSpawnableComponent.h"
-#include "liberafx/engine/Host/LbInstanceSession.h"
 #include "liberafx/engine/Live/LbLiveGame.h"
 
 class ULiberaEffectComponent;

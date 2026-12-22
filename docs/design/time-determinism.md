@@ -150,7 +150,7 @@ Decided 2026-12-15. **Rule: Play runs Core's start step, `advance(0, 0)`; the fi
 delta.** The t = 0 burst is born in the start step on CPU and GPU, and no time passes, so the burst stands at its
 spawn place in the Play frame and frame N shows N engine deltas of motion.
 
-- **Why this rule.** It is what Core already means by starting: `InstanceSession::start()` is `advance(0, 0)`, the
+- **Why this rule.** It is what Core already means by starting: the
   fixed-step clock starts with a zero delta, and the editor preview and past assets run `advance(0, 0)` then 1/60 s
   frames (past-assets.md). The other candidate, "the first Advance after Play spawns", would make the burst's first
   visible position already moved by one frame and would make the first frame's delta differ between engines that

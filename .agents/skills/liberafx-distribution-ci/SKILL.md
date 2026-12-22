@@ -49,6 +49,9 @@ Fixes the next release must carry (Finish and Stop, #290 and #369; remove this l
 - **Stop with a Signal name also stops an effect that has not started or has failed.** It returned an error and stopped nothing. Stop now runs no graph any more: Signals and spawns that were still waiting are dropped.
 - C++ hosts only: `GeneratorPool::dropAll` is new. No function of the C interface changed.
 
+Interfaces that are gone in the next release (#371, #372; remove this list once released):
+- C++ hosts: `InstanceSession` (`liberafx/engine/Host/LbInstanceSession.h`) with its session effects. Drive a `SpawnableHost` on the owner thread, or use `host::LiveGameSession` (`liberafx/engine/Live/LbLiveGame.h`), which now also declares `SessionId`, `InstanceId`, `RequestId` and `ReplacementPolicy`.
+
 ### GitHub prerelease body template
 
 Replace every placeholder with evidence for **this** release; omit inapplicable bullets and never present the template itself as verification. Keep both languages aligned. Link each claimed engine observation to its actual environment and distinguish a build, package inspection and real rendering. Do not carry past observations forward as if they were rerun.

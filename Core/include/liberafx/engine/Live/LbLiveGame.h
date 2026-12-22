@@ -14,9 +14,9 @@
 // Threads: submit* and takeCompletion may be called from any thread; process, pump, list, the debug calls, close
 // and shutdown only on the engine's owner thread (the game thread).
 
-#include "liberafx/engine/Host/LbInstanceSession.h"
 #include "liberafx/engine/Host/LbAssetOverrides.h"
 #include "liberafx/engine/Host/LbRuntimeResult.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -28,6 +28,25 @@
 #ifndef LIBERA_RUNTIME_CORE_API
 #define LIBERA_RUNTIME_CORE_API
 #endif
+
+namespace liberafx {
+
+// A fresh nonce per session, never an address and never used again after a reconnect.
+struct SessionId final {
+    std::uint64_t high = 0, low = 0;
+};
+struct InstanceId final {
+    SessionId session{};
+    std::uint64_t incarnation = 0, generation = 0;
+    std::uint64_t slot = 0;
+};
+struct RequestId final {
+    SessionId session{};
+    std::uint64_t incarnation = 0, sequence = 0;
+};
+enum class ReplacementPolicy : std::uint8_t { PreserveState, Restart };
+
+} // namespace liberafx
 
 namespace liberafx::host {
 
