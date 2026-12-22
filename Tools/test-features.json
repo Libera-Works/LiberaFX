@@ -5591,7 +5591,7 @@
     {"kind": "dotnet", "name": "--metaball-fixture", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--particle-benchmark-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--engine-comparison-fixtures", "reason": "fixture writer (Tools/Benchmarks engine comparisons)"},
-    {"kind": "dotnet", "name": "--project-shader-benchmark", "reason": "fixture writer (Tools/Benchmarks/Measure-ProjectShader.py)"},
+    {"kind": "dotnet", "name": "--project-shader-timing-fixtures", "reason": "fixture writer (Tools/Benchmarks/Measure-ProjectShader.py)"},
     {"kind": "dotnet", "name": "--particle-goal-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--morph-color-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--point-set-fixtures", "reason": "fixture writer"},

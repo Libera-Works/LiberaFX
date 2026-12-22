@@ -32,7 +32,7 @@ VARIANTS = ('shipped', 'one', 'many')
 
 def prepare(options: argparse.Namespace) -> None:
     made, work = options.work / 'made', options.work
-    benchmarks.run('The package writer', [options.test_bin / processes.program_name('CommentImageSmokeTests'), '--project-shader-benchmark', made], work / 'packages.log',
+    benchmarks.run('The package writer', [options.test_bin / processes.program_name('CommentImageSmokeTests'), '--project-shader-timing-fixtures', made], work / 'packages.log',
         {'LIBERAFX_DATA_ROOT': str(work / 'data')})
     # measure-gpu-live.py tells the cases apart by their file names.
     (made / 'curve-builtin.lfxp').write_bytes((made / 'builtin.lfxp').read_bytes())

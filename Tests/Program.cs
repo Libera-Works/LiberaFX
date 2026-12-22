@@ -299,7 +299,7 @@ internal static class Program
             ProjectShaderTests.Run();
             return;
         }
-        if (args is ["--project-shader-benchmark", var projectShaderBenchmark])
+        if (args is ["--project-shader-timing-fixtures", var projectShaderBenchmark])
         {
             InitializeIsolatedUi();
             ProjectShaderTests.WriteBenchmark(projectShaderBenchmark);
