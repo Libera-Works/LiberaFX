@@ -340,6 +340,47 @@ static void sharedAllocationCheck(const char* path)
     }
     for (const auto& lease:leases) { check(pool->release(lease)); }
 }
+// #388: effects that read shared points allocate nothing while the points stay as they are: without a publisher, with
+// one, after it has gone, and when readers end and start beside the others.
+static void sharedPointAllocationCheck(const char* path)
+{
+    using namespace liberafx;
+    using namespace liberafx::pool_tests;
+    auto options=SpawnableHostPoolOptions{}; options.capacity=4; options.maximumCapacity=4;
+    auto pool=std::unique_ptr<SpawnableHostPool>{}; check(SpawnableHostPool::create(load(path),options,pool));
+    auto world=std::unique_ptr<EffectWorld>{}; check(EffectWorld::create({},world));
+    auto leases=std::array<SpawnableHostLease,4>{}; auto frames=std::array<EffectFrame,4>{};
+    for (auto i=0u;i<frames.size();++i) check(pool->acquire(leases[i],frames[i].host));
+    const auto reads=frames[0].host->sharedPointReads();
+    require(!reads.empty() && !reads.front().names.empty(),"The package reads no shared points.");
+    const auto& name=reads.front().names.front();
+    auto stats=shared_points::NameStats{};
+    // The first frames after a change may prepare the new state; the frames after them may not allocate.
+    auto play=[&](std::size_t count,const char* message) {
+        for (auto step=0;step<10;++step) {
+            for (auto i=std::size_t{};i<count;++i) { frames[i].time+=1.0/60; frames[i].delta=1.0/60; }
+            const auto before=allocation_check::count.load(); allocation_check::enabled=true;
+            const auto result=world->advance(frames.data(),count,1/60.0); allocation_check::enabled=false;
+            check(result); for (auto i=std::size_t{};i<count;++i) check(frames[i].result);
+            if (step>=2) require(allocation_check::count.load()==before,message);
+        }
+    };
+    play(4,"Readers of shared points nobody publishes allocated.");
+    const double positions[]={1,2,3,4,5,6}; const std::uint64_t ids[]={1,2};
+    check(world->setSharedPoints(7,name.c_str(),positions,ids,2,nullptr,0,nullptr,CoordinateBasis{}));
+    play(4,"Readers of published shared points allocated.");
+    check(world->sharedPointStats(name.c_str(),stats));
+    require(stats.publishers==1 && stats.points==2 && stats.readers==4,"The four effects do not read the published points.");
+    check(pool->release(leases[3])); check(pool->release(leases[2]));
+    play(2,"The remaining readers allocated after others had ended.");
+    for (auto i=2u;i<4;++i) { frames[i]={}; check(pool->acquire(leases[i],frames[i].host)); }
+    play(4,"Readers allocated after others had started.");
+    check(world->sharedPointStats(name.c_str(),stats));
+    require(stats.points==2 && stats.readers==4,"The restarted effects do not read the published points.");
+    check(world->removeSharedPointPublisher(7));
+    play(4,"Readers allocated after the publisher had gone.");
+    for (const auto& lease:leases) check(pool->release(lease));
+}
 void hierarchicalAllocationCheck(const char *path)
 {
     using namespace liberafx;
@@ -452,6 +493,12 @@ int main(int argc,char** argv) {
             {
                 liberafx::pool_tests::require(index + 1 < argc, "Missing hierarchy allocation fixture.");
                 hierarchicalAllocationCheck(argv[++index]);
+                continue;
+            }
+            if (std::strcmp(argv[index], "--shared-points") == 0)
+            {
+                liberafx::pool_tests::require(index + 1 < argc, "Missing shared points fixture.");
+                sharedPointAllocationCheck(argv[++index]);
                 continue;
             }
             liberafx::pool_tests::fixture(argv[index],true);

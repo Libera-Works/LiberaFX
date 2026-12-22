@@ -61,6 +61,7 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
     add_test(NAME liberafx_spawnable_host_pool_fixture_tests
         COMMAND liberafx_spawnable_host_pool_tests --hierarchy "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/hier/nested-cpu-retention.lfxp"
             --hierarchy "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/hier-extra/nested-cpu-only-retention.lfxp"
+            --shared-points "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/shared-chandelier/shared-chandelier.lfxp"
             "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/batch/CpuFountain-aot-100.lfxp"
             "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/batch/CpuFountain-aot-retirement.lfxp"
             "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/batch/CpuPool-gameio.lfxp"
