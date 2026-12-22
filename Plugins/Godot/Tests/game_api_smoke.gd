@@ -4,7 +4,7 @@ extends SceneTree
 # play / play again / pause / resume / restart / finish / stop, Signals and properties by name, the event object, a hidden
 # node, a package that cannot play and one that waits for a library. The same table as Unreal's Libera.Runtime.GameApi and
 # Unity's LiberaGameApiVerification. Fixtures: RootGameIo.lfxp (Input Property "position", Input Signal "trigger" ->
-# Output Signal "finished", Output Property "tint"), finish-cpu-rockets.lfxp (CPU rockets and sparks) and
+# Output Signal "finished", Output Property "tint"), NestedReports.lfxp, finish-cpu-rockets.lfxp (CPU rockets and sparks) and
 # gpu-point-set-library-soft.lfxbundle (one soft library slot). The library case plays GPU particles: not headless.
 
 const Libraries := preload("res://liberafx_library_import.gd")
@@ -37,6 +37,7 @@ func run() -> void:
 	play_and_pause()
 	names()
 	many_events()
+	forces_a_group()
 	stops()
 	finishes()
 	fails()
@@ -129,6 +130,32 @@ func many_events() -> void:
 		"all %d answers arrive with one step, and the effect goes on: %d" % [COUNT, signals.size()])
 	step(effect, 1)
 	check(signals.size() == COUNT and effect.is_playing(), "none arrives twice")
+	effect.free()
+
+
+# Two outer instances, each with one inside it, report on Ping. The handler of the first report forces the other outer
+# instance: its report and that of the instance inside it are taken back, whatever their order.
+func forces_a_group() -> void:
+	var effect: Variant = effect_of("NestedReports")
+	var bytes := FileAccess.get_file_as_bytes("res://NestedReports.container")
+	var hex := bytes.hex_encode()
+	var outer := "%s-%s-%s-%s-%s" % [hex.substr(0, 8), hex.substr(8, 4), hex.substr(12, 4), hex.substr(16, 4), hex.substr(20, 12)]
+	var values: Array[int] = []
+	effect.signal_received.connect(func(event: RefCounted) -> void:
+		values.append(int(event.values[0]))
+		if values.size() == 1:
+			check(effect.force_terminate_child(outer, 3 - values[0]) == 0, "a handler forces the outer instance %d" % (3 - values[0])))
+	if not play(effect):
+		return
+	check(effect.set_property("Life", 10.0) == 0, "how long the instances live")
+	step(effect, 1)
+	check(effect.send_signal("Go", 1.0) == 0 and effect.send_signal("Go", 2.0) == 0, "two outer instances")
+	step(effect, 2)
+	check(values.is_empty() and effect.send_signal("Ping") == 0, "all four report")
+	step(effect, 1)
+	check(values.size() == 2 and values[0] == values[1], "only the reports of the first outer instance and its inner one arrive: %s" % [values])
+	step(effect, 1)
+	check(values.size() == 2 and effect.is_playing(), "the effect goes on")
 	effect.free()
 
 

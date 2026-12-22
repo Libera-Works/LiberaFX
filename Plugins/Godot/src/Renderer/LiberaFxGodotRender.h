@@ -453,10 +453,12 @@ private:
                               bool exiting = false);
     auto currentRibbonCamera() const -> godot::Camera3D*;
 public:
-    // #139: handles the host's queued lifecycle events now (between QueueRejected retries).
-    auto drainEvents(SpawnableHost& host, PackageGpuRenderer* gpu, godot::String& gpuError) -> Result
+    // #139: handles the host's queued lifecycle events now (between QueueRejected retries). forced: the instances that were
+    // forced, with everything that ran inside them (#290).
+    auto drainEvents(SpawnableHost& host, PackageGpuRenderer* gpu, godot::String& gpuError,
+        std::vector<NamedIoIdentity>* forced = nullptr) -> Result
     {
-        return handleEvents(host, gpu, gpuError);
+        return handleEvents(host, gpu, gpuError, forced);
     }
     // #128: the root scope's Render View (Post Process Screens merge into the camera that draws it).
     auto rootRenderView() const -> const godot::String& { return rootRenderView_; }
@@ -470,7 +472,8 @@ private:
     // A CPU model renderer's Material pin inputs wired to graph values, read for this scope every update.
     static auto updateCpuModelInputs(SpawnableHost& host, const SpawnableScope& scope,
         const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable) -> Result;
-    auto handleEvents(SpawnableHost& host, PackageGpuRenderer* gpu, godot::String& gpuError) -> Result;
+    auto handleEvents(SpawnableHost& host, PackageGpuRenderer* gpu, godot::String& gpuError,
+        std::vector<NamedIoIdentity>* forced = nullptr) -> Result;
     auto findTemplate(const std::uint8_t containerId[16]) const -> const TemplateDraws*;
     auto findChild(const std::uint8_t containerId[16], std::uint64_t instanceId)
         -> std::vector<VisualScope>::iterator;

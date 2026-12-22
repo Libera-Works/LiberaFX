@@ -616,7 +616,7 @@ private:
     void invokeScriptAction(const String& name, const Ref<LiberaFxGameIoEvent>& event, std::uint64_t generation);
 
     void drainGameIoEvents();
-    // The instances that a handler forced while drainGameIoEvents gives out what it has read.
+    // The instances that a handler forced, and those inside them, while drainGameIoEvents gives out what it has read.
     std::vector<NamedIoIdentity> forcedInBatch_;
     int eventDrainDepth_ = 0;
 

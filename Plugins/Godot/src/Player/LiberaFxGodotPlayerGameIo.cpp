@@ -246,11 +246,14 @@ int LiberaFxEffect::force_terminate_child(const String& containerId, std::int64_
     std::memcpy(scope.containerId, id.data(), id.size());
     scope.instanceId = static_cast<GeneratorInstanceId>(instanceId);
     const auto result = playback_->packageHost->forceTerminate(scope);
-    if (result == Result::Ok && eventDrainDepth_ > 0) {
-        auto forced = NamedIoIdentity{};
-        std::memcpy(forced.containerId, id.data(), id.size());
-        forced.instanceId = static_cast<std::uint64_t>(instanceId);
-        forcedInBatch_.push_back(forced);
+    if (result == Result::Ok && eventDrainDepth_ > 0 && playback_->renderer) {
+        // Core says which instances went with this one; the renderer reads the same events and lets go of their nodes.
+        const auto read = playback_->renderer->drainEvents(*playback_->packageHost, playback_->gpu.get(), gpuError_, &forcedInBatch_);
+        if (read != Result::Ok) {
+            release(STATE_FAILED);
+            godot::UtilityFunctions::push_error("LIBERA FX ", get_name(), " stops: ", gpuError_);
+            return code(read);
+        }
     }
     return code(result);
 }

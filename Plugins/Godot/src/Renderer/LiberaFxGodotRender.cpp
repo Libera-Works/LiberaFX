@@ -507,12 +507,17 @@ auto PackageRenderRenderer::updateInput(SpawnableHost& host, const Input& input,
 }
 
 auto PackageRenderRenderer::handleEvents(SpawnableHost& host, PackageGpuRenderer* gpu,
-    godot::String& gpuError) -> Result
+    godot::String& gpuError, std::vector<NamedIoIdentity>* forced) -> Result
 {
     auto event = SpawnableHostEvent{};
     auto events = std::vector<SpawnableHostEvent>{};
     while (host.popEvent(event)) {
         events.push_back(event);
+        if (forced && event.kind == SpawnableHostEventKind::ForceTerminated) {
+            auto& identity = forced->emplace_back();
+            std::memcpy(identity.containerId, event.containerId, sizeof(identity.containerId));
+            identity.instanceId = event.instanceId;
+        }
     }
     for (auto index = std::size_t{}; index < events.size(); ++index) {
         const auto& item = events[index];

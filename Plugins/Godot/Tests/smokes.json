@@ -620,6 +620,14 @@
           "to": "RootGameIo.lfxp"
         },
         {
+          "from": "gameio/NestedReports.lfxp",
+          "to": "NestedReports.lfxp"
+        },
+        {
+          "from": "gameio/NestedReports.container",
+          "to": "NestedReports.container"
+        },
+        {
           "from": "finish/finish-cpu-rockets.lfxp",
           "to": "finish-cpu-rockets.lfxp"
         },
