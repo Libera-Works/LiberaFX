@@ -261,13 +261,14 @@ Effect package playback
   `ULiberaEffectComponent` plays an assigned `ULiberaSpawnableAsset` package
   through its internal `ULiberaSpawnableComponent`. The internal helper drives
   the engine-neutral SpawnableHost on the game thread using scaled TimeSeconds and the unscaled
-  Unreal frame delta. Blueprint events expose Spawn/Stop/Destroy/Signal and
-  named game-I/O records; methods accept game signals/properties and read root
-  or active child values. Finish follows the package's natural
+  Unreal frame delta. OnSignal and OnPropertyChanged tell what the effect
+  sends; SendSignal, SetProperty and GetProperty take a name. GetState says what
+  the effect does. Finish follows the package's natural
   lifecycle; Stop is explicit and never publishes natural Destroy.
-  Play(false) resumes paused package playback without replacing its scopes.
-  DispatchNodeSignal addresses package node UUIDs. ReadRootValue/ReadChildValue
-  and named game I/O address package values. Unsupported requests fail explicitly
+  Play resumes a paused effect without replacing its scopes and does nothing on
+  a playing one; Restart plays it from 0.
+  C++ only: DispatchNodeSignal, ReadRootValue and ReadChildValue address package
+  nodes by their UUID. Unsupported requests fail explicitly
   rather than silently evaluating a separate CPU instance or ignoring behavior.
   The host owns package lifecycle, delayed work and parent/child routing.
   Ordinary Draw, CPU Sprite and Ribbon use effect-owned native

@@ -166,7 +166,7 @@ write the packages, and import `Name.unreal.lfxp` in Unreal's **Content Browser*
 `ULiberaSpawnableAsset`. Drag it into the level to place a **Libera Effect**
 actor, or add the **Libera Effect** component to your own actor and assign the
 asset to **Package**; it plays automatically by default. Blueprint/C++ can
-consume `OnGameIoEvent`. To follow the actor, the graph must wire
+consume `OnSignal` and `OnPropertyChanged`. To follow the actor, the graph must wire
 [Owner Matrix](authoring.md#world-placement).
 
 The imported asset's **LIBERA FX Resource Overrides** can assign project-local

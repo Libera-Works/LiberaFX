@@ -253,9 +253,9 @@ dotnet run --project Converter\Cli -- convert C:\Effects\input.lfxproj C:\Effect
 | Step | Unity | Unreal | Godot |
 | --- | --- | --- | --- |
 | Install | Add the local package and the matching `liberafx_native` plugin. | Copy-install with the script below into a blank C++ project, then build its Editor target. | Install the built GDExtension descriptor and matching library. |
-| Load | Copy `.lfxp` into Assets and assign the imported asset to `LiberaFxSpawnableComponent`. | Import `.lfxp` as `ULiberaSpawnableAsset` and assign it through the Spawnable component playback path. The final public Unreal placement/component entry point remains to be confirmed in M4. | Copy `.lfxp` under `res://`, add `LiberaEffectPlayer`, and pass the file bytes to `play_package` after the node enters the tree. |
+| Load | Copy `.lfxp` into Assets and assign the imported asset to `LiberaFxSpawnableComponent`. | Import `.lfxp` as `ULiberaSpawnableAsset`, then drag it into the level or assign it to **Package** of a **Libera Effect** component. | Copy `.lfxp` under `res://`, add `LiberaEffectPlayer`, and pass the file bytes to `play_package` after the node enters the tree. |
 | Start | Enter Play mode with Play On Enable set, or call `Play()`. Check `LastError` if startup is rejected. | Start Play In Editor with Auto Play set, or call `Play()` and check its result. | Check `play_package` returns `0` before issuing game I/O. |
-| Drive and observe | Use `SetGameProperty` / `FireGameSignal` and subscribe to `GameIoEventReceived`. | Use `SetGameProperty` / `FireGameSignal` and bind `OnGameIoEvent`. | Use `set_game_property` / `fire_game_signal` and connect `game_io_event`. |
+| Drive and observe | Use `SetGameProperty` / `FireGameSignal` and subscribe to `GameIoEventReceived`. | Use `SetPropertyValues` / `SendSignal` and bind `OnSignal`. | Use `set_game_property` / `fire_game_signal` and connect `game_io_event`. |
 | Retire | Call `Stop()` or disable the component. | Call `Stop()` or destroy the actor. | Call `stop()` or remove the player from the scene tree. |
 
 Use the exact published port name and lane count from the graph; an ordinary
@@ -329,7 +329,7 @@ For a first Windows install, start from a C++ Blank project and build its
 `<ProjectName>Editor` Win64 Development target after installing the plugin.
 Launch the project only after the build succeeds; the plugin is source-only.
 
-Use the `.lfxp` `ULiberaSpawnableAsset` and Spawnable component playback path for Unreal. The public placement/whole-effect entry point is being finalized in M4: the currently inspected `ULiberaSpawnableComponent` header is marked `HideDropdown` / `Internal`, so confirm the final exposed API and Blueprint workflow before publishing those setup steps. Read the included Unreal `USAGE.txt` for package import and resource bindings. UE 5.8 and UE 5.9 are the supported versions. Keep the portable Core/Unreal integration Clang-compilable, and use MSVC for final Windows Unreal integration verification. This does not certify console SDKs, cooking or gameplay merely because a desktop source build succeeds.
+In Unreal an effect is a `ULiberaSpawnableAsset`, played by the **Libera Effect** component (`ULiberaEffectComponent`), the only component a game uses. Read the included Unreal `USAGE.txt` for package import and resource bindings. UE 5.8 and UE 5.9 are the supported versions. Keep the portable Core/Unreal integration Clang-compilable, and use MSVC for final Windows Unreal integration verification. This does not certify console SDKs, cooking or gameplay merely because a desktop source build succeeds.
 
 ## Project-defined nodes in Spawnable packages
 

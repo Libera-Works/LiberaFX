@@ -56,7 +56,7 @@ or a speed is converted **exactly once** between effect space and the engine, at
 | Bounds (Fixed box, Auto padding) | padding × units in the placement | owner's effect space | owner's effect space | owner's effect space | — |
 | Sort offset (1 mm per Draw Stack position) | `sortOffset = rank · 1 mm · units` | — | — | ribbons too (fixed 2026-12-14) | — |
 | Teleport / camera-cut distances, LOD and fade distances | metres, host deltas converted | — | — | — | — |
-| Game I/O spatial inputs, World Position | Set Game Spatial Property (Position / Vector / Direction) | — | — | — | — |
+| Game I/O spatial inputs, World Position | Set Property Spatial (Position / Vector / Direction) | — | — | — | — |
 | Point Sets from engine meshes, skeletal poses | Core point-set intake | host data in | host data in | host data in | — |
 | Scene depth / soft particles | metres | `ScreenPosition` depth → metres | depth → metres | see "Left" | shader |
 
@@ -103,7 +103,7 @@ size = Draw scale only, GPU ribbon width × units, padding and sort offset × un
   converted like an engine mesh placement (conjugation, O added) and a text's size is metres. Godot has no debug draw
   scope.
 * **Unreal Game I/O outputs** are effect space (metres, Y up, relative to O). `ConvertEffectToWorld` and
-  `EffectLocationToWorld` on `ULiberaSpawnableComponent` and `ULiberaEffectComponent` give them in the Unreal world
+  `EffectLocationToWorld` on `ULiberaEffectComponent` give them in the Unreal world
   (Unity: `LiberaFxSpawnableComponent.ConvertEffectToWorld` / `EffectPositionToWorld`);
   Core `effectToWorld` (`LbCoordinateBasis.h`) converts once and adds O to positions and transforms.
 

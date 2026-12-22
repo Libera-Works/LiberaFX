@@ -80,7 +80,7 @@ $LiberaEffectPlayer.fire_game_signal_at("Impact", hit_position)
 $LiberaEffectPlayer.fire_game_signal_value("Charge", PackedFloat64Array([0.8]))
 ```
 
-In Unreal, use **Fire Game Signal At Location** (cm, converted once), **Fire Game Signal With Float**, **With Color**, **With Transform**, **With Values** or **Fire Game Spatial Signal**.
+In Unreal, use **Send Signal Location** (cm, converted once), **Send Signal Float**, **Send Signal Color**, **Send Signal Transform**, **Send Signal Values** or **Send Signal Spatial**.
 
 ## 2. Try it in the editor
 
@@ -93,12 +93,12 @@ In Unreal, use **Fire Game Signal At Location** (cm, converted once), **Fire Gam
 
 | | Unity (`LiberaFxSpawnableComponent`) | Unreal (`ULiberaEffectComponent`) | Godot (`LiberaEffectPlayer`) |
 | --- | --- | --- | --- |
-| Fire an Input Signal | `FireGameSignal("Impact")` | **Fire Game Signal** (Blueprint category *Libera Runtime \| Game I/O*) | `fire_game_signal("Impact")` |
-| Fire a signal with a value, as it is | `FireGameSignal(name, double[])`, `FireGameSignal(name, float)`, `FireGameSignal(name, Color)` | **Fire Game Signal With Values / With Float / With Color** | `fire_game_signal_value(name, PackedFloat64Array)` |
-| Fire a signal with a position, direction or transform in engine coordinates | `FireGameSignalAt(name, worldPosition)`, `FireGameSpatialSignal(name, kind, values)` | **Fire Game Signal At Location**, **With Transform**, **Fire Game Spatial Signal** | `fire_game_signal_at(name, position)`, `fire_game_spatial_signal(name, kind, values)` |
-| Set an Input Property | `SetGameProperty("Charge", new double[] { 0.8 })`, or `SetGameProperty(name, bool)` | **Set Game Property** with an array of doubles | `set_game_property("Charge", PackedFloat64Array([0.8]))`, `set_game_bool_property(name, value)` |
-| Set a position, direction or transform in engine coordinates ([converted to metres, Y up](engine-differences.md#units)) | `SetGameSpatialProperty(name, SpatialValueKind.Position, values)` | **Set Game Spatial Property**, **Set Game Location Property**, **Set Game Transform Property** | `set_game_spatial_property(name, kind, values)` |
-| Receive outputs | `GameIoEventReceived` event (`GameIoEvent`: `PortName`, `Values`, `ContainerId`, `InstanceId`) | **On Game Io Event** | `game_io_event(event)` signal (dictionary: `name`, `kind_name`, `values`, `container_id`, `instance_id`) |
+| Fire an Input Signal | `FireGameSignal("Impact")` | **Send Signal** (Blueprint category *Libera Runtime \| Game I/O*) | `fire_game_signal("Impact")` |
+| Fire a signal with a value, as it is | `FireGameSignal(name, double[])`, `FireGameSignal(name, float)`, `FireGameSignal(name, Color)` | **Send Signal Values / Float / Color** | `fire_game_signal_value(name, PackedFloat64Array)` |
+| Fire a signal with a position, direction or transform in engine coordinates | `FireGameSignalAt(name, worldPosition)`, `FireGameSpatialSignal(name, kind, values)` | **Send Signal Location**, **Send Signal Transform**, **Send Signal Spatial** | `fire_game_signal_at(name, position)`, `fire_game_spatial_signal(name, kind, values)` |
+| Set an Input Property | `SetGameProperty("Charge", new double[] { 0.8 })`, or `SetGameProperty(name, bool)` | **Set Property Float**, **Set Property Bool**, **Set Property Color**, or **Set Property Values** with an array of doubles | `set_game_property("Charge", PackedFloat64Array([0.8]))`, `set_game_bool_property(name, value)` |
+| Set a position, direction or transform in engine coordinates ([converted to metres, Y up](engine-differences.md#units)) | `SetGameSpatialProperty(name, SpatialValueKind.Position, values)` | **Set Property Spatial**, **Set Property Location**, **Set Property Transform** | `set_game_spatial_property(name, kind, values)` |
+| Receive outputs | `GameIoEventReceived` event (`GameIoEvent`: `PortName`, `Values`, `ContainerId`, `InstanceId`) | **On Signal** and **On Property Changed** (`Name`, `Values`, `Container Id`, `Instance Id`) | `game_io_event(event)` signal (dictionary: `name`, `kind_name`, `values`, `container_id`, `instance_id`) |
 | Turn an output position, direction or transform into engine coordinates | `ConvertEffectToWorld(kind, values, out world)`, `EffectPositionToWorld(position)` | **Convert Effect To World** (kind, values), **Effect Location To World** | `convert_coordinates(values, kind, true)`, then add `get_effect_origin()` to a position |
 | List the ports | — | — | `get_game_io_ports()` |
 

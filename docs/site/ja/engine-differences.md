@@ -106,9 +106,9 @@ Procedural Material の **深度フェード** と **カメラフェード** は
 * **自動で変換されるもの：** Owner Matrix と Draw Matrix、World Position
   プロパティ、Field の形状・問い合わせ・物理イベント、エンジンのメッシュから作る
   Point Set、Skeletal Pose Source のボーン、プロシージャルメッシュ、そして
-  **Set Game Spatial Property**（Unreal）、`SetGameSpatialProperty`（Unity）、
+  **Set Property Spatial**（Unreal）、`SetGameSpatialProperty`（Unity）、
   `set_game_spatial_property`（Godot）で設定した空間の Input Property です。
-  **Set Game Property** は数値をそのまま渡すので、位置や向きではない値に使います。
+  **Set Property Values**（Unreal。ほかのエンジンでは種類を渡さない呼び出し）は数値をそのまま渡すので、位置や向きではない値に使います。
 * **スプライトの大きさ：** スプライトの大きさは、Render Graph が決めるメートルに
   Draw Scale を掛けたものです。パーティクルシステムの Draw Matrix（と持ち主の
   スケール）はスプライトを動かし回しますが、大きさは変えません。Direct Draw の

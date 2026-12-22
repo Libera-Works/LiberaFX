@@ -80,7 +80,7 @@ $LiberaEffectPlayer.fire_game_signal_at("Impact", hit_position)
 $LiberaEffectPlayer.fire_game_signal_value("Charge", PackedFloat64Array([0.8]))
 ```
 
-Unreal では **Fire Game Signal At Location**（cm を 1 回だけ変換）、**Fire Game Signal With Float**・**With Color**・**With Transform**・**With Values**、**Fire Game Spatial Signal** を使います。
+Unreal では **Send Signal Location**（cm を 1 回だけ変換）、**Send Signal Float**・**Send Signal Color**・**Send Signal Transform**・**Send Signal Values**、**Send Signal Spatial** を使います。
 
 ## 2. エディターで試す
 
@@ -93,12 +93,12 @@ Unreal では **Fire Game Signal At Location**（cm を 1 回だけ変換）、*
 
 | | Unity（`LiberaFxSpawnableComponent`） | Unreal（`ULiberaEffectComponent`） | Godot（`LiberaEffectPlayer`） |
 | --- | --- | --- | --- |
-| 入力 Signal を送る | `FireGameSignal("Impact")` | **Fire Game Signal**（Blueprint カテゴリー *Libera Runtime \| Game I/O*） | `fire_game_signal("Impact")` |
-| 値を持つ Signal を、値をそのまま渡して送る | `FireGameSignal(name, double[])`、`FireGameSignal(name, float)`、`FireGameSignal(name, Color)` | **Fire Game Signal With Values / With Float / With Color** | `fire_game_signal_value(name, PackedFloat64Array)` |
-| 位置・向き・トランスフォームをエンジンの座標で渡して送る | `FireGameSignalAt(name, worldPosition)`、`FireGameSpatialSignal(name, kind, values)` | **Fire Game Signal At Location**、**With Transform**、**Fire Game Spatial Signal** | `fire_game_signal_at(name, position)`、`fire_game_spatial_signal(name, kind, values)` |
-| 入力プロパティを設定 | `SetGameProperty("Charge", new double[] { 0.8 })`、または `SetGameProperty(name, bool)` | **Set Game Property**（double の配列） | `set_game_property("Charge", PackedFloat64Array([0.8]))`、`set_game_bool_property(name, value)` |
-| 位置・向き・トランスフォームをエンジンの座標で設定（[メートル・Y が上に変換](engine-differences.md#units)） | `SetGameSpatialProperty(name, SpatialValueKind.Position, values)` | **Set Game Spatial Property**、**Set Game Location Property**、**Set Game Transform Property** | `set_game_spatial_property(name, kind, values)` |
-| 出力を受け取る | `GameIoEventReceived` イベント（`GameIoEvent`：`PortName`・`Values`・`ContainerId`・`InstanceId`） | **On Game Io Event** | `game_io_event(event)` シグナル（辞書：`name`・`kind_name`・`values`・`container_id`・`instance_id`） |
+| 入力 Signal を送る | `FireGameSignal("Impact")` | **Send Signal**（Blueprint カテゴリー *Libera Runtime \| Game I/O*） | `fire_game_signal("Impact")` |
+| 値を持つ Signal を、値をそのまま渡して送る | `FireGameSignal(name, double[])`、`FireGameSignal(name, float)`、`FireGameSignal(name, Color)` | **Send Signal Values / Float / Color** | `fire_game_signal_value(name, PackedFloat64Array)` |
+| 位置・向き・トランスフォームをエンジンの座標で渡して送る | `FireGameSignalAt(name, worldPosition)`、`FireGameSpatialSignal(name, kind, values)` | **Send Signal Location**、**Send Signal Transform**、**Send Signal Spatial** | `fire_game_signal_at(name, position)`、`fire_game_spatial_signal(name, kind, values)` |
+| 入力プロパティを設定 | `SetGameProperty("Charge", new double[] { 0.8 })`、または `SetGameProperty(name, bool)` | **Set Property Float**・**Set Property Bool**・**Set Property Color**、または **Set Property Values**（double の配列） | `set_game_property("Charge", PackedFloat64Array([0.8]))`、`set_game_bool_property(name, value)` |
+| 位置・向き・トランスフォームをエンジンの座標で設定（[メートル・Y が上に変換](engine-differences.md#units)） | `SetGameSpatialProperty(name, SpatialValueKind.Position, values)` | **Set Property Spatial**、**Set Property Location**、**Set Property Transform** | `set_game_spatial_property(name, kind, values)` |
+| 出力を受け取る | `GameIoEventReceived` イベント（`GameIoEvent`：`PortName`・`Values`・`ContainerId`・`InstanceId`） | **On Signal** と **On Property Changed**（`Name`・`Values`・`Container Id`・`Instance Id`） | `game_io_event(event)` シグナル（辞書：`name`・`kind_name`・`values`・`container_id`・`instance_id`） |
 | 出力の位置・向き・トランスフォームをエンジンの座標にする | `ConvertEffectToWorld(kind, values, out world)`、`EffectPositionToWorld(position)` | **Convert Effect To World**（kind、values）、**Effect Location To World** | `convert_coordinates(values, kind, true)` のあと、位置には `get_effect_origin()` を足す |
 | ポートの一覧 | — | — | `get_game_io_ports()` |
 

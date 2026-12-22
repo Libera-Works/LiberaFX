@@ -144,11 +144,10 @@ playbacks return when it is destroyed.
 
 ## Unreal
 
-The Spawnable component exposes **Use Prepared Hosts**, **Prepared Host
+The Libera Effect component exposes **Use Prepared Hosts**, **Prepared Host
 Capacity**, **Preparation Workers** and **Use Shared Simulation** under
-`Libera Runtime|Performance`. `BeginPlay` prepares assigned packages before
-automatic playback. Call the Blueprint **Prewarm Effect** action earlier during
-loading when preparing a dynamically assigned package.
+`Libera Runtime|Performance`. Call the Blueprint **Prewarm** action
+while the game loads; without it, playback memory is created when an effect plays.
 
 Game-world components gather simulation after publishing frame inputs. A shared
 world service joins UE task jobs at `OnWorldPostActorTick`, then publishes events

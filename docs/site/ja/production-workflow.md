@@ -156,7 +156,7 @@ Unreal の GPU プレビューは前方シーク未対応で、後方シーク�
 Unreal の **Content Browser** で `ULiberaSpawnableAsset` としてインポートします。
 レベルへドラッグすると **Libera Effect** アクターが置かれます。自分のアクターに
 **Libera Effect** コンポーネントを追加し、**Package** に割り当てることもできます。既定で自動再生します。
-Blueprint／C++ では `OnGameIoEvent` からグラフの通知を受け取れます。
+Blueprint／C++ では `OnSignal` と `OnPropertyChanged` からグラフの通知を受け取れます。
 アクターに追従させるには、グラフで[親の行列（Owner Matrix）](authoring.md#world-placement)をつなぎます。
 
 インポート済みアセットの **LIBERA FX Resource Overrides** では、配信されたキーに対して

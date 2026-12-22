@@ -184,7 +184,7 @@ GPU particles, fluids and drawing cost are measured in the engines, below.
 
 The same numbers come from the runtime in every engine, plus what only the engine knows (GPU particle slots and bytes, instances, ribbon vertices).
 
-- **Unreal:** `Get Effect Statistics` on a Libera Spawnable Component (Blueprint), `stat LiberaFX` in the console, and `stat gpu` for the engine-wide GPU time of LiberaFX GPU Simulate, Render Graph and Fluid 3D.
+- **Unreal:** `Get Statistics` on the Libera Effect component (Blueprint), `stat LiberaFX` in the console, and `stat gpu` for the engine-wide GPU time of LiberaFX GPU Simulate, Render Graph and Fluid 3D.
 - **Unity:** `LiberaFxSpawnableComponent.GetEffectStatistics()`, the profiler marker **LiberaFX.Advance**, and **Window → LIBERA FX → Statistics**. `LiberaFxLimits.All()` lists the limits.
 - **Godot:** `get_effect_statistics()` on a `LiberaEffectPlayer` returns a Dictionary. Add `liberafx_statistics_overlay.gd` (in the add-on folder) to a `CanvasLayer` for an on-screen overlay while you test.
 

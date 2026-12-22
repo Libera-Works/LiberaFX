@@ -173,7 +173,7 @@ GPU パーティクル、流体、描画のコストは、次のとおりエン�
 
 どのエンジンでもランタイムから同じ数値が得られ、エンジンだけが知っている値（GPU パーティクルのスロット数とバイト数、インスタンス数、リボンの頂点数）が加わります。
 
-- **Unreal:** Libera Spawnable Component の `Get Effect Statistics`（Blueprint）、コンソールの `stat LiberaFX`、エンジン全体の GPU 時間（LiberaFX GPU Simulate、Render Graph、Fluid 3D）は `stat gpu`。
+- **Unreal:** Libera Effect コンポーネントの `Get Statistics`（Blueprint）、コンソールの `stat LiberaFX`、エンジン全体の GPU 時間（LiberaFX GPU Simulate、Render Graph、Fluid 3D）は `stat gpu`。
 - **Unity:** `LiberaFxSpawnableComponent.GetEffectStatistics()`、プロファイラーマーカー **LiberaFX.Advance**、**Window → LIBERA FX → Statistics**。制限の一覧は `LiberaFxLimits.All()`。
 - **Godot:** `LiberaEffectPlayer` の `get_effect_statistics()` が Dictionary を返します。テスト中に画面へ表示するには、アドオンフォルダーの `liberafx_statistics_overlay.gd` を `CanvasLayer` に付けてください。
 

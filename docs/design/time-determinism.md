@@ -79,7 +79,7 @@ Built 2026-12-14.
     (`FLiberaGpuParticleResources::DrawnParticles`), driven by `IssueGpuFrame`; Godot: `LiberaFxGodotGpuBlend.cpp`
     (`EmitterResources::drawParticles`), in `PackageGpuRenderer::advance`; Unity: `LiberaGpuParticleRuntime.Blend.cs`
     (`DrawParticles`), driven by `LiberaFxRenderScope.BlendFixed`. Effects without a fixed step allocate nothing.
-  - *Engine switch.* Unreal `ULiberaSpawnableComponent::SetRenderInterpolation` / `ReadRenderBlend` (C++), Unity
+  - *Engine switch.* Unreal `ULiberaEffectComponent::SetRenderInterpolation`, `ULiberaSpawnableComponent::ReadRenderBlend` (C++), Unity
     `LiberaFxSpawnableComponent.RenderInterpolation` (null = the runtime default) / `RenderBlend`, Godot
     `LiberaEffectPlayer.set_render_interpolation` / `get_render_interpolation` / `get_render_blend`.
   - *Attached effects (#283).* A draw whose Draw Matrix is the owner's matrix times a matrix that does not depend on

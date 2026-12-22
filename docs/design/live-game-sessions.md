@@ -218,8 +218,8 @@ Engine glue (development builds only; shipping builds skip it):
      everything).
   3. Show an "override active" marker while size() != 0; revision() changes
      with every transfer or revoke.
-  - Unreal: LiberaPlayedPackage() in ULiberaSpawnableComponent::Play,
-    PrewarmEffect and PrewarmFluids; FLiberaLiveGameSession::FImpl::hasAsset
+  - Unreal: LiberaPlayedPackage() in ULiberaSpawnableComponent::CreateHost,
+    Prewarm and PrewarmFluids; FLiberaLiveGameSession::FImpl::hasAsset
     (bindings, loaded assets' resource overrides, then the path); an on-screen
     line plus a log line on each change (LiberaAssetOverride.cpp).
   - Godot (debug builds: OS.is_debug_build): playedPackage() in

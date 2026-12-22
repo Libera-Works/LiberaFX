@@ -87,7 +87,7 @@ with the MCP tool `libera_fixed_step`.
   per step, so a fast owner leaves gaps between steps with interpolation on or
   off: draw them in the owner's space or raise the step rate.
 * A game can turn interpolation off per effect, to draw the last step:
-  Unreal `ULiberaSpawnableComponent::SetRenderInterpolation(false)` (C++),
+  Unreal `ULiberaEffectComponent::SetRenderInterpolation(false)` (C++),
   Unity `LiberaFxSpawnableComponent.RenderInterpolation = false`, Godot
   `LiberaEffectPlayer.set_render_interpolation(false)`, custom engines
   `libera_spawnable_host_set_render_interpolation(host, 0)`. An attached effect

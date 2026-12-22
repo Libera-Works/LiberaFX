@@ -154,6 +154,12 @@ auto ULiberaEffectComponent::SetSeed(int64 NewSeed) -> ELiberaRuntimeResult
     return LastResult = ELiberaRuntimeResult::Ok;
 }
 
+auto ULiberaEffectComponent::SetRenderInterpolation(bool bOn) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    return LastResult = Package && PackagePlayback ? PackagePlayback->SetRenderInterpolation(bOn) : ELiberaRuntimeResult::NotReady;
+}
+
 int64 ULiberaEffectComponent::GetInstanceSeed() const
 {
     return Package && PackagePlayback && IsPlaying() ? PackagePlayback->GetInstanceSeed() : Seed;

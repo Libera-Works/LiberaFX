@@ -208,15 +208,29 @@ asset into the level to place a **Libera Effect** actor (`ALiberaEffectActor`)
 that plays it, or add the **Libera Effect** component (`ULiberaEffectComponent`)
 to an actor and assign the asset to **Package**. The component
 plays the package automatically by default; inspect `LastError` if playback
-fails and use `OnGameIoEvent` to observe authored outputs. The internal
-`ULiberaSpawnableComponent` is created and managed by `ULiberaEffectComponent`;
-authors do not need to add it separately. GPU-only assets remain available as
+fails and use `OnSignal` and `OnPropertyChanged` to observe authored outputs. GPU-only assets remain available as
 `ULiberaGpuEffectAsset` through the component's **GpuEffect** slot; use `.lfxp`
 for complete compiled effects. A GPU-only asset is imported from a `.lfxgpu`
 file: one GPU program delivery, as the `gpu_export_bundle` MCP tool returns it
 for a GPU Particle, read through Core's `readGpuProgram`. It plays in metres
 like a `.lfxp`: the component converts it to Unreal units and axes
 ([Units](engine-differences.md#units)).
+
+**Playing and stopping.** `Play` starts the effect at 0, goes on when it is paused, and does nothing when it plays
+already; `Restart` always starts again. `SetPaused` stops the time and keeps the picture. `Finish` lets the effect
+end and `Stop` removes it at once ([Finish and Stop](signals-and-lifecycle.md#finish)); `Stop` with the name of an
+Input Signal sends that Signal and leaves the end to the effect. `GetState` tells what the effect does:
+
+| State | Meaning |
+| --- | --- |
+| Idle | Not started, or stopped. |
+| Loading | `Play` was called and a soft library is not bound or not loaded yet. The effect starts by itself; `LastError` says what it waits for. |
+| Playing | It runs, paused or not (`IsPaused`). |
+| Ending | It has been told to finish and still has something alive. |
+| Finished | It ended by itself or after `Finish`. |
+| Failed | It could not start or broke off. `LastError` and `OnError` say why. |
+
+What an effect answers to `SendSignal` arrives in `OnSignal` with the next frame, not inside the call.
 
 ### Godot
 
@@ -358,7 +372,7 @@ drawn far to near; particles with a Sort Mode are sorted together. Today this co
 | Engine | Prepare during loading | Configure before preparation |
 | --- | --- | --- |
 | Unity | Assigned scene effects prepare in `Awake`; call `PrewarmEffect()` for dynamically assigned assets. | `usePreparedHosts`, `preparedHostCapacity`, `preparationWorkers`, `useSharedSimulation` on the Spawnable component. |
-| Unreal | Assigned `.lfxp` packages are prepared by the Spawnable component during `BeginPlay`; call `PrewarmEffect` for dynamically assigned packages. | **Use Prepared Hosts**, **Prepared Host Capacity**, **Preparation Workers** and **Use Shared Simulation** under `Libera Runtime\|Performance`. |
+| Unreal | Call `Prewarm` on the Libera Effect component while the game loads. Without it, playback memory is created when an effect plays. | **Use Prepared Hosts**, **Prepared Host Capacity**, **Preparation Workers** and **Use Shared Simulation** under `Libera Runtime\|Performance`. |
 | Godot | Call `prewarm_package(bytes, capacity, workers)` on an in-tree player. | Reserve the needed concurrent playback count before `play_package`. Normal processing shares simulation; explicit `advance(delta)` stays immediate. It also makes the compute shaders of GPU particles and of CPU sprites and models, which every player then shares; without it the first `play_package` makes them and the game waits. |
 
 Capacity means simultaneous effect playbacks, not the number of particles.
@@ -540,7 +554,7 @@ how to keep the tools and SDK in sync.
 
 Each playing effect reports its CPU time, CPU particles, memory and the counters
 of dropped, truncated and skipped work, each with the limit behind it: Unreal
-`Get Effect Statistics` and `stat LiberaFX`, Unity `GetEffectStatistics()` and
+`Get Statistics` and `stat LiberaFX`, Unity `GetEffectStatistics()` and
 **Window → LIBERA FX → Statistics**, Godot `get_effect_statistics()` and
 `liberafx_statistics_overlay.gd`. A custom host uses the C ABI in
 `liberafx/Statistics.h`. See [Limits and costs](limits-and-costs.md).
@@ -714,7 +728,7 @@ To exchange values and Signals with the game without code inside the effect, see
   and child programs of the `.lfxp` package. Use a native node when the graph needs the
   result within the current evaluation.
 
-- **Lifecycle & telemetry:** `Finish(seconds)` (Unreal, Unity) or `finish(seconds)` (Godot) stops the emission and lets the effect end; without seconds it waits until everything has ended. `Stop` / `ForceTerminate` end it at once. See [Finish and Stop](signals-and-lifecycle.md#finish). Read Spawnable CPU particle drop counts with `SpawnableHost::cpuParticleDrops` or `libera_spawnable_host_cpu_particle_drops`.
+- **Lifecycle & telemetry:** `Finish(seconds)` (Unreal, Unity) or `finish(seconds)` (Godot) stops the emission and lets the effect end; without seconds it waits until everything has ended. `Stop` ends it at once. See [Finish and Stop](signals-and-lifecycle.md#finish). Read Spawnable CPU particle drop counts with `SpawnableHost::cpuParticleDrops` or `libera_spawnable_host_cpu_particle_drops`.
 - **Adding a custom engine** (full guide: [Integrate into your own engine](custom-engine.md)): Besides the built-in Unreal, Unity and Godot definitions, the editor reads `%LOCALAPPDATA%\LiberaFx\Engines\*.json` (or `<LIBERAFX_DATA_ROOT>\LiberaFx\Engines`):
 
 ```json

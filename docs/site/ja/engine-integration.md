@@ -195,14 +195,29 @@ Content Browser でコンパイル済み `.lfxp` パッケージを `ULiberaSpaw
 置かれます。既存のアクターに **Libera Effect** コンポーネント（`ULiberaEffectComponent`）を追加し、
 **Package** に割り当てることもできます。
 既定ではコンポーネントが自動再生します。失敗時は `LastError` を確認し、出力は
-`OnGameIoEvent` で受け取ります。内部用 `ULiberaSpawnableComponent` は
-`ULiberaEffectComponent` が生成・管理するため、作者が別途追加する必要はありません。
+`OnSignal` と `OnPropertyChanged` で受け取ります。
 GPU 専用アセットは `ULiberaGpuEffectAsset` として引き続き利用でき、コンポーネントの
 **GpuEffect** スロットに割り当てます。エフェクト全体を使う場合は `.lfxp` を使います。
 GPU 専用アセットは `.lfxgpu` ファイルからインポートします。中身は GPU プログラムの配信ひとつ
 （MCP ツール `gpu_export_bundle` が GPU パーティクルに対して返すもの）で、Core の
 `readGpuProgram` で読み取ります。`.lfxp` と同じくメートルで再生され、コンポーネントが
 Unreal の単位と軸に変換します（[単位](engine-differences.md#units)）。
+
+**再生と停止。** `Play` は 0 秒から始めます。一時停止中なら続きから進め、再生中なら何もしません。
+`Restart` はいつでも最初からやり直します。`SetPaused` は時間だけを止め、絵は残します。`Finish` はエフェクトを
+自然に終わらせ、`Stop` はすぐに消します（[Finish と Stop](signals-and-lifecycle.md#finish)）。`Stop` に入力 Signal の
+名前を渡すと、その Signal を送り、終わり方はエフェクトに任せます。今の状態は `GetState` で分かります。
+
+| 状態 | 意味 |
+| --- | --- |
+| Idle | まだ始めていないか、止めた後です。 |
+| Loading | `Play` を呼びましたが、ソフト参照のライブラリがまだ割り当てられていないか、読み込み中です。そろうと自動で始まります。何を待っているかは `LastError` に出ます。 |
+| Playing | 動いています。一時停止中もこの状態です（`IsPaused`）。 |
+| Ending | 終わるように言われ、まだ残っているものがあります。 |
+| Finished | 自分で、または `Finish` の後に終わりました。 |
+| Failed | 始められなかったか、途中で続けられなくなりました。理由は `LastError` と `OnError` に出ます。 |
+
+`SendSignal` へのエフェクトの返事は、呼び出しの中ではなく次のフレームで `OnSignal` に届きます。
 
 ### Godot
 
@@ -319,7 +334,7 @@ LIBERA FX が自分でスレッドを作ることはありません。
 | エンジン | ロード中の準備 | 準備前に設定する項目 |
 | --- | --- | --- |
 | Unity | シーンに設定済みのエフェクトは `Awake` で準備。動的に割り当てる場合は `PrewarmEffect()` を呼びます。 | Spawnable コンポーネントの `usePreparedHosts`、`preparedHostCapacity`、`preparationWorkers`、`useSharedSimulation`。 |
-| Unreal | 割り当て済み `.lfxp` パッケージは Spawnable コンポーネントが `BeginPlay` で準備します。動的に割り当てる場合は `PrewarmEffect` を呼びます。 | `Libera Runtime\|Performance` の **Use Prepared Hosts**、**Prepared Host Capacity**、**Preparation Workers**、**Use Shared Simulation**。 |
+| Unreal | ゲームの読み込み中に、Libera Effect コンポーネントの `Prewarm` を呼びます。呼ばない場合、再生に使うメモリは再生するときに作ります。 | `Libera Runtime\|Performance` の **Use Prepared Hosts**、**Prepared Host Capacity**、**Preparation Workers**、**Use Shared Simulation**。 |
 | Godot | シーンツリー内のプレイヤーで `prewarm_package(bytes, capacity, workers)` を呼びます。 | `play_package` より前に同時再生数を予約します。通常の処理は共有実行し、明示的な `advance(delta)` は即時実行します。GPU パーティクルと、CPU のスプライト・モデルが使う compute シェーダーもここで作り、すべてのプレイヤーで共有します。呼ばないと最初の `play_package` で作るため、その間ゲームが待ちます。 |
 
 ここでの容量は、パーティクル数ではなく**エフェクトの同時再生数**です。
@@ -482,7 +497,7 @@ Unreal のこの経路はタスクとシーンへの反映の検証で、配布�
 
 ## エフェクトの統計
 
-再生中のエフェクトは、CPU 時間、CPU パーティクル、メモリ、落とした・切り詰めた・省いた処理のカウンターを、原因の制限と一緒に報告します。Unreal は `Get Effect Statistics` と `stat LiberaFX`、Unity は `GetEffectStatistics()` と **Window → LIBERA FX → Statistics**、Godot は `get_effect_statistics()` と `liberafx_statistics_overlay.gd` です。独自ホストは `liberafx/Statistics.h` の C ABI を使います。[制限とコスト](limits-and-costs.md) を見てください。
+再生中のエフェクトは、CPU 時間、CPU パーティクル、メモリ、落とした・切り詰めた・省いた処理のカウンターを、原因の制限と一緒に報告します。Unreal は `Get Statistics` と `stat LiberaFX`、Unity は `GetEffectStatistics()` と **Window → LIBERA FX → Statistics**、Godot は `get_effect_statistics()` と `liberafx_statistics_overlay.gd` です。独自ホストは `liberafx/Statistics.h` の C ABI を使います。[制限とコスト](limits-and-costs.md) を見てください。
 
 同じテンプレートのエフェクトは、いくつ出してもマテリアル 1 つを共有します。共有できないレンダラーは、統計に理由付きで出ます（`Unmerged`、Godot は `unmerged`）。プロセス全体で共有しているマテリアルの数も出ます（`SharedMaterials`、Godot は `shared_materials`）。[まとめて描けないレンダラー](limits-and-costs.md#unmerged-draws) を見てください。
 
@@ -630,7 +645,7 @@ CPU パーティクルのトポロジーをどこで作るかは、エフェク�
   Unity・Godot ではネイティブブリッジに組み込みます。`.lfxp` パッケージのルートと子に対応します。
   同じ評価中に計算結果が必要な場合はこちらを使います。
 
-- **終了制御とドロップ数:** `Finish(秒数)`（Unreal / Unity）または `finish(秒数)`（Godot）は放出を止めてエフェクトを終わらせます。秒数を省くと、すべてが終わるまで待ちます。即時停止は `Stop` / `ForceTerminate` です。[Finish と Stop](signals-and-lifecycle.md#finish) を参照してください。Spawnable の CPU パーティクルドロップ数は `SpawnableHost::cpuParticleDrops` または `libera_spawnable_host_cpu_particle_drops` で取得できます。
+- **終了制御とドロップ数:** `Finish(秒数)`（Unreal / Unity）または `finish(秒数)`（Godot）は放出を止めてエフェクトを終わらせます。秒数を省くと、すべてが終わるまで待ちます。すぐに止めるのは `Stop` です。[Finish と Stop](signals-and-lifecycle.md#finish) を参照してください。Spawnable の CPU パーティクルドロップ数は `SpawnableHost::cpuParticleDrops` または `libera_spawnable_host_cpu_particle_drops` で取得できます。
 - **独自エンジンの追加**（詳しくは [独自エンジンへの組み込み](custom-engine.md)）: 組み込みの Unreal・Unity・Godot に加え、エディターは `%LOCALAPPDATA%\LiberaFx\Engines\*.json`（または `<LIBERAFX_DATA_ROOT>\LiberaFx\Engines`）を読み込みます。
 
 ```json

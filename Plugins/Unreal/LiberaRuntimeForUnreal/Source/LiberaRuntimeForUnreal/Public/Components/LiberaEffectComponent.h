@@ -135,6 +135,7 @@ public:
     UFUNCTION(BlueprintPure, Category = "Libera Runtime|Performance")
     ELiberaTopologyBackend GetTopologyBackendInUse() const;
 
+    /** Play takes an instance that Prewarm has prepared, when there is one. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Performance")
     bool bUsePreparedHosts = true;
 
@@ -389,6 +390,9 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Instance Game I/O")
     ELiberaRuntimeResult FireInstanceSpatialSignal(int64 generation, FGuid containerId, int64 instanceId,
         const FString& name, ELiberaSpatialValueKind kind, const TArray<double>& values);
+
+    // #250, C++ only: draws a playing fixed-step effect between its steps (the default) or at its last step.
+    ELiberaRuntimeResult SetRenderInterpolation(bool bOn);
 
     // C++ only: a node's value by its id.
     ELiberaRuntimeResult ReadRootValue(FGuid nodeId, FVector4& value, int32& componentCount) const;

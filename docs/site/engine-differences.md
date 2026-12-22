@@ -261,9 +261,9 @@ so the same `.lfxp` looks the same size everywhere:
 * **Converted for you:** the Owner Matrix and Draw Matrix, World Position
   properties, Field shapes, queries and physics events, Point Sets from engine
   meshes, Skeletal Pose Source bones, procedural meshes, and spatial
-  Input Properties set with **Set Game Spatial Property** (Unreal),
+  Input Properties set with **Set Property Spatial** (Unreal),
   `SetGameSpatialProperty` (Unity) or `set_game_spatial_property` (Godot).
-  **Set Game Property** passes numbers through unchanged: use it for
+  **Set Property Values** (Unreal; the call without a kind in the others) passes numbers through unchanged: use it for
   values that are not positions or directions.
 * **Sprite size:** a sprite's size is metres from its Render Graph times the
   Draw Scale. In a particle system the Draw Matrix (and the owner's scale)
