@@ -88,7 +88,10 @@ inline constexpr std::uint32_t kLbBoneIndicesAttribute = kLbUserColumnBase + kLb
 // attribute == kLbSectionWeight (#101, material sections): a triangle in a section named in `names` weighs 1, any other
 // 0 ('*' prefix as above; "#k" is section k by number); a point weighs 1 when a selected triangle uses it. A set
 // without sections is one unnamed section 0. low / high are not used.
-inline constexpr std::uint32_t kLbBoneWeight = 6, kLbSectionWeight = 7, kLbMaxSections = 1024;
+// attribute == kLbVolumeWeight (#192, the inside of a shape): a triangle weighs the volume of its pyramid to the middle of
+// the volume, whatever its area; a pyramid that is turned the other way weighs 0, and every point weighs 1. A set without
+// a volume (open and flat, lines, points) picks by its area. low / high are not used.
+inline constexpr std::uint32_t kLbBoneWeight = 6, kLbSectionWeight = 7, kLbVolumeWeight = 8, kLbMaxSections = 1024;
 struct Weighting {
     std::uint32_t attribute = static_cast<std::uint32_t>(Attribute::Color), lane = 0;
     float low = 0, high = 1;
@@ -295,6 +298,7 @@ private:
         std::vector<std::uint32_t> pointPicks, primitivePicks; // #101: elements weighing above 0, in order
     };
     void corner(std::uint32_t attribute, std::uint32_t point, double* value) const noexcept;
+    Result weightByVolume() noexcept;
     std::shared_ptr<const Weights> weights_;
     std::shared_ptr<const std::vector<float>> colors_; // 4 a point, replacing the Color column
     std::shared_ptr<const std::vector<std::vector<float>>> user_; // #107: per user column, empty or 4 a point

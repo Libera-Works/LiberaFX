@@ -11,7 +11,9 @@ namespace LiberaFx.Converter.Cpu;
 /// Emit from Shape (#192, docs/design/shape-attribute.md), before the Point Sets are collected: the node of a CPU particle's
 /// Spawn becomes a Point Set Sample and its reads, or, for the inside of a bare Sphere or Box and the edge of a bare Circle,
 /// the emitter shape operations with the same random draw. The Spawn step of a GPU particle becomes the same. A shape card
-/// that only formulas read is no Point Set any more, so the package has no points of it. Each reader is decided alone.
+/// that only formulas read is no Point Set any more, so the package has no points of it. The inside of any other solid is a
+/// place on its skin, moved towards its middle; those places come from a second Point Set of the same shape, which weighs its
+/// triangles by volume and is there only for such a reader. Each reader is decided alone.
 /// </summary>
 internal static class EmitShapeLowering
 {
@@ -19,7 +21,8 @@ internal static class EmitShapeLowering
     {
         if (!Uses(root)) return root;
         var sources = new Dictionary<string, EmitSource>(StringComparer.Ordinal);
-        var formulas = new HashSet<string>(StringComparer.Ordinal);
+        var replaced = new HashSet<string>(StringComparer.Ordinal);
+        var filled = new SortedSet<string>(StringComparer.Ordinal);
         EmitSource Source(string owner, string name, EmitPick pick)
         {
             name = name.Trim();
@@ -28,11 +31,47 @@ internal static class EmitShapeLowering
                 sources.Add(name, source = EmitShapes.Find(root, name) ?? throw new InvalidDataException(
                     $"'{owner}' emits from '{name}', which is not in the Attribute Graph. Add a shape named '{name}'."));
             if (EmitShapes.ExportRefusal(source, pick) is { } reason) throw new InvalidDataException($"{owner}: {EmitShapes.Text(reason, name)}");
-            if (source.Formula(pick)) formulas.Add(name);
+            if (source.Formula(pick)) replaced.Add(name);
+            else if (pick == EmitPick.Inside)
+            {
+                replaced.Add(name);
+                filled.Add(name);
+            }
             return source;
         }
         var lowered = Graph(root, Source);
-        return formulas.Count == 0 ? lowered : DropUnread(lowered, formulas);
+        if (filled.Count != 0) lowered = Fill(lowered, filled);
+        return replaced.Count == 0 ? lowered : DropUnread(lowered, replaced);
+    }
+
+    private const string FilledParameter = "filled";
+
+    /// <summary>Whether a Point Set Output is one that <see cref="Fill"/> made.</summary>
+    public static bool IsFilled(GraphNodeSnapshot output) => output.Parameters?.Any(value => value.Id == FilledParameter) == true;
+
+    private static string FilledName(string name) => name + " (inside)";
+
+    // A second output behind the source of each shape whose inside is read, with the weights by volume. It has no tags.
+    private static GraphSnapshot Fill(GraphSnapshot root, IEnumerable<string> names)
+    {
+        var layer = GraphLayers.Find(root, GraphLayer.Attribute)!;
+        var graph = layer.ChildGraph!;
+        var expanded = ShapeCards.Expand(graph);
+        var definition = GraphNodeDefinition.Find(new(PointSetTable.OutputKind))!;
+        var nodes = graph.Nodes.ToList();
+        var edges = graph.Connections.ToList();
+        foreach (var name in names)
+        {
+            if (PointSetTable.Names(root).Contains(FilledName(name), StringComparer.Ordinal))
+                throw new InvalidDataException($"The Point Set name '{FilledName(name)}' is taken by the inside of '{name}'. Give that Point Set another name.");
+            var output = expanded.Nodes.First(node => node.Kind.Value == PointSetTable.OutputKind && PointSetTable.OutputName(node) == name);
+            var id = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.FilledShape.v1:{output.Id:D}")).AsSpan(0, 16), true);
+            nodes.Add(new GraphNodeSnapshot(id, definition.Kind, definition.Name, output.X, output.Y, definition.PortType, definition.PortCategory,
+                Parameters: [new("name", "string", JsonSerializer.SerializeToElement(FilledName(name))), new(FilledParameter, "bool", JsonSerializer.SerializeToElement(true))]));
+            edges.Add(expanded.Connections.First(edge => edge.TargetNodeId == output.Id && edge.TargetPortId == "model") with { TargetNodeId = id });
+        }
+        var kept = graph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() };
+        return root with { Nodes = [.. root.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = kept } : node)] };
     }
 
     private static bool Uses(GraphSnapshot graph) => graph.Nodes.Any(node => node.Kind.Value == EmitShapes.NodeKind ||
@@ -64,13 +103,19 @@ internal static class EmitShapeLowering
         var pick = EmitShapes.Pick(shape.Pick);
         var source = find(node.Name, shape.PointSet!, pick);
         var bare = source.Formula(pick) ? source.Bare : null;
-        var program = GpuEmitterShapeLowering.LowerNamedShape(state.Program, bare?.Shape, bare?.Size, bare?.Standing == true);
+        var program = bare is null && pick == EmitPick.Inside
+            ? GpuEmitterShapeLowering.LowerNamedShape(state.Program, filled: FilledName(source.Name), middle: Middle(source))
+            : GpuEmitterShapeLowering.LowerNamedShape(state.Program, bare?.Shape, bare?.Size, bare?.Standing == true);
         return GpuParticleEditorService.WithState(node, state with { Program = program });
     }
 
-    // Shape cards that formulas stand for, and whose name nothing else says: the name goes, so the card is no Point Set.
+    private static float[] Middle(EmitSource source) =>
+        source.Middle ?? throw new InvalidDataException(EmitShapes.Text("Unknown", source.Name));
+
+    // Shapes that something else stands for now, and whose name nothing else says: a card loses its name, so that it is no
+    // Point Set, and an output goes.
     // Any string of the document that is the name counts as a reader; one too many only keeps the points.
-    private static GraphSnapshot DropUnread(GraphSnapshot root, HashSet<string> formulas)
+    private static GraphSnapshot DropUnread(GraphSnapshot root, HashSet<string> replaced)
     {
         if (GraphLayers.Find(root, GraphLayer.Attribute) is not { ChildGraph: { } graph } layer) return root;
         var said = new HashSet<string>(StringComparer.Ordinal);
@@ -85,15 +130,17 @@ internal static class EmitShapeLowering
             foreach (var node in scope.Nodes)
             {
                 foreach (var parameter in node.Parameters ?? [])
-                    if (parameter.Id != ShapeCards.NameParameter) Value(parameter.Value);
+                    if (parameter.Id != ShapeCards.NameParameter && !(parameter.Id == "name" && node.Kind.Value == PointSetTable.OutputKind)) Value(parameter.Value);
                 if (node.ChildGraph is { } child) Nodes(child);
             }
         }
         Nodes(root);
+        bool Unread(GraphNodeSnapshot node, string name) => name.Length > 0 && replaced.Contains(name) && !said.Contains(name) && GraphLayers.ReadTags(node).Count == 0;
+        var gone = graph.Nodes.Where(node => node.Kind.Value == PointSetTable.OutputKind && Unread(node, PointSetTable.OutputName(node))).Select(node => node.Id).ToHashSet();
         var kept = graph with
         {
-            Nodes = [.. graph.Nodes.Select(node => ShapeCards.Name(node) is { Length: > 0 } name && formulas.Contains(name) && !said.Contains(name) &&
-                GraphLayers.ReadTags(node).Count == 0
+            Connections = [.. graph.Connections.Where(edge => !gone.Contains(edge.TargetNodeId))],
+            Nodes = [.. graph.Nodes.Where(node => !gone.Contains(node.Id)).Select(node => Unread(node, ShapeCards.Name(node))
                     ? node with { Parameters = [.. node.Parameters!.Where(value => value.Id != ShapeCards.NameParameter)] } : node)]
         };
         return root with { Nodes = [.. root.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = kept } : node)] };
@@ -150,12 +197,14 @@ internal static class EmitShapeLowering
             }
             else
             {
+                var inside = pick == EmitPick.Inside;
+                if (inside && Used("location")) throw new InvalidDataException($"{node.Name}: {EmitShapes.Text("Location", source.Name)}");
                 // Lines are picked by their length, which is the surface pick of a set that has segments.
-                var sample = Add("PointSetSample", "sample", ("pointSet", "string", source.Name), ("domain", "string", pick == EmitPick.Points ? "vertex" : "surface"));
+                var sample = Add("PointSetSample", "sample", ("pointSet", "string", inside ? FilledName(source.Name) : source.Name), ("domain", "string", pick == EmitPick.Points ? "vertex" : "surface"));
                 var read = Add("PointSetRead", "read");
                 edges.Add(new(sample, read, "location", "location"));
                 Output("location", new(sample, "location"));
-                position = Moved(new(read, "Position"), offset, wired);
+                position = Moved(inside ? Within(new(read, "Position"), Middle(source)) : new(read, "Position"), offset, wired);
                 normal = () => new(read, "Normal");
             }
             if (Parameter("followEmitter").ValueKind == JsonValueKind.True)
@@ -174,6 +223,17 @@ internal static class EmitShapeLowering
 
         private Value Moved(Value position, double[] offset, Value? wired) => wired is { } value ? Op("AddVector3", "offset", [], ("a", position), ("b", value))
             : offset.All(lane => lane == 0) ? position : Op("AddVector3", "offset", [("b", "vector3", offset)], ("a", position));
+
+        // A place on the skin moved towards the middle. The part of the way is a cube root, so that the outer layers, which are
+        // larger, get more; it is drawn from the emitter shapes' random numbers, which the sample does not use.
+        private Value Within(Value skin, float[] middle)
+        {
+            var draw = new Value(Add("CpuParticleEmitterBox", "depth", ("center", "vector3", new[] { .5f, 0, 0 }), ("extent", "vector3", new[] { .5f, 0, 0 })), "value");
+            var way = Op("Pow", "way", [("b", "float", 1.0 / 3)], ("a", Op("BreakVector3", "depth lane", [], ("a", draw)) with { Port = "x" })) with { Port = "value" };
+            var ways = Op("ComposeVector3", "ways", [], ("x", way), ("y", way), ("z", way));
+            var arm = Op("SubtractVector3", "arm", [("b", "vector3", middle)], ("a", skin));
+            return Op("AddVector3", "within", [("b", "vector3", middle)], ("a", Op("MultiplyVector3", "part", [], ("a", arm), ("b", ways))));
+        }
 
         private (Value Position, Func<Value> Normal) Formula(BareShape bare, double[] offset, Value? wired)
         {

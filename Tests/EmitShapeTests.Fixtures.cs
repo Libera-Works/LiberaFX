@@ -10,14 +10,14 @@ internal static partial class EmitShapeTests
 {
     /// <summary>
     /// Engine fixtures (#192): particles that stand where Emit from Shape puts them on a sphere of radius 1, from its surface
-    /// (a Point Set) and from its inside (the formula). emit-shape-*.lfxp: CPU particles of the system in emit-shape.node.txt;
+    /// (a Point Set) and from its inside (the formula, and, for a sphere with a twist, the Point Set with weights by volume). emit-shape-*.lfxp: CPU particles of the system in emit-shape.node.txt;
     /// gpu-emit-shape-*.lfxp: 64 GPU particles of a Spawn step with that shape. Read by emit_from_shape_smoke.gd.
     /// </summary>
     public static void WriteFixtures(string directory)
     {
-        foreach (var (name, pick) in new[] { ("surface", "surface"), ("inside", "inside") })
+        foreach (var (name, pick) in new[] { ("surface", "surface"), ("inside", "inside"), ("solid", "inside") })
         {
-            var ball = Shape("Sphere", "Ball", ShapeCards.WithRadius(ShapeCards.Recipe("Sphere"), 1));
+            var ball = Ball(name == "solid");
             var cpu = Still(Scene([ball], FromShape("Ball", pick, follow: true)));
             File.WriteAllBytes(Path.Combine(directory, $"emit-shape-{name}.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(cpu)));
             File.WriteAllText(Path.Combine(directory, "emit-shape.node.txt"), cpu.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id.ToString("D"));
@@ -47,6 +47,14 @@ internal static partial class EmitShapeTests
         }
     }
 
+    // A twist about its axis leaves a sphere as it is, but no formula stands for it any more.
+    private static GraphNodeSnapshot Ball(bool twisted)
+    {
+        var twist = ProceduralGeometryGraph.CreateModifier(0);
+        var recipe = ShapeCards.WithRadius(ShapeCards.Recipe("Sphere"), 1);
+        return Shape("Sphere", "Ball", twisted ? recipe with { Modifiers = [twist with { Values = [90, .. twist.Values.Skip(1)] }] } : recipe);
+    }
+
     // Many particles at once that hardly move: no velocity from the shape, and one frame of gravity is 3 mm.
     private static GraphSnapshot Still(GraphSnapshot scene)
     {
@@ -69,10 +77,9 @@ internal static partial class EmitShapeTests
     // The same expectations as the engine's, on Core alone.
     private static void VerifyFixtures(Native native)
     {
-        var ball = Shape("Sphere", "Ball", ShapeCards.WithRadius(ShapeCards.Recipe("Sphere"), 1));
-        foreach (var pick in new[] { "surface", "inside" })
+        foreach (var (pick, twisted) in new[] { ("surface", false), ("inside", false), ("inside", true) })
         {
-            var radii = native.Particles(Still(Scene([ball], FromShape("Ball", pick, follow: true))), 1.0 / 60).Select(p => Math.Sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2])).ToArray();
+            var radii = native.Particles(Still(Scene([Ball(twisted)], FromShape("Ball", pick, follow: true))), 1.0 / 60).Select(p => Math.Sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2])).ToArray();
             Require(radii.Length >= 64 && radii.All(radius => radius < 1.01) && (pick == "surface" ? radii.All(radius => radius > .94) : radii.Count(radius => radius < .7) is var inner && inner > radii.Length / 5 && inner < radii.Length / 2),
                 $"{pick}: {radii.Length} particles between {radii.DefaultIfEmpty().Min()} and {radii.DefaultIfEmpty().Max()}.");
         }

@@ -54,9 +54,10 @@ public static class GpuEmitterShapeLowering
     /// <summary>
     /// The Spawn step's named shape (#192) without its name. <paramref name="bare"/> ("Sphere", "Box" or "Disk", with its size)
     /// is a formula: the step's own shape setting when it is round, otherwise the shape operators with a scale. Null reads the
-    /// Point Set. The place is added to the Position the kernel writes, as with a shape setting.
+    /// Point Set, or, for the inside of a solid, <paramref name="filled"/>: places on its skin, moved towards its <paramref name="middle"/>. The place is added to the Position the kernel writes, as with a shape setting.
     /// </summary>
-    public static GpuProgram LowerNamedShape(GpuProgram program, string? bare = null, float[]? size = null, bool standing = false)
+    public static GpuProgram LowerNamedShape(GpuProgram program, string? bare = null, float[]? size = null, bool standing = false,
+        string? filled = null, float[]? middle = null)
     {
         var stepIndex = program.Flow.FindIndex(flow => flow.SpawnShape?.PointSet is { Length: > 0 });
         if (stepIndex < 0) return program;
@@ -78,10 +79,18 @@ public static class GpuEmitterShapeLowering
         {
             var location = b.Add(new GpuNode
             {
-                Id = b.Id(), Op = GpuOp.PointSetSample, Type = GpuType.Float4, Inputs = [b.Constant(-1)], Resource = shape.PointSet!.Trim(),
+                Id = b.Id(), Op = GpuOp.PointSetSample, Type = GpuType.Float4, Inputs = [b.Constant(-1)], Resource = filled ?? shape.PointSet!.Trim(),
                 ComponentIndex = shape.Pick == "points" ? 0 : 1
             });
             offset = b.Add(new GpuNode { Id = b.Id(), Op = GpuOp.PointSetRead, Type = GpuType.Float3, Inputs = [location], ComponentIndex = 0 });
+            if (filled is not null)
+            {
+                // As the node of the CPU particles: a cube root of the way, drawn from the emitter shapes' random numbers.
+                var core = b.Constant(GpuType.Float3, middle![0], middle[1], middle[2]);
+                var draw = b.Component(b.Add(GpuOp.EmitterBox, GpuType.Float3, [b.Constant(GpuType.Float3, .5, 0, 0)]), 0);
+                var way = b.Float(GpuOp.Pow, b.Float(GpuOp.Max, b.Float(GpuOp.Add, draw, b.Constant(.5)), b.Constant(0)), b.Constant(1.0 / 3));
+                offset = b.Vector(GpuOp.Add, core, b.Vector(GpuOp.Mul, b.Vector(GpuOp.Sub, offset, core), b.Vector(GpuOp.Compose, way, way, way)));
+            }
         }
         else
         {

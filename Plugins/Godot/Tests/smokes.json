@@ -3127,6 +3127,14 @@
         {
           "from": "point-set/gpu-emit-shape-inside.lfxp",
           "to": "gpu-emit-shape-inside.lfxp"
+        },
+        {
+          "from": "point-set/emit-shape-solid.lfxp",
+          "to": "emit-shape-solid.lfxp"
+        },
+        {
+          "from": "point-set/gpu-emit-shape-solid.lfxp",
+          "to": "gpu-emit-shape-solid.lfxp"
         }
       ],
       "repoFiles": [],

@@ -24,6 +24,7 @@ internal static partial class EmitShapeTests
             VerifyFormulas(native);
             VerifyTables(native);
             VerifyFixtures(native);
+            VerifyInside(native);
         }
         VerifyGpu();
         VerifyEditor();

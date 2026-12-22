@@ -18,12 +18,17 @@ public enum ShapeAbility
     Points
 }
 
+/// <summary>What the faces of a shape say. <paramref name="Middle"/> is the middle of the volume of a solid, from the pivot of the shape.</summary>
+public sealed record ShapeFaces(ShapeAbility Ability, float[]? Middle = null);
+
 public static class ShapeAbilities
 {
-    /// <summary>The ability of a mesh: <paramref name="positions"/> are x, y, z a vertex, <paramref name="indices"/> three a triangle.</summary>
-    public static ShapeAbility Of(float[] positions, int[] indices)
+    public static ShapeAbility Of(float[] positions, int[] indices) => Faces(positions, indices, [0, 0, 0]).Ability;
+
+    /// <summary>The ability and the middle of a mesh: <paramref name="positions"/> are x, y, z a vertex, <paramref name="indices"/> three a triangle.</summary>
+    public static ShapeFaces Faces(float[] positions, int[] indices, float[] pivot)
     {
-        if (indices.Length < 3) return ShapeAbility.Points;
+        if (indices.Length < 3) return new(ShapeAbility.Points);
         var places = Weld(positions);
         var triangles = new List<(int A, int B, int C)>(indices.Length / 3);
         for (var i = 0; i + 2 < indices.Length; i += 3)
@@ -31,12 +36,12 @@ public static class ShapeAbilities
             var (a, b, c) = (places[indices[i]], places[indices[i + 1]], places[indices[i + 2]]);
             if (a != b && b != c && c != a) triangles.Add((a, b, c)); // the poles of a sphere hold triangles without a face
         }
-        if (triangles.Count == 0) return ShapeAbility.Open;
+        if (triangles.Count == 0) return new(ShapeAbility.Open);
         // Closed: every side is walked once in each direction.
         var sides = new HashSet<(int From, int To)>();
         foreach (var (a, b, c) in triangles)
-            if (!sides.Add((a, b)) || !sides.Add((b, c)) || !sides.Add((c, a))) return ShapeAbility.Open;
-        if (sides.Any(side => !sides.Contains((side.To, side.From)))) return ShapeAbility.Open;
+            if (!sides.Add((a, b)) || !sides.Add((b, c)) || !sides.Add((c, a))) return new(ShapeAbility.Open);
+        if (sides.Any(side => !sides.Contains((side.To, side.From)))) return new(ShapeAbility.Open);
 
         // The middle of the volume, and then the pyramid of each triangle and the middle: one that is turned the other way
         // lies outside the shape.
@@ -60,10 +65,12 @@ public static class ShapeAbilities
             y += volume * (start.Y + a.Y + b.Y + c.Y) / 4;
             z += volume * (start.Z + a.Z + b.Z + c.Z) / 4;
         }
-        if (Math.Abs(total) < 1e-12) return ShapeAbility.Open; // flat: two skins on each other
+        if (Math.Abs(total) < 1e-12) return new(ShapeAbility.Open); // flat: two skins on each other
         var middle = (x / total, y / total, z / total);
         var least = -1e-6 * Math.Abs(total);
-        return triangles.All(triangle => Volume(middle, triangle) * Math.Sign(total) >= least) ? ShapeAbility.Solid : ShapeAbility.Folded;
+        return triangles.All(triangle => Volume(middle, triangle) * Math.Sign(total) >= least)
+            ? new(ShapeAbility.Solid, [(float)(middle.Item1 - pivot[0]), (float)(middle.Item2 - pivot[1]), (float)(middle.Item3 - pivot[2])])
+            : new(ShapeAbility.Folded);
     }
 
     // The first vertex in the same place, for each vertex: a seam and a hard edge have several.

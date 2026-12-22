@@ -167,6 +167,7 @@ auto readWeighting(const std::uint8_t*& cursor, std::size_t& left, PointSetSourc
         }
         return true;
     }
+    if (source.weighting.attribute == liberafx::point_set::kLbVolumeWeight) return source.weighting.lane == 0;
     return source.weighting.attribute < 6 && source.weighting.lane < liberafx::point_set::builtInWidth(
                static_cast<liberafx::point_set::Attribute>(source.weighting.attribute));
 }

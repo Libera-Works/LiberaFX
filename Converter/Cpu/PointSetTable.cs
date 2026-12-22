@@ -102,7 +102,9 @@ public sealed record PointSetSortOrder(int Key, int Axis, bool Descending, doubl
 // Attribute 7 (#101 material sections): 1 in the named sections ("Name*" = prefix, "#k" = section k), else 0.
 public sealed record PointSetWeighting(int Attribute, int Lane, float Low, float High)
 {
-    public const int BonesAttribute = 6, SectionsAttribute = 7;
+    public const int BonesAttribute = 6, SectionsAttribute = 7, VolumeAttribute = 8;
+    /// <summary>Attribute 8 (#192, the inside of a shape): a triangle weighs the volume of its pyramid to the middle.</summary>
+    public static PointSetWeighting Volume { get; } = new(VolumeAttribute, 0, 0, 1);
     // Bone names (attribute 6) or section names (attribute 7).
     public IReadOnlyList<string> Names { get; init; } = [];
     public bool HasNames => Attribute is BonesAttribute or SectionsAttribute;
@@ -392,6 +394,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             }
             var (model, weighting) = Source(graph, output.Id)
                 ?? throw new InvalidDataException($"Point Set '{name}' has no source: connect a Procedural Model, Procedural Spline, Engine Mesh, Skeletal Mesh, Engine Spline, External Points, Particle Points or Topology Points to its Source input.");
+            if (EmitShapeLowering.IsFilled(output)) weighting = PointSetWeighting.Volume;
             if (Services.PointSets.PointSetLibrary.Use(model) is { } libraryUse) libraryUses[name] = libraryUse;
             if (weighting?.Attribute == PointSetWeighting.BonesAttribute && model.Kind.Value != SkeletalMeshKind)
                 throw new InvalidDataException($"Point Set '{name}': weighting by bones needs a Skeletal Mesh source.");

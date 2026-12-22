@@ -169,7 +169,34 @@ auto PointSet::setSections(const std::uint32_t* first, std::uint32_t count, cons
     } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
 }
 
+// The volume of each triangle's pyramid to the middle of the volume; empty when the set has no volume.
+auto pyramids(const std::vector<std::array<std::uint32_t, 3>>& triangles, const std::vector<float>& positions) -> std::vector<double> {
+    auto result = std::vector<double>(triangles.size());
+    if (triangles.empty()) return result;
+    double middle[3];
+    for (auto lane = 0u; lane < 3; ++lane) middle[lane] = positions[triangles[0][0] * 3 + lane];
+    const auto volume = [&](const std::array<std::uint32_t, 3>& triangle) {
+        double side[3][3];
+        for (auto corner = 0u; corner < 3; ++corner)
+            for (auto lane = 0u; lane < 3; ++lane) side[corner][lane] = positions[triangle[corner] * 3 + lane] - middle[lane];
+        const auto& [a, b, c] = side;
+        return (a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6;
+    };
+    double total = 0, moment[3] = {};
+    for (const auto& triangle : triangles) {
+        const auto part = volume(triangle);
+        total += part;
+        for (auto lane = 0u; lane < 3; ++lane)
+            moment[lane] += part * (middle[lane] + double(positions[triangle[0] * 3 + lane]) + positions[triangle[1] * 3 + lane] + positions[triangle[2] * 3 + lane]) / 4;
+    }
+    if (!std::isfinite(total) || std::abs(total) < 1e-12) return {};
+    for (auto lane = 0u; lane < 3; ++lane) middle[lane] = moment[lane] / total;
+    for (auto t = std::size_t{}; t < triangles.size(); ++t) result[t] = std::max(0.0, total > 0 ? volume(triangles[t]) : -volume(triangles[t]));
+    return result;
+}
+
 auto PointSet::weight(const Weighting& weighting) noexcept -> Result {
+    if (weighting.attribute == kLbVolumeWeight) return weightByVolume();
     const auto& g = *geometry_;
     const auto bones = weighting.attribute == kLbBoneWeight;
     const auto sections = weighting.attribute == kLbSectionWeight;
@@ -234,6 +261,29 @@ auto PointSet::weight(const Weighting& weighting) noexcept -> Result {
             weights->primitives += area * mean;
             weights->primitiveEnd.push_back(weights->primitives);
             if (mean > 0) weights->primitivePicks.push_back(static_cast<std::uint32_t>(t));
+        }
+        weights_ = std::move(weights);
+        ++revision_;
+        return Result::Ok;
+    } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
+auto PointSet::weightByVolume() noexcept -> Result {
+    const auto& g = *geometry_;
+    try {
+        const auto volumes = g.lines || g.curve ? std::vector<double>{} : pyramids(g.triangles, g.columns[0].values);
+        if (volumes.empty()) { weights_.reset(); return Result::Ok; }
+        auto weights = std::make_shared<Weights>();
+        weights->pointEnd.reserve(g.points);
+        for (auto i = 0u; i < g.points; ++i) {
+            weights->pointEnd.push_back(++weights->points);
+            weights->pointPicks.push_back(i);
+        }
+        weights->primitiveEnd.reserve(volumes.size());
+        for (auto t = 0u; t < volumes.size(); ++t) {
+            weights->primitives += volumes[t];
+            weights->primitiveEnd.push_back(weights->primitives);
+            if (volumes[t] > 0) weights->primitivePicks.push_back(t);
         }
         weights_ = std::move(weights);
         ++revision_;

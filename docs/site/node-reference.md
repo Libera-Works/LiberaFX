@@ -3010,7 +3010,7 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 <span id="node-emitfromshape"></span>
 #### Emit from Shape
 
-`EmitFromShape` — Gives each new particle a place on a shape of the Attribute Graph: on its points, its surface, its edge or inside it. Follow emitter moves and turns the place with the effect. Offset is added in the shape's own space. Inside a shape, Normal is the direction from the middle, not the normal of the skin.
+`EmitFromShape` — Gives each new particle a place on a shape of the Attribute Graph: on its points, its surface, its edge or inside it. Follow emitter moves and turns the place with the effect. Offset is added in the shape's own space. Inside a sphere or box without modifiers, Normal is the direction from the middle; inside any other solid it is the normal of the skin outwards from the place.
 
 - **Inputs:** Offset `offset`: `FloatX3`
 - **Outputs:** Position `position`: `FloatX3`, Normal `normal`: `FloatX3`, Location `location`: `Location`

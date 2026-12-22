@@ -12,7 +12,10 @@ public enum EmitPick { Points, Surface, Edge, Inside }
 public sealed record BareShape(string Shape, float[] Size, bool Standing);
 
 /// <summary>What an emitter has to know of a Point Set. <see cref="Ability"/> is null while it is not known.</summary>
-public sealed record EmitSource(string Name, GraphNodeSnapshot? Source, ShapeAbility? Ability, bool Imported, BareShape? Bare, bool Modified)
+/// <param name="Unfilled">Why a solid cannot be filled all the same: a key of <see cref="EmitShapes.Reasons"/>.</param>
+/// <param name="Middle">The middle of a solid's volume, when the host measured it.</param>
+public sealed record EmitSource(string Name, GraphNodeSnapshot? Source, ShapeAbility? Ability, bool Imported, BareShape? Bare, bool Modified,
+    string? Unfilled = null, float[]? Middle = null)
 {
     /// <summary>Whether the formula answers this pick, so that nobody needs the points of the set for it.</summary>
     public bool Formula(EmitPick pick) => Bare is { } bare && pick == (bare.Shape == "Disk" ? EmitPick.Edge : EmitPick.Inside);
@@ -28,10 +31,10 @@ public static class EmitShapes
     public static readonly string[] Picks = ["points", "surface", "edge", "inside"];
 
     /// <summary>
-    /// Works out the ability of a Procedural Model from its faces; set by the host that can run Core. Without it, or when it
+    /// Works out the ability and the middle of a Procedural Model from its faces; set by the host that can run Core. Without it, or when it
     /// gives null, only what the graph says is known.
     /// </summary>
-    public static Func<GraphNodeSnapshot, ShapeAbility?>? Measure { get; set; }
+    public static Func<GraphNodeSnapshot, ShapeFaces?>? Measure { get; set; }
 
     public static EmitPick Pick(string value) => Array.IndexOf(Picks, value) is var index and >= 0
         ? (EmitPick)index : throw new InvalidDataException($"Unknown pick '{value}'. Use points, surface, edge or inside.");
@@ -44,6 +47,8 @@ public static class EmitShapes
         ["Bent"] = "'{0}' is bent too far to fill it. Use Surface.",
         ["Folded"] = "The middle of '{0}' does not see all of its faces, so it cannot be filled. Use Surface.",
         ["NotReady"] = "The inside of '{0}' is not known yet. Use Surface.",
+        ["Moves"] = "'{0}' changes its form while it plays, so it cannot be filled. Use Surface.",
+        ["Weighted"] = "The weights of '{0}' belong to its surface, so it cannot be filled. Use Surface, or take the Point Set Weight away.",
         ["LinesInside"] = "'{0}' is a line, so it has no inside. Use Edge.",
         ["LinesSurface"] = "'{0}' is a line, so it has no surface. Use Edge.",
         ["Points"] = "'{0}' has points without faces. Use Points.",
@@ -71,7 +76,7 @@ public static class EmitShapes
             {
                 ShapeAbility.Open => "Open",
                 ShapeAbility.Folded => source.Modified ? "Bent" : "Folded",
-                _ => "NotReady"
+                _ => source.Unfilled
             }
         };
     }
@@ -83,7 +88,7 @@ public static class EmitShapes
     public static string Text(string reason, string name) => string.Format(Reasons[reason], name);
 
     /// <summary>The Point Set <paramref name="name"/> of a document, or null when it has none of that name.</summary>
-    public static EmitSource? Find(GraphSnapshot root, string name, Func<GraphNodeSnapshot, ShapeAbility?>? measure = null)
+    public static EmitSource? Find(GraphSnapshot root, string name, Func<GraphNodeSnapshot, ShapeFaces?>? measure = null)
     {
         if (GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is not { } graph) return null;
         graph = ShapeCards.Expand(graph);
@@ -104,8 +109,17 @@ public static class EmitShapes
         try { recipe = ProceduralResourceSchema.ReadEffective(source); }
         catch (InvalidDataException) { return new(name, source, null, false, null, false); }
         var bare = direct ? Bare(recipe) : null;
-        var ability = bare is not null ? bare.Shape == "Disk" ? ShapeAbility.Open : ShapeAbility.Solid : (measure ?? Measure)?.Invoke(source);
-        return new(name, source, ability, false, bare, recipe.GeometryRows is not null || recipe.Modifiers.Any(On));
+        var faces = bare is not null ? new ShapeFaces(bare.Shape == "Disk" ? ShapeAbility.Open : ShapeAbility.Solid) : (measure ?? Measure)?.Invoke(source);
+        return new(name, source, faces?.Ability, false, bare, recipe.GeometryRows is not null || recipe.Modifiers.Any(On), Unfilled(graph, output, source, recipe), faces?.Middle);
+    }
+
+    // The pyramids of a solid are weighed once, from its form at the start, and stand in the place of any other weights.
+    private static string? Unfilled(GraphSnapshot graph, GraphNodeSnapshot output, GraphNodeSnapshot source, ProceduralRecipe recipe)
+    {
+        if (Frozen(output) || Services.PointSets.PointSetLibrary.Use(source) is not null) return "NotReady";
+        if (recipe.AnimatedBase || GeometryBudget.Changing(ProceduralGeometryGraph.Rows(recipe), _ => 0)[^1] ||
+            PointSetTable.Constrain(graph, output.Id) is not null || PointSetTable.ConstraintShapeCards(graph, output.Id).Count != 0) return "Moves";
+        return PointSetTable.Source(graph, output.Id)?.Weighting is not null ? "Weighted" : null;
     }
 
     /// <summary>The mark of a source node of the Attribute Graph; <paramref name="measure"/> says it of a Procedural Model.</summary>

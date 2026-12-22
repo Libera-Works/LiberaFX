@@ -84,10 +84,61 @@ void models() {
     cut.pop_back();
     LIBERAFX_CHECK(broken.load(modelTable(cut)) == Result::InvalidBinary);
 }
+
+// #192, the inside of a shape: a place is the middle plus a part of the way to a place on the skin, and each triangle is
+// taken as often as its pyramid has volume. A tapered column (8 x 8 at the bottom, 2 x 2 at the top, 3 high) has a thick
+// and a thin part: both get places by their volume, which the choice by area does not give.
+void inside() {
+    auto vertices = std::vector<LiberaProceduralModelVertex>(8);
+    for (auto i = 0; i < 8; ++i) {
+        const auto half = i < 4 ? 4.0f : 1.0f;
+        vertices[i].position[0] = (i & 1) ? half : -half;
+        vertices[i].position[1] = i < 4 ? 0.0f : 3.0f;
+        vertices[i].position[2] = (i & 2) ? half : -half;
+    }
+    const auto sides = std::vector<std::uint32_t>{0, 1, 3, 0, 3, 2, 4, 7, 5, 4, 6, 7, 0, 5, 1, 0, 4, 5, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 7, 3, 1, 5, 7};
+    // Volume below a height, and the height of the middle: the side is 8 - 2 y.
+    const auto below = [](double y) { const auto side = 8 - 2 * y; return (512 - side * side * side) / 6; };
+    for (const auto turned : {false, true}) {
+        auto indices = sides;
+        if (turned) for (auto t = std::size_t{}; t < indices.size(); t += 3) std::swap(indices[t], indices[t + 1]);
+        auto set = PointSet{};
+        LIBERAFX_CHECK(set.configure(view(vertices, indices)) == Result::Ok);
+        // The middle from the volume: the integral of y (8 - 2 y)^2 over 0..3, divided by 84.
+        const auto centre = (32 * 9.0 - 32 * 27.0 / 3 + 81.0) / below(3);
+        const auto lowest = [&](bool byVolume) {
+            auto own = set;
+            if (byVolume) LIBERAFX_CHECK(own.weight(Weighting{kLbVolumeWeight, 0, 0, 1, {}}) == Result::Ok && own.weighted());
+            auto thick = 0, all = 0;
+            for (auto i = 0; i < 200; ++i)
+                for (auto j = 0; j < 6; ++j)
+                    for (auto k = 0; k < 6; ++k)
+                        for (auto r = 0; r < 12; ++r) {
+                            auto at = Location{};
+                            double place[4] = {};
+                            LIBERAFX_CHECK(own.sample(0, Domain::Primitive, -1, (i + .5) / 200, (j + .5) / 6, (k + .5) / 6, at) == Result::Ok &&
+                                own.read(at, 0, place) == Result::Ok);
+                            const auto y = centre + (place[1] - centre) * std::cbrt((r + .5) / 12);
+                            LIBERAFX_CHECK(y >= -1e-6 && y <= 3 + 1e-6);
+                            thick += y < 1.5;
+                            ++all;
+                        }
+            return double(thick) / all;
+        };
+        const auto truth = below(1.5) / below(3);
+        LIBERAFX_CHECK(std::abs(lowest(true) - truth) < .015);
+        LIBERAFX_CHECK(std::abs(lowest(false) - truth) > .03);
+    }
+    // Without a volume the set picks by area as before.
+    auto flat = PointSet{};
+    LIBERAFX_CHECK(flat.configure(view(vertices, {0, 1, 3, 0, 3, 2})) == Result::Ok);
+    LIBERAFX_CHECK(flat.weight(Weighting{kLbVolumeWeight, 0, 0, 1, {}}) == Result::Ok && !flat.weighted());
+}
 }
 
 int main() {
     models();
+    inside();
     // Two disconnected faces with a 1:4 area ratio, after one degenerate face.
     auto vertices = std::vector<LiberaProceduralModelVertex>(6);
     for (auto& vertex : vertices) { vertex.color[3] = 1; vertex.normal[1] = 0; }

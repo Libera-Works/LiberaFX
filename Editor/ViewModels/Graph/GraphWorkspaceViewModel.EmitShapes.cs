@@ -13,7 +13,7 @@ public sealed partial class GraphWorkspaceViewModel
 {
     /// <summary>A Point Set as an emitter sees it. The ability of a model is null until its faces are made (<see cref="PointSetCardStats.Changed"/>).</summary>
     public EmitSource? EmitSourceOf(string name) => name.Trim() is { Length: > 0 } trimmed
-        ? EmitShapes.Find(_document.CreateSnapshot(), trimmed, model => PointSetCardStats.Get(model)?.Ability) : null;
+        ? EmitShapes.Find(_document.CreateSnapshot(), trimmed, model => PointSetCardStats.Get(model)?.Ability is { } ability ? new(ability) : null) : null;
 
     /// <summary>The shape card of that name with its recipe, when the card shows it as one shape with modifiers.</summary>
     public (GraphNodeSnapshot Card, ProceduralRecipe Recipe)? ShapeCardOf(string name)

@@ -3,7 +3,8 @@ extends SceneTree
 const GpuParticles := preload("res://gpu_particles.generated.gd")
 
 # Emit from Shape (#192, docs/design/shape-attribute.md): particles on a sphere of radius 1 of the Attribute Graph, from its
-# surface (its Point Set) and from its inside (the formula of the emitter sphere). emit-shape-*.lfxp: the node in the Spawn of
+# surface (its Point Set) and from its inside (the formula of the emitter sphere; "solid" is the same sphere with a twist, whose
+# inside comes from a Point Set with weights by volume). emit-shape-*.lfxp: the node in the Spawn of
 # CPU particles, followed by the emitter; gpu-emit-shape-*.lfxp: the shape at the Spawn step of GPU particles.
 # Fixtures: CommentImageSmokeTests --point-set-fixtures <dir>. Needs a real RenderingDevice (not headless).
 
@@ -22,7 +23,7 @@ func run() -> void:
 	root.add_child(camera)
 	camera.position = Vector3(0, 1, 10)
 	camera.make_current()
-	for shape in ["surface", "inside"]:
+	for shape in ["surface", "inside", "solid"]:
 		if not check_places("CPU " + shape, read_cpu("res://emit-shape-%s.lfxp" % shape), shape == "surface"):
 			return
 		if not check_places("GPU " + shape, await read_gpu("res://gpu-emit-shape-%s.lfxp" % shape), shape == "surface"):
