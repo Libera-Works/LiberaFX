@@ -175,9 +175,9 @@ rotation as the canvas (the inverse of the viewport's canvas transform), in the 
 - the points of `place_to_world` are positions in the level (`global_position`), not on the screen;
 - position and size of the place are not used: it is always the whole screen.
 
-**Tried in Godot 4.8 (Forward+):** a Camera2D jumped between four views (moved, zoomed 2x, zoomed 0.75x and turned by 0.35
-radians). The centre of a hit mark stayed within 0.04 level pixels of its point in the level. Not tried: the Compatibility
-renderer, and a camera with smoothing.
+**Tested in Godot 4.8, in the three renderers:** a Camera2D jumped between four views (moved, zoomed 2x, zoomed 0.75x and turned by 0.35
+radians). A point of the level stayed within 0.03 pixels of its place on the screen. With a smoothed camera (idle and physics step)
+a drawn square was in the right place in every frame; no frame came late.
 
 The effects of one place lie in one layer between the sprites. Effects behind *and* in front of the actors need two
 places with two tags. Sorting an effect between two single actors by their Y position is not possible this way; that
@@ -320,19 +320,24 @@ colour with alpha 0, and smoke has colour with alpha. This works only if the eff
   | premultiplied, additive sprites write alpha 0 | 0.094, 0.006, 0.011: light never darkens, but is still too strong |
   | the same, added in linear light by a shader that reads the screen | 0.0004, 0.0001, 0.0001: the same picture |
 
-  The reason is the colour space: the 3D scene adds in linear light, the canvas adds the sRGB values. So the place has a
-  shader that reads what is behind it. As built (`view_place_smoke`, Godot 4.8, the largest mean difference of hit mark,
-  smoke, fire, and a hit mark over a soft grey quad, at UI scales 1 and 1.5):
+  **The rule: a place looks like the same effect in the 3D scene of the renderer it runs in.** So the place adds colours the
+  way that 3D scene does. One shader serves all; it reads the screen only where the canvas adds in another way:
 
-  | Renderer | The place against the 3D scene | The sRGB values added instead |
+  | Renderer | The 3D scene adds | The canvas adds | The place |
+  |---|---|---|---|
+  | Forward+, Mobile | linear light | sRGB values | reads what is behind it and adds linear light: a copy of its rectangle |
+  | Forward+, Mobile with HDR 2D | linear light | linear light | premultiplied blending, no copy |
+  | Compatibility | sRGB values | sRGB values | premultiplied blending, no copy |
+
+  `view_place_smoke` (Godot 4.8) compares the place with the 3D scene in each renderer, with the same limits for all: a mean
+  difference of 0.003 and 4 steps of 255. Hit mark, smoke, fire, and a hit mark over a soft grey quad, at UI scales 1 and 1.5;
+  in Compatibility, where procedural textures do not play, only the first and the last:
+
+  | Renderer | Largest mean difference | Largest difference in steps of 255 |
   |---|---|---|
-  | Forward+ | 0.0005, at most 3 steps of 255 | 0.093, at most 81 |
-  | Forward+ with HDR 2D: no copy of the screen, the canvas adds linear light itself | 0.0001, at most 2 | |
-  | Mobile: the picture has HDR 2D, because an ordinary one has 2 bits of opacity there | 0.0012, at most 3 | 0.045, at most 62 |
-  | Compatibility | **0.049, at most 81** | **0.003, at most 4** |
-
-  **Open: the Compatibility renderer.** Its 3D scene adds sRGB values itself, so there the shader with linear light is the
-  wrong one, and plain premultiplied blending without a copy would be right. Procedural textures do not play there.
+  | Forward+ | 0.0005 | 3 |
+  | Mobile (the picture has HDR 2D: an ordinary one has 2 bits of opacity there) | 0.0012 | 3 |
+  | Compatibility | 0.0027 | 4 |
 
   **Additive light without opacity.** Only on the layer of a tag, an additive material of LIBERA FX draws with premultiplied
   blending and alpha 0 (`surface::inView`). Effects of the view `Game` keep their shader. In the 3D scene a tagged view looks
@@ -384,9 +389,12 @@ cut off. Recommendation: no bloom in the first step. Authors draw the glow as a 
   button and a title between them. Each copy ends a render pass. With HDR 2D there is none. In a `CanvasGroup`, or under
   a parent with Clip Children, Godot does not copy, and the place looks wrong **[code]**.
 - *Asleep.* A place that is hidden, off the screen, or without a playing effect draws no picture, no item and no copy.
-- *Cameras.* Quality and LOD limited cards and camera-dependent draws need one of 8 camera layers
-  (`libera_fx/lod/view_layer_count`). The game's cameras take theirs first; with more than that, the last awake places miss
-  such cards, and Godot warns once.
+- *Cameras.* Of all places an effect is drawn only for the one it stands in. So many places with one tag do not multiply its
+  cards, and a place needs none of the 8 camera layers (`libera_fx/lod/view_layer_count`) that quality, LOD and
+  camera-dependent cards need for the game's own cameras. Twelve places at once are tested, also when the game's
+  cameras have every layer. A camera of the game without a layer is named in a warning.
+- *3D fluids* are marched along the rays of the camera, which are parallel in a place. Tested against a camera 150 m away.
+  Post Process and Distortion are left out with a message (§6).
 - *Direct:* the RenderingServer can draw a mesh or a **2D** MultiMesh on a canvas item **[doc]**. Our draws are 3D
   MultiMeshes with spatial shaders **[code]**, so canvas versions of the shaders are needed.
 - *Glow* in 2D needs the project's HDR 2D setting **[doc]**.
@@ -423,9 +431,13 @@ User Widget written in C++ appears in the designer's palette, and a place inside
 | Lit materials | no lights on the stage; use unlit |
 | Camera Fade, LOD distance, distance falloff | a constant, by where the camera stands |
 | Camera Wrap, Camera Anchor | follow the UI camera; rarely wanted |
-| Post Process card, Distortion slot | act on the texture or on nothing, never on the UI behind |
+| Post Process card, Distortion slot | do nothing to the UI behind; the place says so once for each effect |
 | World Fields | reach the effect if it shares the world; use Local Fields |
 
+- **An effect that is cut** at the edge of its rectangle should be seen while it is made, not in the game: the 2D preview
+  shows the rectangle and the margin as lines and draws the effect beyond them. In the engine's editor no effect plays in a
+  place, so there is nothing to compare. A development build could compare the drawn bounds with the picture, but bounds are
+  larger than what is seen (a soft sprite is empty at its corners), so such a hint would often be wrong.
 - **Depth inside the effect** works in the texture way. With an orthographic view a particle that flies toward the
   viewer does not grow. An author who wants that can choose a perspective camera; the stage plane then keeps its size.
 
@@ -436,8 +448,8 @@ The settings exist **[code]**: Unreal **Use Real Time**, Unity **Use Unscaled Ti
 
 - A View Place leaves the clock to the effect: a pause menu needs the real one, a 2D game the scaled one, and both use the
   same class. An effect placed by hand saves the setting; one made by `AddEffect` gets it in code (§2.3).
-- The camera must keep drawing too. Whether Unreal's scene capture and Godot's SubViewport do so in a paused game must
-  be tried in the first step.
+- The camera must keep drawing too. In Godot it does: in a paused game a place goes on drawing and follows its UI, and an
+  effect moves when its Process Mode is Always (tested). Unreal's scene capture must be tried.
 - An effect that nobody sees should cost nothing: a hidden or collapsed widget stops its camera, and the effect pauses.
 
 ## 8. Questions for the user
