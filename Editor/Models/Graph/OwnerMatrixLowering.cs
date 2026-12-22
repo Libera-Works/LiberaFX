@@ -61,9 +61,10 @@ public static class OwnerMatrixLowering
             return provider.Value;
         }
 
-        for (var index = 0; index < nodes.Count; index++)
+        // A child scope may add this scope's provider in front of the nodes, so each group is found again by its id.
+        void Replace(GraphNodeSnapshot node) => nodes[nodes.FindIndex(item => item.Id == node.Id)] = node;
+        foreach (var node in nodes.ToArray())
         {
-            var node = nodes[index];
             if (node.ChildGraph is not { } child || !Needs(child)) continue;
             if (!IsScope(node.Kind))
                 throw new InvalidDataException(
@@ -79,12 +80,12 @@ public static class OwnerMatrixLowering
                     var (from, port) = Provider();
                     edges.Add(new(from, group.Id, pin, port));
                 }
-                nodes[index] = group with { ChildGraph = Scope(child, (_, _) => (matrix.Id, null)) };
+                Replace(group with { ChildGraph = Scope(child, (_, _) => (matrix.Id, null)) });
                 continue;
             }
             if (group.Kind == GraphNodeKind.GraphGroup)
             {
-                nodes[index] = group with
+                Replace(group with
                 {
                     ChildGraph = Scope(child, (inner, _) =>
                     {
@@ -95,11 +96,11 @@ public static class OwnerMatrixLowering
                         // A Group Input's value has no port id.
                         return (input.Id, null);
                     })
-                };
+                });
             }
             else
             {
-                nodes[index] = group with
+                Replace(group with
                 {
                     ChildGraph = Scope(child, (inner, _) =>
                     {
@@ -114,7 +115,7 @@ public static class OwnerMatrixLowering
                         // A Spawn Input has a single unnamed output.
                         return (input.Id, null);
                     })
-                };
+                });
             }
         }
 

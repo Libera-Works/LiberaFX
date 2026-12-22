@@ -109,11 +109,10 @@ public static class WorldOriginLowering
             var (from, fromPort) = Provider();
             edges.Add(new(from, node, port, fromPort));
         }
-        for (var index = 0; index < nodes.Count; index++)
+        foreach (var group in nodes.ToArray())
         {
-            var group = nodes[index];
             if (!IsScope(group.Kind) || group.ChildGraph is not { } child || !Needs(child)) continue;
-            nodes[index] = group with
+            var lowered = group with
             {
                 ChildGraph = Scope(child, inner =>
                 {
@@ -137,6 +136,8 @@ public static class WorldOriginLowering
                     return (input.Id, null);
                 })
             };
+            // The child scope may have added this scope's provider in front of the nodes: find the group again.
+            nodes[nodes.FindIndex(item => item.Id == group.Id)] = lowered;
         }
         return graph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() };
     }

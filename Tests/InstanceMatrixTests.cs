@@ -17,6 +17,7 @@ internal static partial class InstanceMatrixTests
         VerifyPackage();
         VerifyNative();
         VerifySiblingMatrix();
+        VerifyInnermostReader();
         Console.WriteLine("Instance Matrix tests passed.");
     }
 
@@ -153,6 +154,25 @@ internal static partial class InstanceMatrixTests
 
     private static IEnumerable<GraphNodeSnapshot> All(GraphSnapshot graph) =>
         graph.Nodes.SelectMany(node => node.ChildGraph is { } child ? All(child).Prepend(node) : [node]);
+
+    // Only the innermost of two nested groups needs the owner's matrix or the world origin: the outer group gets the matrix too,
+    // once, and keeps all its nodes.
+    private static void VerifyInnermostReader()
+    {
+        foreach (var kind in new[] { "OwnerMatrix", "DirectDraw" })
+            foreach (var outer in new[] { "SpawnableGroup", "GraphGroup" })
+            {
+                GraphNodeSnapshot Group(string type, string name, params GraphNodeSnapshot[] inside) =>
+                    Node(type) with { Name = name, ChildGraph = new GraphSnapshot(inside, []) };
+                var graph = new GraphSnapshot([Node("OwnerMatrix"), Group(outer, "A", Node("Transform") with { Name = "T0" },
+                    Node("Transform") with { Name = "T1" }, Group("SpawnableGroup", "B", Node(kind) with { ChildGraph = null }))], []);
+                var lowered = kind == "OwnerMatrix" ? OwnerMatrixLowering.Lower(graph) : WorldOriginLowering.Lower(graph);
+                var inner = lowered.Nodes.Single(node => node.Name == "A").ChildGraph!;
+                Require(new[] { "T0", "T1", "B" }.All(name => inner.Nodes.Count(node => node.Name == name) == 1) &&
+                        inner.Connections.GroupBy(edge => (edge.TargetNodeId, edge.TargetPortId)).All(wires => wires.Count() == 1),
+                    $"{kind} only in the innermost group: {outer} A keeps its nodes ({string.Join(", ", inner.Nodes.Select(node => node.Name))}).");
+            }
+    }
 
     private static GraphNodeSnapshot Node(string kind, params (string Id, object Value)[] values)
     {
