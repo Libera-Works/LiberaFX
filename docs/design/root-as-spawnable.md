@@ -148,3 +148,60 @@ lived, the host failed with `Busy` for good: `GeneratorPool::reset` refuses whil
 R0's records against R1 and R2, byte for byte. The existing `liberafx_finish_tests`, `NestedSpawnableTests`,
 `ScopedTerminationTests`, `EffectLifecycleTests`, `InstanceGameIoTests`, `FixedStepTests`, and the finish and effect-node
 tests of the three engines. For R4: every bundled effect played alone and through an Effect node ends at the same step.
+
+## 8. Game I/O and Current Camera inside groups (R4, second half)
+
+Status: **recommendations of 2026-12-22, waiting for the coordinator's answer**. Read from the code; the marked
+statements are not tried yet.
+
+The converter lifts such a card to the root of its file and routes it in, as `OwnerMatrixLowering` does. Inputs go in
+as live Spawn Inputs and Signal Spawn Inputs, a plain Output Signal comes out as a Signal Group Output. An effect
+without such cards is not touched, so its package stays the same byte for byte.
+
+### 8.1 Output Property written by several instances
+
+- **Recommended:** the game reads one value per name: that of the **youngest running instance** (the latest spawned;
+  of two spawned in one step, the higher instance id). When it ends, the next youngest gives the value.
+- **When none runs:** the last value stays and no event is sent. Before the first instance the value is the type's
+  zero (identity for a Matrix). A game that must know whether one runs uses its own Output Property or Signal.
+- **Why:** the order does not depend on slot order, and one instance, the common case, behaves like the root.
+  A game that wants every instance's value uses Instance Output Property, which exists.
+- **Needs Core:** the parent cannot read a running child today. Group Outputs are read only at Destroy.
+
+### 8.2 The value of a Signal, both ways
+
+- **Into a running instance, recommended:** the value arrives in the same call, as at the root and as with
+  Instance Input Signal.
+- **Needs Core:** an instance takes its live inputs once per step (`enterInstance`), and `dispatchTemplateSignal`
+  delivers without refreshing them, so a value routed as a live input would be that of an earlier firing. An instance
+  *spawned* by the Signal reads the right value already (`applyCaptures` at the spawn).
+- **Out of an instance, recommended:** each firing gives one event with the value of the instance that fired. This is
+  what a sound with a strength inside an Effect node needs. It needs Core for the same reason as 8.1.
+
+### 8.3 Names
+
+- **Recommended:** within one file a name is **one entry for the game**, wherever its cards sit. Cards with the same
+  name, kind and value type share it: every reader gets the value, every Input Signal card fires, every Output Signal
+  card sends its own event, and Output Properties follow 8.1 over all their instances. A different kind or type under
+  the same name is an error that names both cards. Two cards of one name directly at the root stay refused.
+- **Effect nodes:** the entries of the placed effect become pins of its Effect node, also those that sit in its groups.
+  So the same effect placed twice has two sets of pins and never collides by name. Only **global** entries are shared
+  between placements, which is what G1 does.
+
+### 8.4 Current Camera
+
+- **Recommended:** the same meaning as at the root: the camera named by the card's **View**, **once per step**, not per
+  drawn view. The group reads it live. The view a group is drawn in (`renderView`) does not change it.
+- **Why:** the simulation runs once per step, whatever number of cameras draws it. What must differ per drawn camera
+  belongs in a Render Graph, which has Render View.
+- **Several cards:** cards of the same View in different places share one set of inputs. Two in the same graph stay an error.
+
+### 8.5 What Core would have to give
+
+1. **Refresh before delivery:** in `dispatchTemplateSignal`, before a Signal enters the running instances of the owner,
+   read the template's live inputs again and give them to these instances, so that readers in the dispatch see them
+   (parameter and evaluated value, as `NamedIo::writeSignalValue` does). No package field; the cost is per firing only.
+2. **Values upwards:** an optional list per package, `(source container, source value node, target node in the parent,
+   width, optional source Signal node)`. With a Signal node: written into the parent just before that Signal is
+   dispatched there, from the instance that fired. Without: written after the instances' step, from the youngest
+   running instance, before the game's outputs are published. Nested groups use one entry per level, inner first.
