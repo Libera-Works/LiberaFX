@@ -43,6 +43,7 @@ func run() -> void:
 	await in_a_handler()
 	await with_gpu_nodes()
 	await not_added_again()
+	await not_added_again_in_a_paused_tree()
 	await freed_outside()
 	if failures == 0:
 		print("PASS: Godot reparent: playing, paused, Loading, in a handler, GPU nodes, not added again, freed")
@@ -198,6 +199,17 @@ func not_added_again() -> void:
 	await frames(3)
 	check(effect.get_state() == IDLE and heard.is_empty(), "added in a later frame: stays stopped")
 	check(effect.play() == 0 and effect.is_playing() and effect.get_playback_generation() > generation, "and can play again")
+	effect.free()
+
+
+# The effect itself does not process then; the shared world does.
+func not_added_again_in_a_paused_tree() -> void:
+	var effect: Variant = await started()
+	paused = true
+	home.remove_child(effect)
+	await process_frame
+	check(effect.get_state() == IDLE, "a paused tree: stops at the end of the frame too: %d" % effect.get_state())
+	paused = false
 	effect.free()
 
 
