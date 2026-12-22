@@ -115,7 +115,7 @@ The mark is worked out from the result, not from the name of the shape: a Sphere
 
 A table can be filled exactly **if a middle point sees every face**. Each triangle and the middle make a small pyramid. Pick a pyramid by its volume and a random place in it. This needs one running sum of volumes, as the surface has one of areas. The test looks at the finished faces: closed, and all pyramids turned the right way. Small bends and noise pass. A Torus, a Knot and a strong bend fail, and Inside is grey for them until the grid of inner cells exists (section 7, later candidates).
 
-- A place inside has no triangle, so a **Location** cannot hold it (its four values are full, `LbPointSet.h:39`). Inside gives Position, and the Normal of the face it points to.
+- A place inside has no triangle, so a **Location** cannot hold it (its four values are full, `LbPointSet.h:39`). Inside gives Position, and as Normal the direction from the middle, for every solid as for the bare Sphere and Box. Surface gives the normal of the skin.
 - First only for shapes that stand still, and not for imported models. The test would pass for a simple imported model, but then the mark would differ from model to model for reasons the author cannot see.
 
 ## 3. A shape directly in the Attribute Graph
