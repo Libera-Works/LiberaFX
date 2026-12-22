@@ -743,6 +743,10 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         {
             if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, message));
         }
+        // #369: "End automatically when idle" can end the effect before the game's Signal comes, or never.
+        if (_graphPath.Count == 0)
+            foreach (var (nodeId, key) in IdleEndHints.Of(snapshot with { AutoDestroyWhenIdle = AutoDestroyWhenIdle }))
+                if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, LocalizationService.Shared.Get(key, target.Name)));
         // #184: Effect nodes whose file could not be found (only their pins are known; the effect cannot be built).
         foreach (var node in snapshot.Nodes)
         {

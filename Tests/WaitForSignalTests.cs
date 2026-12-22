@@ -1,11 +1,13 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Models.Project;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Preview;
 using LiberaFx.Tests;
+using LiberaFx.ViewModels.Graph;
 
 // #369: the switch "End automatically when idle" alone says whether an effect waits for a Signal of the game. Off: after 1 s
 // the effect is still there and the Signal does its work. On: it ends as soon as nothing is left to do. In both cases an
@@ -29,7 +31,8 @@ internal static class WaitForSignalTests
                 // A rate that the graph works out may become positive at any time: such particles are never idle.
                 ("to the burst of particles", Burst(), 0u, 3u, new Played(null, 0, 3, true)),
                 // Its particles live, so the Signal comes in time; then nothing is left.
-                ("to a CPU Particle Input Signal", Particles(), 3u, 0u, new Played(FireStep, 3, 0, true))
+                ("to a CPU Particle Input Signal", Particles(), 3u, 0u, new Played(FireStep, 3, 0, true)),
+                ("to an Output Signal, nothing else in the effect", OnlySignals(), 0u, 0u, new Played(1, 0, 0, false))
             })
             foreach (var idle in new[] { false, true })
             {
@@ -46,6 +49,7 @@ internal static class WaitForSignalTests
             }
         }
         finally { Directory.Delete(folder, true); }
+        Hints(wrong);
         if (wrong.Count != 0) throw new InvalidOperationException(string.Join("\n", wrong));
         Console.WriteLine("Waiting for a Signal passed.");
     }
@@ -76,6 +80,43 @@ internal static class WaitForSignalTests
             if (end is null && (node is { } id ? session.Events.Any(item => item.ContainerId == id && item.Kind == 3) : !session.RootVisible)) end = step;
         }
         return new(end, before, after, node is null ? taken : null);
+    }
+
+    // The Problems list: which node has which hint, with the switch on. Off, or with a Life Time, there is none.
+    private static void Hints(List<string> wrong)
+    {
+        var (root, group, only) = (Root(), Group(), OnlySignals());
+        var outer = group.Nodes.Single(node => node.Name == "outer");
+        var finite = outer with { ChildGraph = outer.ChildGraph! with { Nodes = [.. outer.ChildGraph.Nodes, FinishFixtures.Node("LifeTime")] } };
+        GraphSnapshot With(GraphSnapshot graph, GraphNodeSnapshot node) => graph with { Nodes = [.. graph.Nodes.Where(item => item.Id != node.Id), node] };
+        var values = new GraphSnapshot([FinishFixtures.Node("OutputProperty", FinishFixtures.Parameter("name", "string", "Heat"))], []);
+        Check("a Signal that starts a group", root, "InputSignal Root.EndsBeforeSignal");
+        Check("a group without a Life Time", group, "SpawnableGroup Root.GroupNeverEnds, InputSignal Root.EndsBeforeSignal");
+        Check("the group has a Life Time", With(group, finite), "InputSignal Root.EndsBeforeSignal");
+        Check("only Signals", only, "InputSignal Root.EndsBeforeSignal");
+        Check("only values", values, "OutputProperty Root.OnlyValues");
+        Check("particles with a Burst input", Burst(), "");
+        Check("rain beside it", With(root, System(0, false, rate: 30)), "");
+        Check("a Life Time of the effect", With(root, FinishFixtures.Node("LifeTime")), "");
+        if (IdleEndHints.Of(root with { AutoDestroyWhenIdle = false }).Any()) wrong.Add("hints with the switch off");
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        workspace.InitializeFromSnapshot(only with { AutoDestroyWhenIdle = true });
+        if (workspace.TypeProblems is not [{ Node.Name: var named, Message: var message }] || !message.StartsWith(named, StringComparison.Ordinal))
+            wrong.Add("the Problems list does not show the hint");
+        workspace.AutoDestroyWhenIdle = false;
+        if (workspace.TypeProblems.Count != 0) wrong.Add("the hint stays in the Problems list after the switch is turned off");
+        void Check(string name, GraphSnapshot graph, string expected)
+        {
+            var found = string.Join(", ", IdleEndHints.Of(graph with { AutoDestroyWhenIdle = true }).Select(hint =>
+                $"{GraphNodeDefinition.Find(graph.Nodes.Single(node => node.Id == hint.NodeId).Kind)!.TypeName} {hint.TextKey}"));
+            if (found != expected) wrong.Add($"hints, {name}: '{found}' and not '{expected}'");
+        }
+    }
+
+    private static GraphSnapshot OnlySignals()
+    {
+        var (go, done) = (Go(), FinishFixtures.Node("OutputSignal", FinishFixtures.Parameter("name", "string", "Done")));
+        return new([go, done], [new(go.Id, done.Id, "signal", "then")]);
     }
 
     private static GraphSnapshot Root()
@@ -109,7 +150,7 @@ internal static class WaitForSignalTests
     }
 
     // A CPU particle container with a life of 1.5 s: `burst` at its start, or 3 with a Signal.
-    private static GraphNodeSnapshot System(int burst, bool withSignal)
+    private static GraphNodeSnapshot System(int burst, bool withSignal, double rate = 0)
     {
         var system = FinishFixtures.Node("CpuParticle");
         system = system with { ChildGraph = CpuParticleSchema.CreateChild(system.Kind) };
@@ -118,7 +159,7 @@ internal static class WaitForSignalTests
         {
             ChildGraph = system.ChildGraph with
             {
-                Nodes = [.. system.ChildGraph.Nodes.Where(node => node.Id != emission), ParticleEmission.Create(system.Id, 0, burst, 3, withSignal)],
+                Nodes = [.. system.ChildGraph.Nodes.Where(node => node.Id != emission), ParticleEmission.Create(system.Id, rate, burst, 3, withSignal)],
                 Connections = [.. system.ChildGraph.Connections.Where(edge => edge.SourceNodeId != emission && edge.TargetNodeId != emission)]
             }
         };
