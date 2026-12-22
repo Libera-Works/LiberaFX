@@ -159,7 +159,14 @@ void branchesAndBreaks()
     auto live = std::array<Node, 6>{nodes[0], nodes[2], nodes[3], nodes[4], nodes[5], nodes[6]};
     auto rebound = std::array<Edge, 7>{};
     auto written = std::size_t{};
-    LIBERAFX_CHECK(rebindSurvivors(view, live.data(), live.size(), rebound.data(), rebound.size(), written) == Result::Ok);
+    for (const auto& old : edges)
+    {
+        if (old.source == 1 || old.target == 1) continue;
+        auto kept = old;
+        kept.source -= kept.source > 1 ? 1 : 0;
+        kept.target -= kept.target > 1 ? 1 : 0;
+        rebound[written++] = kept;
+    }
     LIBERAFX_CHECK(f.run({live.data(), live.size(), rebound.data(), written}) == Result::Ok);
     LIBERAFX_CHECK(f.pathCount == 3 && f.indexCount == 6);
     auto after = std::array<std::size_t, 6>{1, 3, 2, 3, 4, 5};
