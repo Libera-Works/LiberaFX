@@ -214,7 +214,7 @@ auto SpawnableHost::Impl::notifyOwnerDestroy(double at) -> Result {
   }
   auto pendingLease = ScratchLease<OwnerNotice>(scratchPending);
   auto tagsLease = ScratchLease<std::uint64_t>(scratchOwnerTags);
-  for (auto round = 0u; round < 128; ++round) {
+  for (auto round = std::size_t{}; round < kLbMaxScheduledRounds; ++round) {
     auto &pending = pendingLease.value;
     auto &ownerTags = tagsLease.value;
     pending.clear();
@@ -339,7 +339,7 @@ auto SpawnableHost::Impl::finishIfQuiescent(FinishCursor &cursor, bool &nestedFi
       if (result != Result::Ok) {
         return result;
       }
-      if (began && ++cursor.rounds == 128) {
+      if (began && ++cursor.rounds == kLbMaxScheduledRounds) {
         return Result::InstructionBudgetExceeded;
       }
       cursor.retirement = {}; // what ended may be over already, and its Destroy may have ended another
@@ -620,7 +620,7 @@ auto SpawnableHost::Impl::finishRetiredInstances(RetirementCursor &cursor) -> Re
           return result;
         }
       }
-      if (cursor.round == 127) {
+      if (cursor.round + 1 == kLbMaxScheduledRounds) {
         return Result::InstructionBudgetExceeded;
       }
       ++cursor.round;

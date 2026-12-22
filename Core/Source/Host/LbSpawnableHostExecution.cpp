@@ -573,7 +573,7 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
     }
     return result;
   };
-  for (auto round = 0u; round < 128; ++round) {
+  for (auto round = std::size_t{}; round < kLbMaxScheduledRounds; ++round) {
     auto controlResult = applyAuthoredForce();
     if (controlResult != Result::Ok || rootScope.forced) {
       return fail(controlResult);

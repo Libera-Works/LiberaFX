@@ -3,6 +3,8 @@
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "../Package/ScopeLifePackages.h"
 #include "../TestCheck.h"
+#include <algorithm>
+#include <chrono>
 #include <iostream>
 #include <memory>
 
@@ -152,6 +154,65 @@ void delayed()
     play.step(0.2);
     LIBERAFX_CHECK(play.host->activeCount() == 301);
 }
+
+// #290: the Destroy of each group starts the next one, and all have a Life Time of 0: one step runs the whole chain. It
+// stopped with an error after 128 groups, and the effect stood still from then on, when the package holds the groups in the
+// opposite order: then each round of the host reaches only one more of them.
+void longChain(bool reversed)
+{
+    constexpr auto kLbLinks = std::size_t{180};
+    auto nodes = std::vector<std::uint8_t>{};
+    for (auto node = std::uint8_t{42}; nodes.size() < kLbLinks; ++node)
+        if (node < 90 || node > 93) nodes.push_back(node); // 90 to 93: the values that every program reads
+    auto data = single();
+    data.templates.clear();
+    data.autoDestroyWhenIdle = true;
+    auto signals = std::vector<Signal>{};
+    for (auto index = std::size_t{}; index < nodes.size(); ++index) {
+        data.templates.push_back(child(nodes[index], nodes[index], 0));
+        signals.push_back({nodes[index], id(nodes[index])});
+        if (index == 0) continue;
+        auto route = SpawnablePackageDestroyRoute{};
+        route.sourceContainerId = id(nodes[index - 1]);
+        route.targetContainerId = id(nodes[index]);
+        data.destroyRoutes.push_back(route);
+    }
+    data.parentBytecode = program({}, signals);
+    if (reversed) std::reverse(data.templates.begin(), data.templates.end());
+    auto play = Player(std::move(data), limited(4));
+    play.step(1.0 / 60);
+    LIBERAFX_CHECK(play.starts == kLbLinks && play.ends == kLbLinks && play.host->activeCount() == 0);
+    play.step(1.0 / 60);
+    LIBERAFX_CHECK(play.host->rootFinished());
+}
+
+// Two groups that start each other without end, which no graph can say: the step stops with an error, and in short time.
+void endlessChain()
+{
+    auto data = launch();
+    data.templates[0] = child(42, 77, 0);
+    data.templates[1] = child(43, 78, 0);
+    auto back = SpawnablePackageDestroyRoute{};
+    back.sourceContainerId = id(43);
+    back.targetContainerId = id(42);
+    data.destroyRoutes.push_back(back);
+    auto host = std::unique_ptr<SpawnableHost>{};
+    const auto created = SpawnableHost::create(std::move(data), limited(4), host);
+    if (created != Result::Ok) {
+        std::cout << "a package whose groups start each other is refused: " << static_cast<int>(created) << "\n";
+        return;
+    }
+    const auto start = std::chrono::steady_clock::now();
+    auto result = Result::Ok;
+    for (auto step = 0; step < 100 && result != Result::InstructionBudgetExceeded; ++step) {
+        for (auto event = SpawnableHostEvent{}; host->popEvent(event);) {}
+        result = host->advance(step / 60.0, step ? 1 / 60.0 : 0);
+        LIBERAFX_CHECK(result == Result::Ok || result == Result::QueueRejected || result == Result::InstructionBudgetExceeded);
+    }
+    const auto seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    std::cout << "an endless chain ends with " << static_cast<int>(result) << " after " << seconds << " s\n";
+    LIBERAFX_CHECK(result == Result::InstructionBudgetExceeded && seconds < 10);
+}
 } // namespace
 
 int main()
@@ -162,5 +223,8 @@ int main()
     endless();
     many();
     delayed();
+    longChain(false);
+    longChain(true);
+    endlessChain();
     std::cout << "Instance limit tests passed.\n";
 }

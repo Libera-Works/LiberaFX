@@ -702,7 +702,7 @@ struct SpawnableHost::Impl final {
   // #376: the queues and the lists of instances start with this many places and double. eventCapacity only says from how
   // many unread events on an advance asks the game to read.
   static constexpr std::size_t kLbQueueStart = 8;
-  static constexpr std::size_t kLbMaxScheduledRounds = 65536; // #376: far above real work due at one time; a broken package stops there
+  static constexpr std::size_t kLbMaxScheduledRounds = 65536; // #376, #290: far above what follows from each other at one time; an endless chain stops there
   Impl(std::shared_ptr<const SpawnablePackage> value, const SpawnableHostOptions &configuration)
       : sharedPackage(std::move(value)), packageData(*sharedPackage), options(configuration),
         events(sharedPackage->templates.empty()

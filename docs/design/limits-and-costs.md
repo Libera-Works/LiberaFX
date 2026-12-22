@@ -76,8 +76,8 @@ middle. Either the queue grows, or what is past the limit is left out and counte
 | Events of a pool, of the host, of the game I/O (root and instances) | the queue grows. When `eventCapacity` or more wait for the game, the next advance returns `QueueRejected` before it does anything. Once: when the game has read something since, the next one goes on, also when its answers caused as many events again |
 | Signals that wait at a Delay; starts that wait for their time | the list grows |
 | Different end times inside one frame (128) | later ends of that frame happen at its end |
-| Waiting work due at one time | 65536 pieces; past that `InstructionBudgetExceeded` (no graph an author can make gets there by itself) |
-| Rounds of the pump (128), instructions per evaluation | still errors that end the effect: work that starts itself without end |
+| Waiting work due at one time; what one step starts, ends or tells after another at that time (the Destroy of a group starts the next one, whose Life Time is 0) | 65536 rounds (`kLbMaxScheduledRounds`); past that `InstructionBudgetExceeded`. No graph an author can make gets there: a chain is as long as its groups. These were 128 until #290 |
+| Instructions per evaluation | still an error that ends the effect: work that starts itself without end |
 | Real lack of memory | still an error |
 
 ### Start sizes
