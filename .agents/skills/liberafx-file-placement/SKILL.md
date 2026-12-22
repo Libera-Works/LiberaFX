@@ -48,6 +48,8 @@ too (user, 2026-12-22).
 - Engine-only folders keep engine words where the engine has them (Unreal `Components`, `Assets`; Unity `Components`,
   `Assets`, `Importers`, and Unity's own `Resources` and `Universal`). The editor folders `Preview` and
   `ResourceIdentity` have the same names in Unreal and Unity.
+  Godot keeps `Player` for the parts of its node; its smoke tests stay flat in `Plugins/Godot/Tests`, because that
+  folder is staged as the root (`res://`) of a test project.
 
 ## 3. Group by meaning, not by count
 

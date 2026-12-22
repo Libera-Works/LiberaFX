@@ -1,7 +1,7 @@
 // #88 Topology backend in Godot. See LiberaFxGodotTopologyCompute.h.
 #include "LiberaFxGodotTopologyCompute.h"
-#include "../Gpu/LiberaFxGodotShaderCache.h"
-#include "../Gpu/Shaders/LiberaGpuTopology.h"
+#include "../../Gpu/LiberaFxGodotShaderCache.h"
+#include "../../Gpu/Shaders/LiberaGpuTopology.h"
 
 #include <godot_cpp/classes/rd_shader_source.hpp>
 #include <godot_cpp/classes/rd_shader_spirv.hpp>

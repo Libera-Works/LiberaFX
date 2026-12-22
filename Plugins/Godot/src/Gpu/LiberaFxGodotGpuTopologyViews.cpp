@@ -9,8 +9,8 @@
 // its copies show the ribbon's own image, and each node has its group's value.
 #include "LiberaFxGodotGpuTopology.h"
 #include "LiberaFxGodotGpuDetail.h"
-#include "../Render/LiberaFxGodotLodFadeMaterial.h"
-#include "../Render/LiberaFxGodotLodViews.h"
+#include "../Renderer/LiberaFxGodotLodFadeMaterial.h"
+#include "../Renderer/LiberaFxGodotLodViews.h"
 
 #include <godot_cpp/classes/multi_mesh.hpp>
 #include <godot_cpp/classes/multi_mesh_instance3d.hpp>

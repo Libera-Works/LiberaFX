@@ -38,8 +38,8 @@ if(MSVC)
 endif()
 add_library(liberafx_godot SHARED
     src/Player/LiberaFxGodot.cpp
-    src/Player/LiberaFxGodotThreads.cpp
-    src/Player/LiberaFxGodotLibrary.cpp
+    src/Host/LiberaFxGodotThreads.cpp
+    src/Package/LiberaFxGodotLibrary.cpp
     src/Player/LiberaFxGodotPlayer.cpp
     src/Player/LiberaFxGodotPlayerGameIo.cpp
     src/Player/LiberaFxGodotPlayerDiscontinuity.cpp
@@ -51,40 +51,40 @@ add_library(liberafx_godot SHARED
     src/Player/LiberaFxGodotPlayerPointSetCurves.cpp
     src/Player/LiberaFxGodotPlayerTestHooks.cpp
     src/Player/LiberaFxGodotPlayerPostProcess.cpp
-    src/Player/LiberaFxGodotQuality.cpp
-    src/Player/LiberaFxGodotLiveGame.cpp
-    src/Player/LiberaFxGodotAssetOverride.cpp
-    src/Player/LiberaFxGodotFieldNodes.cpp
-    src/Player/LiberaFxGodotPointSource.cpp
-    src/Player/LiberaFxGodotPackageDependencies.cpp
-    src/Player/LiberaFxGodotPreviewDiscovery.cpp
-    src/Render/LiberaFxGodotRender.cpp
-    src/Render/LiberaFxGodotRenderables.cpp
-    src/Render/LiberaFxGodotCpuParticles.cpp
-    src/Render/LiberaFxGodotCpuDecals.cpp
-    src/Render/LiberaFxGodotCpuMetaball.cpp
-    src/Render/LiberaFxGodotMetaballShaders.cpp
-    src/Render/LiberaFxGodotSprites.cpp
-    src/Render/LiberaFxGodotRenderScopes.cpp
-    src/Render/LiberaFxGodotRenderConfig.cpp
-    src/Render/LiberaFxGodotRenderViews.cpp
-    src/Render/LiberaFxGodotLodViews.cpp
-    src/Render/LiberaFxGodotRenderTarget.cpp
-    src/Render/LiberaFxGodotRenderTargetSlots.cpp
-    src/Render/LiberaFxGodotCpuRenderTargets.cpp
-    src/Render/LiberaFxGodotRenderTargetLayers.cpp
-    src/Render/LiberaFxGodotBounds.cpp
-    src/Render/LiberaFxGodotDrawOrder.cpp
-    src/Render/LiberaFxGodotSharedMaterials.cpp
-    src/Render/LiberaFxGodotMaterialParameters.cpp
-    src/Render/LiberaFxGodotMaterialParameterFiles.cpp
-    src/Render/LiberaFxGodotRenderSubmission.cpp
-    src/Render/LiberaFxGodotDrawVisibility.cpp
-    src/Render/LiberaFxGodotCpuSpritesGpu.cpp
-    src/Render/LiberaFxGodotCpuSpriteBatches.cpp
-    src/Render/LiberaFxGodotRibbon.cpp
-    src/Render/LiberaFxGodotRibbonViews.cpp
-    src/Render/LiberaFxGodotTopologyCompute.cpp
+    src/Host/LiberaFxGodotQuality.cpp
+    src/Live/LiberaFxGodotLiveGame.cpp
+    src/Live/LiberaFxGodotAssetOverride.cpp
+    src/Fields/LiberaFxGodotFieldNodes.cpp
+    src/PointSets/LiberaFxGodotPointSource.cpp
+    src/Package/LiberaFxGodotPackageDependencies.cpp
+    src/Live/LiberaFxGodotPreviewDiscovery.cpp
+    src/Renderer/LiberaFxGodotRender.cpp
+    src/Renderer/LiberaFxGodotRenderables.cpp
+    src/Renderer/LiberaFxGodotCpuParticles.cpp
+    src/Renderer/Decal/LiberaFxGodotCpuDecals.cpp
+    src/Renderer/Metaball/LiberaFxGodotCpuMetaball.cpp
+    src/Renderer/Metaball/LiberaFxGodotMetaballShaders.cpp
+    src/Renderer/Sprite/LiberaFxGodotSprites.cpp
+    src/Renderer/LiberaFxGodotRenderScopes.cpp
+    src/Renderer/LiberaFxGodotRenderConfig.cpp
+    src/Renderer/LiberaFxGodotRenderViews.cpp
+    src/Renderer/LiberaFxGodotLodViews.cpp
+    src/Renderer/LiberaFxGodotRenderTarget.cpp
+    src/Renderer/LiberaFxGodotRenderTargetSlots.cpp
+    src/Renderer/LiberaFxGodotCpuRenderTargets.cpp
+    src/Renderer/LiberaFxGodotRenderTargetLayers.cpp
+    src/Renderer/LiberaFxGodotBounds.cpp
+    src/Renderer/LiberaFxGodotDrawOrder.cpp
+    src/Renderer/LiberaFxGodotSharedMaterials.cpp
+    src/Renderer/LiberaFxGodotMaterialParameters.cpp
+    src/Renderer/LiberaFxGodotMaterialParameterFiles.cpp
+    src/Renderer/LiberaFxGodotRenderSubmission.cpp
+    src/Renderer/LiberaFxGodotDrawVisibility.cpp
+    src/Renderer/Sprite/LiberaFxGodotCpuSpritesGpu.cpp
+    src/Renderer/Sprite/LiberaFxGodotCpuSpriteBatches.cpp
+    src/Renderer/Ribbon/LiberaFxGodotRibbon.cpp
+    src/Renderer/Ribbon/LiberaFxGodotRibbonViews.cpp
+    src/Renderer/Ribbon/LiberaFxGodotTopologyCompute.cpp
     src/Gpu/LiberaFxGodotGpu.cpp
     src/Gpu/LiberaFxGodotGpuCreate.cpp
     src/Gpu/LiberaFxGodotGpuPrograms.cpp
@@ -114,8 +114,8 @@ add_library(liberafx_godot SHARED
     src/Gpu/LiberaFxGodotGpuDrawOrder.cpp
     src/Gpu/LiberaFxGodotGpuVisibility.cpp
     src/Gpu/LiberaFxGodotGpuViews.cpp
-    src/Render/LiberaFxGodotLodFadeMaterial.cpp
-    src/Render/LiberaFxGodotRibbonMaterial.cpp
+    src/Renderer/LiberaFxGodotLodFadeMaterial.cpp
+    src/Renderer/Ribbon/LiberaFxGodotRibbonMaterial.cpp
     src/Gpu/LiberaFxGodotGpuStatistics.cpp
     src/Gpu/LiberaFxGodotGpuImpl.cpp
     src/Gpu/LiberaFxGodotGpuSelected.cpp
@@ -135,11 +135,11 @@ add_library(liberafx_godot SHARED
     src/Gpu/LiberaFxGodotGpuFieldReadback.cpp
     src/Gpu/LiberaFxGodotFluidFieldReadback.cpp
     src/Gpu/LiberaFxGodotFluidPool.cpp
-    src/Fluid2D/LiberaFxGodotFluid2D.cpp
-    src/Fluid2D/LiberaFxGodotFluid2DBridge.cpp
-    src/Fluid3D/LiberaFxGodotFluid3D.cpp
-    src/Fluid3D/LiberaFxGodotFluid3DBridge.cpp
-    src/Fluid3D/LiberaFxGodotFluid3DVolume.cpp
+    src/Fields/LiberaFxGodotFluid2D.cpp
+    src/Fields/LiberaFxGodotFluid2DBridge.cpp
+    src/Fields/LiberaFxGodotFluid3D.cpp
+    src/Fields/LiberaFxGodotFluid3DBridge.cpp
+    src/Fields/LiberaFxGodotFluid3DVolume.cpp
     src/Procedural/LiberaFxGodotProcedural.cpp
     src/Procedural/LiberaFxGodotProceduralMesh.cpp
     src/Procedural/LiberaFxGodotProceduralGpu.cpp)
@@ -226,11 +226,18 @@ target_include_directories(liberafx_godot PRIVATE
     "${CMAKE_CURRENT_BINARY_DIR}/generated"
     src
     src/Player
-    src/Render
-    src/Gpu
-    src/Fluid2D
-    src/Fluid3D
-    src/Procedural)
+    src/Host
+    src/Package
+    src/Live
+    src/PointSets
+    src/Fields
+    src/Procedural
+    src/Renderer
+    src/Renderer/Sprite
+    src/Renderer/Metaball
+    src/Renderer/Ribbon
+    src/Renderer/Decal
+    src/Gpu)
 target_link_libraries(liberafx_godot PRIVATE godot::cpp LiberaRuntimeCore)
 target_compile_features(liberafx_godot PRIVATE cxx_std_17)
 if(NOT MSVC)

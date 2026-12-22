@@ -18,9 +18,9 @@
       "module": "fluid-2d-shading",
       "moduleVersion": 1,
       "profile": "material",
-      "path": "src/Fluid2D/LiberaFluid2DShading.h",
+      "path": "src/Fields/LiberaFluid2DShading.h",
       "sources": [
-        "src/Fluid2D/LiberaFluid2DShading.cpp"
+        "src/Fields/LiberaFluid2DShading.cpp"
       ],
       "bindings": []
     },
@@ -28,9 +28,9 @@
       "module": "fluid-2d",
       "moduleVersion": 1,
       "profile": "compute",
-      "path": "src/Fluid2D/LiberaFluid2DShaderSource.h",
+      "path": "src/Fields/LiberaFluid2DShaderSource.h",
       "sources": [
-        "src/Fluid2D/LiberaFluid2DShaderSource.cpp"
+        "src/Fields/LiberaFluid2DShaderSource.cpp"
       ],
       "bindings": [
         {
@@ -124,9 +124,9 @@
       "module": "fluid-3d-volume-texture",
       "moduleVersion": 1,
       "profile": "compute",
-      "path": "src/Fluid3D/LiberaFluid3DVolumeTextureShader.h",
+      "path": "src/Fields/LiberaFluid3DVolumeTextureShader.h",
       "sources": [
-        "src/Fluid3D/LiberaFluid3DVolumeTextureShader.cpp"
+        "src/Fields/LiberaFluid3DVolumeTextureShader.cpp"
       ],
       "bindings": [
         {
@@ -155,9 +155,9 @@
       "module": "fluid-3d-volume",
       "moduleVersion": 2,
       "profile": "raster",
-      "path": "src/Fluid3D/LiberaFluid3DVolumeShader.h",
+      "path": "src/Fields/LiberaFluid3DVolumeShader.h",
       "sources": [
-        "src/Fluid3D/LiberaFluid3DVolumeShader.cpp"
+        "src/Fields/LiberaFluid3DVolumeShader.cpp"
       ],
       "bindings": [
         {
@@ -226,9 +226,9 @@
       "module": "fluid-3d",
       "moduleVersion": 1,
       "profile": "compute",
-      "path": "src/Fluid3D/LiberaFluid3DShaderSource.h",
+      "path": "src/Fields/LiberaFluid3DShaderSource.h",
       "sources": [
-        "src/Fluid3D/LiberaFluid3DShaderSource.cpp"
+        "src/Fields/LiberaFluid3DShaderSource.cpp"
       ],
       "bindings": [
         {

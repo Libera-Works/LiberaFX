@@ -1,7 +1,7 @@
 // #175 GPU Decal Renderer in Godot. See LiberaFxGodotGpuDecals.h.
 #include "LiberaFxGodotGpuDecals.h"
 #include "LiberaFxGodotGpuDetail.h"
-#include "../Render/LiberaFxGodotLodViews.h"
+#include "../Renderer/LiberaFxGodotLodViews.h"
 
 #include <godot_cpp/classes/base_material3d.hpp>
 #include <godot_cpp/classes/node3d.hpp>

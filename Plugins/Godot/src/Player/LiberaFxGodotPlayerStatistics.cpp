@@ -4,8 +4,8 @@
 // get_effect_statistics() returns the host's statistics with every counter and the limit behind it. Godot reports
 // no GPU time per effect: RenderingDevice timestamps cover whole frames (limit gpu-time-per-effect).
 #include "LiberaFxGodotPlayer.h"
-#include "../Render/LiberaFxGodotLodViews.h"
-#include "../Render/LiberaFxGodotSharedMaterials.h"
+#include "../Renderer/LiberaFxGodotLodViews.h"
+#include "../Renderer/LiberaFxGodotSharedMaterials.h"
 
 #include "liberafx/engine/Host/LbStatistics.h"
 

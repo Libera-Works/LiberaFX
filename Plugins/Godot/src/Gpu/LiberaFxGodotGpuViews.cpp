@@ -6,9 +6,9 @@
 //     outputs are what later passes (publish) read.
 //   - a draw whose material reads LOD Fade (quality-lod.md §8.2.9) has one per value its cameras see, while they differ:
 //     only the instance pass runs again, and each node's material gets its group's value.
-#include "../Render/LiberaFxGodotLodFadeMaterial.h"
+#include "../Renderer/LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaFxGodotGpuImpl.h"
-#include "../Render/LiberaFxGodotLodViews.h"
+#include "../Renderer/LiberaFxGodotLodViews.h"
 
 #include <godot_cpp/classes/geometry_instance3d.hpp>
 #include <godot_cpp/classes/multi_mesh_instance3d.hpp>

@@ -1,6 +1,6 @@
 // PackageFluid2DRenderer: Fluid 2D domains of a package, their scopes, presentation and test controls.
 #include "LiberaFxGodotFluid2DBridge.h"
-#include "../Render/LiberaFxGodotWorld.h"
+#include "../Renderer/LiberaFxGodotWorld.h"
 #include "LiberaFxGodotGpuFieldReadback.h"
 #include <cstring>
 #include <godot_cpp/variant/utility_functions.hpp>

@@ -232,7 +232,7 @@ Engine glue (development builds only; shipping builds skip it):
     the endpoint's hasAsset (its resource_bindings, any scene LiberaEffectPlayer's
     bindings, then a res:// resource of the kind; a played override binds the
     res:// resources it names); a scene-root marker node with an on-screen line
-    and a print on each change (src/Player/LiberaFxGodotAssetOverride.cpp).
+    and a print on each change (src/Live/LiberaFxGodotAssetOverride.cpp).
   - Unity (C ABI): LiberaFxAssetOverride.PlayedPackage() in
     LiberaFxSpawnableComponent.Play, PrewarmEffect and LiberaFxFluidPool.Prewarm.
     A transferred package may name engine assets the asset's import never

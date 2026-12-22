@@ -2,9 +2,9 @@
 // culls with (its Fixed package box; gpuDrawBounds and ignore-culling without one, which is always in view). On the
 // main thread, before present, the box is tested against the current camera's frustum; an emitter the Core tracker
 // skips keeps its simulation and particle publication, and present skips its Render Graph and instance writes.
-#include "../Render/LiberaFxGodotLodFadeMaterial.h"
+#include "../Renderer/LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaFxGodotGpuImpl.h"
-#include "../Render/LiberaFxGodotLodViews.h"
+#include "../Renderer/LiberaFxGodotLodViews.h"
 
 #include <godot_cpp/classes/geometry_instance3d.hpp>
 #include <godot_cpp/core/object.hpp>

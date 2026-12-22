@@ -8,7 +8,7 @@
 #include "LiberaFxGodotGpuWorldBatch.h"
 #include "LiberaFxGodotGpuPool.h"
 #include "../Gpu/LiberaFxGodotShaderCache.h"
-#include "../Render/LiberaFxGodotCpuSpriteBatches.h"
+#include "../Renderer/Sprite/LiberaFxGodotCpuSpriteBatches.h"
 
 namespace liberafx::godot_adapter {
 

@@ -71,7 +71,7 @@
       "outputs": {
         "unreal": { "path": "Shaders/Private/LiberaFluid2D.usf" },
         "unity": { "path": "Runtime/Fields/LiberaFluid2D.compute" },
-        "godot": { "path": "src/Fluid2D/LiberaFluid2DShaderSource.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fluid2D" }
+        "godot": { "path": "src/Fields/LiberaFluid2DShaderSource.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fluid2D" }
       }
     }
   }

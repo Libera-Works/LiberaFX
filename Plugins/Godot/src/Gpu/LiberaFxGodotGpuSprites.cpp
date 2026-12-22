@@ -1,8 +1,8 @@
 // GPU sprites through materials (docs/design/sprite-materials.md): the sprite material of an emitter
 // (built-in default, Engine Material or procedural) and the recording of the sprite instance kernel,
 // which writes the quad MultiMesh buffer and the material's channel data texture.
-#include "../Render/LiberaFxGodotLodFadeMaterial.h"
-#include "../Render/LiberaFxGodotSurface.h"
+#include "../Renderer/LiberaFxGodotLodFadeMaterial.h"
+#include "../Renderer/LiberaFxGodotSurface.h"
 #include "LiberaFxGodotGpuDetail.h"
 
 namespace liberafx::godot_adapter {

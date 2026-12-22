@@ -2,7 +2,7 @@
 #include "LiberaFxGodotGpuMaterialParameters.h"
 #include "LiberaFxGodotGpuCpuSpritesState.h"
 #include "LiberaFxGodotShaderCache.h"
-#include "../Render/LiberaFxGodotMaterialParameters.h"
+#include "../Renderer/LiberaFxGodotMaterialParameters.h"
 #include "Shaders/LiberaGpuInstanceParameters.h"
 
 namespace liberafx::godot_adapter::gpu_detail {

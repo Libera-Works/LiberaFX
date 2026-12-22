@@ -1,5 +1,5 @@
 #include "LiberaFxGodotLodViews.h"
-#include "../Player/LiberaFxGodotQuality.h"
+#include "../Host/LiberaFxGodotQuality.h"
 
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/engine.hpp>

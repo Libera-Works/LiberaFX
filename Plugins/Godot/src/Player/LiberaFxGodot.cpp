@@ -18,7 +18,7 @@
 #include "LiberaFxGodotFluidPool.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotSprites.h"
-#include "../Render/LiberaFxGodotLodFadeMaterial.h"
+#include "../Renderer/LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaFxGodotMetaballShaders.h"
 #include "LiberaFxGodotRibbonMaterial.h"
 #include "LiberaFxGodotRenderTargetLayers.h"

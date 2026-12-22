@@ -1,7 +1,7 @@
 // Procedural resources (Procedural Model, Texture and Material) per scope (#139): Core reads and checks them with the
 // render configuration (draw::RenderDescription::procedural); this file evaluates and uploads them.
 #include "LiberaFxGodotProcedural.h"
-#include "../Render/LiberaFxGodotSprites.h"
+#include "../Renderer/Sprite/LiberaFxGodotSprites.h"
 #include "LiberaFxGodotProceduralMesh.h"
 #include "LiberaFxGodotProceduralGpu.h"
 #include <godot_cpp/classes/shader_material.hpp>

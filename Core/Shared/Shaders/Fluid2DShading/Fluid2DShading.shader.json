@@ -14,7 +14,7 @@
       "outputs": {
         "unreal": { "path": "Shaders/Private/LiberaFluid2DShading.ush", "guard": "LIBERA_FLUID_2D_SHADING_INCLUDED" },
         "unity": { "path": "Runtime/Resources/LiberaFluid2DShading.hlsl", "guard": "LIBERA_FLUID_2D_SHADING_INCLUDED" },
-        "godot": { "path": "src/Fluid2D/LiberaFluid2DShading.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fluid2DShading" }
+        "godot": { "path": "src/Fields/LiberaFluid2DShading.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fluid2DShading" }
       }
     }
   }

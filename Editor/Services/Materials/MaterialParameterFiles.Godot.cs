@@ -25,7 +25,7 @@ public static partial class MaterialParameterFiles
 
         """;
 
-    // Must agree with src/Render/LiberaFxGodotMaterialParameters.cpp (the texture and the place).
+    // Must agree with src/Renderer/LiberaFxGodotMaterialParameters.cpp (the texture and the place).
     private const string GodotReader = """
         // Every instance's values, one texture for all effects; LIBERA FX registers and fills it.
         global uniform sampler2D libera_parameter_values;
