@@ -16,6 +16,10 @@ const SMOOTH := 2
 const SMALL := Vector2i(240, 180)
 ## So much a pixel has to change (sum of red, green and blue, 0 to 765) before it counts as drawn by the effect.
 const CHANGE := 12
+## What this script calls of the plugin's effect node. A name that is gone is an error, not an empty picture.
+const EFFECT := "LiberaFxEffect"
+const CALLS := ["_play_package", "_advance", "is_playing", "stop", "send_signal", "get_gpu_error", "set_mesh_binding",
+		"set_material_binding", "set_point_set_splines", "set_point_set_points"]
 const UNLIT := "shader_type spatial;
 render_mode unshaded;
 uniform vec4 Color : source_color = vec4(1.0);
@@ -68,12 +72,15 @@ func play_sample(sample: Dictionary, plan: Dictionary) -> Dictionary:
 		found = await find_view(sample, package, length)
 	var target: Vector3 = found["target"]
 	var result := {"name": sample["name"], "seconds": found["seconds"], "distance": found["distance"], "target": [target.x, target.y, target.z],
-			"times": found["times"], "error": error}
+			"times": found["times"], "error": error, "empty": []}
 	if error == "":
 		place_camera(sample, target, found["distance"])
 		await empty_picture()
+		var nothing := final_picture().get_data()
 		var pictures := await play(sample, package, found["times"], false)
 		for index in pictures.size():
+			if pictures[index].get_data() == nothing:
+				result["empty"].append(index)
 			pictures[index].save_png("%s_%d.png" % [sample["picture"], index])
 		result["error"] = error
 	view.queue_free()
@@ -227,23 +234,30 @@ func play(sample: Dictionary, package: PackedByteArray, times: Array, reduce: bo
 	var pictures := []
 	var holder := Node3D.new()
 	view.add_child(holder)
-	player = ClassDB.instantiate("LiberaEffectPlayer")
+	player = ClassDB.instantiate(EFFECT) if ClassDB.class_exists(EFFECT) else null
+	var missing := CALLS.filter(func(method: String) -> bool: return player == null or not player.has_method(method))
+	if not missing.is_empty():
+		error = "the plugin has no %s" % (EFFECT if player == null else "%s.%s" % [EFFECT, ", ".join(missing)])
+		if player != null:
+			player.free()
+		holder.queue_free()
+		return pictures
 	holder.add_child(player)
 	player.set_process(false)
 	player.set("seed", 1)
 	prepare(sample, holder)
-	var result := int(player.call("play_package", package, -1.0))
+	var result := int(player.call("_play_package", package))
 	# What other nodes publish (Field Sources, Point Sources) comes in when the player runs with the scene.
 	var with_scene: bool = sample.has("source") or sample.has("chandeliers")
 	player.set_process(with_scene)
 	if result == 0 and not with_scene:
-		result = int(player.call("advance", 0.0))
+		result = int(player.call("_advance", 0.0))
 	var frame := 0
 	for time: float in times:
 		while result == 0 and frame < roundi(time / STEP):
-			during(sample, frame * STEP)
-			if player.call("is_playing") and not with_scene:
-				result = int(player.call("advance", STEP))
+			result = during(sample, frame * STEP)
+			if result == 0 and player.call("is_playing") and not with_scene:
+				result = int(player.call("_advance", STEP))
 			frame += 1
 			await process_frame
 		if result != 0:
@@ -351,11 +365,14 @@ func prepare(sample: Dictionary, holder: Node3D) -> void:
 	give(sample, 0.0)
 
 
-func during(sample: Dictionary, time: float) -> void:
+func during(sample: Dictionary, time: float) -> int:
 	give(sample, time)
 	for signal_at: Array in sample.get("signals", []):   # name, time, x, y, z
 		if absf(time - float(signal_at[1])) < STEP * 0.5:
-			player.call("fire_game_signal_at", signal_at[0], at(signal_at.slice(2)))
+			var result := int(player.call("send_signal", signal_at[0], at(signal_at.slice(2))))   # a place in the world
+			if result != 0:
+				return result
+	return 0
 
 
 func give(sample: Dictionary, time: float) -> void:

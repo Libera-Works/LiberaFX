@@ -9,6 +9,8 @@ game would give a sample (a Signal, a spline, moving points) comes from the list
 Godot runs in short parts, each with the engine lock of its own, and only while the computer has enough free memory. A
 sample whose pictures exist is not played again: start the same command once more after a break, or with --again.
 
+It ends with an error that names the samples when one cannot be played, or when one of its pictures shows nothing of the effect.
+
 To compare two versions of the samples, run both and give the second run --view-of <output of the first>: it takes over the
 camera and the times.
 
@@ -44,6 +46,19 @@ def read_kinds(samples: Path) -> list[tuple[str, dict[str, dict]]]:
     if there - known:
         kinds.append(('Not in Tools/sample-sheets.json yet', {name: {} for name in sorted(there - known)}))
     return [(name, scenes) for name, scenes in kinds if scenes]
+
+
+def read_result(options: argparse.Namespace, name: str) -> dict:
+    file = options.output / 'pictures' / f'{name}.json'
+    return json.loads(file.read_text('utf-8')) if file.exists() else {'name': name, 'error': 'not played'}
+
+
+def fault(result: dict) -> str:
+    """What is wrong with the pictures of a sample, or nothing."""
+    if result.get('error'):
+        return result['error']
+    empty = [f'{result["times"][index]:.2g}' for index in result.get('empty') or []]
+    return f'nothing to see at {", ".join(empty)} s' if empty else ''
 
 
 def convert(converter: Path, samples: Path, output: Path) -> None:
@@ -86,7 +101,7 @@ def play(options: argparse.Namespace, scenes: dict[str, dict]) -> None:
     wanted = []
     for name, scene in scenes.items():
         result = pictures / f'{name}.json'
-        if options.again or not result.exists():
+        if options.again or fault(read_result(options, name)):
             result.unlink(missing_ok=True)
             package = next((file for file in (packages / f'{name}.godot.lfxp', packages / f'{name}.lfxp') if file.exists()), None)
             wanted.append({**scene, 'name': name, 'package': str(package or ''), 'picture': str(pictures / name), 'result': str(result)})
@@ -121,7 +136,9 @@ def note(result: dict, scene: dict) -> str:
         parts.append(f'camera {distance:.0f} m away' if distance >= 10 else f'camera {distance:.1f} m away')
     elif 'note' not in scene:
         parts.append('fixed camera')
-    if not result['seconds']:
+    if empty := fault(result):
+        parts.append(empty.upper())
+    elif not result['seconds']:
         parts.append('NOTHING SEEN')
     return ' · '.join([*parts, *([scene['note']] if 'note' in scene else [])])
 
@@ -183,6 +200,9 @@ def main() -> int:
         play(options, {name: scene for _, scenes in kinds for name, scene in scenes.items()})
         for sheet in write_sheets(options, kinds):
             print(sheet)
+        faults = [f'  {name}: {why}' for _, scenes in kinds for name in scenes if (why := fault(read_result(options, name)))]
+        if faults:
+            raise engine_run.RunError('\n'.join(['No complete pictures of:', *faults]))
     except (engine_run.RunError, engine_lock.LockTimeout) as error:
         print(error, file=sys.stderr)
         return 1
