@@ -1,6 +1,7 @@
 // #369 (docs/design/root-as-spawnable.md): a Signal of an owner's graph in the running instances of its groups.
 #include "../Package/ScopeLifePackages.h"
 #include "../TestCheck.h"
+#include "liberafx/engine/Host/LbGeneratorPool.h"
 #include <map>
 #include <memory>
 #include <vector>
@@ -93,10 +94,67 @@ void signalGoesOnInside()
     LIBERAFX_CHECK(innermostSpawns.size() == 2);
     for (const auto& item : innermostSpawns) LIBERAFX_CHECK(item.container == 51 && ++parents.at(item.parent) == 1);
 }
+
+// The value that came with a Signal: the graph reads it in that call, and an equal older value is applied again later.
+void valueArrivesWithTheSignal()
+{
+    auto seen = std::vector<double>{};
+    auto answer = CustomNodeDescriptor{};
+    answer.typeId[15] = 77;
+    answer.abiVersion = 1;
+    answer.execution = CustomExecution::Signal;
+    answer.inputCount = 1;
+    answer.inputTypes[0] = 1;
+    answer.branchCount = 1;
+    answer.context = &seen;
+    answer.function = [](CustomNodeInvocation& call) noexcept {
+        static_cast<std::vector<double>*>(call.context)->push_back(call.inputs[0]);
+        call.selectedBranch = 0;
+        return Result::Ok;
+    };
+    auto simple = binary(2);
+    constant(simple, 0, id(1), 5);
+    signal(simple, 1, id(2), id(77));
+    constexpr auto kLbSecond = std::size_t{16 + 256};
+    simple[kLbSecond + 18] = 1;           // one input,
+    write32(simple, kLbSecond + 48, 0);   // the first node's
+    simple[kLbSecond + 52] = 1;           // Float
+    const auto bytes = runtime_test_fixture::promoteSimpleProgram(simple, &answer, 1);
+    auto bindings = std::array<CustomNodeBinding, 2>{};
+    auto program = Program{};
+    LIBERAFX_CHECK(Program::load(bytes.data(), bytes.size(), &answer, 1, bindings.data(), bindings.size(), program) == Result::Ok);
+
+    auto follows = false;
+    const auto one = id(1), two = id(2), none = id(9);
+    const auto raw = [](const Id& node) { return reinterpret_cast<const std::uint8_t(*)[16]>(&node); };
+    LIBERAFX_CHECK(program.followsInCall(raw(one), 1, one.data(), follows) == Result::Ok && follows);
+    LIBERAFX_CHECK(program.followsInCall(raw(one), 1, two.data(), follows) == Result::Ok && !follows);
+    LIBERAFX_CHECK(program.followsInCall(raw(none), 1, one.data(), follows) == Result::NodeNotFound && !follows);
+
+    auto pool = std::unique_ptr<GeneratorPool>{};
+    LIBERAFX_CHECK(GeneratorPool::create(program, id(42).data(), 2, 65536, 8, pool) == Result::Ok);
+    LIBERAFX_CHECK(pool->configureLifecycle({}) == Result::Ok);
+    auto instance = GeneratorInstanceId{};
+    LIBERAFX_CHECK(pool->spawn(0, nullptr, 0, instance) == Result::Ok);
+    auto live = GeneratorCapture{};
+    live.nodeId[15] = 1;
+    live.value = 3;
+    LIBERAFX_CHECK(pool->setLive(instance, &live, 1) == Result::Ok && pool->start(instance) == Result::Ok);
+    auto fired = live;
+    fired.value = 7;
+    const auto dispatch = [&](const GeneratorSignalEntry& entry) { return pool->dispatchSignalOwned(two.data(), 0, 100, 0, entry); };
+    LIBERAFX_CHECK(dispatch({}) == Result::Ok && dispatch({nullptr, nullptr, &fired, 1}) == Result::Ok && dispatch({}) == Result::Ok);
+    LIBERAFX_CHECK(seen == (std::vector<double>{3, 7, 7}));
+    LIBERAFX_CHECK(pool->setLive(instance, &live, 1) == Result::Ok && pool->evaluate(instance, 1) == Result::Ok);
+    double value[4]{};
+    auto width = std::uint8_t{};
+    LIBERAFX_CHECK(pool->value(instance, one.data(), value, width) == Result::Ok && value[0] == 3);
+}
 } // namespace
 
 int main()
 {
+    valueArrivesWithTheSignal();
     spawnBelongsToTheInstance();
     signalGoesOnInside();
     return 0;

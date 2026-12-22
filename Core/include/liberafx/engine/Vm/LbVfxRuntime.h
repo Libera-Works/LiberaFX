@@ -250,6 +250,7 @@ struct DeferredSignal final {
 };
 static_assert(sizeof(DeferredSignal) == 16, "DeferredSignal ABI size must remain stable.");
 
+class Instance;
 class LIBERA_RUNTIME_CORE_API Program final {
 public:
     // The program and its bytecode must remain immutable and alive while instances use them.
@@ -281,8 +282,14 @@ public:
     std::uint16_t version() const noexcept { return version_; }
     std::size_t gameIoPortCount() const noexcept { return gameIoPortCount_; }
     bool gameIoPort(std::size_t index, ProgramGameIoPort& out) const noexcept;
+    // #369: whether the value of node follows from those of the sources within a call (Instance::overrideValue refreshes
+    // them); node null: only whether everything that follows from them can. UnsupportedBinary: something that follows
+    // has its new value only at the next evaluation. For the creation of a host, not for a frame.
+    Result followsInCall(const std::uint8_t (*sources)[16], std::size_t count, const std::uint8_t node[16],
+                         bool& out) const;
 
 private:
+    auto markPureDependents(bool* dirty, const Instance* running) const noexcept -> Result;
     friend class Instance;
     // The CPU particle batch planner (#144 stage 4) reads the loaded blocks without copying them.
     friend struct vfx_runtime_detail::ProgramAccess;
@@ -453,6 +460,7 @@ public:
 
 private:
     // Batched evaluation (#151: the Render Graph batch) gives custom calls the context an update would.
+    friend class Program; // markPureDependents asks for the open branches
     friend struct vfx_runtime_detail::InstanceAccess;
     enum class Phase : std::uint8_t { Idle, Running, Complete };
     static void run(void* context) noexcept;

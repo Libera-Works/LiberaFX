@@ -329,6 +329,9 @@ struct SpawnableHost::Impl final {
     // #290: a Destroy or a Signal of its instances is wired in the owner's graph, so they can start something there.
     bool leadsOn = false;
     bool ownsTemplates = false; // a Spawnable Group sits in its graph
+    // #369: the live inputs whose source is the value of a Signal, and their values for the delivery that runs.
+    std::vector<SpawnablePackageCapture> signalValueInputs;
+    std::vector<GeneratorCapture> signalValues;
   };
   // #231: a row set to Stop, read from the root render configuration ("simulationStops").
   struct QualityStop final {
@@ -975,7 +978,9 @@ struct SpawnableHost::Impl final {
   auto isWithin(std::uint64_t scopeTag, const spawnable_host_detail::ScopeRecord &scope) noexcept -> bool;
   static auto deliverSignal(const spawnable_host_detail::SignalInputCallbackContext &context, double effectTime,
                             std::uint64_t ownerTag) noexcept -> Result;
-  static auto enterSignal(void *context, GeneratorInstanceId id, Instance &instance) noexcept -> Result;
+  static auto enterSignal(void *context, GeneratorInstanceId id) noexcept -> Result;
+  auto findSignalValueInputs() -> Result;
+  auto readSignalValues(TemplateState &state, std::uint64_t ownerTag) -> Result;
   auto connectSignal(spawnable_host_detail::SignalInputCallbackContext &callback, TemplateState &target) noexcept -> void;
   struct SignalTarget final { // what enterSignal needs of one delivery
     Impl &host;

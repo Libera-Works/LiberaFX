@@ -173,6 +173,43 @@ inline Result applyParameters(Instance &instance, const GeneratorCapture *values
     }
     return Result::Ok;
 }
+
+// #369: live inputs the graph reads in this very call: the inputs, their nodes' values and what depends on them, as the
+// value of a game's Signal at the root (NamedIo::writeSignalValue). liveApplied keeps what the instance has now.
+inline Result applyNow(Slot &slot, const GeneratorCapture *values, std::size_t count) noexcept
+{
+    auto &instance = *slot.instance;
+    auto result = applyParameters(instance, values, count);
+    for (auto first = std::size_t{}; result == Result::Ok && first < count;)
+    {
+        auto lanes = std::array<double, 4>{};
+        auto next = first;
+        for (; next < count && next - first < 4 && std::memcmp(values[next].nodeId, values[first].nodeId, 16) == 0; ++next)
+        {
+            lanes[next - first] = values[next].value;
+        }
+        auto handle = ValueHandle{};
+        // A whole number node cannot be written this way: it has the input's value from the next step on.
+        if (instance.bindValue(values[first].nodeId, handle) == Result::Ok && handle.componentCount == next - first)
+        {
+            const auto written = instance.overrideValue(handle, lanes.data());
+            result = written == Result::InvalidHandle ? Result::Ok : written;
+        }
+        first = next;
+    }
+    for (auto index = std::size_t{}; index < count; ++index)
+    {
+        for (auto &applied : slot.liveApplied)
+        {
+            if (applied.inputSlot == values[index].inputSlot && applied.component == values[index].component &&
+                std::memcmp(applied.nodeId, values[index].nodeId, 16) == 0)
+            {
+                applied.value = values[index].value;
+            }
+        }
+    }
+    return result;
+}
 } // namespace generator_pool_detail
 
 using generator_pool_detail::removeQueued;

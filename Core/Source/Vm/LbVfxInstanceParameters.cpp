@@ -127,6 +127,39 @@ auto Instance::value(const ValueHandle& handle, double out[4]) const noexcept ->
     return Result::Ok;
 }
 
+auto Program::followsInCall(const std::uint8_t (*sources)[16], std::size_t count, const std::uint8_t node[16],
+                            bool& out) const -> Result
+{
+    out = false;
+    auto index = std::uint32_t{};
+    if (node && !findNodeIndex(bytes_, nodeIdsOffset_, nodeCount_, node, index)) return Result::NodeNotFound;
+    if (node && readNode(bytes_, nodeMapOffset_, index).kind == NodeKind::Alias)
+    {
+        // An alias has the words of the node it stands for.
+        const auto words = readValue(bytes_, valuesOffset_, readNode(bytes_, nodeMapOffset_, index).firstValue).offset;
+        for (auto owner = std::uint32_t{}; owner < nodeCount_; ++owner)
+        {
+            const auto candidate = readNode(bytes_, nodeMapOffset_, owner);
+            if (candidate.kind != NodeKind::Alias && candidate.valueCount != 0 && (words & kLbConstantBit) == 0 &&
+                readValue(bytes_, valuesOffset_, candidate.firstValue).offset == words)
+            {
+                index = owner;
+                break;
+            }
+        }
+    }
+    auto marks = std::array<bool, kLbMaxNodes>{};
+    for (auto source = std::size_t{}; source < count; ++source)
+    {
+        auto at = std::uint32_t{};
+        if (!findNodeIndex(bytes_, nodeIdsOffset_, nodeCount_, sources[source], at)) return Result::NodeNotFound;
+        marks[at] = true;
+    }
+    const auto result = markPureDependents(marks.data(), nullptr);
+    out = node && marks[index];
+    return result;
+}
+
 auto Instance::overrideValue(const ValueHandle& handle, const double* in) noexcept -> Result
 {
     if (in == nullptr) return Result::InvalidArgument;

@@ -570,25 +570,10 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
   return Result::Ok;
 }
 
-auto Instance::refreshDirtyPure() noexcept -> Result {
-  if (program_ == nullptr) {
-    return Result::Ok;
-  }
-  auto dirtyBytes =
-      reinterpret_cast<std::uint8_t *>(work_) + program_->logicalDirtyOffset_;
-  // #276: look for a dirty node before filling the flags. Every instance runs this after every evaluation and nearly
-  // none has one; zero-filling all kLbMaxNodes flags first cost about as much as the evaluation of a small graph.
-  // Only the program's nodes are read (values and nodes are checked against nodeCount_ at load).
-  const auto nodeCount = program_->nodeCount_;
-  if (std::find_if(dirtyBytes, dirtyBytes + nodeCount, [](std::uint8_t byte) { return byte != 0; }) ==
-      dirtyBytes + nodeCount) {
-    return Result::Ok;
-  }
-  std::array<bool, kLbMaxNodes> dirty; // NOLINT: only [0, nodeCount) is written and read
-  for (auto index = 0u; index < nodeCount; ++index) {
-    dirty[index] = dirtyBytes[index] != 0;
-  }
-  auto shared = (program_->flags_ & 1u) != 0;
+// Marks every node whose value follows from the marked ones within a call. running: only what its open branches use;
+// null: every branch. UnsupportedBinary when one of them only has a new value at the next evaluation.
+auto Program::markPureDependents(bool *dirty, const Instance *running) const noexcept -> Result {
+  auto shared = (flags_ & 1u) != 0;
   // A source operand depends on a dirty node when it reads one of that node's values. With recycled words (liveness
   // sharing) several nodes' values take the same words in turn: the last one before the reader counts.
   auto readsDirty = [&](std::uint32_t operand, std::uint32_t reader) noexcept {
@@ -597,19 +582,19 @@ auto Instance::refreshDirtyPure() noexcept -> Result {
     }
     if (shared) {
       auto owner = kLbNoInput;
-      for (auto record = 0u; record < program_->valueRecordCount_; ++record) {
-        auto value = readValue(program_->bytes_, program_->valuesOffset_, record);
+      for (auto record = 0u; record < valueRecordCount_; ++record) {
+        auto value = readValue(bytes_, valuesOffset_, record);
         if ((value.offset & kLbConstantBit) == 0 && operand >= value.offset &&
             operand < value.offset + vmTypeWords(value.type) && value.node < reader &&
             (owner == kLbNoInput || value.node > owner) &&
-            readNode(program_->bytes_, program_->nodeMapOffset_, value.node).kind != NodeKind::Alias) {
+            readNode(bytes_, nodeMapOffset_, value.node).kind != NodeKind::Alias) {
           owner = value.node;
         }
       }
       return owner != kLbNoInput && dirty[owner];
     }
-    for (auto record = 0u; record < program_->valueRecordCount_; ++record) {
-      auto value = readValue(program_->bytes_, program_->valuesOffset_, record);
+    for (auto record = 0u; record < valueRecordCount_; ++record) {
+      auto value = readValue(bytes_, valuesOffset_, record);
       if (dirty[value.node] && (value.offset & kLbConstantBit) == 0 &&
           operand >= value.offset && operand < value.offset + vmTypeWords(value.type)) {
         return true;
@@ -617,15 +602,15 @@ auto Instance::refreshDirtyPure() noexcept -> Result {
     }
     return false;
   };
-  for (auto index = 0u; index < program_->nodeCount_; ++index) {
-    auto current = readNode(program_->bytes_, program_->nodeMapOffset_, index);
+  for (auto index = 0u; index < nodeCount_; ++index) {
+    auto current = readNode(bytes_, nodeMapOffset_, index);
     if (dirty[index] || current.kind == NodeKind::CustomSignal || current.kind == NodeKind::Alias) {
       continue;
     }
-    if (current.guard != kLbNoInput && !isBranchActive(current.guard)) {
+    if (current.guard != kLbNoInput && running && !running->isBranchActive(current.guard)) {
       continue;
     }
-    auto instruction = program_->bytes_ + program_->codeOffset_ + current.code;
+    auto instruction = bytes_ + codeOffset_ + current.code;
     auto header = readInstruction(instruction);
     auto operand = [&](std::uint32_t at) noexcept { return read32(instruction + 4 + std::size_t{at} * 4); };
     auto depends = false;
@@ -636,31 +621,31 @@ auto Instance::refreshDirtyPure() noexcept -> Result {
         depends = depends || readsDirty(operand(input), index);
       }
       if (depends && current.kind == NodeKind::Logical) {
-        auto type = readType(program_->bytes_, program_->typesOffset_, operand(1));
+        auto type = readType(bytes_, typesOffset_, operand(1));
         if (std::memcmp(type.typeId, kLbLogicalSignalCaptureTypeId.data(), 16) != 0) {
           return Result::UnsupportedBinary;
         }
         continue;
       }
-      if (depends && !isLatePureBuiltin(program_->bindings_[index].descriptor)) {
+      if (depends && !isLatePureBuiltin(bindings_[index].descriptor)) {
         return Result::UnsupportedBinary;
       }
       break;
     case NodeKind::EnumSelect:
-      for (auto selectIndex = 0u; selectIndex < program_->enumSelectCount_; ++selectIndex) {
-        auto record = program_->bytes_ + program_->enumSelectRecordsOffset_ +
+      for (auto selectIndex = 0u; selectIndex < enumSelectCount_; ++selectIndex) {
+        auto record = bytes_ + enumSelectRecordsOffset_ +
                       std::size_t{selectIndex} * kLbEnumSelectRecordSize;
         if (read32(record) != index) {
           continue;
         }
         auto sourceIsDirty = [&](std::uint32_t source) noexcept {
-          return source != kLbNoInput && source < program_->nodeCount_ && dirty[source];
+          return source != kLbNoInput && source < nodeCount_ && dirty[source];
         };
         depends = sourceIsDirty(read32(record + 4)) || sourceIsDirty(read32(record + 8));
         auto caseOffset = read32(record + 32);
         for (auto caseIndex = 0u; caseIndex < record[29]; ++caseIndex) {
           depends = depends ||
-                    sourceIsDirty(read32(program_->bytes_ + program_->enumBranchMetadataOffset_ + caseOffset +
+                    sourceIsDirty(read32(bytes_ + enumBranchMetadataOffset_ + caseOffset +
                                          std::size_t{caseIndex} * kLbEnumCaseRecordSize + 4));
         }
         break;
@@ -682,6 +667,31 @@ auto Instance::refreshDirtyPure() noexcept -> Result {
       dirty[index] = true;
     }
   }
+  return Result::Ok;
+}
+
+auto Instance::refreshDirtyPure() noexcept -> Result {
+  if (program_ == nullptr) {
+    return Result::Ok;
+  }
+  auto dirtyBytes =
+      reinterpret_cast<std::uint8_t *>(work_) + program_->logicalDirtyOffset_;
+  // #276: look for a dirty node before filling the flags. Every instance runs this after every evaluation and nearly
+  // none has one; zero-filling all kLbMaxNodes flags first cost about as much as the evaluation of a small graph.
+  // Only the program's nodes are read (values and nodes are checked against nodeCount_ at load).
+  const auto nodeCount = program_->nodeCount_;
+  if (std::find_if(dirtyBytes, dirtyBytes + nodeCount, [](std::uint8_t byte) { return byte != 0; }) ==
+      dirtyBytes + nodeCount) {
+    return Result::Ok;
+  }
+  std::array<bool, kLbMaxNodes> dirty; // NOLINT: only [0, nodeCount) is written and read
+  for (auto index = 0u; index < nodeCount; ++index) {
+    dirty[index] = dirtyBytes[index] != 0;
+  }
+  if (const auto marked = program_->markPureDependents(dirty.data(), this); marked != Result::Ok) {
+    return marked;
+  }
+  const auto shared = (program_->flags_ & 1u) != 0;
   if (shared) {
     // Recycled words are only safe to re-read when every pure value is recomputed in order. Those that do not depend on
     // the Signal keep their value, so what reads them is not dirty and the check above does not count them.

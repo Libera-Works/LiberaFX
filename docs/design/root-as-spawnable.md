@@ -165,6 +165,13 @@ running scope while its graph runs a Signal of the owner: its spawns, its Signal
 its own. A group with neither inside keeps the direct way into the pool. Tests: `liberafx_inner_signal_tests`,
 `--inner-particle-signal`.
 
+**The value of that Signal (R4).** Before the Signal enters the running instances of its owner, the live inputs that read a
+Signal's value are read again and given to them, as `NamedIo::writeSignalValue` does at the root: input, evaluated value and
+what the instance works out from it. `findSignalValueInputs` finds these inputs once, when the host is made; a template
+without any pays nothing, and the package has no field for it. What the owner's graph works out from the value counts too.
+**Limit:** an input that a node with a state reads (one that only computes at an evaluation) has the value from the next
+step on, as before.
+
 ## 7. Tests
 
 R0's records against R1 and R2, byte for byte. The existing `liberafx_finish_tests`, `NestedSpawnableTests`,

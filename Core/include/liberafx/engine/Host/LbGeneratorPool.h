@@ -37,10 +37,13 @@ struct GeneratorSignalEvent final {
     std::uint64_t seed = 0;
 };
 
-// #369: called for an instance just before a Signal of its owner's graph runs in it; an error keeps the Signal out.
+// #369: what happens in an instance just before a Signal of its owner's graph runs in it; an error keeps the Signal out.
 struct GeneratorSignalEntry final {
-    Result (*enter)(void* context, GeneratorInstanceId id, Instance& instance) noexcept = nullptr;
+    Result (*enter)(void* context, GeneratorInstanceId id) noexcept = nullptr;
     void* context = nullptr;
+    // Live inputs that came with this Signal: the graph reads them at once, not at its next step.
+    const GeneratorCapture* live = nullptr;
+    std::size_t liveCount = 0;
 };
 
 struct GeneratorLifecycle final {
@@ -194,6 +197,9 @@ public:
     // port: the node's output port (Instance::valueComponents).
     Result value(GeneratorInstanceId id, const std::uint8_t nodeId[16],
                  double out[4], std::uint8_t& width, std::uint8_t port = 0) noexcept;
+    // value() that also answers while a graph of this pool runs (value() is Busy then): for the thread that runs it.
+    Result valueInDispatch(GeneratorInstanceId id, const std::uint8_t nodeId[16],
+                           double out[4], std::uint8_t& width, std::uint8_t port = 0) noexcept;
     bool popEvent(GeneratorEvent& out) noexcept;
     bool popSignalEvent(GeneratorSignalEvent& out) noexcept;
     std::size_t pendingEventCount() const noexcept;

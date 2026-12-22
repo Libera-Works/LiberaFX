@@ -499,6 +499,9 @@ auto SpawnableHost::Impl::initialize() -> Result {
     }
     gameIoPorts.push_back(port);
   }
+  if (const auto found = findSignalValueInputs(); found != Result::Ok) {
+    return found;
+  }
 
   auto workBytes = parentProgram.workBytes();
   auto defaultsCount = parentProgram.parameterValueCount();

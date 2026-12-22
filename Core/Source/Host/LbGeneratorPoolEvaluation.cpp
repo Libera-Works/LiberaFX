@@ -500,7 +500,11 @@ auto GeneratorPool::dispatchSignalOwned(const std::uint8_t nodeId[16], double ti
         slot->signalTime = ticks::elapsedSeconds(time, slot->start);
         slot->signalEffectTime = time;
         lock.unlock();
-        auto current = entry.enter ? entry.enter(entry.context, slot->id, *slot->instance) : Result::Ok;
+        auto current = entry.enter ? entry.enter(entry.context, slot->id) : Result::Ok;
+        if (current == Result::Ok && entry.liveCount)
+        {
+            current = generator_pool_detail::applyNow(*slot, entry.live, entry.liveCount);
+        }
         if (current == Result::Ok)
         {
             current = slot->instance->dispatchSignal(nodeId, slot->signalTime, instructionBudget);
@@ -1012,6 +1016,19 @@ auto GeneratorPool::value(GeneratorInstanceId id, const std::uint8_t nodeId[16],
     {
         return Result::Busy;
     }
+    auto slot = impl_->find(id);
+    return slot ? slot->instance->valueComponents(nodeId, out, width, port)
+                : Result::InvalidHandle;
+}
+
+auto GeneratorPool::valueInDispatch(GeneratorInstanceId id, const std::uint8_t nodeId[16],
+                                    double out[4], std::uint8_t &width, std::uint8_t port) noexcept -> Result
+{
+    if (!nodeId || !out)
+    {
+        return Result::InvalidArgument;
+    }
+    auto lock = std::lock_guard<std::mutex>(impl_->mutex);
     auto slot = impl_->find(id);
     return slot ? slot->instance->valueComponents(nodeId, out, width, port)
                 : Result::InvalidHandle;
