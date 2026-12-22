@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 474 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 473 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -53,7 +53,7 @@ title: 標準ノード図鑑
   - [描画 (10)](#family-14)
   - [リボン (2)](#family-group-ribbon)
   - [Emitter (13)](#family-group-emitters)
-  - [CPU パーティクル (64)](#family-group-cpu-particles)
+  - [CPU パーティクル (63)](#family-group-cpu-particles)
   - [GPU (8)](#family-2)
 - [オーサリングとプレビュー](#category-tools)
   - [ユーティリティー (1)](#family-17)
@@ -3190,17 +3190,6 @@ title: 標準ノード図鑑
 - **入力:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, 回転 `rotation`: `Float`, 向き `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, RestScale（自然長の倍率） `restScale`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
 - **出力:** Then `then`: `Signal`
 - **使える場所:** CPU ステージ
-
-<span id="node-cpuparticleburst"></span>
-#### バースト発火
-
-`CpuParticleBurst` — バースト発火
-
-- **入力:** Burst `signal`: `Signal`, Burst count `burstCount`: `Float`
-- **出力:** Then `then`: `Signal`
-- **使える場所:** CPU ステージ
-- **設定と既定値:**
-  - Burst count `burstCount` (`float`): `0`
 
 <span id="node-cpuparticlecolor"></span>
 #### パーティクルの色

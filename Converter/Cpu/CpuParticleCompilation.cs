@@ -109,25 +109,6 @@ public static partial class CpuParticleCompilation
         var ids = systems.Select(node => node.Id).ToHashSet();
         var edges = graph.Connections.Where(edge => !ids.Contains(edge.SourceNodeId) && !ids.Contains(edge.TargetNodeId)).ToList();
         var types = new Dictionary<Guid, Guid>();
-        foreach (var system in systems)
-        {
-            var burstEdges = graph.Connections.Where(edge => edge.TargetNodeId == system.Id && edge.TargetPortId == "burstTrigger").ToArray();
-            if (burstEdges.Length == 0) continue;
-            var burstNodeId = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.BurstNode.v1:{system.Id:D}")).AsSpan(0, 16), true);
-            var burstTypeBytes = system.Id.ToByteArray(bigEndian: true);
-            burstTypeBytes[0] ^= 0x4c; burstTypeBytes[1] ^= 0x42; burstTypeBytes[2] ^= 0x46; burstTypeBytes[3] ^= 0x58;
-            var burstTypeId = new Guid(burstTypeBytes, bigEndian: true);
-            var burstCountDefault = system.Parameters?.FirstOrDefault(p => p.Id == "burstCount")?.Value is { } savedCount
-                ? savedCount.Clone() : JsonSerializer.SerializeToElement(0d);
-            nodes.Add(new GraphNodeSnapshot(burstNodeId, new GraphNodeKind("CpuParticleBurst"), "CPU Burst", system.X, system.Y,
-                "Signal", GraphPortCategory.Signal, Parameters: [new("burstCount", "float", burstCountDefault)]));
-            types.Add(burstNodeId, burstTypeId);
-            foreach (var burstEdge in burstEdges)
-                edges.Add(burstEdge with { TargetNodeId = burstNodeId, TargetPortId = "signal" });
-            var countEdge = graph.Connections.SingleOrDefault(edge => edge.TargetNodeId == system.Id && edge.TargetPortId == "burstCount");
-            if (countEdge is not null)
-                edges.Add(countEdge with { TargetNodeId = burstNodeId, TargetPortId = "burstCount" });
-        }
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, Encoding.UTF8, true);
         var dynamicRate = systems.Any(system => graph.Connections.Any(edge =>

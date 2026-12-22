@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 474 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 473 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -53,7 +53,7 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
   - [Rendering (10)](#family-14)
   - [Ribbon (2)](#family-group-ribbon)
   - [Emitters (13)](#family-group-emitters)
-  - [CPU Particles (64)](#family-group-cpu-particles)
+  - [CPU Particles (63)](#family-group-cpu-particles)
   - [GPU (8)](#family-2)
 - [Authoring and preview](#category-tools)
   - [Utilities (1)](#family-17)
@@ -3190,17 +3190,6 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, RestScale `restScale`: `Float`, Custom 0–∞ `custom0..∞`: `Float` (dynamic 0–∞, default 0)
 - **Outputs:** Then `then`: `Signal`
 - **Usable in:** CPU stage
-
-<span id="node-cpuparticleburst"></span>
-#### Burst
-
-`CpuParticleBurst` — Burst
-
-- **Inputs:** Burst `signal`: `Signal`, Burst count `burstCount`: `Float`
-- **Outputs:** Then `then`: `Signal`
-- **Usable in:** CPU stage
-- **Settings and defaults:**
-  - Burst count `burstCount` (`float`): `0`
 
 <span id="node-cpuparticlecolor"></span>
 #### Particle Color

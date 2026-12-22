@@ -754,17 +754,11 @@ struct System final {
     // #316: the phase of the effect or Spawnable instance this system belongs to, as of this step.
     vfx_runtime_detail::OwnerPhase ownerPhase{};
     std::uint32_t initialBurst = 0;
-    std::uint32_t triggeredBurst = 0;
     std::array<double, 16> prevEmitterMatrix{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
     std::array<double, 16> deltaEmitterMatrix{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
     std::array<double, 3> deltaEmitterPosition{};
     bool hasPrevEmitterMatrix = false;
     std::array<Id, 4> emitterRowIds{};
-    Id burstSignalTypeId() const noexcept {
-        auto result = id;
-        result[0] ^= 0x4cu; result[1] ^= 0x42u; result[2] ^= 0x46u; result[3] ^= 0x58u;
-        return result;
-    }
     bool customUpdateAge = false;
     // #264: a stage binds a project custom node (its type id): the world may not advance beside another one.
     bool projectNode = false;

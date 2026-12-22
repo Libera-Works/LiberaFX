@@ -9,8 +9,8 @@ namespace LiberaFx.Tests;
 // A Signal that fires the burst of a particle system does the same in a Spawnable Group as outside one, whether it comes from
 // the instance's start, from later in its own graph, or from the game through the root. CPU: the particles that live. GPU: the
 // running total that the engines read (gpuBurstTriggers), whose difference is the number of particles they spawn.
-// A graph with the old Burst pins is changed to the Emission stage, which counts by itself. Core still reads the burst node of
-// its own that such pins once became (operation 0x37), but its Signal is not passed on in a group: no package may contain it.
+// A graph with the old Burst pins is changed to the Emission stage, which counts by itself. The burst node of its
+// own that such pins became once is gone: no package holds it, and Core refuses one that does.
 internal static class BurstSignalTests
 {
     private const int FireStep = 30, Steps = 40;
@@ -35,6 +35,7 @@ internal static class BurstSignalTests
         }
         foreach (var gpu in new[] { false, true })
             if (Both(gpu) is { } problem) wrong.Add(problem);
+        if (OldNode(library) is { } accepted) wrong.Add(accepted);
         if (wrong.Count != 0) throw new InvalidOperationException(string.Join("\n", wrong));
         Console.WriteLine("Burst Signals passed.");
     }
@@ -86,6 +87,38 @@ internal static class BurstSignalTests
         return new GraphSnapshot(from == From.Game ? [start, both, group, game] : [start, both, group], root) with { AutoDestroyWhenIdle = false, FixedSeed = 1 };
     }
 
+    // The type id of the old burst node: that of the system with four bytes changed.
+    private static Guid OldNodeType(Guid system)
+    {
+        var type = system.ToByteArray(bigEndian: true);
+        foreach (var (at, value) in new[] { (0, 0x4c), (1, 0x42), (2, 0x46), (3, 0x58) }) type[at] ^= (byte)value;
+        return new(type, bigEndian: true);
+    }
+
+    // A package that holds the old burst node is refused like one that holds any node nobody knows. The node is made from the
+    // one that starts a group with one number: a Signal with one Float too.
+    private static string? OldNode(string library)
+    {
+        var (system, start) = (Cpu(2, 0), Node("OnStart"));
+        var input = Node("SpawnInputFloat") with { Name = "Count" };
+        var group = Node("SpawnableGroup") with { ChildGraph = new([input], []) };
+        var package = SpawnableGroupPackage.Compile(new GraphSnapshot([system, start, group], [new(start.Id, group.Id, "spawn", "then")]) { AutoDestroyWhenIdle = false });
+        var spawn = package.Templates.Single().SignalTypeId.ToByteArray(bigEndian: true);
+        var (old, unknown) = (Result(OldNodeType(system.Id)), Result(Guid.NewGuid()));
+        Console.WriteLine($"A package with the old burst node: {old}; with an unknown node: {unknown}");
+        return old == unknown && old != "loads" ? null : $"a package with the old burst node: {old}; with an unknown node: {unknown}";
+
+        string Result(Guid type)
+        {
+            var code = package.ParentBytecode.ToArray();
+            var at = code.AsSpan().IndexOf(spawn);
+            type.ToByteArray(bigEndian: true).CopyTo(code, at);
+            if (code.AsSpan().IndexOf(spawn) >= 0) throw new InvalidOperationException("The start of the group is in the bytecode twice.");
+            try { using var session = new EditorNativeHostSession(package with { ParentBytecode = code, Templates = [] }, library); return "loads"; }
+            catch (NativeHostException error) { return $"refused with result {error.Result}"; }
+        }
+    }
+
     // An old pin beside an Emission stage is refused: it is not a Signal that is lost in silence.
     private static string? Both(bool gpu)
     {
@@ -115,8 +148,7 @@ internal static class BurstSignalTests
         var package = SpawnableGroupPackage.Compile(graph);
         var system = graph.Nodes.Concat(graph.Nodes.SelectMany(node => node.Kind.Value == "SpawnableGroup" ? node.ChildGraph!.Nodes : []))
             .Single(node => ParticleEmission.IsContainer(node.Kind)).Id;
-        var old = system.ToByteArray(bigEndian: true);
-        foreach (var (at, value) in new[] { (0, 0x4c), (1, 0x42), (2, 0x46), (3, 0x58) }) old[at] ^= (byte)value;
+        var old = OldNodeType(system).ToByteArray(bigEndian: true);
         if (package.Templates.Select(template => template.Bytecode).Append(package.ParentBytecode).Any(code => code.AsSpan().IndexOf(old) >= 0)) return "the package holds the old burst node";
 
         using var session = new EditorNativeHostSession(package, library);

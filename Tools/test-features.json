@@ -1214,7 +1214,6 @@
         "Editor/Assets/Nodes/CpuParticleAge.json",
         "Editor/Assets/Nodes/CpuParticleAttributesInput.json",
         "Editor/Assets/Nodes/CpuParticleAttributesOutput.json",
-        "Editor/Assets/Nodes/CpuParticleBurst.json",
         "Editor/Assets/Nodes/CpuParticleColor.json",
         "Editor/Assets/Nodes/CpuParticleCustomRead.json",
         "Editor/Assets/Nodes/CpuParticleCustomWrite.json",

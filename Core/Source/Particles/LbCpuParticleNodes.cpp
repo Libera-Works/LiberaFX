@@ -1037,17 +1037,6 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
 {
     auto& context = *static_cast<Callback*>(call.context);
     auto& system = *context.system;
-    if (context.operation == 0x37)
-    {
-        if (std::isfinite(call.inputs[0]) && call.inputs[0] > 0.0)
-        {
-            const auto count = static_cast<std::uint64_t>(std::floor(call.inputs[0]));
-            system.triggeredBurst = static_cast<std::uint32_t>(
-                system.triggeredBurst + std::min<std::uint64_t>(UINT32_MAX - system.triggeredBurst, count));
-        }
-        call.selectedBranch = 0;
-        return Result::Ok;
-    }
     if (context.operation == 0x36)
     {
         if (system.incomingCount == system.incoming.size())

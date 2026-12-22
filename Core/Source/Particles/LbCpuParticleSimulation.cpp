@@ -413,9 +413,7 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
             remainder -= requested;
         }
         requested += burst;
-        requested += triggeredBurst;
         burst = 0;
-        triggeredBurst = 0;
     }
     if (!std::isfinite(requested) || requested < 0 || requested > 4294967295.0 - static_cast<double>(nextId) + 1)
     {

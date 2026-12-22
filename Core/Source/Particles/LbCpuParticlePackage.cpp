@@ -505,7 +505,7 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
 
 // #153: the descriptor table offers every built-in particle node (about 60 of 128 bytes each) so the stage programs
 // can bind any of them, but a program uses a few. Once both stages are loaded, keep only the descriptors their
-// bindings point at and the callbacks those descriptors (and the world's signal inputs and bursts, 0x36 / 0x37) use,
+// bindings point at and the callbacks those descriptors (and the world's signal inputs, 0x36) use,
 // and point the bindings and contexts at the compact copies. Values are copied unchanged, so evaluation is identical.
 void System::compactBindings()
 {
@@ -525,7 +525,7 @@ void System::compactBindings()
     };
     auto usedCallback = std::vector<std::uint8_t>(callbacks.size(), 0);
     for (auto index = std::size_t{}; index < callbacks.size(); ++index)
-        if (callbacks[index].operation == 0x36 || callbacks[index].operation == 0x37) usedCallback[index] = 1;
+        if (callbacks[index].operation == 0x36) usedCallback[index] = 1;
     for (auto index = std::size_t{}; index < descriptors.size(); ++index)
         if (usedDescriptor[index])
             if (const auto callback = callbackIndex(descriptors[index].context); callback != SIZE_MAX)
@@ -563,7 +563,6 @@ void System::compactBindings()
 auto System::initialize(const CustomNodeDescriptor* registry, std::size_t registryCount, bool enableBatching) -> Result
 {
     initialBurst=burst;
-    triggeredBurst=0;
     hasPrevEmitterMatrix=false;
     prevEmitterMatrix={1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
     deltaEmitterMatrix={1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
@@ -669,7 +668,6 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     // start value before the first particle (ConstraintSolver::bind).
     add(kLbScaledConstraintNode, 0, true, {4, 4, 4, 4}, false);
     callbacks.back().operation = 0xC1;
-    callbacks.push_back({this, burstSignalTypeId(), 0x37, 0});
     for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
     {
         for (auto& io : stages[stageIndex].io)

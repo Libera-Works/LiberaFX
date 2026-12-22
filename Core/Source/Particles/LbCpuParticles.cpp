@@ -447,7 +447,7 @@ auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes,
             }
             for (auto& callback : system->callbacks)
             {
-                if (callback.operation != 0x36 && callback.operation != 0x37)
+                if (callback.operation != 0x36)
                 {
                     continue;
                 }
@@ -455,11 +455,6 @@ auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes,
                 std::copy(callback.node.begin(), callback.node.end(), descriptor.typeId);
                 descriptor.abiVersion = 1;
                 descriptor.execution = CustomExecution::Signal;
-                if (callback.operation == 0x37)
-                {
-                    descriptor.inputCount = 1;
-                    descriptor.inputTypes[0] = 1;
-                }
                 descriptor.branchCount = 1;
                 descriptor.function = System::invoke;
                 descriptor.context = &callback;
@@ -1112,7 +1107,7 @@ auto cpu_particle_detail::System::holdStopped(Instance& root, double time) noexc
         }
         live = 0;
         remainder = 0;
-        burst = triggeredBurst = 0;
+        burst = 0;
         warmupRemaining = 0;
         incomingCount = pendingCount = deliveryCount = 0;
         eventHead = eventCount = 0;
@@ -1206,7 +1201,6 @@ Result CpuParticleWorld::resetForPoolReuse() noexcept
             if (status!=Result::Ok) return status;
         }
         system.burst=system.initialBurst;
-        system.triggeredBurst=0;
         system.hasPrevEmitterMatrix=false;
         system.prevEmitterMatrix={1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
         system.deltaEmitterMatrix={1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};

@@ -31,7 +31,7 @@ public static class CpuParticleNodeCatalog
             ("050", "CpuParticleAttributesInput"), ("051", "CpuParticleAttributesOutput"),
             ("052", "CpuParticleReadById"), ("053", "CpuParticleIntegrateMotion"),
             ("054", "CpuParticleEmitterInput"),
-            ("05b", "CpuParticleBurst"),
+            // 05b was the CPU Particle Burst (now the Emission stage): the number is not given to another node.
             ("05c", "CpuParticleDeltaRow0"), ("05d", "CpuParticleDeltaRow1"),
             ("05e", "CpuParticleDeltaRow2"), ("05f", "CpuParticleDeltaRow3"),
             ("060", "CpuParticleDeltaPosition"),
