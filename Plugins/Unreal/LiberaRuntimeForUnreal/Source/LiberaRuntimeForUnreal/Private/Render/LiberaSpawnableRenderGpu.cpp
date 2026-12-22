@@ -424,7 +424,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
         // A Direct Draw / CPU Model card's Engine Material, or a CPU / Direct Metaball card's (slot 0).
         FDraw* draw = nullptr;
         auto* cpuModel = definition.CpuParticles.FindByPredicate([&](const auto& item) {
-            return item.bModel && item.ProceduralModel.IsEmpty() && item.Id == binding.NodeId; });
+            return item.bModel && item.HasModelMaterials() && item.Id == binding.NodeId; });
         if (cpuModel) draw = &cpuModel->ModelDraw;
         auto* cpuMetaball = draw ? nullptr : definition.CpuParticles.FindByPredicate([&](const auto& item) {
             return item.bMetaball && item.Material.IsValid() && item.Id == binding.NodeId; });

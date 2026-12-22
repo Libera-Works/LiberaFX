@@ -26,13 +26,19 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuModel(const liberafx::draw::Draw
         for (const auto& row : *description.drawMatrix) draw.DrawRows.Add(Guid(row));
     if (description.proceduralModel)
     {
-        // The procedural scope draws the generated mesh with its Procedural Material (or white).
-        if (description.model && !description.model->materials.empty())
-            return Fail(TEXT("A Procedural Model takes a Procedural Material, not an Engine Material."));
+        // The procedural scope draws the generated mesh with its Procedural Material (or white), or an Engine Material (#380).
         draw.ProceduralModel = Guid(*description.proceduralModel).ToString(EGuidFormats::DigitsWithHyphens).ToLower();
         if (description.proceduralMaterial)
             draw.ProceduralMaterial = Guid(*description.proceduralMaterial).ToString(EGuidFormats::DigitsWithHyphens).ToLower();
-        if (!ReadProceduralModelMaster(definition, draw)) return false;
+        if (description.model && !description.model->materials.empty())
+        {
+            if (description.proceduralMaterial) return Fail(TEXT("A Procedural Model takes one material."));
+            draw.ModelDraw.Id = draw.Id;
+            draw.ModelDraw.Materials.Emplace(); // its one slot, without a material of its own
+            if (!ReadModelMaterials(*description.model, draw.ModelDraw)) return false;
+            CheckInstancedUsage(draw.ModelDraw, TEXT("model"));
+        }
+        else if (!ReadProceduralModelMaster(definition, draw)) return false;
         draw.bModel = true;
         ConfigureCpuModelOnGpu(description, draw);
         return true;
@@ -84,7 +90,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuProceduralModel(const FInstanc
         batch.ModelFrame.Reset();
         batch.ModelMesh.Reset(mesh);
     }
-    if (!mesh) return true;
+    if (!mesh || system.HasModelMaterials()) return true; // #380: its Engine Material was made with the batch
     if (batch.ModelMaterials.IsEmpty())
     {
         auto* created = UMaterialInstanceDynamic::Create(system.Material.Get(), &Owner);
@@ -102,7 +108,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuProceduralModel(const FInstanc
 bool FLiberaSpawnableRenderState::FImpl::SpawnCpuModel(const FCpuParticleDraw& system,
     LiberaCpuParticleRendering::FBatch& batch)
 {
-    if (system.ProceduralModel.IsEmpty() && !MakeModelMaterials(system.ModelDraw, batch.ModelMaterials)) return false;
+    if (system.HasModelMaterials() && !MakeModelMaterials(system.ModelDraw, batch.ModelMaterials)) return false;
     auto evaluator = std::unique_ptr<liberafx::RenderGraphEvaluator>{};
     if (!system.RenderGraph || liberafx::RenderGraphEvaluator::create(system.RenderGraph, evaluator) != liberafx::Result::Ok)
         return Fail(TEXT("Could not create the CPU model Render Graph evaluator."));

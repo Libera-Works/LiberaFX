@@ -245,6 +245,11 @@ auto PackageRenderRenderer::makeCpuModelRenderable(godot::Node3D& parent,
     out.renderEvaluator = std::move(evaluator);
     if (!draw.proceduralModel.empty())
     {
+        if (draw.engineMaterialOnProcedural())
+        {
+            const auto result = makeProceduralModelMaterial(draw, out, container, instance, first);
+            return result == Result::Ok ? makeCpuBatch(parent, {}, out) : result;
+        }
         if (first) out.spriteMaterial = first->spriteMaterial;
         out.parameters = material_parameters::make(!draw.materialParameters.empty(), false, draw.materialParameters); // #337
         return makeCpuBatch(parent, {}, out);
@@ -264,23 +269,9 @@ auto PackageRenderRenderer::makeCpuModelRenderable(godot::Node3D& parent,
     auto result = Result::Ok;
     if (shared.is_valid()) mesh = shared;
     else result = applyMaterials(mesh, draw.modelDraw, materials);
+    // first or shared: its values are set already.
+    if (result == Result::Ok && shared.is_null()) result = setMaterialValues(draw.modelDraw, materials, container, instance);
     if (result != Result::Ok) return result;
-    for (const auto& parameter : draw.modelDraw.parameters) {
-        if (shared.is_valid()) break;
-        if (parameter.texture.is_valid()) continue;
-        materials.shaderMaterials.at(parameter.slot)->set_shader_parameter(parameter.name,
-            parameterValue(parameter.type, parameter.input.defaults));
-    }
-    // Generated textures (Fluid 2D outputs) bound to the renderer's Engine Material, from this scope's producer.
-    for (const auto& binding : draw.modelDraw.generatedTextures)
-    {
-        if (binding.mainTexture || first) continue;
-        const auto texture = gpu_ ? gpu_->outputTexture(binding.producerNodeId, container, instance, binding.output)
-            : godot::Ref<godot::Texture2D>{};
-        const auto material = materials.shaderMaterials.find(binding.slot);
-        if (texture.is_null() || material == materials.shaderMaterials.end()) return Result::InvalidArgument;
-        material->second->set_shader_parameter(godot::StringName(binding.name), texture);
-    }
     out.modelMaterials = materials.shaderMaterials;
     // Global Order (sort-order.md): this renderer's material copies change in place, shared ones are copied.
     auto ownedMaterials = std::vector<godot::Ref<godot::Material>>{};
@@ -318,6 +309,64 @@ auto PackageRenderRenderer::makeCpuModelRenderable(godot::Node3D& parent,
         out.gpuSprites = std::make_shared<gpu_detail::CpuSpriteGpu>(std::move(config));
     }
     return batch;
+}
+
+auto PackageRenderRenderer::setMaterialValues(const Draw& draw, const RenderInstance& materials,
+    const std::array<std::uint8_t, 16>& container, std::uint64_t instance) const -> Result
+{
+    for (const auto& parameter : draw.parameters)
+        if (parameter.texture.is_null())
+            materials.shaderMaterials.at(parameter.slot)->set_shader_parameter(parameter.name,
+                parameterValue(parameter.type, parameter.input.defaults));
+    // Generated textures (Fluid 2D outputs) bound to the renderer's Engine Material, from this scope's producer.
+    for (const auto& binding : draw.generatedTextures)
+    {
+        if (binding.mainTexture) continue;
+        const auto texture = gpu_ ? gpu_->outputTexture(binding.producerNodeId, container, instance, binding.output)
+            : godot::Ref<godot::Texture2D>{};
+        const auto material = materials.shaderMaterials.find(binding.slot);
+        if (texture.is_null() || material == materials.shaderMaterials.end()) return Result::InvalidArgument;
+        material->second->set_shader_parameter(godot::StringName(binding.name), texture);
+    }
+    return Result::Ok;
+}
+
+// #380: a Procedural Model with an Engine Material. Its mesh comes from the scope later and changes there, so the material is
+// the instance's override (updateCpuParticle sets it with the mesh) and never touches the mesh.
+auto PackageRenderRenderer::makeProceduralModelMaterial(const CpuParticleDraw& draw, CpuParticleRenderInstance& out,
+    const std::array<std::uint8_t, 16>& container, std::uint64_t instance, const CpuParticleRenderInstance* first) const -> Result
+{
+    const auto& model = draw.modelDraw;
+    if (first)
+    {
+        out.drawMaterial = first->drawMaterial;
+        out.modelMaterials = first->modelMaterials;
+    }
+    else
+    {
+        // #300: one material for every effect while nothing sets a value on it later.
+        const auto constant = hasConstantMaterials(model);
+        const auto key = constant ? modelKey({}, model, draw.sort.priority) : godot::Array{};
+        if (constant) out.drawMaterial = godot::Ref<godot::Material>(shared_materials::find(key));
+        if (out.drawMaterial.is_null())
+        {
+            auto materials = RenderInstance{};
+            auto prepared = std::map<std::int32_t, godot::Ref<godot::Material>>{};
+            auto result = prepareMaterials(model, materials, prepared);
+            if (result == Result::Ok) result = setMaterialValues(model, materials, container, instance);
+            if (result != Result::Ok) return result;
+            auto material = prepared.at(0);
+            // Global Order (sort-order.md): this renderer's copy changes in place, a bound material is copied.
+            if (!materials.shaderMaterials.empty()) draw_order::prioritize(material, draw.sort);
+            else material = draw_order::prioritized(material, draw.sort);
+            out.drawMaterial = material;
+            out.modelMaterials = materials.shaderMaterials;
+            // A material nobody copied is the user's own: it needs no entry.
+            if (constant && !materials.shaderMaterials.empty()) shared_materials::store(key, material);
+        }
+    }
+    out.parameters = material_parameters::make(material_parameters::reads(out.drawMaterial), false, draw.materialParameters);
+    return Result::Ok;
 }
 
 auto PackageRenderRenderer::updateCpuModelInputs(SpawnableHost& host, const SpawnableScope& scope,
@@ -393,37 +442,48 @@ auto PackageRenderRenderer::modelKey(const godot::Ref<godot::Mesh>& mesh, const 
     return key;
 }
 
-auto PackageRenderRenderer::applyMaterials(godot::Ref<godot::Mesh>& mesh, const Draw& draw,
-    RenderInstance& out) -> Result
+auto PackageRenderRenderer::prepareMaterials(const Draw& draw, RenderInstance& out,
+    std::map<std::int32_t, godot::Ref<godot::Material>>& prepared) -> Result
 {
-    if (draw.materials.empty()) {
-        return Result::Ok;
-    }
-    auto duplicate = godot::Ref<godot::Mesh>(mesh->duplicate());
-    if (duplicate.is_null()) {
-        return Result::InvalidArgument;
-    }
     for (const auto& [slot, material] : draw.materials) {
-        if (slot < 0 || slot >= duplicate->get_surface_count()) {
-            return Result::InvalidArgument;
-        }
         auto needsInstance = std::any_of(draw.parameters.begin(), draw.parameters.end(),
             [slot = slot](const auto& parameter) { return parameter.slot == slot; });
         if (!needsInstance) {
-            duplicate->surface_set_material(slot, material);
+            prepared[slot] = material;
             continue;
         }
         auto instance = godot::Ref<godot::ShaderMaterial>(material->duplicate());
         if (instance.is_null()) {
             return Result::InvalidArgument;
         }
-        duplicate->surface_set_material(slot, instance);
+        prepared[slot] = instance;
         out.shaderMaterials.emplace(slot, instance);
     }
     for (const auto& parameter : draw.parameters) {
         if (parameter.texture.is_valid()) {
             out.shaderMaterials.at(parameter.slot)->set_shader_parameter(parameter.name, parameter.texture);
         }
+    }
+    return Result::Ok;
+}
+
+auto PackageRenderRenderer::applyMaterials(godot::Ref<godot::Mesh>& mesh, const Draw& draw,
+    RenderInstance& out) -> Result
+{
+    if (draw.materials.empty()) {
+        return Result::Ok;
+    }
+    auto prepared = std::map<std::int32_t, godot::Ref<godot::Material>>{};
+    if (const auto result = prepareMaterials(draw, out, prepared); result != Result::Ok) return result;
+    auto duplicate = godot::Ref<godot::Mesh>(mesh->duplicate());
+    if (duplicate.is_null()) {
+        return Result::InvalidArgument;
+    }
+    for (const auto& [slot, material] : prepared) {
+        if (slot < 0 || slot >= duplicate->get_surface_count()) {
+            return Result::InvalidArgument;
+        }
+        duplicate->surface_set_material(slot, material);
     }
     mesh = duplicate;
     return Result::Ok;

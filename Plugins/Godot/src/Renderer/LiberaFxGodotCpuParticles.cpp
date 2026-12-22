@@ -123,8 +123,9 @@ auto PackageRenderRenderer::reserveMirror(CpuParticleRenderInstance& renderable,
         auto world = worldOf(node);
         server->instance_set_scenario(renderable.mirrorInstance.get(), world.is_valid() ? world->get_scenario() : godot::RID{});
         server->instance_geometry_set_cast_shadows_setting(renderable.mirrorInstance.get(), godot::RenderingServer::SHADOW_CASTING_SETTING_OFF);
-        if (renderable.spriteMaterial.is_valid())
-            server->instance_geometry_set_material_override(renderable.mirrorInstance.get(), renderable.spriteMaterial->get_rid());
+        // A Procedural Model's material; an Engine Model's are on its mesh.
+        if (renderable.drawMaterial.is_valid())
+            server->instance_geometry_set_material_override(renderable.mirrorInstance.get(), renderable.drawMaterial->get_rid());
         renderable.mirrorCapacity = 0;
     }
     if (renderable.mirrorCapacity < renderable.capacity)
@@ -419,7 +420,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         cpu_sprite_batches::touch(*renderable.batchMember);
     }
     if (renderable.skipped) return Result::Ok;
-    if (draw.model && draw.proceduralModel.empty())
+    if (draw.model && (draw.proceduralModel.empty() || draw.engineMaterialOnProcedural()))
     {
         const auto inputs = updateCpuModelInputs(host, scope, draw, renderable);
         if (inputs != Result::Ok)
@@ -455,21 +456,22 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
             return Result::InvalidBinary;
         }
         if (mesh->get_surface_count() == 0) return Result::Ok; // its Point Set has no points yet: nothing to draw
-        if (renderable.spriteMaterial.is_null()) // else a view's copy with the first one's (#300)
+        const auto engine = draw.engineMaterialOnProcedural(); // #380: made with the draw
+        if (!engine && renderable.spriteMaterial.is_null()) // else a view's copy with the first one's (#300)
         {
             renderable.spriteMaterial.instantiate();
             renderable.spriteMaterial->set_shader(sprites::proceduralModelShader(surface::inView(blend, draw.sort.viewLayer), doubleSided, lodFade,
                 renderable.parameters != nullptr));
             draw_order::prioritize(renderable.spriteMaterial, draw.sort);
         }
-        renderable.drawMaterial = renderable.spriteMaterial;
+        if (!engine) renderable.drawMaterial = renderable.spriteMaterial;
         renderable.modelMesh = mesh;
         renderable.modelPivot = pivot;
         renderable.modelRadius = static_cast<double>(mesh->get_aabb().get_size().length() * 0.5f +
             (mesh->get_aabb().get_center() - pivot).length());
         auto* server = godot::RenderingServer::get_singleton();
         server->multimesh_set_mesh(renderable.multiMesh.get(), mesh->get_rid());
-        server->instance_geometry_set_material_override(renderable.instance.get(), renderable.spriteMaterial->get_rid());
+        server->instance_geometry_set_material_override(renderable.instance.get(), renderable.drawMaterial->get_rid());
     }
     if (draw.model && !draw.proceduralModel.empty() && !draw.proceduralMaterial.empty() &&
         !procedural_->bindMaterial(containerPtr, scope.instanceId, draw.proceduralMaterial, renderable.spriteMaterial))

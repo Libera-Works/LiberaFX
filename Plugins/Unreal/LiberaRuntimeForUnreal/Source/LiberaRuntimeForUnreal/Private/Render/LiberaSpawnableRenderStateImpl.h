@@ -379,8 +379,9 @@ struct FCpuParticleDraw
     bool bModel = false;
     FDraw ModelDraw;
     // A Procedural Model (the instance's procedural scope has its mesh) instead of ModelDraw's mesh, with ProceduralMaterial
-    // or white.
+    // or white; with an Engine Material (#380), that is ModelDraw's one material.
     FString ProceduralModel;
+    bool HasModelMaterials() const { return !ModelDraw.Materials.IsEmpty(); }
     int32 ModelSlots[6]{};
     // A CPU Metaball Renderer surfaces particles as a fused Marching Cubes mesh.
     bool bMetaball = false;
@@ -704,6 +705,9 @@ struct FLiberaSpawnableRenderState::FImpl
     bool ReadDraws(const std::vector<std::uint8_t>& bytes, FDefinition& definition);
     // A model a renderer draws: its StaticMesh, slot materials, parameter inputs and textures.
     bool ReadModel(const liberafx::draw::Model& model, const FGuid& id, FDraw& draw);
+    // Its materials, inputs and textures without the mesh asset (#380): draw.Materials has one entry for each slot, with the
+    // mesh's own material or, for a Procedural Model, none.
+    bool ReadModelMaterials(const liberafx::draw::Model& model, FDraw& draw);
     // The Engine Material of a sprite (instanced-mesh usage, built-in default fallback) or a metaball: slot 0, its
     // textures and parameter inputs.
     bool ReadEngineMaterial(const std::vector<liberafx::draw::MaterialSlot>& materials,

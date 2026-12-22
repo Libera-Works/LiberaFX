@@ -178,6 +178,12 @@ bool FLiberaSpawnableRenderState::FImpl::ReadModel(const liberafx::draw::Model& 
         draw.Mesh->GetStaticMaterials().Num() > 256)
         return Fail(TEXT("Missing StaticMesh binding: ") + asset);
     for (const auto& slot : draw.Mesh->GetStaticMaterials()) draw.Materials.Emplace(slot.MaterialInterface.Get());
+    return ReadModelMaterials(model, draw);
+}
+
+bool FLiberaSpawnableRenderState::FImpl::ReadModelMaterials(const liberafx::draw::Model& model, FDraw& draw)
+{
+    using EKind = ELiberaPackageResourceKind;
     auto slots = TSet<int32>{};
     for (const auto& material : model.materials)
     {

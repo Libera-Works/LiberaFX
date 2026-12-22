@@ -699,7 +699,8 @@ bool FLiberaWorldPortPixelTest::RunTest(const FString&)
     // The turn is (0.2, 0.3, 0.1, w) in effect axes.
     const auto pair = TStrongObjectPtr<UMaterial>(WorldPairMaterial());
     if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
-    for (const auto* renderer : {TEXT("cpu-sprite"), TEXT("cpu-model"), TEXT("gpu-sprite"), TEXT("gpu-model")})
+    for (const auto* renderer : {TEXT("cpu-sprite"), TEXT("cpu-model"), TEXT("gpu-sprite"), TEXT("gpu-model"), TEXT("cpu-shape"),
+        TEXT("direct-shape")}) // #380: LIBERA FX's own box with the Engine Material
     {
         auto pose = FPose{};
         pose.bPair = true;

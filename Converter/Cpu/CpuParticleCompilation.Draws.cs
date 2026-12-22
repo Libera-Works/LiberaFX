@@ -147,9 +147,10 @@ public static partial class CpuParticleCompilation
                 // As a GPU Model Renderer: no engine draws the pair, and Unity would only ignore the material.
                 if (proceduralModel is null && material.Procedural is not null)
                     throw new InvalidDataException($"Model renderer '{draw.Name}': a Procedural Material colours a Procedural Model; an Engine Model takes an Engine Material.");
-                // The other pair: only Unity would draw it. Unreal refuses the effect when it loads, Godot would draw it white.
-                if (proceduralModel is not null && material.Engine is not null)
-                    throw new InvalidDataException($"Model renderer '{draw.Name}': a Procedural Model draws with a Procedural Material (or none); an Engine Material needs an Engine Model.");
+                // #380: an Engine Material on a Procedural Model draws it; the generated mesh has one slot.
+                if (proceduralModel is not null && material.Engine is { } engine && RenderNodeSchema.ReadMaterials(
+                        RenderNodeSchema.Effective(GraphNodeDefinition.Find(engine.Kind)!, engine.Parameters), engine.Parameters).Any(slot => slot.Slot != 0))
+                    throw new InvalidDataException($"Model renderer '{draw.Name}': a Procedural Model has one material slot (0), and its Engine Material names another one.");
                 object payload = proceduralModel is not null ? ParticleModelPayload.Procedural(draw.Id)
                     : modelSource is not null && GraphNodeDefinition.Find(modelSource.Kind)?.TypeName == "EngineModel"
                         ? ParticleModelPayload.Create(modelSource, resources,
@@ -187,7 +188,7 @@ public static partial class CpuParticleCompilation
                     Textures = material.Textures.Length > 0 ? material.Textures : null,
                     Inputs = material.Inputs.Length > 0 ? material.Inputs : null,
                     MaterialParameters = MaterialParameterPins.Payload(draw, modelGraph.Outputs.Select(output => (output.Id, output.Offset)),
-                        engineMaterial: material.Procedural is null && proceduralModel is null),
+                        engineMaterial: material.Procedural is null && (proceduralModel is null || material.Engine is not null)),
                     GpuRenderGraph = modelGpuGraph,
                     GpuRenderFallback = modelGpuFallback
                 };

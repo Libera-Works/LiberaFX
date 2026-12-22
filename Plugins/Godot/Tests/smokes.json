@@ -2839,6 +2839,14 @@
           "to": "world-gpu-model.lfxp"
         },
         {
+          "from": "material-parameters/world-cpu-shape.lfxp",
+          "to": "world-cpu-shape.lfxp"
+        },
+        {
+          "from": "material-parameters/world-direct-shape.lfxp",
+          "to": "world-direct-shape.lfxp"
+        },
+        {
           "from": "material-parameters/surface-cpu-sprite.lfxp",
           "to": "surface-cpu-sprite.lfxp"
         },

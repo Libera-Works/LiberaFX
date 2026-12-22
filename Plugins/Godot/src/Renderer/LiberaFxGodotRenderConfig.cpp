@@ -132,13 +132,14 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
                 particle.materialParameters = described.materialParameters;
                 const auto& model = particle.modelDraw;
                 const auto mesh = particle.model ? find(meshBindings, model.assetIdentity) : godot::Ref<godot::Mesh>{};
-                auto reads = material_parameters::reads(particle.material.engine);
+                auto reads = material_parameters::reads(particle.material.engine) ||
+                    (particle.engineMaterialOnProcedural() && material_parameters::reads(model.materials.at(0)));
                 for (auto slot = 0; mesh.is_valid() && slot < mesh->get_surface_count(); ++slot)
                 {
                     const auto bound = model.materials.find(slot);
                     reads |= material_parameters::reads(bound != model.materials.end() ? bound->second : mesh->surface_get_material(slot));
                 }
-                material_parameters::noteUnread(particle.proceduralModel.empty() ? described.materialParameters
+                material_parameters::noteUnread(particle.proceduralModel.empty() || particle.engineMaterialOnProcedural() ? described.materialParameters
                         : material_parameters::withoutOwn(described.materialParameters), reads,
                     described.model ? described.model->assetPath : described.material,
                     described.model ? described.model->materials : described.materials, unmerged);
@@ -228,12 +229,13 @@ auto PackageRenderRenderer::readCpuModel(const draw::Draw& described, const Mesh
     if (const auto read = readCpuCommon(described, draw); read != Result::Ok) return read;
     if (described.proceduralModel)
     {
-        // The procedural scope's mesh, coloured by its Procedural Material (or white). The converter refuses an Engine
-        // Material here; an effect exported before that must not turn white without a word.
-        if (described.model && !described.model->materials.empty()) return Result::UnsupportedBinary;
+        // The procedural scope's mesh, coloured by its Procedural Material (or white), or drawn with an Engine Material (#380).
         draw.proceduralModel = sprites::idText(*described.proceduralModel);
         if (described.proceduralMaterial) draw.proceduralMaterial = sprites::idText(*described.proceduralMaterial);
-        return Result::Ok;
+        if (!described.model || described.model->materials.empty()) return Result::Ok;
+        if (described.proceduralMaterial) return Result::InvalidBinary;
+        draw.modelDraw.nodeId = described.nodeId;
+        return readModelMaterials(*described.model, 1, {}, textureBindings, materialBindings, generated, draw.modelDraw);
     }
     if (described.proceduralMaterial) return Result::UnsupportedBinary; // A Procedural Material colours Procedural Models only.
     if (!described.model) return Result::InvalidBinary;
@@ -260,6 +262,17 @@ auto PackageRenderRenderer::readModel(const draw::Model& model, const draw::Id& 
     if (model.billboard) {
         return Result::UnsupportedBinary;
     }
+    const auto mesh = find(meshBindings, draw.assetIdentity);
+    if (!mesh.is_valid()) {
+        return Result::InvalidArgument;
+    }
+    return readModelMaterials(model, mesh->get_surface_count(), mesh, textureBindings, materialBindings, generated, draw);
+}
+
+auto PackageRenderRenderer::readModelMaterials(const draw::Model& model, std::int32_t surfaces, const godot::Ref<godot::Mesh>& mesh,
+    const TextureBindings& textureBindings, const MaterialBindings& materialBindings,
+    const std::vector<GeneratedGpuDrawTexture>* generated, Draw& draw) -> Result
+{
     if (generated)
     {
         for (const auto& binding : *generated)
@@ -269,11 +282,7 @@ auto PackageRenderRenderer::readModel(const draw::Model& model, const draw::Id& 
     if (std::any_of(draw.generatedTextures.begin(), draw.generatedTextures.end(),
             [](const auto& binding) { return binding.mainTexture; }))
         return Result::InvalidBinary;
-    const auto mesh = find(meshBindings, draw.assetIdentity);
-    if (!mesh.is_valid()) {
-        return Result::InvalidArgument;
-    }
-    const auto hasSlot = [&mesh](std::int32_t slot) { return slot >= 0 && slot < mesh->get_surface_count(); };
+    const auto hasSlot = [surfaces](std::int32_t slot) { return slot >= 0 && slot < surfaces; };
     for (const auto& item : model.materials) {
         if (!hasSlot(item.slot) || item.path.empty()) {
             return Result::InvalidBinary;
@@ -297,7 +306,7 @@ auto PackageRenderRenderer::readModel(const draw::Model& model, const draw::Id& 
         }
         auto override = draw.materials.find(surface);
         auto material = override != draw.materials.end()
-            ? override->second : mesh->surface_get_material(surface);
+            ? override->second : mesh.is_valid() ? mesh->surface_get_material(surface) : godot::Ref<godot::Material>{};
         auto shaderMaterial = godot::Ref<godot::ShaderMaterial>(material);
         if (shaderMaterial.is_null()) {
             return Result::InvalidArgument;

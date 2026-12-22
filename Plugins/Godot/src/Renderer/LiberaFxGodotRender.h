@@ -34,6 +34,7 @@
 #include <godot_cpp/variant/string.hpp>
 #include <array>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -162,7 +163,8 @@ private:
         bool frameBlend = false;
         // The Procedural Material of a sprite (material.procedural) or of a procedural model.
         std::string proceduralMaterial;
-        // A model renderer drawing a Procedural Model (the procedural scope's mesh) instead of modelDraw's asset.
+        // A model renderer drawing a Procedural Model (the procedural scope's mesh) instead of modelDraw's asset. modelDraw
+        // then has the Engine Material of its one surface, if it has one (#380).
         std::string proceduralModel;
         // The sprite's compiled Render Graph and its float offsets of position, right, up, size and color;
         // a model renderer's: position, xAxis, yAxis, zAxis, scale and color.
@@ -175,6 +177,7 @@ private:
         // A model renderer draws modelDraw's model with its materials at each particle.
         bool model = false;
         Draw modelDraw;
+        auto engineMaterialOnProcedural() const -> bool { return !proceduralModel.empty() && !modelDraw.materials.empty(); }
         // A metaball renderer surfaces particles as a fused Marching Cubes ArrayMesh, drawn with
         // material (Default = lit vertex colour, an Engine Material or a Procedural Material) and the
         // Fluid 2D outputs bound to its Engine Material (generatedTextures, by this renderer's node id).
@@ -337,10 +340,23 @@ private:
     static auto readModel(const draw::Model& model, const draw::Id& nodeId, const MeshBindings& meshBindings,
         const TextureBindings& textureBindings, const MaterialBindings& materialBindings,
         const std::vector<GeneratedGpuDrawTexture>* generated, Draw& draw) -> Result;
+    // The materials of a model without its mesh asset (#380): surfaces is the number of its slots, mesh the bound asset
+    // whose own materials serve the slots without one, or null for a Procedural Model.
+    static auto readModelMaterials(const draw::Model& model, std::int32_t surfaces, const godot::Ref<godot::Mesh>& mesh,
+        const TextureBindings& textureBindings, const MaterialBindings& materialBindings,
+        const std::vector<GeneratedGpuDrawTexture>* generated, Draw& draw) -> Result;
     static auto hasConstantMaterials(const Draw& draw) -> bool;
     static auto modelKey(const godot::Ref<godot::Mesh>& mesh, const Draw& draw, int priority) -> godot::Array;
+    // The draw's materials by slot with their textures: a copy (also in out.shaderMaterials) where the draw sets a parameter.
+    static auto prepareMaterials(const Draw& draw, RenderInstance& out,
+        std::map<std::int32_t, godot::Ref<godot::Material>>& prepared) -> Result;
     static auto applyMaterials(godot::Ref<godot::Mesh>& mesh, const Draw& draw,
                                RenderInstance& out) -> Result;
+    // The constant parameters and the generated textures of this scope, on the copies prepareMaterials made.
+    auto setMaterialValues(const Draw& draw, const RenderInstance& materials, const std::array<std::uint8_t, 16>& container,
+        std::uint64_t instance) const -> Result;
+    auto makeProceduralModelMaterial(const CpuParticleDraw& draw, CpuParticleRenderInstance& out,
+        const std::array<std::uint8_t, 16>& container, std::uint64_t instance, const CpuParticleRenderInstance* first) const -> Result;
 public:
     // A particle model renderer's model (a GPU Model Renderer's, as Core describes it): its bound mesh,
     // duplicated with its material overrides, authored material parameters and textures.

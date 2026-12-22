@@ -31,7 +31,7 @@ three. LIBERA's sprite pass in Unity turns V over before the program, because Un
 |---|---|---|---|
 | Engine Material on a **sprite** or imported model | V grows down | V grows **up**: a flow of (0, 1) runs the other way | stays: Unity's own textures need it. The guide says: `1 - v` for LIBERA's flow |
 | Engine image on a LIBERA **ribbon** that runs to the right | upside down | upright | stays; the guide says it |
-| Engine Material on a LIBERA **shape** | not drawn: Unreal and Godot refuse the effect | drawn by CPU and Direct Draw | the converter refuses it for every Model Renderer, until all engines draw it (#380) |
+| Engine Material on a LIBERA **shape** | drawn by CPU and Direct Draw, V grows up | the same | a GPU Model Renderer is refused: Unity and Godot move the shape to its pivot in LIBERA's own shader (#380) |
 | Procedural Material on an imported **Engine Model** | not drawn | not drawn | the converter refuses it, until #380 makes it work |
 
 An earlier version of this page had two more rows, a Procedural Texture and its Normal Map in an Engine Material. They cannot meet: an Engine

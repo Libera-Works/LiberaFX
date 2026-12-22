@@ -39,7 +39,7 @@ namespace LiberaFx.Unity.Editor
                 yield return new Case { name = what + "GPU sprite", package = "world-gpu-sprite", shader = "Sprite", world = world };
                 yield return new Case { name = what + "GPU model", package = "world-gpu-model", shader = "Instances", world = world };
             }
-            foreach (var renderer in new[] { "cpu-sprite", "cpu-model", "gpu-sprite", "gpu-model" })
+            foreach (var renderer in new[] { "cpu-sprite", "cpu-model", "gpu-sprite", "gpu-model", "cpu-shape", "direct-shape" }) // the shapes: #380
                 yield return new Case { name = "world-ports-" + renderer, package = "world-" + renderer, world = World.Pair,
                     shader = renderer.EndsWith("sprite", StringComparison.Ordinal) ? "Sprite" : renderer == "gpu-model" ? "Instances" : "Mesh" };
             yield return new Case { name = "World Offset moves the shadow, GPU model", package = "world-gpu-model", shader = "Instances", world = World.Shadow };

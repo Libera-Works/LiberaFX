@@ -21,6 +21,8 @@ namespace LiberaFx.Tests;
 //                                              one of LIBERA FX's own parameters must show its default
 //   world-{cpu,gpu}-{sprite,model}.lfxp        the two world ports (#375, docs/design/material-axes.md): World Offset and World Direction
 //                                              are both the way from the particle to WorldMarker, in effect axes and metres
+//   world-{cpu,direct}-shape.lfxp              the same Engine Material on LIBERA FX's own box of one metre (#380), of a particle and of a Direct Draw:
+//                                              the CPU one must look like world-cpu-model
 //   color-{cpu,gpu}-{sprite,model}.lfxp        a Procedural Material whose colour is its Particle Color, on red particles that
 //                                              the Render Graph draws white: white where the node gives the draw's colour after
 //                                              the Render Graph (the rule), red where it gives the particle's own
@@ -79,6 +81,9 @@ internal static partial class MaterialParameterFixtures
         foreach (var renderer in Renderers)
             File.WriteAllBytes(Path.Combine(directory, $"world-{renderer}.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Graph(renderer, WorldPorts))));
+        foreach (var renderer in Shapes)
+            File.WriteAllBytes(Path.Combine(directory, $"world-{renderer}.lfxp"),
+                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ShapeGraph(renderer, WorldPorts))));
         foreach (var renderer in Renderers.Concat(["cpu-metaball", "gpu-metaball"]))
             File.WriteAllBytes(Path.Combine(directory, $"color-{renderer}.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleColorGraph(renderer))));
@@ -124,6 +129,32 @@ internal static partial class MaterialParameterFixtures
             edges.Add(new(cube.Id, system.Id, modelPin, "value"));
         }
         return RibbonTestGraphs.Direct(new GraphSnapshot(nodes, edges) { AutoDestroyWhenIdle = false });
+    }
+
+    private static readonly string[] Shapes = ["cpu-shape", "direct-shape"];
+
+    /// <summary>#380 an Engine Material on a Procedural Model (its default: a box of one metre): a particle's, as Graph("cpu-model") has it,
+    /// or one Direct Draw. slot: the material slot of the Engine Material.</summary>
+    private static GraphSnapshot ShapeGraph(string renderer, string names, int slot = 0)
+    {
+        GraphNodeSnapshot system;
+        string materialPin;
+        string? modelPin;
+        if (renderer.StartsWith("direct", StringComparison.Ordinal))
+        {
+            var child = DirectDrawSchema.CreateModelChild(out var model, out materialPin);
+            modelPin = model;
+            system = Changed(Node("DirectDraw") with { ChildGraph = child }, CpuParticleSchema.IsRenderer, node => Parameterized(node, names));
+        }
+        else (system, materialPin, modelPin) = Cpu(true, names);
+        var owner = Node("OwnerMatrix");
+        var material = Node("EngineMaterial", Parameter("materialSchema", "string",
+            RenderNodeSchema.EncodeMaterials([new EngineMaterial(slot, MaterialPath, "M_Parameters", [])])));
+        var shape = Node("ProceduralModel");
+        return RibbonTestGraphs.Direct(new GraphSnapshot([owner, material, shape, system],
+        [
+            new(owner.Id, system.Id, "drawMatrix", "value"), new(material.Id, system.Id, materialPin, "value"), new(shape.Id, system.Id, modelPin!, "value")
+        ]) { AutoDestroyWhenIdle = false });
     }
 
     /// <summary>A Direct Draw sprite of one metre with the Engine Material (#344: lit beside the particles' sprites).</summary>
@@ -486,11 +517,16 @@ internal static partial class MaterialParameterFixtures
         var pair = RendererGraph("cpu-model", color);
         Refused(MaterialParameterList.Current, pair with { Nodes = pair.Nodes.Select(node => node.Kind != Definition("ProceduralModel").Kind ? node
             : Node("EngineModel", Parameter("assetPath", "string", DirectDrawTests.Cube)) with { Id = node.Id }).ToArray() }, "an Engine Model takes an Engine Material");
-        // Nor an Engine Material on a Procedural Model: only Unity drew it, Godot drew white without a word.
-        var swapped = Node("EngineMaterial", Parameter("materialSchema", "string",
-            RenderNodeSchema.EncodeMaterials([new EngineMaterial(0, MaterialPath, "M_Parameters", [])])));
-        Refused(MaterialParameterList.Current, pair with { Nodes = pair.Nodes.Select(node => node.Kind != Definition("ProceduralMaterial").Kind ? node
-            : swapped with { Id = node.Id }).ToArray() }, "an Engine Material needs an Engine Model");
+        // #380: an Engine Material on a Procedural Model draws, with its parameters; the model has one slot.
+        foreach (var renderer in Shapes)
+        {
+            var entry = JsonDocument.Parse(Encoding.UTF8.GetString(SpawnableGroupPackage.Compile(ShapeGraph(renderer, WorldPorts)).RootRenderConfiguration))
+                .RootElement.GetProperty("cpuParticles")[0];
+            Require(entry.TryGetProperty("proceduralModel", out var shape) && shape.ValueKind == JsonValueKind.String &&
+                entry.GetProperty("materials")[0].GetProperty("path").GetString() == MaterialPath, renderer + ": the shape and its Engine Material");
+            Require(entry.GetProperty("materialParameters").GetArrayLength() > 0, renderer + ": the material's parameters are passed");
+            Refused(MaterialParameterList.Current, ShapeGraph(renderer, "", slot: 1), "has one material slot");
+        }
         // #225: a GPU renderer's link names an attribute; an older preview's number is refused with the script that converts it.
         foreach (var renderer in new[] { "gpu-model", "gpu-sprite" })
         {

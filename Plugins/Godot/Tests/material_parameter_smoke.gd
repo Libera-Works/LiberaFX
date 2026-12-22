@@ -171,6 +171,9 @@ func run() -> void:
 			hook("_test_set_cpu_sprites_on_gpu", true)
 		if not compatibility:
 			await world_pair(renderer)
+	if not compatibility:
+		await world_pair("cpu-shape") # #380: LIBERA FX's own box with the Engine Material
+		await world_pair("direct-shape")
 	await uv_rows("cpu-sprite")
 	await uv_rows("direct-ribbon")
 	for engine in ["cpu", "gpu"]:
