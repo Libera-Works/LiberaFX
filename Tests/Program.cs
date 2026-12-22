@@ -293,6 +293,24 @@ internal static class Program
             LiberaFx.Tests.VisualCheckFixtures.Write(visualCheckDirectory);
             return;
         }
+        if (args is ["--project-shader"])
+        {
+            InitializeIsolatedUi();
+            ProjectShaderTests.Run();
+            return;
+        }
+        if (args is ["--project-shader-benchmark", var projectShaderBenchmark])
+        {
+            InitializeIsolatedUi();
+            ProjectShaderTests.WriteBenchmark(projectShaderBenchmark);
+            return;
+        }
+        if (args is ["--project-shader-fixtures", var projectShaderDirectory])
+        {
+            InitializeIsolatedUi();
+            ProjectShaderTests.WriteFixtures(projectShaderDirectory);
+            return;
+        }
         if (args is ["--gpu-modules-fixtures", var gpuModulesDirectory])
         {
             InitializeIsolatedUi();

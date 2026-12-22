@@ -12,8 +12,12 @@ namespace LiberaFx.Services.Gpu;
 public sealed record GpuKernelPacket(string Id, KernelStage Stage, string Base64)
 {
     /// <summary>#294: the operators the packet uses by full name, and the packs (with their table hash) they come from.</summary>
-    public IReadOnlyList<GpuPacketOperator> Operators => GpuOperatorNames.Used(Base64);
-    public IReadOnlyList<GpuPacketPack> OperatorPacks => GpuOperatorNames.Packs;
+    public IReadOnlyList<GpuPacketOperator> Operators => GpuOperatorNames.Used(Base64, ProjectOperators);
+    public IReadOnlyList<GpuPacketPack> OperatorPacks { get; init; } = GpuOperatorNames.Packs;
+    /// <summary>#326: the operators of the project's shaders.</summary>
+    [JsonIgnore] public IReadOnlyList<string> ProjectOperators { get; init; } = [];
+    internal static GpuKernelPacket Of(CompiledRegisterKernel kernel, bool recordsEvents = false) =>
+        new(kernel.KernelId, kernel.Stage, Convert.ToBase64String(kernel.SerializeLittleEndian(recordsEvents))) { OperatorPacks = kernel.Packs, ProjectOperators = kernel.ProjectOperators };
 }
 public sealed record GpuMetaballSettings(double IsoLevel, double VoxelSize, int MaxGridResolution);
 /// <summary>#175 "builtin:decal": the GPU Decal Renderer's Max angle (degrees, (0, 180]).</summary>
@@ -599,8 +603,7 @@ public static class GpuProgramDeliveryService
                 if (published.Publishes.Any(publish => (publish.Events & 3) != 0)) // broken links come from the Constraint
                     delivery = delivery with
                     {
-                        RegisterKernels = compiled.RegisterKernels.Select(k => new GpuKernelPacket(k.KernelId, k.Stage,
-                            Convert.ToBase64String(k.SerializeLittleEndian(recordsEvents: true)))).ToArray()
+                        RegisterKernels = compiled.RegisterKernels.Select(k => GpuKernelPacket.Of(k, recordsEvents: true)).ToArray()
                     };
             }
             if (GpuEventSpawnLowering.Read(node) is { } eventSpawn)
@@ -1006,8 +1009,7 @@ public static class GpuProgramDeliveryService
         const int bindingsVersion = FormatVersions.GpuRendererBindings;
         return new GpuProgramDelivery(programSequence, nodeId, compiled.CanonicalJson,
             compiled.GetExportMetadata(),
-            compiled.RegisterKernels.Select(k => new GpuKernelPacket(k.KernelId, k.Stage,
-                Convert.ToBase64String(k.SerializeLittleEndian()))).ToArray(),
+            compiled.RegisterKernels.Select(k => GpuKernelPacket.Of(k)).ToArray(),
             SceneDepthAssetPaths(state, compiled), bindingsVersion, rendererBindings)
         {
             GeneratedResources = GeneratedBindings(state)

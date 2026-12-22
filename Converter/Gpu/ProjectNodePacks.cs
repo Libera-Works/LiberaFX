@@ -77,6 +77,15 @@ public static class ProjectNodePacks
     internal static UsableOperator? Operator(string name) =>
         name.Contains('/') && !name.StartsWith("libera.", StringComparison.Ordinal) ? Volatile.Read(ref _state).Usable.Value.Values.FirstOrDefault(item => item.Operator.Descriptor.FullName == name) : null;
 
+    /// <summary>#326: what the project's own interpreter needs. Empty: the shipped one runs everything.</summary>
+    public static IReadOnlyList<ProjectShaderPack> Interpreter()
+    {
+        var state = Volatile.Read(ref _state);
+        return NodePackShader.Interpreter(state.Found.Value.Select(item => item.Pack).OfType<NodePackFile>().Where(pack => !state.Off.Contains(pack.Id)));
+    }
+    /// <summary>The hash of a used pack's instruction table.</summary>
+    internal static string ShaderTable(string pack) => Volatile.Read(ref _state).Found.Value.Select(item => item.Pack).First(item => item?.Id == pack)!.ShaderTable!;
+
     /// <summary>Why an operator of a pack that is not LIBERA FX's cannot be used.</summary>
     internal static string Problem(string name)
     {

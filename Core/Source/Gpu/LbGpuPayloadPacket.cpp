@@ -158,7 +158,8 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
     if (!bytes || size < kHeader || std::memcmp(bytes, "LGPK", 4) != 0) return failed(message, "missing LGPK packet header");
     if (word(bytes + 4) != gpu::kLbGpuPacketVersion)
         return failed(message, "unsupported LGPK version", Result::UnsupportedBinary);
-    if (word(bytes + 24) != gpu::kLbGpuBuiltInPacketHash)
+    const auto ownOperators = detail::projectOperators(); // #326
+    if (word(bytes + 24) != gpu::kLbGpuBuiltInPacketHash && !usesProjectOperators(bytes, size))
         return failed(message, "the packet's instruction table (" + operatorTableText(word(bytes + 24)) +
             ") is not this engine's table of node pack '" + gpu::kLbGpuBuiltInPack + "' (" +
             operatorTableText(gpu::kLbGpuBuiltInPacketHash) + ")", Result::UnsupportedBinary);
@@ -183,6 +184,7 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
     auto writes = 0u;
     auto stores = false;
     auto customWrites = std::unordered_set<std::uint32_t>{};
+    auto ownPacks = std::vector<std::pair<std::string, std::uint32_t>>{};
     for (auto i = 0u; i < count; ++i)
     {
         const auto instruction = decode(bytes, i);
@@ -193,11 +195,14 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         };
         // Opcodes 1..43, 48 (Ease, #99), 52..59, 66 (Decompose Transform, #182), 69 (Emit Event, #175), 70..76 (the
         // Fast ops, #144; #252) and 77 (CurveLut, #270). #225: no Constant (0); constants are pool operands.
-        if (op == 0 || (op > 43 && op != 48 && (op < 52 || op > 59) && op != 66 && (op < 69 || op > 77)) || type > 6 ||
+        const auto* own = ownOperators->find(op);
+        if (own && std::none_of(ownPacks.begin(), ownPacks.end(), [&](const auto& item) { return item.first == own->pack; }))
+            ownPacks.emplace_back(own->pack, own->table);
+        if (op == 0 || (!own && op > 43 && op != 48 && (op < 52 || op > 59) && op != 66 && (op < 69 || op > 77)) || type > 6 ||
             instruction.flags != 0)
             return invalid("unsupported opcode " + std::to_string(op) + " or type " + std::to_string(type), Result::UnsupportedBinary);
         const auto basicMath = (op >= 3 && op <= 6) || (op >= 9 && op <= 11);
-        const auto operands = arity(op, type);
+        const auto operands = own ? own->inputs : arity(op, type);
         // Ops 41 (Float3), 52, 53, 55, 56, 57 and 77: d is the Float4 immediate constant.
         const auto immediate = (op == 41 && type == 5) || op == 52 || op == 53 || op == 55 || op == 56 || op == 57 || op == 77;
         for (auto j = 0u; j < 4u; ++j)
@@ -246,10 +251,10 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
             valid = aux == 12 || (aux >= 64 && aux <= 66) || aux == 13 || aux == 22 || (aux >= 24 && aux <= 26) ? type == 0 : aux == 27 || aux == 11 ? type == 5
                 : (aux >= 28 && aux <= 31) || (aux >= 7 && aux <= 10) ? type == 6 : aux < 7 && type == uniformTypes[aux];
         }
-        else if (basicMath || op == 24 || op == 26 || op == 30 || op == 31 || op == 48 || op == 75 || op == 76)
+        else if (own || basicMath || op == 24 || op == 26 || op == 30 || op == 31 || op == 48 || op == 75 || op == 76)
         {
             // 75 FAtan2 and 76 FPow (#252): float lanes, b broadcast from a Float, as Pow.
-            valid = aux == 0 && ((op == 26 || op == 30 || op == 31 || op == 48 || op >= 75) ? isFloat(type) : type != 3);
+            valid = aux == 0 && ((own || op == 26 || op == 30 || op == 31 || op == 48 || op >= 75) ? isFloat(type) : type != 3);
             auto exact = false;
             for (auto j = 0u; j < operands; ++j)
             {
@@ -423,6 +428,12 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         if (!usesInteger && instruction.integer != 0) return invalid("nonzero inactive integer field");
         if ((op == 52 || op == 53) && !validConstants(words, args[3])) return invalid("invalid field default value");
         if (op != 18 && !words.write(dst, type)) return invalid("invalid or misaligned destination word");
+    }
+    if (!ownPacks.empty())
+    {
+        ownPacks.emplace_back(gpu::kLbGpuBuiltInPack, gpu::kLbGpuBuiltInTableHash);
+        if (word(bytes + 24) != packetTableHash(ownPacks))
+            return failed(message, "the packet's instruction table hash does not match its node packs", Result::UnsupportedBinary);
     }
     if (word(bytes + 48) != std::uint32_t(stage == 1 && (writes & (1u << 5)) == 0))
         return failed(message, "LGPK default age flag disagrees with stores");

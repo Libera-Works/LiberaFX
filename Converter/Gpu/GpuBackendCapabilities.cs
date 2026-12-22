@@ -88,7 +88,8 @@ public sealed class GpuBackendCapabilities
             for (var index = 0; index < kernel.Instructions.Count; index++)
             {
                 var opcode = kernel.Instructions[index].Opcode;
-                if (!Opcodes.Contains(opcode) && reported.Add(opcode))
+                // #326: an engine without the project's interpreter refuses the package by the pack's name.
+                if ((uint)opcode < GpuBuiltInPack.Numbers && !Opcodes.Contains(opcode) && reported.Add(opcode))
                 {
                     var mapping = kernel.Mappings[index];
                     diagnostics.Add(new("BackendOpcode", $"{Id} does not support {opcode}.",

@@ -410,6 +410,53 @@ void operatorNames()
     require(resolve(carrier, moved, builtIn) == Result::UnsupportedBinary && says("'studio.nodes.fx'"));
 }
 
+// #326: the table of a project's own interpreter. A package is taken only by an engine that has the same table, by pack name.
+void projectOperators()
+{
+    auto error = draw::DescribeError{};
+    const auto set = [&](const std::string& text) { return setProjectOperators(text.data(), text.size(), &error); };
+    const auto says = [&](const char* text) { return error.message.find(text) != std::string::npos; };
+    const auto list = [](const char* hash, const char* operators) {
+        return std::string(R"({"packs":[{"id":"studio.nodes.fx","table":")") + hash + R"(","operators":[)" + operators + "]}]}";
+    };
+    const auto wave = R"({"op":1024,"id":"Wave","inputs":2})";
+    for (const auto& bad : {std::string("{"), std::string("{}"), list("123", wave), list("1234abcd", R"({"op":1025,"id":"Wave","inputs":2})"),
+             list("1234abcd", R"({"op":1024,"id":"Wave","inputs":5})"), replace(list("1234abcd", wave), "studio.nodes.fx", "libera.nodes.gpu")})
+        require(set(bad) != Result::Ok && engineOperatorTable().size() == 1);
+
+    // Spawn: Wave(1, 2) as the only value (one register word), written by nobody.
+    auto packet = kernel(spawnKernel, 0);
+    auto instruction = std::vector<std::uint8_t>(64 + 32 + 16);
+    std::copy(packet.begin(), packet.begin() + 64, instruction.begin());
+    put(instruction, 12, 1);
+    put(instruction, 16, 1);
+    put(instruction, 28, 2);
+    for (const auto& [at, value] : std::vector<std::pair<std::size_t, std::uint32_t>>{{64, 1024}, {68, 0}, {72, 0x80000000u}, {76, 0x80000001u},
+             {80, 0xffffffffu}, {84, 0xffffffffu}, {88, 0}, {92, 0}, {96, 0x3f800000u}, {100, 0x40000000u}})
+        put(instruction, at, value);
+    const auto tables = [](std::uint32_t own) { return packetTableHash({{"studio.nodes.fx", own}, {"libera.nodes.gpu", builtInOperatorTable()[0].table}}); };
+    put(instruction, 24, tables(0x1234abcdu));
+    const auto program = replace(delivery(), noOperators + R"(,"base64":")" + base64(packet),
+        R"("operatorPacks":[{"id":"libera.nodes.gpu","table":")" + operatorTableText(builtInOperatorTable()[0].table) +
+        R"("},{"id":"studio.nodes.fx","table":"1234abcd"}],"operators":[{"op":1024,"name":"studio.nodes.fx/Wave"}],"base64":")" + base64(instruction));
+    const auto load = [&] {
+        auto out = liberafx::gpu_payload::Program{};
+        error = {};
+        return readGpuProgram(reinterpret_cast<const std::uint8_t*>(program.data()), program.size(), out, &error);
+    };
+    require(load() == Result::UnsupportedBinary && says("'studio.nodes.fx' is not in this engine's shaders"));
+    require(set(list("1234abcc", wave)) == Result::Ok && load() == Result::UnsupportedBinary &&
+        says("'studio.nodes.fx' does not match this engine's shaders"));
+    require(set(list("1234abcd", wave)) == Result::Ok);
+    if (load() != Result::Ok) { std::fprintf(stderr, "%s\n", error.message.c_str()); std::abort(); }
+    // The number of inputs is the table's; a package without project operators loads as before.
+    require(set(list("1234abcd", R"({"op":1024,"id":"Wave","inputs":1})")) == Result::Ok && load() == Result::InvalidBinary && says("operand"));
+    auto payload = ScopePayload{};
+    require(read(scope(), payload, &error) == Result::Ok);
+    require(usesProjectOperators(instruction.data(), instruction.size()) && !usesProjectOperators(packet.data(), packet.size()));
+    require(setProjectOperators(nullptr, 0) == Result::Ok && load() == Result::UnsupportedBinary);
+}
+
 void rules()
 {
     auto payload = ScopePayload{};
@@ -791,6 +838,7 @@ int main(int argc, char** argv)
     codec();
     packets();
     operatorNames();
+    projectOperators();
     rules();
     rendererRules();
     standalone();

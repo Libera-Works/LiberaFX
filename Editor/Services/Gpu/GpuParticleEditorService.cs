@@ -920,8 +920,8 @@ public static class GpuParticleEditorService
                     return new
                     {
                         id = kernel.KernelId, stage = kernel.Stage.ToString(), base64,
-                        operators = GpuOperatorNames.Used(base64).Select(item => new { op = item.Op, name = item.Name }),
-                        operatorPacks = GpuOperatorNames.Packs.Select(pack => new { id = pack.Id, table = pack.Table })
+                        operators = GpuOperatorNames.Used(base64, kernel.ProjectOperators).Select(item => new { op = item.Op, name = item.Name }),
+                        operatorPacks = kernel.Packs.Select(pack => new { id = pack.Id, table = pack.Table })
                     };
                 })
             }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }),

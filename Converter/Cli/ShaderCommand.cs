@@ -12,6 +12,7 @@ internal static class ShaderCommand
 
     public static int Run(IReadOnlyList<string> args)
     {
+        if (args.Contains("--project")) return ProjectShaderCommand.Run(args);
         var verify = false;
         string? root = null;
         var plugins = new List<string>();
@@ -43,7 +44,7 @@ internal static class ShaderCommand
         return 0;
     }
 
-    private static string? FindRepositoryRoot(string start)
+    internal static string? FindRepositoryRoot(string start)
     {
         for (var directory = new DirectoryInfo(start); directory is not null; directory = directory.Parent)
             if (File.Exists(Path.Combine(directory.FullName, "LiberaFx.slnx"))) return directory.FullName;

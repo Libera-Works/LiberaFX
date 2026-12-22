@@ -123,7 +123,7 @@ internal static class NodePackFormula
     {
         if (!GpuOperatorNames.AnyFromPacks) return program;
         foreach (var op in program.Kernels.SelectMany(kernel => kernel.Nodes).Select(node => node.Op).Distinct()
-                     .Select(ProjectNodePacks.Operator).OfType<UsableOperator>().OrderBy(item => item.Operator.Descriptor.FullName, StringComparer.Ordinal).ToArray())
+                     .Select(ProjectNodePacks.Operator).OfType<UsableOperator>().Where(op => op.Operator.Lsl is null).OrderBy(item => item.Operator.Descriptor.FullName, StringComparer.Ordinal).ToArray())
         {
             var registration = new GpuLoweringRegistration(GpuLoweringStage.Early, Prefix(op.Operator.Descriptor.FullName), new Handler(op), [op.Operator.Descriptor.Op]);
             program = program with { Kernels = program.Kernels.Select(kernel => GpuLowering.Run(kernel, registration)).ToList() };

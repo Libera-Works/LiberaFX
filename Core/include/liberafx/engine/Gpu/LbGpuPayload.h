@@ -418,6 +418,14 @@ using OperatorTable = std::vector<OperatorPack>;
 
 // The operators every shipped shader runs: the one pack libera.nodes.gpu (LbGpuInstructions.generated.h).
 LIBERA_RUNTIME_CORE_API auto builtInOperatorTable() -> const OperatorTable&;
+// #326 (docs/design/shared-contracts.md 8.7): the operators a project's own interpreter runs besides the shipped ones.
+// json is the table.json written with that interpreter; null or empty removes them. Called by an engine that has such an
+// interpreter, before it reads packages. A file that is not valid changes nothing.
+LIBERA_RUNTIME_CORE_API auto setProjectOperators(const char* json, std::size_t length, draw::DescribeError* error = nullptr) -> Result;
+// The shipped operators and the project's: what readGpuPayload and readGpuProgram resolve names against.
+LIBERA_RUNTIME_CORE_API auto engineOperatorTable() -> OperatorTable;
+// Whether a packet has an instruction of a project's operator (after its names were resolved).
+LIBERA_RUNTIME_CORE_API auto usesProjectOperators(const std::uint8_t* packet, std::size_t byteCount) noexcept -> bool;
 // A table hash as packages write it: 8 lowercase hex digits.
 LIBERA_RUNTIME_CORE_API auto operatorTableText(std::uint32_t table) -> std::string;
 // LGPK header word 6 (kLbGpuBuiltInPacketHash for the built-in pack alone): FNV-1a over "id=table\n" of the packs (id, table hash) a packet uses, in ordinal order.

@@ -10,6 +10,7 @@
 #include "../Renderer/LbDrawDescriptionDetail.h"
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -50,7 +51,22 @@ auto bounds(Reader& reader, const json::Value& item, const std::string& where, s
 
 // #294: the packet's operator names (carrier's operators and operatorPacks) to table's numbers (LbGpuPayloadOperators.cpp).
 auto resolveOperators(Reader& reader, const json::Value& carrier, const std::string& where,
-    std::vector<std::uint8_t>& packet, const OperatorTable& table = builtInOperatorTable()) -> bool;
+    std::vector<std::uint8_t>& packet, const OperatorTable& table) -> bool;
+// Against engineOperatorTable().
+auto resolveOperators(Reader& reader, const json::Value& carrier, const std::string& where, std::vector<std::uint8_t>& packet) -> bool;
+// #326: an operator of a project's interpreter: element-wise over floats, a Float input widens to the other lanes.
+struct ProjectOperator final {
+    std::uint32_t number = 0, inputs = 0;
+    std::string pack;
+    std::uint32_t table = 0;
+};
+struct ProjectOperators final {
+    OperatorTable packs;
+    std::vector<ProjectOperator> operators; // [number - kLbGpuPackNumbers]
+    auto find(std::uint32_t number) const noexcept -> const ProjectOperator*;
+};
+// Never null. One project interpreter for each process.
+auto projectOperators() -> std::shared_ptr<const ProjectOperators>;
 
 // A Render-stage packet ({base64, stride, outputs}) for a renderer kind, or the Ribbon layout when ribbon is set.
 // customWords: the CustomData words per particle the packet may read as attributes 12.. (a CPU sprite's customStride,

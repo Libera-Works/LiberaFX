@@ -96,7 +96,8 @@ public sealed class NodeDefinitionCatalog : IDisposable
         // A node definition, a pack's file, or a whole pack folder that was moved in, renamed or deleted.
         var direct = Path.GetDirectoryName(e.Name) is null or "";
         if (!(direct && (e.ChangeType != WatcherChangeTypes.Changed || Path.GetExtension(e.Name) is { } extension && extension.Equals(".json", StringComparison.OrdinalIgnoreCase))) &&
-            !string.Equals(Path.GetFileName(e.Name), NodePackFile.FileName, StringComparison.OrdinalIgnoreCase)) return;
+            !string.Equals(Path.GetFileName(e.Name), NodePackFile.FileName, StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(Path.GetExtension(e.Name), ".lsl", StringComparison.OrdinalIgnoreCase)) return;
         ScheduleRefresh();
     }
 

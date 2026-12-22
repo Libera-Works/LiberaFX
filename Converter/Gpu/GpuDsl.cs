@@ -293,6 +293,7 @@ public static class GpuDsl
         private GpuNode PackCall(DslCall c, NodePackOperator target)
         {
             var d = target.Descriptor;
+            if (target.Lsl is not null) throw Error($"'{target.Id}' is made by a shader function; a formula cannot call it.", c.Span);
             if (formula!.Calls.Contains(target.Id))
                 throw FormulaError($"'{target.Id}' calls itself: {string.Join(" → ", [.. formula.Calls.SkipWhile(name => name != target.Id), target.Id])}.", c.Span);
             if (c.Arguments.Count < d.MinInputs || c.Arguments.Count > d.MaxInputs)

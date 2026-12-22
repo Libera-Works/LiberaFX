@@ -132,7 +132,7 @@ public static class GpuRenderKernel
             if (topology && node.Op == GpuOp.ReadUniform && GpuFinishUniforms.Is(node.Uniform))
                 Add("Finish State is not available in a GPU Custom Topology.", node.Id);
             if (!ids.Add(node.Id)) Add("Duplicate render operation.", node.Id);
-            if (!GpuOperationRegistry.InRenderGraph(node.Op)) Add($"'{node.Op}' is not available in a GPU Render Graph.", node.Id);
+            if (!GpuOperationRegistry.InRenderGraph(node.Op)) Add($"'{(GpuOperatorNames.IsFromPack(node.Op) ? GpuOperatorNames.FullName(node.Op) : node.Op)}' is not available in a GPU Render Graph.", node.Id);
             if (node.Op == GpuOp.ReadUniform && (node.Uniform is null || !Uniforms.Contains(node.Uniform) && TopologyInput(node.Uniform) is null &&
                     !(ribbon && node.Uniform == RibbonTangentUniform)))
                 Add($"Uniform '{node.Uniform}' is not available in a GPU Render Graph.", node.Id);

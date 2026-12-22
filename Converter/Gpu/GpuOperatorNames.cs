@@ -133,12 +133,13 @@ public static class GpuOperatorNames
         return hash;
     }
 
-    /// <summary>The packs of a packet. Only the built-in pack exists until project packs (#293).</summary>
+    /// <summary>The packs of a packet without an operator of a project's shaders (#326).</summary>
     public static IReadOnlyList<GpuPacketPack> Packs { get; } = [new(GpuBuiltInPack.Id, GpuBuiltInPack.TableHash.ToString("x8"))];
     public static uint BuiltInPacketHash { get; } = PacketHash(Packs);
 
     /// <summary>The operators a serialized packet uses, by number.</summary>
-    public static IReadOnlyList<GpuPacketOperator> Used(string packetBase64)
+    /// <param name="own">The full names of the project's shader operators in it, whose keys are 1024, 1025, …</param>
+    public static IReadOnlyList<GpuPacketOperator> Used(string packetBase64, IReadOnlyList<string>? own = null)
     {
         var packet = Convert.FromBase64String(packetBase64);
         var count = BinaryPrimitives.ReadUInt32LittleEndian(packet.AsSpan(12, 4));
@@ -146,7 +147,7 @@ public static class GpuOperatorNames
         for (var i = 0; i < count; i++)
             used.Add(BinaryPrimitives.ReadUInt32LittleEndian(
                 packet.AsSpan(CompiledRegisterKernel.HeaderBytes + i * CompiledRegisterKernel.InstructionStride, 4)) & 0xffff);
-        return used.Select(op => new GpuPacketOperator(op, FullName((GpuInstructionOpcode)op))).ToArray();
+        return used.Select(op => new GpuPacketOperator(op, op >= GpuBuiltInPack.Numbers && own is not null ? own[(int)(op - GpuBuiltInPack.Numbers)] : FullName((GpuInstructionOpcode)op))).ToArray();
     }
 }
 

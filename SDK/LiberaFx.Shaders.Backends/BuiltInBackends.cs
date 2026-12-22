@@ -141,9 +141,8 @@ public sealed class GodotShaderBackend : BuiltInShaderBackend
         {
             foreach (var kernel in module.Kernels)
             {
-                var assembled = ModuleAssembler.Assemble(module, profile, Id, new GlslDialect(material: false), kernel.Name);
-                ModuleAssembler.MergeBindings(module, bindings, assembled.Bindings, "kernel " + kernel.Name);
-                var glsl = $"#version 450\nlayout(local_size_x={kernel.Threads[0]},local_size_y={kernel.Threads[1]},local_size_z={kernel.Threads[2]}) in;\n{assembled.Body}";
+                var (glsl, kernelBindings) = Kernel(module, kernel);
+                ModuleAssembler.MergeBindings(module, bindings, kernelBindings, "kernel " + kernel.Name);
                 sources.Add((module.Kernels.Count == 1 ? symbol : symbol + kernel.Name, glsl));
             }
         }
@@ -182,6 +181,13 @@ public sealed class GodotShaderBackend : BuiltInShaderBackend
         header.Append("}\n");
         text.Append("}\n");
         return new(output.Path, header.ToString(), bindings) { Sources = [new(sourcePath, text.ToString())] };
+    }
+
+    /// <summary>The GLSL of one compute kernel, as RenderingDevice gets it.</summary>
+    public (string Text, IReadOnlyList<ShaderBinding> Bindings) Kernel(ShaderModule module, ShaderKernel kernel)
+    {
+        var assembled = ModuleAssembler.Assemble(module, ShaderProfiles.Compute, Id, new GlslDialect(material: false), kernel.Name);
+        return ($"#version 450\nlayout(local_size_x={kernel.Threads[0]},local_size_y={kernel.Threads[1]},local_size_z={kernel.Threads[2]}) in;\n{assembled.Body}", assembled.Bindings);
     }
 
     private static void Raw(StringBuilder text, string constant, string content)

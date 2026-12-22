@@ -88,6 +88,13 @@ public sealed class CompiledRegisterKernel
     /// <summary>The compiler's SSA form: instruction i writes register i (constants included), then the stores.</summary>
     public IReadOnlyList<GpuInstruction> Instructions { get; }
     public IReadOnlyList<InstructionMapping> Mappings { get; }
+    /// <summary>
+    /// #326: the operators of the project's shaders this kernel uses, by full name in ordinal order. Their keys in the packet are 1024, 1025, …
+    /// whatever else the project has; an engine puts its own numbers in their place when it loads the package.
+    /// </summary>
+    public IReadOnlyList<string> ProjectOperators { get; } = [];
+    /// <summary>The packs the packet names: the built-in one, then those of <see cref="ProjectOperators"/>.</summary>
+    public IReadOnlyList<GpuPacketPack> Packs { get; } = GpuOperatorNames.Packs;
     /// <summary>#270: the F-Curve tables CurveLut instructions name by Aux (their words go to the constant pool).</summary>
     public IReadOnlyList<GpuCurveTable> CurveTables { get; }
     internal CompiledRegisterKernel(KernelGraph k, IReadOnlyList<ResourceDeclaration> resources, IReadOnlyList<AttributeDeclaration> attributes,
@@ -107,6 +114,13 @@ public sealed class CompiledRegisterKernel
         var nextReg = (uint)ordered.Count;
         var registers = ordered.Select((n, i) => (n.Id, Register: (uint)i)).ToDictionary(x => x.Id, x => x.Register, StringComparer.Ordinal);
         var encoding = new GpuEncoding(resources, worldFields, pointSets);
+        if (GpuOperatorNames.AnyFromPacks && ordered.Any(n => GpuOperatorNames.IsFromPack(n.Op)))
+        {
+            ProjectOperators = [.. ordered.Where(n => GpuOperatorNames.IsFromPack(n.Op)).Select(n => GpuOperatorNames.FullName(n.Op)).Distinct().Order(StringComparer.Ordinal)];
+            Packs = [.. Packs, .. ProjectOperators.Select(name => name[..name.IndexOf('/')]).Distinct().Select(pack => new GpuPacketPack(pack, ProjectNodePacks.ShaderTable(pack)))];
+        }
+        var projectKeys = ProjectOperators.Select((name, index) => (name, index)).ToDictionary(item => item.name, item => (uint)(GpuBuiltInPack.Numbers + item.index), StringComparer.Ordinal);
+        GpuInstructionOpcode Opcode(GpuOp op) => (GpuInstructionOpcode)(projectKeys.Count > 0 && GpuOperatorNames.IsFromPack(op) ? projectKeys[GpuOperatorNames.FullName(op)] : (uint)op);
         var instructions = new List<GpuInstruction>();
         var mappings = new List<InstructionMapping>();
         foreach (var n in ordered)
@@ -168,7 +182,7 @@ public sealed class CompiledRegisterKernel
                 else integer = n.Type == GpuType.Int ? unchecked((uint)(int)n.Value[0]) : (uint)n.Value[0];
             }
             mappings.Add(new(instructions.Count, n.Id, "out", n.SourceSpan));
-            instructions.Add(new((GpuInstructionOpcode)(uint)n.Op, registers[n.Id], Ref(0), Ref(1), Ref(2), Ref(3), n.Type, aux, new(floats[0], floats[1], floats[2], floats[3]), integer));
+            instructions.Add(new(Opcode(n.Op), registers[n.Id], Ref(0), Ref(1), Ref(2), Ref(3), n.Type, aux, new(floats[0], floats[1], floats[2], floats[3]), integer));
         }
         foreach (var w in k.Writes)
         {
@@ -265,7 +279,7 @@ public sealed class CompiledRegisterKernel
         s[0] = (byte)'L'; s[1] = (byte)'G'; s[2] = (byte)'P'; s[3] = (byte)'K';
         void UInt(int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset, 4), value);
         UInt(4, PacketVersion); UInt(8, InstructionStride); UInt(12, (uint)encoded.Instructions.Count); UInt(16, encoded.RegisterWords);
-        UInt(20, (uint)Stage); UInt(24, GpuOperatorNames.BuiltInPacketHash); UInt(28, (uint)encoded.Constants.Count);
+        UInt(20, (uint)Stage); UInt(24, ProjectOperators.Count == 0 ? GpuOperatorNames.BuiltInPacketHash : GpuOperatorNames.PacketHash(Packs)); UInt(28, (uint)encoded.Constants.Count);
         KernelKey.TryWriteBytes(s.Slice(32, 16), bigEndian: true, out _);
         UInt(48, AdvanceDefaultAge ? 1u : 0u);
         UInt(52, CustomFloatStride);
