@@ -795,6 +795,36 @@ bool FLiberaMaterialSurfacePixelTest::RunTest(const FString&)
     return !HasAnyErrors();
 }
 
+// #380: a single-sided opaque Procedural Material shows the outside of a Procedural Model. An opaque plane goes through the middle of the boxes:
+// their near faces are in front of it, their far faces, which an inside-out box shows, behind it. So the plane must change nothing.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaOneSidedModelPixelTest, "Libera.Render.MaterialParameters.OneSidedModels",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaOneSidedModelPixelTest::RunTest(const FString&)
+{
+    using namespace LiberaMaterialParameterPixels;
+    auto directory = FString{};
+    if (!Fixtures(*this, directory)) return true;
+    const auto red = Surface(BLEND_Opaque, FLinearColor(0.5f, 0, 0), true);
+    if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
+    for (const auto* renderer : {TEXT("cpu-model"), TEXT("gpu-model"), TEXT("direct-model")})
+    {
+        int32 green[2]{};
+        for (auto split = 0; split < 2; ++split)
+        {
+            auto shown = FShown{};
+            const auto name = FString(renderer) + (split != 0 ? TEXT(", a plane through its middle") : TEXT(", a plane behind it"));
+            if (!Show(*this, FPaths::Combine(directory, FString(TEXT("surface-")) + renderer + TEXT("-opaque.lfxp")), red.Get(), *name, shown,
+                    [&](UWorld* world) { AddPlane(world, split != 0 ? 0 : 400, red.Get(), 0); })) continue;
+            for (const auto& pixel : shown.Pixels)
+                green[split] += FVector(pixel.R.GetFloat(), pixel.G.GetFloat(), pixel.B.GetFloat()).Equals(FVector(0, 0.5, 0), 0.004) ? 1 : 0;
+        }
+        TestTrue(*FString::Printf(TEXT("%s: the boxes draw (%d pixels)"), renderer, green[0]), green[0] > 1000);
+        TestEqual(*FString::Printf(TEXT("%s: their near faces are in front of the plane"), renderer), green[1], green[0]);
+    }
+    return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaMaterialParameterNameTest, "Libera.Render.MaterialParameters.Names",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
