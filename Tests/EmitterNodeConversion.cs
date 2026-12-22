@@ -30,6 +30,23 @@ internal static class EmitterNodeConversion
         public int Count => Shapes.Count + Random.Count + Removed + Gpu.Count;
     }
 
+    /// <summary>The samples written by their generators against the ones of the repository: what plays differently.</summary>
+    public static void Compare(string before, string after)
+    {
+        var pairs = Directory.GetFiles(after, "*" + ProjectFileService.FileExtension).Order(StringComparer.Ordinal)
+            .Select(path => (Before: Path.Combine(before, Path.GetFileName(path)), After: path)).Where(pair => File.Exists(pair.Before)).ToArray();
+        var differences = PastAssetTests.Differences(pairs);
+        for (var index = 0; index < pairs.Length; index++)
+        {
+            var (failure, played, exact) = differences[index];
+            var old = EmitterNames.Any(File.ReadAllText(pairs[index].After).Contains) ? " OLD NODES LEFT" : "";
+            Console.WriteLine($"{Path.GetFileNameWithoutExtension(pairs[index].After)}: " + (failure ?? (exact ? "the same" : played.Count == 0 ? "the same within the tolerance"
+                : $"{played.Count} values: " + string.Join("; ", played.Take(3)))) + old);
+        }
+    }
+
+    private static readonly string[] EmitterNames = ["\"CpuParticleEmitterSphere\"", "\"CpuParticleEmitterBox\"", "\"CpuParticleEmitterCircle\""];
+
     public static void Run(string mode, string folder)
     {
         if (mode is not ("report" or "write")) throw new ArgumentException("Use report or write.");

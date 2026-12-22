@@ -106,16 +106,7 @@ public static partial class ParticleSamples
         var entry = spawn.Add("CpuParticleStageEvent", "Spawn");
         var output = spawn.Add("CpuParticleAttributesOutput", "Spawn output");
         spawn.Wire(entry, output, "signal", "then");
-        var box = spawn.Add("CpuParticleEmitterBox", "Anywhere in the box", ("extent", "vector3", boxHalf));
-        if (emitter is not null)
-        {
-            var emitterInput = spawn.Add("CpuParticleEmitterInput", "Emitter input");
-            var moved = spawn.Add("TransformPoint", "Box around the anchor");
-            spawn.Wire(emitterInput, moved, "matrix", "matrix");
-            spawn.Wire(box, moved, "point", "value");
-            spawn.Wire(moved, output, "position", "value");
-        }
-        else spawn.Wire(box, output, "position", "value");
+        spawn.Wire(spawn.Emit("Anywhere in the box", name + " box", "Box", boxHalf, follow: emitter is not null), output, "position", "position");
         spawn.Wire(spawn.Add("FloatX3", "Fall velocity", ("value", "vector3", velocity)), output, "velocity");
         var attributes = spawn.Add("CpuParticleAttributesInput", "Particle seed");
         var lifetime = spawn.Add("RandomFloat", "Random life", ("sampleIndex", "float", 7d), ("min", "float", life.Min), ("max", "float", life.Max));

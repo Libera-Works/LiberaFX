@@ -62,10 +62,13 @@ internal static class EngineComparisonTemplateFixture
         // Shape Location: a point in the 8 cm sphere around the emitter (the sample wires the emitter position).
         var position = g.Source(output, "position");
         g.Unwire(position.Node, output, "position");
-        var sphere = g.Add("CpuParticleEmitterSphere", "Sphere volume", ("radius", "float", SphereRadius));
+        var inBall = g.Add("RandomInSphere", "In a ball", ("sampleIndex", "float", 21d));
+        g.Wire(attributes, inBall, "seed", "seed");
+        var sphere = g.Add("MultiplyVector3", "Sphere volume", ("b", "vector3", new[] { SphereRadius, SphereRadius, SphereRadius }));
+        g.Wire(inBall, sphere, "a", "value");
         var placed = g.Add("AddVector3", "Emitter + sphere");
         g.Wire(position.Node, placed, "a", position.Port);
-        g.Wire(sphere, placed, "b", "value");
+        g.Wire(sphere, placed, "b");
         g.Wire(placed, output, "position");
         g.Wire(Random("Sprite rotation", 12, 0, 2 * Math.PI), output, "rotation", "value");
         var size = Random("Sprite size", 8, SizeMin, SizeMax);

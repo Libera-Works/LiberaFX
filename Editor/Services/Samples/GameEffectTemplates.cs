@@ -79,43 +79,30 @@ public static class GameEffectTemplates
 
     private static GraphSnapshot WeatherSpawn(GraphSnapshot graph, string archetype)
     {
-        var shape = graph.Nodes.Single(node => node.Kind.Value == "CpuParticleEmitterSphere");
-        var box = GraphNodeDefinition.All.Single(item => item.Kind.Value == "CpuParticleEmitterBox");
+        var shape = graph.Nodes.Single(node => node.Kind.Value == "RandomInSphere");
+        var area = GraphNodeDefinition.Find(new(Converter.Cpu.EmitShapes.NodeKind))!;
         var floatX3 = GraphNodeDefinition.All.Single(item => item.Kind.Value == "FloatX3");
         var spawnOut = graph.Nodes.Single(node => node.Kind.Value == "CpuParticleAttributesOutput");
         var velocityConst = new GraphNodeSnapshot(Guid.NewGuid(), floatX3.Kind, "Weather velocity", -80, 120,
             floatX3.PortType, floatX3.PortCategory, Parameters:
             [new("value", "vector3", JsonSerializer.SerializeToElement(archetype == "Rain"
                 ? new double[] { 0, -8, 0 } : new double[] { .2, -.6, 0 }))]);
-        // The box is in the emitter's local space (the camera-following origin): Transform Point moves each sample
-        // with the emitter, as a Point Set sample does. It replaces the default "start at the emitter" position.
-        var emitterInput = graph.Nodes.FirstOrDefault(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleEmitterInput");
-        var addedNodes = new List<GraphNodeSnapshot> { velocityConst };
-        if (emitterInput is null)
-        {
-            var definition = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleEmitterInput");
-            emitterInput = new(Guid.NewGuid(), definition.Kind, "Emitter input", -80, 260, definition.PortType, definition.PortCategory);
-            addedNodes.Add(emitterInput);
-        }
-        var transformPoint = GraphNodeDefinition.All.Single(item => item.TypeName == "TransformPoint");
-        var placed = new GraphNodeSnapshot(Guid.NewGuid(), transformPoint.Kind, "Move with the emitter", 80, 260,
-            transformPoint.PortType, transformPoint.PortCategory);
-        addedNodes.Add(placed);
+        // The box is in the emitter's local space (the camera-following origin) and follows it. It replaces the default
+        // "start at the emitter" position.
         var discarded = graph.Nodes.Where(node => node.Name is "Horizontal spread" or "Upward velocity" ||
+            CpuParticleSchema.Name(node.Kind) == "CpuParticleEmitterInput" ||
             CpuParticleSchema.Name(node.Kind) == "DecomposeTransform" && graph.Connections.Any(edge => edge.SourceNodeId == node.Id && edge.TargetNodeId == spawnOut.Id))
             .Select(node => node.Id).ToHashSet();
         return graph with
         {
             Nodes = graph.Nodes.Where(node => !discarded.Contains(node.Id)).Select(node => node.Id == shape.Id ?
-                node with { Kind = box.Kind, Name = "Weather emission area", Parameters =
-                    [new("extent", "vector3", JsonSerializer.SerializeToElement(new double[] { 5, 0, 5 })),
-                     new("center", "vector3", JsonSerializer.SerializeToElement(new double[] { 0, 4, 0 }))] } : node)
-                .Concat(addedNodes).ToArray(),
+                new GraphNodeSnapshot(node.Id, area.Kind, "Weather emission area", node.X, node.Y, area.PortType, area.PortCategory, Parameters:
+                    [.. SampleShapes.Emit(archetype + " area", "Box", [5, 0, 5], [0, 4, 0], follow: true)
+                        .Select(value => new NodeParameterSnapshot(value.Id, value.Type, JsonSerializer.SerializeToElement(value.Value)))]) : node)
+                .Append(velocityConst).ToArray(),
             Connections = graph.Connections.Where(edge => !discarded.Contains(edge.SourceNodeId) &&
                 !discarded.Contains(edge.TargetNodeId) && !(edge.TargetNodeId == spawnOut.Id && edge.TargetPortId is "velocity" or "position"))
-                .Append(new(shape.Id, placed.Id, "point", "value"))
-                .Append(new(emitterInput.Id, placed.Id, "matrix", "matrix"))
-                .Append(new(placed.Id, spawnOut.Id, "position", "value"))
+                .Append(new(shape.Id, spawnOut.Id, "position", "position"))
                 .Append(new(velocityConst.Id, spawnOut.Id, "velocity")).ToArray()
         };
     }

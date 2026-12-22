@@ -160,7 +160,8 @@ internal static class ParticleBenchmarkFixtures
                     var container = CpuParticleSchema.IsContainer(node.Kind);
                     if (container) source = node.Name != "Splash";
                     if (container && source) Set("capacity", "int", 12000);
-                    if (CpuParticleSchema.Name(node.Kind) == "CpuParticleEmitterBox") Set("extent", "vector3", new double[] { 3, 0, 3 });
+                    if (ShapeCards.Name(node) == "Rain area")
+                        return node with { ChildGraph = ProceduralGeometryGraph.FromRecipe(ProceduralResourceSchema.ReadEffective(node) with { Size = [6, 0, 6] }, node.Id) };
                     if (parameters.Any(parameter => parameter.Id == "events")) Set("events", "string", "all");
                     if (source && node.Kind.Value == "ParticleEmission")
                         return node with { ChildGraph = ParticleEmission.Create(Guid.NewGuid(), 60, 12000).ChildGraph };

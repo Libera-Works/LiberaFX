@@ -13,7 +13,7 @@ namespace LiberaFx.Services.Samples;
 /// it too (#262 Instance Matrix pin: LOD distance, sort point, bounds centre). Pins that are already wired are left alone,
 /// so a sample whose instances start elsewhere (a hit position, a burst centre) wires its own anchor first.
 /// Fluids and Flow Map Fields are authored in a scope graph for brevity and moved into that scope's Local Field graph
-/// first (#183); the Local Field graph gets its own Owner Matrix for them.
+/// first (#183), and the shapes that a sample emits from become cards of the Attribute Graph (<see cref="SampleShapes"/>); the Local Field graph gets its own Owner Matrix for them.
 /// </summary>
 public static class SampleOwnerWiring
 {
@@ -26,7 +26,7 @@ public static class SampleOwnerWiring
 
     public static GraphSnapshot Wire(GraphSnapshot graph, string sample)
     {
-        graph = MoveProviders(graph);
+        graph = MoveProviders(SampleShapes.Place(graph));
         return Scope(graph, sample, WorldTopologies(graph));
     }
 

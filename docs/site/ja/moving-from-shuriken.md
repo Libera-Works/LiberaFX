@@ -57,7 +57,7 @@ title: Unity の Particle System（Shuriken）から移る
 | Rate over Time | ✓ あり | パーティクルの [Emission](cpu-particles.md#emission-host-graph) グラフの **連続放出 Emitter**。 |
 | Rate over Distance | ✓ あり | Emission グラフの **Spawn per Unit Distance** 標準モジュール。Emitted Total を Spawn requests に足す。 |
 | Bursts (cycles, interval, probability) | ↔ 別のやり方 | 繰り返す Signal（タイムラインのキー、**遅延**）を **Burst** に入れる。Burst 自体に回数・確率の設定はない。 |
-| Shape: Sphere, Cone, Donut, Box, Circle | ✓ あり | Spawn の **Emitter Box / Sphere / Circle** と、標準モジュール **Sphere / Box / Torus / Cone Location**。 |
+| Shape: Sphere, Cone, Donut, Box, Circle | ✓ あり | Spawn の **形状から放出**（新規: 球・箱・円）と、標準モジュール **Sphere / Box / Torus / Cone Location**。 |
 | Shape: Edge, Rectangle | ↔ 別のやり方 | 2 点の間を **浮動小数点乱数** か Particle ID で **線形補間**。 |
 | Shape: Mesh, Skinned Mesh Renderer | ✓ あり | [Point Set](point-sets.md)：Procedural Model・Engine Mesh・Skeletal Mesh の上で **Point Set Sample**（ボーンのグループ・セクション・重み）。 |
 
@@ -106,7 +106,7 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 
 ## 参考エフェクトを開く
 
-定番のエフェクトを Effect Graph だけで作ったサンプルが同梱されています。**File → Open** で `Assets/Samples` から開き、Spawn・Update・レンダラーのカードを見比べてください。どのサンプルも Field・Topology・Attribute のグラフを使っていません。
+定番のエフェクトを Effect Graph と放出用の簡単な形状で作ったサンプルが同梱されています。**File → Open** で `Assets/Samples` から開き、Spawn・Update・レンダラーのカードを見比べてください。どのサンプルも Field・Topology のグラフを使わず、Attribute Graph にはその形状だけがあります。
 
 | サンプル | 内容 |
 |---|---|

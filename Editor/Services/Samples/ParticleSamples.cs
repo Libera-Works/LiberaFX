@@ -453,9 +453,9 @@ public static partial class ParticleSamples
         var entry = spawn.Add("CpuParticleStageEvent", "Spawn");
         var spawnOut = spawn.Add("CpuParticleAttributesOutput", "Spawn output");
         spawn.Wire(entry, spawnOut, "signal", "then");
-        var shape = spawn.Add("CpuParticleEmitterSphere", "Random direction", ("radius", "float", 1d));
+        var shape = spawn.Emit("In a ball", "Debris ball", "Sphere", [1, 1, 1]);
         var normalized = spawn.Add("NormalizeVector3", "On the sphere");
-        spawn.Wire(shape, normalized, "a", "value");
+        spawn.Wire(shape, normalized, "a", "position");
         var place = spawn.Add("MultiplyVector3", "Radius 5", ("b", "vector3", new double[] { 5, 5, 5 }));
         spawn.Wire(normalized, place, "a", "value");
         spawn.Wire(place, spawnOut, "position");
@@ -647,6 +647,12 @@ public static partial class ParticleSamples
             _blocks.Take(id);
             return id;
         }
+        // #192: Emit from Shape with a shape of its own, called shapeName (SampleShapes.Emit). The place is its "position" output.
+        public Guid Emit(string name, string shapeName, string shape, double[] half, double[]? offset = null, bool follow = false, bool standing = false) =>
+            Add(EmitShapes.NodeKind, name, SampleShapes.Emit(shapeName, shape, half, offset, follow, standing));
+        // A random place in the ball of radius 1, as a direction; output "value". The Sample Index is typed so that the samples,
+        // whose node ids are new each time, compile the same.
+        public Guid RandomInBall(string name) => Add("RandomInSphere", name, ("sampleIndex", "float", 21d));
         // A Procedural Texture, Material or Model with the graph of a recipe.
         public Guid AddProcedural(string kind, string name, ProceduralRecipe recipe)
         {
@@ -779,13 +785,14 @@ public static partial class ParticleSamples
                 spawn.Wire(emitterIn, decompose, "matrix", "matrix");
                 spawn.Wire(decompose, spawnOut, "position", "position");
             }
-            var shape = spawn.Add("CpuParticleEmitterSphere", "Deterministic random direction", ("radius", "float", 1d));
+            // Around a Point Set the direction is its Normal.
+            var random = fountain || pointSet is null ? spawn.RandomInBall("Deterministic random direction") : Guid.Empty;
             Guid direction;
             if (fountain)
             {
                 var horizontal = spawn.Add("MultiplyVector3", "Horizontal spread", ("b", "vector3",
                     launch ? new double[] { 0, 0, 0 } : new double[] { .7, 0, .7 }));
-                spawn.Wire(shape, horizontal, "a", "value");
+                spawn.Wire(random, horizontal, "a", "value");
                 direction = spawn.Add("AddVector3", "Upward velocity", ("b", "vector3",
                     new double[] { 0, launch ? 6 : 5, 0 }));
                 spawn.Wire(horizontal, direction, "a");
@@ -793,7 +800,7 @@ public static partial class ParticleSamples
             else
             {
                 var normalized = spawn.Add("NormalizeVector3", "Sphere direction");
-                spawn.Wire(pointSet is not null ? attributes : shape, normalized, "a", pointSet is not null ? "Normal" : "value");
+                spawn.Wire(pointSet is not null ? attributes : random, normalized, "a", pointSet is not null ? "Normal" : "value");
                 direction = spawn.Add("MultiplyVector3", "Outward speed", ("b", "vector3", new double[] { 3, 3, 3 }));
                 spawn.Wire(normalized, direction, "a", "value");
             }

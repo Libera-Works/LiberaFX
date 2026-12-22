@@ -53,7 +53,7 @@ Three habits change when you come to LIBERA FX:
 | Single Burst | ✓ Same idea | **Initial Burst** (once at start) or **Burst** fed by a Signal, in the Emission graph. |
 | Periodic Burst | ↔ Different way | **Burst** fed by a repeating Signal (Timeline keys, **Delay**); no cycle count or probability setting on the Burst itself. |
 | Spawn over distance | ✓ Same idea | **Spawn per Unit Distance** standard module in the Emission graph; add its Emitted Total into Spawn requests. |
-| Set Position (AABox, Sphere, Circle, Cone, Torus) | ✓ Same idea | **Emitter Box / Sphere / Circle** nodes and the **Sphere / Box / Torus / Cone Location** standard modules in Spawn. |
+| Set Position (AABox, Sphere, Circle, Cone, Torus) | ✓ Same idea | **Emit from Shape** (New: Sphere, Box or Circle) and the **Sphere / Box / Torus / Cone Location** standard modules in Spawn. |
 | Set Position (Line, Sequential) | ↔ Different way | **Linear interpolation** between two points by **Random Float** or Particle ID. |
 | Set Position (Mesh, Skinned Mesh), Point Cache | ✓ Same idea | [Point Sets](point-sets.md): **Point Set Sample** on a Procedural Model, Engine Mesh or Skeletal Mesh (bone groups, sections, weights). |
 | Set Position (Depth) | ✗ Missing | Not in the Effect Graph alone; a Scene Depth Field gives positions on what the camera sees (see Beyond). |
@@ -125,7 +125,7 @@ What the Effect Graph alone cannot do yet, with the issue that tracks it. The ri
 
 ## Open the reference effects
 
-Bundled samples build the classic effects with the Effect Graph only. Open them from `Assets/Samples` with **File → Open** and compare their Spawn, Update and renderer cards with what you know. None of them uses a Field, Topology or Attribute graph.
+Bundled samples build the classic effects with the Effect Graph and simple shapes to emit from. Open them from `Assets/Samples` with **File → Open** and compare their Spawn, Update and renderer cards with what you know. None of them uses a Field or Topology graph, and the Attribute Graph only holds those shapes.
 
 | Sample | What it shows |
 |---|---|

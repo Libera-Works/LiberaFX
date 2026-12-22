@@ -111,7 +111,8 @@ A particle whose Emission graph is only Emitter Rate and Initial Burst knows whe
 
 Use these nodes in Spawn and Update:
 
-* **Emitter Box / Sphere / Circle**: a random point in a box, inside a sphere or on a circle, with an outward **Normal** for radial velocity or orientation. The circle stands upright (X and Y). To lay it on the ground, turn its **Position** and **Normal** 90° about X with **Quaternion Rotate Vector**, as `ReferenceLandingDust.lfxproj` does.
+* **Emit from Shape**: a random place inside, on the surface or on the edge of a shape of the Attribute Graph, with an outward **Normal** for radial velocity or orientation. **New: Sphere**, **New: Box** and **New: Circle** make the shape in one step. A new circle lies on the ground; its **Facing** turns it. See [Emit from Shape](point-sets.md#emit-from-shape).
+* **Random In Sphere**: a random direction and length without a shape, for a velocity that spreads to every side. Multiply it by the speed.
 * **Emitter Input**: the **Emitter Matrix**, **Delta Matrix**, **Effect Time**, **Seed**, **Rate** and **Capacity**.
 * **Point Set Sample** and **Read Point Attributes**: points on a **Procedural Model** named in the Attribute Graph. See [Emit from a procedural mesh](#emit-from-a-procedural-mesh-point-sets).
 * **Standard modules**: **Normalize Age**, **Drag**, **Gravity Force**, **Vortex Force**, **Noise Force**, **Radial Velocity** and **Follow Emitter**, used with **Integrate Motion**; **Sphere / Box / Torus / Cone Location** and **Mesh Shell** for start positions in Spawn; and the usual module stack (Initialize Particle, Add Velocity, Size / Color over Life and more), see [Standard modules](#standard-modules).

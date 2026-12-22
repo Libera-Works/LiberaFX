@@ -53,7 +53,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Single Burst | ✓ あり | Emission グラフの **Initial Burst**（開始時に 1 回）か、Signal を入れる **Burst**。 |
 | Periodic Burst | ↔ 別のやり方 | 繰り返す Signal（タイムラインのキー、**遅延**）を **Burst** に入れる。Burst 自体に回数・確率の設定はない。 |
 | Spawn over distance | ✓ あり | Emission グラフの **Spawn per Unit Distance** 標準モジュール。Emitted Total を Spawn requests に足す。 |
-| Set Position (AABox, Sphere, Circle, Cone, Torus) | ✓ あり | Spawn の **Emitter Box / Sphere / Circle** と、標準モジュール **Sphere / Box / Torus / Cone Location**。 |
+| Set Position (AABox, Sphere, Circle, Cone, Torus) | ✓ あり | Spawn の **形状から放出**（新規: 球・箱・円）と、標準モジュール **Sphere / Box / Torus / Cone Location**。 |
 | Set Position (Line, Sequential) | ↔ 別のやり方 | 2 点の間を **浮動小数点乱数** か Particle ID で **線形補間**。 |
 | Set Position (Mesh, Skinned Mesh), Point Cache | ✓ あり | [Point Set](point-sets.md)：Procedural Model・Engine Mesh・Skeletal Mesh の上で **Point Set Sample**（ボーンのグループ・セクション・重み）。 |
 | Set Position (Depth) | ✗ なし | Effect Graph だけではできない。Scene Depth の Field でカメラに映る面の位置が取れる（「その先」参照）。 |
@@ -125,7 +125,7 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 
 ## 参考エフェクトを開く
 
-定番のエフェクトを Effect Graph だけで作ったサンプルが同梱されています。**File → Open** で `Assets/Samples` から開き、Spawn・Update・レンダラーのカードを見比べてください。どのサンプルも Field・Topology・Attribute のグラフを使っていません。
+定番のエフェクトを Effect Graph と放出用の簡単な形状で作ったサンプルが同梱されています。**File → Open** で `Assets/Samples` から開き、Spawn・Update・レンダラーのカードを見比べてください。どのサンプルも Field・Topology のグラフを使わず、Attribute Graph にはその形状だけがあります。
 
 | サンプル | 内容 |
 |---|---|

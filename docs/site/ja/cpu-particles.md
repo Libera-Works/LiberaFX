@@ -112,7 +112,8 @@ Emission グラフが連続放出 Emitter と Initial Burst だけなら、パ�
 
 生成・更新ステージでは次のノードを使えます。
 
-* **Emitter Box / Sphere / Circle**：箱の中・球の中・円周上のランダムな点。外向きの **Normal** も出るので、放射状の速度や向きにそのまま使えます。円は立っています（X と Y）。地面に寝かせるには、**Position** と **Normal** を **クォータニオンでベクトル回転** で X 軸まわりに 90° 回します（`ReferenceLandingDust.lfxproj` を参照）。
+* **形状から放出**（Emit from Shape）：Attribute Graph の形状の内側・表面・縁のランダムな点。外向きの **Normal** も出るので、放射状の速度や向きにそのまま使えます。**新規: 球**・**新規: 箱**・**新規: 円** で形状も一度に作れます。新しい円は地面に寝ていて、**向き** で向きを変えられます。[形状から放出](point-sets.md#emit-from-shape) を参照してください。
+* **単位球内の乱数**（Random In Sphere）：形状を使わないランダムな向きと長さ。四方に広がる速度に使います。速さを掛けてください。
 * **Emitter Input**：**Emitter Matrix**・**Delta Matrix**・**Effect Time**・**Seed**・**Rate**・**Capacity**。
 * **Point Set Sample** と **Read Point Attributes**：Attribute Graph で名前を付けた **Procedural Model** 上の点。[プロシージャルメッシュから放出する](#emit-from-a-procedural-mesh-point-sets)を参照。
 * **標準モジュール**：**Normalize Age**・**Drag**・**Gravity Force**・**Vortex Force**・**Noise Force**・**Radial Velocity**・**Follow Emitter**。**移動積分** と組み合わせて使います。Spawn の開始位置には **Sphere / Box / Torus / Cone Location** と **Mesh Shell** を使います。よく使うモジュールの並び（Initialize Particle、Add Velocity、Size / Color over Life など）は [標準モジュール](#standard-modules) を参照してください。

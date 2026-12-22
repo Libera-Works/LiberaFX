@@ -51,8 +51,8 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Spawn Rate | ✓ あり | パーティクルの [Emission](cpu-particles.md#emission-host-graph) グラフの **連続放出 Emitter**。 |
 | Spawn Burst Instantaneous | ✓ あり | Emission グラフの **Initial Burst**（開始時に 1 回）か、Signal を入れる **Burst**。 |
 | Spawn Per Unit | ✓ あり | Emission グラフの **Spawn per Unit Distance** 標準モジュール。Emitted Total を Spawn requests に足す。 |
-| Shape Location (box, sphere, torus, cone) | ✓ あり | Spawn の **Emitter Box / Sphere / Circle** と、標準モジュール **Sphere / Box / Torus / Cone Location**。 |
-| Shape Location (cylinder) | ↔ 別のやり方 | **Emitter Circle** とランダムな高さ（**浮動小数点乱数**）。 |
+| Shape Location (box, sphere, torus, cone) | ✓ あり | Spawn の **形状から放出**（新規: 球・箱・円）と、標準モジュール **Sphere / Box / Torus / Cone Location**。 |
+| Shape Location (cylinder) | ↔ 別のやり方 | Attribute Graph の円柱（Cylinder）と **形状から放出**。 |
 | Static / Skeletal Mesh Location | ✓ あり | [Point Set](point-sets.md)：Procedural Model・Engine Mesh・Skeletal Mesh の上で **Point Set Sample**（ボーンのグループ・セクション・重み）。 |
 | Initialize Particle (lifetime, size, colour…) | ✓ あり | Spawn の **Initialize Particle** 標準モジュール：Life の乱数、Size（± Size Random）、Color、Rotation の乱数、Inverse Mass を 1 つのノードで。[標準モジュール](cpu-particles.md#standard-modules) を参照。 |
 | Add Velocity / Add Velocity in Cone | ✓ あり | **Add Velocity** 標準モジュール（Direction のまわりのコーン、ランダムな速さ）、外向きの速さは **Add Velocity from Point**。エミッターの向きには **方向を変換** で合わせる。[標準モジュール](cpu-particles.md#standard-modules) を参照。 |
@@ -126,7 +126,7 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 
 ## 参考エフェクトを開く
 
-定番のエフェクトを Effect Graph だけで作ったサンプルが同梱されています。**File → Open** で `Assets/Samples` から開き、Spawn・Update・レンダラーのカードを見比べてください。どのサンプルも Field・Topology・Attribute のグラフを使っていません。
+定番のエフェクトを Effect Graph と放出用の簡単な形状で作ったサンプルが同梱されています。**File → Open** で `Assets/Samples` から開き、Spawn・Update・レンダラーのカードを見比べてください。どのサンプルも Field・Topology のグラフを使わず、Attribute Graph にはその形状だけがあります。
 
 | サンプル | 内容 |
 |---|---|

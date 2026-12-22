@@ -104,7 +104,7 @@ public static partial class ParticleSamples
     {
         var particle = new Builder();
         particle.AddChild("ParticleEmission", "Emission", SmokeEmission(burst, rate));
-        particle.AddChild("CpuParticleSpawn", "Spawn", SmokeSpawn(size, low, high));
+        particle.AddChild("CpuParticleSpawn", "Spawn", SmokeSpawn(name, size, low, high));
         particle.AddChild("CpuParticleUpdate", "Update", SmokeUpdate(size, flat));
         var slot = particle.Add("CpuParticleInputMaterial", "Material");
         var sprite = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleSpriteDraw");
@@ -138,7 +138,7 @@ public static partial class ParticleSamples
         return emission.Graph;
     }
 
-    private static GraphSnapshot SmokeSpawn(double size, double low, double high)
+    private static GraphSnapshot SmokeSpawn(string name, double size, double low, double high)
     {
         var spawn = new Builder();
         var entry = spawn.Add("CpuParticleStageEvent", "Spawn");
@@ -154,14 +154,16 @@ public static partial class ParticleSamples
         spawn.Wire(chance, even, "a", "value");
         var radius = spawn.Add("Multiply", "Radius", ("b", "float", SmokeRim));
         spawn.Wire(even, radius, "a", "value");
-        var circle = spawn.Add("CpuParticleEmitterCircle", "On a circle");
-        spawn.Wire(radius, circle, "radius");
-        var ground = spawn.Add("QuaternionRotateVector", "Laid on the ground", ("q", "vector4", new[] { Math.Sqrt(.5), 0, 0, Math.Sqrt(.5) }));
-        spawn.Wire(circle, ground, "vector", "value");
+        var circle = spawn.Emit("On a circle", name + " circle", "Disk", [1, 1, 1]);
+        var lanes = spawn.Add("ScalarToVector3", "Radius on each axis");
+        spawn.Wire(radius, lanes, "a");
+        var ground = spawn.Add("MultiplyVector3", "At the radius");
+        spawn.Wire(circle, ground, "a", "position");
+        spawn.Wire(lanes, ground, "b");
         var jitter = spawn.Add("RandomVector3", "Height and jitter", ("sampleIndex", "float", 3d),
             ("min", "vector3", new[] { -.5, low, -.5 }), ("max", "vector3", new[] { .5, high, .5 }));
         var position = spawn.Add("AddVector3", "Position");
-        spawn.Wire(ground, position, "a", "value");
+        spawn.Wire(ground, position, "a");
         spawn.Wire(jitter, position, "b", "value");
         spawn.Wire(position, output, "position");
         var init = spawn.Module(CpuParticleModuleLibrary.InitializeParticleId, null, ("Life Min", 9d), ("Life Max", 9d),

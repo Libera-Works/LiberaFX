@@ -84,10 +84,8 @@ public static partial class ParticleSamples
         var entry = spawn.Add("CpuParticleStageEvent", "Spawn");
         var spawnOut = spawn.Add("CpuParticleAttributesOutput", "Spawn output");
         spawn.Wire(entry, spawnOut, "signal", "then");
-        var shape = spawn.Add("CpuParticleEmitterSphere", "In a ball", ("radius", "float", 1.5));
-        var moved = spawn.Add("AddVector3", "Swarm centre", ("b", "vector3", DriftCenter));
-        spawn.Wire(shape, moved, "a", "value");
-        spawn.Wire(moved, spawnOut, "position");
+        var shape = spawn.Emit("In a ball", "Swarm ball", "Sphere", [1.5, 1.5, 1.5], DriftCenter);
+        spawn.Wire(shape, spawnOut, "position", "position");
         spawn.Wire(spawn.Add("Float", "Lifetime", ("value", "float", 1000d)), spawnOut, "life");
         spawn.Wire(spawn.Add("FloatX2", "Size", ("value", "vector2", new[] { .05, .05 })), spawnOut, "size");
         spawn.Wire(spawn.Add("Color", "Tint", ("value", "color", new[] { .55, .85, 1, 1 })), spawnOut, "color");

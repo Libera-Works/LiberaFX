@@ -51,8 +51,8 @@ Three habits change when you come to LIBERA FX:
 | Spawn Rate | ✓ Same idea | **Emitter Rate** in the particle's [Emission](cpu-particles.md#emission-host-graph) graph. |
 | Spawn Burst Instantaneous | ✓ Same idea | **Initial Burst** (once at start) or **Burst** fed by a Signal, in the Emission graph. |
 | Spawn Per Unit | ✓ Same idea | **Spawn per Unit Distance** standard module in the Emission graph; add its Emitted Total into Spawn requests. |
-| Shape Location (box, sphere, torus, cone) | ✓ Same idea | **Emitter Box / Sphere / Circle** nodes and the **Sphere / Box / Torus / Cone Location** standard modules in Spawn. |
-| Shape Location (cylinder) | ↔ Different way | **Emitter Circle** plus a random height (**Random Float**). |
+| Shape Location (box, sphere, torus, cone) | ✓ Same idea | **Emit from Shape** (New: Sphere, Box or Circle) and the **Sphere / Box / Torus / Cone Location** standard modules in Spawn. |
+| Shape Location (cylinder) | ↔ Different way | **Emit from Shape** with a Cylinder of the Attribute Graph. |
 | Static / Skeletal Mesh Location | ✓ Same idea | [Point Sets](point-sets.md): **Point Set Sample** on a Procedural Model, Engine Mesh or Skeletal Mesh (bone groups, sections, weights). |
 | Initialize Particle (lifetime, size, colour…) | ✓ Same idea | **Initialize Particle** standard module in Spawn: random Life, Size (± Size Random), Color, random Rotation and Inverse Mass in one node. See [Standard modules](cpu-particles.md#standard-modules). |
 | Add Velocity / Add Velocity in Cone | ✓ Same idea | **Add Velocity** standard module (a cone around Direction, random speed), **Add Velocity from Point** for outward speed; turn with the emitter through **Transform Direction**. See [Standard modules](cpu-particles.md#standard-modules). |
@@ -126,7 +126,7 @@ What the Effect Graph alone cannot do yet, with the issue that tracks it. The ri
 
 ## Open the reference effects
 
-Bundled samples build the classic effects with the Effect Graph only. Open them from `Assets/Samples` with **File → Open** and compare their Spawn, Update and renderer cards with what you know. None of them uses a Field, Topology or Attribute graph.
+Bundled samples build the classic effects with the Effect Graph and simple shapes to emit from. Open them from `Assets/Samples` with **File → Open** and compare their Spawn, Update and renderer cards with what you know. None of them uses a Field or Topology graph, and the Attribute Graph only holds those shapes.
 
 | Sample | What it shows |
 |---|---|

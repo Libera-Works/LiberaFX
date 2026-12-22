@@ -186,8 +186,8 @@ internal static class ParticleSamplesTests
         ReferenceEffects();
     }
 
-    // #163: the reference effects (Effect Graph only) run on the native runtime: every layer makes particles within its
-    // capacity, nothing is dropped, and no Field / Topology / Attribute graph is used.
+    // #163: the reference effects (Effect Graph, with the shapes it emits from in the Attribute Graph) run on the native runtime: every layer makes particles within its
+    // capacity, nothing is dropped, and no Field / Topology graph or other attribute is used.
     private static void ReferenceEffects()
     {
         var library = LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath();
@@ -195,7 +195,7 @@ internal static class ParticleSamplesTests
         {
             var graph = ParticleSamples.Create(name);
             if (Layers(graph))
-                throw new InvalidOperationException(name + " must use the Effect Graph only (no Field, Topology or Attribute graph).");
+                throw new InvalidOperationException(name + " must use the Effect Graph and shapes only (no Field or Topology graph, no other attribute).");
             var report = LiberaFx.Services.Preview.EffectStatisticsMeasurement.Measure(graph, library, 1);
             var silent = report.Systems.Where(system => system.PeakParticles == 0).Select(system => system.Name).ToArray();
             if (report.PeakCpuParticles == 0 || silent.Length > 0 || report.HasDrops)
@@ -214,12 +214,12 @@ internal static class ParticleSamplesTests
                               $"{report.AdvanceAverageMs:0.000} ms a frame.");
         }
         static bool Layers(GraphSnapshot graph) => graph.Nodes.Any(node =>
-            node.Kind.Value is GraphLayers.AttributeLayerKind or "FieldLayer" or "TopologyLayer" or "LocalFieldLayer" ||
-            node.ChildGraph is { } child && Layers(child));
+            node.Kind.Value == GraphLayers.AttributeLayerKind && !node.ChildGraph!.Nodes.All(ShapeCards.IsModel) || node.Kind.Value is "FieldLayer" or "TopologyLayer" or "LocalFieldLayer" ||
+            !ShapeCards.IsModel(node) && node.ChildGraph is { } child && Layers(child));
     }
 
-    // #148: the weather box is in the emitter's local space. Spawn position = Transform Point(Emitter Input matrix,
-    // box sample), and the default "start at the emitter" nodes are gone, not left unconnected.
+    // #148: the weather box is in the emitter's local space. Spawn position = Emit from Shape that follows the
+    // emitter, and the default "start at the emitter" nodes are gone, not left unconnected.
     private static void WeatherSpawnFollowsEmitter(string name, GraphSnapshot graph)
     {
         static IEnumerable<GraphNodeSnapshot> All(GraphSnapshot scope) =>
@@ -227,16 +227,15 @@ internal static class ParticleSamplesTests
         var spawn = All(graph).Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpawn").ChildGraph!;
         GraphNodeSnapshot[] Of(string kind) => spawn.Nodes.Where(node => CpuParticleSchema.Name(node.Kind) == kind).ToArray();
         var output = Of("CpuParticleAttributesOutput").Single();
-        var emitter = Of("CpuParticleEmitterInput");
-        var place = Of("TransformPoint");
-        var box = Of("CpuParticleEmitterBox");
-        if (Of("DecomposeTransform").Length != 0 || emitter.Length != 1 || place.Length != 1 || box.Length != 1)
-            throw new InvalidOperationException(name + ": the Spawn graph must place the box with one Transform Point and no Decompose Transform.");
+        var box = spawn.Nodes.Where(node => node.Kind.Value == EmitShapes.NodeKind).ToArray();
+        if (Of("DecomposeTransform").Length != 0 || Of("CpuParticleEmitterInput").Length != 0 || box.Length != 1 ||
+            box[0].Parameters!.Single(value => value.Id == "followEmitter").Value.ValueKind != System.Text.Json.JsonValueKind.True)
+            throw new InvalidOperationException(name + ": the Spawn graph must place the box with one Emit from Shape that follows the emitter.");
         bool Wired(Guid source, Guid target, string port) =>
             spawn.Connections.Any(edge => edge.SourceNodeId == source && edge.TargetNodeId == target && edge.TargetPortId == port);
-        if (!Wired(place[0].Id, output.Id, "position") || !Wired(box[0].Id, place[0].Id, "point") || !Wired(emitter[0].Id, place[0].Id, "matrix") ||
+        if (!Wired(box[0].Id, output.Id, "position") ||
             spawn.Connections.Count(edge => edge.TargetNodeId == output.Id && edge.TargetPortId == "position") != 1)
-            throw new InvalidOperationException(name + ": Spawn position must be Transform Point(Emitter Input matrix, box sample).");
+            throw new InvalidOperationException(name + ": Spawn position must be the place in the box.");
         var orphan = spawn.Nodes.FirstOrDefault(node => node.Id != output.Id &&
             !spawn.Connections.Any(edge => edge.SourceNodeId == node.Id || edge.TargetNodeId == node.Id));
         if (orphan is not null) throw new InvalidOperationException(name + ": '" + orphan.Name + "' is not connected in the Spawn graph.");

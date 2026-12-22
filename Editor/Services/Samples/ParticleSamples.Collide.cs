@@ -87,12 +87,16 @@ public static partial class ParticleSamples
         var output = spawn.Add("CpuParticleAttributesOutput", "Spawn output");
         spawn.Wire(entry, output, "signal", "then");
         if (roof)
-            spawn.Wire(spawn.Add("CpuParticleEmitterBox", "Rain area", ("center", "vector3", origin), ("extent", "vector3", new double[] { 2, .2, 2 })),
-                output, "position", "value");
+            spawn.Wire(spawn.Emit("Rain area", "Rain area", "Box", [2, .2, 2], origin), output, "position", "position");
         else
             spawn.Wire(spawn.Add("FloatX3", "Burst point", ("value", "vector3", origin)), output, "position");
         var velocity = spawn.Add("AddVector3", "Outward + up", ("b", "vector3", new double[] { 0, up, 0 }));
-        if (speed > 0) spawn.Wire(spawn.Add("CpuParticleEmitterSphere", "Random direction", ("radius", "float", speed)), velocity, "a", "value");
+        if (speed > 0)
+        {
+            var outward = spawn.Add("MultiplyVector3", "Outward speed", ("b", "vector3", new[] { speed, speed, speed }));
+            spawn.Wire(spawn.RandomInBall("Random direction"), outward, "a", "value");
+            spawn.Wire(outward, velocity, "a");
+        }
         spawn.Wire(velocity, output, "velocity");
         spawn.Wire(spawn.Add("Float", "Life", ("value", "float", life)), output, "life");
         spawn.Wire(spawn.Add("FloatX2", "Size", ("value", "vector2", new[] { size, size })), output, "size");

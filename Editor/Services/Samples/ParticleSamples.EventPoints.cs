@@ -47,14 +47,12 @@ public static partial class ParticleSamples
         var output = spawn.Add("CpuParticleAttributesOutput", "Spawn output");
         spawn.Wire(entry, output, "signal", "then");
         if (killBelowGround)
-            spawn.Wire(spawn.Add("CpuParticleEmitterBox", "Rain area", ("center", "vector3", new double[] { 0, 6, 0 }), ("extent", "vector3", new double[] { 3, .5, 3 })),
-                output, "position", "value");
+            spawn.Wire(spawn.Emit("Rain area", "Rain area", "Box", [3, .5, 3], [0, 6, 0]), output, "position", "position");
         var fall = spawn.Add("FloatX3", "Launch velocity", ("value", "vector3", velocity));
         if (spread > 0)
         {
-            var sphere = spawn.Add("CpuParticleEmitterSphere", "Random direction", ("radius", "float", spread));
-            var flat = spawn.Add("MultiplyVector3", "Sideways only", ("b", "vector3", new double[] { 1, 0, 1 }));
-            spawn.Wire(sphere, flat, "a", "value");
+            var flat = spawn.Add("MultiplyVector3", "Sideways only", ("b", "vector3", new double[] { spread, 0, spread }));
+            spawn.Wire(spawn.RandomInBall("Random direction"), flat, "a", "value");
             var launch = spawn.Add("AddVector3", "Upward + sideways");
             spawn.Wire(fall, launch, "a");
             spawn.Wire(flat, launch, "b");
@@ -111,9 +109,10 @@ public static partial class ParticleSamples
         var read = spawn.Add("PointSetRead", "Event values");
         spawn.Wire(sample, read, "location", "location");
         spawn.Wire(read, output, "position", "Position");
-        var sphere = spawn.Add("CpuParticleEmitterSphere", "Random direction", ("radius", "float", speed));
+        var outward = spawn.Add("MultiplyVector3", "Outward speed", ("b", "vector3", new[] { speed, speed, speed }));
+        spawn.Wire(spawn.RandomInBall("Random direction"), outward, "a", "value");
         var velocity = spawn.Add("AddVector3", "Outward + up", ("b", "vector3", new double[] { 0, up, 0 }));
-        spawn.Wire(sphere, velocity, "a", "value");
+        spawn.Wire(outward, velocity, "a");
         spawn.Wire(velocity, output, "velocity");
         spawn.Wire(spawn.Add("Float", "Life", ("value", "float", life)), output, "life");
         spawn.Wire(spawn.Add("FloatX2", "Size", ("value", "vector2", new[] { size, size })), output, "size");

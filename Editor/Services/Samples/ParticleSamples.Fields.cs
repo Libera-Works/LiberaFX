@@ -159,9 +159,9 @@ public static partial class ParticleSamples
         var entry = spawn.Add("CpuParticleStageEvent", "Spawn");
         var spawnOut = spawn.Add("CpuParticleAttributesOutput", "Spawn output");
         spawn.Wire(entry, spawnOut, "signal", "then");
-        var shape = spawn.Add("CpuParticleEmitterSphere", "Random direction", ("radius", "float", 1d));
+        var shape = spawn.Emit("In a ball", "Dust ball", "Sphere", [1, 1, 1]);
         var normalized = spawn.Add("NormalizeVector3", "Unit direction");
-        spawn.Wire(shape, normalized, "a", "value");
+        spawn.Wire(shape, normalized, "a", "position");
         var place = spawn.Add("MultiplyVector3", placeName, ("b", "vector3", scale));
         spawn.Wire(normalized, place, "a", "value");
         var moved = spawn.Add("AddVector3", "Offset", ("b", "vector3", offset));

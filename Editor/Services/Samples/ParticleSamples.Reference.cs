@@ -355,29 +355,20 @@ public static partial class ParticleSamples
         var output = spawn.Add("CpuParticleAttributesOutput", "Spawn output");
         spawn.Wire(entry, output, "signal", "then");
         var emitter = spawn.Add("CpuParticleEmitterInput", "Emitter input");
-        // Shape → position, moved with the emitter.
-        var (kind, sizeId) = layer.Shape switch
+        // Shape → position, moved with the emitter. A radial speed needs the place before that move, so it moves it itself.
+        var kind = layer.Shape switch { EmitShape.Box => "Box", EmitShape.Circle or EmitShape.GroundCircle => "Disk", _ => "Sphere" };
+        var half = layer.Shape is EmitShape.Box ? layer.ShapeSize : Enumerable.Repeat(layer.Shape == EmitShape.Point ? .02 : layer.ShapeSize[0], 3).ToArray();
+        var follows = layer.RadialSpeed == (0, 0);
+        var shape = spawn.Emit("Emit from the " + (kind == "Disk" ? "circle" : kind.ToLowerInvariant()),
+            layer.Name + (kind == "Disk" ? " circle" : " " + kind.ToLowerInvariant()), kind, half, layer.ShapeCenter, follows, standing: layer.Shape == EmitShape.Circle);
+        if (follows) spawn.Wire(shape, output, "position", "position");
+        else
         {
-            EmitShape.Box => ("CpuParticleEmitterBox", "extent"),
-            EmitShape.Circle or EmitShape.GroundCircle => ("CpuParticleEmitterCircle", "radius"),
-            _ => ("CpuParticleEmitterSphere", "radius")
-        };
-        var onGround = layer.Shape == EmitShape.GroundCircle;
-        // A quarter turn about X lays (x, y, z) at (x, -z, y), so the circle's centre is given turned back.
-        var shape = spawn.Add(kind, onGround ? "Circle shape" : layer.Shape + " shape",
-            ("center", "vector3", onGround ? [layer.ShapeCenter[0], layer.ShapeCenter[2], -layer.ShapeCenter[1]] : layer.ShapeCenter),
-            (sizeId, sizeId == "extent" ? "vector3" : "float", sizeId == "extent" ? layer.ShapeSize
-                : layer.Shape == EmitShape.Point ? .02 : layer.ShapeSize[0]));
-        if (onGround)
-        {
-            var laid = spawn.Add("QuaternionRotateVector", "Laid on the ground", ("q", "vector4", new[] { Math.Sqrt(.5), 0, 0, Math.Sqrt(.5) }));
-            spawn.Wire(shape, laid, "vector", "value");
-            shape = laid;
+            var position = spawn.Add("TransformPoint", "Move with the emitter");
+            spawn.Wire(emitter, position, "matrix", "matrix");
+            spawn.Wire(shape, position, "point", "position");
+            spawn.Wire(position, output, "position", "value");
         }
-        var position = spawn.Add("TransformPoint", "Move with the emitter");
-        spawn.Wire(emitter, position, "matrix", "matrix");
-        spawn.Wire(shape, position, "point", "value");
-        spawn.Wire(position, output, "position", "value");
         // Start velocity: base + random spread (+ radial speed from the shape centre), turned with the emitter.
         // #172: the Sample Index is typed only so the samples, whose node ids are new each time, compile the same.
         var spread = spawn.Add("RandomVector3", "Velocity spread", ("sampleIndex", "float", 3d),
@@ -389,7 +380,7 @@ public static partial class ParticleSamples
         {
             var radial = spawn.Module(Assets.CpuParticleModuleLibrary.AddVelocityFromPointId, "Radial speed",
                 ("Point", layer.ShapeCenter), ("Speed Min", layer.RadialSpeed.Min), ("Speed Max", layer.RadialSpeed.Max));
-            spawn.Wire(shape, radial.Node.Id, radial.In("Position"), "value");
+            spawn.Wire(shape, radial.Node.Id, radial.In("Position"), "position");
             spawn.Wire(velocity, radial.Node.Id, radial.In("Velocity"));
             (total, totalPort) = (radial.Node.Id, radial.Out("Velocity"));
         }

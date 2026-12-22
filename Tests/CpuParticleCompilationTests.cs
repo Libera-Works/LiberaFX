@@ -461,7 +461,7 @@ public static partial class CpuParticleCompilationTests
 
         var emitterInput = Node("CpuParticleEmitterInput");
         var decompose = Node("DecomposeTransform");
-        var sphere = Node("CpuParticleEmitterSphere");
+        var sphere = Node("RandomInSphere");
         var spawn = child.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleSpawn");
         var spawnEntry = spawn.ChildGraph!.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleStageEvent");
         var spawnOut = spawn.ChildGraph!.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleAttributesOutput");
@@ -473,7 +473,7 @@ public static partial class CpuParticleCompilationTests
                     new(spawnEntry.Id, spawnOut.Id, "signal", "then"),
                     new(emitterInput.Id, decompose.Id, "matrix", "matrix"),
                     new(decompose.Id, spawnOut.Id, "position", "position"),
-                    new(sphere.Id, spawnOut.Id, "velocity", "normal"),
+                    new(sphere.Id, spawnOut.Id, "velocity", "value"),
                     new(emitterInput.Id, spawnOut.Id, "life", "rate")
                 ])
         };
@@ -481,7 +481,7 @@ public static partial class CpuParticleCompilationTests
         var emitterGraph = graph with { Nodes = graph.Nodes.Select(n => n.Id == system.Id ? updatedSystem : n).ToArray() };
         GraphValidator.ValidateDocument(emitterGraph);
         var emitterPkg = SpawnableGroupPackage.Compile(emitterGraph);
-        Require(emitterPkg.CpuPrograms.Length > 0, "CpuParticleEmitterInput and shape Normal output must compile cleanly.");
+        Require(emitterPkg.CpuPrograms.Length > 0, "CpuParticleEmitterInput and Random In Sphere must compile cleanly.");
     }
 
     public static void Run()
@@ -768,12 +768,9 @@ public static partial class CpuParticleCompilationTests
         var system = graph.Nodes.Single(Cpu);
         var spawn = system.ChildGraph!.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleSpawn");
         var spawnEntry = spawn.ChildGraph!.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleStageEvent");
-        var shape = Node("CpuParticleEmitterBox", Parameter("extent", "vector3", new[] { 0d, 0, 0 }));
-        var position = Node("CpuParticleSetPosition");
+        var position = Node("CpuParticleSetPosition"); // unwired: (0, 0, 0)
         spawn = spawn with { ChildGraph = new(
-            [spawnEntry, shape, position],
-            [new(spawnEntry.Id, position.Id, "signal", "then"),
-             new(shape.Id, position.Id, "value", "value")]) };
+            [spawnEntry, position], [new(spawnEntry.Id, position.Id, "signal", "then")]) };
         system = system with { ChildGraph = system.ChildGraph with
             { Nodes = system.ChildGraph.Nodes.Select(n => n.Id == spawn.Id ? spawn : n).ToArray() } };
         var matrix = Node("Transform", Parameter("position", "vector3", new[] { 10d, 20, 30 }));
