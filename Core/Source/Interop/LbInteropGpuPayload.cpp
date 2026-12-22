@@ -237,6 +237,14 @@ auto listString(LiberaGpuPayloadHandle payload, const Item* item, std::uint32_t 
     return LIBERA_INVALID_ARGUMENT;
 }
 
+void writeMessage(const std::string& text, char* message, uint64_t capacity)
+{
+    if (!message || !capacity) return;
+    const auto length = std::min<std::size_t>(text.size(), static_cast<std::size_t>(capacity - 1));
+    std::memcpy(message, text.data(), length);
+    message[length] = '\0';
+}
+
 // Hands out a read payload, or deletes it and writes the reason.
 auto finishRead(liberafx::Result result, const liberafx::draw::DescribeError& error, LiberaGpuPayload* handle,
     LiberaGpuPayloadHandle* outPayload, char* message, uint64_t messageCapacity) -> LiberaResult
@@ -247,12 +255,7 @@ auto finishRead(liberafx::Result result, const liberafx::draw::DescribeError& er
         return LIBERA_OK;
     }
     delete handle;
-    if (message && messageCapacity)
-    {
-        const auto length = std::min<std::size_t>(error.message.size(), static_cast<std::size_t>(messageCapacity - 1));
-        std::memcpy(message, error.message.data(), length);
-        message[length] = '\0';
-    }
+    writeMessage(error.message, message, messageCapacity);
     return static_cast<LiberaResult>(result);
 }
 } // namespace interop_gpu_payload_detail
@@ -347,6 +350,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_program(LiberaGpuPayloadHand
     full.topologyDrawCount = static_cast<std::uint32_t>(item->topologyDraws.size());
     full.particleFieldCount = static_cast<std::uint32_t>(item->particleFields.size());
     full.pointSetPublishCount = static_cast<std::uint32_t>(item->pointSetPublishes.size());
+    full.nodePackCount = static_cast<std::uint32_t>(item->nodePacks.size());
     if (item->eventSpawn)
     {
         full.eventSpawnSet = item->eventSpawn->set;
@@ -870,6 +874,14 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_string(LiberaGpuPayloadHandl
     case LIBERA_GPU_STRING_GENERATED_DRAW_NAME:
         text = at(scope.generatedDrawBindings, index) ? &scope.generatedDrawBindings[index].name : nullptr;
         break;
+    case LIBERA_GPU_STRING_NODE_PACK:
+    case LIBERA_GPU_STRING_NODE_PACK_EXPORTED:
+    case LIBERA_GPU_STRING_NODE_PACK_RUNNING:
+    {
+        const auto* pack = item ? at(item->nodePacks, index) : nullptr;
+        if (pack) text = which == LIBERA_GPU_STRING_NODE_PACK ? &pack->id : which == LIBERA_GPU_STRING_NODE_PACK_EXPORTED ? &pack->exported : &pack->running;
+        break;
+    }
     default: break;
     }
     return text ? copyText(*text, destination, capacity, outByteCount) : LIBERA_INVALID_ARGUMENT;
@@ -944,6 +956,41 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_draw_levels_entry(
 }
 
 #endif
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_set_project_operators(const uint8_t* json, uint64_t byteCount, char* message,
+    uint64_t messageCapacity)
+{
+    if (message && messageCapacity) message[0] = '\0';
+    if ((!json && byteCount) || byteCount > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
+    auto error = liberafx::draw::DescribeError{};
+    try
+    {
+        const auto result = setProjectOperators(reinterpret_cast<const char*>(json), static_cast<std::size_t>(byteCount), &error);
+        if (result != liberafx::Result::Ok) writeMessage(error.message, message, messageCapacity);
+        return static_cast<LiberaResult>(result);
+    }
+    catch (...)
+    {
+        return LIBERA_OUT_OF_MEMORY;
+    }
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_node_pack_notice(LiberaGpuPayloadHandle payload, uint32_t program,
+    uint32_t index, const char* effect, uint8_t* destination, uint64_t capacity, uint64_t* outByteCount)
+{
+    if (!payload) return LIBERA_INVALID_HANDLE;
+    const auto* item = interop_gpu_payload_detail::program(payload, program);
+    const auto* pack = item ? at(item->nodePacks, index) : nullptr;
+    if (!pack || !effect) return LIBERA_INVALID_ARGUMENT;
+    try
+    {
+        return copyText(pack->changed ? nodePackNotice(*pack, effect) : std::string{}, destination, capacity, outByteCount);
+    }
+    catch (...)
+    {
+        return LIBERA_OUT_OF_MEMORY;
+    }
+}
 
 const char* LIBERA_INTEROP_CALL libera_gpu_batch_fallback_name(uint32_t fallback)
 {

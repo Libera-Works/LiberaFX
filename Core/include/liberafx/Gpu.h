@@ -165,7 +165,11 @@ enum {
     LIBERA_GPU_STRING_FLUID3D_SOURCE_TAG = 19,       /* index = Fluid 3D, part = tag */
     LIBERA_GPU_STRING_FLUID3D_FIELD_TAG = 20,        /* index = Fluid 3D, part = tag */
     LIBERA_GPU_STRING_GENERATED_DRAW_NAME = 21,      /* index = generated draw binding */
-    LIBERA_GPU_STRING_RENDERER_MATERIAL_PARAMETER = 22 /* #300 program, index = renderer, part = block: its full name or empty */
+    LIBERA_GPU_STRING_RENDERER_MATERIAL_PARAMETER = 22, /* #300 program, index = renderer, part = block: its full name or empty */
+    /* #327 (docs/design/shared-contracts.md 8.8): program, index = node pack */
+    LIBERA_GPU_STRING_NODE_PACK = 23,
+    LIBERA_GPU_STRING_NODE_PACK_EXPORTED = 24,       /* its version when the effect was exported */
+    LIBERA_GPU_STRING_NODE_PACK_RUNNING = 25         /* its version in this game's shaders */
 };
 /* Values (libera_gpu_payload_values), with their element type. */
 enum {
@@ -218,7 +222,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuProgramInfo {
     uint8_t emitterMatrixRows[4][16];
     uint8_t discontinuityRows[6][16];
     uint8_t burstCountNode[16], burstValueNode[16];
-    uint32_t pointSetPublishCount, reserved1; /* #140 */
+    uint32_t pointSetPublishCount; /* #140 */
+    uint32_t nodePackCount; /* #327: the project's node packs whose shader functions this program runs */
     /* #212 indirect GPU spawn (docs/design/gpu-event-spawn.md): K children per event of the Event Points set at scope
        index eventSpawnSet. The engine creates SpawnState (16 words) and runs PrepareSpawn before the Spawn packet. */
     uint32_t eventSpawnSet, eventSpawnPerEvent;
@@ -457,6 +462,17 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_string(
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_values(
     LiberaGpuPayloadHandle payload, uint32_t which, uint32_t owner, uint32_t index, void* destination, uint64_t capacity,
     uint64_t* outCount);
+
+/* #327: the operators of the project's own shaders, from the list that "LiberaFxConverter shaders --project" writes beside
+   them. For the whole process: payloads read afterwards may use them, and a payload read before keeps the numbers it got.
+   NULL with 0 bytes: none, only the shipped shaders run. On failure nothing changes and message says why, as above. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_set_project_operators(
+    const uint8_t* json, uint64_t byteCount, char* message, uint64_t messageCapacity);
+/* #327: the log line for a program that runs functions of a node pack which changed since its export (gpu_payload::
+   nodePackNotice), with the name the engine gives the effect; empty when they did not change. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_node_pack_notice(
+    LiberaGpuPayloadHandle payload, uint32_t program, uint32_t index, const char* effect, uint8_t* destination,
+    uint64_t capacity, uint64_t* outByteCount);
 
 /* #291: one operation of the GPU interpreter that reads only its operands, computed by the shader source itself
    (GpuShared/GpuInterpreterCore.lsl LiberaGpuPureOperation with GpuSupport.lsl, LiberaMath.lsl and Random.lsl, compiled

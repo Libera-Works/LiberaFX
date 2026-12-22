@@ -337,6 +337,45 @@ void program()
     require(libera_gpu_payload_read_program(nullptr, 0, &handle, nullptr, 0) == LIBERA_INVALID_ARGUMENT);
 }
 
+// #327: gives Core the list of a project's interpreter, as an engine does; an empty path takes it away.
+void setProjectOperators(const std::filesystem::path& list)
+{
+    auto file = std::ifstream(list, std::ios::binary);
+    const auto json = std::vector<std::uint8_t>{std::istreambuf_iterator<char>(file), {}};
+    char message[512];
+    require(list.empty() != !json.empty());
+    const auto result = libera_gpu_set_project_operators(json.data(), json.size(), message, sizeof(message));
+    if (result != LIBERA_OK) std::fprintf(stderr, "%s\n", message);
+    require(result == LIBERA_OK && message[0] == '\0');
+}
+
+void projectOperators()
+{
+    char message[128];
+    const auto* broken = "{}";
+    require(libera_gpu_set_project_operators(reinterpret_cast<const std::uint8_t*>(broken), 2, message, sizeof(message)) == LIBERA_INVALID_BINARY);
+    require(std::strstr(message, "expected 1 to 256 packs"));
+    require(libera_gpu_set_project_operators(nullptr, 1, nullptr, 0) == LIBERA_INVALID_ARGUMENT);
+    require(libera_gpu_set_project_operators(nullptr, 0, nullptr, 0) == LIBERA_OK);
+}
+
+// The node packs of a program that runs the function of studio.nodes.fx 1.0.0, against the version in the shaders.
+void nodePack(LiberaGpuPayloadHandle handle, const char* running, const char* notice)
+{
+    auto info = LiberaGpuProgramInfo{};
+    info.structSize = sizeof(info);
+    require(libera_gpu_payload_program(handle, 0, &info) == LIBERA_OK && info.nodePackCount == 1);
+    const auto of = [&](std::uint32_t which) { return text(handle, which, 0, 0, 0); };
+    require(of(LIBERA_GPU_STRING_NODE_PACK) == "studio.nodes.fx" && of(LIBERA_GPU_STRING_NODE_PACK_EXPORTED) == "1.0.0");
+    require(of(LIBERA_GPU_STRING_NODE_PACK_RUNNING) == running);
+    std::uint8_t line[256];
+    auto size = std::uint64_t{};
+    require(libera_gpu_payload_node_pack_notice(handle, 0, 0, "Sparks", line, sizeof(line), &size) == LIBERA_OK);
+    require(std::string(reinterpret_cast<const char*>(line), static_cast<std::size_t>(size)) == notice);
+    require(libera_gpu_payload_node_pack_notice(handle, 0, 1, "Sparks", line, sizeof(line), &size) == LIBERA_INVALID_ARGUMENT);
+    require(libera_gpu_payload_node_pack_notice(handle, 0, 0, nullptr, line, sizeof(line), &size) == LIBERA_INVALID_ARGUMENT);
+}
+
 auto corpus(const std::filesystem::path& directory) -> int
 {
     if (!std::filesystem::is_directory(directory))
@@ -383,15 +422,29 @@ auto corpus(const std::filesystem::path& directory) -> int
             char message[512];
             const auto result = libera_gpu_payload_read(containers.data(), containers.size(), manifest.data(), manifest.size(),
                 render.data(), render.size(), &handle, message, sizeof(message));
-            // #326: the C ABI cannot take a project's interpreter yet (#327), so a package with a project's shader function is refused
-            // for exactly that reason. GpuPayloadTests.cpp reads the same packages with their interpreter.
+            // #326: a package with a project's shader function is refused without the project's interpreter, and read with it (#327).
             const auto name = entry.path().filename().string();
             if (entry.path().parent_path().filename() == "project-shader" && (name == "own.lfxp" || name == "broken.lfxp"))
             {
-                std::printf("%s: %s\n", name.c_str(), result == LIBERA_OK ? "read" : message);
                 require(result == LIBERA_UNSUPPORTED_BINARY && !handle);
                 require(std::strstr(message, "GPU node pack 'studio.nodes.fx' 1.0.0 is not in this game's shaders. Run LiberaFxConverter "
                     "shaders --project with the pack switched on."));
+                const auto list = [&](const char* version) { return directory / "project-shader" / version / "libera-interpreter.json"; };
+                const auto again = [&](const char* version, const char* running, const char* notice) {
+                    setProjectOperators(list(version));
+                    require(libera_gpu_payload_read(containers.data(), containers.size(), manifest.data(), manifest.size(),
+                        render.data(), render.size(), &handle, message, sizeof(message)) == LIBERA_OK);
+                    walk(handle);
+                    nodePack(handle, running, notice);
+                    libera_gpu_payload_destroy(handle);
+                    setProjectOperators({});
+                };
+                if (name == "own.lfxp")
+                {
+                    again("good", "1.0.0", "");
+                    again("changed", "1.3.0", "GPU node pack 'studio.nodes.fx': this game's shaders have 1.3.0, 'Sparks' was exported "
+                        "with 1.0.0. It plays with the functions of 1.3.0.");
+                }
                 ++projects;
                 continue;
             }
@@ -417,5 +470,6 @@ int main(int argc, char** argv)
 {
     crafted();
     program();
+    projectOperators();
     return argc >= 2 ? corpus(argv[1]) : 0;
 }
