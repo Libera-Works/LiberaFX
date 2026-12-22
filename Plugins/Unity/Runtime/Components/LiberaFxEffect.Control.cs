@@ -127,7 +127,8 @@ namespace LiberaFx.Unity
         // #162 the other way: a value the effect hands out (Output Property values, root values) is effect space
         // (metres, Y up, relative to the effect's origin O). This gives it in Unity world coordinates with this
         // component's basis: Position and Transform also get O back; Vector and Direction only turn (Vector scales).
-        // 3 values (16 row-major for Transform). Before the effect plays O is the world origin.
+        // 3 values (16 row-major for Transform). Before the effect plays O is the world origin. Not for a World Position, which is
+        // absolute already: TryGetProperty with a Vector3.
         public NativeResult ConvertEffectToWorld(SpatialValueKind kind, double[] effectValues, out double[] worldValues)
         {
             worldValues = null;

@@ -133,7 +133,8 @@ Procedural Material の **深度フェード** と **カメラフェード** は
   Matrix はエフェクト空間です。エンジンの単位と軸で同じ場所に表示され、
   Debug Text の大きさはメートルです。
 * **エフェクトが返す値はエフェクト空間です：** Output Property の値とルートの値は
-  メートル・Y が上で、エフェクトの原点からの相対値です。
+  メートル・Y が上で、エフェクトの原点からの相対値です。**World Position** だけは
+  絶対座標なので、原点を足す必要はありません。それ以外の値は、
   **Convert Effect To World** / **Effect Location To World**（Unreal）と
   `ConvertEffectToWorld` / `EffectPositionToWorld`（Unity）でエンジンの
   ワールドの値にできます。[ゲーム I/O](game-io.md) を参照してください。

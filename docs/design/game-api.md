@@ -523,6 +523,11 @@ Each returns the engine's result type; doing what is already done returns Ok.
 
 - A location, position or transform is in the engine's world coordinates and is converted once, when set and when read.
   Plain numbers are in effect space.
+- Reading undoes setting, for every kind of port: axes and units only, never the effect's origin. A World Position is
+  absolute at the game's side. In a Vector3 or Matrix property the game's value goes in without the origin, so it comes
+  out without it. A place that the effect computed relative to its origin and gives out as a Vector3 or Matrix is read as
+  numbers and converted with `ConvertEffectToWorld`, or the author makes it a World Position. Godot's `get_property`
+  turns a Vector3 only for a World Position. Checked by the three game API tests with `Places.lfxp`.
 - Godot's `value` follows the port's declared kind: World Position converts as a position, Matrix as a transform, every
   other kind passes unchanged. In Unity a `Vector3` is always a world position; other vectors go as `double[]`.
 - Read and clear are `get_game_property` and `clear_game_property` of A1 (§7.2): Input and Output Properties, one name each.

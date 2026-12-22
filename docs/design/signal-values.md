@@ -21,7 +21,8 @@ Game I/O is the domain; this widens its entrance and exit. No other domain chang
   World Position is absolute at the game boundary and relative to the instance origin inside, like the property.
 * **Units and axes:** the engine helpers convert positions, directions and transforms from engine coordinates
   (cm and Z up in Unreal) exactly once, as for properties (`docs/design/units.md`). Output values come back in effect
-  space; the existing `ConvertEffectToWorld` helpers turn them into engine coordinates.
+  space; the existing `ConvertEffectToWorld` helpers turn those relative to the origin into engine coordinates (not a
+  World Position, which is absolute already).
 * **Order and determinism:** firings run in call order. Each firing writes its value, then runs the signal, so the
   work it starts (a Spawnable's Spawn, a Spawn Input capture, an Output Signal) reads that firing's value.
 * **Computing with it:** math on Value (Value × 2 into a Spawn Input) is refreshed when the value is written, as after

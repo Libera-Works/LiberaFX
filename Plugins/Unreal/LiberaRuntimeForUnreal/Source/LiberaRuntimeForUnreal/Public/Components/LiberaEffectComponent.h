@@ -319,11 +319,12 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
     ELiberaRuntimeResult GetPropertyColor(const FString& name, FLinearColor& color) const;
 
-    /** #290 a position as an Unreal world location (cm). */
+    /** #290 a position as an Unreal world location (cm), as SetPropertyLocation takes it: the effect's origin is not added.
+        A position relative to it, which the effect gives out as a Vector3, needs GetPropertyValues and EffectLocationToWorld. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
     ELiberaRuntimeResult GetPropertyLocation(const FString& name, FVector& location) const;
 
-    /** #290 a matrix as an Unreal world transform. */
+    /** #290 a matrix as an Unreal world transform, as SetPropertyTransform takes it: the effect's origin is not added. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
     ELiberaRuntimeResult GetPropertyTransform(const FString& name, FTransform& transform) const;
 
@@ -349,7 +350,8 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
     ELiberaRuntimeResult SetPropertyTransform(const FString& name, const FTransform& transform);
 
-    /** #162 an Output Property's values (effect space: metres, Y up, relative to the effect's origin) in Unreal world
+    /** #162 an Output Property's values (effect space: metres, Y up, relative to the effect's origin; not a World
+        Position's, which are absolute: GetPropertyLocation) in Unreal world
         coordinates (cm, Z up): Position and Transform get the origin back; Vector and Direction only turn (Vector
         scales). 3 values (16 row-major for Transform). */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")

@@ -126,7 +126,9 @@ $LiberaFxEffect.send_signal("Impact")
 
 **出力プロパティ** は、最初に評価されたときと値が変わったときにだけイベントを送ります。毎フレームではありません。
 
-出力の値はエフェクトが計算したままの値です。メートル・Y が上で、位置はエフェクトの原点からの相対値です（[単位](engine-differences.md#units)）。位置や向きでない数値はそのまま使えます。Unreal では **Effect Location To World** が位置を cm のワールド座標にし、**Convert Effect To World** が Position・Vector・Direction・Transform（16 個、行優先）を同じように変換します。位置とトランスフォームにはエフェクトの原点が足され、ベクトルと向きは回転だけします。Unity にも同じ組（`ConvertEffectToWorld`、`EffectPositionToWorld`）があります。Godot では `convert_coordinates(values, kind, true)` で座標系を変換し、位置には `get_effect_origin()` の最初の 3 つの値を足します。
+場所を読むときは、型のある読み取りを使います。Unreal は **Get Property Location** と **Get Property Transform**、Unity は `Vector3` か `Matrix4x4` の `TryGetProperty`、Godot は `get_property` です。設定のちょうど逆で、軸と単位だけを変換し、エフェクトの原点は足しません。ワールドの場所を入れるプロパティの型は **World Position** にしてください。エフェクトの原点がどこでも、値は絶対座標です。
+
+出力の数値はエフェクトが計算したままの値で、メートル・Y が上です。World Position は絶対座標です。Vector3 や Matrix に入った位置は、エフェクトがそう計算するので、ふつうは原点からの相対値です（[単位](engine-differences.md#units)）。次の変換は、この相対値にだけ使います。World Position に使うと、原点を二重に足してしまいます。位置や向きでない数値はそのまま使えます。Unreal では **Effect Location To World** が位置を cm のワールド座標にし、**Convert Effect To World** が Position・Vector・Direction・Transform（16 個、行優先）を同じように変換します。位置とトランスフォームにはエフェクトの原点が足され、ベクトルと向きは回転だけします。Unity にも同じ組（`ConvertEffectToWorld`、`EffectPositionToWorld`）があります。Godot では `convert_coordinates(values, kind, true)` で座標系を変換し、位置には `get_effect_origin()` の最初の 3 つの値を足します。
 
 ## エフェクトからゲームのコードを呼ぶ（スクリプトアクション）
 

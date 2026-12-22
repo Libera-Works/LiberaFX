@@ -289,7 +289,8 @@ so the same `.lfxp` looks the same size everywhere:
   effect space; it is shown at the matching place in the engine's units and
   axes, and a Debug Text's size is metres.
 * **Values the effect hands out are effect space:** Output Property values and
-  root values are metres, Y up, relative to the effect's origin.
+  root values are metres, Y up, relative to the effect's origin. A **World
+  Position** is absolute and needs no origin. For the others,
   **Convert Effect To World** / **Effect Location To World** (Unreal) and
   `ConvertEffectToWorld` / `EffectPositionToWorld` (Unity) give them in the
   engine world. See [Game I/O](game-io.md).

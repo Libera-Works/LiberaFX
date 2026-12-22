@@ -68,16 +68,26 @@ auto ULiberaEffectComponent::GetPropertyColor(const FString& name, FLinearColor&
     return result;
 }
 
+// #290: a property's place in Unreal's world. The axes and units only, as when it is set: a World Position is already
+// absolute here, and what the game sets in another property goes in without the effect's origin, so it comes out without it.
+static auto LiberaPropertyToWorld(const ULiberaSpawnableComponent& playback, liberafx::SpatialValueKind kind, TArray<double>& values)
+    -> ELiberaRuntimeResult
+{
+    const auto numbers = values;
+    return liberafx::effectToWorld(playback.EffectCoordinateBasis(), kind, numbers.GetData(), static_cast<std::size_t>(numbers.Num()),
+        nullptr, values.GetData()) == liberafx::Result::Ok ? ELiberaRuntimeResult::Ok : ELiberaRuntimeResult::InvalidArgument;
+}
+
 auto ULiberaEffectComponent::GetPropertyLocation(const FString& name, FVector& location) const -> ELiberaRuntimeResult
 {
     location = FVector::ZeroVector;
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
-    auto values = TArray<double>{}, world = TArray<double>{};
+    auto values = TArray<double>{};
     auto result = GetPropertyValues(name, values);
     if (result != ELiberaRuntimeResult::Ok) return result;
     if (values.Num() != 3) return ELiberaRuntimeResult::InvalidValueType;
-    result = ConvertEffectToWorld(ELiberaSpatialValueKind::Position, values, world);
-    if (result == ELiberaRuntimeResult::Ok) location = FVector(world[0], world[1], world[2]);
+    result = LiberaPropertyToWorld(*PackagePlayback, liberafx::SpatialValueKind::Position, values);
+    if (result == ELiberaRuntimeResult::Ok) location = FVector(values[0], values[1], values[2]);
     return result;
 }
 
@@ -85,16 +95,16 @@ auto ULiberaEffectComponent::GetPropertyTransform(const FString& name, FTransfor
 {
     transform = FTransform::Identity;
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
-    auto values = TArray<double>{}, world = TArray<double>{};
+    auto values = TArray<double>{};
     auto result = GetPropertyValues(name, values);
     if (result != ELiberaRuntimeResult::Ok) return result;
     if (values.Num() != 16) return ELiberaRuntimeResult::InvalidValueType;
-    result = ConvertEffectToWorld(ELiberaSpatialValueKind::Transform, values, world);
+    result = LiberaPropertyToWorld(*PackagePlayback, liberafx::SpatialValueKind::Transform, values);
     if (result != ELiberaRuntimeResult::Ok) return result;
     // Core is row-major for column vectors (translation in the last column); FMatrix composes row vectors.
     auto matrix = FMatrix::Identity;
     for (auto row = 0; row < 4; ++row)
-        for (auto column = 0; column < 4; ++column) matrix.M[column][row] = world[row * 4 + column];
+        for (auto column = 0; column < 4; ++column) matrix.M[column][row] = values[row * 4 + column];
     transform = FTransform(matrix);
     return result;
 }

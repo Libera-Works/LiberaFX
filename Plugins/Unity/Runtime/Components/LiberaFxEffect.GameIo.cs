@@ -113,7 +113,8 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>Reads a property as the numbers the effect has. An Output Property gives the last completed step, an Input
-        /// Property the value that holds now. False: no such property, another width, or nothing plays.</summary>
+        /// Property the value that holds now. False: no such property, another width, or nothing plays. A Vector3 or Matrix4x4
+        /// comes back as SetProperty takes it, in Unity's world: the effect's origin is not added.</summary>
         public bool TryGetProperty(string name, out double[] values)
         {
             values = null;
@@ -145,7 +146,7 @@ namespace LiberaFx.Unity
         {
             worldPosition = default;
             if (!TryGetNumbers(name, 3, out var values) ||
-                ConvertEffectToWorld(SpatialValueKind.Position, values, out var world) != NativeResult.Ok) return false;
+                !PropertyToWorld(SpatialValueKind.Position, values, out var world)) return false;
             worldPosition = new Vector3((float)world[0], (float)world[1], (float)world[2]);
             return true;
         }
@@ -154,9 +155,18 @@ namespace LiberaFx.Unity
         {
             worldTransform = default;
             if (!TryGetNumbers(name, 16, out var values) ||
-                ConvertEffectToWorld(SpatialValueKind.Transform, values, out var world) != NativeResult.Ok) return false;
+                !PropertyToWorld(SpatialValueKind.Transform, values, out var world)) return false;
             for (var index = 0; index < 16; ++index) worldTransform[index / 4, index % 4] = (float)world[index];
             return true;
+        }
+
+        // The axes and units only, as when it is set: a World Position is already absolute here, and what the game sets in
+        // another property goes in without the effect's origin, so it comes out without it.
+        private bool PropertyToWorld(SpatialValueKind kind, double[] values, out double[] world)
+        {
+            try { world = host.CoordinateBasis.Convert(kind, true, values); }
+            catch (ArgumentException) { world = null; }
+            return world != null;
         }
 
         private bool TryGetNumbers(string name, int width, out double[] values) =>

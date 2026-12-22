@@ -102,7 +102,8 @@ size = Draw scale only, GPU ribbon width × units, padding and sort offset × un
   Rule: debug draw shows where things are in the engine world, so the Matrix (effect space, relative to O) is
   converted like an engine mesh placement (conjugation, O added) and a text's size is metres. Godot has no debug draw
   scope.
-* **Unreal Game I/O outputs** are effect space (metres, Y up, relative to O). `ConvertEffectToWorld` and
+* **Unreal Game I/O outputs** are effect space (metres, Y up, relative to O; a World Position is absolute and must not
+  get O again). `ConvertEffectToWorld` and
   `EffectLocationToWorld` on `ULiberaEffectComponent` give them in the Unreal world
   (Unity: `LiberaFxEffect.ConvertEffectToWorld` / `EffectPositionToWorld`);
   Core `effectToWorld` (`LbCoordinateBasis.h`) converts once and adds O to positions and transforms.

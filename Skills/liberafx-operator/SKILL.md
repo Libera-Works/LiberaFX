@@ -209,8 +209,10 @@ turn sprites but never resize them (models do scale). Render Graphs are
 evaluated in effect world in metres in every engine (camera-distance fades,
 decal and metaball sizes, soft-particle fades and Debug Text sizes are metres;
 debug draw Matrices are effect space shown at the engine-world place). Output
-Property values are effect space (metres, relative to the effect's origin);
-engines convert them with ConvertEffectToWorld / EffectLocationToWorld (Unreal),
+Property values are effect space (metres, relative to the effect's origin;
+a World Position is absolute: read it with the typed getter, never convert it
+with the origin); engines convert the relative ones with
+ConvertEffectToWorld / EffectLocationToWorld (Unreal),
 ConvertEffectToWorld / EffectPositionToWorld (Unity) or convert_coordinates +
 get_effect_origin (Godot). Actor scale is a scale, never a unit
 conversion: do not tell users to scale an Unreal actor by 100. Effects sharing
