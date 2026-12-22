@@ -255,6 +255,11 @@ static func _write(package_bytes: PackedByteArray, texture: Dictionary, path: St
 	var error: Error = import_file.call(path, is_new)
 	if error != OK:
 		push_warning("LIBERA FX: %s cannot be imported (%s). The effect plays with the picture inside it." % [path, error_string(error)])
+		if is_new:
+			# No record names it, so the next import would make another one beside it.
+			for file in [path, path + ".import"]:
+				if FileAccess.file_exists(file):
+					DirAccess.remove_absolute(file)
 		return false
 	print("LIBERA FX: %s %s." % ["made" if is_new else "updated", path])
 	return true

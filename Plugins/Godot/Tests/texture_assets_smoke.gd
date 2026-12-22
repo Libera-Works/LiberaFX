@@ -29,6 +29,7 @@ func run() -> void:
 	two = FileAccess.get_file_as_bytes("res://TextureImportTwo.lfxp")
 	work = OS.get_cmdline_user_args()[0]
 	first_import_and_move()
+	new_folder()
 	edited_and_deleted()
 	older_project_and_names()
 	equal_names()
@@ -45,6 +46,8 @@ func first_import_and_move() -> void:
 	put(project, EFFECT, original)
 	import_project(project)
 	expect("first import", project, [FIRST], EFFECT, FIRST, true)
+	import_project(project)
+	expect("opened again", project, [FIRST], EFFECT, FIRST, true)
 	var written := FileAccess.get_file_as_bytes(project.path_join(FIRST))
 	remove_tree(project.path_join(".godot"))
 	import_project(project)
@@ -62,6 +65,20 @@ func first_import_and_move() -> void:
 	expect("moved, then the effect changed", project, ["mine/Flame.exr"], EFFECT, "mine/Flame.exr", true)
 	check(FileAccess.get_file_as_bytes(project.path_join("mine/Flame.exr")) != written, "The new picture is in the same file")
 	check(FileAccess.get_file_as_string(project.path_join("mine/Flame.exr.import")).contains("mipmaps/generate=true"), "The user's import settings stay")
+
+
+# The editor knows the project. While it is closed, an effect is copied into a folder that it has never seen.
+func new_folder() -> void:
+	var project := make("folder")
+	import_project(project)
+	DirAccess.make_dir_recursive_absolute(project.path_join("new/deep"))
+	put(project, "new/deep/fire.lfxp", original)
+	import_project(project)
+	var file := "new/deep/fire_Slash_Procedural_Texture.exr"
+	expect("a folder that was never scanned", project, [file], "new/deep/fire.lfxp", file, true)
+	replace(project, "new/deep/fire.lfxp.import", "textures_and_materials/place=0", "textures_and_materials/place=1")
+	import_project(project)
+	expect("the effect imported a second time", project, [file], "new/deep/fire.lfxp", file, true)
 
 
 func edited_and_deleted() -> void:
@@ -175,9 +192,10 @@ func settings() -> void:
 	expect("the user's own texture, also after the node was renamed", project, [FIRST, "mine.exr"], EFFECT, "mine.exr", false)
 
 	project = make("no_id")
-	var none := original.duplicate()
-	for index in 16:
-		none[none.size() - 1 - index] = 0
+	# The id is the last 16 bytes; the header has the length and a flag that says so.
+	var none := original.slice(0, original.size() - 16)
+	none.encode_s64(8, none.size())
+	none.encode_u32(20, none.decode_u32(20) & ~1)
 	put(project, EFFECT, none)
 	import_project(project)
 	expect("an effect without an id", project, [], EFFECT, "", false)
@@ -282,7 +300,13 @@ func _initialize() -> void:
 func look() -> void:
 	var effect: Resource = load(OS.get_cmdline_user_args()[0])
 	var bytes: PackedByteArray = effect.package_bytes
-	var own: Dictionary = ClassDB.class_call_static("LiberaTextureAssets", "constant_textures", bytes)[int(OS.get_cmdline_user_args()[1])]
+	var all: Array = ClassDB.class_call_static("LiberaTextureAssets", "constant_textures", bytes)
+	var index := int(OS.get_cmdline_user_args()[1])
+	if index >= all.size():
+		print("USES a package without this texture")
+		quit()
+		return
+	var own: Dictionary = all[index]
 	var bound: Dictionary = effect.texture_assets
 	var picture: Texture2D = bound.get("procedural:" + own["node"], bound.get("procedural:" + own["node"] + ":" + own["content"]))
 	if picture == null:

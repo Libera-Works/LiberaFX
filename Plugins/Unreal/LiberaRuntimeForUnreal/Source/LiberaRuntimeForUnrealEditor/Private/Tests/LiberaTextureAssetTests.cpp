@@ -44,7 +44,15 @@ struct FCase
         Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / (TEXT("LiberaTextureAssets") + id));
         IFileManager::Get().MakeDirectory(*Folder, true);
     }
-    ~FCase() { IFileManager::Get().DeleteDirectory(*Folder, false, true); }
+    // The next case imports the same effect into another folder, and would link what this one leaves in the project (9.5 of the design).
+    ~FCase()
+    {
+        IFileManager::Get().DeleteDirectory(*Folder, false, true);
+        auto assets = TArray<UObject*>{};
+        for (auto it = TObjectIterator<UObject>{}; it; ++it)
+            if (IsValid(*it) && it->IsAsset() && it->GetOutermost()->GetName().StartsWith(Root)) assets.Add(*it);
+        ObjectTools::ForceDeleteObjects(assets, false);
+    }
 
     ULiberaSpawnableAsset* Import(const TCHAR* name, const TArray<uint8>& bytes, const TCHAR* folder = TEXT(""))
     {
@@ -281,6 +289,26 @@ bool FLiberaTextureAssetTest::RunTest(const FString&)
         test.Reimport(*copy);
         TestTrue(TEXT("Each has its own picture"), test.Count() == 2 && Used(*effect) == texture && Used(*copy) != texture &&
             ShowsPictureOf(*effect, texture) && ShowsPictureOf(*copy, Used(*copy)));
+    }
+    {
+        // Deleted, and imported again in another folder in the same session: nothing links what was deleted.
+        auto test = FCase(*this, factory.Get());
+        auto* effect = test.Import(TEXT("Fire"), original);
+        if (!effect || !TestNotNull(TEXT("The first import makes a texture"), Used(*effect))) return false;
+        ObjectTools::ForceDeleteObjects({effect, Used(*effect)}, false);
+        auto* again = test.Import(TEXT("Fire"), original, TEXT("Again"));
+        if (!again) return false;
+        auto* texture = Used(*again);
+        TestTrue(TEXT("Both deleted: the import elsewhere makes its own texture"), test.Count() == 1 && ShowsPictureOf(*again, texture) &&
+            Path(texture) == test.Root / TEXT("Again/Fire_Slash_Procedural_Texture"));
+
+        // Only the effect is deleted. Its texture is still in the project: the next import links it, and is its maker now.
+        ObjectTools::ForceDeleteObjects({again}, false);
+        auto* third = test.Import(TEXT("Fire"), original, TEXT("Third"));
+        if (!third) return false;
+        TestTrue(TEXT("Only the effect deleted: its texture is linked"), test.Count() == 1 && texture && Used(*third) == texture);
+        test.Reimport(*third, &changed);
+        TestTrue(TEXT("Its maker is gone, so the effect that links it writes it"), test.Count() == 1 && Used(*third) == texture && ShowsPictureOf(*third, texture));
     }
     {
         auto test = FCase(*this, factory.Get());

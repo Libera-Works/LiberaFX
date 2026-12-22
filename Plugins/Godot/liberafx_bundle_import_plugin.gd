@@ -83,4 +83,6 @@ func _import(source_file: String, save_path: String, options: Dictionary,
 
 # #357: a picture that this import wrote. A picture that was there keeps its import settings.
 func _import_picture(path: String, is_new: bool) -> Error:
+	if is_new:
+		EditorInterface.get_resource_filesystem().update_file(path) # it imports only files that it knows
 	return append_import_external_resource(path, TextureAssets.new_file_options() if is_new else {}, "texture" if is_new else "")
