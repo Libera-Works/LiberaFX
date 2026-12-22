@@ -5,7 +5,9 @@
       minutes: makes the real fixtures in the new folder <folder>, from HEAD and from HEAD without every file that the key
       leaves out, and compares them. Run it after a change of NOT_READ, READ_ANYWAY or REVIEWED."""
 import argparse
+import concurrent.futures
 import contextlib
+import functools
 import io
 import json
 import os
@@ -13,12 +15,14 @@ import re
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
 from liberatools import engine_run, files, fixture_cache, paths, suite_run
 
+PARTS = 4   # of the longest scenario
 TOOLS = {'tool:test': '1'}
 FILES = {
     '.gitignore': 'obj/\n*.user\nlocal.props\n', 'Core/Source/Math.cpp': 'core 1', 'Core/CMakeLists.txt': 'cmake 1', 'Converter/Cpu/Lowering.cs': 'converter 1',
@@ -76,7 +80,8 @@ class World:
     def run(self, code: str = MAKE) -> tuple[str, str, bool]:
         """One run of a "keep" suite as Select-Tests does it. Gives the made file, the output, and whether it was made in this run."""
         suites = {'make': {'title': 'make', 'keep': True, 'steps': [{'run': [sys.executable, '-c', code, '{fixtures}'], 'expect': ['{fixtures}/all.txt']}]}}
-        selection = SimpleNamespace(repository=self.repo, impact=SimpleNamespace(suites=suites, setup={}), selected=['make'], scope={}, direct=['make'], required_by={})
+        selection = SimpleNamespace(repository=self.repo, impact=SimpleNamespace(suites=suites, setup={}), selected=['make'], scope={}, direct=['make'], required_by={},
+                                    request=SimpleNamespace(only_suites=[]))
         values = {'work': str(self.work), 'fixtures': str(self.work / 'fixtures'), 'nativeBuild': str(self.work / 'native')}
         self.work.mkdir(exist_ok=True)
         before, output = self.made(), io.StringIO()
@@ -89,12 +94,13 @@ class World:
         return len((self.folder / 'made').read_text()) if (self.folder / 'made').exists() else 0
 
 
-def a_changed_input_gives_new_fixtures(world: World) -> None:
+def a_changed_input_gives_new_fixtures(world: World, part: int) -> None:
+    """One of PARTS parts: every changed file takes several runs."""
     first, output, made = world.run()
     check(made and 'none are kept yet' in output, f'the first run makes them: {output}')
     again, output, made = world.run()
     check(not made and again == first and 'Took the kept fixtures' in output, f'the same inputs: taken: {output}')
-    for path in READ:
+    for path in READ[part::PARTS]:
         old = FILES[path]
         new = old.replace('1', '2') if '1' in old else old + '\n<!-- 2 -->'
         world.write(path, new)   # not committed yet
@@ -106,7 +112,7 @@ def a_changed_input_gives_new_fixtures(world: World) -> None:
         world.commit()
         text, output, made = world.run()
         check(not made and text == first, f'back to the old {path} (another branch): the old fixtures, not made again: {output}')
-    for path in NOT_READ:
+    for path in NOT_READ[part::PARTS]:
         world.write(path, 'changed')
         check(not world.run()[2], f'a changed {path} makes nothing')
         world.commit()
@@ -218,7 +224,7 @@ def this_repository(_: World) -> None:
     check([name for name, suite in commands['suites'].items() if suite.get('keep')] == ['fixtures-regen'], 'only the fixtures are kept')
 
 
-SCENARIOS = [a_changed_input_gives_new_fixtures, everything_else_in_the_key, what_is_unknown_gives_no_key, damaged_and_half_made,
+SCENARIOS = [*(functools.partial(a_changed_input_gives_new_fixtures, part=part) for part in range(PARTS)), damaged_and_half_made, everything_else_in_the_key, what_is_unknown_gives_no_key,
              a_native_folder_of_other_sources, this_repository]
 
 
@@ -260,6 +266,16 @@ def prove(folder: Path) -> int:
     return 1 if different or not steady else 0
 
 
+def play(scenario: Callable[[World], None]) -> str:
+    """In a process of its own, because scenarios set variables. Gives what went wrong."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        try:
+            scenario(World(Path(folder).resolve()))
+        except Exception as error:
+            return f'{type(error).__name__}: {error}'
+    return ''
+
+
 def main() -> int:
     # The final run before main sets this for its own fixtures (LIBERAFX_FIXTURE_CACHE=off); the cases here switch it themselves.
     os.environ.pop('LIBERAFX_FIXTURE_CACHE', None)
@@ -269,14 +285,11 @@ def main() -> int:
     if options.prove:
         return prove(options.prove)
     failed = 0
-    for scenario in SCENARIOS:
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
-            try:
-                scenario(World(Path(folder).resolve()))
-                print(f'PASS {scenario.__name__}')
-            except Exception as error:
-                failed += 1
-                print(f'FAIL {scenario.__name__}: {type(error).__name__}: {error}')
+    with concurrent.futures.ProcessPoolExecutor(PARTS) as pool:
+        for scenario, problem in zip(SCENARIOS, pool.map(play, SCENARIOS)):
+            name = scenario.__name__ if hasattr(scenario, '__name__') else f"{scenario.func.__name__} {scenario.keywords['part'] + 1}/{PARTS}"
+            print(f'FAIL {name}: {problem}' if problem else f'PASS {name}')
+            failed += bool(problem)
     return 1 if failed else 0
 
 

@@ -128,9 +128,10 @@ def cancelled(folder: Path) -> None:
         check(len(started) == 2 and not left, f'A run that was {how} leaves {len(left)} of {len(started)} processes of its build.')
         for pid in left:
             processes.stop(pid, started[pid])
-    # What a run that came to its end leaves is not stopped: compiler servers are shared with other builds.
+    # What a run that came to its end leaves is not stopped: compiler servers are shared with other builds. The server gets none of the
+    # pipes: run() reads them to their end, so it would come back when the server has ended and there is nothing left to look at.
     script = ("import subprocess, sys; sys.path.insert(0, sys.argv[1]); from liberatools import processes\n"
-              "with processes.children_end_with_me(): print(subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'], stdout=subprocess.DEVNULL).pid)")
+              "with processes.children_end_with_me(): print(subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).pid)")
     server = int(subprocess.run([sys.executable, '-c', script, str(Path(__file__).parent)], capture_output=True, text=True).stdout)
     check(processes.is_running(server), 'A server that a finished build left was stopped.')
     processes.stop(server, processes.start_time(server))

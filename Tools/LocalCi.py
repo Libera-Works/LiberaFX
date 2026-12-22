@@ -143,6 +143,8 @@ def show_runner(ci: Ci) -> None:
     state, waiting = store.runner_state(ci), ci.requests('waiting', 'testing', 'running')
     if state['alive']:
         print(f"Runner: alive (process {state['pid']}), {state['activity']}, for {store.age_minutes(state['since']):.0f} min")
+        for line in store.listed(state.get('suites')):
+            print(f'  {line}')
         for line in store.listed(state['landing']):
             print(f'Landing: {line}')
     elif waiting:
@@ -154,7 +156,7 @@ def show_runner(ci: Ci) -> None:
 def wait(ci: Ci, options: argparse.Namespace) -> None:
     name = ci.named_request(options.id)['id']
     started = time.monotonic()
-    alone = None   # since when no runner is alive
+    alone, told = None, False   # since when no runner is alive, and whether that was said
     while True:
         request = ci.request(name)
         good = request['state'] in store.GOOD_STATES and (options.until, request['state']) != ('landed', 'green')
@@ -168,9 +170,11 @@ def wait(ci: Ci, options: argparse.Namespace) -> None:
             raise Refused(f"Request {name}: HELD - {request['detail']}\nThe CI could not decide or could not run. The coordinator looks at it.")
         patience = ci.config.noRunnerMinutes
         if store.runner_state(ci)['alive']:
-            alone = None
+            alone, told = None, False
         elif alone is None:
             alone = time.monotonic()
+        elif not told and time.monotonic() - alone >= min(60, patience * 30):   # a restart takes some seconds and is no news
+            told = True
             print(f"NO RUNNER IS ALIVE: request {name} ({request['state']}) is not being worked on. Waiting {patience} more minutes for one.", flush=True)
         elif time.monotonic() - alone >= patience * 60:
             raise Refused(f'Request {name}: no runner for {patience} minutes. The request stays queued; tell the coordinator to run: {ME} start', 3)

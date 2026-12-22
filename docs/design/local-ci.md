@@ -163,13 +163,24 @@ with its text.
 - If the branch had moved but the state was not written yet, the branch contains the candidate, and the runner marks it landed.
 - A test process the old runner left behind is stopped, if the recorded process id and start time both match. Build servers that other
   agents share (`mspdbsrv`, `VBCSCompiler`, the Unity licensing client) are left alone.
-- With no runner, nothing is tested. `status` and `submit` then say in red that nobody works on the waiting requests. `wait` says it at
-  once and ends with its own code (3) after `noRunnerMinutes`. The request stays queued.
+- With no runner, nothing is tested. `status` and `submit` then say in red that nobody works on the waiting requests. `wait` says it
+  after a minute (a restart takes some seconds and is no news) and ends with its own code (3) after `noRunnerMinutes`. The request stays queued.
 - **The runner's own scripts change** when a change to the CI lands in the checkout it was started from. It has the old ones in memory. It
   compares them between two runs, gives the lock back and starts a new runner with the new ones. If that one ends at once, the old runner
   goes on and writes why to `runner.log`, until the scripts change again. `run --once` finishes its queue first.
 - `start` hands nothing of its caller's on to the runner, so `start | tail` ends with `start`.
 - `stop` ends after the current run. `stop --now` ends the current step; its requests go back to waiting.
+- **Several requests are red for reasons that are already clear**: `reject --id <id> --note <why>` for each, `stop --now`, `start`. The search ends
+  at once, the rejected ones and what is stacked on them go out, and the rest is tested as a new candidate.
+
+## A failure shows while the run goes on
+
+`Select-Tests` writes one line to `work/progress.jsonl` when a suite ends: name, result, time, failed tests. The runner reads it every second and writes
+"FAILED [unreal] after 676s: unreal:Libera.Runtime.X" to `runner.log`; `status` shows the ended suites of the current step below the runner's line. After a
+red suite the logs written so far are copied to the run's folder at once, and all of them again at the end, because the next run overwrites `work`.
+
+The runner sets `LIBERAFX_KEEP_ENGINES`: when one engine fails, the others go on, also those that still wait for their lock, so one run finds as many faults
+as possible. Without it (a run by hand) a failure still cancels the ones that wait. A red suite before the engines still ends the run.
 
 ## One warm build per engine, and no stale build
 

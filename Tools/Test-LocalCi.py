@@ -307,6 +307,48 @@ def rejected_during_the_search(world: World) -> None:
     check([note['test'] for note in world.result(a)['notes']] == ['godot:c'], f"what the search had found is still told: {world.result(a)['notes']}")
 
 
+def a_failure_shows_while_the_run_goes_on(world: World) -> None:
+    world.config(collectMinutes=0)
+    world.change('one', {'features/net-a.txt': BETTER, 'features/b.txt': 'BROKEN LINGER 60\n'})
+    a = world.submit('one')
+    runner = world.start_runner()
+    told = 'FAILED [godot] after 1s: godot:b'
+    log = world.root / 'runner.log'
+    wait_until(lambda: log.exists() and told in log.read_text(encoding='utf-8'), 'the log names the failed test', 30)
+    status = world.good('status')
+    check(told in status and 'passed [dotnet-smoke] after 1s' in status, f'status tells how the suites ended: {status}')
+    step = next((world.root / 'runs').glob('*/*-candidate'))
+    check(world.state(a) == 'testing' and not (step / 'results.json').exists(), 'the run still goes on')
+    check((step / 'unity/b.Run.b-result.txt').exists() and (step / 'progress.jsonl').exists(), 'the logs of the red suite are kept before the run ends')
+    world.good('stop', '--now')
+    runner.wait(60)
+
+
+def two_rejected_and_a_restart(world: World) -> None:
+    """The coordinator knows the reasons already: nothing more is searched, the rest is tested again without them."""
+    world.config(collectMinutes=0)
+    world.change('one', {'features/a.txt': BETTER})
+    world.change('two', {'features/b.txt': 'BROKEN SLEEP 6\n'})
+    world.change('three', {'features/c.txt': 'BROKEN\n'})
+    a, b, c = map(world.submit, ('one', 'two', 'three'))
+    runner = world.start_runner()
+    wait_until(lambda: any((world.root / 'runs').glob('*/*-rerun')), 'the search for the cause starts')
+    waiting = subprocess.Popen(world.command('wait', '--id', a), env=engine_run.environment(world.variables), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    for name in (b, c):
+        world.good('reject', '--id', name, '--note', 'the reason is clear')
+    begin = time.monotonic()
+    world.good('stop', '--now')
+    runner.wait(60)
+    check(time.monotonic() - begin < 5, 'stop --now does not wait for the test')
+    time.sleep(3)   # a restart that takes some seconds
+    runner = world.start_runner()
+    told = waiting.communicate(timeout=60)[0]
+    check(waiting.returncode == 0 and 'NO RUNNER' not in told, f'the one who waits hears only the result: {told}')
+    world.stop_runner(runner)
+    world.is_state(green=a, rejected=(b, c))
+    check(world.calls()[-1].endswith(' godot:a'), f'only the rest is tested: {world.calls()[-1]}')
+
+
 def a_file_in_no_feature(world: World) -> None:
     # x is in no feature until a later request lists it; y and z never are; the last one stands on y.
     world.change('one', {'features/a.txt': BETTER, 'files/x': 'x'})
@@ -911,7 +953,7 @@ def the_scripts_change(world: World) -> None:
 
 
 SCENARIOS = {function.__name__.replace('_', ' '): function for function in (
-    conflict_at_submit, conflict_of_stacked_work, green_lands_after_review, change_that_needs_no_test, one_of_three_is_bad, rejected_during_the_search, a_file_in_no_feature, the_check_breaks,
+    conflict_at_submit, conflict_of_stacked_work, green_lands_after_review, change_that_needs_no_test, one_of_three_is_bad, rejected_during_the_search, two_rejected_and_a_restart, a_failure_shows_while_the_run_goes_on, a_file_in_no_feature, the_check_breaks,
     a_gap_that_shows_late, retest_affected_only, two_bad_ones_two_suites, clash_and_new_test, older_failure, broken_before_every_test,
     an_engine_suite_without_tests, pre_release_suites_are_refused, logs_of_the_compile_suites, unreal_run_to_its_end, intermittent_failure, intermittent_beside_a_bad_one, crash_in_the_middle, half_done_run_starts_again,
     batch_moved_meanwhile, taken_back_after_green, handed_in_again_after_green, stacked_work, collecting_and_try_runs, no_runner_held_timing, withdrawn_while_it_waits_for_a_lock, a_timing_waits_for_landings,
@@ -962,6 +1004,8 @@ MUTATIONS = [
     ('tests', "if engines or _engine_suite(ci, tests):", "if engines:", an_engine_suite_without_tests, 'the suite is skipped for want of an engine'),
     ('tests', "('ue-ship', 'unreal-ship'), ", "", logs_of_the_compile_suites, 'the logs of the shipped plugin are lost'),
     ('tests', "folder.rglob('*') if source == 'unity-compile' else ", "", logs_of_the_compile_suites, 'the command lines of the Unity compile are lost'),
+    ('tests', "                _copy_logs(self.ci, self.step, self.since)\n", "", a_failure_shows_while_the_run_goes_on, 'the logs of a red suite wait for the end of the run'),
+    ('tests', "            if watch:\n", "            if False:\n", a_failure_shows_while_the_run_goes_on, 'a failure is told only at the end'),
     ('tests', "if stale:", "if False:", stale_build, 'a stale build passes'),
     ('tests', "an engine lock was not free in time', later=True)", "an engine lock was not free in time')", no_runner_held_timing, 'a busy lock is not tried again'),
 ]

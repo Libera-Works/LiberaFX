@@ -101,10 +101,17 @@ class Ci:
         if self.runner is None:
             return
         if text:
-            self.runner.update(activity=text, since=now())
+            self.runner.update(activity=text, since=now(), suites=[])
         if child is not None:
             self.runner['child'] = {'pid': child, 'started': started_text(child)} if child else None
         write_json(self.root / 'runner.json', self.runner)
+
+    def suite_ended(self, text: str) -> None:
+        """A suite of the running tests has ended: in the log and in `status` at once, not only when the whole run ends."""
+        self.log(f'  {text}')
+        if self.runner is not None:
+            self.runner['suites'] = [*listed(self.runner.get('suites')), text]
+            self.activity()
 
     # --- Requests ----------------------------------------------------------------------------------------------------
     def file(self, request: str, name: str = '') -> Path:

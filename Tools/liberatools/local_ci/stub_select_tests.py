@@ -2,6 +2,7 @@
 no engines. Every features/<name>.txt is a feature with one test, godot:<name> (dotnet:--<name> for a name starting with "net");
 its text decides what the test does:
   BROKEN fails    FLAKY fails the first time only    SUITE fails without naming the test    SLEEP <s> takes that long
+  LINGER <s> the run goes on that long after the last suite has ended
   CLASH fails when another feature says CLASH too    NORESULT ends without a result file    LOCK the engine lock was busy
 --check: every file under files/ must be named in owned.txt, and none may be a .ps1; CRASH in owned.txt breaks the check itself and CRASHONCE does so once.
 BROKEN in prepare.txt: the fixtures, which run before every other suite, fail."""
@@ -78,8 +79,10 @@ class Suites:
         self.rows: list[dict] = []
         self.failed: dict[str, list[str]] = {}
 
-    def add(self, suite: str, fails: bool) -> None:
+    def add(self, suite: str, fails: bool, failed: list[str] | None = None) -> None:
         self.rows.append({'Suite': suite, 'Status': 'FAIL' if fails else 'PASS', 'Seconds': 1, 'LockWait': 0, 'Detail': f'[{suite}] exited with 1' if fails else ''})
+        with open(self.work / 'progress.jsonl', 'a', encoding='utf-8') as file:   # as liberatools/suite_run.py does
+            file.write(json.dumps({**self.rows[-1], 'Failed': failed or []}) + '\n')
 
     def run(self, suite: str, tests: list[str]) -> bool:
         print(f'==> [{suite}] stub')
@@ -104,7 +107,7 @@ class Suites:
             (logs / f'{name}.Run.{name}-result.txt').write_text(f'the numbers of {self.commit}', encoding='utf-8')
             print(f'FAIL {name} is broken' if bad else f'PASS {name}')
             failed += [test] if bad else []
-        self.add(suite, bool(failed) or whole)
+        self.add(suite, bool(failed) or whole, [] if whole else failed)
         if failed and not whole:
             self.failed[suite] = failed
         return not failed and not whole
@@ -140,6 +143,8 @@ def run(options: argparse.Namespace) -> int:
         known = json.loads(text_of(REPOSITORY / 'Tools/test-impact.json'))['suites']
         for suite in (name.removeprefix('suite:') for name in names if name.startswith('suite:')):
             suites.whole(suite, skipped=bool(known[suite].get('engine')) and not options.include_engines)
+    if naps := [int(nap[1]) for file in (REPOSITORY / 'features').glob('*.txt') if (nap := re.search(r'LINGER (\d+)', text_of(file)))]:
+        time.sleep(max(naps))
     (work / 'test-timing.json').write_text(json.dumps({'commit': commit, 'suites': suites.rows, 'failedTests': suites.failed}), encoding='utf-8')
     return int(any(row['Status'] == 'FAIL' for row in suites.rows))
 

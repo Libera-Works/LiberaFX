@@ -342,6 +342,10 @@ SUITES = {
     'godot': {'tier': 'C', 'title': 'fails beside others', 'parallel': True, 'steps': [
         python("import pathlib, sys; p = pathlib.Path('{work}/godot'); p.mkdir(exist_ok=True); "
                "(p / 'results.json').write_text('[{\"Smoke\": \"bad\", \"Result\": \"FAIL\"}]'); print('godot says why'); sys.exit(1)")]},
+    'pair': {'tier': 'A', 'title': 'steps side by side', 'sideBySide': True, 'steps': [
+        python("import pathlib, sys, time; print('long starts'); time.sleep(3); print('long ends'); sys.exit(1)"), python("print('short ran')"),
+        python('import time; time.sleep(3)')]},
+    'side-slow': {'tier': 'C', 'title': 'side slow', 'parallel': True, 'steps': [python('import time; time.sleep(8)')]},
     'side-waits': {'tier': 'C', 'title': 'side waits', 'parallel': True, 'steps': [python('import time; time.sleep(100)')]}}
 
 
@@ -421,11 +425,25 @@ def side_by_side(folder: Path) -> None:
           and 'side a ran' in logs['side-a'] and 'side b ran' in logs['side-b'] and 'setup ran' not in ''.join(logs.values()) and rows['side-a']['LockWait'] == 1.5,
           f'Two suites side by side: exit {code}, {rows}\n{output}')
     bench.expect('side-a side-b', '--serial-engines', 0, 'side-a=PASS side-b=PASS', '\nside a ran')
+    # Steps side by side: all run although one fails, each one's output stays together.
+    begin = time.monotonic()
+    output, rows, _ = bench.expect('pair', '', 1, 'pair=FAIL', 'long starts\nlong ends\n', 'short ran')
+    check('exited with 1' in rows['pair']['Detail'] and output.index('short ran') < output.index('long starts') and time.monotonic() - begin < 6,
+          f'Steps side by side: {rows}\n{output}')
     # One fails: its failed tests are named, the one that holds no lock yet is stopped.
     begin = time.monotonic()
     code, output, rows, failed = bench.run('first godot side-waits')
     check(code == 1 and failed == {'godot': ['godot:bad']} and '      godot says why' in output and 'cancelled' in rows.get('side-waits', {}).get('Detail', '')
           and rows.get('godot', {}).get('Status') == 'FAIL' and time.monotonic() - begin < 60, f'A failure beside others: exit {code}, {rows}, {failed}\n{output}')
+    # The local CI wants the faults of all engines from one run, and each result as it comes.
+    os.environ['LIBERAFX_KEEP_ENGINES'] = '1'
+    try:
+        code, output, rows, failed = bench.run('first godot side-slow')
+    finally:
+        del os.environ['LIBERAFX_KEEP_ENGINES']
+    told = [json.loads(line) for line in (bench.work / 'progress.jsonl').read_text(encoding='utf-8').splitlines()]
+    check(code == 1 and rows['side-slow']['Status'] == 'PASS' and [(row['Suite'], row['Status'], row['Failed']) for row in told]
+          == [('first', 'PASS', []), ('godot', 'FAIL', ['godot:bad']), ('side-slow', 'PASS', [])], f'The others go on: exit {code}, {rows}, {told}\n{output}')
 
 
 def main() -> int:

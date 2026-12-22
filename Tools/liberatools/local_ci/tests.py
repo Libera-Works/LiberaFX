@@ -1,15 +1,18 @@
 """One call of Select-Tests on one commit, and what came out of it, test by test. Test names: liberatools/test_names.py."""
 import dataclasses
 import itertools
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from .. import engine_lock, engine_run, processes, test_skips, ue_automation_log
+from ..suite_run import PROGRESS
 from ..test_names import KIND_SUITES
 from . import build, git, landing, store
 from .store import CannotRun, Ci
@@ -77,9 +80,9 @@ def stop_wanted(ci: Ci, now: bool = False) -> bool:
     return file.exists() and (not now or file.read_text(encoding='utf-8').strip() == 'now')
 
 
-def run_program(ci: Ci, command: list[str], log: Path, variables: dict[str, str] | None = None) -> int:
+def run_program(ci: Ci, command: list[str], log: Path, variables: dict[str, str] | None = None, watch: Callable[[], None] | None = None) -> int:
     """Runs a program in the CI's worktree to its end and returns its exit code. Meanwhile the runner goes on landing what is
-    reviewed. Output goes to the log, errors to <log>.err."""
+    reviewed, and watch is called once a second. Output goes to the log, errors to <log>.err."""
     temporary = str(ci.root / 'tmp')
     changes = {'TEMP': temporary, 'TMP': temporary, 'TMPDIR': temporary, 'UE-LocalDataCachePath': str(ci.root / 'ddc'),
                'LIBERAFX_PREVIEW_LOOPBACK_ONLY': '1', 'LIBERAFX_REQUIRE_NO_SKIPS': None, 'LIBERAFX_TEST_CAPTURES': None, 'PYTHONIOENCODING': 'utf-8'}
@@ -93,6 +96,8 @@ def run_program(ci: Ci, command: list[str], log: Path, variables: dict[str, str]
     landed = started
     try:
         while True:
+            if watch:
+                watch()
             try:
                 code = process.wait(min(1, poll))
                 if code and ci.give_up and ci.give_up.exists():   # it gave its lock wait up, or failed and nobody wants to know
@@ -112,6 +117,30 @@ def run_program(ci: Ci, command: list[str], log: Path, variables: dict[str, str]
             stop_program(process.pid)
             process.wait(20)
         ci.activity(child=0)
+
+
+class Progress:
+    """Tells each suite of a running Select-Tests as it ends, and keeps the logs of a red one then: if this process dies later,
+    the next run would overwrite them."""
+
+    def __init__(self, ci: Ci, step: Path, since: float):
+        self.ci, self.step, self.since, self.seen = ci, step, since, 0
+        self.file = ci.work / PROGRESS
+        self.file.unlink(missing_ok=True)
+
+    def look(self) -> None:
+        if not self.file.is_file():
+            return
+        lines = [line for line in self.file.read_text(encoding='utf-8').splitlines(keepends=True) if line.endswith('\n')]
+        for row in map(json.loads, lines[self.seen:]):
+            if row['Status'] == 'FAIL':
+                names = row['Failed']
+                what = ', '.join(names[:8]) + (f' and {len(names) - 8} more' if len(names) > 8 else '') or row['Detail']
+                self.ci.suite_ended(f"FAILED [{row['Suite']}] after {row['Seconds']:.0f}s: {what}")
+                _copy_logs(self.ci, self.step, self.since)
+            else:
+                self.ci.suite_ended(f"{'passed' if row['Status'] == 'PASS' else 'skipped'} [{row['Suite']}]" + (f" after {row['Seconds']:.0f}s" if row['Seconds'] else ''))
+        self.seen = len(lines)
 
 
 def stop_program(pid: int) -> None:
@@ -177,9 +206,11 @@ def run_tests(ci: Ci, commit: str, tests: list[str], step: Path, what: str, buil
     for engine in engines:
         build.start_attempt(ci, engine, commit)
     started, log = time.time(), step / 'select.log'
+    progress = Progress(ci, step, started)
     try:
-        code = run_program(ci, command, log)
+        code = run_program(ci, command, log, {'LIBERAFX_KEEP_ENGINES': '1'}, progress.look)
     finally:
+        progress.look()
         _copy_logs(ci, step, started)
 
     data = store.read_json(results)
@@ -275,6 +306,8 @@ def _excerpt(step: Path, suite: str, test: str = '') -> list[str]:
 
 def _copy_logs(ci: Ci, step: Path, since: float) -> None:
     """Copies what this run wrote; the work folder is used again by the next one."""
+    if (progress := ci.work / PROGRESS).is_file():
+        shutil.copy2(progress, step)
     for source, target in (('logs', 'logs'), ('dotnet-results', 'dotnet'), ('godot/logs', 'godot'), ('unity/logs', 'unity'), ('ue-out', 'unreal'),
                            ('ue-ship', 'unreal-ship'), ('unity-compile', 'unity-compile')):
         folder = ci.work / source
@@ -290,4 +323,4 @@ def _copy_logs(ci: Ci, step: Path, since: float) -> None:
                 ci.log(f'Not copied: {file} ({error})')
     captures = ci.work / 'captures'
     if captures.is_dir() and captures.stat().st_mtime >= since and any(file.is_file() for file in captures.rglob('*')):
-        shutil.copytree(captures, step / 'captures')
+        shutil.copytree(captures, step / 'captures', dirs_exist_ok=True)

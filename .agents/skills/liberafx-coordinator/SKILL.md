@@ -108,6 +108,9 @@ python Tools/LocalCi.py now                       # start collecting now; retry 
 python Tools/LocalCi.py stop                      # after the current run; stop --now = at once, its requests are tested again later
 ```
 
+- A red suite shows in `status` and `runner.log` as it ends, with its failed tests; the other engines go on. When the reasons are clear, do not wait for
+  the search: `reject` each bad request, `stop --now`, `start`. The rest is tested again without them.
+
 - A candidate lands whole: one unreviewed request keeps the others of the same run waiting. `status` says which review is missing.
 - The batch branch moves by itself when the last review is there. Do not commit to it by hand while a candidate is green: that sends the
   requests back to be tested again. Keep the batch worktree free of local changes; they stop the landing.

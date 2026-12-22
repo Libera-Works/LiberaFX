@@ -1,5 +1,6 @@
 """Runs the suites a selection names (Tools/Select-Tests.py): the steps of Tools/test-impact.json in tier order, the suites
 marked "parallel" side by side at the end, and test-timing.json with what came out of it."""
+import concurrent.futures
 import contextlib
 import dataclasses
 import datetime
@@ -12,12 +13,15 @@ import shutil
 import subprocess
 import sys
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from . import crash_dialogs, engine_lock, engine_run, files, fixture_cache, paths, processes, test_captures, test_names, test_selection, test_skips
 from .test_selection import ENGINE_VERSION_SUITES, Selection, unique
 
+# One JSON line for each suite as it ends, for whoever watches the run (the local CI). test-timing.json comes at the very end.
+PROGRESS = 'progress.jsonl'
+STEP_JOBS = max(2, min(8, (os.cpu_count() or 4) // 3))   # of a suite marked "sideBySide"
 COLOURS = {'red': 31, 'green': 32, 'yellow': 33, 'cyan': 36, 'grey': 90}
 
 
@@ -149,8 +153,12 @@ class SuiteRun:
         self.results: list[dict] = []
         self.failed_tests: dict[str, list[str]] = {}   # suite -> its failed tests by name, when the runner's files say which
         self.manual: list[str] = []
+        self.running: set[int] = set()   # the programs of the steps that run now
         self.done_setup: set[str] = set()
         self.left_out: list[str] = []   # what the steps of the running suite skipped
+        # LIBERAFX_KEEP_ENGINES (the local CI): when an engine fails, the others go on, so that one run finds as many faults as
+        # possible. Taken out of the environment: the tests of this script, which a suite runs, are not meant.
+        self.keep_engines = bool(os.environ.pop('LIBERAFX_KEEP_ENGINES', ''))
         self.kept = ''                  # which kept fixtures the running suite took instead of making them
 
     def will_run(self, suite: str) -> bool:
@@ -196,7 +204,7 @@ class SuiteRun:
         return unique(missing)
 
     # --- One step ----------------------------------------------------------------------------------------------------
-    def step(self, step: dict, suite: str) -> None:
+    def step(self, step: dict, suite: str, say: Callable = say) -> None:
         command = self.placeholders.arguments(step['run'], suite)
         variables = {name: self.placeholders.text(value, suite) for name, value in step.get('env', {}).items()}
         if 'LIBERAFX_DATA_ROOT' in variables:
@@ -208,6 +216,7 @@ class SuiteRun:
                                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         except OSError as error:
             raise StepFailed(f'[{suite}] {command[0]} did not start: {error}') from error
+        self.running.add(process.pid)
         try:
             for line in process.stdout:
                 lines.append(decoded(line))
@@ -216,6 +225,8 @@ class SuiteRun:
         except BaseException:   # Ctrl+C, or asked to end
             processes.stop_tree(process.pid)
             raise
+        finally:
+            self.running.discard(process.pid)
         self.left_out += [f'{skip.test} {{{skip.condition}}}' for skip in test_skips.find_skips(lines, suite)]
         if code == 77:
             raise StepSkipped
@@ -273,6 +284,9 @@ class SuiteRun:
     # --- One suite ---------------------------------------------------------------------------------------------------
     def add(self, suite: str, status: str, seconds: float = 0, wait: float = 0, detail: str = '') -> bool:
         self.results.append({'Suite': suite, 'Status': status, 'Seconds': round(seconds, 1), 'LockWait': wait, 'Detail': detail})
+        if not self.selection.request.only_suites:   # a suite of the parallel group is told by the run that started it
+            with open(self.work / PROGRESS, 'a', encoding='utf-8') as file:
+                file.write(json.dumps({**self.results[-1], 'Failed': self.failed_tests.get(suite, [])}) + '\n')
         return status == 'PASS'
 
     @contextlib.contextmanager
@@ -310,13 +324,50 @@ class SuiteRun:
     def run_steps(self, suite: str) -> None:
         if not self.options.skip_setup:
             self.setup(self.setup_of(suite))
-        for step in self.suites[suite]['steps']:
+        steps = self.suites[suite]['steps']
+        if self.suites[suite].get('sideBySide'):
+            return self.steps_side_by_side(steps, suite)
+        for step in steps:
             if 'manual' in step:
                 self.manual.append(f"[{suite}] {self.placeholders.text(step['manual'], suite)}")
             elif self.will_run(step.get('skipIfSelected', '')):
                 say(f"    (skipped: covered by {step['skipIfSelected']})", 'grey')
             else:
                 self.step(step, suite)
+
+    def steps_side_by_side(self, steps: list[dict], suite: str) -> None:
+        """For a suite marked "sideBySide": its steps only read the checkout and write to folders of their own. All of them run, also after
+        a failure. The output of a step comes in one piece when it ends."""
+        def one(step: dict) -> tuple[Exception | None, list[tuple[str, str]]]:
+            lines, begin, problem = [], time.monotonic(), None
+            try:
+                self.step(step, suite, lambda text='', colour='': lines.append((text, colour)))
+            except (StepFailed, StepSkipped, MissingOption) as error:
+                problem = error
+            lines.append((f"      {time.monotonic() - begin:.1f}s", 'grey'))
+            if isinstance(problem, StepFailed):
+                problem = StepFailed(f'{problem} ({self.placeholders.show(step, suite)})')
+                lines.append((f'    FAIL: {problem}', 'red'))
+            return problem, lines
+
+        problems = []
+        with concurrent.futures.ThreadPoolExecutor(STEP_JOBS) as pool:
+            try:
+                for ended in concurrent.futures.as_completed([pool.submit(one, step) for step in steps]):
+                    problem, lines = ended.result()
+                    problems += [problem] if problem else []
+                    for line in lines:
+                        say(*line)
+            except BaseException:   # Ctrl+C, or asked to end
+                pool.shutdown(wait=False, cancel_futures=True)
+                for pid in list(self.running):
+                    processes.stop_tree(pid)
+                raise
+        failed = [problem for problem in problems if not isinstance(problem, StepSkipped)]
+        if failed:
+            raise StepFailed('; '.join(map(str, failed)))
+        if problems:
+            raise problems[0]
 
     # --- Kept fixtures -----------------------------------------------------------------------------------------------
     def fixture_inputs(self, suite: str) -> fixture_cache.Inputs | None:
@@ -377,21 +428,22 @@ class SuiteRun:
         logs = self.work / 'logs'
         logs.mkdir(parents=True, exist_ok=True)
         children = [Child(self, suite, logs) for suite in group]
-        pending = list(children)
+        pending, passed = list(children), True
         # Children end in any order. Once one has failed the run stops, so children still waiting for an engine lock (or not yet
         # at their engine work) are stopped instead of queueing for hours (#238); one already holding its lock finishes.
         while pending:
             ended = [child for child in pending if child.ended()]
             for child in ended:
                 pending.remove(child)
-                if child.process.returncode and not child.cancelled and pending:
+                passed = self._child_result(child) and passed
+                if child.process.returncode and not child.cancelled and pending and not self.keep_engines:
                     stopped = engine_lock.stop_waiters([other.process.pid for other in pending])
                     for other in [other for other in pending if other.process.pid in stopped]:
                         other.cancelled = f'cancelled: [{child.suite}] failed while it waited for its engine lock'
                         say(f'    [{other.suite}] cancelled (still waiting for its engine lock after [{child.suite}] failed)', 'yellow')
             if not ended:
                 time.sleep(0.5)
-        return all([self._child_result(child) for child in sorted(children, key=lambda child: child.end)])
+        return passed
 
     def _child_result(self, child: 'Child') -> bool:
         suite, code = child.suite, engine_run.signed(child.process.returncode)
@@ -446,6 +498,8 @@ class SuiteRun:
         os.environ.setdefault('PYTHONIOENCODING', 'utf-8')
         self.work.mkdir(parents=True, exist_ok=True)
         with self.build_locks():
+            if not self.selection.request.only_suites:
+                (self.work / PROGRESS).unlink(missing_ok=True)
             captures = self.open_captures()
             # #280: engine runs accept no skip that Tools/test-skip-allowlist.json does not name; the runners fail on one.
             if self.options.engines_allowed:
