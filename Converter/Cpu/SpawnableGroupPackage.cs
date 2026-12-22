@@ -603,10 +603,19 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                 ? node with { Kind = GraphNodeKind.Float, PortType = "Float", PortCategory = GraphPortCategory.Parameter,
                     Parameters = [new("value", "float", node.Parameters?.SingleOrDefault(p => p.Id == "seconds")?.Value
                         ?? JsonSerializer.SerializeToElement(1d))] }
-                : node.ChildGraph is { } child && node.Kind != GraphNodeKind.SpawnableGroup
-                    ? node with { ChildGraph = RemoveLocalRoutes(child, delays) } : node).ToArray()
+                : node.ChildGraph is { } child
+                    ? node with { ChildGraph = node.Kind == GraphNodeKind.SpawnableGroup ? RemoveCaptures(child) : RemoveLocalRoutes(child, delays) }
+                    : node).ToArray()
         };
     }
+
+    // #369: a group's own scope is built apart, so what its inner groups capture at a Destroy is not this program's.
+    private static GraphSnapshot RemoveCaptures(GraphSnapshot graph) => graph with
+    {
+        Connections = graph.Connections.Where(edge => edge.SourcePortId is null or "then" or "destroy" ||
+            !graph.Nodes.Any(node => node.Id == edge.SourceNodeId && node.Kind == GraphNodeKind.SpawnableGroup)).ToArray(),
+        Nodes = graph.Nodes.Select(node => node.ChildGraph is { } child ? node with { ChildGraph = RemoveCaptures(child) } : node).ToArray()
+    };
 
     /// <summary>#180: a template built from a shared Effect copy names that copy's nodes: its ports keep the parent's
     /// port ids, and every template node id in its ports, captures and routes moves to the shared copy's.</summary>
