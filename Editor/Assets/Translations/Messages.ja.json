@@ -36,6 +36,7 @@
   "Messages.GraphProblemsEmpty": "現在、グラフに問題はありません。",
   "Messages.ChooseConnection": "ノードの出力を選び、互換性のある入力を選んでください。",
   "Messages.OwnerDestroyPlacement": "親の終了要求は Spawnable Group の直下に１つだけ配置できます。",
+  "Messages.LifeTimePlacement": "寿命は、エフェクトのルートと各 Spawnable Group の直下に１つずつ配置できます。",
   "Messages.OnDestroyPlacement": "自然終了時は、エフェクトのルートと各 Spawnable Group の直下に１つずつ配置できます。",
   "Messages.DelayPlacement": "遅延は現在エフェクトのルートでのみ使用できます。",
   "Messages.Top": "最上位",

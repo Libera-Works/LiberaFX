@@ -263,7 +263,7 @@ auto SpawnableHost::Impl::notifyOwnerDestroy(double at) -> Result {
 
 auto SpawnableHost::Impl::beginAutoEnd(double at) -> Result {
   auto began = false;
-  const auto result = endScopeIfIdle(rootRef(), at, began);
+  const auto result = endScopeIfDone(rootRef(), at, began);
   if (result != Result::Ok || !began) {
     return result;
   }
@@ -325,7 +325,7 @@ auto SpawnableHost::Impl::finishIfQuiescent(FinishCursor &cursor, bool &nestedFi
     case Phase::AutoEnd: {
       auto began = false;
       if (!rootScope.ending) {
-        const auto result = endScopeIfIdle(rootRef(), rootScope.age, began);
+        const auto result = endScopeIfDone(rootRef(), rootScope.age, began);
         if (result != Result::Ok) {
           return result;
         }

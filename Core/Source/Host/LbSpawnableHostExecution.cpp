@@ -99,6 +99,18 @@ auto SpawnableHost::Impl::startRoot(double initialFrameDelta) -> Result {
   rootScope.ending = sample.expired;
   rootScope.emissionEnd = rootScope.deadline = rootScope.idleSince = std::numeric_limits<double>::infinity();
   rootScope.closeEmission(0);
+  rootScope.life = std::numeric_limits<double>::infinity();
+  if (packageData.rootLifeNodeId) { // #369
+    double values[4]{};
+    auto width = std::uint8_t{};
+    result = readRoot(packageData.rootLifeNodeId->data(), values, width);
+    if (result == Result::Ok) {
+      result = readLife(values[0], width, 0, rootScope.life);
+    }
+    if (result != Result::Ok) {
+      return result;
+    }
+  }
   auto step = cpuStep(rootRef(), 0, initialFrameDelta);
   step.advance = true;
   result = stepWorld(rootRef(), step);
@@ -110,6 +122,15 @@ auto SpawnableHost::Impl::startRoot(double initialFrameDelta) -> Result {
     result = dispatchScheduled(0);
   }
   return result == Result::Ok ? endBoundary(0) : result;
+}
+
+// #144 stage 5: an authored Life Time becomes a tick duration, so its expiry lands on the tick grid.
+auto SpawnableHost::Impl::readLife(double seconds, std::uint8_t width, double start, double &life) -> Result {
+  if (width != 1 || !std::isfinite(seconds) || seconds < 0 || !std::isfinite(start + seconds)) {
+    return Result::InvalidArgument;
+  }
+  life = ticks::snapDuration(seconds);
+  return Result::Ok;
 }
 
 // What the root's graph reads of the host: seed, quality and time. An instance gets the same from its pool.
@@ -383,12 +404,10 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
       if (result != Result::Ok) {
         return result;
       }
-      if (width != 1 || !std::isfinite(values[0]) || values[0] < 0 ||
-          !std::isfinite(event.startTime + values[0])) {
-        return Result::InvalidArgument;
+      result = readLife(values[0], width, event.startTime, life);
+      if (result != Result::Ok) {
+        return result;
       }
-      // #144 stage 5: an authored Life Time becomes a tick duration, so its expiry lands on the tick grid.
-      life = ticks::snapDuration(values[0]);
     }
     instance->life = life;
     if (result == Result::Ok && instance->cpuParticles) {

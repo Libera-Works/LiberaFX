@@ -201,6 +201,55 @@ void rootGpuLifetime() {
   LIBERAFX_CHECK(host->advance(3, 1) == Result::Ok && host->rootFinished());
 }
 
+// #369: the effect's own Life Time ends it as Finish without a time does, whichever way the switch stands.
+void rootLifeTime() {
+  const auto lives = [](double seconds, bool automatic) {
+    auto data = SpawnablePackage{};
+    data.packageVersion = formatVersions::kLbSpawnablePackage;
+    auto bytes = binary(1);
+    constant(bytes, 0, id(1), seconds);
+    data.parentBytecode = runtime_test_fixture::promoteSimpleProgram(bytes);
+    data.autoDestroyWhenIdle = automatic;
+    data.rootLifeNodeId = id(1);
+    return data;
+  };
+  for (const auto automatic : {false, true}) {
+    auto host = start(lives(1.25, automatic)); // nothing to do, and it stays until then: a frame is cut there
+    LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok && host->advance(1, 1) == Result::Ok && !host->finishState().active);
+    LIBERAFX_CHECK(host->advance(2, 1) == Result::Ok && host->rootFinished());
+    auto end = 0.0;
+    LIBERAFX_CHECK(host->scopeEmissionEnd(SpawnableScope{}, end) == Result::Ok && end == 1.25);
+
+    host = start(lives(0, automatic));
+    LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok && host->rootFinished());
+
+    host = start(lives(5, automatic)); // Finish comes first
+    LIBERAFX_CHECK(host->advance(1, 1) == Result::Ok && host->finish() == Result::Ok && host->rootFinished());
+  }
+  auto bad = start(lives(-1, true));
+  LIBERAFX_CHECK(bad->advance(0, 0) == Result::InvalidArgument);
+
+  // What lives is waited for: GPU particles of at most 3 s, and a group of 2 s that starts at 0.
+  auto data = lives(1, false);
+  data.rootGpuContainersJson = {'[', '1', ']'};
+  data.rootGpuLifetime = data.rootGpuFinishLifetime = 3;
+  data.rootGpu = data.rootGpuLifetimeKnown = data.rootGpuFinishLifetimeKnown = true;
+  auto host = start(std::move(data));
+  LIBERAFX_CHECK(host->advance(3.9, 3.9) == Result::Ok && host->finishState().active && !host->finishState().requested && !host->rootFinished());
+  LIBERAFX_CHECK(host->advance(4, 0.1) == Result::Ok && host->rootFinished());
+
+  data = package();
+  auto bytes = binary(2);
+  signal(bytes, 0, id(42), id(77));
+  constant(bytes, 1, id(1), 0.5);
+  data.parentBytecode = runtime_test_fixture::promoteSimpleProgram(bytes);
+  data.rootLifeNodeId = id(1);
+  host = start(std::move(data));
+  LIBERAFX_CHECK(host->advance(1, 1) == Result::Ok && host->finishState().active && host->activeCount() == 1);
+  LIBERAFX_CHECK(host->dispatchSignal(id(42).data()) != Result::Ok && host->activeCount() == 1); // it hears no Signals any more
+  LIBERAFX_CHECK(host->advance(2, 1) == Result::Ok && host->rootFinished());
+}
+
 // #369: an effect with only Signals and values lasts a step; GPU work without a known end or the switch keeps it.
 void onlySignalsAndValues() {
   auto data = SpawnablePackage{};
@@ -343,6 +392,7 @@ auto main() -> int {
   withoutTimeWaitsForTheChild();
   stopDuringFinish();
   laterCallOnlyShortens();
+  rootLifeTime();
   onlySignalsAndValues();
   rootGpuLifetime();
   automaticEndWaitsForWhatComesNext();

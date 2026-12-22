@@ -145,6 +145,16 @@ int main()
     auto lifeOnly = bytes;
     put(lifeOnly.data() + 20, liberafx::kLbPackageHeaderTemplateLife, 4);
     require(liberafx::loadSpawnablePackage(lifeOnly.data(), lifeOnly.size(), package) == liberafx::Result::InvalidBinary);
+    // #369: header flag 4096: the id of the effect's own Life Time, never zero.
+    auto rootLife = bytes;
+    put(rootLife.data() + 20, liberafx::kLbPackageHeaderRootLife, 4);
+    require(liberafx::loadSpawnablePackage(rootLife.data(), rootLife.size(), package) == liberafx::Result::InvalidBinary);
+    rootLife.resize(rootLife.size() + 16);
+    put(rootLife.data() + 8, rootLife.size(), 8);
+    require(liberafx::loadSpawnablePackage(rootLife.data(), rootLife.size(), package) == liberafx::Result::InvalidBinary);
+    rootLife[rootLife.size() - 16] = 9;
+    require(liberafx::loadSpawnablePackage(rootLife.data(), rootLife.size(), package) == liberafx::Result::Ok &&
+        package.rootLifeNodeId && (*package.rootLifeNodeId)[0] == 9);
     auto unknownFlag = bytes;
     put(unknownFlag.data() + 20, 16, 4);
     require(liberafx::loadSpawnablePackage(unknownFlag.data(), unknownFlag.size(), package) == liberafx::Result::InvalidBinary);

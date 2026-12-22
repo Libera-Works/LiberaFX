@@ -91,6 +91,7 @@ auto SpawnableHost::Impl::advanceFrames(double at) -> Result {
     }
     // #290: the frame is cut where the time given to Finish is over.
     if (host.rootScope.deadline > host.rootScope.age) nextDue = std::min(nextDue, host.rootScope.deadline);
+    if (const auto end = host.rootScope.lifeEnd(); end > host.rootScope.age) nextDue = std::min(nextDue, end); // #369
     const auto next = std::min(at, std::min(nextDue, childExpiry));
     if (next <= host.rootScope.age) {
       break;

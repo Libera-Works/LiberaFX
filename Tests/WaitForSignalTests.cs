@@ -49,6 +49,7 @@ internal static class WaitForSignalTests
             }
         }
         finally { Directory.Delete(folder, true); }
+        LifeTimes(wrong, library);
         Hints(wrong);
         if (wrong.Count != 0) throw new InvalidOperationException(string.Join("\n", wrong));
         Console.WriteLine("Waiting for a Signal passed.");
@@ -80,6 +81,34 @@ internal static class WaitForSignalTests
             if (end is null && (node is { } id ? session.Events.Any(item => item.ContainerId == id && item.Kind == 3) : !session.RootVisible)) end = step;
         }
         return new(end, before, after, node is null ? taken : null);
+    }
+
+    // The effect's own Life Time (0.5 s, step 30) ends it whichever way the switch stands, alone and in an Effect node alike.
+    private static void LifeTimes(List<string> wrong, string library)
+    {
+        foreach (var (name, graph, end) in new (string, GraphSnapshot, int?)[]
+        {
+            ("only Signals", OnlySignals(), 30),
+            ("rain", new([System(0, false, rate: 30)], []), null), // when its last particle is gone
+            ("a burst", new([System(3, false)], []), null)
+        })
+        foreach (var idle in new[] { false, true })
+        {
+            var life = FinishFixtures.Node("LifeTime", FinishFixtures.Parameter("seconds", "float", 0.5));
+            var effect = graph with { Nodes = [.. graph.Nodes, life], AutoDestroyWhenIdle = idle, FixedSeed = 1 };
+            var folder = Directory.CreateTempSubdirectory("liberafx-life-").FullName;
+            try
+            {
+                var path = Path.Combine(folder, "life.lfxproj");
+                Write(path, effect);
+                var alone = EffectNodeEndTests.Alone(effect, library);
+                var inside = EffectNodeEndTests.Inside(EffectNodeAssets.Load(path), library);
+                Console.WriteLine($"Life Time, {name}, switch {(idle ? "on" : "off")}: alone {alone}, in an Effect node {inside}");
+                if (alone is null or < 30 || alone != inside || end is { } step && alone != step)
+                    wrong.Add($"Life Time, {name}, switch {(idle ? "on" : "off")}: alone {alone}, in an Effect node {inside}");
+            }
+            finally { Directory.Delete(folder, true); }
+        }
     }
 
     // The Problems list: which node has which hint, with the switch on. Off, or with a Life Time, there is none.

@@ -17,8 +17,8 @@ public sealed partial class NodePropertiesPaneViewModel
         }
     }
 
-    // Off: the effect keeps living (and receiving Signals) until the game stops it.
-    public bool ShowRootLifecycleStaysHint => !_graph.AutoDestroyWhenIdle;
+    // Off and without a Life Time of its own: the effect keeps living (and receiving Signals) until the game stops it.
+    public bool ShowRootLifecycleStaysHint => _graph.StaysUntilStopped;
 
     /// <summary>#290: the GPU particles at the effect root with no known longest lifetime, or null.</summary>
     public string? RootUnboundedGpuHint

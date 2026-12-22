@@ -162,9 +162,8 @@ Signal I/O and the root `AutoDestroyWhenIdle` policy.
 It also carries direct root On Start/On Destroy identities, per-template On Start,
 Life Time and Owner Destroy identities, typed Group Output mappings and
 explicit Destroy routes.
-The effect root has no Life Time; a root Life Time is an authoring diagnostic
-and compilation error. Exactly one direct Life Time per template is supported;
-none means infinity.
+The effect root and each template take at most one direct Life Time; none means
+infinity (the root's: `root-as-spawnable.md`, #369).
 Multiple Life Times are rejected. Nested Spawnables are supported, including
 through ordinary Graph Groups, up to the graph nesting limit of 12.
 Each instance belongs to a particular immediate parent instance, not merely

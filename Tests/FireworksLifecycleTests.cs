@@ -214,22 +214,21 @@ internal static class FireworksLifecycleTests
                 "A sibling spawned by Destroy must also expire in order while the infinite parent remains alive.");
         }
         var rootWorkspace = new GraphWorkspaceViewModel(new UndoRedoManager());
-        // #121: Life Time is not usable in the Effect Graph, so MCP refuses to create it there and the history
-        // stays empty; a pasted or hand-edited root Life Time is still rejected by the compiler.
+        // #369: the effect root takes one Life Time.
         var createRootLife = LiberaFxMcpTools.CreateNode(new ActiveGraphProvider(rootWorkspace), "LifeTime");
         Dispatcher.UIThread.RunJobs();
-        var rootLifeRefused = false;
-        try { createRootLife.GetAwaiter().GetResult(); }
-        catch (InvalidOperationException error) when (error.Message.Contains("not usable", StringComparison.Ordinal))
-        {
-            rootLifeRefused = true;
-        }
-        Require(rootLifeRefused && rootWorkspace.Nodes.Count == 0 && !rootWorkspace.History.CanUndo,
-            "MCP must refuse a Life Time in the Effect Graph without changing it.");
+        createRootLife.GetAwaiter().GetResult();
+        Require(rootWorkspace.Nodes.Count == 1 && !rootWorkspace.CreatableNodeKinds().Contains(new GraphNodeKind("LifeTime")),
+            "The Effect Graph must take one Life Time and no second one.");
+        rootWorkspace.History.Undo();
+        Require(rootWorkspace.Nodes.Count == 0, "Undo must take the Life Time away.");
         var lifeDefinition = GraphNodeDefinition.Find(new GraphNodeKind("LifeTime"))!;
         var rootLife = new GraphNodeSnapshot(Guid.NewGuid(), lifeDefinition.Kind, lifeDefinition.Name, 0, 0,
             lifeDefinition.PortType, lifeDefinition.PortCategory);
-        Reject(() => SpawnableGroupPackage.Compile(rootWorkspace.CreateSnapshot() with { Nodes = [rootLife] }), "root Life Time");
+        var rootLifePackage = SpawnableGroupPackage.Compile(rootWorkspace.CreateSnapshot() with { Nodes = [rootLife] });
+        Require(rootLifePackage.RootLifeNodeId == rootLife.Id &&
+            SpawnableGroupPackageBinary.Deserialize(SpawnableGroupPackageBinary.Serialize(rootLifePackage)).RootLifeNodeId == rootLife.Id,
+            "The effect's Life Time must be in the package.");
         var rootTime = rootWorkspace.CreateNode(GraphNodeKind.Time);
         var rootNormalized = rootWorkspace.CreateNode(new GraphNodeKind("InstanceNormalizedAge"));
         GraphSnapshot rootGraph;
@@ -241,8 +240,25 @@ internal static class FireworksLifecycleTests
             rootGraph = files.LoadAsync(rootFile).GetAwaiter().GetResult().Graph;
             rootPackage = SpawnableGroupPackage.Compile(rootGraph);
             Require(rootPackage.AutoDestroyWhenIdle && rootPackage.Templates.Count == 0,
-                "A root without Spawnable templates must remain infinite even when auto-destroy is enabled.");
-            using var root = new NativeSpawnableSession(rootPackage, library);
+                "A new effect must have End automatically when idle on.");
+            using (var values = new NativeSpawnableSession(rootPackage, library))
+            {
+                values.Advance(0);
+                values.Advance(1);
+                Require(!values.RootVisible, "An effect with only values must end after a step with the switch on.");
+            }
+            // #369: with a Life Time the switch does not matter, and the graph knows how much of it is over.
+            using (var finite = new NativeSpawnableSession(
+                SpawnableGroupPackage.Compile(rootGraph with { Nodes = [.. rootGraph.Nodes, rootLife] }), library))
+            {
+                finite.Advance(0);
+                finite.Advance(0.5);
+                Require(finite.RootVisible && finite.ReadRoot(rootNormalized.Id).Lanes[0] == 0.25,
+                    "The effect's Life Time (2 s) must give its normalized age.");
+                finite.Advance(2);
+                Require(!finite.RootVisible, "The effect must end when its Life Time is over.");
+            }
+            using var root = new NativeSpawnableSession(rootPackage with { AutoDestroyWhenIdle = false }, library);
             root.Advance(0);
             Require(root.RootVisible && root.ReadRoot(rootTime.Id).Lanes[0] == 0, "Root must start at zero.");
             Require(root.ReadRoot(rootNormalized.Id).Lanes[0] == 0, "An infinite root has zero normalized age.");
@@ -252,7 +268,7 @@ internal static class FireworksLifecycleTests
                 "An infinite root must keep advancing without a normalized lifetime.");
             root.Advance(3);
             Require(root.RootVisible && root.ReadRoot(rootTime.Id).Lanes[0] == 3,
-                "An effect with no Spawnables must remain infinite.");
+                "An effect with the switch off and no Life Time must remain infinite.");
         }
         var idleWorkspace = new GraphWorkspaceViewModel(new UndoRedoManager());
         idleWorkspace.CreateNode(GraphNodeKind.SpawnableGroup);
@@ -287,10 +303,6 @@ internal static class FireworksLifecycleTests
             Require(files.LoadAsync(oldSettings).GetAwaiter().GetResult().Graph.AutoDestroyWhenIdle,
                 "A project without the setting must default Auto Destroy When Idle on.");
         }
-        Reject(() => SpawnableGroupPackage.Compile(rootGraph with
-        {
-            Nodes = rootGraph.Nodes.Concat([rootLife]).ToArray()
-        }), "root Life Time");
         Reject(() => SpawnableGroupPackage.Compile(rootGraph with
         {
             Nodes = rootGraph.Nodes.Concat([rootLife, rootLife with { Id = Guid.NewGuid() }]).ToArray()

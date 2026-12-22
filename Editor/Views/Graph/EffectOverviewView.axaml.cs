@@ -112,7 +112,7 @@ public partial class EffectOverviewView : UserControl
         EffectCounts.Children.Add(CountLine("CpuParticle", flow.Effect.CpuParticles));
         EffectCounts.Children.Add(CountLine("GpuParticle", flow.Effect.GpuParticles));
         EffectCounts.Children.Add(CountLine(GraphNodeKind.SpawnableGroup.Value, flow.Effect.SpawnableGroups));
-        EffectWaitsBadge.IsVisible = !_graph.AutoDestroyWhenIdle; // #257: seen without opening the inspector
+        EffectWaitsBadge.IsVisible = _graph.StaysUntilStopped; // #257: seen without opening the inspector
         DrawOrderSummary.Text = _graph.DrawOrderSummary();
         QualityLodSummary.Text = _graph.QualityLodSummary();
         EditAttribute.IsEnabled = attribute;

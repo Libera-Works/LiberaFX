@@ -257,7 +257,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
                     data.lifecycle->onStartNodeId->data(), 16);
         lifecycleConfig.hasOnStart = true;
       }
-      if (data.lifecycle->lifeNodeId) {
+      if (data.lifecycle->lifeNodeId && !data.endWhenIdle) { // #369: endScopeIfDone ends an Effect node, not the pool
         std::memcpy(lifecycleConfig.lifeNodeId,
                     data.lifecycle->lifeNodeId->data(), 16);
         lifecycleConfig.hasLife = true;

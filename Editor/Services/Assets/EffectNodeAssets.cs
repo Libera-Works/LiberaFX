@@ -156,7 +156,8 @@ public static partial class EffectNodeAssets
         var template = new GraphSnapshot(nodes.AsReadOnly(), edges)
         {
             AutoDestroyWhenIdle = true,
-            EndWhenIdle = root.AutoDestroyWhenIdle,
+            // #369: a Life Time ends the effect whatever the switch says, and the node then ends as the effect does.
+            EndWhenIdle = root.AutoDestroyWhenIdle || root.Nodes.Any(node => node.Kind.Value == "LifeTime"),
             WarmupTime = root.WarmupTime,
             WarmupFps = root.WarmupFps,
             RenderView = root.RenderView

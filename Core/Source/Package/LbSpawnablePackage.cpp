@@ -565,6 +565,13 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
             if (!any)
                 return Result::InvalidBinary;
         }
+        if (headerFlags & kLbPackageHeaderRootLife)
+        {
+            auto id = std::array<std::uint8_t, 16>{};
+            if (!reader.readGuid(id) || id == std::array<std::uint8_t, 16>{})
+                return Result::InvalidBinary;
+            package.rootLifeNodeId = id;
+        }
         // #369: values that go from the instances up into their parent scope.
         if (headerFlags & kLbPackageHeaderValueRoutes)
         {

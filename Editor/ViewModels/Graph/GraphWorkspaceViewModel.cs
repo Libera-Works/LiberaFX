@@ -235,6 +235,9 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
     public bool IsRibbonAuthoringScope => IsRootGraph || IsSpawnableOnlyGraph;
     public IReadOnlyList<Guid> CurrentGraphPath => _graphPath.ToArray();
 
+    /// <summary>#369: neither the switch nor a Life Time at the root ends the effect.</summary>
+    public bool StaysUntilStopped => !AutoDestroyWhenIdle && _rootSnapshot.Nodes.All(node => node.Kind.Value != "LifeTime");
+
     public bool AutoDestroyWhenIdle
     {
         get => _rootSnapshot.AutoDestroyWhenIdle;

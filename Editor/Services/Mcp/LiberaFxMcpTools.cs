@@ -251,8 +251,8 @@ public sealed partial class LiberaFxMcpTools
                     renderConfigurationBase64 = Convert.ToBase64String(template.RenderConfiguration),
                     template.GpuContainers
                 }),
-                lifecycle = new { life = "valid only inside a Spawnable Group; absent means that instance is infinite",
-                    root = "no Life Time; AutoDestroyWhenIdle starts the end once root-local work drains; otherwise the host calls Finish (natural end: Owner Destroy, On Destroy; optional time) or Stop (immediate, no On Destroy)",
+                lifecycle = new { life = "directly at the effect root or inside a Spawnable Group, one in each; absent means that instance is infinite",
+                    root = "a Life Time ends the effect when it is over, whatever AutoDestroyWhenIdle says; without one AutoDestroyWhenIdle starts the end once root-local work drains; otherwise the host calls Finish (natural end: Owner Destroy, On Destroy; optional time) or Stop (immediate, no On Destroy)",
                     destroy = "natural expiry only; frozen outputs routed before finalize",
                     stop = "no Destroy", reset = "no Destroy", instanceIdScope = "pool" }
             }, JsonOptions);

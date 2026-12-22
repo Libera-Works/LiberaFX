@@ -156,7 +156,7 @@ An Effect node is a reference: this project saves the file's path, its asset id 
 ## Rules and limits
 
 * Group Input and Group Output nodes belong directly inside a Graph Group (or a particle stage). Spawn Input, Group Output (Spawnable), **On Start**, **Life Time**, **Owner Destroy (request)** and Instance Game I/O belong directly inside a Spawnable Group; inside a Graph Group nested in it they are rejected.
-* At most one **Life Time**, one **On Start** and one **Owner Destroy (request)** per Spawnable Group. Life Time seconds must be 0 or more.
+* At most one **Life Time**, one **On Start** and one **Owner Destroy (request)** per Spawnable Group; the effect root takes one Life Time and one On Start too. Life Time seconds must be 0 or more.
 * A **Live** input cannot read another Spawnable Group's output; use **Capture at spawn** on a Destroy route.
 * A **Source** (bone) node is not supported inside a Spawnable Group yet.
 * The editor's Signal **Send** button does not work inside a Spawnable Group; use Preview Signal keys there.

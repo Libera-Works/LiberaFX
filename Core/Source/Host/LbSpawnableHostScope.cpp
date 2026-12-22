@@ -146,14 +146,18 @@ auto SpawnableHost::Impl::lifetimeless(const ScopeRef &scope) const -> bool {
   });
 }
 
+// #369: a scope ends when its Life Time is over (an ordinary group's pool sees to that itself). Without one,
 // #180, #290: a scope with End when idle ends naturally once it cannot emit, holds no waiting Signals and no group it
 // owns still matters: what lives finishes its life while the scope is ending, and its end Signal fires afterwards.
-auto SpawnableHost::Impl::endScopeIfIdle(const ScopeRef &scope, double at, bool &began) -> Result {
+auto SpawnableHost::Impl::endScopeIfDone(const ScopeRef &scope, double at, bool &began) -> Result {
   began = false;
   const auto &record = scope.record;
   const auto *state = scope.state;
-  if (record.ending || record.finished || std::isfinite(record.life)) {
+  if (record.ending || record.finished) {
     return Result::Ok;
+  }
+  if (std::isfinite(record.life)) { // #369: with a Life Time idleness does not matter, and neither does the switch
+    return at < record.lifeEnd() ? Result::Ok : endScope(scope, at, began);
   }
   if (!state && !packageData.autoDestroyWhenIdle) {
     return Result::Ok;
@@ -196,6 +200,14 @@ auto SpawnableHost::Impl::endScopeIfIdle(const ScopeRef &scope, double at, bool 
   if (result != Result::Ok || waiting || std::isfinite(due)) {
     return result;
   }
+  return endScope(scope, at, began);
+}
+
+// The natural end begins: nothing new is emitted, no more Signals from outside, and what lives is waited for.
+auto SpawnableHost::Impl::endScope(const ScopeRef &scope, double at, bool &began) -> Result {
+  const auto &record = scope.record;
+  const auto *state = scope.state;
+  auto result = Result::Ok;
   if (state) {
     scope.record.life = std::max(0.0, ticks::elapsedSeconds(at, record.start));
     scope.record.ending = true;
@@ -220,7 +232,7 @@ auto SpawnableHost::Impl::endIdleInstances(double at, bool &began) -> Result {
       }
       for (auto &instance : state->instances) {
         auto ended = false;
-        const auto result = endScopeIfIdle(instanceRef(*state, instance), at, ended);
+        const auto result = endScopeIfDone(instanceRef(*state, instance), at, ended);
         began = began || ended;
         if (result != Result::Ok) {
           return result;

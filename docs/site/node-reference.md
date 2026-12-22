@@ -214,11 +214,11 @@ This reference covers 473 built-in authoring definitions. Some typed variants ar
 <span id="node-lifetime"></span>
 #### Life Time
 
-`LifeTime` — Place directly inside a Spawnable Group. Seconds are captured once when that instance starts. Without this node, the instance is infinite; the effect root has no Life Time.
+`LifeTime` — Place directly at the effect root or inside a Spawnable Group, at most one in each. Seconds are captured once when the effect (or that instance) starts. When they are over it stops emitting, waits for what is left and ends naturally; before that it does not end, even with nothing left to do. Without this node an instance is infinite, and an effect follows End automatically when idle.
 
 - **Inputs:** Seconds `seconds`: `Float`
 - **Outputs:** Implicit definition port: `Float`
-- **Usable in:** Spawnable Group
+- **Usable in:** Effect Graph, Spawnable Group
 - **Settings and defaults:**
   - Seconds `seconds` (`float`): `2`
 

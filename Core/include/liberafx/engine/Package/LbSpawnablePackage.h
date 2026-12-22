@@ -163,13 +163,16 @@ inline constexpr std::uint32_t kLbPackageHeaderRootGpuLifetime = 512u;
 inline constexpr std::uint32_t kLbPackageHeaderTemplateLife = 2048u;
 inline constexpr std::uint8_t kLbTemplateLifeGpuLifetime = 1u;
 inline constexpr std::uint8_t kLbTemplateLifeOnDestroy = 2u;
-// #369: header flag: a list of value routes (1 or more; SpawnablePackageValueRoute in its order) after the templates' life.
+// #369: header flag: the id of the effect's own Life Time node, after the templates' life.
+inline constexpr std::uint32_t kLbPackageHeaderRootLife = 4096u;
+// #369: header flag: a list of value routes (1 or more; SpawnablePackageValueRoute in its order) after the effect's Life Time.
 inline constexpr std::uint32_t kLbPackageHeaderValueRoutes = 8192u;
 // Every header flag this build reads; a package with another one is refused.
 inline constexpr std::uint32_t kLbPackageHeaderKnown = kLbPackageHeaderAssetId | kLbPackageHeaderFixedStep |
     kLbPackageHeaderTemplateEndWhenIdle | kLbPackageHeaderTemplateBodies | kLbPackageHeaderDependencies |
     kLbPackageHeaderFixedSeed | kLbPackageHeaderLibraries | kLbPackageHeaderCostWeight | kLbPackageHeaderInstanceMatrix |
-    kLbPackageHeaderRootGpuLifetime | kLbPackageHeaderTemplateLife | kLbPackageHeaderValueRoutes;
+    kLbPackageHeaderRootGpuLifetime | kLbPackageHeaderTemplateLife | kLbPackageHeaderRootLife |
+    kLbPackageHeaderValueRoutes;
 inline constexpr std::uint8_t kLbPackageLibrarySpriteAnimation = 1u;
 // #215: a Point Set table source (table kind 13 + key); flag kLbPackageLibrarySoft: no payload, the engine registers
 // the library's .lfxpts file (libera_library_register).
@@ -253,6 +256,7 @@ struct SpawnablePackage final {
     bool rootGpu = false; // The block is there: the root has GPU particles or fluids.
     std::optional<std::array<std::uint8_t, 16>> onStartNodeId;
     std::optional<std::array<std::uint8_t, 16>> onDestroyNodeId;
+    std::optional<std::array<std::uint8_t, 16>> rootLifeNodeId; // #369: the effect's own Life Time, in seconds
     std::vector<SpawnablePackageGameIoPort> gameIoPorts;
     std::vector<std::uint8_t> parentBytecode;
     std::vector<std::uint8_t> rootRenderConfiguration;

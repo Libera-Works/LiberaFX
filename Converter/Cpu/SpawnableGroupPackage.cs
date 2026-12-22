@@ -114,6 +114,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     // #290: how long GPU particles at the root can outlive emission (header flag 512); null: the root has none.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public PackageGpuLifetime? RootGpuLifetime { get; init; }
+    // #369: the effect's own Life Time node (header flag 4096); null: it has none.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? RootLifeNodeId { get; init; }
     public bool HasLiveInputs => Templates.Any(template => template.Inputs.Any(input => input.IsLive));
     public bool HasSignalPorts => Templates.Any(template =>
         template.SignalInputs is { Count: > 0 } || template.SignalOutputs is { Count: > 0 });
@@ -392,12 +395,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                 if (onStart.Length > 1) throw new InvalidDataException($"Spawnable '{node.Name}' has multiple On Start entries.");
                 if (ownerDestroy.Length > 1) throw new InvalidDataException($"Spawnable '{node.Name}' has multiple Owner Destroy entries.");
                 if (onDestroy.Length > 1) throw new InvalidDataException($"Spawnable '{node.Name}' has multiple On Destroy entries.");
-                if (life.Length == 1 && !childBuild.Graph.Connections.Any(edge => edge.TargetNodeId == life[0].Id))
-                {
-                    var seconds = life[0].Parameters?.SingleOrDefault(parameter => parameter.Id == "seconds")?.Value.GetDouble() ?? 2;
-                    if (!double.IsFinite(seconds) || seconds < 0)
-                        throw new InvalidDataException($"Spawnable '{node.Name}' Life Time must be nonnegative finite seconds.");
-                }
+                if (life.Length == 1) RequireLifeSeconds(childBuild.Graph, life[0], $"Spawnable '{node.Name}'");
                 var outputs = child.Nodes.Where(item => SpawnableGroupSchema.IsOutput(item.Kind))
                     .Select(item => new SpawnableOutput(SpawnableGroupSchema.OutputPortId(item.Id), item.Id, item.PortType)).ToArray();
                 var signalInputs = child.Nodes.Where(item => SpawnableGroupSchema.IsSignalInput(item.Kind))
@@ -463,6 +461,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         if (starts.Length > 1) throw new InvalidDataException("Only one direct On Start entry is supported.");
         var destroys = graph.Nodes.Where(node => node.Kind.Value == "OnDestroy").ToArray();
         if (destroys.Length > 1) throw new InvalidDataException("Only one root On Destroy entry is supported.");
+        // #369: the effect's own Life Time (at most one: BuildScope).
+        var rootLife = rootBuild.Graph.Nodes.SingleOrDefault(node => node.Kind.Value == "LifeTime");
+        if (rootLife is not null) RequireLifeSeconds(rootBuild.Graph, rootLife, "The effect's");
         var rootGpuLifetime = PackageGpuLifetime.Of(rootBuild.Graph);
         var package = new SpawnableGroupPackage(rootBuild.Bytecode, templates.AsReadOnly())
         {
@@ -490,9 +491,17 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             RootGpuPrograms = CreateGpuPrograms(rootBuild.Graph, rootBuild.RenderConfiguration, resourceContext, GpuAncestorContext.Root),
             PointSetLibraries = options?.PointSets?.LibraryPayloads.Entries ?? [],
             CostWeight = PackageCostWeight.Of(graph),
-            RootGpuLifetime = rootGpuLifetime
+            RootGpuLifetime = rootGpuLifetime,
+            RootLifeNodeId = rootLife?.Id
         };
         return package;
+    }
+
+    private static void RequireLifeSeconds(GraphSnapshot graph, GraphNodeSnapshot life, string owner)
+    {
+        if (graph.Connections.Any(edge => edge.TargetNodeId == life.Id)) return;
+        var seconds = life.Parameters?.SingleOrDefault(parameter => parameter.Id == "seconds")?.Value.GetDouble() ?? 2;
+        if (!double.IsFinite(seconds) || seconds < 0) throw new InvalidDataException($"{owner} Life Time must be nonnegative finite seconds.");
     }
 
     // #290: GPU particles born from events and without a known longest lifetime keep the effect until it is stopped.
@@ -566,8 +575,6 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                     throw new InvalidDataException("Group Output must be directly inside a Spawnable Group.");
                 if (node.Kind.Value == "OwnerDestroy" && root)
                     throw new InvalidDataException("Owner Destroy must be directly inside a Spawnable Group.");
-                if (root && node.Kind.Value == "LifeTime")
-                    throw new InvalidDataException("Life Time is only valid directly inside a Spawnable Group; the effect root has no Life Time.");
             }
         }
         Visit(graph, false);

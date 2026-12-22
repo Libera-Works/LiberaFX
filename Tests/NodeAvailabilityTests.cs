@@ -143,8 +143,8 @@ internal static class NodeAvailabilityTests
             "Render Graphs must not offer Signal or preview-only nodes.");
         Require(Offers(NodePlace.CpuStage, "CpuParticleAge") && !Offers(NodePlace.Effect, "CpuParticleAge"),
             "CPU stage nodes belong to CPU stages only.");
-        Require(Offers(NodePlace.Spawnable, "LifeTime") && !Offers(NodePlace.Effect, "LifeTime"),
-            "Life Time belongs to Spawnable Groups.");
+        Require(Offers(NodePlace.Spawnable, "LifeTime") && Offers(NodePlace.Effect, "LifeTime") && !Offers(NodePlace.CpuStage, "LifeTime"),
+            "Life Time belongs to the effect root and to Spawnable Groups.");
         Require(Offers(NodePlace.Emission, "EmitterContext") && !Offers(NodePlace.Effect, "EmitterContext"),
             "Emitter Context belongs to Emission graphs.");
         Require(Offers(NodePlace.Effect, "OwnerMatrix") && Offers(NodePlace.Spawnable, "OwnerMatrix"),

@@ -51,7 +51,7 @@ of the duplication; `GeneratorPool` stays.
 
 | | Root | Instance |
 | --- | --- | --- |
-| Life Time | none: it starts with an infinite one | its own, if the group has one |
+| Life Time | none: it starts with an infinite one (its own since R4, if the effect has one) | its own, if the group has one |
 | Ends when idle | the package's switch | only an Effect node's template (`endWhenIdle`) |
 | Idle although children run | **yes**, unless one of them still starts something or emits without end; they hear Owner Destroy | **no**: any running child keeps it |
 | Its GPU particles | waited for, up to their longest lifetime | not waited for |
@@ -132,7 +132,7 @@ instance's `InstanceInfo` is one; the root's `RootScopeRecord` adds its clock an
 
 **What R2 did.** `advanceScope` is one frame of any scope: its particles take what arrived, its graph is evaluated, its
 particles get the Signals and advance. A `ScopeRef` says where the graph and the particles are kept (the host, or a
-template's pool). `endScopeIfIdle` is the one automatic end; until R4 two values on the record kept the differences of §3. `EffectLifecycle` and `GeneratorPool` evaluate through `LbGraphStep.h`. `EffectLifecycle` itself
+template's pool). `endScopeIfDone` is the one automatic end; until R4 two values on the record kept the differences of §3. `EffectLifecycle` and `GeneratorPool` evaluate through `LbGraphStep.h`. `EffectLifecycle` itself
 stays: it is public and in the C ABI, and it holds the root's queue. Still two on purpose: an instance's particles advance
 with those of its template (#264), the pump runs after each instance, and the graph of an instance that is over is frozen
 while the root's goes on. A root alone takes one direct call.

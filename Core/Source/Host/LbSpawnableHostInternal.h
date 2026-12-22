@@ -973,7 +973,9 @@ struct SpawnableHost::Impl final {
   auto stepWorld(const ScopeRef &scope, spawnable_host_detail::CpuStep &step) noexcept -> Result;
   auto enterInstance(const ScopeRef &scope, double at, spawnable_host_detail::CpuStep &step) -> Result;
   // The one automatic end: a scope with End when idle begins to end once nothing in it can still emit or signal.
-  auto endScopeIfIdle(const ScopeRef &scope, double at, bool &began) -> Result;
+  auto endScopeIfDone(const ScopeRef &scope, double at, bool &began) -> Result;
+  auto endScope(const ScopeRef &scope, double at, bool &began) -> Result;
+  static auto readLife(double seconds, std::uint8_t width, double start, double &life) -> Result;
   auto endIdleInstances(double at, bool &began) -> Result;
   auto pump(double at) -> Result;
   // #369: the package's value routes (LbSpawnableHostValueRoutes.cpp); null without any.
