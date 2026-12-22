@@ -355,7 +355,7 @@ def nothing_is_kept_in_doubt(world: World) -> None:
     check(again('build', {'Core/CMakeLists.txt': '# changed'}) == everything, 'and one of the build')
     world.variables['LIBERAFX_LOCAL_TEST_PATHS'] = str(world.folder / 'engines.json')
     world.write(world.folder, {'engines.json': '{"GodotExe": "another"}'})
-    check(again('engine', {'note.txt': 'the engine is another one'}) == everything, 'and another engine')
+    check(again('engine', {'note.txt': 'the engine is another one'}, 'build') == everything, 'and another engine')
     check(again('engine2', {'note.txt': 'the same engine again'}, 'engine') == set(), 'which is then known')
     for file in world.root.glob('runs/*/*/results.json'):
         text = json.loads(file.read_text(encoding='utf-8'))
@@ -962,7 +962,7 @@ MUTATIONS = [
     ('kept', "head = git.rewritten(ci, after, git.line(ci, 'rev-parse', f'{after}^{{tree}}'), before)", "head = after", a_chain_of_repairs, 'what only the older candidate has is overlooked'),
     ('tests', "store.write_json(step / 'results.json', {**progress.results(commit), 'untrusted': untrusted})", "pass", a_stopped_run, 'a stopped run leaves nothing'),
     ('runner', "'waiting', 'the runner stopped in the middle; tested again from the start'", "'green'", half_done_run_starts_again, 'a half-done run counts as passed'),
-    ('runner', "self.removed, self.earlier = True, notes", "self.removed = True", intermittent_beside_a_bad_one, 'an intermittent failure is forgotten'),
+    ('runner', "self.removed, self.earlier = True, notes\n                active", "self.removed = True\n                active", intermittent_beside_a_bad_one, 'an intermittent failure is forgotten'),
     ('runner', "held.enter_context(store.open_alone(ci.root / 'runner.lock'))", "pass", collecting_and_try_runs, 'two runners work at once'),
     ('runner', "tests.stop_program(child['pid'])", "pass", crash_in_the_middle, 'the old test process goes on'),
     ('runner', "if any(item.key == note['test'] for item in run.failed):", "if False:", broken_before_every_test, 'a broken preparation is tried for ever'),
