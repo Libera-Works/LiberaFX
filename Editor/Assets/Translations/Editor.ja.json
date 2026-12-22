@@ -46,7 +46,7 @@
   "Editor.Node.Delay": "遅延",
   "Editor.NodeHelp.LifeTime": "Spawnable Group の直下に配置します。秒数は各インスタンスの開始時に一度だけ確定します。ノードがないインスタンスは無限寿命で、エフェクトのルートには Life Time を置けません。",
   "Editor.NodeHelp.OwnerDestroy": "Spawnable Group の直下に配置します。親が自然終了または明示終了するとき一度通知されます。インスタンスを強制終了しません。",
-  "Editor.NodeHelp.OnDestroy": "エフェクトのルートに配置します。root が自然終了し、Spawnable インスタンスと予約処理がすべて終了した後に一度発火します。手動停止では発火しません。",
+  "Editor.NodeHelp.OnDestroy": "エフェクトのルート、または Spawnable Group の直下に配置します。エフェクト（またはそのインスタンス）が自然に終わり、パーティクルも、中で始めたインスタンスも、待っている処理もなくなったときに一度発火します。Spawnable Group の中では Destroy (natural) の直前に発火し、Destroy (natural) は これで始めたものが終わるのを待ちます。Stop や強制終了では発火しません。",
   "Editor.NodeHelp.Delay": "所属するエフェクトまたは Spawnable のローカル時間でSignalを遅延します。予約と後続処理が残る間は所有者が生存し、手動停止で取り消します。",
   "Editor.NodeHelp.SpawnInput": "この Spawnable Group に入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。Life Time は生成時の一度だけ確定します。",
   "Editor.NodeHelp.SpawnInputSignal": "Spawnable Group にローカルSignal入力を追加します。Signalは現在稼働中の全子インスタンスへ配信されます。Spawnは新しいインスタンスを生成し、Destroyは発生元ごとのライフサイクルイベントとして扱います。",

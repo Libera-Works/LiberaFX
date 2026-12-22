@@ -3,7 +3,7 @@
 Status, 2026-12-22: **R0, R1 and R2 are built** (`Core/tests/Host/ScopeRecordTests.cpp`, `Core/Source/Host/LbScopeRecord.h`,
 `LbSpawnableHostScope.cpp`); R2 executes fewer instructions than the build before R1
 (2 effects of 16 frames: nested groups 0.950, Finish 0.994, CPU particles 0.998, Fireworks 0.973). R3 is decided: the package keeps its shape.
-Of R4 the one automatic end is built (0.955, 0.998, 1.002, 0.981 of the build before R1); the visible limits are not. §2 and §3 were read at 96509bdef, before R1, and name the fields as they were then; a statement without
+Of R4 the one automatic end is built (0.955, 0.998, 1.002, 0.981 of the build before R1), and On Destroy in every scope. §2 and §3 were read at 96509bdef, before R1, and name the fields as they were then; a statement without
 a mark was read in the code, [assumed] was not. The author and the game never see any of this: no graph, file or menu changes.
 
 ## 1. Why
@@ -148,6 +148,13 @@ while the root's goes on. A root alone takes one direct call.
   particles has passed since it emitted last. Then Destroy (natural) fires (`finishRetiredInstance`).
 - *The package.* Header flag 2048: per template one byte that says what follows; bit 1 is the GPU lifetime, the same four
   values as the root's. Only templates of Effect nodes with *End when idle* have it, so other packages keep their bytes.
+
+**On Destroy in every scope (R4).** The template names its node (header flag 2048, bit 2). When `finishRetiredInstance` finds
+that nothing of an instance is left, its graph hears On Destroy (`GeneratorPool::onDestroy`) before Destroy (natural) of the
+group's node, at the present time but with the values of its end, which the Destroy routes read. The instance is then
+looked at again: groups that On Destroy started hear Owner Destroy at once, as at the root, and they and Delays are
+waited for; while one waits, the graph runs on. Stop, Force, and the time given to Finish drop the instance without it.
+Not in a Graph Group: there it could not say which scope it means.
 
 **Found by R0, fixed after R1.** When the time given to Finish ran out while a group was over but its particles still
 lived, the host failed with `Busy` for good: `GeneratorPool::reset` refuses while an instance is expiring. The end now takes

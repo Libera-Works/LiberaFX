@@ -238,11 +238,11 @@ This reference covers 473 built-in authoring definitions. Some typed variants ar
 <span id="node-ondestroy"></span>
 #### On Destroy
 
-`OnDestroy` — Place at the effect root. Fires once after the root ends naturally and all Spawnable instances and scheduled work have drained. Manual stop does not fire it.
+`OnDestroy` — Place directly at the effect root or inside a Spawnable Group. Fires once when the effect (or the instance) has ended naturally and nothing of it is left: no particles, no instances it started, no waiting work. In a Spawnable Group it fires just before Destroy (natural), which waits for what On Destroy starts. Stop and Force do not fire it.
 
 - **Inputs:** None
 - **Outputs:** Then `then`: `Signal`
-- **Usable in:** Effect Graph
+- **Usable in:** Effect Graph, Spawnable Group
 
 <span id="node-phasetime"></span>
 #### Phase Time

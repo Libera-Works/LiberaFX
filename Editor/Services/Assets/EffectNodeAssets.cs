@@ -83,9 +83,6 @@ public static partial class EffectNodeAssets
             if (layer.ChildGraph is { Nodes.Count: > 0 })
                 throw new InvalidDataException(
                     $"Effect '{effectName}' has a {layer.Kind.Value.Replace("Layer", "")} graph; an Effect node cannot play an effect with Field, Topology or Attribute graphs yet.");
-        if (root.Nodes.Any(node => node.Kind.Value == "OnDestroy"))
-            throw new InvalidDataException(
-                $"Effect '{effectName}' uses On Destroy; an Effect node cannot play an effect with On Destroy yet (use the node's Destroy (natural) pin instead).");
         // #369: cards inside groups become pins like those of the root. Global cards (#290) and Current Camera stay in the
         // copy: the effect that is played in the end brings them to its root (InnerGameIoLowering).
         root = InnerGameIoLowering.LiftPins(GlobalGameIoLowering.Refresh(root, out _));

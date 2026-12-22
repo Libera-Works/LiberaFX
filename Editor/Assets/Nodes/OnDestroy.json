@@ -10,7 +10,7 @@
   "groupNameKey": "Editor.NodeGroup.Lifecycle",
   "portType": "Signal",
   "portCategory": "Signal",
-  "places": { "effect": "usable" },
+  "places": { "effect": "usable", "spawnable": "usable" },
   "inputPorts": [],
   "outputPorts": [{ "id": "then", "name": "Then", "portType": "Signal", "category": "Signal" }]
 }

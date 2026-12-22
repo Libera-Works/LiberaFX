@@ -149,7 +149,7 @@ An Effect node is a reference: this project saves the file's path, its asset id 
 ### Limits
 
 * An effect cannot contain itself, directly or through another effect's Effect nodes; adding or updating one that would is refused. Effect nodes nest at most 4 deep.
-* The other effect cannot have a Field, Topology or Attribute graph, or **On Destroy**, yet.
+* The other effect cannot have a Field, Topology or Attribute graph yet.
 * Effect nodes that play the same file at the same revision store its programs once in the package. Each one is still its own instance, with its own inputs and Matrix. An Effect node you Make Unique stores its own copy ([Limits and costs](limits-and-costs.md#effect-nodes)).
 * The other effect's engine assets (models, materials, textures) come with it when this effect is exported.
 

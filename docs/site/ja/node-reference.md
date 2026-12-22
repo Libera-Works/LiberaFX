@@ -238,11 +238,11 @@ title: 標準ノード図鑑
 <span id="node-ondestroy"></span>
 #### 自然終了時
 
-`OnDestroy` — エフェクトのルートに配置します。root が自然終了し、Spawnable インスタンスと予約処理がすべて終了した後に一度発火します。手動停止では発火しません。
+`OnDestroy` — エフェクトのルート、または Spawnable Group の直下に配置します。エフェクト（またはそのインスタンス）が自然に終わり、パーティクルも、中で始めたインスタンスも、待っている処理もなくなったときに一度発火します。Spawnable Group の中では Destroy (natural) の直前に発火し、Destroy (natural) は これで始めたものが終わるのを待ちます。Stop や強制終了では発火しません。
 
 - **入力:** なし
 - **出力:** Then `then`: `Signal`
-- **使える場所:** Effect Graph
+- **使える場所:** Effect Graph、Spawnable Group
 
 <span id="node-phasetime"></span>
 #### フェーズ内時間

@@ -48,7 +48,7 @@
   "Editor.Node.Delay": "Delay",
   "Editor.NodeHelp.LifeTime": "Place directly inside a Spawnable Group. Seconds are captured once when that instance starts. Without this node, the instance is infinite; the effect root has no Life Time.",
   "Editor.NodeHelp.OwnerDestroy": "Place directly inside a Spawnable Group. The owner sends this once when it naturally ends or is explicitly ended; it does not force the instance to stop.",
-  "Editor.NodeHelp.OnDestroy": "Place at the effect root. Fires once after the root ends naturally and all Spawnable instances and scheduled work have drained. Manual stop does not fire it.",
+  "Editor.NodeHelp.OnDestroy": "Place directly at the effect root or inside a Spawnable Group. Fires once when the effect (or the instance) has ended naturally and nothing of it is left: no particles, no instances it started, no waiting work. In a Spawnable Group it fires just before Destroy (natural), which waits for what On Destroy starts. Stop and Force do not fire it.",
   "Editor.NodeHelp.Delay": "Delays a signal in its effect or Spawnable's local time. Pending signals and their subsequent work keep the owner alive. Manual Stop cancels them.",
   "Editor.NodeHelp.SpawnInput": "Adds an input pin to this Spawnable. Capture at spawn freezes its initial value; Live reads the parent's value before each update and OnStart. Life Time is still captured only once.",
   "Editor.NodeHelp.SpawnInputSignal": "Adds a local signal input to this Spawnable. Each signal is broadcast to every currently active child instance. Spawn still creates a new instance, and Destroy remains a per-instance lifecycle event.",

@@ -420,9 +420,9 @@ public sealed partial class GraphWorkspaceViewModel
             return LocalizationService.Shared.Get("Messages.OwnerDestroyPlacement");
         }
 
-        var rootDestroyCount = additions.Count(kind => kind.Value == "OnDestroy");
-        if (rootDestroyCount != 0 && (owner is not null ||
-            Nodes.Count(node => node.Definition.Kind.Value == "OnDestroy") + rootDestroyCount > 1))
+        var onDestroyCount = additions.Count(kind => kind.Value == "OnDestroy");
+        if (onDestroyCount != 0 && (owner is not null && owner.Kind != GraphNodeKind.SpawnableGroup ||
+            Nodes.Count(node => node.Definition.Kind.Value == "OnDestroy") + onDestroyCount > 1))
         {
             return LocalizationService.Shared.Get("Messages.OnDestroyPlacement");
         }

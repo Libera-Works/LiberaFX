@@ -96,7 +96,7 @@ mark a node usable where its own types cannot flow; the test checks it, so tools
 
 Places say *which graph*; a few rules say *how* a node sits in it and stay in `SpawnPlacementError`: CPU boundary and
 Stage Event nodes directly in a stage, Direct Draw contents, stages/renderers/inputs directly inside a CPU Particle,
-On Destroy / Owner Destroy counts, Game I/O at the root or directly in a Graph Group or Spawnable (#369),
+On Destroy / Owner Destroy counts per scope, Game I/O at the root or directly in a Graph Group or Spawnable (#369),
 instance Game I/O, group boundaries and spawn input lanes. Render Output cannot be added by hand.
 
 ## 5. Nodes that arrive where they are not usable

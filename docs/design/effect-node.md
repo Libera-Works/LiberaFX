@@ -42,7 +42,6 @@ and `Converter/Cpu/SpawnableGroupPackage.cs`. Nothing in the engines changed.
 Some sources are refused with a clear message:
 
 - A Field, Topology or Attribute graph that has nodes.
-- On Destroy.
 
 Node ids in the copy are derived from the Effect node id and the source node id
 (`GroupCompilationResolver.Clone`). So the same file always gives the same copy for the same node, and pin ids stay
@@ -56,14 +55,14 @@ that pin, so it never gets the world identity.
 
 ### Ending when idle
 
-A Spawnable instance with no Life Time lives until its owner ends. An effect root instead ends when it is idle. To
+A Spawnable instance with no Life Time lives until its owner ends. An effect root instead ends when it is idle, or when its own Life Time is over (#369). To
 keep the source effect's behaviour, an Effect node template carries `endWhenIdle`:
 
 - **Package:** header flag `4` (`kLbPackageHeaderTemplateEndWhenIdle`) adds one boolean per template after the
   fixed-step block. Packages without Effect nodes are byte-identical to before, and the format version stays 1.
 - **GPU lifetime:** header flag `2048` gives such a template the longest lifetime of its GPU particles
   (`SpawnableTemplate.GpuLifetime`), the same values as the root's.
-- **Core:** `SpawnableHost::Impl::endScopeIfIdle` is the root's automatic end, used for the node too (#369,
+- **Core:** `SpawnableHost::Impl::endScopeIfDone` is the root's automatic end, used for the node too (#369,
   `root-as-spawnable.md` §4, `game-api.md` §6.6). So an Effect node ends at the step at which the same effect ends alone:
   - It begins to end once nothing in it can emit, no Delay or Signal waits in it, and no group inside it leads on (emits
     without an end, or has its Destroy or output Signal wired). The other groups hear Owner Destroy then. Signals no longer
@@ -167,8 +166,7 @@ deep. Spawnable nesting stays limited to 12 levels.
 ## Limits
 
 - Not supported in the source effect:
-  - Field, Topology and Attribute graphs;
-  - On Destroy.
+  - Field, Topology and Attribute graphs.
 - The parent needs the source file to preview and export. Edits to the file reach open parents when the file is
   saved or the parent's tab is shown again, and always at CLI compile time.
 - Effect nodes whose effect holds Effect nodes (or Spawnable Groups) of its own, or uses engine resources (bound
