@@ -65,6 +65,61 @@ auto SpawnableHost::Impl::timesOf(const InstanceInfo &instance, double at) const
   return frame;
 }
 
+// Once, when the host is made: the program and the live inputs of a template do not change while the host exists.
+void SpawnableHost::Impl::prepareLiveInputs(TemplateState &state) {
+  if (!state.data->liveInputs) {
+    return;
+  }
+  auto lanes = std::size_t{};
+  for (const auto &input : *state.data->liveInputs) {
+    if (input.width < 1 || input.width > 4 || lanes + input.width > 256) {
+      return; // an error of the first read (appendCapture)
+    }
+    lanes += input.width;
+  }
+  state.liveCaptures.reserve(lanes);
+  for (const auto &input : *state.data->liveInputs) {
+    for (auto lane = 0u; lane < input.width; ++lane) {
+      auto &capture = state.liveCaptures.emplace_back();
+      std::memcpy(capture.nodeId, input.targetNodeId.data(), 16);
+      capture.component = static_cast<std::uint8_t>(lane);
+    }
+  }
+  state.liveSources.resize(state.data->liveInputs->size());
+}
+
+// readCaptures for the live inputs of one instance, into state.liveCaptures: the same checks in the same order.
+auto SpawnableHost::Impl::readLiveInputs(TemplateState &state, std::uint64_t ownerTag) -> Result {
+  auto owner = static_cast<TemplateState *>(nullptr);
+  auto instance = static_cast<InstanceInfo *>(nullptr);
+  if (!findScope(ownerTag, owner, instance)) {
+    return Result::InvalidHandle;
+  }
+  auto *capture = state.liveCaptures.data();
+  auto *source = state.liveSources.data();
+  for (const auto &input : *state.data->liveInputs) {
+    if (input.sourceContainerId &&
+        (!owner || !spawnable_host_detail::sameId(input.sourceContainerId->data(), owner->data->containerId.data()))) {
+      return Result::InvalidBinary;
+    }
+    double values[4];
+    auto width = std::uint8_t{};
+    const auto result = owner ? owner->pool->value(instance->id, input.sourceNodeId.data(), sourcePort(input), *source, values, width)
+                              : rootInstance->valueComponents(input.sourceNodeId.data(), sourcePort(input), *source, values, width);
+    if (result != Result::Ok) {
+      return result;
+    }
+    if (input.width > width) {
+      return Result::InvalidBinary;
+    }
+    for (auto lane = 0u; lane < input.width; ++lane) {
+      (capture++)->value = values[lane];
+    }
+    ++source;
+  }
+  return Result::Ok;
+}
+
 // Quality, time, live inputs and the particles' prepare. #276: one pool call, with the results and order of
 // setHostQuality, setTimeContext, setLive and withInstance. The owner is read first; a read error is reported where
 // setLive would have run.
@@ -76,9 +131,11 @@ auto SpawnableHost::Impl::enterInstance(const ScopeRef &scope, double at, CpuSte
   if (liveInputs && !liveInputs->empty()) {
     phase_timers::Scope capturesPhase{phase_timers::Phase::InstanceCaptures};
     frame.live = true;
-    frame.liveResult = readCaptures(*liveInputs, scope.record.ownerTag);
-    frame.captures = captureScratch.data();
-    frame.captureCount = captureScratch.size();
+    const auto &captures = scope.state->liveSources.empty() ? captureScratch : scope.state->liveCaptures;
+    frame.liveResult = scope.state->liveSources.empty() ? readCaptures(*liveInputs, scope.record.ownerTag)
+                                                        : readLiveInputs(*scope.state, scope.record.ownerTag);
+    frame.captures = captures.data();
+    frame.captureCount = captures.size();
   }
   if (scope.world) {
     frame.access = runCpuStep;

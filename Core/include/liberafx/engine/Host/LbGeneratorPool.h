@@ -216,6 +216,9 @@ public:
     // port: the node's output port (Instance::valueComponents).
     Result value(GeneratorInstanceId id, const std::uint8_t nodeId[16],
                  double out[4], std::uint8_t& width, std::uint8_t port = 0) noexcept;
+    // #281: the same with the node's place kept by the caller (Instance::valueComponents).
+    Result value(GeneratorInstanceId id, const std::uint8_t nodeId[16], std::uint8_t port, ValueSource& source,
+                 double out[4], std::uint8_t& width) noexcept;
     // value() that also answers while a graph of this pool runs (value() is Busy then): for the thread that runs it.
     Result valueInDispatch(GeneratorInstanceId id, const std::uint8_t nodeId[16],
                            double out[4], std::uint8_t& width, std::uint8_t port = 0) noexcept;

@@ -214,6 +214,15 @@ struct ValueHandle final {
     std::uint8_t componentCount = 0;
 };
 
+// #281: where one node output lies in every Instance of a Program, for a reader that asks each of them every frame.
+// Instance::valueComponents fills it at the first read and again when the instance has another Program (a Program is
+// immutable and its generation is never used twice), so nobody has to clear it.
+struct ValueSource final {
+    std::uint64_t programGeneration = 0; // 0: not looked up yet
+    std::uint32_t operand = 0;
+    std::uint8_t type = 0, words = 0;
+};
+
 struct ParameterHandle final {
     const void* programIdentity = nullptr;
     std::uint64_t generation = 0;
@@ -435,6 +444,9 @@ public:
     // node's output port (#144: each output of a multi-output node such as Break Vector is its own value).
     Result valueComponents(const std::uint8_t nodeId[16], double out[4], std::uint8_t& componentCount,
                            std::uint8_t port = 0) const noexcept;
+    // The same with the node's place kept by the caller: one ValueSource for each (node, port). For one thread at a time.
+    Result valueComponents(const std::uint8_t nodeId[16], std::uint8_t port, ValueSource& source, double out[4],
+                           std::uint8_t& componentCount) const noexcept;
     // #144 typed read: output port of a node as raw words (Int32 as bits), vmType an LbVmType id.
     Result valueWords(const std::uint8_t nodeId[16], std::uint8_t port, std::uint8_t& vmType,
                       float out[16], std::uint8_t& wordCount) const noexcept;
@@ -481,6 +493,7 @@ private:
     bool isPureNode(std::uint32_t index) const noexcept;
     std::int32_t selectorValue(std::uint32_t nodeIndex) const noexcept;
     const float* operandPointer(std::uint32_t operand) const noexcept;
+    Result findValue(const std::uint8_t nodeId[16], std::uint8_t port, ValueSource& out) const noexcept;
     std::uint32_t sourceNodeOf(std::uint32_t operand) const noexcept;
     Result findParameter(std::uint32_t nodeIndex, std::uint8_t slot, std::uint32_t& record) const noexcept;
     Result callLogical(std::uint32_t index, const std::uint32_t* operands, std::uint8_t signalSlot,

@@ -215,6 +215,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
     if (result != Result::Ok) {
       return result;
     }
+    prepareLiveInputs(state);
     const auto &data = *state.data;
     for (auto portIndex = std::size_t{};
          portIndex < state.program.gameIoPortCount(); ++portIndex) {

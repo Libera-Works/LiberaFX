@@ -338,6 +338,11 @@ struct SpawnableHost::Impl final {
     // #369: the live inputs whose source is the value of a Signal, and their values for the delivery that runs.
     std::vector<SpawnablePackageCapture> signalValueInputs;
     std::vector<GeneratorCapture> signalValues;
+    // #281: the live inputs as every instance reads them each frame: liveCaptures has the targets of all lanes, a read
+    // writes only the values; liveSources says where each input's source lies in the owner's program. Empty when the
+    // widths are not valid: readCaptures then reports it.
+    std::vector<GeneratorCapture> liveCaptures;
+    std::vector<ValueSource> liveSources;
   };
   // #231: a row set to Stop, read from the root render configuration ("simulationStops").
   struct QualityStop final {
@@ -1111,6 +1116,8 @@ struct SpawnableHost::Impl final {
       bool live, std::uint64_t ownerTag) -> Result;
   auto pumpNeeded() -> bool;
   auto readCaptures(const std::vector<SpawnablePackageCapture> &inputs, std::uint64_t ownerTag) -> Result;
+  static void prepareLiveInputs(TemplateState &state);
+  auto readLiveInputs(TemplateState &state, std::uint64_t ownerTag) -> Result;
   auto forceTerminate(const SpawnableScope &scope) -> Result;
   auto applyAuthoredForce() -> Result;
 };

@@ -298,14 +298,34 @@ auto Instance::value(const std::uint8_t nodeId[16], double& out) const noexcept 
 auto Instance::valueComponents(const std::uint8_t nodeId[16], double out[4], std::uint8_t& componentCount,
                                std::uint8_t port) const noexcept -> Result
 {
-    auto words = std::array<float, 16>{};
-    auto type = std::uint8_t{};
-    auto count = std::uint8_t{};
-    auto status = valueWords(nodeId, port, type, words.data(), count);
-    if (status != Result::Ok) return status;
-    if (count > 4) return Result::InvalidValueType;
-    for (auto lane = 0u; lane < 4; ++lane) out[lane] = lane < count ? wordToDouble(words[lane], type) : 0.0;
-    componentCount = count;
+    auto source = ValueSource{};
+    return valueComponents(nodeId, port, source, out, componentCount);
+}
+
+auto Instance::valueComponents(const std::uint8_t nodeId[16], std::uint8_t port, ValueSource& source, double out[4],
+                               std::uint8_t& componentCount) const noexcept -> Result
+{
+    auto profileScope = ProfileScope(profiling_, ProfileEvent::ReadValue, kLbNoProfileNode, profiling_.accessors);
+    if (nodeId == nullptr) return Result::InvalidArgument;
+    if (const auto status = result(); status != Result::Ok) return status;
+    if (source.programGeneration != program_->generation_)
+        if (const auto status = findValue(nodeId, port, source); status != Result::Ok) return status;
+    if (source.words > 4) return Result::InvalidValueType;
+    const auto* words = operandPointer(source.operand);
+    for (auto lane = 0u; lane < 4; ++lane) out[lane] = lane < source.words ? wordToDouble(words[lane], source.type) : 0.0;
+    componentCount = source.words;
+    return Result::Ok;
+}
+
+auto Instance::findValue(const std::uint8_t nodeId[16], std::uint8_t port, ValueSource& out) const noexcept -> Result
+{
+    auto index = std::uint32_t{};
+    if (!findNodeIndex(program_->bytes_, program_->nodeIdsOffset_, program_->nodeCount_, nodeId, index))
+        return Result::NodeNotFound;
+    const auto node = readNode(program_->bytes_, program_->nodeMapOffset_, index);
+    if (node.kind == NodeKind::CustomSignal || port >= node.valueCount) return Result::InvalidValueType;
+    const auto record = readValue(program_->bytes_, program_->valuesOffset_, node.firstValue + port);
+    out = {program_->generation_, record.offset, record.type, static_cast<std::uint8_t>(vmTypeWords(record.type))};
     return Result::Ok;
 }
 
@@ -316,15 +336,12 @@ auto Instance::valueWords(const std::uint8_t nodeId[16], std::uint8_t port, std:
     if (nodeId == nullptr || out == nullptr) return Result::InvalidArgument;
     auto status = result();
     if (status != Result::Ok) return status;
-    auto index = std::uint32_t{};
-    if (!findNodeIndex(program_->bytes_, program_->nodeIdsOffset_, program_->nodeCount_, nodeId, index))
-        return Result::NodeNotFound;
-    auto node = readNode(program_->bytes_, program_->nodeMapOffset_, index);
-    if (node.kind == NodeKind::CustomSignal || port >= node.valueCount) return Result::InvalidValueType;
-    auto record = readValue(program_->bytes_, program_->valuesOffset_, node.firstValue + port);
-    vmType = record.type;
-    wordCount = static_cast<std::uint8_t>(vmTypeWords(record.type));
-    std::memcpy(out, operandPointer(record.offset), std::size_t{wordCount} * sizeof(float));
+    auto source = ValueSource{};
+    status = findValue(nodeId, port, source);
+    if (status != Result::Ok) return status;
+    vmType = source.type;
+    wordCount = source.words;
+    std::memcpy(out, operandPointer(source.operand), std::size_t{wordCount} * sizeof(float));
     return Result::Ok;
 }
 
