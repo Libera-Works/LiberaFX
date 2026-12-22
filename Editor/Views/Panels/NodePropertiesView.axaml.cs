@@ -42,6 +42,7 @@ public partial class NodePropertiesView : UserControl
             _observedPane = null;
             if (_materialParameterGraph is not null) _materialParameterGraph.History.StateChanged -= OnMaterialParameterHistory;
             _materialParameterGraph = null;
+            GlobalGameIoHost.Content = null;
         };
         DataContextChanged += (_, _) => { RefreshLocalizedText(); ObserveInspector(); };
     }
@@ -101,6 +102,7 @@ public partial class NodePropertiesView : UserControl
         NoiseToolsHost.Content = noise ? LiberaFx.Views.Procedural.NoiseCardTools.ForNode(pane!.Graph, node!) : null;
         NoiseToolsHost.IsVisible = noise;
         RefreshMaterialParameters();
+        RefreshGlobalGameIo();
         // #341: a Ribbon card of particles has links too; a Direct Draw's has no particles.
         var renderer = node is not null && (LiberaFx.Models.Graph.CpuParticleSchema.IsRenderer(node.Definition.Kind) ||
             LiberaFx.Models.Graph.RibbonRendererSchema.Is(node.Definition.Kind) &&
@@ -161,6 +163,17 @@ public partial class NodePropertiesView : UserControl
     {
         RefreshLocalizedText();
         RefreshMaterialParameters();
+        RefreshGlobalGameIo();
+    }
+
+    // #290: which global a Game I/O card with scope Global uses.
+    private void RefreshGlobalGameIo()
+    {
+        var pane = DataContext as NodePropertiesPaneViewModel;
+        var node = _inspectorAttached ? pane?.InspectorNode : null;
+        var shown = node is not null && pane!.Graph.Nodes.Contains(node) && LiberaFx.Models.Graph.GlobalGameIoCard.KindOf(node.BaseDefinition.Kind) is not null;
+        GlobalGameIoHost.Content = shown ? new GlobalGameIoCardView(pane!.Graph, node!) : null;
+        GlobalGameIoHost.IsVisible = shown;
     }
 
     private void OnTogglePinClick(object? sender, RoutedEventArgs e)

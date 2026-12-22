@@ -30,7 +30,7 @@ internal static class CardSize
         var advanced = parameters.Any(parameter => parameter.Advanced) || (definition.InputPorts ?? []).Any(port => definition.IsAdvancedInput(port.Id)) ||
             (definition.OutputPorts ?? []).Any(port => port.Advanced);
 
-        var top = 58 + (advanced ? Advanced : 0);
+        var top = 58 + (advanced ? Advanced : 0) + (GlobalGameIoCard.IsGlobal(node) ? Row : 0);
         var inputPins = new Dictionary<string, double>();
         var y = top;
         var field = 0d;

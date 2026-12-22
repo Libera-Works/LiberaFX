@@ -50,6 +50,21 @@ public sealed record SpawnableTemplate(Guid ContainerId, Guid SignalTypeId, byte
 /// a fluid) have no known longest lifetime, so Seconds covers the others only (game-api.md §6). FinishSeconds and
 /// FinishKnown: the same after Finish, where children of GPU events are no longer born.</summary>
 public sealed record PackageGpuLifetime(double Seconds, bool Known, double FinishSeconds, bool FinishKnown);
+/// <summary>#290: a port that is global (header flag 1024): the id game code uses, and the name, type (null: a Signal
+/// without a value) and initial value the project's list had when the package was made. A Signal's value port is the next one.</summary>
+public sealed record PackageGlobal(int Port, Guid Id, string Name, int? Type, IReadOnlyList<double> Initial)
+{
+    internal static IReadOnlyList<PackageGlobal> From(IReadOnlyList<GameIoPort> ports, IReadOnlyDictionary<Guid, GlobalGameIoCard> cards)
+    {
+        if (cards.Count == 0) return [];
+        var globals = new List<PackageGlobal>();
+        for (var index = 0; index < ports.Count; index++)
+            if (!ports[index].IsSignalValue && cards.TryGetValue(ports[index].NodeId, out var card))
+                globals.Add(new(index, card.EffectiveId, card.Name, card.Type, card.Initial));
+        return globals.Count == cards.Count ? globals.AsReadOnly()
+            : throw new InvalidDataException("A global card of the effect has no port in the program.");
+    }
+}
 public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<SpawnableTemplate> Templates)
 {
     public const int FormatVersion = LiberaFx.Models.FormatVersions.SpawnablePackage;
@@ -99,6 +114,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     public IReadOnlyList<SpawnableDestroyRoute> DestroyRoutes { get; init; } = [];
     public IReadOnlyList<SpawnableSignalRoute> SignalRoutes { get; init; } = [];
     public IReadOnlyList<GameIoPort> GameIoPorts { get; init; } = [];
+    // #290: which of the ports are global (header flag 1024), in port order. Output Signals with a value can share an id.
+    public IReadOnlyList<PackageGlobal> GlobalGameIo { get; init; } = [];
     public byte[] RootRenderConfiguration { get; init; } = [];
     public IReadOnlyList<GraphNodeSnapshot> RootGpuContainers { get; init; } = [];
     public byte[] RootGpuPrograms { get; init; } = [];
@@ -171,6 +188,10 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         UnknownNodes.RequireNone(graph);
         // #121: every node is usable where it sits (node places); the error names the node.
         NodeAvailability.RequireUsable(graph);
+        // #290: global cards take the project's list and become one port per id; those of played effects join them.
+        graph = GlobalGameIoLowering.Lower(graph);
+        var globalCards = graph.Nodes.Select(node => (node.Id, Card: GlobalGameIoCard.Read(node))).Where(item => item.Card is not null)
+            .ToDictionary(item => item.Id, item => item.Card!);
         // #183: fluids and Flow Maps are stored in their scope's Local Field graph; they run as the scope's GPU work.
         graph = LocalFieldLowering.HoistProviders(graph);
         // #112: Post Process Screen nodes only at the top of the Effect Graph.
@@ -430,6 +451,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             DestroyRoutes = destroyRoutes.AsReadOnly(),
             SignalRoutes = signalRoutes,
             GameIoPorts = rootBuild.GameIoPorts,
+            GlobalGameIo = PackageGlobal.From(rootBuild.GameIoPorts, globalCards),
             RootRenderConfiguration = rootBuild.RenderConfiguration,
             CpuPrograms = rootBuild.CpuPrograms,
             // #290: GPU particles born from events and without a known longest lifetime keep the effect until it is stopped.

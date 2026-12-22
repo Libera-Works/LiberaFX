@@ -156,11 +156,11 @@ public sealed partial class LiberaFxMcpTools
         var (snapshot, options) = await ChatMcpExecution.InvokeAsync(() => (activeGraph.Graph.CreateCurrentSnapshot(), DocumentOptions(activeGraph.Graph)));
         try
         {
-            var package = SpawnableGroupPackage.Compile(snapshot, options: options);
+            var package = SpawnableGroupPackageBinary.RequireGlobalsReadable(SpawnableGroupPackage.Compile(snapshot, options: options));
             return JsonSerializer.Serialize(new
             {
                 format = "LFXP", version = package.Version, byteOrder = "little-endian",
-                gameIoPorts = package.GameIoPorts,
+                gameIoPorts = package.GameIoPorts, globalGameIo = package.GlobalGameIo,
                 packageBase64 = Convert.ToBase64String(SpawnableGroupPackageBinary.Serialize(package))
             }, JsonOptions);
         }
@@ -203,7 +203,7 @@ public sealed partial class LiberaFxMcpTools
              DocumentOptions(activeGraph.Graph), activeGraph.Graph.CreateSnapshot()));
         try
         {
-            var package = SpawnableGroupPackage.Compile(snapshot, options: options);
+            var package = SpawnableGroupPackageBinary.RequireGlobalsReadable(SpawnableGroupPackage.Compile(snapshot, options: options));
             return JsonSerializer.Serialize(new
             {
                 format = "LFXP",
@@ -213,7 +213,7 @@ public sealed partial class LiberaFxMcpTools
                 package.AutoDestroyWhenIdle,
                 package.FixedStepRate,
                 package.FixedStepMaxSteps,
-                gameIoPorts = package.GameIoPorts,
+                gameIoPorts = package.GameIoPorts, globalGameIo = package.GlobalGameIo,
                 rootRenderConfigurationBase64 = Convert.ToBase64String(package.RootRenderConfiguration),
                 rootGpuProgramsBase64 = Convert.ToBase64String(package.RootGpuPrograms),
                 cpuProgramsBase64 = Convert.ToBase64String(package.CpuPrograms),

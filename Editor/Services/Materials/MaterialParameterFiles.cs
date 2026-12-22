@@ -75,40 +75,8 @@ public static partial class MaterialParameterFiles
     /// text are not written (a checkout may have converted the line ends); with <paramref name="verify"/> nothing is. A file of the same name that this command did not
     /// write is refused. Nothing else in the folder is touched.
     /// </summary>
-    public static IReadOnlyList<string> Write(MaterialParameterList list, MaterialParameterEngine engine, string directory, bool verify)
-    {
-        var changes = new List<(string Path, byte[] Bytes)>();
-        foreach (var (name, text) in Generate(list, engine))
-        {
-            var path = Path.Combine(directory, name);
-            var bytes = new UTF8Encoding(false).GetBytes(text);
-            if (File.Exists(path))
-            {
-                var present = File.ReadAllBytes(path);
-                if (Encoding.UTF8.GetString(present).ReplaceLineEndings("\n") == text) continue;
-                if (name.EndsWith(".meta", StringComparison.Ordinal))
-                {
-                    // Unity writes its own settings into it; only the GUID, which graphs refer to, is ours.
-                    var guid = text.Split('\n').Single(line => line.StartsWith("guid: ", StringComparison.Ordinal));
-                    if (Encoding.UTF8.GetString(present).Split('\n').Any(line => line.TrimEnd() == guid)) continue;
-                    throw new InvalidDataException($"{path} has another GUID than the generated files use; delete it and run the command again.");
-                }
-                if (!Encoding.UTF8.GetString(present).Contains(Marker, StringComparison.Ordinal))
-                    throw new InvalidDataException($"{path} was not written by this command; it is left as it is. Use another folder or move the file.");
-            }
-            changes.Add((path, bytes));
-        }
-        if (verify || changes.Count == 0) return changes.Select(item => item.Path).ToArray();
-        Directory.CreateDirectory(directory);
-        foreach (var (path, bytes) in changes)
-        {
-            // Written beside the target and moved, so an engine never reads half a file.
-            var temporary = path + ".tmp";
-            File.WriteAllBytes(temporary, bytes);
-            File.Move(temporary, path, true);
-        }
-        return changes.Select(item => item.Path).ToArray();
-    }
+    public static IReadOnlyList<string> Write(MaterialParameterList list, MaterialParameterEngine engine, string directory, bool verify) =>
+        GeneratedFiles.Write(Generate(list, engine), Marker, directory, verify);
 
     // Always a float literal: "1" would be an integer in GLSL.
     private static string Number(float value)

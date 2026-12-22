@@ -312,6 +312,7 @@ public partial class MainViewModel : ViewModelBase
         NodeDefinitions = new NodeDefinitionCatalog(TeamProfiles);
         NodeDefinitions.PacksChanged += OnNodePacksChanged;
         Tags = new TagCatalog(TeamProfiles);
+        TeamProfiles.Changed += OnGlobalGameIoListChanged;
         Log.Add("Application", LocalizationService.Shared.Get("Messages.EditorStarted"));
         LiberaFx.Services.PointSets.EngineMeshPreviews.BasisWarning += OnEngineMeshBasisWarning;
         McpAccessToken = mcpAccessToken;
@@ -469,6 +470,7 @@ public partial class MainViewModel : ViewModelBase
             workspace.InitializeFromSnapshot(GraphDefaults.CreateEffect());
         }
         workspace.StartAtRootOverview();
+        workspace.RegisterGlobalGameIo = RegisterGlobalGameIo;
         workspace.History.ActionPerformed += message => Log.Add("Edit", message);
         workspace.OpenEffectRequested += path => _ = OpenEffectAsync(path);
         workspace.EditingWorkspaceActivated += (_, editing) =>

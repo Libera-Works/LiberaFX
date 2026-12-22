@@ -40,6 +40,8 @@ public static class DependencyKeys
     public static string Library(string kind, Guid id) => "library:" + kind + ":" + id.ToString("D");
     public const string SpriteLibrary = "sprite";
     public const string PointsLibrary = "points";
+    /// <summary>#290: an entry of the project's Global Game I/O list.</summary>
+    public const string Global = "global";
     public static string ResourcePath(string path) => "resource-path:" + path;
     public static string Channel(DependencyChannelCategory category, string tag) =>
         "channel:" + category.ToString().ToLowerInvariant() + ":" + tag;

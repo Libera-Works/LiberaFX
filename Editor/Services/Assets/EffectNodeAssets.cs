@@ -86,16 +86,23 @@ public static partial class EffectNodeAssets
         if (root.Nodes.Any(node => node.Kind.Value == "OnDestroy"))
             throw new InvalidDataException(
                 $"Effect '{effectName}' uses On Destroy; an Effect node cannot play an effect with On Destroy yet (use the node's Destroy (natural) pin instead).");
+        // #290: global cards stay global. The effects this one plays hand theirs up first, and one id is one card.
+        root = GlobalGameIoLowering.Fold(GlobalGameIoLowering.Refresh(GlobalGameIoLowering.Lift(root), out _));
         var definitions = GraphNodeDefinition.All.ToDictionary(item => item.Kind);
         var removed = root.Nodes.Where(node => GraphLayers.IsLayer(node.Kind)).Select(node => node.Id).ToHashSet();
         var renamed = new Dictionary<Guid, GraphNodeSnapshot>();
         var names = new HashSet<string>(StringComparer.Ordinal);
+        var globalValues = new Dictionary<Guid, GraphNodeSnapshot>(); // Input Signal: the live Spawn Input with its value
         foreach (var node in root.Nodes)
         {
             if (removed.Contains(node.Id) || !GameIoSchema.IsNode(node.Kind) || GameIoSchema.IsInstanceNode(node.Kind) ||
                 node.Kind.Value is "OwnerMatrix" or "CurrentCamera")
                 continue;
-            var name = GameIoName(node);
+            var global = GlobalGameIoCard.Read(node);
+            if (global is { Kind: GlobalGameIo.OutputSignal, Type: not null })
+                throw new InvalidDataException(
+                    $"Effect '{effectName}' has the global Output Signal '{global.Name}' with a value; an Effect node cannot carry the value to the game yet. Use an Output Signal without a value, or the scope Effect.");
+            var name = global?.Name ?? GameIoName(node);
             var kind = node.Kind.Value switch
             {
                 "InputSignal" => "SpawnInputSignal",
@@ -105,13 +112,21 @@ public static partial class EffectNodeAssets
                 _ => null
             };
             if (kind is null) continue;
-            if (!names.Add((kind.StartsWith("SpawnInput", StringComparison.Ordinal) ? "in:" : "out:") + name))
+            if (global is null && !names.Add((kind.StartsWith("SpawnInput", StringComparison.Ordinal) ? "in:" : "out:") + name))
                 throw new InvalidDataException($"Effect '{effectName}' has two Game I/O ports named '{name}'.");
             var target = definitions.Values.Single(item => item.Namespace == "LiberaFx" && item.TypeName == kind);
             IReadOnlyList<NodeParameterSnapshot>? parameters = kind.StartsWith("SpawnInput", StringComparison.Ordinal) &&
                 kind != "SpawnInputSignal"
                 ? [new("bindingMode", "enum:c06d13eb-4717-411e-ae92-92ea8ee57b65", JsonSerializer.SerializeToElement(1))]
                 : null;
+            if (global is not null) parameters = [.. parameters ?? [], GlobalGameIoLowering.BoundaryMark(global)];
+            if (global is { Kind: GlobalGameIo.InputSignal, Type: not null })
+            {
+                var pin = GameIoSchema.SignalValueType(definitions[node.Kind], node.Parameters)!;
+                var input = definitions.Values.Single(item => item.Namespace == "LiberaFx" && item.TypeName == SpawnKind("SpawnInput", pin, effectName, name));
+                globalValues[node.Id] = new(GameIoSchema.SignalValueNodeId(node.Id), input.Kind, name + ": value", node.X, node.Y + 80, input.PortType, input.PortCategory,
+                    Parameters: [new("bindingMode", "enum:c06d13eb-4717-411e-ae92-92ea8ee57b65", JsonSerializer.SerializeToElement(1)), GlobalGameIoLowering.BoundaryMark(global, value: true)]);
+            }
             renamed[node.Id] = node with
             {
                 Kind = target.Kind, Name = name, PortType = target.PortType, PortCategory = target.PortCategory,
@@ -128,12 +143,16 @@ public static partial class EffectNodeAssets
         var nodes = new List<GraphNodeSnapshot> { owner };
         nodes.AddRange(root.Nodes.Where(node => !removed.Contains(node.Id))
             .Select(node => renamed.GetValueOrDefault(node.Id) ?? node));
+        nodes.AddRange(globalValues.Values);
+        var valueIds = globalValues.Values.Select(node => node.Id).ToHashSet();
         var edges = root.Connections.Where(edge => !removed.Contains(edge.SourceNodeId) && !removed.Contains(edge.TargetNodeId))
+            .Select(edge => edge.SourcePortId == "value" && globalValues.TryGetValue(edge.SourceNodeId, out var value)
+                ? edge with { SourceNodeId = value.Id } : edge)
             .Select(edge => edge with
             {
                 // A Spawn Input has one unnamed output; a Group Output's value pin is "a".
                 SourcePortId = renamed.TryGetValue(edge.SourceNodeId, out var source) &&
-                    SpawnableGroupSchema.IsInput(source.Kind) ? null : edge.SourcePortId,
+                    SpawnableGroupSchema.IsInput(source.Kind) || valueIds.Contains(edge.SourceNodeId) ? null : edge.SourcePortId,
                 TargetPortId = renamed.TryGetValue(edge.TargetNodeId, out var target) &&
                     SpawnableGroupSchema.IsOutput(target.Kind) ? "a" : edge.TargetPortId
             }).ToArray();

@@ -417,6 +417,29 @@
                 </StackPanel>
                 </ScrollViewer>
             </TabItem>
+            <TabItem x:Name="GlobalGameIoTab" Classes="settings-child" Header="{DynamicResource Text.GlobalGameIo.Settings.Title}">
+                <ScrollViewer>
+                <StackPanel Margin="10" Spacing="10">
+                    <TextBlock Classes="editor-title" Text="{DynamicResource Text.GlobalGameIo.Settings.Title}" />
+                    <TextBlock Text="{DynamicResource Text.GlobalGameIo.Settings.Help}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="GlobalGameIoProject" Classes="editor-label" />
+                    <StackPanel x:Name="GlobalGameIoRows" Spacing="6" />
+                    <TextBlock Classes="editor-title" Text="{DynamicResource Text.GlobalGameIo.Settings.New}" />
+                    <WrapPanel>
+                        <TextBox x:Name="GlobalGameIoName" Width="220" Margin="0,0,8,4" PlaceholderText="{DynamicResource Text.Editor.Parameter.Name}"
+                                 AutomationProperties.Name="{DynamicResource Text.Editor.Parameter.Name}" />
+                        <ComboBox x:Name="GlobalGameIoKind" Width="170" Margin="0,0,8,4" AutomationProperties.Name="{DynamicResource Text.GlobalGameIo.Settings.Kind}" />
+                        <ComboBox x:Name="GlobalGameIoType" Width="170" Margin="0,0,8,4" AutomationProperties.Name="{DynamicResource Text.Editor.Parameter.Type}" />
+                        <Button x:Name="AddGlobalGameIoButton" Margin="0,0,8,4" Content="{DynamicResource Text.GlobalGameIo.Settings.Add}" Click="OnAddGlobalGameIoClick" />
+                    </WrapPanel>
+                    <TextBlock Classes="editor-title" Text="{DynamicResource Text.GlobalGameIo.Settings.Files}" />
+                    <TextBlock Text="{DynamicResource Text.GlobalGameIo.Settings.FilesHelp}" TextWrapping="Wrap" />
+                    <StackPanel x:Name="GlobalGameIoFolders" Spacing="4" />
+                    <TextBlock x:Name="GlobalGameIoError" Foreground="{DynamicResource EffectErrorBrush}" TextWrapping="Wrap" />
+                    <TextBlock Classes="editor-label" Text="{Binding TeamProfiles.Status}" TextWrapping="Wrap" />
+                </StackPanel>
+                </ScrollViewer>
+            </TabItem>
             <TabItem x:Name="NodePacksTab" Classes="settings-child" Header="{DynamicResource Text.NodePacks.Settings.Title}">
                 <ScrollViewer>
                 <StackPanel Margin="10" Spacing="10">

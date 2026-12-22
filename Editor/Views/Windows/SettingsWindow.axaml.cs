@@ -21,6 +21,7 @@ public partial class SettingsWindow : Window
     public SettingsWindow()
     {
         InitializeComponent();
+        InitializeGlobalGameIo();
         DataContextChanged += (_, _) =>
         {
             ObserveNodePacks((DataContext as MainViewModel)?.NodeDefinitions);
@@ -44,6 +45,7 @@ public partial class SettingsWindow : Window
         RenderTargetsProject.Text = text.Get("RenderTarget.Settings.Project", project.Name);
         MaterialParametersProject.Text = text.Get("MaterialParameters.Settings.Project", project.Name);
         ShowMaterialParameterRows(project.Settings.EffectiveMaterialParameters);
+        LoadGlobalGameIo(project);
         QualityLevelsProject.Text = text.Get("QualityLod.Settings.Project", project.Name);
         ShowNodePacks(project);
     }
@@ -265,6 +267,7 @@ public partial class SettingsWindow : Window
             ShowProjectSettingsFile(model);
             LoadRenderTargets(model.TeamProfiles.Active);
             LoadMaterialParameters(model.TeamProfiles.Active);
+            LoadGlobalGameIo(model.TeamProfiles.Active);
             LoadNodePacks(model.TeamProfiles.Active);
             LoadQualityLevels(model.TeamProfiles.Active);
         }

@@ -21,19 +21,20 @@
     }
   ],
   "parameters": [
+    { "id": "scope", "name": "Scope", "displayNameKey": "GlobalGameIo.Scope", "type": "string", "defaultValue": "Effect", "editor": { "kind": "choices", "choices": [ { "value": "Effect", "name": "Effect", "displayNameKey": "GlobalGameIo.Scope.Effect" }, { "value": "Global", "name": "Global", "displayNameKey": "GlobalGameIo.Scope.Global" } ] } },
     {
       "id": "name",
       "name": "Name",
       "displayNameKey": "Editor.Parameter.Name",
       "type": "string",
-      "defaultValue": ""
+      "defaultValue": "", "enabledWhen": { "parameter": "scope", "equals": "Effect" }
     },
     {
       "id": "valueType",
       "name": "Value Type",
       "displayNameKey": "Editor.Parameter.SignalValueType",
       "type": "enum:1e309707-1fa0-4d38-aed9-42d000000002",
-      "defaultValue": 0
+      "defaultValue": 0, "enabledWhen": { "parameter": "globalId", "equals": "" }
     },
     {
       "id": "previewValue",
@@ -50,6 +51,7 @@
         "parameter": "valueType",
         "notEquals": 0
       }
-    }
+    },
+    { "id": "globalId", "name": "Global id", "type": "string", "defaultValue": "", "hidden": true }
   ]
 }

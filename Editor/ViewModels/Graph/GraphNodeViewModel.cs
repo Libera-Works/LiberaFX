@@ -878,6 +878,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
             RefreshInlinePresentation();
             RefreshLifecyclePresentation();
             RefreshAdvancedPresentation();
+            RefreshGlobalGameIo();
             _workspace.RefreshTypeDiagnostics();
         }
     }

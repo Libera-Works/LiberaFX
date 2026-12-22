@@ -40,7 +40,7 @@ internal static class SettingsFontsTests
             Require(pages.Where(page => page.Classes.Contains("settings-group")).SequenceEqual([project, plugins]) && !project.IsEnabled && !plugins.IsEnabled,
                 "Project and Plugins are group labels, not pages.");
             Require(pages.TakeWhile(page => page != project).All(page => !page.Classes.Contains("settings-child")), "The pages of this PC are in no group.");
-            Require(Under(project).SequenceEqual(Titles("Editor.Projects", "RenderTarget.Settings.Title", "MaterialParameters.Settings.Title", "NodePacks.Settings.Title", "QualityLod.Settings.Title")),
+            Require(Under(project).SequenceEqual(Titles("Editor.Projects", "RenderTarget.Settings.Title", "MaterialParameters.Settings.Title", "GlobalGameIo.Settings.Title", "NodePacks.Settings.Title", "QualityLod.Settings.Title")),
                 "The project's pages are under Project: " + string.Join(", ", Under(project)));
             Require(Under(plugins).SequenceEqual(Titles("Editor.Inspectors", "Extensions.Title")), "The plug-ins' pages are under Plugins: " + string.Join(", ", Under(plugins)));
             Require(pages.Any(page => Equals(page.Header, text.Get("History.Settings"))),
@@ -193,7 +193,7 @@ internal static class SettingsFontsTests
         foreach (var key in new[] { "Settings.Name", "Settings.Blend", "Settings.DepthTest", "Settings.Consumer", "Settings.Clear", "Settings.ClearMode", "Settings.ChannelLabel",
                      "Settings.Signed", "Settings.Remove", "Blend.Add", "ClearMode.EveryFrame", "Consumer.builtin:distortion-composite" })
             Require(shown.Contains(text.Get("RenderTarget." + key)) && text.Get("RenderTarget." + key) != "RenderTarget." + key, $"{key} is not shown in {text.SelectedLanguage.Id}: {string.Join(" | ", shown)}");
-        foreach (var (name, key) in new[] { ("RenderTargetsProject", "RenderTarget"), ("MaterialParametersProject", "MaterialParameters"), ("NodePacksProject", "NodePacks"), ("QualityLevelsProject", "QualityLod") })
+        foreach (var (name, key) in new[] { ("RenderTargetsProject", "RenderTarget"), ("MaterialParametersProject", "MaterialParameters"), ("GlobalGameIoProject", "GlobalGameIo"), ("NodePacksProject", "NodePacks"), ("QualityLevelsProject", "QualityLod") })
             Require(settings.FindControl<TextBlock>(name)!.Text == text.Get(key + ".Settings.Project", model.TeamProfiles.Active.Name), name + " follows the language.");
         Require(Equals(settings.GetLogicalDescendants().OfType<CheckBox>().Single(item => item.Name == "QualityTierUsed0").Content, text.Get("QualityLod.Settings.Used")), "So do the quality tiers.");
 

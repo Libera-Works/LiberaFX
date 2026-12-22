@@ -140,6 +140,14 @@
                                    TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                 </viewsControls:LazyPart>
+                <viewsControls:LazyPart Grid.Row="1" When="{Binding IsGlobalGameIo}">
+                    <Border x:Name="GlobalGameIoPanel" Margin="8,4,8,0" Padding="4,1" CornerRadius="3" HorizontalAlignment="Left"
+                            BorderBrush="{Binding GlobalGameIoBrush}" BorderThickness="1"
+                            ToolTip.Tip="{Binding GlobalGameIoHelp}" AutomationProperties.HelpText="{Binding GlobalGameIoHelp}">
+                        <TextBlock Text="{Binding GlobalGameIoText}" Foreground="{Binding GlobalGameIoBrush}" TextTrimming="CharacterEllipsis"
+                                   FontSize="{DynamicResource EditorTinyFontSize}" />
+                    </Border>
+                </viewsControls:LazyPart>
                 <viewsControls:LazyPart Grid.Row="1" When="{Binding IsUnknownNode}">
                     <Border x:Name="UnknownNodePanel" Margin="8,4" Padding="4,2" CornerRadius="3" BorderBrush="{Binding UnknownNodeBrush}" BorderThickness="1"
                             ToolTip.Tip="{DynamicResource Text.Editor.UnknownNode.Help}"

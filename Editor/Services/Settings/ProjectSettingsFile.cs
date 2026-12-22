@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Globals;
 
 namespace LiberaFx.Services.Settings;
 
@@ -28,7 +29,9 @@ public sealed record ProjectSettings(IReadOnlyList<RenderTargetSlot>? RenderTarg
     // The project's one name in full names: <owner>.params/… (#300), <owner>.nodes.… (#294). See ProjectOwner.
     string? Owner = null,
     // #324: the node packs in the node folder that the project does not use; the editor and the command line follow the same list.
-    IReadOnlyList<string>? NodePacksOff = null)
+    IReadOnlyList<string>? NodePacksOff = null,
+    // #290: the inputs and outputs all effects share, and the folders their generated files go to.
+    IReadOnlyList<GlobalGameIoEntry>? GlobalGameIo = null, IReadOnlyList<GlobalGameIoOutput>? GlobalGameIoFiles = null)
 {
     public static readonly ProjectSettings Empty = new();
     /// <summary>null means the shipped default list (Distortion).</summary>
@@ -39,6 +42,7 @@ public sealed record ProjectSettings(IReadOnlyList<RenderTargetSlot>? RenderTarg
     public IReadOnlyList<LodPreset> EffectiveLodPresets => LodPresets ?? [];
     public double EffectiveLodTransition => LodTransition ?? DrawLevels.DefaultTransition;
     public IReadOnlyList<string> EffectiveBudgetGroups => BudgetGroups ?? [];
+    public IReadOnlyList<GlobalGameIoEntry> EffectiveGlobalGameIo => GlobalGameIo ?? [];
     /// <summary>The material parameters with the owner their full names start with.</summary>
     public MaterialParameterList EffectiveMaterialParameters => new(Owner ?? "", MaterialParameters ?? []);
     /// <summary>What uses the owner, so it stays: a feature that stores names starting with it adds its own here.</summary>
@@ -49,6 +53,8 @@ public sealed record ProjectSettings(IReadOnlyList<RenderTargetSlot>? RenderTarg
     {
         if (Owner is not null) ProjectOwner.Validate(Owner);
         NodePackFile.ValidateOff(NodePacksOff);
+        if (GlobalGameIo is not null) Models.Graph.GlobalGameIo.Validate(GlobalGameIo);
+        Globals.GlobalGameIoFiles.ValidateOutputs(GlobalGameIoFiles);
         if (MaterialParameters is { Count: > 0 }) MaterialParameterList.Validate(EffectiveMaterialParameters);
     }
 }
@@ -98,7 +104,8 @@ public static class ProjectSettingsFile
         QualityLevels.ValidateBudgetGroups(stored.BudgetGroups);
         var settings = new ProjectSettings(stored.RenderTargetSlots?.AsReadOnly(), stored.SharedPointNames?.AsReadOnly(),
             stored.QualityTiers?.AsReadOnly(), stored.DefaultQualityTier, stored.LodPresets?.AsReadOnly(), stored.LodTransition,
-            stored.BudgetGroups?.AsReadOnly(), stored.MaterialParameters?.AsReadOnly(), stored.Owner, stored.NodePacksOff?.AsReadOnly());
+            stored.BudgetGroups?.AsReadOnly(), stored.MaterialParameters?.AsReadOnly(), stored.Owner, stored.NodePacksOff?.AsReadOnly(),
+            stored.GlobalGameIo?.AsReadOnly(), stored.GlobalGameIoFiles?.AsReadOnly());
         try { settings.ValidateOwner(); }
         catch (InvalidDataException ex) { throw new InvalidDataException($"{path}: {ex.Message}", ex); }
         return settings;
@@ -114,6 +121,7 @@ public static class ProjectSettingsFile
         DrawLevels.ValidateTransition(settings.LodTransition);
         QualityLevels.ValidateBudgetGroups(settings.BudgetGroups);
         settings.ValidateOwner();
+        if (settings.GlobalGameIo is not null) settings = settings with { GlobalGameIo = Models.Graph.GlobalGameIo.WithIds(settings.GlobalGameIo) };
         var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
         Directory.CreateDirectory(directory);
         var temporary = Path.Combine(directory, $".libera-project-{Guid.NewGuid():N}.tmp");
@@ -122,7 +130,9 @@ public static class ProjectSettingsFile
             File.WriteAllText(temporary, JsonSerializer.Serialize(new Stored(Version, settings.RenderTargetSlots?.ToList(),
                 settings.SharedPointNames?.ToList(), settings.QualityTiers?.ToList(), settings.DefaultQualityTier,
                 settings.LodPresets?.ToList(), settings.LodTransition, settings.BudgetGroups?.ToList(),
-                settings.MaterialParameters?.ToList(), settings.Owner, settings.NodePacksOff is { Count: > 0 } off ? off.ToList() : null), Options) + "\n");
+                settings.MaterialParameters?.ToList(), settings.Owner, settings.NodePacksOff is { Count: > 0 } off ? off.ToList() : null,
+                settings.GlobalGameIo is { Count: > 0 } globals ? globals.ToList() : null,
+                settings.GlobalGameIoFiles is { Count: > 0 } outputs ? outputs.ToList() : null), Options) + "\n");
             File.Move(temporary, path, true);
             temporary = null;
         }
@@ -140,6 +150,6 @@ public static class ProjectSettingsFile
         List<QualityTierSlot>? QualityTiers = null, int? DefaultQualityTier = null, List<LodPreset>? LodPresets = null,
         double? LodTransition = null,
         List<string>? BudgetGroups = null, List<MaterialParameter>? MaterialParameters = null, string? Owner = null,
-        List<string>? NodePacksOff = null,
+        List<string>? NodePacksOff = null, List<GlobalGameIoEntry>? GlobalGameIo = null, List<GlobalGameIoOutput>? GlobalGameIoFiles = null,
         JsonElement? NodePacks = null); // only to refuse it: never written
 }

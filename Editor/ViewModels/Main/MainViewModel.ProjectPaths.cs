@@ -118,7 +118,10 @@ public partial class MainViewModel
             return existing;
         }
         var workspace = CreateWorkspace();
-        workspace.InitializeFromSnapshot(project.Graph);
+        // #290: names, types and initial values of global cards as the project's list has them now; a name that was
+        // registered meanwhile has its id from here on, and the file keeps it at its next save.
+        workspace.InitializeFromSnapshot(GlobalGameIoLowering.Refresh(project.Graph, out var globalProblems));
+        foreach (var problem in globalProblems) Log.Add("Project", $"{name}: {problem}");
         if (project.History is not null) workspace.History.LoadSnapshot(project.History);
         // #117: say what the project needs that is not installed here (it still opens).
         workspace.SavedDependencies = project.Dependencies;

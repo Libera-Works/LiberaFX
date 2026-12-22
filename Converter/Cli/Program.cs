@@ -27,6 +27,7 @@ internal static class Converter
             }
         }
         if (args is ["parameters", .. var parameterOptions]) return ParametersCommand.Run(parameterOptions);
+        if (args is ["globals", .. var globalOptions]) return GlobalsCommand.Run(globalOptions);
         if (args is ["bake", var bakeInput, var bakeOutput, .. var bakeOptions])
         {
             try { return await BakeAsync(Path.GetFullPath(bakeInput), Path.GetFullPath(bakeOutput), bakeOptions); }
@@ -85,6 +86,7 @@ internal static class Converter
             // A missing file would read as empty settings; here it is a wrong path.
             if (projectSettings is not null && !File.Exists(projectSettings)) throw new FileNotFoundException($"The project settings file {projectSettings} does not exist.");
             var settings = projectSettings is null ? null : ProjectSettingsFile.Load(projectSettings);
+            if (settings is not null) GlobalGameIo.Current = GlobalGameIo.RequireIds(settings.EffectiveGlobalGameIo, projectSettings!);
             ProjectNodePacks.Use(nodeFolders, settings?.Owner, settings?.NodePacksOff);
             ExportOptions? export = null;
             if (resourceMap is not null || bindingSnapshot is not null || targetEngine is not null || targetProject is not null)
@@ -237,7 +239,7 @@ internal static class Converter
         writer.WriteLine("List: one input project per line, optionally TAB + relative output.lfxp. Input paths are relative to the list file. Blank lines and # comments are ignored.");
         writer.WriteLine("Every graph (Spawnable Groups, Direct Draws, CPU/GPU particles, Fluid 2D/3D, World Fields, Topologies, Point Sets) uses the same package compiler as the editor.");
         writer.WriteLine("Options: --force  --groups <directory> (repeatable)  --nodes <directory> (repeatable)  --project <project.lfxsettings>  --embedded-groups");
-        writer.WriteLine("--project names the project settings file: its owner, and the node packs in the --nodes folders that the project does not use (nodePacksOff).");
+        writer.WriteLine("--project names the project settings file: its owner, its Global Game I/O list, and the node packs in the --nodes folders that the project does not use (nodePacksOff).");
         writer.WriteLine("Linked groups use the latest library versions by default. --embedded-groups explicitly uses frozen embedded versions.");
         writer.WriteLine("The standard modules need no option. A --groups copy of one is accepted when equal and refused when different.");
         writer.WriteLine("Source projects and group libraries are never modified.");
@@ -249,6 +251,8 @@ internal static class Converter
         writer.WriteLine("       LiberaFxConverter shaders --project <project.lfxsettings> --nodes <directory> --outdir <directory> [--engine godot] (trial, #326)");
         writer.WriteLine("       LiberaFxConverter parameters --project <project.lfxsettings> --plugin unreal|unity|godot --outdir <directory> [--verify]");
         writer.WriteLine("Parameters: write the shader files of the project's material parameters; --verify writes nothing and exits with 1 when they are stale.");
+        writer.WriteLine("       LiberaFxConverter globals --project <project.lfxsettings> --plugin unreal|unity|godot|c --outdir <directory> [--verify]");
+        writer.WriteLine("Globals: write the ids and typed functions of the project's Global Game I/O for game code; --verify as above.");
         writer.WriteLine("Shaders: generate engine shaders from Core/Shared/Shaders modules (Libera Shader SDK); --verify only reports stale files.");
     }
 
@@ -320,6 +324,8 @@ internal static class Converter
             foreach (var note in resolver.EffectNotes) Console.Error.WriteLine(note);
             // #146/#185: LOD presets come from the project settings when they are loaded; otherwise the saved copies.
             foreach (var note in DrawLevelsLowering.Notes(graph)) Console.Error.WriteLine(note);
+            // #290: names the game cannot use, because they are not in the project's list.
+            foreach (var note in GlobalGameIoLowering.Notes(graph)) Console.Error.WriteLine($"warning: {input}: {note}");
             // #97: one package per target engine, <name>.<engine>.lfxp next to the requested output.
             // #244: an output named *.lfxbundle writes <name>.<engine>.lfxbundle (the effect and its soft libraries).
             if (export is null)

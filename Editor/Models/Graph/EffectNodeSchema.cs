@@ -75,7 +75,7 @@ public static class EffectNodeSchema
 
     /// <summary>A boundary's identity across copies of the same effect: what it is and its Game I/O name.</summary>
     public static string BoundaryKey(GraphNodeSnapshot node) =>
-        IsOwnerInput(node) ? "owner" : (SpawnableGroupSchema.IsInput(node.Kind) || SpawnableGroupSchema.IsSignalInput(node.Kind) ? "in:" : "out:") + node.Name;
+        IsOwnerInput(node) ? "owner" : GlobalGameIoLowering.BoundaryKey(node) ?? (SpawnableGroupSchema.IsInput(node.Kind) || SpawnableGroupSchema.IsSignalInput(node.Kind) ? "in:" : "out:") + node.Name;
 
     private static string? Value(IReadOnlyList<NodeParameterSnapshot>? parameters) =>
         parameters?.FirstOrDefault(item => item.Id == ParameterId)?.Value is { ValueKind: JsonValueKind.String } value

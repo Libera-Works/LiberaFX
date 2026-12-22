@@ -120,6 +120,7 @@ public sealed partial class GraphWorkspaceViewModel
     // last time. A failure leaves the interface (the node shows as missing) instead of breaking the undo.
     private GraphSnapshot ExpandForHistory(GraphSnapshot snapshot)
     {
+        snapshot = GlobalGameIoLowering.Refresh(snapshot, out _); // #290: an older state may hold a name the list has changed since
         if (!HasEffectNodes(snapshot)) return snapshot;
         try { return EffectNodeAssets.Expand(snapshot, ProjectFilePath, AssetId, _effectFiles, out _); }
         catch (InvalidDataException) { return snapshot; }

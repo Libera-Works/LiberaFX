@@ -395,6 +395,8 @@ public sealed partial class GraphWorkspaceViewModel
         {
             return;
         }
+        if (GlobalGameIoCard.KindOf(node.BaseDefinition.Kind) is not null) // #290
+            parameters = [.. GlobalGameIoCard.Edited(node.BaseDefinition.Kind, parameters, id)];
         var commands = new List<IUndoableCommand>();
         if (id == RenderParticleCustomSchema.Attribute && RenderParticleCustomSchema.Is(node.Definition.Kind))
         {

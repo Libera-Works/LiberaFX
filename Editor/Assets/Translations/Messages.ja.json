@@ -81,6 +81,8 @@
   "Messages.ProjectOwnerSaved": "{0} のオーナー名を保存しました。",
   "Messages.NodePackOn": "プロジェクトでノードパック {0} を使います。",
   "Messages.NodePackOff": "プロジェクトでノードパック {0} を使わないようにしました。",
+  "Messages.GlobalGameIoSaved": "{0} のグローバルゲーム I/O を保存しました。",
+  "Messages.GlobalGameIoFilesFailed": "グローバルゲーム I/O の一覧は保存しましたが、生成ファイルを書き出せませんでした: {0}",
   "Messages.MaterialParametersSaved": "{0} のマテリアルパラメーターを保存しました。",
   "Messages.SharedPointNamesInvalid": "共有名を保存できませんでした：{0}",
   "Messages.SharedPointNamesSaved": "{0} の共有名を保存しました。",

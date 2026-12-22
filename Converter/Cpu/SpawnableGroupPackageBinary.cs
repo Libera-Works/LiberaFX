@@ -38,6 +38,13 @@ public static partial class SpawnableGroupPackageBinary
     // root's GPU particles can outlive emission, children of their events included; FinishSeconds and FinishKnown, the
     // same after Finish, when no child is born (game-api.md §6). Present when the root has GPU particles or fluids.
     private const uint HeaderRootGpuLifetime = 512;
+    // #290: the global ports after the root GPU lifetime, before the identity (WriteGlobals).
+    public const uint HeaderGlobalGameIo = 1024;
+    /// <summary>
+    /// Whether Core reads the global ports. Until it does, an export with globals is refused (RequireGlobalsReadable), and a
+    /// preview or a bake gets a package without them, which plays with the initial values.
+    /// </summary>
+    public const bool CoreReadsGlobals = false;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
     private static readonly byte[] EmptyGpuPrograms = "{\"version\":1,\"programs\":[]}"u8.ToArray();
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -49,7 +56,13 @@ public static partial class SpawnableGroupPackageBinary
     public static byte[] GpuContainerBytes(IReadOnlyList<GraphNodeSnapshot> containers) =>
         JsonSerializer.SerializeToUtf8Bytes(containers, JsonOptions);
 
-    public static byte[] Serialize(SpawnableGroupPackage package)
+    /// <summary>For the entrances that make a package for a game: refuses one whose globals the runtime cannot read yet.</summary>
+    public static SpawnableGroupPackage RequireGlobalsReadable(SpawnableGroupPackage package) =>
+        CoreReadsGlobals || package.GlobalGameIo.Count == 0 ? package : throw new InvalidDataException(
+            $"The effect uses Global Game I/O ({string.Join(", ", package.GlobalGameIo.Select(item => item.Name).Distinct())}), and this version's runtime cannot play it in a game yet. The preview shows the initial values. Give the cards the scope Effect to export the effect.");
+
+    /// <param name="globals">Whether the global ports are written; tests write them before Core reads them.</param>
+    public static byte[] Serialize(SpawnableGroupPackage package, bool globals = CoreReadsGlobals)
     {
         ArgumentNullException.ThrowIfNull(package);
         ValidateHierarchy(package.Templates);
@@ -71,7 +84,8 @@ public static partial class SpawnableGroupPackageBinary
             (package.Dependencies.Count == 0 ? 0u : HeaderDependencies) | (package.FixedSeed is null ? 0u : HeaderFixedSeed) |
             (libraries.Count == 0 ? 0u : HeaderLibraries) | (package.CostWeight == 0 ? 0u : HeaderCostWeight) |
             (package.Templates.Any(template => template.InstanceMatrixInput is not null) ? HeaderInstanceMatrix : 0u) |
-            (package.RootGpuLifetime is null ? 0u : HeaderRootGpuLifetime));
+            (package.RootGpuLifetime is null ? 0u : HeaderRootGpuLifetime) |
+            (globals && package.GlobalGameIo.Count > 0 ? HeaderGlobalGameIo : 0u));
         if (package.TargetEngine.Length > 64 || package.TargetEngine.Any(char.IsControl))
             throw new InvalidDataException("Invalid package target engine.");
         WriteString(writer, package.TargetEngine);
@@ -146,6 +160,7 @@ public static partial class SpawnableGroupPackageBinary
             writer.Write(gpuLifetime.FinishSeconds);
             writer.Write(gpuLifetime.FinishKnown);
         }
+        if (globals && package.GlobalGameIo.Count > 0) WriteGlobals(writer, package.GlobalGameIo, package.GameIoPorts);
         if (package.AssetId != Guid.Empty) WriteGuid(writer, package.AssetId);
 
         writer.Flush();
@@ -180,7 +195,7 @@ public static partial class SpawnableGroupPackageBinary
             throw new InvalidDataException("Spawnable binary package length mismatch.");
         var packageVersion = reader.ReadInt32();
         var headerFlags = reader.ReadUInt32();
-        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep | HeaderTemplateEndWhenIdle | HeaderTemplateBodies | HeaderDependencies | HeaderFixedSeed | HeaderLibraries | HeaderCostWeight | HeaderInstanceMatrix | HeaderRootGpuLifetime)) != 0)
+        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep | HeaderTemplateEndWhenIdle | HeaderTemplateBodies | HeaderDependencies | HeaderFixedSeed | HeaderLibraries | HeaderCostWeight | HeaderInstanceMatrix | HeaderRootGpuLifetime | HeaderGlobalGameIo)) != 0)
             throw new InvalidDataException("Unsupported or malformed Spawnable package metadata.");
 
         var targetEngine = ReadString(reader);
@@ -291,6 +306,7 @@ public static partial class SpawnableGroupPackageBinary
             if (!double.IsFinite(rootGpuLifetime.Seconds) || rootGpuLifetime.Seconds < 0 || !double.IsFinite(rootGpuLifetime.FinishSeconds) || rootGpuLifetime.FinishSeconds < 0)
                 throw new InvalidDataException("Invalid package GPU lifetime.");
         }
+        var globals = (headerFlags & HeaderGlobalGameIo) != 0 ? ReadGlobals(reader, gameIoPorts) : [];
         var assetId = (headerFlags & HeaderAssetId) != 0 ? ReadGuid(reader) : Guid.Empty;
         if ((headerFlags & HeaderAssetId) != 0 && assetId == Guid.Empty)
             throw new InvalidDataException("Invalid package asset identity.");
@@ -312,6 +328,7 @@ public static partial class SpawnableGroupPackageBinary
             OnStartNodeId = onStartNodeId,
             OnDestroyNodeId = onDestroyNodeId,
             GameIoPorts = Array.AsReadOnly(gameIoPorts),
+            GlobalGameIo = globals,
             DestroyRoutes = Array.AsReadOnly(destroyRoutes),
             SignalRoutes = Array.AsReadOnly(signalRoutes),
             RootRenderConfiguration = rootRenderConfiguration,

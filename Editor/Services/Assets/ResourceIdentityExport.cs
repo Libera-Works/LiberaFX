@@ -145,13 +145,16 @@ public static class ResourceIdentityExport
         // Spawnables and CPU particles (Direct Draws lower to them) need the package path.
         if (ContainsSpawnable(graph) || CpuParticleCompilation.Contains(DirectDrawSchema.Lower(graph)))
         {
-            var package = SpawnableGroupPackage.Compile(graph, resourceContext: context);
+            var package = SpawnableGroupPackageBinary.RequireGlobalsReadable(SpawnableGroupPackage.Compile(graph, resourceContext: context));
             bytecode = package.ParentBytecode;
             renderBytes = package.RootRenderConfiguration;
             spawnablePackage = SpawnableGroupPackageBinary.Serialize(package);
         }
         else
         {
+            // #290: the bare program has no place that says which ports are global.
+            if (GlobalGameIoLowering.HasGlobals(graph))
+                throw new InvalidDataException("A resource manifest cannot carry an effect with Global Game I/O unless it has CPU particles or Spawnable Groups. Export a package for the engine instead.");
             bytecode = VfxProgram.Compile(graph, out renderBytes, context).ToBinary();
         }
 

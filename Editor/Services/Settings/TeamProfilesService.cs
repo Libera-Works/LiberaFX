@@ -149,6 +149,27 @@ public sealed class TeamProfilesService : ObservableObject
         return settings with { Owner = list.Owner, MaterialParameters = list.Parameters };
     }, "Messages.MaterialParametersSaved");
 
+    /// <summary>
+    /// #290: changes the project's globals and the folders of their generated files. The file is read again first, so what
+    /// another person added meanwhile stays. New entries get their ids here, and the generated files follow.
+    /// </summary>
+    public bool SaveGlobalGameIo(Guid id, Func<ProjectSettings, ProjectSettings> change)
+    {
+        if (!SaveProjectSettings(id, settings =>
+            {
+                settings = change(settings);
+                return settings with { GlobalGameIo = GlobalGameIo.WithIds(settings.EffectiveGlobalGameIo) };
+            }, "Messages.GlobalGameIoSaved")) return false;
+        var profile = Profiles.First(item => item.Id == id);
+        try { Globals.GlobalGameIoFiles.WriteOutputs(profile.Settings, ProjectSettingsPath(profile)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or NotSupportedException)
+        {
+            // The list is saved; the files are what the status speaks of.
+            SetStatus("Messages.GlobalGameIoFilesFailed", ex.Message);
+        }
+        return true;
+    }
+
     /// <summary>Sets the project's owner name (<see cref="ProjectOwner"/>); refused while something uses the present one.</summary>
     public bool SaveOwner(Guid id, string owner) =>
         SaveProjectSettings(id, settings => settings with { Owner = owner }, "Messages.ProjectOwnerSaved");
@@ -352,6 +373,7 @@ public sealed class TeamProfilesService : ObservableObject
     {
         RenderTargets.Current = Active.EffectiveRenderTargetSlots;
         SharedPointNames.Current = Active.EffectiveSharedPointNames;
+        GlobalGameIo.Current = Active.Settings.EffectiveGlobalGameIo;
         MaterialParameterList.Current = Active.Settings.EffectiveMaterialParameters;
         QualityLevels.Tiers = Active.Settings.EffectiveQualityTiers;
         QualityLevels.CurrentDefaultTier = Active.Settings.EffectiveDefaultQualityTier;

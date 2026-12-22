@@ -137,6 +137,8 @@ public static class GameIoSchema
             throw new InvalidDataException("A Game I/O port name must be a string.");
         var nameText = name.GetString()!;
         if (nameText.Length != 0) ValidateName(nameText);
+        // #290: a global card's id can be read, and its name becomes code.
+        if (GlobalGameIoCard.Read(definition.Kind, nodeParameters) is { Name.Length: > 0 } card) GlobalGameIo.RequireName(card.Name);
 
         var kind = SharedKind(definition.Kind);
         if (kind == GraphNodeKind.InputProperty || kind == GraphNodeKind.OutputProperty)
@@ -309,6 +311,10 @@ public static class GameIoSchema
             if (node.Parameters?.FirstOrDefault(item => item.Id == PreviewValueParameterId) is { } preview &&
                 parameters.Length == 1 && parameters[0].Id == "value")
                 parameters = [parameters[0] with { Value = PreviewComponents(preview.Value, valueType) }];
+            // #290: a global input holds the initial value of the project's list until the game sets it.
+            else if (sharedKind == GraphNodeKind.InputProperty && GlobalGameIoCard.Read(node) is { Type: { } globalType } global &&
+                parameters.Length == 1 && parameters[0].Id == "value")
+                parameters = [parameters[0] with { Value = GlobalGameIo.Value(globalType, global.Initial) }];
             return node with
             {
                 Kind = valueDefinition.Kind,
@@ -422,6 +428,12 @@ public static class GameIoSchema
                 ?? nameParameter.DefaultValue;
             var text = name.GetString()!;
             ValidateName(text);
+            if (GlobalGameIoCard.Read(node) is { } global)
+            {
+                // Folded before (GlobalGameIoLowering): only Output Signals with a value of their own share an id.
+                text = global.PortName;
+                for (var number = 2; global.IsOutput && names.Contains(text); number++) text = $"{global.PortName}/{number}";
+            }
             if (!names.Add(text))
                 throw new InvalidDataException($"Game I/O port name '{text}' must be unique.");
             var kind = SharedKind(node.Kind).Value switch
@@ -525,6 +537,8 @@ public static class GameIoSchema
         {
             throw new InvalidDataException("The Game I/O name is reserved for Current Camera.");
         }
+        if (name.StartsWith(GlobalGameIoCard.ReservedPrefix, StringComparison.Ordinal))
+            throw new InvalidDataException("The Game I/O name is reserved for Global Game I/O.");
         if (string.IsNullOrWhiteSpace(name) || byteCount > 128 || name[0] == ' ' || name[^1] == ' ' ||
             name.Any(char.IsControl))
             throw new InvalidDataException("A Game I/O port name must be 1..128 UTF-8 bytes without control characters or edge spaces.");

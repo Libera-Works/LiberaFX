@@ -15,7 +15,7 @@ public static class EffectBinary
                 "Portable resource identities require explicit resource mapping export; unresolved identities cannot be discarded.");
         }
 
-        return SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
+        return SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackageBinary.RequireGlobalsReadable(SpawnableGroupPackage.Compile(graph)));
     }
 
     // #97: a package for one engine (EnginePackageExport); the target engine is written into the package.
@@ -27,7 +27,7 @@ public static class EffectBinary
         if (graph.ResourceIdentities is not null || ResourceIdentityExport.HasEmbeddedMetadata(graph))
             throw new InvalidDataException(
                 "Portable resource identities require explicit resource mapping export; unresolved identities cannot be discarded.");
-        return SpawnableGroupPackage.Compile(graph) with { TargetEngine = targetEngine };
+        return SpawnableGroupPackageBinary.RequireGlobalsReadable(SpawnableGroupPackage.Compile(graph)) with { TargetEngine = targetEngine };
     }
 
     public static byte[] Compile(GraphSnapshot graph, ResourceIdentityRenderContext context, string targetEngine) =>
@@ -36,12 +36,12 @@ public static class EffectBinary
     public static SpawnableGroupPackage Build(GraphSnapshot graph, ResourceIdentityRenderContext context, string targetEngine)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return SpawnableGroupPackage.Compile(graph, resourceContext: context) with { TargetEngine = targetEngine };
+        return SpawnableGroupPackageBinary.RequireGlobalsReadable(SpawnableGroupPackage.Compile(graph, resourceContext: context)) with { TargetEngine = targetEngine };
     }
 
     public static byte[] Compile(GraphSnapshot graph, ResourceIdentityRenderContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph, resourceContext: context));
+        return SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackageBinary.RequireGlobalsReadable(SpawnableGroupPackage.Compile(graph, resourceContext: context)));
     }
 }

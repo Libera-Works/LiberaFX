@@ -165,10 +165,12 @@ public static class GraphTypedMatrixLowering
                     ("type", GraphMatrixTypes.TypeEnum, GraphMatrixTypes.TypeValue(type)));
                 types[compose.Id] = type;
                 var rows = new GraphRuntimeOutput[4];
+                // Identity until the host writes it; a global input (#290) starts at the project's initial value.
+                var initial = GlobalGameIoCard.Read(node)?.Initial ?? GlobalGameIo.Lanes(GlobalGameIo.MatrixType, null);
                 for (var row = 0; row < 4; row++)
                 {
                     var rowNode = Create("FloatX4", Derived(node.Id, $"{rowKey}{row}"), $"{node.Name}: {rowKey}{row}", node,
-                        ("value", "vector4", Enumerable.Range(0, 4).Select(column => row == column ? 1d : 0d).ToArray()));
+                        ("value", "vector4", initial.Skip(row * 4).Take(4).ToArray()));
                     edges.Add(new(rowNode.Id, compose.Id, $"row{row}"));
                     rows[row] = new(rowNode.Id, null);
                 }
