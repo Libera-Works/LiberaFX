@@ -189,8 +189,25 @@ def check(ci: Ci, commit: str, log: Path) -> tuple[int, list[str], list[str]]:
 
 
 # --- The tests of one commit -----------------------------------------------------------------------------------------------
-def run_tests(ci: Ci, commit: str, tests: list[str], step: Path, what: str, built_anew: bool = False) -> Result:
+_FIXTURE_CTEST = 'suite:native-fixture-ctest'
+
+
+def run_tests(ci: Ci, commit: str, tests: list[str], step: Path, what: str) -> Result:
     """Runs the named tests on a commit in the CI's worktree. CannotRun: the run says nothing about the code."""
+    # The selector belongs to the commit. Until batch 15 it leaves this suite out when the ctests named beside it read no fixtures
+    # (run 20261222-203455), so the suite gets a call of its own then.
+    single = any(test.startswith('ctest:') for test in tests) and every('ctest:') not in tests
+    if _FIXTURE_CTEST not in tests or not single:
+        return _run_tests(ci, commit, tests, step, what)
+    first = _run_tests(ci, commit, [test for test in tests if test != _FIXTURE_CTEST], step, what)
+    if first.failed:   # as after any failed suite: what is left has its turn later
+        return dataclasses.replace(first, not_run=[*first.not_run, _FIXTURE_CTEST])
+    then = _run_tests(ci, commit, [_FIXTURE_CTEST], step.with_name(f'{step.name}-fixture-ctest'), what)
+    # The log of the one that has something to tell.
+    return Result(commit, then.log if then.failed else first.log, then.failed, first.passed + then.passed, first.not_run + then.not_run)
+
+
+def _run_tests(ci: Ci, commit: str, tests: list[str], step: Path, what: str, built_anew: bool = False) -> Result:
     step.mkdir(parents=True)
     ci.log(f'{what} ({git.short(commit)}): {len(tests)} test name(s), log {step}')
     ci.activity(f'{what} ({git.short(commit)}), {len(tests)} test name(s)')
@@ -233,11 +250,8 @@ def run_tests(ci: Ci, commit: str, tests: list[str], step: Path, what: str, buil
         raise CannotRun(f'Select-Tests wrote no result for this commit (exit {code}): ' + ' / '.join(tail(log, f'{log}.err')))
     store.write_json(step / 'results.json', data)
     result, complete = read_results(data, commit, tests, step)
-    if not result.failed:
-        if code:
-            raise CannotRun(f'Select-Tests ended with {code} but no suite failed; see {step}')
-        if result.not_run:
-            raise CannotRun(f"not run although Select-Tests passed: {', '.join(result.not_run)}")
+    if code and not result.failed:
+        raise CannotRun(f'Select-Tests ended with {code} but no suite failed; see {step}')
 
     # Were these tests run with binaries of this commit? A suite that failed as a whole may have failed in its build.
     stale = {}
@@ -253,7 +267,10 @@ def run_tests(ci: Ci, commit: str, tests: list[str], step: Path, what: str, buil
         ci.log(f'Stale build, the run does not count ({text}). Building from nothing.')
         for engine in stale:
             build.clear(ci, engine)
-        return run_tests(ci, commit, tests, step.with_name(f'{step.name}-clean'), f'{what}, built from nothing', built_anew=True)
+        return _run_tests(ci, commit, tests, step.with_name(f'{step.name}-clean'), f'{what}, built from nothing', built_anew=True)
+    # After the check of the builds: what did pass counts for the next candidate.
+    if result.not_run and not result.failed:
+        raise CannotRun(f"not run although Select-Tests passed: {', '.join(result.not_run)}")
     first = ', '.join(item.key for item in result.failed[:5])
     ci.log(f'  {len(result.passed)} passed, {len(result.failed)} failed' + (f': {first}' if first else '')
            + (f', {len(result.not_run)} not run' if result.not_run else ''))

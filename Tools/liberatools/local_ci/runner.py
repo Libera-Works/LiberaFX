@@ -129,9 +129,8 @@ class _LandRun:
                 continue
             build.set_worktree(ci, candidate.commit)
             selected = tests.select(ci, tip.commit, candidate.commit)['tests'] if new else []
-            named = [test for request in active for test in store.listed(request['tests'])]
-            wanted = tests.joined(selected + named)
-            todo, left = kept.sort_out(ci, candidate.commit, wanted, named) if ci.config.retest == 'affected' else (wanted, [])
+            wanted = tests.joined(selected + [test for request in active for test in store.listed(request['tests'])])
+            todo, left = kept.sort_out(ci, candidate.commit, wanted) if ci.config.retest == 'affected' else (wanted, [])
             if left:
                 ci.log(f'  {len(left)} test name(s) kept from earlier candidates, {len(todo)} to run')
             outcome = _test_candidate(ci, candidate, todo, self.folder, tip.text)

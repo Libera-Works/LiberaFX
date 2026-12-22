@@ -22,7 +22,7 @@ def check(condition, what: str) -> None:
 
 
 # unreal-ship needs an engine, but no test of that kind has to be selected with it.
-SUITES = {'docs-links': {}, 'unity-compile': {}, 'unreal-ship': {'engine': 'Unreal'}, 'unreal-5.8': {'engine': 'Unreal58'},
+SUITES = {'docs-links': {}, 'native-fixture-ctest': {}, 'unity-compile': {}, 'unreal-ship': {'engine': 'Unreal'}, 'unreal-5.8': {'engine': 'Unreal58'},
           'unreal-ship-clean': {'engine': 'Unreal58'}, 'unity-7': {'engine': 'Unity7'}}
 
 

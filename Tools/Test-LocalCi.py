@@ -286,17 +286,48 @@ def a_repair_after_a_stop(world: World) -> None:
     before = len(world.calls())
     world.run_once()
     world.is_state(green=(a, b))
-    # b and d failed (d only once, and the repair does not touch it), the repair touches c, and e was asked for by name.
-    check([names_of(call) for call in world.calls()[before:]] == [{'godot:b', 'godot:c', 'godot:d', 'godot:e'}], f'only these run: {world.calls()[before:]}')
+    # b and d failed (d only once, and the repair does not touch it), the repair touches c. e was asked for by name, but it
+    # passed and nothing touches it.
+    check([names_of(call) for call in world.calls()[before:]] == [{'godot:b', 'godot:c', 'godot:d'}], f'only these run: {world.calls()[before:]}')
     kept = {entry['test']: entry for entry in world.result(a)['kept']}
     check(set(kept) == {'godot:*', 'dotnet:--net1'}, f'the rest is kept: {kept}')
     check(all(entry['commit'] == tested and entry['run'].endswith('/02-candidate') for entry in kept.values()), f'with the run and the commit: {kept}')
-    check(set(kept['godot:*']['but']) == {'godot:b', 'godot:c', 'godot:d', 'godot:e'}, f'and what it leaves out: {kept}')
+    check(set(kept['godot:*']['but']) == {'godot:b', 'godot:c', 'godot:d'}, f'and what it leaves out: {kept}')
     check(f'passed on {tested[:9]}' in (world.root / f'requests/{a}/result.txt').read_text(encoding='utf-8'), 'the text says it')
     world.review(a, b)
     world.run_once()
     world.is_state(landed=(a, b))
     check('2 test name(s) were kept' in world.result(a)['headline'], f"the landing counts them: {world.result(a)['headline']}")
+
+
+def a_suite_beside_a_single_test(world: World) -> None:
+    # The selector of the commit leaves the suite out when single ctests stand beside it.
+    world.change('one', {'Core/tests/cmake/some.cmake': 'plain_tests\n', 'features/a.txt': BETTER})
+    a = world.submit('one', 'ctest:plain_tests', 'suite:native-fixture-ctest')
+    world.run_once()
+    world.is_state(green=a)
+    check([names_of(call) for call in world.calls()] == [{'godot:a', 'ctest:plain_tests'}, {'suite:native-fixture-ctest'}], f'it has a call of its own: {world.calls()}')
+    # Both calls count for the next candidate.
+    world.good('reject', '--id', a, '--note', 'again')
+    world.change('two', {'note.txt': 'x'}, 'one')
+    b = world.submit('two', 'ctest:plain_tests', 'suite:native-fixture-ctest')
+    world.run_once()
+    world.is_state(green=b)
+    check(len(world.calls()) == 2, f'nothing runs again: {world.calls()}')
+
+
+def a_held_run(world: World) -> None:
+    # A suite did not run although nothing failed: held, for somebody to look. What passed counts for the next try.
+    world.change('one', {'features/a.txt': BETTER, 'features/net1.txt': BETTER})
+    a = world.submit('one', 'suite:docs-links')
+    world.write(world.root, {'stub-state/drop': ''})
+    world.run_once()
+    world.is_state(held=a)
+    check('not run although' in world.detail(a), f'the reason is told: {world.detail(a)}')
+    world.good('retry', '--id', a)
+    world.run_once()
+    world.is_state(green=a)
+    check([names_of(call) for call in world.calls()[1:]] == [{'suite:docs-links'}], f'only what is missing runs: {world.calls()}')
 
 
 def a_chain_of_repairs(world: World) -> None:
@@ -918,7 +949,7 @@ def the_scripts_change(world: World) -> None:
 
 SCENARIOS = {function.__name__.replace('_', ' '): function for function in (
     conflict_at_submit, conflict_of_stacked_work, green_lands_after_review, change_that_needs_no_test, one_of_three_is_bad, rejected_during_the_search, two_rejected_and_a_restart, a_failure_shows_while_the_run_goes_on, a_file_in_no_feature, the_check_breaks,
-    a_gap_that_shows_late, retest_affected_only, a_repair_after_a_stop, a_chain_of_repairs, a_stopped_run, nothing_is_kept_in_doubt, another_batch_head, two_bad_ones_two_suites, clash_and_new_test, older_failure, broken_before_every_test,
+    a_gap_that_shows_late, retest_affected_only, a_repair_after_a_stop, a_suite_beside_a_single_test, a_held_run, a_chain_of_repairs, a_stopped_run, nothing_is_kept_in_doubt, another_batch_head, two_bad_ones_two_suites, clash_and_new_test, older_failure, broken_before_every_test,
     an_engine_suite_without_tests, pre_release_suites_are_refused, logs_of_the_compile_suites, unreal_run_to_its_end, intermittent_failure, intermittent_beside_a_bad_one, crash_in_the_middle, half_done_run_starts_again,
     batch_moved_meanwhile, taken_back_after_green, handed_in_again_after_green, stacked_work, collecting_and_try_runs, no_runner_held_timing, withdrawn_while_it_waits_for_a_lock, a_timing_waits_for_landings,
     generated_page, generated_page_beside_a_conflict, generator_that_fails,
@@ -956,7 +987,8 @@ MUTATIONS = [
     ('kept', "if any(map(_JUDGES.fullmatch, changed)):", "if False:", nothing_is_kept_in_doubt, 'a change of the build or the test tools keeps passes'),
     ('kept', " or not _same_settings(ci, path, started)", "", nothing_is_kept_in_doubt, 'a pass of another engine counts'),
     ('kept', "time.time() - started > MAX_AGE", "False", nothing_is_kept_in_doubt, 'an old pass counts'),
-    ('kept', "needed, settled, kept = list(named)", "needed, settled, kept = list([])", a_repair_after_a_stop, 'a test that was asked for does not run'),
+    ('tests', "if _FIXTURE_CTEST not in tests or not single:", "if True:", a_suite_beside_a_single_test, 'the suite is lost beside a single test'),
+    ('kept', "(-fixture-ctest)?", "", a_suite_beside_a_single_test, 'the call of its own leaves no evidence'),
     ('kept', "reverse=True):\n        try", "reverse=False):\n        try", a_chain_of_repairs, 'the oldest pass counts, not the last run'),
     ('kept', "needed += [hit for hit in hits if", "needed += [hit for hit in [] if", another_batch_head, 'what changed is lost behind the pass of its kind'),
     ('kept', "head = git.rewritten(ci, after, git.line(ci, 'rev-parse', f'{after}^{{tree}}'), before)", "head = after", a_chain_of_repairs, 'what only the older candidate has is overlooked'),

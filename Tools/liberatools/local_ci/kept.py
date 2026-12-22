@@ -18,7 +18,7 @@ from .store import CannotRun, Ci
 
 MAX_AGE = 24 * 3600   # seconds
 SETTINGS = 'settings.json'
-_STEP = re.compile(r'\d+-candidate(-clean)?')
+_STEP = re.compile(r'\d+-candidate(-fixture-ctest)?(-clean)?')
 _FEATURES = 'Tools/test-features.json'
 # Select-Tests names the checks of these files, but they decide how every test is built, chosen or judged.
 _JUDGES = re.compile(r'Tools/(liberatools/.*|(Select-Tests|LocalCi|Invoke-WithEngineLock)\.py|test-impact\.json|test-skip-allowlist\.json)'
@@ -135,10 +135,10 @@ def _touched(ci: Ci, before: str, after: str) -> list[str] | None:
 
 
 # --- The answer ----------------------------------------------------------------------------------------------------------------
-def sort_out(ci: Ci, commit: str, wanted: list[str], named: list[str]) -> tuple[list[str], list[Kept]]:
-    """The tests of wanted that run on this candidate, and those whose earlier pass counts. named: they run in any case. The CI's
-    worktree is on the candidate."""
-    needed, settled, kept = list(named), set(), {}
+def sort_out(ci: Ci, commit: str, wanted: list[str]) -> tuple[list[str], list[Kept]]:
+    """The tests of wanted that run on this candidate, and those whose earlier pass counts. The CI's worktree
+    is on the candidate."""
+    needed, settled, kept = [], set(), {}
     touched: dict[str, list[str] | None] = {}   # commit -> what differs since then
 
     def known(test: str) -> bool:

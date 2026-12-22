@@ -6,6 +6,7 @@ its text decides what the test does:
   LINGER <s> the run goes on that long after the last suite has ended
   CLASH fails when another feature says CLASH too    NORESULT ends without a result file    LOCK the engine lock was busy
 --check: every file under files/ must be named in owned.txt, and none may be a .ps1; CRASH in owned.txt breaks the check itself and CRASHONCE does so once.
+The suite native-fixture-ctest is left out beside single ctests, as by the real one until batch 15, and docs-links once when stub-state/drop is there.
 BROKEN in prepare.txt: the fixtures, which run before every other suite, fail."""
 import argparse
 import json
@@ -140,7 +141,7 @@ def run(options: argparse.Namespace) -> int:
         print('==> [fixtures-regen] stub\nerror: no fixtures')
         suites.add('fixtures-regen', True)
     else:
-        for suite, kind in (('dotnet-smoke', 'dotnet:'), ('godot', 'godot:')):
+        for suite, kind in (('dotnet-smoke', 'dotnet:'), ('native-ctest', 'ctest:'), ('godot', 'godot:')):
             mine = [name for name in names if name.startswith(kind)]
             if f'{kind}*' in mine:
                 there = sorted(file.stem for file in (REPOSITORY / 'features').glob('*.txt'))
@@ -150,6 +151,11 @@ def run(options: argparse.Namespace) -> int:
                 break   # the real one stops at the first suite that fails, too
         known = json.loads(text_of(REPOSITORY / 'Tools/test-impact.json'))['suites']
         for suite in (name.removeprefix('suite:') for name in names if name.startswith('suite:')):
+            if suite == 'native-fixture-ctest' and any(name.startswith('ctest:') for name in names):
+                continue
+            if suite == 'docs-links' and (state / 'drop').exists():
+                (state / 'drop').unlink()
+                continue
             suites.whole(suite, skipped=bool(known[suite].get('engine')) and not options.include_engines)
     if naps := [int(nap[1]) for file in (REPOSITORY / 'features').glob('*.txt') if (nap := re.search(r'LINGER (\d+)', text_of(file)))]:
         time.sleep(max(naps))

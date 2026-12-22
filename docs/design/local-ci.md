@@ -121,13 +121,17 @@ red, was stopped, or is the present one before a request was taken out. A test i
 - Select-Tests does not select it for the difference between the two commits: the one on which it really ran, and the new candidate. The
   whole trees are compared, so a removed request and a moved batch head are part of the difference. After a chain of repairs the comparison
   is still with the commit on which the test ran;
-- no request names it with `--tests`;
 - the engine paths, the engine programs, the `LIBERAFX_*` variables and the CI's folders are the same (`settings.json` in the step), and
   the result is younger than a day.
 
 In any doubt everything runs: the earlier commit is unknown, a file that no rule knows, or a difference that touches the build files, the CI
 or the test tools. Of a stopped run only the suites that had ended count, and those of an engine only when its build belongs to the commit.
-Of a runner that was killed nothing counts.
+Of a runner that was killed nothing counts. A held run counts for what it ran.
+
+A test that a request names with `--tests` is wanted even when no file selects it, but its earlier pass counts like any other.
+
+Select-Tests comes from the candidate, not from the runner. Until batch 15 it leaves `native-fixture-ctest` out when single ctests that
+read no fixtures are named beside it (run 20261222-203455 was held for that), so the runner asks for this suite in a call of its own then.
 
 The result lists each kept name with the run and the commit on which it passed, and the headline of the landing counts them. `every test
 of a kind` is one name; the result says which of them ran again. The full run at the end of a batch does not go through this queue and
