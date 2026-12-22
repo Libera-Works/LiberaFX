@@ -344,7 +344,7 @@ auto corpus(const std::filesystem::path& directory) -> int
         std::printf("fixture directory %s not found: skipped\n", directory.string().c_str());
         return 77;
     }
-    auto scopes = 0, programs = 0;
+    auto scopes = 0, programs = 0, projects = 0;
     for (const auto& entry : std::filesystem::recursive_directory_iterator(directory))
     {
         if (!entry.is_regular_file() || entry.path().extension() != ".lfxp") continue;
@@ -381,8 +381,21 @@ auto corpus(const std::filesystem::path& directory) -> int
             if ((!manifest.empty() && manifest.front() != '{') || (!render.empty() && render.front() != '{')) continue; // placeholders
             auto handle = LiberaGpuPayloadHandle{};
             char message[512];
-            if (libera_gpu_payload_read(containers.data(), containers.size(), manifest.data(), manifest.size(), render.data(),
-                    render.size(), &handle, message, sizeof(message)) != LIBERA_OK)
+            const auto result = libera_gpu_payload_read(containers.data(), containers.size(), manifest.data(), manifest.size(),
+                render.data(), render.size(), &handle, message, sizeof(message));
+            // #326: the C ABI cannot take a project's interpreter yet (#327), so a package with a project's shader function is refused
+            // for exactly that reason. GpuPayloadTests.cpp reads the same packages with their interpreter.
+            const auto name = entry.path().filename().string();
+            if (entry.path().parent_path().filename() == "project-shader" && (name == "own.lfxp" || name == "broken.lfxp"))
+            {
+                std::printf("%s: %s\n", name.c_str(), result == LIBERA_OK ? "read" : message);
+                require(result == LIBERA_UNSUPPORTED_BINARY && !handle);
+                require(std::strstr(message, "GPU node pack 'studio.nodes.fx' 1.0.0 is not in this game's shaders. Run LiberaFxConverter "
+                    "shaders --project with the pack switched on."));
+                ++projects;
+                continue;
+            }
+            if (result != LIBERA_OK)
             {
                 std::fprintf(stderr, "%s: %s\n", entry.path().string().c_str(), message);
                 std::abort();
@@ -395,6 +408,7 @@ auto corpus(const std::filesystem::path& directory) -> int
     }
     std::printf("C ABI: %d GPU scopes, %d programs read\n", scopes, programs);
     require(scopes > 0 && programs > 0);
+    require(projects == (std::filesystem::exists(directory / "project-shader") ? 2 : 0));
     return 0;
 }
 } // namespace

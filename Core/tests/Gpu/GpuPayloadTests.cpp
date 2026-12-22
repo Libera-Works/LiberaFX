@@ -837,6 +837,52 @@ auto readFile(const std::filesystem::path& path) -> std::vector<std::uint8_t>
     return {std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
 }
 
+// #326: the fixtures of a project's shader functions (ProjectShaderTests.WriteFixtures): a package that needs them loads only with the
+// interpreter that the converter wrote for them. own.lfxp is of the pack in good/, broken.lfxp of the one in broken/, whose function
+// does not compile: only an engine's shader compiler sees that. changed/ is a later version of good/ with another function.
+struct ProjectFixture final {
+    std::string interpreter; // empty: the package needs none
+    explicit ProjectFixture(const std::filesystem::path& package)
+    {
+        const auto name = package.filename().string();
+        if (package.parent_path().filename() != "project-shader" || (name != "own.lfxp" && name != "broken.lfxp")) return;
+        interpreter = name == "own.lfxp" ? "good" : "broken";
+        use(package, "");
+    }
+    ~ProjectFixture() { setProjectOperators(nullptr, 0); }
+    ProjectFixture(const ProjectFixture&) = delete;
+    auto operator=(const ProjectFixture&) -> ProjectFixture& = delete;
+
+    static void use(const std::filesystem::path& package, const std::string& folder)
+    {
+        if (folder.empty()) { setProjectOperators(nullptr, 0); return; }
+        const auto file = package.parent_path() / folder / "libera-interpreter.json";
+        const auto text = readFile(file);
+        auto error = draw::DescribeError{};
+        if (!text.empty() && setProjectOperators(reinterpret_cast<const char*>(text.data()), text.size(), &error) == Result::Ok) return;
+        std::fprintf(stderr, "%s: %s\n", file.string().c_str(), text.empty() ? "missing or empty" : error.message.c_str());
+        std::abort();
+    }
+    // Refused by name without the interpreter; then the project's own is in place for the check that every package gets.
+    void before(const std::filesystem::path& package, const ScopeJson& json) const
+    {
+        auto payload = ScopePayload{};
+        auto error = draw::DescribeError{};
+        require(readGpuPayload(json, payload, &error) == Result::UnsupportedBinary);
+        require(error.message.find("GPU node pack 'studio.nodes.fx' 1.0.0 is not in this game's shaders. Run LiberaFxConverter shaders "
+            "--project with the pack switched on.") != std::string::npos);
+        const auto uses = [&](const char* folder, const char* version, bool changed) {
+            use(package, folder);
+            if (readGpuPayload(json, payload, &error) != Result::Ok) { std::fprintf(stderr, "%s: %s\n", folder, error.message.c_str()); std::abort(); }
+            require(payload.programs.size() == 1 && payload.programs[0].nodePacks.size() == 1);
+            const auto& pack = payload.programs[0].nodePacks[0];
+            require(pack.id == "studio.nodes.fx" && pack.exported == "1.0.0" && pack.running == version && pack.changed == changed);
+        };
+        uses("changed", "1.3.0", true);
+        uses(interpreter.c_str(), "1.0.0", false);
+    }
+};
+
 auto corpus(const std::filesystem::path& directory) -> int
 {
     if (!std::filesystem::is_directory(directory))
@@ -844,7 +890,7 @@ auto corpus(const std::filesystem::path& directory) -> int
         std::printf("fixture directory %s not found: skipped\n", directory.string().c_str());
         return 77;
     }
-    auto packages = 0, scopes = 0, programs = 0, renderers = 0, topology = 0, fluids = 0, failures = 0;
+    auto packages = 0, scopes = 0, programs = 0, renderers = 0, topology = 0, fluids = 0, failures = 0, projects = 0;
     for (const auto& entry : std::filesystem::recursive_directory_iterator(directory))
     {
         if (!entry.is_regular_file() || entry.path().extension() != ".lfxp") continue;
@@ -852,6 +898,7 @@ auto corpus(const std::filesystem::path& directory) -> int
         auto package = SpawnablePackage{};
         if (loadSpawnablePackage(bytes.data(), bytes.size(), package) != Result::Ok) continue; // not a current package
         ++packages;
+        const auto project = ProjectFixture(entry.path());
         auto check = [&](const std::vector<std::uint8_t>& containers, const std::vector<std::uint8_t>& manifest,
                          const std::vector<std::uint8_t>& render, const char* scope) {
             if (manifest.empty() && containers.empty()) return;
@@ -859,6 +906,7 @@ auto corpus(const std::filesystem::path& directory) -> int
             if ((!manifest.empty() && manifest.front() != '{') || (!render.empty() && render.front() != '{')) return;
             ++scopes;
             auto json = ScopeJson{containers.data(), containers.size(), manifest.data(), manifest.size(), render.data(), render.size()};
+            if (!project.interpreter.empty()) { project.before(entry.path(), json); ++projects; }
             auto payload = ScopePayload{};
             auto error = draw::DescribeError{};
             if (readGpuPayload(json, payload, &error) != Result::Ok)
@@ -882,6 +930,7 @@ auto corpus(const std::filesystem::path& directory) -> int
     std::printf("%d packages, %d GPU scopes: %d programs (%d renderers, %d topology draws), %d fluids, %d failures\n", packages,
         scopes, programs, renderers, topology, fluids, failures);
     require(failures == 0 && scopes > 0 && programs > 0);
+    require(projects == (std::filesystem::exists(directory / "project-shader") ? 2 : 0));
     return 0;
 }
 } // namespace
