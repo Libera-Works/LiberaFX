@@ -82,6 +82,15 @@ enum class PixelOperation : std::uint32_t
     SpriteTime,         // (phase, frame position, frame count, blend)
     DepthFade,          // b (metres)
     CameraFade,         // b (start, length) in metres
+    // Tiles and shapes (#348).
+    Tiles,              // a UV, b (tiles in a row, rows, seed's low 16 bits, high 16 bits), c (shift of every second row of bricks,
+                        // turned, 0, extra seed 0 to 1); variant: the kind of PixelTiles.lsl. The result is (distance to the edge, the
+                        // tile's random value, its middle in UV)
+    Shape,              // a UV, b (middle u, v, size, degrees), c (corners, dent, roundness); variant 0 polygon, 1 star. The result
+                        // is (distance to the edge, how long 1 of it is in UV, 0, 0)
+    Edge,               // a the result of Tiles or Shape, b as Tiles, c (width, softness); variant 0 to 3 the lines of these tiles,
+                        // 4 the outline of a shape, 5 a filled shape
+    PolarUv,            // a UV, b (centre u, v, scale, degrees): (part of a whole turn, distance times scale)
     End                 // not an operation: the first free number
 };
 

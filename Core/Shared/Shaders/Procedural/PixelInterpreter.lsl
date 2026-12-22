@@ -3,7 +3,7 @@
 // Core/include/liberafx/engine/Procedural/LbPixelProgram.h; Core checks a program before any engine sees it.
 // Core runs this same text as C++ (Core/Source/Procedural/LbPixelShader.generated.inl, written by PixelShaderCpp.cmake), so
 // float literals have a digit on both sides of the point here.
-// Needs GpuShared/LiberaMath.lsl, Distortion/Distortion.lsl and PixelNoise.lsl.
+// Needs GpuShared/LiberaMath.lsl, Distortion/Distortion.lsl, PixelNoise.lsl and PixelTiles.lsl.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 LIBERA_DECLARATIONS
 LIBERA_INSERT(registers)
@@ -421,6 +421,15 @@ float4 PixelImage(uint op, uint variant, uint table, uint firstConstant, float4 
     // Soft particles (soft-particles.md): metres of scene depth behind the pixel, and metres from the camera.
     case 1051u: v = LIBERA_SPLAT4(saturate(particle.view.x / max(b.x, 0.0001))); break;
     case 1052u: v = LIBERA_SPLAT4(saturate((particle.view.y - b.x) / max(b.y, 0.0001))); break;
+    case 1053u: v = LiberaTiles(a.xy, variant, PixelNoiseScale(b), PixelNoiseSeed(b, c), clamp(c.x, 0.0, 1.0), c.y >= 0.5); break;
+    case 1054u: v = LiberaShape(a.xy, variant == 1u, b.xy, max(b.z, 0.0001), b.w * 0.0174532925199433, clamp(floor(c.x + 0.5), 3.0, 256.0), clamp(c.y, 0.01, 1.0), clamp(c.z, 0.0, 0.999)); break;
+    case 1055u: v = LIBERA_SPLAT4(LiberaEdge(variant, a, PixelNoiseScale(b), max(c.x, 0.0), max(c.y, 0.0), pixelSize)); break;
+    case 1056u:
+    {
+        float2 polar = LiberaPolar(a.xy, b.xy, b.w / 360.0, b.z);
+        v = float4(polar, a.z, a.w);
+        break;
+    }
     default: break;
     }
     if (op == 1038u || op == 1048u)

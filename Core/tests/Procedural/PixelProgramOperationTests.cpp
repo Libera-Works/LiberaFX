@@ -209,6 +209,58 @@ void testNoises()
     LIBERAFX_CHECK(flow[2] == 0 && flow[3] == 1 && std::fabs(flow[0]) + std::fabs(flow[1]) > 0.01f);
 }
 
+// What the operations read; the numbers themselves are PixelTileTests.cpp's.
+void testTiles()
+{
+    const auto tiles = [](std::uint32_t variant, Row repeat, Row more, float u = 0.27f, float v = 0.61f) {
+        auto program = ProgramBuilder{};
+        const auto b = program.value(repeat[0], repeat[1], repeat[2], repeat[3]);
+        program.step(PixelOperation::Tiles, 1, 0, b, program.value(more[0], more[1], more[2], more[3]), kLbNone, 0, variant);
+        program.header.output = 1;
+        auto at = Place{};
+        at.u = u;
+        at.v = v;
+        const auto result = run(program, at);
+        // A line of these tiles is a number from 0 to 1 in all lanes.
+        program.step(PixelOperation::Edge, 1, 1, b, program.value(0.3f, 0.2f), kLbNone, 0, variant);
+        const auto line = run(program, at);
+        LIBERAFX_CHECK(line[0] >= 0 && line[0] <= 1 && line == all(line[0]));
+        return result;
+    };
+    for (auto variant = 0u; variant < 4; ++variant)
+    {
+        const auto value = tiles(variant, {5, 6, 7, 3}, {0.5f, 0, 0, 0});
+        LIBERAFX_CHECK(tiles(variant, {5.4f, 5.6f, 7, 3}, {0.5f, 0, 0, 0}) == value); // a wired scale is rounded
+        LIBERAFX_CHECK(tiles(variant, {6, 6, 7, 3}, {0.5f, 0, 0, 0}) != value && tiles(variant, {5, 6, 7, 3}, {0.5f, 1, 0, 0}) != value);
+        for (const auto& other : {tiles(variant, {5, 6, 8, 3}, {0.5f, 0, 0, 0}), tiles(variant, {5, 6, 7, 4}, {0.5f, 0, 0, 0}), tiles(variant, {5, 6, 7, 3}, {0.5f, 0, 0, 0.25f})})
+            LIBERAFX_CHECK(other[1] != value[1] && other[0] == value[0] && other[2] == value[2] && other[3] == value[3]); // a seed only changes the values
+    }
+    LIBERAFX_CHECK(tiles(1, {5, 6, 7, 3}, {0.25f, 0, 0, 0})[2] != tiles(1, {5, 6, 7, 3}, {0.5f, 0, 0, 0})[2]);
+
+    const auto shape = [](std::uint32_t variant, Row form, std::uint32_t edge, float u, float v) {
+        auto program = ProgramBuilder{};
+        program.step(PixelOperation::Shape, 1, 0, program.value(0.5f, 0.5f, 0.4f, 45), program.value(form[0], form[1], form[2]), kLbNone, 0, variant);
+        if (edge != 0) program.step(PixelOperation::Edge, 1, 1, program.value(1, 1), program.value(0.3f, 0), kLbNone, 0, edge);
+        program.header.output = 1;
+        auto at = Place{};
+        at.u = u;
+        at.v = v;
+        return run(program, at);
+    };
+    const auto reach = 0.4f * std::sqrt(0.5f); // a square that stands straight after 45 degrees
+    expect("the middle of a square", shape(0, {4, 1, 0}, 0, 0.5f, 0.5f), {1, reach, 0, 0});
+    expect("half way out", shape(0, {4, 1, 0}, 0, 0.5f + reach / 2, 0.5f), {0.5f, reach, 0, 0}, 1e-4f);
+    expect("outside", shape(0, {4, 1, 0}, 0, 0.5f + reach * 1.5f, 0.5f), {-0.5f, reach, 0, 0}, 1e-4f);
+    expect("filled", shape(0, {4, 1, 0}, 5, 0.6f, 0.5f), all(1));
+    expect("not filled", shape(0, {4, 1, 0}, 5, 0.9f, 0.5f), all(0));
+    expect("its outline", shape(0, {4, 1, 0}, 4, 0.5f + reach, 0.5f), all(1));
+    LIBERAFX_CHECK(shape(1, {4, 0.3f, 0}, 0, 0.5f + reach / 2, 0.5f)[0] < 0.2f);
+
+    auto polar = ProgramBuilder{};
+    polar.step(PixelOperation::PolarUv, 0, 0, polar.value(0.25f, 0.25f, 4, 90));
+    expect("Polar UV", run(polar), {0.25f, 2, 0, 1});
+}
+
 void testColours()
 {
     auto ramp = [](float position, std::uint32_t variant) {
@@ -543,6 +595,7 @@ int main()
     testMaths();
     testCoordinates();
     testNoises();
+    testTiles();
     testColours();
     testParticle();
     testPictures();

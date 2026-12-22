@@ -632,13 +632,162 @@ float4 LiberaNoise(float2 uv, uint kind, float2 scale, uint seed, uint metric, u
     return result;
 }
 
+// ==== Procedural/PixelTiles.lsl
+// Tiles and shapes of the image nodes (#348, docs/design/procedural-textures-2.md, section 5). Every tiling meets itself at the
+// edges of the picture when its repeats are whole, and the number of rows is even for the kinds whose rows are shifted.
+// Distances are measured in the picture, so a line is equally wide on every side of a stretched tile.
+// Needs GpuShared/LiberaMath.lsl and PixelNoise.lsl. Compiled as C++ by liberafx_pixel_tile_tests.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+LIBERA_DECLARATIONS
+
+// Tiles: 0 Hexagons, 1 Bricks, 2 Triangles, 3 Rhombuses. repeat.x is the number of tiles in a row, repeat.y the number of rows.
+
+// How far the middle of a tile is from its nearest edge, in the picture's width: the distance that counts as 1.
+float LiberaTileRadius(uint kind, float2 repeat)
+{
+    if (kind == 1u) return 0.5f / max(repeat.x, repeat.y);
+    if (kind == 2u) return 1.0f / (repeat.y + 2.0f * length(float2(repeat.x, repeat.y * 0.5f)));
+    if (kind == 3u) return 0.5f / length(repeat);
+    return 0.5f / max(repeat.x, length(float2(repeat.x * 0.5f, repeat.y * 0.75f)));
+}
+// Whole rows with an odd number are shifted by `shift` tiles.
+float LiberaTileShift(float row, float shift) { return row - floor(row * 0.5f) * 2.0f >= 0.5f ? shift : 0.0f; }
+
+// (distance to the edge: 0 at the edge, 1 in the middle; the tile's random value; its middle in UV, not wrapped).
+// shift: how far every second row of bricks is moved, in bricks. turned: the rows run upwards.
+float4 LiberaTiles(float2 uv, uint kind, float2 repeat, uint seed, float shift, bool turned)
+{
+    float2 p = (turned ? float2(uv.y, uv.x) : uv) * repeat;
+    float2 middle = float2(0.0f, 0.0f);
+    float2 cell = float2(0.0f, 0.0f);
+    float2 period = float2(repeat.x * 2.0f, repeat.y);
+    float edge = 0.0f;
+    if (kind == 1u)
+    {
+        float row = floor(p.y);
+        float moved = LiberaTileShift(row, shift);
+        float column = floor(p.x - moved);
+        middle = float2(column + moved + 0.5f, row + 0.5f);
+        cell = float2(column * 2.0f, row);
+        float2 away = float2(abs(p.x - middle.x), abs(p.y - middle.y));
+        edge = min((0.5f - away.x) / repeat.x, (0.5f - away.y) / repeat.y);
+    }
+    else if (kind == 2u)
+    {
+        float row = floor(p.y);
+        float up = p.y - row;
+        float moved = LiberaTileShift(row, 0.5f);
+        float skewed = p.x - moved - up * 0.5f;
+        float column = floor(skewed);
+        float right = skewed - column;
+        // The three edges as parts of the tile's height above each of them.
+        bool down = right + up >= 1.0f;
+        float3 heights = down ? float3(1.0f - up, 1.0f - right, right + up - 1.0f) : float3(up, right, 1.0f - right - up);
+        float slope = length(float2(repeat.x, repeat.y * 0.5f));
+        edge = min(heights.x / repeat.y, min(heights.y, heights.z) / slope);
+        // The place that is equally far from all three edges.
+        float above = LiberaTileRadius(kind, repeat) * repeat.y;
+        middle = float2(column + moved + (down ? 1.0f : 0.5f), row + (down ? 1.0f - above : above));
+        cell = float2(column * 2.0f + (down ? 1.0f : 0.0f), row);
+    }
+    else if (kind == 3u)
+    {
+        float a = floor(p.x + p.y + 0.5f);
+        float b = floor(p.x - p.y + 0.5f);
+        middle = float2((a + b) * 0.5f, (a - b) * 0.5f);
+        cell = middle * 2.0f;
+        period.y = repeat.y * 2.0f;
+        float2 away = float2(abs(p.x - middle.x), abs(p.y - middle.y));
+        edge = (0.5f - away.x - away.y) / length(repeat);
+    }
+    else
+    {
+        // The nearer of the nearest middles in the two rows around the place.
+        float low = floor(p.y);
+        float lowMoved = LiberaTileShift(low, 0.5f);
+        float highMoved = 0.5f - lowMoved;
+        float2 lower = float2(floor(p.x - lowMoved + 0.5f) + lowMoved, low);
+        float2 upper = float2(floor(p.x - highMoved + 0.5f) + highMoved, low + 1.0f);
+        float2 toLower = p - lower;
+        float2 toUpper = p - upper;
+        bool first = toLower.x * toLower.x + toLower.y * toLower.y * 0.75f <= toUpper.x * toUpper.x + toUpper.y * toUpper.y * 0.75f;
+        middle = first ? lower : upper;
+        cell = float2(middle.x * 2.0f, middle.y);
+        float2 away = float2(abs(p.x - middle.x), abs(p.y - middle.y));
+        edge = min((0.5f - away.x) / repeat.x, (0.5f - away.x * 0.5f - away.y * 0.75f) / length(float2(repeat.x * 0.5f, repeat.y * 0.75f)));
+    }
+    float value = LiberaNoiseUnit(LiberaNoiseHash(cell, period, seed ^ 0x68bc21ebu));
+    middle = middle / repeat;
+    if (turned) middle = float2(middle.y, middle.x);
+    return float4(saturate(edge / LiberaTileRadius(kind, repeat)), value, middle.x, middle.y);
+}
+
+// A polygon, or a star whose corners between the tips lie at `dent` of its size. (distance to the edge: 1 in the middle, 0 at the
+// edge, negative outside; how long 1 is, in UV; 0; 0). size: from the middle to a corner. The first corner points up, turned by
+// `turn` radians. roundness 0 to 1: at 1 the shape is a circle.
+float4 LiberaShape(float2 uv, bool star, float2 middle, float size, float turn, float corners, float dent, float roundness)
+{
+    float2 p = uv - middle;
+    float halfSide = 3.14159265f / corners;
+    float angle = LiberaMathAtan2(p.x, -p.y) - turn;
+    // Every half side is the same one, mirrored and turned.
+    angle = abs(angle - floor(angle / (halfSide * 2.0f) + 0.5f) * halfSide * 2.0f);
+    float2 place = float2(LiberaMathCos(angle), LiberaMathSin(angle)) * length(p);
+    float2 tip = float2(size, 0.0f);
+    float2 between = float2(LiberaMathCos(halfSide), LiberaMathSin(halfSide)) * (star ? size * dent : size * LiberaMathCos(halfSide));
+    float2 side = between - tip;
+    float straight = tip.x * between.y / length(side);
+    // A smaller shape with a round border around it. The straight sides stay where they were.
+    tip = tip * (1.0f - roundness);
+    side = side * (1.0f - roundness);
+    float border = roundness * straight;
+    float squared = dot(side, side);
+    float2 from = place - tip;
+    float away = length(from - side * saturate(dot(from, side) / squared));
+    if (side.x * from.y - side.y * from.x < 0.0f) away = -away;
+    float deepest = length(tip + side * saturate(-dot(tip, side) / squared)) + border;
+    return float4((away + border) / deepest, deepest, 0.0f, 0.0f);
+}
+
+// The edge of a tile or shape as a line or a filled area, 0 to 1. what: 0 to 3 the lines of that kind of tiles, 4 the outline of a
+// shape, 5 a filled shape. row is the result of LiberaTiles or LiberaShape. width and softness are in its distance. A line that is thinner than
+// a pixel gets weaker instead of flickering, and tiles smaller than a pixel become their mean.
+float LiberaEdge(uint what, float4 row, float2 repeat, float width, float softness, float2 pixelSize)
+{
+    float unit = what < 4u ? LiberaTileRadius(what, repeat) : max(row.y, 0.000001f);
+    float pixel = max(max(pixelSize.x, pixelSize.y) / unit, 0.000001f);
+    if (what == 5u)
+    {
+        float t = saturate((row.x + pixel * 0.5f) / (pixel + softness));
+        return t * t * (3.0f - 2.0f * t);
+    }
+    float low = max(width - pixel * 0.5f, 0.0f);
+    float high = width + pixel * 0.5f + softness;
+    float s = saturate((abs(row.x) - low) / (high - low));
+    float result = (1.0f - s * s * (3.0f - 2.0f * s)) * saturate((width * 2.0f + softness) / pixel);
+    if (what < 4u && pixel > 0.5f)
+    {
+        float inside = 1.0f - saturate(width + softness * 0.5f);
+        result = lerp(result, 1.0f - inside * inside, saturate(pixel - 0.5f));
+    }
+    return result;
+}
+
+// (angle around the middle as a part of a whole turn, 0 up and clockwise; distance from the middle times scale).
+float2 LiberaPolar(float2 uv, float2 middle, float turn, float scale)
+{
+    float2 p = uv - middle;
+    float part = (p.x == 0.0f && p.y == 0.0f ? 0.0f : LiberaMathAtan2(p.x, -p.y)) * 0.159154943f - turn;
+    return float2(part - floor(part), length(p) * scale);
+}
+
 // ==== Procedural/PixelInterpreter.lsl
 // Trusted interpreter of a pixel program (docs/design/procedural-textures-2.md section 4). The rows of the program are data:
 // this file contains no graph-supplied shader code. The form of the rows, and what every operation reads, is written down in
 // Core/include/liberafx/engine/Procedural/LbPixelProgram.h; Core checks a program before any engine sees it.
 // Core runs this same text as C++ (Core/Source/Procedural/LbPixelShader.generated.inl, written by PixelShaderCpp.cmake), so
 // float literals have a digit on both sides of the point here.
-// Needs GpuShared/LiberaMath.lsl, Distortion/Distortion.lsl and PixelNoise.lsl.
+// Needs GpuShared/LiberaMath.lsl, Distortion/Distortion.lsl, PixelNoise.lsl and PixelTiles.lsl.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 LIBERA_DECLARATIONS
 LIBERA_INSERT(registers)
@@ -1056,6 +1205,15 @@ float4 PixelImage(uint op, uint variant, uint table, uint firstConstant, float4 
     // Soft particles (soft-particles.md): metres of scene depth behind the pixel, and metres from the camera.
     case 1051u: v = LIBERA_SPLAT4(saturate(particle.view.x / max(b.x, 0.0001f))); break;
     case 1052u: v = LIBERA_SPLAT4(saturate((particle.view.y - b.x) / max(b.y, 0.0001f))); break;
+    case 1053u: v = LiberaTiles(a.xy(), variant, PixelNoiseScale(b), PixelNoiseSeed(b, c), clamp(c.x, 0.0f, 1.0f), c.y >= 0.5f); break;
+    case 1054u: v = LiberaShape(a.xy(), variant == 1u, b.xy(), max(b.z, 0.0001f), b.w * 0.0174532925199433f, clamp(floor(c.x + 0.5f), 3.0f, 256.0f), clamp(c.y, 0.01f, 1.0f), clamp(c.z, 0.0f, 0.999f)); break;
+    case 1055u: v = LIBERA_SPLAT4(LiberaEdge(variant, a, PixelNoiseScale(b), max(c.x, 0.0f), max(c.y, 0.0f), pixelSize)); break;
+    case 1056u:
+    {
+        float2 polar = LiberaPolar(a.xy(), b.xy(), b.w / 360.0f, b.z);
+        v = float4(polar, a.z, a.w);
+        break;
+    }
     default: break;
     }
     if (op == 1038u || op == 1048u)
