@@ -5,6 +5,9 @@
 
 #include <cstring>
 
+namespace liberafx::cpu_particle_detail {
+struct ParticleStorage;
+}
 namespace liberafx::cpu_particle_batch_kernels_detail {
 using cpu_particle_detail::BatchStep;
 using cpu_particle_detail::ParticleBatchPlan;
@@ -36,4 +39,8 @@ inline void copyWords(float* out, const float* in, unsigned words, std::size_t s
 
 // A table step (step.kind == Table) over `size` lanes: the interpreter's operation, lane by lane.
 auto table(ParticleBatchPlan& plan, const BatchStep& step, std::size_t size) noexcept -> Result;
+
+// #151: what the gates keep after the step, once the block's values hold.
+void storeGates(const ParticleBatchPlan& plan, cpu_particle_detail::ParticleStorage& data, const std::uint32_t* particles,
+    std::size_t firstLane, std::size_t size) noexcept;
 } // namespace liberafx::cpu_particle_batch_kernels_detail

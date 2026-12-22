@@ -21,11 +21,6 @@ inline auto findNodeIndex(const std::uint8_t* bytes, std::size_t idsOffset, std:
     }
     return false;
 }
-
-inline auto wordToDouble(float word, std::uint8_t type) noexcept -> double
-{
-    return type == kLbTypeInt32 ? static_cast<double>(wordToInt(word)) : static_cast<double>(word);
-}
 } // namespace liberafx::vfx_parameters_detail
 
 namespace liberafx

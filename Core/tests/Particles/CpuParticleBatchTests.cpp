@@ -29,6 +29,17 @@ void moveOwner(SpawnableHost& host, int frame)
         0, 0, 0, 1};
     check(host.setOwnerMatrix(matrix, 16));
 }
+// The events both hosts published since the last call: the same ones in the same order. Returns how many.
+std::size_t compareEvents(SpawnableHost& automatic, SpawnableHost& reference)
+{
+    auto a = CpuParticleEvent{}, b = CpuParticleEvent{};
+    for (auto count = std::size_t{};; ++count) {
+        const auto hasA=automatic.popCpuParticleEvent(a), hasB=reference.popCpuParticleEvent(b);
+        require(hasA==hasB, "Batch changed event count.");
+        if (!hasA) return count;
+        require(std::memcmp(&a,&b,sizeof(a))==0, "Batch changed event payload or ordering.");
+    }
+}
 void compare(const char* path, bool expectBatch, bool expectError = false, Result expectedFailure = Result::DivideByZero,
     int errorFrame = 1, bool expectSpawn = true, int expectFusion = -1, const char* referencePath = nullptr, bool automaticBatching = true,
     bool anySelection = false)
@@ -99,8 +110,17 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
     options.cpuParticleBatching = false;
     options.threads = {};
     check(SpawnableHost::create(referencePath ? referencePackage : package,options,reference));
+    const auto stageIo=[&](auto&& wanted) {
+        return std::any_of(systems.begin(),systems.end(),[&](const auto& system) {
+            return std::any_of(std::begin(system->stages),std::end(system->stages),[&](const auto& stage) {
+                return std::any_of(stage.io.begin(),stage.io.end(),[&](const auto& io) { return wanted(io.kind); }); }); }); };
+    const auto publishing=stageIo([](auto kind) { return kind==1 || kind==3; }), receiving=stageIo([](auto kind) { return kind==2; });
+    auto published = std::size_t{};
     auto time = 0.0;
     for (auto frame=0;frame<300;++frame) {
+        // #151: an input Signal of the stage, twice in some steps: those run on the interpreter, between batched ones.
+        for (auto sent=0;receiving && sent<(frame%33==27 ? 2 : frame%11==5 ? 1 : 0);++sent)
+            require(automatic->fireGameSignal("trigger")==reference->fireGameSignal("trigger"),"The hosts took the Signal differently.");
         if (frame==40 || frame==60 || frame==90) {
             const auto scale = frame==40 ? 0.0 : frame==60 ? .25 : 1.0;
             check(automatic->setTimeScale(scale)); check(reference->setTimeScale(scale));
@@ -119,6 +139,7 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
         require(actual == expected, "Batch and interpreter returned different status codes.");
         if (expectError && frame == errorFrame) {
             require(actual == expectedFailure, "Batched evaluation did not preserve the first failure in particle order.");
+            static_cast<void>(compareEvents(*automatic, *reference));
             return;
         }
         check(actual);
@@ -156,14 +177,9 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
             require(automatic->cpuParticleRead({},system->id.data(),count+1,copied.data(),nullptr,1,written)==Result::InvalidArgument && written==0,
                 "Bulk read must reject an index past the live range.");
         }
-        auto a = CpuParticleEvent{}, b = CpuParticleEvent{};
-        for (;;) {
-            const auto hasA=automatic->popCpuParticleEvent(a), hasB=reference->popCpuParticleEvent(b);
-            require(hasA==hasB, "Batch changed event count.");
-            if (!hasA) break;
-            require(std::memcmp(&a,&b,sizeof(a))==0, "Batch changed event payload or ordering.");
-        }
+        published += compareEvents(*automatic, *reference);
     }
+    require((published != 0) == publishing, "A stage with outputs published nothing.");
     // #151: the statistics report the path each stage took and the reason; the reference host has batching off.
     auto effect = EffectStatistics{};
     auto automaticSystems = std::vector<SystemStatistics>{}, referenceSystems = std::vector<SystemStatistics>{};

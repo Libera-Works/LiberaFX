@@ -230,7 +230,7 @@ struct ConstraintRequest final {
     ConstraintSettings settings;
     std::uint32_t stretchSource = UINT32_MAX, bendSource = UINT32_MAX, stretchCount = 0, bendCount = 0;
 };
-// #151: Emit Event points of a block, in slot order, kept until the caller records them in the interpreter's order.
+// #151: what a block emits and publishes, in slot order, kept until the caller records it in the interpreter's order.
 struct BatchEvents final {
     struct Point final {
         std::uint32_t slot = 0;
@@ -238,11 +238,31 @@ struct BatchEvents final {
     };
     std::vector<Point> points;  // at most kLbMaxEventPoints (reserved by the caller)
     std::uint64_t extra = 0;    // events past that, after every kept one: they cannot fit
+    // Game I/O outputs: an output Signal, or an output Property with its values.
+    struct Published final {
+        std::uint32_t slot = 0;
+        const Io* io = nullptr;
+        std::array<double, 4> values{};
+    };
+    std::vector<Published> published;  // at most publishLimit (reserved by the caller)
+    std::size_t publishLimit = 0;
+    std::uint64_t publishedExtra = 0;  // past that, after every kept one: the queue is full by then
+    void publish(std::uint32_t slot, const Io& io, const std::array<double, 4>& values) noexcept
+    {
+        if (published.size() < publishLimit) published.push_back({slot, &io, values});
+        else ++publishedExtra;
+    }
     // The Constraint Solver's settings (op 0xC1) from the last particle, in slot order, that reached it; the caller hands
     // them to the solver after the lanes before this one.
     ConstraintRequest constraint;
     std::uint32_t constraintSlot = UINT32_MAX; // UINT32_MAX: no particle did
-    void clear() noexcept { points.clear(); extra = 0; constraintSlot = UINT32_MAX; }
+    void clear() noexcept
+    {
+        points.clear();
+        published.clear();
+        extra = publishedExtra = 0;
+        constraintSlot = UINT32_MAX;
+    }
 };
 // Particle slots are allocated in chunks of this many (storage columns grow geometrically, per-slot VMs by chunk).
 inline constexpr std::uint32_t kLbSlotChunk = 64;
@@ -983,6 +1003,13 @@ struct System final {
     Result spawnBatches(std::uint32_t count, double time, const HostQualitySnapshot& quality) noexcept;
     Result updateBatches(double time, const HostQualitySnapshot& quality) noexcept;
     Result publish(const Io& io, const double* values, double time) noexcept;
+    // #151: publishes what the particle of a batched block kept (its slot, its values).
+    void publishBatched(const BatchEvents::Published& entry) noexcept;
+    // Keeps the output Properties of particles[first, first + size) in blockEvents, after their Signals.
+    void keepOutputs(const ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t first, std::size_t size,
+        BatchEvents& blockEvents) const noexcept;
+    // The output Signal (io kind 3) whose node this is, or null.
+    const Io* signalOutput(const std::uint8_t nodeId[16]) const noexcept;
     Result collect(Instance& instance, std::uint32_t stage, double time) noexcept;
     static Result invoke(CustomNodeInvocation& call) noexcept;
     struct ParticleOps;

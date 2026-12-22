@@ -1,0 +1,343 @@
+// The Signal commands of a CPU particle block (#144 stage 4, #151), after its values (LbCpuParticleBatchKernels.cpp):
+// for the whole block at once where none can fail, else particle by particle as the interpreter runs them.
+#include "../Math/LbFloatPolicy.h"
+#include "../Host/LbPhaseTimers.h"
+#include "LbCpuParticlesInternal.h"
+#include "../Vm/LbVfxRuntimeValueInternal.h"
+#include "LbCpuParticleBatchKernels.h"
+
+#include <algorithm>
+
+namespace liberafx::cpu_particle_detail {
+using namespace vfx_runtime_detail;
+using namespace cpu_particle_batch_kernels_detail;
+
+auto System::runBatchCommand(const ParticleBatchPlan& plan, const BatchCommand& command, std::uint32_t slot,
+    std::size_t lane, BatchEvents* blockEvents) noexcept -> Result
+{
+    auto& data = particleData;
+    const auto in = [&](unsigned input, unsigned word) noexcept {
+        return plan.column(plan.inputs[command.firstInput + input] + word)[lane];
+    };
+    switch (command.operation)
+    {
+    case 0x20: for (auto word = 0u; word < 3; ++word) data.position[word][slot] = in(0, word); return Result::Ok;
+    case 0x21: for (auto word = 0u; word < 3; ++word) data.velocity[word][slot] = in(0, word); return Result::Ok;
+    case 0x22: for (auto word = 0u; word < 4; ++word) data.color[word][slot] = in(0, word); return Result::Ok;
+    case 0x23:
+        if (in(0, 0) < 0 || in(0, 1) < 0) return Result::InvalidArgument;
+        for (auto word = 0u; word < 2; ++word) data.size[word][slot] = in(0, word);
+        return Result::Ok;
+    case 0x24:
+        if (in(0, 0) < 0) return Result::InvalidArgument;
+        data.life[slot] = in(0, 0);
+        return Result::Ok;
+    case 0x25:
+    {
+        const float acceleration[3] = {in(0, 0), in(0, 1), in(0, 2)};
+        return moveParticle(data, slot, acceleration, static_cast<float>(stepDelta));
+    }
+    case 0x26:
+        if (!std::isfinite(in(0, 0)) || in(0, 0) < 0) return Result::InvalidArgument;
+        data.age[slot] = in(0, 0);
+        return Result::Ok;
+    case 0x28:
+        if (blockEvents) deferEmittedEvent(*blockEvents, slot);
+        return Result::Ok;
+    case kLbPublishSignal:
+        if (blockEvents) blockEvents->publish(slot, *plan.signalOutputs[command.firstInput], {});
+        return Result::Ok;
+    case 0xC1: return readConstraint(plan, command, slot, lane, blockEvents);
+    default:
+    {
+        // Set Custom and the Location write: the particle callback itself, with the packed inputs.
+        const auto* descriptor = plan.bindings[command.node].descriptor;
+        if (descriptor == nullptr) return Result::UnknownCustomNode;
+        alignas(16) float inputs[kLbCustomMaxInputs * 16]{};
+        alignas(16) float constants[kLbCustomMaxInputs * 16]{};
+        CustomValueSlot slots[kLbCustomMaxInputs];
+        auto offset = std::uint32_t{0};
+        for (auto input = 0u; input < command.inputCount; ++input)
+        {
+            const auto words = vmTypeWords(plan.inputTypes[command.firstInput + input]);
+            slots[input] = {plan.inputTypes[command.firstInput + input], descriptor->inputIsColor[input], static_cast<std::uint16_t>(words), offset};
+            for (auto word = 0u; word < words; ++word) inputs[offset + word] = in(input, word);
+            offset += packedWords(words);
+        }
+        auto invocation = CustomNodeInvocation{};
+        invocation.inputs = inputs;
+        invocation.inputCount = command.inputCount;
+        invocation.inputSlots = slots;
+        invocation.constants = constants;
+        invocation.constantCount = offset;
+        invocation.context = descriptor->context;
+        setCurrent(slot);
+        return descriptor->function(invocation);
+    }
+    }
+}
+
+// #270: the entry's commands one at a time over all the block's particles when every one is a built-in attribute write.
+// Each touches only its own particle, so the per-particle order of the writes is kept. Returns false, with nothing
+// changed, when a write would fail: the caller then runs the block particle by particle and reports the same error
+// at the same particle.
+auto System::runColumnCommands(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size,
+    std::size_t first, std::vector<std::uint32_t>* deaths, BatchEvents* blockEvents) noexcept -> bool
+{
+    auto& data = particleData;
+    const std::size_t stride = plan.width;
+    const auto* commands = plan.commands.data() + plan.generated;
+    const auto* commandsEnd = plan.commands.data() + plan.commands.size();
+    auto move = false;
+    for (const auto* entry = commands; entry != commandsEnd; ++entry)
+    {
+        const auto& command = *entry;
+        if (command.operation < 0x20 || command.operation > 0x26)
+        {
+            if (command.operation == 0xC1 && checkConstraints(plan, command, particles, size, first)) continue;
+            return false;
+        }
+        const auto* in = plan.column(plan.inputs[command.firstInput]) + first;
+        auto bad = 0u;
+        switch (command.operation)
+        {
+        case 0x23:
+            for (auto p = std::size_t{}; p < size; ++p) bad |= (in[p] < 0 || in[stride + p] < 0) ? 1u : 0u;
+            break;
+        case 0x24: for (auto p = std::size_t{}; p < size; ++p) bad |= in[p] < 0 ? 1u : 0u; break;
+        case 0x25: move = true; break;
+        case 0x26:
+            for (auto p = std::size_t{}; p < size; ++p)
+            {
+                auto bits = std::uint32_t{};
+                std::memcpy(&bits, in + p, sizeof(bits));
+                bad |= ((bits & 0x7f800000u) == 0x7f800000u || in[p] < 0) ? 1u : 0u;
+            }
+            break;
+        default: break;
+        }
+        if (bad != 0) return false;
+    }
+    std::vector<float>* written[13] = {&data.position[0], &data.position[1], &data.position[2], &data.velocity[0],
+        &data.velocity[1], &data.velocity[2], &data.color[0], &data.color[1], &data.color[2], &data.color[3],
+        &data.size[0], &data.size[1], &data.life};
+    // What the writes overwrite, kept while Move may still fail so the per-particle replay starts from the same state.
+    float snapshot[13 * kLbLanes];
+    double ageSnapshot[kLbLanes];
+    if (move)
+    {
+        for (auto word = 0u; word < 13; ++word)
+            for (auto p = std::size_t{}; p < size; ++p) snapshot[word * kLbLanes + p] = (*written[word])[particles[p]];
+        for (auto p = std::size_t{}; p < size; ++p) ageSnapshot[p] = data.age[particles[p]];
+    }
+    const auto dt = static_cast<float>(stepDelta);
+    auto bad = 0u;
+    for (const auto* entry = commands; entry != commandsEnd; ++entry)
+    {
+        const auto& command = *entry;
+        const auto* in = plan.column(plan.inputs[command.firstInput]) + first;
+        const auto write = [&](auto& columns, unsigned words) noexcept {
+            for (auto word = 0u; word < words; ++word)
+            {
+                auto* column = columns[word].data();
+                for (auto p = std::size_t{}; p < size; ++p) column[particles[p]] = in[word * stride + p];
+            }
+        };
+        switch (command.operation)
+        {
+        case 0x20: write(data.position, 3); break;
+        case 0x21: write(data.velocity, 3); break;
+        case 0x22: write(data.color, 4); break;
+        case 0x23: write(data.size, 2); break;
+        case 0x24: for (auto p = std::size_t{}; p < size; ++p) data.life[particles[p]] = in[p]; break;
+        case 0x25:
+            // moveParticle, lane by lane over the block.
+            for (auto word = 0u; word < 3; ++word)
+            {
+                auto* velocity = data.velocity[word].data();
+                auto* position = data.position[word].data();
+                for (auto p = std::size_t{}; p < size; ++p)
+                {
+                    const auto slot = particles[p];
+                    const auto v = velocity[slot] + in[word * stride + p] * dt;
+                    const auto x = position[slot] + v * dt;
+                    velocity[slot] = v;
+                    position[slot] = x;
+                    auto vBits = std::uint32_t{}, xBits = std::uint32_t{};
+                    std::memcpy(&vBits, &v, sizeof(vBits));
+                    std::memcpy(&xBits, &x, sizeof(xBits));
+                    bad |= ((vBits & 0x7f800000u) == 0x7f800000u || (xBits & 0x7f800000u) == 0x7f800000u) ? 1u : 0u;
+                }
+            }
+            break;
+        case 0x26: for (auto p = std::size_t{}; p < size; ++p) data.age[particles[p]] = in[p]; break;
+        case 0xC1: static_cast<void>(readConstraint(plan, command, particles[size - 1], first + size - 1, blockEvents)); break;
+        default: break;
+        }
+    }
+    if (bad != 0)
+    {
+        for (auto word = 0u; word < 13; ++word)
+            for (auto p = std::size_t{}; p < size; ++p) (*written[word])[particles[p]] = snapshot[word * kLbLanes + p];
+        for (auto p = std::size_t{}; p < size; ++p) data.age[particles[p]] = ageSnapshot[p];
+        return false;
+    }
+    if (deaths)
+        for (auto p = std::size_t{}; p < size; ++p)
+        {
+            const auto slot = particles[p];
+            if (data.age[slot] >= data.life[slot])
+            {
+                data.active[slot] = false;
+                deaths->push_back(slot);
+            }
+        }
+    return true;
+}
+
+// #151: whether particle p did not send the Signal this command answers.
+inline auto masked(const ParticleBatchPlan& plan, const BatchCommand& command, std::size_t p) noexcept -> bool
+{
+    return command.mask != kLbNoMask && plan.column(command.mask)[p] == 0;
+}
+
+// What a plan with Compare nodes or gates does before a block's commands. Returns the first command left to run for the
+// block.
+auto System::runCompareCommands(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t first,
+    std::size_t size, BatchEvents* blockEvents) noexcept -> std::size_t
+{
+    // #151: the block's values hold, so its Compare nodes now remember this step's condition (the interpreter commits
+    // it here too).
+    for (auto index = std::size_t{}; index < plan.conditionColumns.size(); ++index)
+    {
+        auto* last = particleData.conditions[index].data();
+        const auto* now = plan.column(plan.conditionColumns[index]) + first;
+        for (auto p = std::size_t{}; p < size; ++p) last[particles[first + p]] = now[p] != 0 ? 1 : 0;
+    }
+    storeGates(plan, particleData, particles, first, size);
+    auto sends = false;
+    for (const auto mask : plan.masks)
+    {
+        const auto* sent = plan.column(mask) + first;
+        auto any = 0u;
+        for (auto p = std::size_t{}; p < size; ++p) any |= sent[p] != 0 ? 1u : 0u;
+        sends |= any != 0;
+    }
+    if (!sends) return plan.generated;
+    // The Compare nodes' commands before the entry's. For the whole block at once when none of them can fail; else
+    // particle by particle below, so that the first error is the interpreter's.
+    auto ahead = plan.generatedFirst;
+    for (auto index = std::size_t{}; index < plan.generated && ahead; ++index)
+    {
+        const auto& command = plan.commands[index];
+        if (command.operation != 0x23 && command.operation != 0x24 && command.operation != 0x26) continue;
+        for (auto word = 0u; word < (command.operation == 0x23 ? 2u : 1u); ++word)
+        {
+            const auto* in = plan.column(plan.inputs[command.firstInput] + word);
+            for (auto p = first; p < first + size; ++p) ahead &= masked(plan, command, p) || (std::isfinite(in[p]) && in[p] >= 0);
+        }
+    }
+    if (!ahead) return 0;
+    for (auto p = first; p < first + size; ++p)
+        for (auto index = std::size_t{}; index < plan.generated; ++index)
+            if (!masked(plan, plan.commands[index], p))
+                static_cast<void>(runBatchCommand(plan, plan.commands[index], particles[p], p, blockEvents));
+    return plan.generated;
+}
+
+void System::keepOutputs(const ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t first, std::size_t size,
+    BatchEvents& blockEvents) const noexcept
+{
+    for (auto p = first; p < first + size; ++p)
+        for (const auto& output : plan.outputs)
+        {
+            auto values = std::array<double, 4>{};
+            for (auto word = 0u; word < output.io->width; ++word)
+                values[word] = wordToDouble(plan.column(plan.inputs[output.input] + word)[p], plan.inputTypes[output.input]);
+            blockEvents.publish(particles[p], *output.io, values);
+        }
+}
+
+// The commands of particles[first, first + size) (at most one 32-particle block), whose values are in the plan's
+// columns at the same lanes.
+auto System::runBatchCommands(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t first,
+    std::size_t size, std::vector<std::uint32_t>* deaths, BatchEvents* blockEvents) noexcept -> Result
+{
+    const auto begin = plan.masks.empty() && plan.gates.empty() ? std::size_t{}
+        : runCompareCommands(plan, particles, first, size, blockEvents);
+    if (begin == plan.generated && !plan.entryMasked &&
+        runColumnCommands(plan, particles + first, size, first, deaths, blockEvents))
+    {
+        if (blockEvents && !plan.outputs.empty()) keepOutputs(plan, particles, first, size, *blockEvents);
+        return Result::Ok;
+    }
+    for (auto p = first; p < first + size; ++p)
+    {
+        const auto slot = particles[p];
+        for (auto index = begin; index < plan.commands.size(); ++index)
+        {
+            const auto& command = plan.commands[index];
+            if (masked(plan, command, p)) continue;
+            const auto result = runBatchCommand(plan, command, slot, p, blockEvents);
+            if (result != Result::Ok) return result;
+        }
+        if (blockEvents && !plan.outputs.empty()) keepOutputs(plan, particles, p, 1, *blockEvents);
+        // Update retires the particle now; its death is recorded by the caller in slot order (#151).
+        if (deaths && particleData.age[slot] >= particleData.life[slot])
+        {
+            particleData.active[slot] = false;
+            deaths->push_back(slot);
+        }
+    }
+    return Result::Ok;
+}
+
+auto System::evaluateBatch(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size, double time,
+    const HostQualitySnapshot& quality, bool* commandsStarted, std::vector<std::uint32_t>* deaths,
+    std::size_t* failedAt, BatchEvents* blockEvents) noexcept -> Result
+{
+    if (failedAt) *failedAt = 0;
+    if (plan.uniformStatus != Result::Ok) return plan.uniformStatus;
+    auto valuesPhase = phase_timers::Scope{phase_timers::Phase::BatchValues};
+    auto status = runBatchValues(plan, particles, size, time, quality);
+    valuesPhase.stop();
+    if (status != Result::Ok)
+    {
+        if (size <= kLbBatchLanes) return status;
+        // #270 D: a chunk wider than one block failed. Values are pure, so run it again block by block, values then
+        // commands, as 32-particle blocks always ran: the first failing block and everything before it end up as
+        // they would have. `failedAt` tells the caller where that block starts.
+        for (auto first = std::size_t{}; first < size; first += kLbBatchLanes)
+        {
+            const auto count = std::min<std::size_t>(kLbBatchLanes, size - first);
+            if (commandsStarted) *commandsStarted = false;
+            status = runBatchValues(plan, particles + first, count, time, quality);
+            if (status == Result::Ok)
+            {
+                if (commandsStarted) *commandsStarted = true;
+                status = runBatchCommands(plan, particles + first, 0, count, deaths, blockEvents);
+            }
+            if (status != Result::Ok)
+            {
+                if (failedAt) *failedAt = first;
+                return status;
+            }
+        }
+        return Result::Ok;
+    }
+    phase_timers::Scope commandsPhase{phase_timers::Phase::BatchCommands};
+    // All values are sampled before Signals, as in the interpreter. The Update caller requests ordered retirement as
+    // well as the marker that distinguishes pure failures from already committed commands.
+    if (commandsStarted) *commandsStarted = true;
+    for (auto first = std::size_t{}; first < size; first += kLbBatchLanes)
+    {
+        status = runBatchCommands(plan, particles, first, std::min<std::size_t>(kLbBatchLanes, size - first), deaths, blockEvents);
+        if (status != Result::Ok)
+        {
+            if (failedAt) *failedAt = first;
+            return status;
+        }
+    }
+    return Result::Ok;
+}
+} // namespace liberafx::cpu_particle_detail

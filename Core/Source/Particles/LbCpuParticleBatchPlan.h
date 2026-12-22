@@ -70,6 +70,17 @@ struct BatchCommand final {
     std::uint32_t mask = kLbNoMask;
 };
 
+// #151: a command that publishes an output Signal of the stage (Game I/O); firstInput indexes ParticleBatchPlan::signalOutputs.
+inline constexpr std::uint8_t kLbPublishSignal = 0xFE;
+
+// #151: an output Property of the stage (Game I/O), published for every particle after its Signals. `input` indexes
+// ParticleBatchPlan::inputs.
+struct Io;
+struct BatchOutput final {
+    const Io* io = nullptr;
+    std::uint32_t input = 0;
+};
+
 // A constant column word the stage's bound inputs (package io kind 0: the Emitter Matrix rows, named Particle
 // Inputs) overwrite once per step. `word` indexes the program's constant pool, where the interpreter's
 // setUnconnectedParameter writes the same value into its defaults.
@@ -127,6 +138,10 @@ struct ParticleBatchPlan final {
     // #151: program nodes of the Compare nodes that remember their last condition. Update keeps it in
     // ParticleStorage::conditions, from the output columns `conditionColumns`; a Spawn stage runs once, from false.
     std::vector<std::uint32_t> conditionNodes, conditionColumns;
+    // #151: what the stage publishes (Game I/O), in the interpreter's order.
+    std::vector<BatchOutput> outputs;
+    std::vector<const Io*> signalOutputs;
+    auto publishes() const noexcept -> std::size_t { return outputs.size() + signalOutputs.size(); }
     std::vector<std::uint32_t> inputs;     // first column of each input
     std::vector<std::uint8_t> inputTypes;  // LbVmType of each input
     std::vector<float> callConstants;      // per Call step: the packed input defaults (aux = offset)

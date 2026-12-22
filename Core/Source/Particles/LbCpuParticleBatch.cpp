@@ -1,4 +1,5 @@
-// CPU particle batch plan (#144 stage 4): decoding a stage program into column steps, and the Update/Spawn drivers.
+// CPU particle batch plan (#144 stage 4): decoding a stage program into column steps. The drivers are in
+// LbCpuParticleBatchUpdate.cpp and LbCpuParticleBatchSpawn.cpp.
 // The kernels are in LbCpuParticleBatchKernels.cpp. Design: docs/design/vm-typed-values.md, "Batch (SoA)".
 #include "LbCpuParticlesInternal.h"
 #include "../Vm/LbVfxProgramAccess.h"
@@ -156,6 +157,7 @@ void gatherSharedSteps(cpu_particle_detail::ParticleBatchPlan& plan)
     };
     for (auto index = shared; index < plan.values.size(); ++index) reads(plan.values[index].firstInput, plan.values[index].inputCount);
     for (const auto& command : plan.commands) reads(command.firstInput, command.inputCount);
+    for (const auto& output : plan.outputs) reads(output.input, 1);
     for (auto index = std::size_t{}; index < shared; ++index)
     {
         const auto& step = plan.values[index];
@@ -355,13 +357,12 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
     plan.curveLuts = view.bytes + view.curveLuts;
     auto map = ColumnMap{view, plan, std::vector<std::uint32_t>(view.valueWords, kLbNoColumn), {}, {}};
     // Bound inputs (io kind 0 with a root source: the Emitter Matrix rows, named Particle Inputs) are sampled once per
-    // step and are the same for every particle, so their parameter words become per-step constant columns. Outputs
-    // and Signal ports publish per particle and keep the interpreter.
+    // step and are the same for every particle, so their parameter words become per-step constant columns. The outputs
+    // (kinds 1 and 3) follow the Signals below; a step that receives an input Signal (kind 2) runs on the interpreter.
     std::vector<std::uint32_t> boundNodes;
     for (const auto& io : stage.io)
     {
-        if (io.kind != 0) return F::GameIo;
-        if (!nonzero(io.root)) continue;
+        if (io.kind != 0 || !nonzero(io.root)) continue;
         auto index = 0u;
         while (index < view.nodeCount && std::memcmp(view.nodeId(index), io.node.data(), 16) != 0) ++index;
         auto parameter = ParameterRecord{};
@@ -739,7 +740,16 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
             {
                 if (visited[index]) return fail(F::SignalFlow, index);
             }
-            else if (!signalRelay(view.bindings[index].descriptor))
+            else if (signalRelay(view.bindings[index].descriptor))
+            {
+                if (const auto* output = signalOutput(view.nodeId(index)))
+                {
+                    if (plan.commands.size() >= kLbBatchMaxCommands) return fail(F::SignalFlow, index);
+                    plan.commands.push_back({kLbPublishSignal, index, static_cast<std::uint32_t>(plan.signalOutputs.size()), 0, mask});
+                    plan.signalOutputs.push_back(output);
+                }
+            }
+            else
             {
                 if (plan.commands.size() >= kLbBatchMaxCommands) return fail(F::SignalFlow, index);
                 const auto* descriptor = view.bindings[index].descriptor;
@@ -794,7 +804,39 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
             plan.gateSignals.size() != generatedSignals)
             return fail(F::Logical, command.node);
     }
-    // A Signal node the entry does not reach could be dispatched some other way.
+    // The output Properties read their node as the Signals left it.
+    for (const auto& io : stage.io)
+    {
+        if (io.kind != 1) continue;
+        auto index = 0u;
+        while (index < view.nodeCount && std::memcmp(view.nodeId(index), io.node.data(), 16) != 0) ++index;
+        if (index == view.nodeCount || view.node(index).kind == NodeKind::CustomSignal || view.node(index).valueCount == 0)
+            return F::GameIo;
+        const auto value = view.value(view.node(index).firstValue);
+        auto column = std::uint32_t{};
+        if (vmTypeWords(value.type) != io.width || io.width > 4 || !map.source(value.offset, io.width, column) ||
+            !late.now(column, io.width, column)) return fail(F::GameIo, index);
+        plan.outputs.push_back({&io, static_cast<std::uint32_t>(plan.inputs.size())});
+        plan.inputs.push_back(column);
+        plan.inputTypes.push_back(value.type);
+    }
+    // What only an input Signal reaches runs in the steps that receive one, on the interpreter.
+    auto received = std::vector<std::uint32_t>{};
+    for (const auto& io : stage.io)
+        for (auto index = 0u; io.kind == 2 && index < view.nodeCount; ++index)
+            if (std::memcmp(view.nodeId(index), io.node.data(), 16) == 0) received.push_back(index);
+    for (auto next = std::size_t{}; next < received.size(); ++next)
+    {
+        visited[received[next]] = true;
+        for (auto route = 0u; route < view.routeCount; ++route)
+        {
+            const auto* record = view.bytes + view.routes + std::size_t{route} * kLbRouteRecordSize;
+            const auto target = read32(record + 8);
+            if (read32(record) == received[next] && std::find(received.begin(), received.end(), target) == received.end())
+                received.push_back(target);
+        }
+    }
+    // A Signal node nothing reaches could be dispatched some other way.
     if (std::any_of(signalNodes.begin(), signalNodes.end(), [&](std::uint32_t index) { return !visited[index]; })) return F::SignalFlow;
     auto constantColumns = std::vector<std::uint32_t>{};
     for (const auto& cached : map.constants)
@@ -863,6 +905,9 @@ void System::buildBatch(std::uint32_t stageIndex)
                 [](const BatchGate& gate) { return gate.state != kLbNoMask; })), std::vector<double>(particleData.slots));
         if (plan.emits != 0)
             spawnEvents.points.reserve(std::min<std::size_t>(kLbMaxEventPoints, spawnEvents.points.capacity() + kLbBatchLanes * plan.emits));
+        // A block of births keeps everything both stages publish: it is recorded particle by particle.
+        spawnEvents.publishLimit += kLbBatchLanes * plan.publishes();
+        spawnEvents.published.reserve(spawnEvents.publishLimit);
     }
     catch (const std::bad_alloc&)
     {
@@ -871,7 +916,8 @@ void System::buildBatch(std::uint32_t stageIndex)
     auto reference = std::make_unique<Instance>();
     if (reference->initialize(stage.program, static_cast<double*>(work.data), stage.workStride / sizeof(double),
             static_cast<double*>(defaults.data), stage.defaultStride) != Result::Ok ||
-        reference->bindSignal(stage.entry.data(), handle) != Result::Ok)
+        reference->bindSignal(stage.entry.data(), handle) != Result::Ok ||
+        reference->setSignalObserver(observe, this) != Result::Ok)
         return noteFallback(CpuBatchFallback::OutOfMemory, UINT32_MAX);
     (stageIndex == 1 ? sharedUpdate : sharedSpawn) = std::move(reference);
     stages[stageIndex].work.reset();
@@ -879,108 +925,5 @@ void System::buildBatch(std::uint32_t stageIndex)
     stage.planFallback = CpuBatchFallback::None;
     plan.enabled = true;
     (stageIndex == 1 ? updateBatch : spawnBatch) = std::move(plan);
-}
-
-void System::refreshBatchInputs() noexcept
-{
-    for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
-    {
-        auto& plan = stageIndex == 1 ? updateBatch : spawnBatch;
-        auto* reference = stageIndex == 1 ? sharedUpdate.get() : sharedSpawn.get();
-        plan.frameFilled = 0; // also without bound inputs: the host's quality may have changed
-        if (!plan.enabled || plan.uniforms.empty() || reference == nullptr) continue;
-        // The same calls run() makes before every interpreted particle, once for the step.
-        plan.uniformStatus = Result::Ok;
-        for (const auto& io : stages[stageIndex].io)
-        {
-            if (io.kind != 0 || !nonzero(io.root)) continue;
-            for (auto lane = 0u; lane < io.width && plan.uniformStatus == Result::Ok; ++lane)
-                plan.uniformStatus = reference->setUnconnectedParameter(io.node.data(), 0, static_cast<std::uint8_t>(lane), io.sampled[lane]);
-        }
-        if (plan.uniformStatus != Result::Ok) continue;
-        const auto* words = static_cast<const float*>((stageIndex == 1 ? sharedUpdateDefaults : sharedSpawnDefaults).data);
-        for (const auto& uniform : plan.uniforms) std::fill_n(plan.column(uniform.column), plan.width, words[uniform.word]);
-    }
-}
-
-auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySnapshot& quality) noexcept -> Result
-{
-    constexpr auto lanes = ParticleBatchPlan::batchSize;
-    std::array<std::uint32_t, lanes> particles{}, updating{};
-    const auto slots = static_cast<std::uint32_t>(particleData.slots);
-    auto cursor = std::uint32_t{};
-    auto spawned = std::size_t{}, updated = std::size_t{}, spawnEnd = std::size_t{}; // recorded events of the block
-    const auto commit = [&](std::uint32_t slot) noexcept {
-        // The particle's events, its Spawn's before its first Update's, before its birth and death.
-        const auto& points = spawnEvents.points;
-        for (; spawned < spawnEnd && points[spawned].slot == slot; ++spawned) recordBatchEvent(points[spawned].event);
-        for (; updated < points.size() && points[updated].slot == slot; ++updated) recordBatchEvent(points[updated].event);
-        lifecycleJournal.record(CpuParticleLifecycleKind::Birth, particleData, slot);
-        if (pathIndex) pathIndex->noteBirth(slot, particleData.id[slot]);
-        if (particleData.life[slot] <= 0)
-        {
-            lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
-            recordEventPoint(kLbEventDeath, slot);
-        }
-        particleData.active[slot] = particleData.life[slot] > 0;
-        live += particleData.active[slot] ? 1 : 0;
-    };
-    while (count != 0)
-    {
-        auto size = std::size_t{};
-        const auto firstId = nextId;
-        while (cursor < slots && size < lanes && size < count)
-        {
-            const auto slot = cursor++;
-            if (particleData.active[slot]) continue;
-            particleData.reset(slot, nextId++, realTime);
-            particles[size++] = slot;
-        }
-        if (size == 0) return Result::InsufficientWork;
-        spawnEvents.clear();
-        auto status = evaluateBatch(spawnBatch, particles.data(), size, time, quality, nullptr, nullptr, nullptr, &spawnEvents);
-        spawned = 0;
-        spawnEnd = updated = spawnEvents.points.size();
-        if (status == Result::Ok)
-        {
-            auto updateCount = std::size_t{};
-            for (auto p = 0u; p < size; ++p)
-                if (particleData.life[particles[p]] > 0) updating[updateCount++] = particles[p];
-            if (updateCount != 0) status = evaluateBatch(updateBatch, updating.data(), updateCount, time, quality,
-                nullptr, nullptr, nullptr, &spawnEvents);
-            if (status == Result::Ok)
-            {
-                stages[0].path.batchedRuns += size;
-                stages[1].path.batchedRuns += updateCount;
-            }
-        }
-        if (status != Result::Ok)
-        {
-            // Restore the speculative block, then replay Spawn -> Update per particle so an earlier Update failure
-            // precedes a later Spawn one.
-            for (auto p = 0u; p < size; ++p) particleData.reset(particles[p], 0, realTime);
-            spawnEvents.clear();
-            spawned = updated = spawnEnd = 0;
-            nextId = firstId;
-            spawnBatch.enabled = false;
-            for (auto p = 0u; p < size; ++p)
-            {
-                const auto slot = particles[p];
-                particleData.reset(slot, nextId++, realTime);
-                status = run(slot, 0, time, quality);
-                if (status == Result::Ok && particleData.life[slot] > 0) status = run(slot, 1, time, quality);
-                if (status != Result::Ok) return status;
-                commit(slot);
-            }
-        }
-        else
-        {
-            for (auto p = 0u; p < size; ++p) commit(particles[p]);
-            droppedEvents += spawnEvents.extra;
-            if (spawnEvents.constraintSlot != UINT32_MAX) constraints.apply(spawnEvents.constraint);
-        }
-        count -= static_cast<std::uint32_t>(size);
-    }
-    return Result::Ok;
 }
 } // namespace liberafx::cpu_particle_detail

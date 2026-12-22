@@ -84,6 +84,11 @@ void System::recordLane(UpdateLane& lane, std::uint32_t end) noexcept
             ++lane.nextDeath;
         }
     }
+    // What the particles published goes to its own queue. Every kept entry is before `end`: a replayed block kept none.
+    for (const auto& entry : lane.events.published) publishBatched(entry);
+    droppedEvents += lane.events.publishedExtra;
+    lane.events.published.clear();
+    lane.events.publishedExtra = 0;
     if (lane.nextEvent == points.size())
     {
         droppedEvents += lane.events.extra;
@@ -109,6 +114,8 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
         return (eventPointKinds & kLbEventEmitted) == 0 ? std::size_t{}
             : std::min<std::size_t>(kLbMaxEventPoints, range * updateBatch.emits);
     };
+    // Past the queue's length a lane's outputs are only counted.
+    const auto published = [&](std::size_t range) { return std::min(pending.size(), range * updateBatch.publishes()); };
     // #270 D: reserveSlots widens the chunk with the slots (live <= slots). Out of memory there keeps the width.
     // Lane state and death lists are reserved here: a lane may not allocate. Out of memory: one lane.
     try
@@ -123,6 +130,8 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
             lane.deaths.reserve(lane.end - lane.begin);
             lane.events.clear();
             lane.events.points.reserve(emitted(lane.end - lane.begin));
+            lane.events.publishLimit = published(lane.end - lane.begin);
+            lane.events.published.reserve(lane.events.publishLimit);
             if (lane.block.size() < updateBatch.width)
             {
                 lane.block.resize(updateBatch.width);
@@ -143,6 +152,8 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
         updateLanes[0].end = slots;
         updateLanes[0].events.clear();
         if (updateLanes[0].events.points.capacity() < emitted(slots)) return Result::InsufficientWork;
+        updateLanes[0].events.publishLimit = published(slots);
+        if (updateLanes[0].events.published.capacity() < published(slots)) return Result::InsufficientWork;
         if (updateLanes[0].deaths.capacity() < slots || updateLanes[0].block.size() < updateBatch.width)
             return Result::InsufficientWork;
     }

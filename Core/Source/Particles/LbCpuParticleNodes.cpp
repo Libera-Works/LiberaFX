@@ -1075,17 +1075,8 @@ auto System::observe(void* context, const std::uint8_t nodeId[16]) noexcept -> R
     {
         return Result::NotReady;
     }
-    for (auto& stage : system.stages)
-    {
-        for (auto& io : stage.io)
-        {
-            if (io.kind == 3 && std::memcmp(io.node.data(), nodeId, 16) == 0)
-            {
-                return system.publish(io, nullptr, system.lastTime);
-            }
-        }
-    }
-    return Result::Ok;
+    const auto* io = system.signalOutput(nodeId);
+    return io ? system.publish(*io, nullptr, system.lastTime) : Result::Ok;
 }
 
 struct EmitterState final {

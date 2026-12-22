@@ -1518,6 +1518,7 @@ Result CpuParticleWorld::resetForPoolReuse() noexcept
                 system.stages[stage].workStride/sizeof(double),static_cast<double*>(defaults.data),
                 system.stages[stage].defaultStride);
             if (status==Result::Ok) status=shared->bindSignal(system.stages[stage].entry.data(),handle);
+            if (status==Result::Ok) status=shared->setSignalObserver(cpu_particle_detail::System::observe,&system);
             if (status!=Result::Ok) return status;
         }
         system.burst=system.initialBurst;

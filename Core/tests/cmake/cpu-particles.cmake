@@ -7,7 +7,7 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
     set(batch "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/batch")
     # Three processes, so that they run side by side: together they need more than 6 minutes under ASan on GitHub.
     # The last package of each is the one that stays on the interpreter.
-    set(fallback "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/fallback/cpu-particles.lfxp")
+    set(fallback "${batch}/CpuBatch-fallback.lfxp")
     add_test(NAME liberafx_cpu_particle_batch_tests COMMAND liberafx_cpu_particle_batch_tests
         --aot "${batch}/CpuFountain-1000.lfxp" "${batch}/CpuFountain-aot-1000.lfxp"
         --aot "${batch}/CpuFountain-retirement.lfxp" "${batch}/CpuFountain-aot-retirement.lfxp"
@@ -31,6 +31,9 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
         --mixed-error "${batch}/CpuBatch-error-order.lfxp" --late-error "${batch}/CpuBatch-late-error.lfxp"
         "${batch}/CpuCompare-signals.lfxp" "${batch}/CpuCompare-move.lfxp" --compare-error "${batch}/CpuCompare-late-error.lfxp"
         "${batch}/CpuEventRainSplash.lfxp" "${batch}/CpuEvents-dense.lfxp" "${batch}/CpuBatch-shared.lfxp" "${batch}/CpuBranch-signals.lfxp"
+        "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/fallback/cpu-particles.lfxp"
+        "${batch}/CpuGameIo-properties.lfxp" "${batch}/CpuGameIo-signals.lfxp" "${batch}/CpuGameIo-default-signals.lfxp"
+        "${batch}/CpuGameIo-dense.lfxp" --compare-error "${batch}/CpuGameIo-late-error.lfxp"
         "${batch}/CpuConstraintCloth.lfxp" "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/constraint/constraint-rope.lfxp" --any "${batch}/CpuCollideRain.lfxp"
         "${fallback}")
 else()

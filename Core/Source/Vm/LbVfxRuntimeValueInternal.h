@@ -24,6 +24,12 @@ inline auto stateOffset(const CustomNodeBinding *bindings,
   return bindings[nodeIndex].stateOffset;
 }
 
+// A value word as the number a host reads.
+inline auto wordToDouble(float word, std::uint8_t type) noexcept -> double {
+  return type == kLbTypeInt32 ? static_cast<double>(wordToInt(word))
+                              : static_cast<double>(word);
+}
+
 // Only the Core-owned, explicitly enumerated arithmetic and matrix primitives
 // may be re-evaluated after Signal dispatch. A host registry can override a
 // builtin UUID, so matching the UUID alone must never establish purity.

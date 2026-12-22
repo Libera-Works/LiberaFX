@@ -33,6 +33,18 @@ auto System::publish(const Io& io, const double* values, double time) noexcept -
     events[(eventHead + eventCount++) % events.size()] = event;
     return Result::Ok;
 }
+void System::publishBatched(const BatchEvents::Published& entry) noexcept
+{
+    setCurrent(entry.slot);
+    static_cast<void>(publish(*entry.io, entry.values.data(), lastTime)); // a full queue counts the drop
+}
+auto System::signalOutput(const std::uint8_t nodeId[16]) const noexcept -> const Io*
+{
+    for (const auto& stage : stages)
+        for (const auto& io : stage.io)
+            if (io.kind == 3 && std::memcmp(io.node.data(), nodeId, 16) == 0) return &io;
+    return nullptr;
+}
 auto System::collect(Instance& instance, std::uint32_t stageIndex, double time) noexcept -> Result
 {
     for (auto& io : stages[stageIndex].io)
