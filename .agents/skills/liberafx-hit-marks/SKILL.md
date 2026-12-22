@@ -75,9 +75,11 @@ Two things tell the kind: the **shape of the pieces** and the **afterglow**. Col
 - **Needle**: Radial after a Transform UV that makes it narrow (scale U 10), then a Color Ramp from 1 to 0. Emit 5 or 6,
   turned in even steps plus a little random, each with its own size.
 - **Hole from the middle**: Radial minus a Color Ramp of the Particle Normalized Age, then Smoothstep.
-- **Torn flame or smoke**: Fractal minus what Life has eaten, minus the rim of the sprite (Radial through a Color
+- **Torn flame or smoke**: Noise (fBm) minus what Life has eaten, minus the rim of the sprite (Radial through a Color
   Ramp), then a Color Ramp that gives colour and alpha.
 - **Each particle its own noise**: Warp UV with the Particle Seed as Offset, Amplitude 9, before the noise.
+- **A coarse noise**: Noise with Scale 16 behind a Transform UV of 0.1 to 0.2, not Scale 2. A noise tiles, so Scale 2 has only four
+  different corners: it repeats, and with some seeds it is dark everywhere and the shape never appears.
 - **Different each time**: random rotation and length for the body; the seed of the effect changes the rest.
 
 ## Common mistakes

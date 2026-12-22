@@ -9982,8 +9982,8 @@
           },
           {
             "Id": "24bd2ede-7b90-8d5e-d680-f6e487a45d44",
-            "Kind": "ImageValueNoise",
-            "Name": "Image Value Noise",
+            "Kind": "ImageNoise",
+            "Name": "Image Noise",
             "X": 660,
             "Y": 246,
             "PortType": "FloatX4",
@@ -9992,29 +9992,44 @@
             "ChildGraph": null,
             "Parameters": [
               {
-                "Id": "frequencyU",
-                "Type": "float",
-                "Value": 2.4
+                "Id": "noise",
+                "Type": "string",
+                "Value": "value"
               },
               {
-                "Id": "frequencyV",
-                "Type": "float",
-                "Value": 2.4
+                "Id": "scaleU",
+                "Type": "int",
+                "Value": 2
               },
               {
-                "Id": "speedU",
-                "Type": "float",
-                "Value": 0
+                "Id": "stretch",
+                "Type": "bool",
+                "Value": false
               },
               {
-                "Id": "speedV",
-                "Type": "float",
-                "Value": 0
+                "Id": "scaleV",
+                "Type": "int",
+                "Value": 2
               },
               {
                 "Id": "seed",
                 "Type": "int",
                 "Value": 1
+              },
+              {
+                "Id": "turnsU",
+                "Type": "int",
+                "Value": 0
+              },
+              {
+                "Id": "turnsV",
+                "Type": "int",
+                "Value": 0
+              },
+              {
+                "Id": "seconds",
+                "Type": "float",
+                "Value": 10
               }
             ],
             "GroupAsset": null,
@@ -32260,8 +32275,8 @@
                   },
                   {
                     "Id": "24bd2ede-7b90-8d5e-d680-f6e487a45d44",
-                    "Kind": "ImageValueNoise",
-                    "Name": "Image Value Noise",
+                    "Kind": "ImageNoise",
+                    "Name": "Image Noise",
                     "X": 660,
                     "Y": 246,
                     "PortType": "FloatX4",
@@ -32270,29 +32285,44 @@
                     "ChildGraph": null,
                     "Parameters": [
                       {
-                        "Id": "frequencyU",
-                        "Type": "float",
-                        "Value": 2.4
+                        "Id": "noise",
+                        "Type": "string",
+                        "Value": "value"
                       },
                       {
-                        "Id": "frequencyV",
-                        "Type": "float",
-                        "Value": 2.4
+                        "Id": "scaleU",
+                        "Type": "int",
+                        "Value": 2
                       },
                       {
-                        "Id": "speedU",
-                        "Type": "float",
-                        "Value": 0
+                        "Id": "stretch",
+                        "Type": "bool",
+                        "Value": false
                       },
                       {
-                        "Id": "speedV",
-                        "Type": "float",
-                        "Value": 0
+                        "Id": "scaleV",
+                        "Type": "int",
+                        "Value": 2
                       },
                       {
                         "Id": "seed",
                         "Type": "int",
                         "Value": 1
+                      },
+                      {
+                        "Id": "turnsU",
+                        "Type": "int",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "turnsV",
+                        "Type": "int",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "seconds",
+                        "Type": "float",
+                        "Value": 10
                       }
                     ],
                     "GroupAsset": null,

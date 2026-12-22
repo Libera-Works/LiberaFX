@@ -218,21 +218,25 @@ public static partial class ParticleSamples
 
     // Fire and smoke: a noise, less what Life has eaten, less the rim of the sprite. A ramp over what is left gives colour and
     // alpha. Warp UV by the Particle Seed gives every particle its own place in the noise.
-    private static ProceduralRecipe HitTorn(string blend, float cells, float eatenFrom, float eatenTo, float[] thin, float[] thick, float thickAt) => HitRecipe(blend,
-        Pixel(36, 0, 0, []), Called("Own place in the noise", Pixel(16, 0, 1, [9, .5f])), Pixel(13, 2, 0, [cells, cells, 0, 0, 4, .55f]),
-        Pixel(33, 0, 0, []), HitRamp("Eaten by Life", 4, eatenFrom, eatenTo, 0, 1), Called("Noise less Life", Pixel(19, 3, 5, [])),
-        FromMiddle(), HitRamp("Eaten at the rim", 7, 0, .8f, .25f, 1), Called("What is left", Pixel(19, 6, 8, [])),
-        Called("Colour by what is left", Pixel(27, 9, 0, [.. thin, .. thick, 0, thickAt])));
+    private static ProceduralRecipe HitTorn(string blend, float eatenFrom, float eatenTo, float[] thin, float[] thick, float thickAt) => HitRecipe(blend,
+        Pixel(36, 0, 0, []), Called("Own place in the noise", Pixel(16, 0, 1, [9, .5f])), Larger(2, .125f), Clouds(3, 16, 16, 4, .55f, 0, 0, 10), Greys(4, .25f),
+        Pixel(33, 0, 0, []), HitRamp("Eaten by Life", 6, eatenFrom, eatenTo, 0, 1), Called("Noise less Life", Pixel(19, 5, 7, [])),
+        FromMiddle(), HitRamp("Eaten at the rim", 9, 0, .8f, .25f, 1), Called("What is left", Pixel(19, 8, 10, [])),
+        Called("Colour by what is left", Pixel(27, 11, 0, [.. thin, .. thick, 0, thickAt])));
 
-    private static readonly ProceduralRecipe HitFlameMaterial = HitTorn("alpha", 3.6f, .08f, .75f, [1.1f, .05f, .01f, 0], [1.7f, .8f, .1f, 1], .5f);
-    private static readonly ProceduralRecipe HitSmokeMaterial = HitTorn("alpha", 3.6f, .2f, .7f, [.012f, .01f, .009f, 0], [.012f, .01f, .009f, .92f], .25f);
+    // A noise tiles: with a Scale of 2 it has four different corners, so it repeats and may be dark everywhere. A Scale of 16 made larger
+    // has 256.
+    private static ProceduralPixelOperation Larger(uint uv, float part) => Called("A part of a large noise", Pixel(3, uv, 0, [part, part]));
+
+    private static readonly ProceduralRecipe HitFlameMaterial = HitTorn("alpha", .08f, .75f, [1.1f, .05f, .01f, 0], [1.7f, .8f, .1f, 1], .5f);
+    private static readonly ProceduralRecipe HitSmokeMaterial = HitTorn("alpha", .2f, .7f, [.012f, .01f, .009f, 0], [.012f, .01f, .009f, .92f], .25f);
 
     // Life and a noise take parts of the ring away; some are missing from the start.
     private static readonly ProceduralRecipe HitRingMaterial = Light(
     [
-        Pixel(6, 0, 0, [.5f, .5f, .43f, .002f, .016f]), Pixel(36, 0, 0, []), Called("Own place in the noise", Pixel(16, 0, 2, [9, .5f])), Pixel(9, 3, 0, [2.4f, 2.4f]),
-        Pixel(33, 0, 0, []), HitRamp("Taken by Life", 5, .28f, .95f, .1f, 1), Called("What is left", Pixel(19, 4, 6, [])),
-        Called("Soft ends", Pixel(26, 7, 0, [0, .14f])), Called("Broken ring", Pixel(18, 1, 8, []))
+        Pixel(6, 0, 0, [.5f, .5f, .43f, .002f, .016f]), Pixel(36, 0, 0, []), Called("Own place in the noise", Pixel(16, 0, 2, [9, .5f])), Larger(3, .15f),
+        Clouds(4, 16, 16, 1, .5f, 0, 0, 10) with { Mode = NoiseCard.Value }, Pixel(33, 0, 0, []), HitRamp("Taken by Life", 6, .28f, .95f, .1f, 1),
+        Called("What is left", Pixel(19, 5, 7, [])), Called("Soft ends", Pixel(26, 8, 0, [0, .14f])), Called("Broken ring", Pixel(18, 1, 9, []))
     ]);
 
     // Two needles across each other.
