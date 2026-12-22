@@ -3508,6 +3508,22 @@
         {
           "from": "procedural/SplineBeam.knots.txt",
           "to": "SplineBeam.knots.txt"
+        },
+        {
+          "from": "procedural/TileCellsHexagons.lfxp",
+          "to": "TileCellsHexagons.lfxp"
+        },
+        {
+          "from": "procedural/TileCellsBricks.lfxp",
+          "to": "TileCellsBricks.lfxp"
+        },
+        {
+          "from": "procedural/TileCellsTriangles.lfxp",
+          "to": "TileCellsTriangles.lfxp"
+        },
+        {
+          "from": "procedural/TileCellsRhombuses.lfxp",
+          "to": "TileCellsRhombuses.lfxp"
         }
       ],
       "repoFiles": [],

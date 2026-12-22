@@ -26,6 +26,10 @@ func require(condition: bool, message: String) -> bool:
 		quit(1)
 	return condition
 
+# Without this a file that smokes.json does not copy looks like an effect that cannot play, with an empty error text.
+func is_there(sample: String) -> bool:
+	return require(FileAccess.file_exists("res://" + sample + ".lfxp"), "The package " + sample + ".lfxp is not there: is it in the files of this smoke in smokes.json?")
+
 func capture(viewport: SubViewport, name := "viewport") -> Image:
 	await process_frame
 	await RenderingServer.frame_post_draw
@@ -50,6 +54,8 @@ func has_core_vertices(viewport: SubViewport, output: String, sample: String) ->
 	viewport.add_child(owner)
 	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	owner.add_child(player)
+	if not is_there(sample):
+		return false
 	if not require(player._play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0, "Cannot play " + sample + ": " + player.get_gpu_error()):
 		return false
 	player.set_process(false)
@@ -101,6 +107,8 @@ func has_core_tile_cells(viewport: SubViewport, output: String, sample: String) 
 	viewport.add_child(owner)
 	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	owner.add_child(player)
+	if not is_there(sample):
+		return false
 	if not require(player._play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0, "Cannot play " + sample + ": " + player.get_gpu_error()):
 		return false
 	player.set_process(false)
@@ -153,6 +161,8 @@ func run() -> void:
 		viewport.add_child(owner)
 		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 		owner.add_child(player)
+		if not is_there(sample):
+			return
 		if not require(player._play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0, "Cannot play " + sample + ": " + player.get_gpu_error()):
 			return
 		player.set_process(false)
@@ -184,6 +194,8 @@ func run() -> void:
 		viewport.add_child(owner)
 		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 		owner.add_child(player)
+		if not is_there(sample):
+			return
 		if not require(player._play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0, "Cannot play " + sample + ": " + player.get_gpu_error()):
 			return
 		player.set_process(false)
