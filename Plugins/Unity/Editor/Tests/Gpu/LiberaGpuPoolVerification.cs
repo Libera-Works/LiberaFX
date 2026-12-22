@@ -26,7 +26,7 @@ namespace LiberaFx.Unity.Editor
         static LiberaFxSpawnableAsset asset;
         static LiberaFxUnityBindingAsset bindings;
         static GameObject current;
-        static double started, idleStarted;
+        static double started, idleStarted, destroyed;
         static int updates;
         static long allocationsSettled, peakUsed;
         static string usedTrace = "";
@@ -413,10 +413,17 @@ namespace LiberaFx.Unity.Editor
                     Require(totals.slots <= Math.Max(64, 2 * peakUsed), $"The pool holds at most twice the slots in use ({totals.slots} for {peakUsed}).");
                     Destroy(current);
                     current = null;
-                    idleStarted = now;
+                    idleStarted = destroyed = now;
                     return;
                 }
                 LiberaGpuPool.Trim();
+                // The hold counts from the update that gave the last slot back, which a slow editor update delays.
+                if (LiberaGpuPool.Read().usedSlots != 0)
+                {
+                    Require(now - destroyed < 60, "The destroyed effect gives its slots back.");
+                    idleStarted = now;
+                    return;
+                }
                 if (now - idleStarted < 3.5) return;
                 var idle = LiberaGpuPool.Read();
                 report += $"After the hold: {idle.pools} pools, {idle.bytes} bytes\n";

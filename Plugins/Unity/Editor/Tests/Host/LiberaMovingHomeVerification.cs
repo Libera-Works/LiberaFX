@@ -22,7 +22,7 @@ namespace LiberaFx.Unity.Editor
         static readonly Vector3 Birth = new Vector3(0, 1, 0);
         static LiberaFxSpawnableComponent effect;
         static string calmSystem, pushedSystem;
-        static double started;
+        static double deadline;
         static bool checkedPush;
         static string report = "";
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "moving-home-verification.txt");
@@ -68,23 +68,25 @@ namespace LiberaFx.Unity.Editor
                 Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + effect.LastError);
                 owner.SetActive(true);
                 Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
-                started = EditorApplication.timeSinceStartup;
+                Time.captureDeltaTime = 1f / 60f; // fixed effect steps: a slow editor frame must not jump over the push
+                deadline = EditorApplication.timeSinceStartup + 300; // only an effect that stopped advancing gets here
                 EditorApplication.update += Check;
             }
             catch (Exception error) { Finish(error); }
         }
 
-        // The effect advances with the frame time, so wall-clock seconds are effect seconds (the push window has slack).
+        // Read by the effect's own age, never by the clock: the push lasts from 0.5 to 1 s of it.
         static void Check()
         {
             try
             {
-                var elapsed = EditorApplication.timeSinceStartup - started;
+                var elapsed = effect.ElapsedTime;
+                Require(EditorApplication.timeSinceStartup < deadline, $"The effect stopped advancing at {elapsed:F2} s: {effect.LastError}");
                 if (!checkedPush && elapsed >= .9)
                 {
                     checkedPush = true;
                     var (calm, pushed, a, b) = Read();
-                    report += $"During the push: CPU separation {Vector3.Distance(calm, pushed):F4} m, GPU separation {Vector3.Distance(a, b):F4} m\n";
+                    report += $"During the push (age {elapsed:F3} s): CPU separation {Vector3.Distance(calm, pushed):F4} m, GPU separation {Vector3.Distance(a, b):F4} m\n";
                     Require(Vector3.Distance(calm, pushed) > .1f, "The push moves the CPU particle off the calm path: " + report);
                     Require(Vector3.Distance(a, b) > .1f, "The push moves the GPU particle off the calm path: " + report);
                     return;
@@ -92,7 +94,7 @@ namespace LiberaFx.Unity.Editor
                 if (elapsed < 8.4) return;
                 EditorApplication.update -= Check;
                 var (calmEnd, pushedEnd, gpuA, gpuB) = Read();
-                report += $"After 8 s: CPU separation {Vector3.Distance(calmEnd, pushedEnd):F5} m, drift {Vector3.Distance(calmEnd, Birth):F3} m; " +
+                report += $"After 8 s (age {elapsed:F3} s): CPU separation {Vector3.Distance(calmEnd, pushedEnd):F5} m, drift {Vector3.Distance(calmEnd, Birth):F3} m; " +
                           $"GPU separation {Vector3.Distance(gpuA, gpuB):F5} m, drift {Vector3.Distance(gpuA, Birth):F3} m\n";
                 Require(Vector3.Distance(calmEnd, pushedEnd) < .005f, "The pushed CPU particle is back on the calm path: " + report);
                 Require(Vector3.Distance(gpuA, gpuB) < .005f, "The pushed GPU particle is back on the calm path: " + report);
@@ -134,6 +136,7 @@ namespace LiberaFx.Unity.Editor
         static void Finish(Exception error)
         {
             SessionState.EraseBool(Key);
+            Time.captureDeltaTime = 0;
             if (error != null) File.WriteAllText(ResultPath, "FAIL: " + error + "\n" + report);
             EditorApplication.isPlaying = false;
             EditorApplication.delayCall += () => EditorApplication.Exit(error == null ? 0 : 1);

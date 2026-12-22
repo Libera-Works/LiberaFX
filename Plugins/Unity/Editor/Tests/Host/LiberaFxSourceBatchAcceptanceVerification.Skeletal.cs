@@ -43,7 +43,7 @@ namespace LiberaFx.Unity.Editor
         private static int skeletalPlayFramesInPhase;
         private static int skeletalPlayEventFrame = -1;
         private static int skeletalPlayCommittedFrame = -1;
-        private static double skeletalPlayStartedAt;
+        private static float skeletalPlayStartTime;
         private static double skeletalPlayDeadline;
         private static float skeletalOwnerWorldMin;
         private static float skeletalOwnerWorldMax;
@@ -122,8 +122,10 @@ namespace LiberaFx.Unity.Editor
             Require(skeletalPlayComponent.Play() == NativeResult.Ok,
                 "Compiler SOURCE package failed to start in Play Mode: " + skeletalPlayComponent.LastError);
 
-            skeletalPlayStartedAt = EditorApplication.timeSinceStartup;
-            skeletalPlayDeadline = skeletalPlayStartedAt + 45;
+            // Fixed steps and game time: the 1 s clip is sampled all the way round, also when editor frames are slow.
+            Time.captureDeltaTime = 1f / 60f;
+            skeletalPlayStartTime = Time.time;
+            skeletalPlayDeadline = EditorApplication.timeSinceStartup + 45;
             EditorApplication.update += SkeletalPlayTick;
         }
 
@@ -265,7 +267,7 @@ namespace LiberaFx.Unity.Editor
                 }
 
                 if (skeletalPlayPhase == 0 && skeletalPlayFramesInPhase >= 8 &&
-                    skeletalMarkerMovementCaptured && EditorApplication.timeSinceStartup - skeletalPlayStartedAt >= 1.2)
+                    skeletalMarkerMovementCaptured && Time.time - skeletalPlayStartTime >= 1.2f)
                 {
                     Require(skeletalPlayMatrixSeen.Count == SkeletalMatrixPorts.Length &&
                         skeletalPlayHasWorldSample &&
@@ -421,7 +423,8 @@ namespace LiberaFx.Unity.Editor
             skeletalPlayFramesInPhase = 0;
             skeletalPlayEventFrame = -1;
             skeletalPlayCommittedFrame = -1;
-            skeletalPlayStartedAt = 0;
+            skeletalPlayStartTime = 0;
+            Time.captureDeltaTime = 0;
             skeletalPlayDeadline = 0;
             skeletalOwnerWorldMin = skeletalRegisteredWorldMin = float.MaxValue;
             skeletalOwnerWorldMax = skeletalRegisteredWorldMax = float.MinValue;

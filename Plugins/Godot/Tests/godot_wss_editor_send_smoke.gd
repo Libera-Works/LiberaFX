@@ -63,7 +63,10 @@ func _run() -> void:
 	var connected := int(_transport.call("connect_package_local", _player, invitation, certificate))
 	if not check(connected == OK, "Godot WebSocketPeer accepted the pinned local WSS invitation: %d" % connected):
 		return
-	for _frame in range(1200):
+	# The editor's side is another process: it gets time, not a number of frames (headless frames can be very short).
+	# Less than the 60 s of the editor's side, so that the reason still reaches it.
+	var deadline := Time.get_ticks_msec() + 45000
+	while Time.get_ticks_msec() < deadline:
 		if FileAccess.file_exists(_error_path):
 			_fail(FileAccess.get_file_as_string(_error_path))
 			return
@@ -125,6 +128,7 @@ func _fail(message: String) -> void:
 	if FileAccess.file_exists(_error_path):
 		return
 	push_error(message)
+	print("FAIL: " + message)
 	_write_marker(_error_path, message)
 	quit(1)
 

@@ -1,5 +1,9 @@
 extends SceneTree
 
+# The worker thread gets this long, in real time: without a frame limit 120 frames are a fraction of a second, which a
+# loaded machine does not always give the worker. The waits end as soon as it is done.
+const WORKER_LIMIT_MSEC := 30000
+
 
 func _initialize() -> void:
 	run.call_deferred()
@@ -39,7 +43,7 @@ func run() -> void:
 	if not check(advance_result == 0, "Debug player submitted package step: %d" % advance_result):
 		return
 	status = await completed(player)
-	if not check(not status["busy"] and status["result"] == 0, "Package worker completed"):
+	if not check(not status["busy"] and status["result"] == 0, "Package worker completed: %s" % status):
 		return
 	var event: Dictionary
 	for _event in range(128):
@@ -53,27 +57,29 @@ func run() -> void:
 	if not check(value["result"] == 0 and value["values"].size() == 1, "Read typed child value after idle"):
 		return
 	player.close()
-	for _frame in range(120):
-		if player.poll().get("closed", false):
-			print("PASS: Godot package debug worker, child scope and close")
-			quit(0)
-			return
+	var deadline := Time.get_ticks_msec() + WORKER_LIMIT_MSEC
+	status = player.poll()
+	while not status.get("closed", false) and Time.get_ticks_msec() < deadline:
 		await process_frame
-	check(false, "Package debug player closed")
+		status = player.poll()
+	if not check(status.get("closed", false), "Package debug player closed: %s" % status):
+		return
+	print("PASS: Godot package debug worker, child scope and close")
+	quit(0)
 
 
 func completed(player: Node) -> Dictionary:
-	var status: Dictionary
-	for _frame in range(120):
-		status = player.poll()
-		if not status["busy"]:
-			break
+	var deadline := Time.get_ticks_msec() + WORKER_LIMIT_MSEC
+	var status: Dictionary = player.poll()
+	while status["busy"] and Time.get_ticks_msec() < deadline:
 		await process_frame
+		status = player.poll()
 	return status
 
 
 func check(condition: bool, label: String) -> bool:
 	if not condition:
 		push_error(label)
+		print("FAIL: " + label)
 		quit(1)
 	return condition

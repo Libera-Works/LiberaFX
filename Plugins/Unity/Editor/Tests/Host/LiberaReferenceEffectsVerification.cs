@@ -26,7 +26,7 @@ namespace LiberaFx.Unity.Editor
         static bool looping;
         static ulong peak;
         static string error;
-        static double started;
+        static float started;
         static string report = "";
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "reference-effects-verification.txt");
 
@@ -52,6 +52,7 @@ namespace LiberaFx.Unity.Editor
                 var camera = new GameObject("Reference camera").AddComponent<Camera>();
                 camera.transform.position = new Vector3(0, 2, -12);
                 camera.tag = "MainCamera";
+                Time.captureDeltaTime = 1f / 60f; // fixed steps: each effect plays the same 60 frames on a busy machine
                 Next();
                 EditorApplication.update += Check;
             }
@@ -76,10 +77,10 @@ namespace LiberaFx.Unity.Editor
                 owner.name + " configure: " + effect.LastError);
             owner.SetActive(true);
             Require(effect.Play() == NativeResult.Ok, owner.name + " play: " + effect.LastError);
-            started = EditorApplication.timeSinceStartup;
+            started = Time.time;
         }
 
-        // The effect advances with the frame time; each effect gets one second of play.
+        // The effect advances with the frame time; each effect gets one second of game time, whatever the clock says.
         static void Check()
         {
             try
@@ -87,7 +88,7 @@ namespace LiberaFx.Unity.Editor
                 var name = effect.gameObject.name;
                 peak = Math.Max(peak, effect.GetEffectStatistics()?.CpuParticles ?? 0);
                 Require(error == null, name + " reports no runtime error: " + error);
-                if (EditorApplication.timeSinceStartup - started < 1.0) return;
+                if (Time.time - started < 1f) return;
                 report += $"{name}: peak CPU particles {peak}, looping {looping}, finished {effect.IsRootFinished}\n";
                 Require(peak > 0, name + " makes CPU particles in its first second.\n" + report);
                 Require(!looping || !effect.IsRootFinished, name + " (looping) is still playing after 1 s.\n" + report);
@@ -105,6 +106,7 @@ namespace LiberaFx.Unity.Editor
         static void Finish(Exception failure)
         {
             SessionState.EraseBool(Key);
+            Time.captureDeltaTime = 0;
             if (failure != null) File.WriteAllText(ResultPath, "FAIL: " + failure + "\n" + report);
             EditorApplication.isPlaying = false;
             EditorApplication.delayCall += () => EditorApplication.Exit(failure == null ? 0 : 1);
