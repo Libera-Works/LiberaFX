@@ -40,6 +40,7 @@ var _preview_player: Node
 var _preview_client: Node
 var _follow: Node3D
 var _test: RefCounted
+var _pictures := {} # #357: {path: removed}, looked at once at the end of the frame
 
 
 func _enter_tree() -> void:
@@ -98,15 +99,24 @@ func _exit_tree() -> void:
 func _on_pictures_changed(paths: PackedStringArray) -> void:
 	for path in paths:
 		if path.get_extension() == "exr":
-			_import_effects_of.call_deferred(path, false)
+			_note_picture(path, false)
 
 
 func _on_picture_removed(path: String) -> void:
 	if path.get_extension() == "exr":
-		_import_effects_of.call_deferred(path, true)
+		_note_picture(path, true)
 
 
-func _import_effects_of(picture: String, removed: bool) -> void:
+# Many pictures at once (a fresh clone, a deleted folder) are one walk through the project.
+func _note_picture(path: String, removed: bool) -> void:
+	if _pictures.is_empty():
+		_import_effects_of_pictures.call_deferred()
+	_pictures[path] = removed
+
+
+func _import_effects_of_pictures() -> void:
+	var pictures := _pictures
+	_pictures = {}
 	var files := EditorInterface.get_resource_filesystem()
 	var outdated := PackedStringArray()
 	var folders: Array[EditorFileSystemDirectory] = [files.get_filesystem()]
@@ -119,7 +129,7 @@ func _import_effects_of(picture: String, removed: bool) -> void:
 		for index in folder.get_file_count():
 			var source := folder.get_file_path(index)
 			if source.get_extension() in ["lfxp", "lfxbundle"] and FileAccess.file_exists(ImportRecordScript.path_of(source)) \
-					and TextureAssets.is_outdated(source, picture, removed):
+					and TextureAssets.is_outdated(source, pictures):
 				outdated.append(source)
 	if not outdated.is_empty():
 		files.reimport_files(outdated)

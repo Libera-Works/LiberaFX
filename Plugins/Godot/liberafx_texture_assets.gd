@@ -145,14 +145,16 @@ static func update(source_file: String, package_bytes: PackedByteArray, import_o
 
 
 ## True when a file that the effect uses is gone, or was written since by the effect that made it: import it again.
-static func is_outdated(source_file: String, changed_path: String, removed: bool) -> bool:
+## pictures: the changed files, {path: true when it was removed}.
+static func is_outdated(source_file: String, pictures: Dictionary) -> bool:
+	var removed := pictures.values().has(true)
 	var rows := Record.read(source_file, SECTION)
 	for key in rows:
 		var row: Dictionary = rows[key]
 		var path := Record.asset_path(row)
 		if removed and path.is_empty():
 			return true
-		if path == changed_path and FileAccess.get_sha256(path) != str(row.get("written", "")):
+		if pictures.has(path) and FileAccess.get_sha256(path) != str(row.get("written", "")):
 			return true
 	return false
 

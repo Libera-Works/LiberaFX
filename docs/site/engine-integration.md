@@ -295,6 +295,8 @@ edit them. An effect that is already in your project gets them at its next impor
 
 The project's setting keeps new textures inside the effect; what was made stays linked. The choice for one effect decides for all its textures.
 
+For now this makes textures only. Procedural Materials stay inside the effect, although the settings already name them.
+
 These textures always stay inside the effect:
 
 - A texture that changes with time, or that has a wired value.
