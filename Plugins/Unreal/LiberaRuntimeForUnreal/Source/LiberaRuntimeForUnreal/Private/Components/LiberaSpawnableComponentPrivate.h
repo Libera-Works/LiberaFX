@@ -148,7 +148,7 @@ inline auto LiberaEffectMatrixLanes(const liberafx::SpawnableHost& host, const F
 }
 
 // A camera for Core's frame inputs (#139): its unscaled transform and projection in host units.
-inline auto LiberaCameraSample(const FLiberaCameraViewSample& sample) -> liberafx::host::CameraSample
+inline auto ToCoreCameraSample(const FLiberaCameraViewSample& sample) -> liberafx::host::CameraSample
 {
     auto out = liberafx::host::CameraSample{};
     if (!sample.bValid) return out;

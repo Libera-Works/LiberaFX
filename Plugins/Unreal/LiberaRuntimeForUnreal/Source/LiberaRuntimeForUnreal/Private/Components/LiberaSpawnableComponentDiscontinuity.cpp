@@ -96,7 +96,7 @@ liberafx::Result ULiberaSpawnableComponent::PublishFrameInputs(liberafx::Spawnab
     auto views = std::vector<std::string>{};
     if (const auto result = liberafx::host::FrameInputs::cameraViews(host, views); result != liberafx::Result::Ok)
         return result;
-    inputs.setCamera(liberafx::host::kLbGameView, LiberaCameraSample(SampleLiberaGameView(*this)));
+    inputs.setCamera(liberafx::host::kLbGameView, ToCoreCameraSample(SampleLiberaGameView(*this)));
     for (const auto& name : views)
     {
         if (name == liberafx::host::kLbGameView) continue;
@@ -104,7 +104,7 @@ liberafx::Result ULiberaSpawnableComponent::PublishFrameInputs(liberafx::Spawnab
         auto sample = FLiberaCameraViewSample{};
         if (view == TEXT("Menu") && IsValid(MenuCamera.Get())) sample = SampleLiberaCameraComponent(MenuCamera.Get());
         else if (const auto* named = CameraViews.Find(view)) sample = SampleLiberaCameraComponent(named->Get());
-        inputs.setCamera(name, LiberaCameraSample(sample));
+        inputs.setCamera(name, ToCoreCameraSample(sample));
     }
     // Owner Matrix: the owning actor's transform (#92). It is the only way an effect follows its actor; nothing
     // applies the actor transform implicitly. Core writes it only when the package reads it.
