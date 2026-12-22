@@ -13,6 +13,7 @@ const EFFECT := "effects/fire.lfxp"
 var original: PackedByteArray
 var changed: PackedByteArray
 var renamed: PackedByteArray
+var two: PackedByteArray
 var work: String
 var failures := 0
 
@@ -25,10 +26,12 @@ func run() -> void:
 	original = FileAccess.get_file_as_bytes("res://TextureImport.lfxp")
 	changed = FileAccess.get_file_as_bytes("res://TextureImportChanged.lfxp")
 	renamed = FileAccess.get_file_as_bytes("res://TextureImportRenamed.lfxp")
+	two = FileAccess.get_file_as_bytes("res://TextureImportTwo.lfxp")
 	work = OS.get_cmdline_user_args()[0]
 	first_import_and_move()
 	edited_and_deleted()
 	older_project_and_names()
+	equal_names()
 	two_effects()
 	settings()
 	await drawn()
@@ -105,6 +108,22 @@ func older_project_and_names() -> void:
 	import_project(project)
 	expect("the name is taken", project, ["effects/fire_Flame__A_B_.exr", "effects/fire_Flame__A_B_2.exr"], EFFECT, "effects/fire_Flame__A_B_2.exr", true)
 	check(FileAccess.get_file_as_bytes(project.path_join("effects/fire_Flame__A_B_.exr")) == painted(), "A file of the user is never written")
+
+
+# The second one in the order of the package gets a 2, and both keep their files.
+func equal_names() -> void:
+	var project := make("equal")
+	put(project, EFFECT, two)
+	import_project(project)
+	var second := FIRST.replace(".exr", "2.exr")
+	var before := [FileAccess.get_file_as_bytes(project.path_join(FIRST)), FileAccess.get_file_as_bytes(project.path_join(second))]
+	check(before[0] != before[1], "Two nodes with one name: each file has its own picture")
+	for what in ["two nodes with one name", "a second import of both"]:
+		expect(what, project, [FIRST, second], EFFECT, FIRST, true)
+		expect(what, project, [FIRST, second], EFFECT, second, true, 1)
+		remove_tree(project.path_join(".godot"))
+		import_project(project)
+	check(before == [FileAccess.get_file_as_bytes(project.path_join(FIRST)), FileAccess.get_file_as_bytes(project.path_join(second))], "A second import writes neither")
 
 
 func two_effects() -> void:
@@ -239,14 +258,14 @@ func make(name: String, more := "") -> String:
 
 
 # files: every .exr of the project. used: the file that the effect draws with, "" for the picture inside it. same: it shows
-# the effect's own picture.
-func expect(what: String, project: String, files: Array, effect: String, used: String, same: bool) -> void:
+# the effect's own picture. texture: which one of the effect, in the order of the package.
+func expect(what: String, project: String, files: Array, effect: String, used: String, same: bool, texture := 0) -> void:
 	var found := pictures_of(project)
 	found.sort()
 	files.sort()
 	check(found == files, "%s: the files are %s: %s" % [what, files, found])
 	var output := []
-	OS.execute(OS.get_executable_path(), ["--path", project, "-s", "res://look.gd", "--", "res://" + effect], output, true)
+	OS.execute(OS.get_executable_path(), ["--path", project, "-s", "res://look.gd", "--", "res://" + effect, str(texture)], output, true)
 	var said := "\n".join(output)
 	var line := ""
 	for each in said.split("\n"):
@@ -263,7 +282,7 @@ func _initialize() -> void:
 func look() -> void:
 	var effect: Resource = load(OS.get_cmdline_user_args()[0])
 	var bytes: PackedByteArray = effect.package_bytes
-	var own: Dictionary = ClassDB.class_call_static("LiberaTextureAssets", "constant_textures", bytes)[0]
+	var own: Dictionary = ClassDB.class_call_static("LiberaTextureAssets", "constant_textures", bytes)[int(OS.get_cmdline_user_args()[1])]
 	var bound: Dictionary = effect.texture_assets
 	var picture: Texture2D = bound.get("procedural:" + own["node"], bound.get("procedural:" + own["node"] + ":" + own["content"]))
 	if picture == null:

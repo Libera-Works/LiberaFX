@@ -23,7 +23,7 @@
 
 // #357 (docs/design/material-export.md, section 9): the textures of an imported effect as assets beside it, the same cases as in Unity
 // and Godot: first import; reimport unchanged; the asset moved and renamed; the effect changed; the asset edited; the asset
-// deleted, Make Again and Forget; the node renamed; an import run twice without its table; two effects with the same picture; the same effect twice; the settings; a replacement. No case
+// deleted, Make Again and Forget; the node renamed; two nodes with one name; an import run twice without its table; two effects with the same picture; the same effect twice; the settings; a replacement. No case
 // makes a second asset or writes over an edited one. The picture in the asset is the one that Core computes.
 // Fixtures: `CommentImageSmokeTests --procedural-fixtures <new dir>`.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaTextureAssetTest, "Libera.Editor.Spawnable.TextureAssets",
@@ -158,10 +158,11 @@ bool FLiberaTextureAssetTest::RunTest(const FString&)
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaProceduralFixtures="), fixtures))
         return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaProceduralFixtures"));
     if (!TestTrue(TEXT("There is a graphics device"), GDynamicRHI && !FParse::Param(FCommandLine::Get(), TEXT("nullrhi")))) return false;
-    auto original = TArray<uint8>{}, changed = TArray<uint8>{}, renamed = TArray<uint8>{};
+    auto original = TArray<uint8>{}, changed = TArray<uint8>{}, renamed = TArray<uint8>{}, two = TArray<uint8>{};
     if (!TestTrue(TEXT("Fixtures"), FFileHelper::LoadFileToArray(original, *FPaths::Combine(fixtures, TEXT("TextureImport.lfxp"))) &&
             FFileHelper::LoadFileToArray(changed, *FPaths::Combine(fixtures, TEXT("TextureImportChanged.lfxp"))) &&
-            FFileHelper::LoadFileToArray(renamed, *FPaths::Combine(fixtures, TEXT("TextureImportRenamed.lfxp"))))) return false;
+            FFileHelper::LoadFileToArray(renamed, *FPaths::Combine(fixtures, TEXT("TextureImportRenamed.lfxp"))) &&
+            FFileHelper::LoadFileToArray(two, *FPaths::Combine(fixtures, TEXT("TextureImportTwo.lfxp"))))) return false;
     auto* settings = GetMutableDefault<ULiberaImportSettings>();
     const auto savedInside = settings->bKeepInside;
     settings->bKeepInside = false;
@@ -233,6 +234,22 @@ bool FLiberaTextureAssetTest::RunTest(const FString&)
         auto test = FCase(*this, factory.Get());
         auto* effect = test.Import(TEXT("Fire"), renamed);
         TestTrue(TEXT("A character that a file system refuses becomes _"), effect && Path(Used(*effect)) == test.Root / TEXT("Fire_Flame__A_B_"));
+    }
+    {
+        // The second one in the order of the package gets a 2, and both keep their assets.
+        auto test = FCase(*this, factory.Get());
+        auto* effect = test.Import(TEXT("Fire"), two);
+        if (!effect || !TestEqual(TEXT("Two nodes with one name have two rows"), effect->TextureAssets.Num(), 2)) return false;
+        UTexture2D* const first = effect->TextureAssets[0].Asset;
+        UTexture2D* const second = effect->TextureAssets[1].Asset;
+        const auto name = test.Root / TEXT("Fire_Slash_Procedural_Texture");
+        TestTrue(TEXT("Two nodes with one name have two assets"), test.Count() == 2 && Path(first) == name && Path(second) == name + TEXT("2"));
+        if (!first || !second) return false;
+        TestTrue(TEXT("Each has its own picture"), Pixels(*first) != Pixels(*second));
+        const auto firstId = first->Source.GetId(), secondId = second->Source.GetId();
+        test.Reimport(*effect);
+        TestTrue(TEXT("A second import keeps both and writes neither"), test.Count() == 2 && effect->TextureAssets.Num() == 2 &&
+            effect->TextureAssets[0].Asset == first && effect->TextureAssets[1].Asset == second && first->Source.GetId() == firstId && second->Source.GetId() == secondId);
     }
     {
         // The name belongs to an asset of the user.

@@ -300,6 +300,7 @@ These textures always stay inside the effect:
 - A texture that changes with time, or that has a wired value.
 - The textures of an effect whose project was never saved. Save the project and export again.
 - New textures of an effect that is imported without a window, for example on a build machine.
+- Unity: new textures of an effect whose `.meta` is locked by version control. Check it out and import the effect again.
 
 ### Place the effect at its owner
 

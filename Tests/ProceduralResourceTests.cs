@@ -589,5 +589,30 @@ internal static class ProceduralResourceTests
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(package));
         }
         if (identities[0] == identities[1] || identities[0] != identities[2]) throw new Exception("Only TextureImportChanged has another texture.");
+
+        // Two texture nodes with one name and different pictures, added together by the material.
+        var material = first.Nodes.Single(n => ProceduralResourceSchema.Name(n.Kind) == "ProceduralMaterial");
+        var other = ProceduralGraph.WithRecipe(texture with { Id = Guid.NewGuid(), ChildGraph = null }, recipe, ownStages: false);
+        var slots = new[] { ProceduralResourceSchema.CreatePixel(30, 0), ProceduralResourceSchema.CreatePixel(30, 0) };
+        slots[1].Values[0] = 1;
+        var both = ProceduralResourceSchema.Default("ProceduralMaterial") with
+        {
+            Blend = "additive", Operations = [.. slots, ProceduralResourceSchema.CreatePixel(17, 1) with { InputB = 2 }], OutputRegister = 3
+        };
+        var two = first with
+        {
+            Nodes = [.. first.Nodes.Select(n => n.Id == material.Id ? ProceduralGraph.WithRecipe(n with { ChildGraph = null }, both, ownStages: false) : n), other],
+            Connections = [.. first.Connections, new(other.Id, material.Id, "texture1", "value")]
+        };
+        var twice = SpawnableGroupPackage.Compile(two);
+        using (var render = JsonDocument.Parse(twice.RootRenderConfiguration))
+        {
+            var made = render.RootElement.GetProperty("proceduralResources").EnumerateArray().Where(r => r.GetProperty("kind").GetString() == "ProceduralTexture").ToArray();
+            if (made.Length != 2 || made[0].GetProperty("nodeId").GetGuid() != texture.Id || made[1].GetProperty("nodeId").GetGuid() != other.Id ||
+                made.Any(r => r.GetProperty("name").GetString() != texture.Name) ||
+                made[0].GetProperty("definition").GetString() == made[1].GetProperty("definition").GetString())
+                throw new Exception("TextureImportTwo: needs two different textures with one name.");
+        }
+        File.WriteAllBytes(Path.Combine(directory, "TextureImportTwo.lfxp"), SpawnableGroupPackageBinary.Serialize(twice));
     }
 }

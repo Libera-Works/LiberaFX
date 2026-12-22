@@ -127,6 +127,8 @@ namespace LiberaFx.Unity.Editor
                 return true;
             }) != 0;
             var me = AssetDatabase.AssetPathToGUID(effectPath);
+            var rewritten = false;
+            var locked = 0;
             foreach (var texture in asset.Textures)
             {
                 var id = Id(effect, texture.nodeId);
@@ -146,12 +148,18 @@ namespace LiberaFx.Unity.Editor
                     if (made.content == texture.content) continue;
                     if (made.owner == me || Existing(made.owner) == null)
                     {
-                        changed |= Write(asset, texture, id, me, path);
+                        rewritten |= Write(asset, texture, id, me, path);
                         continue;
                     }
                     // Another effect made it and shows the old picture: this one gets its own.
                 }
                 else if (inside) continue;
+                // Without a row the next import would not know the file.
+                if (!CanKeepTable(effectPath))
+                {
+                    ++locked;
+                    continue;
+                }
                 var found = Search(id, texture.content);
                 if (found.Count > 1)
                 {
@@ -165,7 +173,23 @@ namespace LiberaFx.Unity.Editor
                 row.forgotten = false;
                 changed = true;
             }
-            if (changed) importer.SetTextureAssets(rows);
+            if (locked != 0) Debug.Log($"LIBERA FX: {effectPath}: {locked} texture(s) stay inside the effect: its .meta file is locked, and the table of its textures is in there. Check it out and import the effect again.");
+            if (changed && CanKeepTable(effectPath)) importer.SetTextureAssets(rows);
+            else if (rewritten) AssetDatabase.ImportAsset(effectPath, ImportAssetOptions.ForceUpdate);
+        }
+
+        // Asks version control for the .meta of the .lfxp, which holds the table.
+        private static bool CanKeepTable(string effectPath) => CanWrite(effectPath + ".meta");
+
+        private static bool CanWrite(string path) =>
+            AssetDatabase.MakeEditable(path) && (!File.Exists(path) || (File.GetAttributes(path) & FileAttributes.ReadOnly) == 0);
+
+        private static LiberaFxSpawnableImporter Editable(string effectPath)
+        {
+            if (!(AssetImporter.GetAtPath(effectPath) is LiberaFxSpawnableImporter importer)) return null;
+            if (CanKeepTable(effectPath)) return importer;
+            Debug.LogWarning($"LIBERA FX: the .meta file of {effectPath} is locked. Check it out first.");
+            return null;
         }
 
         // Why nothing can be made for this effect here, or null.
@@ -209,9 +233,10 @@ namespace LiberaFx.Unity.Editor
         private static bool Write(LiberaFxEffectAsset asset, LiberaFxTextureBinding texture, string id, string owner, string path)
         {
             var isNew = !File.Exists(path);
-            if (!isNew && !AssetDatabase.MakeEditable(path))
+            // Its .meta holds the hash of what is written here: without it the next import would take the file for an edited one.
+            if (!isNew && !(CanWrite(path) && CanWrite(path + ".meta")))
             {
-                Debug.LogWarning($"LIBERA FX: {path} is out of date and cannot be written.");
+                Debug.LogWarning($"LIBERA FX: {path} or its .meta is locked, so it keeps the old picture. The effect plays with the new one inside it. Check both out and import the effect again.");
                 return false;
             }
             byte[] bytes;
@@ -277,14 +302,14 @@ namespace LiberaFx.Unity.Editor
         /// <summary>Forgets that the missing assets of an effect were made, so that the import makes them again.</summary>
         public static void MakeAgain(string effectPath)
         {
-            if (!(AssetImporter.GetAtPath(effectPath) is LiberaFxSpawnableImporter importer)) return;
+            if (!(Editable(effectPath) is { } importer)) return;
             importer.SetTextureAssets(importer.TextureAssets.Where(row => !IsGone(row)));
         }
 
         /// <summary>Leaves the missing assets of an effect missing, without a warning at each import.</summary>
         public static void Forget(string effectPath)
         {
-            if (!(AssetImporter.GetAtPath(effectPath) is LiberaFxSpawnableImporter importer)) return;
+            if (!(Editable(effectPath) is { } importer)) return;
             foreach (var row in importer.TextureAssets) if (IsGone(row)) row.forgotten = true;
             importer.SetTextureAssets(importer.TextureAssets);
         }

@@ -104,6 +104,10 @@ New names for controlling an effect in the next release (#290 A2; remove this li
 - Unreal `PlayRate` and Unity `playRate` are the time scale (`TimeScale`, `timeScale`). Unreal `EvaluateAtTime` and the getters by node id are gone. Godot's `duration` is gone: use Life Time in the effect, or `finish(seconds)`.
 - Godot: the node is a Node3D, so hiding it or a parent hides the effect.
 
+The effect's textures as assets, in the next release (#357; remove this list once released):
+- EN: **Importing an effect now also makes its Procedural Textures as assets beside it.** Unity imports every `.lfxp` again after the update, so existing projects get these files then. Unreal and Godot make them at the effect's next import. What you edit, move or delete stays as you left it. A project setting keeps the textures inside the effect. ([The effect's textures as assets](../engine-integration.md#texture-assets))
+- JA: **エフェクトをインポートすると、Procedural Texture も隣にアセットとして作られるようになりました。** Unity は更新のあとですべての `.lfxp` をインポートし直すので、今あるプロジェクトにもそのときファイルができます。Unreal と Godot では、エフェクトを次にインポートしたときに作られます。編集、移動、削除したものは、そのままになります。プロジェクトの設定で、テクスチャーをエフェクトの中に残すこともできます。（[エフェクトのテクスチャーをアセットにする](../engine-integration.md#texture-assets)）
+
 ### GitHub prerelease body template
 
 Replace every placeholder with evidence for **this** release; omit inapplicable bullets and never present the template itself as verification. Keep both languages aligned. Link each claimed engine observation to its actual environment and distinguish a build, package inspection and real rendering. Do not carry past observations forward as if they were rerun.

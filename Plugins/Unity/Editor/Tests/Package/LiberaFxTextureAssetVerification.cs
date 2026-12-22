@@ -11,7 +11,7 @@ namespace LiberaFx.Unity.Editor
     /// <summary>
     /// #357 (docs/design/material-export.md, section 9): the textures of an imported effect as assets beside it. First import;
     /// reimport unchanged; the asset moved and renamed; the effect changed; the asset edited; the asset deleted, Make Again and
-    /// Forget; the node renamed; an effect that was in the project before; two effects with the same picture; the same effect twice; the setting switched; a replacement. No case makes a
+    /// Forget; the node renamed; two nodes with one name; the .meta locked by version control; an effect that was in the project before; two effects with the same picture; the same effect twice; the setting switched; a replacement. No case makes a
     /// second file or writes over an edited one. The picture that plays is the same with and without the asset.
     /// Fixtures: CommentImageSmokeTests --procedural-fixtures DIR; LIBERAFX_PROCEDURAL_FIXTURES=DIR. Batch, -quit.
     /// </summary>
@@ -42,6 +42,8 @@ namespace LiberaFx.Unity.Editor
                 EditedAndDeleted(original, changed);
                 RenamedNode(original, File.ReadAllBytes(Path.Combine(fixtures, "TextureImportRenamed.lfxp")));
                 OlderProject(original);
+                EqualNames(File.ReadAllBytes(Path.Combine(fixtures, "TextureImportTwo.lfxp")));
+                LockedMeta(original, changed);
                 TwoEffects(original, changed);
                 Settings(original);
                 NoIdentity(original);
@@ -126,6 +128,49 @@ namespace LiberaFx.Unity.Editor
             Clear();
             Import(Effect, renamed);
             Require(Files() == 1 && BoundPath(Effect) == Root + "/Fire_Flame__A_B_.exr", "A character that a file system refuses becomes _: " + BoundPath(Effect));
+        }
+
+        // The second one in the order of the package gets a 2, and both keep their files.
+        private static void EqualNames(byte[] two)
+        {
+            Clear();
+            Import(Effect, two);
+            string[] Paths() => AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(Effect).Textures
+                .Select(texture => texture.texture ? AssetDatabase.GetAssetPath(texture.texture) : null).ToArray();
+            var expected = new[] { First, Root + "/Fire" + Name + "2.exr" };
+            Require(Files() == 2 && Paths().SequenceEqual(expected), "Two nodes with one name have two files: " + string.Join(", ", Paths()));
+            Require(!File.ReadAllBytes(expected[0]).SequenceEqual(File.ReadAllBytes(expected[1])), "Each file has its own picture.");
+            var stamps = expected.Select(File.GetLastWriteTimeUtc).ToArray();
+            Reimport(Effect);
+            Require(Files() == 2 && Paths().SequenceEqual(expected) && expected.Select(File.GetLastWriteTimeUtc).SequenceEqual(stamps),
+                "A second import keeps both and writes neither.");
+        }
+
+        // Version control that locks files: without its table the effect must not make a file that the next import does not know.
+        private static void LockedMeta(byte[] original, byte[] changed)
+        {
+            const string meta = Effect + ".meta";
+            Clear();
+            LiberaFxTextureAssets.AllowInBatchMode = false;
+            Import(Effect, original);
+            LiberaFxTextureAssets.AllowInBatchMode = true;
+            File.SetAttributes(meta, File.GetAttributes(meta) | FileAttributes.ReadOnly);
+            try
+            {
+                Reimport(Effect);
+                Require(Files() == 0 && Bound(Effect) == null, "A locked .meta: the texture stays inside the effect.");
+            }
+            finally { File.SetAttributes(meta, File.GetAttributes(meta) & ~FileAttributes.ReadOnly); }
+            Reimport(Effect);
+            Require(Files() == 1 && BoundPath(Effect) == First, "The .meta checked out: the next import makes the file.");
+            File.SetAttributes(meta, File.GetAttributes(meta) | FileAttributes.ReadOnly);
+            try
+            {
+                Import(Effect, changed);
+                Require(Files() == 1 && BoundPath(Effect) == First, "A file that is in the table is updated without a change of the .meta.");
+                SamePicture(changed, First);
+            }
+            finally { File.SetAttributes(meta, File.GetAttributes(meta) & ~FileAttributes.ReadOnly); }
         }
 
         // An effect that an earlier version imported has no table. Unity imports it again after the update, and that makes the

@@ -3827,6 +3827,10 @@
         {
           "from": "procedural/TextureImportRenamed.lfxp",
           "to": "TextureImportRenamed.lfxp"
+        },
+        {
+          "from": "procedural/TextureImportTwo.lfxp",
+          "to": "TextureImportTwo.lfxp"
         }
       ],
       "repoFiles": [],
