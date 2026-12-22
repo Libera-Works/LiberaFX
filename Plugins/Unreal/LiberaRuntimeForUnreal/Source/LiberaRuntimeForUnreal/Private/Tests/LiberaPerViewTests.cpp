@@ -34,6 +34,8 @@
 //    the cameras changed places, the other one;
 //  - per-view*-model.lfxp scale a model by the camera's side: one view sees it, the other sees none of it, then vice versa.
 //  - per-view-model-wired.lfxp (#300): that cube with a wired Engine Material; both views draw with one material object.
+//  - per-view-wrap.lfxp and per-view-wrap-gpu.lfxp: Camera Wrap brings the sprite to the owner for the view on the one side
+//    and leaves it 20 m away for the other, then vice versa.
 //  - per-view-decal.lfxp and per-view-gpu-decal.lfxp size decals by the camera's side: a decal is one component for every
 //    view, so it follows one camera (here the effect's camera override), and the log says so once.
 // CPU draws run on the GPU chain and on the CPU path (Libera.CpuSprites.Gpu 1 / 0). With one view left the draw goes back to
@@ -193,7 +195,8 @@ bool FLiberaPerViewTest::RunTest(const FString&)
         // Built on the CPU whichever the switch says (bCpu false: run once): a list ribbon, a ribbon over a particle
         // topology, a metaball meshed once per view.
         {TEXT("per-view-ribbon.lfxp"), false, false, 6}, {TEXT("per-view-chain-ribbon.lfxp"), false, false, 60},
-        {TEXT("per-view-metaball.lfxp"), true, false, 60, true}};
+        {TEXT("per-view-metaball.lfxp"), true, false, 60, true},
+        {TEXT("per-view-wrap.lfxp"), true, true, 6, true}, {TEXT("per-view-wrap-gpu.lfxp"), true, false, 60, true}};
     for (const auto& item : cases)
     {
         TArray<uint8> bytes;

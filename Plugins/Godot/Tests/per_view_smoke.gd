@@ -19,6 +19,8 @@ extends SceneTree
 #   - per-view-decal.lfxp (a CPU decal) and per-view-gpu-decal.lfxp (GPU decals) size their boxes by the camera. A decal is
 #     one object for every camera, so it follows the effect's camera (the left view's): both views see the same, and a
 #     warning says so once, not before a second camera draws one.
+#   - per-view-wrap.lfxp (a CPU sprite) and per-view-wrap-gpu.lfxp (GPU sprites): Camera Wrap brings the sprite to the owner
+#     for the camera at X >= 0 and leaves it 20 m away for the other, and the other way around after they changed places.
 #   - #303: two effects of per-view.lfxp in one shared world draw in one batch per camera (two with two cameras, one with
 #     one), and each view still sees only its own colour on both; before, the first camera's batch showed to both cameras
 #     and the second camera's copies did not batch. Hidden, no camera's copy draws.
@@ -74,6 +76,7 @@ func run() -> void:
 	await check(left, right, "per-view.lfxp")
 	await check_model(left, right, "per-view-metaball-material.lfxp")
 	await check_model(left, right, "per-view-model-wired.lfxp")
+	await check_model(left, right, "per-view-wrap.lfxp")
 	await check(left, right, "per-view-ribbon.lfxp")
 	await check(left, right, "per-view-chain-ribbon.lfxp")
 	await check_model(left, right, "per-view-metaball.lfxp")
@@ -83,6 +86,7 @@ func run() -> void:
 		await check(left, right, "per-view-gpu-ribbon.lfxp")
 		await check_model(left, right, "per-view-model.lfxp")
 		await check_model(left, right, "per-view-gpu-model.lfxp")
+		await check_model(left, right, "per-view-wrap-gpu.lfxp")
 		await check_decals(left, right, world)
 	else:
 		print("OBS: no RenderingDevice: GPU Particle part skipped")

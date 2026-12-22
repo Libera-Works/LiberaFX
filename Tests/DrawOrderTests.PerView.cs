@@ -63,6 +63,48 @@ public static partial class DrawOrderTests
     public const string PerViewDecalFixture = "per-view-decal.lfxp";
     public const string PerViewGpuDecalFixture = "per-view-gpu-decal.lfxp";
 
+    /// <summary>
+    /// #285 per-view-wrap.lfxp (a Direct Draw sprite whose place is 20 m to -X of the owner) and per-view-wrap-gpu.lfxp (the
+    /// default GPU Particle's sprites, at the owner): Camera Wrap with a 20 m box centred 10 m to -X of the camera. A camera
+    /// 3 to 4 m to +X of the owner has the sprite at the owner; one as far to -X has it 20 m away, out of its sight.
+    /// </summary>
+    public const string PerViewWrapFixture = "per-view-wrap.lfxp";
+    public const string PerViewWrapGpuFixture = "per-view-wrap-gpu.lfxp";
+
+    // A magenta 1 m sprite renderer that Camera Wrap places; from: where it is before the wrap (null: the particle's place, on
+    // the GPU, whose bounds are then the wrap's box at the camera).
+    private static GraphNodeSnapshot CameraWrapRenderer(GraphNodeSnapshot renderer, double[]? from)
+    {
+        renderer = RenderGraphSchema.WithDefault(renderer);
+        var graph = renderer.ChildGraph!;
+        var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        var wrap = MakeFadeNode(RenderGraphCameraWrapLowering.Kind, FadeValue("size", "vector3", new[] { 20.0, 100, 100 }),
+            FadeValue("center", "vector3", new[] { -10.0, 0, 0 }), FadeValue("fade", "float", 0.0));
+        var magenta = MakeFadeNode("FloatX4", FadeValue("value", "vector4", new[] { 1.0, 0, 1, 1 }));
+        var color = MakeFadeNode("Vector4ToColor");
+        var size = MakeFadeNode("FloatX2", FadeValue("value", "vector2", new[] { 1.0, 1.0 }));
+        var place = MakeFadeNode("FloatX3", FadeValue("value", "vector3", from ?? [0, 0, 0]));
+        var parameters = renderer.Parameters ?? [];
+        if (from is null)
+            parameters = [.. parameters.Where(parameter => !RendererBounds.ParameterIds.Contains(parameter.Id)),
+                FadeValue(RendererBounds.ModeParameterId, "string", RendererBounds.Camera),
+                FadeValue(RendererBounds.CenterParameterId, "vector3", new[] { -10.0, 0, 0 }),
+                FadeValue(RendererBounds.ExtentParameterId, "vector3", new[] { 10.0, 50, 50 })];
+        return renderer with
+        {
+            Parameters = parameters,
+            ChildGraph = graph with
+            {
+                Nodes = [.. graph.Nodes, wrap, magenta, color, size, .. from is null ? Array.Empty<GraphNodeSnapshot>() : [place]],
+                Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id ||
+                    edge.TargetPortId is not ("position" or "color" or "size")),
+                    new(wrap.Id, output.Id, "position", "position"), new(magenta.Id, color.Id, "a"),
+                    new(color.Id, output.Id, "color"), new(size.Id, output.Id, "size"),
+                    .. from is null ? Array.Empty<GraphConnectionSnapshot>() : [new(place.Id, wrap.Id, "position")]]
+            }
+        };
+    }
+
     // A model renderer whose scale (a metaball renderer: whose radius; a decal renderer: whose size) is step(view X, 0).
     private static GraphNodeSnapshot CameraScaleRenderer(GraphNodeSnapshot renderer, string port = "scale")
     {
@@ -234,6 +276,13 @@ public static partial class DrawOrderTests
             }
         };
         WritePerViewFixture(directory, PerViewGpuFixture, new GraphSnapshot([gpu], []), "gpu");
+
+        static GraphNodeSnapshot Wrapped(GraphNodeSnapshot node, GraphSnapshot graph, Func<GraphNodeKind, bool> renderer, double[]? from) =>
+            node with { ChildGraph = graph with { Nodes = graph.Nodes.Select(item => renderer(item.Kind) ? CameraWrapRenderer(item, from) : item).ToArray() } };
+        var wrapped = Wrapped(draw, CpuParticleSchema.CreateChild(DirectDrawSchema.Kind), DrawOrder.IsRenderer, [-20, 0, 0]);
+        WritePerViewFixture(directory, PerViewWrapFixture,
+            new GraphSnapshot([owner, wrapped], [new(owner.Id, wrapped.Id, "drawMatrix", "value")]), "cpu");
+        WritePerViewFixture(directory, PerViewWrapGpuFixture, new GraphSnapshot([Wrapped(gpu, child, GpuRenderGraph.IsRenderer, null)], []), "gpu");
 
         var replaced = 0;
         var ribbons = CameraColorRibbons(LiberaFx.Services.Samples.ParticleSamples.Create("GpuGlowTrails"), ref replaced);

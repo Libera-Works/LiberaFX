@@ -17,7 +17,8 @@ namespace LiberaFx.Unity.Editor
     /// side look at the owner in one scene (as in split screen): each sees only its own colour, not one pixel of the
     /// other's, in every frame. One camera alone sees one colour. per-view-model.lfxp (a CPU model),
     /// per-view-gpu-model.lfxp (GPU models) and per-view-metaball.lfxp (a CPU surface) scale what they draw by the camera: the camera at X of at least 0 sees it, the
-    /// other one sees nothing. per-view-decal.lfxp (a CPU decal) and per-view-gpu-decal.lfxp (GPU decals) size their boxes by the
+    /// other one sees nothing. per-view-wrap.lfxp (a CPU sprite) and per-view-wrap-gpu.lfxp (GPU sprites): the same with Camera
+    /// Wrap, which brings the sprite to the owner for the one camera only. per-view-decal.lfxp (a CPU decal) and per-view-gpu-decal.lfxp (GPU decals) size their boxes by the
     /// camera: a decal is one object for every camera, so it follows the main camera, and one warning says so. LIBERAFX_PER_VIEW_ARTIFACTS keeps the captures. Exits the
     /// Editor (0 = pass).
     /// </summary>
@@ -50,7 +51,8 @@ namespace LiberaFx.Unity.Editor
             foreach (var file in new[] { "per-view.lfxp", "per-view-gpu.lfxp", "per-view-gpu-ribbon.lfxp", "per-view-ribbon.lfxp",
                          "per-view-chain-ribbon.lfxp" })
                 Check(directory, file, left, right);
-            foreach (var file in new[] { "per-view-model.lfxp", "per-view-gpu-model.lfxp", "per-view-metaball.lfxp" })
+            foreach (var file in new[] { "per-view-model.lfxp", "per-view-gpu-model.lfxp", "per-view-metaball.lfxp",
+                         "per-view-wrap.lfxp", "per-view-wrap-gpu.lfxp" })
                 CheckModel(directory, file, left, right);
             CheckDecals(directory, left, right);
         }

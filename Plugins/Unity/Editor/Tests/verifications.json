@@ -1128,7 +1128,7 @@
       },
       "draws": true,
       "timeoutSeconds": 600,
-      "$comment": "#285 per-camera evaluation: per-view.lfxp (CPU sprite on the GPU sprite chain), per-view-gpu.lfxp (GPU sprites) and per-view-gpu-ribbon.lfxp (GPU ribbons) coloured by the camera's side; two cameras on either side each see only their own colour in every frame; one camera alone sees one colour."
+      "$comment": "#285 per-camera evaluation: per-view.lfxp (CPU sprite on the GPU sprite chain), per-view-gpu.lfxp (GPU sprites) and per-view-gpu-ribbon.lfxp (GPU ribbons) coloured by the camera's side; two cameras on either side each see only their own colour in every frame; one camera alone sees one colour. Models, a metaball and Camera Wrap sprites (per-view-wrap*.lfxp) that only one of the cameras sees; decals follow the main camera, with one warning."
     }
   }
 }
