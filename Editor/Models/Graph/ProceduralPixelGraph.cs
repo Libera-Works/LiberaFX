@@ -32,6 +32,12 @@ public static class ProceduralPixelGraph
         return index >= 0 ? (uint)index : throw new InvalidDataException($"'{kind.Value}' names an unknown image operator '{name}'.");
     }
 
+    // The noises from before the Noise card, by the name or the id that a project saved.
+    private static bool IsRetiredNoise(GraphNodeKind kind) =>
+        kind.Value is "ImageValueNoise" or "ImageGradientNoise" or "ImageCellular" or "ImageCellEdges" or "ImageFractal" or "ImageRidged" or "ImageCurl" ||
+        Guid.TryParse(kind.Value, out var id) && id.ToString("D") is var text &&
+        text.StartsWith("89e9b18d-9ea2-48c0-bb26-a8910000000", StringComparison.Ordinal) && text[^1] is '9' or (>= 'a' and <= 'f');
+
     /// <summary>
     /// The node id of a stage that several owners share (the default stages, a preset's stages): ids are unique in a
     /// document, so each owner has its own. The conversion script derives the same ids.
@@ -302,7 +308,9 @@ public static class ProceduralPixelGraph
             if (node is null) return 0;
             if (_registers.TryGetValue(node.Id, out var known)) return known;
             if (Operator(node.Kind) is null)
-                return strict ? throw new InvalidDataException(UnknownNodes.IsUnknown(node.Kind)
+                return strict ? throw new InvalidDataException(IsRetiredNoise(node.Kind)
+                    ? $"'{node.Name}' is a noise of an older preview. Convert the file once with Tools/Convert-ProceduralGraphs.py."
+                    : UnknownNodes.IsUnknown(node.Kind)
                     ? $"'{node.Name}' is an unknown node: its definition ({node.Kind.Value}) is not installed."
                     : $"'{node.Name}' cannot be used in the graph of a Procedural Texture or Material yet.") : 0u;
             if (!_open.Add(node.Id))

@@ -63,10 +63,6 @@ constexpr Rule kLbRules[] = {
     {number(Op::SpriteFlipbook), kLbAB, 0, 0, false, true}, {number(Op::SpriteFlipbookUv), kLbA, 0, 1, false, true},
     {number(Op::SpriteTime), 0, 0, 0, false, true}, {number(Op::DepthFade), kLbB, 0, 0, false, true},
     {number(Op::CameraFade), kLbB, 0, 0, false, true},
-    // The old noises, until stage D.
-    {2009, kLbABC, 0, 0, false, false}, {2010, kLbABC, 0, 0, false, false}, {2011, kLbABC, 0, 0, false, false},
-    {2012, kLbABC, 0, 0, false, false}, {2013, kLbABC, 0, 0, false, false}, {2014, kLbABC, 0, 0, false, false},
-    {2015, kLbABC, 0, 0, false, false},
 };
 
 auto whole(float value, float low, float high) -> bool { return value >= low && value <= high && value == std::floor(value); }
@@ -255,20 +251,12 @@ auto anyStep(const Program& program, Visit visit) -> bool
 // docs/design/procedural-textures-2.md section 3; a wired number of octaves counts as the largest.
 auto stepWork(const Program& program, const Step& step) -> std::uint64_t
 {
-    const auto old = step.operation >= 2000;
-    if (!old && step.operation != number(Op::Noise) && step.operation != number(Op::Curl)) return 1;
+    if (step.operation != number(Op::Noise) && step.operation != number(Op::Curl)) return 1;
     const auto shape = step.inputs[2];
-    const auto most = old ? 8.0f : 16.0f;
+    constexpr auto most = 16.0f;
     const auto octaves = static_cast<std::uint64_t>(shape < 0 && program.has(static_cast<std::uint32_t>(-1 - shape), 1)
         ? std::clamp(program.constant(static_cast<std::uint32_t>(-1 - shape))[0], 1.0f, most) : most);
     if (step.operation == number(Op::Curl)) return 8 * octaves;
-    if (old)
-    {
-        const auto kind = static_cast<procedural::OldPixelNoise>(step.operation);
-        const auto cells = kind == procedural::OldPixelNoise::Cellular || kind == procedural::OldPixelNoise::CellEdges;
-        const auto many = kind == procedural::OldPixelNoise::Fractal || kind == procedural::OldPixelNoise::Ridged;
-        return kind == procedural::OldPixelNoise::Curl ? 8 : cells ? 5 : many ? 2 * octaves : 2;
-    }
     // The kinds of PixelNoise.lsl: 4 to 7 search cells, 8 is Gabor, from 9 on octaves are added.
     return step.variant >= 9 ? 2 * octaves : step.variant == 8 ? 22 : step.variant >= 4 ? 8 : 2;
 }

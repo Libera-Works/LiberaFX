@@ -64,7 +64,7 @@ internal static class PixelProgramCompilerTests
     {
         var header = File.ReadAllText(Path.Combine(repository, "Core", "include", "liberafx", "engine", "Procedural", "LbPixelProgram.h"));
         var counted = 0;
-        foreach (var (type, prefix) in new[] { ("PixelOperation", ""), ("FusedPixelOperation", ""), ("OldPixelNoise", "Old") })
+        foreach (var type in new[] { "PixelOperation", "FusedPixelOperation" })
         {
             var body = Regex.Replace(Regex.Match(header, $@"enum class {type} : std::uint32_t\s*\{{(.*?)\n\}};", RegexOptions.Singleline).Groups[1].Value, "//[^\n]*", "");
             var next = 0;
@@ -72,15 +72,13 @@ internal static class PixelProgramCompilerTests
             {
                 var parts = entry.Split('=', StringSplitOptions.TrimEntries);
                 if (parts.Length == 2) next = int.Parse(parts[1]);
-                var name = parts[0];
-                if (prefix.Length > 0 && name is "Value" or "Gradient") name += "Noise";
-                if (name != "End")
-                    Require(Enum.TryParse<PixelStepKind>(prefix + name, out var kind) && (int)kind == next, $"{type}::{parts[0]} is {next} in LbPixelProgram.h.");
+                if (parts[0] != "End")
+                    Require(Enum.TryParse<PixelStepKind>(parts[0], out var kind) && (int)kind == next, $"{type}::{parts[0]} is {next} in LbPixelProgram.h.");
                 ++next;
                 ++counted;
             }
         }
-        Require(counted == 30 + 8 + 7, $"LbPixelProgram.h has {counted} operations.");
+        Require(counted == 30 + 8, $"LbPixelProgram.h has {counted} operations.");
         foreach (var (name, value) in new[] { ("kPixelNoInput", PixelProgram.NoInput), ("kPixelRegisters", PixelProgram.MaximumRegisters),
             ("kPixelBakeRegisters", PixelProgram.BakeRegisters), ("kPixelMaximumRows", PixelProgram.MaximumRows), ("kPixelCurveHolds", PixelProgram.CurveHolds), ("kPixelSaturate", PixelProgram.Saturate) })
             Require(Regex.IsMatch(header, $@"\b{name} = {value};"), $"{name} is not {value}.");
@@ -178,9 +176,9 @@ internal static class PixelProgramCompilerTests
     private static void EditorCosts()
     {
         ProceduralPixelOperation Operation(uint kind, uint input, string? name = null) => ProceduralResourceSchema.CreatePixel(kind, input) with { Name = name };
-        var noise = Operation(13, 0);
+        var still = Operation(ProceduralResourceSchema.NoiseKind, 0);
         var normal = Operation(32, 1, "Bumps");
-        var still = noise with { Values = [8, 8, 0, 0, 4, .5f, 0, 0, 0, 0, 0, 0] };
+        var noise = still with { Values = [.. still.Values.Take(3), 1, .. still.Values.Skip(4)] };
         PictureCost? Of(string kind, params ProceduralPixelOperation[] operations)
         {
             var definition = GraphNodeDefinition.All.Single(item => item.TypeName == kind);
@@ -383,7 +381,7 @@ internal static class PixelProgramCompilerTests
     internal static IEnumerable<Asset> Kinds()
     {
         var random = new Random(356);
-        foreach (var kind in Enumerable.Range(0, ProceduralResourceSchema.PixelNames.Length).Select(kind => (uint)kind))
+        foreach (var kind in Enumerable.Range(0, ProceduralResourceSchema.PixelNames.Length).Select(kind => (uint)kind).Where(kind => !ProceduralResourceSchema.IsRetired(kind)))
             for (var round = 0; round < 6; ++round)
             {
                 float Near(float value) => value * (.7f + .6f * random.NextSingle());
@@ -393,14 +391,13 @@ internal static class PixelProgramCompilerTests
                     values.CopyTo(created.Values, 0);
                     return created with { InputB = b, Seed = (uint)random.Next() };
                 }
-                ProceduralPixelOperation[] sources = [Of(3, 0, 0, 1.5f, .8f, .1f, .2f, 25, .5f, .5f), Of(13, 0, 0, 5, 4, .1f, .2f, 3, .6f), Of(10, 1, 0, 6, 6), Of(5, 1, 0),
+                ProceduralPixelOperation[] sources = [Of(3, 0, 0, 1.5f, .8f, .1f, .2f, 25, .5f, .5f), Of(ProceduralResourceSchema.NoiseKind, 0, 0, 5, 4, 1, 2, 3, .6f) with { Mode = NoiseCard.Fbm, Stretch = true }, Of(ProceduralResourceSchema.NoiseKind, 1, 0, 6, 6) with { Mode = 2 }, Of(5, 1, 0),
                     Of(40, 3, 4), Of(1, 0, 0, 1.4f, -.3f, .25f, .8f)];
                 var op = ProceduralResourceSchema.CreatePixel(kind, 0);
                 var values = op.Values;
                 if (round > 0) for (var index = 0; index < 12; ++index) values[index] = Near(values[index]);
                 switch (kind)
                 {
-                    case 13 or 14: values[4] = 1 + round; break;
                     case 23 when round == 3: values[0] = -1.5f; break;
                     case 24 or 25 or 28 or 44 or 45: values[0] = kind == 44 ? round % 2 : round % 4; break;
                     case 26 when round > 2: (values[0], values[1]) = round switch { 3 => (.4f, .4f), 4 => (.8f, .1f), _ => (.2f, .7f) }; break;
@@ -419,7 +416,7 @@ internal static class PixelProgramCompilerTests
                 }
                 var count = ProceduralResourceSchema.PixelInputCount(kind);
                 var place = round % 2 == 0 ? 0u : 1u;
-                var takesUv = kind is >= 3 and <= 16 or 30 or 39 or 43 or 44 or 47 or >= 51 and <= 55;
+                var takesUv = kind is >= 3 and <= 8 or 16 or 30 or 39 or 43 or 44 or 47 or >= 51 and <= 55;
                 op = op with { InputA = count == 0 ? 0 : takesUv ? place : round == 5 ? 6u : 5u, InputB = count < 2 ? 0u : 3u, Values = values, Seed = (uint)random.Next(),
                     InputC = kind == ProceduralResourceSchema.DisplaceKind ? 4u : 0u, Mode = kind >= ProceduralResourceSchema.DisplaceKind && ProceduralResourceSchema.PixelMode(kind) is { } mode ? round * 2 % mode.Names.Length : 0 };
                 var recipe = new ProceduralRecipe { Operations = [.. sources, op], OutputRegister = 7 };
@@ -437,6 +434,7 @@ internal static class PixelProgramCompilerTests
     {
         for (var kind = 0u; kind < (uint)ProceduralResourceSchema.PixelNames.Length; ++kind)
         {
+            if (ProceduralResourceSchema.IsRetired(kind)) continue;
             var exposed = Enumerable.Range(0, 12).Where(index => ProceduralResourceSchema.CanExpose(kind, index)).ToArray();
             if (exposed.Length == 0) continue;
             var before = ProceduralResourceSchema.CreatePixel(kind, 0);
@@ -444,7 +442,6 @@ internal static class PixelProgramCompilerTests
             foreach (var index in exposed) after[index] = after[index] * 1.2f + .05f;
             switch (kind)
             {
-                case 13 or 14: after[4] = 3; break;
                 case 27: (after[8], after[9]) = (.8f, .3f); break; // the other way round, which wired positions must follow
                 case ProceduralResourceSchema.NoiseKind or ProceduralResourceSchema.CurlNoiseKind: // whole numbers stay whole
                     (after[0], after[1], after[2], after[3], after[4]) = (6, 5, 1, -2, 3);
@@ -454,7 +451,7 @@ internal static class PixelProgramCompilerTests
                 case 32: after[2] = 1; break;
                 case 39: (after[0], after[1], after[2], after[3]) = (5, 3, 1, 2); break;
             }
-            ProceduralRecipe Recipe(float[] values) => new() { Operations = [ProceduralResourceSchema.CreatePixel(13, 0) with { Id = Guid.Empty },
+            ProceduralRecipe Recipe(float[] values) => new() { Operations = [ProceduralResourceSchema.CreatePixel(ProceduralResourceSchema.NoiseKind, 0) with { Mode = NoiseCard.Fbm, Id = Guid.Empty },
                 before with { InputA = kind is 1 or 45 ? 0u : kind is >= 22 and <= 32 ? 1u : 0u, InputB = kind is 16 or 39 ? 1u : 0u, Values = values }], OutputRegister = 2 };
             var node = new GraphNodeSnapshot(Guid.NewGuid(), new GraphNodeKind(ProceduralResourceSchema.MaterialId), "", 0, 0, "", default);
             var bits = exposed.Aggregate(0u, (all, index) => all | 1u << index);

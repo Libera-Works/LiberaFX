@@ -24,7 +24,6 @@ static_assert(static_cast<int>(PixelOperation::PixelSize) == 1024 && static_cast
     static_cast<int>(PixelOperation::Curve) == 1040 && static_cast<int>(PixelOperation::OutputChannels) == 1045 &&
     static_cast<int>(PixelOperation::End) == 1053);
 static_assert(static_cast<int>(FusedPixelOperation::MultiplyAdd) == 1000 && static_cast<int>(FusedPixelOperation::PowerPositive) == 1006 && kPixelSaturate == 256);
-static_assert(static_cast<int>(OldPixelNoise::Value) == 2009 && static_cast<int>(OldPixelNoise::Curl) == 2015);
 
 auto fixtureBytes() -> std::vector<std::uint8_t>
 {
@@ -100,6 +99,7 @@ void testBrokenPackets()
         {"output row", [](auto& p) { p.header.output = -100; }},
         {"output nothing", [](auto& p) { p.header.output = kPixelNoInput; }},
         {"unknown operation", [](auto& p) { p.steps[0][0] = 1053; }},
+        {"operation of the old noises", [](auto& p) { p.steps[0][0] = 2009; }},
         {"shared operation without a pixel form", [](auto& p) { p.steps[0][0] = 41; }},
         {"half an operation", [](auto& p) { p.steps[0][0] = 1030.5f; }},
         {"operation nan", [nan](auto& p) { p.steps[0][0] = nan; }},

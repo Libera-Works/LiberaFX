@@ -96,7 +96,7 @@ internal static class ProceduralDocumentationCapture
             var ramp = Operation("ColorRamp", 5);
             new[] { .7f, .08f, .01f, 0, 1, .85f, .35f, 1 }.CopyTo(ramp.Values, 0);
             graph.ApplyProceduralRecipe(graph.GetNode(material), new ProceduralRecipe { OutputRegister = 6, Operations =
-                [Operation("Radial"), Operation("Fractal"), Operation("Invert", 1), Operation("Multiply", 3, 2), Operation("Saturate", 4), ramp] });
+                [Operation("Radial"), Operation("Noise") with { Mode = NoiseCard.Fbm }, Operation("Invert", 1), Operation("Multiply", 3, 2), Operation("Saturate", 4), ramp] });
             graph.OpenCardDisplay(graph.GetNode(material), nodes: false);
             Settle(window, 1500);
             Save("material-stack");

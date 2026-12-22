@@ -513,16 +513,6 @@ void testFusedSteps()
             }
 }
 
-// The noises from before the Noise card, until stage D: only that both forms agree.
-void testOldNoises()
-{
-    for (auto operation = 2009u; operation <= 2015u; ++operation)
-    {
-        auto program = ProgramBuilder{};
-        run(program.step(operation, 1, 0, program.value(4, 4, 0.5f, 0), program.value(3, 0.5f, 7, 0)));
-    }
-}
-
 // Whoever adds an operation adds it to a test above, and so to the comparison of the two forms.
 void testEveryOperationRan()
 {
@@ -562,7 +552,6 @@ int main()
     testWiredRows();
     testRegisters();
     testFusedSteps();
-    testOldNoises();
     testEveryOperationRan();
     std::puts("Pixel program operation tests passed.");
     return 0;

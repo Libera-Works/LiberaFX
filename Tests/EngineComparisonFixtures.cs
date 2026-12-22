@@ -204,13 +204,13 @@ internal static class EngineComparisonFixtures
     // Every colour channel = a noise of 4 x 4 cells that scrolls by one cell a second; alpha = the texture's.
     static GraphSnapshot WithScrollingNoise(GraphSnapshot graph)
     {
-        var noise = ProceduralResourceSchema.CreatePixel(9, 0); // Value Noise: tiling (x, y), scroll (x, y)
+        var noise = ProceduralResourceSchema.CreatePixel(ProceduralResourceSchema.NoiseKind, 0); // scale (x, y), whole turns (x, y); the last value is seconds
         return WithMaterial(graph, new ProceduralRecipe
         {
             Operations =
             [
                 new() { Id = new("30000000-0000-0000-0000-000000000005"), Kind = 30 }, // Texture Sample
-                noise with { Id = new("30000000-0000-0000-0000-000000000006"), Values = [4, 4, 0, 1, .. noise.Values.Skip(4)] },
+                noise with { Id = new("30000000-0000-0000-0000-000000000006"), Mode = NoiseCard.Value, Values = [4, 4, 0, 1, .. noise.Values.Skip(4).Take(7), 4] },
             ],
             OutputRegister = 1,
             OutputChannels =

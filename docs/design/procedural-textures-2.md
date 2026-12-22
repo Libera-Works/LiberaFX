@@ -199,8 +199,7 @@ bytes, which Core must read and the converter must write.
 - **Maths operations use the numbers of the shared operation table.** Image operations start at 1,024.
 - **A wired value** is listed with its constant row and, for each lane, which of its components goes there. Lerp's blend is
   one number and goes to all four lanes.
-- **Until stage D** the old noises run as the temporary operations 2009 to 2015, because their scales are not whole. So the
-  join of A and B can give today's pictures.
+- **2009 to 2015** were the old noises, for the join of A and B only. They are gone, and Core refuses them.
 - **An operation may write two registers** next to each other. The operation number says so; none does at first.
 - **Constants** hold the nodes' values, ramp keys and curve tables. A wire from the effect graph writes its constant row.
   Copies of a node made for a moved UV read the same row, so a wired value is written once.

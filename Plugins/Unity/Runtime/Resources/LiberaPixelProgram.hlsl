@@ -993,98 +993,6 @@ float4 PixelCurl(float2 uv, float4 scale, float4 shape)
     return float4((around.x - around.y) * 32.0, (around.w - around.z) * 32.0, 0.0, 1.0);
 }
 
-// ---- The noises from before the Noise card (operations 2009 to 2015). Stage D of the design removes this part.
-uint OldNoiseHash(int2 p, uint seed)
-{
-    uint h = (uint(p.x) & 4095u) * 0x8da6b343u ^ (uint(p.y) & 4095u) * 0xd8163841u ^ seed * 0x9e3779b9u;
-    h ^= h >> 16u; h *= 0x7feb352du; h ^= h >> 15u; h *= 0x846ca68bu;
-    return h ^ (h >> 16u);
-}
-float OldNoiseUnit(uint h) { return float(h >> 8u) / 16777215.0; }
-float2 OldNoiseFade(float2 t) { return t * t * t * (t * (t * 6.0 - 15.0) + 10.0); }
-float OldNoiseValue(float2 at, uint seed)
-{
-    float2 p = at - floor(at / 4096.0) * 4096.0;
-    float2 cell = floor(p);
-    int2 i = int2(cell);
-    float2 f = OldNoiseFade(p - cell);
-    return lerp(lerp(OldNoiseUnit(OldNoiseHash(i, seed)), OldNoiseUnit(OldNoiseHash(i + int2(1, 0), seed)), f.x),
-        lerp(OldNoiseUnit(OldNoiseHash(i + int2(0, 1), seed)), OldNoiseUnit(OldNoiseHash(i + int2(1, 1), seed)), f.x), f.y);
-}
-// One of eight directions, times the offset.
-float OldNoiseDirection(uint h, float2 offset)
-{
-    uint k = h & 7u;
-    if (k == 0u) return offset.x;
-    if (k == 1u) return -offset.x;
-    if (k == 2u) return offset.y;
-    if (k == 3u) return -offset.y;
-    float x = (k & 1u) == 0u ? offset.x : -offset.x;
-    float y = k < 6u ? offset.y : -offset.y;
-    return (x + y) * 0.70710678118;
-}
-float OldNoiseGradient(float2 at, uint seed)
-{
-    float2 p = at - floor(at / 4096.0) * 4096.0;
-    float2 cell = floor(p);
-    int2 i = int2(cell);
-    float2 f = p - cell;
-    float2 t = OldNoiseFade(f);
-    return saturate(0.5 + 0.70710678118 * lerp(
-        lerp(OldNoiseDirection(OldNoiseHash(i, seed), f), OldNoiseDirection(OldNoiseHash(i + int2(1, 0), seed), f - float2(1.0, 0.0)), t.x),
-        lerp(OldNoiseDirection(OldNoiseHash(i + int2(0, 1), seed), f - float2(0.0, 1.0)),
-            OldNoiseDirection(OldNoiseHash(i + int2(1, 1), seed), f - float2(1.0, 1.0)), t.x), t.y));
-}
-float OldNoiseCells(float2 at, uint seed, bool edge)
-{
-    float2 p = at - floor(at / 4096.0) * 4096.0;
-    int2 i = int2(floor(p));
-    float nearest = 16.0;
-    float second = 16.0;
-    [unroll] for (int y = -1; y <= 1; ++y)
-    {
-        [unroll] for (int x = -1; x <= 1; ++x)
-        {
-            int2 cell = i + int2(x, y);
-            float2 delta = float2(cell) + float2(OldNoiseUnit(OldNoiseHash(cell, seed)), OldNoiseUnit(OldNoiseHash(cell, seed ^ 0x68bc21ebu))) - p;
-            float d = dot(delta, delta);
-            if (d < nearest)
-            {
-                second = nearest;
-                nearest = d;
-            }
-            else if (d < second) second = d;
-        }
-    }
-    return saturate(edge ? sqrt(second) - sqrt(nearest) : sqrt(nearest));
-}
-// kind: the operation minus 2000. Value noise, its octaves and its curl are samples of one call, one after the other.
-float4 OldNoise(uint kind, float2 at, float4 shape)
-{
-    uint seed = uint(clamp(shape.z, 0.0, 65535.0)) | (uint(clamp(shape.w, 0.0, 65535.0)) << 16u);
-    if (kind == 10u) return ((float4)(OldNoiseGradient(at, seed)));
-    if (kind == 11u || kind == 12u) return ((float4)(OldNoiseCells(at, seed, kind == 12u)));
-    uint count = kind == 15u ? 4u : kind == 9u ? 1u : uint(clamp(shape.x, 1.0, 8.0));
-    float2 uv = at;
-    float result = 0.0;
-    float weight = 1.0;
-    float total = 0.0;
-    float4 around = float4(0.0, 0.0, 0.0, 0.0);
-    [loop] for (uint i = 0u; i < count; ++i)
-    {
-        if (kind == 15u) uv = at + float2(i == 2u ? 0.01 : i == 3u ? -0.01 : 0.0, i == 0u ? 0.01 : i == 1u ? -0.01 : 0.0);
-        float v = OldNoiseValue(uv, kind == 15u ? seed : seed + i * 0x9e3779b9u);
-        if (kind == 15u) around = PixelWithLane(around, i, v);
-        if (kind == 14u) v = 1.0 - abs(2.0 * v - 1.0);
-        result += weight * v;
-        total += weight;
-        weight *= shape.y;
-        uv = uv * 2.0;
-    }
-    if (kind == 15u) return float4((around.x - around.y) / 0.02, -(around.z - around.w) / 0.02, 0.0, 1.0);
-    return ((float4)(kind == 9u ? result : result / max(total, 0.000001)));
-}
-
 // ---- The program
 // Every operation with a number of its own; firstConstant + table is the first row of its table.
 float4 PixelImage(uint op, uint variant, uint table, uint firstConstant, float4 a, float4 b, float4 c, float4 d,
@@ -1246,7 +1154,6 @@ float4 EvaluatePixel(float2 uv, ParticleMaterialValues particle)
         uint op = uint(first.x);
         float4 v = float4(0.0, 0.0, 0.0, 0.0);
         if (op < 1024u) v = PixelMaths(op, a, b, c, d);
-        else if (op >= 2009u) v = OldNoise(op - 2000u, a.xy * b.xy + b.zw * LIBERA_PIXEL_TIME, c);
         else v = PixelImage(op, uint(second.w), uint(second.z), firstConstant, a, b, c, d, pixelSize, particle);
         // Half-float storage has a finite range, even when intermediate arithmetic overflows.
         // 256 in the destination saturates the result: the same limit, with other numbers.

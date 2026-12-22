@@ -100,20 +100,6 @@ enum class FusedPixelOperation : std::uint32_t
     End
 };
 
-// Temporary: the noises from before the Noise card, as 2000 + their old kind, with their old formulas. Stage D converts
-// every graph to Noise and removes these; they must be gone before the first release candidate.
-//   a UV, b (frequency u, v, speed u, v), c (octaves, roughness, seed's low 16 bits, high 16 bits)
-enum class OldPixelNoise : std::uint32_t
-{
-    Value = 2009,
-    Gradient,
-    Cellular,
-    CellEdges,
-    Fractal,
-    Ridged,
-    Curl
-};
-
 // Curve levels are the 16-bit samples of a #270 table (docs/design/vm-speed.md), four in a row. A sample that holds its
 // value up to the next one (a step) has 65536 added. Equal curves share their levels.
 inline constexpr std::uint32_t kPixelCurveHolds = 65536;

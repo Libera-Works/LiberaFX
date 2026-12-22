@@ -15,7 +15,7 @@ namespace LiberaFx.Tests;
 /// <summary>The costs of the open picture in Stack and Nodes, and "Make this a texture" (#357).</summary>
 internal static class PictureTextureTests
 {
-    private const uint Uv = 0, Constant = 1, Radial = 5, Ring = 6, Fractal = 13, Add = 17, Multiply = 18, TextureSample = 30, NormalMap = 32, ParticleColor = 37;
+    private const uint Uv = 0, Constant = 1, Radial = 5, Ring = 6, Noise = ProceduralResourceSchema.NoiseKind, Add = 17, Multiply = 18, TextureSample = 30, NormalMap = 32, ParticleColor = 37;
 
     public static void Run()
     {
@@ -36,7 +36,7 @@ internal static class PictureTextureTests
     // A normal map asks for its height, eight octaves of noise times a disc, at four places.
     private static ProceduralRecipe Heavy()
     {
-        var fractal = Op(Fractal);
+        var fractal = Op(Noise) with { Mode = NoiseCard.Fbm };
         fractal.Values[4] = 8;
         return new() { OutputRegister = 5, Operations = [fractal, Op(Radial), Op(Multiply, 1, 2), Op(NormalMap, 3), Op(Add, 4, 2)] };
     }

@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 480 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 473 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -67,7 +67,7 @@ This reference covers 480 built-in authoring definitions. Some typed variants ar
   - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Sets (14)](#family-group-point-sets)
   - [Post Process (1)](#family-group-post-process)
-  - [Procedural (77)](#family-group-procedural)
+  - [Procedural (70)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (13)](#family-group-topology)
 - [Standard Group Modules (44)](#standard-modules)
@@ -5082,36 +5082,6 @@ This reference covers 480 built-in authoring definitions. Some typed variants ar
   - Fade start (m) `fadeStart` (`float`): `0.2`
   - Fade length (m) `fadeLength` (`float`): `0.5`
 
-<span id="node-imagecelledges"></span>
-#### CellEdges
-
-`ImageCellEdges` — Extracts crisp borders between cellular regions.
-
-- **Inputs:** UV `uv`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
-- **Usable in:** Procedural Texture, Procedural Material
-- **Settings and defaults:**
-  - Frequency U `frequencyU` (`float`): `8`
-  - Frequency V `frequencyV` (`float`): `8`
-  - Scroll U / second `speedU` (`float`): `0.1`
-  - Scroll V / second `speedV` (`float`): `0.05`
-  - Seed `seed` (`int`): `1`
-
-<span id="node-imagecellular"></span>
-#### Cellular
-
-`ImageCellular` — Generates Voronoi-style cellular patterns.
-
-- **Inputs:** UV `uv`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
-- **Usable in:** Procedural Texture, Procedural Material
-- **Settings and defaults:**
-  - Frequency U `frequencyU` (`float`): `8`
-  - Frequency V `frequencyV` (`float`): `8`
-  - Scroll U / second `speedU` (`float`): `0.1`
-  - Scroll V / second `speedV` (`float`): `0.05`
-  - Seed `seed` (`int`): `1`
-
 <span id="node-imagechannel"></span>
 #### Channel / Break to Scalar
 
@@ -5197,21 +5167,6 @@ This reference covers 480 built-in authoring definitions. Some typed variants ar
   - Blue `blue` (`float`): `1`
   - Alpha `alpha` (`float`): `1`
 
-<span id="node-imagecurl"></span>
-#### Curl
-
-`ImageCurl` — Generates swirling curl-like noise.
-
-- **Inputs:** UV `uv`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
-- **Usable in:** Procedural Texture, Procedural Material
-- **Settings and defaults:**
-  - Frequency U `frequencyU` (`float`): `8`
-  - Frequency V `frequencyV` (`float`): `8`
-  - Scroll U / second `speedU` (`float`): `0.1`
-  - Scroll V / second `speedV` (`float`): `0.05`
-  - Seed `seed` (`int`): `1`
-
 <span id="node-imagecurlnoise"></span>
 #### Curl Noise
 
@@ -5293,38 +5248,6 @@ This reference covers 480 built-in authoring definitions. Some typed variants ar
   - Rows `rows` (`int`): `1`
   - Loop `loop` (`int`): `1`
   - StartFrame `startFrame` (`int`): `0`
-
-<span id="node-imagefractal"></span>
-#### Fractal
-
-`ImageFractal` — Layers multiple octaves of fractal noise.
-
-- **Inputs:** UV `uv`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
-- **Usable in:** Procedural Texture, Procedural Material
-- **Settings and defaults:**
-  - Frequency U `frequencyU` (`float`): `8`
-  - Frequency V `frequencyV` (`float`): `8`
-  - Scroll U / second `speedU` (`float`): `0.1`
-  - Scroll V / second `speedV` (`float`): `0.05`
-  - Octaves (1–8) `octaves` (`int`): `4`
-  - Roughness `roughness` (`float`): `0.5`
-  - Seed `seed` (`int`): `1`
-
-<span id="node-imagegradientnoise"></span>
-#### GradientNoise
-
-`ImageGradientNoise` — Generates Perlin-style gradient noise.
-
-- **Inputs:** UV `uv`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
-- **Usable in:** Procedural Texture, Procedural Material
-- **Settings and defaults:**
-  - Frequency U `frequencyU` (`float`): `8`
-  - Frequency V `frequencyV` (`float`): `8`
-  - Scroll U / second `speedU` (`float`): `0.1`
-  - Scroll V / second `speedV` (`float`): `0.05`
-  - Seed `seed` (`int`): `1`
 
 <span id="node-imageinvert"></span>
 #### Invert
@@ -5541,23 +5464,6 @@ This reference covers 480 built-in authoring definitions. Some typed variants ar
   - A: channel (0 = X/R to 3 = W/A) `aComponent` (`int`): `3`
   - A: value without a wire `aConstant` (`float`): `0`
 
-<span id="node-imageridged"></span>
-#### Ridged
-
-`ImageRidged` — Generates sharp ridge patterns for energy and cracks.
-
-- **Inputs:** UV `uv`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
-- **Usable in:** Procedural Texture, Procedural Material
-- **Settings and defaults:**
-  - Frequency U `frequencyU` (`float`): `8`
-  - Frequency V `frequencyV` (`float`): `8`
-  - Scroll U / second `speedU` (`float`): `0.1`
-  - Scroll V / second `speedV` (`float`): `0.05`
-  - Octaves (1–8) `octaves` (`int`): `4`
-  - Roughness `roughness` (`float`): `0.5`
-  - Seed `seed` (`int`): `1`
-
 <span id="node-imagering"></span>
 #### Ring
 
@@ -5707,21 +5613,6 @@ This reference covers 480 built-in authoring definitions. Some typed variants ar
 - **Inputs:** None
 - **Outputs:** Value `value`: `FloatX4`
 - **Usable in:** Procedural Texture, Procedural Material
-
-<span id="node-imagevaluenoise"></span>
-#### ValueNoise
-
-`ImageValueNoise` — Generates smooth value noise.
-
-- **Inputs:** UV `uv`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
-- **Usable in:** Procedural Texture, Procedural Material
-- **Settings and defaults:**
-  - Frequency U `frequencyU` (`float`): `8`
-  - Frequency V `frequencyV` (`float`): `8`
-  - Scroll U / second `speedU` (`float`): `0.1`
-  - Scroll V / second `speedV` (`float`): `0.05`
-  - Seed `seed` (`int`): `1`
 
 <span id="node-imagewarpuv"></span>
 #### WarpUV

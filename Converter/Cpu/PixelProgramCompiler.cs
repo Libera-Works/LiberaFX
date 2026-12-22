@@ -6,8 +6,9 @@ namespace LiberaFx.Converter.Cpu;
 /// <summary>The kinds of a picture's nodes: those of <see cref="ProceduralResourceSchema.PixelNames"/>, then the new ones.</summary>
 internal enum PictureKind
 {
-    Uv, Constant, Time, TransformUv, Linear, Radial, Ring, Stripes, Checker, OldValueNoise, OldGradientNoise, OldCellular,
-    OldCellEdges, OldFractal, OldRidged, OldCurl, WarpUv, Add, Multiply, Subtract, Min, Max, Lerp, Power, Saturate, Invert,
+    Uv, Constant, Time, TransformUv, Linear, Radial, Ring, Stripes, Checker,
+    // 9 to 15 were the noises from before the Noise card.
+    WarpUv = 16, Add, Multiply, Subtract, Min, Max, Lerp, Power, Saturate, Invert,
     Smoothstep, TwoColorRamp, Channel, AlphaMask, TextureSample, Output, NormalMap, ParticleNormalizedAge, ParticleAge,
     ParticleLife, ParticleSeed, ParticleColor, ParticleParam, FlipbookUv, Compose2, Compose3, Compose4, SpriteFlipbook,
     SpriteFlipbookUv, SpriteTime, OutputChannels, DistortionRing, DepthFade, CameraFade, LodFade,
@@ -230,10 +231,6 @@ internal sealed class PixelProgramCompiler
             case PictureKind.Ring: result = Step(PixelStepKind.Ring, In(0), Row(V(0), V(1), V(2), V(3)), Row(V(4))); break;
             case PictureKind.Stripes: result = Step(PixelStepKind.Stripes, In(0), Row(V(0), V(1), V(2))); break;
             case PictureKind.Checker: result = Step(PixelStepKind.Checker, In(0), Row(V(0), V(1))); break;
-            case >= PictureKind.OldValueNoise and <= PictureKind.OldCurl:
-                result = Step(PixelStepKind.OldValueNoise + (node.Kind - PictureKind.OldValueNoise), In(0), Row(V(0), V(1), V(2), V(3)),
-                    Row(V(4), V(5), node.Seed & 65535, node.Seed >> 16));
-                break;
             case PictureKind.WarpUv: result = Step(PixelStepKind.MoveUv, In(0), In(1), Row(V(0), 0, V(1)), Splat(1), variant: 1); break;
             case PictureKind.Add: result = Step(PixelStepKind.Add, In(0), In(1)); break;
             case PictureKind.Multiply: result = Step(PixelStepKind.Multiply, In(0), In(1)); break;
@@ -554,11 +551,10 @@ internal sealed class PixelProgramCompiler
     private bool Moves(in PixelProgramValues.Value step)
     {
         if (step.Kind == PixelStepKind.Time) return true;
-        var old = step.Kind is >= PixelStepKind.OldValueNoise and <= PixelStepKind.OldCurl;
-        if (!old && step.Kind != PixelStepKind.ScrollUv) return false;
+        if (step.Kind != PixelStepKind.ScrollUv) return false;
         if (step.B >= 0) return true;
         var speed = _values.Blocks[-1 - step.B];
-        return speed.Wires.Length > 0 || (old ? speed.Rows[0] is not { Z: 0, W: 0 } : speed.Rows[0] is { Z: > 0 } and not { X: 0, Y: 0 });
+        return speed.Wires.Length > 0 || speed.Rows[0] is { Z: > 0 } and not { X: 0, Y: 0 };
     }
 
     private PixelProgramCost Cost(List<PixelProgramRegisters.Placed> steps, HashSet<Guid> owners)
@@ -591,16 +587,12 @@ internal static class PixelStepWeights
     private const double Simple = .05;
     private static readonly double[] Noises = [.3, .8, 1, 1, 2.2, 2.2, 2.2, 3, 11, 1, 1, 1];
 
-    public static bool IsNoise(PixelStepKind kind) => kind is PixelStepKind.Noise or PixelStepKind.Curl or >= PixelStepKind.OldValueNoise and <= PixelStepKind.OldCurl;
+    public static bool IsNoise(PixelStepKind kind) => kind is PixelStepKind.Noise or PixelStepKind.Curl;
 
     public static double Of(in PixelProgramValues.Value step, PixelProgramValues values) => step.Kind switch
     {
         PixelStepKind.Noise => Noises[step.Variant] * (step.Variant >= 9 ? Octaves(step, values) : 1),
         PixelStepKind.Curl => 4 * Octaves(step, values),
-        PixelStepKind.OldFractal or PixelStepKind.OldRidged => .8 * Octaves(step, values),
-        PixelStepKind.OldCurl => 3.2,
-        PixelStepKind.OldCellular or PixelStepKind.OldCellEdges => 2.2,
-        PixelStepKind.OldValueNoise or PixelStepKind.OldGradientNoise => .8,
         PixelStepKind.Curve or PixelStepKind.ColorRamp or PixelStepKind.SpriteFlipbook or PixelStepKind.TextureSample => .2,
         _ => Simple
     };

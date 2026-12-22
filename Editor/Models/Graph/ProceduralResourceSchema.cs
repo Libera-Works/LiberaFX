@@ -126,7 +126,9 @@ public static class ProceduralResourceSchema
     public static readonly string[] ModifierNames = ["Twist", "Bend", "Taper", "Wave", "Swirl", "Noise", "Round",
         "Inflate", "Transform", "Mirror", "Array", "Subdivide", "Solidify"];
     public static readonly string[] PixelNames = ["UV", "Constant", "Time", "TransformUV", "Linear", "Radial", "Ring",
-        "Stripes", "Checker", "ValueNoise", "GradientNoise", "Cellular", "CellEdges", "Fractal", "Ridged", "Curl",
+        "Stripes", "Checker",
+        // 9-15: the noises from before the Noise card (#357). Their numbers stay free, and no saved recipe may have them.
+        "", "", "", "", "", "", "",
         "WarpUV", "Add", "Multiply", "Subtract", "Min", "Max", "Lerp", "Power", "Saturate", "Invert", "Smoothstep",
         "ColorRamp", "Channel", "AlphaMask", "TextureSample", "Output", "NormalMap",
         "ParticleNormalizedAge", "ParticleAge", "ParticleLife", "ParticleSeed", "ParticleColor", "ParticleParam", "FlipbookUV", "ComposeVector2", "ComposeVector3", "ComposeVector4",
@@ -170,7 +172,9 @@ public static class ProceduralResourceSchema
     /// <summary>The compiler's Output Channels operation: a fixed stage id, distinct from every authored one.</summary>
     public static readonly Guid OutputChannelsId = new("89e9b18d-9ea2-48c0-bb26-a890000000f0");
     /// <summary>Operations a user can add from the palette (the compiler's Output Channels is not one).</summary>
-    public static bool IsAuthorable(uint kind) => kind != OutputChannelsKind;
+    public static bool IsAuthorable(uint kind) => kind != OutputChannelsKind && !IsRetired(kind);
+    /// <summary>The numbers of the noises from before the Noise card.</summary>
+    public static bool IsRetired(uint kind) => kind is >= 9 and <= 15;
     /// <summary>Pixel operations that read particle or sprite data: Procedural Material only.</summary>
     public static bool IsMaterialOnly(uint kind) => kind is 30 or >= 33 and <= 39 or >= 43 and <= 45 or DepthFadeKind or CameraFadeKind or LodFadeKind;
     /// <summary>Pixel operations that sample one of the material's texture slots (values[0]).</summary>
@@ -243,11 +247,7 @@ public static class ProceduralResourceSchema
             case 5: p[0] = p[1] = .5f; p[2] = 2; break;
             case 6: p[0] = p[1] = .5f; p[2] = .35f; p[3] = .05f; p[4] = .02f; break;
             case 7: p[0] = 8; break;
-            case >= 8 and <= 15:
-                p[0] = p[1] = 8;
-                if (kind >= 9) { p[2] = .1f; p[3] = .05f; }
-                if (kind is 13 or 14) { p[4] = 4; p[5] = .5f; }
-                break;
+            case 8: p[0] = p[1] = 8; break;
             case 16: p[0] = .1f; p[1] = .5f; break;
             case 22: p[0] = .5f; break;
             case 23: p[0] = 2; break;
@@ -408,7 +408,7 @@ public static class ProceduralResourceSchema
         for (var i = 0; i < r.Operations.Length; ++i)
         {
             var op = r.Operations[i];
-            if (op is null || op.Id == Guid.Empty || !ids.Add(op.Id) || op.Kind >= (uint)PixelNames.Length || op.InputA > i || op.InputB > i || op.InputC > i ||
+            if (op is null || op.Id == Guid.Empty || !ids.Add(op.Id) || op.Kind >= (uint)PixelNames.Length || IsRetired(op.Kind) || op.InputA > i || op.InputB > i || op.InputC > i ||
                 op.Mode < 0 || op.Mode >= (PixelMode(op.Kind)?.Names.Length ?? 1) ||
                 !Finite(op.Values, 12) || IsMaterialOnly(op.Kind) && kind != "ProceduralMaterial" ||
                 op.Kind is 41 or 42 && op.Values.Take(op.Kind == 41 ? 1 : 2).Any(v => v < 0 || v > i || v != MathF.Floor(v)) ||
@@ -421,7 +421,6 @@ public static class ProceduralResourceSchema
                     op.Values[1] is < 1 or > 64 || op.Values[1] != MathF.Floor(op.Values[1]) ||
                     op.Values[2] is not (0 or 1) || op.Values[3] < 0 || op.Values[3] >= op.Values[0] * op.Values[1] ||
                     op.Values[3] != MathF.Floor(op.Values[3])) ||
-                op.Kind is 13 or 14 && (op.Values[4] is < 1 or > 8 || op.Values[4] != MathF.Floor(op.Values[4]) || op.Values[5] is < 0 or > 1) ||
                 (op.Kind == CurveKind) != (op.Curve is { Keys.Count: > 0 }) ||
                 op.Keys is { } keys && (op.Kind != ColorRampKind || !Finite([.. keys.SelectMany(key => new[] { key.Position, key.Red, key.Green, key.Blue, key.Alpha })], keys.Length * 5)) ||
                 op.Kind is NoiseKind or CurlNoiseKind && (op.Values[0] < 1 || op.Values[1] < 1 ||
@@ -490,8 +489,6 @@ public static class ProceduralResourceSchema
             4 => ["DirectionU", "DirectionV", "Offset"], 5 => ["CenterU", "CenterV", "Scale"],
             6 => ["CenterU", "CenterV", "Radius", "Width", "Softness"],
             7 => ["FrequencyU", "FrequencyV", "Phase"], 8 => ["RepeatU", "RepeatV"],
-            13 or 14 => ["FrequencyU", "FrequencyV", "SpeedU", "SpeedV", "Octaves", "Roughness"],
-            >= 9 and <= 15 => ["FrequencyU", "FrequencyV", "SpeedU", "SpeedV"],
             16 => ["Amplitude", "Center"], 22 => ["Blend"], 23 => ["Power"], 26 => ["Lower", "Upper"],
             27 => ["StartRed", "StartGreen", "StartBlue", "StartAlpha", "EndRed", "EndGreen", "EndBlue", "EndAlpha", "Lower", "Upper"],
             28 => ["Channel"], 30 or 43 => ["TextureSlot"], 32 => ["Strength", "Step", "FlipY"],

@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 480 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 473 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -67,7 +67,7 @@ title: 標準ノード図鑑
   - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Set (14)](#family-group-point-sets)
   - [ポストプロセス (1)](#family-group-post-process)
-  - [プロシージャル (77)](#family-group-procedural)
+  - [プロシージャル (70)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (13)](#family-group-topology)
 - [標準 Group モジュール (44)](#standard-modules)
@@ -5082,36 +5082,6 @@ title: 標準ノード図鑑
   - フェードの開始 (m) `fadeStart` (`float`): `0.2`
   - フェードの長さ (m) `fadeLength` (`float`): `0.5`
 
-<span id="node-imagecelledges"></span>
-#### セル境界
-
-`ImageCellEdges` — セルの境界線（亀裂・網目）を抽出します。
-
-- **入力:** UV `uv`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
-- **使える場所:** Procedural Texture、Procedural Material
-- **設定と既定値:**
-  - 周波数 U `frequencyU` (`float`): `8`
-  - 周波数 V `frequencyV` (`float`): `8`
-  - U スクロール速度 `speedU` (`float`): `0.1`
-  - V スクロール速度 `speedV` (`float`): `0.05`
-  - シード `seed` (`int`): `1`
-
-<span id="node-imagecellular"></span>
-#### セル
-
-`ImageCellular` — 細胞状・ボロノイ風のセルパターンを生成します。
-
-- **入力:** UV `uv`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
-- **使える場所:** Procedural Texture、Procedural Material
-- **設定と既定値:**
-  - 周波数 U `frequencyU` (`float`): `8`
-  - 周波数 V `frequencyV` (`float`): `8`
-  - U スクロール速度 `speedU` (`float`): `0.1`
-  - V スクロール速度 `speedV` (`float`): `0.05`
-  - シード `seed` (`int`): `1`
-
 <span id="node-imagechannel"></span>
 #### チャンネル分解（Scalar）
 
@@ -5197,21 +5167,6 @@ title: 標準ノード図鑑
   - 青 `blue` (`float`): `1`
   - アルファ `alpha` (`float`): `1`
 
-<span id="node-imagecurl"></span>
-#### カール
-
-`ImageCurl` — 渦を巻くようなカールノイズパターンを生成します。
-
-- **入力:** UV `uv`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
-- **使える場所:** Procedural Texture、Procedural Material
-- **設定と既定値:**
-  - 周波数 U `frequencyU` (`float`): `8`
-  - 周波数 V `frequencyV` (`float`): `8`
-  - U スクロール速度 `speedU` (`float`): `0.1`
-  - V スクロール速度 `speedV` (`float`): `0.05`
-  - シード `seed` (`int`): `1`
-
 <span id="node-imagecurlnoise"></span>
 #### カールノイズ
 
@@ -5293,38 +5248,6 @@ title: 標準ノード図鑑
   - 行数 `rows` (`int`): `1`
   - ループ `loop` (`int`): `1`
   - 開始フレーム `startFrame` (`int`): `0`
-
-<span id="node-imagefractal"></span>
-#### フラクタル
-
-`ImageFractal` — 複数オクターブを重ねたフラクタルノイズを生成します。
-
-- **入力:** UV `uv`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
-- **使える場所:** Procedural Texture、Procedural Material
-- **設定と既定値:**
-  - 周波数 U `frequencyU` (`float`): `8`
-  - 周波数 V `frequencyV` (`float`): `8`
-  - U スクロール速度 `speedU` (`float`): `0.1`
-  - V スクロール速度 `speedV` (`float`): `0.05`
-  - 重ねる回数（1～8） `octaves` (`int`): `4`
-  - 粗さ `roughness` (`float`): `0.5`
-  - シード `seed` (`int`): `1`
-
-<span id="node-imagegradientnoise"></span>
-#### グラディエントノイズ
-
-`ImageGradientNoise` — パーリン風の自然なグラディエントノイズを生成します。
-
-- **入力:** UV `uv`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
-- **使える場所:** Procedural Texture、Procedural Material
-- **設定と既定値:**
-  - 周波数 U `frequencyU` (`float`): `8`
-  - 周波数 V `frequencyV` (`float`): `8`
-  - U スクロール速度 `speedU` (`float`): `0.1`
-  - V スクロール速度 `speedV` (`float`): `0.05`
-  - シード `seed` (`int`): `1`
 
 <span id="node-imageinvert"></span>
 #### 反転
@@ -5541,23 +5464,6 @@ title: 標準ノード図鑑
   - A：使う成分（0 = X/R 〜 3 = W/A） `aComponent` (`int`): `3`
   - A：線がないときの値 `aConstant` (`float`): `0`
 
-<span id="node-imageridged"></span>
-#### リッジ
-
-`ImageRidged` — 鋭い尾根（稲妻・炎の筋）を持つリッジノイズを生成します。
-
-- **入力:** UV `uv`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
-- **使える場所:** Procedural Texture、Procedural Material
-- **設定と既定値:**
-  - 周波数 U `frequencyU` (`float`): `8`
-  - 周波数 V `frequencyV` (`float`): `8`
-  - U スクロール速度 `speedU` (`float`): `0.1`
-  - V スクロール速度 `speedV` (`float`): `0.05`
-  - 重ねる回数（1～8） `octaves` (`int`): `4`
-  - 粗さ `roughness` (`float`): `0.5`
-  - シード `seed` (`int`): `1`
-
 <span id="node-imagering"></span>
 #### リング
 
@@ -5707,21 +5613,6 @@ title: 標準ノード図鑑
 - **入力:** なし
 - **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
-
-<span id="node-imagevaluenoise"></span>
-#### バリューノイズ
-
-`ImageValueNoise` — 滑らかな値のノイズパターンを生成します。
-
-- **入力:** UV `uv`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
-- **使える場所:** Procedural Texture、Procedural Material
-- **設定と既定値:**
-  - 周波数 U `frequencyU` (`float`): `8`
-  - 周波数 V `frequencyV` (`float`): `8`
-  - U スクロール速度 `speedU` (`float`): `0.1`
-  - V スクロール速度 `speedV` (`float`): `0.05`
-  - シード `seed` (`int`): `1`
 
 <span id="node-imagewarpuv"></span>
 #### UV ゆがみ

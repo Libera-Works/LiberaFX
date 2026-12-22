@@ -12,7 +12,7 @@ using LiberaFx.Views.Graph;
 /// <summary>#114: one graph with two displays, Stack and Nodes: which cards and chips the stack shows, the switch, and edits in one seen in the other.</summary>
 internal static class CardGraphTests
 {
-    private const uint Uv = 0, Radial = 5, Ring = 6, Fractal = 13, Warp = 16, Multiply = 18, Power = 23, Saturate = 24, Invert = 25, Cellular = 11, ParticleParam = 38;
+    private const uint Uv = 0, Radial = 5, Ring = 6, Noise = ProceduralResourceSchema.NoiseKind, Warp = 16, Multiply = 18, Power = 23, Saturate = 24, Invert = 25, ParticleParam = 38;
 
     public static void Run()
     {
@@ -80,7 +80,7 @@ internal static class CardGraphTests
 
     private static ProceduralRecipe Branched() => new()
     {
-        OutputRegister = 7, Operations = [Op(Fractal), Op(Warp, 0, 1), Op(Ring, 2), Op(Radial), Op(Multiply, 3, 4), Op(Power, 5), Op(Multiply, 6, 1), Op(Cellular)]
+        OutputRegister = 7, Operations = [Op(Noise), Op(Warp, 0, 1), Op(Ring, 2), Op(Radial), Op(Multiply, 3, 4), Op(Power, 5), Op(Multiply, 6, 1), Op(Noise)]
     };
 
     // Tools/Test-ConvertProceduralGraphs.py expects the same places for the same stages.

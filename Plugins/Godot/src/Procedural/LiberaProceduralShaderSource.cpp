@@ -1043,99 +1043,6 @@ vec4 PixelCurl(vec2 uv, vec4 scale, vec4 shape)
     return vec4((around.x - around.y) * 32.0, (around.w - around.z) * 32.0, 0.0, 1.0);
 }
 
-// ---- The noises from before the Noise card (operations 2009 to 2015). Stage D of the design removes this part.
-uint OldNoiseHash(ivec2 p, uint seed)
-{
-    uint h = (uint(p.x) & 4095u) * 0x8da6b343u ^ (uint(p.y) & 4095u) * 0xd8163841u ^ seed * 0x9e3779b9u;
-    h ^= h >> 16u; h *= 0x7feb352du; h ^= h >> 15u; h *= 0x846ca68bu;
-    return h ^ (h >> 16u);
-}
-float OldNoiseUnit(uint h) { return float(h >> 8u) / 16777215.0; }
-vec2 OldNoiseFade(vec2 t) { return t * t * t * (t * (t * 6.0 - 15.0) + 10.0); }
-float OldNoiseValue(vec2 at, uint seed)
-{
-    vec2 p = at - floor(at / 4096.0) * 4096.0;
-    vec2 cell = floor(p);
-    ivec2 i = ivec2(cell);
-    vec2 f = OldNoiseFade(p - cell);
-    return mix(mix(OldNoiseUnit(OldNoiseHash(i, seed)), OldNoiseUnit(OldNoiseHash(i + ivec2(1, 0), seed)), f.x),
-        mix(OldNoiseUnit(OldNoiseHash(i + ivec2(0, 1), seed)), OldNoiseUnit(OldNoiseHash(i + ivec2(1, 1), seed)), f.x), f.y);
-}
-// One of eight directions, times the offset.
-float OldNoiseDirection(uint h, vec2 offset)
-{
-    uint k = h & 7u;
-    if (k == 0u) return offset.x;
-    if (k == 1u) return -offset.x;
-    if (k == 2u) return offset.y;
-    if (k == 3u) return -offset.y;
-    float x = (k & 1u) == 0u ? offset.x : -offset.x;
-    float y = k < 6u ? offset.y : -offset.y;
-    return (x + y) * 0.70710678118;
-}
-float OldNoiseGradient(vec2 at, uint seed)
-{
-    vec2 p = at - floor(at / 4096.0) * 4096.0;
-    vec2 cell = floor(p);
-    ivec2 i = ivec2(cell);
-    vec2 f = p - cell;
-    vec2 t = OldNoiseFade(f);
-    return saturate(0.5 + 0.70710678118 * mix(
-        mix(OldNoiseDirection(OldNoiseHash(i, seed), f), OldNoiseDirection(OldNoiseHash(i + ivec2(1, 0), seed), f - vec2(1.0, 0.0)), t.x),
-        mix(OldNoiseDirection(OldNoiseHash(i + ivec2(0, 1), seed), f - vec2(0.0, 1.0)),
-            OldNoiseDirection(OldNoiseHash(i + ivec2(1, 1), seed), f - vec2(1.0, 1.0)), t.x), t.y));
-}
-float OldNoiseCells(vec2 at, uint seed, bool edge)
-{
-    vec2 p = at - floor(at / 4096.0) * 4096.0;
-    ivec2 i = ivec2(floor(p));
-    float nearest = 16.0;
-    float second = 16.0;
-    for (int y = -1; y <= 1; ++y)
-    {
-        for (int x = -1; x <= 1; ++x)
-        {
-            ivec2 cell = i + ivec2(x, y);
-            vec2 delta = vec2(cell) + vec2(OldNoiseUnit(OldNoiseHash(cell, seed)), OldNoiseUnit(OldNoiseHash(cell, seed ^ 0x68bc21ebu))) - p;
-            float d = dot(delta, delta);
-            if (d < nearest)
-            {
-                second = nearest;
-                nearest = d;
-            }
-            else if (d < second) second = d;
-        }
-    }
-    return saturate(edge ? sqrt(second) - sqrt(nearest) : sqrt(nearest));
-}
-)LFX"
-R"LFX(// kind: the operation minus 2000. Value noise, its octaves and its curl are samples of one call, one after the other.
-vec4 OldNoise(uint kind, vec2 at, vec4 shape)
-{
-    uint seed = uint(clamp(shape.z, 0.0, 65535.0)) | (uint(clamp(shape.w, 0.0, 65535.0)) << 16u);
-    if (kind == 10u) return vec4(OldNoiseGradient(at, seed));
-    if (kind == 11u || kind == 12u) return vec4(OldNoiseCells(at, seed, kind == 12u));
-    uint count = kind == 15u ? 4u : kind == 9u ? 1u : uint(clamp(shape.x, 1.0, 8.0));
-    vec2 uv = at;
-    float result = 0.0;
-    float weight = 1.0;
-    float total = 0.0;
-    vec4 around = vec4(0.0, 0.0, 0.0, 0.0);
-    for (uint i = 0u; i < count; ++i)
-    {
-        if (kind == 15u) uv = at + vec2(i == 2u ? 0.01 : i == 3u ? -0.01 : 0.0, i == 0u ? 0.01 : i == 1u ? -0.01 : 0.0);
-        float v = OldNoiseValue(uv, kind == 15u ? seed : seed + i * 0x9e3779b9u);
-        if (kind == 15u) around = PixelWithLane(around, i, v);
-        if (kind == 14u) v = 1.0 - abs(2.0 * v - 1.0);
-        result += weight * v;
-        total += weight;
-        weight *= shape.y;
-        uv = uv * 2.0;
-    }
-    if (kind == 15u) return vec4((around.x - around.y) / 0.02, -(around.z - around.w) / 0.02, 0.0, 1.0);
-    return vec4(kind == 9u ? result : result / max(total, 0.000001));
-}
-
 // ---- The program
 // Every operation with a number of its own; firstConstant + table is the first row of its table.
 vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, vec4 b, vec4 c, vec4 d,
@@ -1199,7 +1106,8 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     case 1041u:
     {
         vec4 lanes = max(b, vec4(0.0, 0.0, 0.0, 0.0));
-        v = vec4(PixelLane(a, uint(lanes.x)), PixelLane(a, uint(lanes.y)), PixelLane(a, uint(lanes.z)), PixelLane(a, uint(lanes.w)));
+)LFX"
+R"LFX(        v = vec4(PixelLane(a, uint(lanes.x)), PixelLane(a, uint(lanes.y)), PixelLane(a, uint(lanes.z)), PixelLane(a, uint(lanes.w)));
         break;
     }
     case 1042u: v = vec4(a.x, b.x, c.x, d.x); break;
@@ -1297,7 +1205,6 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
         uint op = uint(first.x);
         vec4 v = vec4(0.0, 0.0, 0.0, 0.0);
         if (op < 1024u) v = PixelMaths(op, a, b, c, d);
-        else if (op >= 2009u) v = OldNoise(op - 2000u, a.xy * b.xy + b.zw * pc.LocalTime, c);
         else v = PixelImage(op, uint(second.w), uint(second.z), firstConstant, a, b, c, d, pixelSize, particle);
         // Half-float storage has a finite range, even when intermediate arithmetic overflows.
         // 256 in the destination saturates the result: the same limit, with other numbers.
@@ -1342,8 +1249,7 @@ float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - f
 void GenerateMain(uvec3 id)
 {
     uvec2 texel=uvec2(id.x,id.y+pc.FirstLine);
-)LFX"
-R"LFX(    if(texel.x>=pc.Resolution || texel.y>=pc.Resolution) return;
+    if(texel.x>=pc.Resolution || texel.y>=pc.Resolution) return;
     ParticleMaterialValues particle;
     particle.index=0.0;
     particle.standard=vec4(0,0,0,0); particle.color=particle.standard; particle.custom0=particle.standard;

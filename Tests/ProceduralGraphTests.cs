@@ -102,6 +102,7 @@ internal static class ProceduralGraphTests
         {
             var name = ProceduralResourceSchema.PixelNames[kind];
             var definition = GraphNodeDefinition.Find(new GraphNodeKind("Image" + name));
+            if (ProceduralResourceSchema.IsRetired(kind)) continue;
             if (!ProceduralResourceSchema.IsAuthorable(kind)) { Require(definition is null, $"{name} is the compiler's own."); continue; }
             Require(definition is not null && ProceduralPixelGraph.Operator(definition.Kind) == kind, $"The image node '{name}' is missing.");
             Require(definition!.InputPorts!.Count == ProceduralResourceSchema.PixelInputCount(kind), $"{name} has the wrong inputs.");
@@ -129,7 +130,7 @@ internal static class ProceduralGraphTests
 
     private static ProceduralRecipe Mixed()
     {
-        var noise = ProceduralResourceSchema.CreatePixel(13, 0) with { Seed = 3_000_000_000, Name = "Clouds" };
+        var noise = ProceduralResourceSchema.CreatePixel(ProceduralResourceSchema.NoiseKind, 0) with { Mode = NoiseCard.Fbm, Seed = 3_000_000_000, Name = "Clouds" };
         var tint = ProceduralResourceSchema.CreatePixel(38, 0) with { ParameterName = "Tint", ParameterWidth = 3 };
         var compose = ProceduralResourceSchema.WithPixelInput(ProceduralResourceSchema.WithPixelInput(
             ProceduralResourceSchema.CreatePixel(42, 1) with { InputB = 2 }, 2, 0), 3, 1);
@@ -195,6 +196,10 @@ internal static class ProceduralGraphTests
             Connections = [child.Connections[0], new(reroute.Id, result.Id, "color", "value")] })), "cannot be used", "A node the compiler cannot read yet");
         Rejected(() => ProceduralResourceSchema.ReadEffective(node with { Parameters =
             [new(ProceduralGraph.StateParameter, "string", JsonSerializer.SerializeToElement("{}"))] }), "Convert-ProceduralGraphs.py", "A saved stage list");
+        // #357: the noises from before the Noise card, saved by name or by id.
+        foreach (var old in new[] { "ImageFractal", "89e9b18d-9ea2-48c0-bb26-a8910000000f" })
+            Rejected(() => ProceduralResourceSchema.ReadEffective(With(child with { Nodes = [first with { Kind = new(old) }, second, result] })),
+                "Convert-ProceduralGraphs.py", "An old noise");
         // #343: opaque and masked. The cutoff is saved for a masked material, or when it is not the default.
         foreach (var (blend, cutoff, saved, number) in new[] { ("alpha", .5f, false, 0u), ("opaque", .5f, false, 2u), ("opaque", .25f, true, 2u), ("masked", .25f, true, 3u) })
         {
