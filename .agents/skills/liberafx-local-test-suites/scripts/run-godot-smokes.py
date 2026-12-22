@@ -48,6 +48,10 @@ def warn_when_old(extension: Path, repo: Path, build: Path) -> None:
               f'({datetime.datetime.fromtimestamp(int(last)):%F %T}): rebuild {build}, or check that it builds this checkout.')
 
 
+def said_fail(*files: Path) -> bool:
+    return any(re.search(rb'^(ERROR: )?FAIL\b', file.read_bytes(), re.MULTILINE) for file in files)
+
+
 class Watch:
     """Says when a smoke that has failed already need not go on. The result is FAIL either way, so only the time limit is saved."""
 
@@ -61,7 +65,7 @@ class Watch:
         sizes = tuple(file.stat().st_size for file in self.files)
         if sizes != self.sizes:   # it goes on with its other checks, and what they say helps
             self.sizes, self.since = sizes, time.monotonic()
-        elif time.monotonic() - self.since >= SILENCE and any(re.search(rb'^(ERROR: )?FAIL\b', file.read_bytes(), re.MULTILINE) for file in self.files):
+        elif time.monotonic() - self.since >= SILENCE and said_fail(*self.files):
             return 'silent'
         return ''
 
@@ -182,11 +186,13 @@ class Runner:
         timings = {'LIBERAFX_SMOKE_TIMINGS': '1' if self.options.timings else None}   # never one left over from the caller
         ended = self.run(command, log, seconds, {**variables, **engine_run.capture_variable(folder), **timings})
         result = Result(name, 'PASS' if ended.passed else 'FAIL', round(time.monotonic() - begin), variant=label)
-        test_captures.complete_capture(folder, not ended.passed)
         if not ended.passed:
             result.detail = {'timeout': f'timeout after {seconds}s; {log}', 'script error': f'script error; {log}.err',
                              'silent': f'ended {SILENCE:g}s after its last output, as it had printed FAIL; {log}', '': f'{ended.text()}; {log}'}[ended.why]
-        skip = engine_run.first_skip(log, name) if ended.passed else None
+        elif said_fail(log, Path(f'{log}.err')):   # a check failed, and the smoke forgot to end with another code
+            result.result, result.detail = 'FAIL', f'exit 0, but it printed FAIL; {log}'
+        test_captures.complete_capture(folder, result.result == 'FAIL')
+        skip = engine_run.first_skip(log, name) if result.result == 'PASS' else None
         if driver == 'd3d12':
             # A smoke whose checks do not look at the picture can end with 0 after Godot lost the D3D12 device: not a pass.
             errors = Path(f'{log}.err')
