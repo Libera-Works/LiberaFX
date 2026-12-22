@@ -12,6 +12,7 @@ EffectLifecycle::~EffectLifecycle()
         (void)instance_->clearDeferredSignals();
         (void)instance_->setDeferredSignalStorage(nullptr, 0);
     }
+    storage_->scheduled.clear();
 }
 
 auto EffectLifecycle::start(const Lifetime &lifetime, const std::uint8_t *onStartNodeId, std::size_t instructionBudget,
@@ -72,7 +73,7 @@ auto EffectLifecycle::startInternal(Lifetime lifetime, const std::uint8_t *lifeN
             return Result::InvalidValueType;
         }
     }
-    auto storageResult = instance_->setDeferredSignalStorage(deferredStorage_);
+    auto storageResult = instance_->setDeferredSignalStorage(storage_->deferred);
     if (storageResult != Result::Ok)
     {
         return storageResult;
@@ -160,7 +161,7 @@ auto EffectLifecycle::startInternal(Lifetime lifetime, const std::uint8_t *lifeN
 auto EffectLifecycle::checkPending(double elapsed) const noexcept -> Result
 {
     auto next = ScheduledEvent{};
-    if (scheduled_.peek(next) && elapsed > next.time)
+    if (storage_->scheduled.peek(next) && elapsed > next.time)
     {
         return Result::NotReady;
     }
@@ -280,7 +281,7 @@ auto EffectLifecycle::schedule(double time, std::uint64_t token) noexcept -> Res
     {
         return Result::InvalidArgument;
     }
-    return scheduled_.schedule(time, token);
+    return storage_->scheduled.schedule(time, token);
 }
 
 auto EffectLifecycle::cancelScheduled(std::uint64_t token) noexcept -> Result
@@ -293,7 +294,7 @@ auto EffectLifecycle::cancelScheduled(std::uint64_t token) noexcept -> Result
     {
         return Result::Busy;
     }
-    scheduled_.cancel(token);
+    storage_->scheduled.cancel(token);
     return Result::Ok;
 }
 
@@ -307,7 +308,7 @@ auto EffectLifecycle::nextScheduled(ScheduledEvent &out, bool &hasEvent) const n
     {
         return Result::NotReady;
     }
-    hasEvent = scheduled_.peek(out);
+    hasEvent = storage_->scheduled.peek(out);
     return Result::Ok;
 }
 
@@ -323,11 +324,11 @@ auto EffectLifecycle::takeScheduled(ScheduledEvent &out, bool &hasEvent) noexcep
     }
     hasEvent = false;
     auto next = ScheduledEvent{};
-    if (!scheduled_.peek(next) || next.time > lastElapsed_)
+    if (!storage_->scheduled.peek(next) || next.time > lastElapsed_)
     {
         return Result::Ok;
     }
-    hasEvent = scheduled_.pop(out);
+    hasEvent = storage_->scheduled.pop(out);
     return Result::Ok;
 }
 
@@ -409,7 +410,7 @@ auto EffectLifecycle::destroy(const std::uint8_t nodeId[16], std::size_t instruc
     {
         return destroyResult_;
     }
-    if ((phase_ != Phase::Expired && phase_ != Phase::Draining) || scheduled_.size())
+    if ((phase_ != Phase::Expired && phase_ != Phase::Draining) || storage_->scheduled.size())
     {
         return Result::NotReady;
     }
@@ -455,7 +456,7 @@ auto EffectLifecycle::finish() noexcept -> Result
     {
         return Result::NotReady;
     }
-    if (scheduled_.size())
+    if (storage_->scheduled.size())
     {
         return Result::NotReady;
     }
@@ -480,7 +481,7 @@ auto EffectLifecycle::dropPending() noexcept -> Result
     {
         return Result::Busy;
     }
-    scheduled_.clear();
+    storage_->scheduled.clear();
     return instance_->clearDeferredSignals();
 }
 
@@ -494,7 +495,7 @@ auto EffectLifecycle::stop() noexcept -> Result
     {
         return Result::NotReady;
     }
-    scheduled_.clear();
+    storage_->scheduled.clear();
     auto result = instance_->clearDeferredSignals();
     if (result != Result::Ok)
     {

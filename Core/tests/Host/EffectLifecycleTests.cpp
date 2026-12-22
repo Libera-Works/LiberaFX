@@ -189,6 +189,32 @@ int main(int argc, char** argv)
            std::isinf(sample.remaining) && sample.normalizedAge == 0 && !sample.expired);
     LIBERAFX_CHECK(stopped.stop() == Result::Ok && stopped.advance(10, sample) == Result::NotReady);
 
+    // The owner's storage: the next lifecycle sees nothing of the one before and uses the same memory.
+    auto storage = liberafx::EffectLifecycleStorage{};
+    const liberafx::DeferredSignal* kept = nullptr;
+    context.defer = true;
+    context.delay = 1;
+    for (auto play = 0; play < 2; ++play)
+    {
+        alignas(16) auto playWork = std::array<double, 128>{};
+        alignas(16) auto playDefaults = std::array<double, 32>{};
+        auto playInstance = liberafx::Instance{};
+        LIBERAFX_CHECK(playInstance.initialize(program, playWork.data(), playWork.size(), playDefaults.data(), playDefaults.size()) == Result::Ok);
+        auto played = liberafx::EffectLifecycle(playInstance, nullptr, storage);
+        context.lifecycle = &played;
+        auto waiting = liberafx::ScheduledEvent{};
+        auto due = 0.0;
+        auto any = true;
+        LIBERAFX_CHECK(played.start(liberafx::Lifetime::infinite(), signalId.data(), 3, sample) == Result::Ok);
+        LIBERAFX_CHECK(played.nextScheduled(waiting, any) == Result::Ok && !any);
+        LIBERAFX_CHECK(played.nextDeferredSignal(due, any) == Result::Ok && any && due == 1 && storage.deferred.size() == 4);
+        LIBERAFX_CHECK(played.schedule(3, 1) == Result::Ok);
+        LIBERAFX_CHECK(!play || storage.deferred.data() == kept);
+        kept = storage.deferred.data();
+    }
+    context.defer = false;
+    context.delay = 0;
+
     alignas(16) auto naturalEndWork = std::array<double, 128>{};
     auto naturalEndInstance = liberafx::Instance{};
     LIBERAFX_CHECK(naturalEndInstance.initialize(program, naturalEndWork.data(), naturalEndWork.size()) == Result::Ok);

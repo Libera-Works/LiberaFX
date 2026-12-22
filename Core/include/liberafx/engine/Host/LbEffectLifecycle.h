@@ -2,11 +2,19 @@
 
 #include "liberafx/engine/Host/LbLifetime.h"
 #include "liberafx/engine/Host/LbScheduledEventQueue.h"
+#include <optional>
 #include <vector>
 
 namespace liberafx {
 
 class NamedIo;
+
+// What waits in one lifecycle: scheduled events and Signals at a Delay. The lists grow. An owner that plays again keeps this
+// and gives it to the next lifecycle, which then needs no new memory.
+struct EffectLifecycleStorage final {
+    ScheduledEventQueue scheduled;
+    std::vector<DeferredSignal> deferred;
+};
 
 // Owner-thread lifecycle for one initialized effect Instance. The host supplies
 // scaled, paused elapsed seconds and owns the instance and its work memory.
@@ -15,9 +23,12 @@ class NamedIo;
 // Restart requires a freshly initialized instance and a new lifecycle.
 class LIBERA_RUNTIME_CORE_API EffectLifecycle final {
 public:
-    explicit EffectLifecycle(Instance& instance) noexcept : instance_(&instance) {}
+    explicit EffectLifecycle(Instance& instance) noexcept : instance_(&instance), storage_(&own_.emplace()) {}
     // The fresh facade must wrap this instance and outlive the lifecycle.
-    EffectLifecycle(Instance& instance, NamedIo& io) noexcept : instance_(&instance), io_(&io) {}
+    EffectLifecycle(Instance& instance, NamedIo& io) noexcept : instance_(&instance), io_(&io), storage_(&own_.emplace()) {}
+    // With the owner's storage, which must outlive the lifecycle and serve no other one meanwhile. io may be null.
+    EffectLifecycle(Instance& instance, NamedIo* io, EffectLifecycleStorage& storage) noexcept
+        : instance_(&instance), io_(io), storage_(&storage) {}
     ~EffectLifecycle();
     EffectLifecycle(const EffectLifecycle&) = delete;
     EffectLifecycle& operator=(const EffectLifecycle&) = delete;
@@ -79,8 +90,8 @@ private:
     bool destroySent_ = false;
     bool ownsDeferredStorage_ = false;
     Result destroyResult_ = Result::Ok;
-    ScheduledEventQueue scheduled_;
-    std::vector<DeferredSignal> deferredStorage_;
+    std::optional<EffectLifecycleStorage> own_;
+    EffectLifecycleStorage* storage_;
 };
 
 }

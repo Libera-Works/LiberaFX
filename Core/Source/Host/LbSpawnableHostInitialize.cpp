@@ -542,9 +542,9 @@ auto SpawnableHost::Impl::initialize() -> Result {
       return result;
     }
     gameIo->growEvents(); // #376
-    lifecycle.emplace(*rootInstance, *gameIo);
+    lifecycle.emplace(*rootInstance, gameIo.get(), lifecycleStorage);
   } else {
-    lifecycle.emplace(*rootInstance);
+    lifecycle.emplace(*rootInstance, nullptr, lifecycleStorage);
   }
   return packageData.valueRoutes.empty() ? Result::Ok : prepareValueRoutes();
 }
