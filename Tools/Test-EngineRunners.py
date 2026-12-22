@@ -367,6 +367,18 @@ def unreal(root: Path) -> None:
     check("'measure' taken" in text and "'unreal' taken" in text and bench.locks_free(), f'Unreal: benchmarks take the measuring lock too, and both are free again: {text}')
     code, text = bench.run(*arguments, '--filter', 'Benchmark.X', '--not-timing')
     check("'measure' taken" not in text and "'unreal' taken" in text and bench.locks_free(), f'Unreal: --not-timing leaves the measuring lock alone: {text}')
+    # Full timings only when asked for, and then under the measuring lock.
+    check(['-LiberaTimings' in call['words'] for call in bench.calls()[-2:]] == [True, False] and '-LiberaTimings' not in main_run,
+          'Unreal: only a run for timings gets the full ones')
+    code, text = bench.run(*arguments, '--timings')
+    words = bench.calls()[-1]['words']
+    check('-LiberaTimings' in words and 'Libera.Runtime.GpuPoolScope.Timings+' in words[-1] and "'measure' taken" in text, f'Unreal: --timings runs the timing tests: {words}')
+    editors = len(bench.calls())
+    try:
+        bench.run(*arguments, '--timings', '--not-timing')
+    except SystemExit as error:
+        check(error.code == 2, f'Unreal: --timings and --not-timing exclude each other: {error.code}')
+    check(len(bench.calls()) == editors, 'Unreal: no editor starts for --timings with --not-timing')
 
 
 def link_folder(link: Path, target: Path) -> None:

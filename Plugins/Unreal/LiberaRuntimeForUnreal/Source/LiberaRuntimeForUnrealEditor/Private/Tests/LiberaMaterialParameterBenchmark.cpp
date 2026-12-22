@@ -3,6 +3,8 @@
 // template, without parameters (plain-*.lfxp) and with them (parameters-*.lfxp: 12 to 28 more floats per instance, read by the
 // material). The plain cases also run on a build from before #300's parameters (copy this file there): they must cost the same.
 // Reports only: one untimed process first (a fresh build is slow), then a quiet machine (the measure lock) and a real RHI.
+//   -LiberaTimings                 the times (run-ue-tests.py --timings). Without it every case plays a few frames and only its
+//                                  draw calls are printed.
 //   -LiberaMaterialParameterFixtures=<regen output>/material-parameters
 //   -LiberaMaterialParameterPlain  only the plain cases. Use it on both builds of such a comparison: the older one skips the
 //                                  parameter cases, and the CPU models after them then looked 1.4% slower in the newer one.
@@ -45,6 +47,8 @@ const TArray<FCase> kLbCases{{TEXT("plain-cpu-sprite"), 200, false}, {TEXT("para
     {TEXT("plain-gpu-model"), 50, false}, {TEXT("parameters-gpu-model"), 50, true}};
 // A particle a second lives 4 s: after 270 frames the number alive no longer grows.
 constexpr int32 kLbWarm = 270, kLbFrames = 240;
+// Not timed: past the second Play in frame 4.
+constexpr int32 kLbShortWarm = 8, kLbShortFrames = 4;
 // The draw call test: each template alone and twelve times. The engine counts a whole frame's draws, the editor's own too, so the
 // scene is captured in every other block of frames: the median with the capture less the median without it is what the capture
 // draws. The editor's some 900 draws still vary by a few a frame: the capture runs several times a frame, so that they count less.
@@ -154,6 +158,8 @@ public:
                     FMath::Abs(mean - LastMean) < kLbDrawTolerance);
             LastMean = mean;
         }
+        else if (Frames == kLbShortFrames)
+            Test.AddInfo(FString::Printf(TEXT("%s x %d plays, not timed; %.1f draw calls"), Cases[Case].Name, Cases[Case].Count, mean));
         else Test.AddInfo(FString::Printf(TEXT("LIBERA-MEASURE %s x %d: %.3f ms per frame (median %.3f), %.1f draw calls"), Cases[Case].Name,
             Cases[Case].Count, sum / Times.Num(), Times[Times.Num() / 2], mean));
         End();
@@ -268,7 +274,9 @@ bool FLiberaMaterialParameterBenchmark::RunTest(const FString&)
     auto cases = kLbCases;
     if (FParse::Param(FCommandLine::Get(), TEXT("LiberaMaterialParameterPlain")))
         cases.RemoveAll([](const FCase& item) { return item.bParameters; });
-    if (Ready()) return Start(*this, cases, kLbWarm, kLbFrames, true);
+    // Read here, not with LiberaTestFrame.h: this file is also copied to older builds.
+    const auto fullTimings = FParse::Param(FCommandLine::Get(), TEXT("LiberaTimings"));
+    if (Ready()) return Start(*this, cases, fullTimings ? kLbWarm : kLbShortWarm, fullTimings ? kLbFrames : kLbShortFrames, true);
     AddWarning(TEXT("Needs a real RHI and -LiberaMaterialParameterFixtures=<dir>."));
     return true;
 }

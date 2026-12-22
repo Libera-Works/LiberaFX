@@ -3,9 +3,9 @@
 // (-LiberaDrawOrderFixtures=<dir>, `CommentImageSmokeTests --draw-order-fixtures <dir>`) starts one more instance of
 // "Child" at the position of every firing of the valued signal "Child" (gpu-children-sparse.lfxp: 16,384 particles a child,
 // about 100 alive). 1 / 4 / 16 / 64 children: the render graphs,
-// simulation passes and uploads per frame, and the milliseconds per frame (steady state) of the game thread, the render
-// thread and the GPU after it, batched (one pass per kernel for the template) and unbatched. The milliseconds count only from
-// a run under the measure lock (engine_lock.py). Libera.Runtime.GpuChildren.Batched: the particles of 16 children
+// simulation passes and uploads per frame, batched (one pass per kernel for the template) and unbatched; with -LiberaTimings
+// (run-ue-tests.py --timings, measure lock) also the milliseconds per frame (steady state) of the game thread, the render
+// thread and the GPU after it. Libera.Runtime.GpuChildren.Batched: the particles of 16 children
 // are the same bytes batched and unbatched.
 #include "Camera/CameraComponent.h"
 #include "LiberaTestSkip.h"
@@ -150,8 +150,9 @@ bool FLiberaGpuChildrenTest::RunTest(const FString&)
                 GShaderCompilingManager->ProcessAsyncResults(0.01f, false);
                 FPlatformProcess::Sleep(0.01f);
             }
-            tick(FMath::Max(150, timed ? FCString::Atoi(*FPlatformMisc::GetEnvironmentVariable(TEXT("LIBERAFX_GPU_LIVE_WARMUP"))) : 0)); // past the 2 s particle life: the steady state
-            constexpr auto Frames = 120;
+            const auto fullTimings = timed || LiberaTestFrame::FullTimings();
+            tick(!fullTimings ? 4 : FMath::Max(150, timed ? FCString::Atoi(*FPlatformMisc::GetEnvironmentVariable(TEXT("LIBERAFX_GPU_LIVE_WARMUP"))) : 0)); // past the 2 s particle life: the steady state
+            const auto Frames = fullTimings ? 120 : 4;
             if (timed)
             {
                 auto modes = TArray<FString>{};
@@ -196,10 +197,12 @@ bool FLiberaGpuChildrenTest::RunTest(const FString&)
                 return true;
             }
             const auto times = tick(Frames);
-            AddInfo(FString::Printf(TEXT("%s, %s, GPU children %d: per frame %.1f render graphs, %.1f simulation passes, %.1f uploads; ms per frame ")
-                TEXT("(quiet-machine numbers only under the measure lock): game %.3f, render thread %.3f, GPU wait %.3f, total %.3f"),
+            const auto milliseconds = !fullTimings ? FString(TEXT("not timed")) : FString::Printf(
+                TEXT("ms per frame: game %.3f, render thread %.3f, GPU wait %.3f, total %.3f"), times.Game, times.Render, times.Gpu,
+                times.Game + times.Render + times.Gpu);
+            AddInfo(FString::Printf(TEXT("%s, %s, GPU children %d: per frame %.1f render graphs, %.1f simulation passes, %.1f uploads; %s"),
                 *file, batched ? TEXT("batched") : TEXT("unbatched"), count, double(times.Counts.Graphs) / Frames, double(times.Counts.Passes) / Frames, double(times.Counts.Uploads) / Frames,
-                times.Game, times.Render, times.Gpu, times.Game + times.Render + times.Gpu));
+                *milliseconds));
             TestTrue(TEXT("The children simulate on the GPU"), times.Counts.Passes > 0);
         }
         return true;

@@ -24,6 +24,8 @@
 // second view costs by itself). Sections: update = effects on the game thread, capture = the views on the game thread,
 // finish = the render thread and the GPU after that, of which gpu = waiting for the GPU. One view must cost what it did before per-view evaluation: run the
 // same test on both builds. Reports only; needs a quiet machine (the measure lock) and a real RHI.
+//   -LiberaTimings: those times (run-ue-tests.py --timings). Without it every case plays a few frames, once, and nothing is
+//   timed; the runs of -LiberaPerViewPackage always have all their frames.
 //   -LiberaDrawOrderFixtures=<dir>  -LiberaCpuSpriteParityPackage=<comparison/engine-fountain-sim-1k.lfxp>
 //   -LiberaOneView: one view only (a short before/after run)
 //   -LiberaPerViewPackage=<file> -LiberaPerViewViews=<1|2> -LiberaPerViewRepeats=<n>: 16 effects of that package in place
@@ -54,11 +56,12 @@ bool FLiberaPerViewBenchmark::RunTest(const FString&)
         {TEXT("gpu-particles x16"), FPaths::Combine(directory, TEXT("per-view-gpu.lfxp")), 16}};
     // One view first for every draw: two views leave more primitives and a larger GPU Scene behind, which the next case
     // would pay for. Repeated, so a slow stretch of the machine shows as a spread.
-    auto repeats = 2, onlyViews = FParse::Param(FCommandLine::Get(), TEXT("LiberaOneView")) ? 1 : 0;
+    auto repeats = LiberaTestFrame::FullTimings() ? 2 : 1, onlyViews = FParse::Param(FCommandLine::Get(), TEXT("LiberaOneView")) ? 1 : 0;
     auto onlyPackage = FString{};
     FParse::Value(FCommandLine::Get(), TEXT("LiberaPerViewRepeats="), repeats);
     FParse::Value(FCommandLine::Get(), TEXT("LiberaPerViewViews="), onlyViews);
     FParse::Value(FCommandLine::Get(), TEXT("LiberaPerViewPackage="), onlyPackage);
+    const auto fullTimings = LiberaTestFrame::FullTimings() || !onlyPackage.IsEmpty();
     if (!onlyPackage.IsEmpty()) cases = {{TEXT("package x16"), onlyPackage, 16}};
     auto ran = 0;
     for (auto viewCount = 1; viewCount <= 2; ++viewCount)
@@ -122,8 +125,8 @@ bool FLiberaPerViewBenchmark::RunTest(const FString&)
             }
             TArray<double> times, update, capture, finish, gpu;
             auto gpuWait = 0.0;
-            constexpr auto kLbWarmFrames = 100, kLbMeasuredFrames = 250;
-            for (auto frame = 0; frame < kLbWarmFrames + kLbMeasuredFrames; ++frame)
+            const auto warmFrames = fullTimings ? 100 : 6, measuredFrames = fullTimings ? 250 : 4;
+            for (auto frame = 0; frame < warmFrames + measuredFrames; ++frame)
             {
                 const auto start = FPlatformTime::Seconds();
                 ++GFrameCounter;
@@ -147,12 +150,17 @@ bool FLiberaPerViewBenchmark::RunTest(const FString&)
                 if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling()) GShaderCompilingManager->FinishAllCompilation();
                 const auto end = FPlatformTime::Seconds();
                 LiberaTestFrame::End(); // not in the times
-                if (frame < kLbWarmFrames) continue;
+                if (frame < warmFrames) continue;
                 times.Add((end - start) * 1000);
                 update.Add((updated - start) * 1000);
                 capture.Add((captured - updated) * 1000);
                 finish.Add((end - captured) * 1000);
                 gpu.Add(gpuWait * 1000);
+            }
+            if (!fullTimings)
+            {
+                AddInfo(FString::Printf(TEXT("PERVIEW %s, %d view(s): plays, not timed"), item.Name, viewCount));
+                continue;
             }
             for (auto* list : {&times, &update, &capture, &finish, &gpu}) list->Sort();
             const auto median = [](const TArray<double>& list) { return list[list.Num() / 2]; };

@@ -170,7 +170,7 @@ WIP-commit every ~30 turns (attribution line); no push, no merge, no issue edits
 If short on turns, stop at a clean boundary with the plan committed. Report via SendMessage.
 ```
 
-- **Timings are milliseconds per frame** (user, 2026-12-16): steady state after warm-up, with the scene (effects, live particles) and thread count. Never totals over N frames; only the per-frame cost matters in a game.
+- **Timings are milliseconds per frame** (user, 2026-12-16): steady state after warm-up, with the scene (effects, live particles) and thread count. Never totals over N frames; only the per-frame cost matters in a game. Unreal's timing tests give them only with `run-ue-tests.py --project <project> --fixtures <fixtures> --output <work> --timings`; a normal run and the CI only check that every case plays (2026-12-22).
 - Ask for **interim reports** on multi-part issues (after the design note, after each stage), so decisions reach the user early.
 - Pass the user's decisions to the agent word for word, then record them on the issue (`gh issue comment`).
 

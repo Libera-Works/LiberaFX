@@ -4,7 +4,7 @@
 // - unbatched: every system keeps buffers of its own and dispatches alone (SetGpuBatching(false));
 // - pooled: every batchable system lives in the pool of its program content, across effects; the shared effect world's
 //   advance is one batch scope (LiberaSharedEffectWorld.cpp), so a pool steps once per kernel.
-// Libera.Runtime.GpuPoolScope.Timings: render graphs, simulation passes, uploads, pools and ms per frame (measure lock only).
+// Libera.Runtime.GpuPoolScope.Timings: render graphs, simulation passes, uploads and pools; ms per frame with -LiberaTimings (measure lock only).
 // Libera.Runtime.GpuPoolScope.Equal: 16 effects x 4 children hold the same particle bytes both ways.
 #include "Camera/CameraComponent.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
@@ -170,6 +170,7 @@ bool FLiberaGpuPoolScopeTimingsTest::RunTest(const FString&)
         modes.Reset();
         for (const auto& part : parts) modes.Add(static_cast<ELbPoolMode>(FMath::Clamp(FCString::Atoi(*part), 0, 1)));
     }
+    const auto fullTimings = LiberaTestFrame::FullTimings();
     for (const auto& item : cases)
     {
         TArray<uint8> bytes;
@@ -190,12 +191,12 @@ bool FLiberaGpuPoolScopeTimingsTest::RunTest(const FString&)
                 // counts (the same in every frame) and says that its ms are no steady state. The others go past the 2 s
                 // particle life first.
                 const auto countsOnly = mode == ELbPoolMode::Unbatched && item.Effects * count >= 8000;
-                for (auto frame = 0; frame < (countsOnly ? 20 : 130); ++frame)
+                for (auto frame = 0; frame < (!fullTimings ? 4 : countsOnly ? 20 : 130); ++frame)
                 {
                     scene.Frame();
                     LiberaTestFrame::End();
                 }
-                const auto Frames = countsOnly ? 10 : 60;
+                const auto Frames = !fullTimings ? 4 : countsOnly ? 10 : 60;
                 auto game = 0.0, render = 0.0, gpu = 0.0;
                 const auto before = LiberaGpuReadDispatchCounts();
                 for (auto frame = 0; frame < Frames; ++frame)
@@ -216,13 +217,14 @@ bool FLiberaGpuPoolScopeTimingsTest::RunTest(const FString&)
                 const auto after = LiberaGpuReadDispatchCounts();
                 uint64 pools = 0, slots = 0, used = 0, poolBytes = 0, usedBytes = 0;
                 ULiberaGpuEffectRuntime::ReadGpuPoolTotals(pools, slots, used, poolBytes, usedBytes);
+                const auto milliseconds = !fullTimings ? FString(TEXT("not timed")) : FString::Printf(
+                    TEXT("ms per frame: game %.3f, render thread %.3f, GPU wait %.3f, total %.3f%s"), game * 1000 / Frames, render * 1000 / Frames,
+                    gpu * 1000 / Frames, (game + render + gpu) * 1000 / Frames,
+                    countsOnly ? TEXT(" (NOT steady-state ms: 20 + 10 frames, for the counts only)") : TEXT(""));
                 AddInfo(FString::Printf(TEXT("pool scope: %s, %d effects x %d children, %s: per frame %.1f render graphs, %.1f simulation passes, ")
-                    TEXT("%.1f uploads; shared GPU pools %llu, slots %llu (%llu used), %.3f MiB (%.3f MiB used); ms per frame: game %.3f, ")
-                    TEXT("render thread %.3f, GPU wait %.3f, total %.3f%s"), item.File, item.Effects, count,
+                    TEXT("%.1f uploads; shared GPU pools %llu, slots %llu (%llu used), %.3f MiB (%.3f MiB used); %s"), item.File, item.Effects, count,
                     PoolModeName(mode), double(after.Graphs - before.Graphs) / Frames, double(after.Passes - before.Passes) / Frames,
-                    double(after.Uploads - before.Uploads) / Frames, pools, slots, used, poolBytes / (1024.0 * 1024.0), usedBytes / (1024.0 * 1024.0),
-                    game * 1000 / Frames, render * 1000 / Frames, gpu * 1000 / Frames, (game + render + gpu) * 1000 / Frames,
-                    countsOnly ? TEXT(" (NOT steady-state ms: 20 + 10 frames, for the counts only)") : TEXT("")));
+                    double(after.Uploads - before.Uploads) / Frames, pools, slots, used, poolBytes / (1024.0 * 1024.0), usedBytes / (1024.0 * 1024.0), *milliseconds));
                 TestTrue(TEXT("The children simulate on the GPU"), after.Passes > before.Passes);
             }
         }

@@ -1,12 +1,15 @@
 """Runs the Unreal automation of LIBERA FX with every fixture argument mapped. Fixtures come from regen-fixtures.
 
   python run-ue-tests.py --project <project>.uproject --fixtures <regen-fixtures output> --output <work folder>
-      [--engine <Unreal folder>] [--filter StartsWith:Libera] [--debug-preview engine|text] [--not-timing]
+      [--engine <Unreal folder>] [--filter StartsWith:Libera] [--debug-preview engine|text]
+      [--timings | --not-timing]
       [-- <more editor arguments>]
 
 The default filter "StartsWith:Libera" (Unreal appends the dot) is every product test, Libera.*. A plain filter is a
 case-insensitive substring match, so a bare "Libera" also picked up the manual LiberaComparison.* benchmarks (when that
 plugin is junctioned in) and unrelated engine tests whose names contain "deliberate".
+The timing tests play a few frames of every case in a normal run, for their checks. --timings (or a filter that names Benchmark)
+gives their full timings, in ms per frame, under the measuring lock.
 Exit code 0 only when the log shows every matched test completed, none failed and the editor did not crash
 (Tools/liberatools/ue_automation_log.py), so Select-Tests and batch runs cannot pass a crashed run.
 The editor's memory is watched (Tools/liberatools/memory_watch.py): the peak and its test are printed, the curve is in
@@ -86,6 +89,8 @@ FIXTURES = {
     'LiberaSharedFixture': 'cpu/cpu-particles-render.lfxp',
     'LiberaSkeletalFixture': 'skeletal/UnrealAnimatedSkeletalSpaces.lfxp',
 }
+# What --timings runs without a --filter.
+TIMING_TESTS = 'Libera.Runtime.GpuPoolScope.Timings+Libera.Runtime.GpuChildren.Timings+Libera.Runtime.Benchmark.PerView+Libera.Runtime.Benchmark.MaterialParameters'
 # Where tests write, in the work folder.
 OUTPUTS = {
     'LiberaRealRenderOutput': 'rr',
@@ -224,7 +229,7 @@ def main() -> int:
     parser.add_argument('--fixtures', type=files.full_path, required=True)
     parser.add_argument('--output', type=files.full_path, required=True)
     parser.add_argument('--engine', type=files.full_path, default=DEFAULT_ENGINE, required=DEFAULT_ENGINE is None)
-    parser.add_argument('--filter', default='StartsWith:Libera')
+    parser.add_argument('--filter', help='default: StartsWith:Libera; with --timings the timing tests')
     parser.add_argument('--log', type=files.full_path, help='default: <output>/ue.log')
     parser.add_argument('--debug-preview', choices=['engine', 'text'], default='engine')
     # #279: the folder under LIBERAFX_TEST_CAPTURES (set by Select-Tests for full engine runs) for this engine version.
@@ -232,15 +237,21 @@ def main() -> int:
     # #306: a Benchmark.* test run for its pass/fail only (a crash stress run): its ms are ignored, so it takes the Unreal
     # lock like any other test and does not wait for a quiet machine.
     parser.add_argument('--not-timing', action='store_true', help='a Benchmark test without the measuring lock')
+    # Without it the timing tests play a few frames of every case, for their checks, and print no milliseconds.
+    parser.add_argument('--timings', action='store_true', help='full timings (steady state, ms per frame), under the measuring lock')
     options = parser.parse_args(words[:cut])
-    options.extra = words[cut + 1:]
+    if options.timings and options.not_timing:
+        parser.error('--timings and --not-timing exclude each other')
+    options.filter = options.filter or (TIMING_TESTS if options.timings else 'StartsWith:Libera')
+    options.timings = options.timings or 'benchmark' in options.filter.lower() and not options.not_timing
+    options.extra = [*(['-LiberaTimings'] if options.timings else []), *words[cut + 1:]]
     engine_run.open_output()
     crash_dialogs.disable_crash_dialogs()   # a crashed engine exits at once instead of waiting on the Windows crash dialog
     locks = engine_lock.EngineLocks()
     try:
-        # Benchmark.* tests report timings: they need a quiet machine (#269), so take the measuring lock first.
-        if 'benchmark' in options.filter.lower() and not options.not_timing:
-            locks.enter('measure', f'Unreal benchmarks ({options.filter})')
+        # Timings need a quiet machine (#269), so take the measuring lock first.
+        if options.timings:
+            locks.enter('measure', f'Unreal timings ({options.filter})')
         with locks.held('unreal', 'Unreal automation run'):
             code = run_all(options)
     except engine_lock.NotQuiet as error:

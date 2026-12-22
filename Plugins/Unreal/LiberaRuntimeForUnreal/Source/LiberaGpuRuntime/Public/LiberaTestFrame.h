@@ -4,7 +4,9 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "CustomResourcePool.h"
+#include "Misc/CommandLine.h"
 #include "Misc/CoreDelegates.h"
+#include "Misc/Parse.h"
 #include "RenderGraphBuilder.h"
 #include "RenderingThread.h"
 #include "RenderTargetPool.h"
@@ -38,5 +40,9 @@ namespace LiberaTestFrame
         ENQUEUE_RENDER_COMMAND(LiberaTestFrameGpu)([](FRHICommandListImmediate& commands) { commands.SubmitAndBlockUntilGPUIdle(); });
         End();
     }
+
+    // The timing tests (GpuPoolScope.Timings, GpuChildren.Timings, Benchmark.*) play every case in every run, with a few frames:
+    // enough for their checks and counts. run-ue-tests.py --timings passes -LiberaTimings: the steady state, and milliseconds.
+    inline bool FullTimings() { return FParse::Param(FCommandLine::Get(), TEXT("LiberaTimings")); }
 }
 #endif
