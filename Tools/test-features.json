@@ -297,6 +297,7 @@
         "Editor/Models/Graph/LiberaTags.cs",
         "Editor/Models/Graph/NodeParameter.cs",
         "Editor/Models/Graph/RgbaColor.cs",
+        "Editor/Models/Graph/PackNodes.cs",
         "Editor/Models/Graph/UnknownNodes.cs",
         "Editor/Models/Graph/ParticleAuthoringCapabilities.cs",
         "Editor/Models/Commands/**",
@@ -310,6 +311,8 @@
         "Tests/PolymorphicMathTests.cs",
         "Tests/UnknownNodeTests.cs",
         "Tests/NodePackTests.cs",
+        "Tests/NodePackCpuTests.cs",
+        "Converter/Cpu/PackNodeLowering.cs",
         "Editor/Views/Windows/SettingsWindow.NodePacks.cs",
         "Tests/LiberaTagTests.cs",
         "Tests/Fixtures/PolymorphicQuaternion.json",
@@ -320,7 +323,7 @@
       ],
       "dependsOn": [],
       "tests": {
-        "dotnet": ["--graph-type-diagnostics", "--conversion-registry", "--unknown-nodes", "--node-packs", "--project-shader", "--tags", "--history-archives", "--graph-layers", "--editor-checks"]
+        "dotnet": ["--graph-type-diagnostics", "--conversion-registry", "--unknown-nodes", "--node-packs", "--node-pack-cpu", "--project-shader", "--tags", "--history-archives", "--graph-layers", "--editor-checks"]
       },
       "smoke": {
         "dotnet": ["--graph-type-diagnostics", "--unknown-nodes"]
@@ -1299,6 +1302,7 @@
         "Converter/Gpu/GpuInstructionHandlers.cs",
         "Converter/Gpu/GpuOperatorChecks.cs",
         "Converter/Gpu/GpuNodePacks.cs",
+        "Converter/Gpu/NodePackCpu.cs",
         "Converter/Gpu/NodePackFile.cs",
         "Converter/Gpu/NodePackFormula.cs",
         "Converter/Gpu/NodePackShader.cs",
@@ -1365,6 +1369,8 @@
         "Core/Source/Gpu/LbGpuPayload*",
         "Core/Source/Interop/LbInteropGpuPayload.cpp",
         "Core/tests/Gpu/GpuPayloadTests.cpp",
+        "Core/tests/Host/PackOperator/**",
+        "Core/tests/Host/PackOperatorNodeTests.cpp",
         "Core/tests/Interop/InteropGpuPayloadTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Gpu/LbUnrealGpuPayload*",
         "Core/include/liberafx/engine/Gpu/LbGpuVerification*.h",
@@ -1467,6 +1473,7 @@
           "liberafx_gpu_layout_generated",
           "liberafx_gpu_verification_interop_tests",
           "liberafx_gpu_payload_tests",
+          "liberafx_pack_operator_node_tests",
           "liberafx_gpu_payload_fixture_tests",
           "liberafx_interop_gpu_payload_tests",
           "liberafx_interop_gpu_payload_fixture_tests"

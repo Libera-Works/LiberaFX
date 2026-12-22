@@ -34,5 +34,16 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
         COMMAND liberafx_gpu_payload_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}")
     set_tests_properties(liberafx_gpu_payload_fixture_tests PROPERTIES SKIP_RETURN_CODE 77)
 endif()
+# #328: a game's program with the C++ version of a pack's operator compiled in, as LIBERAFX_PROJECT_NODE_SOURCES does for a plugin.
+add_executable(liberafx_pack_operator_node_tests tests/Host/PackOperatorNodeTests.cpp tests/Host/PackOperator/StudioStep.cpp)
+target_compile_definitions(liberafx_pack_operator_node_tests PRIVATE LIBERAFX_HAS_PROJECT_NODES=1)
+target_link_libraries(liberafx_pack_operator_node_tests PRIVATE liberafx_runtime)
+if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+    add_test(NAME liberafx_pack_operator_node_tests COMMAND liberafx_pack_operator_node_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/project-shader/cpu")
+else()
+    add_test(NAME liberafx_pack_operator_node_tests COMMAND liberafx_pack_operator_node_tests)
+endif()
+set_tests_properties(liberafx_pack_operator_node_tests PROPERTIES SKIP_RETURN_CODE 77)
 # #255: these read compiler fixtures (native-fixture-ctest).
-liberafx_fixture_tests(liberafx_gpu_payload_fixture_tests liberafx_interop_gpu_payload_fixture_tests)
+liberafx_fixture_tests(liberafx_gpu_payload_fixture_tests liberafx_interop_gpu_payload_fixture_tests
+    liberafx_pack_operator_node_tests)
