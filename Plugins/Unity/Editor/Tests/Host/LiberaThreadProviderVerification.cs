@@ -32,7 +32,7 @@ namespace LiberaFx.Unity.Editor
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int libera_effect_world_create(uint maximumEffects, ulong workerThreads, out ulong world);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        static extern int libera_effect_world_advance(ulong world, [In, Out] Frame[] frames, uint count);
+        static extern int libera_effect_world_advance(ulong world, [In, Out] Frame[] frames, uint count, double worldDelta);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int libera_effect_world_release(ulong world);
 
@@ -115,7 +115,7 @@ namespace LiberaFx.Unity.Editor
                     time += delta;
                     for (var i = 0; i < kinds.Length; ++i) batch[i] = new Frame { host = hosts[i], time = time, delta = delta };
                     watch.Start();
-                    Check(libera_effect_world_advance(world, batch, (uint)batch.Length));
+                    Check(libera_effect_world_advance(world, batch, (uint)batch.Length, delta));
                     watch.Stop();
                     foreach (var entry in batch) Check(entry.result);
                 }

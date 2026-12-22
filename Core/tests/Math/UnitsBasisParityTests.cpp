@@ -141,7 +141,7 @@ void externalField(const std::string &root)
         for (auto &side : sides)
         {
             auto effectFrame = EffectFrame{side.host.get(), time, delta};
-            LIBERAFX_CHECK(side.world->advance(&effectFrame, 1) == Result::Ok && effectFrame.result == Result::Ok);
+            LIBERAFX_CHECK(side.world->advance(&effectFrame, 1, delta) == Result::Ok && effectFrame.result == Result::Ok);
         }
     }
     sameParticles(*sides[0].host, *sides[1].host, system, 2e-3);

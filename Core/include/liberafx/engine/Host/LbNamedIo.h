@@ -66,7 +66,13 @@ public:
     // Rebind after the same Instance has been reinitialized. Keeps port/event
     // storage, discards prior inputs/publications and attaches the new handles.
     Result resetBindings() noexcept;
+    // Accepted from the creation on. A World value set before the origin is known moves with it (setOrigin).
     Result setProperty(const char* name, const double* values, std::size_t width) noexcept;
+    // #290: an Input Property's value that holds now, or an Output Property's of the last completed evaluation (NotReady
+    // before the start); World values are absolute. A name belongs to one port only.
+    Result property(const char* name, double values[16], std::uint8_t& width) const noexcept;
+    // #290: an Input Property back to the program's own value.
+    Result clearProperty(const char* name, const Program& program) noexcept;
     // values: a 3x4 (width 12) or a 4x4 whose row 3 is (0, 0, 0, 1) (width 16), row-major, column vectors, absolute
     // effect-basis coordinates; the origin is subtracted from the translation.
     Result setOwnerMatrix(const double* values, std::size_t width) noexcept;

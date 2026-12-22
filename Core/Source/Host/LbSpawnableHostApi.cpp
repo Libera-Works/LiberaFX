@@ -19,7 +19,7 @@
 namespace liberafx {
 using namespace spawnable_host_detail;
 
-void SpawnableHost::captureWorldFields(world_field::Frame &frame) const {
+void SpawnableHost::captureWorldFields(world_field::Frame &frame, bool keepCollected) const {
   phase_timers::Scope capturePhase{phase_timers::Phase::FieldCapture};
   const auto &host = *impl_;
   const auto instance = reinterpret_cast<std::uintptr_t>(this);
@@ -68,7 +68,7 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame) const {
   }
   if (host.rootScope.finished) return;
   for (const auto &gpu : host.gpuFieldSources) {
-    gpu->collected = false;
+    gpu->collected = gpu->collected && keepCollected;
     // #153: transformed straight into the frame's recycled source buffers (no per-host staging copy).
     auto &source = frame.beginSource(instance, reinterpret_cast<std::uintptr_t>(gpu.get()), gpu->tags, &gpu->collected);
     auto &points = source.points;
@@ -80,7 +80,7 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame) const {
     source.colors.assign(points.size() / 3, 0xFFFFFFFFu);
   }
   for (const auto &item : host.fluidFieldSources) {
-    item->collected = false;
+    item->collected = item->collected && keepCollected;
     const auto shift = std::array<double, 3>{offset[3], offset[7], offset[11]};
     if (shift != item->shiftedBy) {
       // A binding of an earlier frame may still hold the grid: shift a copy, never the shared data.
@@ -99,7 +99,7 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame) const {
     frame.addFluid(item->fluid);
   }
   for (const auto &item : host.particleFieldSources) {
-    item->collected = false;
+    item->collected = item->collected && keepCollected;
     item->grid->instance = instance;
     item->grid->collected = &item->collected;
     frame.addParticleGrid(item->grid);
@@ -270,7 +270,7 @@ auto SpawnableHost::stopImpl() -> Result {
   }
   auto operation = OwnerOperation(host.operationActive);
   if (host.rootScope.stopped) {
-    return Result::NotReady;
+    return Result::Ok; // #290: nothing to do
   }
   if (host.started && !host.rootScope.finished) {
     const auto result = host.lifecycle->stop();
@@ -546,6 +546,9 @@ auto SpawnableHost::activeCount() const noexcept -> std::size_t {
   return impl_->activeCount();
 }
 
+auto SpawnableHost::rootEnding() const noexcept -> bool {
+  return impl_->rootScope.ending && !impl_->rootScope.ended();
+}
 auto SpawnableHost::rootFinished() const noexcept -> bool {
   return impl_->rootScope.finished;
 }

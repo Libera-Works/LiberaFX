@@ -73,7 +73,7 @@ void fixture(const char *path, Threads threads = {})
     worldOptions.minimumParallelWork = 0;
     check(EffectWorld::create(worldOptions, world));
     auto wrongOwner = Result::Ok;
-    std::thread other([&] { wrongOwner = world->advance(nullptr, 0); });
+    std::thread other([&] { wrongOwner = world->advance(nullptr, 0, 0); });
     other.join();
     require(wrongOwner == Result::Busy, "Effect world accepted a different owner thread.");
     for (auto cycle = 0; cycle < 3; ++cycle)
@@ -92,13 +92,13 @@ void fixture(const char *path, Threads threads = {})
                 "Prepared cache grew on exhaustion.");
         frames[0] = {hosts[0].get(), 0, 0};
         frames[1] = frames[0];
-        require(world->advance(frames.data(), 2) == Result::InvalidArgument && hosts[0]->timeSnapshot().realTime == 0,
+        require(world->advance(frames.data(), 2, 1 / 60.0) == Result::InvalidArgument && hosts[0]->timeSnapshot().realTime == 0,
                 "Duplicate hosts were not rejected before work.");
         auto target = SpawnableDebugTarget{};
         check(hosts[1]->debugTarget({}, target));
         check(hosts[1]->setDebugHooks(target, {nullptr, debug}));
         frames[1] = {hosts[1].get(), 0, 0};
-        require(world->advance(frames.data(), 2) == Result::Busy, "Debug callbacks ran on the shared workers.");
+        require(world->advance(frames.data(), 2, 1 / 60.0) == Result::Busy, "Debug callbacks ran on the shared workers.");
         check(hosts[1]->setDebugHooks(target, {}));
         auto time = 0.0;
         for (auto frame = 0; frame < 120; ++frame)
@@ -109,7 +109,7 @@ void fixture(const char *path, Threads threads = {})
             {
                 frames[i] = {hosts[i].get(), time, delta};
             }
-            check(world->advance(frames.data(), frames.size()));
+            check(world->advance(frames.data(), frames.size(), delta));
             for (auto i = 0u; i < hosts.size(); ++i)
             {
                 const auto expected = references[i]->advance(time, delta);
@@ -166,7 +166,7 @@ int main(int argc, char **argv)
         invalid.threads.lanes = 0;
         require(EffectWorld::create(invalid, world) == Result::InvalidArgument, "Zero lanes accepted.");
         check(EffectWorld::create({}, world));
-        check(world->advance(nullptr, 0));
+        check(world->advance(nullptr, 0, 0));
         if (argc < 2)
         {
             std::cout << "Effect world option/empty-frame checks passed; compiler fixtures not supplied.\n";

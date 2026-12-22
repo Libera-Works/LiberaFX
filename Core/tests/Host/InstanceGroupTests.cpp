@@ -289,7 +289,7 @@ auto launchers(const Hits& hits, int shots, std::size_t count, bool groups, bool
                                          std::to_string(static_cast<int>(fired)) + ".");
         }
         for (auto index = std::size_t{}; index < count; ++index) frames[index] = {hosts[index].get(), (frame + 1) / 60.0, 1.0 / 60};
-        check(effects->advance(frames.data(), frames.size()));
+        check(effects->advance(frames.data(), frames.size(), 1.0 / 60));
         for (const auto& entry : frames) check(entry.result);
         for (auto& host : hosts)
             for (auto event = SpawnableHostEvent{}; host->popEvent(event);) {}
@@ -328,7 +328,7 @@ auto pooled(const Hits& hits, int shots, bool mixed, Threads threads) -> double
         }
         frames.clear();
         for (const auto& item : playing) frames.push_back({item.host, (frame + 1) / 60.0, 1.0 / 60});
-        check(many->advance(frames.data(), frames.size()));
+        check(many->advance(frames.data(), frames.size(), 1.0 / 60));
         for (auto index = playing.size(); index-- > 0;)
         {
             for (auto event = SpawnableHostEvent{}; playing[index].host->popEvent(event);) {}

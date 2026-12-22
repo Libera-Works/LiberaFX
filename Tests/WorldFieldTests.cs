@@ -74,7 +74,7 @@ internal static partial class WorldFieldTests
                     var delta = step == 0 ? 0 : .1;
                     frames[0] = new EffectFrame { Host = crystalHost, Time = time, Delta = delta };
                     frames[1] = new EffectFrame { Host = auraHost, Time = time, Delta = delta };
-                    Check(advanceWorld(world, frames, 2));
+                    Check(advanceWorld(world, frames, 2, frames.Max(entry => entry.Delta)));
                     Check(frames[0].Result);
                     Check(frames[1].Result);
                 }
@@ -119,7 +119,7 @@ internal static partial class WorldFieldTests
                     {
                         farFrames[0] = new EffectFrame { Host = farCrystal, Time = step * .1, Delta = step == 0 ? 0 : .1 };
                         farFrames[1] = new EffectFrame { Host = farAura, Time = step * .1, Delta = step == 0 ? 0 : .1 };
-                        Check(advanceWorld(farWorld, farFrames, 2));
+                        Check(advanceWorld(farWorld, farFrames, 2, farFrames.Max(entry => entry.Delta)));
                         Check(farFrames[0].Result);
                         Check(farFrames[1].Result);
                     }
@@ -150,7 +150,7 @@ internal static partial class WorldFieldTests
                     {
                         frames[0] = new EffectFrame { Host = crystalHost, Time = .3 + step * .1, Delta = .1 };
                         frames[1] = new EffectFrame { Host = sparkHost, Time = step * .1, Delta = step == 0 ? 0 : .1 };
-                        Check(advanceWorld(world, frames, 2));
+                        Check(advanceWorld(world, frames, 2, frames.Max(entry => entry.Delta)));
                         Check(frames[0].Result);
                         Check(frames[1].Result);
                     }
@@ -177,7 +177,7 @@ internal static partial class WorldFieldTests
                     {
                         frames[0] = new EffectFrame { Host = gpuHost, Time = 1 + step * .1, Delta = step == 0 ? 0 : .1 };
                         frames[1] = new EffectFrame { Host = auraHost, Time = 1 + step * .1, Delta = step == 0 ? 0 : .1 };
-                        Check(advanceWorld(world, frames, 2));
+                        Check(advanceWorld(world, frames, 2, frames.Max(entry => entry.Delta)));
                         Check(frames[0].Result);
                     }
                     Check(gpuData(gpuHost, new byte[16], 0, null, 0, out var size));
@@ -748,7 +748,7 @@ internal static partial class WorldFieldTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Count(ulong host, byte[] id, out uint count);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Particle(ulong host, byte[] id, uint index, nint output);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateWorld(uint maximumEffects, ulong workerThreads, out ulong world); // #251: 0 = one thread
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdvanceWorld(ulong world, [In, Out] EffectFrame[] frames, uint count);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdvanceWorld(ulong world, [In, Out] EffectFrame[] frames, uint count, double worldDelta);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReleaseWorld(ulong world);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GpuData(ulong host, byte[] container, ulong instanceId, uint[]? output, uint capacity, out uint words);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int FieldRead(ulong host, byte[] container, ulong instanceId, uint field, uint first, nint output, uint capacity, out uint written);

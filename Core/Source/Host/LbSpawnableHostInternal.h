@@ -594,6 +594,30 @@ struct SpawnableHost::Impl final {
   // #144 stage 5: the clocks accumulate in exact ticks (Core/Source/Host/LbTicks.h); realElapsed and effectElapsed are their
   // grid doubles.
   std::uint64_t realTicks = 0, effectTicks = 0;
+  // #290: with a time scale, the real ticks since the scale last changed and the effect ticks given out for them. Taking
+  // differences of the rounded total, not rounding each frame, makes the effect time independent of the frames.
+  double tickScale = 1;
+  std::uint64_t scaledRealTicks = 0, scaledEffectTicks = 0;
+  // What `real` more ticks give. Counts nothing: an advance that is refused after this may be tried again.
+  auto effectTicksFor(std::uint64_t real) const noexcept -> std::uint64_t {
+    if (timeScale == 1) return real;
+    if (timeScale == 0) return 0; // also a freeze: the total goes on after it
+    const auto goesOn = tickScale == timeScale;
+    const auto total = ticks::ticksFromSeconds(
+        ticks::secondsFromTicks((goesOn ? scaledRealTicks : 0) + real) * timeScale);
+    return total - (goesOn ? scaledEffectTicks : 0);
+  }
+  auto takeEffectTicks(std::uint64_t real) noexcept -> std::uint64_t {
+    const auto taken = effectTicksFor(real);
+    if (timeScale == 1 || timeScale == 0) return taken;
+    if (tickScale != timeScale) {
+      tickScale = timeScale;
+      scaledRealTicks = scaledEffectTicks = 0;
+    }
+    scaledRealTicks += real;
+    scaledEffectTicks += taken;
+    return taken;
+  }
   // #147: fixed-step clock (packageData.fixedStepRate != 0). The engine's time arrives in fixedInputTicks; the
   // simulation runs whole steps of effect time on its own clock (realTicks/effectTicks above), and fixedPendingTicks
   // holds the effect time not yet stepped (always less than one step after an advance, except when a step failed).

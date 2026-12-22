@@ -71,8 +71,18 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_g
 #define LIBERA_SIGNAL_VALUE_NUMERIC 0xFFFFFFFFu
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_game_signal_value(
     LiberaSpawnableHostHandle host, const char* name, uint32_t kind, const double* values, uint32_t width);
+/* Writes a root Input Property; the next step reads it. Accepted from the creation on, so the start step (a burst at
+   time 0) already sees it. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_game_property(
     LiberaSpawnableHostHandle host, const char* name, const double* values, uint32_t width);
+/* Reads a root property in effect coordinates (a name belongs to one port only). An Input Property: the value that holds
+   now, the game's or else the package's. An Output Property: the last completed step's; LIBERA_NOT_READY before the
+   start step. LIBERA_NOT_READY once stopped; a finished effect still answers. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_get_game_property(
+    LiberaSpawnableHostHandle host, const char* name, double values[16], uint32_t* outWidth);
+/* A root Input Property goes back to the package's value; the next step reads it. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_clear_game_property(
+    LiberaSpawnableHostHandle host, const char* name);
 /* Instance ports are distinct from shared root Game I/O. Acquire generation
    for a live (container,instance) target; include it in all subsequent calls.
    Values are 1..4 lanes or a row-major 16-lane matrix. Set takes effect at the
@@ -181,10 +191,25 @@ typedef struct LiberaTagContainer {
     uint32_t count;
 } LiberaTagContainer;
 
-/* size: sizeof(LiberaInstanceOptions), for fields added later (#290). gameTags is required (count may be 0). */
+/* LiberaInstanceOptions.flags. The first three say that the field of that name is set. */
+enum {
+    LIBERA_INSTANCE_SEED = 1,
+    LIBERA_INSTANCE_TIME_SCALE = 2,
+    LIBERA_INSTANCE_BUDGET_PRIORITY = 4,
+    LIBERA_INSTANCE_HIDDEN = 8, /* starts hidden (libera_spawnable_host_set_hidden) */
+    LIBERA_INSTANCE_FROZEN = 16 /* starts frozen (libera_spawnable_host_set_frozen) */
+};
+
+/* size: sizeof(LiberaInstanceOptions) of the caller. gameTags is required (count may be 0); a size that ends right after
+   it means that everything else keeps its default, and nothing past size is read. */
 typedef struct LiberaInstanceOptions {
     uint32_t size;
     LiberaTagContainer gameTags;
+    uint32_t flags;         /* LIBERA_INSTANCE_*; an unknown one is LIBERA_INVALID_ARGUMENT */
+    uint32_t seed;          /* as libera_spawnable_host_set_seed */
+    double timeScale;       /* as libera_spawnable_host_set_time_scale; 0 stands still */
+    int32_t budgetPriority; /* as libera_spawnable_host_set_budget_priority */
+    uint32_t reserved;      /* 0 */
 } LiberaInstanceOptions;
 
 /* tags match any (matchAll 0, the default) or all (1); an empty list matches every instance. An instance that matches
@@ -211,7 +236,7 @@ typedef struct LiberaGameTagResult {
     uint32_t matched, killed, signalled;
 } LiberaGameTagResult;
 
-/* libera_spawnable_host_pool_acquire, then the instance's creation game tags. */
+/* libera_spawnable_host_pool_acquire, then the instance's options. When one is refused no instance is taken. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_pool_acquire_with_options(
     LiberaSpawnableHostPoolHandle pool, const LiberaInstanceOptions* options, LiberaSpawnableHostHandle* outHost);
 /* Replaces the creation tags (the package's stay). At most 64 tags in all, each 1 .. 255 bytes. */
@@ -226,13 +251,21 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_hi
     LiberaSpawnableHostHandle host, uint32_t hidden);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_frozen(
     LiberaSpawnableHostHandle host, uint32_t frozen);
-/* flags: bit 0 hidden by the game, bit 1 frozen, bit 2 display hidden (by the game or the budget: build and draw
-   nothing), bit 3 stopped (Stop, or a Stop that killed it: release its engine resources). */
+/* At most one of STOPPED, ENDING and FINISHED is set. */
+enum {
+    LIBERA_GAME_STATE_HIDDEN = 1,         /* by the game */
+    LIBERA_GAME_STATE_FROZEN = 2,
+    LIBERA_GAME_STATE_DISPLAY_HIDDEN = 4, /* by the game or the budget: build and draw nothing */
+    LIBERA_GAME_STATE_STOPPED = 8,        /* Stop, or a Stop that killed it: release its engine resources */
+    LIBERA_GAME_STATE_ENDING = 16,        /* nothing new is emitted; what is alive finishes */
+    LIBERA_GAME_STATE_FINISHED = 32       /* ended by itself or by Finish; its last values stay readable */
+};
+/* outFlags: LIBERA_GAME_STATE_*. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_game_state(
     LiberaSpawnableHostHandle host, uint32_t* outFlags);
 /* signal NULL or "": kill at once. Otherwise: the effect has an input Signal of that name (without a value) -> it is
    sent once (LIBERA_STOP_SIGNALLED; again while it ends: LIBERA_STOP_ALREADY_SIGNALLED) and the effect decides; no
-   such Signal -> killed. */
+   such Signal -> killed. An effect that is already over: LIBERA_OK and LIBERA_STOP_ALREADY_SIGNALLED. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_stop_with_signal(
     LiberaSpawnableHostHandle host, const char* signal, uint32_t* outOutcome);
 /* Whether this instance matches the query (an engine that keeps its own list of instances asks each). */
@@ -260,6 +293,8 @@ LIBERA_INTEROP_ASSERT(offsetof(LiberaSpawnableSignalInputBinding, signalTypeId) 
     offsetof(LiberaSpawnableSignalInputBinding, pool) == 32 &&
     offsetof(LiberaSpawnableSignalInputBinding, proxyNodeId) == 40 &&
     offsetof(LiberaSpawnableSignalInputBinding, signalNodeId) == 56);
+LIBERA_INTEROP_ASSERT(sizeof(LiberaInstanceOptions) == 48 && offsetof(LiberaInstanceOptions, flags) == 24 &&
+    offsetof(LiberaInstanceOptions, timeScale) == 32);
 LIBERA_INTEROP_ASSERT(sizeof(LiberaGameIoEvent) == 160 &&
     LIBERA_INTEROP_ALIGNOF(LiberaGameIoEvent) == 8);
 #endif

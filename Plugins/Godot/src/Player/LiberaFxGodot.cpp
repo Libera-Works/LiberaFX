@@ -90,7 +90,10 @@ void LiberaSharedEffectWorld::_process(double)
     ++spanTimes().frames;
     auto worldSpan = std::optional<SpanTimer>(SpanTimer{spanTimes().world});
 #endif
-    const auto status = world_->advance(frames_.data(), count);
+    auto worldDelta = 0.0; // #290: the largest delta, until the engine's own frame delta is passed here.
+    for (auto index = std::size_t{}; index < count; ++index)
+        if (frames_[index].delta > worldDelta) { worldDelta = frames_[index].delta; }
+    const auto status = world_->advance(frames_.data(), count, worldDelta);
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
     worldSpan.reset();
     auto completeSpan = SpanTimer{spanTimes().complete};
@@ -151,7 +154,7 @@ int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaEffectPlayer*>&
     }
     updateSceneDepth(frames.data(), frames.size(), players.empty() || !players[0]->is_inside_tree() ? nullptr : players[0]->get_viewport());
     beforeBudget(players.empty() ? nullptr : players[0]); // #233
-    const auto status = world_->advance(frames.data(), frames.size());
+    const auto status = world_->advance(frames.data(), frames.size(), frames.empty() ? 0 : delta);
     physics_.clear();
     if (status == Result::Ok) {
         applyPhysicsEvents();

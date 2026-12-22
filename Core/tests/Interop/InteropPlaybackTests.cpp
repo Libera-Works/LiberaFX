@@ -145,7 +145,7 @@ int main(int argc, char** argv)
     for (auto frame = 1; frame <= 10; ++frame) {
         LiberaEffectFrame frames[] = {{second, frame / 60.0, 1 / 60.0, 0, 0}, {third, frame / 60.0, 1 / 60.0, 0, 0},
             {compatible, frame / 60.0, 1 / 60.0, 0, 0}};
-        require(libera_effect_world_advance(world, frames, 3) == LIBERA_OK);
+        require(libera_effect_world_advance(world, frames, 3, 1 / 60.0) == LIBERA_OK);
         for (const auto& entry : frames) require(entry.result == LIBERA_OK);
     }
     auto stats = LiberaEffectWorldStats{};
@@ -159,14 +159,14 @@ int main(int argc, char** argv)
         auto task = std::thread([&] {
             if (libera_effect_world_claim_owner_thread(world) != LIBERA_OK) return;
             LiberaEffectFrame frames[] = {{second, 11 / 60.0, 1 / 60.0, 0, 0}};
-            status = libera_effect_world_advance(world, frames, 1);
+            status = libera_effect_world_advance(world, frames, 1, 1 / 60.0);
         });
         task.join();
         require(status == LIBERA_OK);
         LiberaEffectFrame frames[] = {{second, 12 / 60.0, 1 / 60.0, 0, 0}};
-        require(libera_effect_world_advance(world, frames, 1) == LIBERA_BUSY);
+        require(libera_effect_world_advance(world, frames, 1, 1 / 60.0) == LIBERA_BUSY);
         require(libera_effect_world_claim_owner_thread(world) == LIBERA_OK);
-        require(libera_effect_world_advance(world, frames, 1) == LIBERA_OK && frames[0].result == LIBERA_OK);
+        require(libera_effect_world_advance(world, frames, 1, 1 / 60.0) == LIBERA_OK && frames[0].result == LIBERA_OK);
     }
     require(libera_effect_world_release(world) == LIBERA_OK);
 

@@ -314,7 +314,7 @@ void runWorld()
     LIBERAFX_CHECK(world->setSharedPoints(1, nullptr, positions, ids, 1, nullptr, 0, nullptr, basis) == Result::InvalidArgument);
     // An effect with no shared reads still advances (nothing to hand over).
     auto frames = std::vector<EffectFrame>{};
-    LIBERAFX_CHECK(world->advance(frames.data(), 0) == Result::Ok);
+    LIBERAFX_CHECK(world->advance(frames.data(), 0, 1 / 60.0) == Result::Ok);
     auto dangling = std::size_t{99};
     LIBERAFX_CHECK(world->danglingSharedReads(dangling) == Result::Ok && dangling == 0);
     char name[8]{};

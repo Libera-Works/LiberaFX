@@ -95,7 +95,7 @@ internal static partial class WorldFieldTests
                 for (var frame = 0; frame <= 66; ++frame)
                 {
                     frames[0] = new EffectFrame { Host = host, Time = frame / 30.0, Delta = frame == 0 ? 0 : 1 / 30.0 };
-                    Check(Export<AdvanceWorld>("libera_effect_world_advance")(world, frames, 1));
+                    Check(Export<AdvanceWorld>("libera_effect_world_advance")(world, frames, 1, frames.Max(entry => entry.Delta)));
                     Check(frames[0].Result);
                 }
                 var crowdId = effect.Nodes.Single(node => node.Name == "Crowd").Id.ToByteArray(true);

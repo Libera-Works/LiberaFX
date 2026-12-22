@@ -23,6 +23,8 @@ struct Port final {
     std::array<ParameterHandle, 16> parameters{};
     std::array<ValueHandle, 4> values{};
     SignalHandle signal{};
+    // An Output Property: what was published last. An Input Property that is a World value: what the game set, absolute
+    // (published: it did), so the value follows an origin that becomes known later (#290).
     std::array<double, 16> previous{};
     bool published = false;
 };
@@ -146,10 +148,13 @@ struct NamedIo::Impl final {
                           std::size_t width) noexcept -> Result;
 
     auto addPort(const NamedIoPort& source) -> Result;
+    // The game's value of an Input Property port, absolute for a World port.
+    auto writeProperty(named_io_detail::Port& port, const double* values, std::size_t width) noexcept -> Result;
     auto setParameters(const ParameterHandle* parameters, const double* values,
                        std::size_t width) noexcept -> Result;
     auto readOutputValues(const named_io_detail::Port& port,
                           std::array<double, 16>& values) noexcept -> Result;
+    auto readProperty(const named_io_detail::Port& port, std::array<double, 16>& values) noexcept -> Result;
     auto readSignalOutput(const named_io_detail::Port& port, std::array<double, 16>& values) noexcept -> Result;
     auto outputChanged(const named_io_detail::Port& port,
                        const std::array<double, 16>& values) const noexcept -> bool;

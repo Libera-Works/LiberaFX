@@ -24,7 +24,10 @@ auto SpawnableHost::finishImpl(double seconds) -> Result {
     return Result::Busy;
   }
   auto operation = OwnerOperation(host.operationActive);
-  if (!host.started || host.rootScope.stopped) {
+  if (host.rootScope.stopped) {
+    return Result::Ok; // #290: already over, nothing to do
+  }
+  if (!host.started) {
     return Result::NotReady;
   }
   if (host.failure != Result::Ok) {

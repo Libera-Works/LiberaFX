@@ -215,7 +215,7 @@ void callbackPolicies()
                 frame.time = tick / 60.0;
                 frame.delta = tick ? 1.0 / 60 : 0;
             }
-            check(world->advance(frames.data(), frames.size()));
+            check(world->advance(frames.data(), frames.size(), 1 / 60.0));
             for (auto &frame : frames)
             {
                 check(frame.result);
@@ -291,7 +291,7 @@ void childCallbackPolicy(const char *path)
         auto lease = SpawnableHostLease{};
         auto frame = EffectFrame{};
         check(pool->acquire(lease, frame.host));
-        check(world->advance(&frame, 1));
+        check(world->advance(&frame, 1, 1 / 60.0));
         check(frame.result);
         auto event = SpawnableHostEvent{};
         auto instance = GeneratorInstanceId{};
@@ -359,7 +359,7 @@ void fixture(const char *path)
                 frame.time = tick / 20.0;
                 frame.delta = tick ? .05 : 0;
             }
-            check(world->advance(frames.data(), frames.size()));
+            check(world->advance(frames.data(), frames.size(), 1 / 60.0));
             for (auto i = 0u; i < frames.size(); ++i)
             {
                 auto &actual = *frames[i].host;

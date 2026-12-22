@@ -245,7 +245,7 @@ internal static class SharedChandelierFixtures
         {
             var time = _frame++ / 60.0;
             var frames = (_reversed ? _hosts.Reverse() : _hosts).Select(host => new Frame { Host = host, Time = time, Delta = 1 / 60.0 }).ToArray();
-            Check(_api.WorldAdvance(_world, frames, (uint)frames.Length));
+            Check(_api.WorldAdvance(_world, frames, (uint)frames.Length, frames.Max(entry => entry.Delta)));
             foreach (var frame in frames) Check(frame.Result);
         }
 
@@ -281,7 +281,7 @@ internal static class SharedChandelierFixtures
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Count(ulong host, byte[] id, out uint count);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Particle(ulong host, byte[] id, uint index, nint output);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int WorldCreate(uint effects, ulong workerThreads, out ulong world); // #251: 0 = one thread
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int WorldAdvance(ulong world, [In, Out] Frame[] frames, uint count);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int WorldAdvance(ulong world, [In, Out] Frame[] frames, uint count, double worldDelta);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int WorldRelease(ulong world);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetSharedPoints(ulong world, ulong publisher,
         [MarshalAs(UnmanagedType.LPUTF8Str)] string name, double[] positions, ulong[] ids, uint count,

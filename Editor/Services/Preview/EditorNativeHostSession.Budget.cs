@@ -63,7 +63,7 @@ public sealed partial class EditorNativeHostSession
     {
         var frames = _worldFrames;
         frames[0] = new WorldFrame { Host = _handle, Time = time, Delta = delta };
-        var result = Fn<AdvanceWorld>("libera_effect_world_advance")(_world, frames, 1);
+        var result = Fn<AdvanceWorld>("libera_effect_world_advance")(_world, frames, 1, delta);
         return result != 0 ? result : frames[0].Result;
     }
 
@@ -125,7 +125,7 @@ public sealed partial class EditorNativeHostSession
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int SetProfileBudget(ulong world, ulong profile);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int AdvanceWorld(ulong world, [In, Out] WorldFrame[] frames, uint count);
+    private delegate int AdvanceWorld(ulong world, [In, Out] WorldFrame[] frames, uint count, double worldDelta);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int HostBudget(ulong host, out BudgetReportData report);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]

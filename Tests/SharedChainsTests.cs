@@ -141,7 +141,7 @@ internal static class SharedChainsTests
             for (; frames > 0; --frames)
             {
                 var items = new[] { new Frame { Host = _host, Time = _frame++ / 60.0, Delta = 1 / 60.0 } };
-                Check(_advance(_world, items, 1));
+                Check(_advance(_world, items, 1, items.Max(entry => entry.Delta)));
                 Check(items[0].Result);
             }
         }
@@ -177,7 +177,7 @@ internal static class SharedChainsTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int WorldCreate(uint effects, ulong workerThreads, out ulong world);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int WorldAdvance(ulong world, [In, Out] Frame[] frames, uint count);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int WorldAdvance(ulong world, [In, Out] Frame[] frames, uint count, double worldDelta);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int WorldRelease(ulong world);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetSharedPoints(ulong world, ulong publisher,
         [MarshalAs(UnmanagedType.LPUTF8Str)] string name, double[] positions, ulong[] ids, uint count,

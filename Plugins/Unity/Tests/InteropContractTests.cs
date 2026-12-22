@@ -31,6 +31,7 @@ namespace LiberaFx.Unity.Tests
         private static unsafe void VerifyPreparedWorld(string path)
         {
             Assert(System.Runtime.InteropServices.Marshal.SizeOf<SharedEffectFrame>() == 32 &&
+                System.Runtime.InteropServices.Marshal.SizeOf<NativeInstanceOptions>() == 48 && // LiberaInstanceOptions
                 System.Runtime.InteropServices.Marshal.SizeOf<SpawnableHostOptions>() == 64 && // LiberaSpawnableHostOptions
                 System.Runtime.InteropServices.Marshal.SizeOf<NativeHostPoolOptions>() == 48 && // LiberaSpawnableHostPoolOptions
                 System.Runtime.InteropServices.Marshal.SizeOf<NativePreparedCacheStats>() == 96); // LiberaPreparedCacheStats
@@ -53,7 +54,7 @@ namespace LiberaFx.Unity.Tests
                             frames[0] = new SharedEffectFrame { host = first.RuntimeHandle, time = step / 60d, delta = step == 0 ? 0 : 1d / 60 };
                             frames[1] = new SharedEffectFrame { host = second.RuntimeHandle, time = step / 60d, delta = step == 0 ? 0 : 1d / 60 };
                             fixed (SharedEffectFrame* data = frames)
-                                Assert(PreparedNative.libera_effect_world_advance(world, data, 2) == NativeResult.Ok);
+                                Assert(PreparedNative.libera_effect_world_advance(world, data, 2, step == 0 ? 0 : 1d / 60) == NativeResult.Ok);
                             Assert(frames[0].result == NativeResult.Ok && frames[1].result == NativeResult.Ok);
                             Assert(first.GetTimeSnapshot(out var a) == NativeResult.Ok && second.GetTimeSnapshot(out var b) == NativeResult.Ok &&
                                 a.realTime == b.realTime && a.effectTime == b.effectTime);

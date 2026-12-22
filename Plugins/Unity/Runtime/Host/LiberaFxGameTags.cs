@@ -228,6 +228,7 @@ namespace LiberaFx.Unity
             [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
             internal static extern NativeResult libera_spawnable_host_apply_game_tag_operation(ulong host, uint operation, byte* signal, out uint outcome);
             [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+            // flags: 1 hidden, 2 frozen, 4 display hidden, 8 stopped, 16 ending, 32 finished (LIBERA_GAME_STATE_*).
             internal static extern NativeResult libera_spawnable_host_game_state(ulong host, out uint flags);
         }
 

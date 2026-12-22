@@ -48,19 +48,36 @@ LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_spawnable_host_pool_stats(
     LiberaSpawnableHostPoolHandle pool, LiberaSpawnableHostPoolStats* outStats);
 /* Busy while any host is checked out. */
 LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_spawnable_host_pool_release(LiberaSpawnableHostPoolHandle pool);
+/* LiberaEffectFrame.flags (docs/design/game-api.md 2.5), for an effect that the game advances by hand. At most one; an
+   unknown flag, or both, is LIBERA_INVALID_ARGUMENT for the whole call. Before the start step (an ordinary frame at time
+   0) both give LIBERA_NOT_READY in result. A refused frame leaves its effect as it was. */
+enum {
+    /* delta is added to the effect's own clock and time is not read. Every fixed step that is due runs, none is
+       dropped. delta 0 finishes what a LIBERA_QUEUE_REJECTED left. Limit: LIBERA_ADVANCE_BY_MAXIMUM_SECONDS. */
+    LIBERA_FRAME_ALL_STEPS = 1,
+    /* Neither time nor delta is read and no simulation runs: the effect keeps its place in the frame, its World Fields
+       stay published and draws attached to its owner follow it. */
+    LIBERA_FRAME_HOLD = 2
+};
+/* The most seconds one all-steps frame or libera_spawnable_host_advance_by takes, as given and after the time scale. More
+   is LIBERA_INVALID_ARGUMENT for that effect alone: a mistyped number must not hang the game. Longer times are given in
+   several calls, with the same result. */
+#define LIBERA_ADVANCE_BY_MAXIMUM_SECONDS 10
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaEffectFrame {
     uint64_t host;
     double time, delta;
     int32_t result;
-    uint32_t reserved;
+    uint32_t flags; /* LIBERA_FRAME_* or 0 */
 } LiberaEffectFrame;
 /* Owner thread; work on the game's threads is joined before returning. Results are
    per frame; preflight errors execute nothing. Host handles may occur once.
+   worldDelta (finite, >= 0): the seconds of this frame, by which the world's own Fields age (Linger). It does not
+   depend on what a single effect catches up.
    workerThreads: a LiberaWorkerThreadsHandle (Playback.h, #251) or 0 for one thread. */
 LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_effect_world_create(
     uint32_t maximumEffects, uint64_t workerThreads, LiberaEffectWorldHandle* outWorld);
 LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_effect_world_advance(
-    LiberaEffectWorldHandle world, LiberaEffectFrame* frames, uint32_t count);
+    LiberaEffectWorldHandle world, LiberaEffectFrame* frames, uint32_t count, double worldDelta);
 LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_effect_world_release(LiberaEffectWorldHandle world);
 /* #256 async advance: the calling thread becomes the world's owner (LIBERA_BUSY during an advance). Claim it on the task
    that advances and back on the game thread after waiting for that task; advance on the game thread a frame with a host
@@ -129,6 +146,11 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_releas
     LiberaSpawnableHostHandle host);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_advance(
     LiberaSpawnableHostHandle host, double time, double frameDelta);
+/* LIBERA_FRAME_ALL_STEPS for an effect on its own: seconds more on its own clock, no step dropped, after the start step.
+   "Play as if started t seconds ago" is the start step and then this; for more than LIBERA_ADVANCE_BY_MAXIMUM_SECONDS
+   call it again with the rest. With a fixed step the result depends on the total only, not on how it was split. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_advance_by(
+    LiberaSpawnableHostHandle host, double seconds);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_dispatch_signal(
     LiberaSpawnableHostHandle host, const uint8_t nodeId[16]);
 /* The owner's world transform, host coordinates in double: a 3x4, 12 row-major doubles (translation at 3, 7, 11).
@@ -172,7 +194,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_finish
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_finish_state(
     LiberaSpawnableHostHandle host, double outValues[3]);
 /* At once, whatever plays: no Owner Destroy, no On Destroy, waiting work and Output Signals dropped, one Stop event for
-   each live instance (also when the event queue is full). Not a Finish of 0 seconds. NOT_READY once stopped. */
+   each live instance (also when the event queue is full). Not a Finish of 0 seconds. Again on a stopped effect: nothing, LIBERA_OK. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_stop(
     LiberaSpawnableHostHandle host);
 /* Additive ABI-1 APIs. Call on the thread that created this host; other threads

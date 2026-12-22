@@ -330,6 +330,8 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_advance(ulong host, double time, double frameDelta);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_advance_by(ulong host, double seconds);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_set_quality(ulong host, byte availability, byte tier, byte source, ulong frameSerial);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_quality_tier(ulong host, out int tier);
@@ -359,6 +361,11 @@ namespace LiberaFx.Unity
         internal static extern NativeResult libera_spawnable_host_copy_instance_game_io_port_name(ulong host, byte* container, uint index, byte* destination, ulong capacity, out ulong byteCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_set_game_property(ulong host, byte* name, double* values, uint width);
+        // values: 16 doubles.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_get_game_property(ulong host, byte* name, double* values, out uint width);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_clear_game_property(ulong host, byte* name);
         // #144 stage 5: values is a 3x4 (12 doubles, row-major, translation at 3, 7, 11); 16 lanes are also read as 12.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_set_owner_matrix(ulong host, double* values);

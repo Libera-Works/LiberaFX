@@ -40,6 +40,7 @@ struct EffectWorld::Impl final
     std::vector<Scheduled> order;
     std::vector<SpawnableHost *> unique;
     std::vector<std::size_t> ownerIndices, bigIndices;
+    std::vector<std::uint8_t> resting; // #290: by frame, no simulation in this advance
     // World Field (#82 W2): start-of-frame snapshot of every instance.
     world_field::Frame fieldFrame;
     // W7a: shapes the engine registered, in world space (canonical).
@@ -76,7 +77,7 @@ struct EffectWorld::Impl final
             const auto start = std::chrono::steady_clock::now();
             try
             {
-                frame.result = frame.host->advanceForEffectWorld(frame.time, frame.delta);
+                frame.result = frame.host->advanceForEffectWorld(frame.time, frame.delta, frame.flags);
             }
             catch (...)
             {
@@ -112,6 +113,7 @@ Result EffectWorld::create(const EffectWorldOptions &options, std::unique_ptr<Ef
         impl->unique.resize(options.maximumEffects);
         impl->ownerIndices.resize(options.maximumEffects);
         impl->bigIndices.resize(options.maximumEffects);
+        impl->resting.resize(options.maximumEffects);
         impl->instances.reserve(options.maximumEffects);
         out.reset(new EffectWorld(std::move(impl)));
         return Result::Ok;
@@ -121,21 +123,24 @@ Result EffectWorld::create(const EffectWorldOptions &options, std::unique_ptr<Ef
         return Result::InsufficientWork;
     }
 }
-Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
+Result EffectWorld::advance(EffectFrame *frames, std::size_t count, double worldDelta) noexcept
 {
     auto &impl = *impl_;
     if (impl.owner != std::this_thread::get_id() || impl.active)
     {
         return Result::Busy;
     }
-    if ((!frames && count) || count > impl.options.maximumEffects)
+    if ((!frames && count) || count > impl.options.maximumEffects || !std::isfinite(worldDelta) || worldDelta < 0)
     {
         return Result::InvalidArgument;
     }
     for (auto i = std::size_t{}; i < count; ++i)
     {
-        if (!frames[i].host || !std::isfinite(frames[i].time) || !std::isfinite(frames[i].delta) ||
-            frames[i].time < 0 || frames[i].delta < 0)
+        // #290: a held effect's time and delta, and an all-steps effect's time, are not read.
+        const auto flags = frames[i].flags;
+        if (!frames[i].host || (flags != 0 && flags != kLbFrameAllSteps && flags != kLbFrameHold) ||
+            (flags == 0 && (!std::isfinite(frames[i].time) || frames[i].time < 0)) ||
+            (flags != kLbFrameHold && (!std::isfinite(frames[i].delta) || frames[i].delta < 0)))
         {
             return Result::InvalidArgument;
         }
@@ -199,15 +204,34 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
         impl.fieldFrame.clear(); // nothing published, nothing to query
         return Result::Ok;
     }
+    // #290: effects that do not simulate in this advance, held or refused, still publish their Fields. Decided before
+    // anything runs, so that a refused frame changes nothing in its effect.
+    auto anyResting = false;
+    for (auto i = std::size_t{}; i < count; ++i)
+    {
+        auto &frame = frames[i];
+        auto rests = frame.flags == kLbFrameHold;
+        if (rests) frame.result = frame.host->holdForEffectWorld();
+        if (frame.flags == kLbFrameAllSteps)
+        {
+            const auto accepted = frame.host->checkAdvanceBy(frame.delta);
+            rests = accepted != Result::Ok;
+            if (rests) frame.result = accepted;
+        }
+        impl.resting[i] = rests ? 1 : 0;
+        anyResting |= rests;
+    }
     // Capture every instance before any of them runs, then bind consumers.
     // Hosts only read the frame while they execute, so worker order is irrelevant.
     struct FieldBinding final
     {
         EffectFrame *frames;
         std::size_t count;
+        const std::vector<std::uint8_t> &resting;
         ~FieldBinding()
         {
-            for (auto index = std::size_t{}; index < count; ++index) frames[index].host->bindWorldFields(nullptr);
+            for (auto index = std::size_t{}; index < count; ++index)
+                if (!resting[index]) frames[index].host->bindWorldFields(nullptr);
         }
     };
     try
@@ -246,6 +270,7 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
         impl.sharedPoints.beginAdvance();
         for (auto i = std::size_t{}; i < count; ++i)
         {
+            if (impl.resting[i]) continue; // reads nothing this frame
             auto *host = frames[i].host;
             // #271: a timed host's share of the shared work counts as its Field/Topology.
             const auto cost = cost_timing::SharedWork{host->costTimingSink()};
@@ -269,14 +294,11 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
         {
             const auto cost = cost_timing::SharedWork{frames[i].host->costTimingSink()};
             const auto part = cost_timing::PartScope{cost_timing::Part::WorldFields, countsFields(*frames[i].host)};
-            frames[i].host->captureWorldFields(impl.fieldFrame);
+            frames[i].host->captureWorldFields(impl.fieldFrame, anyResting);
             if (frames[i].host->costTimingSink()) ++timedHosts;
         }
-        auto delta = 0.0;
-        for (auto i = std::size_t{}; i < count; ++i)
-            if (std::isfinite(frames[i].delta)) delta = std::max(delta, frames[i].delta);
         const auto settleStart = timedHosts ? cost_timing::now() : 0;
-        impl.fieldFrame.settle(&impl.linger, delta);
+        impl.fieldFrame.settle(&impl.linger, worldDelta);
         if (timedHosts)
         {
             // The settle is shared: each timed host counts an equal share.
@@ -287,6 +309,7 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
         }
         for (auto i = std::size_t{}; i < count; ++i)
         {
+            if (impl.resting[i]) continue; // #290: a bind steps its Simulation Fields
             // #298: a host's bindings are its own (its Simulation Fields step here).
             const auto cost = cost_timing::SharedWork{frames[i].host->costTimingSink()};
             const auto part = cost_timing::PartScope{cost_timing::Part::WorldFields, countsFields(*frames[i].host)};
@@ -298,7 +321,7 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
         for (auto i = std::size_t{}; i < count; ++i) frames[i].host->bindWorldFields(nullptr);
         return Result::InsufficientWork;
     }
-    auto fieldBinding = FieldBinding{frames, count};
+    auto fieldBinding = FieldBinding{frames, count, impl.resting};
     // #233: the budget states are inputs of this advance (taken before any host runs; quality-lod.md §8.3).
     if (const auto budget = effect_world_budget::decide(impl.budget, frames, count); budget != Result::Ok) return budget;
     impl.active = true;
@@ -330,6 +353,7 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
     auto workerCount = std::size_t{}, ownerCount = std::size_t{}, bigCount = std::size_t{};
     for (auto i = std::size_t{}; i < count; ++i)
     {
+        if (impl.resting[i]) continue; // its result is set
         if (!frames[i].host->supportsWorkerExecution())
         {
             impl.ownerIndices[ownerCount++] = i;
@@ -380,7 +404,7 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
         const auto start = Clock::now();
         try
         {
-            frame.result = frame.host->advanceForEffectWorld(frame.time, frame.delta, threads);
+            frame.result = frame.host->advanceForEffectWorld(frame.time, frame.delta, frame.flags, threads);
         }
         catch (...)
         {
@@ -395,7 +419,7 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
         for (auto i = std::size_t{}; i < count; ++i)
         {
             const auto &host = *frames[i].host;
-            if (!host.supportsWorkerExecution()) continue;
+            if (!host.supportsWorkerExecution() || impl.resting[i]) continue;
             const auto last = std::max(0.0, host.lastAdvanceSeconds());
             measured += last;
             if (host.costWeight() == 0) continue;
@@ -424,7 +448,7 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
         auto &frame = frames[impl.ownerIndices[index]];
         try
         {
-            frame.result = frame.host->advanceForEffectWorld(frame.time, frame.delta, threads);
+            frame.result = frame.host->advanceForEffectWorld(frame.time, frame.delta, frame.flags, threads);
         }
         catch (...)
         {

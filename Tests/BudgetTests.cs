@@ -329,7 +329,7 @@ internal static class BudgetTests
         public void Advance(ulong world, ulong[] hosts, double time, double delta)
         {
             var frames = hosts.Select(host => new Frame { Host = host, Time = time, Delta = delta }).ToArray();
-            Check(Export<AdvanceWorld>("libera_effect_world_advance")(world, frames, (uint)frames.Length), "advance");
+            Check(Export<AdvanceWorld>("libera_effect_world_advance")(world, frames, (uint)frames.Length, frames.Max(entry => entry.Delta)), "advance");
             foreach (var frame in frames) Check(frame.Result, "frame");
         }
 
@@ -362,7 +362,7 @@ internal static class BudgetTests
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateHost(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetOwner(ulong host, double[] values);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetViews(ulong world, double[] positions, uint count);
-        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdvanceWorld(ulong world, [In, Out] Frame[] frames, uint count);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdvanceWorld(ulong world, [In, Out] Frame[] frames, uint count, double worldDelta);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int HostBudget(ulong host, out Report report);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetBudgetPriority(ulong host, int priority, uint overridePriority);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int WorldUsage(ulong world, out UsageData usage);

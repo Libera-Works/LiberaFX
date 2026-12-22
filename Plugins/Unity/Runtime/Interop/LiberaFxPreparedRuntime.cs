@@ -63,6 +63,26 @@ namespace LiberaFx.Unity
         public ulong host;
         public double time, delta;
         public NativeResult result;
+        public uint flags; // LiberaFxFrameFlags
+    }
+    // #290: LiberaEffectFrame.flags, for an effect the game advances by hand.
+    internal static class LiberaFxFrameFlags
+    {
+        public const uint AllSteps = 1, Hold = 2;
+        public const double MaximumSeconds = 10; // LIBERA_ADVANCE_BY_MAXIMUM_SECONDS
+    }
+    // #290: LiberaInstanceOptions.
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe struct NativeInstanceOptions
+    {
+        public const uint Seed = 1, TimeScale = 2, BudgetPriority = 4, Hidden = 8, Frozen = 16;
+        public uint size;
+        public byte** tags;
+        public uint tagCount;
+        public uint flags;
+        public uint seed;
+        public double timeScale;
+        public int budgetPriority;
         public uint reserved;
     }
     // #175 CPU scene depth: a small linear depth image for CPU particles (LiberaSceneDepthImage). cameraTransform is
@@ -131,6 +151,8 @@ namespace LiberaFx.Unity
         internal static extern NativeResult libera_prepared_cache_set_threads(ulong cache, ref NativeThreads threads);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_pool_acquire(ulong pool, out ulong host);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_pool_acquire_with_options(ulong pool, NativeInstanceOptions* options, out ulong host);
         // Core's prepared playback cache (liberafx/Playback.h, #139).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_create_ex(byte* bytes, ulong count, ref SpawnableHostOptions options,
@@ -174,7 +196,7 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_worker_threads_release(ulong threads);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_effect_world_advance(ulong world, SharedEffectFrame* frames, uint count);
+        internal static extern NativeResult libera_effect_world_advance(ulong world, SharedEffectFrame* frames, uint count, double worldDelta);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_effect_world_release(ulong world);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

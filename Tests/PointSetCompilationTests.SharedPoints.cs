@@ -112,7 +112,7 @@ internal static partial class PointSetCompilationTests
             Check(publish(world, 2, "SM_Chandelier_B/Candles", [0, 500, 300, 0, 600, 300], [1, 2], 2, attributes, 1,
                 [1, 0, 0, 0, 1, 0, 0, 0], ref unreal));
             var frames = new SharedFrame[] { new() { Host = host, Time = 0, Delta = 0 } };
-            Check(worldAdvance(world, frames, 1));
+            Check(worldAdvance(world, frames, 1, frames.Max(entry => entry.Delta)));
             Check(frames[0].Result);
             var positions = Positions(host, system, count, particle, memory);
             Require(positions.Length > 0 && positions.All(p => Math.Abs(p.Y - 2) < 1e-4 || Math.Abs(p.Y - 3) < 1e-4) &&
@@ -139,7 +139,7 @@ internal static partial class PointSetCompilationTests
         public ulong Publishers, Points, RejectedPublishers, DroppedPoints, MissingAttributes, Readers;
     }
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int WorldCreate(uint effects, ulong workerThreads, out ulong world); // #251: 0 = one thread
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int WorldAdvance(ulong world, [In, Out] SharedFrame[] frames, uint count);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int WorldAdvance(ulong world, [In, Out] SharedFrame[] frames, uint count, double worldDelta);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int WorldRelease(ulong world);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetSharedPoints(ulong world, ulong publisher,
         [MarshalAs(UnmanagedType.LPUTF8Str)] string name, double[] positions, ulong[] ids, uint count,

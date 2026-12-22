@@ -154,7 +154,7 @@ internal static class InnerGameIoPlayed
         {
             if (delta > 0) _frame++;
             var frames = _hosts.Select(host => new Frame { Host = host, Time = _frame / 60.0, Delta = delta }).ToArray();
-            Check(Export<AdvanceWorld>("libera_effect_world_advance")(_world, frames, (uint)frames.Length), "advance");
+            Check(Export<AdvanceWorld>("libera_effect_world_advance")(_world, frames, (uint)frames.Length, frames.Max(entry => entry.Delta)), "advance");
             foreach (var frame in frames) Check(frame.Result, "advance an effect");
             Drain();
         }
@@ -342,7 +342,7 @@ internal static class InnerGameIoPlayed
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void ParallelTask(IntPtr context, uint index);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void ParallelFor(IntPtr user, uint count, ParallelTask task, IntPtr context);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateWorld(ref WorldOptions options, out ulong world);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdvanceWorld(ulong world, [In, Out] Frame[] frames, uint count);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdvanceWorld(ulong world, [In, Out] Frame[] frames, uint count, double worldDelta);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong handle);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetProperty(ulong host, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, double[] values, uint width);

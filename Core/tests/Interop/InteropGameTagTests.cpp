@@ -53,7 +53,7 @@ void run(const char *path)
     for (auto step = 0; step < 4; ++step)
     {
         for (auto &frame : frames) { frame.time = step / 60.0; frame.delta = step ? 1.0 / 60 : 0; }
-        check(libera_effect_world_advance(world, frames, 2), "advance");
+        check(libera_effect_world_advance(world, frames, 2, 1 / 60.0), "advance");
     }
     const char *battle[] = {"Battle"};
     auto query = LiberaTagQuery{{battle, 1}, 0, {nullptr, 0}};

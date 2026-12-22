@@ -131,7 +131,7 @@ internal static class CollideShapeTests
                     for (var frame = 0; frame <= steps; ++frame)
                     {
                         var frames = new[] { new EffectFrame { Host = host, Time = frame * step, Delta = frame == 0 ? 0 : step } };
-                        Check(advanceWorld(world, frames, 1));
+                        Check(advanceWorld(world, frames, 1, frames.Max(entry => entry.Delta)));
                         Check(frames[0].Result);
                         Check(count(host, system, out var alive));
                         for (var index = 0u; index < alive; ++index)
@@ -205,7 +205,7 @@ internal static class CollideShapeTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Particle(ulong host, byte[] id, uint index, nint output);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int UsesSceneDepth(ulong host, out uint uses);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateWorld(uint maximumEffects, ulong workerThreads, out ulong world); // #251: 0 = one thread
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdvanceWorld(ulong world, [In, Out] EffectFrame[] frames, uint count);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdvanceWorld(ulong world, [In, Out] EffectFrame[] frames, uint count, double worldDelta);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReleaseWorld(ulong world);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetSceneDepth(ulong world, ref SceneDepthImage image, ref CoordinateBasis basis);
 

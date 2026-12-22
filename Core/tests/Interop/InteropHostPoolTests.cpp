@@ -26,7 +26,7 @@ void fixture(const char* path) {
     LiberaEffectWorldHandle world=0;
     check(libera_effect_world_create(3,0,&world));
     auto wrongWorldOwner=LiberaResult{LIBERA_OK};
-    std::thread worldOther([&] { wrongWorldOwner=libera_effect_world_advance(world,nullptr,0); }); worldOther.join();
+    std::thread worldOther([&] { wrongWorldOwner=libera_effect_world_advance(world,nullptr,0,1 / 60.0); }); worldOther.join();
     require(wrongWorldOwner==LIBERA_BUSY,"ABI effect world ignored owner thread.");
     auto package=SpawnablePackage{};
     require(loadSpawnablePackage(bytes.data(),bytes.size(),package)==Result::Ok && package.cpuPrograms.size()>24,"Invalid CPU fixture.");
@@ -53,14 +53,14 @@ void fixture(const char* path) {
     std::array<LiberaEffectFrame,3> frames{};
     for (auto index=0u;index<held.size();++index) { frames[index]={held[index],0,0,LIBERA_NOT_READY,0}; }
     const auto saved=frames[1]; frames[1]=frames[0];
-    require(libera_effect_world_advance(world,frames.data(),3)==LIBERA_INVALID_ARGUMENT,"ABI duplicate frame was not rejected.");
+    require(libera_effect_world_advance(world,frames.data(),3,1 / 60.0)==LIBERA_INVALID_ARGUMENT,"ABI duplicate frame was not rejected.");
     frames[1]=saved;
-    frames[2].reserved=1;
-    require(libera_effect_world_advance(world,frames.data(),3)==LIBERA_INVALID_ARGUMENT,"ABI accepted reserved frame flags.");
-    frames[2].reserved=0;
+    frames[2].flags=4;
+    require(libera_effect_world_advance(world,frames.data(),3,1 / 60.0)==LIBERA_INVALID_ARGUMENT,"ABI accepted reserved frame flags.");
+    frames[2].flags=0;
     for (auto step=0;step<30;++step) {
         for (auto& frame:frames) { frame.time=step/60.0; frame.delta=step==0 ? 0 : 1.0/60; }
-        check(libera_effect_world_advance(world,frames.data(),3));
+        check(libera_effect_world_advance(world,frames.data(),3,1 / 60.0));
         for (const auto& frame:frames) { check(frame.result); }
     }
     LiberaSpawnableHostHandle extra=123;
@@ -103,7 +103,7 @@ void fixture(const char* path) {
     }
     check(libera_spawnable_host_pool_stats(pool,&stats)); require(stats.available==3 && stats.active==0,"ABI pool leaked a slot.");
     check(libera_spawnable_host_pool_release(pool));
-    require(libera_effect_world_advance(world,frames.data(),3)==LIBERA_INVALID_HANDLE,"ABI reused stale frame handles.");
+    require(libera_effect_world_advance(world,frames.data(),3,1 / 60.0)==LIBERA_INVALID_HANDLE,"ABI reused stale frame handles.");
     check(libera_effect_world_release(world));
     require(libera_effect_world_release(world)==LIBERA_INVALID_HANDLE,"ABI double world release succeeded.");
     require(libera_spawnable_host_pool_release(pool)==LIBERA_INVALID_HANDLE,"ABI pool double release succeeded.");

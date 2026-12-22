@@ -128,7 +128,7 @@ internal static partial class WorldFieldTests
                 for (var frame = 0; frame < frames; ++frame)
                 {
                     step[0] = new EffectFrame { Host = host, Time = frame * delta, Delta = frame == 0 ? 0 : delta };
-                    Check(advanceWorld(world, step, 1));
+                    Check(advanceWorld(world, step, 1, step.Max(entry => entry.Delta)));
                     Check(step[0].Result);
                 }
                 var key = effect.Nodes.Single(node => node.Name == "Leaf").Id.ToByteArray(true);

@@ -125,7 +125,7 @@ void operations(const char *gameIo, const char *fountain)
         for (auto step = 0; step < count; ++step)
         {
             for (auto &frame : frames) { frame.time = time; frame.delta = time > 0 ? 1.0 / 60 : 0; }
-            check(world->advance(frames.data(), frames.size()), "advance");
+            check(world->advance(frames.data(), frames.size(), 1 / 60.0), "advance");
             for (const auto &frame : frames) check(frame.result, "frame");
             time += 1.0 / 60;
         }
@@ -194,7 +194,10 @@ void stopWithoutWorld(const char *gameIo, const char *fountain)
     auto outcome = StopOutcome::Signalled;
     check(effect->stopWithSignal("trigger", outcome));
     require(outcome == StopOutcome::Killed && effect->stopped(), "No Signal input of that name: killed.");
-    require(effect->stopWithSignal("trigger", outcome) == Result::NotReady, "A stopped effect cannot stop again.");
+    outcome = StopOutcome::Killed;
+    require(effect->stopWithSignal("trigger", outcome) == Result::Ok && outcome == StopOutcome::AlreadySignalled &&
+                effect->stop() == Result::Ok && effect->finish(-1) == Result::Ok,
+            "Ending a stopped effect again does nothing.");
     auto listener = host(gameIo);
     check(listener->advance(0, 0));
     check(listener->stopWithSignal("missing", outcome));
@@ -222,7 +225,7 @@ void poolRelease(const char *gameIo)
     auto world = std::unique_ptr<EffectWorld>{};
     check(EffectWorld::create(EffectWorldOptions{}, world), "world");
     auto frame = EffectFrame{effect, 0, 0};
-    check(world->advance(&frame, 1));
+    check(world->advance(&frame, 1, 1 / 60.0));
     require(world->instanceCount() == 1, "Pooled host kept.");
     check(pool->release(lease), "release");
     require(world->instanceCount() == 0, "A released host leaves the world.");

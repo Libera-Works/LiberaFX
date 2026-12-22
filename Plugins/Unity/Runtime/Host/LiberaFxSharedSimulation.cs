@@ -185,8 +185,10 @@ namespace LiberaFx.Unity
                 UpdateSceneDepth(valid);
                 BeforeBudgetAdvance(); // #233
                 NativeResult status;
+                var worldDelta = 0d; // #290: the largest delta, until the frame's own delta is passed here.
+                for (var index = 0; index < valid; ++index) worldDelta = Math.Max(worldDelta, frames[index].delta);
                 fixed (SharedEffectFrame* data = frames)
-                    status = PreparedNative.libera_effect_world_advance(world, data, (uint)valid);
+                    status = PreparedNative.libera_effect_world_advance(world, data, (uint)valid, worldDelta);
                 LastPhysicsEventCount = 0;
                 AfterBudgetAdvance(status == NativeResult.Ok ? valid : 0); // #233
                 if (status == NativeResult.Ok)

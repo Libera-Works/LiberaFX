@@ -136,7 +136,7 @@ internal static partial class WorldFieldTests
                     {
                         step[0] = new EffectFrame { Host = host, Time = time, Delta = .05 };
                         step[1] = new EffectFrame { Host = other, Time = time, Delta = .05 };
-                        Check(advanceWorld(world, step, 2));
+                        Check(advanceWorld(world, step, 2, step.Max(entry => entry.Delta)));
                         foreach (var item in step) Check(item.Result);
                     }
                 }
@@ -201,7 +201,7 @@ internal static partial class WorldFieldTests
                     for (var frame = 0; frame < frames; ++frame, time += 1 / 60.0)
                     {
                         step[0] = new EffectFrame { Host = swarmHost, Time = time, Delta = time == 0 ? 0 : 1 / 60.0 };
-                        Check(advanceWorld(swarmWorld, step, 1));
+                        Check(advanceWorld(swarmWorld, step, 1, step.Max(entry => entry.Delta)));
                         Check(step[0].Result);
                     }
                 }

@@ -127,7 +127,11 @@ auto SpawnableHost::stopWithSignal(const char *signal, StopOutcome &outcome) noe
 {
     auto &host = *impl_;
     outcome = StopOutcome::Killed;
-    if (host.rootScope.ended()) return Result::NotReady;
+    if (host.rootScope.ended()) // #290: already over, nothing to do
+    {
+        outcome = StopOutcome::AlreadySignalled;
+        return Result::Ok;
+    }
     const auto named = signal && *signal;
     // Only a Signal input without a value can be sent by name alone; any other answer means the effect has no way to
     // hear it, so it is killed.

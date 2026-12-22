@@ -537,6 +537,17 @@ auto SpawnableHost::setGamePropertyImpl(const char *name, const double *values,
                        : Result::NotReady;
 }
 
+auto SpawnableHost::gameProperty(const char *name, double values[16], std::uint8_t &width) const -> Result {
+  if (!values) return Result::InvalidArgument;
+  if (impl_->rootScope.stopped || !impl_->gameIo) return Result::NotReady;
+  return impl_->gameIo->property(name, values, width);
+}
+
+auto SpawnableHost::clearGameProperty(const char *name) -> Result {
+  if (impl_->rootScope.forced || !impl_->gameIo) return Result::NotReady;
+  return impl_->gameIo->clearProperty(name, impl_->parentProgram);
+}
+
 auto SpawnableHost::setInstanceProperty(const SpawnableDebugTarget &target,
                                         const char *name, const double *values,
                                         std::size_t width) -> Result {

@@ -29,11 +29,16 @@ struct EffectWorldOptions final
     std::size_t bigEffectWork = 2048;
     EffectSchedule schedule = EffectSchedule::Adaptive;
 };
+// #290 (docs/design/game-api.md 2.5): EffectFrame::flags for an effect the game advances by hand, at most one of them.
+// AllSteps: SpawnableHost::advanceBy(delta), time is not read. Hold: no simulation and neither time nor delta is read;
+// World Fields stay published and owner-attached draws follow.
+inline constexpr std::uint32_t kLbFrameAllSteps = 1, kLbFrameHold = 2;
 struct EffectFrame final
 {
     SpawnableHost *host = nullptr;
     double time = 0, delta = 0;
     Result result = Result::NotReady;
+    std::uint32_t flags = 0;
 };
 // World Field glue (world-layers.md §8), all in the host's coordinates (basis).
 // W7a: a shape the engine registers (Libera Field Source). axes are unit vectors.
@@ -105,7 +110,8 @@ class LIBERA_RUNTIME_CORE_API EffectWorld final
     EffectWorld &operator=(const EffectWorld &) = delete;
     // Preflight all entries before executing any; reject duplicates and overflow.
     // Individual execution failures are reported in each frame's result.
-    Result advance(EffectFrame *frames, std::size_t count) noexcept;
+    // worldDelta: this frame's seconds, by which the world's Fields age (Linger).
+    Result advance(EffectFrame *frames, std::size_t count, double worldDelta) noexcept;
     // #233 budget and significance (docs/design/quality-lod.md §8.3). Owner thread, between advances.
     // setViews: the positions of this frame's views (cameras), count x 3 in host coordinates (the same as
     // SpawnableHost::hostOrigin); at most kLbMaxBudgetViews; count 0 clears (every distance is then 0).

@@ -289,12 +289,19 @@ class FWorlds
         state.AdvanceStart = FPlatformTime::Seconds();
         return count;
     }
+    // #290: the largest delta, until the engine's own frame delta is passed here.
+    static double WorldDelta(const FState &state, std::size_t count)
+    {
+        auto delta = 0.0;
+        for (auto index = std::size_t{}; index < count; ++index) delta = FMath::Max(delta, state.Frames[index].delta);
+        return delta;
+    }
     void Advance(UWorld *world, FState &stateRef)
     {
         Finish(world, stateRef);
         if (stateRef.Pending.IsEmpty() || !stateRef.Executor) return;
         const auto count = Gather(world, stateRef);
-        const auto status = stateRef.Executor->advance(stateRef.Frames.data(), count);
+        const auto status = stateRef.Executor->advance(stateRef.Frames.data(), count, WorldDelta(stateRef, count));
         stateRef.AdvanceEnd = FPlatformTime::Seconds();
         stateRef.WaitSeconds = 0;
         Complete(world, stateRef, count, status);
@@ -320,7 +327,8 @@ class FWorlds
             TRACE_CPUPROFILER_EVENT_SCOPE(LiberaSharedEffects_AsyncAdvance);
             auto status = lifetime->Executor->claimOwnerThread();
             if (status == liberafx::Result::Ok)
-                status = lifetime->Executor->advance(lifetime->Frames.data(), lifetime->InFlightCount);
+                status = lifetime->Executor->advance(lifetime->Frames.data(), lifetime->InFlightCount,
+                                                     WorldDelta(*lifetime, lifetime->InFlightCount));
             lifetime->AdvanceEnd = FPlatformTime::Seconds();
             return status;
         });

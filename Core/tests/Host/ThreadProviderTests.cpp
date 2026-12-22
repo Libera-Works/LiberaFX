@@ -171,14 +171,14 @@ auto run(const std::vector<Effect>& effects, const std::vector<std::size_t>& kin
             auto status = Result::NotReady;
             auto task = std::thread([&] {
                 check(world->claimOwnerThread());
-                status = world->advance(frames.data(), frames.size());
+                status = world->advance(frames.data(), frames.size(), delta);
             });
             task.join();
             require(world->setViews(nullptr, 0) == Result::Busy, "The game thread used the world the task claimed.");
             check(world->claimOwnerThread());
             check(status);
         }
-        else check(world->advance(frames.data(), frames.size()));
+        else check(world->advance(frames.data(), frames.size(), delta));
         for (const auto& entry : frames) check(entry.result);
         result.big = std::max(result.big, world->stats().lastBigEffects);
         result.parallel = std::max(result.parallel, world->stats().lastParallelEffects);

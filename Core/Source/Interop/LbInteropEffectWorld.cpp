@@ -16,6 +16,8 @@ struct NativeEffectWorld final
 static std::unordered_map<LiberaEffectWorldHandle, NativeEffectWorld> effectWorlds;
 } // namespace liberafx::interop_detail
 using namespace liberafx::interop_detail;
+static_assert(LIBERA_FRAME_ALL_STEPS == liberafx::kLbFrameAllSteps && LIBERA_FRAME_HOLD == liberafx::kLbFrameHold &&
+              LIBERA_ADVANCE_BY_MAXIMUM_SECONDS == liberafx::kLbAdvanceByMaximumSeconds);
 static_assert(sizeof(LiberaEffectFrame) == 32 && offsetof(LiberaEffectFrame, result) == 24);
 auto createEffectWorld(const liberafx::EffectWorldOptions &options, LiberaEffectWorldHandle *outWorld) -> LiberaResult
 {
@@ -112,7 +114,7 @@ int32_t LIBERA_INTEROP_CALL libera_spawnable_host_execution_capabilities(uint64_
                             });
 }
 int32_t LIBERA_INTEROP_CALL libera_effect_world_advance(LiberaEffectWorldHandle handle, LiberaEffectFrame *frames,
-                                                      uint32_t count)
+                                                      uint32_t count, double worldDelta)
 {
     if (!frames && count)
     {
@@ -151,13 +153,10 @@ int32_t LIBERA_INTEROP_CALL libera_effect_world_advance(LiberaEffectWorldHandle 
 #else
                 (void)wrapper;
 #endif
-                if (frames[index].reserved)
-                {
-                    return LIBERA_INVALID_ARGUMENT;
-                }
-                owner.frames[index] = {host, frames[index].time, frames[index].delta};
+                owner.frames[index] = {host, frames[index].time, frames[index].delta, liberafx::Result::NotReady,
+                                       frames[index].flags};
             }
-            const auto result = owner.world->advance(owner.frames.data(), count);
+            const auto result = owner.world->advance(owner.frames.data(), count, worldDelta);
             if (result != liberafx::Result::Ok)
             {
                 return toLiberaResult(result);

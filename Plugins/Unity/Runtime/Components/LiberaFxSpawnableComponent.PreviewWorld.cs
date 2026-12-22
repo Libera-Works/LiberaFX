@@ -103,8 +103,10 @@ namespace LiberaFx.Unity
                     if (result != NativeResult.Ok) { world = 0; Clear(count); return true; }
                 }
                 NativeResult status;
+                var worldDelta = 0d;
+                for (var index = 0; index < count; ++index) worldDelta = Math.Max(worldDelta, frames[index].delta);
                 fixed (SharedEffectFrame* data = frames)
-                    status = PreparedNative.libera_effect_world_advance(world, data, (uint)count);
+                    status = PreparedNative.libera_effect_world_advance(world, data, (uint)count, worldDelta);
                 LiberaGpuPool.BeginScope(); // #278: one GPU pool scope around the completions
                 try
                 {

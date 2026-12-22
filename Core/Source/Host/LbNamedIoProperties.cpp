@@ -148,11 +148,13 @@ auto NamedIo::setProperty(const char* name, const double* values, std::size_t wi
         return Result::Busy;
     }
     auto port = impl_->find(name, NamedIoKind::InputProperty);
-    if (!port)
-    {
-        return Result::NodeNotFound;
-    }
-    if (!values || width != port->width)
+    return port ? impl_->writeProperty(*port, values, width) : Result::NodeNotFound;
+}
+
+auto NamedIo::Impl::writeProperty(named_io_detail::Port& port, const double* values,
+                                  std::size_t width) noexcept -> Result
+{
+    if (!values || width != port.width)
     {
         return Result::InvalidValueType;
     }
@@ -163,14 +165,113 @@ auto NamedIo::setProperty(const char* name, const double* values, std::size_t wi
             return Result::NonFinite;
         }
     }
-    if (port->isWorld)
+    if (!port.isWorld)
     {
-        auto relative = std::array<double, 16>{};
-        std::copy_n(values, width, relative.data());
-        named_io_detail::shiftWorld(relative.data(), width, impl_->origin.data(), -1.0);
-        return impl_->setParameters(port->parameters.data(), relative.data(), width);
+        return setParameters(port.parameters.data(), values, width);
     }
-    return impl_->setParameters(port->parameters.data(), values, width);
+    auto absolute = std::array<double, 16>{};
+    std::copy_n(values, width, absolute.data());
+    auto relative = absolute;
+    named_io_detail::shiftWorld(relative.data(), width, origin.data(), -1.0);
+    const auto result = setParameters(port.parameters.data(), relative.data(), width);
+    if (result == Result::Ok)
+    {
+        port.previous = absolute;
+        port.published = true;
+    }
+    return result;
+}
+
+auto NamedIo::Impl::readProperty(const named_io_detail::Port& port, std::array<double, 16>& values) noexcept -> Result
+{
+    if (port.kind == NamedIoKind::OutputProperty)
+    {
+        if (!started)
+        {
+            return Result::NotReady;
+        }
+        const auto result = readOutputValues(port, values);
+        if (result != Result::Ok)
+        {
+            return result;
+        }
+    }
+    else if (port.published)
+    {
+        values = port.previous;
+        return Result::Ok;
+    }
+    else
+    {
+        for (auto lane = 0u; lane < port.width; ++lane)
+        {
+            const auto result = instance.parameter(port.parameters[lane], values[lane]);
+            if (result != Result::Ok)
+            {
+                return result;
+            }
+        }
+    }
+    if (port.isWorld)
+    {
+        named_io_detail::shiftWorld(values.data(), port.width, origin.data(), 1.0);
+    }
+    return Result::Ok;
+}
+
+auto NamedIo::property(const char* name, double values[16], std::uint8_t& width) const noexcept -> Result
+{
+    if (impl_->executing)
+    {
+        return Result::Busy;
+    }
+    auto port = impl_->find(name, NamedIoKind::InputProperty);
+    if (!port)
+    {
+        port = impl_->find(name, NamedIoKind::OutputProperty);
+    }
+    if (!port)
+    {
+        return Result::NodeNotFound;
+    }
+    auto read = std::array<double, 16>{};
+    const auto result = impl_->readProperty(*port, read);
+    if (result == Result::Ok)
+    {
+        std::copy_n(read.data(), port->width, values);
+        width = port->width;
+    }
+    return result;
+}
+
+auto NamedIo::clearProperty(const char* name, const Program& program) noexcept -> Result
+{
+    if (impl_->executing)
+    {
+        return Result::Busy;
+    }
+    auto port = impl_->find(name, NamedIoKind::InputProperty);
+    if (!port)
+    {
+        return Result::NodeNotFound;
+    }
+    auto values = std::array<double, 16>{};
+    const auto rowWidth = port->width == 16 ? 4u : port->width;
+    for (auto lane = 0u; lane < port->width; ++lane)
+    {
+        const auto result = Instance::defaultParameter(program, port->nodeIds[lane / rowWidth].data(), 0,
+                                                       static_cast<std::uint8_t>(lane % rowWidth), values[lane]);
+        if (result != Result::Ok)
+        {
+            return result;
+        }
+    }
+    const auto result = impl_->setParameters(port->parameters.data(), values.data(), port->width);
+    if (result == Result::Ok)
+    {
+        port->published = false;
+    }
+    return result;
 }
 
 // #196: the firing's value goes to the parameters (it stays the value until the next firing) and straight into the
@@ -255,6 +356,20 @@ auto NamedIo::setOrigin(const double origin[3]) noexcept -> Result
         return Result::NonFinite;
     }
     std::copy_n(origin, 3, impl_->origin.data());
+    // #290: a World value the game set before the origin was known is stored relative to the old one.
+    for (auto& port : impl_->ports)
+    {
+        if (port.kind != NamedIoKind::InputProperty || !port.isWorld || !port.published)
+        {
+            continue;
+        }
+        const auto absolute = port.previous;
+        const auto result = impl_->writeProperty(port, absolute.data(), port.width);
+        if (result != Result::Ok)
+        {
+            return result;
+        }
+    }
     return Result::Ok;
 }
 

@@ -25,6 +25,30 @@ inline bool readQuery(const LiberaTagQuery* query, liberafx::GameTagQuery& out) 
     out.excludeCount = query->exclude.count;
     return true;
 }
+
+// Reads no byte past the caller's size: a caller of before the fields after gameTags gets their defaults.
+inline bool readOptions(const LiberaInstanceOptions* options, LiberaInstanceOptions& out) noexcept
+{
+    constexpr auto kLbTagsOnly = offsetof(LiberaInstanceOptions, flags);
+    constexpr auto kLbKnownFlags = static_cast<uint32_t>(LIBERA_INSTANCE_SEED | LIBERA_INSTANCE_TIME_SCALE |
+        LIBERA_INSTANCE_BUDGET_PRIORITY | LIBERA_INSTANCE_HIDDEN | LIBERA_INSTANCE_FROZEN);
+    if (!options || (options->size != kLbTagsOnly && options->size < sizeof(LiberaInstanceOptions))) return false;
+    std::memcpy(&out, options, options->size == kLbTagsOnly ? kLbTagsOnly : sizeof(LiberaInstanceOptions));
+    return (!out.gameTags.count || out.gameTags.tags) && !(out.flags & ~kLbKnownFlags) && !out.reserved;
+}
+
+inline auto applyOptions(liberafx::SpawnableHost& host, const LiberaInstanceOptions& options) -> liberafx::Result
+{
+    auto result = host.setGameTags(options.gameTags.tags, options.gameTags.count);
+    if (result == liberafx::Result::Ok && (options.flags & LIBERA_INSTANCE_SEED)) result = host.setSeed(options.seed);
+    if (result == liberafx::Result::Ok && (options.flags & LIBERA_INSTANCE_TIME_SCALE))
+        result = host.setTimeScale(options.timeScale);
+    if (result == liberafx::Result::Ok && (options.flags & LIBERA_INSTANCE_BUDGET_PRIORITY))
+        result = host.setBudgetPriority(options.budgetPriority);
+    if (result == liberafx::Result::Ok && (options.flags & LIBERA_INSTANCE_HIDDEN)) result = host.setHidden(true);
+    if (result == liberafx::Result::Ok && (options.flags & LIBERA_INSTANCE_FROZEN)) result = host.setFrozen(true);
+    return result;
+}
 } // namespace liberafx::interop_game_tags
 
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_pool_acquire_with_options(LiberaSpawnableHostPoolHandle pool,
@@ -32,15 +56,19 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_pool_acquire_with_options
 {
     if (!outHost) return LIBERA_INVALID_ARGUMENT;
     *outHost = 0;
-    if (!options || options->size < sizeof(LiberaInstanceOptions)) return LIBERA_INVALID_ARGUMENT;
-    if (options->gameTags.count && !options->gameTags.tags) return LIBERA_INVALID_ARGUMENT;
+    auto given = LiberaInstanceOptions{};
+    if (!liberafx::interop_game_tags::readOptions(options, given)) return LIBERA_INVALID_ARGUMENT;
     auto handle = LiberaSpawnableHostHandle{};
     if (const auto acquired = libera_spawnable_host_pool_acquire(pool, &handle); acquired != LIBERA_OK) return acquired;
-    const auto tagged = libera_spawnable_host_set_game_tags(handle, &options->gameTags);
-    if (tagged != LIBERA_OK)
+    const auto applied = guardedSpawnable(handle, [&]() -> LiberaResult {
+        auto* native = findSpawnableHost(handle);
+        if (!native) return LIBERA_INVALID_HANDLE;
+        return toLiberaResult(liberafx::interop_game_tags::applyOptions(*native, given));
+    });
+    if (applied != LIBERA_OK)
     {
         (void)libera_spawnable_host_release(handle);
-        return tagged;
+        return applied;
     }
     *outHost = handle;
     return LIBERA_OK;
@@ -112,8 +140,13 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_game_state(LiberaSpawnabl
     return guardedSpawnable(host, [&]() -> LiberaResult {
         auto* native = findSpawnableHost(host);
         if (!native) return LIBERA_INVALID_HANDLE;
-        *outFlags = (native->hidden() ? 1u : 0u) | (native->frozen() ? 2u : 0u) | (native->displayHidden() ? 4u : 0u) |
-                    (native->stopped() ? 8u : 0u);
+        *outFlags = (native->hidden() ? LIBERA_GAME_STATE_HIDDEN : 0u) |
+                    (native->frozen() ? LIBERA_GAME_STATE_FROZEN : 0u) |
+                    (native->displayHidden() ? LIBERA_GAME_STATE_DISPLAY_HIDDEN : 0u) |
+                    (native->stopped()        ? LIBERA_GAME_STATE_STOPPED
+                     : native->rootFinished() ? LIBERA_GAME_STATE_FINISHED
+                     : native->rootEnding()   ? LIBERA_GAME_STATE_ENDING
+                                              : 0u);
         return LIBERA_OK;
     });
 }

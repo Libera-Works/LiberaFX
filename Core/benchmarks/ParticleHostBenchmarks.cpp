@@ -84,7 +84,7 @@ int main(int argc, char** argv) {
         const auto advanceAll=[&](double time,double delta) {
             if (!world) { for (auto& host:hosts) require(host->advance(time,delta)); return; }
             for (auto index=0;index<instances;++index) submitted[index]={hosts[index].get(),time,delta};
-            require(world->advance(submitted.data(),submitted.size()));
+            require(world->advance(submitted.data(),submitted.size(),1 / 60.0));
             for (const auto& frame:submitted) require(frame.result);
         };
         advanceAll(0,0);

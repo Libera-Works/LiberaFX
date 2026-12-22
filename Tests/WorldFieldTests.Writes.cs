@@ -120,7 +120,7 @@ internal static partial class WorldFieldTests
                     frames[0] = new EffectFrame { Host = gustHost, Time = time, Delta = delta };
                     frames[1] = new EffectFrame { Host = leafHost, Time = time, Delta = delta };
                     frames[2] = new EffectFrame { Host = pebbleHost, Time = time, Delta = delta };
-                    Check(advanceWorld(world, frames, 3));
+                    Check(advanceWorld(world, frames, 3, frames.Max(entry => entry.Delta)));
                     foreach (var frame in frames) Check(frame.Result);
                     Check(physics(world, ref UnrealBasisRef(), events, (uint)events.Length, out var sent));
                     return sent;
@@ -279,7 +279,7 @@ internal static partial class WorldFieldTests
                 Check(advance(hosts[2], time, delta));
                 frames[0] = new EffectFrame { Host = hosts[0], Time = time, Delta = delta };
                 frames[1] = new EffectFrame { Host = hosts[1], Time = time, Delta = delta };
-                Check(advanceWorld(world, frames, 2));
+                Check(advanceWorld(world, frames, 2, frames.Max(entry => entry.Delta)));
                 foreach (var frame in frames) Check(frame.Result);
             }
             Require(Near(WindY(hosts[2]), 3), $"A copy stepped alone reads only its own wind: {WindY(hosts[2])}.");

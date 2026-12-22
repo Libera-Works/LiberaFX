@@ -1,6 +1,7 @@
 // SpawnableHost frame advance (boundaries, frames) and host quality.
 #include "../Particles/LbCpuParticleParallel.h"
 #include "LbSpawnableHostInternal.h"
+#include "liberafx/engine/Host/LbEffectWorld.h"
 #include "LbPhaseTimers.h"
 #include "liberafx/engine/Live/LbPackagePreviewContract.h"
 #include "LbTicks.h"
@@ -116,12 +117,55 @@ auto SpawnableHost::advance(double at, double delta) -> Result {
   return advanceImpl(at, delta, false);
 }
 
-auto SpawnableHost::advanceForEffectWorld(double at, double delta, const Threads &threads) -> Result {
-  const auto lanes = cpu_particle_parallel::LaneScope{{threads, impl_->options.cpuParticlesPerLane}};
-  return advanceImpl(at, delta, true);
+auto SpawnableHost::advanceBy(double seconds) -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
+  const auto &options = impl_->options;
+  const auto lanes = cpu_particle_parallel::LaneScope{{options.threads, options.cpuParticlesPerLane}};
+  return advanceByImpl(seconds, false);
 }
 
-auto SpawnableHost::advanceImpl(double at, double delta, bool effectWorld) -> Result {
+auto SpawnableHost::advanceForEffectWorld(double at, double delta, std::uint32_t frameFlags, const Threads &threads)
+    -> Result {
+  const auto lanes = cpu_particle_parallel::LaneScope{{threads, impl_->options.cpuParticlesPerLane}};
+  return frameFlags & kLbFrameAllSteps ? advanceByImpl(delta, true) : advanceImpl(at, delta, true);
+}
+
+// #290 (docs/design/game-api.md 2.5): the game gives the time, so none of it is dropped. The clock goes on in ticks from
+// where the effect stands.
+auto SpawnableHost::checkAdvanceBy(double seconds) const noexcept -> Result {
+  const auto &host = *impl_;
+  const auto scale = host.gameFrozen ? 1.0 : std::max(1.0, host.timeScale);
+  if (!std::isfinite(seconds) || seconds < 0 || seconds * scale > kLbAdvanceByMaximumSeconds) return Result::InvalidArgument;
+  if (host.operationActive) return Result::Busy;
+  if (!host.started || host.rootScope.stopped || host.rootScope.forced) return Result::NotReady;
+  return host.failure;
+}
+
+auto SpawnableHost::advanceByImpl(double seconds, bool effectWorld) -> Result {
+  if (const auto accepted = checkAdvanceBy(seconds); accepted != Result::Ok) return accepted;
+  const auto &host = *impl_;
+  const auto clock = host.packageData.fixedStepRate != 0 ? host.fixedInputTicks : host.realTicks;
+  return advanceImpl(ticks::secondsFromTicks(clock + ticks::ticksFromSeconds(seconds)), seconds, effectWorld, true);
+}
+
+auto SpawnableHost::holdForEffectWorld() noexcept -> Result {
+  auto &host = *impl_;
+  if (host.operationActive) return Result::Busy;
+  if (!host.started || host.rootScope.stopped) return Result::NotReady;
+  if (host.failure != Result::Ok) return host.failure;
+  host.valuedSignalFirings = 0;
+  host.frameDelta = host.realFrameDelta = host.fixedInputDelta = 0;
+  host.fixedStepsLast = 0;
+  host.fixedStepValues.clear();
+  host.fixedStepTimes.clear();
+  host.updateOwnerCorrection();
+  return Result::Ok;
+}
+
+auto SpawnableHost::advanceImpl(double at, double delta, bool effectWorld, bool allSteps) -> Result {
   phase_timers::Scope advancePhase{phase_timers::Phase::HostAdvance};
   const auto costAdvance = cost_timing::Advance{impl_->costTiming.get()}; // #271
   impl_->valuedSignalFirings = 0; // #196: the per-frame cap counts from each advance.
@@ -136,7 +180,7 @@ auto SpawnableHost::advanceImpl(double at, double delta, bool effectWorld) -> Re
     }
     ~FreezeScale() { if (active) host.timeScale = saved; }
   } freezeScale{*impl_};
-  const auto result = impl_->packageData.fixedStepRate != 0 ? advanceFixedImpl(at, delta, effectWorld)
+  const auto result = impl_->packageData.fixedStepRate != 0 ? advanceFixedImpl(at, delta, effectWorld, allSteps)
                                                             : advanceStepImpl(at, delta, effectWorld);
   impl_->endCpuGroupFrame();
   return result;
@@ -146,8 +190,8 @@ auto SpawnableHost::advanceImpl(double at, double delta, bool effectWorld) -> Re
 // whole steps of 1/rate s of effect time on its own clock (each step is an ordinary advance with that delta), so the
 // same total time gives the same steps at any frame rate. More than fixedStepMaxSteps steps in one advance: the rest
 // of that time is dropped (counted in fixedStepInfo). The first advance starts the effect at the engine's time with
-// a zero delta, the same at every frame rate.
-auto SpawnableHost::advanceFixedImpl(double at, double delta, bool effectWorld) -> Result {
+// a zero delta, the same at every frame rate. allSteps (#290): the game gave the time by hand, nothing is dropped.
+auto SpawnableHost::advanceFixedImpl(double at, double delta, bool effectWorld, bool allSteps) -> Result {
   auto &host = *impl_;
   if (!std::isfinite(at) || at < 0 || !std::isfinite(delta) || delta < 0) return Result::InvalidArgument;
   const auto inputTicks = ticks::ticksFromSeconds(at);
@@ -181,9 +225,7 @@ auto SpawnableHost::advanceFixedImpl(double at, double delta, bool effectWorld) 
     }
     return result;
   }
-  const auto realTicks = inputTicks - host.fixedInputTicks;
-  const auto scaledTicks = host.timeScale == 1
-      ? realTicks : ticks::ticksFromSeconds(ticks::secondsFromTicks(realTicks) * host.timeScale);
+  const auto scaledTicks = host.takeEffectTicks(inputTicks - host.fixedInputTicks);
   host.fixedInputTicks = inputTicks;
   host.fixedInputDelta = delta;
   host.fixedPendingTicks += scaledTicks;
@@ -192,7 +234,7 @@ auto SpawnableHost::advanceFixedImpl(double at, double delta, bool effectWorld) 
   host.fixedStepTimes.clear();
   auto steps = host.fixedPendingTicks / stepTicks;
   const auto maxSteps = static_cast<std::uint64_t>(host.packageData.fixedStepMaxSteps);
-  if (steps > maxSteps) {
+  if (steps > maxSteps && !allSteps) {
     const auto dropped = (steps - maxSteps) * stepTicks;
     host.fixedPendingTicks -= dropped;
     host.fixedDroppedTicks += dropped;
@@ -279,15 +321,17 @@ auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -
     return Result::InvalidArgument;
   // #144 stage 5: the absolute host time converts to ticks once; deltas are differences of converted times, so the
   // effect clock never drifts from the host clock however the frames are split. At scale 1 the effect clock moves by
-  // exactly the real ticks; otherwise each frame adds round(real ticks x scale).
+  // exactly the real ticks; otherwise by the difference of the rounded totals (effectTicksFor).
   const auto realAtTicks = std::max(ticks::ticksFromSeconds(at), host.realTicks);
-  const auto scaleTicks = [&](std::uint64_t value) -> std::uint64_t {
-    return host.timeScale == 1 ? value : ticks::ticksFromSeconds(ticks::secondsFromTicks(value) * host.timeScale);
-  };
-  const auto effectAtTicks = host.effectTicks + scaleTicks(realAtTicks - host.realTicks);
+  const auto movedTicks = realAtTicks - host.realTicks;
+  const auto effectMovedTicks = host.effectTicksFor(movedTicks); // counted below, once nothing refuses the step
+  const auto effectAtTicks = host.effectTicks + effectMovedTicks;
   const auto realAt = ticks::secondsFromTicks(realAtTicks);
   const auto scaledAt = ticks::secondsFromTicks(effectAtTicks);
-  const auto scaledDelta = ticks::secondsFromTicks(scaleTicks(ticks::ticksFromSeconds(realDelta)));
+  // The delta the graphs read is what the effect clock moves by, unless the caller gave another one than its times say.
+  const auto givenTicks = ticks::ticksFromSeconds(realDelta);
+  const auto scaledDelta = ticks::secondsFromTicks(givenTicks == movedTicks ? effectMovedTicks
+      : host.timeScale == 1 ? givenTicks : ticks::ticksFromSeconds(ticks::secondsFromTicks(givenTicks) * host.timeScale));
   if (!std::isfinite(scaledAt) || !std::isfinite(scaledDelta)) return Result::NonFinite;
   at = scaledAt;
   if (!std::isfinite(at) || at < 0 || (host.time >= 0 && at < host.time) ||
@@ -308,6 +352,7 @@ auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -
   try {
     host.realElapsed = realAt;
     host.effectElapsed = scaledAt;
+    (void)host.takeEffectTicks(movedTicks);
     host.realTicks = realAtTicks;
     host.effectTicks = effectAtTicks;
     host.realFrameDelta = ticks::secondsFromTicks(ticks::ticksFromSeconds(realDelta));

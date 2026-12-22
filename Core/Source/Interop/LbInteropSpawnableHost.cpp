@@ -271,6 +271,16 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_advance(
       true);
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_advance_by(LiberaSpawnableHostHandle host, double seconds) {
+  return guardedSpawnable(
+      host,
+      [&]() -> LiberaResult {
+        auto native = findSpawnableHost(host);
+        return native ? toLiberaResult(native->advanceBy(seconds)) : LIBERA_INVALID_HANDLE;
+      },
+      true);
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_dispatch_signal(
     LiberaSpawnableHostHandle host, const uint8_t nodeId[16]) {
   if (!nodeId)
@@ -329,6 +339,31 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_game_property(
     auto native = findSpawnableHost(host);
     return native ? toLiberaResult(native->setGameProperty(name, values, width))
                   : LIBERA_INVALID_HANDLE;
+  });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_get_game_property(
+    LiberaSpawnableHostHandle host, const char *name, double values[16], uint32_t *outWidth) {
+  if (!name || !values || !outWidth)
+    return LIBERA_INVALID_ARGUMENT;
+  *outWidth = 0;
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    auto native = findSpawnableHost(host);
+    if (!native) return LIBERA_INVALID_HANDLE;
+    auto width = std::uint8_t{};
+    const auto result = native->gameProperty(name, values, width);
+    if (result == liberafx::Result::Ok) *outWidth = width;
+    return toLiberaResult(result);
+  });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_clear_game_property(
+    LiberaSpawnableHostHandle host, const char *name) {
+  if (!name)
+    return LIBERA_INVALID_ARGUMENT;
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    auto native = findSpawnableHost(host);
+    return native ? toLiberaResult(native->clearGameProperty(name)) : LIBERA_INVALID_HANDLE;
   });
 }
 

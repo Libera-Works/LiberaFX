@@ -126,6 +126,9 @@ struct FixedStepInfo final {
     std::uint32_t maxSteps = 0;
 };
 
+// #290: the most seconds SpawnableHost::advanceBy takes in one call; more is given in several calls.
+inline constexpr double kLbAdvanceByMaximumSeconds = 10;
+
 // Owner-thread lifecycle and routing host for one engine-neutral package.
 // Rendering and engine object operations remain the adapter's responsibility.
 // Ordinary calls are owner-thread only, never concurrent. EffectWorld may hand
@@ -152,6 +155,10 @@ public:
     SpawnableHost& operator=(const SpawnableHost&) = delete;
 
     Result advance(double time, double frameDelta);
+    // #290: seconds more on the effect's own clock, after the start step. Every fixed step that is due runs, none is
+    // dropped; 0 finishes what a QueueRejected left. InvalidArgument (nothing changes) above
+    // kLbAdvanceByMaximumSeconds, as given or after the time scale.
+    Result advanceBy(double seconds);
     // advance receives monotonic unscaled elapsed time and unscaled frame delta.
     // Changing the ratio affects only future intervals, never elapsed history.
     Result setTimeScale(double ratio);
@@ -206,7 +213,13 @@ public:
     Result fireGameSignal(const char* name, const double* values, std::size_t width);
     // #196: the same with an engine value converted once by the coordinate basis (as setGameSpatialProperty).
     Result fireGameSpatialSignal(const char* name, SpatialValueKind kind, const double* values, std::size_t width);
+    // Also before the start step, which then reads it.
     Result setGameProperty(const char* name, const double* values, std::size_t width);
+    // #290: a root property in effect coordinates. An Input Property: the value that holds now, the game's or else the
+    // package's. An Output Property: the last completed step's (NotReady before the start). NotReady once stopped.
+    Result gameProperty(const char* name, double values[16], std::uint8_t& width) const;
+    // Back to the package's value, read by the next step.
+    Result clearGameProperty(const char* name);
     Result setInstanceProperty(const SpawnableDebugTarget& target, const char* name,
                                const double* values, std::size_t width);
     Result instanceProperty(const SpawnableDebugTarget& target, const char* name,
@@ -250,7 +263,9 @@ public:
     Result postProcessEntries(const double hostCameraToWorld[16], const double hostProjection[4],
         post_process::Entry* out, std::size_t capacity, std::size_t& count) const;
     // EffectWorld use only: owner thread, before any host of the frame runs.
-    void captureWorldFields(world_field::Frame& frame) const;
+    // keepCollected (#290): a host that may read this one's GPU sources is held and does not bind this frame, so what
+    // it took last time stays reported.
+    void captureWorldFields(world_field::Frame& frame, bool keepCollected = false) const;
     void bindWorldFields(world_field::Frame* frame);
     [[nodiscard]] auto usesWorldFields() const noexcept -> bool;
     // #175: a CPU particle system of this effect or its spawned instances reads the scene depth.
@@ -398,6 +413,8 @@ public:
     bool popEvent(SpawnableHostEvent& out) noexcept;
     bool popGameIoEvent(NamedIoEvent& out) noexcept;
     std::size_t activeCount() const noexcept;
+    // Nothing new is emitted and what is alive finishes (#290); false once it has ended.
+    bool rootEnding() const noexcept;
     bool rootFinished() const noexcept;
     bool stopped() const noexcept; // #289: stopped (Stop, or a game-tag Stop that killed it): engines release it
     bool hasCpuParticleEvents() const noexcept;
@@ -537,10 +554,14 @@ private:
     bool reserveEffectWorldExecution() noexcept;
     void releaseEffectWorldExecution() noexcept;
     // lanes: the world's threads for this host's systems (#251 phase 2 and 3), or one lane (phase 1).
-    Result advanceForEffectWorld(double at, double delta, const Threads& lanes = {});
-    Result advanceImpl(double at, double delta, bool effectWorld);
+    Result advanceForEffectWorld(double at, double delta, std::uint32_t frameFlags, const Threads& lanes = {});
+    Result checkAdvanceBy(double seconds) const noexcept; // what refuses an advanceBy
+    Result advanceByImpl(double seconds, bool effectWorld);
+    // kLbFrameHold: nothing is simulated and no step is reported; owner-attached draws follow the owner.
+    Result holdForEffectWorld() noexcept;
+    Result advanceImpl(double at, double delta, bool effectWorld, bool allSteps = false);
     Result advanceStepImpl(double at, double delta, bool effectWorld);
-    Result advanceFixedImpl(double at, double delta, bool effectWorld);
+    Result advanceFixedImpl(double at, double delta, bool effectWorld, bool allSteps);
     Result stopImpl();
     Result finishImpl(double seconds);
     Result forceTerminateImpl(const SpawnableScope& scope);

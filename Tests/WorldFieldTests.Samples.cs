@@ -224,7 +224,7 @@ internal static partial class WorldFieldTests
                         {
                             frames[0] = new EffectFrame { Host = plasmaHost, Time = frame / 60.0, Delta = frame == 0 ? 0 : 1 / 60.0 };
                             frames[1] = new EffectFrame { Host = explosionHost, Time = frame / 60.0, Delta = frame == 0 ? 0 : 1 / 60.0 };
-                            Check(advanceWorld(world, frames, 2));
+                            Check(advanceWorld(world, frames, 2, frames.Max(entry => entry.Delta)));
                             foreach (var item in frames) Check(item.Result);
                             Check(physics(world, ref basis, events, (uint)events.Length, out var sent));
                             impulses += (uint)events.Take((int)sent).Count(item => item.Impulse == 1);

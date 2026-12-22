@@ -275,7 +275,7 @@ void timings(const Hits& hits, const SpawnablePackage& bullets)
         auto frames = std::vector<EffectFrame>(count);
         const auto ms = millisecondsPerFrame([&](int frame) {
             for (auto index = 0u; index < count; ++index) frames[index] = {hosts[index].get(), frame / 60.0, frame ? 1.0 / 60 : 0};
-            check(effects->advance(frames.data(), frames.size()));
+            check(effects->advance(frames.data(), frames.size(), 1.0 / 60));
         });
         std::printf("Idle launchers: %u effects, nothing alive: %.3f ms per frame (%.2f us per effect)\n", count, ms,
                     ms * 1000 / count);
@@ -298,7 +298,7 @@ void timings(const Hits& hits, const SpawnablePackage& bullets)
             if (frame >= kWarmupFrames)
                 fireSeconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - fireStart).count();
             auto entry = EffectFrame{launcher.get(), (frame + 1) / 60.0, 1.0 / 60};
-            check(effects->advance(&entry, 1));
+            check(effects->advance(&entry, 1, 1.0 / 60));
             check(entry.result);
             for (auto event = SpawnableHostEvent{}; launcher->popEvent(event);) {}
             live = launcher->activeCount();
@@ -331,7 +331,7 @@ void timings(const Hits& hits, const SpawnablePackage& bullets)
             }
             frames.clear();
             for (const auto& item : playing) frames.push_back({item.host, (frame + 1) / 60.0, 1.0 / 60});
-            check(many->advance(frames.data(), frames.size()));
+            check(many->advance(frames.data(), frames.size(), 1.0 / 60));
             for (auto index = playing.size(); index-- > 0;)
             {
                 for (auto event = SpawnableHostEvent{}; playing[index].host->popEvent(event);) {}
@@ -356,7 +356,7 @@ void timings(const Hits& hits, const SpawnablePackage& bullets)
             for (auto& point : moving) point.position[1] = static_cast<float>(frame) * .01f;
             check(effect->setPointSetPoints("Bullets", moving.data(), count));
             auto entry = EffectFrame{effect.get(), frame / 60.0, frame ? 1.0 / 60 : 0};
-            check(effects->advance(&entry, 1));
+            check(effects->advance(&entry, 1, 1.0 / 60));
             check(entry.result);
         });
         std::printf("BulletHell: %u bullets from the game, one effect: %.3f ms per frame\n", count, ms);
@@ -416,7 +416,7 @@ void costTiming(const Hits& hits)
     {
         fire(frame);
         auto entry = EffectFrame{launcher.get(), frame / 60.0, 1.0 / 60};
-        check(effects->advance(&entry, 1));
+        check(effects->advance(&entry, 1, 1.0 / 60));
         check(entry.result);
     }
     const auto timing = launcher->costTiming();

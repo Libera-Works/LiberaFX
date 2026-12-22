@@ -334,7 +334,7 @@ static void sharedAllocationCheck(const char* path)
     for (auto step=0;step<4;++step) {
         for (auto& frame:frames) { frame.time=step/60.0; frame.delta=step ? 1.0/60 : 0; }
         const auto before=allocation_check::count.load(); allocation_check::enabled=true;
-        const auto result=world->advance(frames.data(),frames.size()); allocation_check::enabled=false;
+        const auto result=world->advance(frames.data(),frames.size(), 1 / 60.0); allocation_check::enabled=false;
         check(result); for (const auto& frame:frames) { check(frame.result); }
         require(allocation_check::count.load()==before,"Shared Core frame allocated after preparation.");
     }
