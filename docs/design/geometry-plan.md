@@ -138,8 +138,10 @@ anything is built.
 - **Drawn** with one material. The slot numbers are kept for later.
 
 **A Point Set from such a plan.** A Procedural Model of the Attribute Graph can read other sets of its scope. The table has it as
-kind 15: how many sets, the index of each slot, then the packet. The runtime orders these sets, refuses a circle, and builds
-one again when a set that it reads is replaced: a mesh that arrives after the start, or is imported again. A model that is drawn
+kind 15: how many sets, its own name, the index and the name of the set of each slot, then the packet. The runtime orders these sets, refuses a circle, and builds
+one again when a set that it reads is replaced: a mesh that arrives after the start, or is imported again. When the model cannot be built (too many
+vertices, for example), its set is empty, and the engine's log says once for each effect asset which set and why
+(`SpawnableHost::nextPointSetMessage`). A model that is drawn
 reads its sets once.
 
 **Which side is outside.** The faces of a set point along (b - a) x (c - a), in the coordinates of the effect, as those of every

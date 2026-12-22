@@ -81,9 +81,15 @@ namespace LiberaFx.Unity
             catch (InvalidOperationException) { }
         }
 
+        // #192: true the first time for this text, until the package is another one: the log has a fault of the effect once, not
+        // once for each component that plays it.
+        [NonSerialized] private readonly System.Collections.Generic.HashSet<string> told = new System.Collections.Generic.HashSet<string>();
+        internal bool TellOnce(string text) => told.Add(text);
+
         public void SetPackageBytes(byte[] bytes)
         {
             packageBytes = bytes;
+            told.Clear();
         }
 
         public void SetResolvedBindings(

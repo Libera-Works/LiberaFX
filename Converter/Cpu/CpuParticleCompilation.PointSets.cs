@@ -396,12 +396,23 @@ public static partial class CpuParticleCompilation
                     }
                     else
                     {
-                        // 0 a Procedural Model; 15 (#192) one that reads other sets: u8 how many, then the u32 index of each slot.
+                        // 0 a Procedural Model; 15 (#192) one that reads other sets: u8 how many, its name, then the u32 index and the name of each slot's set.
                         source_.Write((byte)(set.ModelReads.Count > 0 ? 15 : 0));
                         if (set.ModelReads.Count > 0)
                         {
                             source_.Write((byte)set.ModelReads.Count);
-                            foreach (var read in set.ModelReads) source_.Write((uint)read);
+                            void Name(string text)
+                            {
+                                var bytes = Encoding.UTF8.GetBytes(text);
+                                source_.Write(bytes.Length);
+                                source_.Write(bytes);
+                            }
+                            Name(set.Name);
+                            foreach (var read in set.ModelReads)
+                            {
+                                source_.Write((uint)read);
+                                Name(table.Sets[read].Name);
+                            }
                         }
                         source_.Write(set.ProceduralModel.Length);
                         source_.Write(set.ProceduralModel);

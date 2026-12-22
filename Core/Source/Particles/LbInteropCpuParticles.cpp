@@ -396,6 +396,21 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_mesh_identities
 {
     return writeIdentities(host, 0, buffer, capacity, bytes, count);
 }
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_message(
+    LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* bytes)
+{
+    if (bytes) *bytes = 0;
+    if (!bytes || (!buffer && capacity != 0)) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        auto text = std::string{};
+        if (!findSpawnableHost(host)->nextPointSetMessage(text, capacity)) return LIBERA_OK;
+        *bytes = static_cast<uint32_t>(text.size());
+        if (text.size() > capacity) return LIBERA_INSUFFICIENT_WORK;
+        std::memcpy(buffer, text.data(), text.size());
+        return LIBERA_OK;
+    });
+}
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_texture_identities(
     LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count)
 {

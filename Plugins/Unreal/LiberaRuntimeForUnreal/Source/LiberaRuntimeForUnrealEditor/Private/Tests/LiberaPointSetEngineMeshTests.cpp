@@ -29,13 +29,15 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPointSetEngineMeshTest, "Libera.Runtime.
 
 namespace
 {
-ULiberaSpawnableComponent *SpawnEngineMeshEffect(FAutomationTestBase &test, UWorld &world, const FString &path, bool gpu)
+ULiberaSpawnableComponent *SpawnEngineMeshEffect(FAutomationTestBase &test, UWorld &world, const FString &path, bool gpu,
+                                                 ULiberaSpawnableAsset *package = nullptr)
 {
     TArray<uint8> bytes;
     if (!test.TestTrue(TEXT("Read package"), FFileHelper::LoadFileToArray(bytes, *path))) return nullptr;
     if (gpu) bytes[28] = 0; // root GPU particles need a manually ended root
-    auto *package = NewObject<ULiberaSpawnableAsset>();
-    if (!test.TestEqual(TEXT("Accept package"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return nullptr;
+    const auto loaded = package != nullptr;
+    if (!loaded) package = NewObject<ULiberaSpawnableAsset>();
+    if (!loaded && !test.TestEqual(TEXT("Accept package"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return nullptr;
     auto *actor = world.SpawnActor<AActor>();
     auto *root = NewObject<USceneComponent>(actor);
     actor->SetRootComponent(root);
@@ -201,6 +203,18 @@ bool FLiberaPointSetEngineMeshTest::RunTest(const FString &)
     TestEqual(TEXT("Every particle starts on a copy of the cube"), copies[0] + copies[1] + copies[2], static_cast<int32>(count));
     TestTrue(TEXT("Each copy has particles"), FMath::Min3(copies[0], copies[1], copies[2]) > 40);
     row->Stop();
+
+    // #192: too many copies for a Procedural Model: the set is empty, and the log says once why, for both components of the effect.
+    AddExpectedError(TEXT("is empty: its Procedural Model cannot be built: with [0-9]+ points of the Point Set 'Cube' it has too many vertices"),
+                     EAutomationExpectedErrorFlags::Contains, 1);
+    auto *first = SpawnEngineMeshEffect(*this, *world, FPaths::Combine(directory, TEXT("engine-mesh-full.lfxp")), false);
+    if (!first) return false;
+    Step(*world, *first, 3);
+    auto *second = SpawnEngineMeshEffect(*this, *world, FPaths::Combine(directory, TEXT("engine-mesh-full.lfxp")), false, first->Package);
+    if (!second) return false;
+    Step(*world, *second, 3);
+    first->Stop();
+    second->Stop();
 
     if (GUsingNullRHI)
     {

@@ -497,6 +497,10 @@ public:
     // color) and triangles as index triples. vertexCount 0 clears it. The sets update at the
     // next step of every scope.
     std::vector<std::string> pointSetMeshIdentities() const;
+    // #192: why a Point Set of this host is empty (its Procedural Model cannot be built with the points it reads), for the log
+    // of the engine: the next text, or false. One is given once, but it stays when it is longer than `most`. Read it after
+    // each advance: without a text it costs one atomic load.
+    bool nextPointSetMessage(std::string& text, std::size_t most = static_cast<std::size_t>(-1));
     // #102 Engine Textures read by Point Texture (docs/design/morph-colors.md). pointSetTextureIdentities lists the
     // asset identities this package's Point Attributes read (every scope, first use order, no duplicates). The
     // engine sends each once with setPointSetTexture: width x height RGBA8 texels, row 0 at UV v = 0 of its own

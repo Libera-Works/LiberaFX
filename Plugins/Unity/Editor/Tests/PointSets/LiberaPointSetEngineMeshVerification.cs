@@ -62,6 +62,7 @@ namespace LiberaFx.Unity.Editor
                 Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
                 CheckTip(directory);
                 CheckRow(directory, cube);
+                CheckFull(directory, cube);
                 startTime = Time.time;
                 EditorApplication.update += Check;
             }
@@ -155,6 +156,39 @@ namespace LiberaFx.Unity.Editor
             Debug.Log("ROW particles on the copies: " + string.Join(", ", copies));
             Require(count == 256 && copies.Sum() == count && copies.Min() > 40, $"Every particle starts on a copy of the cube, and each copy has particles: {string.Join(", ", copies)} of {count}.");
             UnityEngine.Object.DestroyImmediate(owner);
+        }
+
+        // #192: too many copies for a Procedural Model: the set is empty, and the log says once why, for both components of the effect.
+        static void CheckFull(string directory, Mesh cube)
+        {
+            var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+            typeof(LiberaFxUnityBindingAsset).GetField("renderAssets", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .SetValue(bindings, new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = "/Engine/BasicShapes/Cube.Cube", mesh = cube } });
+            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, "engine-mesh-full.lfxp")));
+            var told = new System.Collections.Generic.List<string>();
+            void OnLog(string text, string stack, LogType type)
+            {
+                if (text.Contains("is empty: its Procedural Model cannot be built: with ") && text.Contains("of the Point Set 'Cube' it has too many vertices")) told.Add(text);
+            }
+            Application.logMessageReceived += OnLog;
+            try
+            {
+                for (var player = 0; player < 2; ++player)
+                {
+                    var owner = new GameObject("Too many cubes");
+                    owner.SetActive(false);
+                    var full = owner.AddComponent<LiberaFxSpawnableComponent>();
+                    Require(full.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, "Configure the effect with too many copies: " + full.LastError);
+                    owner.SetActive(true);
+                    Require(full.Play() == NativeResult.Ok, "Play the effect with too many copies: " + full.LastError);
+                    for (var step = 0; step < 3; ++step)
+                        Require(full.AdvancePreview(1 / 60d) == NativeResult.Ok, "Advance the effect with too many copies: " + full.LastError);
+                    UnityEngine.Object.DestroyImmediate(owner);
+                }
+            }
+            finally { Application.logMessageReceived -= OnLog; }
+            Require(told.Count == 1, $"One warning says which Point Set is empty and why, not {told.Count}: {string.Join("; ", told)}");
         }
 
         // A 1 m cone standing on Unity's Y: apex (0, 0.5, 0), base ring of radius 0.5 at y = -0.5.

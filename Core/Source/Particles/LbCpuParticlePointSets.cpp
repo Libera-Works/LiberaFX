@@ -476,15 +476,26 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         sources.push_back(std::move(source));
             return Result::Ok;
         }
-        // 0 a Procedural Model, 15 (#192) one that reads other sets: u8 how many, then the u32 index of each slot.
+        // 0 a Procedural Model, 15 (#192) one that reads other sets: u8 how many, the name of this set, then for each slot
+        // the u32 index of its set and that one's name. A name is a u32 length and UTF-8, for messages.
         auto read = std::vector<procedural_adapter::PointSetInput>{};
+        auto name = std::string{};
+        const auto readName = [&](std::string& text) {
+            auto bytes = std::uint32_t{};
+            if (!readU32(at, rest, bytes) || bytes > 1024 || bytes > rest) return false;
+            text.assign(reinterpret_cast<const char*>(at), bytes);
+            at += bytes;
+            rest -= bytes;
+            return true;
+        };
         if (kind == 15) {
             if (rest < 1 || *at == 0 || *at > geometry_plan::kLbMaxGeometryPointSets) return Result::InvalidBinary;
             read.resize(*at);
             ++at;
             --rest;
+            if (!readName(name)) return Result::InvalidBinary;
             for (auto& input : read)
-                if (!readU32(at, rest, input.index) || input.index >= count) return Result::InvalidBinary;
+                if (!readU32(at, rest, input.index) || input.index >= count || !readName(input.name)) return Result::InvalidBinary;
         }
         auto length = std::uint32_t{};
         if (!readU32(at, rest, length) || length == 0 || length > geometry_plan::kLbMaxGeometryPacketBytes || length > rest)
@@ -500,6 +511,8 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         rest -= length;
         if (kind == 15) {
             definition.pointSets = std::move(read);
+            definition.name = std::move(name);
+            definition.isPointSet = true;
             if (procedural_adapter::pointSetProblem(definition) != nullptr) return Result::InvalidBinary;
             auto once = 0u;
             for (const auto& step : definition.steps) {
@@ -616,6 +629,8 @@ auto PointSetLibrary::refreshReader(PointSetSource& source, double time) -> Resu
     };
     auto dirty = false;
     if (const auto status = source.reader->update({}, time, dirty, read); status != LIBERA_OK) return static_cast<Result>(status);
+    // Only why it cannot be built: an engine tells itself about a mesh that is missing.
+    if (auto text = source.reader->takeMessage(); messages && source.reader->refused() && !text.empty()) messages->add(std::move(text));
     if (!dirty && !replaced) return Result::Ok;
     auto view = LiberaProceduralModelView{};
     if (const auto status = source.reader->view(view); status != LIBERA_OK) return static_cast<Result>(status);

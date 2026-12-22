@@ -71,6 +71,10 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh(
     LiberaSpawnableHostHandle host, const char* identity, const struct LiberaProceduralModelVertex* vertices, uint32_t vertexCount,
     const uint32_t* indices, uint32_t indexCount);
+/* #192: why a Point Set of this host is empty, for the engine's log: the next text (UTF-8, no NUL), once. bytes 0: none.
+   With too small a capacity the text stays and the answer is LIBERA_INSUFFICIENT_WORK with bytes set. Read after each advance. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_message(
+    LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* bytes);
 /* #102 Engine Textures read by Point Texture (docs/design/morph-colors.md). point_set_texture_identities lists the asset
    identities the package's Point Attributes read (buffer rules as point_set_mesh_identities). set_point_set_texture sends
    one texture once: width x height RGBA8 texels (4 bytes each, no row padding), row 0 at UV v = 0 of the engine's own

@@ -83,7 +83,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
       if (result != Result::Ok) {
         return result;
       }
-      state.cpuDescriptorWorld->usePointSetMeshes(&pointSetMeshes);
+      state.cpuDescriptorWorld->usePointSetMeshes(&pointSetMeshes, &pointSetMessages);
     }
     auto childCount = std::size_t{};
     auto signalCount = std::size_t{};
@@ -445,7 +445,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
     return result;
   }
   cpuParticles->setInstanceSeed(rootInstanceSeed()); // #213
-  cpuParticles->usePointSetMeshes(&pointSetMeshes);
+  cpuParticles->usePointSetMeshes(&pointSetMeshes, &pointSetMessages);
   gatherSharedPointReads();
   auto cpuSignalCount = std::size_t{};
   auto cpuSignals = cpuParticles->signalDescriptors(cpuSignalCount);

@@ -244,6 +244,18 @@ namespace LiberaFx.Unity
                 public NativeResult InstanceSeed(out uint seed) => Native.libera_spawnable_host_instance_seed(Alive, out seed);
 
                 // #103 Engine Mesh Point Sets: the mesh identities the package's Point Sets need.
+                // #192: why a Point Set is empty: the next text, given once; false when there is none.
+                public bool NextPointSetMessage(out string text)
+                {
+                    text = null;
+                    if (Native.libera_spawnable_host_point_set_message(Alive, null, 0, out var bytes) != NativeResult.InsufficientWork) return false;
+                    var buffer = new byte[bytes];
+                    fixed (byte* pointer = buffer)
+                        if (Native.libera_spawnable_host_point_set_message(Alive, pointer, bytes, out bytes) != NativeResult.Ok) return false;
+                    text = System.Text.Encoding.UTF8.GetString(buffer, 0, (int)bytes);
+                    return true;
+                }
+
                 public NativeResult GetPointSetMeshIdentities(out string[] identities) => ReadIdentities(false, out identities);
                 public NativeResult GetPointSetSkinnedMeshIdentities(out string[] identities) => ReadIdentities(true, out identities);
 

@@ -214,6 +214,7 @@ Procedural Model には、2 つ以上のジオメトリを読むノードが 2 �
 **変形したモデルから粒も出す:** Procedural Model を Attribute Graph に置き、`BentRock` のような名前の 2 つ目の Point Set Output に
 つなぎます。粒は曲がったモデルの上に生まれ、`BentRock` から始まる Procedural Model は同じ形を描きます。
 Point Set は順番に読んでいけますが、輪にはできません。エラーに両方の名前が出ます。
+Point Set のモデルが大きくなりすぎると、その Point Set は空になり、どの Point Set がなぜ空なのかがエンジンのログに 1 回出ます。
 
 <span id="play-a-sprites-flipbook-in-a-procedural-material"></span>
 ## 画像の色・カーブ・ずらし {#shape-a-picture}

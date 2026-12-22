@@ -14,6 +14,14 @@ const IDENTITY = "/Engine/BasicShapes/Cube.Cube"
 const CONE = "/Engine/BasicShapes/Cone.Cone"
 
 
+class WarningLog extends Logger:
+	var lines := PackedStringArray()
+
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String, _editor_notify: bool, _error_type: int,
+			_script_backtraces: Array[ScriptBacktrace]) -> void:
+		lines.append(rationale if rationale else code)
+
+
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -126,6 +134,26 @@ func run() -> void:
 			"Every particle starts on a copy of the cube, and each copy has particles"):
 		return
 	row.stop()
+
+	# #192: too many copies for a Procedural Model: the set is empty, and the log says once why, for both players of the effect.
+	var log := WarningLog.new()
+	OS.add_logger(log)
+	for _player in 2:
+		var full: Variant = spawn("res://engine-mesh-full.lfxp", false)
+		if full == null:
+			return
+		for _step in 3:
+			if not check(full.advance(1.0 / 60) == 0, "Advance the effect with too many copies"):
+				return
+		full.stop()
+	OS.remove_logger(log)
+	var told := 0
+	for line in log.lines:
+		if "is empty: its Procedural Model cannot be built: with " in line and "of the Point Set 'Cube' it has too many vertices" in line:
+			told += 1
+	print("OBS: an empty Point Set was told ", told, " time(s): ", log.lines)
+	if not check(told == 1, "One warning says which Point Set is empty and why"):
+		return
 
 	var gpu: Variant = spawn("res://gpu-engine-mesh.lfxp", true)
 	if gpu == null:

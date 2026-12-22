@@ -3716,6 +3716,10 @@
         {
           "from": "point-set/engine-mesh-row.system.txt",
           "to": "engine-mesh-row.system.txt"
+        },
+        {
+          "from": "point-set/engine-mesh-full.lfxp",
+          "to": "engine-mesh-full.lfxp"
         }
       ],
       "repoFiles": [],

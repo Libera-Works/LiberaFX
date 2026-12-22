@@ -251,7 +251,8 @@ A model of your game engine can be the start of a Procedural Model:
 **Emit from the changed model, too:** put the Procedural Model into the Attribute Graph and wire it to a second
 Point Set Output, for example `BentRock`. Now particles start on the bent model, and a
 Procedural Model that starts from `BentRock` draws the same shape. Point Sets can read each other in a row, but not in
-a circle: the error names both.
+a circle: the error names both. When the model of a Point Set gets too large, the set is empty, and one warning in the
+engine's log says which set and why.
 
 ## Colours, curves and displacement in a picture {#shape-a-picture}
 

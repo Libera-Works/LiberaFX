@@ -66,15 +66,23 @@ internal static class ModelInPlanTests
     /// <summary>
     /// engine-mesh-row.lfxp of the three "engine mesh in a Point Set" tests: the particles of the CpuMeshSurface sample start on
     /// three copies of the engine's 1 m cube, at (0, 0, 0), (2, 0, 4) and (4, 0, 8), and stay there.
+    /// engine-mesh-full.lfxp: 64 x 64 copies, too many vertices for a Procedural Model: no particle, and one warning in the log.
     /// </summary>
     public static void WriteEngineFixture(string directory)
+    {
+        static NodeParameterSnapshot Offset(int index, float value) => new(ProceduralGraph.ParameterId(ProceduralResourceSchema.ModelParameterName(10, index)!), "float", Json(value));
+        static GraphNodeSnapshot Copies(int count, float x, float z) => Node("GeometryArray", "Copies", new NodeParameterSnapshot("count", "int", Json(count)), Offset(0, x), Offset(2, z));
+        WriteEngineFixture(directory, "engine-mesh-row", Copies(3, 2, 4));
+        WriteEngineFixture(directory, "engine-mesh-full", Copies(64, 2, 0), Copies(64, 0, 2));
+    }
+
+    private static void WriteEngineFixture(string directory, string file, params GraphNodeSnapshot[] steps)
     {
         var graph = PointSetGpuTests.EngineMesh(ParticleSamples.Create("CpuMeshSurface"));
         var layer = GraphLayers.Find(graph, GraphLayer.Attribute)!;
         var child = layer.ChildGraph!;
         var mesh = child.Nodes.Single(node => node.Kind.Value == PointSetTable.EngineMeshKind);
-        static NodeParameterSnapshot Offset(int index, float value) => new(ProceduralGraph.ParameterId(ProceduralResourceSchema.ModelParameterName(10, index)!), "float", Json(value));
-        var row = From("Cube", "Row", Node("GeometryArray", "Copies", new NodeParameterSnapshot("count", "int", Json(3)), Offset(0, 2), Offset(2, 4)));
+        var row = From("Cube", "Row", steps);
         var cube = Node(PointSetTable.OutputKind, "Cube", Text("name", "Cube"));
         var points = GraphNodeDefinition.Find(row.Kind)!.OutputPorts?.FirstOrDefault()?.Id ?? "value";
         child = child with
@@ -83,8 +91,8 @@ internal static class ModelInPlanTests
             Connections = [.. child.Connections.Select(edge => edge.SourceNodeId == mesh.Id ? edge with { SourceNodeId = row.Id, SourcePortId = points } : edge), new(mesh.Id, cube.Id, "model", "points")]
         };
         graph = PointSetEngineMeshTip.Still(graph with { Nodes = [.. graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = child } : node)] });
-        File.WriteAllBytes(Path.Combine(directory, "engine-mesh-row.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
-        File.WriteAllText(Path.Combine(directory, "engine-mesh-row.system.txt"), graph.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id.ToString("D"));
+        File.WriteAllBytes(Path.Combine(directory, file + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+        File.WriteAllText(Path.Combine(directory, file + ".system.txt"), graph.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id.ToString("D"));
     }
 
     private static void Refusals()
@@ -213,6 +221,29 @@ internal static class ModelInPlanTests
             Supply(2);
             Drawn();
             Require(Set(0).Length == rows.Length && High(Set(0))[1] - Low(Set(0))[1] == 2, "A mesh that is imported again is a new Point Set.");
+            // Too many vertices for the three copies: their set is empty and says so once, with its name. A mesh that fits fills it again.
+            string? Message()
+            {
+                var next = Export<NextMessage>("libera_spawnable_host_point_set_message");
+                var result = next(host, null, 0, out var bytes);
+                if (result == 0 && bytes == 0) return null;
+                var text = new byte[bytes];
+                Check(next(host, text, bytes, out bytes));
+                return Encoding.UTF8.GetString(text);
+            }
+            Require(Message() is null, "A set that has its points says nothing.");
+            var (faces, _) = Tetrahedron(1);
+            var many = Enumerable.Repeat(faces, 2000).SelectMany(value => value).ToArray();
+            Check(Export<SetMesh>("libera_spawnable_host_set_point_set_mesh")(host, Asset, many, 24000, [.. Enumerable.Range(0, 24000).Select(index => (uint)index)], 24000));
+            Drawn();
+            Drawn();
+            var told = Message();
+            Require(Set(0).Length == 0 && told == "The Point Set 'Rows' is empty: its Procedural Model cannot be built: with 24000 points of the Point Set 'Rock' it has too many vertices or triangles, or takes too much memory.",
+                told ?? "An empty set without a message.");
+            Require(Message() is null, "The message comes once.");
+            Supply(1);
+            Drawn();
+            Require(Set(0).SequenceEqual(rows) && Message() is null, "The mesh that fits fills the set again.");
             Export<Destroy>("libera_procedural_adapter_destroy")(adapter);
             Export<Destroy>("libera_render_description_destroy")(description);
             Check(Export<Release>("libera_spawnable_host_release")(host));
@@ -233,6 +264,7 @@ internal static class ModelInPlanTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateHost(byte[] bytes, ulong size, uint maxActive, ulong memory, uint events, uint instructions, out ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Advance(ulong host, double time, double frameDelta);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int NextMessage(ulong host, byte[]? text, uint capacity, out uint bytes);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int SetMesh(ulong host, [MarshalAs(UnmanagedType.LPUTF8Str)] string identity, float[] vertices, uint vertexCount, uint[] indices, uint indexCount);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]

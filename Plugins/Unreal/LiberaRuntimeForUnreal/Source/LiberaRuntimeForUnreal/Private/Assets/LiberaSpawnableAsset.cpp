@@ -52,6 +52,14 @@ auto ULiberaSpawnableAsset::ValidatePackage() const -> ELiberaRuntimeResult
     return ValidatePackageBuffer(PackageBytes);
 }
 
+bool ULiberaSpawnableAsset::TellOnce(const FString& text)
+{
+    check(IsInGameThread());
+    auto known = false;
+    Told.Add(text, &known);
+    return !known;
+}
+
 auto ULiberaSpawnableAsset::SetPackageBytes(TConstArrayView<uint8> bytes) -> ELiberaRuntimeResult
 {
     check(IsInGameThread());
@@ -62,6 +70,7 @@ auto ULiberaSpawnableAsset::SetPackageBytes(TConstArrayView<uint8> bytes) -> ELi
     ++PackageRevision;
     PackageBytes.Reset(bytes.Num());
     PackageBytes.Append(bytes.GetData(), bytes.Num());
+    Told.Reset();
     (void)LiberaReportPackageDependencies(*this); // #203 stage C
 #if WITH_EDITOR
     // #285: at import, the editor sets the instanced-static-mesh usage on the sprite and model materials; any it cannot

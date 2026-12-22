@@ -12,8 +12,10 @@
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <algorithm>
 #include <cstdint>
+#include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace liberafx::godot_adapter {
 
@@ -44,6 +46,15 @@ void LiberaFxEffect::report_statistics(liberafx::SpawnableHost& host)
     static_cast<void>(host.addEngineCount(StatisticsCounter::FluidDrops, fluidDrops - reportedFluidDrops_));
     reportedVisibilitySkips_ = visibilitySkips;
     reportedFluidDrops_ = fluidDrops;
+
+    // #192: why a Point Set is empty, once for each effect: a player that plays the same package does not tell it again.
+    for (auto text = std::string{}; host.nextPointSetMessage(text);)
+    {
+        static auto told = std::set<std::pair<std::int64_t, std::string>>{};
+        const auto effect = playback_ ? godot::Variant(playback_->package).hash() : std::int64_t{};
+        if (told.emplace(effect, text).second)
+            godot::UtilityFunctions::push_warning("LIBERA FX ", get_name(), ": ", godot::String::utf8(text.c_str()));
+    }
 
     // #109: warn once per counter when this effect first drops work; it keeps running. The warning names the limit.
     auto counters = decltype(EffectStatistics::counters){};

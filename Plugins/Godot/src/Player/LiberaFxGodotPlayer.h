@@ -189,6 +189,7 @@ class LiberaFxEffect final : public godot::Node3D {
         std::unique_ptr<PackageRenderRenderer> renderer;
         std::unique_ptr<PackageGpuRenderer> gpu;
         double elapsed = 0;
+        godot::PackedByteArray package; // shared with the caller, not a copy: which effect it is, for messages (#192)
         std::shared_ptr<const host::AssetOverride> assetOverride; // #141: the transferred package it plays
     };
 

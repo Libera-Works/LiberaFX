@@ -643,6 +643,7 @@ struct PointSetLibrary final {
     // Pool reuse: every set, topology, constraint and count as load left them. Meshes and points of the host stay.
     Result restart();
     const std::shared_ptr<const PointSetMeshes>* meshes = nullptr;
+    PointSetMessages* messages = nullptr;
     // #102 the host's Engine Textures (null before the host gives its slot).
     const point_rule::Textures* textures() const noexcept { return meshes && *meshes ? &(*meshes)->textures : nullptr; }
     // Flags bit 2: the root Owner Matrix rows; tagged sets publish their points through `placement`.

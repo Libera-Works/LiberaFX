@@ -324,9 +324,11 @@ Result CpuParticleWorld::fieldGrid(std::size_t field, std::uint32_t dims[3], dou
 
 const std::vector<std::uint32_t>& CpuParticleWorld::gpuFieldData() const noexcept { return impl_->gpuFieldData; }
 
-void CpuParticleWorld::usePointSetMeshes(const std::shared_ptr<const PointSetMeshes>* slot) noexcept
+void CpuParticleWorld::usePointSetMeshes(const std::shared_ptr<const PointSetMeshes>* slot, PointSetMessages* messages) noexcept
 {
-    if (impl_->ownPointSets) impl_->ownPointSets->meshes = slot;
+    if (!impl_->ownPointSets) return;
+    impl_->ownPointSets->meshes = slot;
+    impl_->ownPointSets->messages = messages;
 }
 
 std::vector<std::string> CpuParticleWorld::pointSetMeshIdentities() const

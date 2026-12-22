@@ -5,11 +5,14 @@
 #include "liberafx/engine/Renderer/LbRenderGraph.h"
 #include "liberafx/engine/Host/LbStatistics.h"
 #include <array>
-#include <vector>
+#include <atomic>
 #include <cstdint>
+#include <limits>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace liberafx {
 
@@ -39,6 +42,29 @@ struct PointSetMeshes final {
     // texture rebuilds only the sets whose Point Attributes read it.
     std::vector<std::pair<std::string, std::shared_ptr<const point_set::Texture>>> textures;
     std::uint64_t textureRevision = 0;
+};
+// What the Point Sets of a host tell its author (#192), each text once a build. Worlds add from any thread.
+class PointSetMessages final {
+public:
+    void add(std::string text) {
+        const auto lock = std::lock_guard(mutex_);
+        waiting_.push_back(std::move(text));
+        any_.store(true, std::memory_order_release);
+    }
+    // The next text; false when there is none. It stays when it is longer than `most`.
+    auto next(std::string& text, std::size_t most = std::numeric_limits<std::size_t>::max()) -> bool {
+        if (!any_.load(std::memory_order_acquire)) return false;
+        const auto lock = std::lock_guard(mutex_);
+        if (waiting_.empty()) return false;
+        text = waiting_.front();
+        if (text.size() <= most) waiting_.erase(waiting_.begin());
+        any_.store(!waiting_.empty(), std::memory_order_release);
+        return true;
+    }
+private:
+    std::mutex mutex_;
+    std::vector<std::string> waiting_;
+    std::atomic<bool> any_{false};
 };
 inline std::string pointSetCurveKey(const std::string& slot, std::uint32_t index)
 {
@@ -120,8 +146,8 @@ public:
     // `count` effect-space positions (xyz each); out gets force xyz, influence, distance, direction xyz (8 each).
     Result sampleWorldField(world_field::Frame& frame, world_field::EffectId instance, double time, std::size_t field,
         const double* positions, std::size_t count, double* out);
-    // #103: the host's Engine Mesh slot, read at each step (the slot must outlive this world).
-    void usePointSetMeshes(const std::shared_ptr<const PointSetMeshes>* slot) noexcept;
+    // #103: the host's Engine Mesh slot, read at each step, and where its Point Sets tell why one is empty (both must outlive this world).
+    void usePointSetMeshes(const std::shared_ptr<const PointSetMeshes>* slot, PointSetMessages* messages = nullptr) noexcept;
     // Asset identities of this world's Engine Mesh Point Sets, in table order.
     std::vector<std::string> pointSetMeshIdentities() const;
     // #102 the Engine Texture identities the Point Sets' Point Attributes read.

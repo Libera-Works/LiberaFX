@@ -61,6 +61,7 @@ struct Definition
     std::vector<PointSetInput> pointSets;
     std::string name;
     std::uint64_t maximumBytes = 0;
+    bool isPointSet = false; // the model is a Point Set of that name (#192, table kind 15) and is not drawn itself
     // A texture or material: the program (LbPixelProgram.h), four floats a row, and only the inputs that are connected, each with
     // its target.
     LiberaProceduralPixelProgram pixel{};
@@ -352,6 +353,8 @@ public:
     {
         return std::exchange(message_, {});
     }
+    // A model that cannot be built with the points it was given, and why: takeMessage has the text.
+    auto refused() const -> bool { return state_ == State::Refused; }
     // A pixel program that reads the local time (known from initialize on).
     auto usesTime() const -> bool { return usesTime_ != 0; }
 private:
@@ -439,7 +442,7 @@ private:
                 const auto slot = step.mesh.slot;
                 if (geometry_plan::describeMesh(given[slot], step.mesh) == Result::InvalidArgument)
                 {
-                    message_ = about("is not drawn: the Point Set '" + definition_.pointSets[slot].name + (given[slot].animated() ?
+                    message_ = about(refusal() + "the Point Set '" + definition_.pointSets[slot].name + (given[slot].animated() ?
                         "' is moved by a skeleton or by morphs. Draw the engine's model instead; an emitter can follow it." :
                         "' has points but no triangles, and a model needs them."));
                     state_ = State::Refused;
@@ -476,7 +479,7 @@ private:
                 names += (slot == 0 ? "" : ", ") + std::to_string(given[slot].count(point_set::Domain::Point)) + " points of the Point Set '" +
                     definition_.pointSets[slot].name + "'";
             }
-            message_ = about("is not drawn: with " + names + (result == Result::InsufficientWork ?
+            message_ = about(refusal() + "with " + names + (result == Result::InsufficientWork ?
                 " it has too many vertices or triangles, or takes too much memory." : " a point is too far away or not a number, or the Point Set of a Sweep is not a spline."));
         }
         return state_ == State::Built;
@@ -502,8 +505,9 @@ private:
     }
     auto about(const std::string& text) const -> std::string
     {
-        return "The Procedural Model '" + definition_.name + "' " + text;
+        return (definition_.isPointSet ? "The Point Set '" : "The Procedural Model '") + definition_.name + "' " + text;
     }
+    auto refusal() const -> std::string { return definition_.isPointSet ? "is empty: its Procedural Model cannot be built: " : "is not drawn: "; }
     auto inputValues(std::size_t index) -> float*
     {
         const auto& target = definition_.targets[index];

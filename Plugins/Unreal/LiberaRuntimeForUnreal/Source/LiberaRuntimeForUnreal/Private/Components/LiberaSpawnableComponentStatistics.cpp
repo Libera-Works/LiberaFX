@@ -5,6 +5,7 @@
 // GPU time is not measured (limit gpu-time-per-effect).
 #include "Transport/LiberaSharedEffectWorld.h"
 #include "LiberaSpawnableComponentPrivate.h"
+#include "LiberaSpawnableAsset.h"
 #include "Render/LiberaSharedMaterials.h"
 
 #include "Stats/Stats.h"
@@ -93,6 +94,11 @@ void ULiberaSpawnableComponent::ReportStatistics(liberafx::SpawnableHost& host)
     if (visibilitySkips < ReportedVisibilitySkips) ReportedVisibilitySkips = 0;
     static_cast<void>(host.addEngineCount(liberafx::StatisticsCounter::VisibilitySkips, visibilitySkips - ReportedVisibilitySkips));
     ReportedVisibilitySkips = visibilitySkips;
+
+    // #192: why a Point Set is empty, once for each effect asset until it is imported again.
+    for (auto text = std::string{}; host.nextPointSetMessage(text);)
+        if (const auto message = FString(UTF8_TO_TCHAR(text.c_str())); !Package || Package->TellOnce(message))
+            UE_LOG(LogTemp, Warning, TEXT("LIBERA FX %s: %s"), *GetPathNameSafe(Package), *message);
 
     // #257: only the counters every frame (no allocation); the full statistics only while stats are collected.
     auto counters = decltype(liberafx::EffectStatistics::counters){};

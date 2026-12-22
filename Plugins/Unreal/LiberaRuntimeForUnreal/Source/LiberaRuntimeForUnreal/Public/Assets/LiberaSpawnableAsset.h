@@ -85,6 +85,9 @@ public:
     ELiberaRuntimeResult ValidatePackage() const;
 
     ELiberaRuntimeResult SetPackageBytes(TConstArrayView<uint8> bytes);
+    // #192: true the first time for this text, until the package is another one: the log has a fault of the effect once, not once
+    // for each component that plays it. Game thread.
+    bool TellOnce(const FString& text);
     static ELiberaRuntimeResult ValidatePackageBuffer(TConstArrayView<uint8> bytes);
     TConstArrayView<uint8> GetPackageBytes() const { return PackageBytes; }
     UObject* FindResourceOverride(const FString& identity, ELiberaPackageResourceKind kind) const;
@@ -153,6 +156,7 @@ public:
 private:
     // Transient invalidation token for an already-playing LFSA16 owner.
     uint64 PackageRevision = 1;
+    TSet<FString> Told;
     UPROPERTY()
     TArray<uint8> PackageBytes;
 

@@ -187,6 +187,7 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
     {
         options.customNodePolicies.assign(projectNodes.policies, projectNodes.policies + projectNodes.policyCount);
     }
+    candidate->package = packageBytes;
     // Starting another valid package discards the previous terminal queue.
     // Return its lease before acquiring, including when every pool slot was
     // retained by completed event-producing playbacks.

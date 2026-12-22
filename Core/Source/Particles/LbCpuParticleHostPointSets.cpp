@@ -21,6 +21,11 @@ std::vector<std::string> SpawnableHost::pointSetMeshIdentities() const
     return identities;
 }
 
+bool SpawnableHost::nextPointSetMessage(std::string& text, std::size_t most)
+{
+    return impl_->pointSetMessages.next(text, most);
+}
+
 std::vector<std::string> SpawnableHost::pointSetTextureIdentities() const
 {
     auto identities = std::vector<std::string>{};
