@@ -259,6 +259,26 @@ tests. The .NET test program is built for an engine suite only when a chosen tes
 
 A try run whose fixtures could not be built or made says `NOT TESTED` in its first line.
 
+## Memory
+
+An engine that runs out of memory takes everything else on the machine down with it, and which test it hits is chance. Three things keep that
+out of the results (`Tools/liberatools/memory_watch.py`):
+
+- **Before an engine run**, the runners of all three engines wait until the machine has room for the usual peak of the engine (at most a quarter of
+  the memory on a small machine) above what must stay free: 6 GB of RAM and 14 GB of commit, less on a small machine. One line says how much is
+  free and which five programs hold the most, all processes of one name together. After 20 minutes
+  (`LIBERAFX_MEMORY_WAIT_SECONDS`, 0 = do not look) the run starts all the same, and says to look at the memory first if it fails. The check only looks; it never ends a process.
+  The summary and `runner.log` tell the time of this wait apart from the time of the tests (`MemoryWait`).
+- **While an Unreal editor runs**, it is stopped when less than that is free. The CI does not count such a run: the requests wait and
+  run again, and nobody is searched for. One case is different: an editor that itself held more than twice its usual peak
+  would do so in every run, so the requests are held until somebody has looked.
+- **Builds of the CI** leave no idle build nodes behind (`MSBUILDDISABLENODEREUSE=1`, set for every program the runner starts). On 2026-12-23 about 100 idle nodes of other
+  builds held 30 GB, and the CI's editor was stopped for it.
+
+The usual peaks, measured in runs of the CI and of agents in December 2026: a whole Unreal run holds 9 to 15 GB; an editor with one test 6.4 to 8.1 GB, with
+eight tests 10.3 GB. So a run that names its tests counts 8 GB and half a GB for each, at most 15. One Unity editor holds 3 GB and its shader
+compilers 2, so 5 for each editor that runs at once. Godot holds 2.8 GB, so 3.
+
 ## Locks
 
 A try or measure request that is cancelled while its job waits for a lock gives the wait up within seconds (`LIBERAFX_LOCK_GIVE_UP`,

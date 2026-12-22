@@ -52,7 +52,7 @@ _OUTPUT_PATHS = re.compile(r'Core/build-[^/]*/|build/|LiberaFx/|archive-|convers
 # MSBuild and NuGet also look for these in every folder above the project.
 _ABOVE = ('Directory.Build.props', 'Directory.Build.targets', 'Directory.Packages.props', 'global.json', 'nuget.config', '.editorconfig')
 # Variables that say how a run goes, not what a program writes.
-_RUN_ONLY = re.compile(r'LIBERAFX_(LOCK_|ENGINE_|MEASURE_|CI_|TEST_CAPTURE|TEST_TIMINGS|REQUIRE_NO_SKIPS|LOCAL_TEST_PATHS|DOTNET_JOBS|DATA_ROOT|FIXTURE_|UNITY_WORKERS)')
+_RUN_ONLY = re.compile(r'LIBERAFX_(LOCK_|MEMORY_WAIT|ENGINE_|MEASURE_|CI_|TEST_CAPTURE|TEST_TIMINGS|REQUIRE_NO_SKIPS|LOCAL_TEST_PATHS|DOTNET_JOBS|DATA_ROOT|FIXTURE_|UNITY_WORKERS)')
 _VARIABLES = re.compile(r'(LIBERAFX_|LFX_|DOTNET_|COMPLUS_|MSBUILD|NUGET_|CMAKE_|LC_).*|_?CL_?|LINK|CC|CXX|(C|CXX|LD)FLAGS|LANG|CONFIGURATION|PLATFORM')
 
 

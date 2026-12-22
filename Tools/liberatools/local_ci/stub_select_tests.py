@@ -5,6 +5,7 @@ its text decides what the test does:
   everything.txt selects every godot test at once (godot:*), and a file under files/ that no rule knows, both kinds.
   LINGER <s> the run goes on that long after the last suite has ended
   CLASH fails when another feature says CLASH too    NORESULT ends without a result file    LOCK the engine lock was busy
+  MEMORY the editor was stopped because the memory of the machine was used up; OWNMEMORY: by itself
 --check: every file under files/ must be named in owned.txt, and none may be a .ps1; CRASH in owned.txt breaks the check itself and CRASHONCE does so once.
 The suite native-fixture-ctest is left out beside single ctests, as by the real one until batch 15, and docs-links once when stub-state/drop is there.
 BROKEN in prepare.txt: the fixtures, which run before every other suite, fail."""
@@ -85,14 +86,14 @@ class Suites:
         self.rows: list[dict] = []
         self.failed: dict[str, list[str]] = {}
 
-    def add(self, suite: str, fails: bool, failed: list[str] | None = None) -> None:
-        self.rows.append({'Suite': suite, 'Status': 'FAIL' if fails else 'PASS', 'Seconds': 1, 'LockWait': 0, 'Detail': f'[{suite}] exited with 1' if fails else ''})
+    def add(self, suite: str, fails: bool, failed: list[str] | None = None, waited: int = 0) -> None:
+        self.rows.append({'Suite': suite, 'Status': 'FAIL' if fails else 'PASS', 'Seconds': 1, 'LockWait': 0, 'MemoryWait': waited, 'Detail': f'[{suite}] exited with 1' if fails else ''})
         with open(self.work / 'progress.jsonl', 'a', encoding='utf-8') as file:   # as liberatools/suite_run.py does
             file.write(json.dumps({**self.rows[-1], 'Failed': failed or []}) + '\n')
 
     def run(self, suite: str, tests: list[str]) -> bool:
         print(f'==> [{suite}] stub')
-        failed, whole = [], False
+        failed, whole, waited = [], False, 0
         for test in tests:
             name = test.partition(':')[2].lstrip('-')
             text = text_of(REPOSITORY / f'features/{name}.txt')
@@ -104,9 +105,13 @@ class Suites:
                 sys.exit(1)
             if 'LOCK' in text:
                 print("Engine lock 'godot' not taken after 240 minutes: busy")
+            if 'MEMORY' in text:
+                waited = 300
+                print('FAIL: the editor was stopped because the machine was nearly out of memory (40.0 GB of RAM and 13.0 GB of commit free): the process held '
+                      f"{'54.0 GB in X, far more than usual (15.0 GB)' if 'OWNMEMORY' in text else '3.0 GB in X'} (log: ue.log)")
             if 'SUITE' in text:
                 print('error: the build failed')
-            whole = whole or 'LOCK' in text or 'SUITE' in text
+            whole = whole or any(word in text for word in ('LOCK', 'MEMORY', 'SUITE'))
             bad = 'BROKEN' in text or 'FLAKY' in text and first_time(self.state / f'flaky-{name}') or \
                 'CLASH' in text and any('CLASH' in text_of(other) for other in (REPOSITORY / 'features').glob('*.txt') if other.stem != name)
             # What run-unity-verifications.py leaves beside a verification's log.
@@ -115,7 +120,7 @@ class Suites:
             (logs / f'{name}.Run.{name}-result.txt').write_text(f'the numbers of {self.commit}', encoding='utf-8')
             print(f'FAIL {name} is broken' if bad else f'PASS {name}')
             failed += [test] if bad else []
-        self.add(suite, bool(failed) or whole, [] if whole else failed)
+        self.add(suite, bool(failed) or whole, [] if whole else failed, waited)
         if failed and not whole:
             self.failed[suite] = failed
         return not failed and not whole

@@ -12,7 +12,7 @@ from pathlib import Path
 TESTS = Path(__file__).resolve().parent
 REPOSITORY = TESTS.parents[2]
 sys.path.insert(0, str(REPOSITORY / 'Tools'))
-from liberatools import engine_lock, engine_run, files, processes
+from liberatools import engine_lock, engine_run, files, memory_watch, processes
 
 SOURCES = ('.cs', '.csproj', '.hlsl')
 IMPORT = r'..\..\Tools\Packaging\Native\LiberaFxNative.targets'
@@ -77,6 +77,7 @@ def compare(artifact: Path, godot: Path) -> None:
     (project / 'project.godot').write_text(PROJECT, encoding='utf-8', newline='\n')
     run("The export of Core's reference values", ['dotnet', 'run', '--project', str(tests), '--', '--export', str(project)], variables)
     with engine_lock.EngineLocks().held('godot', 'Godot GPU canonical comparison'):
+        memory_watch.wait_for_memory('godot')
         run('The Godot GPU canonical comparison', [str(godot), *(['--console'] if processes.WINDOWS else []), '--path', str(project), '--rendering-method', 'mobile',
             '--rendering-driver', 'vulkan', '--audio-driver', 'Dummy', '--script', 'res://gpu_canonical.gd'], variables)
 

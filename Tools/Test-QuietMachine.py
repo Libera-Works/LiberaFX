@@ -144,7 +144,7 @@ def killed_runners(engine: str, server: str, folder: Path) -> None:
         deadline = time.monotonic() + 30
         while not ids.exists() and run.poll() is None and time.monotonic() < deadline:
             time.sleep(0.05)
-        started = json.loads(ids.read_text()) if ids.exists() else []
+        started = json.loads(files.read_text(ids)) if ids.exists() else []
         made.update((pid, processes.start_time(pid)) for pid in started)   # now, while they all run
         run.terminate()   # on Windows at once, with no chance to clean up
         said = run.communicate(timeout=30)[1].decode(errors='replace')

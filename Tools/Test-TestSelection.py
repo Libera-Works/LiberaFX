@@ -340,7 +340,7 @@ def python(code: str, **more) -> dict:
 
 
 ENVIRONMENT = "import os; print('captures', bool(os.environ.get('LIBERAFX_TEST_CAPTURES')), 'strict', os.environ.get('LIBERAFX_REQUIRE_NO_SKIPS'))"
-WAIT = "import json, os; open(os.environ['LIBERAFX_LOCK_WAIT_LOG'], 'a').write(json.dumps({'waitSeconds': 1.5}) + '\\n')"
+WAIT = "import json, os; open(os.environ['LIBERAFX_LOCK_WAIT_LOG'], 'a').write(''.join(json.dumps({'engine': name, 'waitSeconds': wait}) + '\\n' for name, wait in (('godot', 1.5), ('memory', 2.5))))"
 SUITES = {
     'first': {'tier': 'A', 'title': 'first', 'setup': ['once'], 'steps': [python("print('first ran')"), python(WAIT)]},
     'second': {'tier': 'A', 'title': 'second', 'setup': ['once'], 'steps': [
@@ -408,7 +408,7 @@ def runs(folder: Path) -> None:
     output, rows, _ = bench.expect('first second variables', '', 0, 'first=PASS second=PASS variables=PASS', 'first ran', 'second ran', '-\ncovered', 'é data .',
                                    '[second] look at')
     check(output.count('\nsetup ran') == 1, f'The setup two suites share ran {output.count(chr(10) + "setup ran")} times.')
-    check(rows.get('first', {}).get('LockWait') == 1.5 and rows.get('second', {}).get('LockWait') == 0, f'The lock waits of each suite: {rows}')
+    check(rows.get('first', {}).get('LockWait') == 1.5 and rows['first']['MemoryWait'] == 2.5 and '1.5s waiting for engine locks, 2.5s waiting for memory' in output and rows.get('second', {}).get('LockWait') == 0, f'The waits of each suite: {rows}')
     # #305: --only-suite runs every named suite and nothing else, and refuses a name it does not know.
     bench.expect('', '--only-suite first,second', 0, 'first=PASS second=PASS', 'first ran', 'second ran')
     bench.expect('first', '--only-suite second', 0, 'second=PASS', '-first ran', '\ncovered')
@@ -444,13 +444,12 @@ def side_by_side(folder: Path) -> None:
     code, output, rows, _ = bench.run('first side-a side-b')
     logs = {suite: (bench.work / f'logs/{suite}.log').read_text(encoding='utf-8') for suite in ('side-a', 'side-b')}
     check(code == 0 and [row['Status'] for row in rows.values()] == ['PASS'] * 3 and set(rows) == {'first', 'side-a', 'side-b'} and output.count('\nsetup ran') == 1
-          and 'side a ran' in logs['side-a'] and 'side b ran' in logs['side-b'] and 'setup ran' not in ''.join(logs.values()) and rows['side-a']['LockWait'] == 1.5,
+          and 'side a ran' in logs['side-a'] and 'side b ran' in logs['side-b'] and 'setup ran' not in ''.join(logs.values()) and (rows['side-a']['LockWait'], rows['side-a']['MemoryWait']) == (1.5, 2.5),
           f'Two suites side by side: exit {code}, {rows}\n{output}')
     bench.expect('side-a side-b', '--serial-engines', 0, 'side-a=PASS side-b=PASS', '\nside a ran')
     # Steps side by side: all run although one fails, each one's output stays together.
-    begin = time.monotonic()
     output, rows, _ = bench.expect('pair', '', 1, 'pair=FAIL', 'long starts\nlong ends\n', 'short ran')
-    check('exited with 1' in rows['pair']['Detail'] and output.index('short ran') < output.index('long starts') and time.monotonic() - begin < 6,
+    check('exited with 1' in rows['pair']['Detail'] and output.index('short ran') < output.index('long starts'),   # one by one, the long one would come first
           f'Steps side by side: {rows}\n{output}')
     # One fails: its failed tests are named, the one that holds no lock yet is stopped.
     begin = time.monotonic()

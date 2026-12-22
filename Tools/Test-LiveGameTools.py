@@ -45,7 +45,7 @@ class Game:
             if time.monotonic() > deadline:
                 return
             time.sleep(0.01)
-        self.request = json.loads(request.read_text(encoding='utf-8'))
+        self.request = json.loads(files.read_text(request))
         request.unlink()
         if self.answers:
             (self.folder / 'response.json').write_text('{"session":')

@@ -37,7 +37,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / 'Tools'))
-from liberatools import crash_dialogs, engine_lock, engine_run, files, paths, processes, test_captures, test_skips, unity_groups, unity_project, unity_template
+from liberatools import crash_dialogs, engine_lock, engine_run, files, memory_watch, paths, processes, test_captures, test_skips, unity_groups, unity_project, unity_template
 from liberatools.engine_run import Exit, Result, RunError
 
 MANIFEST = 'Plugins/Unity/Editor/Tests/verifications.json'
@@ -482,6 +482,8 @@ def main() -> int:
     crash_dialogs.disable_crash_dialogs()   # a crashed engine exits at once instead of waiting on the Windows crash dialog
     try:
         with engine_lock.EngineLocks().held('unity', 'Unity verification run'):   # one slot of 2 (#269)
+            if SHARD not in os.environ:   # the parent has waited, and its shards must not wait for each other's memory
+                memory_watch.wait_for_memory('unity', memory_watch.USUAL_PEAK['unity'] * options.workers)
             return Runner(options).run()
     except (RunError, engine_lock.LockTimeout) as error:
         print(error, file=sys.stderr)

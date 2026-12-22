@@ -124,6 +124,18 @@ def sync_tree(source: Path, target: Path, skip_folders: tuple[str, ...] = (), sk
     sync(start, end)
 
 
+def read_text(path: Path, seconds: float = 10) -> str:
+    """The text of a file that somebody has just written or renamed. Windows refuses to open it while a virus scanner looks at it."""
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            return path.read_text(encoding='utf-8')
+        except PermissionError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.05)
+
+
 def remove_file(path: Path | str) -> None:
     """Deletes a file, a read-only one too."""
     os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)

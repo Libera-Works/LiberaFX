@@ -20,7 +20,7 @@ from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
 
-from liberatools import engine_run, files, paths, processes, test_selection
+from liberatools import engine_run, files, memory_watch, paths, processes, test_selection
 from liberatools.local_ci import store
 from liberatools.local_ci import tests as ci_tests
 from liberatools.local_ci.stub_world import BATCH, GODOT_SOURCE, SMOKES, World, check, wait_until
@@ -912,6 +912,35 @@ def build_nodes_of_its_own(world: World) -> None:
     check('MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0' in logs, f'the variables reach the suites: {logs}')
 
 
+def out_of_memory(world: World) -> None:
+    """An editor that was stopped for want of memory says nothing about the requests: they run again, and nobody is searched for."""
+    world.config(collectMinutes=60)
+    world.change('good', {'features/a.txt': 'new\n'})
+    world.change('short', {'features/b.txt': 'MEMORY\n'})
+    a, b, runner = world.submit('good'), world.submit('short'), world.start_runner()
+    world.good('now')
+    wait_until(lambda: 'out of memory' in world.detail(b), 'a stop for memory sends the requests back')
+    check(world.state(a) == world.state(b) == 'waiting' and 'not judged' in world.detail(b), f'no request is at fault: {world.state(a)}, {world.state(b)}, {world.detail(b)}')
+    world.stop_runner(runner)
+    log = (world.root / 'runner.log').read_text(encoding='utf-8')
+    check('(300s of it waiting for memory)' in log, f'the wait for memory is told apart: {log}')
+    check('rerun' not in log and 'without any of these requests' not in log, f'nobody is searched for: {log}')
+    for name in (a, b):
+        world.good('cancel', '--id', name)
+    # An editor that takes it all by itself would do so again in every run: somebody has to look.
+    world.change('greedy', {'features/c.txt': 'OWNMEMORY\n'})
+    c, runner = world.try_run('greedy', 'godot:c'), world.start_runner()
+    wait_until(lambda: world.state(c) == 'held', 'an editor that takes the memory itself is not run again and again')
+    world.stop_runner(runner)
+    check('54.0 GB' in world.detail(c), f'the size is told: {world.detail(c)}')
+    # The tests of the runners print the same line; there it is an ordinary failure.
+    step = world.folder / 'step'
+    step.mkdir()
+    line = f'FAIL: the editor was {memory_watch.STOPPED}'
+    (step / 'select.log').write_text(f'==> [docs-links] x\n{line}\n==> [unreal] x\nfine\n', encoding='utf-8')
+    check(not ci_tests._memory_stop(step, 'docs-links') and not ci_tests._memory_stop(step, 'unreal'), 'the line of another suite does not count')
+
+
 def a_folder_in_use(world: World) -> None:
     """Windows deletes no folder that a process works in, and no file that one has open without sharing."""
     if not processes.WINDOWS:
@@ -1032,11 +1061,13 @@ SCENARIOS = {function.__name__.replace('_', ' '): function for function in (
     an_engine_suite_without_tests, pre_release_suites_are_refused, logs_of_the_compile_suites, unreal_run_to_its_end, intermittent_failure, intermittent_beside_a_bad_one, crash_in_the_middle, half_done_run_starts_again,
     batch_moved_meanwhile, taken_back_after_green, handed_in_again_after_green, stacked_work, collecting_and_try_runs, no_runner_held_timing, withdrawn_while_it_waits_for_a_lock, a_timing_waits_for_landings,
     generated_page, generated_page_beside_a_conflict, generator_that_fails,
-    stale_build, a_commit_from_before_an_ignore_rule, the_worktree_is_not_clean, build_nodes_of_its_own, a_folder_in_use, links_into_other_checkouts, start_lets_the_caller_go, the_scripts_change)}
+    stale_build, a_commit_from_before_an_ignore_rule, the_worktree_is_not_clean, build_nodes_of_its_own, out_of_memory, a_folder_in_use, links_into_other_checkouts, start_lets_the_caller_go, the_scripts_change)}
 
 # file, text, what it becomes, the scenario that must notice, what is broken
 MUTATIONS = [
     ('tests', "'MSBUILDDISABLENODEREUSE': '1', ", "", build_nodes_of_its_own, 'the CI shares build nodes'),
+    ('tests', "if stop := _memory_stop(step, suite):", "if False:", out_of_memory, 'a request is blamed for the memory of the machine'),
+    ('tests', "later=memory_watch.OWN_FAULT not in stop)", "later=True)", out_of_memory, 'an editor that eats the memory runs for ever'),
     ('build', "for last in (False, True):", "for last in (True,):", the_worktree_is_not_clean, 'no second try for the worktree'),
     ('landing', "if missing := [name for name, review in reviews.items() if not review]:", "reviews = {name: review or {'acceptedNotes': ''} for name, review in reviews.items()}\n    if missing := []:",
      green_lands_after_review, 'review is not needed'),

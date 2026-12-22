@@ -82,6 +82,9 @@ fought over the engines, and a one-minute test waited up to an hour for a lock.
 - **Try runs** (one short engine test, not to be landed: crash hunts, looking at a picture) go between the collected runs.
   **Timings** run through the same queue, with nothing else running.
 - The coordinator still reads every diff (§4 step 1), while the tests run.
+- **Memory:** every agent builds with `MSBUILDDISABLENODEREUSE=1` and at most 8 compilers (`liberafx-local-test-suites`, "Pieces and order"); say it in the brief.
+  An engine run that was stopped for want of memory goes back to waiting by itself. When its detail says "far more than usual", the editor itself took the memory: the
+  request is held, and somebody looks at the test it names before `retry`.
 
 **What the next piece of work starts from**, while the last one is being tested (never from `main`):
 
@@ -165,6 +168,7 @@ Before a hand-in: build, the tests of what you changed, and python Tools/Select-
 Own engine copies (G:\libera_agent_test_work_space\b<N>\t<n>, under the engine locks) only for what the CI cannot do, such as hunting a crash by hand;
 never stage into another agent's project.
 New scripts are Python (liberafx-local-test-suites, "Scripts are Python").
+Every build with MSBUILDDISABLENODEREUSE=1 in the environment, and at most 8 compilers.
 No full --include-engines run: the coordinator runs it once for the whole batch.
 WIP-commit every ~30 turns (attribution line); no push, no merge, no issue edits.
 If short on turns, stop at a clean boundary with the plan committed. Report via SendMessage.

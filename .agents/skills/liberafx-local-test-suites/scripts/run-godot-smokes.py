@@ -30,7 +30,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / 'Tools'))
-from liberatools import crash_dialogs, engine_lock, engine_run, files, paths, processes, quiet, test_captures, test_skips
+from liberatools import crash_dialogs, engine_lock, engine_run, files, memory_watch, paths, processes, quiet, test_captures, test_skips
 from liberatools.engine_run import Exit, Result, RunError
 
 GODOT = Path('Plugins/Godot')
@@ -223,6 +223,7 @@ def main() -> int:
         if options.timings:   # they need a quiet machine (#269), so the measuring lock comes first
             locks.enter('measure', 'Godot timings')
         with locks.held('godot', 'Godot smoke run'):
+            memory_watch.wait_for_memory('godot')
             runner.stage()
             runner.import_project()
             for name in runner.wanted:

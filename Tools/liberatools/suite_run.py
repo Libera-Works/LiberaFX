@@ -21,6 +21,7 @@ from .test_selection import ENGINE_VERSION_SUITES, Selection, unique
 
 # One JSON line for each suite as it ends, for whoever watches the run (the local CI). test-timing.json comes at the very end.
 PROGRESS = 'progress.jsonl'
+NO_WAITS = {'LockWait': 0, 'MemoryWait': 0}   # seconds of a suite in which it tested nothing; its Seconds have them in
 STEP_JOBS = max(2, min(8, (os.cpu_count() or 4) // 3))   # of a suite marked "sideBySide"
 COLOURS = {'red': 31, 'green': 32, 'yellow': 33, 'cyan': 36, 'grey': 90}
 
@@ -285,21 +286,28 @@ class SuiteRun:
                 self.done_setup.add(name)
 
     # --- One suite ---------------------------------------------------------------------------------------------------
-    def add(self, suite: str, status: str, seconds: float = 0, wait: float = 0, detail: str = '') -> bool:
-        self.results.append({'Suite': suite, 'Status': status, 'Seconds': round(seconds, 1), 'LockWait': wait, 'Detail': detail})
+    def add(self, suite: str, status: str, seconds: float = 0, waits: dict[str, float] | None = None, detail: str = '') -> bool:
+        self.results.append({'Suite': suite, 'Status': status, 'Seconds': round(seconds, 1), **(waits or NO_WAITS), 'Detail': detail})
         if not self.selection.request.only_suites:   # a suite of the parallel group is told by the run that started it
             with open(self.work / PROGRESS, 'a', encoding='utf-8') as file:
                 file.write(json.dumps({**self.results[-1], 'Failed': self.failed_tests.get(suite, [])}) + '\n')
         return status == 'PASS'
 
     @contextlib.contextmanager
-    def lock_waits(self, suite: str):
-        """Engine locks write how long each wait took to LIBERAFX_LOCK_WAIT_LOG; gives a function that adds them up."""
+    def waits(self, suite: str):
+        """Engine locks, and engine runs that wait for memory, write how long each wait took to LIBERAFX_LOCK_WAIT_LOG; gives a function
+        that adds up each of the two."""
         log = self.work / f'lock-wait-{suite}.jsonl'
         log.unlink(missing_ok=True)
         os.environ['LIBERAFX_LOCK_WAIT_LOG'] = str(log)
+
+        def added_up() -> dict[str, float]:
+            waits = dict(NO_WAITS)
+            for entry in map(json.loads, log.read_text().splitlines() if log.is_file() else ()):
+                waits['MemoryWait' if entry.get('engine') == 'memory' else 'LockWait'] += entry['waitSeconds']
+            return {name: round(seconds, 1) for name, seconds in waits.items()}
         try:
-            yield lambda: round(sum(json.loads(line)['waitSeconds'] for line in log.read_text().splitlines() if line), 1) if log.is_file() else 0
+            yield added_up
         finally:
             del os.environ['LIBERAFX_LOCK_WAIT_LOG']
 
@@ -307,7 +315,7 @@ class SuiteRun:
         definition, begin, started, self.left_out = self.suites[suite], time.monotonic(), time.time(), []
         self.kept = ''
         say(f"==> [{suite}] {definition['title']}", 'cyan')
-        with self.lock_waits(suite) as waited:
+        with self.waits(suite) as waited:
             try:
                 if definition.get('keep') and not self.options.skip_setup:
                     self.take_or_make(suite)
@@ -405,9 +413,10 @@ class SuiteRun:
         shown = unique(self.left_out)
         return f"skipped: {', '.join(shown[:3])}{f' and {len(shown) - 3} more' if len(shown) > 3 else ''}" if shown else ''
 
-    def _passed(self, suite: str, seconds: float, wait: float, name: str = '', detail: str = '') -> bool:
-        say(f"    {name}PASS ({seconds:.1f}s{f', {wait}s waiting for engine locks' if wait else ''})", 'green')
-        return self.add(suite, 'PASS', seconds, wait, detail)
+    def _passed(self, suite: str, seconds: float, waits: dict[str, float], name: str = '', detail: str = '') -> bool:
+        waited = ''.join(f', {waits[name]}s waiting for {what}' for name, what in (('LockWait', 'engine locks'), ('MemoryWait', 'memory')) if waits[name])
+        say(f'    {name}PASS ({seconds:.1f}s{waited})', 'green')
+        return self.add(suite, 'PASS', seconds, waits, detail)
 
     # --- Suites side by side -----------------------------------------------------------------------------------------
     def parallel_suites(self) -> list[str]:
@@ -456,14 +465,14 @@ class SuiteRun:
         entry = next((row for row in report['suites'] if row['Suite'] == suite), {})
         if suite in report['failedTests']:
             self.failed_tests[suite] = report['failedTests'][suite]
-        seconds, wait = child.end - child.begin, entry.get('LockWait', 0)
+        seconds, waits = child.end - child.begin, {name: entry.get(name, 0) for name in NO_WAITS}
         if code == 0 and entry.get('Status') == 'PASS':
-            return self._passed(suite, seconds, wait, f'[{suite}] ', entry.get('Detail', ''))
+            return self._passed(suite, seconds, waits, f'[{suite}] ', entry.get('Detail', ''))
         detail = entry.get('Detail') or f'exit {code}; see {child.log}'
         say(f'    [{suite}] FAIL: {detail}', 'red')
         for line in child.log.read_bytes().splitlines()[-30:]:
             say(f'      {decoded(line)}')
-        return self.add(suite, 'FAIL', seconds, wait, detail)
+        return self.add(suite, 'FAIL', seconds, waits, detail)
 
     # --- The whole run -----------------------------------------------------------------------------------------------
     @contextlib.contextmanager

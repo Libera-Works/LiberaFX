@@ -11,7 +11,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from .. import engine_lock, engine_run, processes, test_skips, ue_automation_log
+from .. import engine_lock, engine_run, memory_watch, processes, test_skips, ue_automation_log
 from ..suite_run import PROGRESS
 from ..test_names import KIND_SUITES
 from . import build, git, kept, landing, store
@@ -137,13 +137,14 @@ class Progress:
             return
         lines = [line for line in self.file.read_text(encoding='utf-8').splitlines(keepends=True) if line.endswith('\n')]
         for row in map(json.loads, lines[len(self.rows):]):
+            waited = f" ({row['MemoryWait']:.0f}s of it waiting for memory)" if row.get('MemoryWait') else ''
             if row['Status'] == 'FAIL':
                 names = row['Failed']
                 what = ', '.join(names[:8]) + (f' and {len(names) - 8} more' if len(names) > 8 else '') or row['Detail']
-                self.ci.suite_ended(f"FAILED [{row['Suite']}] after {row['Seconds']:.0f}s: {what}")
+                self.ci.suite_ended(f"FAILED [{row['Suite']}] after {row['Seconds']:.0f}s{waited}: {what}")
                 _copy_logs(self.ci, self.step, self.since)
             else:
-                self.ci.suite_ended(f"{'passed' if row['Status'] == 'PASS' else 'skipped'} [{row['Suite']}]" + (f" after {row['Seconds']:.0f}s" if row['Seconds'] else ''))
+                self.ci.suite_ended(f"{'passed' if row['Status'] == 'PASS' else 'skipped'} [{row['Suite']}]" + (f" after {row['Seconds']:.0f}s{waited}" if row['Seconds'] else ''))
             self.rows.append(row)
 
     def results(self, commit: str) -> dict:
@@ -292,6 +293,9 @@ def read_results(data: dict, commit: str, tests: list[str], step: Path) -> tuple
         logs = [step / 'logs' / f'{suite}.log', step / 'logs' / f'{suite}.err.log', step / 'select.log']
         if any(_LOCK_TIMEOUT.search(line) for log in logs if log.is_file() for line in test_skips.read_log(log)):
             raise CannotRun(f'[{suite}] an engine lock was not free in time', later=True)
+        if stop := _memory_stop(step, suite):
+            # Run again, unless the editor itself took the memory: that would come back in every run, so somebody has to look.
+            raise CannotRun(f'[{suite}] not judged, the machine ran out of memory: {stop}', later=memory_watch.OWN_FAULT not in stop)
         if names := data['failedTests'].get(suite):
             items += [Item(name, suite, [name], _excerpt(step, suite, name)) for name in names]
             # These runners go on after a failure, so their other tests passed. An Unreal editor that crashed did not.
@@ -322,8 +326,16 @@ def unreal_ran_all(folder: Path) -> bool:
     return bool(outcomes) and all(not outcome.crash and 1 <= outcome.requested <= len(outcome.completed) for outcome in outcomes)
 
 
-def _excerpt(step: Path, suite: str, test: str = '') -> list[str]:
-    """The lines that say what went wrong in a suite: from its own log when it ran beside others, else its part of the run's."""
+def _memory_stop(step: Path, suite: str) -> str:
+    """What an engine runner said when it stopped its editor for want of memory, or ''. Only in the part of an engine's suite: the tests
+    of the runners print such lines too."""
+    if suite.partition('-')[0] not in engine_lock.ENGINES:
+        return ''
+    return next((line.strip() for line in _lines_of(step, suite) if 'FAIL: ' in line and memory_watch.STOPPED in line), '')
+
+
+def _lines_of(step: Path, suite: str) -> list[str]:
+    """What a suite printed: its own log when it ran beside others, else its part of the run's."""
     own, lines = step / 'logs' / f'{suite}.log', []
     if own.is_file():
         lines = test_skips.read_log(own)
@@ -334,6 +346,12 @@ def _excerpt(step: Path, suite: str, test: str = '') -> list[str]:
                 inside = head[1] == suite
             if inside:
                 lines.append(line)
+    return lines
+
+
+def _excerpt(step: Path, suite: str, test: str = '') -> list[str]:
+    """The lines that say what went wrong in a suite."""
+    lines = _lines_of(step, suite)
     name = test.partition(':')[2]
     telling = [line for line in lines if _TELLING.search(line)]
     named = [line for line in telling if name and name in line]

@@ -255,6 +255,7 @@ def main() -> int:
         if options.timings:
             locks.enter('measure', f'Unreal timings ({options.filter})')
         with locks.held('unreal', 'Unreal automation run'):
+            memory_watch.wait_for_memory('unreal', memory_watch.usual_peak('unreal', options.filter))
             code = run_all(options)
     except engine_lock.NotQuiet as error:
         print(error, file=sys.stderr)

@@ -16,7 +16,7 @@ import tempfile
 from pathlib import Path
 from unittest import mock
 
-from liberatools import engine_run, files, paths, test_names, unity_groups
+from liberatools import engine_run, files, memory_watch, paths, test_names, unity_groups
 
 RUNNER = paths.REPOSITORY / '.agents/skills/liberafx-local-test-suites/scripts/run-unity-verifications.py'
 MANIFEST = paths.REPOSITORY / 'Plugins/Unity/Editor/Tests/verifications.json'
@@ -96,7 +96,7 @@ class Bench:
         words = [str(RUNNER), '--unity-exe', self.folder / 'Unity', '--unity-project', self.folder / 'project', '--fixtures', self.folder / 'fixtures',
                  '--output', self.output, '--repo', self.folder / 'repo', '--no-warmup', *arguments]
         settings = {'LIBERAFX_LOCK_DIR': str(self.folder / 'locks'), 'LIBERAFX_TEST_TIMINGS': str(self.folder / 'timings'), 'LIBERAFX_REQUIRE_NO_SKIPS': '',
-                    'LIBERAFX_TEST_CAPTURES': '', 'LIBERAFX_UNITY_WORKERS': '', unity_groups.SWITCH: '', **variables}
+                    'LIBERAFX_TEST_CAPTURES': '', 'LIBERAFX_UNITY_WORKERS': '', memory_watch.LONGEST_WAIT: '0', unity_groups.SWITCH: '', **variables}
         with (mock.patch.object(engine_run, 'start', start), mock.patch.object(engine_run, 'open_output', lambda: None), mock.patch.dict(os.environ, settings),
               mock.patch.object(sys, 'argv', list(map(str, words))), contextlib.redirect_stdout(text), contextlib.redirect_stderr(text)):
             for name in [name for name in os.environ if name.startswith('LIBERAFX_ENGINE_LOCK_OWNER_') or name == 'LIBERAFX_LOCK_WAIT_LOG']:

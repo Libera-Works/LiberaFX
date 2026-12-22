@@ -298,7 +298,7 @@ class EngineLocks:
         self._depth[name] = 1
         self._slots[name] = taken
         if holder == self.pid:
-            _write_wait(name, purpose, _now() - begin)
+            write_wait(name, purpose, _now() - begin)
             if name == 'measure':
                 self._show_load('at the start')
         return holder
@@ -534,7 +534,7 @@ class EngineLocks:
             self.exit(engine)
 
 
-def _write_wait(name: str, purpose: str, seconds: float) -> None:
+def write_wait(name: str, purpose: str, seconds: float) -> None:
     target = os.environ.get('LIBERAFX_LOCK_WAIT_LOG')
     if not target:
         return

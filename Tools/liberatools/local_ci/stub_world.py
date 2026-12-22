@@ -34,6 +34,7 @@ class World:
         self.repo, self.root, self.batch = folder / 'repo', folder / 'ci', folder / 'batch'
         self.variables = {'LIBERAFX_CI_ROOT': None, 'GIT_DIR': None, 'GIT_WORK_TREE': None, 'GIT_INDEX_FILE': None,
                           'LIBERAFX_LOCK_DIR': str(folder / 'locks'), 'LIBERAFX_LOCK_WAIT_LOG': None,
+                          'MSBUILDDISABLENODEREUSE': None, 'DOTNET_CLI_USE_MSBUILD_SERVER': None,   # the CI has to set them itself
                           'LIBERAFX_MEASURE_PROGRAMS': 'none', 'LIBERAFX_MEASURE_SAMPLE_SECONDS': '0.1'}
         self.runners: list[subprocess.Popen] = []
         self.repo.mkdir(parents=True)

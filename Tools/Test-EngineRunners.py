@@ -2,8 +2,10 @@
 stands in for Godot, Unity, the Unreal editor and the .NET test program. It writes down how it was called and passes, fails,
 crashes, skips or hangs as the case says."""
 import contextlib
+import dataclasses
 import importlib.util
 import io
+import itertools
 import json
 import os
 import re
@@ -20,6 +22,7 @@ from liberatools import engine_run, files, memory_watch, paths, processes, unity
 SCRIPTS = paths.REPOSITORY / '.agents/skills/liberafx-local-test-suites/scripts'
 TEST_PROGRAM = processes.program_name('CommentImageSmokeTests')
 GB = 1024 ** 3
+ROOMY = processes.MachineMemory(96 * GB, 80 * GB, 110 * GB, 90 * GB)   # every case but those about memory: the real machine may be full
 failures: list[str] = []
 real_start = engine_run.start
 
@@ -30,7 +33,7 @@ from pathlib import Path
 folder, words = Path(sys.argv[1]), sys.argv[2:]
 call = folder / f'call-{time.time_ns()}-{os.getpid()}.json'
 with open(call.with_suffix('.part'), 'w', encoding='utf-8') as file:
-    json.dump({'words': words, 'env': {k: v for k, v in os.environ.items() if k.startswith('LIBERAFX_')}}, file)
+    json.dump({'words': words, 'env': {k: v for k, v in os.environ.items() if k.startswith(('LIBERAFX_', 'MSBUILD'))}}, file)
 call.with_suffix('.part').rename(call)   # whole or not there: a time limit may stop this program at any moment
 case = next((case for case in json.loads((folder / 'cases.json').read_text()) if re.search(case['when'], ' '.join(words))), {})
 log = next((words[i + 1] for i, word in enumerate(words) if word == '-logFile'), None)
@@ -81,7 +84,7 @@ class Bench:
     def play(self, cases: list[dict]) -> None:
         write(self.calls_folder / 'cases.json', json.dumps(cases))
 
-    def run(self, *arguments, **variables) -> tuple[int, str]:
+    def run(self, *arguments, machine=lambda: ROOMY, **variables) -> tuple[int, str]:
         module, text = load(self.script), io.StringIO()
 
         def start(command: list[str], **options) -> subprocess.Popen:
@@ -89,7 +92,7 @@ class Bench:
         settings = {'LIBERAFX_LOCK_DIR': str(self.folder / 'locks'), 'LIBERAFX_MEASURE_PROGRAMS': 'none', 'LIBERAFX_MEASURE_SAMPLE_SECONDS': '0.1',
                     'LIBERAFX_TEST_TIMINGS': str(self.folder / 'timings'),
                     'LIBERAFX_REQUIRE_NO_SKIPS': '', 'LIBERAFX_TEST_CAPTURES': '', **variables}
-        with (mock.patch.object(engine_run, 'start', start), mock.patch.object(engine_run, 'open_output', lambda: None),
+        with (mock.patch.object(engine_run, 'start', start), mock.patch.object(engine_run, 'open_output', lambda: None), mock.patch.object(processes, 'machine_memory', machine),
               mock.patch.dict(os.environ, settings), mock.patch.object(sys, 'argv', [str(self.script), *map(str, arguments)]),
               contextlib.redirect_stdout(text), contextlib.redirect_stderr(text)):
             # The locks of the run that started this test are not this runner's.
@@ -359,10 +362,10 @@ def unreal(root: Path) -> None:
     bench.play([{'when': '.', 'sleep': 60, 'out': started}])
     low = processes.MachineMemory(96 * GB, 40 * GB, 110 * GB, 13 * GB)
     begun = time.monotonic()
-    with mock.patch.object(processes, 'machine_memory', lambda: low), mock.patch.object(processes, 'memory', lambda pid: 54 * GB):
-        code, text = bench.run(*arguments, '--filter', 'Libera.A')
+    with mock.patch.object(processes, 'memory', lambda pid: 54 * GB):   # enough before the start, too little then
+        code, text = bench.run(*arguments, '--filter', 'Libera.A', machine=mock.Mock(side_effect=itertools.chain([ROOMY], itertools.repeat(low))))
     check(code == 1 and 'FAIL: the editor was stopped because the machine was nearly out of memory (40.0 GB of RAM and 13.0 GB of commit free): '
-          'the process held 54.0 GB in Libera.Big' in text and time.monotonic() - begun < 30, f'Unreal: an editor that uses up the memory is stopped: {text}')
+          'the process held 54.0 GB in Libera.Big, far more than usual (15.0 GB)' in text and time.monotonic() - begun < 30, f'Unreal: an editor that uses up the memory is stopped: {text}')
     bench.play([{'when': '.', 'silent': True}])
     code, text = bench.run(*arguments, '--filter', 'Libera.A')
     check(code == 1 and 'never started its tests' in text, f'Unreal: an editor that writes no log is not judged by the last one: {text}')
@@ -426,7 +429,7 @@ def dotnet(root: Path) -> None:
     program, output = write(root / 'bin' / TEST_PROGRAM), root / 'out'
     bench = Bench(root / 'bench', 'run-dotnet-suites', [{'when': '--sequence', 'exit': 5}, {'when': '--budget', 'out': ['LIBERA-SKIP {tool:dxc} none']}])
     variables = {'LIBERAFX_TEST_BIN': str(program.parent), 'LIBERAFX_PREVIEW_NATIVE_LIBRARY': 'native', 'LIBERAFX_NATIVE_TEST_LIBRARY': '',
-                 'LIBERAFX_CONVERTER_EXE': 'converter', 'LIBERAFX_DOTNET_JOBS': ''}
+                 'LIBERAFX_CONVERTER_EXE': 'converter', 'LIBERAFX_DOTNET_JOBS': '', 'MSBUILDDISABLENODEREUSE': '1'}
     code, text = bench.run(output, '--sequence', '--budget', '--authored-quality', '--language-startup', '--shader-sdk', '--no-such-switch', **variables)
     summary = (output / 'summary.txt').read_text().splitlines()
     check(code == 1 and sorted(summary) == ['0 --authored-quality', '0 --budget', '0 --language-startup', '0 --shader-sdk', '1 --no-such-switch', '5 --sequence'],
@@ -435,6 +438,7 @@ def dotnet(root: Path) -> None:
     calls = bench.calls()
     check(sum('--sequence' in call['words'] for call in calls) == 2 and (output / 'sequence.parallel.log').is_file(), '.NET: a suite that failed in parallel runs again alone')
     check([call['words'][2] for call in calls if '--language-startup' in call['words']] == ['ja', 'invalid', 'unsupported', 'save-failure'], '.NET: one process per startup fixture')
+    check(all(call['env'].get('MSBUILDDISABLENODEREUSE') == '1' for call in calls), '.NET: a suite that builds shares no build node when the run says so')
     quality = bench.call('--authored-quality')
     check(quality['words'][2:] == [str(output / 'data/authored-quality/output')] and quality['env'].get('LIBERAFX_DATA_ROOT') == str(output / 'data/authored-quality')
           and quality['env'].get('LIBERAFX_NATIVE_TEST_LIBRARY') == 'native', f'.NET: a suite has its own folders: {quality}')
@@ -549,10 +553,45 @@ def memory_numbers(root: Path) -> None:
     check(memory_watch.low_limit(96 * GB, 6, 16) == 6 * GB and memory_watch.low_limit(16 * GB, 6, 16) == GB, 'Memory: a small machine has a lower limit')
 
 
+def waits_for_memory(root: Path) -> None:
+    """Every runner looks before it starts an engine, once in a run."""
+    low, crowd = processes.MachineMemory(96 * GB, 40 * GB, 110 * GB, 13 * GB), {1: 'dotnet.exe', 2: 'dotnet.exe', 3: 'a', 4: 'b', 5: 'c', 6: 'd', 7: 'e'}
+    sizes = {1: 9 * GB, 2: 8 * GB, 3: 7 * GB, 4: 6 * GB, 5: 5 * GB, 6: 4 * GB, 7: 3 * GB}
+
+    def look(engine: str, *seen, seconds: str = '') -> tuple[str, int]:
+        machine, text = mock.Mock(side_effect=itertools.chain(seen, itertools.repeat(seen[-1]))), io.StringIO()
+        with (mock.patch.object(processes, 'machine_memory', machine), mock.patch.object(processes, 'names', lambda: crowd), mock.patch.object(processes, 'memory', sizes.get),
+              mock.patch.object(memory_watch, '_POLL', 0.01), mock.patch.dict(os.environ, {memory_watch.LONGEST_WAIT: seconds}), contextlib.redirect_stdout(text)):
+            memory_watch.wait_for_memory(engine)
+        return text.getvalue(), machine.call_count
+    check(look('unreal', ROOMY) == ('', 1), f"Memory: with enough there is nothing to say: {look('unreal', ROOMY)}")
+    text, count = look('unreal', low, low, ROOMY)
+    check(count == 3 and len(text.splitlines()) == 2 and '40.0 GB of RAM and 13.0 GB of commit are free, it needs 21.0 GB and 28.8 GB' in text and 'enough for unreal after' in text
+          and 'held by dotnet.exe 17.0 GB in 2 processes, a 7.0 GB, b 6.0 GB, c 5.0 GB, d 4.0 GB.' in text, f'Memory: it waits, says why once, and goes on: {text}')
+    text, _ = look('godot', low, seconds='0.1')
+    check('still too little for godot' in text and 'look at the memory of the machine first, not at the test' in text, f'Memory: the longest wait ends: {text}')
+    check(look('unity', low, seconds='0') == ('', 0), 'Memory: 0 seconds turn it off')
+    some = dataclasses.replace(ROOMY, free_commit=20 * GB)   # enough for Godot, too little for Unreal
+    check(look('godot', some)[0] == '' and 'waits' in look('unreal', some, ROOMY)[0], 'Memory: each engine has its own size')
+    peaks = {tests: memory_watch.usual_peak('unreal', tests) for tests in ('StartsWith:Libera', 'Libera.A', 'Libera.A+Libera.B+Libera.C', '+'.join(['Libera.A'] * 40))}
+    check(list(peaks.values()) == [15, 9, 10, 15], f'Memory: a run of a few tests needs less than the whole suite: {peaks}')
+    with tempfile.TemporaryDirectory(dir=root) as folder, mock.patch.dict(os.environ, {'LIBERAFX_LOCK_WAIT_LOG': str(Path(folder, 'waits'))}):
+        look('godot', low, seconds='0.1')
+        look('godot', low, ROOMY)
+        look('godot', ROOMY)
+        waits = [json.loads(line) for line in Path(folder, 'waits').read_text().splitlines()]
+    check([wait['engine'] for wait in waits] == ['memory'] * 2 and waits[0]['waitSeconds'] >= 0.1, f'Memory: a wait is told apart from the test time: {waits}')
+    small = processes.MachineMemory(16 * GB, 6 * GB, 24 * GB, 10 * GB)
+    check(look('unreal', small)[0] == '', f"Memory: a small machine does not wait for what it never has: {look('unreal', small, ROOMY)[0]}")
+    for script, engine in (('run-ue-tests', 'unreal'), ('run-godot-smokes', 'godot'), ('run-unity-verifications', 'unity'), (GODOT_TESTS / 'RunGpuCanonical.py', 'godot')):
+        source = (script if isinstance(script, Path) else SCRIPTS / f'{script}.py').read_text(encoding='utf-8')
+        check(source.count(f"memory_watch.wait_for_memory('{engine}'") == 1, f'Memory: {script} looks before it starts {engine}')
+
+
 def main() -> int:
     root = Path(tempfile.mkdtemp(prefix='liberafx-runners-', dir=paths.scratch_root()))
     try:
-        for case in (memory_numbers, godot, unity, unity_shards, unity_staging, unreal, unreal_staging, dotnet, fixture_writers, ribbon_fixture, gpu_canonical):
+        for case in (memory_numbers, waits_for_memory, godot, unity, unity_shards, unity_staging, unreal, unreal_staging, dotnet, fixture_writers, ribbon_fixture, gpu_canonical):
             (root / case.__name__).mkdir()
             case(root / case.__name__)
     finally:
