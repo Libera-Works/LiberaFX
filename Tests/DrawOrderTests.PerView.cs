@@ -56,6 +56,9 @@ public static partial class DrawOrderTests
     /// <summary>#285 per-view-gpu-model.lfxp: the same camera scale on the default GPU Particle's cubes.</summary>
     public const string PerViewGpuModelFixture = "per-view-gpu-model.lfxp";
 
+    /// <summary>#380 per-view-gpu-shape.lfxp: the same on LIBERA FX's own box with an Engine Material (builtin:unlit-color, wired to red).</summary>
+    public const string PerViewGpuShapeFixture = "per-view-gpu-shape.lfxp";
+
     /// <summary>
     /// #285 per-view-decal.lfxp (a red Direct Decal at the owner) and per-view-gpu-decal.lfxp (the GpuDecalSplats sample):
     /// the boxes' size is the same camera scale. A decal is one object for every camera: it follows one of them.
@@ -211,6 +214,13 @@ public static partial class DrawOrderTests
         WritePerViewFixture(directory, PerViewGpuModelFixture, gpu with
         {
             Nodes = gpu.Nodes.Select(node => node.Id == particle.Id ? Scaled(node, GpuRenderGraph.IsRenderer) : node).ToArray()
+        }, "gpu");
+        var shape = GpuModelRendererTests.ProceduralSample(out particle);
+        var (pinned, pin) = GpuRenderGraph.RendererPin(Scaled(particle, GpuRenderGraph.IsRenderer));
+        WritePerViewFixture(directory, PerViewGpuShapeFixture, shape with
+        {
+            Nodes = [.. shape.Nodes.Select(node => node.Id == pinned.Id ? pinned : node), material, red],
+            Connections = [.. shape.Connections, new(red.Id, material.Id, RenderNodeSchema.Describe(schema).Single().Id), new(material.Id, pinned.Id, pin, "value")]
         }, "gpu");
     }
 

@@ -141,6 +141,7 @@ namespace LiberaFx.Unity.Editor
             // #249/#285 (§8.2.9) the Procedural Material reads each camera's LOD Fade: CPU and GPU sprites
             FadePerView(directory, near, far, "quality-lod-fade.lfxp");
             FadePerView(directory, near, far, "quality-lod-fade-gpu.lfxp");
+            FadePerView(directory, near, far, "quality-lod-fade-shape.lfxp"); // #380 a material of Unity on LIBERA FX's own box
             foreach (var kind in new[] { "cpu", "gpu", "direct" }) // #341; until two particles are joined
                 FadePerView(directory, near, far, $"quality-lod-fade-{kind}-ribbon.lfxp", 150);
             SkipWhileUnseen(directory, near, far, "quality-lod-skip-cpu-trail.lfxp", "cpuRibbon"); // #254/#258
@@ -331,7 +332,18 @@ namespace LiberaFx.Unity.Editor
             other.fieldOfView = 2 * Mathf.Atan(2.2f / 6) * Mathf.Rad2Deg; // frames ±2.2 m like the near one (a 1 m ribbon fits)
             LiberaFxLodViews.Redecide();
             var bytes = File.ReadAllBytes(path);
-            var copy = Play("LOD Fade", bytes, GpuBindings(bytes)); // #258 the GPU ribbon's program binding
+            Material material = null;
+            var bindings = GpuBindings(bytes); // #258 the GPU ribbon's program binding
+            if (file.Contains("-shape"))
+            {
+                var shader = Shader.Find("Hidden/LiberaFxCheck/LOD Fade");
+                Require(shader != null && shader.isSupported, "The Hidden/LiberaFxCheck/LOD Fade shader is unavailable.");
+                material = new Material(shader);
+                bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+                typeof(LiberaFxUnityBindingAsset).GetField("materials", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                    .SetValue(bindings, new[] { new LiberaFxUnityMaterialBinding { assetIdentity = "builtin:unlit-color", material = material } });
+            }
+            var copy = Play("LOD Fade", bytes, bindings);
             var time = 5 / 60d;
             for (var frame = 0; frame < growFrames; ++frame)
                 Require(copy.AdvancePreview(time += 1 / 60d) == NativeResult.Ok, "Advance failed: " + copy.LastError);
@@ -366,6 +378,7 @@ namespace LiberaFx.Unity.Editor
             }
             copy.Stop();
             Object.DestroyImmediate(copy.gameObject);
+            if (material) Object.DestroyImmediate(material);
         }
 
         // #285 (§8.2.9) the Shader Graph helper imports without errors (where Shader Graph is installed).

@@ -41,6 +41,20 @@
         "world-ports-direct-shape": "#380: the same material on the box of a Direct Draw, which stands at the effect",
         "world-ports-gpu-shape": "#380: the same material on the box of a GPU Model Renderer, the same picture as the GPU model"
       }
+    },
+    {
+      "name": "shape-live",
+      "title": "Engine Material on LIBERA FX's own box while it grows (#380): shape-live-*.lfxp, upright, 512 x 512, 8 m around (0, 3) in every engine",
+      "tests": {
+        "unreal": "Libera.Render.MaterialParameters.LiveShapes",
+        "unity": "LiberaMaterialParameterVerification.Run",
+        "godot": "material_parameter_smoke.forward_plus"
+      },
+      "images": {
+        "shape-live-cpu": "Boxes of three metres in (0, 1, 1), one for each particle, a metre apart",
+        "shape-live-direct": "One box of three metres on the ground",
+        "shape-live-gpu": "The same as the CPU boxes"
+      }
     }
   ]
 }

@@ -11,6 +11,7 @@ extends SceneTree
 
 const MATERIAL := "/Game/LiberaTests/M_Parameters"
 const CUBE := "/Engine/BasicShapes/Cube.Cube"
+const TEXTURE := "/Game/LiberaTests/T_Blue"
 const PROJECT_FILE := "res://liberafx/params/studio.gdshaderinc"
 const PLACES := [-3.0, -1.0, 1.0, 3.0]
 # Left third Glow, middle third Rim, right third Heat; the bottom quarter ParticleTime.
@@ -175,6 +176,9 @@ func run() -> void:
 		await world_pair("cpu-shape") # #380: LIBERA FX's own box with the Engine Material
 		await world_pair("direct-shape")
 		await world_pair("gpu-shape")
+	for renderer in ["cpu", "direct", "gpu"]:
+		if renderer != "gpu" or not compatibility:
+			await shape_live(renderer)
 	await uv_rows("cpu-sprite")
 	await uv_rows("direct-ribbon")
 	for engine in ["cpu", "gpu"]:
@@ -202,7 +206,7 @@ func hook(method: String, on: bool) -> void:
 	player.free()
 
 
-func start(package: String, material: Material, count := 4, cube_size := 0.4) -> Array: # as the sprites
+func start(package: String, material: Material, count := 4, cube_size := 0.4, texture: Texture2D = null) -> Array: # as the sprites
 	var bytes := FileAccess.get_file_as_bytes("res://%s.lfxp" % package)
 	if not check(not bytes.is_empty(), package + " exists"):
 		return []
@@ -217,6 +221,8 @@ func start(package: String, material: Material, count := 4, cube_size := 0.4) ->
 		holder.add_child(player)
 		player.set_mesh_binding(CUBE, cube)
 		player.set_material_binding(MATERIAL, material)
+		if texture:
+			player.set_texture_binding(TEXTURE, texture)
 		if not check(player._play_package(bytes) == 0, "%s plays: %s" % [package, player.get_gpu_error()]):
 			return []
 		player.set_process(false)
@@ -381,6 +387,54 @@ func world_pair(renderer: String) -> void:
 	for player in players:
 		var holder: Node3D = player.get_parent()
 		holder.basis = Basis(Quaternion(-0.2, -0.3, 0.1, 0.92736185).normalized()).scaled(Vector3.ONE * 0.5)
+	var image := await front(players, "world-ports-" + renderer)
+	var drawn := 0
+	for y in image.get_height():
+		for x in image.get_width():
+			if image.get_pixel(x, y).get_luminance() > 0.02:
+				drawn += 1
+	check(drawn > 1000, "world-ports-%s: drawn (%d pixels)" % [renderer, drawn])
+	await finish(players)
+
+
+# #380 LIBERA FX's own box grows from one metre to three over its base in the first second, and the material's wired Color goes from red to
+# green; its texture is blue (Tests/MaterialParameterFixtures.LiveShapes.cs). So every pixel is (0, 1, 1), and the lowest box stands on
+# its place: a mesh, a pivot or a material that stayed as it was made shows.
+func shape_live(renderer: String) -> void:
+	var name := "shape-live-" + renderer
+	var material := ShaderMaterial.new()
+	material.shader = Shader.new()
+	material.shader.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled;\nuniform vec4 Color = vec4(1.0, 0.0, 0.0, 1.0);\nuniform sampler2D Albedo : hint_default_black;\nvoid fragment() { ALBEDO = Color.rgb + texture(Albedo, UV).rgb; }"
+	var blue := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	blue.fill(Color(0, 0, 1))
+	var players: Array = await start(name, material, 4, 1.0, ImageTexture.create_from_image(blue))
+	if players.is_empty():
+		return
+	var image := await front(players, name)
+	var other := 0
+	for y in image.get_height():
+		for x in image.get_width():
+			var shown := image.get_pixel(x, y)
+			if maxf(shown.r, maxf(shown.g, shown.b)) > 0.1 and (shown.r > 0.05 or shown.g < 0.95 or shown.b < 0.95):
+				other += 1
+	check(other == 0, "%s: %d pixels without the wired colour and the texture" % [name, other])
+	var foot := 0.0 if renderer == "direct" else 0.75 # the youngest particle's age: it rises one metre a second
+	for place: float in PLACES:
+		var rows: Array = []
+		for y in image.get_height():
+			if image.get_pixel(int((place + 4.0) * 64), y).g > 0.5:
+				rows.append(y)
+		if not check(not rows.is_empty(), "%s: drawn at %s" % [name, place]):
+			continue
+		var low: float = 7.0 - (rows[-1] + 1) / 64.0
+		var high: float = 7.0 - rows[0] / 64.0
+		check(absf(low - foot) < 0.1, "%s: the box at %s stands at %.2f m (%.2f)" % [name, place, foot, low])
+		check(high - low > 2.95, "%s: the box at %s is three metres high (%.2f to %.2f)" % [name, place, low, high])
+	await finish(players)
+
+
+# 2.75 s later, 8 m around (0, 3): the view of the pictures all three engines draw.
+func front(players: Array, name: String) -> Image:
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(512, 512)
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -394,15 +448,9 @@ func world_pair(renderer: String) -> void:
 	view.make_current()
 	await step(players, 165)
 	await RenderingServer.frame_post_draw
-	var image: Image = load("res://liberafx_test_capture.gd").save(viewport.get_texture().get_image(), "world-ports-" + renderer)
-	var drawn := 0
-	for y in image.get_height():
-		for x in image.get_width():
-			if image.get_pixel(x, y).get_luminance() > 0.02:
-				drawn += 1
-	check(drawn > 1000, "world-ports-%s: drawn (%d pixels)" % [renderer, drawn])
+	var image: Image = load("res://liberafx_test_capture.gd").save(viewport.get_texture().get_image(), name)
 	viewport.queue_free()
-	await finish(players)
+	return image
 
 
 # docs/site/material-parameters.md, "UV": an image of the engine is upright on a sprite, and upside down on a ribbon that runs to the

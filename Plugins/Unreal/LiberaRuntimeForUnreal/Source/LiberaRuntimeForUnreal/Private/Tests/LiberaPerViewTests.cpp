@@ -193,6 +193,7 @@ bool FLiberaPerViewTest::RunTest(const FString&)
     const FCase cases[] = {{TEXT("per-view.lfxp"), false, true, 6}, {TEXT("per-view-model.lfxp"), true, true, 6},
         {TEXT("per-view-model-wired.lfxp"), true, true, 6, true, true},
         {TEXT("per-view-gpu.lfxp"), false, false, 60}, {TEXT("per-view-gpu-model.lfxp"), true, false, 60},
+        {TEXT("per-view-gpu-shape.lfxp"), true, false, 60, true, true}, // #380 LIBERA FX's own box with the Engine Material
         {TEXT("per-view-gpu-ribbon.lfxp"), false, false, 60},
         // Built on the CPU whichever the switch says (bCpu false: run once): a list ribbon, a ribbon over a particle
         // topology, a metaball meshed once per view.

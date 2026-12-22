@@ -52,7 +52,8 @@ namespace LiberaFx.Unity.Editor
             foreach (var file in new[] { "per-view.lfxp", "per-view-gpu.lfxp", "per-view-gpu-ribbon.lfxp", "per-view-ribbon.lfxp",
                          "per-view-chain-ribbon.lfxp" })
                 Check(directory, file, left, right);
-            foreach (var file in new[] { "per-view-model.lfxp", "per-view-gpu-model.lfxp", "per-view-metaball.lfxp",
+            foreach (var file in new[] { "per-view-model.lfxp", "per-view-gpu-model.lfxp", "per-view-gpu-shape.lfxp",
+                         "per-view-metaball.lfxp", // the shape: LIBERA FX's own box with an engine material (#380)
                          "per-view-wrap.lfxp", "per-view-wrap-gpu.lfxp" })
                 CheckModel(directory, file, left, right);
             CheckDecals(directory, left, right);
@@ -175,6 +176,10 @@ namespace LiberaFx.Unity.Editor
             typeof(LiberaFxUnityBindingAsset).GetField("renderAssets", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
                 .SetValue(bindings, new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = "/Engine/BasicShapes/Cube.Cube",
                     mesh = mesh, defaultMaterials = new[] { material } } });
+            if (file.Contains("shape"))
+                typeof(LiberaFxUnityBindingAsset).GetField("materials", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                    .SetValue(bindings, new[] { new LiberaFxUnityMaterialBinding { assetIdentity = "builtin:unlit-color", material = material,
+                        parameterMappings = new[] { new LiberaFxUnityMaterialPropertyBinding { authoredName = "Color", unityPropertyName = "_Color" } } } });
             var component = Play(file, bytes, bindings);
             var time = 3 / 60d;
             var first = Look(component, left, right, ref time, 6);

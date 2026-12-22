@@ -87,6 +87,7 @@ func run() -> void:
 		await check(left, right, "per-view-gpu-ribbon.lfxp")
 		await check_model(left, right, "per-view-model.lfxp")
 		await check_model(left, right, "per-view-gpu-model.lfxp")
+		await check_model(left, right, "per-view-gpu-shape.lfxp") # #380 LIBERA FX's own box with the bound material
 		await check_model(left, right, "per-view-wrap-gpu.lfxp")
 		await check_decals(left, right, world)
 	else:

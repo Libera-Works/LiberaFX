@@ -1413,6 +1413,10 @@
     "lod_view_smoke": {
       "files": [
         {
+          "from": "draw-order/quality-lod-fade-shape.lfxp",
+          "to": "quality-lod-fade-shape.lfxp"
+        },
+        {
           "from": "draw-order/quality-lod.lfxp",
           "to": "quality-lod.lfxp"
         },
@@ -2822,6 +2826,18 @@
     "material_parameter_smoke": {
       "$comment": "#300: four effects of one template per renderer draw with one material whose shader reads named parameters (text shader and the Libera Parameter node); every particle shows its own values and the defaults; unknown parameters are refused by name, materials that show none are said once, plain effects use nothing.",
       "files": [
+        {
+          "from": "material-parameters/shape-live-cpu.lfxp",
+          "to": "shape-live-cpu.lfxp"
+        },
+        {
+          "from": "material-parameters/shape-live-direct.lfxp",
+          "to": "shape-live-direct.lfxp"
+        },
+        {
+          "from": "material-parameters/shape-live-gpu.lfxp",
+          "to": "shape-live-gpu.lfxp"
+        },
         {
           "from": "material-parameters/world-cpu-sprite.lfxp",
           "to": "world-cpu-sprite.lfxp"
@@ -4694,6 +4710,10 @@
     },
     "per_view_smoke": {
       "files": [
+        {
+          "from": "draw-order/per-view-gpu-shape.lfxp",
+          "to": "per-view-gpu-shape.lfxp"
+        },
         {
           "from": "draw-order/per-view.lfxp",
           "to": "per-view.lfxp"

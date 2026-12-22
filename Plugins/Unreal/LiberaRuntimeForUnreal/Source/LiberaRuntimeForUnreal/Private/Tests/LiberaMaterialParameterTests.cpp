@@ -13,6 +13,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/SceneCapture2D.h"
+#include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -28,11 +29,14 @@
 #include "LiberaTestSkip.h"
 #include "MaterialShared.h"
 #include "Materials/Material.h"
+#include "Materials/MaterialExpressionAdd.h"
 #include "Materials/MaterialExpressionAppendVector.h"
 #include "Materials/MaterialExpressionConstant.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
+#include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Materials/MaterialExpressionTruncateLWC.h"
+#include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionWorldPosition.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
@@ -286,6 +290,7 @@ struct FPose
     double Scale = 1;
     bool bMarkerOnly = false; // the camera has the second effect's marker and none of the particles
     bool bPair = false; // the picture of all three engines: 8 m around (0, 3 m), the effects two metres apart
+    UTexture2D* Texture = nullptr; // #380 the material's own texture; with it the effects of the picture stand upright
 };
 
 bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* material, const TCHAR* name, FShown& shown,
@@ -327,7 +332,7 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
         auto* root = NewObject<USceneComponent>(actor);
         actor->SetRootComponent(root);
         root->RegisterComponent();
-        actor->SetActorTransform(FTransform(pose.bPair ? FQuat(0.1, 0.2, 0.3, 0.92736185).GetNormalized() : pose.Turn.Quaternion(), place, FVector(pose.Scale)));
+        actor->SetActorTransform(FTransform(pose.bPair && !pose.Texture ? FQuat(0.1, 0.2, 0.3, 0.92736185).GetNormalized() : pose.Turn.Quaternion(), place, FVector(pose.Scale)));
         auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = package.Get();
@@ -336,6 +341,7 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
         if (!ownOrigin) effect->SetEffectOrigin(FVector::ZeroVector);
         effect->EffectCameraOverride = camera;
         effect->AssetBindings.Add({kLbMaterial, material});
+        if (pose.Texture) effect->AssetBindings.Add({TEXT("/Game/LiberaTests/T_Blue"), pose.Texture});
         actor->AddInstanceComponent(effect);
         effect->RegisterComponent();
         effects.Add(effect);
@@ -713,6 +719,75 @@ bool FLiberaWorldPortPixelTest::RunTest(const FString&)
         for (const auto& pixel : shown.Pixels) drawn += pixel.R.GetFloat() + pixel.G.GetFloat() + pixel.B.GetFloat() > 0.05f;
         AddInfo(FString::Printf(TEXT("%s: %d pixels"), *name, drawn));
         TestTrue(*FString::Printf(TEXT("%s: drawn (%d pixels)"), *name, drawn), drawn > 1000);
+    }
+    return !HasAnyErrors();
+}
+
+// #380 LIBERA FX's own box grows from one metre to three over its base in the first second, and the material's wired Color goes from red to
+// green; its texture is blue (Tests/MaterialParameterFixtures.LiveShapes.cs). So every pixel is (0, 1, 1), and the lowest box stands
+// on its place: a mesh, a pivot or a material that stayed as it was made shows.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaLiveShapePixelTest, "Libera.Render.MaterialParameters.LiveShapes",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaLiveShapePixelTest::RunTest(const FString&)
+{
+    using namespace LiberaMaterialParameterPixels;
+    auto directory = FString{};
+    if (!Fixtures(*this, directory)) return true;
+    const auto material = TStrongObjectPtr<UMaterial>(NewMaterial());
+    auto* color = NewObject<UMaterialExpressionVectorParameter>(material.Get());
+    color->ParameterName = TEXT("Color");
+    color->DefaultValue = FLinearColor::Red;
+    material->GetExpressionCollection().AddExpression(color);
+    auto* albedo = NewObject<UMaterialExpressionTextureSampleParameter2D>(material.Get());
+    albedo->ParameterName = TEXT("Albedo");
+    albedo->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/Black.Black"));
+    material->GetExpressionCollection().AddExpression(albedo);
+    auto* sum = NewObject<UMaterialExpressionAdd>(material.Get());
+    sum->A.Connect(0, color);
+    sum->B.Connect(0, albedo);
+    material->GetExpressionCollection().AddExpression(sum);
+    material->GetEditorOnlyData()->EmissiveColor.Connect(0, sum);
+    material->PostEditChange();
+    const auto blue = TStrongObjectPtr<UTexture2D>(UTexture2D::CreateTransient(4, 4, PF_B8G8R8A8));
+    if (!TestNotNull(TEXT("Blue texture"), blue.Get())) return false;
+    auto& mip = blue->GetPlatformData()->Mips[0];
+    auto* texels = static_cast<FColor*>(mip.BulkData.Lock(LOCK_READ_WRITE));
+    for (auto index = 0; index < 16; ++index) texels[index] = FColor::Blue;
+    mip.BulkData.Unlock();
+    blue->UpdateResource();
+    if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
+    for (const auto* renderer : {TEXT("cpu"), TEXT("direct"), TEXT("gpu")})
+    {
+        auto pose = FPose{};
+        pose.bPair = true;
+        pose.Texture = blue.Get();
+        auto shown = FShown{};
+        const auto name = FString(TEXT("shape-live-")) + renderer;
+        if (!Show(*this, FPaths::Combine(directory, name + TEXT(".lfxp")), material.Get(), *name, shown, {}, 165, true, pose)) continue;
+        constexpr auto size = 512, metre = 64;
+        auto other = 0;
+        for (const auto& pixel : shown.Pixels)
+        {
+            const auto red = pixel.R.GetFloat(), green = pixel.G.GetFloat(), light = pixel.B.GetFloat();
+            other += FMath::Max3(red, green, light) > 0.1f && (red > 0.05f || green < 0.95f || light < 0.95f);
+        }
+        TestEqual(*(name + TEXT(": pixels without the wired colour and the texture")), other, 0);
+        const auto foot = FString(renderer) == TEXT("direct") ? 0.0 : 0.75; // the youngest particle's age: it rises one metre a second
+        for (auto place = 0; place < kLbEffects; ++place)
+        {
+            const auto column = (place * 2 + 1) * metre; // -3, -1, 1 and 3 m
+            auto first = size, last = -1;
+            for (auto row = 0; row < size; ++row)
+            {
+                if (shown.Pixels[row * size + column].G.GetFloat() <= 0.5f) continue;
+                first = FMath::Min(first, row);
+                last = row;
+            }
+            const auto low = 7.0 - (last + 1) / static_cast<double>(metre), high = 7.0 - first / static_cast<double>(metre);
+            TestTrue(*FString::Printf(TEXT("%s: box %d stands at %.2f m (%.2f)"), *name, place, foot, low), last >= 0 && FMath::Abs(low - foot) < 0.1);
+            TestTrue(*FString::Printf(TEXT("%s: box %d is three metres high (%.2f to %.2f)"), *name, place, low, high), high - low > 2.95);
+        }
     }
     return !HasAnyErrors();
 }

@@ -60,6 +60,7 @@ namespace LiberaFx.Unity.Editor
             internal Surface surface; // #342 how its material blends (LiberaMaterialSurfaceCases.cs)
             internal World world;  // #375 the world ports (LiberaWorldPortCases.cs)
             internal bool uv;      // #375 what a UV shows on an engine's mesh and on a ribbon (LiberaUvCases.cs)
+            internal bool live;    // #380 a Procedural Model that changes while it plays (LiberaLiveShapeCases.cs)
             internal bool urp, deferred;
             internal string pick;  // the URP sub graph's entry
         }
@@ -94,7 +95,7 @@ namespace LiberaFx.Unity.Editor
             new Case { name = "URP sub graph, Glow", package = "parameters-cpu-model", shader = "Glow", route = "expanded", pick = "studio.params/Glow" },
             new Case { name = "URP sub graph, ParticleTime", package = "parameters-cpu-model", shader = "Time", route = "expanded", pick = "libera.params/ParticleTime" },
             new Case { name = "URP sub graph, a name the list lacks", package = "parameters-cpu-model", shader = "Gone", route = "expanded", pick = "studio.params/Gone" }
-        }.Concat(WorldCases()).Concat(UvCases()).Concat(RibbonCases()).Concat(SurfaceCases()).ToArray();
+        }.Concat(WorldCases()).Concat(LiveCases()).Concat(UvCases()).Concat(RibbonCases()).Concat(SurfaceCases()).ToArray();
 
         static LiberaMaterialParameterVerification() => EditorApplication.playModeStateChanged += Changed;
 
@@ -115,6 +116,7 @@ namespace LiberaFx.Unity.Editor
                 WriteSurfaceShaders();
                 WriteWorldShaders();
                 WriteUvAssets();
+                WriteLiveShaders();
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 var urp = LiberaVisualScene.CreateUrp(out var note);
                 SessionState.SetString(UrpNote, urp != null ? "" : note);
@@ -408,6 +410,11 @@ ENDCG } } }
                 BeginUv(item);
                 return;
             }
+            if (item.live)
+            {
+                BeginLive(item);
+                return;
+            }
             if (item.world != World.None) BeginWorld(item);
             var path = Folder + "/" + (item.world != World.None ? "World" : "") + item.shader + (item.pick != null ? ".shadergraph" : ".shader");
             var shader = AssetDatabase.LoadAssetAtPath<Shader>(path);
@@ -434,6 +441,11 @@ ENDCG } } }
             if (item.ribbon)
             {
                 VerifyRibbon(item, components);
+                return;
+            }
+            if (item.live)
+            {
+                VerifyLive(item);
                 return;
             }
             if (item.world != World.None)

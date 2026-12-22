@@ -145,6 +145,7 @@ func run() -> void:
 		# a Procedural Material needs a RenderingDevice
 		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade.lfxp")
 		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-gpu.lfxp")
+		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-shape.lfxp") # #380 a material of Godot on LIBERA FX's own box
 		for kind in ["cpu", "gpu", "direct"]: # #341; until two particles are joined
 			await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-%s-ribbon.lfxp" % kind, 150)
 		await skip_while_unseen(near_view, near_camera, far_camera, "quality-lod-skip-gpu-trail.lfxp", "gpuRibbon")
@@ -192,6 +193,12 @@ func fade_per_view(near_view: SubViewport, far_view: SubViewport, far_camera: Ca
 	near_view.add_child(holder)
 	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	holder.add_child(player)
+	if file.contains("-shape"):
+		var shader := Shader.new()
+		shader.code = "shader_type spatial;\nrender_mode unshaded;\n#include \"res://addons/liberafx/shaders/params/lodfade.gdshaderinc\"\nvoid fragment() { ALBEDO = vec3(1.0, max(-LiberaLodFade().z, 0.0), 0.0); }"
+		var material := ShaderMaterial.new()
+		material.shader = shader
+		player.set_material_binding("builtin:unlit-color", material)
 	set_tier(2)
 	place(far_camera, 6.0)
 	if player._play_package(package) != 0 or not player.is_playing():
