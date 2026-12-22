@@ -313,12 +313,14 @@ struct GeneratorPool::Impl final
             return nullptr;
         }
         // #281: a frame asks for the same instance several times, then for the next one. An id is in the list once.
-        for (auto next = foundAt; next < live.size() && next < foundAt + 2; ++next)
+        if (foundAt < live.size())
         {
-            if (live[next].first == id)
+            auto *last = live.begin() + foundAt;
+            if (last->first == id) return last->second;
+            if (++last != live.end() && last->first == id)
             {
-                foundAt = next;
-                return live[next].second;
+                ++foundAt;
+                return last->second;
             }
         }
         const auto at = std::lower_bound(live.begin(), live.end(), id,
