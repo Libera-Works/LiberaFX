@@ -47,14 +47,14 @@ namespace LiberaScopeTest
 constexpr int32 Size = 640;
 constexpr double Metres = 13;
 
-struct FScene
+struct FScopeScene
 {
     FAutomationTestBase& Test;
     UWorld* World = nullptr;
     AActor* Actor = nullptr;
     ULiberaSpawnableComponent* Effect = nullptr;
 
-    explicit FScene(FAutomationTestBase& test) : Test(test)
+    explicit FScopeScene(FAutomationTestBase& test) : Test(test)
     {
         auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
             .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
@@ -62,7 +62,7 @@ struct FScene
         GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
     }
 
-    ~FScene()
+    ~FScopeScene()
     {
         if (Effect) Effect->Stop();
         World->DestroyWorld(false);
@@ -156,7 +156,7 @@ bool FLiberaScopeDrawsTest::RunTest(const FString&)
     if (GUsingNullRHI) return LiberaTestSkip::Skip(*this, TEXT("rhi:real"), TEXT("The pictures need a real RHI."));
     auto* plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
     if (!TestNotNull(TEXT("Engine plane"), plane)) return false;
-    auto scene = FScene(*this);
+    auto scene = FScopeScene(*this);
     if (!scene.Load(directory, TEXT("scope-draws.lfxp"))) return false;
     auto* effect = scene.Effect;
     auto* camera = NewObject<UCameraComponent>(scene.Actor);
@@ -296,7 +296,7 @@ bool FLiberaScopeLifeTest::RunTest(const FString&)
         (words[0] == TEXT("fire") ? fire : hear).FindOrAdd(FCString::Atoi(*words[1])).Add(words[2]);
     }
     if (!TestTrue(TEXT("scope-life.txt says what happens"), !fire.IsEmpty() && !hear.IsEmpty())) return false;
-    auto scene = FScene(*this);
+    auto scene = FScopeScene(*this);
     if (!scene.Load(directory, TEXT("scope-life.lfxp"))) return false;
     auto* listener = NewObject<ULiberaFinishTestListener>(scene.Actor);
     scene.Effect->OnGameIoEvent.AddDynamic(listener, &ULiberaFinishTestListener::Hear);
