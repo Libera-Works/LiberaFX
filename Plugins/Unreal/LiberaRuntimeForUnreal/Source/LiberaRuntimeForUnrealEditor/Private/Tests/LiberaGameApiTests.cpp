@@ -19,7 +19,7 @@
 // play / play again / pause / resume / restart / finish / stop, Signals and properties by name, a package that cannot
 // play and one that waits for a library. The same table as Godot's game_api_smoke and Unity's LiberaGameApiVerification.
 // Fixtures: RootGameIo.lfxp (Input Property "position", Input Signal "trigger" -> Output Signal "finished", Output
-// Property "tint"), finish-cpu-rockets.lfxp and finish-launch.lfxp (Tests/FinishFixtures.cs), and
+// Property "tint"), NestedReports.lfxp beside it, finish-cpu-rockets.lfxp and finish-launch.lfxp (Tests/FinishFixtures.cs), and
 // gpu-point-set-library-soft.lfxp (one soft library slot; it plays GPU particles, so that row needs a real RHI).
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGameApiTest, "Libera.Runtime.GameApi",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -208,6 +208,38 @@ static void Finishes(FScene& scene, ULiberaSpawnableAsset* rockets, ULiberaSpawn
     scene.Check(effect->Finish(0) == kLbOk && scene.Listener->Heard.IsEmpty(), TEXT("Finish calls no handler inside the call"));
 }
 
+// Two outer instances, each with one inside it, report on Ping. The handler of the first report forces the other outer
+// instance: its report and that of the instance inside it are taken back, whatever their order.
+static void ForcesAGroup(FScene& scene, const FString& directory)
+{
+    auto* asset = scene.Read(FPaths::Combine(directory, TEXT("NestedReports.lfxp")));
+    TArray<uint8> id;
+    if (!asset || !scene.Check(FFileHelper::LoadFileToArray(id, *FPaths::Combine(directory, TEXT("NestedReports.container"))) && id.Num() == 16,
+                      TEXT("Read the id of the outer group"))) return;
+    FGuid outer;
+    scene.Check(FGuid::ParseExact(BytesToHex(id.GetData(), id.Num()), EGuidFormats::Digits, outer), TEXT("The id of the outer group"));
+    scene.Place(asset);
+    auto* effect = scene.Effect;
+    TArray<int64> values;
+    scene.Listener->OnAnySignal = [&](const FLiberaGameIoEvent& event)
+    {
+        values.Add(event.Values.IsEmpty() ? 0 : static_cast<int64>(event.Values[0]));
+        if (values.Num() == 1)
+            scene.Check(effect->ForceTerminateChild(outer, 3 - values[0]) == kLbOk, TEXT("A handler forces the other outer instance"));
+    };
+    ON_SCOPE_EXIT { scene.Listener->OnAnySignal = nullptr; };
+    if (!scene.Play()) return;
+    scene.Check(effect->SetPropertyFloat(TEXT("Life"), 10) == kLbOk, TEXT("How long the instances live"));
+    scene.Step();
+    scene.Check(effect->SendSignalFloat(TEXT("Go"), 1) == kLbOk && effect->SendSignalFloat(TEXT("Go"), 2) == kLbOk, TEXT("Two outer instances"));
+    scene.Step(2);
+    scene.Check(values.IsEmpty() && effect->SendSignal(TEXT("Ping")) == kLbOk, TEXT("All four report"));
+    scene.Step();
+    scene.Check(values.Num() == 2 && values[0] == values[1], TEXT("Only the first outer instance and the one inside it are heard"));
+    scene.Step();
+    scene.Check(values.Num() == 2 && effect->IsPlaying(), TEXT("The effect goes on"));
+}
+
 static void Fails(FScene& scene, ULiberaSpawnableAsset* asset)
 {
     scene.Place(nullptr);
@@ -271,6 +303,7 @@ bool FLiberaGameApiTest::RunTest(const FString&)
     Names(scene, asset);
     Stops(scene, asset);
     Finishes(scene, rockets, launch);
+    ForcesAGroup(scene, FPaths::GetPath(gameIo));
     Fails(scene, asset);
     if (GUsingNullRHI) return LiberaTestSkip::Skip(*this, TEXT("rhi:real"), TEXT("The effect that waits for a library has GPU particles."));
     WaitsForLibrary(scene, pointSet);

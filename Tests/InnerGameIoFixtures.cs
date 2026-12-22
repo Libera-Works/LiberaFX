@@ -106,6 +106,16 @@ internal static class InnerGameIoFixtures
             step 1
             own ownSound
             """);
+        // Godot's game_api_smoke plays it too: forcing an outer instance takes the inner one's report back.
+        yield return Make("signal-nested-both", "N", NestedReports(), """
+            set Life 10
+            step 1
+            fire Go 1
+            fire Go 2
+            step 2
+            fire Ping
+            own ownSound 1; 1; 2; 2
+            """);
         // The Signal spawns the inner instances: each belongs to the outer instance the Signal went through, and has its value.
         yield return Make("signal-nested-spawn", "N", Root(Voice(Inner(OwnSound("OnStart"), from: "Ping"))), """
             set Life 10
@@ -535,6 +545,17 @@ internal static class InnerGameIoFixtures
         var parts = voice.Parts.Select(part => part(heat)).ToArray();
         return (InnerGameIoTests.Group([heat, lives, life, .. parts.SelectMany(part => part.Nodes)], [new(lives.Id, life.Id, "seconds"), .. parts.SelectMany(part => part.Edges)]),
             SpawnableGroupSchema.PortId(heat.Id), SpawnableGroupSchema.PortId(lives.Id));
+    }
+
+    // Ping: every outer instance and the one inside it report the outer instance's number.
+    private static GraphSnapshot NestedReports() => Root(Voice(OwnSound("Ping"), Inner(OwnSound("Ping"))));
+
+    /// <summary>signal-nested-both for an engine's test: the package and the id of the outer group.</summary>
+    internal static (byte[] Package, byte[] Outer) NestedReportsForEngines()
+    {
+        var graph = NestedReports();
+        return (SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph) with { AutoDestroyWhenIdle = false }),
+            graph.Nodes.Single(node => node.Kind == GraphNodeKind.SpawnableGroup).Id.ToByteArray(bigEndian: true));
     }
 
     private static GraphSnapshot Root(params VoiceOf[] voices)

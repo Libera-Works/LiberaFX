@@ -13,11 +13,13 @@ public:
     TArray<FString> Heard; // the names of the Output Signals
     TArray<FString> Changed; // the names of the Output Properties
     TArray<FString> Errors;
+    TFunction<void(const FLiberaGameIoEvent&)> OnAnySignal; // also those of the instances
 
     UFUNCTION()
     void Hear(const FLiberaGameIoEvent& Event)
     {
         if (Event.InstanceId == 0) Heard.Add(Event.Name);
+        if (OnAnySignal) OnAnySignal(Event);
     }
 
     UFUNCTION()

@@ -498,6 +498,9 @@ public static class GameIoCompilationTests
         Directory.CreateDirectory(folder);
         File.WriteAllBytes(Path.Combine(folder, "SignalValueGameIo.lfxp"), SpawnableGroupPackageBinary.Serialize(package));
         File.WriteAllBytes(Path.Combine(folder, "SignalValueGameIo.container"), spawnable.Id.ToByteArray(bigEndian: true));
+        var (nested, outer) = InnerGameIoFixtures.NestedReportsForEngines();
+        File.WriteAllBytes(Path.Combine(folder, "NestedReports.lfxp"), nested);
+        File.WriteAllBytes(Path.Combine(folder, "NestedReports.container"), outer);
     }
 
     private static GraphNodeSnapshot Node(GraphNodeKind kind, params (string Id, object Value)[] values)

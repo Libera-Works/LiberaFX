@@ -325,7 +325,7 @@ public:
     UPROPERTY(EditAnywhere, Category = "Libera Runtime|Rendering", meta = (ClampMin = "0.0"))
     float GpuSpawnPerSecond = 100;
 
-    UPROPERTY(Category = "Libera Runtime")
+    UPROPERTY()
     FString LastError;
 
     UPROPERTY(EditAnywhere, Category = "Libera Runtime")
@@ -428,7 +428,7 @@ public:
     int32 PreparationWorkers = 4;
     UPROPERTY(EditAnywhere, Category = "Libera Runtime|Performance")
     bool bUseSharedSimulation = true;
-    UPROPERTY(Category = "Libera Runtime|Performance")
+    UPROPERTY()
     int32 LastSimulationBatchSize = 0;
     bool UsesPreparedStorage() const;
     ELiberaRuntimeResult Prewarm();
@@ -455,9 +455,9 @@ public:
     UPROPERTY(EditAnywhere, Category = "Libera Runtime", meta = (ClampMin = "1"))
     int32 InstructionBudget = 10000;
 
-    UPROPERTY(Category = "Libera Runtime")
+    UPROPERTY()
     double TimeSeconds = 0;
-    UPROPERTY(Category = "Libera Runtime")
+    UPROPERTY()
     double RealTimeSeconds = 0;
     ELiberaRuntimeResult SetTimeScale(double ratio);
     /** #213: sets Seed (applies to the playing effect too; particles already born keep their Seeds). */
@@ -470,25 +470,25 @@ public:
     ELiberaRuntimeResult SetNodeParameters(const liberafx::host::ParameterDeltaUpdate* updates,
         std::size_t updateCount);
 
-    UPROPERTY(Category = "Libera Runtime")
+    UPROPERTY()
     bool bIsPlaying = false; // it advances: false while paused
 
-    UPROPERTY(Category = "Libera Runtime")
+    UPROPERTY()
     bool bRootFinished = false;
 
-    UPROPERTY(Category = "Libera Runtime")
+    UPROPERTY()
     ELiberaRuntimeResult LastResult = ELiberaRuntimeResult::NotReady;
 
-    UPROPERTY(Category = "Libera Runtime")
+    UPROPERTY()
     FOnLiberaSpawnableHostEvent OnHostEvent;
 
-    UPROPERTY(Category = "Libera Runtime")
+    UPROPERTY()
     FOnLiberaGameIoEvent OnSignal;
 
     UPROPERTY()
     FOnLiberaGameIoEvent OnPropertyChanged;
 
-    UPROPERTY(Category = "Libera Runtime")
+    UPROPERTY()
     FOnLiberaError OnError;
 
     ELiberaEffectState GetState() const;
