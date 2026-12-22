@@ -214,6 +214,13 @@ as possible. Without it (a run by hand) a failure still cancels the ones that wa
 There is one worktree and one build folder or project per engine, always the same paths, so builds are incremental. git gives every file it
 changes a new time, also when going back to an older commit, so the build tools see it.
 
+Another program can have a file open at the wrong moment: a build server that a stopped run left, a virus scanner. git then calls a file changed that it only
+could not open. So when the worktree is not clean after the checkout, the runner writes `worktree-not-clean-<n>.txt` into the run's folder (the
+status, the diff, each file's size and time, and who has it open) and checks out once more. Only the second failure holds the run. A folder that cannot be deleted
+is tried again for 30 seconds; the error then names the processes that Windows can tell. The runner never stops
+such a process: it stops only what it started itself, the tree under its own child process, each by id and start time. So that this holds for build nodes too,
+its builds use their own (`MSBUILDDISABLENODEREUSE`): a node that builds share may work for an agent when the run is stopped.
+
 After each run the CI checks that the binaries belong to the commit. `stamps/<engine>.json` keeps a key over the compiled sources of the
 commit and the hashes of the binaries. The check fails when the sources changed and no binary was written during the run, when a binary changed
 outside a run, when the Godot build folder or the Unreal plugin link belongs to another checkout, or when Unity's staged library differs from the

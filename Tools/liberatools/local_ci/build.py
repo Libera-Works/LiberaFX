@@ -2,15 +2,18 @@
 
 The build tools work incrementally in folders that stay between runs. stamps/<engine>.json keeps a key over the compiled sources
 of the commit that was built, and the hashes of the binaries; untrusted() compares them after a run."""
+import datetime
 import hashlib
+import itertools
 import os
 import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
-from .. import files, processes
+from .. import files, holders, processes
 from . import git, store
 from .store import CannotRun, Ci
 
@@ -125,8 +128,10 @@ def clear(ci: Ci, engine: str) -> None:
         _stamp(ci, engine, kind).unlink(missing_ok=True)
 
 
-def set_worktree(ci: Ci, commit: str) -> None:
-    """Puts the CI's worktree on a commit: no local changes, but every ignored build output stays."""
+def set_worktree(ci: Ci, commit: str, run: Path) -> None:
+    """Puts the CI's worktree on a commit: no local changes, but every ignored build output stays. When a file is changed all the same,
+    a second try after a moment: git also calls a file changed that it cannot open, because another program has it open just then. What
+    there was to see goes into the run's folder."""
     tree = ci.worktree
     if not (tree / '.git').exists():
         git.run(ci, 'worktree', 'prune')
@@ -134,6 +139,28 @@ def set_worktree(ci: Ci, commit: str) -> None:
     own = Path(git.line(ci, 'rev-parse', '--path-format=absolute', '--git-dir', at=tree))
     if files.full_path(own.parent.parent) != files.full_path(ci.git_dir):
         raise RuntimeError(f'{tree} is not a worktree of {ci.git_dir}.')
+    for last in (False, True):
+        try:
+            _check_out(ci, commit, own)
+            dirty = git.run(ci, 'status', '--porcelain', at=tree).lines
+            head = git.resolve(ci, 'HEAD', tree)
+            problem = ', '.join(dirty[:5]) or ('' if head == commit else f'it is at {head}')
+        except RuntimeError as error:   # git could not write or delete a file
+            dirty, problem = [], str(error)
+        if not problem:
+            return
+        report = _keep_evidence(ci, commit, problem, dirty, run)
+        if last:
+            raise RuntimeError(f'The CI worktree is not clean at {commit}, twice: {problem}; see {report}')
+        ci.log(f'  The CI worktree was not clean at {git.short(commit)}, once more: {problem}; see {report}')
+        time.sleep(_SECOND_TRY_SECONDS)
+
+
+_SECOND_TRY_SECONDS = 3
+
+
+def _check_out(ci: Ci, commit: str, own: Path) -> None:
+    tree = ci.worktree
     # Only the runner uses this worktree, so a lock left here is from a runner that was killed.
     (own / 'index.lock').unlink(missing_ok=True)
     git.run(ci, 'reset', '--quiet', '--hard', at=tree)
@@ -141,9 +168,29 @@ def set_worktree(ci: Ci, commit: str) -> None:
     git.run(ci, 'checkout', '--quiet', '--detach', commit, at=tree)
     # Again: what the last commit ignored can be an unknown file in this one.
     git.run(ci, 'clean', '-fdq', at=tree)
-    dirty = git.run(ci, 'status', '--porcelain', at=tree).lines
-    if dirty or git.resolve(ci, 'HEAD', tree) != commit:
-        raise RuntimeError(f"The CI worktree is not clean at {commit}: {', '.join(dirty[:5])}")
+
+
+def _keep_evidence(ci: Ci, commit: str, problem: str, dirty: list[str], run: Path) -> Path:
+    """Who has the changed files open, their size and time, and what git says about them a moment later. The next try writes them anew."""
+    names = [line[3:].strip('"') for line in dirty[:20]]
+    found = []
+    for name in names:   # first, before the other program lets go
+        try:
+            there = (ci.worktree / name).stat()
+            size = f'{there.st_size} bytes, written {datetime.datetime.fromtimestamp(there.st_mtime).isoformat()}'
+            (ci.worktree / name).read_bytes()
+        except OSError as error:
+            size = f'cannot be read: {error}'
+        found += [f'{name}: {size}', *(f'  open in {user}' for user in holders.holders(ci.worktree / name))]
+
+    def says(*arguments: str) -> list[str]:
+        done = git.run(ci, *arguments, at=ci.worktree, check=False)
+        return ['', f"$ git {' '.join(arguments)}", *done.lines[:2000], *filter(None, [done.error])]
+    run.mkdir(parents=True, exist_ok=True)
+    report = next(file for number in itertools.count(1) if not (file := run / f'worktree-not-clean-{number}.txt').exists())
+    report.write_text('\n'.join([f'{store.now()} at {commit}: {problem}', '', *dirty, '', *found, *says('status', '--porcelain'),
+                                 *(says('ls-files', '--eol', '--', *names) + says('diff', '--', *names) if names else [])]) + '\n', encoding='utf-8')
+    return report
 
 
 # --- Unreal's project ------------------------------------------------------------------------------------------------------

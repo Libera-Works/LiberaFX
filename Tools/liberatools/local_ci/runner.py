@@ -127,7 +127,7 @@ class _LandRun:
                 self._refuse(tip, refused)
                 active = self._still_testing(active)
                 continue
-            build.set_worktree(ci, candidate.commit)
+            build.set_worktree(ci, candidate.commit, self.folder.path)
             selected = tests.select(ci, tip.commit, candidate.commit)['tests'] if new else []
             wanted = tests.joined(selected + [test for request in active for test in store.listed(request['tests'])])
             todo, left = kept.sort_out(ci, candidate.commit, wanted) if ci.config.retest == 'affected' else (wanted, [])
@@ -230,7 +230,7 @@ def _measure(ci: Ci, request: dict, folder: RunFolder) -> None:
     step.mkdir()
     ci.activity(f"timing {name} ({git.short(request['commit'])})")
     ci.log(f"Timing {name} ({git.short(request['commit'])}), log {step}")
-    build.set_worktree(ci, request['commit'])
+    build.set_worktree(ci, request['commit'], step)
     variables = {'LIBERAFX_CI_OUTPUT': str(step), 'LIBERAFX_CI_WORK': str(ci.work), 'LIBERAFX_CI_GODOT_BUILD': ci.config.godotBuildDir,
                  'LIBERAFX_CI_UNITY_PROJECT': ci.config.unityProject, 'LIBERAFX_CI_UNREAL_PROJECT': ci.config.unrealProject}
     lock = [sys.executable, str(TOOLS / 'Invoke-WithEngineLock.py')]

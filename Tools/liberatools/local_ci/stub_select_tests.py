@@ -10,6 +10,7 @@ The suite native-fixture-ctest is left out beside single ctests, as by the real 
 BROKEN in prepare.txt: the fixtures, which run before every other suite, fail."""
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -95,6 +96,8 @@ class Suites:
         for test in tests:
             name = test.partition(':')[2].lstrip('-')
             text = text_of(REPOSITORY / f'features/{name}.txt')
+            if 'NODES' in text:
+                print(*(f'{name}={os.environ.get(name)}' for name in ('MSBUILDDISABLENODEREUSE', 'DOTNET_CLI_USE_MSBUILD_SERVER')))
             if nap := re.search(r'SLEEP (\d+)', text):
                 time.sleep(int(nap[1]))
             if 'NORESULT' in text:

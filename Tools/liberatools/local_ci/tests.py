@@ -84,7 +84,10 @@ def run_program(ci: Ci, command: list[str], log: Path, variables: dict[str, str]
     """Runs a program in the CI's worktree to its end and returns its exit code. Meanwhile the runner goes on landing what is
     reviewed, and watch is called once a second. Output goes to the log, errors to <log>.err."""
     temporary = str(ci.root / 'tmp')
-    changes = {'TEMP': temporary, 'TMP': temporary, 'TMPDIR': temporary, 'UE-LocalDataCachePath': str(ci.root / 'ddc'),
+    # Build nodes of its own. An idle node that all builds share may work for this run and for the next build of an agent: stopping this run
+    # would then leave a node that still works in the CI's folders, or stop one in the middle of somebody else's build.
+    changes = {'MSBUILDDISABLENODEREUSE': '1', 'DOTNET_CLI_USE_MSBUILD_SERVER': '0',
+               'TEMP': temporary, 'TMP': temporary, 'TMPDIR': temporary, 'UE-LocalDataCachePath': str(ci.root / 'ddc'),
                'LIBERAFX_PREVIEW_LOOPBACK_ONLY': '1', 'LIBERAFX_REQUIRE_NO_SKIPS': None, 'LIBERAFX_TEST_CAPTURES': None, 'PYTHONIOENCODING': 'utf-8'}
     if ci.give_up:
         changes['LIBERAFX_LOCK_GIVE_UP'] = str(ci.give_up)
@@ -183,7 +186,7 @@ def select(ci: Ci, base: str, head: str, *more: str) -> dict:
 def check(ci: Ci, commit: str, log: Path) -> tuple[int, list[str], list[str]]:
     """Select-Tests --check on a commit: its exit code, its output, and the last lines of output and errors. Seconds, no build."""
     log.parent.mkdir(parents=True, exist_ok=True)
-    build.set_worktree(ci, commit)
+    build.set_worktree(ci, commit, log.parent)
     code = run_program(ci, [*_selector(ci), '--check'], log)
     return code, test_skips.read_log(log), tail(log, f'{log}.err', count=10)
 
@@ -211,7 +214,7 @@ def _run_tests(ci: Ci, commit: str, tests: list[str], step: Path, what: str, bui
     step.mkdir(parents=True)
     ci.log(f'{what} ({git.short(commit)}): {len(tests)} test name(s), log {step}')
     ci.activity(f'{what} ({git.short(commit)}), {len(tests)} test name(s)')
-    build.set_worktree(ci, commit)
+    build.set_worktree(ci, commit, step)
     kinds = {test.partition(':')[0] for test in tests}
     engines = [engine for engine in engine_lock.ENGINES if engine in kinds]
     if 'unreal' in engines:

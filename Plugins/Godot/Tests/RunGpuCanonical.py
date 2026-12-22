@@ -48,7 +48,10 @@ def private_variables(data: Path) -> dict[str, str]:
     folders = {'LIBERAFX_DATA_ROOT': data / 'liberafx', 'DOTNET_CLI_HOME': data / 'dotnet', 'APPDATA': data / 'appdata', 'LOCALAPPDATA': data / 'localappdata'}
     for folder in folders.values():
         folder.mkdir(parents=True)
+    # Build servers of its own that end with the build: one that other builds share is not stopped with this run, and keeps working in the
+    # project's folder, so that the next run cannot delete it.
     return {name: str(folder) for name, folder in folders.items()} | {
+        'MSBUILDDISABLENODEREUSE': '1', 'DOTNET_CLI_USE_MSBUILD_SERVER': '0',
         'DOTNET_CLI_TELEMETRY_OPTOUT': '1', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'DOTNET_GENERATE_ASPNET_CERTIFICATE': 'false', 'DOTNET_NOLOGO': '1',
         'DOTNET_ADD_GLOBAL_TOOLS_TO_PATH': 'false'}   # else the first use of this DOTNET_CLI_HOME adds it to the user's PATH for good
 

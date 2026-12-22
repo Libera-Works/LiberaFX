@@ -873,6 +873,85 @@ def a_commit_from_before_an_ignore_rule(world: World) -> None:
     world.is_state(passed=second)
 
 
+def the_worktree_is_not_clean(world: World) -> None:
+    """A file of the CI's worktree changes while the CI checks a commit out. Once: the run goes on and keeps what there was to see. Each
+    time: the run is held."""
+    hook = world.repo / '.git/hooks/post-checkout'
+
+    def disturb(ending: str) -> None:
+        world.write(hook.parent, {hook.name: f'#!/bin/sh\ncase "$(pwd)" in */wt) echo disturbed > features/a.txt; {ending};; esac\n'})
+        hook.chmod(0o755)
+
+    def reports() -> list[str]:
+        return [file.read_text(encoding='utf-8') for file in sorted((world.root / 'runs').rglob('worktree-not-clean-*.txt'))]
+    world.change('one', {'features/b.txt': BETTER})
+    first = world.try_run('one', 'godot:a')
+    world.run_once()   # makes the worktree
+    world.is_state(passed=first)
+    a = world.submit('one')
+    disturb('rm -- "$0"')
+    log = world.run_once()
+    world.is_state(green=a)
+    check('was not clean' in log and 'features/a.txt' in log, f'the log tells it: {log}')
+    check(len(reports()) == 1 and all(text in reports()[0] for text in (' M features/a.txt', 'bytes, written', '+disturbed', 'ls-files --eol')), f'and the run keeps it: {reports()}')
+    world.change('two', {'features/c.txt': BETTER})
+    b = world.submit('two')
+    disturb(':')
+    log = world.run_once()
+    world.is_state(held=b)
+    check('twice:  M features/a.txt' in log and len(reports()) == 3, f'the second time holds the run: {log} {reports()}')
+
+
+def build_nodes_of_its_own(world: World) -> None:
+    """The builds of the CI share no build node with the agents: a stop must not reach theirs, and theirs must not stay in the CI's folders."""
+    world.change('one', {'features/a.txt': 'NODES'})
+    name = world.try_run('one', 'godot:a')
+    world.run_once()
+    world.is_state(passed=name)
+    logs = ''.join(file.read_text(encoding='utf-8') for file in (world.root / 'runs').rglob('*.log'))
+    check('MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0' in logs, f'the variables reach the suites: {logs}')
+
+
+def a_folder_in_use(world: World) -> None:
+    """Windows deletes no folder that a process works in, and no file that one has open without sharing."""
+    if not processes.WINDOWS:
+        return
+    folder, started = world.folder / 'busy/inside', []
+    folder.mkdir(parents=True)
+    (folder / 'open.txt').write_text('x')
+
+    def use(seconds: float, how: str, place: Path) -> subprocess.Popen:
+        started.append(subprocess.Popen([sys.executable, '-c', f'{how}; import time; print("ready", flush=True); time.sleep({seconds})'], cwd=place, stdout=subprocess.PIPE))
+        started[-1].stdout.readline()
+        return started[-1]
+
+    def refused(process: subprocess.Popen) -> str:
+        try:
+            files.remove_tree(folder.parent, waits=(0.1, 0.1))
+        except PermissionError as error:
+            check(process.poll() is None, 'whoever uses the folder is named, not stopped')
+            check('3 tries in 0.2 s' in str(error) and f'process {process.pid},' in str(error), f'the error names the process {process.pid}: {error}')
+            return str(error)
+        raise AssertionError('a folder in use was deleted')
+    try:
+        reader = use(60, f'file = open({str(folder / "open.txt")!r})', world.folder)
+        check('open.txt' in refused(reader), 'the open file is named')
+        reader.kill()
+        reader.wait()
+        worker = use(60, 'pass', folder)
+        check('inside' in refused(worker), 'the working folder is named')
+        worker.kill()
+        worker.wait()
+        folder.mkdir(parents=True, exist_ok=True)
+        use(1.5, 'pass', folder)
+        files.remove_tree(folder.parent)
+        check(not folder.parent.exists(), 'what is let go after a moment is deleted')
+    finally:
+        for process in started:
+            process.kill()
+            process.communicate()
+
+
 def links_into_other_checkouts(world: World) -> None:
     # The Unreal test project sees its plugin through a link; neither copying nor deleting may go through it.
     elsewhere, project = world.folder / 'elsewhere', world.folder / 'project/My.uproject'
@@ -953,10 +1032,12 @@ SCENARIOS = {function.__name__.replace('_', ' '): function for function in (
     an_engine_suite_without_tests, pre_release_suites_are_refused, logs_of_the_compile_suites, unreal_run_to_its_end, intermittent_failure, intermittent_beside_a_bad_one, crash_in_the_middle, half_done_run_starts_again,
     batch_moved_meanwhile, taken_back_after_green, handed_in_again_after_green, stacked_work, collecting_and_try_runs, no_runner_held_timing, withdrawn_while_it_waits_for_a_lock, a_timing_waits_for_landings,
     generated_page, generated_page_beside_a_conflict, generator_that_fails,
-    stale_build, a_commit_from_before_an_ignore_rule, links_into_other_checkouts, start_lets_the_caller_go, the_scripts_change)}
+    stale_build, a_commit_from_before_an_ignore_rule, the_worktree_is_not_clean, build_nodes_of_its_own, a_folder_in_use, links_into_other_checkouts, start_lets_the_caller_go, the_scripts_change)}
 
 # file, text, what it becomes, the scenario that must notice, what is broken
 MUTATIONS = [
+    ('tests', "'MSBUILDDISABLENODEREUSE': '1', ", "", build_nodes_of_its_own, 'the CI shares build nodes'),
+    ('build', "for last in (False, True):", "for last in (True,):", the_worktree_is_not_clean, 'no second try for the worktree'),
     ('landing', "if missing := [name for name, review in reviews.items() if not review]:", "reviews = {name: review or {'acceptedNotes': ''} for name, review in reviews.items()}\n    if missing := []:",
      green_lands_after_review, 'review is not needed'),
     ('landing', "f'{branch} moved' if head != candidate['base'] else ''", "''", batch_moved_meanwhile, 'a moved branch is not noticed'),

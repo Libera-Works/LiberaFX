@@ -105,7 +105,7 @@ def find_causes(ci: Ci, candidate: Candidate, items: list[Item], folder: RunFold
     for item in rest:
         item.low, item.high = 0, len(steps)
     if rest and len(steps) > 1:
-        build.set_worktree(ci, candidate.commit)   # the newest feature graph names the most
+        build.set_worktree(ci, candidate.commit, folder.path)   # the newest feature graph names the most
         selections = [tests.select(ci, step.before, step.commit) if step.before != step.commit else {'tests': [], 'why': []} for step in steps]
         for item in rest:
             index, why = _suspect(selections, item)

@@ -4,8 +4,10 @@ import fnmatch
 import os
 import shutil
 import stat
+import time
 from pathlib import Path
 
+from . import holders
 from .processes import WINDOWS
 
 
@@ -28,8 +30,15 @@ def set_read_only(root: Path) -> None:
             os.chmod(file, stat.S_IMODE(os.stat(file).st_mode) & ~(stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH))
 
 
-def remove_tree(root: Path, ignore_errors: bool = False) -> None:
-    """Deletes a folder with everything in it, read-only files too. One that is not there is fine."""
+# Windows deletes nothing that a process has open or works in. A program that was stopped a moment ago, a build server or a virus
+# scanner lets go after some seconds.
+_IN_USE = (5, 32, 33, 145)   # access denied, sharing violation, lock violation, folder not empty
+_WAITS = (0.5, 1, 2, 4, 8, 15)
+
+
+def remove_tree(root: Path, ignore_errors: bool = False, waits: tuple[float, ...] = _WAITS) -> None:
+    """Deletes a folder with everything in it, read-only files too. One that is not there is fine. What is in use is tried again after each
+    of the waits; then the error names who uses it, if Windows tells. ignore_errors: one try, and what cannot go stays."""
     def make_writable(function, path, error):
         if isinstance(error, FileNotFoundError):
             return
@@ -39,8 +48,18 @@ def remove_tree(root: Path, ignore_errors: bool = False) -> None:
         except OSError:
             if not ignore_errors:
                 raise
-    if root.exists():
-        shutil.rmtree(long_path(root), onexc=make_writable)
+    for wait in (*(() if ignore_errors else waits), None):
+        if not root.exists():
+            return
+        try:
+            return shutil.rmtree(long_path(root), onexc=make_writable)
+        except OSError as error:
+            if getattr(error, 'winerror', None) not in _IN_USE:
+                raise
+            if wait is None:
+                users = '; '.join(holders.holders(error.filename)) or 'Windows does not tell by whom'
+                raise PermissionError(f'{error.filename} cannot be deleted after {len(waits) + 1} tries in {sum(waits):g} s, it is in use: {users}') from error
+        time.sleep(wait)
 
 
 def copy_tree(source: Path, target: Path, skip: tuple[str, ...] = (), workers: int = 16) -> None:
