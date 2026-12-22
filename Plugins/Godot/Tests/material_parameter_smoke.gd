@@ -73,7 +73,7 @@ void vertex() {
 bool arrives(vec3 place) {
 	float nearest = 1e9;
 	for (int index = 0; index < 4; index++) nearest = min(nearest, distance(place, markers[index]));
-	return nearest < 0.25; // a cube of 0.2 m, corner to centre: 0.17
+	return nearest < 0.35; // corner to centre: 0.17 for the cube of 0.2 m, 0.28 for the sprite of 0.4 m, which the effect's scale does not resize
 }
 void fragment() { ALBEDO = pair ? 0.5 + shown * vec3(1.0, 1.0, -1.0) / 8.0 : arrives(offset_end) && arrives(direction_end) ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0); }
 "
