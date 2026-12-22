@@ -244,6 +244,9 @@ auto SpawnableHost::Impl::initialize() -> Result {
         state.program, data.containerId.data(), options.maxActivePerTemplate,
         options.memoryBudgetBytesPerTemplate, options.eventCapacity,
         maxCaptureLanes, state.pool);
+    if (result == Result::Ok) {
+      result = state.pool->leaveOutPastLimits(); // #376
+    }
     if (result != Result::Ok) {
       return result;
     }
@@ -536,6 +539,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
     if (result != Result::Ok) {
       return result;
     }
+    gameIo->growEvents(); // #376
     lifecycle.emplace(*rootInstance, *gameIo);
   } else {
     lifecycle.emplace(*rootInstance);

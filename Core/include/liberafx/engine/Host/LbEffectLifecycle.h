@@ -2,7 +2,7 @@
 
 #include "liberafx/engine/Host/LbLifetime.h"
 #include "liberafx/engine/Host/LbScheduledEventQueue.h"
-#include <array>
+#include <vector>
 
 namespace liberafx {
 
@@ -79,9 +79,8 @@ private:
     bool destroySent_ = false;
     bool ownsDeferredStorage_ = false;
     Result destroyResult_ = Result::Ok;
-    std::array<ScheduledEvent, 128> scheduledStorage_{};
-    ScheduledEventQueue scheduled_{scheduledStorage_.data(), scheduledStorage_.size()};
-    std::array<DeferredSignal, 128> deferredStorage_{};
+    ScheduledEventQueue scheduled_;
+    std::vector<DeferredSignal> deferredStorage_;
 };
 
 }

@@ -3,3 +3,6 @@
 add_executable(liberafx_statistics_tests tests/Host/StatisticsTests.cpp)
 target_link_libraries(liberafx_statistics_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_statistics_tests COMMAND liberafx_statistics_tests)
+add_executable(liberafx_instance_limit_tests tests/Host/InstanceLimitTests.cpp)
+target_link_libraries(liberafx_instance_limit_tests PRIVATE liberafx_runtime)
+add_test(NAME liberafx_instance_limit_tests COMMAND liberafx_instance_limit_tests)

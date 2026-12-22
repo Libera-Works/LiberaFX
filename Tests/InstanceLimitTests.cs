@@ -1,0 +1,184 @@
+using System.Runtime.InteropServices;
+using LiberaFx.Converter.Cpu;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Preview;
+using LiberaFx.Tests;
+
+// #376 (docs/design/limits-and-costs.md): effects as an author makes them that start more than a Spawnable Group may run
+// at once, or have more Signals waiting than a list held. Nothing stops the effect, and what is left out is counted.
+internal static class InstanceLimitTests
+{
+    private const uint Limit = 50;
+
+    public static void Run(string library)
+    {
+        Multiplying(library);
+        Waiting(library);
+        Console.WriteLine("Instance limits passed.");
+    }
+
+    // 10 groups that each start 10 that each start 10: the last group would run 1000 instances.
+    private static void Multiplying(string library)
+    {
+        var inner = Group("inner", FinishFixtures.Node("LifeTime", FinishFixtures.Parameter("seconds", "float", 1d)));
+        var middle = Ten("middle", inner);
+        var outer = Ten("outer", middle);
+        var root = Starts(outer);
+        using var host = new Host(SpawnableGroupPackage.Compile(new(root.Nodes, root.Edges) { AutoDestroyWhenIdle = true }), library, Limit);
+        for (var step = 0; step <= 150; step++) host.Advance(step);
+        Require(host.Spawned[outer.Id] == 10 && host.Spawned[middle.Id] == Limit && host.Spawned[inner.Id] == Limit,
+            $"10 x 10 x 10 with a limit of {Limit}: {string.Join(", ", host.Spawned.Values)} instances.");
+        Require(host.Counter(9) == 50 + 450 && host.Counter(10) == 0, $"Left out: {host.Counter(9)}, for memory {host.Counter(10)}.");
+        Require(host.Report(memory: false) == (inner.Id, 450, Limit), $"The report names {host.Report(false)}.");
+        Require(host.Report(memory: true) is null, "Nothing was left out for memory.");
+        Require(host.Finished, "The effect must end by itself: nothing waits for what was left out.");
+    }
+
+    // A Signal at every step whose Delay lasts 4 s: 240 wait at once, in the effect and in a group.
+    private static void Waiting(string library)
+    {
+        foreach (var inGroup in new[] { false, true })
+        {
+            var go = FinishFixtures.Node("InputSignal", FinishFixtures.Parameter("name", "string", "Go"));
+            var delay = FinishFixtures.Node("Delay", FinishFixtures.Parameter("seconds", "float", 4d));
+            var hit = Group("hit", FinishFixtures.Node("LifeTime", FinishFixtures.Parameter("seconds", "float", 0.1)));
+            GraphSnapshot graph;
+            if (inGroup)
+            {
+                var (start, pin) = (FinishFixtures.Node("OnStart"), FinishFixtures.Node("SpawnInputSignal") with { Name = "Hit" });
+                var launcher = FinishFixtures.Node("SpawnableGroup") with { Name = "launcher", ChildGraph = new([pin, delay, hit],
+                    [new(pin.Id, delay.Id, "signal", "then"), new(delay.Id, hit.Id, "spawn", "then")]) };
+                graph = new([go, start, launcher], [new(start.Id, launcher.Id, "spawn", "then"), new(go.Id, launcher.Id, SpawnableGroupSchema.PortId(pin.Id), "then")]);
+            }
+            else graph = new([go, delay, hit], [new(go.Id, delay.Id, "signal", "then"), new(delay.Id, hit.Id, "spawn", "then")]);
+            using var host = new Host(SpawnableGroupPackage.Compile(graph with { AutoDestroyWhenIdle = false }), library, Limit);
+            for (var step = 0; step <= 600; step++)
+            {
+                host.Advance(step);
+                if (step < 300) host.Fire(go.Id);
+            }
+            Require(host.Spawned[hit.Id] == 300 && host.Counter(9) == 0,
+                $"300 Signals through a Delay {(inGroup ? "in a group" : "in the effect")}: {host.Spawned[hit.Id]} instances, {host.Counter(9)} left out.");
+            // 600 in one step are due at the same time.
+            for (var index = 0; index < 600; index++) host.Fire(go.Id);
+            for (var step = 601; step <= 900; step++) host.Advance(step);
+            Require(host.Spawned[hit.Id] + host.Counter(9) == 900,
+                $"600 Signals at once through a Delay {(inGroup ? "in a group" : "in the effect")}: {host.Spawned[hit.Id] - 300} instances, {host.Counter(9)} left out.");
+        }
+    }
+
+    private static (GraphNodeSnapshot[] Nodes, GraphConnectionSnapshot[] Edges) Starts(GraphNodeSnapshot group)
+    {
+        var (start, ten) = (FinishFixtures.Node("OnStart"), FinishFixtures.Node("Sequence", FinishFixtures.Parameter("outputs", "int", 10)));
+        return ([start, ten, group], [new(start.Id, ten.Id, "signal", "then"),
+            .. Enumerable.Range(0, 10).Select(index => new GraphConnectionSnapshot(ten.Id, group.Id, "spawn", $"then_{index}"))]);
+    }
+
+    private static GraphNodeSnapshot Ten(string name, GraphNodeSnapshot child)
+    {
+        var (nodes, edges) = Starts(child);
+        return FinishFixtures.Node("SpawnableGroup") with { Name = name, ChildGraph = new([.. nodes, FinishFixtures.Node("LifeTime", FinishFixtures.Parameter("seconds", "float", 1d))], edges) };
+    }
+
+    private static GraphNodeSnapshot Group(string name, params GraphNodeSnapshot[] nodes) =>
+        FinishFixtures.Node("SpawnableGroup") with { Name = name, ChildGraph = new(nodes, []) };
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+
+    // The C ABI as an engine uses it, with a limit of its own.
+    private sealed class Host : IDisposable
+    {
+        private readonly nint _library;
+        private readonly ulong _handle;
+        public Dictionary<Guid, uint> Spawned { get; } = [];
+
+        public Host(SpawnableGroupPackage package, string library, uint limit)
+        {
+            _library = NativeLibrary.Load(library);
+            var bytes = SpawnableGroupPackageBinary.Serialize(package);
+            Check(Export<Create>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, limit, 0, 128, 10000, out _handle), "create");
+            foreach (var template in package.Templates) Spawned[template.ContainerId] = 0;
+        }
+
+        public bool Finished
+        {
+            get
+            {
+                Check(Export<ReadFinished>("libera_spawnable_host_root_finished")(_handle, out var finished), "root_finished");
+                return finished != 0;
+            }
+        }
+
+        public void Advance(int step)
+        {
+            var result = 6;
+            for (var attempt = 0; attempt < 16 && result == 6; attempt++) // 6: read the events and go on
+            {
+                result = Export<AdvanceHost>("libera_spawnable_host_advance")(_handle, step / 60.0, step == 0 || attempt != 0 ? 0 : 1 / 60.0);
+                Drain();
+            }
+            Check(result, $"advance {step}");
+        }
+
+        public void Fire(Guid node) => Check(Export<Dispatch>("libera_spawnable_host_dispatch_signal")(_handle, node.ToByteArray(bigEndian: true)), "dispatch_signal");
+
+        public ulong Counter(int index)
+        {
+            var values = new ulong[16];
+            Check(Export<Counters>("libera_spawnable_host_counters")(_handle, values, 16, out _), "counters");
+            return values[index];
+        }
+
+        public (Guid Group, ulong Rejected, ulong Limit)? Report(bool memory)
+        {
+            var result = Export<ReadReport>("libera_spawnable_host_instance_limit_report")(_handle, memory ? 1u : 0u, out var report);
+            if (report.Rejected == 0) return null;
+            Check(result, "instance_limit_report");
+            return (new Guid(report.Container, bigEndian: true), report.Rejected, report.Limit);
+        }
+
+        private void Drain()
+        {
+            while (true)
+            {
+                Check(Export<NextEvent>("libera_spawnable_host_next_event")(_handle, out var item, out var has), "next_event");
+                if (has == 0) return;
+                if (item.Kind == 1) Spawned[new Guid(item.Container, bigEndian: true)]++;
+            }
+        }
+
+        public void Dispose()
+        {
+            Export<Release>("libera_spawnable_host_release")(_handle);
+            NativeLibrary.Free(_library);
+        }
+
+        private T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(_library, name));
+        private static void Check(int result, string call) => Require(result == 0, $"{call}: result {result}.");
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct Limits { [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public byte[] Container; public ulong Rejected, Limit; }
+        [StructLayout(LayoutKind.Sequential, Pack = 8)]
+        private struct Event
+        {
+            public uint Kind, Reserved;
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public byte[] Container;
+            public ulong Instance;
+            public double Time;
+            public ulong Seed;
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public byte[] Signal;
+            public ulong Parent;
+        }
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] bytes, ulong count, uint limit, ulong memory, uint events, uint instructions, out ulong host);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReadFinished(ulong host, out uint finished);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdvanceHost(ulong host, double time, double delta);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Dispatch(ulong host, byte[] node);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Counters(ulong host, [Out] ulong[] values, uint capacity, out uint count);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReadReport(ulong host, uint memory, out Limits report);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int NextEvent(ulong host, out Event item, out uint has);
+    }
+}

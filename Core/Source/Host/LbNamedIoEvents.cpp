@@ -46,7 +46,7 @@ auto NamedIo::observeSignal(void* context, const std::uint8_t nodeId[16]) noexce
         {
             continue;
         }
-        if (impl.count == impl.events.size())
+        if (!impl.room())
         {
             return Result::QueueRejected;
         }
@@ -79,7 +79,7 @@ auto NamedIo::emitSignal(const char* name) noexcept -> Result
     {
         return Result::NodeNotFound;
     }
-    if (impl_->count == impl_->events.size())
+    if (!impl_->room())
     {
         return Result::QueueRejected;
     }
@@ -110,6 +110,10 @@ auto NamedIo::popEvent(NamedIoEvent& out) noexcept -> bool
     --impl_->count;
     return true;
 }
+
+void NamedIo::growEvents() noexcept { impl_->growing = true; }
+
+auto NamedIo::queuedEvents() const noexcept -> std::size_t { return impl_->count; }
 
 auto NamedIo::peekEvent(NamedIoEvent& out) const noexcept -> bool
 {

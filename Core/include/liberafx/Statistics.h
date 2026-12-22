@@ -54,7 +54,9 @@ enum {
     LIBERA_STATISTICS_VISIBILITY_SKIPS = 6,           /* engine: render data builds skipped (not visible) */
     LIBERA_STATISTICS_QUALITY_STOP_SPAWNS = 7,        /* spawns dropped while their Spawnable Group is stopped at the quality tier (#254) */
     LIBERA_STATISTICS_SIGNAL_VALUE_REJECTS = 8,       /* signal firings with a value rejected over the per-frame limit (#257) */
-    LIBERA_STATISTICS_COUNTER_COUNT = 9,
+    LIBERA_STATISTICS_GROUP_INSTANCE_REJECTS = 9,     /* spawns left out: a Spawnable Group ran as many instances as it may (#376) */
+    LIBERA_STATISTICS_GROUP_MEMORY_REJECTS = 10,      /* spawns left out: a Spawnable Group's instances use all the memory they may (#376) */
+    LIBERA_STATISTICS_COUNTER_COUNT = 11,
     LIBERA_STATISTICS_COUNTER_SLOTS = 16              /* room in LiberaEffectStatistics.counters */
 };
 
@@ -185,6 +187,16 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_statis
    LIBERA_STATISTICS_COUNTER_COUNT. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_counters(
     LiberaSpawnableHostHandle host, uint64_t* counters, uint32_t capacity, uint32_t* count);
+/* #376: the Spawnable Group that left out the most spawns at one of its two limits since the host started: running
+   instances (memory 0, limit = instances) or their memory (memory 1, limit = bytes). LIBERA_NOT_READY: none did. It
+   searches, so call it when LIBERA_STATISTICS_GROUP_INSTANCE_REJECTS or _GROUP_MEMORY_REJECTS leaves zero. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaInstanceLimitReport {
+    uint8_t containerId[16];
+    uint64_t rejected;
+    uint64_t limit;
+} LiberaInstanceLimitReport;
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_instance_limit_report(
+    LiberaSpawnableHostHandle host, uint32_t memory, LiberaInstanceLimitReport* out);
 /* #271: the editor's CPU cost measurement of one host (docs/design/thread-provider.md has the threads; the sections
    are in Core/Source/Host/LbCostTiming.h). set_cost_timing(1) starts counting from zero, 0 (the default) stops: off, no
    clock is read. Owner thread, between advances. cost_timing copies the cumulative nanoseconds since it was turned on

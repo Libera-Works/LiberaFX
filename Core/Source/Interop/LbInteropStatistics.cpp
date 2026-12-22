@@ -190,6 +190,22 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_add_engine_count(
   });
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_instance_limit_report(
+    LiberaSpawnableHostHandle host, uint32_t memory, LiberaInstanceLimitReport* out) {
+  if (!out || memory > 1) return LIBERA_INVALID_ARGUMENT;
+  *out = {};
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    auto native = findSpawnableHost(host);
+    if (!native) return LIBERA_INVALID_HANDLE;
+    auto report = liberafx::InstanceLimitReport{};
+    const auto result = native->instanceLimitReport(memory != 0, report);
+    std::copy(report.containerId.begin(), report.containerId.end(), out->containerId);
+    out->rejected = report.rejected;
+    out->limit = report.limit;
+    return toLiberaResult(result);
+  });
+}
+
 uint32_t LIBERA_INTEROP_CALL libera_limit_count(void) { return liberafx::limits::kLbLimitCount; }
 
 LiberaResult LIBERA_INTEROP_CALL libera_limit_info(

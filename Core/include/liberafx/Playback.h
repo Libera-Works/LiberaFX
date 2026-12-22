@@ -137,7 +137,10 @@ typedef enum LiberaSpawnableHostEventKind {
 /* Engine-neutral owner-thread host for versioned LFXP Spawnable packages.
    Event kind values are 1=Spawn, 2=Stop, 3=natural Destroy, 4=local Signal,
    5=ForceTerminated (never natural Destroy).
-   QueueRejected is recoverable: drain events and retry advance at the same time. */
+   QueueRejected from advance: eventCapacity events or more wait; nothing was done. Drain them and advance again at the
+   same time. Signals and Finish never return it for that reason (#376): the queues grow.
+   maxActivePerTemplate and memoryBudgetBytesPerTemplate: 0 = the default. A spawn past them is left out and counted
+   (LIBERA_STATISTICS_GROUP_INSTANCE_REJECTS, _GROUP_MEMORY_REJECTS); the effect plays on (#376). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_create(
     const uint8_t* bytes, uint64_t byteCount, uint32_t maxActivePerTemplate,
     uint64_t memoryBudgetBytesPerTemplate, uint32_t eventCapacity,
@@ -185,7 +188,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_apply_
    instances, and once everything has ended On Destroy fires and the root is finished; GPU particles at the root are
    waited for as long as they can live. seconds >= 0: the effect ends that much effect time from now at the latest,
    dropping what is left before On Destroy (0: inside this call). Negative or infinite: no limit. A later call can only
-   bring the end nearer. QUEUE_REJECTED: drain the events, the next advance continues. */
+   bring the end nearer.*/
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_finish(
     LiberaSpawnableHostHandle host, double seconds);
 /* The values Finish State nodes read now, for engine GPU work: outValues = is finishing (0 no, 1 the effect

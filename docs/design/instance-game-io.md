@@ -26,8 +26,9 @@ evaluated effect time to exactly that instance. It does not broadcast or request
 natural destruction. Instance Output Signal produces the normal scoped host
 Signal event AND a Game I/O event containing containerId, instanceId and a
 template-local portIndex. Resolve names with instancePortName or
-copy_instance_game_io_port_name, not the root port table. Drain both bounded
-queues and retry a QueueRejected advance at the same time. Force/Stop clears
+copy_instance_game_io_port_name, not the root port table. Drain both
+queues; an advance that finds eventCapacity events or more in one returns
+QueueRejected and does nothing, so drain and advance again at the same time. Force/Stop clears
 undelivered instance I/O notices; an ordinary natural-end notice already queued
 still identifies the historical instance, not a new live target.
 

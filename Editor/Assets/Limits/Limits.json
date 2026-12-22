@@ -91,6 +91,24 @@
       "fix": "Raise signalValuesPerFrame in the platform profile, fire fewer valued signals per frame, or for hundreds of game-owned objects (bullets) send their positions as points (External Points) to one effect."
     },
     {
+      "id": "group-instances",
+      "class": "constraint",
+      "title": "Running instances per Spawnable Group",
+      "value": "32 by default, all instances of the group in one effect together; Max Active Per Template of the component or maxActivePerTemplate of the platform profile sets 1 to 4096",
+      "behavior": "drop",
+      "description": "A spawn past the limit is left out and counted (groupInstanceRejects): the new instance does not exist, nothing waits for it and none of its Signals fire. The Signal that asked for it goes on, and so do the running instances.",
+      "fix": "Give the group a Life Time, or a shorter one, spawn it less often, or raise the limit. Groups inside groups multiply: 10 that each start 10 that each start 10 make 1000."
+    },
+    {
+      "id": "group-memory",
+      "class": "constraint",
+      "title": "Memory for the instances of a Spawnable Group",
+      "value": "4 MiB per group by default (a few KiB per instance, its particles not counted); the component or memoryPerTemplateKiB of the platform profile sets it",
+      "behavior": "drop",
+      "description": "A spawn that finds no memory left is left out and counted (groupMemoryRejects), like one past the number of running instances.",
+      "fix": "As for the number of running instances, or raise the memory limit."
+    },
+    {
       "id": "field-grid-cells",
       "class": "constraint",
       "title": "Field grid size",
@@ -320,6 +338,8 @@
       "source": "runtime",
       "title": "Spawns dropped (Spawnable Group stopped at the quality tier)"
     },
-    { "id": "signalValueRejects", "kind": "drop", "limit": "game-signal-values-per-frame", "source": "runtime", "title": "Signal firings with a value rejected (per-frame limit)" }
+    { "id": "signalValueRejects", "kind": "drop", "limit": "game-signal-values-per-frame", "source": "runtime", "title": "Signal firings with a value rejected (per-frame limit)" },
+    { "id": "groupInstanceRejects", "kind": "drop", "limit": "group-instances", "source": "runtime", "title": "Spawns left out (instances of a Spawnable Group)" },
+    { "id": "groupMemoryRejects", "kind": "drop", "limit": "group-memory", "source": "runtime", "title": "Spawns left out (memory of a Spawnable Group)" }
   ]
 }

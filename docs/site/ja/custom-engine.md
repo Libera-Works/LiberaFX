@@ -125,7 +125,7 @@ host->advance(0.0, 0.0);                 // 最初のフレームで、ルート
 
 C ABI では `libera_spawnable_host_create(bytes, size, maxActivePerTemplate, memoryBudgetBytes, eventCapacity, instructionBudget, &host)` と `libera_spawnable_host_advance(host, time, delta)` です。
 
-メモリの上限は Spawnable のテンプレートごとです（既定 4 MiB）。この上限から、まずテンプレートのイベントキューを取り、残りをインスタンスの枠に使います。枠 1 つは数 KiB です（エフェクトの値と入力の分）。枠は必要になったときに今ある数と同じだけ増えます（1、2、4、8…）。そのため、使うメモリは再生中のインスタンスに必要な量の最大 2 倍になることがありますが、メモリの上限と `maxActivePerTemplate` は超えません。そのため `eventCapacity` を大きくすると、持てるインスタンスが減ります。8192 イベントなら 4 MiB のうち約 1.3 MiB を使います。1 フレームで始まる数と終わる数から決めてください。たとえば、3 つのテンプレートで毎フレーム 64 ヒットなら、テンプレートごとに始まりが約 22、終わりが約 22 なので、1024 で足ります。メモリが足りずに生成できないときの結果は `InsufficientWork` です。
+メモリの上限は Spawnable のテンプレートごとです（既定 4 MiB）。この上限から、まずテンプレートのイベントキューを取り、残りをインスタンスの枠に使います。枠 1 つは数 KiB です（エフェクトの値と入力の分）。枠は必要になったときに今ある数と同じだけ増えます（1、2、4、8…）。そのため、使うメモリは再生中のインスタンスに必要な量の最大 2 倍になることがありますが、メモリの上限と `maxActivePerTemplate` は超えません。そのため `eventCapacity` を大きくすると、持てるインスタンスが減ります。8192 イベントなら 4 MiB のうち約 1.3 MiB を使います。1 フレームで始まる数と終わる数から決めてください。たとえば、3 つのテンプレートで毎フレーム 64 ヒットなら、テンプレートごとに始まりが約 22、終わりが約 22 なので、1024 で足ります。どちらの上限でも、超えた Spawn は作られずに数えられ、エフェクトは続きます。数は `libera_spawnable_host_counters`、いちばん多く作られなかったグループは `libera_spawnable_host_instance_limit_report` で読めます。
 
 ### フレームの流れ
 
@@ -136,7 +136,7 @@ C ABI では `libera_spawnable_host_create(bytes, size, maxActivePerTemplate, me
    - スキン付き Point Set のポーズとモーフの重み、スプライン、ゲームの点。
    - 品質レベルとタイムスケール（`setHostQuality`、`setTimeScale`）。
    - 置いたエフェクトのシード。最初の advance の前に 1 回渡します（`setSeed`、C ABI は `libera_spawnable_host_set_seed`、既定は 0）。使われているシードは `instanceSeed()`（`libera_spawnable_host_instance_seed`）で読めます（エフェクトの固定シードが優先されます）。ルートの GPU プログラムにはこの値を `EmitterSeed` として渡し、生成されたインスタンスの GPU プログラムにはその Spawn イベントの `seed` を渡します。こうすると GPU のパーティクルは CPU のパーティクルと同じ乱数を引きます（[GPU の乱数](gpu-particles.md#random)）。
-2. 単調増加でスケール前の時間とフレームの経過時間で **進める**：`advance(time, delta)`。`QueueRejected` が返ったら、イベントを取り出してから同じ時刻でもう一度進めます（最大 16 回）。`host::advanceRetrying(host, time, delta, drain)` がそのとおりに動きます。`host::advanceFrame(host, inputs, time, delta, drain)`（C ABI では `libera_frame_inputs_advance`）は 1〜3 を 1 回の呼び出しで行います。publish し、再試行つきで進め、最後に取り出します。C ABI では `drain` はライブラリのロックの外で呼ばれるので、その中から API を呼び戻してかまいません。GPU パーティクルの発生量は `host::scopeEmissionWindow`（`libera_spawnable_host_emission_window`）から取ります。スコープごとの発生終了がそこで適用されます。
+2. 単調増加でスケール前の時間とフレームの経過時間で **進める**：`advance(time, delta)`。`QueueRejected` が返ったら、`eventCapacity` 以上のイベントが読まれずに残っているため、何も進んでいません。イベントを取り出してから同じ時刻でもう一度進めます（最大 16 回）。`host::advanceRetrying(host, time, delta, drain)` がそのとおりに動きます。`host::advanceFrame(host, inputs, time, delta, drain)`（C ABI では `libera_frame_inputs_advance`）は 1〜3 を 1 回の呼び出しで行います。publish し、再試行つきで進め、最後に取り出します。C ABI では `drain` はライブラリのロックの外で呼ばれるので、その中から API を呼び戻してかまいません。GPU パーティクルの発生量は `host::scopeEmissionWindow`（`libera_spawnable_host_emission_window`）から取ります。スコープごとの発生終了がそこで適用されます。
 3. **出力を取り出す**：`popEvent`（ライフサイクル、生成、終了）、`popGameIoEvent`（ゲームプレイのコード向けの Output Signal とプロパティ）、CPU パーティクルのイベント、統計。
 4. **描く**：スコープごとに粒を読み、描画します（次のステップ）。エンジンにポストプロセスがあれば、ポストプロセスのエントリも読みます。
 5. **終える**：ゲームから終わらせるときは、後を任せる `finish(seconds)`（`libera_spawnable_host_finish`）か、すぐ止める `stop()` を使います（[Finish と Stop](signals-and-lifecycle.md#finish)）。ルートの終了が報告されたら、ホストを解放するかプールに戻します。**Finish の状態** ノードの値は `finishState()`（`libera_spawnable_host_finish_state`）で読めます。毎フレーム、GPU カーネルの `FinishTime`（終了中は時間 + 1、それ以外は 0）と `FinishProgress`、`libera_render_graph_set_finish_state` に渡します。`requested`（C では 1 つ目の値が 2）はゲームが Finish を呼んだという意味です。それ以降は、ルートの GPU システムのイベントスポーンに、イベントを取り込むビットを立てないでください。

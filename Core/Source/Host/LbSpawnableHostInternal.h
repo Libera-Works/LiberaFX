@@ -1,5 +1,6 @@
 #pragma once
 
+#include "LbGrowingRing.h"
 #include "LbCostTiming.h"
 #include "LbSpawnableHostCursors.h"
 #include "../Fields/LbWorldField.h"
@@ -695,6 +696,7 @@ struct SpawnableHost::Impl final {
   // #153: a package without child templates only ever queues the root's ForceTerminated, so its host event ring
   // stays small; the child game event ring is sized in initialize, only when a template has an output signal.
   static constexpr std::size_t kLbRootOnlyEventCapacity = 4;
+  static constexpr std::size_t kLbMaxScheduledRounds = 65536; // #376: far above real work due at one time; a broken package stops there
   Impl(std::shared_ptr<const SpawnablePackage> value, const SpawnableHostOptions &configuration)
       : sharedPackage(std::move(value)), packageData(*sharedPackage), options(configuration),
         events(sharedPackage->templates.empty()
@@ -819,8 +821,8 @@ struct SpawnableHost::Impl final {
                    std::uint64_t seed,
                    const std::uint8_t *nodeId = nullptr,
                    GeneratorInstanceId parentInstance = 0) noexcept -> Result {
-    if (eventCount == events.size()) {
-      return Result::QueueRejected;
+    if (!growing_ring::makeRoom(events, eventHead, eventCount)) { // #376: the game is asked to read at the next advance
+      return Result::InsufficientWork;
     }
 
     auto &event = events[(eventHead + eventCount) % events.size()];
@@ -838,6 +840,12 @@ struct SpawnableHost::Impl final {
     event.parentInstanceId = parentInstance;
     ++eventCount;
     return Result::Ok;
+  }
+
+  // #376: the game has not read eventCapacity events or more: it reads them before the next advance does anything.
+  auto gameMustRead() const noexcept -> bool {
+    return eventCount >= options.eventCapacity || childGameCount >= options.eventCapacity ||
+           (gameIo && gameIo->queuedEvents() >= options.eventCapacity);
   }
 
   // The end of an instance is told also when the queue is full: the event then waits behind it.

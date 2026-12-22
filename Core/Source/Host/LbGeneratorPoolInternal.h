@@ -1,5 +1,6 @@
 #pragma once
 
+#include "LbGrowingRing.h"
 #include "liberafx/engine/Host/LbGeneratorPool.h"
 
 #include <algorithm>
@@ -27,7 +28,7 @@ struct Slot final
     // #297: the instance's buffers, in the slot's SlotBlock.
     double *work = nullptr;
     double *defaults = nullptr;
-    DeferredSignal *deferred = nullptr;
+    std::vector<DeferredSignal> deferred; // #376: the Signals that wait at a Delay; empty until one does
     std::optional<Instance> instance;
     GeneratorInstanceId id = 0;
     std::uint64_t ownerTag = 0;
@@ -53,12 +54,11 @@ struct Slot final
     // capacity stays with the slot, so a reused slot does not allocate.
     std::vector<GeneratorCapture> liveApplied;
 };
-constexpr auto kLbPoolDeferredSignals = std::size_t{128};
 constexpr auto kLbPoolCacheLine = std::size_t{64};
 
 // #297: where one instance's parts lie in a SlotBlock: the slot (with its Instance), its work and its defaults side by
-// side, each on its own cache line, so the loop over a pool's instances walks memory in order. The deferred Signals
-// (2 KB an instance, read only by graphs with a Delay) lie behind all of them.
+// side, each on its own cache line, so the loop over a pool's instances walks memory in order. The Signals that
+// wait at a Delay lie elsewhere.
 struct SlotLayout final
 {
     std::size_t alignment = kLbPoolCacheLine, work = 0, defaults = 0, stride = 0;
@@ -72,7 +72,7 @@ struct SlotLayout final
         out.stride = out.defaults + up(defaultBytes);
         return out;
     }
-    auto slotBytes() const noexcept -> std::size_t { return stride + kLbPoolDeferredSignals * sizeof(DeferredSignal); }
+    auto slotBytes() const noexcept -> std::size_t { return stride; }
 };
 
 // The storage of `count` slots in one allocation. Slots never move: an Instance is pointed to while it lives.
@@ -84,15 +84,12 @@ public:
           data_(static_cast<std::uint8_t *>(::operator new(layout.slotBytes() * count, std::align_val_t{layout.alignment})))
     {
         static_assert(std::is_nothrow_default_constructible_v<Slot>);
-        auto deferred = reinterpret_cast<DeferredSignal *>(data_ + layout.stride * count);
-        std::uninitialized_value_construct_n(deferred, kLbPoolDeferredSignals * count);
         for (auto index = std::size_t{}; index < count; ++index)
         {
             auto base = data_ + layout.stride * index;
             auto slot = ::new (base) Slot{};
             slot->work = reinterpret_cast<double *>(base + layout.work);
             slot->defaults = reinterpret_cast<double *>(base + layout.defaults);
-            slot->deferred = deferred + kLbPoolDeferredSignals * index;
         }
     }
     SlotBlock(const SlotBlock &) = delete;
@@ -257,6 +254,8 @@ struct GeneratorPool::Impl final
     std::atomic<bool> maybePending{false};
     bool rejectEnqueues = false;
     bool preparedStorage = false;
+    bool hostPool = false;                   // #376: leaveOutPastLimits
+    std::array<std::uint64_t, 2> leftOut{};  // #376: past maxActive, past the memory budget
     mutable std::mutex mutex;
 
     Impl(const Program &p, const std::uint8_t *id, std::size_t maximum,
@@ -305,6 +304,30 @@ struct GeneratorPool::Impl final
         const auto at = std::lower_bound(live.begin(), live.end(), id,
             [](const auto &item, GeneratorInstanceId key) { return item.first < key; });
         return at != live.end() && at->first == id ? at->second : nullptr;
+    }
+    // #376: what a spawn past a limit answers: a host's pool leaves it out, any other refuses it.
+    auto pastLimit(bool memory) noexcept -> Result
+    {
+        if (!hostPool) return Result::InsufficientWork;
+        ++leftOut[memory ? 1 : 0];
+        return Result::Ok;
+    }
+    // Room for one more in a queue: a host's pool doubles a full one.
+    auto roomForEvent() noexcept -> bool
+    {
+        return eventCount < events.size() || (hostPool && growing_ring::makeRoom(events, eventHead, eventCount));
+    }
+    auto roomForCommand() noexcept -> bool
+    {
+        return commandCount < commands.size() ||
+               (hostPool && growing_ring::makeRoom(commands, commandCaptures, maxCaptureLanes, commandHead, commandCount));
+    }
+    auto roomForSignal() noexcept -> bool
+    {
+        if (signalEventCount < signalEvents.size()) return true;
+        if (!hostPool) return false;
+        return signalValues ? growing_ring::makeRoom(signalEvents, signalValues->lanes, signalValues->stride, signalEventHead, signalEventCount)
+                            : growing_ring::makeRoom(signalEvents, signalEventHead, signalEventCount);
     }
     void emit(GeneratorEventKind kind, const Slot &slot) noexcept
     {
@@ -379,7 +402,7 @@ struct GeneratorPool::Impl final
             {
                 continue;
             }
-            if (impl->signalEventCount == impl->signalEvents.size())
+            if (!impl->roomForSignal())
             {
                 return Result::QueueRejected;
             }
@@ -416,7 +439,7 @@ struct GeneratorPool::Impl final
         {
             return Result::NotReady;
         }
-        if (eventCount == events.size())
+        if (!roomForEvent())
         {
             return Result::QueueRejected;
         }

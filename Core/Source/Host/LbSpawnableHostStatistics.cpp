@@ -42,10 +42,32 @@ auto SpawnableHost::counters(
     for (const auto& state : host.templates)
         if (state) qualityStopSpawns += state->qualitySkippedSpawns;
     counters[static_cast<std::size_t>(StatisticsCounter::QualityStopSpawns)] = qualityStopSpawns;
+    for (const auto& state : host.templates) // #376
+    {
+        if (!state || !state->pool) continue;
+        counters[static_cast<std::size_t>(StatisticsCounter::GroupInstanceRejects)] += state->pool->leftOut(false);
+        counters[static_cast<std::size_t>(StatisticsCounter::GroupMemoryRejects)] += state->pool->leftOut(true);
+    }
     counters[static_cast<std::size_t>(StatisticsCounter::SignalValueRejects)] = host.valuedSignalRejects; // #257
     for (std::size_t index = 0; index < counters.size(); ++index)
         if (limits::kLbCounters[index].engine) counters[index] = host.engineCounts[index];
     return Result::Ok;
+}
+
+auto SpawnableHost::instanceLimitReport(bool memory, InstanceLimitReport& out) const -> Result
+{
+    out = {};
+    if (impl_->operationActive) return Result::Busy;
+    for (const auto& state : impl_->templates)
+    {
+        const auto rejected = state && state->pool ? state->pool->leftOut(memory) : 0;
+        if (rejected <= out.rejected) continue;
+        out.containerId = state->data->containerId;
+        out.rejected = rejected;
+        out.limit = state->pool->limit(memory);
+        out.memory = memory;
+    }
+    return out.rejected ? Result::Ok : Result::NotReady;
 }
 
 auto SpawnableHost::statistics(EffectStatistics& out, std::vector<SystemStatistics>* systems) const -> Result

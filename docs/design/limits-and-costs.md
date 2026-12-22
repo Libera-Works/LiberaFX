@@ -35,6 +35,10 @@ the JSON. The `--limits` test checks that the native registry (C ABI) matches th
 | 5 | fluidDrops | engine glue: fluids the pool cap refused (`addEngineCount`) |
 | 6 | visibilitySkips | engine glue: render data builds skipped as not visible (#135) |
 
+| 7 | qualityStopSpawns | spawns of a Spawnable Group stopped at the quality tier (#254) |
+| 8 | signalValueRejects | Signal firings with a value past the limit per frame |
+| 9, 10 | groupInstanceRejects, groupMemoryRejects | spawns left out because the group ran as many instances as it may, or its memory was used up (#376); `instanceLimitReport` names the group that left out the most |
+
 The C struct has 16 counter slots; `counterCount` says how many are used. A new counter is appended to the JSON, the
 enum in `LbStatistics.h` (static_assert against the generated count) and the C enum.
 
@@ -47,6 +51,22 @@ enum in `LbStatistics.h` (static_assert against the generated count) and the C e
   vertices, instances, render bytes), replaced by each report.
 - `addEngineCount(counter, n)`: only engine counters; runtime counters return InvalidArgument.
 - C ABI `liberafx/Statistics.h`: structs start with `structSize` and grow only at the end.
+
+## What happens at each limit of a host (#376)
+
+An advance can not be repeated half way: a Signal that has run would run again. So no limit may make it fail in the
+middle. Either the queue grows, or what is past the limit is left out and counted.
+
+| Limit | Past it |
+| --- | --- |
+| Running instances of a group; memory for them | the new instance is left out and counted. Its Signal counts as handled, no owner waits for it, its Destroy and On Destroy do not fire |
+| Spawns that wait in a group's pool | the queue grows; what then finds no room is counted as above |
+| Events of a pool, of the host, of the game I/O (root and instances) | the queue grows. When `eventCapacity` or more wait for the game, the next advance returns `QueueRejected` before it does anything |
+| Signals that wait at a Delay; starts that wait for their time | the list grows |
+| Different end times inside one frame (128) | later ends of that frame happen at its end |
+| Waiting work due at one time | 65536 pieces; past that `InstructionBudgetExceeded` (no graph an author can make gets there by itself) |
+| Rounds of the pump (128), instructions per evaluation | still errors that end the effect: work that starts itself without end |
+| Real lack of memory | still an error |
 
 ## GPU
 

@@ -50,8 +50,8 @@ Built 2026-12-14.
   clock (`realTicks`/`effectTicks`) is the sum of steps; `fixedInputTicks` keeps the engine's time, which
   `timeSnapshot().realTime` reports so an engine retry with that time continues where it was.
 - **Can't keep up.** More than max steps in one advance: run max steps, drop the rest of the time
-  (`fixedStepInfo().droppedSeconds`). The effect falls behind instead of making the frame heavier. A step that ends
-  QueueRejected has moved its clock; the queued work finishes at the same simulation time on the next advance.
+  (`fixedStepInfo().droppedSeconds`). The effect falls behind instead of making the frame heavier. A step
+  never ends half done: QueueRejected comes before the first step, when events wait to be read (#376).
 - **Drawing (#250, 2026-12-17).** Interpolated between the last two steps by `fixedStepInfo().alpha` (time not yet
   stepped / step): drawn = previous + (last - previous) * alpha. A constant delay of exactly one step (33.3 ms at
   30 Hz, 16.7 ms at 60 Hz, 8.3 ms at 120 Hz) instead of 0 to one step with stutter. Render-side only: the simulation

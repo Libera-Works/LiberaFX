@@ -114,7 +114,7 @@ auto NamedIo::Impl::publishProperties() noexcept -> Result
             ++pending;
         }
     }
-    if (pending > events.size() - count)
+    if (!room(pending))
     {
         return Result::QueueRejected;
     }

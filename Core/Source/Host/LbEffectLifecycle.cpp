@@ -72,7 +72,7 @@ auto EffectLifecycle::startInternal(Lifetime lifetime, const std::uint8_t *lifeN
             return Result::InvalidValueType;
         }
     }
-    auto storageResult = instance_->setDeferredSignalStorage(deferredStorage_.data(), deferredStorage_.size());
+    auto storageResult = instance_->setDeferredSignalStorage(deferredStorage_);
     if (storageResult != Result::Ok)
     {
         return storageResult;

@@ -74,7 +74,8 @@ auto SpawnableHost::Impl::nextScheduledTime(double &out) -> Result {
 }
 
 auto SpawnableHost::Impl::dispatchScheduled(double at) -> Result {
-  for (auto round = 0u; round < 128; ++round) {
+  // A round runs one piece of waiting work.
+  for (auto round = std::size_t{}; round < kLbMaxScheduledRounds; ++round) {
     if (rootScope.forced) {
       return Result::Ok;
     }

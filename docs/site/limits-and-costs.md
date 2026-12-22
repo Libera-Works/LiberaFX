@@ -38,6 +38,8 @@ The editor's **Preview** pane lists every limit under **Statistics and limits �
 | `gpu-point-set-points` | real constraint | 65536 points and 65536 segments per GPU Particle Points / Topology Points |
 | `event-points-per-frame` | real constraint | 4096 events per CPU particle system or constrained Point Set each frame (Event Points); later ones are dropped and counted |
 | `game-signal-values-per-frame` | real constraint | 256 firings of [signals with a value](game-io.md#signal-values) per effect each frame unless the platform profile's `signalValuesPerFrame` sets another number (1 to 65536); the next returns *QueueRejected*, runs nothing and is counted (`signalValueRejects`) |
+| `group-instances` | real constraint | 32 running instances per Spawnable Group by default, all of them in one effect together (**Max Active Per Template**, 1 to 4096). A spawn past it is left out and counted; the effect goes on. |
+| `group-memory` | real constraint | 4 MiB for the instances of a Spawnable Group by default, their particles not counted. A spawn that finds no memory left is left out and counted; the effect goes on. |
 | `field-grid-cells` | real constraint | 64 cells along an axis, 32768 in all |
 | `fields-per-effect` | real constraint | 256 Fields |
 | `constraint-shapes` | real constraint | 8 [Constraint Shapes](constraints.md#constraint-shapes) per Constraint |
@@ -139,6 +141,8 @@ it is.
 | `visibilitySkips` | render data builds skipped because the draw was not visible | — (not a loss: [Draw order](draw-order.md#bounds)) |
 | `qualityStopSpawns` | spawns dropped while their Spawnable Group is stopped at the quality tier | — (as set: [When off](quality-lod.md#when-off)) |
 | `signalValueRejects` | signal firings with a value rejected over the per-frame limit | `game-signal-values-per-frame` |
+| `groupInstanceRejects` | spawns left out because the Spawnable Group already ran as many instances as it may | `group-instances` |
+| `groupMemoryRejects` | spawns left out because the memory for the group's instances was used up | `group-memory` |
 
 The first time an effect drops or truncates work, the engine logs one warning per counter with the limit, and the effect keeps running.
 

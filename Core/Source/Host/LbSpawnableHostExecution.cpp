@@ -593,12 +593,7 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
         return fail(result);
       }
       progress = progress || processed != 0;
-      if (eventCount == events.size() &&
-          (state.pool->pendingEventCount() ||
-           state.pool->pendingSignalEventCount())) {
-        return fail(Result::QueueRejected);
-      }
-      while (eventCount < events.size()) {
+      for (;;) {
         auto event = GeneratorEvent{};
         if (!state.pool->popEvent(event)) {
           break;
@@ -613,11 +608,7 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
           return fail(controlResult);
         }
       }
-      // #153: a host whose templates raise no output signal has no child game event ring.
-      const auto childGameFull = [&] {
-        return !childGameEvents.empty() && childGameCount == childGameEvents.size();
-      };
-      while (eventCount < events.size() && !childGameFull()) {
+      for (;;) {
         auto signal = GeneratorSignalEvent{};
         if (!state.pool->popSignalEvent(signal, valueRoutes ? signalValueLanes() : nullptr)) {
           break;
@@ -636,6 +627,9 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
                   static_cast<std::uint8_t>(NamedIoKind::OutputSignal) ||
               !sameId(port.nodeId, signal.nodeId)) {
             continue;
+          }
+          if (!growing_ring::makeRoom(childGameEvents, childGameHead, childGameCount)) {
+            return fail(Result::InsufficientWork);
           }
           auto &event = childGameEvents[(childGameHead + childGameCount++) %
                                         childGameEvents.size()];
@@ -679,11 +673,6 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
             return fail(result);
           }
         }
-      }
-      if ((eventCount == events.size() || childGameFull()) &&
-          (state.pool->pendingEventCount() ||
-           state.pool->pendingSignalEventCount())) {
-        return fail(Result::QueueRejected);
       }
     }
     if (!progress) {

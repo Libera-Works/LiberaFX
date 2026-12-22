@@ -38,6 +38,8 @@ LIBERA FX は、エフェクトにどれだけコストがかかっているか�
 | `gpu-point-set-points` | 本当の制約 | GPU のパーティクルの点 / Topology Points 1 つにつき 65536 点・65536 線分 |
 | `event-points-per-frame` | 本当の制約 | イベントの点で、CPU パーティクルシステム 1 つ、または Constrain Points のある Point Set 1 つにつき 1 フレーム 4096 件。それを超えた分は捨てて数える |
 | `game-signal-values-per-frame` | 本当の制約 | [値を持つシグナル](game-io.md#signal-values)の発火は、エフェクト 1 つにつき 1 フレーム 256 回まで（プラットフォームプロファイルの `signalValuesPerFrame` で 1〜65536 に変更可）。超えた呼び出しは *QueueRejected* を返し、何も実行せず、数えられる（`signalValueRejects`） |
+| `group-instances` | 本当の制約 | 1 つの Spawnable Group が同時に動かせるインスタンスは、1 つのエフェクトの中で合計 32 まで（既定。**Max Active Per Template** で 1〜4096）。超えた Spawn は作られず、数えられます。エフェクトは続きます。 |
+| `group-memory` | 本当の制約 | 1 つの Spawnable Group のインスタンスが使うメモリは 4 MiB まで（既定。パーティクルは含みません）。メモリが残っていない Spawn は作られず、数えられます。エフェクトは続きます。 |
 | `field-grid-cells` | 本当の制約 | 1 軸 64 セル、全体で 32768 セル |
 | `fields-per-effect` | 本当の制約 | 256 Field |
 | `constraint-shapes` | 本当の制約 | Constraint 1 つにつき [Constraint Shape](constraints.md#constraint-shapes) 8 つ |
@@ -128,6 +130,8 @@ GPU パーティクルのカーネルが約 30 秒、Fluid 2D と Fluid 3D の�
 | `visibilitySkips` | 見えていないので省いた描画データの作成 | なし（損失ではありません: [描画順](draw-order.md#bounds)） |
 | `qualityStopSpawns` | Spawnable Group が品質ティアで止まっているあいだに捨てた Spawn | なし（設定どおり: [オフのとき](quality-lod.md#when-off)） |
 | `signalValueRejects` | 1 フレームの上限を超えて断られた、値を持つシグナルの発火 | `game-signal-values-per-frame` |
+| `groupInstanceRejects` | Spawnable Group のインスタンスが上限まで動いていたため、作られなかった Spawn | `group-instances` |
+| `groupMemoryRejects` | グループのインスタンス用のメモリが尽きたため、作られなかった Spawn | `group-memory` |
 
 エフェクトが初めて処理を落としたり切り詰めたりすると、エンジンはカウンターごとに 1 回だけ制限付きの警告を出し、エフェクトはそのまま動き続けます。
 

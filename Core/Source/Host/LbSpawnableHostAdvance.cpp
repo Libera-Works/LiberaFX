@@ -71,7 +71,9 @@ auto SpawnableHost::Impl::endBoundary(double at) -> Result {
 auto SpawnableHost::Impl::advanceFrames(double at) -> Result {
   auto &host = *this;
   auto result = Result::Ok;
-  for (auto round = 0u; !host.rootScope.finished && round < 128; ++round) {
+  // #376: a frame is cut at most 128 times; what is due after that happens at the end of the frame, a little late.
+  constexpr auto kLbMaxFrameCuts = 128u;
+  for (auto round = 0u; !host.rootScope.finished; ++round) {
     auto nextDue = std::numeric_limits<double>::infinity();
     result = host.nextScheduledTime(nextDue);
     if (result != Result::Ok) {
@@ -92,16 +94,13 @@ auto SpawnableHost::Impl::advanceFrames(double at) -> Result {
     // #290: the frame is cut where the time given to Finish is over.
     if (host.rootScope.deadline > host.rootScope.age) nextDue = std::min(nextDue, host.rootScope.deadline);
     if (const auto end = host.rootScope.lifeEnd(); end > host.rootScope.age) nextDue = std::min(nextDue, end); // #369
-    const auto next = std::min(at, std::min(nextDue, childExpiry));
+    const auto next = round < kLbMaxFrameCuts ? std::min(at, std::min(nextDue, childExpiry)) : at;
     if (next <= host.rootScope.age) {
       break;
     }
     result = host.advanceFrameBoundary(next);
     if (result != Result::Ok || next >= at) {
       break;
-    }
-    if (round == 127) {
-      result = Result::InstructionBudgetExceeded;
     }
   }
   return result;
@@ -167,6 +166,9 @@ auto SpawnableHost::holdForEffectWorld() noexcept -> Result {
 }
 
 auto SpawnableHost::advanceImpl(double at, double delta, bool effectWorld, bool allSteps) -> Result {
+  if (impl_->failure == Result::Ok && !impl_->operationActive && impl_->gameMustRead()) { // #376
+    return Result::QueueRejected;
+  }
   phase_timers::Scope advancePhase{phase_timers::Phase::HostAdvance};
   const auto costAdvance = cost_timing::Advance{impl_->costTiming.get()}; // #271
   impl_->valuedSignalFirings = 0; // #196: the per-frame cap counts from each advance.

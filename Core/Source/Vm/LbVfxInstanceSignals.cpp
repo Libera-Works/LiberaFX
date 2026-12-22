@@ -57,6 +57,30 @@ auto Instance::setDeferredSignalStorage(DeferredSignal *storage,
   }
   deferredSignals_ = storage;
   deferredCapacity_ = capacity;
+  deferredStore_ = nullptr;
+  return Result::Ok;
+}
+
+auto Instance::setDeferredSignalStorage(std::vector<DeferredSignal> &storage,
+                                        std::atomic<std::uint32_t> *pending) noexcept -> Result {
+  const auto result = setDeferredSignalStorage(storage.empty() ? nullptr : storage.data(), storage.size(), pending);
+  if (result == Result::Ok) {
+    deferredStore_ = &storage;
+  }
+  return result;
+}
+
+auto Instance::growDeferredSignals() noexcept -> Result {
+  if (!deferredStore_) {
+    return deferredSignals_ ? Result::QueueRejected : Result::NotReady;
+  }
+  try {
+    deferredStore_->resize(std::max<std::size_t>(4, deferredCapacity_ * 2));
+  } catch (const std::bad_alloc &) {
+    return Result::InsufficientWork;
+  }
+  deferredSignals_ = deferredStore_->data();
+  deferredCapacity_ = deferredStore_->size();
   return Result::Ok;
 }
 
@@ -527,11 +551,11 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
             invocation.delaySeconds < 0 || !std::isfinite(due)) {
           return Result::InvalidArgument;
         }
-        if (!deferredSignals_) {
-          return Result::NotReady;
-        }
-        if (deferredCount_ == deferredCapacity_) {
-          return Result::QueueRejected;
+        if (deferredCount_ == deferredCapacity_) { // also when it has no storage
+          status = growDeferredSignals();
+          if (status != Result::Ok) {
+            return status;
+          }
         }
         if (invocation.selectedBranch >= current.branchCount) {
           return Result::InvalidValueType;

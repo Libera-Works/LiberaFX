@@ -53,9 +53,9 @@ static auto createSpawnableHost(
   if (memoryBudgetBytesPerTemplate > std::numeric_limits<std::size_t>::max())
     return LIBERA_INVALID_ARGUMENT;
   auto options = liberafx::SpawnableHostOptions{};
-  options.maxActivePerTemplate = maxActivePerTemplate;
-  options.memoryBudgetBytesPerTemplate =
-      static_cast<std::size_t>(memoryBudgetBytesPerTemplate);
+  if (maxActivePerTemplate) options.maxActivePerTemplate = maxActivePerTemplate; // #376: 0 = the default, as in _ex
+  if (memoryBudgetBytesPerTemplate)
+    options.memoryBudgetBytesPerTemplate = static_cast<std::size_t>(memoryBudgetBytesPerTemplate);
   options.eventCapacity = eventCapacity;
   options.instructionBudget = instructionBudget;
   return createSpawnableHostWith(bytes, byteCount, std::move(options), outHost);

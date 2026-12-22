@@ -114,6 +114,9 @@ public:
     void setTravelling(const NamedIoTravel* values, std::size_t count) noexcept;
     // Retry this after draining if update reported QueueRejected.
     Result publishProperties() noexcept;
+    // #376: an effect's host asks the game to read its events between advances, so in one the queue grows, not refuses.
+    void growEvents() noexcept;
+    std::size_t queuedEvents() const noexcept;
     bool popEvent(NamedIoEvent& out) noexcept;
     bool peekEvent(NamedIoEvent& out) const noexcept;
     const char* portName(std::size_t index) const noexcept;

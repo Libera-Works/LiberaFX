@@ -278,8 +278,7 @@ int main(int argc, char** argv)
     LIBERAFX_CHECK(queueInstance.initialize(program, queueWork.data(), queueWork.size()) == Result::Ok);
     auto queue = liberafx::EffectLifecycle(queueInstance);
     LIBERAFX_CHECK(queue.start(liberafx::Lifetime::infinite(), nullptr, 0, sample) == Result::Ok);
-    for (auto i = 0u; i < 128; ++i) LIBERAFX_CHECK(queue.schedule(1, i + 1) == Result::Ok);
-    LIBERAFX_CHECK(queue.schedule(1, 129) == Result::QueueRejected);
+    for (auto i = 0u; i < 300; ++i) LIBERAFX_CHECK(queue.schedule(1, i + 1) == Result::Ok); // #376: it grows
     LIBERAFX_CHECK(queue.stop() == Result::Ok && queue.nextScheduled(scheduledEvent, hasScheduled) == Result::NotReady);
 
     alignas(16) auto failedWork = std::array<double, 128>{};

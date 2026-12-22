@@ -1,5 +1,6 @@
 #pragma once
 
+#include "LbGrowingRing.h"
 #include "liberafx/engine/Host/LbNamedIo.h"
 
 #include <array>
@@ -85,6 +86,7 @@ struct NamedIo::Impl final {
     std::size_t head = 0;
     std::size_t count = 0;
     std::size_t instructionBudget = 10000;
+    bool growing = false; // #376: growEvents
     bool started = false;
     bool executing = false;
     bool dispatching = false;
@@ -95,6 +97,12 @@ struct NamedIo::Impl final {
     std::size_t travellingCount = 0;
 
     explicit Impl(Instance& value) : instance(value) {}
+
+    // Room for `more` events; a host's queue grows, any other is full at its capacity.
+    auto room(std::size_t more = 1) noexcept -> bool
+    {
+        return more <= events.size() - count || (growing && growing_ring::makeRoom(events, head, count, more));
+    }
 
     auto find(const char* name, NamedIoKind kind) noexcept -> named_io_detail::Port*
     {

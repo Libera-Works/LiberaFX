@@ -22,7 +22,9 @@ enum class StatisticsCounter : std::uint32_t {
     VisibilitySkips = 6,          // engine: render data builds skipped (not visible)
     QualityStopSpawns = 7,        // spawns dropped while their Spawnable Group is stopped at the quality tier (#231, #254)
     SignalValueRejects = 8,       // signal firings with a value rejected over the per-frame limit (#257)
-    Count = 9
+    GroupInstanceRejects = 9,     // spawns left out: the Spawnable Group ran as many instances as it may (#376)
+    GroupMemoryRejects = 10,      // spawns left out: the Spawnable Group's instances use all the memory they may (#376)
+    Count = 11
 };
 static_assert(static_cast<std::uint32_t>(StatisticsCounter::Count) == limits::kLbCounterCount,
     "StatisticsCounter must follow the counters of Editor/Assets/Limits/Limits.json");
@@ -141,6 +143,14 @@ struct SystemStatistics final {
     // #151: Spawn (0) and Update (1). The reason comes from the first live scope that ran the stage; the run counts
     // are summed over live scopes.
     std::array<CpuStagePath, 2> stages{};
+};
+
+// #376: the Spawnable Group that left out the most spawns at one of its two limits since the host started.
+struct InstanceLimitReport final {
+    std::array<std::uint8_t, 16> containerId{};
+    std::uint64_t rejected = 0;
+    std::uint64_t limit = 0;  // instances, or bytes when `memory`
+    bool memory = false;
 };
 
 // What only the engine knows, replaced by each report (gauges of the last frame).

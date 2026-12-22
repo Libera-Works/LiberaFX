@@ -30,7 +30,7 @@ Game I/O is the domain; this widens its entrance and exit. No other domain chang
   number of values returns `InvalidValueType` and runs nothing. Non-finite values return `NonFinite`.
 * **Per-frame cap:** a host accepts at most 256 valued firings (root and instance together) between two advances;
   the next returns `QueueRejected` and runs nothing. Firings run at once, so nothing waits in a queue; output signal
-  events share the existing ring (`eventCapacity`, `QueueRejected` when full). Both are listed in Limits.
+  events share the existing ring (it grows; from `eventCapacity` on, the next advance asks for them to be read first). Both are listed in Limits.
 * **Not a property:** the value is not settable with SetGameProperty and does not appear as an Output Property event.
 
 ## Package

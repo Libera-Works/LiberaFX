@@ -5053,6 +5053,9 @@
         "Editor/ViewModels/Main/MainViewModel.Statistics.cs",
         "Editor/Services/Mcp/StatisticsMcpTools.cs",
         "Tests/StatisticsTests.cs",
+        "Tests/InstanceLimitTests.cs",
+        "Core/tests/Host/InstanceLimitTests.cpp",
+        "Core/Source/Host/LbGrowingRing.h",
         "Plugins/Godot/src/Player/LiberaFxGodotPlayerStatistics.cpp",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuStatistics.cpp",
         "Plugins/Godot/liberafx_statistics_overlay.gd",
@@ -5066,8 +5069,8 @@
       ],
       "dependsOn": ["runtime-host", "cpu-particles", "visibility-skip"],
       "tests": {
-        "dotnet": ["--limits", "--statistics"],
-        "ctest": ["liberafx_statistics_tests", "liberafx_cpu_particle_tests"],
+        "dotnet": ["--limits", "--statistics", "--instance-limits"],
+        "ctest": ["liberafx_statistics_tests", "liberafx_instance_limit_tests", "liberafx_cpu_particle_tests"],
         "godot": ["visibility_skip_smoke"]
       },
       "smoke": {

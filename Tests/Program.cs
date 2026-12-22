@@ -1316,6 +1316,12 @@ internal static class Program
             EffectNodeTests.WriteFixtures(effectNodeDirectory);
             return;
         }
+        if (args is ["--instance-limits"])
+        {
+            InitializeIsolatedUi();
+            InstanceLimitTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
+            return;
+        }
         if (args is ["--wait-for-signal"])
         {
             InitializeIsolatedUi();

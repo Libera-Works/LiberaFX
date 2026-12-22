@@ -59,7 +59,7 @@ auto GeneratorPool::createWithCaptureLimit(
     }
     work = (work + 7) & ~std::size_t{7};
     auto defaults = defaultsCount * sizeof(double);
-    constexpr auto kLbSlotParts = sizeof(Slot) + generator_pool_detail::kLbPoolDeferredSignals * sizeof(DeferredSignal) + 4096;
+    constexpr auto kLbSlotParts = sizeof(Slot) + 4096;
     auto base =
         sizeof(Impl) + sizeof(GeneratorPool) + 128 +
         eventCapacity * (sizeof(GeneratorEvent) + sizeof(GeneratorSignalEvent) +
@@ -118,11 +118,15 @@ auto GeneratorPool::spawnTagged(double time, const GeneratorCapture *captures,
         {
             return Result::Busy;
         }
-        if (impl_->eventCount == impl_->events.size())
+        if (impl_->active == impl_->maxActive)
+        {
+            return impl_->pastLimit(false);
+        }
+        if (!impl_->roomForEvent())
         {
             return Result::QueueRejected;
         }
-        if (impl_->active == impl_->maxActive || !impl_->nextId)
+        if (!impl_->nextId)
         {
             return Result::InsufficientWork;
         }
@@ -140,9 +144,9 @@ auto GeneratorPool::spawnTagged(double time, const GeneratorCapture *captures,
             // #297: as many again as there are, so a template with one instance takes one slot and a launcher with
             // hundreds keeps them in a few blocks.
             const auto first = impl_->slots.size();
-            if (const auto grown = impl_->grow(std::max<std::size_t>(1, first)); grown != Result::Ok)
+            if (impl_->grow(std::max<std::size_t>(1, first)) != Result::Ok)
             {
-                return grown;
+                return impl_->pastLimit(true);
             }
             slot = impl_->slots[first];
         }
@@ -168,7 +172,7 @@ auto GeneratorPool::spawnTagged(double time, const GeneratorCapture *captures,
         if (result == Result::Ok && impl_->lifecycle.enableDeferredSignals)
         {
             result = slot->instance->setDeferredSignalStorage(
-                slot->deferred, generator_pool_detail::kLbPoolDeferredSignals, &impl_->deferredPending);
+                slot->deferred, &impl_->deferredPending);
         }
         if (result == Result::Ok)
         {
@@ -255,7 +259,7 @@ auto GeneratorPool::stop(GeneratorInstanceId id) noexcept -> Result
     {
         return Result::Busy;
     }
-    if (impl_->eventCount == impl_->events.size())
+    if (!impl_->roomForEvent())
     {
         return Result::QueueRejected;
     }
@@ -364,7 +368,11 @@ auto GeneratorPool::enqueueSpawnTagged(double time, const GeneratorCapture *capt
     {
         return Result::InvalidArgument;
     }
-    if (impl_->commandCount == impl_->commands.size())
+    if (impl_->hostPool && impl_->commandCount == impl_->maxActive)
+    {
+        return impl_->pastLimit(false); // that many cannot run at once
+    }
+    if (!impl_->roomForCommand())
     {
         return Result::QueueRejected;
     }
@@ -383,6 +391,25 @@ auto GeneratorPool::enqueueSpawnTagged(double time, const GeneratorCapture *capt
     impl_->maybePending.store(true, std::memory_order_relaxed);
     return Result::Ok;
 }
+
+auto GeneratorPool::leaveOutPastLimits() noexcept -> Result
+{
+    auto lock = std::lock_guard<std::mutex>(impl_->mutex);
+    if (impl_->executing || impl_->active || impl_->commandCount)
+    {
+        return Result::Busy;
+    }
+    impl_->hostPool = true;
+    return Result::Ok;
+}
+
+auto GeneratorPool::leftOut(bool memory) const noexcept -> std::uint64_t
+{
+    auto lock = std::lock_guard<std::mutex>(impl_->mutex);
+    return impl_->leftOut[memory ? 1 : 0];
+}
+
+auto GeneratorPool::limit(bool memory) const noexcept -> std::size_t { return memory ? impl_->budget : impl_->maxActive; }
 
 auto GeneratorPool::ownerTag(GeneratorInstanceId id, std::uint64_t& out) const noexcept -> Result
 {
@@ -512,6 +539,7 @@ auto GeneratorPool::resetForPoolReuse() noexcept -> Result
     }
     lock.lock();
     impl_->eventHead = impl_->signalEventHead = impl_->commandHead = 0;
+    impl_->leftOut = {};
     impl_->nextId = 1;
     impl_->executing = impl_->rejectEnqueues = false;
     return Result::Ok;

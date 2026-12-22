@@ -45,7 +45,7 @@ public sealed partial class EditorNativeHostSession : IDisposable
             }
             var bytes = SpawnableGroupPackageBinary.Serialize(package);
             Check(Fn<Create>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length,
-                32, 4 * 1024 * 1024, 128, instructionBudget, out _handle));
+                0, 0, 128, instructionBudget, out _handle)); // 0: the default limits of running instances
             _counted = true;
             Interlocked.Increment(ref _activeOwners);
             SupplyEngineMeshes();

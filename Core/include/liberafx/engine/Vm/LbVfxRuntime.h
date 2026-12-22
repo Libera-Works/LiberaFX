@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <vector>
 #include "liberafx/engine/Host/LbJobScheduler.h"
 #include "liberafx/engine/Host/LbProfiler.h"
 #include "liberafx/engine/Vm/LbExecutionDebugHooks.h"
@@ -450,6 +451,8 @@ public:
     // Caller-owned bounded storage; configure only while no work is pending.
     // `pending`, when given, counts the instances sharing it that hold deferred signals (#257: a pool skips its
     // per-instance scan at 0).
+    // #376: the same in a list that grows with the Signals that wait. The caller keeps it alive, and may use it again.
+    Result setDeferredSignalStorage(std::vector<DeferredSignal>& storage, std::atomic<std::uint32_t>* pending = nullptr) noexcept;
     Result setDeferredSignalStorage(DeferredSignal* storage, std::size_t capacity,
                                     std::atomic<std::uint32_t>* pending = nullptr) noexcept;
     Result nextDeferredSignal(double& time, bool& hasSignal) const noexcept;
@@ -534,6 +537,8 @@ private:
     std::uint32_t pointSetEventTotalSize_ = 0;
     DeferredSignal* deferredSignals_ = nullptr;
     std::size_t deferredCapacity_ = 0;
+    std::vector<DeferredSignal>* deferredStore_ = nullptr; // #376: where they lie, when the list may grow
+    auto growDeferredSignals() noexcept -> Result;
     std::size_t deferredCount_ = 0;
     std::size_t logicalQueueHead_ = 0;
     std::size_t logicalQueueCount_ = 0;

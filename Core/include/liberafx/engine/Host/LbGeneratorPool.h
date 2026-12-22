@@ -94,6 +94,12 @@ public:
     Result enqueueSpawn(double time, const GeneratorCapture* captures, std::size_t count) noexcept;
     Result enqueueSpawnTagged(double time, const GeneratorCapture* captures, std::size_t count,
                               std::uint64_t ownerTag) noexcept;
+    // #376: a host's pool, configured while empty. A spawn past maxActive or the memory budget is left out and counted
+    // (Ok, no instance), and the queues grow instead of refusing, so no number of instances makes the host fail.
+    Result leaveOutPastLimits() noexcept;
+    // How many spawns were left out since the pool was made or reused: past maxActive, or past the memory budget.
+    std::uint64_t leftOut(bool memory) const noexcept;
+    std::size_t limit(bool memory) const noexcept;
     Result ownerTag(GeneratorInstanceId id, std::uint64_t& out) const noexcept;
     Result cancelSpawnsOwned(std::uint64_t ownerTag) noexcept;
     Result processSpawns(std::size_t maxCommands, std::size_t& processed) noexcept;

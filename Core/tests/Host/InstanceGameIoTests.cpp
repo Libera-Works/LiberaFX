@@ -223,32 +223,26 @@ void verifyUnknownSignal(const std::filesystem::path& folder)
     require(libera_spawnable_host_advance(host.value, 3.0 / 60, 1.0 / 60) == LIBERA_OK,
         "An unknown signal node of an instance ended the effect.");
 }
-// #290: a full event queue during a Signal or a natural end is recoverable, as during an advance: drain, advance, and
-// the queued work finishes once.
+// #290, #376: a full event queue never refuses a Signal or a natural end. The next advance asks the game to read its
+// events first, does nothing until then, and every firing has spawned once.
 void verifyFullQueue(const std::filesystem::path& folder)
 {
     const auto bytes = read(folder / "InstanceGameIo.lfxp");
     for (const auto naturalEnd : {false, true}) {
         auto host = Host(bytes, 2);
         require(libera_spawnable_host_advance(host.value, 0, 0) == LIBERA_OK, "Full queue: initial advance failed.");
-        auto result = static_cast<LiberaResult>(LIBERA_OK);
-        auto fired = 0u;
-        while (result == LIBERA_OK && fired < 8) {
-            result = libera_spawnable_host_fire_game_signal(host.value, "spawn");
-            ++fired;
-        }
-        require(result == LIBERA_QUEUE_REJECTED && fired == 3, "A queue of 2 must refuse the third spawn's event.");
+        constexpr auto fired = std::size_t{8};
+        for (auto index = std::size_t{}; index < fired; ++index)
+            require(libera_spawnable_host_fire_game_signal(host.value, "spawn") == LIBERA_OK, "A full event queue refused a Signal.");
         if (naturalEnd)
-            require(libera_spawnable_host_finish(host.value, -1) == LIBERA_QUEUE_REJECTED,
-                "A natural end with a full queue must say so.");
-        auto spawns = spawned(host).size();
-        require(libera_spawnable_host_advance(host.value, 0, 0) == LIBERA_OK, naturalEnd
-            ? "A full event queue during a natural end ended the effect."
-            : "A full event queue during a signal ended the effect.");
-        spawns += spawned(host).size();
-        require(spawns == fired, "Every firing must spawn exactly once, the one that found the queue full too.");
-        require(libera_spawnable_host_advance(host.value, 1.0 / 60, 1.0 / 60) == LIBERA_OK &&
-            libera_spawnable_host_fire_game_signal(host.value, "spawn") == (naturalEnd ? LIBERA_NOT_READY : LIBERA_OK),
+            require(libera_spawnable_host_finish(host.value, -1) == LIBERA_OK, "A full event queue refused a natural end.");
+        for (auto attempt = 0; attempt < 3; ++attempt)
+            require(libera_spawnable_host_advance(host.value, 1.0 / 60, 1.0 / 60) == LIBERA_QUEUE_REJECTED,
+                "An advance must ask the game to read its events first.");
+        require(spawned(host).size() == fired, "Every firing must spawn exactly once.");
+        require(libera_spawnable_host_advance(host.value, 1.0 / 60, 1.0 / 60) == LIBERA_OK, "The effect must go on once its events are read.");
+        require(spawned(host).empty(), "A refused advance must not have spawned anything.");
+        require(libera_spawnable_host_fire_game_signal(host.value, "spawn") == (naturalEnd ? LIBERA_NOT_READY : LIBERA_OK),
             "The effect is not in the state it was asked for after the queue was drained.");
     }
 }
@@ -339,16 +333,16 @@ auto main() -> int
             return count;
         };
         drainHost();
-        for (auto index = 0u; index < 32; ++index) {
+        // #376: the queue of 32 grows; the next advance asks the game to read it first.
+        for (auto index = 0u; index < 40; ++index) {
             require(libera_spawnable_host_fire_instance_signal(host.value, generation, container.data(),
-                first, "ping") == LIBERA_OK, "A bounded signal queue rejected too early.");
+                first, "ping") == LIBERA_OK, "A full queue refused a Signal of an instance.");
             drainHost();
         }
-        require(libera_spawnable_host_fire_instance_signal(host.value, generation, container.data(),
-            first, "ping") == LIBERA_QUEUE_REJECTED && drainGameIo() == 32,
-            "Instance I/O must apply bounded backpressure without losing published signals.");
-        require(libera_spawnable_host_advance(host.value, 1, 0) == LIBERA_OK && drainGameIo() == 1,
-            "Retrying a pending advance must publish the deferred signal exactly once.");
+        require(libera_spawnable_host_advance(host.value, 1, 0) == LIBERA_QUEUE_REJECTED && drainGameIo() == 40,
+            "An advance must ask the game to read the instances' Signals first, and none may be lost.");
+        require(libera_spawnable_host_advance(host.value, 1, 0) == LIBERA_OK && drainGameIo() == 0,
+            "The effect must go on once the Signals are read, and send none twice.");
         drainHost();
         auto other = Host(bytes);
         require(libera_spawnable_host_advance(other.value, 0, 0) == LIBERA_OK, "Other host failed.");

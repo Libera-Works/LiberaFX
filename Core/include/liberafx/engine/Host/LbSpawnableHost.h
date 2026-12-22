@@ -426,6 +426,9 @@ public:
     /// engine's last report and every counter (drops, truncations, skips; ended scopes included). systems, when
     /// given, is replaced by one entry per CPU Particle system (merged over scopes). Owner thread, between advances.
     Result statistics(EffectStatistics& out, std::vector<SystemStatistics>* systems = nullptr) const;
+    // #376: which Spawnable Group a GroupInstanceRejects (or, with `memory`, a GroupMemoryRejects) is about: the one that
+    // left out the most. NotReady: none did. It searches, so call it when the counter leaves zero, not every frame.
+    Result instanceLimitReport(bool memory, InstanceLimitReport& out) const;
     /// #257: only statistics' counters, without the per-system numbers (no allocation): what an engine checks every
     /// frame to warn about the first drop of each kind.
     Result counters(std::array<std::uint64_t, static_cast<std::size_t>(StatisticsCounter::Count)>& out) const noexcept;

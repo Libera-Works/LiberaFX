@@ -216,7 +216,7 @@ auto GeneratorPool::finalize(GeneratorInstanceId id) noexcept -> Result
     {
         return Result::NotReady;
     }
-    if (impl_->eventCount == impl_->events.size())
+    if (!impl_->roomForEvent())
     {
         return Result::QueueRejected;
     }
