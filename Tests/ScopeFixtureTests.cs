@@ -29,7 +29,7 @@ internal static class ScopeFixtureTests
         var package = SpawnableGroupPackage.Compile(graph);
         var script = ScopeLifeFixture.Text.ReplaceLineEndings("\n").Split('\n').Select(line => line.Split(' '))
             .Select(words => (Fire: words[0] == "fire", Step: int.Parse(words[1]), Name: words[2])).ToArray();
-        Guid Input(string name) => graph.Nodes.Single(node => node.Kind == GraphNodeKind.InputSignal && node.Parameters!.Single(item => item.Id == "name").Value.GetString() == name).Id;
+        Guid Input(string name) => package.GameIoPorts.Single(port => port.Kind == GameIoPortKind.InputSignal && port.Name == name).NodeId;
         using var session = new EditorNativeHostSession(package, library);
         var heard = 0;
         for (var step = 0; step <= 90; step++)

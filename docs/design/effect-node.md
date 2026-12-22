@@ -167,8 +167,7 @@ deep. Spawnable nesting stays limited to 12 levels.
 
 - Not supported in the source effect:
   - Field, Topology and Attribute graphs;
-  - Current Camera;
-  - root Game I/O that has no Spawn I/O kind;
+  - Owner Discontinuity, which belongs to the effect that the game plays;
   - a CPU particle with a Constraint Solver;
   - Post Process Screen (it belongs to the effect that the game plays).
 - The parent needs the source file to preview and export. Edits to the file reach open parents when the file is

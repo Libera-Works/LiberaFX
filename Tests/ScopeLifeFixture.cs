@@ -9,11 +9,12 @@ namespace LiberaFx.Tests;
 /// "End automatically when idle" off. On Start spawns
 ///   Outer   Life Time 0.5 s. In it, from its own On Start:
 ///             Inner  Life Time 0.2 s; its On Destroy sends "innerGone" through Outer to the game
-///             Held   Life Time 0.6 s, longer than Outer; its Owner Destroy sends "heldEnded" the same way, and Outer waits for it
+///             Held   Life Time 0.6 s, longer than Outer; its Owner Destroy sends "heldEnded" the same way, and Outer waits for it.
+///                    Game I/O cards in it: the game's Signal "ring" fires its "rang", which carries a value, without a pin on the way
 ///           The game's Signal "ask" goes through Outer into Inner, which answers "answered" the same way back.
 ///   Played  an Effect node: a burst of 0.25 s with "End automatically when idle" on and On Destroy, "played"
-/// Outer's own On Destroy sends "outerGone", and its Destroy (natural) spawns After (0.1 s), "afterGone". Then nothing is left to do, and the effect waits. The game's Signal "again" after 1 s
-/// spawns Late (0.1 s), "lateGone".
+/// Outer's own On Destroy sends "outerGone", and its Destroy (natural) spawns After (0.1 s), "afterGone". Then nothing is
+/// left to do, and the effect waits. The game's Signal "again" after 1 s spawns Late (0.1 s), "lateGone".
 /// scope-life.txt is what the game does and hears, at 60 steps per second: "fire STEP NAME" and "hear STEP NAME" by step, the order
 /// within a step left open. .NET, the native test and the engine tests read the same file.
 /// </summary>
@@ -26,6 +27,8 @@ internal static class ScopeLifeFixture
         hear 6 answered
         hear 12 innerGone
         hear 16 played
+        fire 20 ring
+        hear 20 rang
         hear 30 heldEnded
         hear 36 outerGone
         hear 42 afterGone
@@ -64,7 +67,10 @@ internal static class ScopeLifeFixture
         var inner = Group("Inner", [Life(0.2), question, answer, ended, gone],
             [new(question.Id, answer.Id, "signal", "then"), new(ended.Id, gone.Id, "signal", "then")]);
         var (owner, heldGone) = (FinishFixtures.Node("OwnerDestroy"), Out("heldEnded"));
-        var held = Group("Held", [Life(0.6), owner, heldGone], [new(owner.Id, heldGone.Id, "signal", "then")]);
+        var (ring, rang, strength) = (Input("ring"), InnerGameIoTests.Node("OutputSignal", ("name", "rang"), ("valueType", 1)),
+            FinishFixtures.Node("Float", FinishFixtures.Parameter("value", "float", 3.0)));
+        var held = Group("Held", [Life(0.6), owner, heldGone, ring, rang, strength],
+            [new(owner.Id, heldGone.Id, "signal", "then"), new(ring.Id, rang.Id, "signal", "then"), new(strength.Id, rang.Id, "value")]);
         var (over, outerGone) = (FinishFixtures.Node("OnDestroy"), Out("outerGone"));
         var (answered, innerGone, heldEnded) = (Out("answered"), Out("innerGone"), Out("heldEnded"));
         return Group("Outer", [Life(0.5), start, both, ask, inner, held, answered, innerGone, heldEnded, over, outerGone],

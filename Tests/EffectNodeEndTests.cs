@@ -15,7 +15,7 @@ internal static class EffectNodeEndTests
     private static readonly string[] Limits =
     [
         "; an Effect node cannot play an effect with Field, Topology or Attribute graphs yet.",
-        "'Current Camera' (Current Camera) is not usable in a Spawnable Group.",
+        "'Owner Discontinuity' (Owner Discontinuity) is not usable in a Spawnable Group.",
         "That is not supported inside a Spawnable Group or an Effect node yet; place the particle directly in the effect.",
         "Post Process Screen must be at the top of the Effect Graph, not inside a group, particle system or spawned group."
     ];
