@@ -100,6 +100,15 @@ func names() -> void:
 		var event: Variant = signals[0]
 		check(event.get_class() == "LiberaFxGameIoEvent" and event.name == "finished" and event.kind_name == "output_signal"
 			and event.values.is_empty() and event.instance_id == "0" and not event.is_color, "the event object")
+	signals.clear()
+	var answered := func(_event: RefCounted) -> void:
+		check(effect.send_signal("trigger") == 0, "a handler may send a Signal")
+	effect.signal_received.connect(answered)
+	check(effect.send_signal("trigger") == 0, "a Signal whose handler always answers")
+	step(effect, 1)
+	check(signals.size() == 1, "what a handler sends is not answered in the same step: %d" % signals.size())
+	step(effect, 1)
+	check(signals.size() == 2, "but with the next one: %d" % signals.size())
 	effect.free()
 
 

@@ -341,9 +341,10 @@ int LiberaFxEffect::complete_shared(uint64_t generation, double elapsed, Result 
         // #139: the event queue was full. Handle the events, then advance again at the same time.
         const auto delta = std::max(0.0, elapsed - playback_->elapsed);
         result = host::retryQueueRejected(*playback_->packageHost, elapsed, delta, result, [&] {
-            if (!playback_ || generation != playbackGeneration_ || !playback_->renderer) return false;
-            return playback_->renderer->drainEvents(*playback_->packageHost, playback_->gpu.get(), gpuError_) == Result::Ok &&
-                playback_ && generation == playbackGeneration_;
+            if (!playback_ || generation != playbackGeneration_) return false;
+            takeGameIoEvents(); // #376: a host whose game I/O events nobody reads does not advance
+            return !playback_->renderer || (playback_->renderer->drainEvents(*playback_->packageHost, playback_->gpu.get(), gpuError_) == Result::Ok &&
+                playback_ && generation == playbackGeneration_);
         });
         if (!playback_ || generation != playbackGeneration_) { return code(Result::NotReady); }
     }

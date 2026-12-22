@@ -3,6 +3,7 @@
 #include "LiberaFxGodotGameIoEvent.h"
 #include <initializer_list>
 #include <optional>
+#include <utility>
 
 namespace liberafx::godot_adapter {
 
@@ -385,6 +386,12 @@ void LiberaFxEffect::invokeScriptAction(const String& name, const Ref<LiberaFxGa
     }
 }
 
+void LiberaFxEffect::takeGameIoEvents()
+{
+    auto event = NamedIoEvent{};
+    while (playback_->packageHost->popGameIoEvent(event)) playback_->gameEvents.push_back(event);
+}
+
 void LiberaFxEffect::drainGameIoEvents()
 {
     if (!playback_ || !playback_->packageHost) {
@@ -392,9 +399,11 @@ void LiberaFxEffect::drainGameIoEvents()
     }
     auto* activeHost = playback_->packageHost.get();
     auto generation = playbackGeneration_;
-    auto event = NamedIoEvent{};
+    // All of them first: what a handler causes comes with the next advance, never in this loop.
+    takeGameIoEvents();
+    const auto events = std::exchange(playback_->gameEvents, {});
     const auto& ports = activeHost->package().gameIoPorts;
-    while (activeHost->popGameIoEvent(event)) {
+    for (const auto& event : events) {
         auto portName = String{};
         auto scoped = event.identity.instanceId != 0;
         for (auto index = 0u; index < 16; ++index) {

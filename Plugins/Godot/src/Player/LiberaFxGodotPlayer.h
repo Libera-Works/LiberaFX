@@ -171,6 +171,7 @@ class LiberaFxEffect final : public godot::Node3D {
         host::PlaybackHost packageHost;
         std::unique_ptr<PackageRenderRenderer> renderer;
         std::unique_ptr<PackageGpuRenderer> gpu;
+        std::vector<NamedIoEvent> gameEvents; // read from the host, given to the game with the next completed advance
         double elapsed = 0;
         std::shared_ptr<const host::AssetOverride> assetOverride; // #141: the transferred package it plays
     };
@@ -615,6 +616,8 @@ private:
 
     void invokeScriptAction(const String& name, const Ref<LiberaFxGameIoEvent>& event, std::uint64_t generation);
 
+    // Reads what waits in the host; drainGameIoEvents gives it to the game.
+    void takeGameIoEvents();
     void drainGameIoEvents();
 
     static bool parse_node_id(const String& text, std::array<std::uint8_t, 16>& id);
