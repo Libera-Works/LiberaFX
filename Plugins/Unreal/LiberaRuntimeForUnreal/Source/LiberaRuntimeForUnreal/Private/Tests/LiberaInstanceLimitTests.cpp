@@ -178,20 +178,25 @@ bool FLiberaFullEventQueueTest::RunTest(const FString&)
         if (TestEqual(TEXT("The weapon plays") + name, component->Play(), ELiberaRuntimeResult::Ok))
         {
             frame();
-            const auto before = component->RealTimeSeconds;
+            // So many shots do make the host refuse. It may refuse only once until events are read, so this is asked
+            // apart from the frame below, which must meet a refusal of its own.
             fire();
             TestTrue(TEXT("The host refuses to advance while the events wait") + name,
-                component->RenderHost()->advance(before, 0) == liberafx::Result::QueueRejected);
+                component->RenderHost()->advance(component->RealTimeSeconds, 0) == liberafx::Result::QueueRejected);
+            frame();
+            TestEqual(TEXT("The first shots spawned") + name, alive(), kShots);
+            const auto before = component->RealTimeSeconds;
+            fire();
             frame();
             TestTrue(TEXT("The effect plays on") + name, component->bIsPlaying && component->LastResult == ELiberaRuntimeResult::Ok);
-            TestEqual(TEXT("Every shot spawned") + name, alive(), kShots);
+            TestEqual(TEXT("Every shot spawned") + name, alive(), 2 * kShots);
             TestEqual(TEXT("The time moved by the whole frame") + name, component->RealTimeSeconds, before + double(kDelta), 1e-9);
             TestEqual(TEXT("So did the host's") + name, component->RenderHost()->timeSnapshot().realTime, before + double(kDelta), 1e-9);
             // Parameters set while paused advance by no time at all, and also read the events first.
             component->Pause();
             fire();
             TestEqual(TEXT("Parameters are taken with a full queue") + name, component->SetNodeParameters(nullptr, 0), ELiberaRuntimeResult::Ok);
-            TestEqual(TEXT("Those shots spawned too") + name, alive(), 2 * kShots);
+            TestEqual(TEXT("Those shots spawned too") + name, alive(), 3 * kShots);
         }
         component->Stop();
         world->DestroyWorld(false);
