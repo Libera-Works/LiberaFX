@@ -3,7 +3,7 @@
 // #291: the subset of the portable shader language (Core/Shared/Shaders, docs/design/shader-sdk.md) that the GPU
 // interpreter's operand-only operations use, as C++, so the native library can compile the shader sources themselves
 // (LbInteropGpuReference.cpp) and give the GPU's values without a hand-written copy. Include LbFloatPolicy.h first.
-// The build turns the shader text into C++ first (Runtime/cmake/LiberaLslToCpp.cmake): float literals get an f suffix,
+// The build turns the shader text into C++ first (LslToCpp.cmake): float literals get an f suffix,
 // a swizzle .xyz becomes the call .xyz(), and `inout T name` becomes `T& name`.
 
 #include <cmath>
@@ -186,4 +186,7 @@ inline float lerp(float a, float b, float t) { return a + (b - a) * t; }
 inline float3 lerp(const float3& a, const float3& b, float t) { return a + (b - a) * t; }
 inline float4 lerp(const float4& a, const float4& b, float t) { return a + (b - a) * t; }
 inline bool isfinite(float v) { return std::isfinite(v); }
+// #357: what the noises (Procedural/PixelNoise.lsl) use besides the above.
+inline float saturate(float v) { return clamp(v, 0.0f, 1.0f); }
+inline float2 floor(const float2& v) { return {floor(v.x), floor(v.y)}; }
 } // namespace liberafx::gpu_reference

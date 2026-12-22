@@ -577,6 +577,7 @@
         "Core/Source/Gpu/LbInteropGpuReference.cpp",
         "Core/Source/Gpu/LbLslCpp.h",
         "Core/Source/Gpu/GpuReference.cmake",
+        "Core/Source/Gpu/LslToCpp.cmake",
         "Core/Source/Math/LbMathDeterminism.cpp",
         "Core/Source/Math/LbTypedMath.cpp",
         "Core/Source/Math/LbTypedMathInternal.h",
@@ -4133,7 +4134,7 @@
         "Tools/Test-ConvertProceduralGraphs.py",
         "Tests/Fixtures/Procedural/GeometryPlans.json",
         "Tests/Fixtures/Procedural/PixelPrograms.json",
-        "Core/tests/Procedural/ProceduralResourceTests.cpp",
+        "Core/tests/Procedural/ProceduralResourceTests.cpp", "Core/tests/Procedural/PixelNoiseTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaNativeRenderRhiTests.cpp",
         "Plugins/Godot/Tests/procedural_resources_smoke.gd",
         "Plugins/Unity/Editor/Tests/Procedural/LiberaProceduralVerification.cs",
@@ -4144,7 +4145,7 @@
       "ui": ["--procedural-local-preview", "--procedural-resources"],
       "tests": {
         "dotnet": ["--procedural-resources", "--procedural-local-preview", "--procedural-program-bytes", "--procedural-graphs"],
-        "ctest": ["liberafx_procedural_tests", "liberafx_draw_description_tests", "liberafx_interop_adapters_tests"],
+        "ctest": ["liberafx_procedural_tests", "liberafx_pixel_noise_tests", "liberafx_draw_description_tests", "liberafx_interop_adapters_tests"],
         "unreal": ["Libera.Runtime.Procedural.RealRhi"],
         "godot": ["procedural_resources_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaProceduralVerification.Run"]

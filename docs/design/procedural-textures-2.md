@@ -1,6 +1,6 @@
 # Procedural textures 2: Displace, Curve, one Noise card, no limits (#114, #357, #356)
 
-Status: design, 2026-12-22. Nothing here is built. Section 8 has the questions for the user.
+Status: design, 2026-12-22. Only stage N (the noise functions) is built; no engine uses it yet. Section 8 has the questions for the user.
 Builds on [Procedural nodes](procedural-nodes.md) (stages 1 and 2 are built). This design replaces its stages 3 and 4 and
 its limit numbers. The tile and shape nodes of #348 are not built here, but the format has their place.
 
@@ -119,7 +119,7 @@ picture. It is bundled as an image, and choosing it makes a Texture Sample.
 
 - **Cells must search far enough.** With 3 × 3 cells, 0.003% of 60,000 places have a wrong F1, 0.013% a wrong F2 and 0.025% a
   wrong border, by up to 0.1. In a large picture these are visible specks. Always searching 5 × 5 costs 505 and 726 instructions. So the outer
-  ring is searched only where the second nearest point is farther than the ring. That needs proof in stage N: equal to 7 × 7.
+  ring is searched only where the second nearest point is farther than the ring. The test compares it with 11 × 11 cells.
 - **One hash gives both coordinates of a cell's point** (16 bits each). Today it takes two.
 - **Sine and cosine** come from `LiberaMath.lsl`, so the picture does not depend on the GPU's own sine.
 - **Curl** stays a node of its own and uses the new Octaves.
@@ -130,7 +130,22 @@ The hash wraps its cell at Scale, for each axis. Octaves turn by the whole-numbe
 A check of 4,000 places showed that this is **not enough for a stretched noise**: turned in cells, Scale 8 × 2 has a jump of
 0.54 at the upper edge. Turning the UV before the scale tiles, but each octave then stretches in another direction.
 So a stretched noise doubles its octaves without turning, each with its own shift and seed. It tiles for every pair of scales.
-Simplex needs an even Scale to tile; an odd one is raised by one and the card says so.
+Simplex needs an even Scale upwards to tile. An odd one is raised by one, for both directions if they were equal, and the
+card says so.
+
+### As built (stage N)
+
+`Core/Shared/Shaders/Procedural/PixelNoise.lsl` has twelve kinds behind one call, `LiberaNoise`. Voronoi cells is no
+kind of its own: it is the cell value of Worley F1. The Worley kinds return the row of section 5.
+
+- **Range.** F2 is multiplied by 0.75 and Manhattan distances by 0.75 more, the exact border by 2, so that the results
+  fill 0 to 1. `LiberaNoiseCells` gives the distance in cells, without this.
+- **Same bits.** MSVC, Clang and GCC give the same bits, and the test keeps them. The same text as HLSL on Direct3D's software
+  device gives the same bits too. Only Gabor differs, by 0.0000001 at most, where the shader compiler reorders the arithmetic.
+  Real GPUs were not tried yet: that is stage D's equal-pictures test.
+- **Shader size.** With loops kept as loops, all kinds together are 797 instructions, and a shader with Gabor alone is 126.
+  So Gabor is slow to run, not large to compile.
+- `liberafx_pixel_noise_tests --sheet file.pgm` writes the picture of all kinds, `--bits` the numbers to record.
 
 ## 4. No limit on operations: the new form
 
@@ -249,7 +264,7 @@ Before stage A, rebase over the instance fields of #326 and #340 in the interpre
 | Speed | `LocalCi measure`: samples of today are not slower in any engine, and the shaders' compile time does not grow noticeably |
 
 **If compile time grows:** Gabor goes first out of the materials' shader and stays in the bake. A large body in this loop
-once cost minutes (#195), and Gabor is the largest.
+once cost minutes (#195). Stage N found Gabor small as a loop, so this is not expected.
 
 **The proof:** the dark flame from the reference video, built from nodes a user has: Stripes → Curve, displaced by Perlin
 noise; that picture is the map that displaces Worley cells; a Linear gradient → Curve is the mask; a Color Ramp with
