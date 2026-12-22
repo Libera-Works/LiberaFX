@@ -568,8 +568,14 @@ internal static class ProceduralResourceTests
     // the node was renamed.
     private static void WriteTextureImportFixtures(string directory)
     {
-        var first = ProceduralSamples.Create("Slash") with { AssetId = Guid.NewGuid() };
-        var texture = first.Nodes.Single(n => ProceduralResourceSchema.Name(n.Kind) == "ProceduralTexture");
+        var sample = ProceduralSamples.Create("Slash");
+        var moving = sample.Nodes.Single(n => ProceduralResourceSchema.Name(n.Kind) == "ProceduralTexture");
+        // The sample's noise turns with the time, and such a texture stays inside the effect: this one stands still.
+        var still = ProceduralResourceSchema.ReadEffective(moving);
+        still = still with { Operations = [.. still.Operations.Select(op => op.Kind == ProceduralResourceSchema.NoiseKind
+            ? op with { Values = [.. op.Values.Select((value, index) => index is 2 or 3 ? 0 : value)] } : op)] };
+        var texture = ProceduralGraph.WithRecipe(moving with { ChildGraph = null }, still, ownStages: false);
+        var first = sample with { AssetId = Guid.NewGuid(), Nodes = [.. sample.Nodes.Select(n => n.Id == texture.Id ? texture : n)] };
         var recipe = ProceduralResourceSchema.Default("ProceduralTexture");
         var second = first with { Nodes = [.. first.Nodes.Select(n => n.Id == texture.Id
             ? ProceduralGraph.WithRecipe(n with { ChildGraph = null }, recipe, ownStages: false) : n)] };
@@ -578,6 +584,7 @@ internal static class ProceduralResourceTests
         var identities = new List<string>();
         foreach (var (name, snapshot) in new[] { ("TextureImport", first), ("TextureImportChanged", second), ("TextureImportRenamed", third) })
         {
+            RequireStill(name, snapshot);
             var package = SpawnableGroupPackage.Compile(snapshot);
             using var render = JsonDocument.Parse(package.RootRenderConfiguration);
             var resource = render.RootElement.GetProperty("proceduralResources").EnumerateArray()
@@ -604,6 +611,7 @@ internal static class ProceduralResourceTests
             Nodes = [.. first.Nodes.Select(n => n.Id == material.Id ? ProceduralGraph.WithRecipe(n with { ChildGraph = null }, both, ownStages: false) : n), other],
             Connections = [.. first.Connections, new(other.Id, material.Id, "texture1", "value")]
         };
+        RequireStill("TextureImportTwo", two);
         var twice = SpawnableGroupPackage.Compile(two);
         using (var render = JsonDocument.Parse(twice.RootRenderConfiguration))
         {
@@ -614,5 +622,14 @@ internal static class ProceduralResourceTests
                 throw new Exception("TextureImportTwo: needs two different textures with one name.");
         }
         File.WriteAllBytes(Path.Combine(directory, "TextureImportTwo.lfxp"), SpawnableGroupPackageBinary.Serialize(twice));
+    }
+
+    // An import makes only textures that do not change with the time.
+    private static void RequireStill(string name, GraphSnapshot effect)
+    {
+        var incoming = effect.Connections.ToLookup(edge => edge.TargetNodeId);
+        foreach (var node in effect.Nodes.Where(n => ProceduralResourceSchema.Name(n.Kind) == "ProceduralTexture"))
+            if (PixelProgramCompiler.Compile("ProceduralTexture", ProceduralResourceSchema.ReadEffective(node), node, incoming).Cost.UsesTime)
+                throw new Exception(name + ": its texture changes with the time, so no import makes it as an asset.");
     }
 }
