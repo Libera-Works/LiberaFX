@@ -20,7 +20,7 @@ User page: `docs/site/limits-and-costs.md`.
   `BackendBudget`, `BackendOpcode`) and engines.
 - `counters`: in native slot order: id, kind (drop, truncation, skip), limit id, source (runtime or engine), title.
 
-`Tools/Write-LimitsHeader.py` writes `Core/include/liberafx/LbLimits.generated.h` (`--check` in CI). The editor
+`Tools/Write-LimitsHeader.py` writes `Core/include/liberafx/engine/Host/LbLimits.generated.h` (`--check` in CI). The editor
 loads the JSON (`Editor/Models/Graph/LimitRegistry.cs`); `LimitRegistry.Cite(id)` appends ` [limit <id>: <class>]` to a
 message and `CiteDiagnostic(code)` does it for GPU compiler diagnostics. The converter links the same class and embeds
 the JSON. The `--limits` test checks that the native registry (C ABI) matches the JSON.

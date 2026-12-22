@@ -4,7 +4,7 @@
 // nodes (7-8 inputs, 3 outputs) included, also loads and runs in its real shape.
 #include "CustomNodeProgramFixture.h"
 #include "../TestCheck.h"
-#include "liberafx/LbVfxRuntime.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
 
 #include <cstdint>
 #include <cstdio>

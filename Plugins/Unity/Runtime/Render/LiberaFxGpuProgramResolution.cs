@@ -6,7 +6,7 @@ using UnityEngine;
 namespace LiberaFx.Unity
 {
     // GPU programs of a package scope (#139): Core reads and checks the scope's GPU JSON once (libera_gpu_payload_*,
-    // liberafx/gpu/LbGpuPayload.h). Unity only applies what is its own: one renderer per program, its GPU program and
+    // liberafx/engine/Gpu/LbGpuPayload.h). Unity only applies what is its own: one renderer per program, its GPU program and
     // texture bindings, the identity strings resolved into Unity assets and the project's render target slots.
     internal sealed partial class LiberaFxUnityBindingLookup
     {

@@ -1,5 +1,5 @@
-#include "liberafx/LbGpuPointSetSource.h"
-#include "liberafx/gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "../TestCheck.h"
 #include <cmath>
 #include <cstdio>

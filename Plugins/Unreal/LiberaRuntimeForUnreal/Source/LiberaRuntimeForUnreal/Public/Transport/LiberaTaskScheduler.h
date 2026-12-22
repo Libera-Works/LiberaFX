@@ -2,8 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "Tasks/Task.h"
-#include "liberafx/platform/LbJobScheduler.h"
-#include "liberafx/platform/LbThreads.h"
+#include "liberafx/engine/Host/LbJobScheduler.h"
+#include "liberafx/engine/Host/LbThreads.h"
 
 // One owner thread submits/waits; task bodies run on UE workers.
 class LIBERARUNTIMEFORUNREAL_API FLiberaTaskScheduler final

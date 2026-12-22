@@ -3,8 +3,8 @@
 #include <functional>
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
-#include "liberafx/LbSpawnableHost.h"
-#include "liberafx/gpu/LbGpuPayload.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Gpu/LbGpuPayload.h"
 #include "LiberaFxGodotSprites.h"
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/classes/ref.hpp>

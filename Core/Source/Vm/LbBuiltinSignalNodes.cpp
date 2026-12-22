@@ -1,6 +1,6 @@
 #include "LbBuiltinNodesInternal.h"
-#include "liberafx/LbBuiltinSignals.h"
-#include "liberafx/LbVfxRuntime.h"
+#include "liberafx/engine/Host/LbBuiltinSignals.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>

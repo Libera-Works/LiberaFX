@@ -3,9 +3,9 @@
 // The ribbon adapter's definition (what a Ribbon draw reads from the payload), its inputs and Trail history.
 // The Geometry that builds strips from it is in LbRibbonAdapter.h.
 
-#include "liberafx/LbRenderGraph.h"
+#include "liberafx/engine/Renderer/LbRenderGraph.h"
 #include "liberafx/LiberaFX.h"
-#include "liberafx/LbRibbonUv.h"
+#include "liberafx/engine/Renderer/LbRibbonUv.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -144,7 +144,7 @@ using ReadParticles = std::function<LiberaResult(std::uint32_t first, LiberaCpuP
 using ReadBrokenLinks = std::function<LiberaResult(std::vector<std::uint64_t>& pairs)>;
 
 // #341: those particles' rows of Definition::valueFloats() floats, for the same first and capacity (then written is
-// equal). Core's is readRibbonParticleValues (liberafx/host/LbRibbonParticleValues.h).
+// equal). Core's is readRibbonParticleValues (liberafx/engine/Renderer/LbRibbonParticleValues.h).
 using ReadParticleValues = std::function<LiberaResult(std::uint32_t first, float* output, std::uint32_t capacity,
     std::uint32_t& written)>;
 

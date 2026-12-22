@@ -1,10 +1,10 @@
 #pragma once
 
-#include "liberafx/LbSpawnableHost.h"
-#include "liberafx/LbFormatVersions.h"
-#include "liberafx/LbVmOperations.generated.h"
-#include "liberafx/gpu/LbGpuGenerationEpoch.h"
-#include "liberafx/gpu/LbGpuVerificationEvents.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Package/LbFormatVersions.h"
+#include "liberafx/engine/Vm/LbVmOperations.generated.h"
+#include "liberafx/engine/Gpu/LbGpuGenerationEpoch.h"
+#include "liberafx/engine/Gpu/LbGpuVerificationEvents.h"
 #include <algorithm>
 #include <array>
 #include <cmath>

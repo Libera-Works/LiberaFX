@@ -826,7 +826,7 @@ namespace LiberaFx.Unity
         }
 
         // Writes a consumer's Draw Matrix (effect space) and its inverse into a world_field::pack header
-        // (libera_world_field_set_consumer_matrix, liberafx/LbWorldFieldPack.h). False when singular or not finite.
+        // (libera_world_field_set_consumer_matrix, liberafx/engine/Fields/LbWorldFieldPack.h). False when singular or not finite.
         internal static unsafe bool SetWorldFieldConsumerMatrix(uint[] words, int count, Matrix4x4 m)
         {
             if (words == null || count < 0 || count > words.Length) return false;

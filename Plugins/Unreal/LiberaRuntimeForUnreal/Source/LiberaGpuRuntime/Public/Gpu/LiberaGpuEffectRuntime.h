@@ -4,8 +4,8 @@
 #include "UObject/Object.h"
 #include <array>
 #include <memory>
-#include "liberafx/LbCoordinateBasis.h"
-#include "liberafx/gpu/LbGpuPayload.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
+#include "liberafx/engine/Gpu/LbGpuPayload.h"
 #include "Render/LiberaRenderTargetPass.h"
 #include "LiberaGpuEffectRuntime.generated.h"
 

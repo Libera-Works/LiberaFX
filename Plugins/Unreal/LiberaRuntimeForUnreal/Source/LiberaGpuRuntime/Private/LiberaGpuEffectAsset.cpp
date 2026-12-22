@@ -1,7 +1,7 @@
-// A GPU particle program as an asset (#139): Core reads and checks the program JSON (liberafx/gpu/LbGpuPayload.h);
+// A GPU particle program as an asset (#139): Core reads and checks the program JSON (liberafx/engine/Gpu/LbGpuPayload.h);
 // this file only turns Core's Program into the asset's saved fields and resolves its textures to UTexture2D.
 #include "LiberaGpuEffectAsset.h"
-#include "liberafx/LbGpuPointSetSource.h"
+#include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 #include "Engine/Texture2D.h"
 #include "UObject/SoftObjectPath.h"
 

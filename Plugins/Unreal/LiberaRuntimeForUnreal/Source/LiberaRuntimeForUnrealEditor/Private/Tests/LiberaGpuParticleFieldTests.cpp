@@ -1,6 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
-#include "liberafx/LbParticleField.h"
+#include "liberafx/engine/Fields/LbParticleField.h"
 
 // Particle Field (#120, docs/design/field-kinds.md §10.6): Core reads the GPU program's particleFields entries
 // (liberafx::gpu_payload, Core/tests/Gpu/GpuPayloadTests.cpp); here the grid rows map a Draw Matrix the way the CPU

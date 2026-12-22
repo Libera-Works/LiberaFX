@@ -1,5 +1,5 @@
 #include "LbCpuParticlesInternal.h"
-#include "liberafx/LbParticleField.h"
+#include "liberafx/engine/Fields/LbParticleField.h"
 
 // Particle Field (#120, docs/design/field-kinds.md §10.6): a CPU system that feeds a Particle Field carries the Field's
 // internal tag. With its captured points it hands each such Field the values it gathers, 3 a point in the same order

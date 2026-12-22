@@ -1,7 +1,7 @@
 #pragma once
 
 // Include Windows.h (or Unreal's WindowsHWrapper.h) before this adapter.
-#include "liberafx/host/LbExecutionDebugProtocol.h"
+#include "liberafx/engine/Vm/LbExecutionDebugProtocol.h"
 #include <atomic>
 #include <string>
 

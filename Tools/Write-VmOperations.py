@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Write the VM operation tables from Editor/Assets/Vm/Operations.json (#144): the C++ header
-Core/include/liberafx/LbVmOperations.generated.h and the C# table Converter/Cpu/VmOperations.generated.cs.
+Core/include/liberafx/engine/Vm/LbVmOperations.generated.h and the C# table Converter/Cpu/VmOperations.generated.cs.
 #291 (docs/design/shared-contracts.md): also the GPU packet instruction opcodes (the file's gpuInstructions part):
-Core/include/liberafx/gpu/LbGpuInstructions.generated.h and Converter/Gpu/GpuInstructionOpcode.generated.cs,
+Core/include/liberafx/engine/Gpu/LbGpuInstructions.generated.h and Converter/Gpu/GpuInstructionOpcode.generated.cs,
 #318: also the GPU operators of the built-in node pack, from Converter/Gpu.Nodes/operators.json and the numbers here, into
 Converter/Gpu/GpuOperators.generated.cs (Tools/liberatools/gpu_operators.py); an operator missing in one of the two files
 is an error. And a scan of the GPU interpreter shaders: every number they compare `op` with must be a listed opcode, and every listed
@@ -22,9 +22,9 @@ from liberatools import gpu_operators
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "Editor" / "Assets" / "Vm" / "Operations.json"
-TARGET = ROOT / "Core" / "include" / "liberafx" / "LbVmOperations.generated.h"
+TARGET = ROOT / "Core" / "include" / "liberafx" / "engine" / "Vm" / "LbVmOperations.generated.h"
 CSHARP_TARGET = ROOT / "Converter" / "Cpu" / "VmOperations.generated.cs"
-GPU_TARGET = ROOT / "Core" / "include" / "liberafx" / "gpu" / "LbGpuInstructions.generated.h"
+GPU_TARGET = ROOT / "Core" / "include" / "liberafx" / "engine" / "Gpu" / "LbGpuInstructions.generated.h"
 GPU_CSHARP_TARGET = ROOT / "Converter" / "Gpu" / "GpuInstructionOpcode.generated.cs"
 GPU_OPERATORS = ROOT / "Converter" / "Gpu.Nodes" / "operators.json"
 GPU_OPERATORS_TARGET = ROOT / "Converter" / "Gpu" / "GpuOperators.generated.cs"
@@ -305,7 +305,7 @@ def render_gpu_csharp() -> str:
         "namespace LiberaFx.Converter.Gpu;",
         "",
         "/// <summary>#291 GPU packet (LGPK) instruction opcodes, as the GPU interpreters dispatch on them",
-        "/// (Core/include/liberafx/gpu/LbGpuInstructions.generated.h has the same numbers).</summary>",
+        "/// (Core/include/liberafx/engine/Gpu/LbGpuInstructions.generated.h has the same numbers).</summary>",
         "public enum GpuInstructionOpcode : uint",
         "{",
     ]

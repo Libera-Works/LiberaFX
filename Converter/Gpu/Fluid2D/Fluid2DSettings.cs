@@ -210,7 +210,7 @@ public static class Fluid2DCompiler
         return passes.AsReadOnly();
     }
 
-    // Matches kLbFluid2DStepTolerance / kLbFluid3DStepTolerance (liberafx/gpu/LbFluid2D.h, LbFluid3D.h).
+    // Matches kLbFluid2DStepTolerance / kLbFluid3DStepTolerance (liberafx/engine/Fields/LbFluid2D.h, LbFluid3D.h).
     private const double StepTolerance = 1e-6;
 
     public static Fluid2DFrame Frame(Fluid2DSettings settings, double delta)

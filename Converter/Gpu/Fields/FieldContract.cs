@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace LiberaFx.Converter.Gpu.Fields;
 
 // Field contract shared by the editor, compilers, packages and MCP. Mirrors the
-// native liberafx::field enums (Core/include/liberafx/LbField.h); numeric
+// native liberafx::field enums (Core/include/liberafx/engine/Fields/LbField.h); numeric
 // values are part of the package format. See docs/design/field-core.md.
 public enum FieldSemantic { Custom = 0, Velocity = 1, Density = 2, Temperature = 3, Distance = 4, Direction = 5, Tangent = 6, Influence = 7 }
 public enum FieldValueType { Scalar = 1, Vector2 = 2, Vector3 = 3, Vector4 = 4 }

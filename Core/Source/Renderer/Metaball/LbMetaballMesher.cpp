@@ -1,4 +1,4 @@
-#include "liberafx/LbMetaballMesher.h"
+#include "liberafx/engine/Renderer/LbMetaballMesher.h"
 
 #include <algorithm>
 #include <array>

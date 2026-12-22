@@ -1,6 +1,6 @@
 #pragma once
 
-#include "liberafx/LbTopologyRibbon.h"
+#include "liberafx/engine/Topology/LbTopologyRibbon.h"
 #include <limits>
 
 namespace liberafx::topology::ribbon_detail {

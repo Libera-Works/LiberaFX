@@ -4,7 +4,7 @@
 // pixel of its far side marching the camera ray, premultiplied over the scene colour. The ray march
 // samples two half4 3D textures (§5.1), named by the volume's VolumeSource.
 #pragma once
-#include "liberafx/gpu/LbFluid3D.h"
+#include "liberafx/engine/Fields/LbFluid3D.h"
 #include <godot_cpp/classes/compositor_effect.hpp>
 #include <godot_cpp/classes/render_data.hpp>
 #include <godot_cpp/variant/rid.hpp>

@@ -5,7 +5,7 @@
 #include "../Vm/LbVfxRuntimeValueInternal.h"
 #include "LbCpuParticleBatchDecode.h"
 #include "../Vm/LbLogicalNodes.h"
-#include "liberafx/LbBuiltinSignals.h"
+#include "liberafx/engine/Host/LbBuiltinSignals.h"
 
 #include <algorithm>
 #include <cstdlib>

@@ -9,15 +9,15 @@
 #include "LiberaCpuSpriteInstances.h"
 #include "LiberaSpriteMaterials.h"
 #include "LiberaRenderCamera.h"
-#include "liberafx/LbCoordinateBasis.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "Render/LiberaCameraProjection.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/GameViewportClient.h"
 #include "HAL/IConsoleManager.h"
-#include "liberafx/LbCpuSpriteGpu.h"
+#include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
 #include "Transport/LiberaNativeState.h"
 #include "Transport/LiberaTaskScheduler.h"
-#include "liberafx/platform/LbThreads.h"
+#include "liberafx/engine/Host/LbThreads.h"
 #include "LiberaCpuSpriteBatches.h"
 
 namespace

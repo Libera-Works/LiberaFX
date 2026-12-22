@@ -1,4 +1,4 @@
-#include "liberafx/host/LbPreviewConnectionInvitation.h"
+#include "liberafx/engine/Live/LbPreviewConnectionInvitation.h"
 
 #include <cmath>
 #include <cstdint>

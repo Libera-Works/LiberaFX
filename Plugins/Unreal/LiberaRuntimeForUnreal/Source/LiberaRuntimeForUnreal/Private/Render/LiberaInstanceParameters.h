@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "liberafx/LbDrawDescription.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "../../../../Shaders/Public/LiberaParams/Parameters.ush" // only #defines: LIBERA FX's own channels and defaults
 
 namespace LiberaInstanceParameters

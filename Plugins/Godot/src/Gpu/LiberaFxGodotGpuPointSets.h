@@ -8,7 +8,7 @@
 // waits); the main thread hands the newest region to SpawnableHost::setGpuPointSet before the next advance.
 #pragma once
 
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 
 #include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/variant/rid.hpp>

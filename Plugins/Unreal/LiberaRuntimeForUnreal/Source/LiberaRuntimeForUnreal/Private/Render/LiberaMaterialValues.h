@@ -7,7 +7,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/StrongObjectPtr.h"
 #include "liberafx/LiberaFX.h"
-#include "liberafx/procedural/LbParticleMaterial.h"
+#include "liberafx/engine/Procedural/LbParticleMaterial.h"
 
 namespace LiberaCpuParticleRendering
 {

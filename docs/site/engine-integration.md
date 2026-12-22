@@ -695,7 +695,7 @@ The packaged renderers above draw ribbons for you. A custom host can generate th
 
 * `libera_ribbon_generate` takes caller-owned point, vertex and 32-bit index buffers. Call it with empty buffers to get the counts, allocate, then call again. It writes two vertices per distinct point and six indices per segment, allocates nothing and accepts at most 4096 points. Buffers must not overlap.
 * Build it into the native plugin with `LIBERA_INTEROP_BUILD`, into a static host with `LIBERA_RIBBON_STATIC`, or define `LIBERA_RIBBON_API` to your shared module's export macro.
-* Point history belongs to each effect instance and point source, including each Spawnable instance. Call `liberafx::ribbon_adapter::HistoryScope::beginUpdate()` (`liberafx/host/LbRibbonAdapter.h`) once per scope per update, before its draws. Backwards time clears the history; a forward seek must clear it explicitly with `reset()`.
+* Point history belongs to each effect instance and point source, including each Spawnable instance. Call `liberafx::ribbon_adapter::HistoryScope::beginUpdate()` (`liberafx/engine/Renderer/LbRibbonAdapter.h`) once per scope per update, before its draws. Backwards time clears the history; a forward seek must clear it explicitly with `reset()`.
 * Multiply width and colour by the Draw's multipliers on a copy of the history, never on the stored samples.
 * Points closer than `1e-6` collapse, and fewer than two distinct points draw nothing. U follows the Ribbon renderer's UV mode (Stretch 0–1 along the length, Tile length / Repeat length, or 3-Slice; see [UV modes](ribbon-renderer.md#uv-modes)); V runs 0–1 across.
 

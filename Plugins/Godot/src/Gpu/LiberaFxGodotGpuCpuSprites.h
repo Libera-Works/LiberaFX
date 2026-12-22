@@ -1,5 +1,5 @@
 // #151 fix 2b (docs/design/cpu-particle-speed.md, "Fix 2b"): a CPU Sprite Renderer drawn through Godot's GPU sprite
-// chain. The CPU particles are packed by Core (liberafx/LbCpuSpriteGpu.h) and uploaded; the GPU Render Graph, the
+// chain. The CPU particles are packed by Core (liberafx/engine/Renderer/LbCpuSpriteGpu.h) and uploaded; the GPU Render Graph, the
 // per-particle sort and the sprite-instances kernel (CPU flag: part-major instances, the CPU instance random) then
 // write the renderer's own MultiMesh buffer and channels 4-19 into an RGBA32F texture, as the GPU Sprite Renderer
 // does. The instances equal the CPU path's within float precision. Resources live on the render thread; the main
@@ -10,10 +10,10 @@
 // moves members with a mirrored placement (negative determinant) to the mirrored MultiMesh, as the CPU path does.
 #pragma once
 
-#include "liberafx/LbCpuSpriteGpu.h"
-#include "liberafx/LbDrawDescription.h"
-#include "liberafx/LbRuntimeResult.h"
-#include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
+#include "liberafx/engine/Host/LbRuntimeResult.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 
 #include <godot_cpp/classes/texture2drd.hpp>
 #include <godot_cpp/variant/aabb.hpp>

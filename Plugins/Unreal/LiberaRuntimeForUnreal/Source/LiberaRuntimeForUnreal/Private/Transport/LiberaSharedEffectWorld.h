@@ -1,7 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
-#include "liberafx/LbEffectWorld.h"
-#include "liberafx/host/LbPreparedPlayback.h"
+#include "liberafx/engine/Host/LbEffectWorld.h"
+#include "liberafx/engine/Host/LbPreparedPlayback.h"
 class ULiberaSpawnableComponent;
 class UWorld;
 

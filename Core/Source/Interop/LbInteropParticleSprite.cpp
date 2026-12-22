@@ -2,7 +2,7 @@
 #include "LbInteropInternal.h"
 #include "LbInteropDrawDescriptionInternal.h"
 #include "liberafx/LiberaFX.h"
-#include "liberafx/LbParticleSprite.h"
+#include "liberafx/engine/Renderer/LbParticleSprite.h"
 
 #include <algorithm>
 #include <new>

@@ -3,16 +3,16 @@
 // LiberaFxGodotPlayerGameIo.cpp, LiberaFxGodotPlayerBindings.cpp, LiberaFxGodotPlayerTestHooks.cpp.
 #pragma once
 #include <chrono>
-#include "liberafx/host/LbFrameInputs.h"
-#include "liberafx/host/LbProjectNodes.h"
-#include "liberafx/host/LbPackagePreviewContract.h"
-#include "liberafx/LbCpuParticles.h"
-#include "liberafx/LbSpawnableHost.h"
-#include "liberafx/LbEffectWorld.h"
-#include "liberafx/LbRuntimeProfile.h"
+#include "liberafx/engine/Host/LbFrameInputs.h"
+#include "liberafx/engine/Host/LbProjectNodes.h"
+#include "liberafx/engine/Live/LbPackagePreviewContract.h"
+#include "liberafx/engine/Particles/LbCpuParticles.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbEffectWorld.h"
+#include "liberafx/engine/Host/LbRuntimeProfile.h"
 #include <optional>
-#include "liberafx/host/LbPreparedPlayback.h"
-#include "liberafx/host/LbAssetOverrides.h"
+#include "liberafx/engine/Host/LbPreparedPlayback.h"
+#include "liberafx/engine/Host/LbAssetOverrides.h"
 #include "LiberaFxGodotRender.h"
 #include "LiberaFxGodotGpu.h"
 #include "LiberaFxGodotDebugPlayback.h"
@@ -548,7 +548,7 @@ private:
     std::uint64_t ownerParentIdentity() const;
     // The camera the Game view and the renderers use: camera_path, else the viewport's current Camera3D.
     Camera3D* gameCamera() const;
-    // #139: camera views, the Owner Matrix and owner discontinuities are decided by Core (liberafx/host/LbFrameInputs.h)
+    // #139: camera views, the Owner Matrix and owner discontinuities are decided by Core (liberafx/engine/Host/LbFrameInputs.h)
     // from what updateCurrentCamera samples. One frame per _process (or script advance); when the shared queue refuses
     // a frame, advance() publishes the same frame again (repeatFrame_), cuts and discontinuities included.
     mutable host::FrameInputs frameInputs_;

@@ -3,10 +3,10 @@
 // refused. With a fixture (particle-sprite/cpu-sequence.lfxp) the loader expands it and a corrupted key or payload is
 // refused.
 #include "../../Source/Package/LbPackageLibraries.h"
-#include "liberafx/LbLibraries.h"
-#include "liberafx/LbDrawDescription.h"
-#include "liberafx/LbSpawnablePackage.h"
-#include "liberafx/gpu/LbGpuPayload.h"
+#include "liberafx/engine/Package/LbLibraries.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
+#include "liberafx/engine/Gpu/LbGpuPayload.h"
 #include "../TestCheck.h"
 
 #include <array>

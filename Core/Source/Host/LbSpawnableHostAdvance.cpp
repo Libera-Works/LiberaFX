@@ -2,7 +2,7 @@
 #include "../Particles/LbCpuParticleParallel.h"
 #include "LbSpawnableHostInternal.h"
 #include "LbPhaseTimers.h"
-#include "liberafx/host/LbPackagePreviewContract.h"
+#include "liberafx/engine/Live/LbPackagePreviewContract.h"
 #include "LbTicks.h"
 #include <algorithm>
 #include <array>

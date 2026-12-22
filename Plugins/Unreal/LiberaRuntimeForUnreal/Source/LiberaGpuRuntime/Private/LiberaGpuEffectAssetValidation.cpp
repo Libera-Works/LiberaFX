@@ -1,8 +1,8 @@
 // ULiberaGpuEffectAsset::ValidateProgram: a saved or imported program re-checked before it runs. Packets, the hash
-// and the sprite timeline go through Core's rules (liberafx/gpu/LbGpuPayload.h); the rest is the asset's own shape.
+// and the sprite timeline go through Core's rules (liberafx/engine/Gpu/LbGpuPayload.h); the rest is the asset's own shape.
 #include "LiberaGpuEffectAsset.h"
-#include "liberafx/LbParticleSprite.h"
-#include "liberafx/gpu/LbGpuParticleLayout.h"
+#include "liberafx/engine/Renderer/LbParticleSprite.h"
+#include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 #include "Misc/DataValidation.h"
 
 using liberafx::gpu::kLbGpuParticleStrideBytes;

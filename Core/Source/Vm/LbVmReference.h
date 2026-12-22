@@ -4,7 +4,7 @@
 // in the exact order the design states. The interpreter, the batch kernels and the GPU are compared against it, and the
 // determinism check hashes its results. docs/design/vm-typed-values.md.
 
-#include "liberafx/LbVmOperations.generated.h"
+#include "liberafx/engine/Vm/LbVmOperations.generated.h"
 
 #include <cstddef>
 #include <cstdint>

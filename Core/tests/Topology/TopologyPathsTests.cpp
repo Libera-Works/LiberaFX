@@ -1,6 +1,6 @@
-#include "liberafx/LbTopologyPaths.h"
-#include "liberafx/LbTopologyRibbon.h"
-#include "liberafx/LbTopologySequential.h"
+#include "liberafx/engine/Topology/LbTopologyPaths.h"
+#include "liberafx/engine/Topology/LbTopologyRibbon.h"
+#include "liberafx/engine/Topology/LbTopologySequential.h"
 #include "liberafx/LiberaFX.h"
 #include "../../Source/Renderer/Ribbon/LbRibbonCountsInternal.h"
 #include <algorithm>

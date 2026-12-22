@@ -1,4 +1,4 @@
-// #139 GPU payloads (liberafx/gpu/LbGpuPayload.h): Fluid 2D and Fluid 3D programs (fluidPrograms, fluid3DPrograms):
+// #139 GPU payloads (liberafx/engine/Gpu/LbGpuPayload.h): Fluid 2D and Fluid 3D programs (fluidPrograms, fluid3DPrograms):
 // camelCase settings with enum names, force graphs, World forces lowered to Field table indices, the coarse Fluid
 // Field grid and a Fluid 3D's World Field source.
 #include "LbGpuPayloadDetail.h"

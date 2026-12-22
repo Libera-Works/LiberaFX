@@ -1,6 +1,6 @@
 #include "LiberaPreviewConnectionInvitation.h"
 
-#include "liberafx/host/LbPreviewConnectionInvitation.h"
+#include "liberafx/engine/Live/LbPreviewConnectionInvitation.h"
 
 bool ParseLiberaPreviewConnectionInvitation(const FString& text, FLiberaPreviewConnectionInvitation& result, FString& error)
 {

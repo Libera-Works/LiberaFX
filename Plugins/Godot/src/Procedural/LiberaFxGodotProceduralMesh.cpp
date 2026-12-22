@@ -6,7 +6,7 @@
 #include <godot_cpp/variant/packed_color_array.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/array.hpp>
-#include "liberafx/LbCoordinateBasis.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include <algorithm>
 #include <cstring>
 

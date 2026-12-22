@@ -4,7 +4,7 @@
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotGpuTopology.h"
 #include "Shaders/LiberaGpuConstraint.h"
-#include "liberafx/LbGpuPointSetSource.h"
+#include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 
 #include <godot_cpp/classes/rd_shader_source.hpp>
 #include <godot_cpp/classes/rd_shader_spirv.hpp>

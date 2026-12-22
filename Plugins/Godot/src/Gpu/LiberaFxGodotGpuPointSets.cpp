@@ -5,7 +5,7 @@
 #include "Shaders/LiberaGpuPointSetInstall.h"
 #include "Shaders/LiberaGpuPointSetParticles.h"
 #include "Shaders/LiberaGpuPointSetTopology.h"
-#include "liberafx/LbGpuPointSetSource.h"
+#include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 
 #include <godot_cpp/classes/rd_shader_source.hpp>
 #include <godot_cpp/classes/rd_shader_spirv.hpp>

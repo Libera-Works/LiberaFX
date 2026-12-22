@@ -2,8 +2,8 @@
 #if defined(LIBERA_INTEROP_BUILD)
 #include "LbInteropMaterialParameters.h"
 #include "liberafx/LiberaFX.h"
-#include "liberafx/gpu/LbGpuPayload.h"
-#include "liberafx/gpu/LbGpuBatch.h"
+#include "liberafx/engine/Gpu/LbGpuPayload.h"
+#include "liberafx/engine/Gpu/LbGpuBatch.h"
 
 #include <algorithm>
 #include <cstring>

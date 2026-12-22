@@ -1,5 +1,5 @@
 #include "../../Source/Topology/LbCpuTopologyEvents.h"
-#include "liberafx/LbTopologyRibbon.h"
+#include "liberafx/engine/Topology/LbTopologyRibbon.h"
 #include <array>
 #include <limits>
 #include <utility>

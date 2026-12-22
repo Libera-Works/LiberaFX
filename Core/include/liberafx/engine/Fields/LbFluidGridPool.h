@@ -21,8 +21,8 @@
 //
 // Not thread safe: each engine uses one pool from one thread (or under its own lock).
 
-#include "liberafx/gpu/LbFluid2D.h"
-#include "liberafx/gpu/LbFluid3D.h"
+#include "liberafx/engine/Fields/LbFluid2D.h"
+#include "liberafx/engine/Fields/LbFluid3D.h"
 
 #include <cstdint>
 #include <list>

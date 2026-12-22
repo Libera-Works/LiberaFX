@@ -5,7 +5,7 @@
 #include "PrimitiveSceneInfoData.h"
 #include "SceneView.h"
 
-#include "liberafx/LbRenderViews.h"
+#include "liberafx/engine/Renderer/LbRenderViews.h"
 
 namespace
 {

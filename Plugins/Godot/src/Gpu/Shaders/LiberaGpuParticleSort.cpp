@@ -20,7 +20,7 @@ struct LiberaParticle
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
 #endif
-// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/LbParticleSort.h:
+// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/engine/Particles/LbParticleSort.h:
 // View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
 // age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
 // a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
@@ -349,7 +349,7 @@ struct LiberaParticle
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
 #endif
-// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/LbParticleSort.h:
+// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/engine/Particles/LbParticleSort.h:
 // View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
 // age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
 // a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
@@ -678,7 +678,7 @@ struct LiberaParticle
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
 #endif
-// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/LbParticleSort.h:
+// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/engine/Particles/LbParticleSort.h:
 // View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
 // age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
 // a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
@@ -1007,7 +1007,7 @@ struct LiberaParticle
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
 #endif
-// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/LbParticleSort.h:
+// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/engine/Particles/LbParticleSort.h:
 // View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
 // age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
 // a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
@@ -1336,7 +1336,7 @@ struct LiberaParticle
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
 #endif
-// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/LbParticleSort.h:
+// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/engine/Particles/LbParticleSort.h:
 // View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
 // age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
 // a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
@@ -1665,7 +1665,7 @@ struct LiberaParticle
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
 #endif
-// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/LbParticleSort.h:
+// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/engine/Particles/LbParticleSort.h:
 // View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
 // age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
 // a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
@@ -1994,7 +1994,7 @@ struct LiberaParticle
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
 #endif
-// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/LbParticleSort.h:
+// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/engine/Particles/LbParticleSort.h:
 // View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
 // age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
 // a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.

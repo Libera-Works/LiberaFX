@@ -12,7 +12,7 @@
 #include "LiberaLodViews.h"
 #include "LiberaDrawViews.h"
 
-#include "liberafx/LbPostProcess.h"
+#include "liberafx/engine/Renderer/LbPostProcess.h"
 
 FLiberaPostProcessViewExtension::FLiberaPostProcessViewExtension(const FAutoRegister& AutoRegister, UWorld* InWorld,
     const ULiberaPostProcessSubsystem* InOwner, TSharedPtr<FLiberaRenderTargetRegistry, ESPMode::ThreadSafe> InRenderTargets)

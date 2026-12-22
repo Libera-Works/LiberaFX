@@ -1,5 +1,5 @@
 #include "LbSpawnableHostInternal.h"
-#include "liberafx/LbParticleField.h"
+#include "liberafx/engine/Fields/LbParticleField.h"
 
 #include <algorithm>
 #include <new>

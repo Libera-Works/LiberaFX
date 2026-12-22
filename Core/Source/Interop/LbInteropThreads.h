@@ -2,7 +2,7 @@
 // #251: LiberaParallelFor / LiberaWorkerThreadsHandle to Core's Threads (LbInteropThreads.cpp).
 #include "LbInteropInternal.h"
 #include "liberafx/LiberaFX.h"
-#include "liberafx/platform/LbThreads.h"
+#include "liberafx/engine/Host/LbThreads.h"
 
 namespace liberafx::interop_detail {
 // Form A (function non-null, lanes 1..16) or form B (handle non-zero); neither = one thread. The Threads stay valid

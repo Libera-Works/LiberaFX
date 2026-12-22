@@ -1,7 +1,7 @@
 // #139 prepared playback and effect world options through the C ABI (liberafx/Playback.h).
 #include "LbInteropThreads.h"
 #include "LbInteropInternal.h"
-#include "liberafx/LbEffectWorld.h"
+#include "liberafx/engine/Host/LbEffectWorld.h"
 #include "liberafx/LiberaFX.h"
 
 namespace liberafx::interop_detail {

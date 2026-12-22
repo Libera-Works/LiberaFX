@@ -1,5 +1,5 @@
 #include "LbInteropInternal.h"
-#include "liberafx/LbGpuPointSetSource.h"
+#include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 
 #include <cstring>
 #include <new>

@@ -6,7 +6,7 @@ Status: done 2026-12-14. User docs: `docs/site/engine-differences.md#units` and 
 
 Effects are authored and simulated in **metres** (1 unit = 1 m, X right, Y up, Z forward). Every value with a length
 or a speed is converted **exactly once** between effect space and the engine, at the border, by the effect's
-`CoordinateBasis {axes, unitsPerMetre}` (`Core/include/liberafx/LbCoordinateBasis.h`):
+`CoordinateBasis {axes, unitsPerMetre}` (`Core/include/liberafx/engine/Math/LbCoordinateBasis.h`):
 
 | Engine | Basis | Units per metre |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 
 #include <array>
 #include <cstddef>

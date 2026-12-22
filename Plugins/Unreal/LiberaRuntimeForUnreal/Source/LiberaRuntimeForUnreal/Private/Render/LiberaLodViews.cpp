@@ -7,7 +7,7 @@
 #include "PrimitiveSceneInfoData.h"
 #include "SceneView.h"
 #include "Transport/LiberaQualityContext.h"
-#include "liberafx/LbHostSignalContext.h"
+#include "liberafx/engine/Host/LbHostSignalContext.h"
 #include "Gpu/LiberaGpuEffectRuntime.h"
 
 #include <algorithm>

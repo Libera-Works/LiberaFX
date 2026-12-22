@@ -1,5 +1,5 @@
-// #139 draw placement rules shared by every adapter (liberafx/host/LbDrawPlacement.h).
-#include "liberafx/host/LbDrawPlacement.h"
+// #139 draw placement rules shared by every adapter (liberafx/engine/Renderer/LbDrawPlacement.h).
+#include "liberafx/engine/Renderer/LbDrawPlacement.h"
 
 #include <algorithm>
 #include <cmath>

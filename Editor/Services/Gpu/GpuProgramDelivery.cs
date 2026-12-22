@@ -158,7 +158,7 @@ public sealed record GpuFieldSource(IReadOnlyList<string> Tags, double Cell, int
 /// <summary>
 /// One Point Set a GPU particle program publishes (#140, docs/design/gpu-point-set-sources.md): the scope table index
 /// Set, from its particles (Topology = -1) or from its publish-only TopologyDraws[Topology]; Points and Primitives are
-/// the region's capacities (Core's liberafx/LbGpuPointSetSource.h and the engines' snapshot use the same numbers).
+/// the region's capacities (Core's liberafx/engine/PointSets/LbGpuPointSetSource.h and the engines' snapshot use the same numbers).
 /// #175 Events: Event Points kinds (1 deaths | 2 Emit Event) published from the system's Events buffer; 0 = its live
 /// particles.
 /// </summary>

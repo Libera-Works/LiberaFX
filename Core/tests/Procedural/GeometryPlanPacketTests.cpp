@@ -1,6 +1,6 @@
 // #192: LFGP packets. The fixture is also what Tests/GeometryPlanWriterTests.cs must write; the rest is damaged packets.
-#include "liberafx/LbGeometryPlan.h"
-#include "liberafx/LbPointSet.h"
+#include "liberafx/engine/Procedural/LbGeometryPlan.h"
+#include "liberafx/engine/PointSets/LbPointSet.h"
 #include "GeometryPlanPacketFixture.h"
 #include "../TestCheck.h"
 #include <array>

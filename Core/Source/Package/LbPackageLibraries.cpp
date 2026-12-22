@@ -1,6 +1,6 @@
 #include "LbPackageLibraries.h"
 
-#include "liberafx/gpu/LbGpuPayload.h"
+#include "liberafx/engine/Gpu/LbGpuPayload.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -372,7 +372,7 @@ auto missing(const SpawnablePackage& package) -> std::uint32_t
 
 } // namespace liberafx::package_libraries
 
-#include "liberafx/LbLibraries.h"
+#include "liberafx/engine/Package/LbLibraries.h"
 
 namespace liberafx {
 

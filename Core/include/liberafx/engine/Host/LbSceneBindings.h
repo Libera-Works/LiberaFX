@@ -5,7 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
-#include "liberafx/platform/LbRenderQueue.h"
+#include "liberafx/engine/Host/LbRenderQueue.h"
 
 namespace liberafx {
 

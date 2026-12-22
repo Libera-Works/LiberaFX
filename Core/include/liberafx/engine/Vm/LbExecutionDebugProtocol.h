@@ -1,6 +1,6 @@
 #pragma once
 
-#include "liberafx/LbExecutionDebugger.h"
+#include "liberafx/engine/Vm/LbExecutionDebugger.h"
 
 namespace liberafx::host {
 // Fixed-width local protocol LFD3 (#144); UUIDs are RFC 4122; all numbers little endian.

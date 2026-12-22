@@ -1,6 +1,6 @@
-// #139: Live Game session and isolated spool endpoint in Core (liberafx/host/LbLiveGame.h), with a fake engine.
-#include "liberafx/detail/LbJson.h"
-#include "liberafx/host/LbLiveGame.h"
+// #139: Live Game session and isolated spool endpoint in Core (liberafx/engine/Live/LbLiveGame.h), with a fake engine.
+#include "liberafx/engine/Package/LbJson.h"
+#include "liberafx/engine/Live/LbLiveGame.h"
 
 #include <cstdint>
 #include <cstdio>

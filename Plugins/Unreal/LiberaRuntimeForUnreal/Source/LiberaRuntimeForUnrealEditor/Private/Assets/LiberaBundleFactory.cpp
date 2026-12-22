@@ -12,7 +12,7 @@
 #include "Misc/Paths.h"
 #include "ObjectTools.h"
 #include "UObject/Package.h"
-#include "liberafx/LbLibraries.h"
+#include "liberafx/engine/Package/LbLibraries.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogLiberaBundleImport, Log, All);
 

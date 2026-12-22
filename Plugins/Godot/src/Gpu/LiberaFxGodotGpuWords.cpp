@@ -1,5 +1,5 @@
 // Packed words of GPU buffers and push constants, and the adapter's error helper. The package GPU JSON is read by Core
-// (liberafx/gpu/LbGpuPayload.h, LiberaFxGodotGpuPayload.cpp).
+// (liberafx/engine/Gpu/LbGpuPayload.h, LiberaFxGodotGpuPayload.cpp).
 #include "LiberaFxGodotGpuInternal.h"
 
 #include <cstring>

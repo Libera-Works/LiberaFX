@@ -213,7 +213,7 @@ independently of the engine acceptance runs above.
   `PreviewProtocol.cs`, `ResourceIdentityExport.cs`.
 - ViewModels/Views: `MainViewModel.PreviewDebugDraw.cs`, `GraphNodeViewModel.cs`,
   `PreviewPaneView.axaml`, `GraphNodeView.axaml`.
-- Core: `Core/include/liberafx/platform/LbDebugDrawQueue.h`,
+- Core: `Core/include/liberafx/engine/Host/LbDebugDrawQueue.h`,
   `Core/tests/Host/DebugDrawQueueTests.cpp`, `Core/CMakeLists.txt`.
 - Unity Runtime: `LiberaFxDebugDrawInstance.cs`, `LiberaFxRenderPayload.cs`,
   `LiberaFxRenderScope.cs`; Editor/Tests: `LiberaFxDebugDrawVerification.cs`.

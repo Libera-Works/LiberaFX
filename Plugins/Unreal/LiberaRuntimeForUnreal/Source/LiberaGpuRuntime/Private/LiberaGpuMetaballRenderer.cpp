@@ -13,7 +13,7 @@
 #include "PrimitiveUniformShaderParametersBuilder.h"
 #include "RawIndexBuffer.h"
 #include "SceneManagement.h"
-#include "liberafx/LbMetaballMesher.h"
+#include "liberafx/engine/Renderer/LbMetaballMesher.h"
 
 BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuMetaballParameters, )
     // Generated from Core/Shared/Shaders/GpuMetaball (gpu-metaball). Every kernel binds the whole set.

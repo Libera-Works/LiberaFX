@@ -1,7 +1,7 @@
 #pragma once
 // Internal to the C ABI: the object behind LiberaRenderDescriptionHandle (LbInteropDrawDescription.cpp), shared with
 // the adapters built from it (LbInteropAdapters.cpp).
-#include "liberafx/LbDrawDescription.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "liberafx/LiberaFX.h"
 
 #include <array>

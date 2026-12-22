@@ -1,5 +1,5 @@
 #include "liberafx/LiberaFX.h"
-#include "liberafx/LbRibbonUv.h"
+#include "liberafx/engine/Renderer/LbRibbonUv.h"
 #include <array>
 #include "../../TestCheck.h"
 #include <cmath>

@@ -1,6 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
-#include "liberafx/LbDrawDescription.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
 
 namespace liberafx::procedural_adapter { enum class Blend : std::uint32_t; }
 class UTexture;

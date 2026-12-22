@@ -1,8 +1,8 @@
-// #139 draw descriptions (liberafx/LbDrawDescription.h): the unified rules on crafted render configurations, and
+// #139 draw descriptions (liberafx/engine/Renderer/LbDrawDescription.h): the unified rules on crafted render configurations, and
 // (with a fixture directory) every render configuration of every compiled package there.
 #include "../Procedural/ModelPacket.h"
-#include "liberafx/LbDrawDescription.h"
-#include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "../../Source/Renderer/LbDrawDescriptionDetail.h"
 
 #include <cstdio>

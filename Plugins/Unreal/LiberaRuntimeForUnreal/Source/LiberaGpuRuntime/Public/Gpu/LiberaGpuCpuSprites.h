@@ -1,5 +1,5 @@
 // #151 fix 2b (docs/design/cpu-particle-speed.md, "Fix 2b"): a CPU Sprite Renderer drawn through the GPU sprite path.
-// The game thread packs the live CPU particles (liberafx/LbCpuSpriteGpu.h) and this writer uploads them, then runs the
+// The game thread packs the live CPU particles (liberafx/engine/Renderer/LbCpuSpriteGpu.h) and this writer uploads them, then runs the
 // GPU Sprite Renderer's chain on them in the GPU Scene update: the draw's compiled Render Graph (LiberaGpuRenderGraph),
 // the particle sort, LiberaGpuSpriteInstances (with its CPU flag: CPU instance random, part-major order) and the scene
 // writer, into a compute-written instanced primitive. Only the precision changes (float); the CPU semantics stay.
@@ -8,8 +8,8 @@
 #include "CoreMinimal.h"
 #include "Gpu/LiberaGpuEffectAsset.h"
 #include "Render/LiberaRenderTargetPass.h"
-#include "liberafx/LbCpuSpriteGpu.h"
-#include "liberafx/LbDrawDescription.h"
+#include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
 
 class FSceneInterface;
 struct FPrimitiveSceneDesc;

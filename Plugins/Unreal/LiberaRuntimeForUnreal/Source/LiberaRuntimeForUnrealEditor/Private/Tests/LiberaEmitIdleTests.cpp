@@ -12,7 +12,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 
 // #257 (docs/site/emit-without-new-effects.md): launchers that wait for signals cost close to nothing. 100 and 1000
 // components of ElementHits.lfxp (batch fixtures, -LiberaThreadFixture=<dir>; End automatically when idle off) wait with

@@ -7,7 +7,7 @@
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "LiberaSharedMaterials.h"
 #include "LiberaProceduralMaterial.h"
-#include "liberafx/LbCoordinateBasis.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
 
 bool FLiberaSpawnableRenderState::FImpl::ReadCpuMetaball(const liberafx::draw::Draw& description,
     const FDefinition& definition, FCpuParticleDraw& draw)

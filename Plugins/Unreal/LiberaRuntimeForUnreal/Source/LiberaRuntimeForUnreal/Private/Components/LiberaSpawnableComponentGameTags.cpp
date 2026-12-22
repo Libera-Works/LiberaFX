@@ -10,7 +10,7 @@
 #include "GameFramework/Actor.h"
 #include "UObject/UObjectIterator.h"
 
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 
 #include <string>
 #include <vector>

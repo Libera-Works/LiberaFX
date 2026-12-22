@@ -1,6 +1,6 @@
 #pragma once
 
-#include "liberafx/host/LbRibbonAdapterDefinition.h"
+#include "liberafx/engine/Renderer/LbRibbonAdapterDefinition.h"
 
 namespace liberafx::ribbon_adapter {
 

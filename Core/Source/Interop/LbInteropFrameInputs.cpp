@@ -1,8 +1,8 @@
 // #139 per-frame rules through the C ABI (liberafx/GameIo.h).
 #if defined(LIBERA_INTEROP_BUILD)
 #include "liberafx/LiberaFX.h"
-#include "liberafx/host/LbDrawPlacement.h"
-#include "liberafx/host/LbFrameInputs.h"
+#include "liberafx/engine/Renderer/LbDrawPlacement.h"
+#include "liberafx/engine/Host/LbFrameInputs.h"
 #include "LbInteropInternal.h"
 
 #include <algorithm>

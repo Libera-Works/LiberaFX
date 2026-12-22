@@ -1,6 +1,6 @@
 #include "../Vm/ProgramFixture.h"
-#include "liberafx/LbGeneratorPool.h"
-#include "liberafx/LbNamedIo.h"
+#include "liberafx/engine/Host/LbGeneratorPool.h"
+#include "liberafx/engine/Host/LbNamedIo.h"
 #include <algorithm>
 #include <array>
 #include "../TestCheck.h"

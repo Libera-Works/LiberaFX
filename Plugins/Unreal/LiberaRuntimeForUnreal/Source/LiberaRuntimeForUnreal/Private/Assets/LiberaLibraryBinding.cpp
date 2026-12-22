@@ -2,8 +2,8 @@
 
 #include "LiberaLibraryAsset.h"
 #include "LiberaSpawnableAsset.h"
-#include "liberafx/LbLibraries.h"
-#include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/engine/Package/LbLibraries.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 
 FGuid LiberaLibraryGuid(const std::array<std::uint8_t, 16>& b)
 {

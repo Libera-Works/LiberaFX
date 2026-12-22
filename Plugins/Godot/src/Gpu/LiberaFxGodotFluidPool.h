@@ -6,7 +6,7 @@
 // a reused set is cleared to zero. The script class LiberaFxFluidPool prewarms a package's grids (and the
 // shared bridges' compute pipelines), trims idle sets and reads the counters.
 #pragma once
-#include "liberafx/gpu/LbFluidGridPool.h"
+#include "liberafx/engine/Fields/LbFluidGridPool.h"
 #include <godot_cpp/classes/object.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/dictionary.hpp>

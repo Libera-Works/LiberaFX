@@ -1,5 +1,5 @@
 #include "LiberaCpuSpriteInstances.h"
-#include "liberafx/LbCpuSpriteGpu.h"
+#include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
 #include "liberafx/LiberaFX.h"
 
 bool LiberaCpuSpriteInstances::Build(const double* outputs, const FSlots& slots, const liberafx::RenderParticle* particles,

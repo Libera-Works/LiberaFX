@@ -1,4 +1,4 @@
-#include "liberafx/LbGpuPointSetSource.h"
+#include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 #include "../Math/LbDeterministicMath.h"
 #include "../Math/LbRandomMath.h"
 

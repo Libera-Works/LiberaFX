@@ -4,7 +4,7 @@
 // one through libera_ribbon_topology_compute_prepare -> the emulated kernels -> _complete. Then the fallbacks.
 #include "TopologyComputeEmulator.h"
 #include "liberafx/LiberaFX.h"
-#include "liberafx/gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include <cmath>
 #include <cstdint>
 #include <cstdio>

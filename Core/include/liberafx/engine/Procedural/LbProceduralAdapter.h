@@ -1,8 +1,8 @@
 #pragma once
-#include "liberafx/LbGeometryPlan.h"
-#include "liberafx/LbPointSet.h"
+#include "liberafx/engine/Procedural/LbGeometryPlan.h"
+#include "liberafx/engine/PointSets/LbPointSet.h"
 #include "liberafx/LiberaFX.h"
-#include "liberafx/host/LbRibbonAdapter.h"
+#include "liberafx/engine/Renderer/LbRibbonAdapter.h"
 #include <cstring>
 #include <functional>
 #include <memory>

@@ -1,4 +1,4 @@
-#include "liberafx/LbParticleSprite.h"
+#include "liberafx/engine/Renderer/LbParticleSprite.h"
 #include <array>
 #include <cmath>
 #include <fstream>

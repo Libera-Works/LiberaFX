@@ -1,7 +1,7 @@
-#include "liberafx/LbEffectWorld.h"
-#include "liberafx/LbRuntimeProfile.h"
-#include "liberafx/LbSpawnableHost.h"
-#include "liberafx/LbVfxRuntime.h"
+#include "liberafx/engine/Host/LbEffectWorld.h"
+#include "liberafx/engine/Host/LbRuntimeProfile.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include "../TestCheck.h"
 #include <cstring>
 #include <string>

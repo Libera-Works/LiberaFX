@@ -1,7 +1,7 @@
 #include "Misc/AutomationTest.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
-#include "liberafx/math/LbMathDeterminism.h"
+#include "liberafx/engine/Math/LbMathDeterminism.h"
 
 // #144: Core's CPU math must give the same bits in the Unreal module build as in the native MSVC x64 build
 // (docs/design/vm-typed-values.md, "Determinism rules"). The test lives in LiberaRuntimeCore so it runs the code

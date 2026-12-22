@@ -1,6 +1,6 @@
 #pragma once
 
-#include "liberafx/LbVfxRuntime.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include <array>
 
 // #166 CPU noise nodes: Gradient Noise, Fbm, Turbulence and Curl Noise. Same formulas and hashes as the GPU

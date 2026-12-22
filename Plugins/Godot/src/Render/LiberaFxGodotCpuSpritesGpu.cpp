@@ -8,8 +8,8 @@
 #include "LiberaFxGodotCpuSpriteBatches.h"
 #include "LiberaFxGodotMaterialParameters.h"
 #include "LiberaFxGodotWorld.h"
-#include "liberafx/LbCpuSpriteGpu.h"
-#include "liberafx/procedural/LbParticleMaterial.h"
+#include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
+#include "liberafx/engine/Procedural/LbParticleMaterial.h"
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <algorithm>

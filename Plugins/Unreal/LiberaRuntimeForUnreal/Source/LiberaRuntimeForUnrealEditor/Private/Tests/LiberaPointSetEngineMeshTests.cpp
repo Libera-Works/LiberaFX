@@ -1,6 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
-#include "liberafx/gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
 #include "Components/SceneComponent.h"
@@ -16,7 +16,7 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "UObject/UObjectHash.h"
-#include "liberafx/LbCpuParticles.h"
+#include "liberafx/engine/Particles/LbCpuParticles.h"
 
 // Engine Mesh Point Sets (#103) in Unreal: the CpuMeshSurface sample and the GPU Point Set fixture with
 // their sphere replaced by the Engine Mesh /Engine/BasicShapes/Cube.Cube (100 cm). The component reads

@@ -1,6 +1,6 @@
 // Verification only (LIBERAFX_GODOT_TEST_HOOKS): selected-frame staging, commit and readback.
 #include "LiberaFxGodotGpuPool.h"
-#include "liberafx/gpu/LbGpuInstructions.generated.h"
+#include "liberafx/engine/Gpu/LbGpuInstructions.generated.h"
 #include "LiberaFxGodotGpuImpl.h"
 
 #ifdef LIBERAFX_GODOT_TEST_HOOKS

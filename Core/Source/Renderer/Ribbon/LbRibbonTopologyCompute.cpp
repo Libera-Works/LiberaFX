@@ -2,7 +2,7 @@
 // Core packs the particles and picks the constants and dispatches; the engine runs them and reads the points back;
 // Core sorts the strips into the CPU's order and styles them with the CPU's code, so the result is Parent's.
 #include "LbRibbonTopologyInternal.h"
-#include "liberafx/gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>

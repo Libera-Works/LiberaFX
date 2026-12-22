@@ -1,12 +1,12 @@
 #pragma once
 
-// Internal to the GPU payload reader (liberafx/gpu/LbGpuPayload.h): LbGpuPayload.cpp (scope, render configuration
+// Internal to the GPU payload reader (liberafx/engine/Gpu/LbGpuPayload.h): LbGpuPayload.cpp (scope, render configuration
 // bindings, generated draw bindings, Local Field), LbGpuPayloadProgram.cpp (programs, resources, renderers),
 // LbGpuPayloadPacket.cpp (LGPK validation), LbGpuPayloadOperators.cpp (operator names, #294), LbGpuPayloadTopology.cpp (topology draws, Field sources, Particle
 // Fields), LbGpuPayloadFluid.cpp (Fluid 2D / 3D) and LbGpuPayloadCodec.cpp (SHA-256, Base64, ids, JSON text).
 
-#include "liberafx/gpu/LbGpuPayload.h"
-#include "liberafx/detail/LbJson.h"
+#include "liberafx/engine/Gpu/LbGpuPayload.h"
+#include "liberafx/engine/Package/LbJson.h"
 #include "../Renderer/LbDrawDescriptionDetail.h"
 
 #include <cstdint>

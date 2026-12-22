@@ -1,7 +1,7 @@
 #pragma once
 
-#include "liberafx/LbGeometryPlan.h"
-#include "liberafx/LbPointSet.h"
+#include "liberafx/engine/Procedural/LbGeometryPlan.h"
+#include "liberafx/engine/PointSets/LbPointSet.h"
 #include "ProceduralModelKernels.h"
 
 namespace liberafx::geometry_plan {

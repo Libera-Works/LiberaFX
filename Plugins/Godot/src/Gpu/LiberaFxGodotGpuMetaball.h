@@ -8,7 +8,7 @@
 // Nothing is read back to the CPU.
 #pragma once
 
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 
 #include <godot_cpp/classes/multi_mesh.hpp>
 #include <godot_cpp/classes/node3d.hpp>

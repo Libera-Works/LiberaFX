@@ -3,7 +3,7 @@
 #include "LiberaSpawnableAsset.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "GameFramework/Actor.h"
-#include "liberafx/LbCoordinateBasis.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
 
 auto ULiberaEffectComponent::ReportPackageError(ELiberaRuntimeResult result, const FString& message) -> ELiberaRuntimeResult
 {

@@ -4,7 +4,7 @@
 // the clamped vertex count in texel (0, metaball_count_row). Triangles face outward in Godot's
 // winding (clockwise front faces) on both paths, so the surfaces cull back faces.
 #pragma once
-#include "liberafx/host/LbProceduralAdapter.h"
+#include "liberafx/engine/Procedural/LbProceduralAdapter.h"
 #include <godot_cpp/classes/material.hpp>
 #include <godot_cpp/classes/shader.hpp>
 #include <cstdint>

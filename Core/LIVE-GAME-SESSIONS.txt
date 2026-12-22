@@ -7,7 +7,7 @@ a running development game; this file describes it. Both are "edit, send, look";
 only the destination differs.
 
 This is NOT the numerical program session facade or an editor preview.
-Core owns the session and the protocol: liberafx/host/LbLiveGame.h
+Core owns the session and the protocol: liberafx/engine/Live/LbLiveGame.h
 (host::LiveGameSession, host::LiveGameEndpoint) and its C view
 liberafx/Live.h (libera_live_game_*, an engine callback table).
 Slots, generations, the bounded request queue, completions, byte budgets, the
@@ -197,7 +197,7 @@ Packages without the flag are unchanged. Live Game "spawn test instance"
 packages carry no identity, so an override never replaces them.
 
 Ownership and lifetime: Core's process-wide host::processAssetOverrides()
-(liberafx/host/LbAssetOverrides.h; C ABI libera_asset_override_*). One entry per
+(liberafx/engine/Host/LbAssetOverrides.h; C ABI libera_asset_override_*). One entry per
 asset; a new transfer of the same asset replaces it. Entries live until the
 process exits or a revoke. An editor disconnect or crash and endpoint close or
 shutdown keep them. Limits: 64 overrides, 16 MiB per package, 256 MiB in all,

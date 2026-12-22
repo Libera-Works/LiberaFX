@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 namespace LiberaFx.Unity
 {
     // Fluid grid preallocation and pooling (#123, docs/design/fluid-prealloc.md): Core's grid pool
-    // (liberafx/gpu/LbFluidGridPool.h through Fields.h) decides reuse, prewarm, the memory cap and the idle limit;
+    // (liberafx/engine/Fields/LbFluidGridPool.h through Fields.h) decides reuse, prewarm, the memory cap and the idle limit;
     // Unity allocates and destroys the grid sets it asks for. Grids are named to Core by a 64-bit token.
     internal enum LiberaFluidGridKind { Fluid2D = 0, Fluid3D = 1 }
 

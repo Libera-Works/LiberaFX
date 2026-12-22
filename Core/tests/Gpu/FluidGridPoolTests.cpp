@@ -1,4 +1,4 @@
-#include "liberafx/gpu/LbFluidGridPool.h"
+#include "liberafx/engine/Fields/LbFluidGridPool.h"
 
 #include <iostream>
 #include <stdexcept>

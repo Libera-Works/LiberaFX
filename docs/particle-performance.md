@@ -423,7 +423,7 @@ particle emission, regular Update and drawing. This does not parallelize the
 regular owner-thread Update or implement the proposed shared frame scheduler.
 
 ```cpp
-#include "liberafx/LbSpawnableHostPool.h"
+#include "liberafx/engine/Host/LbSpawnableHostPool.h"
 
 liberafx::SpawnableHostPoolOptions options;
 options.capacity = 32;

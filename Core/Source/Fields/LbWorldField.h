@@ -1,6 +1,6 @@
 #pragma once
 #include "../Collision/LbSceneDepthCollide.h"
-#include "liberafx/LbField.h"
+#include "liberafx/engine/Fields/LbField.h"
 #include "../Package/LbBake.h"
 
 #include <array>
@@ -40,7 +40,7 @@ enum class Kind : std::uint8_t
     // the External shapes (distance, outward normal, nearest surface point).
     Sdf = 9,
     // Particle Field (#120, field-kinds.md §10.6): one particle system's density, velocity or custom attribute
-    // gathered into a grid (fixed-point cloud-in-cell, liberafx/LbParticleField.h). Read like a Fluid Field grid.
+    // gathered into a grid (fixed-point cloud-in-cell, liberafx/engine/Fields/LbParticleField.h). Read like a Fluid Field grid.
     Gather = 10,
 };
 

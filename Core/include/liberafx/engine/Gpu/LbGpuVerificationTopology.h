@@ -1,7 +1,7 @@
 #pragma once
-#include "liberafx/LbTopologySequential.h"
-#include "liberafx/LbTopologyRibbon.h"
-#include "liberafx/gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/Topology/LbTopologySequential.h"
+#include "liberafx/engine/Topology/LbTopologyRibbon.h"
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include <algorithm>
 #include <array>
 #include <cmath>

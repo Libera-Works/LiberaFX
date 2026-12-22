@@ -1,9 +1,9 @@
 #include "../Vm/ProgramFixture.h"
-#include "liberafx/LbCoordinateBasis.h"
-#include "liberafx/LbCpuParticles.h"
-#include "liberafx/LbPointSet.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
+#include "liberafx/engine/Particles/LbCpuParticles.h"
+#include "liberafx/engine/PointSets/LbPointSet.h"
 #include "liberafx/LiberaFX.h"
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "../../Source/Host/LbSpawnableHostInternal.h"
 #include "../TestCheck.h"
 #include <array>

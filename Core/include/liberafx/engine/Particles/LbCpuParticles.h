@@ -1,10 +1,10 @@
 #pragma once
-#include "liberafx/LbSharedPointSets.h"
-#include "liberafx/LbVfxRuntime.h"
+#include "liberafx/engine/PointSets/LbSharedPointSets.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include "liberafx/LiberaFX.h"
-#include "liberafx/LbTopology.h"
-#include "liberafx/LbRenderGraph.h"
-#include "liberafx/LbStatistics.h"
+#include "liberafx/engine/Topology/LbTopology.h"
+#include "liberafx/engine/Renderer/LbRenderGraph.h"
+#include "liberafx/engine/Host/LbStatistics.h"
 #include <array>
 #include <vector>
 #include <cstdint>

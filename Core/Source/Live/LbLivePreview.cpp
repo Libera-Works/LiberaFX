@@ -1,5 +1,5 @@
-#include "liberafx/LbLivePreview.h"
-#include "liberafx/host/LbPackagePreviewContract.h"
+#include "liberafx/engine/Live/LbLivePreview.h"
+#include "liberafx/engine/Live/LbPackagePreviewContract.h"
 
 #include <charconv>
 #include <cmath>

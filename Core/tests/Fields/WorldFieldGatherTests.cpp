@@ -1,6 +1,6 @@
 #include "../../Source/Fields/LbWorldField.h"
 #include "../../Source/Fields/LbWorldFieldGather.h"
-#include "liberafx/LbParticleField.h"
+#include "liberafx/engine/Fields/LbParticleField.h"
 #include <algorithm>
 #include "../TestCheck.h"
 #include <cmath>

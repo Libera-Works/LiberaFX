@@ -1,7 +1,7 @@
 // #274 / #278: GPU systems of one pool in one dispatch per kernel (LiberaFxGodotGpuBatch.h, docs/design/gpu-children.md).
 #include "LiberaFxGodotGpuBatch.h"
 #include "LiberaFxGodotGpuPool.h"
-#include "liberafx/gpu/LbGpuBatch.h"
+#include "liberafx/engine/Gpu/LbGpuBatch.h"
 
 #include <algorithm>
 #include <atomic>

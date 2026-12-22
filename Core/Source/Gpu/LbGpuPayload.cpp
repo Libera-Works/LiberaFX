@@ -1,8 +1,8 @@
-// #139 GPU payloads (liberafx/gpu/LbGpuPayload.h): one scope's container snapshots, program manifest and render
+// #139 GPU payloads (liberafx/engine/Gpu/LbGpuPayload.h): one scope's container snapshots, program manifest and render
 // configuration bindings; generated draw bindings and Local Field ancestors.
 #include "LbGpuPayloadDetail.h"
-#include "liberafx/LbFormatVersions.h"
-#include "liberafx/gpu/LbGpuParticleLayout.h"
+#include "liberafx/engine/Package/LbFormatVersions.h"
+#include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 
 #include <algorithm>
 

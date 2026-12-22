@@ -1,4 +1,4 @@
-#include "liberafx/gpu/LbFluid3D.h"
+#include "liberafx/engine/Fields/LbFluid3D.h"
 
 #include <algorithm>
 #include <cstdlib>

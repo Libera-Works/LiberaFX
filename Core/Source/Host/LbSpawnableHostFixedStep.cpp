@@ -1,7 +1,7 @@
 // #147 (docs/design/time-determinism.md, "Fixed step"): per-step values for engines that dispatch the GPU programs of a
 // fixed-step effect once per step. #250: render interpolation between the last two steps.
 #include "LbSpawnableHostInternal.h"
-#include "liberafx/detail/LbJson.h"
+#include "liberafx/engine/Package/LbJson.h"
 
 namespace liberafx {
 

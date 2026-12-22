@@ -7,7 +7,7 @@
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "LiberaSharedMaterials.h"
 #include "LiberaSpriteMaterials.h"
-#include "liberafx/LbCoordinateBasis.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "Runtime/Launch/Resources/Version.h"
 
 bool FLiberaSpawnableRenderState::FImpl::ReadCpuDecal(const liberafx::draw::Draw& description, FCpuParticleDraw& draw)

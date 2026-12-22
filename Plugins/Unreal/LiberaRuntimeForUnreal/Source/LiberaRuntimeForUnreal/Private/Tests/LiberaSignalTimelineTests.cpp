@@ -4,7 +4,7 @@
 #include "LiberaTestSkip.h"
 #include "LiberaSpawnableAsset.h"
 #include "Engine/World.h"
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"

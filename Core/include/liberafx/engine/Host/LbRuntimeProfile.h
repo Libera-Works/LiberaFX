@@ -4,9 +4,9 @@
 // parses it so Unreal, Unity and Godot share one format; the engines only choose the file. A profile sets limits
 // (with optional per-tier caps) and the default quality tier. Missing keys keep the built-in defaults.
 
-#include "liberafx/LbEffectBudget.h"
-#include "liberafx/LbHostSignalContext.h"
-#include "liberafx/LbRuntimeResult.h"
+#include "liberafx/engine/Host/LbEffectBudget.h"
+#include "liberafx/engine/Host/LbHostSignalContext.h"
+#include "liberafx/engine/Host/LbRuntimeResult.h"
 
 #include <array>
 #include <cstdint>

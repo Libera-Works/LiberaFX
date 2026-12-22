@@ -130,7 +130,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSystemStatistics {
     uint64_t updateInterpretedRuns;
 } LiberaSystemStatistics;
 
-/* #151: LiberaSystemStatistics.spawnFallback / updateFallback (liberafx/LbStatistics.h CpuBatchFallback). */
+/* #151: LiberaSystemStatistics.spawnFallback / updateFallback (liberafx/engine/Host/LbStatistics.h CpuBatchFallback). */
 enum {
     LIBERA_CPU_BATCH_FALLBACK_NONE = 0,               /* the batch path (blocks of 32 particles) */
     LIBERA_CPU_BATCH_FALLBACK_NOT_RUN = 1,
@@ -154,7 +154,7 @@ enum {
     LIBERA_CPU_BATCH_FALLBACK_COUNT = 19
 };
 
-/* #264: LiberaEffectStatistics.groupFallback (liberafx/LbStatistics.h CpuGroupFallback). */
+/* #264: LiberaEffectStatistics.groupFallback (liberafx/engine/Host/LbStatistics.h CpuGroupFallback). */
 enum {
     LIBERA_CPU_GROUP_FALLBACK_NONE = 0,                /* on the game's threads */
     LIBERA_CPU_GROUP_FALLBACK_NOT_RUN = 1,             /* no group of two or more worlds has advanced yet */

@@ -3,7 +3,7 @@
 #include "LiberaFxGodotSharedMaterials.h"
 #include "LiberaFxGodotRenderTargetLayers.h"
 #include "LiberaFxGodotRenderViews.h"
-#include "liberafx/LbRenderViews.h"
+#include "liberafx/engine/Renderer/LbRenderViews.h"
 
 #include <godot_cpp/classes/geometry_instance3d.hpp>
 #include <godot_cpp/classes/node.hpp>

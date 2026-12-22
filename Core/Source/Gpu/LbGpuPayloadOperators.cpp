@@ -1,9 +1,9 @@
-// #294 GPU payloads (liberafx/gpu/LbGpuPayload.h): the operator names beside a packet. A packet's instruction numbers
+// #294 GPU payloads (liberafx/engine/Gpu/LbGpuPayload.h): the operator names beside a packet. A packet's instruction numbers
 // are keys into the "operators" list of its JSON object; they become the engine's own numbers here, once, at load
 // (docs/design/shared-contracts.md 8.6).
 #include "LbGpuPayloadDetail.h"
-#include "liberafx/gpu/LbGpuInstructions.generated.h"
-#include "liberafx/gpu/LbGpuParticleLayout.h"
+#include "liberafx/engine/Gpu/LbGpuInstructions.generated.h"
+#include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 
 #include <algorithm>
 #include <cstdio>

@@ -8,9 +8,9 @@
 //                        { "kind": "gpu", "container": "<uuid>", "system": "<uuid>", "tiers": 1 } ]
 //   tiers: bit t = stopped at quality tier t (0 Low .. 4 Cinematic).
 #include "LbSpawnableHostInternal.h"
-#include "liberafx/detail/LbJson.h"
+#include "liberafx/engine/Package/LbJson.h"
 
-#include "liberafx/LbCoordinateBasis.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include <cstdint>
 #include <cstring>
 #include <string>

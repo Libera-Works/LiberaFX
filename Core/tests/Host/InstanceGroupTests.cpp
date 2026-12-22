@@ -10,10 +10,10 @@
 // - With --timings: milliseconds per frame for 1 / 4 / 16 / 64 hits a frame (groups off, on with one thread, on with
 //   8 lanes), and the same hits as pooled effects or four launchers at one speed and at mixed speeds (0.25 to 2x).
 #include "../TestThreads.h"
-#include "liberafx/LbEffectWorld.h"
-#include "liberafx/LbSpawnableHost.h"
-#include "liberafx/LbSpawnableHostPool.h"
-#include "liberafx/LbStatistics.h"
+#include "liberafx/engine/Host/LbEffectWorld.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbSpawnableHostPool.h"
+#include "liberafx/engine/Host/LbStatistics.h"
 
 #include <algorithm>
 #include <array>

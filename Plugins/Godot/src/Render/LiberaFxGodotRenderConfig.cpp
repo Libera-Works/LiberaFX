@@ -4,7 +4,7 @@
 // bindings and rejects what Godot cannot draw.
 #include "LiberaFxGodotRenderDetail.h"
 #include "LiberaFxGodotRenderTarget.h"
-#include "liberafx/LbDrawDescription.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/shader.hpp>

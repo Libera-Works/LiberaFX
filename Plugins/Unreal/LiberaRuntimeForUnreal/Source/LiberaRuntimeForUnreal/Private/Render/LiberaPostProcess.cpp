@@ -7,7 +7,7 @@
 #include "SceneView.h"
 #include "UObject/UObjectIterator.h"
 
-#include "liberafx/LbPostProcess.h"
+#include "liberafx/engine/Renderer/LbPostProcess.h"
 
 namespace
 {

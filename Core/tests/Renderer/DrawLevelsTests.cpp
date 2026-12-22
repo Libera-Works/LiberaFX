@@ -1,9 +1,9 @@
 // #146/#185 quality and LOD of draws (docs/design/quality-lod.md §3, §4): parsing, band selection with hysteresis,
 // membership per tier, per-view state and the C ABI.
-#include "liberafx/LbDrawDescription.h"
-#include "liberafx/LbDrawLevels.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
+#include "liberafx/engine/Renderer/LbDrawLevels.h"
 #include "liberafx/LiberaFX.h"
-#include "liberafx/detail/LbJson.h"
+#include "liberafx/engine/Package/LbJson.h"
 #include "../TestCheck.h"
 
 #include <cstdio>

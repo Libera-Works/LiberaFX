@@ -1,6 +1,6 @@
-#include "liberafx/LbSpawnableHostPool.h"
+#include "liberafx/engine/Host/LbSpawnableHostPool.h"
 #include "LbSpawnableHostInternal.h"
-#include "liberafx/LbEffectWorld.h"
+#include "liberafx/engine/Host/LbEffectWorld.h"
 #include <algorithm>
 #include <atomic>
 #include <chrono>

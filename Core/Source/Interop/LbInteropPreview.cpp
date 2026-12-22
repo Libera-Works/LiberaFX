@@ -1,10 +1,10 @@
 // #139 the live preview protocol through the C ABI (liberafx/Live.h).
 #include "LbInteropInternal.h"
 #include "liberafx/LiberaFX.h"
-#include "liberafx/LbLivePreview.h"
+#include "liberafx/engine/Live/LbLivePreview.h"
 #include "../Live/LbLivePackage.h"
-#include "liberafx/host/LbPackagePreviewContract.h"
-#include "liberafx/host/LbPreviewConnectionInvitation.h"
+#include "liberafx/engine/Live/LbPackagePreviewContract.h"
+#include "liberafx/engine/Live/LbPreviewConnectionInvitation.h"
 
 #include <algorithm>
 #include <cstring>

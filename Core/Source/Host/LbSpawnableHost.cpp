@@ -1,8 +1,8 @@
 #include "LbSpawnableHostInternal.h"
-#include "liberafx/LbFormatVersions.h"
-#include "liberafx/LbBuiltinSignals.h"
-#include "liberafx/LbEffectLifecycle.h"
-#include "liberafx/host/LbSpawnableDebugJob.h"
+#include "liberafx/engine/Package/LbFormatVersions.h"
+#include "liberafx/engine/Host/LbBuiltinSignals.h"
+#include "liberafx/engine/Host/LbEffectLifecycle.h"
+#include "liberafx/engine/Live/LbSpawnableDebugJob.h"
 #include <atomic>
 
 #include <algorithm>

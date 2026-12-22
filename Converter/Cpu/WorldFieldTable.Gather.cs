@@ -4,7 +4,7 @@ using LiberaFx.Services.Gpu;
 namespace LiberaFx.Converter.Cpu;
 
 // Particle Field (#120, docs/design/field-kinds.md §10.6): a Field made from one particle system's particles,
-// gathered into a grid (fixed-point cloud-in-cell, Core/include/liberafx/LbParticleField.h). The source is a CPU or
+// gathered into a grid (fixed-point cloud-in-cell, Core/include/liberafx/engine/Fields/LbParticleField.h). The source is a CPU or
 // GPU particle system of the Field's scope (the root for the World Field graph), found by name.
 // - CPU source: the system carries the row's internal tag; the CPU world scatters its particles each bind (1 frame late).
 // - GPU source: the GPU program's particleFields entry tells the engine to gather on the GPU and read the grid back

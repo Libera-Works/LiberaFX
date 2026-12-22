@@ -1,7 +1,7 @@
 #pragma once
 
-#include "liberafx/LbLifetime.h"
-#include "liberafx/LbScheduledEventQueue.h"
+#include "liberafx/engine/Host/LbLifetime.h"
+#include "liberafx/engine/Host/LbScheduledEventQueue.h"
 #include <array>
 
 namespace liberafx {

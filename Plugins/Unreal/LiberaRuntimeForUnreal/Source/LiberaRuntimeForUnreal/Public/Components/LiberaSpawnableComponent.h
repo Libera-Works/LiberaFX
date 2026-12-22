@@ -400,7 +400,7 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Libera|Owner Discontinuity")
     void ReportOwnerJump(int32 Kind);
 
-    /** #139: samples the cameras and the owner; Core (liberafx/host/LbFrameInputs.h) decides cuts and discontinuities and
+    /** #139: samples the cameras and the owner; Core (liberafx/engine/Host/LbFrameInputs.h) decides cuts and discontinuities and
      * writes the camera views, Owner Matrix and the reserved Owner Discontinuity properties. Once per frame.
      */
     liberafx::Result PublishFrameInputs(liberafx::SpawnableHost& host);
@@ -676,7 +676,7 @@ public:
     // Field topology (W4): what Field `field` (index in the effect's Field table) captured, in capture order.
     // W6-1: the scope's World Field bindings packed for GPU particles; empty when none read a Field.
     // Valid until the next native advance. Bound in effect world: set each consumer's Draw Matrix in a copy
-    // (liberafx/LbWorldFieldPack.h) before uploading it (#92).
+    // (liberafx/engine/Fields/LbWorldFieldPack.h) before uploading it (#92).
     ELiberaRuntimeResult ReadWorldFieldGpuData(FGuid containerId, int64 instanceId, const uint32*& words, int32& count) const;
     // #140 GPU Point Set sources: whether a CPU reader of the scope reads Point Set `set` (false when the scope has no CPU
     // world), and a read-back region (gpu_point_set::regionWords words) handed to the CPU readers from the next advance.

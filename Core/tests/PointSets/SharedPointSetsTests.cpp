@@ -4,8 +4,8 @@
 #include "../../Source/PointSets/LbSharedPointSetsInternal.h"
 #include "../../Source/Particles/LbCpuParticlesInternal.h"
 #include "../TestCheck.h"
-#include "liberafx/LbCoordinateBasis.h"
-#include "liberafx/LbEffectWorld.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
+#include "liberafx/engine/Host/LbEffectWorld.h"
 #include <cmath>
 #include <cstdint>
 #include <cstring>

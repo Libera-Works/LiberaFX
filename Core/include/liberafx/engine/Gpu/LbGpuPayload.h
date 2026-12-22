@@ -13,12 +13,12 @@
 // Malformed or out-of-range data is an error naming the JSON path; unknown keys are ignored. The C ABI view is
 // liberafx/Gpu.h; docs/design/custom-engine-core.md lists the rules.
 
-#include "liberafx/LbDrawDescription.h"
-#include "liberafx/LbField.h"
-#include "liberafx/LbRuntimeResult.h"
-#include "liberafx/gpu/LbFluid2D.h"
-#include "liberafx/gpu/LbFluid3D.h"
-#include "liberafx/gpu/LbFluidField.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
+#include "liberafx/engine/Fields/LbField.h"
+#include "liberafx/engine/Host/LbRuntimeResult.h"
+#include "liberafx/engine/Fields/LbFluid2D.h"
+#include "liberafx/engine/Fields/LbFluid3D.h"
+#include "liberafx/engine/Fields/LbFluidField.h"
 
 #include <array>
 #include <cstddef>
@@ -144,7 +144,7 @@ struct Renderer final {
     std::vector<draw::Input> inputs;
     double sizeScale = 1; // optional in the JSON (default 1), (0, 10000]
     bool frameBlend = false;
-    // #168 Sprite / Model: the order the GPU draws its particle slots in (liberafx/LbParticleSort.h).
+    // #168 Sprite / Model: the order the GPU draws its particle slots in (liberafx/engine/Particles/LbParticleSort.h).
     ParticleSortMode sortMode = ParticleSortMode::None;
     // #226 how: Exact, or Cells / Buckets over the Fixed bounds box (resolution: cells per axis or buckets).
     ParticleSortMethod sortMethod = ParticleSortMethod::Exact;

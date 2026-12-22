@@ -1,6 +1,6 @@
 namespace LiberaFx.Services.Preview;
 
-// #146 / #231: the quality tier the editor's native host plays at (0 Low .. 4 Cinematic; liberafx/LbHostSignalContext.h).
+// #146 / #231: the quality tier the editor's native host plays at (0 Low .. 4 Cinematic; liberafx/engine/Host/LbHostSignalContext.h).
 // Scalability nodes read it, and rows set to Stop stop at the tiers they are off at (docs/design/quality-lod.md §8.1).
 public sealed partial class EditorNativeHostSession
 {

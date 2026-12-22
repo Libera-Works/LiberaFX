@@ -1,9 +1,9 @@
 // Render Graph evaluation cost per particle (#151 fix 2a): blocks of 32 against one particle at a time.
 // Usage: liberafx_render_graph_benchmarks <package.lfxp | graph.lfrg> [particles=16384] [repeats=50]
 // A package's first draw with a Render Graph is measured. Both paths must give the same bits.
-#include "liberafx/LbDrawDescription.h"
-#include "liberafx/LbRenderGraph.h"
-#include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
+#include "liberafx/engine/Renderer/LbRenderGraph.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 
 #include <algorithm>
 #include <chrono>

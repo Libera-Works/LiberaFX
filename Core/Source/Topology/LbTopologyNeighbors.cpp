@@ -1,5 +1,5 @@
 // Topology neighbourhood queries: neighbours, groups, distances, influence, blending, aggregation and propagation.
-#include "liberafx/LbTopology.h"
+#include "liberafx/engine/Topology/LbTopology.h"
 #include <algorithm>
 #include <array>
 #include <cmath>

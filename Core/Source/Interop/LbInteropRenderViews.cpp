@@ -1,8 +1,8 @@
 // #139 Render View rules and the World Field consumer matrix through the C ABI (liberafx/Renderer.h).
 #include "LbInteropInternal.h"
 #include "liberafx/LiberaFX.h"
-#include "liberafx/LbRenderViews.h"
-#include "liberafx/LbWorldFieldPack.h"
+#include "liberafx/engine/Renderer/LbRenderViews.h"
+#include "liberafx/engine/Fields/LbWorldFieldPack.h"
 
 #include <string_view>
 

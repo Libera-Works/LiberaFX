@@ -1,9 +1,9 @@
 #pragma once
 
-#include "liberafx/LbDrawDescription.h"
-#include "liberafx/LbRenderGraph.h"
-#include "liberafx/LbRuntimeResult.h"
-#include "liberafx/gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
+#include "liberafx/engine/Renderer/LbRenderGraph.h"
+#include "liberafx/engine/Host/LbRuntimeResult.h"
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include <cstddef>
 #include <cstdint>
 

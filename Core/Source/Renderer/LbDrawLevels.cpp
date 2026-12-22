@@ -1,6 +1,6 @@
-#include "liberafx/LbDrawLevels.h"
+#include "liberafx/engine/Renderer/LbDrawLevels.h"
 
-#include "liberafx/detail/LbJson.h"
+#include "liberafx/engine/Package/LbJson.h"
 
 #include <algorithm>
 #include <cmath>

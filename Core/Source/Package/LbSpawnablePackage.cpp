@@ -1,6 +1,6 @@
-#include "liberafx/LbSpawnablePackage.h"
-#include "liberafx/LbFormatVersions.h"
-#include "liberafx/LbCpuParticles.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
+#include "liberafx/engine/Package/LbFormatVersions.h"
+#include "liberafx/engine/Particles/LbCpuParticles.h"
 #include "LbPackageLibraries.h"
 #include <algorithm>
 #include <cmath>

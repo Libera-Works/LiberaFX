@@ -1,7 +1,7 @@
-#include "liberafx/gpu/LbGpuLayout.generated.h"
-#include "liberafx/gpu/LbGpuVerificationInterop.h"
-#include "liberafx/gpu/LbGpuVerificationHost.h"
-#include "liberafx/LbRuntimeResult.h"
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/Gpu/LbGpuVerificationInterop.h"
+#include "liberafx/engine/Gpu/LbGpuVerificationHost.h"
+#include "liberafx/engine/Host/LbRuntimeResult.h"
 #include "../Vm/ProgramFixture.h"
 #include <array>
 #include <cstddef>

@@ -1,4 +1,4 @@
-// #139 GPU payloads (liberafx/gpu/LbGpuPayload.h): SHA-256, strict Base64, ids, packed words and JSON text.
+// #139 GPU payloads (liberafx/engine/Gpu/LbGpuPayload.h): SHA-256, strict Base64, ids, packed words and JSON text.
 #include "LbGpuPayloadDetail.h"
 
 #include <algorithm>

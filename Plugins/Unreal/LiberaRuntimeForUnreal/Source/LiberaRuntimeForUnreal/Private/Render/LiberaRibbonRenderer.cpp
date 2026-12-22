@@ -3,7 +3,7 @@
 #include "LiberaMaterialLodFade.h"
 #include "LiberaSpawnableComponent.h"
 #include "Components/SceneComponent.h"
-#include "liberafx/LbCpuParticles.h"
+#include "liberafx/engine/Particles/LbCpuParticles.h"
 #include "Transport/LiberaQualityContext.h"
 #include "Engine/Texture.h"
 #include "GameFramework/Actor.h"

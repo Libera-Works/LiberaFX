@@ -1,8 +1,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "liberafx/LbCustomNodePolicy.h"
-#include "liberafx/LbVfxRuntime.h"
+#include "liberafx/engine/Vm/LbCustomNodePolicy.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
 
 struct FLiberaNodeRegistrySnapshot final
 {

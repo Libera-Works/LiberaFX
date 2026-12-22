@@ -6,7 +6,7 @@
 // (EnsureUsedWithInstances), and where it cannot a material without it is not drawn and the warning names the material
 // and the fix (CheckInstancedUsage).
 #include "LiberaSpawnableRenderStateImpl.h"
-#include "liberafx/LbCoordinateBasis.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/Material.h"
 #include "Misc/App.h"

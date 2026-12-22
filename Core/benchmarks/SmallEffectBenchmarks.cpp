@@ -6,7 +6,7 @@
 // every allocation of the last cycle's frames (with call stacks in a LIBERAFX_TRACE_STACKS RelWithDebInfo build).
 // LIBERAFX_TRACE_LIVE=<bytes> (that build only) prints what the prepared pool still holds, grouped by call site.
 #include "../tests/CountingAllocator.h"
-#include "liberafx/LbSpawnableHostPool.h"
+#include "liberafx/engine/Host/LbSpawnableHostPool.h"
 #include <algorithm>
 #include <chrono>
 #include <fstream>

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "liberafx/LbFormatVersions.h"
-#include "liberafx/LbVfxRuntime.h"
+#include "liberafx/engine/Package/LbFormatVersions.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include "../Math/LbVectorMath.h"
 
 #include <algorithm>
@@ -168,7 +168,7 @@ inline auto validStateAlignment(std::size_t alignment) noexcept -> bool {
 
 } // namespace liberafx::vfx_runtime_detail
 
-#include "liberafx/LbVmOperations.generated.h"
+#include "liberafx/engine/Vm/LbVmOperations.generated.h"
 
 namespace liberafx::vfx_runtime_detail {
 

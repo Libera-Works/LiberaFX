@@ -6,7 +6,7 @@
 // build. A mismatch means a build flag (fast-math, contraction) or a platform difference changed results.
 // NaN results are hashed as one canonical NaN: only "is NaN" is promised, not the bit pattern.
 
-#include "liberafx/LbVmOperations.generated.h"
+#include "liberafx/engine/Vm/LbVmOperations.generated.h"
 
 #include <cstdint>
 

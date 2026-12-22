@@ -1,5 +1,5 @@
 #include "LbBuiltinNodesInternal.h"
-#include "liberafx/LbVfxRuntime.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include "../Math/LbDeterministicMath.h"
 #include <algorithm>
 #include <array>

@@ -10,7 +10,7 @@
 // Every input is a number the engine passed or the hosts hold, so the same inputs give the same states.
 #include "LbEffectWorldBudget.h"
 
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 
 #include <algorithm>
 #include <cmath>

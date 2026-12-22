@@ -155,7 +155,7 @@ the options above.
 Simulate once, draw per view: split screen, several cameras and VR share one simulation step; only what depends on
 the view is evaluated again.
 
-**Rules** (`Core/include/liberafx/LbRenderViews.h`, the same in every engine):
+**Rules** (`Core/include/liberafx/engine/Renderer/LbRenderViews.h`, the same in every engine):
 
 - A camera with no view list draws `Game` only. A camera with a list draws exactly the views it names (`Game` may be
   one of them). Names are case-sensitive; separators in a list are `,` `;` and white space.

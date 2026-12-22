@@ -1,7 +1,7 @@
 // #141: asset overrides through the C ABI (liberafx/Package.h): stamping, register with the engine's
 // asset check, the copy an engine makes before it creates a host, list, revoke; and the Live Game engine table's
 // hasAsset member (a table that ends before it is still accepted).
-#include "liberafx/LbFormatVersions.h"
+#include "liberafx/engine/Package/LbFormatVersions.h"
 #include "liberafx/LiberaFX.h"
 
 #include <cstddef>

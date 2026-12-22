@@ -2,8 +2,8 @@
 #include <cstddef>
 #include "LbInteropInternal.h"
 #include "liberafx/LiberaFX.h"
-#include "liberafx/host/LbPackagePreviewContract.h"
-#include "liberafx/host/LbProjectNodes.h"
+#include "liberafx/engine/Live/LbPackagePreviewContract.h"
+#include "liberafx/engine/Host/LbProjectNodes.h"
 
 using namespace liberafx::interop_detail;
 

@@ -1,5 +1,5 @@
 // #135 visibility skip bookkeeping (docs/design/sort-order.md §4).
-#include "liberafx/LbDrawVisibility.h"
+#include "liberafx/engine/Renderer/LbDrawVisibility.h"
 #include "../TestCheck.h"
 
 using liberafx::visibility::DrawState;

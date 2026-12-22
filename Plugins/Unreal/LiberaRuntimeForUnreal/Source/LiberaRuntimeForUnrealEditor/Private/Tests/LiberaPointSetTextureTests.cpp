@@ -1,6 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
-#include "liberafx/gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
 #include "Components/SceneComponent.h"
@@ -17,7 +17,7 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "UObject/UObjectHash.h"
-#include "liberafx/LbCpuParticles.h"
+#include "liberafx/engine/Particles/LbCpuParticles.h"
 
 // Morph colours (#102, docs/design/morph-colors.md) in Unreal. point-set-texture.lfxp: CPU particles born on a 3 m
 // plane whose Point Attributes read the Engine Texture "LogoTexture" (Point Texture, Clamp); the test binds it to a

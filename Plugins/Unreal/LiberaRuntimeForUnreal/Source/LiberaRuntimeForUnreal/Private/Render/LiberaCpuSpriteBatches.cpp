@@ -14,7 +14,7 @@
 #include "RenderingThread.h"
 #include "Engine/Texture2D.h"
 #include "TextureResource.h"
-#include "liberafx/procedural/LbParticleMaterial.h"
+#include "liberafx/engine/Procedural/LbParticleMaterial.h"
 #include <limits>
 
 static TAutoConsoleVariable<int32> CVarLiberaBatchDraws(TEXT("libera.Render.BatchDraws"), 1,

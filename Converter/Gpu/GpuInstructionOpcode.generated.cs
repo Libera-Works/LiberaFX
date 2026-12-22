@@ -2,7 +2,7 @@
 namespace LiberaFx.Converter.Gpu;
 
 /// <summary>#291 GPU packet (LGPK) instruction opcodes, as the GPU interpreters dispatch on them
-/// (Core/include/liberafx/gpu/LbGpuInstructions.generated.h has the same numbers).</summary>
+/// (Core/include/liberafx/engine/Gpu/LbGpuInstructions.generated.h has the same numbers).</summary>
 public enum GpuInstructionOpcode : uint
 {
     /// <summary>The packet encoder moves every constant into the constant pool (operands with the constant bit), so no packet carries this instruction.</summary>

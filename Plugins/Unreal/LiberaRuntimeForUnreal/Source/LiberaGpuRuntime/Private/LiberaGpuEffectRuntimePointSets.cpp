@@ -3,7 +3,7 @@
 #include "LiberaGpuEffectRuntime.h"
 #include "LiberaGpuState.h"
 #include "LiberaGpuPointSetPublish.h"
-#include "liberafx/LbGpuPointSetSource.h"
+#include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 #include "RenderGraphUtils.h"
 
 using liberafx::gpu::kLbGpuParticleStrideBytes;

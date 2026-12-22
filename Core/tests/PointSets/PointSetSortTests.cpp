@@ -1,6 +1,6 @@
 // #183 Sort Points (PointSet::sort) and the Point Order topology rule: the order and the strips a Point Set's points
 // are joined in, on a procedural Disk (rings in angle order) and on hand-made points.
-#include "liberafx/LbPointSet.h"
+#include "liberafx/engine/PointSets/LbPointSet.h"
 #include "liberafx/LiberaFX.h"
 #include "../Procedural/ModelPacket.h"
 #include "../TestCheck.h"

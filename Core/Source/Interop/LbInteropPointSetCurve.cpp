@@ -1,5 +1,5 @@
 #include "LbInteropInternal.h"
-#include "liberafx/LbPointSet.h"
+#include "liberafx/engine/PointSets/LbPointSet.h"
 #include "../PointSets/LbPointRule.h"
 #include <cstring>
 #include <new>

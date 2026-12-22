@@ -7,7 +7,7 @@
 //   automatic shrinking (trimIfIdle, off unless given seconds) waits for the pool to stay quiet.
 #include "../CountingAllocator.h"
 #include "../TestCheck.h"
-#include "liberafx/host/LbPreparedPlayback.h"
+#include "liberafx/engine/Host/LbPreparedPlayback.h"
 #include <array>
 #include <chrono>
 #include <cstdio>

@@ -1,5 +1,5 @@
 #include "liberafx/LiberaFX.h"
-#include "liberafx/LbMetaballMesher.h"
+#include "liberafx/engine/Renderer/LbMetaballMesher.h"
 
 #include <cstring>
 #include <new>

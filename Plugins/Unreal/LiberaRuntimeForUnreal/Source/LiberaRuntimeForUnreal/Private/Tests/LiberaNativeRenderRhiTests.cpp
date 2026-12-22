@@ -43,7 +43,7 @@
 #include "LiberaTestFrame.h"
 #include "StaticMeshResources.h"
 #include "UObject/UObjectIterator.h"
-#include "liberafx/LbCoordinateBasis.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
 
 namespace LiberaNativeRenderRhiTests
 {

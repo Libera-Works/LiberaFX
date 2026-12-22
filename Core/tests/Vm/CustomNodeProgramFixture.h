@@ -5,8 +5,8 @@
 // from its default constant. Unlike the 256-byte legacy record fixture (four inputs, one output), it covers every
 // built-in node, the Collide nodes included. ProgramLayoutPatch names the bytes tests corrupt on purpose.
 
-#include "liberafx/LbVfxRuntime.h"
-#include "liberafx/LbVmOperations.generated.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
+#include "liberafx/engine/Vm/LbVmOperations.generated.h"
 
 #include <cstdint>
 #include <cstring>

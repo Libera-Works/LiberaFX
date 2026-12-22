@@ -60,7 +60,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaEffectFrame {
 } LiberaEffectFrame;
 /* Owner thread; work on the game's threads is joined before returning. Results are
    per frame; preflight errors execute nothing. Host handles may occur once.
-   workerThreads: a LiberaWorkerThreadsHandle (LbInteropPlayback.h, #251) or 0 for one thread. */
+   workerThreads: a LiberaWorkerThreadsHandle (Playback.h, #251) or 0 for one thread. */
 LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_effect_world_create(
     uint32_t maximumEffects, uint64_t workerThreads, LiberaEffectWorldHandle* outWorld);
 LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_effect_world_advance(
@@ -295,11 +295,11 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSpawnableHostOptions {
     uint64_t cpuTopologyMaxCoordinators;         /* 0 = 128 */
     /* #151 / #251, read when structSize covers them (a caller built before passes the smaller size: one thread).
        The game's threads one CPU Particle system's Update may split over when the host is advanced on its own
-       (a host in an effect world uses the world's threads); see LiberaEffectWorldOptions (LbInteropPlayback.h).
+       (a host in an effect world uses the world's threads); see LiberaEffectWorldOptions (Playback.h).
        Results are bit-identical for any value. */
     uint32_t lanes;            /* form A: 1 to 16 */
     uint32_t reserved;
-    void* parallelFor;         /* form A: a LiberaParallelFor (LbInteropPlayback.h); NULL = none */
+    void* parallelFor;         /* form A: a LiberaParallelFor (Playback.h); NULL = none */
     void* parallelForUser;
     uint64_t workerThreads;    /* form B: a LiberaWorkerThreadsHandle; 0 = none */
 } LiberaSpawnableHostOptions;
@@ -409,7 +409,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaThreads {
 /* #259: the threads pools of this cache prepared from now on use (NULL = none: everything on the owner thread). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_set_threads(LiberaPreparedCacheHandle cache,
     const LiberaThreads* threads);
-/* #259: libera_spawnable_host_pool_create (LbInterop.h) with the game's threads (NULL = none) and an optional CPU
+/* #259: libera_spawnable_host_pool_create (LiberaFX.h) with the game's threads (NULL = none) and an optional CPU
    topology journal (NULL = none). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_pool_create_ex(const uint8_t* bytes,
     uint64_t byteCount, const LiberaSpawnableHostPoolOptions* options, const LiberaCpuTopologyJournalOptions* journal,

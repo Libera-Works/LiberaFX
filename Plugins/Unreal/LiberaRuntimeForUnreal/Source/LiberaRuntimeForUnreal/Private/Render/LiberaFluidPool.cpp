@@ -4,10 +4,10 @@
 #include "LiberaAssetOverride.h"
 #include "LiberaGpuFluidPool.h"
 #include "LiberaQualityContext.h"
-#include "liberafx/gpu/LbGpuPayload.h"
-#include "liberafx/gpu/LbFluidGridPool.h"
-#include "liberafx/LbRuntimeProfile.h"
-#include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/engine/Gpu/LbGpuPayload.h"
+#include "liberafx/engine/Fields/LbFluidGridPool.h"
+#include "liberafx/engine/Host/LbRuntimeProfile.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 
 namespace
 {

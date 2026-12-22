@@ -10,12 +10,12 @@
 //   positions, directions and sizes that differ only by the basis (x100 and the axes for Unreal), and a camera in host
 //   units reaches the graph as the same effect-space view (projection lengths divided by the units).
 #include "../TestCheck.h"
-#include "liberafx/LbCoordinateBasis.h"
-#include "liberafx/LbCpuParticles.h"
-#include "liberafx/LbEffectWorld.h"
-#include "liberafx/LbRenderGraph.h"
-#include "liberafx/LbSpawnableHost.h"
-#include "liberafx/host/LbDrawPlacement.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
+#include "liberafx/engine/Particles/LbCpuParticles.h"
+#include "liberafx/engine/Host/LbEffectWorld.h"
+#include "liberafx/engine/Renderer/LbRenderGraph.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Renderer/LbDrawPlacement.h"
 #include <array>
 #include <cmath>
 #include <cstdio>

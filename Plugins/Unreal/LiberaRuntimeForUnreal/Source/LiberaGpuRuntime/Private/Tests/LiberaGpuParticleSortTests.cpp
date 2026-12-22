@@ -5,7 +5,7 @@
 // LiberaGpuParticleSortVerification, so the three engines draw the same order.
 // Fixture: CommentImageSmokeTests --gpu-particle-sort-fixture PATH; pass -LiberaGpuParticleSortFixture=<absolute PATH>.
 #include "../LiberaGpuState.h"
-#include "liberafx/gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Dom/JsonObject.h"

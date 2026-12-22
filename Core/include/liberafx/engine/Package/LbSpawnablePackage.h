@@ -1,6 +1,6 @@
 #pragma once
 
-#include "liberafx/LbVfxRuntime.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>

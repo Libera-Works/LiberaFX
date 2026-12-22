@@ -105,7 +105,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fluid_
 /* Particle Field (docs/design/field-kinds.md 10.6): GPU particle system grid `source` (engine-chosen id) for Field
    table row `field` (the program's particleFields entry), gathered by the GPU pass (shader module GpuFieldGather) and
    read back: dims[3] cells (each 1..64, at most 32768 in all), 4 fixed-point words a cell, x fastest
-   (liberafx/LbParticleField.h). Null dims or cells remove the source. Owner thread, between advances. */
+   (liberafx/engine/Fields/LbParticleField.h). Null dims or cells remove the source. Owner thread, between advances. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_particle_field_source(
     LiberaSpawnableHostHandle host, uint32_t source, uint32_t field, const uint32_t* dims, const uint32_t* cells);
 /* *collected = 1 when a Particle Field took source `source` in the last advance (engines gather and read back only

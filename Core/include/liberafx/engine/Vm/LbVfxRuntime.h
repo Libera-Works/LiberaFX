@@ -4,10 +4,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include "liberafx/platform/LbJobScheduler.h"
-#include "liberafx/platform/LbProfiler.h"
-#include "liberafx/LbExecutionDebugHooks.h"
-#include "liberafx/LbHostSignalContext.h"
+#include "liberafx/engine/Host/LbJobScheduler.h"
+#include "liberafx/engine/Host/LbProfiler.h"
+#include "liberafx/engine/Vm/LbExecutionDebugHooks.h"
+#include "liberafx/engine/Host/LbHostSignalContext.h"
 
 #ifndef LIBERA_RUNTIME_CORE_API
 #define LIBERA_RUNTIME_CORE_API

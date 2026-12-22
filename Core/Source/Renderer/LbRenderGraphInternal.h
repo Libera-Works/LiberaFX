@@ -1,6 +1,6 @@
 #pragma once
 
-#include "liberafx/LbRenderGraph.h"
+#include "liberafx/engine/Renderer/LbRenderGraph.h"
 #include <array>
 #include <vector>
 

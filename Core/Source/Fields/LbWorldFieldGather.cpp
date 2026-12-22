@@ -1,6 +1,6 @@
 #include "LbWorldFieldGather.h"
 #include "LbWorldFieldFluids.h"
-#include "liberafx/LbParticleField.h"
+#include "liberafx/engine/Fields/LbParticleField.h"
 
 #include <algorithm>
 #include <cmath>
@@ -10,7 +10,7 @@
 // Particle Field (#120, docs/design/field-kinds.md §10.6). A CPU source scatters the particles the frame captured at
 // its start (the previous frame's positions, so a system that reads its own Field reads last frame's grid: one frame
 // late). A GPU source's grid comes from the engine's gather pass, read back 2-3 frames late. Both are fixed-point sums
-// (liberafx/LbParticleField.h), so neither depends on the order particles are added in.
+// (liberafx/engine/Fields/LbParticleField.h), so neither depends on the order particles are added in.
 namespace liberafx::world_field
 {
 namespace pf = liberafx::particle_field;

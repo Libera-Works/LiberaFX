@@ -1,6 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Render/LiberaMaterialLodFade.h"
-#include "liberafx/gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "LiberaOwnMaterials.h"
 #include "LiberaProceduralMaterial.h"
 #include "LiberaSpriteMaterials.h"

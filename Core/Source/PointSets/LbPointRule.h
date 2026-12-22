@@ -1,6 +1,6 @@
 #pragma once
 
-#include "liberafx/LbPointSet.h"
+#include "liberafx/engine/PointSets/LbPointSet.h"
 #include <cstddef>
 #include <cstdint>
 #include <memory>

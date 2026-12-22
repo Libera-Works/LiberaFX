@@ -1,6 +1,6 @@
 #pragma once
-#include "liberafx/LbCoordinateBasis.h"
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 #include <array>
 #include <godot_cpp/variant/transform3d.hpp>
 #include <cmath>

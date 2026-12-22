@@ -1,5 +1,5 @@
 #pragma once
-#include "liberafx/host/LbProceduralAdapter.h"
+#include "liberafx/engine/Procedural/LbProceduralAdapter.h"
 #include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/classes/texture2drd.hpp>
 #include <memory>

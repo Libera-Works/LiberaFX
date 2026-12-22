@@ -21,7 +21,7 @@ The CPU Sprite and CPU Model renderer cards (and their Direct cards) and the GPU
 
 Ribbons and metaballs have no Sort Mode: a ribbon is one strip and a metaball one surface.
 
-## 2. Core rule (liberafx/LbParticleSort.h)
+## 2. Core rule (liberafx/engine/Particles/LbParticleSort.h)
 
 - The key uses the Render Graph's position output and the Render View, both in effect space, after the evaluation and
   before the host conversion (a similarity: the order is the same in host space). So a Camera Wrap, an offset or any

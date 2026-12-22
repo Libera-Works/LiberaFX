@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "liberafx/host/LbAssetOverrides.h"
+#include "liberafx/engine/Host/LbAssetOverrides.h"
 #include <memory>
 
 class ULiberaSpawnableAsset;

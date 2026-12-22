@@ -5,7 +5,7 @@
 // the reasons are the same in every engine and appear in statistics. They are current limits of the batch (systems
 // that need passes of their own per instance), meant to shrink, not advice about nodes.
 
-#include "liberafx/gpu/LbGpuPayload.h"
+#include "liberafx/engine/Gpu/LbGpuPayload.h"
 
 #include <cstdint>
 

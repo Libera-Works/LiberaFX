@@ -3,8 +3,8 @@
 // #341 (docs/design/ribbon-materials.md): the particle values a ribbon's Procedural Material reads, from the host that
 // plays them: the ReadParticleValues every engine gives ribbon_adapter::Geometry::update.
 
-#include "liberafx/LbSpawnableHost.h"
-#include "liberafx/host/LbRibbonAdapterDefinition.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Renderer/LbRibbonAdapterDefinition.h"
 
 #include <algorithm>
 #include <array>

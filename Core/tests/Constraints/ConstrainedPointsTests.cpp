@@ -9,8 +9,8 @@
 #include "../../Source/PointSets/LbSharedPointSetsInternal.h"
 #include "../Vm/ProgramFixture.h"
 #include "../TestCheck.h"
-#include "liberafx/LbCpuParticles.h"
-#include "liberafx/LbFormatVersions.h"
+#include "liberafx/engine/Particles/LbCpuParticles.h"
+#include "liberafx/engine/Package/LbFormatVersions.h"
 #include <algorithm>
 #include <array>
 #include <cmath>

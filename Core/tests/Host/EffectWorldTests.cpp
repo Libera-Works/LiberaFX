@@ -1,6 +1,6 @@
 #include "../TestThreads.h"
-#include "liberafx/LbEffectWorld.h"
-#include "liberafx/host/LbPreparedPlayback.h"
+#include "liberafx/engine/Host/LbEffectWorld.h"
+#include "liberafx/engine/Host/LbPreparedPlayback.h"
 #include <array>
 #include <atomic>
 #include <cstring>

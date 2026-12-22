@@ -1,5 +1,5 @@
 #include "../Interop/LbInteropInternal.h"
-#include "liberafx/procedural/LbParticleMaterial.h"
+#include "liberafx/engine/Procedural/LbParticleMaterial.h"
 #include <algorithm>
 #include <vector>
 

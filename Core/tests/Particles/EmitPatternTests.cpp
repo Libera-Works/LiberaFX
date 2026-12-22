@@ -6,11 +6,11 @@
 // - Timings, milliseconds per frame (steady state after warm-up), printed for the docs: N idle launchers in one effect
 //   world; one launcher taking K hits a frame (signal -> Spawnable instance); K hosts a frame from a prepared pool (one
 //   effect per shot); one BulletHell effect following P game points.
-#include "liberafx/LbEffectWorld.h"
+#include "liberafx/engine/Host/LbEffectWorld.h"
 #include "liberafx/LiberaFX.h"
-#include "liberafx/LbSpawnableHost.h"
-#include "liberafx/LbSpawnableHostPool.h"
-#include "liberafx/LbStatistics.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbSpawnableHostPool.h"
+#include "liberafx/engine/Host/LbStatistics.h"
 #include "../../Source/Host/LbPhaseTimers.h"
 
 #include <algorithm>

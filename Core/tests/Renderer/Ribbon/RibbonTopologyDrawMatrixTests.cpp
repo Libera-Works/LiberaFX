@@ -2,7 +2,7 @@
 // merged into one Ribbon renderer meet in effect world and a Trail keeps the effect-world positions it recorded.
 // #286: one Draw Matrix per point, the drawer's: a particle's own card uses the producer's Draw Matrix
 // (sourceDrawRows), a Direct Draw's card its own (drawRows) on the producer's simulation positions.
-#include "liberafx/host/LbRibbonAdapter.h"
+#include "liberafx/engine/Renderer/LbRibbonAdapter.h"
 #include <array>
 #include "../../TestCheck.h"
 #include <cmath>

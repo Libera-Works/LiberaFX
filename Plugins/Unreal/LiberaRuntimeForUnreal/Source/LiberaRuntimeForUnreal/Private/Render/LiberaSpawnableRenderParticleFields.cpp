@@ -1,7 +1,7 @@
 // Particle Field (#120, docs/design/field-kinds.md §10.6): hands each GPU particle system's read-back Particle Field
 // grids to the native host, where the Field rows they feed sum them.
 #include "LiberaSpawnableRenderStateImpl.h"
-#include "liberafx/LbParticleField.h"
+#include "liberafx/engine/Fields/LbParticleField.h"
 
 bool FLiberaSpawnableRenderState::FImpl::PublishParticleFields(ULiberaGpuEffectRuntime& gpu, const uint32 (&key)[6],
     const double* fieldDraw)

@@ -4,9 +4,9 @@
 #include "LiberaFxGodotSceneDepth.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotGpuEventSpawn.h"
-#include "liberafx/LbGpuPointSetSource.h"
-#include "liberafx/LbPointSet.h"
-#include "liberafx/gpu/LbGpuBatch.h"
+#include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
+#include "liberafx/engine/PointSets/LbPointSet.h"
+#include "liberafx/engine/Gpu/LbGpuBatch.h"
 #include <atomic>
 
 namespace liberafx::godot_adapter {

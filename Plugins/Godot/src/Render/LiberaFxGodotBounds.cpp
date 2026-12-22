@@ -1,7 +1,7 @@
 // Bounds per renderer (docs/design/bounds.md, #133): the package box as an instance's custom AABB.
 #include "LiberaFxGodotBounds.h"
 #include "LiberaFxGodotRenderViews.h"
-#include "liberafx/host/LbDrawPlacement.h"
+#include "liberafx/engine/Renderer/LbDrawPlacement.h"
 
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/node.hpp>

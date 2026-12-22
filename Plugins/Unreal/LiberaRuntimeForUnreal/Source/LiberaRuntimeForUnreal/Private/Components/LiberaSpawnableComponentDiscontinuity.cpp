@@ -1,5 +1,5 @@
 // #128 Owner Discontinuity (docs/design/camera-views.md "Owner discontinuity") and #94 camera views: the component
-// samples Unreal (cameras, the owner's transform and attachment) and Core decides (#139, liberafx/host/LbFrameInputs.h):
+// samples Unreal (cameras, the owner's transform and attachment) and Core decides (#139, liberafx/engine/Host/LbFrameInputs.h):
 // camera cuts, the Owner Matrix, and the reserved __LFX_DISCONTINUITY (1 on the frame of a report, else 0), _KIND,
 // _PREVIOUS and _NEXT properties. Detected kinds: -1 re-attached, -2 teleport, -3 camera cut.
 #include "Transport/LiberaSharedEffectWorld.h"

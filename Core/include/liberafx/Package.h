@@ -41,7 +41,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_asset_override_copy_f
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_asset_override_copy(const uint8_t* assetId,
     uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
 /* Registers an override directly (the endpoint does this for editor transfers): the package checks of
-   liberafx/host/LbAssetOverrides.h, with hasAsset (may be NULL) asked for each engine asset it references.
+   liberafx/engine/Host/LbAssetOverrides.h, with hasAsset (may be NULL) asked for each engine asset it references.
    engine: the game's engine id. On failure the reason is copied to error (same copy rule; 512 bytes suffice) and
    nothing changes. LIBERA_NODE_NOT_FOUND: a referenced engine asset is missing; LIBERA_QUEUE_REJECTED: limits. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_asset_override_register(const uint8_t* package,
@@ -128,7 +128,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaPackageInfo {
        engine. */
     char targetEngine[68];
     /* #141: the saved editor asset the package was exported from (big-endian GUID bytes); all zero when it carries
-       none. Asset overrides are keyed by it (liberafx/LbInteropAssetOverrides.h). */
+       none. Asset overrides are keyed by it (liberafx/Package.h). */
     uint8_t assetId[16];
     /* #203: entries in the package's dependency table (libera_package_read_dependency); 0 when it carries none. */
     uint32_t dependencyCount;

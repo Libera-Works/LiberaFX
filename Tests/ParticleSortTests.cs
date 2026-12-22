@@ -105,7 +105,7 @@ public static class ParticleSortTests
         }
         catch (InvalidDataException error) when (error.Message.Contains("sort mode", StringComparison.Ordinal)) { }
         Require(ParticleSort.Number(null) == 0 && ParticleSort.Number("viewDepth") == 1 && ParticleSort.Number("youngestFirst") == 4,
-            "Mode numbers follow Core (liberafx/LbParticleSort.h).");
+            "Mode numbers follow Core (liberafx/engine/Particles/LbParticleSort.h).");
         Require(FixtureCases().All(item => item.Expected.Length == item.Capacity), "Every fixture case orders every slot.");
         RunMethods(cpu, gpuModel, Config, Binding);
         Console.WriteLine("Particle sort: Sort Mode on the CPU and GPU Sprite / Model renderers, the package's sortMode and its validation passed.");

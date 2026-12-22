@@ -2,7 +2,7 @@
 #if defined(LIBERA_INTEROP_BUILD)
 #include "LbInteropMaterialParameters.h"
 #include "LbInteropDrawDescriptionInternal.h"
-#include "liberafx/gpu/LbGpuPayload.h"
+#include "liberafx/engine/Gpu/LbGpuPayload.h"
 
 #include <algorithm>
 #include <cstring>
@@ -369,7 +369,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_ribbon(
 }
 #endif
 
-// #146/#185 quality and LOD of draws (liberafx/LbDrawLevels.h).
+// #146/#185 quality and LOD of draws (liberafx/engine/Renderer/LbDrawLevels.h).
 LiberaResult LIBERA_INTEROP_CALL libera_render_description_lod_bands(LiberaRenderDescriptionHandle description,
     uint32_t tier, double* destination, uint64_t capacity, uint64_t* outCount, double* outHysteresis)
 {

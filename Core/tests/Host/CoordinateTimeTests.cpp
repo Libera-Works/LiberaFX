@@ -1,6 +1,6 @@
 #include "../Vm/ProgramFixture.h"
-#include "liberafx/LbCoordinateBasis.h"
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 #include <algorithm>
 #include <array>
 #include "../TestCheck.h"

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "LbFluid2D.h"
-#include "LbFluid3D.h"
+#include "liberafx/engine/Fields/LbFluid2D.h"
+#include "liberafx/engine/Fields/LbFluid3D.h"
 
 #include <cstdint>
 

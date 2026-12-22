@@ -4,7 +4,7 @@
 #include "LiberaFxGodotLiveGame.h"
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotAssetOverride.h"
-#include "liberafx/host/LbLiveGame.h"
+#include "liberafx/engine/Live/LbLiveGame.h"
 
 #include <godot_cpp/classes/material.hpp>
 #include <godot_cpp/classes/mesh.hpp>

@@ -1,8 +1,8 @@
-// #139 GPU payloads (liberafx/gpu/LbGpuPayload.h): the codec, the LGPK validator and the scope rules on hand-built
+// #139 GPU payloads (liberafx/engine/Gpu/LbGpuPayload.h): the codec, the LGPK validator and the scope rules on hand-built
 // payloads, and (with a fixture directory) every GPU scope of every compiled package there.
-#include "liberafx/gpu/LbGpuPayload.h"
-#include "liberafx/gpu/LbGpuInstructions.generated.h"
-#include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/engine/Gpu/LbGpuPayload.h"
+#include "liberafx/engine/Gpu/LbGpuInstructions.generated.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 
 #include <array>
 #include <cstdio>

@@ -5,7 +5,7 @@
 // the same at both rates. Fixture: `CommentImageSmokeTests --fixed-step-fixtures <root>/fixed-step` (fixed-step.lfxp
 // and fixed-step.txt). Without the fixture folder the test skips (77).
 #include "liberafx/LiberaFX.h"
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "../TestCheck.h"
 #include <algorithm>
 #include <array>

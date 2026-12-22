@@ -2,7 +2,7 @@
 #include "Transport/LiberaSharedEffectWorld.h"
 #include "LiberaSpawnableComponent.h"
 #include "LiberaSpawnableComponentPrivate.h"
-#include "liberafx/host/LbRibbonParticleValues.h"
+#include "liberafx/engine/Renderer/LbRibbonParticleValues.h"
 
 ELiberaRuntimeResult ULiberaSpawnableComponent::PopCpuParticleEvent(
     FLiberaCpuParticleEvent& particleEvent, bool& hasEvent)

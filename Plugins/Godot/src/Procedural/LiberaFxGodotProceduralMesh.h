@@ -1,5 +1,5 @@
 #pragma once
-#include "liberafx/LbCoordinateBasis.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "liberafx/LiberaFX.h"
 #include <array>
 #include <godot_cpp/classes/array_mesh.hpp>

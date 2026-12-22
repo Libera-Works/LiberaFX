@@ -1,18 +1,18 @@
 #pragma once
 
-#include "liberafx/LbCoordinateBasis.h"
-#include "liberafx/LbCpuParticles.h"
-#include "liberafx/LbCustomNodePolicy.h"
-#include "liberafx/LbEffectBudget.h"
-#include "liberafx/LbGameTags.h"
-#include "liberafx/LbGeneratorPool.h"
-#include "liberafx/LbNamedIo.h"
-#include "liberafx/LbPostProcess.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
+#include "liberafx/engine/Particles/LbCpuParticles.h"
+#include "liberafx/engine/Vm/LbCustomNodePolicy.h"
+#include "liberafx/engine/Host/LbEffectBudget.h"
+#include "liberafx/engine/Host/LbGameTags.h"
+#include "liberafx/engine/Host/LbGeneratorPool.h"
+#include "liberafx/engine/Host/LbNamedIo.h"
+#include "liberafx/engine/Renderer/LbPostProcess.h"
 #include "liberafx/LiberaFX.h"
-#include "liberafx/LbSharedPointSets.h"
-#include "liberafx/LbSpawnablePackage.h"
-#include "liberafx/platform/LbJobScheduler.h"
-#include "liberafx/platform/LbThreads.h"
+#include "liberafx/engine/PointSets/LbSharedPointSets.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
+#include "liberafx/engine/Host/LbJobScheduler.h"
+#include "liberafx/engine/Host/LbThreads.h"
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -329,7 +329,7 @@ public:
     [[nodiscard]] bool fluidFieldSourceCollected(std::uint32_t source) const noexcept;
     // Particle Field (field-kinds.md §10.6): GPU particle system grid `source` (engine-chosen id) for Field table row
     // `field`, gathered by the engine's GPU pass (shader module GpuFieldGather) and read back: dims cells (each axis
-    // 1..64, at most 32768), 4 fixed-point words a cell (liberafx/LbParticleField.h), x fastest. Owner thread, between
+    // 1..64, at most 32768), 4 fixed-point words a cell (liberafx/engine/Fields/LbParticleField.h), x fastest. Owner thread, between
     // advances; replaces the previous grid. Null cells (or dims) remove the source.
     Result setParticleFieldSource(std::uint32_t source, std::uint32_t field, const std::uint32_t* dims, const std::uint32_t* cells);
     // Whether a Particle Field took source `source` in the last advance. Engines gather and read back only while

@@ -4,7 +4,7 @@
 // SpawnableHost) and of its CPU Particle systems, plus the counters that count every drop, truncation and skip.
 // Limit ids, classes and counters come from Editor/Assets/Limits/Limits.json through LbLimits.generated.h.
 
-#include "liberafx/LbLimits.generated.h"
+#include "liberafx/engine/Host/LbLimits.generated.h"
 #include <array>
 #include <cstdint>
 #include <cstring>

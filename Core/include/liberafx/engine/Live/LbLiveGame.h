@@ -7,16 +7,16 @@
 // the endpoint descriptor, commands, replay protection, the debug transfer lease and responses.
 //
 // #141 adds a second operation on the same link: the editor transfers an effect asset and the endpoint registers it in
-// Core's process-wide asset override registry (liberafx/host/LbAssetOverrides.h); the next host the game creates
+// Core's process-wide asset override registry (liberafx/engine/Host/LbAssetOverrides.h); the next host the game creates
 // from that asset plays it. The engine only answers hasAsset (does the game project have this material / mesh /
 // texture) and consults the registry where it creates hosts.
 //
 // Threads: submit* and takeCompletion may be called from any thread; process, pump, list, the debug calls, close
 // and shutdown only on the engine's owner thread (the game thread).
 
-#include "liberafx/LbInstanceSession.h"
-#include "liberafx/host/LbAssetOverrides.h"
-#include "liberafx/LbRuntimeResult.h"
+#include "liberafx/engine/Host/LbInstanceSession.h"
+#include "liberafx/engine/Host/LbAssetOverrides.h"
+#include "liberafx/engine/Host/LbRuntimeResult.h"
 
 #include <cstddef>
 #include <cstdint>

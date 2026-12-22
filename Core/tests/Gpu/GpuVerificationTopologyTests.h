@@ -1,6 +1,6 @@
 #pragma once
-#include "liberafx/gpu/LbGpuLayout.generated.h"
-#include "liberafx/gpu/LbGpuVerificationTopology.h"
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/Gpu/LbGpuVerificationTopology.h"
 
 // CPU decoder/consumer tests with SYNTHETIC readback bytes. Engine tests must
 // separately obtain their bytes from actual GPU buffers/fences.

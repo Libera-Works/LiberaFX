@@ -1,7 +1,7 @@
 namespace LiberaFx.Services.Preview;
 
 /// <summary>
-/// #151: why a CPU Particle stage ran on the interpreter instead of the batch path (liberafx/LbStatistics.h
+/// #151: why a CPU Particle stage ran on the interpreter instead of the batch path (liberafx/engine/Host/LbStatistics.h
 /// CpuBatchFallback, the C ABI's LIBERA_CPU_BATCH_FALLBACK_*). <see cref="None"/> is the batch path.
 /// </summary>
 public enum CpuBatchFallback : byte
@@ -49,7 +49,7 @@ public static class CpuBatchFallbackText
 
 /// <summary>
 /// #264: how the CPU particle worlds of one Spawnable template's instances advanced together (a group) in the last frame
-/// (liberafx/LbStatistics.h CpuGroupFallback, the C ABI's LIBERA_CPU_GROUP_FALLBACK_*). <see cref="None"/> is the
+/// (liberafx/engine/Host/LbStatistics.h CpuGroupFallback, the C ABI's LIBERA_CPU_GROUP_FALLBACK_*). <see cref="None"/> is the
 /// game's threads.
 /// </summary>
 public enum CpuGroupFallback : byte

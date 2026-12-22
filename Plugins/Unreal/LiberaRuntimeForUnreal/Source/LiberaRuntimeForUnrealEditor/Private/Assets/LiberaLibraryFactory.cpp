@@ -7,7 +7,7 @@
 #include "LiberaSpawnableAsset.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
-#include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogLiberaLibraryImport, Log, All);
 

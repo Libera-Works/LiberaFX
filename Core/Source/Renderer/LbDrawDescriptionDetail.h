@@ -3,8 +3,8 @@
 // Internal to the draw description reader (LbDrawDescription.cpp, LbDrawDescriptionRibbon.cpp,
 // LbDrawDescriptionProcedural.cpp).
 
-#include "liberafx/LbDrawDescription.h"
-#include "liberafx/detail/LbJson.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
+#include "liberafx/engine/Package/LbJson.h"
 
 #include <cstdint>
 #include <optional>

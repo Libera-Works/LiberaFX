@@ -1,8 +1,8 @@
 #include "../TestCheck.h"
 #include "ProgramFixture.h"
-#include "liberafx/LbExecutionDebugger.h"
-#include "liberafx/LbVmOperations.generated.h"
-#include "liberafx/host/LbSpawnableDebugJob.h"
+#include "liberafx/engine/Vm/LbExecutionDebugger.h"
+#include "liberafx/engine/Vm/LbVmOperations.generated.h"
+#include "liberafx/engine/Live/LbSpawnableDebugJob.h"
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>

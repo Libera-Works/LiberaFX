@@ -16,7 +16,7 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "LiberaTestSkip.h"
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 
 // #289 game tags and the time source (docs/design/instance-tags-and-time.md) with -LiberaThreadFixture=<batch dir>:
 // CpuFountain-100.lfxp effects tagged "Battle.Enemy", "Field" and none, and CpuPool-gameio.lfxp (an input Signal

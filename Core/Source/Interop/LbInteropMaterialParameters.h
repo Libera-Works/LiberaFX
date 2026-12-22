@@ -1,7 +1,7 @@
 #pragma once
 
 // #300 a draw's or GPU renderer's material parameter blocks as LiberaMaterialParameterBlock rows (the two descriptions' C ABI).
-#include "liberafx/LbDrawDescription.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "liberafx/LiberaFX.h"
 
 #include <cstring>

@@ -5,8 +5,8 @@
 #include "LiberaSpawnableRenderState.h"
 #include "SceneView.h"
 
-#include "liberafx/LbPostProcess.h"
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Renderer/LbPostProcess.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 
 #include <array>
 

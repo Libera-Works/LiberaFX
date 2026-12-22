@@ -36,7 +36,7 @@ LIBERA FX には Unreal Engine、Unity、Godot 向けのアダプターがあり
 
 Core の公開面は 2 つです。
 
-- **C++**（`Core/include/liberafx/`）：`LbSpawnableHost.h`、`LbSpawnablePackage.h`、`LbRenderGraph.h`、`LbCpuParticles.h`、`LbRenderViews.h` と `liberafx/host/` 以下のヘルパー。Unreal と Godot のアダプターはこちらを使います。エンジンが C++ ならこちらです。
+- **C++**（`Core/include/liberafx/engine/`。Core のソースと同じ機能フォルダーに分かれています）：`Host/LbSpawnableHost.h`、`Package/LbSpawnablePackage.h`、`Renderer/LbRenderGraph.h`、`Particles/LbCpuParticles.h`、`Renderer/LbRenderViews.h` とそこにあるほかのヘルパー。Unreal と Godot のアダプターはこちらを使います。エンジンが C++ で Core を一緒にビルドするならこちらです。これらのヘッダーはバージョンの間で変わることがあります。
 - **C ABI**（`liberafx/LiberaFX.h`。下のエントリをすべて含みます。使うエントリだけを含めてもかまいません）。共有ライブラリ `liberafx_native` が公開します。Unity のアダプターはこれだけを使います。マネージドやスクリプトのホスト、安定したバイナリ境界が必要なときはこちらです。どの呼び出しも `LiberaResult` を返し、ハンドルは不透明な 64 ビット値です。起動時に `libera_abi_version` を確認してください。
 
 C ABI は、スポーナブルホスト、Game I/O、イベント、CPU パーティクルの読み出し、Point Set の入力、Field、Render Graph、スプライトとリボンのヘルパー、ポストプロセス、統計をカバーします。#139 からは、以前は C++ にしかなかった機能も使えます。宣言は機能ごとに `liberafx/` の下のエントリに分かれています。どのエントリも単独で C99 としてコンパイルでき、必要なエントリを自分で含みます。
@@ -107,8 +107,8 @@ ctest --test-dir build -C Release
 **最小アダプターから始めてください。** `Core/examples/MinimalAdapter/MinimalAdapter.c` は、書き出したパッケージをエンジンなしで再生します。C 言語で、C ABI だけを使っています。スコープごとの描画、プロシージャルのリソース、GPU ペイロードを説明として読み（`libera_render_describe`、`libera_render_description_procedural*`、`libera_gpu_payload_read`）、下のフレームの流れを回し、ライフサイクルのイベントでスコープを開け閉めし、エンジンならバッファーを埋める場所でパーティクルの数をログに書きます。ネイティブテストと一緒にビルドされます（`liberafx_minimal_adapter <package.lfxp> [frames] [fps]`）。ログを書いている各段を、あなたのエンジンのコードに置き換えていきます。
 
 ```cpp
-#include <liberafx/LbSpawnablePackage.h>
-#include <liberafx/LbSpawnableHost.h>
+#include <liberafx/engine/Package/LbSpawnablePackage.h>
+#include <liberafx/engine/Host/LbSpawnableHost.h>
 
 liberafx::SpawnablePackage package;
 if (liberafx::loadSpawnablePackage(bytes, size, package) != liberafx::Result::Ok) { /* 報告 */ }
@@ -127,7 +127,7 @@ C ABI では `libera_spawnable_host_create(bytes, size, maxActivePerTemplate, me
 3 つのアダプターは毎フレーム同じ順番で動きます。この順番を守ってください。
 
 1. 進める前に **入力を渡す**。
-   - 持ち主の行列、カメラのビュー、持ち主の不連続は **`FrameInputs`**（`liberafx/host/LbFrameInputs.h`、C ABI は `libera_frame_inputs_*`）で渡します。毎フレーム `beginFrame` を呼び、ビューごとのカメラ（パッケージが読むビューは `cameraViews` で分かります）と、持ち主の変換とその親の識別子を渡してから `publish` します。カメラカット（エンジン自身のカット通知か、`cameraCutDistance` を超える移動）、テレポート、付け替え、ゲームからの報告は Core が判定し、`__LFX_CAMERA*` と `__LFX_DISCONTINUITY*` を書き込みます。Owner Matrix はパッケージが読むときだけ書きます。同じフレームに 2 回 publish しても同じ値が書かれます。エフェクトはメートル単位、X 右・Y 上・Z 前で作られています。自分で変換せず、エンジンの符号付きの軸と単位を `setCoordinateBasis` で一度だけ Core に伝えます（[座標と単位](engine-integration.md#coordinates-and-units)）。
+   - 持ち主の行列、カメラのビュー、持ち主の不連続は **`FrameInputs`**（`liberafx/engine/Host/LbFrameInputs.h`、C ABI は `libera_frame_inputs_*`）で渡します。毎フレーム `beginFrame` を呼び、ビューごとのカメラ（パッケージが読むビューは `cameraViews` で分かります）と、持ち主の変換とその親の識別子を渡してから `publish` します。カメラカット（エンジン自身のカット通知か、`cameraCutDistance` を超える移動）、テレポート、付け替え、ゲームからの報告は Core が判定し、`__LFX_CAMERA*` と `__LFX_DISCONTINUITY*` を書き込みます。Owner Matrix はパッケージが読むときだけ書きます。同じフレームに 2 回 publish しても同じ値が書かれます。エフェクトはメートル単位、X 右・Y 上・Z 前で作られています。自分で変換せず、エンジンの符号付きの軸と単位を `setCoordinateBasis` で一度だけ Core に伝えます（[座標と単位](engine-integration.md#coordinates-and-units)）。
    - スキン付き Point Set のポーズとモーフの重み、スプライン、ゲームの点。
    - 品質レベルとタイムスケール（`setHostQuality`、`setTimeScale`）。
    - 置いたエフェクトのシード。最初の advance の前に 1 回渡します（`setSeed`、C ABI は `libera_spawnable_host_set_seed`、既定は 0）。使われているシードは `instanceSeed()`（`libera_spawnable_host_instance_seed`）で読めます（エフェクトの固定シードが優先されます）。ルートの GPU プログラムにはこの値を `EmitterSeed` として渡し、生成されたインスタンスの GPU プログラムにはその Spawn イベントの `seed` を渡します。こうすると GPU のパーティクルは CPU のパーティクルと同じ乱数を引きます（[GPU の乱数](gpu-particles.md#random)）。
@@ -222,7 +222,7 @@ GPU プログラムの JSON は自分でパースしないでください。`rea
 
 プロトコルはすべて Core が持ちます。セッション（スロット、世代、上限付きのリクエストキュー、完了通知、バイト数の上限、どの差し替えを許すか）と、隔離したローカルの spool の受け口（専用フォルダーの `endpoint.json`、`request.json`、`response.json`。ネットワークのポートは開きません）です。エンジンは再生を作って数えるだけです。
 
-- C++：`host::LiveGameEngine`（パッケージのバイト列から再生を隠した状態で `create`、`commit` で表示）と `host::LiveGamePlayback`（`naturalEnd`、`finished`、`renderCount`、`clearDebugDraw`）を実装し、`LiveGameEndpoint::open(root, "<engine>", session, processId)` を一度、`pump(engine)` を毎フレーム呼びます（`liberafx/host/LbLiveGame.h`）。
+- C++：`host::LiveGameEngine`（パッケージのバイト列から再生を隠した状態で `create`、`commit` で表示）と `host::LiveGamePlayback`（`naturalEnd`、`finished`、`renderCount`、`clearDebugDraw`）を実装し、`LiveGameEndpoint::open(root, "<engine>", session, processId)` を一度、`pump(engine)` を毎フレーム呼びます（`liberafx/engine/Live/LbLiveGame.h`）。
 - C ABI：コールバック表 `LiberaLiveGameEngine` を埋め、`libera_live_game_create`、`libera_live_game_endpoint_open`、`libera_live_game_endpoint_pump` を使います（`liberafx/Live.h`）。Core がコールバックを呼ぶのは `process`、`pump`、シャットダウンの中だけで、所有スレッドから、ロックを持たずに呼びます。
 
 開発ビルドで、明示的にオプトインしたときだけ、既存の専用の絶対パスのフォルダーで動かしてください。信頼の境界と規則は `Core/LIVE-GAME-SESSIONS.txt` にあります。エンジン側でいちばん短いのは Godot のノード `LiberaLiveGameEndpoint`（`src/Player/LiberaFxGodotLiveGame.cpp`）です。

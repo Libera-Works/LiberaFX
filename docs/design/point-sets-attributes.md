@@ -37,7 +37,7 @@ This design generalises the existing mesh emission; it does not sit beside it. F
 
 Where the plan below and the code differ, the code is:
 
-- **Domains:** `Point` and `Primitive` only (`Domain` in `Core/include/liberafx/LbPointSet.h`). Bones are a weight (Point Set Weight, Bones (skin weight)) on Skeletal Mesh sources, not a domain.
+- **Domains:** `Point` and `Primitive` only (`Domain` in `Core/include/liberafx/engine/PointSets/LbPointSet.h`). Bones are a weight (Point Set Weight, Bones (skin weight)) on Skeletal Mesh sources, not a domain.
 - **Sources:** Procedural Model, Engine Mesh, Skeletal Mesh (skinned on CPU and GPU, morphs), particle systems, Topology, Procedural Spline, Engine Spline and External Points, read by CPU and GPU particles in Unreal, Unity and Godot.
 - **Point Attributes (#106):** the compiler turns a set's point attributes into the Render Graph **Color** of the particles born on them.
 - **User attribute columns (#107):** a Point Attributes card also declares named, typed columns; particles read them by name with **Read Point Attribute**. See [User attribute columns](#user-attribute-columns-107).

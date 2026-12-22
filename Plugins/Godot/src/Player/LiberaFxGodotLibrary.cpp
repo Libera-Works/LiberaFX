@@ -1,7 +1,7 @@
 #include "LiberaFxGodotLibrary.h"
 
-#include "liberafx/LbLibraries.h"
-#include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/engine/Package/LbLibraries.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>

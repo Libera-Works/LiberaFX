@@ -1,6 +1,6 @@
 #include "LbBuiltinNodesInternal.h"
 #include "LbDelayNode.h"
-#include "liberafx/LbCpuParticles.h"
+#include "liberafx/engine/Particles/LbCpuParticles.h"
 #include "../Math/ScalarNodes/LbModuloNode.h"
 #include "../Math/ScalarNodes/LbFractionNode.h"
 #include "../Math/ScalarNodes/LbCeilNode.h"

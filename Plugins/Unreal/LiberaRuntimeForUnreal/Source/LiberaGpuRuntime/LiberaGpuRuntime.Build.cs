@@ -19,14 +19,14 @@ public class LiberaGpuRuntime : ModuleRules
         var pluginRoot = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", ".."));
         var coreInclude = Path.Combine(pluginRoot, "Source", "ThirdParty", "LiberaRuntimeCore", "include");
         var marker = Path.Combine(pluginRoot, ".libera-core-source-path");
-        if (!File.Exists(Path.Combine(coreInclude, "liberafx", "gpu", "LbFluid2D.h")) && File.Exists(marker))
+        if (!File.Exists(Path.Combine(coreInclude, "liberafx", "engine", "Fields", "LbFluid2D.h")) && File.Exists(marker))
         {
             var linkedRuntime = File.ReadAllText(marker).Trim();
             coreInclude = Path.Combine(linkedRuntime, "include");
         }
-        if (!File.Exists(Path.Combine(coreInclude, "liberafx", "gpu", "LbFluid2D.h")))
+        if (!File.Exists(Path.Combine(coreInclude, "liberafx", "engine", "Fields", "LbFluid2D.h")))
             coreInclude = Path.GetFullPath(Path.Combine(pluginRoot, "..", "..", "..", "Core", "include"));
-        if (!File.Exists(Path.Combine(coreInclude, "liberafx", "gpu", "LbFluid2D.h")))
+        if (!File.Exists(Path.Combine(coreInclude, "liberafx", "engine", "Fields", "LbFluid2D.h")))
             throw new BuildException("The shared Libera fluid runtime contract include is missing.");
         PublicIncludePaths.Add(coreInclude);
         PublicIncludePaths.AddRange(new[]

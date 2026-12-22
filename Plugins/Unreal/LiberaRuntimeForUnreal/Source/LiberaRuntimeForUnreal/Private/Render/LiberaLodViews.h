@@ -8,7 +8,7 @@
 
 #include "CoreMinimal.h"
 #include "PrimitiveComponentId.h"
-#include "liberafx/LbDrawLevels.h"
+#include "liberafx/engine/Renderer/LbDrawLevels.h"
 #include "LiberaDrawPlacement.h"
 
 #include <memory>

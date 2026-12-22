@@ -3,7 +3,7 @@
 #include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "Shaders/LiberaGpuParticle.h"
-#include "liberafx/gpu/LbGpuEventSpawn.h"
+#include "liberafx/engine/Gpu/LbGpuEventSpawn.h"
 
 #include <godot_cpp/classes/rd_shader_source.hpp>
 #include <godot_cpp/classes/rd_shader_spirv.hpp>

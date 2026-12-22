@@ -2,7 +2,7 @@
 #include "LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaFxGodotWorld.h"
 #include "LiberaFxGodotCameraProjection.h"
-#include "liberafx/host/LbRibbonParticleValues.h"
+#include "liberafx/engine/Renderer/LbRibbonParticleValues.h"
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/shader.hpp>
 #include <godot_cpp/classes/thread.hpp>

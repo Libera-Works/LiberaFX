@@ -1,7 +1,7 @@
 #pragma once
 
-#include "liberafx/LbEffectLifecycle.h"
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbEffectLifecycle.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 #include <atomic>
 #include <mutex>
 #include <optional>

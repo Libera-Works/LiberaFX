@@ -19,7 +19,7 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "RenderingThread.h"
-#include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "LiberaTestCapture.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaSkeletalPosePackageTest, "Libera.Runtime.SkeletalPose.AnimatedPackage",

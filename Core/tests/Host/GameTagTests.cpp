@@ -1,8 +1,8 @@
 // #289 (docs/design/instance-tags-and-time.md): game tags, the world's game-tag operations and Stop with a Signal name.
 // Arguments: a package with a Game I/O input Signal "trigger" (CpuPool-gameio.lfxp) and one without Game I/O
 // (CpuFountain-aot-100.lfxp).
-#include "liberafx/LbEffectWorld.h"
-#include "liberafx/LbSpawnableHostPool.h"
+#include "liberafx/engine/Host/LbEffectWorld.h"
+#include "liberafx/engine/Host/LbSpawnableHostPool.h"
 #include <algorithm>
 #include <cstring>
 #include <memory>

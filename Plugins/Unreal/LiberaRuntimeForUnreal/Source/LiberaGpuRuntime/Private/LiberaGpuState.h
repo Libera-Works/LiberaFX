@@ -5,7 +5,7 @@
 #include "LiberaGpuSceneDepth.h"
 #include "LiberaGpuPointSetPublish.h"
 #include "LiberaGpuPool.h"
-#include "liberafx/gpu/LbGpuBatch.h"
+#include "liberafx/engine/Gpu/LbGpuBatch.h"
 
 inline uint32 ComponentPacketWord(const TArray<uint8>& bytes, int32 offset)
 {

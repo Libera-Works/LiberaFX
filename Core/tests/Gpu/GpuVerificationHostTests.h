@@ -1,5 +1,5 @@
 #pragma once
-#include "liberafx/gpu/LbGpuVerificationHost.h"
+#include "liberafx/engine/Gpu/LbGpuVerificationHost.h"
 #include "../Vm/ProgramFixture.h"
 #include <limits>
 

@@ -162,7 +162,7 @@ and every renderer's `target` payload (CPU, Ribbon, Direct and GPU renderer bind
 
 ### 4.2 Core
 
-- `liberafx/LbDrawLevels.h` (`liberafx::levels`): `DrawLevels` (parsed into `RenderDescription::levels`; each
+- `liberafx/engine/Renderer/LbDrawLevels.h` (`liberafx::levels`): `DrawLevels` (parsed into `RenderDescription::levels`; each
   `Draw::target.levels` is its entry), `bandFor(bands, distance, previousBand, hysteresis)`, `enabled(levels, entry,
   tier, band)`, `limited(levels, entry, tier)` (only limited draws need a band per view) and `ViewBandTracker` (the
   hysteresis state per (instance key, view key); views not asked about for 60 frames are forgotten).

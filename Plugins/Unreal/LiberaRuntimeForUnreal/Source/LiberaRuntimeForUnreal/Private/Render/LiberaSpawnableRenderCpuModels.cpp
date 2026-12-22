@@ -4,7 +4,7 @@
 // the route follows the materials, which the plugin never changes).
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "LiberaSharedMaterials.h"
-#include "liberafx/LbCoordinateBasis.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "Render/LiberaCameraProjection.h"
 #include "LiberaProceduralMaterial.h"
 #include "LiberaProceduralScope.h"

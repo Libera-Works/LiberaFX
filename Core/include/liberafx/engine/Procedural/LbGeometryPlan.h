@@ -1,7 +1,7 @@
 #pragma once
 
 #include "liberafx/LiberaFX.h"
-#include "liberafx/LbRuntimeResult.h"
+#include "liberafx/engine/Host/LbRuntimeResult.h"
 #include <cstdint>
 #include <memory>
 #include <type_traits>

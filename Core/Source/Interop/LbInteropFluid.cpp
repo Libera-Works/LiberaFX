@@ -1,10 +1,10 @@
 // #139 Fluid 2D / 3D through the C ABI (liberafx/Fields.h).
 #include "LbInteropInternal.h"
 #include "liberafx/LiberaFX.h"
-#include "liberafx/gpu/LbFluid2D.h"
-#include "liberafx/gpu/LbFluid3D.h"
-#include "liberafx/gpu/LbFluidField.h"
-#include "liberafx/gpu/LbFluidGridPool.h"
+#include "liberafx/engine/Fields/LbFluid2D.h"
+#include "liberafx/engine/Fields/LbFluid3D.h"
+#include "liberafx/engine/Fields/LbFluidField.h"
+#include "liberafx/engine/Fields/LbFluidGridPool.h"
 
 #include <cstddef>
 #include <cstring>

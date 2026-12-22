@@ -6,7 +6,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "RenderGraphResources.h"
-#include "liberafx/gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 
 class FRDGBuilder;
 struct FLiberaGpuKernelPacket;

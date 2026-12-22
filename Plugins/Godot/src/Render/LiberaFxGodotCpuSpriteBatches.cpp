@@ -2,7 +2,7 @@
 #include "LiberaFxGodotCpuSpriteBatches.h"
 #include "LiberaFxGodotMaterialParameters.h"
 #include "LiberaFxGodotRenderServer.h"
-#include "liberafx/procedural/LbParticleMaterial.h"
+#include "liberafx/engine/Procedural/LbParticleMaterial.h"
 
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/image_texture.hpp>

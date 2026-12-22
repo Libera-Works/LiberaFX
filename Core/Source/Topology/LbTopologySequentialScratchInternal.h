@@ -1,6 +1,6 @@
 #pragma once
 
-#include "liberafx/LbTopologySequential.h"
+#include "liberafx/engine/Topology/LbTopologySequential.h"
 
 namespace liberafx::topology::internal {
 

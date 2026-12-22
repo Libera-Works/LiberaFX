@@ -1,6 +1,6 @@
 #pragma once
 #include "LiberaProceduralScope.h"
-#include "liberafx/host/LbProceduralCache.h"
+#include "liberafx/engine/Procedural/LbProceduralCache.h"
 #include <map>
 
 // A procedural resource as Core described it, keyed by id text.

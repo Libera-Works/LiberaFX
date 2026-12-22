@@ -1,6 +1,6 @@
 #include "../Vm/ProgramFixture.h"
-#include "liberafx/LbFormatVersions.h"
-#include "liberafx/LbInstanceSession.h"
+#include "liberafx/engine/Package/LbFormatVersions.h"
+#include "liberafx/engine/Host/LbInstanceSession.h"
 #include <array>
 #include "../TestCheck.h"
 #include <chrono>

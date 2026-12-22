@@ -1,8 +1,8 @@
 // GPU Point Set sources (#140, docs/design/gpu-point-set-sources.md): snapshot, install and readback of a published set.
 #include "LiberaGpuPointSetPublish.h"
 #include "LiberaGpuTopology.h"
-#include "liberafx/LbGpuPointSetSource.h"
-#include "liberafx/LbPointSet.h"
+#include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
+#include "liberafx/engine/PointSets/LbPointSet.h"
 #include "RenderGraphUtils.h"
 
 FRDGBufferRef FLiberaGpuPointSetPublish::Snapshot(FRDGBuilder& graph, TRefCountPtr<FRDGPooledBuffer>& stored, uint32 words,

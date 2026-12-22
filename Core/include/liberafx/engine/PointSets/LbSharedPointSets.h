@@ -1,7 +1,7 @@
 #pragma once
 // #201 Shared Point Sets (docs/design/shared-point-sets.md): points that publishers (the game, later playing effects)
 // put under a shared name in the shared effect world, and that every effect reading the name gets as a Point Set.
-#include "liberafx/LbVfxRuntime.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include <cstddef>
 #include <cstdint>
 #include <string>

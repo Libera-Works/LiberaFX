@@ -1,5 +1,5 @@
 #include "LbInteropInternal.h"
-#include "liberafx/host/LbProjectNodes.h"
+#include "liberafx/engine/Host/LbProjectNodes.h"
 #include "LbInteropThreads.h"
 
 namespace liberafx::interop_detail {

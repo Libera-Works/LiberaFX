@@ -8,7 +8,7 @@
 #include "LiberaRenderCamera.h"
 #include "Misc/ScopeLock.h"
 
-#include "liberafx/LbRenderViews.h"
+#include "liberafx/engine/Renderer/LbRenderViews.h"
 #include <string_view>
 
 DEFINE_LOG_CATEGORY_STATIC(LogLiberaRenderView, Log, All);

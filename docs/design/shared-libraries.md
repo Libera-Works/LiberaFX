@@ -272,7 +272,7 @@ engine loads it with the effect; nothing to do in the engines. No soft option.
   `.lfxlib` (renamed `.lfxpts` with per-output slots in #244, §5.3) in three engines, docs, tests.
   - `PointSetLibrary` store + validation; a library card is lowered into copies of the library's upstream nodes;
     Point Set table kind 13 (content key) + package library entry kind 2 (soft flag 1 = key only); Core registry
-    (`LbPackageLibraries`, public `liberafx/LbLibraries.h`, C ABI `libera_library_read_info/register/unregister`,
+    (`LbPackageLibraries`, public `liberafx/engine/Package/LbLibraries.h`, C ABI `libera_library_read_info/register/unregister`,
     `LiberaPackageInfo.softLibraryCount/missingLibraryCount`); `.lfxlib` export beside the package;
     `library:points:<id>` dependency edges; editor Save as library / Use library / Make local; MCP
     `libera_library_assets kind=points`.

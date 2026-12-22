@@ -1,7 +1,7 @@
 // #278: the world scope, pools stepped across players (LiberaFxGodotGpuWorldBatch.h).
 #include "LiberaFxGodotGpuWorldBatch.h"
 #include "LiberaFxGodotGpuPool.h"
-#include "liberafx/gpu/LbGpuBatch.h"
+#include "liberafx/engine/Gpu/LbGpuBatch.h"
 
 namespace liberafx::godot_adapter::gpu_runtime_detail {
 

@@ -1,7 +1,7 @@
 // SpawnableHost inputs: node parameters, time scale, signals, game and instance properties, owner and world matrices.
 #include "LbSpawnableHostInternal.h"
 #include "LbNamedIoInternal.h"
-#include "liberafx/host/LbPackagePreviewContract.h"
+#include "liberafx/engine/Live/LbPackagePreviewContract.h"
 #include <algorithm>
 #include <array>
 #include <atomic>

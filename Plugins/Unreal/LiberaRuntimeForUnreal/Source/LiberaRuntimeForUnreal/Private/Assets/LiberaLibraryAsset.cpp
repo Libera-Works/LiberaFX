@@ -1,6 +1,6 @@
 #include "LiberaLibraryAsset.h"
 
-#include "liberafx/LbLibraries.h"
+#include "liberafx/engine/Package/LbLibraries.h"
 #if WITH_EDITORONLY_DATA
 #include "EditorFramework/AssetImportData.h"
 #endif

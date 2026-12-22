@@ -23,7 +23,7 @@ Why one function and not "enqueue a job": everything LIBERA FX runs in parallel 
 (all effects of a frame, or the particle ranges of one system's Update). With a parallel-for the engine writes no
 fire/wait/withdraw logic, and the end of the call is the join, so no result can be missed.
 
-## 2. C++ API (`liberafx/platform/LbThreads.h`)
+## 2. C++ API (`liberafx/engine/Host/LbThreads.h`)
 
 ```cpp
 using ParallelTask = void (*)(void* context, std::uint32_t index) noexcept;

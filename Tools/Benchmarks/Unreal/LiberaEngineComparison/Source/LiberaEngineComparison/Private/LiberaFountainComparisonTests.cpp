@@ -39,7 +39,7 @@
 #include "NiagaraSystemInstanceController.h"
 #include "Particles/ParticlePerfStatsManager.h"
 #include "RenderingThread.h"
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 
 #include "Windows/AllowWindowsPlatformTypes.h"
 #include <Windows.h>

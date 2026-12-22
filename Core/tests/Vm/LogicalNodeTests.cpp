@@ -1,9 +1,9 @@
-#include "liberafx/LbVfxRuntime.h"
-#include "liberafx/LbFormatVersions.h"
-#include "liberafx/LbEffectLifecycle.h"
-#include "liberafx/LbGeneratorPool.h"
-#include "liberafx/LbNamedIo.h"
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
+#include "liberafx/engine/Package/LbFormatVersions.h"
+#include "liberafx/engine/Host/LbEffectLifecycle.h"
+#include "liberafx/engine/Host/LbGeneratorPool.h"
+#include "liberafx/engine/Host/LbNamedIo.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "../../Source/Vm/LbLogicalNodes.h"
 
 

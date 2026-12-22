@@ -13,8 +13,8 @@
 //   - The key is rounded to binary32 (the GPU's precision), so both paths compare the same numbers.
 //   - Ties and non-finite keys: a non-finite key sorts last; equal keys keep ascending particle id.
 
-#include "liberafx/LbRenderGraph.h"
-#include "liberafx/LbRuntimeResult.h"
+#include "liberafx/engine/Renderer/LbRenderGraph.h"
+#include "liberafx/engine/Host/LbRuntimeResult.h"
 
 #include <cstddef>
 #include <cstdint>

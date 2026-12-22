@@ -1,6 +1,6 @@
 #include "liberafx/LiberaFX.h"
 #include "LbRibbonFrame.h"
-#include "liberafx/LbRibbonUv.h"
+#include "liberafx/engine/Renderer/LbRibbonUv.h"
 #include "LbRibbonTrail.h"
 #include <cmath>
 #include <cfloat>

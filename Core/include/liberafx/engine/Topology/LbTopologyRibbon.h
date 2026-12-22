@@ -1,8 +1,8 @@
 #pragma once
 
 #include "liberafx/LiberaFX.h"
-#include "liberafx/LbRibbonProfile.h"
-#include "liberafx/LbTopologyPaths.h"
+#include "liberafx/engine/Renderer/LbRibbonProfile.h"
+#include "liberafx/engine/Topology/LbTopologyPaths.h"
 
 namespace liberafx::topology {
 

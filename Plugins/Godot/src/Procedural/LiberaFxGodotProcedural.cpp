@@ -11,9 +11,9 @@
 #include <godot_cpp/core/object.hpp>
 #include <godot_cpp/classes/object.hpp>
 #include <map>
-#include "liberafx/host/LbProceduralCache.h"
-#include "liberafx/procedural/LbParticleMaterial.h"
-#include "liberafx/LbDrawDescription.h"
+#include "liberafx/engine/Procedural/LbProceduralCache.h"
+#include "liberafx/engine/Procedural/LbParticleMaterial.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
 
 namespace liberafx::godot_adapter {
 namespace procedural_godot {

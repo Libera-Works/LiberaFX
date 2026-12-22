@@ -1,9 +1,9 @@
 #pragma once
-#include "liberafx/LbCoordinateBasis.h"
-#include "liberafx/LbEffectBudget.h"
-#include "liberafx/LbSharedPointSets.h"
-#include "liberafx/LbSpawnableHost.h"
-#include "liberafx/platform/LbThreads.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
+#include "liberafx/engine/Host/LbEffectBudget.h"
+#include "liberafx/engine/PointSets/LbSharedPointSets.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbThreads.h"
 
 namespace liberafx
 {

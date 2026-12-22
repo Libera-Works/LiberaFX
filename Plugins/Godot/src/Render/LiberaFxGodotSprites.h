@@ -3,9 +3,9 @@
 // ShaderMaterial using shaders/libera_sprite.gdshaderinc) or a Procedural Material. Channels 0-3
 // (color) are INSTANCE_CUSTOM; channels 4-19 go to a per-instance RGBA32F data texture.
 #pragma once
-#include "liberafx/LbDrawDescription.h"
-#include "liberafx/LbSpawnableHost.h"
-#include "liberafx/host/LbProceduralAdapter.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Procedural/LbProceduralAdapter.h"
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/material.hpp>
 #include <godot_cpp/classes/shader.hpp>

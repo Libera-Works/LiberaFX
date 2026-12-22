@@ -21,7 +21,7 @@
 #include "TextureResource.h"
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
-#include "liberafx/LbCoordinateBasis.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "LiberaTestCapture.h"
 
 // #262 (docs/design/instance-matrix.md): each Spawnable instance sorts, centres its bounds and measures its LOD distance

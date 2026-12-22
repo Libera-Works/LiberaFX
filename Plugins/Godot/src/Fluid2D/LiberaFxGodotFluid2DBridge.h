@@ -8,7 +8,7 @@
 #include <godot_cpp/variant/packed_vector3_array.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include "LiberaFluid2DShading.h"
-#include "liberafx/gpu/LbFluid2D.h"
+#include "liberafx/engine/Fields/LbFluid2D.h"
 #include "LiberaFxGodotFluidPool.h"
 #include "LiberaFxGodotRenderTaskQueue.h"
 #include <godot_cpp/classes/quad_mesh.hpp>

@@ -248,7 +248,7 @@ public static class Fluid3DCompiler
             settings.Height / (double)settings.DomainHeight + settings.Depth / (double)settings.DomainDepth)));
     }
 
-    // Matches kLbFluid2DStepTolerance / kLbFluid3DStepTolerance (liberafx/gpu/LbFluid2D.h, LbFluid3D.h).
+    // Matches kLbFluid2DStepTolerance / kLbFluid3DStepTolerance (liberafx/engine/Fields/LbFluid2D.h, LbFluid3D.h).
     private const double StepTolerance = 1e-6;
 
     public static Fluid3DFrame Frame(Fluid3DSettings settings, double delta)

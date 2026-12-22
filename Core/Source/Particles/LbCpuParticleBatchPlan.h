@@ -4,7 +4,7 @@
 // Every step computes the same float operations in the same order as the interpreter, so a block of particles gives
 // the interpreter's bits. Values run instruction by instruction for the block, then the Signal commands run per
 // particle in dispatch order. Any value error replays the block in the interpreter, which decides the first error.
-#include "liberafx/LbVfxRuntime.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include "../Vm/LbLogicalNodes.h"
 
 #include <cstdint>

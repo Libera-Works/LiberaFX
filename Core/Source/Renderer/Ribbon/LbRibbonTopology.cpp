@@ -1,7 +1,7 @@
 #include "liberafx/LiberaFX.h"
 #include "LbRibbonTopologyInternal.h"
 #include "LbRibbonTrail.h"
-#include "liberafx/LbRibbonUv.h"
+#include "liberafx/engine/Renderer/LbRibbonUv.h"
 #include <algorithm>
 #include <array>
 #include <functional>

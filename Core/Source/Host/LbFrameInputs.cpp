@@ -1,8 +1,8 @@
-// #139 per-frame rules shared by every adapter (liberafx/host/LbFrameInputs.h).
-#include "liberafx/host/LbFrameInputs.h"
+// #139 per-frame rules shared by every adapter (liberafx/engine/Host/LbFrameInputs.h).
+#include "liberafx/engine/Host/LbFrameInputs.h"
 
-#include "liberafx/LbCoordinateBasis.h"
-#include "liberafx/LbNamedIo.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
+#include "liberafx/engine/Host/LbNamedIo.h"
 
 #include <algorithm>
 #include <cmath>

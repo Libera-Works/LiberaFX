@@ -1,14 +1,14 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "liberafx/gpu/LbFluidGridPool.h"
+#include "liberafx/engine/Fields/LbFluidGridPool.h"
 
 // Fluid grid preallocation and pooling (#123, docs/design/fluid-prealloc.md).
 //
 // One process-wide pool keeps the large per-instance resources of Fluid 2D (seven float4 grids and the
 // dye / field / colour textures) and Fluid 3D (seven float4 grids and the two-float4 Published grid).
 // A play takes an idle set of the same size (no allocation), Stop returns it. The rules (cap, idle
-// limit, drop) are the shared ones of liberafx/gpu/LbFluidGridPool.h.
+// limit, drop) are the shared ones of liberafx/engine/Fields/LbFluidGridPool.h.
 
 struct FLiberaFluidGridRequest
 {

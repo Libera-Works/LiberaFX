@@ -1,6 +1,6 @@
-#include "liberafx/LbSpawnablePackage.h"
-#include "liberafx/LbFormatVersions.h"
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
+#include "liberafx/engine/Package/LbFormatVersions.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 #include <algorithm>
 #include <fstream>
 #include <iostream>

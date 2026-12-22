@@ -1,4 +1,4 @@
-#include "liberafx/LbPointSet.h"
+#include "liberafx/engine/PointSets/LbPointSet.h"
 #include "liberafx/LiberaFX.h"
 
 #include <array>

@@ -1,5 +1,5 @@
 // #168 per-particle sort inside one renderer (docs/design/particle-sort.md).
-#include "liberafx/LbParticleSort.h"
+#include "liberafx/engine/Particles/LbParticleSort.h"
 #include "../TestCheck.h"
 
 #include <chrono>

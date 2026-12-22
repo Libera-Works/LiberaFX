@@ -3,11 +3,11 @@
 #include "LbCostTiming.h"
 #include "../Topology/LbCpuTopologyContinuationInternal.h"
 #include "../Fields/LbWorldField.h"
-#include "liberafx/LbBuiltinSignals.h"
-#include "liberafx/LbEffectLifecycle.h"
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbBuiltinSignals.h"
+#include "liberafx/engine/Host/LbEffectLifecycle.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "LbTicks.h"
-#include "liberafx/LbVfxRuntime.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include "../Math/LbRandomMath.h"
 namespace liberafx::json { class Value; }
 #include <algorithm>

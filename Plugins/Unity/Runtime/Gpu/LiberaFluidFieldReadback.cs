@@ -6,7 +6,7 @@ namespace LiberaFx.Unity
 {
     /// <summary>
     /// GpuProgramDelivery fieldGrid (docs/design/field-kinds.md §7.1): the tags a Fluid 2D / 3D publishes to
-    /// Collect Libera Fluids Fields and its coarse grid (liberafx/gpu/LbFluidField.h), read and checked by Core
+    /// Collect Libera Fluids Fields and its coarse grid (liberafx/engine/Fields/LbFluidField.h), read and checked by Core
     /// against the grid the fluid's settings give (libera_gpu_payload_fluid).
     /// </summary>
     internal sealed class LiberaFluidFieldGrid

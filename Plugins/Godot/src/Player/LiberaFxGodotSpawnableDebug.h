@@ -1,12 +1,12 @@
 #pragma once
 
-#include "liberafx/host/LbSpawnableDebugJob.h"
+#include "liberafx/engine/Live/LbSpawnableDebugJob.h"
 #if defined(_WIN32)
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
 #include <Windows.h>
-#include "liberafx/host/LbWindowsExecutionDebugClient.h"
+#include "liberafx/engine/Live/LbWindowsExecutionDebugClient.h"
 #endif
 #include <memory>
 #include <thread>

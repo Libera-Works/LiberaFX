@@ -3,7 +3,7 @@
 // (or EffectWorld's big-effect phase, #251 docs/design/thread-provider.md) sets the lanes of its thread (LaneScope);
 // System::updateBatches reads them. A thread without a scope (a task of EffectWorld's small-effect phase, a test)
 // runs on one lane, so effect-level and system-level parallelism never nest.
-#include "liberafx/platform/LbThreads.h"
+#include "liberafx/engine/Host/LbThreads.h"
 
 #include <cstdint>
 

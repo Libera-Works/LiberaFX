@@ -12,14 +12,14 @@
 #include "LiberaFxGodotRenderTargetLayers.h"
 #include "LiberaFxGodotSprites.h"
 #include "LiberaFxGodotCpuSpriteBatches.h"
-#include "liberafx/LbDrawDescription.h"
-#include "liberafx/LbSpawnableHost.h"
-#include "liberafx/LbParticleSprite.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Renderer/LbParticleSprite.h"
 #include "LiberaFxGodotMaterialParameters.h"
-#include "liberafx/LbRenderGraph.h"
+#include "liberafx/engine/Renderer/LbRenderGraph.h"
 #include <godot_cpp/variant/packed_float32_array.hpp>
 #include <godot_cpp/variant/packed_string_array.hpp>
-#include "liberafx/LbSceneBindings.h"
+#include "liberafx/engine/Host/LbSceneBindings.h"
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/material.hpp>
@@ -143,7 +143,7 @@ private:
         // RenderTargetSprite pass (#131), models, metaballs and Engine Material sprites through the layer (#132).
         render_targets::Target target;
         double drawScale = 1;
-        // #168 Sprite / Model: the order its particles are drawn in (liberafx/LbParticleSort.h).
+        // #168 Sprite / Model: the order its particles are drawn in (liberafx/engine/Particles/LbParticleSort.h).
         ParticleSortMode sortMode = ParticleSortMode::None;
         // #226 Exact, Cells or Buckets and its resolution.
         ParticleSortMethod sortMethod = ParticleSortMethod::Exact;

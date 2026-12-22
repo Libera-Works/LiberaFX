@@ -1,6 +1,6 @@
 #pragma once
 
-#include "liberafx/LbVfxRuntime.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include <cstdint>
 
 // Exact time (#144 stage 5, docs/design/vm-typed-values.md "Time"). Every clock that accumulates counts unsigned

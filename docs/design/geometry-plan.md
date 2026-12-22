@@ -10,7 +10,7 @@ reaches the result becomes one step, inputs first ([procedural-nodes.md](procedu
 given from outside are in Core and in the packet, but no node writes them yet. Tests:
 `liberafx_geometry_plan_tests`, `liberafx_geometry_plan_packet_tests`.
 
-Files: `Core/include/liberafx/LbGeometryPlan.h`, `Core/Source/Procedural/` (`GeometryPlan*`), `Core/tests/GeometryPlan*`,
+Files: `Core/include/liberafx/engine/Procedural/LbGeometryPlan.h`, `Core/Source/Procedural/` (`GeometryPlan*`), `Core/tests/GeometryPlan*`,
 `Converter/Cpu/GeometryPlanWriter.cs`, `Tests/GeometryPlanWriterTests.cs`. Callers: `LbProceduralAdapter.h` (procedural
 resources, the same code in every engine), `LbCpuParticlePointSets.cpp` (a model as a Point Set) and
 `ProceduralMeshPreview.cs` (the editor's preview, through `libera_geometry_plan_*`).

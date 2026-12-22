@@ -1,6 +1,6 @@
 #pragma once
 
-#include "liberafx/LbVfxRuntime.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include "../Collision/LbCollideNodes.h"
 #include "../Math/LbNoiseNodes.h"
 #include "../Math/QuaternionRandom/LbQuaternionRandomNodes.h"

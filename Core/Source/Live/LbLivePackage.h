@@ -1,7 +1,7 @@
 #pragma once
 
-#include "liberafx/LbSpawnablePackage.h"
-#include "liberafx/LbFormatVersions.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
+#include "liberafx/engine/Package/LbFormatVersions.h"
 
 namespace liberafx::host {
 

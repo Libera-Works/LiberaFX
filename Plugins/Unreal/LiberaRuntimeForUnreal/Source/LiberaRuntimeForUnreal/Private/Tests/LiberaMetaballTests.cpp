@@ -18,8 +18,8 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
-#include "liberafx/LbMetaballMesher.h"
-#include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/engine/Renderer/LbMetaballMesher.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaMetaballFixtureTest,
     "Libera.Runtime.Spawnable.MetaballFixtures",

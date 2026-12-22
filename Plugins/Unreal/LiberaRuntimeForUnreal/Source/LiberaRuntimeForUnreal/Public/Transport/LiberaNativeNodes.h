@@ -2,8 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "LiberaRuntimeTypes.h"
-#include "liberafx/LbCustomNodePolicy.h"
-#include "liberafx/LbVfxRuntime.h"
+#include "liberafx/engine/Vm/LbCustomNodePolicy.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
 
 class LIBERARUNTIMEFORUNREAL_API FLiberaNativeNodes final
 {

@@ -1,5 +1,5 @@
-#include "liberafx/LbVfxRuntime.h"
-#include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include <array>
 #include <cmath>
 #include <cstdint>

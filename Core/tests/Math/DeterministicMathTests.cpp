@@ -2,7 +2,7 @@
 // reference here), the contraction probe and the golden bits that every platform and compiler must reproduce.
 #include "../../Source/Math/LbDeterministicMath.h"
 #include "../../Source/Math/LbFastMath.h"
-#include "liberafx/math/LbMathDeterminism.h"
+#include "liberafx/engine/Math/LbMathDeterminism.h"
 
 #include <algorithm>
 #include <cfloat>

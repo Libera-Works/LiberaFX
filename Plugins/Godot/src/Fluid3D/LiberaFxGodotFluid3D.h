@@ -5,8 +5,8 @@
 // Spaces: domain metres [0, Domain] (y up); domainToWorld places it in Godot's world: the Draw Matrix
 // (exported in world space) or the owner under the effect's coordinate basis.
 #pragma once
-#include "liberafx/LbSpawnableHost.h"
-#include "liberafx/gpu/LbFluid3D.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Fields/LbFluid3D.h"
 #include "LiberaFxGodotFluidFieldReadback.h"
 #include "LiberaFxGodotGpuFieldReadback.h"
 #include <godot_cpp/variant/array.hpp>

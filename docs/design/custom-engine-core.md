@@ -26,7 +26,7 @@ the Unreal, Unity and Godot adapters each re-implement moves into Core, reachabl
 | Package metadata (target engine, version, template / Game I/O port counts, flags) | `libera_package_read_info`, `Package.h`; Unity importer uses it |
 | Pool options carry the per-host limits (`maxActivePerTemplate`, `memoryBudgetBytesPerTemplate`; 0 = default) | `LiberaSpawnableHostPoolOptions` |
 | C++20 build option | `Core/CMakeLists.txt` |
-| Core JSON reader (strict, escapes, depth 64) | `liberafx/detail/LbJson.h` |
+| Core JSON reader (strict, escapes, depth 64) | `liberafx/engine/Package/LbJson.h` |
 | Render configuration → draw descriptions, C++ and C ABI | `LbDrawDescription.h`, `Renderer.h`; 313 fixture configurations pass |
 | Camera views, Owner Matrix, owner discontinuities, QueueRejected retry, emission window | `host/LbFrameInputs.h`, `GameIo.h` |
 | GPU program JSON (one scope: containers, manifest, render configuration) → checked payload, C++ and C ABI; Godot uses it | `gpu/LbGpuPayload.h`, `Gpu.h`; `Core/Source/LbGpuPayload*.cpp`; 316 fixture GPU scopes pass |

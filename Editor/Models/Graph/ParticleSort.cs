@@ -6,7 +6,7 @@ namespace LiberaFx.Models.Graph;
 /// #168 the order a Sprite or Model renderer draws its particles in (docs/design/particle-sort.md): None (simulation
 /// order), View Depth or Distance from the Render View's camera (back to front), Oldest First or Youngest First.
 /// The renderer's sortMode parameter becomes the package's "sortMode" next to "target"; absent means none. Core
-/// (liberafx/LbParticleSort.h) owns the keys and the tie rule, so every engine draws the same sequence.
+/// (liberafx/engine/Particles/LbParticleSort.h) owns the keys and the tie rule, so every engine draws the same sequence.
 /// </summary>
 public static class ParticleSort
 {

@@ -1,7 +1,7 @@
 // #139 execution debug hooks and profiling hooks through the C ABI (liberafx/Live.h).
 #include "LbInteropInternal.h"
 #include "liberafx/LiberaFX.h"
-#include "liberafx/platform/LbProfiler.h"
+#include "liberafx/engine/Host/LbProfiler.h"
 
 #include <cstddef>
 #include <map>

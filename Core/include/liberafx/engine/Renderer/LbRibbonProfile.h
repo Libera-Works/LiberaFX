@@ -1,7 +1,7 @@
 #pragma once
 
 #include "liberafx/LiberaFX.h"
-#include "liberafx/LbTopology.h"
+#include "liberafx/engine/Topology/LbTopology.h"
 
 namespace liberafx::topology {
 

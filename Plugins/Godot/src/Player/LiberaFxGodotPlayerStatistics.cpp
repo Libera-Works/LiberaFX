@@ -7,7 +7,7 @@
 #include "../Render/LiberaFxGodotLodViews.h"
 #include "../Render/LiberaFxGodotSharedMaterials.h"
 
-#include "liberafx/LbStatistics.h"
+#include "liberafx/engine/Host/LbStatistics.h"
 
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <algorithm>

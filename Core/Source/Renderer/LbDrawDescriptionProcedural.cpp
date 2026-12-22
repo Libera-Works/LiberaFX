@@ -1,7 +1,7 @@
 // #139 procedural resources of a render configuration (proceduralResources, proceduralVersion 1), read once by Core
 // for every adapter: the decoded programs, their inputs, material texture slots, constant identities and the memory
 // budget. Draws reference them by node id (LbDrawDescription.cpp checks the references).
-#include "liberafx/LbDrawDescription.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "LbDrawDescriptionDetail.h"
 
 #include <cmath>

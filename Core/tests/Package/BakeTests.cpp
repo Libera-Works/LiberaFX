@@ -1,5 +1,5 @@
 #include "../../Source/Package/LbBake.h"
-#include "liberafx/LbPointSet.h"
+#include "liberafx/engine/PointSets/LbPointSet.h"
 
 #include <cmath>
 #include <iostream>

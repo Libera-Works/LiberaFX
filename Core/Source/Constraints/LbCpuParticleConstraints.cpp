@@ -6,7 +6,7 @@
 // order of the points. ConstraintSolver binds the core to a CPU particle system (positions written back).
 #include "../Particles/LbCpuParticlesInternal.h"
 #include "../Renderer/Ribbon/LbRibbonTopologyInternal.h"
-#include "liberafx/LbGpuPointSetSource.h"
+#include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 #include "../Math/LbDeterministicMath.h"
 
 namespace liberafx::cpu_particle_detail {

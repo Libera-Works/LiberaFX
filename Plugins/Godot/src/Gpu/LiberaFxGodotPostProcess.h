@@ -5,7 +5,7 @@
 // native equivalent for most of the colour part). The views live in a mutex-guarded registry because the
 // compositor runs on the render thread.
 #pragma once
-#include "liberafx/LbPostProcess.h"
+#include "liberafx/engine/Renderer/LbPostProcess.h"
 #include <godot_cpp/classes/compositor_effect.hpp>
 #include <godot_cpp/classes/render_data.hpp>
 #include <godot_cpp/variant/rid.hpp>

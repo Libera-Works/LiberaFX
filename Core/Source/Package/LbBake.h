@@ -1,8 +1,8 @@
 #pragma once
 
-#include "liberafx/LbVfxRuntime.h"
-#include "liberafx/LbRuntimeResult.h"
-#include "liberafx/LbFormatVersions.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
+#include "liberafx/engine/Host/LbRuntimeResult.h"
+#include "liberafx/engine/Package/LbFormatVersions.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>

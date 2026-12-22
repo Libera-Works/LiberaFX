@@ -275,7 +275,7 @@ Two places where the GPU sprite kernel (`GpuSpriteInstances.lsl`) and the CPU pa
   1, ...) like the CPU path, and channel 19 is the CPU instance random (`cpuSpriteRandom01(id)`, the same in every
   engine), packed as float bits in `seedAlive.z`. GPU sprites leave the flag off and keep `LiberaParticleRandom(seed)`.
 
-Core packs the particles (`liberafx/LbCpuSpriteGpu.h`: `packCpuSpriteGpuParticles`, 20 words each, and the
+Core packs the particles (`liberafx/engine/Renderer/LbCpuSpriteGpu.h`: `packCpuSpriteGpuParticles`, 20 words each, and the
 `cpuInputs` CustomData words), so each engine only uploads and runs its chain.
 
 #### Unreal
@@ -432,7 +432,7 @@ In Unreal, add `PublicDefinitions.Add("LIBERAFX_PHASE_TIMERS=1")` to `LiberaRunt
 ## Part 1: why a stage runs on the interpreter
 
 Each stage (Spawn, Update) of a CPU Particle system records what its last step ran on (`CpuStagePath` in
-`liberafx/LbStatistics.h`): `None` for the batch path, otherwise a `CpuBatchFallback` reason and, when one node causes
+`liberafx/engine/Host/LbStatistics.h`): `None` for the batch path, otherwise a `CpuBatchFallback` reason and, when one node causes
 it, that node's id; plus the particle evaluations on each path since the scope started.
 
 - Plan-time reasons come from `System::decodeBatch` (which now returns the reason and node instead of `false`):

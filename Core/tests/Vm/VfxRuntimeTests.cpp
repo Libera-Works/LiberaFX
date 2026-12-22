@@ -1,8 +1,8 @@
-#include "liberafx/LbSpawnablePackage.h"
-#include "liberafx/LbFormatVersions.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
+#include "liberafx/engine/Package/LbFormatVersions.h"
 #include "ProgramFixture.h"
-#include "liberafx/LbVfxRuntime.h"
-#include "liberafx/platform/LbProfileRecorder.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
+#include "liberafx/engine/Host/LbProfileRecorder.h"
 
 #include "../TestCheck.h"
 #include <array>

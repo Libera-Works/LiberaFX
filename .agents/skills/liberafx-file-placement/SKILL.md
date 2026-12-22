@@ -70,8 +70,9 @@ Three levels (user, 2026-12-22):
 | `liberafx/<Feature>.h` (no `Lb` prefix: `Package.h`, `Playback.h`, `PointSets.h` …) | a custom engine; the C interface | stable: the only promise |
 | `liberafx/engine/…` | engines that compile Core in (the three plugins) | may change between versions |
 
-A header only Core uses is not public: it lives in `Core/Source`. Until #366 has moved them, the old flat
-`liberafx/Lb*.h` stay; do not add new ones there.
+A header only Core uses is not public: it lives in `Core/Source`. The C entries are the only files directly in
+`liberafx/`; a C++ header for the engines goes to `liberafx/engine/<Feature>/` (the feature folders of §2), never back
+to the old flat `liberafx/Lb*.h`. Every entry compiles alone as C99 (ctest `liberafx_public_entries_c`).
 
 ## 5. How to move files
 

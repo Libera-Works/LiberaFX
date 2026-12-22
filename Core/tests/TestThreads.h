@@ -2,7 +2,7 @@
 // #251: the game's threads for the native tests (docs/design/thread-provider.md). Form B: TestWorkerThreads starts
 // std::threads that run WorkerThreads::workerMain. Form A: SpawnParallelFor is a parallel-for that starts its own
 // fixed set of std::threads and records how many tasks ran at once.
-#include "liberafx/platform/LbThreads.h"
+#include "liberafx/engine/Host/LbThreads.h"
 
 #include <algorithm>
 #include <atomic>

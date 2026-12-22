@@ -1,10 +1,10 @@
-// A package scope's GPU payload (#139): Core reads and validates the GPU JSON (liberafx/gpu/LbGpuPayload.h); this
+// A package scope's GPU payload (#139): Core reads and validates the GPU JSON (liberafx/engine/Gpu/LbGpuPayload.h); this
 // file turns the result into the adapter's emitter, fluid and draw binding configs and applies what is Godot's own:
 // one renderer per GPU program, texture lookups in the player's bindings, project render target slots, the Render
 // View fallback and the emitter seed. Sprite materials and models stay Core's types for the player's resolvers.
 #include "LiberaFxGodotGpuInternal.h"
-#include "liberafx/gpu/LbGpuPayload.h"
-#include "liberafx/gpu/LbGpuBatch.h"
+#include "liberafx/engine/Gpu/LbGpuPayload.h"
+#include "liberafx/engine/Gpu/LbGpuBatch.h"
 
 #include <godot_cpp/variant/utility_functions.hpp>
 

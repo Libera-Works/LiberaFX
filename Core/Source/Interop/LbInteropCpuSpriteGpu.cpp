@@ -2,9 +2,9 @@
 #if defined(LIBERA_INTEROP_BUILD)
 #include "LbInteropDrawDescriptionInternal.h"
 #include "LbInteropInternal.h"
-#include "liberafx/LbCpuSpriteGpu.h"
+#include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
 #include "liberafx/LiberaFX.h"
-#include "liberafx/gpu/LbGpuPayload.h"
+#include "liberafx/engine/Gpu/LbGpuPayload.h"
 
 #include <algorithm>
 #include <cstddef>

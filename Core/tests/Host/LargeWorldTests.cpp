@@ -2,8 +2,8 @@
 // owner, so an effect a million units away computes the same bits as one at zero; time is kept in exact ticks, so a
 // day in a key still fires on its frame. Fixture-bound checks take the compiler fixture root as argv[1].
 #include "liberafx/LiberaFX.h"
-#include "liberafx/LbRenderGraph.h"
-#include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/engine/Renderer/LbRenderGraph.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "../../Source/Host/LbTicks.h"
 #include "../../Source/Particles/LbCpuParticlesInternal.h"
 #include <array>

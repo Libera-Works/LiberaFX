@@ -3,8 +3,8 @@
 #include "CoreMinimal.h"
 #include "Dom/JsonObject.h"
 #include "PrimitiveComponentId.h"
-#include "liberafx/host/LbDrawPlacement.h"
-#include "liberafx/LbDrawDescription.h"
+#include "liberafx/engine/Renderer/LbDrawPlacement.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
 
 // Draw order (#130, docs/design/sort-order.md §2) and bounds (#133, docs/design/bounds.md) of one renderer entry.
 // Unreal sorts translucent primitives by TranslucencySortPriority, then by the distance from the view origin to the

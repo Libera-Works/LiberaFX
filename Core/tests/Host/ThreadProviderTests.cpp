@@ -7,10 +7,10 @@
 #include <thread>
 #include "../Vm/ProgramFixture.h"
 #include "../TestThreads.h"
-#include "liberafx/LbFormatVersions.h"
-#include "liberafx/LbEffectWorld.h"
-#include "liberafx/LbSpawnableHost.h"
-#include "liberafx/LbStatistics.h"
+#include "liberafx/engine/Package/LbFormatVersions.h"
+#include "liberafx/engine/Host/LbEffectWorld.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbStatistics.h"
 
 #include <array>
 #include <atomic>

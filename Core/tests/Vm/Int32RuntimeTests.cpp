@@ -1,6 +1,6 @@
-#include "liberafx/LbVfxRuntime.h"
-#include "liberafx/LbFormatVersions.h"
-#include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
+#include "liberafx/engine/Package/LbFormatVersions.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 
 #include "ProgramFixture.h"
 #include <array>

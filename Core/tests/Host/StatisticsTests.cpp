@@ -2,8 +2,8 @@
 // and one effect's statistics (advance timing, engine report, engine-counted drops). CPU particle counts and drops per
 // system are covered in CpuParticleTests (world) and the .NET --statistics suite (host through the C ABI).
 #include "../Vm/ProgramFixture.h"
-#include "liberafx/LbSpawnableHost.h"
-#include "liberafx/LbStatistics.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbStatistics.h"
 #include <algorithm>
 #include <array>
 #include "../TestCheck.h"

@@ -1,6 +1,6 @@
 // #141 asset overrides through the C ABI (liberafx/Package.h).
 #include "liberafx/LiberaFX.h"
-#include "liberafx/host/LbAssetOverrides.h"
+#include "liberafx/engine/Host/LbAssetOverrides.h"
 #include "LbInteropInternal.h"
 
 #include <algorithm>

@@ -1,9 +1,9 @@
-#include "liberafx/gpu/LbFluid2D.h"
-#include "liberafx/gpu/LbGpuParticleLayout.h"
-#include "liberafx/gpu/LbGpuGenerationEpoch.h"
-#include "liberafx/gpu/LbGpuEmitterDelta.h"
-#include "liberafx/gpu/LbGpuInstructions.generated.h"
-#include "liberafx/LbVmOperations.generated.h"
+#include "liberafx/engine/Fields/LbFluid2D.h"
+#include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
+#include "liberafx/engine/Gpu/LbGpuGenerationEpoch.h"
+#include "liberafx/engine/Gpu/LbGpuEmitterDelta.h"
+#include "liberafx/engine/Gpu/LbGpuInstructions.generated.h"
+#include "liberafx/engine/Vm/LbVmOperations.generated.h"
 #include "../../Source/Math/LbMatrixMath.h"
 #include <cmath>
 #include <cstddef>

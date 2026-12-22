@@ -1,4 +1,4 @@
-#include "liberafx/LbParticleSprite.h"
+#include "liberafx/engine/Renderer/LbParticleSprite.h"
 namespace liberafx
 {
 Result ParticleSpriteAnimation::configure(const double *values, std::size_t count, std::size_t parts) noexcept

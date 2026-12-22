@@ -165,7 +165,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_live_game_close(Liber
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_live_game_shutdown(LiberaLiveGameHandle game);
 
 /* The isolated spool endpoint: <root>/<engine in lower case>-<session>/. Its "asset-override" operation (#141)
-   registers transferred packages in the process's asset override registry (liberafx/LbInteropAssetOverrides.h);
+   registers transferred packages in the process's asset override registry (liberafx/Package.h);
    engine must be the engine id the packages are exported for. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_live_game_endpoint_open(LiberaLiveGameHandle game,
     const uint8_t* root, uint64_t rootLength, const uint8_t* engine, uint64_t engineLength, uint32_t processId);

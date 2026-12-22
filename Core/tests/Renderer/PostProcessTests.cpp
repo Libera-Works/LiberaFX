@@ -1,4 +1,4 @@
-#include "liberafx/LbPostProcess.h"
+#include "liberafx/engine/Renderer/LbPostProcess.h"
 #include "../TestCheck.h"
 #include <cmath>
 #include <cstdio>

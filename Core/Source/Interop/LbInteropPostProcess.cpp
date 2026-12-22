@@ -1,5 +1,5 @@
 #include "LbInteropInternal.h"
-#include "liberafx/LbPostProcess.h"
+#include "liberafx/engine/Renderer/LbPostProcess.h"
 
 #include <array>
 #include <vector>

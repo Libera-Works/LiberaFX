@@ -3,8 +3,8 @@
 // #233 budget and significance (docs/design/quality-lod.md §8.3): the shared EffectWorld's ranking. Runs on the owner
 // thread before any host of the advance executes; its result is an input of each host's advance.
 
-#include "liberafx/LbEffectBudget.h"
-#include "liberafx/LbEffectWorld.h"
+#include "liberafx/engine/Host/LbEffectBudget.h"
+#include "liberafx/engine/Host/LbEffectWorld.h"
 
 #include <array>
 #include <cstddef>

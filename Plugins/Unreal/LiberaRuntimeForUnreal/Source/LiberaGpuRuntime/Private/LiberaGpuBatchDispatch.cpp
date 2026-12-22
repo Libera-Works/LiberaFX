@@ -5,8 +5,8 @@
 #include "LiberaGpuState.h"
 #include "LiberaGpuPointSetPublish.h"
 #include "Gpu/LiberaGpuEffectRuntime.h"
-#include "liberafx/gpu/LbGpuBatch.h"
-#include "liberafx/gpu/LbGpuEventSpawn.h"
+#include "liberafx/engine/Gpu/LbGpuBatch.h"
+#include "liberafx/engine/Gpu/LbGpuEventSpawn.h"
 
 using liberafx::gpu::kLbGpuParticleStrideBytes;
 

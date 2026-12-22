@@ -1,7 +1,7 @@
 // #289 (docs/design/instance-tags-and-time.md): game tags, hide / freeze, and Stop with an optional Signal name.
 #include "LbSpawnableHostInternal.h"
-#include "liberafx/LbEffectWorld.h"
-#include "liberafx/detail/LbJson.h"
+#include "liberafx/engine/Host/LbEffectWorld.h"
+#include "liberafx/engine/Package/LbJson.h"
 #include <algorithm>
 #include <cstring>
 #include <string>

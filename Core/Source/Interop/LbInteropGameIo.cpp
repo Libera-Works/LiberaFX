@@ -1,5 +1,5 @@
 #include "LbInteropInternal.h"
-#include "liberafx/LbFormatVersions.h"
+#include "liberafx/engine/Package/LbFormatVersions.h"
 
 using namespace liberafx::interop_detail;
 

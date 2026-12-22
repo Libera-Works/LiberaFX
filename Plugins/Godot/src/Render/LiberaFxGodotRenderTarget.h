@@ -1,6 +1,6 @@
 #pragma once
 
-#include "liberafx/LbDrawDescription.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
 
 #include <cstdint>
 #include <string>
@@ -25,7 +25,7 @@ struct Target final {
 // Add 0, Max 1, Alpha 2, Multiply 3; -1 for any other name.
 auto blendIndex(const std::string& name) -> std::int8_t;
 
-// A renderer's target as Core describes it (liberafx/LbDrawDescription.h, its GPU payload) in Godot's terms; layer:
+// A renderer's target as Core describes it (liberafx/engine/Renderer/LbDrawDescription.h, its GPU payload) in Godot's terms; layer:
 // the renderer draws through the slot's layer view. False when it names a slot the project does not define (logged;
 // post-process.md §2.1: an unknown slot is a load error).
 auto fromCore(const draw::Target& in, bool layer, Target& out) -> bool;

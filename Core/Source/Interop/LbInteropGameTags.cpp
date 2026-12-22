@@ -1,8 +1,8 @@
 // #289 game tags C ABI (GameIo.h, docs/design/instance-tags-and-time.md).
 #include "LbInteropInternal.h"
-#include "liberafx/LbEffectWorld.h"
+#include "liberafx/engine/Host/LbEffectWorld.h"
 #include "liberafx/LiberaFX.h"
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 
 #include <algorithm>
 #include <cstring>

@@ -1,5 +1,5 @@
-#include "liberafx/LbVfxRuntime.h"
-#include "liberafx/LbFormatVersions.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
+#include "liberafx/engine/Package/LbFormatVersions.h"
 #include "ProgramFixture.h"
 
 #include <array>

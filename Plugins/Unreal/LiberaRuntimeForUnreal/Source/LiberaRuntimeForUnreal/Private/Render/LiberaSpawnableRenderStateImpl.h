@@ -25,8 +25,8 @@
 #include "LiberaDrawViews.h"
 #include "LiberaRenderTargetRegistry.h"
 #include "Render/LiberaRenderViewTokens.h"
-#include "liberafx/LbDrawVisibility.h"
-#include "liberafx/LbDrawDescription.h"
+#include "liberafx/engine/Renderer/LbDrawVisibility.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "Misc/Base64.h"
 #include "Materials/Material.h"
 
@@ -36,7 +36,7 @@
 #include "LiberaGpuEffectRuntime.h"
 #include "Gpu/LiberaGpuCpuSprites.h"
 #include "LiberaGpuMetaballSurface.h"
-#include "liberafx/gpu/LbFluid2D.h"
+#include "liberafx/engine/Fields/LbFluid2D.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/StaticMeshComponent.h"
@@ -62,18 +62,18 @@
 #include "Serialization/JsonWriter.h"
 #include "UObject/StrongObjectPtr.h"
 #include "UObject/Package.h"
-#include "liberafx/LbSceneBindings.h"
-#include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/engine/Host/LbSceneBindings.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include <algorithm>
-#include "liberafx/LbRenderMath.h"
-#include "liberafx/LbCpuParticles.h"
-#include "liberafx/LbParticleSprite.h"
-#include "liberafx/LbRenderGraph.h"
+#include "liberafx/engine/Renderer/LbRenderMath.h"
+#include "liberafx/engine/Particles/LbCpuParticles.h"
+#include "liberafx/engine/Renderer/LbParticleSprite.h"
+#include "liberafx/engine/Renderer/LbRenderGraph.h"
 #include "Render/LiberaCameraProjection.h"
 #include "Render/LiberaDecalPool.h"
 #include "Transport/LiberaQualityContext.h"
-#include "liberafx/LbMetaballMesher.h"
-#include "liberafx/procedural/LbParticleMaterial.h"
+#include "liberafx/engine/Renderer/LbMetaballMesher.h"
+#include "liberafx/engine/Procedural/LbParticleMaterial.h"
 
 // #109: Scalability / Quality Tier in a CPU Render Graph follow the live tier. Called on the game thread next to
 // setContext/setView; a tier that is not Known (or a failed read) reaches the graph as High.
@@ -339,7 +339,7 @@ struct FCpuParticleDraw
     TArray<FGuid> DrawRows;
     FGuid Id;
     float DrawScale = 1;
-    // #168 Sprite / Model: the per-particle draw order (liberafx/LbParticleSort.h).
+    // #168 Sprite / Model: the per-particle draw order (liberafx/engine/Particles/LbParticleSort.h).
     liberafx::ParticleSortMode SortMode = liberafx::ParticleSortMode::None;
     liberafx::ParticleSortMethod SortMethod = liberafx::ParticleSortMethod::Exact; // #226
     uint32 SortResolution = 0;

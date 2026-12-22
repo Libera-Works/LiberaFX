@@ -1,4 +1,4 @@
-#include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "../Vm/ProgramFixture.h"
 #include "../Vm/CustomInvocationFixture.h"
 #include "../Vm/CustomNodeProgramFixture.h"

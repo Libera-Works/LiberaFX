@@ -14,7 +14,7 @@
 #include "LiberaFxGodotGpu.h"
 #include "LiberaFxGodotCoordinates.h"
 #include "LiberaFxGodotMetaballShaders.h"
-#include "liberafx/LbMetaballMesher.h"
+#include "liberafx/engine/Renderer/LbMetaballMesher.h"
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/shader_material.hpp>

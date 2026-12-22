@@ -1,6 +1,6 @@
 // #212 indirect GPU spawn (docs/design/gpu-event-spawn.md): Core's reference of the PrepareSpawn kernel. The same
 // vectors run against the C# twin in Tests/GpuEventSpawnTests.cs (--gpu-event-spawn).
-#include "liberafx/gpu/LbGpuEventSpawn.h"
+#include "liberafx/engine/Gpu/LbGpuEventSpawn.h"
 #include <cstdio>
 #include <cstdlib>
 

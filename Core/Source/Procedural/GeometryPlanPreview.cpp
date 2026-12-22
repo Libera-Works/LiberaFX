@@ -1,5 +1,5 @@
 // The C entry points of a geometry plan, for hosts without C++: the editor's model preview.
-#include "liberafx/LbGeometryPlan.h"
+#include "liberafx/engine/Procedural/LbGeometryPlan.h"
 #include <memory>
 #include <new>
 

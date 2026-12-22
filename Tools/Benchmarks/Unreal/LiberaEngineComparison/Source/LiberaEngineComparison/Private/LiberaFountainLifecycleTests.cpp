@@ -29,8 +29,8 @@
 #include "Particles/ParticlePerfStatsManager.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "RenderingThread.h"
-#include "liberafx/LbSpawnableHost.h"
-#include "liberafx/LbSpawnableHostPool.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbSpawnableHostPool.h"
 
 #include <algorithm>
 #include <memory>

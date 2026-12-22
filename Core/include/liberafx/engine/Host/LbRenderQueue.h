@@ -4,7 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include "liberafx/platform/LbProfiler.h"
+#include "liberafx/engine/Host/LbProfiler.h"
 
 namespace liberafx {
 

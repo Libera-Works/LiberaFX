@@ -1,7 +1,7 @@
 // #192: the Sweep step of a geometry plan: its rings stand where docs/design/geometry-plan.md says, its ends meet or are
 // closed, and what changes while playing changes nothing else.
-#include "liberafx/LbGeometryPlan.h"
-#include "liberafx/LbPointSet.h"
+#include "liberafx/engine/Procedural/LbGeometryPlan.h"
+#include "liberafx/engine/PointSets/LbPointSet.h"
 #include "../TestCheck.h"
 #include <algorithm>
 #include <atomic>

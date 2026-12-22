@@ -15,7 +15,7 @@
 #include "TextureResource.h"
 #include "UObject/UObjectIterator.h"
 
-#include "liberafx/LbRenderViews.h"
+#include "liberafx/engine/Renderer/LbRenderViews.h"
 #include <string_view>
 
 DEFINE_LOG_CATEGORY_STATIC(LogLiberaRenderViews, Log, All);

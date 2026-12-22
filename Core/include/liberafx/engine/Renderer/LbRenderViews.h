@@ -13,7 +13,7 @@
 // - VR / stereo: both eyes are views. Facing uses the shared centre of the pair by default (one evaluation per pair,
 //   both eyes see the same card, so the stereo depth of a sprite stays consistent); per-eye facing is an engine option.
 
-#include "liberafx/LbRuntimeResult.h"
+#include "liberafx/engine/Host/LbRuntimeResult.h"
 
 #include <cstddef>
 #include <cstdint>

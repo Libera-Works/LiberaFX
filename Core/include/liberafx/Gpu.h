@@ -188,7 +188,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuPayloadInfo {
     int32_t sortGroupGlobalOrder[16];
 } LiberaGpuPayloadInfo;
 
-/* #274: liberafx/gpu/LbGpuBatch.h gpu_batch::Fallback. */
+/* #274: liberafx/engine/Gpu/LbGpuBatch.h gpu_batch::Fallback. */
 #define LIBERA_GPU_BATCH_FALLBACK_NONE 0u
 #define LIBERA_GPU_BATCH_FALLBACK_SINGLE 1u
 #define LIBERA_GPU_BATCH_FALLBACK_DISABLED 2u
@@ -275,7 +275,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuRendererInfo {
     double softDistance, cameraFadeStart, cameraFadeLength;
     /* #226 the sort method (0 exact, 1 cells, 2 buckets over the Fixed bounds box) and its resolution. */
     uint32_t sortMethod, sortResolution;
-    /* #285 why the renderer depends on the camera (LIBERA_VIEW_DEPENDENT_* bits, LbInteropDrawDescription.h); 0 = evaluate
+    /* #285 why the renderer depends on the camera (LIBERA_VIEW_DEPENDENT_* bits, Renderer.h); 0 = evaluate
        once and share between cameras. */
     uint32_t viewDependent, reserved1;
 } LiberaGpuRendererInfo;

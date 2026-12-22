@@ -12,7 +12,7 @@
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
-#include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"

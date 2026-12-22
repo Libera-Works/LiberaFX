@@ -1,6 +1,6 @@
-#include "liberafx/gpu/LbGpuVerificationInterop.h"
-#include "liberafx/gpu/LbGpuVerificationHost.h"
-#include "liberafx/gpu/LbGpuVerificationTopology.h"
+#include "liberafx/engine/Gpu/LbGpuVerificationInterop.h"
+#include "liberafx/engine/Gpu/LbGpuVerificationHost.h"
+#include "liberafx/engine/Gpu/LbGpuVerificationTopology.h"
 #include <mutex>
 #include <cmath>
 #include <cstring>

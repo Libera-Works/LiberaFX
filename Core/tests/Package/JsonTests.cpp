@@ -1,5 +1,5 @@
-// #139: Core's JSON reader (liberafx/detail/LbJson.h).
-#include "liberafx/detail/LbJson.h"
+// #139: Core's JSON reader (liberafx/engine/Package/LbJson.h).
+#include "liberafx/engine/Package/LbJson.h"
 
 #include <cstdio>
 #include <cstdlib>

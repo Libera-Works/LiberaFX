@@ -1,7 +1,7 @@
 #pragma once
 // #251 (docs/design/thread-provider.md): LIBERA FX never creates simulation threads. The game hands it either one
 // parallel-for function (form A) or threads of its own that run WorkerThreads::workerMain (form B).
-#include "liberafx/LbRuntimeResult.h"
+#include "liberafx/engine/Host/LbRuntimeResult.h"
 
 #include <cstdint>
 #include <memory>

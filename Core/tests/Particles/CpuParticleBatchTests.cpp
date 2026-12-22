@@ -1,4 +1,4 @@
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "../../Source/Particles/LbCpuParticlesInternal.h"
 #include "../TestThreads.h"
 #include <algorithm>

@@ -6,7 +6,7 @@
 //     Hold the result while reading its bytes. Hosts already made keep theirs, so a transfer never touches them.
 //   - gameHasAsset: the Live Game endpoint's missing-asset check, resolved as Godot's renderers resolve identities.
 //   - LiberaAssetOverrideMarker: the "override active" line on screen and a print on every change.
-#include "liberafx/host/LbAssetOverrides.h"
+#include "liberafx/engine/Host/LbAssetOverrides.h"
 
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/variant/dictionary.hpp>

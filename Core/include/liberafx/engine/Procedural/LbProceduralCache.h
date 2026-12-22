@@ -1,6 +1,6 @@
 #pragma once
 #include <cstring>
-#include "liberafx/host/LbProceduralAdapter.h"
+#include "liberafx/engine/Procedural/LbProceduralAdapter.h"
 #include <unordered_map>
 
 namespace liberafx::procedural_adapter {

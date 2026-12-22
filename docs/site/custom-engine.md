@@ -36,7 +36,7 @@ Rule of thumb: when you are about to write *logic* in the adapter (a formula, a 
 
 Core has two public surfaces:
 
-- **C++** (`Core/include/liberafx/`): `LbSpawnableHost.h`, `LbSpawnablePackage.h`, `LbRenderGraph.h`, `LbCpuParticles.h`, `LbRenderViews.h` and the helpers under `liberafx/host/`. The Unreal and Godot adapters use it. Choose it when your engine is C++.
+- **C++** (`Core/include/liberafx/engine/`, in the same feature folders as Core's sources): `Host/LbSpawnableHost.h`, `Package/LbSpawnablePackage.h`, `Renderer/LbRenderGraph.h`, `Particles/LbCpuParticles.h`, `Renderer/LbRenderViews.h` and the other helpers there. The Unreal and Godot adapters use it. Choose it when your engine is C++ and compiles Core in; these headers may change between versions.
 - **C ABI** (`liberafx/LiberaFX.h`, which includes every entry below; include only the entries you use if you prefer), exported by the shared library `liberafx_native`. The Unity adapter uses only this. Choose it for a managed or scripting host, or when you need a stable binary boundary. Every call returns a `LiberaResult`; handles are opaque 64-bit values; check `libera_abi_version` at startup.
 
 The C ABI covers the spawnable host, Game I/O, events, CPU particle readback, Point Set inputs, Fields, the Render Graph, sprite and ribbon helpers, post process and statistics. Since #139 it also covers what used to be C++ only. Its declarations are split by feature into entries under `liberafx/`; each compiles alone as C99 and includes the entries it needs:
@@ -101,8 +101,8 @@ The minimum: load the package, create a host, advance it every frame.
 **Start from the minimal adapter.** `Core/examples/MinimalAdapter/MinimalAdapter.c` plays an exported package with no engine, in C against the C ABI only: it describes each scope's draws, procedural resources and GPU payload (`libera_render_describe`, `libera_render_description_procedural*`, `libera_gpu_payload_read`), runs the frame loop below, opens and closes scopes from the lifecycle events, and logs particle counts where an engine would fill its buffers. Build it with the native tests (`liberafx_minimal_adapter <package.lfxp> [frames] [fps]`) and replace each logged step with your engine's code.
 
 ```cpp
-#include <liberafx/LbSpawnablePackage.h>
-#include <liberafx/LbSpawnableHost.h>
+#include <liberafx/engine/Package/LbSpawnablePackage.h>
+#include <liberafx/engine/Host/LbSpawnableHost.h>
 
 liberafx::SpawnablePackage package;
 if (liberafx::loadSpawnablePackage(bytes, size, package) != liberafx::Result::Ok) { /* report */ }
@@ -121,7 +121,7 @@ The memory budget is per Spawnable template (4 MiB by default). It pays for the 
 All three adapters run the same order every frame. Keep it:
 
 1. **Publish inputs** before advancing:
-   - the owner matrix, camera views and owner discontinuities through **`FrameInputs`** (`liberafx/host/LbFrameInputs.h`; C ABI `libera_frame_inputs_*`). Each frame call `beginFrame`, give it each view's camera (`cameraViews` lists the views the package reads) and the owner's transform with the identity of what it hangs from, then `publish`. Core decides camera cuts (your engine's own cut flag, or a jump past `cameraCutDistance`), teleports, re-attachments and game-reported discontinuities, writes the `__LFX_CAMERA*` and `__LFX_DISCONTINUITY*` inputs, and writes the Owner Matrix only when the package reads it. Publishing twice in one frame writes the same values. Effects are authored in metres, X right, Y up, Z forward; tell Core your engine's signed axes and units once with `setCoordinateBasis` instead of converting yourself ([Coordinates and units](engine-integration.md#coordinates-and-units));
+   - the owner matrix, camera views and owner discontinuities through **`FrameInputs`** (`liberafx/engine/Host/LbFrameInputs.h`; C ABI `libera_frame_inputs_*`). Each frame call `beginFrame`, give it each view's camera (`cameraViews` lists the views the package reads) and the owner's transform with the identity of what it hangs from, then `publish`. Core decides camera cuts (your engine's own cut flag, or a jump past `cameraCutDistance`), teleports, re-attachments and game-reported discontinuities, writes the `__LFX_CAMERA*` and `__LFX_DISCONTINUITY*` inputs, and writes the Owner Matrix only when the package reads it. Publishing twice in one frame writes the same values. Effects are authored in metres, X right, Y up, Z forward; tell Core your engine's signed axes and units once with `setCoordinateBasis` instead of converting yourself ([Coordinates and units](engine-integration.md#coordinates-and-units));
    - skeletal poses and morph weights for skinned Point Sets, splines and game points;
    - quality level and time scale (`setHostQuality`, `setTimeScale`);
    - the placed effect's seed, once before the first advance (`setSeed`, C ABI `libera_spawnable_host_set_seed`, default 0). `instanceSeed()` (`libera_spawnable_host_instance_seed`) returns the seed in use (the effect's Fixed Seed wins). Give it to the root's GPU programs as their `EmitterSeed`, and give each spawned instance's GPU programs the `seed` of its Spawn event, so GPU particles draw what CPU particles draw ([GPU random numbers](gpu-particles.md#random)).
@@ -225,7 +225,7 @@ Live preview shows the effect being edited in the engine's editor. **Live Game**
 
 Core owns the whole protocol: the session (slots, generations, a bounded request queue, completions, byte budgets, which replacements are allowed) and the isolated local spool endpoint (`endpoint.json`, `request.json`, `response.json` in a private folder; no network port). Your engine only makes and counts playbacks:
 
-- C++: implement `host::LiveGameEngine` (`create` a playback from package bytes, hidden; `commit` shows it) and `host::LiveGamePlayback` (`naturalEnd`, `finished`, `renderCount`, `clearDebugDraw`), then call `LiveGameEndpoint::open(root, "<engine>", session, processId)` once and `pump(engine)` every frame (`liberafx/host/LbLiveGame.h`).
+- C++: implement `host::LiveGameEngine` (`create` a playback from package bytes, hidden; `commit` shows it) and `host::LiveGamePlayback` (`naturalEnd`, `finished`, `renderCount`, `clearDebugDraw`), then call `LiveGameEndpoint::open(root, "<engine>", session, processId)` once and `pump(engine)` every frame (`liberafx/engine/Live/LbLiveGame.h`).
 - C ABI: fill a `LiberaLiveGameEngine` callback table and use `libera_live_game_create`, `libera_live_game_endpoint_open` and `libera_live_game_endpoint_pump` (`liberafx/Live.h`). Core calls your callbacks only from `process`, `pump` and shutdown, on the owner thread, never under a lock.
 
 Run it only in development builds, after an explicit opt-in, with an existing private absolute folder. `Core/LIVE-GAME-SESSIONS.txt` has the trust boundary and the rules; the Godot node `LiberaLiveGameEndpoint` (`src/Player/LiberaFxGodotLiveGame.cpp`) is the shortest engine side to read.

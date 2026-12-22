@@ -2,8 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
-#include "liberafx/platform/LbProfiler.h"
-#include "liberafx/platform/LbProfileRecorder.h"
+#include "liberafx/engine/Host/LbProfiler.h"
+#include "liberafx/engine/Host/LbProfileRecorder.h"
 #include "LiberaProfileMeasurement.h"
 #include <array>
 

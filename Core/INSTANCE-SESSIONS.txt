@@ -7,7 +7,7 @@ the current effect. This is native infrastructure, **not completed game live edi
 
 ## Public API and existing runtime integration
 
-`include/liberafx/LbInstanceSession.h`, `Core/Source/Host/LbInstanceSession.cpp` expose
+`include/liberafx/engine/Host/LbInstanceSession.h`, `Core/Source/Host/LbInstanceSession.cpp` expose
 `InstanceSession`. It does not allocate queue, slot, instance work, or defaults
 memory. The caller supplies **exclusive**, default-constructed `InstanceSlot[]`
 and `InstanceRequestStorage[]` for the whole session lifetime. Do not share these

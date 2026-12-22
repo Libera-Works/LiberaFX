@@ -1,6 +1,6 @@
 #pragma once
 
-#include "liberafx/LbTopology.h"
+#include "liberafx/engine/Topology/LbTopology.h"
 
 namespace liberafx::topology {
 

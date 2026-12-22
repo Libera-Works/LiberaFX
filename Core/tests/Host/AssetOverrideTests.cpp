@@ -1,11 +1,11 @@
-// #141 Tune while playing: the asset override registry (liberafx/host/LbAssetOverrides.h) and the Live Game
+// #141 Tune while playing: the asset override registry (liberafx/engine/Host/LbAssetOverrides.h) and the Live Game
 // endpoint's "asset-override" / "asset-revoke" / "asset-revoke-all" operations, with a fake engine.
 //   liberafx_asset_override_tests [fixture root]   (the fixture root adds compiler packages with engine assets)
-#include "liberafx/LbFormatVersions.h"
-#include "liberafx/LbSpawnablePackage.h"
-#include "liberafx/detail/LbJson.h"
-#include "liberafx/host/LbAssetOverrides.h"
-#include "liberafx/host/LbLiveGame.h"
+#include "liberafx/engine/Package/LbFormatVersions.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
+#include "liberafx/engine/Package/LbJson.h"
+#include "liberafx/engine/Host/LbAssetOverrides.h"
+#include "liberafx/engine/Live/LbLiveGame.h"
 
 #include <cstdint>
 #include <cstdio>

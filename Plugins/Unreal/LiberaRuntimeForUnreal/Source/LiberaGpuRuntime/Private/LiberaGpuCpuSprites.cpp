@@ -7,8 +7,8 @@
 #include "SceneInterface.h"
 #include "RenderGraphUtils.h"
 #include "RHIGPUReadback.h"
-#include "liberafx/LbCpuSpriteGpu.h"
-#include "liberafx/gpu/LbGpuPayload.h"
+#include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
+#include "liberafx/engine/Gpu/LbGpuPayload.h"
 
 #include <atomic>
 

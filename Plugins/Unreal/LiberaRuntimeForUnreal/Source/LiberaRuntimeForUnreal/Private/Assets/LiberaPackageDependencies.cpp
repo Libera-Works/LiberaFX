@@ -1,7 +1,7 @@
 #include "LiberaPackageDependencies.h"
 #include "LiberaSpawnableAsset.h"
 #include "Misc/PackageName.h"
-#include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogLiberaDependencies, Log, All);
 

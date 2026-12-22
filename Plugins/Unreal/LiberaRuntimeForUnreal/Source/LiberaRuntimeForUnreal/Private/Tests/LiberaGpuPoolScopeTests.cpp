@@ -7,7 +7,7 @@
 // Libera.Runtime.GpuPoolScope.Timings: render graphs, simulation passes, uploads, pools and ms per frame (measure lock only).
 // Libera.Runtime.GpuPoolScope.Equal: 16 effects x 4 children hold the same particle bytes both ways.
 #include "Camera/CameraComponent.h"
-#include "liberafx/gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"

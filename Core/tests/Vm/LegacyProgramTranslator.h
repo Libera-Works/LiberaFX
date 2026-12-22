@@ -5,8 +5,8 @@
 // typed layout (Core/BYTECODE.md), so this helper rewrites such a description into it, node for node: node indices,
 // LFEB, LFIO and LFLE stay as they are. Every value gets its own words (no liveness sharing).
 
-#include "liberafx/LbVfxRuntime.h"
-#include "liberafx/LbVmOperations.generated.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
+#include "liberafx/engine/Vm/LbVmOperations.generated.h"
 
 #include <array>
 #include <cmath>

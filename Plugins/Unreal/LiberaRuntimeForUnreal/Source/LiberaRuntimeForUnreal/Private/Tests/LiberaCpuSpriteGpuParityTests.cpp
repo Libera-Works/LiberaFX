@@ -15,15 +15,15 @@
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
-#include "liberafx/LbCpuSpriteGpu.h"
+#include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
 #include "liberafx/LiberaFX.h"
-#include "liberafx/LbDrawDescription.h"
-#include "liberafx/LbSpawnableHost.h"
-#include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 
 namespace LiberaCpuSpriteGpuParity
 {
-// Two composition parts (liberafx/LbParticleSprite.h records): one frame each, two keys that offset, scale and turn
+// Two composition parts (liberafx/engine/Renderer/LbParticleSprite.h records): one frame each, two keys that offset, scale and turn
 // the part over the 1 s loop.
 std::vector<double> Composition()
 {

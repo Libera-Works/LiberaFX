@@ -10,8 +10,8 @@
 #include "LiberaFxGodotMaterialParameters.h"
 #include "Shaders/LiberaGpuInstanceReach.h"
 #include "Shaders/LiberaGpuRenderGraphBatch.h"
-#include "liberafx/LbCpuSpriteGpu.h"
-#include "liberafx/LbParticleSort.h"
+#include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
+#include "liberafx/engine/Particles/LbParticleSort.h"
 #include "liberafx/LiberaFX.h"
 
 #include <godot_cpp/classes/os.hpp>

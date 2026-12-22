@@ -1,6 +1,6 @@
 // #139 Live Game through the C ABI (liberafx/Live.h).
 #include "liberafx/LiberaFX.h"
-#include "liberafx/host/LbLiveGame.h"
+#include "liberafx/engine/Live/LbLiveGame.h"
 #include "LbInteropInternal.h"
 
 #include <algorithm>

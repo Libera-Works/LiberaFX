@@ -3,7 +3,7 @@
 #include "LiberaGpuStages.h"
 #include "Gpu/LiberaGpuCpuSprites.h"
 #include "RenderGraphUtils.h"
-#include "liberafx/LbDrawDescription.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
 
 #include <atomic>
 

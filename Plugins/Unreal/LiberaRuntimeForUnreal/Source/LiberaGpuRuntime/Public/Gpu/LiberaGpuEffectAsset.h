@@ -2,8 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
-#include "liberafx/gpu/LbGpuPayload.h"
-#include "liberafx/gpu/LbGpuBatch.h"
+#include "liberafx/engine/Gpu/LbGpuPayload.h"
+#include "liberafx/engine/Gpu/LbGpuBatch.h"
 #include "LiberaGpuEffectAsset.generated.h"
 
 class UAssetImportData;
@@ -404,7 +404,7 @@ public:
     // when it is missing or not a Texture2D. builtin:white and builtin:sceneDepth never reach it.
     using FTextureResolver = TFunctionRef<UTexture2D*(const FString& identity)>;
     // Import is transactional: no field changes unless the whole program reads. Core reads and checks the JSON
-    // (liberafx/gpu/LbGpuPayload.h); ImportBundle reads a standalone .lfxgpu bundle (a program delivery) and loads its
+    // (liberafx/engine/Gpu/LbGpuPayload.h); ImportBundle reads a standalone .lfxgpu bundle (a program delivery) and loads its
     // textures by object path.
     bool ImportBundle(const FString& json, FString& error);
     bool ImportProgram(const liberafx::gpu_payload::Program& program, FTextureResolver resolve, FString& error);

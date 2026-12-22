@@ -1,7 +1,7 @@
 #pragma once
 
-#include "liberafx/LbCoordinateBasis.h"
-#include "liberafx/LbDrawDescription.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
 
 #include <godot_cpp/variant/aabb.hpp>
 #include <godot_cpp/variant/string.hpp>

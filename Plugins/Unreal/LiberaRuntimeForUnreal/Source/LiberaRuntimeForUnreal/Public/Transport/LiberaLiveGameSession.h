@@ -2,12 +2,12 @@
 
 #include "CoreMinimal.h"
 #include "LiberaSpawnableComponent.h"
-#include "liberafx/LbInstanceSession.h"
-#include "liberafx/host/LbLiveGame.h"
+#include "liberafx/engine/Host/LbInstanceSession.h"
+#include "liberafx/engine/Live/LbLiveGame.h"
 
 class ULiberaEffectComponent;
 
-// Real game component adapter backed by Core's Live Game session (liberafx/host/LbLiveGame.h). Owner/game thread:
+// Real game component adapter backed by Core's Live Game session (liberafx/engine/Live/LbLiveGame.h). Owner/game thread:
 // Create, Process, List, Resolve, Close, Shutdown. Worker threads: Submit* and
 // TakeCompletion. No worker UObject API.
 // The facade must outlive/join producers, just like any shared C++ service.

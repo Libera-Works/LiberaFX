@@ -1,10 +1,10 @@
-// #139 draw descriptions (liberafx/LbDrawDescription.h): the render configuration read once, with the rules every
+// #139 draw descriptions (liberafx/engine/Renderer/LbDrawDescription.h): the render configuration read once, with the rules every
 // engine shares. Ribbon renderers (cpuParticles[] kind "ribbon") are read in LbDrawDescriptionRibbon.cpp.
-#include "liberafx/LbDrawDescription.h"
-#include "liberafx/LbParticleSort.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
+#include "liberafx/engine/Particles/LbParticleSort.h"
 #include "LbDrawDescriptionDetail.h"
 #include "../Gpu/LbGpuPayloadDetail.h"
-#include "liberafx/LbFormatVersions.h"
+#include "liberafx/engine/Package/LbFormatVersions.h"
 
 #include <algorithm>
 #include <cmath>

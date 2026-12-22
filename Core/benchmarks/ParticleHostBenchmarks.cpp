@@ -1,7 +1,7 @@
 #include "../tests/TestThreads.h"
-#include "liberafx/LbSpawnableHost.h"
-#include "liberafx/LbEffectWorld.h"
-#include "liberafx/LbStatistics.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbEffectWorld.h"
+#include "liberafx/engine/Host/LbStatistics.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>

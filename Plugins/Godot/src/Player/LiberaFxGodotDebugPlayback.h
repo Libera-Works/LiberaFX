@@ -2,9 +2,9 @@
 #include <map>
 #include <string>
 
-#include "liberafx/LbCoordinateBasis.h"
-#include "liberafx/LbRuntimeResult.h"
-#include "liberafx/host/LbFrameInputs.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
+#include "liberafx/engine/Host/LbRuntimeResult.h"
+#include "liberafx/engine/Host/LbFrameInputs.h"
 #include "LiberaFxGodotSpawnableDebug.h"
 #include "LiberaFxGodotRender.h"
 #include "LiberaFxGodotGpu.h"

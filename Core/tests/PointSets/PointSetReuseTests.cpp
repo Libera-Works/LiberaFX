@@ -2,7 +2,7 @@
 // Event Points and the CPU copy of a GPU source hold nothing of the last life, and the second life has the same points in
 // every frame. Arguments: the compiled samples and the Point Set fixtures.
 #include "../TestCheck.h"
-#include "liberafx/LbGpuPointSetSource.h"
+#include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 #include "liberafx/LiberaFX.h"
 #include <array>
 #include <cstdint>

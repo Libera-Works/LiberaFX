@@ -1,7 +1,7 @@
 #pragma once
 
-#include "liberafx/LbVfxRuntime.h"
-#include "liberafx/LbExecutionDebugHooks.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
+#include "liberafx/engine/Vm/LbExecutionDebugHooks.h"
 #include <array>
 #include <cassert>
 #include <chrono>

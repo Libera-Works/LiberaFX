@@ -1,7 +1,7 @@
 // #192: the geometry plan gives the bits of the procedural model it replaced for every chain, and branches, Merge, groups and
 // partial runs do what docs/design/geometry-plan.md says.
-#include "liberafx/LbGeometryPlan.h"
-#include "liberafx/LbPointSet.h"
+#include "liberafx/engine/Procedural/LbGeometryPlan.h"
+#include "liberafx/engine/PointSets/LbPointSet.h"
 #include "../TestCheck.h"
 #include <algorithm>
 #include <atomic>

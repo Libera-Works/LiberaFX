@@ -1,6 +1,6 @@
 #include "LiberaNativeNodes.h"
 #include "LiberaNativeNodesInternal.h"
-#include "liberafx/LbBuiltinSignals.h"
+#include "liberafx/engine/Host/LbBuiltinSignals.h"
 
 namespace {
 auto CurrentRegistry() -> TSharedRef<const FLiberaNodeRegistrySnapshot, ESPMode::ThreadSafe>&

@@ -7,8 +7,8 @@
 #pragma once
 
 #include "LiberaFxGodotSprites.h"
-#include "liberafx/LbDrawDescription.h"
-#include "liberafx/LbRuntimeResult.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
+#include "liberafx/engine/Host/LbRuntimeResult.h"
 
 #include <godot_cpp/classes/material.hpp>
 #include <godot_cpp/classes/mesh.hpp>

@@ -1,5 +1,5 @@
 #include "LbInteropInternal.h"
-#include "liberafx/host/LbProjectNodes.h"
+#include "liberafx/engine/Host/LbProjectNodes.h"
 
 namespace liberafx::interop_detail {
 static_assert(static_cast<int>(liberafx::Result::InstructionBudgetExceeded) == LIBERA_INSTRUCTION_BUDGET_EXCEEDED);

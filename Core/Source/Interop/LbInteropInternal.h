@@ -1,7 +1,7 @@
 #pragma once
 
 #include "liberafx/LiberaFX.h"
-#include "liberafx/host/LbSpawnableDebugJob.h"
+#include "liberafx/engine/Live/LbSpawnableDebugJob.h"
 #if defined(_WIN32)
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -9,19 +9,19 @@
 #include <Windows.h>
 #endif
 #if defined(_WIN32)
-#include "liberafx/host/LbWindowsExecutionDebugWorker.h"
+#include "liberafx/engine/Live/LbWindowsExecutionDebugWorker.h"
 #endif
-#include "liberafx/LbBuiltinSignals.h"
-#include "liberafx/LbEffectLifecycle.h"
-#include "liberafx/LbGeneratorPool.h"
-#include "liberafx/LbNamedIo.h"
-#include "liberafx/LbSceneBindings.h"
-#include "liberafx/LbSpawnableHost.h"
-#include "liberafx/LbSpawnableHostPool.h"
-#include "liberafx/LbSpawnablePackage.h"
-#include "liberafx/LbVfxRuntime.h"
-#include "liberafx/host/LbProjectNodes.h"
-#include "liberafx/host/LbPreparedPlayback.h"
+#include "liberafx/engine/Host/LbBuiltinSignals.h"
+#include "liberafx/engine/Host/LbEffectLifecycle.h"
+#include "liberafx/engine/Host/LbGeneratorPool.h"
+#include "liberafx/engine/Host/LbNamedIo.h"
+#include "liberafx/engine/Host/LbSceneBindings.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbSpawnableHostPool.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
+#include "liberafx/engine/Host/LbProjectNodes.h"
+#include "liberafx/engine/Host/LbPreparedPlayback.h"
 #include <cmath>
 
 #include <algorithm>

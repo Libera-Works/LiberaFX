@@ -2,8 +2,8 @@
 #include <algorithm>
 #include <mutex>
 #include <unordered_map>
-#include "liberafx/LbFormatVersions.h"
-#include "liberafx/LbParticleField.h"
+#include "liberafx/engine/Package/LbFormatVersions.h"
+#include "liberafx/engine/Fields/LbParticleField.h"
 
 namespace liberafx::cpu_particle_detail {
 // #153: stage bytecode never changes after loading and a Program only reads it, so every CPU world of every host made

@@ -1,4 +1,4 @@
-#include "liberafx/LbDrawVisibility.h"
+#include "liberafx/engine/Renderer/LbDrawVisibility.h"
 
 namespace liberafx::visibility {
 

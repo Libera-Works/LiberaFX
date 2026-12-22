@@ -1,5 +1,5 @@
 // #128 per-view drawing rules (docs/design/camera-views.md "Drawing per view").
-#include "liberafx/LbRenderViews.h"
+#include "liberafx/engine/Renderer/LbRenderViews.h"
 #include "../TestCheck.h"
 #include <cmath>
 

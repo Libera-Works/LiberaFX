@@ -1,7 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "LiberaEffectComponent.h"
-#include "liberafx/LbVfxRuntime.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include "LiberaSpawnableAsset.h"
 #include "Engine/World.h"
 #include "RenderingThread.h"
@@ -10,8 +10,8 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
-#include "liberafx/LbNamedIo.h"
-#include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/engine/Host/LbNamedIo.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include <algorithm>
 #include <vector>
 

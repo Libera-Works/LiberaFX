@@ -1,7 +1,7 @@
 // #139 runtime custom nodes and full host options through the C ABI (liberafx/CustomNodes.h).
 #include "LbInteropInternal.h"
 #include "liberafx/LiberaFX.h"
-#include "liberafx/host/LbProjectNodes.h"
+#include "liberafx/engine/Host/LbProjectNodes.h"
 
 #include <deque>
 

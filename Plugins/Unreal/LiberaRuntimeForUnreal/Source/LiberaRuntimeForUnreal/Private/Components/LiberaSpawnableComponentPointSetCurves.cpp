@@ -2,7 +2,7 @@
 #include "Transport/LiberaSharedEffectWorld.h"
 #include "Components/SplineComponent.h"
 #include "GameFramework/Actor.h"
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 
 // #105 Engine Splines and External Points (docs/design/spline-point-sets.md). Before every step each Engine Spline
 // slot the package names gets its splines: the slot's bound Spline Components, else the owning actor's, in order.

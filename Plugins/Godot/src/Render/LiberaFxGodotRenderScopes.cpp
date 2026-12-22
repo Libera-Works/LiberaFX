@@ -2,13 +2,13 @@
 #include "LiberaFxGodotRenderDetail.h"
 #include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotRender.h"
-#include "liberafx/LbParticleSprite.h"
+#include "liberafx/engine/Renderer/LbParticleSprite.h"
 #include "LiberaFxGodotGpu.h"
 #include "LiberaFxGodotCoordinates.h"
 #include "LiberaProceduralMaterialShader.h"
-#include "liberafx/LbCpuParticles.h"
-#include "liberafx/procedural/LbParticleMaterial.h"
-#include "liberafx/LbSceneBindings.h"
+#include "liberafx/engine/Particles/LbCpuParticles.h"
+#include "liberafx/engine/Procedural/LbParticleMaterial.h"
+#include "liberafx/engine/Host/LbSceneBindings.h"
 #include <godot_cpp/classes/base_material3d.hpp>
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/image_texture.hpp>

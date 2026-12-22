@@ -4,7 +4,7 @@
 // SpawnableHost::postProcessEntries takes it as is.
 #pragma once
 
-#include "liberafx/LbRenderGraph.h"
+#include "liberafx/engine/Renderer/LbRenderGraph.h"
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/core/math.hpp>

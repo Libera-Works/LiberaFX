@@ -1,7 +1,7 @@
 // #278: the shared GPU particle pools (LiberaFxGodotGpuPool.h, docs/design/gpu-children.md §8).
 #include "LiberaFxGodotGpuPool.h"
 #include "LiberaFxGodotTestReadback.h"
-#include "liberafx/gpu/LbGpuBatch.h"
+#include "liberafx/engine/Gpu/LbGpuBatch.h"
 
 #include <algorithm>
 #include <atomic>

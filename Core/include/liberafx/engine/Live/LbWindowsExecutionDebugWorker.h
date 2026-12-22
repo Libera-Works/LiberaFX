@@ -1,6 +1,6 @@
 #pragma once
 
-#include "liberafx/host/LbWindowsExecutionDebugClient.h"
+#include "liberafx/engine/Live/LbWindowsExecutionDebugClient.h"
 
 namespace liberafx::host {
 // For hosts without an existing async scheduler. The owner enqueues and

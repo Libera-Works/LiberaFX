@@ -2,9 +2,9 @@
 #include "LiberaGpuState.h"
 #include "LiberaGpuConstraints.h"
 #include "LiberaGpuPointSetPublish.h"
-#include "liberafx/LbGpuPointSetSource.h"
-#include "liberafx/gpu/LbGpuBatch.h"
-#include "liberafx/gpu/LbGpuEventSpawn.h"
+#include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
+#include "liberafx/engine/Gpu/LbGpuBatch.h"
+#include "liberafx/engine/Gpu/LbGpuEventSpawn.h"
 #include "Gpu/LiberaGpuEffectRuntime.h"
 #include <atomic>
 

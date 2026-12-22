@@ -1,5 +1,5 @@
-// #274: which GPU programs run their instances together (liberafx/gpu/LbGpuBatch.h).
-#include "liberafx/gpu/LbGpuBatch.h"
+// #274: which GPU programs run their instances together (liberafx/engine/Gpu/LbGpuBatch.h).
+#include "liberafx/engine/Gpu/LbGpuBatch.h"
 
 #include <cstring>
 

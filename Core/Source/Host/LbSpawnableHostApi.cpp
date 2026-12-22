@@ -1,10 +1,10 @@
 #include "LbSpawnableHostInternal.h"
 #include "LbPhaseTimers.h"
-#include "liberafx/LbEffectWorld.h"
-#include "liberafx/detail/LbJson.h"
+#include "liberafx/engine/Host/LbEffectWorld.h"
+#include "liberafx/engine/Package/LbJson.h"
 #include "LbTicks.h"
 #include "../Fields/LbWorldFieldFluids.h"
-#include "liberafx/host/LbPackagePreviewContract.h"
+#include "liberafx/engine/Live/LbPackagePreviewContract.h"
 #include <algorithm>
 #include <array>
 #include <atomic>

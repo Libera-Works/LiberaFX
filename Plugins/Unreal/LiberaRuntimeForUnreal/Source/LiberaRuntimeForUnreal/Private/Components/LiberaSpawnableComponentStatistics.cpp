@@ -8,8 +8,8 @@
 #include "Render/LiberaSharedMaterials.h"
 
 #include "Stats/Stats.h"
-#include "liberafx/LbStatistics.h"
-#include "liberafx/gpu/LbGpuParticleLayout.h"
+#include "liberafx/engine/Host/LbStatistics.h"
+#include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 
 DECLARE_STATS_GROUP(TEXT("LiberaFX"), STATGROUP_LiberaFX, STATCAT_Advanced);
 DECLARE_DWORD_COUNTER_STAT(TEXT("Effects"), STAT_LiberaFxEffects, STATGROUP_LiberaFX);

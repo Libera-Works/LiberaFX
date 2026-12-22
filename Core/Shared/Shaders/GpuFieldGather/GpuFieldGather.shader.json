@@ -2,7 +2,7 @@
   // Particle Field (#120, docs/design/field-kinds.md §10.6): a GPU particle system gathered into a Particle Field's grid.
   // Clear zeroes the grid; Gather adds every live particle to the 8 cells around it with trilinear (cloud-in-cell)
   // weights as fixed-point integers (integer atomics, so the sums never depend on the order threads run in). The
-  // arithmetic is liberafx/LbParticleField.h's scatter() line by line, so the CPU and the GPU fill the same grid.
+  // arithmetic is liberafx/engine/Fields/LbParticleField.h's scatter() line by line, so the CPU and the GPU fill the same grid.
   // The engine reads the grid back asynchronously (2-3 frames late) and hands it to
   // libera_spawnable_host_set_particle_field_source.
   // Cells: 4 words a cell, x fastest: the weight sum (floor(w * 32768 + 0.5), unsigned) and the value sums

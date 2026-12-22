@@ -1,4 +1,4 @@
-#include "liberafx/LbCpuSpriteGpu.h"
+#include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>

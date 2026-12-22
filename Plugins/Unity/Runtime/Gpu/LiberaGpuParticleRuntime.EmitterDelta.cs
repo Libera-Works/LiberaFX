@@ -6,7 +6,7 @@ namespace LiberaFx.Unity
     // #182 the GPU Emitter Delta Matrix (uniforms 7-10) and Emitter Delta Position (uniform 11): the change of the
     // Emitter Matrix since the previous simulation step, as the CPU Emitter Input computes it. They reach Spawn and
     // Update through _FieldMappings rows 22-26 (LiberaGpuEmitterDeltaRow() in GpuParticle.lsl), after the Owner
-    // Discontinuity rows. The C++ engines use Core/include/liberafx/gpu/LbGpuEmitterDelta.h, the same math.
+    // Discontinuity rows. The C++ engines use Core/include/liberafx/engine/Gpu/LbGpuEmitterDelta.h, the same math.
     public sealed partial class LiberaGpuParticleRuntime
     {
         internal const int EmitterDeltaRow = DiscontinuityRow + EffectValueRowCount;

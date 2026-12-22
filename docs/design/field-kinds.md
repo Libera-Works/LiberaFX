@@ -80,7 +80,7 @@
 - 集める側: World Field グラフの新しいノード **Collect Libera Fluids**（`WorldFieldCollectFluids`、Kind 8）。タグの一致（Any / All / None）、Exclude this effect、Strength、流体の上限（Max fluids、1〜8、既定 4）。
 - 読み: 各流体の箱の中で、セル中心のトリリニア補間。Velocity = 速度（m/s、ワールド）、Force = Velocity × Strength、Influence = min(1, 密度)、Inside = 箱の中、Direction = 速度の向き、Count = 中にいる流体の数。複数の流体が重なるときは速度を足し、Influence は最大（順序に依存しない）。
 - 格子: コンパイラが整数の縮小率 f を決める（f×f×f の平均。2D は f×f）。1 軸 64 セル、合計 32768 セル以下になる最小の f。2D は平面に 1 セルの厚み（粗いセルの x / y の平均の大きさ）を持つ箱。
-- 配信: `GpuFluidProgram` / `GpuFluid3DProgram` の `fieldGrid`（tags、factor、dims の 3 つ）。エンジンは設定から同じ f と dims を計算して照合する（`liberafx/gpu/LbFluidField.h`）。箱（ドメイン内の最小と大きさ、2D の厚み）もエンジンが設定から求める。
+- 配信: `GpuFluidProgram` / `GpuFluid3DProgram` の `fieldGrid`（tags、factor、dims の 3 つ）。エンジンは設定から同じ f と dims を計算して照合する（`liberafx/engine/Fields/LbFluidField.h`）。箱（ドメイン内の最小と大きさ、2D の厚み）もエンジンが設定から求める。
 - シェーダー: Fluid 2D / 3D に カーネル `FieldGrid`（粗いセルごとに速度（ドメインの軸）と密度を平均）を足す。出力は新しいバッファではなく Divergence の作業領域（フレームのステップの後に書き、次のステップの Divergence パスが上書きする）に、x + cx·(y + cy·z) の順で float4 / セルとして書く。f はシェーダーが Grid から求める。
 - エンジン: Collect されている間だけ（`libera_spawnable_host_fluid_field_source_collected`）、フレームのステップの後に 1 回 FieldGrid を回して非同期で読み戻す（3 本のリング、空きが無ければ飛ばす。2〜3 フレーム遅れ）。届いた格子を C ABI `libera_spawnable_host_set_fluid_field_source`（ドメイン→エフェクト（世界）の行列、ドメイン内の箱の最小と大きさ、dims、セルごとの float4）でホストへ渡す。
 - Core: ホストが流体ソースを持ち、Frame がタグで照合して Collect Libera Fluids に結ぶ。速度はキャプチャのときにワールドの軸へ回す。GPU の読み手には、流体ごとに（ワールド→格子の行列 12 語、dims、セル 4 語）のブロックを詰める（WorldField.lsl の同じ補間）。
@@ -163,7 +163,7 @@ Local Field（エフェクトの中だけで読む Field）に、World Field と
   - 元のシステムは名前で、Field のスコープ（Local ならその Spawnable Group、World ならルート）の中から探す（グラフ グループの中も。入れ子の Spawnable Group とレイヤーは見ない）。無い・同名が 2 つ・CPU の Attribute が番号でない・GPU の属性が無いか float 系でない、はコンパイル エラー。
 - **力:** Density は密度の勾配を下る向き（混み合ったセルから押しのける）。中心差分 / (2 × cell)、箱の外は 0。Velocity と Attribute は平均 × min(1, 密度 / Full density)（粒が少ないセルでは弱まる）。Force = xyz × Strength、影響度 = min(1, 密度 / Full density)。
 - **格子:** 軸平行の箱（中心 = Offset、エフェクトの空間。bind の世界で軸平行）。dims = ceil(2 × Half size / cell)、1 軸 64、合計 32768 まで（コンパイラとネイティブで検査）。1 フィールドが集める粒は 65536 個まで。CPU は ID の小さい順に打ち切り（`truncated`）、GPU はスロットの先頭から 65536 個（どちらも超えたぶんは捨てる）。
-- **CPU と GPU で同じ結果にする方法:** 各粒を周り 8 セルへ cloud-in-cell の重みで足すとき、**固定小数点の整数で足す**（`Core/include/liberafx/LbParticleField.h` の `scatter`、`GpuFieldGather.lsl` は同じ式）。セル 1 つは 4 語（重み u32、値 i32 × 3）。
+- **CPU と GPU で同じ結果にする方法:** 各粒を周り 8 セルへ cloud-in-cell の重みで足すとき、**固定小数点の整数で足す**（`Core/include/liberafx/engine/Fields/LbParticleField.h` の `scatter`、`GpuFieldGather.lsl` は同じ式）。セル 1 つは 4 語（重み u32、値 i32 × 3）。
   - 設計時の 2^16 / 2^10 / ±512 では 65536 粒で int32 があふれるので、**重み = floor(w × 2^15 + 0.5)（u32）、値 = floor(clamp(v, ±511) × w × 2^6 + 0.5)（i32、u32 のビットで足す）** にした。65536 × 2^15 ≤ 2^31、65536 × 511 × 2^6 < 2^31。非有限の値は 0。
   - 整数の足し算は順番に依存しないので、CPU（どの順でも）と GPU（`InterlockedAdd`）でビット単位で同じ格子になる（ネイティブ `liberafx_world_field_gather_tests` で前後逆順・シェーダーの式の写しが一致、GPU の格子を渡すと CPU と同じ）。
   - 読み: 格子は 1 枚の Fluid Field（`world_field::Fluid`）に直して、`CollectFluids` と同じ `sampleFluids` で読む。GPU のパックも Kind 語 8（CollectFluids）・格子 1 枚として書くので `WorldField.lsl` は変えていない。

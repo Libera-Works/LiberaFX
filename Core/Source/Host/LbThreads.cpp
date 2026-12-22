@@ -1,5 +1,5 @@
 // #251 (docs/design/thread-provider.md): the game's threads (LbThreads.h).
-#include "liberafx/platform/LbThreads.h"
+#include "liberafx/engine/Host/LbThreads.h"
 
 #include <algorithm>
 #include <atomic>

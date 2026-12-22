@@ -611,7 +611,7 @@ CPU パーティクルのトポロジーをどこで作るかは、エフェク�
 
 * `libera_ribbon_generate` は、呼び出し側が持つ点・頂点・32 bit インデックスのバッファーを受け取ります。空のバッファーで呼ぶと必要な数を返すので、確保してからもう一度呼びます。異なる点ごとに頂点 2 つ、区間ごとにインデックス 6 つを書き、メモリーは確保しません。点は最大 4096 個で、バッファーは重ねられません。
 * ネイティブプラグインには `LIBERA_INTEROP_BUILD`、静的なホストには `LIBERA_RIBBON_STATIC` でビルドします。共有モジュールでは `LIBERA_RIBBON_API` をそのモジュールのエクスポート用マクロに定義します。
-* 点の履歴は、エフェクトのインスタンスと点の入力ごと（Spawnable の各インスタンスを含む）に持ちます。更新ごとに、スコープの描画の前に `liberafx::ribbon_adapter::HistoryScope::beginUpdate()`（`liberafx/host/LbRibbonAdapter.h`）を一度呼びます。時間が戻ると履歴は消えます。先へシークするときは `reset()` で明示的に消してください。
+* 点の履歴は、エフェクトのインスタンスと点の入力ごと（Spawnable の各インスタンスを含む）に持ちます。更新ごとに、スコープの描画の前に `liberafx::ribbon_adapter::HistoryScope::beginUpdate()`（`liberafx/engine/Renderer/LbRibbonAdapter.h`）を一度呼びます。時間が戻ると履歴は消えます。先へシークするときは `reset()` で明示的に消してください。
 * 幅と色には、保存した履歴ではなく、そのコピーに Draw の倍率を掛けます。
 * `1e-6` より近い点は 1 つにまとまり、異なる点が 2 つ未満なら何も描きません。U は リボンレンダラー の UV モードに従います（引き伸ばしは長さ方向に 0〜1、タイルは長さ ÷ 繰り返し長、または 3 スライス。[UV モード](ribbon-renderer.md#uv-modes)を参照）。V は幅方向に 0〜1 です。
 

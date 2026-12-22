@@ -1,5 +1,5 @@
-#include "liberafx/LbExecutionDebugger.h"
-#include "liberafx/host/LbExecutionDebugProtocol.h"
+#include "liberafx/engine/Vm/LbExecutionDebugger.h"
+#include "liberafx/engine/Vm/LbExecutionDebugProtocol.h"
 #include <atomic>
 #include "../TestCheck.h"
 

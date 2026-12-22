@@ -13,14 +13,14 @@
 #include "LiberaFxGodotGpuParticleField.h"
 #include "LiberaFxGodotGpuPointSets.h"
 #include "LiberaFxGodotRenderTarget.h"
-#include "liberafx/LbParticleSprite.h"
+#include "liberafx/engine/Renderer/LbParticleSprite.h"
 #include "LiberaFxGodotSprites.h"
 #include "LiberaFxGodotFluid2D.h"
 #include "LiberaFxGodotFluid3D.h"
-#include "liberafx/gpu/LbFluid2D.h"
-#include "liberafx/gpu/LbGpuEmitterDelta.h"
-#include "liberafx/gpu/LbGpuParticleLayout.h"
-#include "liberafx/gpu/LbGpuGenerationEpoch.h"
+#include "liberafx/engine/Fields/LbFluid2D.h"
+#include "liberafx/engine/Gpu/LbGpuEmitterDelta.h"
+#include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
+#include "liberafx/engine/Gpu/LbGpuGenerationEpoch.h"
 
 #include <godot_cpp/classes/multi_mesh.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
@@ -615,7 +615,7 @@ void putFloat(std::uint8_t* bytes, float value);
 auto isFloat(std::uint32_t type) -> bool;
 auto lanes(std::uint32_t type) -> std::uint32_t;
 // One package scope's GPU work (LiberaFxGodotGpuPayload.cpp): Core reads the GPU containers, program manifest and render
-// configuration (liberafx/gpu/LbGpuPayload.h); the adapter resolves textures and render target slots.
+// configuration (liberafx/engine/Gpu/LbGpuPayload.h); the adapter resolves textures and render target slots.
 struct GpuScopeConfig {
     std::vector<EmitterConfig> emitters;
     std::vector<Fluid2DProgram> fluids;

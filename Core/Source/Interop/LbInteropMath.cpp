@@ -2,10 +2,10 @@
 #include "../Math/LbFloatPolicy.h"
 #include "LbInteropInternal.h"
 #include "liberafx/LiberaFX.h"
-#include "liberafx/math/LbMathDeterminism.h"
+#include "liberafx/engine/Math/LbMathDeterminism.h"
 #include "../Vm/LbVmReference.h"
-#include "liberafx/LbHostSignalContext.h"
-#include "liberafx/LbVfxRuntime.h"
+#include "liberafx/engine/Host/LbHostSignalContext.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include "../Math/LbRandomMath.h"
 
 #include <array>

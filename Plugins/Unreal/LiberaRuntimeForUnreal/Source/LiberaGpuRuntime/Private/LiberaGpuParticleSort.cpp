@@ -4,7 +4,7 @@
 #include "LiberaGpuState.h"
 #include "LiberaGpuStages.h"
 
-#include "liberafx/LbParticleSort.h"
+#include "liberafx/engine/Particles/LbParticleSort.h"
 
 class FLiberaGpuParticleSortKeysCS : public FGlobalShader
 {

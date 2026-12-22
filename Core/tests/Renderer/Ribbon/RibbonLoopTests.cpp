@@ -1,7 +1,7 @@
 // #186 Ribbon loop: closed strips (LIBERA_RIBBON_STRIP_CLOSED) and the renderer's Loop.
 #include "liberafx/LiberaFX.h"
-#include "liberafx/LbRibbonUv.h"
-#include "liberafx/host/LbRibbonAdapter.h"
+#include "liberafx/engine/Renderer/LbRibbonUv.h"
+#include "liberafx/engine/Renderer/LbRibbonAdapter.h"
 #include "../../../Source/Renderer/Ribbon/LbRibbonTopologyInternal.h"
 #include "../../Topology/TopologyComputeEmulator.h"
 #include "../../TestCheck.h"

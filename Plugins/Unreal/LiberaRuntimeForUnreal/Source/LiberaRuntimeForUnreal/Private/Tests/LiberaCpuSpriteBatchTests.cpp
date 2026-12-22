@@ -14,10 +14,10 @@
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
-#include "liberafx/LbCpuSpriteGpu.h"
-#include "liberafx/LbDrawDescription.h"
-#include "liberafx/LbSpawnableHost.h"
-#include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaCpuSpriteBatchTest, "Libera.GPU.CpuSprites.Batch",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

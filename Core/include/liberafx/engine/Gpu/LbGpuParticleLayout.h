@@ -4,8 +4,8 @@
 #include <cstdint>
 #include <string_view>
 
-#include "liberafx/LbFormatVersions.h"
-#include "liberafx/gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/Package/LbFormatVersions.h"
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 
 namespace liberafx::gpu {
 

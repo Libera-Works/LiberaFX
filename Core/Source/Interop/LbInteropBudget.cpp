@@ -1,9 +1,9 @@
 // #233 budget and significance C ABI (Playback.h, docs/design/quality-lod.md §8.3).
 #include "LbInteropInternal.h"
-#include "liberafx/LbEffectWorld.h"
+#include "liberafx/engine/Host/LbEffectWorld.h"
 #include "liberafx/LiberaFX.h"
-#include "liberafx/LbRuntimeProfile.h"
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbRuntimeProfile.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 
 #include <array>
 #include <cstddef>

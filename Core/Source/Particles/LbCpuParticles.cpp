@@ -2,7 +2,7 @@
 #include "../Host/LbCostTiming.h"
 #include "../Host/LbPhaseTimers.h"
 #include "../Math/LbRandomMath.h"
-#include "liberafx/LbGpuPointSetSource.h"
+#include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 
 namespace liberafx {
 using namespace cpu_particle_detail;

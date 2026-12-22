@@ -271,7 +271,7 @@ vec4 LiberaRibbonParticleStandard(float age, float lifetime, uint seed)
 #ifndef LIBERA_IMPORT_GPURIBBONUV
 #define LIBERA_IMPORT_GPURIBBONUV
 // The U of a ribbon strip (#89): the GPU twin of liberafx::ribbon::ribbonU in
-// Core/include/liberafx/LbRibbonUv.h. Keep both in step. No bindings.
+// Core/include/liberafx/engine/Renderer/LbRibbonUv.h. Keep both in step. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 //
 // mode is LIBERA_RIBBON_UV_*: 0 Stretch, 1 Tile, 2 3-Slice (Length), 3 3-Slice (Ratio),
@@ -1592,7 +1592,7 @@ vec4 LiberaRibbonParticleStandard(float age, float lifetime, uint seed)
 #ifndef LIBERA_IMPORT_GPURIBBONUV
 #define LIBERA_IMPORT_GPURIBBONUV
 // The U of a ribbon strip (#89): the GPU twin of liberafx::ribbon::ribbonU in
-// Core/include/liberafx/LbRibbonUv.h. Keep both in step. No bindings.
+// Core/include/liberafx/engine/Renderer/LbRibbonUv.h. Keep both in step. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 //
 // mode is LIBERA_RIBBON_UV_*: 0 Stretch, 1 Tile, 2 3-Slice (Length), 3 3-Slice (Ratio),
@@ -2913,7 +2913,7 @@ vec4 LiberaRibbonParticleStandard(float age, float lifetime, uint seed)
 #ifndef LIBERA_IMPORT_GPURIBBONUV
 #define LIBERA_IMPORT_GPURIBBONUV
 // The U of a ribbon strip (#89): the GPU twin of liberafx::ribbon::ribbonU in
-// Core/include/liberafx/LbRibbonUv.h. Keep both in step. No bindings.
+// Core/include/liberafx/engine/Renderer/LbRibbonUv.h. Keep both in step. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 //
 // mode is LIBERA_RIBBON_UV_*: 0 Stretch, 1 Tile, 2 3-Slice (Length), 3 3-Slice (Ratio),
@@ -4234,7 +4234,7 @@ vec4 LiberaRibbonParticleStandard(float age, float lifetime, uint seed)
 #ifndef LIBERA_IMPORT_GPURIBBONUV
 #define LIBERA_IMPORT_GPURIBBONUV
 // The U of a ribbon strip (#89): the GPU twin of liberafx::ribbon::ribbonU in
-// Core/include/liberafx/LbRibbonUv.h. Keep both in step. No bindings.
+// Core/include/liberafx/engine/Renderer/LbRibbonUv.h. Keep both in step. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 //
 // mode is LIBERA_RIBBON_UV_*: 0 Stretch, 1 Tile, 2 3-Slice (Length), 3 3-Slice (Ratio),
@@ -5555,7 +5555,7 @@ vec4 LiberaRibbonParticleStandard(float age, float lifetime, uint seed)
 #ifndef LIBERA_IMPORT_GPURIBBONUV
 #define LIBERA_IMPORT_GPURIBBONUV
 // The U of a ribbon strip (#89): the GPU twin of liberafx::ribbon::ribbonU in
-// Core/include/liberafx/LbRibbonUv.h. Keep both in step. No bindings.
+// Core/include/liberafx/engine/Renderer/LbRibbonUv.h. Keep both in step. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 //
 // mode is LIBERA_RIBBON_UV_*: 0 Stretch, 1 Tile, 2 3-Slice (Length), 3 3-Slice (Ratio),
@@ -6876,7 +6876,7 @@ vec4 LiberaRibbonParticleStandard(float age, float lifetime, uint seed)
 #ifndef LIBERA_IMPORT_GPURIBBONUV
 #define LIBERA_IMPORT_GPURIBBONUV
 // The U of a ribbon strip (#89): the GPU twin of liberafx::ribbon::ribbonU in
-// Core/include/liberafx/LbRibbonUv.h. Keep both in step. No bindings.
+// Core/include/liberafx/engine/Renderer/LbRibbonUv.h. Keep both in step. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 //
 // mode is LIBERA_RIBBON_UV_*: 0 Stretch, 1 Tile, 2 3-Slice (Length), 3 3-Slice (Ratio),

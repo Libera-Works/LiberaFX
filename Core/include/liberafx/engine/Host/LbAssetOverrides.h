@@ -13,7 +13,7 @@
 // they outlive the Live Game session and the editor connection, and only revoke / revokeAll / process exit end them.
 // Development builds only: an engine does not consult the registry in shipping builds.
 
-#include "liberafx/LbRuntimeResult.h"
+#include "liberafx/engine/Host/LbRuntimeResult.h"
 
 #include <array>
 #include <cstddef>

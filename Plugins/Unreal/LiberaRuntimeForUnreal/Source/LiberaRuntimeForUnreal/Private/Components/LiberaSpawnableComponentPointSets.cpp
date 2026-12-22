@@ -14,7 +14,7 @@
 #include "Rendering/SkeletalMeshModel.h"
 #include "StaticMeshAttributes.h"
 #endif
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 #include <algorithm>
 
 // #103 Engine Mesh Point Sets (docs/design/point-sets-attributes.md): the host lists the mesh identities its

@@ -1,6 +1,6 @@
 #include "../LiberaGpuState.h"
-#include "liberafx/gpu/LbGpuInstructions.generated.h"
-#include "liberafx/gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/Gpu/LbGpuInstructions.generated.h"
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
 
 #if WITH_DEV_AUTOMATION_TESTS

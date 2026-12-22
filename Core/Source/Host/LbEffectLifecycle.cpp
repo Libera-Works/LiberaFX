@@ -1,5 +1,5 @@
-#include "liberafx/LbEffectLifecycle.h"
-#include "liberafx/LbNamedIo.h"
+#include "liberafx/engine/Host/LbEffectLifecycle.h"
+#include "liberafx/engine/Host/LbNamedIo.h"
 #include <array>
 
 namespace liberafx

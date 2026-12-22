@@ -3,7 +3,7 @@
 #pragma once
 #include "LiberaFxGodotGpuInternal.h"
 #include "LiberaFxGodotGpu.h"
-#include "liberafx/LbParticleSprite.h"
+#include "liberafx/engine/Renderer/LbParticleSprite.h"
 #include "LiberaFxGodotProcedural.h"
 #include "LiberaProceduralMaterialShader.h"
 #include "Shaders/LiberaParticleSprite.h"
@@ -19,12 +19,12 @@
 #include <godot_cpp/variant/packed_vector2_array.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include "LiberaFxGodotCoordinates.h"
-#include "liberafx/LbRenderGraph.h"
+#include "liberafx/engine/Renderer/LbRenderGraph.h"
 #include "LiberaFxGodotFluid2D.h"
 #include "LiberaFxGodotRenderTaskQueue.h"
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
-#include "liberafx/gpu/LbGpuVerificationHost.h"
-#include "liberafx/gpu/LbGpuVerificationTopology.h"
+#include "liberafx/engine/Gpu/LbGpuVerificationHost.h"
+#include "liberafx/engine/Gpu/LbGpuVerificationTopology.h"
 #include <godot_cpp/godot.hpp>
 #include <godot_cpp/classes/rd_pipeline_color_blend_state.hpp>
 #include <godot_cpp/classes/rd_pipeline_color_blend_state_attachment.hpp>

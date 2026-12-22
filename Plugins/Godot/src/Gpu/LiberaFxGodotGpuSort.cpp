@@ -3,7 +3,7 @@
 #include "LiberaFxGodotShaderCache.h"
 #include "Shaders/LiberaGpuParticleSort.h"
 
-#include "liberafx/LbParticleSort.h"
+#include "liberafx/engine/Particles/LbParticleSort.h"
 
 #include <godot_cpp/classes/rd_shader_source.hpp>
 #include <godot_cpp/classes/rd_shader_spirv.hpp>

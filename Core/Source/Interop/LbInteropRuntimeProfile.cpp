@@ -1,8 +1,8 @@
 #include "LbInteropInternal.h"
 #include "liberafx/LiberaFX.h"
-#include "liberafx/LbRuntimeProfile.h"
-#include "liberafx/LbEffectWorld.h"
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbRuntimeProfile.h"
+#include "liberafx/engine/Host/LbEffectWorld.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 
 #include <algorithm>
 #include <cstring>

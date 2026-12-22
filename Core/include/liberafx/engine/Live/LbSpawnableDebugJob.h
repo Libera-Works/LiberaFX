@@ -1,6 +1,6 @@
 #pragma once
 
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 #include <atomic>
 #include <array>
 #include <cstring>

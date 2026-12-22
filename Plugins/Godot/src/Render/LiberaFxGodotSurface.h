@@ -1,7 +1,7 @@
 // How a built-in shader draws a Procedural Material's Blend (docs/design/opaque-masked.md): alpha and additive ones with the
 // transparent scene; opaque and masked ones with the opaque scene, so they write depth and need no order.
 #pragma once
-#include "liberafx/host/LbProceduralAdapter.h"
+#include "liberafx/engine/Procedural/LbProceduralAdapter.h"
 #include <godot_cpp/variant/string.hpp>
 #include <cstddef>
 

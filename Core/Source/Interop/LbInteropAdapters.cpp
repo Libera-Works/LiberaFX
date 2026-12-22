@@ -3,7 +3,7 @@
 #include "LbInteropInternal.h"
 #include "LbInteropDrawDescriptionInternal.h"
 #include "liberafx/LiberaFX.h"
-#include "liberafx/host/LbRibbonParticleValues.h"
+#include "liberafx/engine/Renderer/LbRibbonParticleValues.h"
 
 #include <algorithm>
 #include <array>

@@ -7,7 +7,7 @@
 // hands the newest grid to the native host (SpawnableHost::setParticleFieldSource), 2-3 frames late.
 #pragma once
 
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 
 #include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/variant/dictionary.hpp>

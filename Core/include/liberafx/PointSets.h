@@ -62,7 +62,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_
    LIBERA_INSUFFICIENT_WORK with bytes and count set. set_point_set_mesh supplies one mesh in
    host space (the mesh's units and axes; the host's coordinate basis converts it; triangles as
    index triples); vertexCount 0 clears it.
-   Vertices are LiberaProceduralModelVertex (LbProceduralModel.h): 18 floats each. */
+   Vertices are LiberaProceduralModelVertex (Renderer.h): 18 floats each. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_mesh_identities(
     LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh(
@@ -123,7 +123,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_po
 /* #140 GPU particles and GPU topologies as Point Set sources (docs/design/gpu-point-set-sources.md). gpu_point_set_read_back
    sets *wanted to 1 when a CPU reader of the scope reads Point Set `set` (a GPU source): only then the engine reads its
    snapshot region back. set_gpu_point_set hands over one read-back region (count = gpu_point_set::regionWords words,
-   liberafx/LbGpuPointSetSource.h); it becomes the set CPU readers see from the next advance. INVALID_ARGUMENT when the
+   liberafx/engine/PointSets/LbGpuPointSetSource.h); it becomes the set CPU readers see from the next advance. INVALID_ARGUMENT when the
    set is not a GPU source or the region does not match it. A zero container UUID and instanceId=0 select the root
    effect. Owner thread, between advances. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_point_set_read_back(

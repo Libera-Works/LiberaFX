@@ -3,9 +3,9 @@
 #include "CoreMinimal.h"
 #include "LiberaRuntimeTypes.h"
 #include "UObject/StrongObjectPtr.h"
-#include "liberafx/platform/LbDebugDrawQueue.h"
-#include "liberafx/LbDrawDescription.h"
-#include "liberafx/LbCoordinateBasis.h"
+#include "liberafx/engine/Host/LbDebugDrawQueue.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include <vector>
 
 class AActor;

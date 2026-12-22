@@ -25,7 +25,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
-#include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "Transport/LiberaHandoffTimings.h"
 #include "Transport/LiberaSharedEffectWorld.h"
 

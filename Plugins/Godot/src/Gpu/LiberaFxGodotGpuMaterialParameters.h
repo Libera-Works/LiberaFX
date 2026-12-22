@@ -3,7 +3,7 @@
 // pass puts them in the draw's range of the shared texture (Render/LiberaFxGodotMaterialParameters.h).
 #pragma once
 
-#include "liberafx/LbRuntimeResult.h"
+#include "liberafx/engine/Host/LbRuntimeResult.h"
 
 #include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>

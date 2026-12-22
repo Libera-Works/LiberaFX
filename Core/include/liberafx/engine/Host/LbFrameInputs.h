@@ -8,8 +8,8 @@
 // Transforms here are host transforms: row-major 4x4 with column vectors (columns Right, Up, Forward, Position), in
 // host axes and host units, unscaled for cameras. Core converts them with the host's CoordinateBasis.
 
-#include "liberafx/LbRuntimeResult.h"
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbRuntimeResult.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 
 #include <array>
 #include <cstdint>

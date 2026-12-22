@@ -4,8 +4,8 @@
 #include "LiberaFxGodotFluid3DBridge.h"
 #include "LiberaFxGodotGpuInternal.h"
 #include "LiberaFxGodotAssetOverride.h"
-#include "liberafx/detail/LbJson.h"
-#include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/engine/Package/LbJson.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/thread.hpp>
@@ -87,7 +87,7 @@ void runOnRenderThread(std::function<void()> task)
 }
 
 // The fluid grid keys of one GPU manifest (fluidPrograms and fluid3DPrograms settings). Prewarm only: entries it
-// cannot size are skipped; the scope's reader (Core, liberafx/gpu/LbGpuPayload.h) rejects them when it loads.
+// cannot size are skipped; the scope's reader (Core, liberafx/engine/Gpu/LbGpuPayload.h) rejects them when it loads.
 void readKeys(const gpu_detail::Bytes& manifest, std::vector<FluidGridKey>& keys)
 {
     auto root = liberafx::json::Value{};

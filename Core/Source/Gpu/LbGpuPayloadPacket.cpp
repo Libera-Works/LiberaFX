@@ -1,10 +1,10 @@
-// #139 GPU payloads (liberafx/gpu/LbGpuPayload.h): LGPK packet validation. Simulation packets (stages 0 and 1) are
+// #139 GPU payloads (liberafx/engine/Gpu/LbGpuPayload.h): LGPK packet validation. Simulation packets (stages 0 and 1) are
 // checked instruction by instruction against the GpuParticle interpreter's contract; Render-stage packets (stage 2:
 // renderer Render Graphs, Ribbon Render Graphs, Custom Topology rule graphs) against the opcodes, inputs and output
 // rows their kernels accept.
 #include "LbGpuPayloadDetail.h"
-#include "liberafx/gpu/LbGpuInstructions.generated.h"
-#include "liberafx/gpu/LbGpuParticleLayout.h"
+#include "liberafx/engine/Gpu/LbGpuInstructions.generated.h"
+#include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 #include "../Math/LbCurveLut.h"
 
 #include <algorithm>

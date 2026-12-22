@@ -1,4 +1,4 @@
-#include "liberafx/LbPointSet.h"
+#include "liberafx/engine/PointSets/LbPointSet.h"
 #include "../TestCheck.h"
 #include <cmath>
 #include <cstring>

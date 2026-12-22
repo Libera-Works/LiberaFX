@@ -13,9 +13,9 @@
 #include "LiberaFxGodotGpuMetaball.h"
 #include "LiberaFxGodotSprites.h"
 #include "LiberaFxGodotRenderTarget.h"
-#include "liberafx/LbDrawDescription.h"
-#include "liberafx/LbSpawnableHost.h"
-#include "liberafx/LbRibbonUv.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Renderer/LbRibbonUv.h"
 
 #include <godot_cpp/classes/multi_mesh.hpp>
 #include <godot_cpp/classes/node3d.hpp>

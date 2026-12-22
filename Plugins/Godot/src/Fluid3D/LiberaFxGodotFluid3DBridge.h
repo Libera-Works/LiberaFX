@@ -1,13 +1,13 @@
 // Fluid3DBridge: Fluid 3D domains' GPU resources and passes on Godot's RenderingDevice (render
 // thread), from the shader SDK module fluid-3d (LiberaFluid3DShaderSource.h) and the shared plan of
-// liberafx/gpu/LbFluid3D.h (docs/design/fluid-3d.md). Methods are in LiberaFxGodotFluid3DBridge.cpp.
+// liberafx/engine/Fields/LbFluid3D.h (docs/design/fluid-3d.md). Methods are in LiberaFxGodotFluid3DBridge.cpp.
 #pragma once
 #include "LiberaFxGodotFluidFieldReadback.h"
 #include "LiberaFxGodotGpuFieldReadback.h"
 #include "LiberaFxGodotFluidPool.h"
 #include "LiberaFxGodotRenderTaskQueue.h"
-#include "liberafx/LbSpawnableHost.h"
-#include "liberafx/gpu/LbFluid3D.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Fields/LbFluid3D.h"
 #include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>

@@ -1,7 +1,7 @@
 #pragma once
-#include "liberafx/LbPointSet.h"
+#include "liberafx/engine/PointSets/LbPointSet.h"
 #include "liberafx/LiberaFX.h"
-#include "liberafx/gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 
 #include <cstdint>
 #include <vector>

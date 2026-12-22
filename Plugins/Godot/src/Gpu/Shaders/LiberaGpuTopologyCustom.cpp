@@ -1296,7 +1296,7 @@ R"LFX(            vec4 r;
 #ifndef LIBERA_IMPORT_GPURIBBONUV
 #define LIBERA_IMPORT_GPURIBBONUV
 // The U of a ribbon strip (#89): the GPU twin of liberafx::ribbon::ribbonU in
-// Core/include/liberafx/LbRibbonUv.h. Keep both in step. No bindings.
+// Core/include/liberafx/engine/Renderer/LbRibbonUv.h. Keep both in step. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 //
 // mode is LIBERA_RIBBON_UV_*: 0 Stretch, 1 Tile, 2 3-Slice (Length), 3 3-Slice (Ratio),
@@ -1472,9 +1472,9 @@ void EvaluateMain(uvec3 id)
     }
 }
 
-// The rank a live slot links to, or -1 (none, out of range without wrapping, or itself).
 )LFX"
-R"LFX(int LiberaCustomLink(uint slot)
+R"LFX(// The rank a live slot links to, or -1 (none, out of range without wrapping, or itself).
+int LiberaCustomLink(uint slot)
 {
     float link = _Outputs[slot * pc.OutputStride + pc.Layout.x];
     if (!LiberaGpuIsFinite(link) || abs(link) > 16777216.0) return -1;
@@ -2835,7 +2835,7 @@ R"LFX(            vec4 r;
 #ifndef LIBERA_IMPORT_GPURIBBONUV
 #define LIBERA_IMPORT_GPURIBBONUV
 // The U of a ribbon strip (#89): the GPU twin of liberafx::ribbon::ribbonU in
-// Core/include/liberafx/LbRibbonUv.h. Keep both in step. No bindings.
+// Core/include/liberafx/engine/Renderer/LbRibbonUv.h. Keep both in step. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 //
 // mode is LIBERA_RIBBON_UV_*: 0 Stretch, 1 Tile, 2 3-Slice (Length), 3 3-Slice (Ratio),
@@ -3011,9 +3011,9 @@ void EvaluateMain(uvec3 id)
     }
 }
 
-// The rank a live slot links to, or -1 (none, out of range without wrapping, or itself).
 )LFX"
-R"LFX(int LiberaCustomLink(uint slot)
+R"LFX(// The rank a live slot links to, or -1 (none, out of range without wrapping, or itself).
+int LiberaCustomLink(uint slot)
 {
     float link = _Outputs[slot * pc.OutputStride + pc.Layout.x];
     if (!LiberaGpuIsFinite(link) || abs(link) > 16777216.0) return -1;
@@ -4374,7 +4374,7 @@ R"LFX(            vec4 r;
 #ifndef LIBERA_IMPORT_GPURIBBONUV
 #define LIBERA_IMPORT_GPURIBBONUV
 // The U of a ribbon strip (#89): the GPU twin of liberafx::ribbon::ribbonU in
-// Core/include/liberafx/LbRibbonUv.h. Keep both in step. No bindings.
+// Core/include/liberafx/engine/Renderer/LbRibbonUv.h. Keep both in step. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 //
 // mode is LIBERA_RIBBON_UV_*: 0 Stretch, 1 Tile, 2 3-Slice (Length), 3 3-Slice (Ratio),
@@ -4550,9 +4550,9 @@ void EvaluateMain(uvec3 id)
     }
 }
 
-// The rank a live slot links to, or -1 (none, out of range without wrapping, or itself).
 )LFX"
-R"LFX(int LiberaCustomLink(uint slot)
+R"LFX(// The rank a live slot links to, or -1 (none, out of range without wrapping, or itself).
+int LiberaCustomLink(uint slot)
 {
     float link = _Outputs[slot * pc.OutputStride + pc.Layout.x];
     if (!LiberaGpuIsFinite(link) || abs(link) > 16777216.0) return -1;

@@ -1,4 +1,4 @@
-#include "liberafx/LbVfxRuntime.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include "../Source/Math/LbMatrixMath.h"
 #include "../Source/Math/LbVectorMath.h"
 #include "../tests/Vm/ProgramFixture.h"

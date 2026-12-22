@@ -1,5 +1,5 @@
-#include "liberafx/platform/LbProfileRecorder.h"
-#include "liberafx/LbVfxRuntime.h"
+#include "liberafx/engine/Host/LbProfileRecorder.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include <array>
 #include "../TestCheck.h"
 #include <thread>

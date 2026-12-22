@@ -58,7 +58,7 @@ Two facts limit growth:
 ### Cache
 
 - Textures and models that depend on nothing live are shared by their content
-  (`Core/include/liberafx/host/LbProceduralCache.h`). Names and ids are not part of the key.
+  (`Core/include/liberafx/engine/Procedural/LbProceduralCache.h`). Names and ids are not part of the key.
 - Materials share a program in Unity. In Unreal and Godot that is a later stage of
   [shared materials](shared-materials.md).
 
@@ -190,7 +190,7 @@ Sweep ───────┘                                  ├→ Point Set
 ### 3.2 Geometry between nodes
 
 Core already has a structure for points, triangles and named columns: the Point Set geometry
-(`Core/include/liberafx/LbPointSet.h`). **A Geometry wire carries that structure**, so a result becomes a Point Set
+(`Core/include/liberafx/engine/PointSets/LbPointSet.h`). **A Geometry wire carries that structure**, so a result becomes a Point Set
 without a copy or a second model of a mesh.
 
 | Part | Content |

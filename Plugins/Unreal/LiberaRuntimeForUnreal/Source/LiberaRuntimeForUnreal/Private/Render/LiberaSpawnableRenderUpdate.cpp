@@ -1,6 +1,6 @@
 // Per-frame update of every instance (StageUpdate).
 #include "LiberaSpawnableRenderStateImpl.h"
-#include "liberafx/LbWorldFieldPack.h"
+#include "liberafx/engine/Fields/LbWorldFieldPack.h"
 #include "Transport/LiberaQualityContext.h"
 
 bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryOnly)

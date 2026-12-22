@@ -1,6 +1,6 @@
 #pragma once
-#include "liberafx/LbSpawnableHost.h"
-#include "liberafx/host/LbProceduralAdapter.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Procedural/LbProceduralAdapter.h"
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/classes/shader_material.hpp>

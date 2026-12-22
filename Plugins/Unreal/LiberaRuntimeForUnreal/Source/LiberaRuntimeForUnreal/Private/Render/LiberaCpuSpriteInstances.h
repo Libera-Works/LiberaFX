@@ -4,8 +4,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "liberafx/LbParticleSprite.h"
-#include "liberafx/LbRenderGraph.h"
+#include "liberafx/engine/Renderer/LbParticleSprite.h"
+#include "liberafx/engine/Renderer/LbRenderGraph.h"
 
 struct LiberaParticleMaterialValues;
 

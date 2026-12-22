@@ -38,7 +38,7 @@ rotation, Custom0), `seedAlive` (uint4: seed, alive, Custom1, Custom2). Alive is
 | Place | What it holds | |
 |---|---|---|
 | `Editor/Assets/Vm/Operations.json`, `Tools/Write-VmOperations.py` (l. 213-220) | the instruction numbers; stride 80 is a constant in the script and part of the table hash | source |
-| `Core/include/liberafx/gpu/LbGpuInstructions.generated.h` | `kLbGpuTableParticleStride`, the hash | G |
+| `Core/include/liberafx/engine/Gpu/LbGpuInstructions.generated.h` | `kLbGpuTableParticleStride`, the hash | G |
 | `Converter/Gpu/GpuInstructionOpcode.generated.cs` | numbers, hash | G |
 | The interpreter shaders (`GpuInterpreterCore.lsl`, `GpuParticle.lsl`, `GpuRenderGraphEval.lsl`, `GpuTopologyCustom.lsl`) | instruction numbers as bare literals; the generator only checks that they exist | H, checked |
 
@@ -46,7 +46,7 @@ rotation, Custom0), `seedAlive` (uint4: seed, alive, Custom1, Custom2). Alive is
 
 | Place | What it holds | |
 |---|---|---|
-| `include/liberafx/gpu/LbGpuParticleLayout.h` | stride, 12 attribute slots and types, storage size, presentation stride, FieldMappings row numbers | H (the main copy) |
+| `include/liberafx/engine/Gpu/LbGpuParticleLayout.h` | stride, 12 attribute slots and types, storage size, presentation stride, FieldMappings row numbers | H (the main copy) |
 | `Gpu.h`, `LbInteropGpuLayout.cpp` | the same over the C ABI | uses the main copy |
 | `LbGpuPayloadProgram.cpp` (l. 365), `LbGpuPayloadPacket.cpp`, `LbGpuPayloadOperators.cpp` (l. 16), `LbGpuPayloadTopology.cpp`, `LbGpuPayloadDetail.h`, `Gpu.h`, `LbInteropGpuPayload.cpp` | refuse another stride than 80; LGPK word 52 = custom stride; slot numbers of read and write instructions | H in parts |
 | `LbGpuPointSetSource.h/.cpp` | a C++ `Particle` struct, `sizeof == 80` | H |
@@ -398,7 +398,7 @@ instruction size.
 
 | Output | Contents |
 |---|---|
-| `Core/include/liberafx/gpu/LbGpuLayout.generated.h` | constants, offsets, read and write functions; used by Core, Unreal and Godot |
+| `Core/include/liberafx/engine/Gpu/LbGpuLayout.generated.h` | constants, offsets, read and write functions; used by Core, Unreal and Godot |
 | `Core/Shared/Shaders/GpuShared/GpuLayout.generated.lsl` | struct, get and set functions |
 | `Core/Shared/Shaders/GpuShared/GpuInstructions.generated.lsl` | instruction names, from `Operations.json`; made by `Write-VmOperations.py` |
 | `Core/tests/Gpu/GpuLayoutShader.generated.h` | the same as C++, for the native tests that compile shader modules |

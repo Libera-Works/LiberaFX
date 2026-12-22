@@ -1,6 +1,6 @@
 #pragma once
-#include "liberafx/LbSpawnableHost.h"
-#include "liberafx/gpu/LbGpuGenerationEpoch.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Gpu/LbGpuGenerationEpoch.h"
 #include <utility>
 #include <vector>
 

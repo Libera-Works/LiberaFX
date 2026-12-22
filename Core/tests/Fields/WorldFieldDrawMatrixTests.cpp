@@ -1,5 +1,5 @@
 #include "../../Source/Fields/LbWorldField.h"
-#include "liberafx/LbWorldFieldPack.h"
+#include "liberafx/engine/Fields/LbWorldFieldPack.h"
 #include "../TestCheck.h"
 #include <cmath>
 #include <cstring>

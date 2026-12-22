@@ -1,6 +1,6 @@
 #pragma once
 
-#include "liberafx/LbGeneratorPool.h"
+#include "liberafx/engine/Host/LbGeneratorPool.h"
 
 #include <algorithm>
 #include <atomic>

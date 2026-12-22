@@ -1,7 +1,7 @@
 #pragma once
 
-#include "liberafx/LbVfxRuntime.h"
-#include "liberafx/LbLifetime.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
+#include "liberafx/engine/Host/LbLifetime.h"
 #include <cstddef>
 #include <cstdint>
 #include <memory>

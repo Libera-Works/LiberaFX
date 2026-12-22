@@ -3,7 +3,7 @@
 #include "GameFramework/Actor.h"
 #include "LiberaGpuEffectAsset.h"
 #include "LiberaGpuEffectRuntime.h"
-#include "liberafx/LbCoordinateBasis.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
 
 auto ULiberaEffectComponent::SetGpuEffect(ULiberaGpuEffectAsset* newEffect) -> ELiberaRuntimeResult
 {

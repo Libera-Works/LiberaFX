@@ -11,8 +11,8 @@
 #include "../Render/LiberaFxGodotSharedMaterials.h"
 #include "../Render/LiberaFxGodotCpuSpriteBatches.h"
 #include "LiberaFxGodotAssetOverride.h"
-#include "liberafx/math/LbMathDeterminism.h"
-#include "liberafx/LbLibraries.h"
+#include "liberafx/engine/Math/LbMathDeterminism.h"
+#include "liberafx/engine/Package/LbLibraries.h"
 #include "LiberaFxGodotLibrary.h"
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/project_settings.hpp>

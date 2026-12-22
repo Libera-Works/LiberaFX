@@ -1,7 +1,7 @@
-#include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include <algorithm>
 #include "../Vm/ProgramFixture.h"
-#include "liberafx/LbEffectLifecycle.h"
+#include "liberafx/engine/Host/LbEffectLifecycle.h"
 #include <algorithm>
 #include <array>
 #include "../TestCheck.h"

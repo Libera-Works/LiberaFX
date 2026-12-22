@@ -6,7 +6,7 @@ namespace LiberaFx.Unity
         {
             // Particle Field (docs/design/field-kinds.md §10.6): a GPU particle system's gathered grid for Field table
             // row `field`, read back from the GPU. dims: 3 axes of 1..64 cells (at most 32768 in all); cells: 4
-            // fixed-point words a cell, x fastest (liberafx/LbParticleField.h). Null dims or cells remove the source.
+            // fixed-point words a cell, x fastest (liberafx/engine/Fields/LbParticleField.h). Null dims or cells remove the source.
             internal NativeResult SetParticleFieldSource(uint source, uint field, uint[] dims, uint[] cells)
             {
                 if (dims == null || cells == null)

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "liberafx/LbSpawnableHost.h"
-#include "liberafx/gpu/LbFluid2D.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Fields/LbFluid2D.h"
 #include "LiberaFxGodotFluidFieldReadback.h"
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/classes/node.hpp>

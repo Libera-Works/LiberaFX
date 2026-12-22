@@ -1,12 +1,12 @@
 #pragma once
 
-#include "liberafx/host/LbRibbonAdapter.h"
+#include "liberafx/engine/Renderer/LbRibbonAdapter.h"
 #include "LiberaFxGodotRenderServer.h"
 #include "LiberaFxGodotBounds.h"
 #include "LiberaFxGodotDrawOrder.h"
 #include "LiberaFxGodotRibbonMaterial.h"
 #include "LiberaFxGodotTopologyCompute.h"
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/material.hpp>

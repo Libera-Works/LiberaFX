@@ -1,7 +1,7 @@
 #pragma once
 
-#include "liberafx/LbCpuParticles.h"
-#include "liberafx/LbTopologySequential.h"
+#include "liberafx/engine/Particles/LbCpuParticles.h"
+#include "liberafx/engine/Topology/LbTopologySequential.h"
 
 namespace liberafx::topology {
 

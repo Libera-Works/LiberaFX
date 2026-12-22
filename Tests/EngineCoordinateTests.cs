@@ -67,7 +67,7 @@ internal static class EngineCoordinateTests
                 EngineTargets.Require(engine).Coordinates!.Describe() + ".");
 
         // Core (Unreal, Godot and custom hosts start from these).
-        var core = Read("Core", "include", "liberafx", "LbCoordinateBasis.h");
+        var core = Read("Core", "include", "liberafx", "engine", "Math", "LbCoordinateBasis.h");
         var defaults = Regex.Match(core, @"std::array<int, 3> axes\{([-\d, ]+)\};\s*double unitsPerMetre = ([\d.]+);");
         Require(defaults.Success && Regex.IsMatch(core, @"static auto unity\(\) noexcept -> CoordinateBasis \{ return \{\}; \}"),
             "Core's CoordinateBasis::unity() is not the struct default any more; update this check.");

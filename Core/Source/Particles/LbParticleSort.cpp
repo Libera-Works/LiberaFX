@@ -1,4 +1,4 @@
-#include "liberafx/LbParticleSort.h"
+#include "liberafx/engine/Particles/LbParticleSort.h"
 
 #include <algorithm>
 #include <cmath>

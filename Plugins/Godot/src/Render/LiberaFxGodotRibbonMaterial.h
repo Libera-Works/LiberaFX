@@ -3,7 +3,7 @@
 // place along the segment, and LiberaRibbonProgram reads that row and the next.
 #pragma once
 #include "LiberaFxGodotSurface.h"
-#include "liberafx/host/LbRibbonAdapter.h"
+#include "liberafx/engine/Renderer/LbRibbonAdapter.h"
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/shader.hpp>
 #include <godot_cpp/classes/shader_material.hpp>

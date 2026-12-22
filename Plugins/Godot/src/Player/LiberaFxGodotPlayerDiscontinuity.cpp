@@ -5,7 +5,7 @@
 //   __LFX_DISCONTINUITY_PREVIOUS (16) the transform before the jump (effect space, as OwnerMatrix / __LFX_CAMERA)
 //   __LFX_DISCONTINUITY_NEXT (16)     the transform after the jump
 // KIND, PREVIOUS and NEXT keep the last report between discontinuities. Core decides and writes them (#139,
-// liberafx/host/LbFrameInputs.h); this file samples Godot.
+// liberafx/engine/Host/LbFrameInputs.h); this file samples Godot.
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotDebugPlayback.h"
 

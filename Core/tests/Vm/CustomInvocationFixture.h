@@ -3,7 +3,7 @@
 // Tests only: calls a custom node descriptor directly with the ABI v2 invocation (float values, typed slots). Inputs
 // are given four lanes per input (input i at [i * 4]); results come back as the first output's lanes.
 
-#include "liberafx/LbVfxRuntime.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
 
 #include <array>
 #include <cstddef>

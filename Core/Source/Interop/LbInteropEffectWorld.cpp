@@ -1,7 +1,7 @@
 #include <cstring>
 #include "LbInteropInternal.h"
 #include "LbInteropThreads.h"
-#include "liberafx/LbEffectWorld.h"
+#include "liberafx/engine/Host/LbEffectWorld.h"
 
 namespace liberafx::interop_detail
 {

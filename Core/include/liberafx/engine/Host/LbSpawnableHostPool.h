@@ -1,5 +1,5 @@
 #pragma once
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 #include <atomic>
 
 namespace liberafx {

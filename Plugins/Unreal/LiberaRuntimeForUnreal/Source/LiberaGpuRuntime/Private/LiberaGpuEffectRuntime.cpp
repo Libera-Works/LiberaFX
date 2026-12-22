@@ -5,7 +5,7 @@
 #include "LiberaGpuSceneDepth.h"
 #include "Render/LiberaRenderViewTokens.h"
 #include "SceneTexturesConfig.h"
-#include "liberafx/gpu/LbGpuEmitterDelta.h"
+#include "liberafx/engine/Gpu/LbGpuEmitterDelta.h"
 
 namespace
 {

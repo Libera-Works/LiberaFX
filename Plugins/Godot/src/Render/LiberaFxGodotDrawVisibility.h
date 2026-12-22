@@ -5,7 +5,7 @@
 // engine culls with) against the frustum of the camera current in the player's viewport, once per frame before the
 // draw's render data is built. The Core tracker applies the grace frames and the thinned refresh builds.
 
-#include "liberafx/LbDrawVisibility.h"
+#include "liberafx/engine/Renderer/LbDrawVisibility.h"
 
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/variant/aabb.hpp>

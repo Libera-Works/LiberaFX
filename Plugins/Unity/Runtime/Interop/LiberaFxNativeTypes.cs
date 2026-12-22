@@ -555,7 +555,7 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_render_graph_evaluate(IntPtr graph, NativeRenderParticle* particles, ulong count,
             double* custom, ulong customStride, double* output);
-        // #168 the draw order of evaluated particles (liberafx/LbParticleSort.h).
+        // #168 the draw order of evaluated particles (liberafx/engine/Particles/LbParticleSort.h).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_particle_sort(uint mode, uint method, uint resolution, double* cameraToWorld,
             double* outputs, ulong stride, ulong positionOffset, NativeRenderParticle* particles, ulong count, float* keys,

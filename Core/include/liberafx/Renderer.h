@@ -13,7 +13,7 @@ extern "C" {
 /* Host ABI records keep this packing whatever the includer uses (see Base.h). */
 #pragma pack(push, 8)
 
-struct LiberaProceduralModelVertex; /* LbProceduralModel.h */
+struct LiberaProceduralModelVertex; /* Renderer.h */
 typedef struct LiberaCpuParticleMaterialValues { float standard[4], color[4], custom[16]; } LiberaCpuParticleMaterialValues;
 
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scoped_cpu_particle_read_material(
@@ -84,7 +84,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_graph_set_fini
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_graph_evaluate(
     LiberaRenderGraphHandle graph, const LiberaRenderParticle* particles, uint64_t count,
     const double* custom, uint64_t customStride, double* out);
-/* #168 the draw order of count evaluated particles (liberafx/LbParticleSort.h): mode 0 none, 1 view depth, 2 distance,
+/* #168 the draw order of count evaluated particles (liberafx/engine/Particles/LbParticleSort.h): mode 0 none, 1 view depth, 2 distance,
    3 oldest first, 4 youngest first; #226 method 0 exact, 1 cells (resolution = cells per axis 2..8), 2 buckets
    (resolution 16..512), the approximate methods for view depth and distance only. outputs are the
    libera_render_graph_evaluate results (effect space, stride doubles each, the position at positionOffset);
@@ -99,7 +99,7 @@ LIBERA_INTEROP_API uint64_t LIBERA_INTEROP_CALL libera_particle_sort_work_words(
     uint32_t resolution, uint64_t count);
 /* #226 the per-frame plan of a GPU renderer's Cells / Buckets sort over its Fixed bounds box (effect space centre and
    half size): 16 header words (method, digits, cellsPerAxis, mode, boxMin xyz, invCell xyz, keyMin, keyScale as
-   float bits, 2 zero) and then 512 cell ranks, 528 uint32 in all (liberafx/LbParticleSort.h GpuParticleSortPlan). */
+   float bits, 2 zero) and then 512 cell ranks, 528 uint32 in all (liberafx/engine/Particles/LbParticleSort.h GpuParticleSortPlan). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_particle_sort_plan(uint32_t mode, uint32_t method,
     uint32_t resolution, const double cameraToWorld[16], const double boxCentre[3], const double boxExtent[3],
     uint32_t plan[528]);
@@ -466,7 +466,7 @@ enum {
     LIBERA_DRAW_STRING_TARGET_SLOT = 1, /* render-texture slot name */
     LIBERA_DRAW_STRING_TEXT = 2,        /* debug text */
     LIBERA_DRAW_STRING_MODEL_ASSET = 3, /* the model a Model renderer draws */
-    /* #151 2b CPU sprites (liberafx/LbInteropCpuSpriteGpu.h): why the sprite has no GPU program, and why its Auto
+    /* #151 2b CPU sprites (liberafx/Renderer.h): why the sprite has no GPU program, and why its Auto
        bounds cannot come from the CPU positions (empty when they can). */
     LIBERA_DRAW_STRING_GPU_RENDER_FALLBACK = 4,
     LIBERA_DRAW_STRING_BOUNDS_FALLBACK = 5,
@@ -481,7 +481,7 @@ enum {
     LIBERA_DRAW_LIST_MATERIAL_CUSTOM_SLOTS = 7, /* int32 */
     LIBERA_DRAW_LIST_RIBBON_POINTS = 8, /* LiberaRibbonPoint */
     LIBERA_DRAW_LIST_RIBBON_PROGRAM = 9, /* uint8: a Custom topology rule's LFTP bytes */
-    /* #151 2b a CPU sprite's GPU program (liberafx/LbInteropCpuSpriteGpu.h): the Render-stage packet (uint8) and the
+    /* #151 2b a CPU sprite's GPU program (liberafx/Renderer.h): the Render-stage packet (uint8) and the
        CPU values it reads (LiberaCpuSpriteGpuInput). */
     LIBERA_DRAW_LIST_CPU_SPRITE_GPU_PACKET = 10,
     LIBERA_DRAW_LIST_CPU_SPRITE_GPU_INPUTS = 11,
@@ -618,7 +618,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_dr
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_ribbon(
     LiberaRenderDescriptionHandle description, uint32_t draw, LiberaDrawRibbon* ribbon);
 
-/* #146/#185 quality and LOD of draws (docs/design/quality-lod.md, liberafx/LbDrawLevels.h). The scope's LOD bands at a
+/* #146/#185 quality and LOD of draws (docs/design/quality-lod.md, liberafx/engine/Renderer/LbDrawLevels.h). The scope's LOD bands at a
    tier (increasing metres; band i covers [bands[i-1], bands[i]), band 0 from 0) and the hysteresis fraction. Query with
    destination NULL / capacity 0 for the count. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_lod_bands(
@@ -723,7 +723,7 @@ enum {
 /* Canonical local coordinates are Y-up. Angles in recipes are degrees.
    Shape, segment counts, flags and a modifier's kind and count are fixed when
    a plan is created. ANIMATED_BASE and a modifier's ANIMATED mark the numbers
-   that may change while playing (liberafx/LbGeometryPlan.h). */
+   that may change while playing (liberafx/engine/Procedural/LbGeometryPlan.h). */
 typedef struct LiberaProceduralModelDescriptor {
     uint32_t version, shape, segmentsU, segmentsV;
     float size[3];
@@ -763,7 +763,7 @@ typedef struct LiberaProceduralModelView {
 } LiberaProceduralModelView;
 
 /* #192: a model from its LFGP packet (docs/design/geometry-plan.md), for hosts without C++. C++ code uses
-   liberafx/LbGeometryPlan.h. One thread at a time. */
+   liberafx/engine/Procedural/LbGeometryPlan.h. One thread at a time. */
 typedef struct LiberaGeometryPlanInstance LiberaGeometryPlanInstance;
 LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_geometry_plan_create(
     const uint8_t* packet, uint32_t size, LiberaGeometryPlanInstance** instance);
@@ -1228,7 +1228,7 @@ LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_draw_visibility_totals(
 LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_draw_visibility_forget(
     LiberaDrawVisibilityHandle tracker, uint64_t draw);
 
-/* Draw placement (liberafx/host/LbDrawPlacement.h). Draws of one Sort Group stack by rank, 1 mm toward the viewer
+/* Draw placement (liberafx/engine/Renderer/LbDrawPlacement.h). Draws of one Sort Group stack by rank, 1 mm toward the viewer
    per rank (in host units: rank * 0.001 * unitsPerMetre). The bounds box of a draw in its instance's local space,
    with host's coordinate basis: mode / padding / center / extent as the draw description gives them (0 Auto: measured
    grown by padding; 1 Fixed: the box in owner's frame; 2 Camera: the box at camera with world axes). Boxes are

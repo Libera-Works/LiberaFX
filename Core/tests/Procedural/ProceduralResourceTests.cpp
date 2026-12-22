@@ -1,6 +1,6 @@
-#include "liberafx/host/LbProceduralAdapter.h"
-#include "liberafx/host/LbProceduralCache.h"
-#include "liberafx/procedural/LbParticleMaterial.h"
+#include "liberafx/engine/Procedural/LbProceduralAdapter.h"
+#include "liberafx/engine/Procedural/LbProceduralCache.h"
+#include "liberafx/engine/Procedural/LbParticleMaterial.h"
 #include "ModelPacket.h"
 #include "../TestCheck.h"
 #include <atomic>

@@ -7,12 +7,12 @@
 //
 // The C ABI view of the same data is liberafx/Renderer.h.
 
-#include "liberafx/LbDrawLevels.h"
-#include "liberafx/LbParticleSort.h"
-#include "liberafx/LbRenderGraph.h"
-#include "liberafx/LbRuntimeResult.h"
-#include "liberafx/host/LbProceduralCache.h"
-#include "liberafx/host/LbRibbonAdapter.h"
+#include "liberafx/engine/Renderer/LbDrawLevels.h"
+#include "liberafx/engine/Particles/LbParticleSort.h"
+#include "liberafx/engine/Renderer/LbRenderGraph.h"
+#include "liberafx/engine/Host/LbRuntimeResult.h"
+#include "liberafx/engine/Procedural/LbProceduralCache.h"
+#include "liberafx/engine/Renderer/LbRibbonAdapter.h"
 
 #include <array>
 #include <cstddef>
@@ -63,7 +63,7 @@ inline constexpr std::int32_t kLbMinGlobalOrder = -128, kLbMaxGlobalOrder = 127;
 inline constexpr std::uint32_t kLbMaxOrder = 1u << 20;
 // Bounds limits (docs/design/bounds.md): padding 0..1e6, center and extent lanes within ±1e7.
 inline constexpr double kLbMaxBoundsPadding = 1e6, kLbMaxBoundsLane = 1e7;
-// Preview-only debug draws (liberafx/platform/LbDebugDrawQueue.h): size in (0, 1e4], text and asset path bytes.
+// Preview-only debug draws (liberafx/engine/Host/LbDebugDrawQueue.h): size in (0, 1e4], text and asset path bytes.
 inline constexpr double kLbMaxDebugSize = 1e4;
 inline constexpr std::size_t kLbMaxDebugTextBytes = 1024, kLbMaxDebugAssetBytes = 512;
 
@@ -199,7 +199,7 @@ struct CpuSpriteGpuInput final {
 struct CpuSpriteGpuProgram final {
     // How the Render Graph's Position output follows the particle (the compiler's positionSource): Particle = the
     // particle position (Local Position), DrawnParticle = the Draw Matrix times it (Position). With either, Auto bounds
-    // are the CPU positions of the current frame plus the drawn sprites' reach (liberafx/LbCpuSpriteGpu.h); None =
+    // are the CPU positions of the current frame plus the drawn sprites' reach (liberafx/engine/Renderer/LbCpuSpriteGpu.h); None =
     // the scene-wide box unless the bounds are Fixed (boundsFallback says why).
     enum class PositionSource : std::uint8_t { None, Particle, DrawnParticle };
     std::shared_ptr<const gpu_payload::RenderProgram> program; // the packet, output stride and sprite slots
@@ -226,7 +226,7 @@ struct Draw final {
     std::string material;
     double drawScale = 1;
     bool frameBlend = false;
-    // #168 Sprite / Model: the order the particles are drawn in (liberafx/LbParticleSort.h).
+    // #168 Sprite / Model: the order the particles are drawn in (liberafx/engine/Particles/LbParticleSort.h).
     ParticleSortMode sortMode = ParticleSortMode::None;
     // #226 how: Exact, Cells (n^3 cells of the measured box) or Buckets (B key buckets); resolution n or B.
     ParticleSortMethod sortMethod = ParticleSortMethod::Exact;

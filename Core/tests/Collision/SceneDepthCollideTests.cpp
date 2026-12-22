@@ -3,8 +3,8 @@
 // basis conversion (the same floor given in Unity and Unreal coordinates collides alike).
 #include "../../Source/Collision/LbSceneDepthCollide.h"
 #include "../TestCheck.h"
-#include "liberafx/LbCoordinateBasis.h"
-#include "liberafx/LbEffectWorld.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
+#include "liberafx/engine/Host/LbEffectWorld.h"
 #include <cmath>
 #include <cstdio>
 #include <memory>

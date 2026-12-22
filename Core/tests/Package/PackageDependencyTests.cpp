@@ -1,7 +1,7 @@
 // #203: a package's dependency table (docs/design/dependency-graph.md §7) is read by the Core loader and through the C ABI
 // (libera_package_read_info's dependencyCount, libera_package_read_dependency); malformed tables are refused; stamping an
 // asset identity keeps the table and every other header flag (the identity stays the last 16 bytes).
-#include "liberafx/LbFormatVersions.h"
+#include "liberafx/engine/Package/LbFormatVersions.h"
 #include "liberafx/LiberaFX.h"
 #include "../TestCheck.h"
 

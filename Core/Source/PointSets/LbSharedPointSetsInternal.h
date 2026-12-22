@@ -1,8 +1,8 @@
 #pragma once
 // #201 Shared Point Sets: the registry the shared effect world owns (docs/design/shared-point-sets.md §4, §5).
-#include "liberafx/LbPointSet.h"
-#include "liberafx/LbRuntimeResult.h"
-#include "liberafx/LbSharedPointSets.h"
+#include "liberafx/engine/PointSets/LbPointSet.h"
+#include "liberafx/engine/Host/LbRuntimeResult.h"
+#include "liberafx/engine/PointSets/LbSharedPointSets.h"
 #include <array>
 #include <cstdint>
 #include <map>

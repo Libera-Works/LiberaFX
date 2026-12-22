@@ -1,7 +1,7 @@
 #pragma once
 
-#include "liberafx/LbLivePreview.h"
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Live/LbLivePreview.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 
 #include <array>
 #include <cstddef>

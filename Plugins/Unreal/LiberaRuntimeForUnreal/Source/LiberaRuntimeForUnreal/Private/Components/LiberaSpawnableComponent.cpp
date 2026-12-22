@@ -4,12 +4,12 @@
 #include "Engine/AssetManager.h"
 #include "Engine/StreamableManager.h"
 #include "LiberaLibraryAsset.h"
-#include "liberafx/LbLibraries.h"
+#include "liberafx/engine/Package/LbLibraries.h"
 #include "LiberaSpawnableComponentPrivate.h"
 #include "LiberaAssetOverride.h"
 #include "LiberaLibraryBinding.h"
-#include "liberafx/LbRuntimeProfile.h"
-#include "liberafx/host/LbProceduralAdapter.h"
+#include "liberafx/engine/Host/LbRuntimeProfile.h"
+#include "liberafx/engine/Procedural/LbProceduralAdapter.h"
 #include "LiberaSpriteMaterials.h"
 
 ULiberaSpawnableComponent::ULiberaSpawnableComponent()

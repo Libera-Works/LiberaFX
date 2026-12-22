@@ -1,6 +1,6 @@
 #pragma once
-#include "liberafx/LbRuntimeProfile.h"
-#include "liberafx/LbSpawnableHostPool.h"
+#include "liberafx/engine/Host/LbRuntimeProfile.h"
+#include "liberafx/engine/Host/LbSpawnableHostPool.h"
 
 namespace liberafx::host
 {

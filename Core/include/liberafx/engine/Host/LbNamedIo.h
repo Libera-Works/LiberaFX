@@ -1,6 +1,6 @@
 #pragma once
 
-#include "liberafx/LbLifetime.h"
+#include "liberafx/engine/Host/LbLifetime.h"
 #include <cstddef>
 #include <cstdint>
 #include <memory>

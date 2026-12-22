@@ -1,5 +1,5 @@
 #pragma once
-#include "liberafx/LbGeometryPlan.h"
+#include "liberafx/engine/Procedural/LbGeometryPlan.h"
 #include "../TestCheck.h"
 #include <cstring>
 #include <vector>

@@ -1,10 +1,10 @@
 // #141 asset overrides: the process-wide registry of packages the editor transferred for the game's assets
-// (liberafx/host/LbAssetOverrides.h, Core/LIVE-GAME-SESSIONS.txt "Asset overrides").
-#include "liberafx/host/LbAssetOverrides.h"
-#include "liberafx/LbDrawDescription.h"
-#include "liberafx/LbFormatVersions.h"
-#include "liberafx/LbSpawnablePackage.h"
-#include "liberafx/gpu/LbGpuPayload.h"
+// (liberafx/engine/Host/LbAssetOverrides.h, Core/LIVE-GAME-SESSIONS.txt "Asset overrides").
+#include "liberafx/engine/Host/LbAssetOverrides.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
+#include "liberafx/engine/Package/LbFormatVersions.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
+#include "liberafx/engine/Gpu/LbGpuPayload.h"
 
 #include <algorithm>
 #include <atomic>

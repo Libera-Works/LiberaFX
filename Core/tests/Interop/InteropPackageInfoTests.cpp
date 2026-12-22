@@ -1,6 +1,6 @@
 // #139: libera_package_read_info reads package metadata through the C ABI (target engine, counts, flags) and fills
 // only the fields that fit a host's structSize.
-#include "liberafx/LbFormatVersions.h"
+#include "liberafx/engine/Package/LbFormatVersions.h"
 #include "liberafx/LiberaFX.h"
 
 #include <cstddef>

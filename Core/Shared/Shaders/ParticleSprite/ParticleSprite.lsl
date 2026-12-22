@@ -1,4 +1,4 @@
-// GPU particle sprites. Timeline records match liberafx/LbParticleSprite.h; the including shader
+// GPU particle sprites. Timeline records match liberafx/engine/Renderer/LbParticleSprite.h; the including shader
 // supplies LiberaSpriteRead(index), which returns one four-component record.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 

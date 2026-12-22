@@ -1,6 +1,6 @@
 #pragma once
 
-#include "liberafx/platform/LbProfiler.h"
+#include "liberafx/engine/Host/LbProfiler.h"
 #include <array>
 #include <atomic>
 #include <chrono>

@@ -1,10 +1,10 @@
-// #139: a Ribbon renderer entry (cpuParticles[] kind "ribbon") read into ribbon_adapter::Definition (liberafx/host/LbRibbonAdapter.h), the
+// #139: a Ribbon renderer entry (cpuParticles[] kind "ribbon") read into ribbon_adapter::Definition (liberafx/engine/Renderer/LbRibbonAdapter.h), the
 // description the ribbon geometry and topology code already consumes. ribbon_adapter::validate has the last word on
 // ranges, as before.
 #include "LbDrawDescriptionDetail.h"
 
-#include "liberafx/LbCpuParticles.h"
-#include "liberafx/LbRibbonUv.h"
+#include "liberafx/engine/Particles/LbCpuParticles.h"
+#include "liberafx/engine/Renderer/LbRibbonUv.h"
 
 #include <cmath>
 #include <utility>

@@ -6,9 +6,9 @@
 //
 // Host transforms as in LbFrameInputs.h: row-major 4x4, column vectors, host axes and units.
 
-#include "liberafx/LbCoordinateBasis.h"
-#include "liberafx/LbDrawDescription.h"
-#include "liberafx/host/LbFrameInputs.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
+#include "liberafx/engine/Host/LbFrameInputs.h"
 
 #include <array>
 

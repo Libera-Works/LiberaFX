@@ -1,8 +1,8 @@
-#include "liberafx/LbCpuParticles.h"
-#include "liberafx/LbFormatVersions.h"
+#include "liberafx/engine/Particles/LbCpuParticles.h"
+#include "liberafx/engine/Package/LbFormatVersions.h"
 #include "../../Source/Topology/LbCpuTopologyEvents.h"
-#include "liberafx/LbSpawnableHost.h"
-#include "liberafx/host/LbPreparedPlayback.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbPreparedPlayback.h"
 #include <algorithm>
 #include <array>
 #include <cmath>

@@ -1,6 +1,6 @@
 #include "../Interop/LbInteropInternal.h"
-#include "liberafx/LbParticleSort.h"
-#include "liberafx/LbRenderGraph.h"
+#include "liberafx/engine/Particles/LbParticleSort.h"
+#include "liberafx/engine/Renderer/LbRenderGraph.h"
 
 #include <cstring>
 #include <memory>

@@ -14,7 +14,7 @@
 #include "Misc/ScopeExit.h"
 #include "RenderingThread.h"
 #include "Transport/LiberaQualityContext.h"
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 
 // #233 budget (docs/design/quality-lod.md §8.3) in Unreal's shared effect world: two quality-lod.lfxp effects
 // (draw-order fixtures, -LiberaDrawOrderFixtures=<dir>). With the profile "budgetEffects = 1" exactly one is Hidden,

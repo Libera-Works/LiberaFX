@@ -6,8 +6,8 @@
 // thread hands the newest grid to the native host (SpawnableHost::setFluidFieldSource).
 #pragma once
 
-#include "liberafx/LbSpawnableHost.h"
-#include "liberafx/gpu/LbFluidField.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Fields/LbFluidField.h"
 
 #include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/variant/dictionary.hpp>

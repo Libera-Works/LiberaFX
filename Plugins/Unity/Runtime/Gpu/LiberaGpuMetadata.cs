@@ -15,7 +15,7 @@ namespace LiberaFx.Unity
         internal bool fieldVolume;
     }
 
-    // What the GPU runtime needs of a program besides its packets, read and checked by Core (liberafx/gpu/LbGpuPayload.h).
+    // What the GPU runtime needs of a program besides its packets, read and checked by Core (liberafx/engine/Gpu/LbGpuPayload.h).
     // The shaders are the shared interpreter (Resources/LiberaGpuParticle.compute, shader SDK module GpuParticle).
     public sealed class LiberaGpuMetadata
     {

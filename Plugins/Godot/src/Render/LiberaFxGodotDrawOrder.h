@@ -1,7 +1,7 @@
 #pragma once
 
-#include "liberafx/LbDrawDescription.h"
-#include "liberafx/host/LbDrawPlacement.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
+#include "liberafx/engine/Renderer/LbDrawPlacement.h"
 #include "LiberaFxGodotLodViews.h"
 #include <godot_cpp/classes/material.hpp>
 #include <godot_cpp/classes/mesh.hpp>

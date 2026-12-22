@@ -15,7 +15,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "Editor" / "Assets" / "Gpu" / "Layout.json"
-CPP = "Core/include/liberafx/gpu/LbGpuLayout.generated.h"
+CPP = "Core/include/liberafx/engine/Gpu/LbGpuLayout.generated.h"
 LSL = "Core/Shared/Shaders/GpuShared/GpuLayout.generated.lsl"
 CSHARP = "Converter/Gpu/GpuLayout.generated.cs"
 UNITY = "Plugins/Unity/Runtime/Gpu/LiberaGpuLayout.generated.cs"
@@ -59,7 +59,7 @@ TEST_SHADERS = SHADERS | {".cpp", ".h"}
 ALLOWED: dict[str, tuple[int, str]] = {
     "Core/Source/Interop/LbInteropCpuSpriteGpu.cpp": (1, "the size of another struct"),
     "Core/Source/Interop/LbInteropPostProcess.cpp": (1, "the size of another struct"),
-    "Core/include/liberafx/gpu/LbGpuVerificationInterop.h": (1, "the size of another struct"),
+    "Core/include/liberafx/engine/Gpu/LbGpuVerificationInterop.h": (1, "the size of another struct"),
     "Core/include/liberafx/Renderer.h": (2, "the size of another struct; a record in the C ABI that Core asserts is the same"),
     "Plugins/Godot/src/Gpu/LiberaFxGodotGpuCpuSprites.cpp": (2, "the size of a push constant block"),
     "Plugins/Unity/Runtime/Gpu/LiberaGpuVerificationHost.cs": (1, "the size of another struct"),

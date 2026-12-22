@@ -353,7 +353,7 @@ GPU receipt, selector, particle/image owner and EmitterFrame. An aborted proposa
 never mutates the selected Host. This is not a scalar clock copy or raw memcpy
 of Instance/work/context pointers.
 
-Shared C++ helper: include/liberafx/gpu/LbGpuVerificationHost.h. It rebuilds a
+Shared C++ helper: include/liberafx/engine/Gpu/LbGpuVerificationHost.h. It rebuilds a
 fresh real Host by replaying the complete bounded command log (Advance,
 timeScale and optional natural end) into private work. Only audited LFXB
 version 1 parameter-only host-time and captured-lifetime builtins are admitted. No

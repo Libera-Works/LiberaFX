@@ -7,7 +7,7 @@
 // --fixed-step N runs the package at N steps a second and --varying-scale changes the time scale every frame.
 // #151: the hash also covers age, lifetime and the published events; each system's stages are listed with their path.
 #include "../tests/TestThreads.h"
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "../Source/Host/LbPhaseTimers.h"
 #include <algorithm>
 #include <chrono>

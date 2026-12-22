@@ -1,7 +1,7 @@
 #pragma once
 
-#include "liberafx/LbDrawLevels.h"
-#include "liberafx/LbRenderGraph.h"
+#include "liberafx/engine/Renderer/LbDrawLevels.h"
+#include "liberafx/engine/Renderer/LbRenderGraph.h"
 
 #include <godot_cpp/variant/vector3.hpp>
 

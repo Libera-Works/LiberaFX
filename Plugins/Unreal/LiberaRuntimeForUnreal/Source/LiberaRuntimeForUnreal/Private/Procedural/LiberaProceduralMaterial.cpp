@@ -1,6 +1,6 @@
 #include "LiberaProceduralMaterial.h"
 #include "Render/LiberaMaterialLodFade.h"
-#include "liberafx/host/LbProceduralAdapter.h"
+#include "liberafx/engine/Procedural/LbProceduralAdapter.h"
 #include "Materials/Material.h"
 #include "TextureResource.h"
 #include "UObject/StrongObjectPtr.h"

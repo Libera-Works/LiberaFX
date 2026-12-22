@@ -1,8 +1,8 @@
 // Verification only: particle/fluid readback and fluid test controls.
 #include "LiberaFxGodotGpuPool.h"
 #include "LiberaFxGodotGpuImpl.h"
-#include "liberafx/LbGpuPointSetSource.h"
-#include "liberafx/gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 
 
 namespace liberafx::godot_adapter {

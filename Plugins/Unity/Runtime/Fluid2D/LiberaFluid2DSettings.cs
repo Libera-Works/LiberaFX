@@ -2,7 +2,7 @@ using System;
 
 namespace LiberaFx.Unity
 {
-    // A cell-force graph node (liberafx/gpu/LbFluid2D.h Fluid2DForceNode); inputs are 1-based earlier nodes, 0 = none.
+    // A cell-force graph node (liberafx/engine/Fields/LbFluid2D.h Fluid2DForceNode); inputs are 1-based earlier nodes, 0 = none.
     internal sealed class LiberaFluid2DForceNode
     {
         internal int kind;
@@ -24,7 +24,7 @@ namespace LiberaFx.Unity
         public double DiscardedDelta { get; internal set; }
     }
 
-    // Fluid 2D settings (liberafx/gpu/LbFluid2D.h Fluid2DSettings) as Core read and checked them
+    // Fluid 2D settings (liberafx/engine/Fields/LbFluid2D.h Fluid2DSettings) as Core read and checked them
     // (libera_gpu_payload_fluid2d_settings). Core plans and steps them (Native(), Fields.h).
     internal sealed class LiberaFluid2DSettings
     {

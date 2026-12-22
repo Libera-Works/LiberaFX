@@ -1,8 +1,8 @@
 #include "ProgramFixture.h"
 #include "CustomInvocationFixture.h"
 #include "CustomNodeProgramFixture.h"
-#include "liberafx/LbVfxRuntime.h"
-#include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "../../Source/Math/LbMatrixMath.h"
 #include <array>
 #include "../TestCheck.h"

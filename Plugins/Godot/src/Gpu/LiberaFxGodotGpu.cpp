@@ -1,9 +1,9 @@
 // PackageGpuRenderer: attachment, events and the per-frame advance (creation: LiberaFxGodotGpuCreate.cpp).
-#include "liberafx/host/LbFrameInputs.h"
+#include "liberafx/engine/Host/LbFrameInputs.h"
 #include "LiberaFxGodotGpuSpatial.h"
 #include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotMetaballShaders.h"
-#include "liberafx/LbWorldFieldPack.h"
+#include "liberafx/engine/Fields/LbWorldFieldPack.h"
 #include "LiberaFxGodotCameraProjection.h"
 #include "LiberaFxGodotGpuWorldBatch.h"
 #include <array>

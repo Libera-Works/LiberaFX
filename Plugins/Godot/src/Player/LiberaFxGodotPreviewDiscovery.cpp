@@ -1,6 +1,6 @@
 #include "LiberaFxGodotPreviewDiscovery.h"
 
-#include "liberafx/host/LbPreviewConnectionInvitation.h"
+#include "liberafx/engine/Live/LbPreviewConnectionInvitation.h"
 
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/dictionary.hpp>

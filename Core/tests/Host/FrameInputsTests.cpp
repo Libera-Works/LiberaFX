@@ -1,8 +1,8 @@
-// #139 per-frame rules (liberafx/host/LbFrameInputs.h). The rules alone, and (with a package that reads the camera
+// #139 per-frame rules (liberafx/engine/Host/LbFrameInputs.h). The rules alone, and (with a package that reads the camera
 // and owner discontinuities, e.g. samples/CameraSnowFollow.lfxp) publishing them into a real host.
-#include "liberafx/host/LbFrameInputs.h"
-#include "liberafx/LbSpawnablePackage.h"
-#include "liberafx/host/LbDrawPlacement.h"
+#include "liberafx/engine/Host/LbFrameInputs.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
+#include "liberafx/engine/Renderer/LbDrawPlacement.h"
 
 #include <cmath>
 #include <cstdio>

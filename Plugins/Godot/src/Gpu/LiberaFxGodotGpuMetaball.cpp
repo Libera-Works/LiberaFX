@@ -4,7 +4,7 @@
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotMetaballShaders.h"
 #include "Shaders/LiberaGpuMetaball.h"
-#include "liberafx/LbMetaballMesher.h"
+#include "liberafx/engine/Renderer/LbMetaballMesher.h"
 
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/multi_mesh_instance3d.hpp>

@@ -1,5 +1,5 @@
 {
-  "comment": "Limit registry (#128 / #94 section 6, docs/design/limits-and-costs.md). One entry per limit a user can hit. class: temporary (to be lifted later), guard (a feature that does not exist yet), constraint (a real memory, API, index or capacity limit). The editor, the MCP tools and the native runtime (Core/include/liberafx/LbLimits.generated.h, written by Tools/Write-LimitsHeader.py) read this file. Counters are the statistics that count each time a limit drops, truncates or skips work.",
+  "comment": "Limit registry (#128 / #94 section 6, docs/design/limits-and-costs.md). One entry per limit a user can hit. class: temporary (to be lifted later), guard (a feature that does not exist yet), constraint (a real memory, API, index or capacity limit). The editor, the MCP tools and the native runtime (Core/include/liberafx/engine/Host/LbLimits.generated.h, written by Tools/Write-LimitsHeader.py) read this file. Counters are the statistics that count each time a limit drops, truncates or skips work.",
   "classes": [
     {
       "id": "temporary",

@@ -4,7 +4,7 @@
 #include "../../Source/Collision/LbCollideNodes.h"
 #include "../Vm/CustomInvocationFixture.h"
 #include "../TestCheck.h"
-#include "liberafx/LbVfxRuntime.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include <array>
 #include <cmath>
 #include <cstdio>

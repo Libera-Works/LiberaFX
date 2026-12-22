@@ -2,7 +2,7 @@
 #include "Render/LiberaMixedGpuScene.h"
 #include "Render/LiberaSpawnableRenderState.h"
 #include "Components/LiberaSpawnableComponent.h"
-#include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "Misc/AutomationTest.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaMixedGpuSceneTest,

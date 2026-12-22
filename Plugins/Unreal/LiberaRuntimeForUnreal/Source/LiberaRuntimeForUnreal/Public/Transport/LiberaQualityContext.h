@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "liberafx/LbHostSignalContext.h"
+#include "liberafx/engine/Host/LbHostSignalContext.h"
 
 // Read on the game thread before scheduling a tick; pass the copied result to workers.
 LIBERARUNTIMEFORUNREAL_API liberafx::Result ReadLiberaQualitySnapshot(

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "LiberaFxGodotRender.h"
-#include "liberafx/LbParticleSprite.h"
+#include "liberafx/engine/Renderer/LbParticleSprite.h"
 
 
 #include <array>

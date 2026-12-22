@@ -21,7 +21,7 @@
 #include "UObject/AssetRegistryTagsContext.h"
 #include "UObject/Package.h"
 #endif
-#include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 
 #if LIBERA_WITH_EDITOR_TRANSPORT && WITH_SSL
 THIRD_PARTY_INCLUDES_START

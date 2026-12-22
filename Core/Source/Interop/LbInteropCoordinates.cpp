@@ -1,5 +1,5 @@
 #include "LbInteropInternal.h"
-#include "liberafx/LbCoordinateBasis.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
 
 using namespace liberafx::interop_detail;
 

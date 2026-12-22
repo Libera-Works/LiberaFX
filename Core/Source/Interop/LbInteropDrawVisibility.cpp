@@ -1,5 +1,5 @@
 #include "LbInteropInternal.h"
-#include "liberafx/LbDrawVisibility.h"
+#include "liberafx/engine/Renderer/LbDrawVisibility.h"
 #include "liberafx/LiberaFX.h"
 
 #include <memory>

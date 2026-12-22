@@ -1,7 +1,7 @@
 // Particle Field (#120): the GPU gather of a program's particleFields entries (Core reads them) + async readback.
 #include "LiberaGpuParticleFieldReadback.h"
 #include "LiberaGpuEffectAsset.h"
-#include "liberafx/LbParticleField.h"
+#include "liberafx/engine/Fields/LbParticleField.h"
 #include "RenderGraphUtils.h"
 
 void FLiberaGpuParticleFieldReadback::Configure(bool enabled, const float rows[12])

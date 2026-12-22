@@ -1,6 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
-#include "liberafx/gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Texture2D.h"
@@ -17,7 +17,7 @@
 #include "Misc/ScopeExit.h"
 #include "UObject/UObjectHash.h"
 #include "Transport/LiberaSceneDepthForCpu.h"
-#include "liberafx/LbCpuParticles.h"
+#include "liberafx/engine/Particles/LbCpuParticles.h"
 
 // Scene Depth (docs/design/world-layers.md W7c) on a real RHI: sixteen GPU particles fall from
 // z = 2 under gravity and Collide with the scene depth. The test injects the depth of a plane at

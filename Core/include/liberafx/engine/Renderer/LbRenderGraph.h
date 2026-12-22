@@ -1,8 +1,8 @@
 #pragma once
 
-#include "liberafx/LbCoordinateBasis.h"
-#include "liberafx/LbRuntimeResult.h"
-#include "liberafx/LbVfxRuntime.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
+#include "liberafx/engine/Host/LbRuntimeResult.h"
+#include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include <cstddef>
 #include <cstdint>
 #include <memory>

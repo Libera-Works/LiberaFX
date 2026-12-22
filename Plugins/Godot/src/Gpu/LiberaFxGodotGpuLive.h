@@ -5,7 +5,7 @@
 // late. A draw that cannot use it (drawsLive) keeps one instance per slot, dead ones as all-zero rows.
 #pragma once
 
-#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/classes/multi_mesh.hpp>

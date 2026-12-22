@@ -317,7 +317,7 @@ float4 LiberaMathSin4(float4 x) { return float4(LiberaMathSin(x.x), LiberaMathSi
 float4 LiberaMathCos4(float4 x) { return float4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
-// GPU particle sprites. Timeline records match liberafx/LbParticleSprite.h; the including shader
+// GPU particle sprites. Timeline records match liberafx/engine/Renderer/LbParticleSprite.h; the including shader
 // supplies LiberaSpriteRead(index), which returns one four-component record.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 

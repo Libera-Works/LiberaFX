@@ -54,7 +54,7 @@ aggregate usage.
 ## Connecting an engine adapter
 
 These are responsibilities, not shared GPU function pointers or a C++ binary
-plugin ABI. The public C++ integration point is `Core/include/liberafx/LbSpawnableHost.h`.
+plugin ABI. The public C++ integration point is `Core/include/liberafx/engine/Host/LbSpawnableHost.h`.
 Link the portable Core into the host and use one `SpawnableHost` for each
 playing package, including mixed or entirely GPU-rendered effects.
 
