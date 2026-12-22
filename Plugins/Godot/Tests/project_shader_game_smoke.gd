@@ -12,7 +12,6 @@ const GpuParticles := preload("res://gpu_particles.generated.gd")
 func particles(file: String) -> PackedByteArray:
 	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	add_child(player)
-	player.set_process(false)
 	var bytes := FileAccess.get_file_as_bytes("res://effects/" + file)
 	if bytes.is_empty():
 		print("GAME_FAILED: no ", file)
@@ -21,6 +20,7 @@ func particles(file: String) -> PackedByteArray:
 	if player.play_package(bytes) != 0:
 		print("GAME_REFUSED: ", player.get_gpu_error())
 		return PackedByteArray()
+	player.set_process(false) # playing turns it on: the steps are made by hand
 	for frame in 40:
 		if player.advance(1.0 / 60.0) != 0:
 			print("GAME_FAILED: ", player.get_gpu_error())
@@ -35,6 +35,7 @@ func particles(file: String) -> PackedByteArray:
 	return state.to_byte_array()
 
 func _ready() -> void:
+	await get_tree().process_frame # a node takes no children while it is set up
 	# Files of the pack, not of the folder the test runs in.
 	print("GAME_FROM_PACK: ", ProjectSettings.get_setting("application/config/name") == "exported")
 	var own := await particles("game-own.lfxp")
@@ -54,7 +55,7 @@ func _ready() -> void:
 				changing += 1
 		if alive > 0 and changing > 0 and worst < 1e-5:
 			print("GAME_VALUES_OK")
-	print("GAME particles=%d inside_the_curve=%d worst_difference=%g plain=%s" % [alive, changing, worst, not plain.is_empty()])
+	print("GAME particles=%d inside_the_curve=%d worst_difference=%s plain=%s" % [alive, changing, worst, not plain.is_empty()])
 	get_tree().quit()
 """
 
@@ -76,6 +77,7 @@ func _initialize() -> void:
 
 
 func fail(message: String) -> void:
+	print("FAIL: ", message) # push_error goes to another file
 	push_error("FAIL: " + message)
 	quit(1)
 

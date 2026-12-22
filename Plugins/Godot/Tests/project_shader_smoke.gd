@@ -41,6 +41,7 @@ func _initialize() -> void:
 
 func check(condition: bool, message: String) -> bool:
 	if not condition:
+		print("FAIL: ", message) # push_error goes to another file
 		push_error("FAIL: " + message)
 		quit(1)
 	return condition
@@ -49,10 +50,10 @@ func check(condition: bool, message: String) -> bool:
 func start(file: String) -> Variant:
 	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	root.add_child(player)
-	player.set_process(false)
 	var bytes := FileAccess.get_file_as_bytes("res://" + file)
 	bytes[28] = 0 # a root with GPU particles only is ended by hand, as in the other package smokes
 	player.set_meta("result", player.play_package(bytes))
+	player.set_process(false) # playing turns it on: the steps are made by hand
 	return player
 
 
@@ -126,10 +127,10 @@ func run() -> void:
 	if not check(node_packs == [{"id": "studio.nodes.fx", "exported_version": "1.0.0", "version": "1.3.0", "changed": true}], "The statistics mark the changed pack: " + str(node_packs)):
 		return
 	await particles("project-own.lfxp")
-	var told := log_lines.with("GPU node pack 'studio.nodes.fx'")
+	var told := log_lines.with("GPU node pack 'studio.nodes.fx': ") # not the refusals that this smoke prints
 	if not check(told.size() == 1 and told[0].contains("this game's shaders have 1.3.0") and told[0].contains("exported with 1.0.0"), "One log line for the changed pack: " + str(told)):
 		return
-	if shipped.is_empty() or own.is_empty() or plain.is_empty() or changed.is_empty():
+	if not check(not (shipped.is_empty() or own.is_empty() or plain.is_empty() or changed.is_empty()), "Every effect gives particles"):
 		return
 	if not check(plain == shipped, "An effect without the operator is the same on both interpreters"):
 		return
@@ -146,7 +147,7 @@ func run() -> void:
 		worst_changed = maxf(worst_changed, largest(Vector4.ONE - expected - GpuParticles.color(changed, index)))
 		if expected.x > 0.01 and expected.x < 0.99:
 			changing += 1
-	print("PROJECT_SHADER particles=%d inside_the_curve=%d worst_difference=%g changed_pack=%g" % [alive, changing, worst, worst_changed])
+	print("PROJECT_SHADER particles=%d inside_the_curve=%d worst_difference=%s changed_pack=%s" % [alive, changing, worst, worst_changed])
 	if not check(alive > 0 and changing > 0 and worst < 1e-5, "The project's function gives the built-in values"):
 		return
 
