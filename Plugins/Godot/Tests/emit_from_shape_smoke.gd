@@ -37,9 +37,9 @@ func play(path: String, gpu: bool) -> Variant:
 		return null
 	if gpu:
 		bytes[28] = 0 # Root GPU particles need a manually ended root, as on Unreal.
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
-	if not check(player.play_package(bytes) == 0, "Play " + path + ": " + player.get_gpu_error()):
+	if not check(player._play_package(bytes) == 0, "Play " + path + ": " + player.get_gpu_error()):
 		return null
 	return player
 
@@ -47,7 +47,7 @@ func play(path: String, gpu: bool) -> Variant:
 func read_cpu(path: String) -> Array[Vector3]:
 	var places: Array[Vector3] = []
 	var player: Variant = play(path, false)
-	if player == null or not check(player.advance(1.0 / 60.0) == 0, "Advance"):
+	if player == null or not check(player._advance(1.0 / 60.0) == 0, "Advance"):
 		return places
 	var values: PackedFloat64Array = player.call("_test_read_cpu_particles",
 		FileAccess.get_file_as_string("res://emit-shape.node.txt").strip_edges())
