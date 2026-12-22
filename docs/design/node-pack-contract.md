@@ -61,8 +61,8 @@ Node definitions are read only from the top of the node folder today, so pack fo
 - `typePolicy` may be one of those that look at the input types alone (`ArithmeticBroadcast`, `FloatBroadcast`, `FloatUnary`, `NumericUnary`,
   `VectorUnary`, `Length`, `Compose`, `Select`, `Dot`, `Cross`, `Distance`, `Remap`, `ScalarComparison`), with the number of inputs it needs.
   The others belong to one built-in operator. Inputs are never Matrix or Quaternion, and at most 5, the parser's limit for a call. More can be allowed later; less cannot.
-- `graph` is the operator's formula (§1.1). `renderGraph`, `renderNodes`, `outputs` and `dslName` are refused as unknown
-  until something uses them.
+- `graph` is the operator's formula (§1.1). `cpu` and `renderNodes` are §1.2 (#328). `renderGraph`, `outputs` and `dslName` are refused as
+  unknown until something uses them.
 - A pack in the node folder is used unless `nodePacksOff` in `project.lfxsettings` names it (#324, U2). Such an entry changes nothing when no pack has
   that id. While a pack in the folder has the project's `owner` in its id, the owner stays, as with material parameters.
 - `convert` and `batch` take `--project <project.lfxsettings>`. The editor uses the active project's node folder and settings.
@@ -94,6 +94,34 @@ operator pulses with the particle. What a node does depends only on its wires.
   operator is shown at the call, with that operator's name.
 - **Conversion**: `NodePackFormula.Expand` puts the nodes in place before every other step of `GpuCompiler.Lower`. Their ids start with the
   operator's full name, because the order of ids is the order of instructions: another pack changes no effect's bytes.
+
+### 1.2 On the CPU (#328)
+
+A CPU graph is made of nodes with a definition file, so an operator needs one there. `renderNodes` names it, in the form of the built-in pack
+(shared-contracts §8.2): `"Studio.Pulse"`, or `{ "node": "Studio.Pulse", "inputs": ["b", "a"] }` when the operator takes the node's ports in
+another order. `cpu` says how the CPU computes it:
+
+| `cpu` | The CPU plays | Needs in the game |
+|---|---|---|
+| `"graph"` | the operator's formula, as built-in nodes that the converter puts in the node's place | nothing |
+| the `typeId` of the node (C++) | an ordinary custom node. Its definition file has `"runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" }` | the C++ node, registered as today (`host::ProjectNodeRegistry`, `libera_custom_nodes_register`, `FLiberaNativeNodes::Register`) |
+| left out | nothing: the operator is **GPU only** | — |
+
+- **Fields.** `cpu` without `renderNodes` is refused, and so is `"graph"` for an operator with `lsl`. A node belongs to one operator, and it is a
+  node of the project: names of `LiberaFx` are refused. The node's ports are Float, FloatX2, FloatX3 or FloatX4, and their types must fit `typePolicy`.
+- **GPU only** is an error wherever a CPU computes: Effect Graph, CPU particle stages, Render Graphs of CPU particles. It names the node, the
+  operator and the change that would help. The node search does not offer the node there. A formula without `cpu` is GPU only too, and the message
+  says that `"cpu": "graph"` is enough.
+- **The same value.** `PackNodeLowering` (`Converter/Cpu`) makes the built-in nodes just before the graph's types are resolved; no VM operation is new.
+  Where a built-in CPU node and the GPU's function part, it adds nodes for the GPU's rule: something divided by 0 is 0, the root and the
+  logarithm of a negative number are 0, a half is rounded to the even number. `--node-pack-cpu` compares every function with the GPU reference.
+- **What still differs.** A result that is larger than a float is 0 on the GPU and stops a CPU effect with an error, as in every CPU graph. Sine and
+  cosine of angles above about a million differ, as the built-in nodes do.
+- **Formulas the CPU does not take**, with a message at the place: Int and UInt maths, `random`, a noise seed or octave count or an ease type that
+  is not a number written in the formula, whole numbers above 16777216.
+- **GPU Render Graph.** The node is the operator itself there, so its formula is expanded as in a kernel and `cpu` is not asked. `remap` and
+  the noise functions do not exist in a GPU Render Graph, and `lsl` operators are refused by name until its shader has the project's functions.
+- **Custom Topology** counts as a CPU place for this check, also for GPU particles.
 
 **U1. One file or several?** §8.2 has a manifest, an `operators.json` and node files; the user's decision says one definition JSON.
 
@@ -317,7 +345,7 @@ knows only instructions.
 | Project operators at all: #320 to #322 only move the built-in ones | #323 |
 | A project's own DLL. The loader and its trust rules do not exist; the interfaces stay `internal` until then, so they can still change | #325 |
 | A project's own `.lsl` instruction | #326 (trial), #327 |
-| Project operators on CPU Particles and in the editor's CPU preview | #328 |
+| The C++ version of an operator in the editor's own preview, which has no C++ of the project (§1.2) | open; preview it in the engine |
 | Replacing or changing a built-in operator | not planned |
 | New resource kinds, attributes or uniforms from a pack | not planned |
 | New type rules from JSON; a pack picks one of the existing `typePolicy` names | #325, if a DLL needs one |

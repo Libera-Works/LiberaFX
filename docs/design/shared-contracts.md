@@ -530,8 +530,10 @@ as shaders built offline.
 - The editor's own preview uses the editor's native Core, which has no project C++. A node whose CPU twin is C++ is
   either previewed in the engine (live preview) or marked "GPU only" in the editor preview.
 - Operators with `cpu: "graph"` (lowered to built-in operations) run everywhere with nothing compiled.
-- Allowed per operator: GPU-only operators (`places` without CPU places), graph-expressed operators (both CPU and
-  GPU), or a C++ twin.
+- Allowed per operator: GPU-only operators, graph-expressed operators (both CPU and GPU), or a C++ twin.
+
+**As built (#328):** [node-pack-contract.md](node-pack-contract.md) §1.2. An operator without `cpu` is GPU only; the converter and the
+editor refuse it in every place that a CPU computes, whatever `places` of its node says.
 
 ### 8.4 LIBERA's own operators as `libera.nodes.gpu`
 
@@ -687,9 +689,8 @@ One interpreter for each project is right: those who do not use an operator pay 
 **The other engines (plan for #327; read from the code, not tried)**
 
 Shared by both: the shader sources are beside the converter since #327 (`--root` still takes those of a checkout). **The other four modules with a copy of the
-interpreter wait** (Render Graph, its batched form, the two topology ones). A Render Graph and a Custom Topology are made of node definitions, which a pack's operator
-is not, so no author can put one there today, and Unity would compile four more shaders of minutes each for nothing. They join when such a
-node exists, which needs its CPU side first (#328): a Render Graph of CPU particles is computed on the CPU.
+interpreter wait** (Render Graph, its batched form, the two topology ones): Unity would compile four more shaders of minutes each. Since #328 a node
+can be a pack's operator, so an author can put one into a Render Graph of GPU particles; one with a shader function is refused there by name.
 
 | | Unity | Unreal |
 |---|---|---|

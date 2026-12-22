@@ -330,6 +330,25 @@ Changing a node of a pack changes every effect that uses it at the next conversi
 
 A kernel with such a node has no text view. On the command line, add `--nodes` and `--project` ([Batch conversion](batch-conversion.md)).
 
+#### The same node on CPU particles {#own-nodes-cpu}
+
+A pack's node is for GPU kernels only until you say how the CPU computes it. In a CPU particle, an Effect Graph or a CPU Render Graph, a GPU-only node is an error that says what to add.
+
+1. Give the operator a node: a [node definition file](editor-reference.md#servers-and-projects) in the node folder with `Float`, `FloatX2`, `FloatX3` or `FloatX4` ports, for example `Studio.Pulse`. Name it in the pack: `"renderNodes": ["Studio.Pulse"]`.
+2. Say how the CPU computes it, with `"cpu"`:
+    * `"cpu": "graph"` plays the same formula, with the same value as on the GPU. Nothing has to be built.
+    * For a node with a shader function, write a C++ version as a [custom node](engine-integration.md), give its definition file a `"runtime"` and put its `typeId` here: `"cpu": "5d1c2a40-…"`. The game registers the C++ node, as for any custom node. The two versions are yours to keep equal.
+    * Without `"cpu"` the node stays GPU only.
+
+```json
+{ "id": "Pulse", "typePolicy": "FloatUnary",
+  "inputs": [{ "id": "time", "type": "Float" }],
+  "graph": "0.5 + 0.5 * sin(time)",
+  "renderNodes": ["Studio.Pulse"], "cpu": "graph" }
+```
+
+`"cpu": "graph"` does not take `random`, whole-number (`Int`, `UInt`) maths, or a noise seed that comes from an input; the message marks the place. The editor's own preview cannot run your C++; preview such an effect in the engine.
+
 #### A node with a shader function (Godot and Unity) {#own-shader-nodes}
 
 When a formula is not enough, a node can call a function that you write in shader code. This works in Godot and Unity, in Spawn and Update kernels; see [engine differences](engine-differences.md). Use a formula where you can: it works in every engine and needs none of these steps.

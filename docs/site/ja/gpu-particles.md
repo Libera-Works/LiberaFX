@@ -307,6 +307,25 @@ let initializeParticle_variation = lerp(1 - 0, 1 + 0, random(@Seed, 1001u));
 
 このノードがあるカーネルには、テキスト表示がありません。コマンドラインでは `--nodes` と `--project` を付けます（[一括変換](batch-conversion.md)）。
 
+#### 同じノードを CPU パーティクルで使う {#own-nodes-cpu}
+
+パックのノードは、CPU での計算のしかたを書くまでは GPU のカーネル専用です。CPU パーティクル、Effect Graph、CPU の Render Graph に GPU 専用のノードを置くと、何を足せばよいかを書いたエラーになります。
+
+1. 演算にノードを用意します。ノードフォルダーに[ノード定義ファイル](editor-reference.md)を置きます（ポートは `Float`、`FloatX2`、`FloatX3`、`FloatX4`）。たとえば `Studio.Pulse` なら、パックに `"renderNodes": ["Studio.Pulse"]` と書きます。
+2. CPU での計算のしかたを `"cpu"` に書きます。
+    * `"cpu": "graph"`：同じ数式を CPU で計算します。値は GPU と同じです。ビルドはいりません。
+    * シェーダー関数のノードでは、C++ 版を[カスタムノード](engine-integration.md)として書き、定義ファイルに `"runtime"` を付けて、その `typeId` をここに書きます：`"cpu": "5d1c2a40-…"`。C++ のノードは、ほかのカスタムノードと同じようにゲームが登録します。2 つの版の結果をそろえるのは、書く人の役目です。
+    * `"cpu"` を書かなければ、GPU 専用のままです。
+
+```json
+{ "id": "Pulse", "typePolicy": "FloatUnary",
+  "inputs": [{ "id": "time", "type": "Float" }],
+  "graph": "0.5 + 0.5 * sin(time)",
+  "renderNodes": ["Studio.Pulse"], "cpu": "graph" }
+```
+
+`"cpu": "graph"` の数式では、`random`、整数（`Int`、`UInt`）の計算、入力から来るノイズのシードは使えません。メッセージがその場所を示します。エディター自身のプレビューでは C++ 版は動きません。そのエフェクトはエンジンでプレビューしてください。
+
 #### シェーダー関数を使うノード（Godot と Unity） {#own-shader-nodes}
 
 数式では足りないとき、自分でシェーダーに書いた関数をノードから呼べます。Godot と Unity の、Spawn と Update のカーネルで使えます。[エンジンの違い](engine-differences.md)を見てください。数式で書けるものは数式で書いてください。どのエンジンでも動き、この手順もいりません。
