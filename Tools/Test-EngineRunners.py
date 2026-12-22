@@ -43,6 +43,9 @@ if not case.get('silent'):
     Path(log).write_text(out) if log else print(out, flush=True)
 if case.get('err'):
     print(case['err'], file=sys.stderr, flush=True)
+for line in case.get('later', []):   # with pauses that the runner, which looks once a second, sees
+    time.sleep(2.5)
+    print(line, flush=True)
 captures = os.environ.get('LIBERAFX_TEST_CAPTURE_DIR')
 if captures and case.get('image'):
     (Path(captures) / 'a.png').write_text('x')
@@ -91,8 +94,11 @@ class Bench:
     def play(self, cases: list[dict]) -> None:
         write(self.calls_folder / 'cases.json', json.dumps(cases))
 
-    def run(self, *arguments, machine=lambda: ROOMY, **variables) -> tuple[int, str]:
+    def run(self, *arguments, machine=lambda: ROOMY, constants={}, **variables) -> tuple[int, str]:
         module, text = load(self.script), io.StringIO()
+        for name, value in constants.items():
+            check(hasattr(module, name), f'{self.script}: no constant {name}')
+            setattr(module, name, value)
 
         def start(command: list[str], **options) -> subprocess.Popen:
             return real_start([sys.executable, str(self.fake), str(self.calls_folder), *command], **options)
@@ -152,6 +158,23 @@ def godot_repository(root: Path) -> Path:
     return root / 'repo'
 
 
+def godot_silence(root: Path, arguments: list) -> None:
+    """A smoke that printed FAIL and then nothing more is ended; one that goes on, or is only slow, is not."""
+    bench = Bench(root / 'bench', 'run-godot-smokes', [
+        {'when': 'bad.gd', 'out': ['FAIL one: two'], 'sleep': 60},
+        {'when': 'crash.gd', 'err': 'ERROR: FAIL: three', 'sleep': 60},
+        {'when': 'skipped.gd', 'out': ['FAIL first'], 'later': ['ok a', 'ok b', 'ok c', 'FAIL last'], 'exit': 1},
+        {'when': 'plain.gd', 'out': ['no FAIL at the start of a line'], 'sleep': 8}])
+    begin = time.monotonic()
+    code, text = bench.run(*arguments[:-1], root / 'out', '--smokes', 'bad,crash,skipped,plain', constants={'SILENCE': 5.0})
+    silent = '^ended 5s after its last output, as it had printed FAIL; '
+    check(code == 1, 'Godot: a silent smoke that failed is no pass')
+    expect('Godot, silence', results(root / 'out', 'Smoke'), {
+        'bad mobile': ('FAIL', silent), 'crash mobile': ('FAIL', silent), 'skipped mobile': ('FAIL', '^exit 1; '), 'plain mobile': ('PASS', '^$')})
+    check('FAIL last' in text, f'Godot: a smoke that goes on after its first FAIL tells the rest: {text[-300:]}')
+    check(time.monotonic() - begin < 50, 'Godot: the silent smokes were not waited for')
+
+
 def godot(root: Path) -> None:
     repo, output, fixtures = godot_repository(root), root / 'out', root / 'fixtures'
     extension = 'liberafx_godot.dll' if processes.WINDOWS else 'libliberafx_godot.dylib' if processes.MAC else 'libliberafx_godot.so'
@@ -183,6 +206,7 @@ def godot(root: Path) -> None:
         'plain mobile': ('PASS', '^$'), 'editor driver': ('PASS', '^$')})
     ended = {name: row['Seconds'] for name, row in results(output, 'Smoke').items() if name in ('wrong mobile', 'slow mobile')}
     check(all(seconds < 30 for seconds in ended.values()), f'Godot: a script error and the time limit end the process: {ended}')
+    godot_silence(root / 'silence', arguments)
     check('     the reason' in text and re.search(r'Godot smokes: 5 passed, 7 failed, 1 skipped', text) is not None,
           f'Godot: the output shows the end of a failed log and the counts: {text[-300:]}')
     good = bench.call('--rendering-method forward_plus --fixed-fps 60 --script res://good.gd')

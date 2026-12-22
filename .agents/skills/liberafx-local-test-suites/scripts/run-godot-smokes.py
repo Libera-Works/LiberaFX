@@ -34,6 +34,7 @@ from liberatools import crash_dialogs, engine_lock, engine_run, files, memory_wa
 from liberatools.engine_run import Exit, Result, RunError
 
 GODOT = Path('Plugins/Godot')
+SILENCE = 30.0   # seconds without output after a FAIL line, then the smoke is ended
 EXTENSION = 'liberafx_godot.dll' if processes.WINDOWS else 'libliberafx_godot.dylib' if processes.MAC else 'libliberafx_godot.so'
 
 
@@ -45,6 +46,24 @@ def warn_when_old(extension: Path, repo: Path, build: Path) -> None:
     if last and built < int(last):
         print(f'WARNING: {extension.name} ({datetime.datetime.fromtimestamp(built):%F %T}) is older than the last runtime/Godot commit '
               f'({datetime.datetime.fromtimestamp(int(last)):%F %T}): rebuild {build}, or check that it builds this checkout.')
+
+
+class Watch:
+    """Says when a smoke that has failed already need not go on. The result is FAIL either way, so only the time limit is saved."""
+
+    def __init__(self, log: Path, errors: Path):
+        self.files, self.errors = (log, errors), errors
+        self.sizes, self.since = (0, 0), time.monotonic()
+
+    def __call__(self) -> str:
+        if b'SCRIPT ERROR' in self.errors.read_bytes():   # Godot keeps running after a GDScript error
+            return 'script error'
+        sizes = tuple(file.stat().st_size for file in self.files)
+        if sizes != self.sizes:   # it goes on with its other checks, and what they say helps
+            self.sizes, self.since = sizes, time.monotonic()
+        elif time.monotonic() - self.since >= SILENCE and any(re.search(rb'^(ERROR: )?FAIL\b', file.read_bytes(), re.MULTILINE) for file in self.files):
+            return 'silent'
+        return ''
 
 
 class Runner:
@@ -93,12 +112,9 @@ class Runner:
     # --- One smoke ---------------------------------------------------------------------------------------------------
     def run(self, command: list[str], log: Path, seconds: int, variables: dict[str, str | None]) -> Exit:
         errors = Path(f'{log}.err')
-
-        def script_error() -> str:   # Godot keeps running after a GDScript error, so a script error ends the run at once
-            return 'script error' if b'SCRIPT ERROR' in errors.read_bytes() else ''
         with open(log, 'wb') as out, open(errors, 'wb') as err:
             process = engine_run.start(command, stdout=out, stderr=err, env=engine_run.environment(variables))
-            return engine_run.wait(process, seconds, watch=script_error)
+            return engine_run.wait(process, seconds, watch=Watch(log, errors))
 
     def run_smoke(self, name: str) -> None:
         entry = self.smokes[name]
@@ -168,7 +184,8 @@ class Runner:
         result = Result(name, 'PASS' if ended.passed else 'FAIL', round(time.monotonic() - begin), variant=label)
         test_captures.complete_capture(folder, not ended.passed)
         if not ended.passed:
-            result.detail = {'timeout': f'timeout after {seconds}s; {log}', 'script error': f'script error; {log}.err', '': f'{ended.text()}; {log}'}[ended.why]
+            result.detail = {'timeout': f'timeout after {seconds}s; {log}', 'script error': f'script error; {log}.err',
+                             'silent': f'ended {SILENCE:g}s after its last output, as it had printed FAIL; {log}', '': f'{ended.text()}; {log}'}[ended.why]
         skip = engine_run.first_skip(log, name) if ended.passed else None
         if driver == 'd3d12':
             # A smoke whose checks do not look at the picture can end with 0 after Godot lost the D3D12 device: not a pass.
