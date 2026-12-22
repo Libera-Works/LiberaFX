@@ -1,89 +1,187 @@
-# Every shape is an Attribute (#192)
+# Shapes in the Attribute Graph (#192)
 
-Status: study, 2026-12-22. Nothing here is built. It answers the user's idea on [#192](https://github.com/Libera-Works/LiberaFX/issues/192): every shape (emitter shapes, Procedural Models, imported models, splines) is output as Attribute, transformed there, and only then goes to an emitter, a drawn model, a Field or a Topology.
+Status: study, second version, 2026-12-23. Nothing here is built. It belongs to [#192](https://github.com/Libera-Works/LiberaFX/issues/192).
 
-Builds on [Point Sets](point-sets-attributes.md), the [geometry plan](geometry-plan.md), [procedural nodes](procedural-nodes.md) and [splines](spline-point-sets.md). Section 9 says what was measured and what is only supposed.
+Builds on [Point Sets](point-sets-attributes.md), the [geometry plan](geometry-plan.md), [procedural nodes](procedural-nodes.md) and [splines](spline-point-sets.md). Section 9 says what was measured, read and only supposed.
 
 ## In short
 
-- **Do it, by extending the Point Set. No new kind of data.** A Point Set already holds points, triangles, lines, curves and named columns. The geometry plan already makes one from a graph. What is missing are the connections between them.
-- **A shape is a function where it can be, and a table only where it must be.** A function takes random numbers and gives a point with its values. Bend, Twist, Noise and six more modifiers already work on one point alone, so sphere -> bend -> noise -> emitter needs no table of points and never repeats. Only readers that need a finite set (Topology, Field, drawing) make a table.
-- **An imported model goes the same way:** Engine Model -> Attribute -> bend -> drawn, emitter, Field, Topology. It starts as a table, but the steps after it can still be functions.
-- **The price:** the arithmetic of shapes and modifiers must exist once for CPU and GPU. Today it is C++ only. That is the largest and riskiest step, and [#379](https://github.com/Libera-Works/LiberaFX/issues/379) (moving the vertices of a drawn model) needs the same one.
+- **An emitter has no list of shapes.** Shapes are made in the Attribute Graph. The emitter takes one by name and only chooses how to pick: Points, Surface, Edge or Inside. This is how node graphs for effects have worked for a long time: particles come from geometry. Emitting at one point stays as simple as it is.
+- **Emitter Sphere, Box and Circle go away as nodes, but only together with everything that replaces them** (section 7, steps 1 to 5).
+- **A Sphere, Box or Circle without modifiers keeps today's formula** inside the converter: no table, no upload, exact inside, same places. The author sees one way only.
+- **A shape made in the Attribute Graph is already there in the first frame.** It is built when the effect is loaded, before the first particle. A burst at time 0 works, on CPU and GPU.
+- **The author sees what a shape can do** (solid, surface, lines, points), never how it is stored.
+- **An imported model** goes Engine Model -> Attribute -> bend -> drawn, emitter, Field, Topology.
+- **A sphere of 16 x 8 segments is enough for a round burst** when the particles fly along the normal; even 8 x 4 looks round.
 
 ## 1. What exists today
 
 ### Emitter shapes
 
-| Shape | CPU | GPU | Where the points are |
+| Shape | Where the points are | CPU | GPU |
 | --- | --- | --- | --- |
-| Sphere | operation 0x43 | lowered by the converter to 20 instructions | **inside** the ball, even by volume (cube root) |
-| Box | operation 0x42 | 15 instructions | **inside** the box |
-| Circle | operation 0x44 | 9 instructions | **on the line** of a circle in the XY plane |
+| Sphere | **inside** the ball, even by volume | operation 0x43 | 20 instructions |
+| Box | **inside** the box | operation 0x42 | 15 instructions |
+| Circle | **on the line** of a circle in the XY plane | operation 0x44 | 9 instructions |
 
-- CPU: `Core/Source/Particles/LbCpuParticleNodes.cpp:962`. GPU: `Converter/Gpu/GpuEmitterShapeLowering.cs`. These are **two hand-written copies** of the same formulas.
-- No memory, no table, endless different points. The random numbers come from the particle's seed, so CPU and GPU agree.
-- A CPU emitter shape is a node in Spawn. A GPU one is a setting of the Spawn step (`GpuSpawnShapeKind`, `Converter/Gpu/Model.cs:17`).
-- Every other emitter shape is a Point Set, read with Point Set Sample.
+- CPU: `Core/Source/Particles/LbCpuParticleNodes.cpp:962`. GPU: `Converter/Gpu/GpuEmitterShapeLowering.cs`, for the nodes and for the shape setting of the Spawn step. No table, endless different points, and both draw the same random numbers.
+- They give a place and a normal to one particle. **There is no shape behind them that a Topology, a Field or a drawing could read.**
 
-### Procedural Model
+The 105 bundled samples have 82 CPU emitter shape nodes:
 
-- A graph of geometry nodes becomes a plan of at most 64 steps (`Core/include/liberafx/engine/Procedural/LbGeometryPlan.h`): 24 shapes, 13 modifiers, Merge, Copy to Points, Sweep. Group and Keep are in Core without nodes.
-- While it runs, only **positions** are a column. UVs are fixed. **There is no UV1 and no colour**: UV1 repeats UV0 and the colour is white (`Core/Source/Procedural/GeometryPlanInternal.h:51`). Normals and tangents are made again from the triangles at the end.
-- The result is a vertex list (72 bytes a vertex) and triangles. It has one material.
+| Goes into | Nodes | Becomes |
+| --- | --- | --- |
+| position | 43 | a named shape, picked Inside or Edge |
+| position and velocity | 10 | the same; the velocity reads the same place or its Normal |
+| velocity only | 20 | **Random In Sphere**. It is a random direction, not a shape |
+| nothing | 9 | removed |
+
+Two circles have a radius that is wired. No Spawn graph has two of these nodes. Five GPU programs use a shape.
 
 ### Point Set
 
-`Core/include/liberafx/engine/PointSets/LbPointSet.h`:
-
-- Domains `Point` and `Primitive` (line 17). A primitive is a triangle, a line, or a segment of a curve. **There is no edge domain.**
-- Columns: Position, Normal, Tangent, UV0, UV1, Color, and up to 16 named ones of 4 floats a point. Also sections (material slots by name), skin, morphs, weights and strips.
-- Sources: Procedural Model, Engine Mesh, Skeletal Mesh, Procedural Spline, Engine Spline, External Points, shared points, particles, events, topology, frozen points.
-
-### Conversions
+`Core/include/liberafx/engine/PointSets/LbPointSet.h`: points, and triangles, lines or curve segments; Position, Normal, Tangent, UV0, UV1, Color and up to 16 named columns; material slots, skin, morphs and weights. Sources: Procedural Model, Engine Mesh, Skeletal Mesh, splines, points from the game, particles, events, topology, frozen points.
 
 | From -> to | Today |
 | --- | --- |
-| Procedural Model -> Point Set | yes, but not with wired pins, and not when it reads a Point Set itself (`Converter/Cpu/PointSetTable.cs:506`) |
-| Engine Mesh -> Point Set | yes, with triangles, UV0, UV1, colour and sections |
-| Point Set -> emitter | yes: a random place on the surface, a random point, a point by number, along a curve. **Never inside** |
+| Procedural Model -> Point Set | yes, but not with wired pins, and not when it reads a Point Set itself |
+| Engine Mesh -> Point Set | yes, with triangles, UV0, UV1, colour and material slots |
+| Point Set -> emitter | a place on the surface, a point, a point by number, a place along a curve. **Never inside** |
 | Point Set -> Field | yes, as points with a colour |
-| Point Set -> Topology | **position and colour only** (`Core/Source/Particles/LbCpuParticles.cpp:233`). Normals, UVs, named columns and triangles are not read |
-| Topology -> Point Set | lines. The normal is always +Y; UV0 is the place along the strip, UV1 the width |
-| Point Set -> Procedural Model | **places and normals only**, for Copy to Points, or a curve for Sweep (`LbProceduralAdapter.h:311`). The triangles do not come along |
+| Point Set -> Topology | position and colour only (`Core/Source/Particles/LbCpuParticles.cpp:233`) |
+| Point Set -> Procedural Model | places and normals only, for Copy to Points, or a curve for Sweep. The triangles do not come along |
 | Point Set -> drawn model | **missing** |
-| Emitter shape -> anything else | **missing** |
 
-So an artist who bends a shape, draws it and emits from it builds the model twice: once in the Effect Graph and once in the Attribute Graph.
+### Is a Procedural Model ready before the first particle?
 
-### What the bundled samples use
+**Yes, when it stands still.** The steps in the code:
 
-105 samples. 82 CPU emitter shape nodes: 53 give a position, **20 are only a random direction for a velocity**, 9 are not wired to anything. Two have a wired radius. Five GPU programs use a shape. 35 samples have a Point Set and 30 a Procedural Model.
+1. The converter writes the model's steps into the effect (`Converter/Cpu/PointSetTable.cs:505` and following). Wired pins are an error (:508), and so is a model that reads a Point Set (:510). **So that case is refused, not late.**
+2. Core builds the plan and the points when it creates the particle world: `PointSetLibrary::load` ends with `refresh(0)` (`Core/Source/Particles/LbCpuParticlePointSets.cpp:535`), called by `CpuParticleWorld::create` (`LbCpuParticles.cpp:410`). Instances share the points of a still model (`sharedKey`).
+3. The counts are given to Emission before the effect's start (`Core/Source/Host/LbSpawnableHostExecution.cpp:163`), and the first particles are born after that, in the advance at time 0 (:181).
+4. In the same advance the GPU block is packed (`LbCpuParticles.cpp:721`; nothing is packed yet, so the first advance always does it). Each engine takes the block **after** the advance and **before** its first GPU birth.
 
-## 2. The model
-
-**One shape value is a Point Set.** The name stays.
-
-| A shape carries | Held in | Change |
+| Engine | Takes the block | Then |
 | --- | --- | --- |
-| Points; faces, lines, curve segments | `Point` and `Primitive` domains | none |
-| Values | the six built-in columns and the named ones | the geometry plan learns to carry them |
-| Material slots | sections | the geometry plan learns to carry them |
-| Edges | **not stored** | worked out from the triangles when a Topology asks (section 7, step 5) |
-| How it was made | the plan's steps | new: a reader may ask the steps instead of the table |
+| Unreal | `LiberaSpawnableRenderUpdate.cpp:445` | uploaded before all kernels (`LiberaGpuParticleDispatch.cpp:286`) |
+| Unity | `LiberaFxRenderScope.cs`, `host.WorldFieldGpuData`, "as of this frame's advance" | `gpu.SetWorldFieldData`, before the kernels run |
+| Godot | `LiberaFxGodotGpu.cpp:641` | `uploadWorldFields`, before the simulation |
 
-Why not something new: a second mesh format would need copies at every border and its own GPU layout, viewer, bake and freeze. That was already refused in [procedural nodes](procedural-nodes.md) §7.
+The samples `CpuPointSetMorph` and `GpuPointSetMorph` already do it: one burst at the start, born on the points of a procedural sphere.
 
-| Today | In the model |
+**When is something late?**
+
+| Case | CPU particles | GPU particles |
+| --- | --- | --- |
+| Model stands still | first frame | first frame |
+| Model that moves with time | **one frame late.** The particles run first (`LbCpuParticles.cpp:673`), the points move after them (:715). The first frame sees the shape of time 0 | this frame's shape |
+| Restart | time 0 again (`LbCpuParticlePointSets.cpp:538`) | the same (`LbCpuParticles.cpp:1495`) |
+| Engine Mesh | before the first step, given by the engine; not found is an error | the same |
+| Set made of particles, events or topology | the previous frame | the previous frame |
+| Child effect that was just spawned | the points are there. Only **Point Set Count** in its start burst may still be the old one | the same |
+| *Drawn* Procedural Model that reads a Point Set (Copy to Points, Sweep) | built at the first update that has the points | the same |
+
+## 2. What a shape can do
+
+The author sees one of four marks, on the card, on the pin and as the form of the wire. "Table or formula" is an inner matter and is not shown anywhere.
+
+| Mark | Which shapes | Emit from | Topology | Field | Draw |
+| --- | --- | --- | --- | --- | --- |
+| **Solid** | closed shapes made here: Sphere, Box, closed Cylinder, Cone, Capsule | Inside, Surface, Points | joins the points; Mesh Edges | yes | yes |
+| **Surface** | Circle, Plane, Ring, tubes, open shapes; every imported model | Surface, Edge, Points | the same | yes | yes |
+| **Lines** | splines, results of a Topology | Edge (along the line), Points | joins the points | yes | as a ribbon |
+| **Points** | particles, events, points from the game | Points | joins the points | yes | no |
+
+**What does not fit is grey and says why.** The choice stays visible, so nobody has to search for it. Every reason names what to do instead:
+
+- Inside, open shape: "'Leaf' is open, so it has no inside. Use Surface."
+- Inside, imported model: "The inside of an imported model is not known yet. Use Surface, or a Sphere or Box of about its size."
+- Inside, strong bend: "'Horn' is bent too far to fill it. Use Surface."
+- Edge of an open mesh: "The edge of 'Leaf' is not known yet. Use Surface." At first Edge works for a Circle without modifiers and for lines.
+- Surface, points only: "'Sparks' has points without faces. Use Points."
+- Mesh Edges, lines or points: "'Rail' has no faces, so it has no edges to follow."
+
+The mark is worked out from the result, not from the name of the shape: a Sphere with a hole is open. The editor already runs the model through Core for the counts on the card (`Editor/Services/PointSets/PointSetCardStats.cs`), so it can ask there. When a change takes away what a reader uses (a Sphere becomes a Plane, the emitter says Inside), the export stops with the same sentence. It does not quietly use the surface.
+
+### The formula inside (not shown to the author)
+
+- **When:** a Sphere, Box or Circle card **without modifiers**, that a particle reads with Inside (Sphere, Box) or Edge (Circle). The converter writes the operations of today with the same random draw, so the places are the same to the last bit. Size and position are numbers in the formula.
+- Surface of a bare Sphere or Box can be a formula too. Points always needs the table.
+- **Each reader is decided alone.** If a Topology joins the points of 'Ball', it gets a table, and the emitter keeps the formula. Adding a reader never moves the particles.
+- **Adding a modifier changes to a table.** The particles then get other places, but the shape has changed anyway. **Inside must survive this**, or a ball that is bent a little can no longer be filled. That is why step 4 below belongs to the change.
+- A circle stands in XY as an emitter and lies on the ground as a model. The Circle card gets a **Facing** setting, and the script sets it. An emitter has a radius, a model a size: the card shows the radius for Sphere and Circle.
+
+### Inside for a solid shape with modifiers
+
+A table can be filled exactly **if a middle point sees every face**. Each triangle and the middle make a small pyramid. Pick a pyramid by its volume and a random place in it. This needs one running sum of volumes, as the surface has one of areas. The test looks at the finished faces: closed, and all pyramids turned the right way. Small bends and noise pass. A Torus, a Knot and a strong bend fail, and Inside is grey for them until the grid of inner cells exists (section 7, later candidates).
+
+- A place inside has no triangle, so a **Location** cannot hold it (its four values are full, `LbPointSet.h:39`). Inside gives Position, and the Normal of the face it points to.
+- First only for shapes that stand still, and not for imported models. The test would pass for a simple imported model, but then the mark would differ from model to model for reasons the author cannot see.
+
+## 3. A shape directly in the Attribute Graph
+
+### What is missing
+
+Today: add **Procedural Model** and **Point Set Output**, open the model, choose the shape inside its Flow, go back, wire, name it; then in Spawn **Point Set Sample -> Read Point Attributes -> Position**. The model there is already independent of the Effect Graph and needs no asset. So only this is missing:
+
+| | Missing | Kind of work |
+| --- | --- | --- |
+| a | A **Shape** card for each common shape in the add menu: Sphere, Box, Circle, Cylinder, Cone, Torus, Plane, and "more" | editor |
+| b | Shape, size, segments and the list of modifiers **on the card**, with the picture and the mark. "Open as graph" for the rest | editor |
+| c | The name on the card itself, so a simple shape needs no Point Set Output | editor, converter |
+| d | **Emit from Shape** in Spawn: name, Pick, follows the emitter; gives Position, Normal, Location | editor, converter, on existing operations |
+| e | The same choice in the GPU Spawn step, in place of its own list (`Converter/Gpu/Model.cs:17`) | editor, converter |
+
+**The card is the Procedural Model with its first page on the front.** It saves the same node with the same graph and makes the same steps in the package. No second kind of model.
+
+**One click from the emitter:** the name list of Emit from Shape ends with *New: Sphere, Box, Circle...*. It makes the card in the Attribute Graph, names it and selects it. The size can be changed right there in Spawn, so a simple emitter never needs a visit to the other graph.
+
+```
+Attribute:  [ Sphere 'Ball'   Solid                 ]        Spawn:  Emit from Shape 'Ball'
+            [ Radius 1       Segments 32 x 16       ]                Pick: (Inside) Surface Points
+            [ + Bend 40   + Noise 0.1               ]                -> Position, Normal, Location
+```
+
+- A modifier with a speed turns it into a moving shape, and the card says so: "Moves: CPU particles see it one frame later."
+- A size from a wired pin stays refused at first (`PointSetTable.cs:508`). A **radius for each particle** becomes a multiplication in Spawn: a circle of radius 1, its Position times the value.
+
+### What it costs
+
+| | Sphere, Box, Circle without modifiers | Any other shape |
+| --- | --- | --- |
+| Memory | none, as today | Sphere 32 x 16: about 61 KB, shared by all instances on the CPU |
+| CPU time of a birth | 68 ns, as today | 56 to 83 ns |
+| GPU | the instructions of today | fewer instructions, and the table in the GPU block |
+
+In Unity the whole block is uploaded **again each frame for each GPU system**. For one effect that is no matter, but 60 instances of a GPU effect with a bent sphere send several MB a frame. Upload it only when it changed, before this way is recommended for GPU swarms.
+
+### How many segments does a round burst need?
+
+**Measured in Core**, with the Sphere of the geometry plan and 2,000,000 picks on its surface. "Off" is the angle between the normal that a particle reads and the true direction from the middle.
+
+| Segments | Points / triangles | Normal: largest off | Normal: mean off | Face normal: largest off | Smallest radius of a place |
+| --- | --- | --- | --- | --- | --- |
+| 8 x 4 | 45 / 64 | **8.7°** | 4.6° | 30.4° | 0.863 |
+| 16 x 8 | 153 / 256 | **4.1°** | 1.6° | 15.7° | 0.963 |
+| 32 x 8 | 297 / 512 | **3.7°** | 1.3° | 12.5° | 0.976 |
+| 32 x 16 | 561 / 1,024 | **1.9°** | 0.4° | 7.9° | 0.990 |
+| 64 x 32 | 2,145 / 4,096 | 0.9° | 0.1° | 4.0° | 0.998 |
+
+- **The normals are smooth, also at the seam and the poles.** Vertices in one place have the same normal (no difference found). The poles point exactly along the axis. The seam is as good as every other column.
+- **They are not exact.** Core adds the normals of the neighbouring triangles by their area, and a square of the grid is cut along one diagonal, so a normal leans a little to one side.
+- Share of the directions in the wrong place (the random noise of the test alone gives 2.9 %): 8 x 4 has 8.0 %, 16 x 8 and 32 x 8 have 4.2 %, 32 x 16 has 3.2 %, 64 x 32 has 2.9 %.
+
+**Pictures**, drawn by a small program and not by an engine, with 400 and 3,000 particles:
+
+| The particle flies along | Looks like the formula sphere from |
 | --- | --- |
-| Emitter Sphere, Box, Circle | a Shape step, read with **Pick: Inside** (Sphere, Box) or **Edge** (Circle) |
-| Procedural Model | a plan whose result is a Point Set. Drawing is one of its readers |
-| Engine Model | a source with triangles, usable as the first step of a plan |
-| Topology | a transform from points to lines; its result is a Point Set, as today |
+| the smooth **Normal** (read from Core) | 8 x 4 |
+| its own place (raw position) | above 16 x 8; up to there corners can be seen |
+| the normal of the flat face | not even at 64 x 32: a grid can be seen |
 
-**Domains stay independent.** Attribute makes and moves shapes. Topology only joins points. Emission only picks places. Drawing only draws. None of them learns how a shape was made.
+So: **the Sphere card starts with 32 x 16**, twice the rows of 32 x 8 (whose triangles are long and thin), and Emit from Shape offers Normal as the direction. For a burst alone 16 x 8 is enough. The outline of a *drawn* sphere needs more than a burst.
 
-### The route of an imported model
+## 4. The imported model
 
 `Engine Model -> Attribute -> transform -> Procedural Model / emitter / Field / Topology`. The rule of #380 fits: a drawn Engine Model stays the engine's own, and it is never plugged **directly** into a Procedural Model. Through Attribute it may go anywhere.
 
@@ -93,7 +191,7 @@ Why not something new: a second mesh format would need copies at every border an
 | Normals | yes | made again from triangles | keep the imported ones while no step moves a point; after that make them again, keeping hard edges where the import split the vertices |
 | UV0 | yes | yes | take the imported one |
 | UV1, colour, named columns | yes | no | columns that Merge, Array, Subdivide and Copy to Points copy or blend |
-| Material slots | yes, by name | no | a slot number a triangle. Drawing with several materials comes later; first all slots get one |
+| Material slots | yes, by name | no | a slot number a triangle. Drawing uses one material at first (question 1) |
 
 **Read once.** The mesh is read when Play starts. The plan is built at the first update that has it, and the model draws nothing until then. That is the way Copy to Points works today. A mesh that is swapped later is not followed. Pins of the steps (the angle of a Bend) still move.
 
@@ -115,220 +213,96 @@ Why not something new: a second mesh format would need copies at every border an
 | --- | --- |
 | **Skinning** | an emitter still follows a skinned mesh. **A drawn result cannot**: a plan refuses a skinned set, because moving meshes are GPU-only |
 | **LODs** | only LOD 0 is read. A drawn result has one level. Use the engine's model when LODs matter |
-| **Material slots** | one material at first |
+| **Material slots** | one material at first (question 1) |
 | Sharing | a model that reads a Point Set belongs to one effect instance. 60 instances have 60 copies, unless the plan learns to share by mesh |
 
 **To check first:** `setPointSetMesh` converts positions, normals and tangents to effect space, but hands the triangle order over unchanged (`LbCpuParticleHostPointSets.cpp:117`). For points this does not matter. For drawing, a mirrored basis could turn the faces inside out.
 
 To bend one imported model **differently for each particle**, this route is wrong: that is vertex movement in the material (#379).
 
-## 3. Function or table
+## 5. CPU, GPU, Direct Draw
 
-### The rule
-
-A shape is a **head** and a **tail**. The head gives a place from random numbers: a formula, or a pick in a table. The tail is a list of steps that each move one point without looking at others.
-
-1. **A reader that only picks places** (an emitter) uses the function: head, then tail.
-2. **A reader that needs a finite set** (Topology, Field, drawing, Copy to Points) gets the table: the plan runs over a mesh, as today.
-3. **A step that looks at neighbours or needs the triangles** ends the function. It and everything before it become a table, which is the new head.
-4. An imported model is a table from the start. A Bend after it is still a tail, so a **skinned** mesh can be bent and emitted from, on the GPU, without a second mesh.
-
-The converter decides this at export. The author sees one line and chooses nothing.
-
-**Adding a reader never changes another one.** If the shape is also drawn, the emitter keeps the function. Otherwise adding a drawn model would move every particle. The price: particles are born on the smooth sphere and not on the drawn facets. With 32 segments the difference is at most 0.5 % of the radius around the sphere, and 1.9 % along it with the default 8.
-
-### Are the modifiers written for one point?
-
-Yes, most of them, but in C++ only. `deformPoint` (`Core/Source/Procedural/ProceduralModelEvaluation.cpp:84`) takes one point, its U, the box of the input, the pivot and the time. `basePosition` (`ProceduralModelShapes.cpp:147`) gives the point of each of the 24 shapes from (u, v).
-
-| Step | As a function |
-| --- | --- |
-| Transform, Twist, Bend, Taper, Wave, Swirl, Noise, Round, Mirror | as it is: one point in, one point out |
-| Array, Mirror that keeps the original | one more random number picks the copy; `copyTransform` already gives its matrix |
-| Merge | a random number picks the input by its area |
-| Subdivide | nothing to do: it only adds points on the same faces |
-| Inflate | possible with the function's own normal, but it differs from the mesh at hard edges. Table at first |
-| Solidify, Keep, Group, smoothing, Topology | table |
-| Point Attributes (colour, named columns) | already a program for one point (`LbPointRule.cpp`); it can run on the picked point |
-
-Two things need care:
-
-- **The box of the input.** Twist, Bend, Taper, Swirl and Round measure it. It is six numbers a step. Core gets them by running the plan once on a mesh, so both ways use the same box. If an earlier step moves while playing, the box moves too: a table at first.
-- **Two copies of the arithmetic.** Writing the modifiers again as converter lowerings (as the emitter shapes are now) would break the rule of one implementation. So `basePosition` and `deformPoint` move to portable shader source, and Core's C++ is made from it, as the GPU reference already is (`Core/Source/Gpu/GpuReference.cmake`). The engine SDK ships without that source, so the generated file is committed. The hashes in `GeometryPlanTests.cpp` must not change. The hand copies of the emitter shapes go away.
-
-### Normals
-
-Today no modifier turns a normal. The plan makes smooth normals from the triangles at the end. A function has no triangles, so it moves two close neighbours of the point through the same steps and takes the cross product. **That is three runs instead of one, and only when somebody reads the normal.** At a pole or a sharp tip it falls back to the head's normal. The function's normals are the true ones of the smooth surface; those of a mesh are averages. They differ slightly.
-
-### Even density
-
-Uniform (u, v) is not even on the surface, and stretching or bending makes it worse. The table picks triangles by area, so it is even. A function needs a **map of areas**: a small grid of running areas over (u, v). The pick finds a cell, then a free place inside it, so the points stay endless.
-
-Share of the particles that are in the wrong place (measured, 0 % is even):
-
-| Shape | no map | 16 x 16 (1 KB) | 32 x 32 (4 KB) | 64 x 64 (16 KB) |
-| --- | --- | --- | --- | --- |
-| Sphere by plain (u, v) | 21.1 % | 2.5 % | 1.2 % | 0.6 % |
-| Even sphere, stretched 4 times | 10.0 % | 1.8 % | 0.8 % | 0.4 % |
-| Even sphere, bent 90 degrees | 14.3 % | 2.0 % | 1.0 % | 0.5 % |
-| Even sphere, bent, then noise (3 octaves) | 22.3 % | 13.7 % | 10.2 % | 6.1 % |
-
-- **Proposal:** no map for a bare Sphere, Box or Circle and for moves, turns and equal scales. Otherwise one map of 32 x 32, shared by all instances. Fine noise stays uneven by about a tenth, which I expect nobody sees.
-- **Inside** stays even after Transform, Twist, Swirl and Mirror, because they keep volume ratios. After Bend, Taper, Noise and Round it does not. The first version accepts that and the docs say it. Inside needs a formula for the volume (Sphere, Box, Cylinder, Cone, Capsule...); for an imported model or an open shape it is refused, with a message.
-- **A table with a tail** has the same problem. Its running areas are then measured after the tail, once, over the points it has already.
-- **A shape that moves** would need its map again each frame. First version: the map of time 0.
-
-### What it costs
-
-CPU, one birth, one thread (section 9 says how it was measured). The VM around it is not included, in any row.
-
-| | ns a particle |
-| --- | --- |
-| Sphere formula of today | 68 |
-| Table: pick and read a position, 256 / 1,024 / 16,384 triangles | 56 / 62 / 83 |
-| A shape from (u, v): Box / Disk / Sphere / Torus / Coil / Knot | 7 / 19 / 35 / 35 / 101 / 146 |
-| + Mirror, Taper, Round | 7 to 9 each |
-| + Bend, Twist, Swirl, Wave | 17 to 27 each |
-| + Transform | 46 |
-| + Noise, 1 octave / 3 octaves | 118 / 272 |
-
-So sphere -> bend -> noise (3 octaves) is about 360 ns, and about 1.1 µs with a normal. For 1,000 births in a frame that is 0.36 ms and 1.1 ms. **A table is not slower on the CPU.** It costs memory and facets, not time:
-
-- **A shape that stands still** with thousands of births a frame through Noise is cheaper as a table on the CPU.
-- **A shape that moves** is cheaper as a function until the births in a frame reach about the number of its vertices, because the table is made and uploaded again each frame.
-
-GPU, the Spawn kernel (the converter of `batch/14`):
-
-| Spawn | Instructions | Packet | Memory read beside it |
-| --- | --- | --- | --- |
-| Point | 6 | 304 bytes | none |
-| Circle / Box / Sphere, today | 15 / 21 / 26 | 608 / 800 / 976 bytes | none |
-| Table, position only | 9 | 416 bytes | the table, with a binary search |
-| Table, position and normal | 10 | 432 bytes | the same |
-| Twist / Bend written as instructions | 13 / 14 more | 416 / 464 bytes more | none |
-| Proposed: one "Shape" operation | about 8, for any chain | 80 bytes for the shape and 96 a step, estimated | the map, if there is one |
-
-One operation that loops over the steps keeps one source and short packets, but it makes the interpreter shader of **all** effects larger. A large body inside that loop has cost minutes of shader building before (#195). It must be tried first, in all three engines.
-
-### Bundled effects, before and after
-
-"Table" is a sphere with the default 32 x 8 segments (297 vertices, 512 triangles): 31.6 KB on the CPU and 29.7 KB in the GPU block.
-
-| Effect | Shapes that give a position | Today | All tables | With the rule |
-| --- | --- | --- | --- | --- |
-| FieldNoiseSphere (CPU) | 1 sphere | 0 KB | 32 KB | 0 KB |
-| ReferenceFire (CPU) | 3 circles | 0 KB | up to 95 KB | 0 KB |
-| ReferenceExplosion (CPU) | 4 spheres | 0 KB | up to 126 KB | 0 KB |
-| GpuCurl100k (GPU) | 1 sphere | 26 instructions, 0 KB | 9 instructions, 32 KB + 30 KB | **26 instructions, 0 KB** |
-| CpuMeshSurface (CPU) | a model as a Point Set | its table | the same | 0 KB if only the emitter reads it |
-
-- **"All tables" would also change the look**: a Sphere is filled today and a table is a skin.
-- In Unity the whole Point Set block is uploaded **again each frame for each GPU system** (`LiberaFxRenderScope.cs`, `SetWorldFieldData`), and one GPU reader brings along every set of its scope. 60 instances of GpuCurl100k would send 1.8 MB a frame for a sphere. The other engines were not read.
-- With the rule **no bundled effect gets heavier**, because a bare shape stays the formula of today.
-
-### How the author sees it
-
-Every shape card has one line under its name:
-
-- `Formula · no points stored` or `Formula · density map 4 KB`
-- `Points · 297 points · 512 triangles · 32 KB` and, when a GPU particle reads it, `+ 30 KB for each GPU system, each frame`
-- and **why**, with a link: `because Topology 'Lightning' joins its points`, `because Solidify needs the faces`, `imported model`.
-
-The card already shows points and triangles for a Point Set (`Editor/Services/PointSets/PointSetCardStats.cs`). A shape with both kinds of reader shows both lines. An advanced setting **Store as points** forces the table, for the CPU case above or when the particles must sit exactly on the drawn facets.
-
-## 4. CPU, GPU, Direct Draw
-
-- **Function:** CPU particles in Core, GPU particles in the kernel. **Table:** CPU and GPU particles, Field, Topology, Constraint and drawing (also Direct Draw), all as today.
-- **Same result:** CPU and GPU agree within float rounding, as the emitter shapes do now.
-- **Moves while playing:** a function reads the pins at the birth of each particle, so an animated Bend costs nothing extra. A table that moves keeps today's limits and is made on the CPU. One heavy case: a 200 x 70 cylinder with five modifiers takes 3.2 ms a frame (#192).
-- **Moving meshes stay GPU-only.** A skinned head is skinned at the picked place, on CPU and GPU, then the tail runs. Areas are those of the rest pose, as today.
-- **Points made by the GPU** (GPU particles, GPU topology) can have a tail for a GPU emitter. They cannot start a drawn model.
+- Emitters, Field, Topology, Constraint and drawing read a shape as they read a Point Set today, on CPU and GPU, with the same places on both.
+- **Moving meshes stay GPU-only.** An emitter follows a skinned mesh as today.
 - **An empty or missing shape** does what a Point Set does today: nothing is drawn or joined. The converter refuses an unknown name.
-- **Order in a frame** does not change: sources, then particles, Constraint, Topology, drawing. A shape that reads a later stage sees the previous frame.
+- **Domains stay independent.** Attribute makes and moves shapes. Topology only joins points. Emission only picks places. Drawing only draws.
 
-## 5. Graphs and editor
-
-**A shape lives in the Attribute Graph** and has a name, as a Point Set has today. The steps are the **geometry nodes that exist**, inside the Procedural Model card, as Stack or Nodes. No second set of transform cards.
-
-Only two things are new for the author:
-
-- A geometry node **Point Set** ("this shape starts from..."): an Engine Model, a spline or another shape, with everything it carries.
-- **Model** pins and Direct Draw take a shape **by name**. An emitter's shape choice lists the same names, and offers Sphere, Box and Circle directly. Choosing one of these makes the shape card, so a simple emitter stays one click.
-
-**1. A sphere emitter**
+## 6. Before and after
 
 ```
-before   Spawn:  Emitter Sphere (radius 1) -> Position
-after    Attribute:  [Ball: Sphere, radius 1 · Formula]
-         Spawn:      Emit from 'Ball' (Inside) -> Position, Normal
+1. A ball of particles
+before   Spawn:      Emitter Sphere (radius 1) -> Position
+after    Attribute:  [Sphere 'Ball' · radius 1 · Solid]
+         Spawn:      Emit from Shape 'Ball' (Inside) -> Position          same places, no table
+
+2. An imported model, bent, drawn and used as emitter (step 6)
+before   not possible
+after    Attribute:    [Engine Model 'Statue' · Surface] -> [Bend 40] -> 'Bent statue'
+         Direct Draw:  Model = 'Bent statue'
+         Spawn:        Emit from Shape 'Bent statue' (Surface; Inside is grey)
+
+3. Lightning along the edges of a model (step 7)
+before   Topology:   Source 'Statue' -> Spatial      the arcs jump through the air from an arm to the body
+after    Attribute:  [Engine Model] -> [Noise, moving] -> 'Statue'      at most 16,384 vertices, because it moves
+         Topology:   Source 'Statue' -> Mesh Edges -> ◆ Arcs
 ```
-
-**2. An imported model, bent, drawn and used as emitter**
-
-```
-before   not possible (the model can be an emitter, but not bent, and the bent one cannot be drawn)
-after    Attribute:  [Engine Model 'Statue'] -> [Bend 40°] -> 'Bent statue'
-         Direct Draw:  Model = 'Bent statue'      (table, 8,000 points, read once)
-         Spawn:        Emit from 'Bent statue' (Surface)   (picks in the mesh, then Bend)
-```
-
-**3. Lightning along the points of a model**
-
-```
-before   Attribute: [Engine Model] -> 'Statue'    Topology: Source 'Statue' -> Spatial -> ◆ Arcs    Ribbon: ◆ Arcs
-         The arcs follow distances, so they jump through the air between an arm and the body.
-after    Attribute: [Engine Model] -> [Noise, moving] -> 'Statue'
-         Topology:  Source 'Statue' -> Mesh Edges -> ◆ Arcs    Ribbon: ◆ Arcs
-         The arcs run along the surface, and tremble. Needs step 5, and a mesh of at most 16,384 vertices because it moves.
-```
-
-## 6. What it gives, and what it costs
-
-**New:** an imported model that is bent, repeated, merged and drawn; one shape both drawn and emitted from; bent and twisted emitters on CPU and GPU without memory; lines along the edges of a model; colour and named values that travel from the import to the drawing.
-
-**Simpler:** one list of shapes instead of three (emitter nodes, GPU spawn setting, Procedural Model); one implementation of the emitter formulas instead of two; a model that is drawn and emitted from is built once.
-
-**Worse:**
-
-- A simple emitter gets one more card in another graph. The shape choice hides it, but it is there when something must be changed.
-- A shape by name cannot have a **radius for each particle**. Two of the 82 nodes in the samples have a wired radius. A radius that differs by particle is then a multiplication in Spawn.
-- Names, sizes and directions must be made equal: an emitter has a radius and its circle stands in XY; a model has a size and its ring lies on the ground.
-
-**Reasons not to do it, or only a part:**
-
-- The gain of functions is largest for shapes that move. For a shape that stands still, a table of 30 to 60 KB, shared by all its instances on the CPU, is often good enough.
-- The one shader source touches every procedural model and every GPU effect. If the trial in step 3 fails, **steps 1 and 2 are still worth it**. Then a bent emitter is a table and bare shapes stay formulas.
-- 20 emitter spheres in the samples are random directions. They are maths and must **not** become shapes: they become *Random In Sphere*, which exists.
 
 ## 7. Steps
 
 | | Step | Size | Risk | Before the release candidate? |
 | --- | --- | --- | --- | --- |
-| 1 | **Point Set as the first step of a plan**: triangles, normals, UV1, colour, slot numbers; the check of the triangle order; Engine Model -> Bend -> drawn in three engines | M | middle: normals and welds of imported meshes | yes, wanted, and it adds to the packet |
-| 2 | **One list of shapes**: Emitter Sphere, Box, Circle and the GPU spawn setting become named shapes with Pick Inside, Surface, Edge or Points; Model pins take a shape by name; script for the samples | M | middle: many files, little arithmetic. Bare shapes keep today's formula, others are tables | **yes: names and saved files change** |
-| 3 | **One source** for shapes and modifiers, C++ made from it; trial of the shape operation in three engines | L | **high**: shader build time, equal bits | the trial yes, the rest can wait |
-| 4 | **Functions**: tail steps, density map, normals, the "why" line on the card | M | middle | can come later: files do not change, only the converter's choice |
-| 5 | Topology rule **Mesh Edges**; Topology reads normals and named columns | S to M | low | later, it only adds |
-| 6 | **Scatter**: a function gives N points as a table, for Topology and Copy to Points | S | low | later |
-| 7 | Several materials on a drawn shape | M | with the material setup of #380 | later |
+| 1 | **Shape card** in the Attribute Graph (section 3, a to c) | S to M | low: same node, same steps in the package | **yes** |
+| 2 | **Emit from Shape** for CPU and the GPU Spawn step, one click for a new shape, the four marks, grey choices with reasons (d, e) | M | middle: many places in the editor | **yes** |
+| 3 | **The formula inside** for a bare Sphere, Box and Circle, on CPU and GPU; Facing and radius on the card | S to M | low: the operations stay as they are | **yes**, without it effects get heavier |
+| 4 | **Inside for solids with modifiers** (pyramids) | S to M | low to middle; one more table in the GPU block | wanted. Without it Inside is grey as soon as a modifier is added |
+| 5 | **The change:** a script converts the samples and templates; Emitter Sphere, Box, Circle and the GPU shape list go away; docs and tutorials | M | **middle to high**, see below | **yes: names and saved files change** |
+| 6 | **Point Set as the first step of a plan**: triangles, normals, UV1, colour, slot numbers; the check of the triangle order; Engine Model -> Bend -> drawn in three engines | M | middle: normals and welds of imported meshes | wanted. It only adds |
+| 7 | Topology rule **Mesh Edges**; Topology reads normals and named columns | S to M | low | later, it only adds |
+| 8 | Several materials on a drawn shape | M | with the material setup of #380 | later |
 
-- Each step is useful alone. Steps 1 and 2 do not wait for 3.
-- **#192's list:** Copy to Points and Sweep are built and stay. **Revolve** is one more head from (u, v), so it should be written after step 3, once. **Point Compute** is the same thing as a tail step that the author writes. Do it after step 4, and it works in emitters too.
-- Today "a model that reads a Point Set cannot be the source of a Point Set" prevents circles. With step 1 it becomes a check for real circles, with both names in the error.
+**Order.** 1, 2 and 3 first; they can be built and tested while the nodes still exist. Then 4, then 5. Steps 1 to 5 reach users in one release, so nobody ever sees two ways. **If 1 to 3 are not ready in time, 5 does not happen** and the nodes stay for that release. 6 does not depend on 5 and can be done beside it.
+
+**At risk in the change (step 5):**
+
+- **The look of the samples.** For positions there is a hard test: the converted sample must give the same places to the last bit, on CPU and GPU. For the 20 random directions this is not possible: Emitter Sphere draws with a reserved sample number, 0xffffff01, which does not fit into the Float pin of Random In Sphere. The spread is the same, but each particle flies another way. The reference pictures of those 13 samples must be made again and looked at.
+- **Position and velocity from one node** (10 nodes) must stay one draw: both read the same Emit from Shape.
+- **Clicks.** A simple emitter gets a card in another graph. The one-click way must be good, or beginners lose. Try the first tutorial with it before the nodes go.
+- **A shape is shared.** Two emitters that name 'Ball' both change when its radius changes. The size field in Spawn has to say "used by 2", with *Make a copy*. The script gives each old node its own shape.
+- **Files of users** made with a prerelease. The format may still change without notice, but the script can also run when an old project is opened. After the release candidate this would be a duty.
+- **Edge** has one full meaning only for a Circle and for lines at first.
+
+With step 6 the error "a model that reads a Point Set cannot be the source of a Point Set" becomes a check for real circles, with both names in the message.
+
+### Later candidates
+
+- **Inside of any closed model.** Divide its box into at most 32 x 32 x 32 cells and keep the numbers of those that lie inside: 16 bits each, so at most 64 KB. A birth picks a cell and a place in it. The edge is as rough as a cell, thin parts can vanish, and the mesh must be closed. It turns an imported statue from Surface to Solid, and also fills the Torus and the Horn. **M.**
+- **Formulas for bent shapes.** Nine modifiers (Transform, Twist, Bend, Taper, Wave, Swirl, Noise, Round, Mirror) already work on one point alone (`ProceduralModelEvaluation.cpp:84`), so sphere -> bend -> noise could be worked out for each birth. It gives endless points, no upload, and shapes that move for free. It needs the arithmetic once for C++ and shaders (**L, high risk**: build time of the interpreter shader), then the steps themselves (**M**), with a map of areas to stay even: an even sphere bent by 90° has 14.3 % of its particles in the wrong place without a map and 1.0 % with 32 x 32 cells (4 KB). On the CPU it is slower than the table. Vertex movement ([#379](https://github.com/Libera-Works/LiberaFX/issues/379)) needs the same shader source; decide it there. The author would see no difference.
+- **Edge of any open shape**: the triangle sides that belong to one triangle only, as lines. **S**, best with Mesh Edges.
+- **Scatter**: N random places on a shape as a Point Set, for Topology and Copy to Points. **S.**
+
+### Refused: a shape as Fourier waves
+
+The idea was to keep any form as a sum of waves in three dimensions. Two reasons against it:
+
+- **Soft edges.** A sharp edge needs endlessly many waves. With few, corners get round and ripples appear beside them. 32 waves in each direction already need as many numbers as a grid of 32 x 32 x 32.
+- **It answers the wrong question.** It tells whether a given point is inside. An emitter needs the opposite: *give me* a point inside. That would be tried again and again for each particle, or need a table of cells, and then the table alone is enough.
 
 ## 8. Questions for the user
 
-1. **How much before the release candidate?** Recommended: steps 1 and 2, and the trial of step 3. Step 2 changes saved files and names; step 4 changes none.
-2. **May Emitter Sphere, Box and Circle go away as nodes?** Recommended: yes. Positions become named shapes, random directions become *Random In Sphere*. A radius that differs by particle becomes a multiplication.
-3. **Should particles be born on the smooth shape or on the drawn facets?** Recommended: smooth, with "Store as points" for the exact facets. Then adding a drawn model never moves the particles.
-4. **An imported model with several materials: is one material enough at first?** Recommended: yes. The slot numbers are kept from the start, so several can follow without a new format.
+1. **An imported model with several materials: is one material enough at first?** Recommended: yes. The slot numbers are kept from the start, so several can follow without a new format.
+2. **How much before the release candidate?** Recommended: steps 1 to 5 together, then 6. If time is short, 6 waits, because it changes nothing that exists.
+3. **May the random directions of 13 samples come out differently, with the same spread?** Recommended: yes.
+4. **May the Sphere card start with 32 x 16 segments?** Recommended: yes, for new cards only.
+5. **A moving shape is one frame late for CPU particles. Is that all right with a line on the card?** Recommended: yes. Changing the order touches all moving sets.
+
+Answered: an emitter has no shape list; "table or formula" is not shown; a choice that does not fit is grey with its reason.
 
 ## 9. What was measured, read and supposed
 
-**Measured** (one Windows PC that did other work too, best of 41 runs of 20,000 points, GCC 15 with -O2; compare the numbers with each other only): the CPU times in section 3, with the real functions of Core and without the VM; the density table, on a 512 x 512 grid, with the real shapes and modifiers; GPU instruction counts and packet sizes, with the real converter, from small Spawn kernels; the counts of nodes in the samples, by a script.
+**Measured** on one Windows PC, no engine started: the angles in section 3, by a small native program with the real `geometry_plan::Plan` and `PointSet::sample` / `read`; the shares of directions, 400,000 picks in 32 x 64 fields of equal size; the pictures from those same directions (Normal) and from a model of the mesh in Python (raw position, flat face), judged by eye. Counts of nodes in the samples, by a script. From the first version of this study: CPU times (the PC did other work too, best of 41 runs, without the VM; compare them with each other only), the density with and without a map, GPU instruction counts.
 
-**Calculated** from the layouts: bytes of tables, maps and bakes, the difference between smooth shape and facets, and "after" of the bundled effects. No effect was rebuilt.
+**Calculated** from the layouts: memory of tables, bakes and cells.
 
-**Read in the code:** section 1, the engines' ways to a mesh, the upload in Unity.
+**Read in the code, not run:** the order in the first frame, in Core and in the three engines; when a set is late; the engines' ways to a mesh; the upload in Unity (the other two were not read for repeated uploads); the reserved sample number.
 
-**Supposed, to be proved:** that one shape operation fits the GPU interpreter without a long shader build; that generated C++ gives the same bits as today; the cost on a GPU, where nothing was timed; that uneven noise is not visible; that imported normals survive as described; whether the triangle order needs turning. No engine was started.
+**Supposed, to be proved:** that the Shape card can keep today's saved node; that converted samples give the same places to the last bit; that "the middle sees every face" is good enough for the common solids after small bends; that imported normals survive as described; whether the triangle order needs turning. Nothing was timed on a GPU.
