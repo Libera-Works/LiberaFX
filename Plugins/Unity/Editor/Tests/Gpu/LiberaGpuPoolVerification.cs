@@ -446,7 +446,7 @@ namespace LiberaFx.Unity.Editor
             LiberaGpuPool.Enabled = true;
             if (error != null) Debug.LogError("GPU pool verification FAILED: " + error + "\n" + report);
             else Debug.Log(report + "PASS: Unity shared GPU pools: same particles as unbatched, fewer dispatches, held empty pools freed after 2 s");
-            EditorApplication.Exit(error == null ? 0 : 1);
+            LiberaVerification.End(error == null ? 0 : 1);
         }
 
         // The package and a Unity GPU binding for each of its GPU programs (the manifest's node ids).

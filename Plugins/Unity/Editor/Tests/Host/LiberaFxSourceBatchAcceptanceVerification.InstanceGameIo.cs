@@ -67,7 +67,7 @@ namespace LiberaFx.Unity.Editor
             else if (state == PlayModeStateChange.EnteredEditMode)
             {
                 SessionState.SetBool(InstanceGameIoPlayPending, false);
-                EditorApplication.Exit(SessionState.GetInt(InstanceGameIoPlayResult, 2));
+                LiberaVerification.End(SessionState.GetInt(InstanceGameIoPlayResult, 2));
             }
         }
 
@@ -84,7 +84,7 @@ namespace LiberaFx.Unity.Editor
             {
                 File.WriteAllText(Path.Combine(ProjectRoot, resultFile), "FAIL\n" + error);
                 Debug.LogException(error);
-                EditorApplication.Exit(2);
+                LiberaVerification.End(2);
             }
         }
 

@@ -210,7 +210,7 @@ namespace LiberaFx.Unity.Editor
                 error = new InvalidOperationException(failures.Count + " checks failed:\n  " + string.Join("\n  ", failures));
             if (error != null) Debug.LogError("Split screen FAILED: " + error);
             else Debug.Log("PASS: split screen draws CPU particles in one batch per camera");
-            EditorApplication.Exit(error == null ? 0 : 1);
+            LiberaVerification.End(error == null ? 0 : 1);
         }
     }
 }

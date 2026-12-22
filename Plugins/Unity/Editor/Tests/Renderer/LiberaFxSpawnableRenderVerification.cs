@@ -314,7 +314,7 @@ namespace LiberaFx.Unity.Editor
                 File.WriteAllText(ResultPath, "FAIL\n" + error);
                 Debug.LogException(error);
             }
-            EditorApplication.Exit(error == null ? 0 : 1);
+            LiberaVerification.End(error == null ? 0 : 1);
         }
 
         [Serializable]

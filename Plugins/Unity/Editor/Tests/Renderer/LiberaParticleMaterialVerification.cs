@@ -75,7 +75,7 @@ namespace LiberaFx.Unity.Editor
                 if (image) UnityEngine.Object.DestroyImmediate(image);
                 if (scene.IsValid()) EditorSceneManager.ClosePreviewScene(scene);
                 fallbackSetter?.Invoke(null, new object[] { previousFallback });
-                EditorApplication.Exit(exit);
+                LiberaVerification.End(exit);
             }
         }
 

@@ -105,7 +105,7 @@ namespace LiberaFx.Unity.Editor
                 if (cameraObject) UnityEngine.Object.DestroyImmediate(cameraObject);
                 if (target) { target.Release(); UnityEngine.Object.DestroyImmediate(target); }
                 if (image) UnityEngine.Object.DestroyImmediate(image);
-                EditorApplication.Exit(exit);
+                LiberaVerification.End(exit);
             }
         }
         // The mesh that is drawn has the vertices that Core gives in the editor, in the same order.

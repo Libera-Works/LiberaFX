@@ -199,7 +199,7 @@ ENDCG } } }
             var result = report + (failures.Count == 0 ? "PASS: lit sprites are lit from the viewer's side\n" : "FAIL\n" + string.Join("\n", failures) + "\n");
             File.WriteAllText(ResultPath, result);
             if (failures.Count == 0) Debug.Log(result); else Debug.LogError(result);
-            EditorApplication.Exit(failures.Count == 0 ? 0 : 1);
+            LiberaVerification.End(failures.Count == 0 ? 0 : 1);
         }
     }
 }

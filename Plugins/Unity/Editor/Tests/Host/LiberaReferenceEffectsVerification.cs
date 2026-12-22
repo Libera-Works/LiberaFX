@@ -109,7 +109,7 @@ namespace LiberaFx.Unity.Editor
             Time.captureDeltaTime = 0;
             if (failure != null) File.WriteAllText(ResultPath, "FAIL: " + failure + "\n" + report);
             EditorApplication.isPlaying = false;
-            EditorApplication.delayCall += () => EditorApplication.Exit(failure == null ? 0 : 1);
+            EditorApplication.delayCall += () => LiberaVerification.End(failure == null ? 0 : 1);
         }
     }
 }

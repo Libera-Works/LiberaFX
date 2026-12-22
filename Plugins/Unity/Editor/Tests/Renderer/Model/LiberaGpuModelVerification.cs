@@ -255,10 +255,11 @@ namespace LiberaFx.Unity.Editor
         static void Finish(Exception error)
         {
             SessionState.EraseBool(Key);
+            Time.captureDeltaTime = 0;
             SessionState.EraseBool(DrivenKey);
             if (error != null) File.WriteAllText(ResultPath, "FAIL: " + error + "\n");
             EditorApplication.isPlaying = false;
-            EditorApplication.delayCall += () => EditorApplication.Exit(error == null ? 0 : 1);
+            EditorApplication.delayCall += () => LiberaVerification.End(error == null ? 0 : 1);
         }
     }
 }

@@ -27,7 +27,7 @@ namespace LiberaFx.Unity.Editor
             {
                 File.WriteAllText(Path.Combine(ProjectRoot, resultFile), "FAIL\n" + error);
                 Debug.LogException(error);
-                EditorApplication.Exit(2);
+                LiberaVerification.End(2);
             }
         }
 

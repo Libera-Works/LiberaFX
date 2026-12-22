@@ -26,7 +26,7 @@ namespace LiberaFx.Unity.Editor
             catch (Exception error) { failure = error; }
             if (failure != null) Debug.LogError("Effect node FAILED: " + failure);
             else Debug.Log("PASS: Unity Effect node: shared body, two instances, drawing and natural end");
-            EditorApplication.Exit(failure == null ? 0 : 1);
+            LiberaVerification.End(failure == null ? 0 : 1);
         }
 
         static async Task Verify()

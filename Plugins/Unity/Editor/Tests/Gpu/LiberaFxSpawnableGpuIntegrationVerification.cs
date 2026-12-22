@@ -429,7 +429,7 @@ namespace LiberaFx.Unity.Editor
                 Debug.LogException(error);
             }
             else WriteResult(string.Join("\n", proof) + "\n");
-            EditorApplication.Exit(error == null ? 0 : 1);
+            LiberaVerification.End(error == null ? 0 : 1);
         }
 
         [Serializable]

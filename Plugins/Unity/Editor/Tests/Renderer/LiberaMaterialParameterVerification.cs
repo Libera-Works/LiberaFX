@@ -124,7 +124,7 @@ namespace LiberaFx.Unity.Editor
             {
                 Debug.LogError("Material parameters FAILED: " + error);
                 AssetDatabase.DeleteAsset(Folder);
-                EditorApplication.Exit(1);
+                LiberaVerification.End(1);
                 return;
             }
             SessionState.SetBool(Key, true);
@@ -553,7 +553,7 @@ ENDCG } } }
             File.WriteAllText(ResultPath, (error == null ? "PASS\n" : "FAIL\n" + error + "\n") + report);
             if (error != null) Debug.LogError("Material parameters FAILED: " + error + "\n" + report);
             else Debug.Log("PASS: material parameters\n" + report);
-            EditorApplication.Exit(error == null ? 0 : 1);
+            LiberaVerification.End(error == null ? 0 : 1);
         }
     }
 }

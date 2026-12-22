@@ -40,7 +40,7 @@ namespace LiberaFx.Unity.Editor
             {
                 var result = SessionState.GetInt(DebugPlayResult, 2);
                 SessionState.SetBool(DebugPlayPending, false);
-                EditorApplication.Exit(result);
+                LiberaVerification.End(result);
             }
         }
 
@@ -74,7 +74,7 @@ namespace LiberaFx.Unity.Editor
             {
                 SessionState.SetBool(DebugPlayPending, false);
                 Debug.LogError("Source-batch debug draw Play Mode verification timed out.");
-                EditorApplication.Exit(2);
+                LiberaVerification.End(2);
             }
         }
 

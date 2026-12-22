@@ -172,6 +172,7 @@ namespace LiberaFx.Unity.Editor
         static void Finish(Exception error, string report)
         {
             SessionState.EraseBool(Key);
+            Time.captureDeltaTime = 0;
             LiberaFxPostProcess.Enabled = true;
             if (effect)
             {
@@ -182,7 +183,7 @@ namespace LiberaFx.Unity.Editor
                 File.WriteAllText(ResultPath, report + "FAIL: " + error + "\n");
             }
             EditorApplication.isPlaying = false;
-            EditorApplication.delayCall += () => EditorApplication.Exit(error == null ? 0 : 1);
+            EditorApplication.delayCall += () => LiberaVerification.End(error == null ? 0 : 1);
         }
     }
 }

@@ -9,7 +9,7 @@ namespace LiberaFx.Unity.Editor
 {
     public static class LiberaFluid2DGeneratedVerification
     {
-        public static async void Run() => EditorApplication.Exit(await Verify());
+        public static async void Run() => LiberaVerification.End(await Verify());
         internal static async Task<int> Verify()
         {
             const string folder = "Assets/LiberaGeneratedVerification";

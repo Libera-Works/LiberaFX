@@ -366,7 +366,7 @@ namespace LiberaFx.Unity.Editor
             File.WriteAllText(ResultPath, (error == null ? "PASS\n" : "FAIL\n" + error + "\n") + report);
             if (error != null) Debug.LogError("Draw batching FAILED: " + error + "\n" + report);
             else Debug.Log("PASS: draw batching\n" + report);
-            EditorApplication.Exit(error == null ? 0 : 1);
+            LiberaVerification.End(error == null ? 0 : 1);
         }
     }
 }

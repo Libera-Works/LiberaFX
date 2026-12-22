@@ -42,7 +42,7 @@ namespace LiberaFx.Unity.Editor
             catch (Exception error) { failure = error; }
             if (failure != null) Debug.LogError("Engine content attach FAILED: " + failure);
             else Debug.Log("PASS: an effect on a bone Transform follows the bone, its rotation and the character's scale every frame");
-            EditorApplication.Exit(failure == null ? 0 : 1);
+            LiberaVerification.End(failure == null ? 0 : 1);
         }
 
         static void Scenario(byte[] bytes, int frames, Vector3[] pins)
@@ -243,7 +243,7 @@ namespace LiberaFx.Unity.Editor
             if (error == null) Debug.Log("PASS: Unity particles ride the Engine Spline as on Unreal");
             else Debug.LogError("Engine content spline follow FAILED: " + error);
             EditorApplication.isPlaying = false;
-            EditorApplication.delayCall += () => EditorApplication.Exit(error == null ? 0 : 1);
+            EditorApplication.delayCall += () => LiberaVerification.End(error == null ? 0 : 1);
         }
 
         static void Require(bool condition, string message)

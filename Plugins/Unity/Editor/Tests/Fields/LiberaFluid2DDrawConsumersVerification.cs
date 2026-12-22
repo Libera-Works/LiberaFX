@@ -9,7 +9,7 @@ namespace LiberaFx.Unity.Editor
 {
     public static class LiberaFluid2DDrawConsumersVerification
     {
-        public static async void Run() => EditorApplication.Exit(await Verify());
+        public static async void Run() => LiberaVerification.End(await Verify());
         internal static async Task<int> Verify()
         {
             var fixtures = Environment.GetEnvironmentVariable("LIBERAFX_FLUID_FIXTURES");

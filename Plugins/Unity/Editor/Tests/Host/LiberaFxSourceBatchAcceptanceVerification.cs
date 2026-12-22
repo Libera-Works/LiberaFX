@@ -46,7 +46,7 @@ namespace LiberaFx.Unity.Editor
             if (results.Any(item => item.StartsWith("FAIL ", StringComparison.Ordinal)))
             {
                 Debug.LogError("Source-batch synchronous regression batch had failures: " + resultPath);
-                EditorApplication.Exit(2);
+                LiberaVerification.End(2);
                 return;
             }
             Debug.Log("PASS source-batch synchronous regressions: " + resultPath);

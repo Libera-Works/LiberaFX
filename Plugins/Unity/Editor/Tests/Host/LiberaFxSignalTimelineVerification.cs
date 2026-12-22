@@ -181,7 +181,7 @@ namespace LiberaFx.Unity.Editor
                     " named Game I/O, native local Signal clocks/identities, completion, restart and Stop.\n"
                 : "FAIL\n" + error + "\n");
             if (error != null) Debug.LogException(error);
-            EditorApplication.Exit(error == null ? 0 : 1);
+            LiberaVerification.End(error == null ? 0 : 1);
         }
 
         private static void Require(bool condition, string message)

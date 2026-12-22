@@ -72,7 +72,7 @@ namespace LiberaFx.Unity.Editor
                         "Play Mode ended without completing SOURCE pose acceptance."));
                 var exitCode = SessionState.GetInt(SkeletalPlayExitCode, 2);
                 SessionState.SetBool(SkeletalPlayActive, false);
-                EditorApplication.Exit(exitCode);
+                LiberaVerification.End(exitCode);
             }
         }
 
@@ -576,7 +576,7 @@ namespace LiberaFx.Unity.Editor
                 {
                     File.WriteAllText(Path.Combine(ProjectRoot, "source-batch-skeletal-result.txt"), "FAIL\n" + error);
                     Debug.LogException(error);
-                    EditorApplication.Exit(2);
+                    LiberaVerification.End(2);
                 }
                 finally
                 {
@@ -782,7 +782,7 @@ namespace LiberaFx.Unity.Editor
                 File.WriteAllText(resultPath, message);
                 Debug.LogException(error);
                 SessionState.SetBool(SkeletalPlayActive, false);
-                EditorApplication.Exit(2);
+                LiberaVerification.End(2);
             }
         }
     }

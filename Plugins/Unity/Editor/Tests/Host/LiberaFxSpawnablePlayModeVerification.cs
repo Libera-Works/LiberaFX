@@ -561,7 +561,7 @@ namespace LiberaFx.Unity.Editor
             proof.Add(error == null ? "result=PASS" : "result=FAIL\n" + error);
             File.WriteAllLines(ResultPath, proof);
             if (error != null) Debug.LogException(error);
-            EditorApplication.Exit(error == null ? 0 : 1);
+            LiberaVerification.End(error == null ? 0 : 1);
         }
     }
 }

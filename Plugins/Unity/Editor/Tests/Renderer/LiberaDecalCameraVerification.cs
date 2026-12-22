@@ -153,7 +153,7 @@ namespace LiberaFx.Unity.Editor
             SessionState.SetBool(Key, false);
             if (error != null) Debug.LogError("Decal cameras FAILED: " + error);
             else Debug.Log("PASS: a decal that reads the camera warns about two cameras in one frame, not about a switch");
-            EditorApplication.Exit(error == null ? 0 : 1);
+            LiberaVerification.End(error == null ? 0 : 1);
         }
     }
 }

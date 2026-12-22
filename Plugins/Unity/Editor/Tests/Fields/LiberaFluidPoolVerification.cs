@@ -161,7 +161,7 @@ namespace LiberaFx.Unity.Editor
         static void Finish(Exception error)
         {
             if (error != null) File.WriteAllText(ResultPath, "FAIL: " + error + "\n" + report);
-            EditorApplication.delayCall += () => EditorApplication.Exit(error == null ? 0 : 1);
+            EditorApplication.delayCall += () => LiberaVerification.End(error == null ? 0 : 1);
         }
     }
 }

@@ -49,7 +49,7 @@ namespace LiberaFx.Unity.Editor
             {
                 var result = SessionState.GetInt(PlayResult, 2);
                 SessionState.SetBool(PlayPending, false);
-                EditorApplication.Exit(result);
+                LiberaVerification.End(result);
             }
         }
         private static void CheckTimeout()
@@ -60,7 +60,7 @@ namespace LiberaFx.Unity.Editor
             {
                 SessionState.SetBool(PlayPending, false);
                 Debug.LogError("Live game Play Mode verification timed out.");
-                EditorApplication.Exit(2);
+                LiberaVerification.End(2);
             }
         }
         [Serializable] private sealed class Ids { public string position; }
