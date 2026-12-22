@@ -53,6 +53,10 @@ internal static class PreviewStatisticsTests
             Statistics(5, """{"signalValueRejects":1,"signalValueRejects":2}""", "{}"),
             Statistics(5, "[]", "{}"),
             Statistics(-1, "{}", "{}"),
+            Groups(5, """{"id":"no","name":"","rejected":1,"limit":32,"memory":false}"""),
+            Groups(5, """{"id":"6f0c7d1e-58a2-4d0b-9f3e-2b1a4c5d6e7f","name":"","rejected":-1,"limit":32,"memory":false}"""),
+            Groups(5, """{"id":"6f0c7d1e-58a2-4d0b-9f3e-2b1a4c5d6e7f","name":"","rejected":1,"limit":32}"""),
+            Groups(5, string.Join(",", Enumerable.Repeat(Group("", 1, 32, false), 33))),
             Utf8("""{"type":"statistics","programSequence":5,"counters":{}}"""),
             Utf8("""{"type":"statistics","programSequence":5,"counters":{},"limits":{},"extra":1}"""),
             Statistics(5, "{" + string.Join(",", Enumerable.Range(0, 33).Select(i => $"\"c{i}\":1")) + "}", "{}"),
@@ -67,10 +71,44 @@ internal static class PreviewStatisticsTests
         Require(telemetry.Receive(engine, Statistics(5, """{"signalValueRejects":2}""", "{}")) &&
             telemetry.Clients(engine).Single().StatisticsWarning!.Contains(" 256 "),
             "Without a limit the warning uses the default of 256.");
+        VerifyGroups(telemetry, engine);
         telemetry.Disconnect(engine);
         Require(PreviewStatisticsWarnings.Summary(telemetry.Clients()).Length == 0, "A disconnected engine's warning goes away.");
         Console.WriteLine("Preview statistics (#263) checks passed.");
     }
+
+    // #376: a Spawnable Group at its limit, beside the other warning; without a name the warning shows the group's id.
+    private static void VerifyGroups(PreviewTelemetryStore telemetry, Guid engine)
+    {
+        Require(telemetry.Receive(engine, Groups(6, Group("Sparks", 12, 32, false) + "," + Group("", 3, 4194304, true),
+            """{"signalValueRejects":2}""")), "A statistics message with groups is accepted.");
+        var peer = telemetry.Clients(engine).Single();
+        Require(peer.Statistics!.Groups.Count == 2 && peer.Statistics.Groups[0] is { Name: "Sparks", Rejected: 12, Limit: 32, Memory: false },
+            "Every group is kept.");
+        var lines = peer.StatisticsWarning!.Split(Environment.NewLine);
+        Require(lines.Length == 3 && lines.All(line => line.StartsWith("Godot: ", StringComparison.Ordinal) && !line.Contains("Connections.")) &&
+            lines[0].Contains("signalValuesPerFrame") &&
+            lines[1].Contains("Sparks") && lines[1].Contains("12") && lines[1].Contains("32") && lines[1].Contains("maxActivePerTemplate") &&
+            lines[2].Contains("6f0c7d1e-58a2-4d0b-9f3e-2b1a4c5d6e7f") && lines[2].Contains("4096 KiB") && lines[2].Contains("memoryPerTemplateKiB"),
+            "One line per warning, with the group, the count, the limit and the setting: " + peer.StatisticsWarning);
+        foreach (var language in new[] { "en", "ja" })
+        {
+            using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(Translations(), $"Connections.{language}.json")));
+            foreach (var key in new[] { "Connections.GroupInstanceRejects", "Connections.GroupMemoryRejects" })
+            {
+                var text = json.RootElement.GetProperty(key).GetString()!;
+                Require(Enumerable.Range(0, 4).All(index => text.Contains("{" + index + "}")), $"The {language} text {key} has every number: {text}");
+            }
+        }
+        Require(telemetry.Receive(engine, Statistics(7, "{}", "{}")) && telemetry.Clients(engine).Single() is
+            { Statistics.Groups.Count: 0, StatisticsWarning: null }, "A message without groups clears the warning.");
+    }
+
+    private static string Group(string name, ulong rejected, ulong limit, bool memory) =>
+        $$"""{"id":"6f0c7d1e-58a2-4d0b-9f3e-2b1a4c5d6e7f","name":"{{name}}","rejected":{{rejected}},"limit":{{limit}},"memory":{{(memory ? "true" : "false")}}}""";
+
+    private static byte[] Groups(long sequence, string groups, string counters = "{}") =>
+        Utf8($$"""{"type":"statistics","programSequence":{{sequence}},"counters":{{counters}},"limits":{},"groups":[{{groups}}]}""");
 
     private static byte[] Statistics(long sequence, string counters, string limits) =>
         Utf8($$"""{"type":"statistics","programSequence":{{sequence}},"counters":{{counters}},"limits":{{limits}}}""");

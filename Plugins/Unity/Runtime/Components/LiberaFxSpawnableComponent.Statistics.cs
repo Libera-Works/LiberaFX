@@ -47,9 +47,37 @@ namespace LiberaFx.Unity
                 // #109: warn once per counter when this effect first drops or truncates work; it keeps running.
                 reportedDrops |= (ushort)(1 << (int)index);
                 var counter = LiberaFxLimits.Counter(index, value);
-                if (counter.Kind == "skip") continue;
+                if (counter.Kind == "skip" || WarnGroupLimit(current, counter.Id)) continue;
                 var cite = counter.Limit.Length == 0 ? "" : $" [limit {counter.Limit}: {counter.LimitClass}]";
                 Debug.LogWarning($"LIBERA FX {name}: {counter.Id}: {value}{cite}", this);
+            }
+        }
+
+        // #376: names the Spawnable Group that left instances out, its limit and the setting; false for another counter.
+        private bool WarnGroupLimit(NativeSpawnableHost current, string counter)
+        {
+            var memory = counter == "groupMemoryRejects";
+            if ((!memory && counter != "groupInstanceRejects") || !current.ReadGroupLimit(memory, out var group)) return false;
+            Debug.LogWarning($"LIBERA FX {name}: the Spawnable Group '{group.Name}' left out {group.Rejected} new instance(s), over its " +
+                (memory ? $"memory limit of {group.Limit / 1024} KiB. " : $"limit of {group.Limit} live instances. ") +
+                "Check its Life Time against how often it is spawned, and groups inside groups. If you need that many, raise " +
+                (memory ? "Memory Budget Bytes Per Template on the component, or memoryPerTemplateKiB"
+                        : "Max Active Per Template on the component, or maxActivePerTemplate") +
+                " in the platform profile, whose value goes first.", this);
+            return true;
+        }
+
+        /// <summary>#376: adds the Spawnable Groups that left new instances out, one entry per group and kind of limit.</summary>
+        internal void ReadGroupLimits(List<LiberaFxGroupLimit> groups)
+        {
+            var current = host;
+            if (current == null) return;
+            for (var kind = 0; kind < 2; ++kind)
+            {
+                if (!current.ReadGroupLimit(kind == 1, out var group)) continue;
+                var known = groups.FindIndex(item => item.Id == group.Id && item.Memory == group.Memory);
+                if (known < 0) groups.Add(group);
+                else groups[known] = new LiberaFxGroupLimit(group.Id, group.Name, groups[known].Rejected + group.Rejected, group.Limit, group.Memory);
             }
         }
 
@@ -100,6 +128,8 @@ namespace LiberaFx.Unity
             }
             var apart = new List<string>(unmerged);
             LiberaFxDecalProjectors.AddUnmerged(this, apart);
+            var groups = new List<LiberaFxGroupLimit>();
+            ReadGroupLimits(groups);
             return new LiberaFxEffectStatistics
             {
                 AdvanceCount = statistics.advanceCount,
@@ -116,7 +146,8 @@ namespace LiberaFx.Unity
                 RenderBytes = statistics.renderBytes,
                 Unmerged = apart,
                 SharedMaterials = LiberaFxSharedMaterials.Count + LiberaFxDecalColors.Count,
-                Counters = counters
+                Counters = counters,
+                GroupLimits = groups
             };
         }
     }

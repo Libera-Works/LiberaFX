@@ -230,8 +230,8 @@ namespace LiberaFx.Unity.Editor
             var effect = owner.AddComponent<LiberaFxSpawnableComponent>();
             Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, $"Configure {path}: {effect.LastError}");
             var settings = new SerializedObject(effect);
-            settings.FindProperty("maxActivePerTemplate").intValue = 64;
-            settings.FindProperty("memoryBudgetBytesPerTemplate").intValue = 256 * 1024 * 1024;
+            settings.FindProperty("m_MaxActivePerTemplate").intValue = 64;
+            settings.FindProperty("m_MemoryBudgetBytesPerTemplate").intValue = 256 * 1024 * 1024;
             settings.ApplyModifiedPropertiesWithoutUndo();
             owner.SetActive(true);
             Require(effect.Play() == NativeResult.Ok, $"Play {path}: {effect.LastError}");

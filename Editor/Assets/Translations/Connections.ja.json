@@ -19,6 +19,8 @@
   "Connections.Disconnected": "プレビュービューワー未接続",
   "Connections.Syncing": "転送中...",
   "Connections.SignalValueRejects": "{0}: 値付きの Signal の発火を {1} 回捨てました（1 フレームの上限 {2} を超えています）。1 フレームの発火を減らすか、プラットフォームプロファイル（.lfxprofile）の signalValuesPerFrame を上げてください。",
+  "Connections.GroupInstanceRejects": "{0}: Spawnable Group「{2}」の新しいインスタンスを {1} 個出しませんでした（同時に生きられる上限 {3} 個を超えています）。グループに Life Time があるか、出す頻度に対して長すぎないか、グループの中のグループが掛け算で増えていないかを確かめてください。それだけの数が必要なら、エンジンのエフェクトの Max Active Per Template か、プラットフォームプロファイル（.lfxprofile）の maxActivePerTemplate を上げてください（プロファイルの値が優先されます）。",
+  "Connections.GroupMemoryRejects": "{0}: Spawnable Group「{2}」の新しいインスタンスを {1} 個出しませんでした（メモリの上限 {3} KiB を超えています）。グループに Life Time があるか、出す頻度に対して長すぎないか、グループの中のグループが掛け算で増えていないかを確かめてください。それだけの数が必要なら、エンジンのエフェクトの Memory Budget Bytes Per Template か、プラットフォームプロファイル（.lfxprofile）の memoryPerTemplateKiB を上げてください（プロファイルの値が優先されます）。",
   "Connections.GpuPending": "GPU：実行結果を待っています。",
   "Connections.GpuExecuted": "GPU実行を確認しました（描画ピクセルの検証とは別です）。",
   "Connections.GpuErrors": "GPUプレビューにエフェクトを適用できませんでした：\n{0}",

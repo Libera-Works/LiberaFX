@@ -310,8 +310,8 @@ namespace LiberaFx.Unity.Editor
                     {
                         // More children than the default 32 of one template (and its 4 MiB).
                         var settings = new SerializedObject(effect);
-                        settings.FindProperty("maxActivePerTemplate").intValue = children;
-                        settings.FindProperty("memoryBudgetBytesPerTemplate").intValue = 256 * 1024 * 1024;
+                        settings.FindProperty("m_MaxActivePerTemplate").intValue = children;
+                        settings.FindProperty("m_MemoryBudgetBytesPerTemplate").intValue = 256 * 1024 * 1024;
                         settings.ApplyModifiedPropertiesWithoutUndo();
                     }
                     effect.SkipUnseenDraws = false;

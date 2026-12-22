@@ -211,6 +211,20 @@ struct FLiberaPreparedPoolStatistics
     int64 PeakActive = 0;
 };
 
+/** #376: a Spawnable Group that left new instances out, and the limit it reached. */
+USTRUCT(BlueprintType)
+struct FLiberaGroupLimit
+{
+    GENERATED_BODY()
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance") FGuid Id;
+    /** The group's name with its owners ("Rocket / Burst"), or its id when the package has no name for it. */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance") FString Name;
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance") int64 Rejected = 0;
+    /** Live instances, or bytes when bMemory is set. */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance") int64 Limit = 0;
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance") bool bMemory = false;
+};
+
 /** #128 limits and costs of one playing effect (docs/site/limits-and-costs.md). */
 USTRUCT(BlueprintType)
 struct FLiberaEffectStatistics
@@ -280,6 +294,9 @@ struct FLiberaEffectStatistics
 
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
     TArray<FLiberaStatisticsCounter> Counters;
+    /** #376: the Spawnable Groups that left new instances out (empty while everything fits). */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    TArray<FLiberaGroupLimit> GroupLimits;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnLiberaEvaluationCompleted,

@@ -463,6 +463,13 @@ public:
     // #109 platform profile (.lfxprofile path, e.g. res://LiberaFx.lfxprofile); limits apply to the next play.
     void set_runtime_profile(const String& path);
     String get_runtime_profile() const { return runtimeProfilePath_; }
+    // #376: the safety limits of a Spawnable Group: its most live instances (up to 4096) and the bytes they may use, as Max
+    // Active Per Template and Memory Budget Bytes Per Template in Unreal and Unity. 0 = the runtime's own limit; a platform
+    // profile that sets them goes first. For the next play.
+    void set_max_active_per_template(int64_t count) { maxActivePerTemplate_ = std::clamp<int64_t>(count, 0, 4096); }
+    int64_t get_max_active_per_template() const { return maxActivePerTemplate_; }
+    void set_memory_budget_bytes_per_template(int64_t bytes) { memoryBudgetBytesPerTemplate_ = bytes <= 0 ? 0 : std::max<int64_t>(bytes, 1024); }
+    int64_t get_memory_budget_bytes_per_template() const { return memoryBudgetBytesPerTemplate_; }
     // #233 (LiberaFxGodotPlayerBudget.cpp): the shared world's budget source and its Hidden state, applied to the
     // player's own render roots (simulates, draws nothing).
     const std::optional<liberafx::profile::RuntimeProfile>& runtime_profile() const { return runtimeProfile_; }
@@ -614,9 +621,14 @@ private:
     uint16_t reportedDrops_ = 0; // #109/#128: counters (LbStatistics.h) already warned about
     // #128 (LiberaFxGodotPlayerStatistics.cpp): report the engine's costs and counts to the host, warn once per counter.
     void report_statistics(liberafx::SpawnableHost& host);
+    bool warnGroupLimit(const liberafx::SpawnableHost& host, liberafx::StatisticsCounter counter) const;
+    static godot::String groupName(const liberafx::SpawnableHost& host, const liberafx::InstanceLimitReport& report);
     std::uint64_t reportedVisibilitySkips_ = 0, reportedFluidDrops_ = 0;
     String runtimeProfilePath_;
     std::optional<liberafx::profile::RuntimeProfile> runtimeProfile_;
+    int64_t maxActivePerTemplate_ = 0, memoryBudgetBytesPerTemplate_ = 0; // #376: 0 = the runtime's own limit
+    // The player's limits, then the profile's: the same for a prepared and an ordinary host, or a play finds no prepared one.
+    void applyLimits(liberafx::SpawnableHostOptions& options) const;
     std::uint64_t runtimeProfileRevision_ = 0;
     bool budgetHidden_ = false;
     // #289: game tags given to every playback, the time source, and the last real-time sample.

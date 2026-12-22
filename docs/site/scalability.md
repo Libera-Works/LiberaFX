@@ -94,6 +94,19 @@ maxCpuParticles = 8000
 | Unity | Assign the profile (as a TextAsset) to **Runtime Profile** on the spawnable component, or call `LiberaFxRuntimeProfile.SetText` at startup. |
 | Godot | Set **runtime_profile** on the effect player to the file path, for example `res://LiberaFx.lfxprofile`. |
 
+### Limits of a Spawnable Group {#group-limits}
+
+Each effect component also has the two safety limits of a Spawnable Group. 0, the default, uses the runtime's own limit, and a value in the platform profile goes first. A new value applies to the next play.
+
+| Limit | Unreal and Unity | Godot | Profile |
+|---|---|---|---|
+| Live instances of one group (up to 4096) | **Max Active Per Template** | `max_active_per_template` | `maxActivePerTemplate` |
+| Memory of a group's instances | **Memory Budget Bytes Per Template** (bytes) | `memory_budget_bytes_per_template` (bytes) | `memoryPerTemplateKiB` (KiB) |
+
+When a group is at a limit, only the new instance is left out: the effect and the instances that live go on, and new instances appear again when there is room. The engine then logs one warning per effect and kind of limit, with the group's name, the limit and the setting to raise. In the live preview, LIBERA FX shows the same warning with the number of instances left out. The effect's statistics (`GetEffectStatistics`, in Godot `get_effect_statistics`) list these groups as **Group Limits** (`GroupLimits`, `group_limits`), and count them in `groupInstanceRejects` and `groupMemoryRejects`.
+
+Before you raise a limit, check that the group has a **Life Time**, that it is short enough for how often the group is spawned, and that groups inside groups do not multiply (10 × 10 × 10 is 1000 instances).
+
 ### Provide the quality tier {#provide-the-quality-tier}
 
 The game passes the tier: 0 to 4 (the slot number), -1 = not provided. LIBERA FX does not read the engine's own quality settings; a game that wants to follow them (for example Unreal's `sg.EffectsQuality` or Unity's quality level) maps them in its own code and passes the result.

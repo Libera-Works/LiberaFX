@@ -12,6 +12,7 @@
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <algorithm>
 #include <cstdint>
+#include <string>
 #include <string_view>
 
 namespace liberafx::godot_adapter {
@@ -54,11 +55,38 @@ void LiberaEffectPlayer::report_statistics(liberafx::SpawnableHost& host)
             (reportedDrops_ & (1u << index)))
             continue;
         reportedDrops_ |= static_cast<uint16_t>(1u << index);
+        if (warnGroupLimit(host, static_cast<StatisticsCounter>(index))) continue;
         const auto* limit = findLimit(entry.limit);
         godot::UtilityFunctions::push_warning("LIBERA FX ", get_name(), ": ", entry.title, ": ",
             static_cast<int64_t>(counters[index]),
             limit ? godot::String(" [limit ") + limit->id + ": " + limitClassName(limit->limitClass) + "]" : godot::String());
     }
+}
+
+// #376: names the Spawnable Group that left instances out, its limit and the setting; false for another counter.
+bool LiberaEffectPlayer::warnGroupLimit(const liberafx::SpawnableHost& host, StatisticsCounter counter) const
+{
+    const auto memory = counter == StatisticsCounter::GroupMemoryRejects;
+    auto report = InstanceLimitReport{};
+    if ((!memory && counter != StatisticsCounter::GroupInstanceRejects) ||
+        host.instanceLimitReport(memory, report) != Result::Ok)
+        return false;
+    const auto name = groupName(host, report);
+    godot::UtilityFunctions::push_warning("LIBERA FX ", get_name(), ": the Spawnable Group '", name,
+        "' left out ", static_cast<int64_t>(report.rejected), memory ? " new instance(s), over its memory limit of " : " new instance(s), over its limit of ",
+        static_cast<int64_t>(memory ? report.limit / 1024 : report.limit), memory ? " KiB. " : " live instances. ",
+        "Check its Life Time against how often it is spawned, and groups inside groups. If you need that many, raise ",
+        memory ? "memory_budget_bytes_per_template on the player, or memoryPerTemplateKiB" : "max_active_per_template on the player, or maxActivePerTemplate",
+        " in the platform profile, whose value goes first.");
+    return true;
+}
+
+// With its owners, "Rocket / Burst"; the id when the package has no name for it.
+godot::String LiberaEffectPlayer::groupName(const liberafx::SpawnableHost& host, const liberafx::InstanceLimitReport& report)
+{
+    auto name = std::string{};
+    if (host.groupName(report.containerId.data(), name) != Result::Ok) return uuidString(report.containerId.data());
+    return godot::String::utf8(name.c_str(), static_cast<int64_t>(name.size()));
 }
 
 godot::Dictionary LiberaEffectPlayer::get_prepared_pool_statistics()
@@ -137,6 +165,21 @@ godot::Dictionary LiberaEffectPlayer::get_effect_statistics() const
     result["shared_materials"] = static_cast<int64_t>(shared_materials::count());
     // #263: the per-frame limit of valued signal firings (the counter signalValueRejects counts those past it).
     result["signal_values_per_frame"] = static_cast<int64_t>(playback_->packageHost->valuedSignalFiringsPerFrame());
+    // #376: the Spawnable Group that left most instances out, at each kind of limit (none while everything fits).
+    auto groups = godot::Array{};
+    for (const auto memory : {false, true})
+    {
+        auto report = InstanceLimitReport{};
+        if (playback_->packageHost->instanceLimitReport(memory, report) != Result::Ok) continue;
+        auto item = godot::Dictionary{};
+        item["id"] = uuidString(report.containerId.data());
+        item["name"] = groupName(*playback_->packageHost, report);
+        item["rejected"] = static_cast<int64_t>(report.rejected);
+        item["limit"] = static_cast<int64_t>(std::min<std::uint64_t>(report.limit, INT64_MAX));
+        item["memory"] = memory;
+        groups.append(item);
+    }
+    result["group_limits"] = groups;
     auto list = godot::Array{};
     for (const auto& system : systems)
     {

@@ -11,6 +11,8 @@ namespace LiberaFx.Unity
     /// previewed effect (summed over the effect and its preview copies, LbStatistics.h ids, cumulative) and the
     /// per-frame limit of valued signal firings. The editor shows a warning while signalValueRejects is above zero.
     /// {"type":"statistics","programSequence":N,"counters":{id:u64},"limits":{"signalValuesPerFrame":u32}}
+    /// #376: with "groups":[{"id":uuid,"name":text,"rejected":u64,"limit":u64,"memory":bool}] while a Spawnable Group
+    /// has left new instances out.
     /// </summary>
     internal static class LiberaFxPreviewStatistics
     {
@@ -18,6 +20,7 @@ namespace LiberaFx.Unity
         internal static string Build(IEnumerable<LiberaFxSpawnableComponent> effects, ulong programSequence)
         {
             var counters = new Dictionary<string, ulong>();
+            var groups = new List<LiberaFxGroupLimit>();
             var limit = 0u;
             var read = false;
             foreach (var effect in effects)
@@ -25,6 +28,7 @@ namespace LiberaFx.Unity
                 if (!effect || !effect.ReadStatisticsCounters(counters, out var effectLimit)) continue;
                 read = true;
                 if (effectLimit > limit) limit = effectLimit;
+                effect.ReadGroupLimits(groups);
             }
             if (!read) return null;
             var text = new StringBuilder("{\"type\":\"statistics\",\"programSequence\":");
@@ -36,8 +40,20 @@ namespace LiberaFx.Unity
                 first = false;
                 text.Append('"').Append(counter.Key).Append("\":").Append(counter.Value.ToString(CultureInfo.InvariantCulture));
             }
-            text.Append("},\"limits\":{\"signalValuesPerFrame\":").Append(limit.ToString(CultureInfo.InvariantCulture)).Append("}}");
-            return text.ToString();
+            text.Append("},\"limits\":{\"signalValuesPerFrame\":").Append(limit.ToString(CultureInfo.InvariantCulture)).Append('}');
+            if (groups.Count != 0) text.Append(",\"groups\":[").Append(string.Join(",", groups.Take(32).Select(Group))).Append(']');
+            return text.Append('}').ToString();
+        }
+
+        private static string Group(LiberaFxGroupLimit group)
+        {
+            var name = new StringBuilder();
+            foreach (var letter in group.Name)
+                if (letter == '"' || letter == '\\') name.Append('\\').Append(letter);
+                else if (letter < ' ') name.Append("\\u").Append(((int)letter).ToString("x4", CultureInfo.InvariantCulture));
+                else name.Append(letter);
+            return string.Format(CultureInfo.InvariantCulture, "{{\"id\":\"{0}\",\"name\":\"{1}\",\"rejected\":{2},\"limit\":{3},\"memory\":{4}}}",
+                group.Id, name, group.Rejected, group.Limit, group.Memory ? "true" : "false");
         }
     }
 }

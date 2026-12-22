@@ -53,11 +53,13 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Rendering")
     int32 GpuEmitterSeed = 1;
 
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Limits", meta = (ClampMin = "1"))
-    int32 MaxActivePerTemplate = 32;
+    /** The most live instances of one Spawnable Group (#376). 0 uses the runtime's own limit. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Limits", meta = (ClampMin = "0"))
+    int32 MaxActivePerTemplate = 0;
 
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Limits", meta = (ClampMin = "1024"))
-    int64 MemoryBudgetBytesPerTemplate = 4 * 1024 * 1024;
+    /** The bytes the live instances of one Spawnable Group may use (#376). 0 uses the runtime's own limit. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Limits", meta = (ClampMin = "0"))
+    int64 MemoryBudgetBytesPerTemplate = 0;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Limits", meta = (ClampMin = "1"))
     int32 EventCapacity = 256;
@@ -243,6 +245,7 @@ public:
     ELiberaRuntimeResult ReadRootValue(FGuid nodeId, FVector4& value, int32& componentCount) const;
     /** #263: adds this effect's counters to Counters (see ULiberaSpawnableComponent::ReadStatisticsCounters). */
     bool ReadStatisticsCounters(TMap<FString, uint64>& Counters, uint32& SignalValuesPerFrame) const;
+    void ReadGroupLimits(TArray<FLiberaGroupLimit>& Groups) const; // #376
     /** #285: this effect's limits and costs (see ULiberaSpawnableComponent::GetEffectStatistics), NotDrawn included. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Performance")
     bool GetEffectStatistics(FLiberaEffectStatistics& Statistics) const;

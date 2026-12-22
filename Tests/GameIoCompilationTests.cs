@@ -85,6 +85,7 @@ public static class GameIoCompilationTests
         VerifySpawnInputMatrixNested();
         VerifyInstancePorts();
         VerifySignalValues();
+        InstanceLimitFixtures.Write(Environment.GetEnvironmentVariable("LIBERAFX_INSTANCE_GAMEIO_FIXTURES"));
         VerifyCurrentCamera();
 
         var duplicate = graph with

@@ -18,6 +18,8 @@ namespace LiberaFx.Unity
     {
         public uint capacity, preparationWorkers, eventCapacity, instructionBudget;
         public uint topologyBackend; // #88 LiberaFxTopologyBackend: 0 Parent, 1 ComputeOnly
+        public uint maxActivePerTemplate; // #376: 0 = Core's own limit
+        public ulong memoryBudgetBytesPerTemplate; // 0 = Core's own limit
     }
     // liberafx/LiberaFX.h LiberaSpawnableHostPoolOptions (#153). NativePreparedHostPool keeps its fixed size
     // (maximumCapacity = capacity); the prepared cache behind LiberaFxSpawnableComponent grows.
@@ -32,6 +34,7 @@ namespace LiberaFx.Unity
         internal static NativeHostPoolOptions From(PreparedHostOptions options) => new NativeHostPoolOptions {
             capacity = options.capacity, preparationWorkers = options.preparationWorkers,
             eventCapacity = options.eventCapacity, instructionBudget = options.instructionBudget,
+            maxActivePerTemplate = options.maxActivePerTemplate, memoryBudgetBytesPerTemplate = options.memoryBudgetBytesPerTemplate,
             maximumCapacity = options.capacity };
     }
     // liberafx/Playback.h LiberaPreparedCacheStats (#153).
@@ -53,7 +56,9 @@ namespace LiberaFx.Unity
         public uint lanes, reserved;
         public ulong parallelFor, parallelForUser, workerThreads;
         internal static SpawnableHostOptions From(PreparedHostOptions options) => new SpawnableHostOptions {
-            structSize = (uint)Marshal.SizeOf<SpawnableHostOptions>(), eventCapacity = options.eventCapacity,
+            structSize = (uint)Marshal.SizeOf<SpawnableHostOptions>(),
+            maxActivePerTemplate = options.maxActivePerTemplate, memoryBudgetBytesPerTemplate = options.memoryBudgetBytesPerTemplate,
+            eventCapacity = options.eventCapacity,
             instructionBudget = options.instructionBudget, cpuParticleBatching = 1, topologyBackend = options.topologyBackend,
             workerThreads = LiberaFxWorkerThreads.Handle };
     }

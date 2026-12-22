@@ -385,6 +385,11 @@ bool ULiberaEffectComponent::ReadStatisticsCounters(TMap<FString, uint64>& Count
     return Package && PackagePlayback && PackagePlayback->ReadStatisticsCounters(Counters, SignalValuesPerFrame);
 }
 
+void ULiberaEffectComponent::ReadGroupLimits(TArray<FLiberaGroupLimit>& Groups) const
+{
+    if (Package && PackagePlayback) PackagePlayback->ReadGroupLimits(Groups);
+}
+
 bool ULiberaEffectComponent::GetEffectStatistics(FLiberaEffectStatistics& Statistics) const
 {
     Statistics = FLiberaEffectStatistics{};

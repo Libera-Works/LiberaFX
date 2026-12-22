@@ -21,7 +21,10 @@ public sealed record PreviewProfileControl(bool Enabled, bool Nodes, bool Access
 // #263: the engine's statistics of the previewed effect (cumulative counters of LbStatistics.h and the limits behind
 // them), sent when they change. Only the keys in PreviewTelemetryStore.StatisticsCounters / StatisticsLimits are kept.
 public sealed record PreviewStatistics(long ProgramSequence, IReadOnlyDictionary<string, ulong> Counters,
-    IReadOnlyDictionary<string, ulong> Limits);
+    IReadOnlyDictionary<string, ulong> Limits, IReadOnlyList<PreviewGroupLimit> Groups);
+/// <summary>#376: a Spawnable Group that left new instances out: how many, and the limit it reached (live instances, or
+/// bytes when <paramref name="Memory"/>). Name is empty when the engine does not know it.</summary>
+public sealed record PreviewGroupLimit(Guid Id, string Name, ulong Rejected, ulong Limit, bool Memory);
 public sealed record PreviewPeer(Guid ClientId, int Protocol, string? Engine, string? Role,
     IReadOnlyList<string> Capabilities, PreviewProfile? Profile, PreviewValues? Values,
     bool ProfilePending, PreviewProfileControl? RequestedProfile, IReadOnlyList<Guid> WatchedNodes,
@@ -274,16 +277,36 @@ public sealed class PreviewTelemetryStore
 
     // #263: {"type":"statistics","programSequence":N,"counters":{id:u64},"limits":{id:u64}}. Every value is an
     // unsigned integer and every object has at most 32 keys; a message about an older program is refused.
+    // #376: "groups" is optional, at most 32 of {"id":uuid,"name":text,"rejected":u64,"limit":u64,"memory":bool}.
     private static bool ReceiveStatistics(PeerState peer, JsonElement root)
     {
-        if (root.EnumerateObject().Any(p => p.Name is not ("type" or "programSequence" or "counters" or "limits"))) return false;
+        if (root.EnumerateObject().Any(p => p.Name is not ("type" or "programSequence" or "counters" or "limits" or "groups"))) return false;
         var sequence = Sequence(root);
         var counters = Numbers(root.GetProperty("counters"), StatisticsCounters);
         var limits = Numbers(root.GetProperty("limits"), StatisticsLimits);
-        if (counters is null || limits is null) return false;
+        var groups = root.TryGetProperty("groups", out var list) ? GroupLimits(list) : [];
+        if (counters is null || limits is null || groups is null) return false;
         if (peer.Statistics is { } previous && sequence < previous.ProgramSequence) return false;
-        peer.Statistics = new(sequence, counters, limits);
+        peer.Statistics = new(sequence, counters, limits, groups);
         return true;
+    }
+
+    private static IReadOnlyList<PreviewGroupLimit>? GroupLimits(JsonElement value)
+    {
+        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() > 32) return null;
+        var groups = new List<PreviewGroupLimit>();
+        foreach (var item in value.EnumerateArray())
+        {
+            ValidateObject(item);
+            if (item.EnumerateObject().Count() != 5 ||
+                !item.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.String || !id.TryGetGuid(out var group) ||
+                !item.TryGetProperty("name", out var name) || name.ValueKind != JsonValueKind.String || name.GetString()!.Length > 4096 ||
+                !item.TryGetProperty("rejected", out var rejected) || rejected.ValueKind != JsonValueKind.Number || !rejected.TryGetUInt64(out var count) ||
+                !item.TryGetProperty("limit", out var limit) || limit.ValueKind != JsonValueKind.Number || !limit.TryGetUInt64(out var most) ||
+                !item.TryGetProperty("memory", out var memory) || memory.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return null;
+            groups.Add(new(group, name.GetString()!, count, most, memory.GetBoolean()));
+        }
+        return groups.AsReadOnly();
     }
 
     private static IReadOnlyDictionary<string, ulong>? Numbers(JsonElement value, IReadOnlySet<string> known)

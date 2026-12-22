@@ -13,7 +13,7 @@
 #include "LiberaSpawnableComponent.generated.h"
 
 namespace liberafx { namespace post_process { struct Entry; } }
-namespace liberafx { enum class Result : std::uint8_t; class SpawnableHost; class SpawnableHostPool; struct SpawnableScope; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct EffectFinishState; struct SpawnablePackage; struct RenderParticle; namespace point_set { class PointSet; } namespace host { struct ParameterDeltaUpdate; class FrameInputs; } namespace ribbon_adapter { struct Definition; } }
+namespace liberafx { enum class Result : std::uint8_t; class SpawnableHost; struct SpawnableHostOptions; enum class StatisticsCounter : std::uint32_t; class SpawnableHostPool; struct SpawnableScope; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct EffectFinishState; struct SpawnablePackage; struct RenderParticle; namespace point_set { class PointSet; } namespace host { struct ParameterDeltaUpdate; class FrameInputs; } namespace ribbon_adapter { struct Definition; } }
 class ULiberaSpawnableAsset;
 class ULiberaLibraryAsset;
 struct FStreamableHandle;
@@ -405,11 +405,13 @@ public:
      */
     liberafx::Result PublishFrameInputs(liberafx::SpawnableHost& host);
 
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime", meta = (ClampMin = "1"))
-    int32 MaxActivePerTemplate = 32;
+    /** The most live instances of one Spawnable Group (#376). 0 uses the runtime's own limit. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime", meta = (ClampMin = "0"))
+    int32 MaxActivePerTemplate = 0;
 
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime", meta = (ClampMin = "1024"))
-    int64 MemoryBudgetBytesPerTemplate = 4 * 1024 * 1024;
+    /** The bytes the live instances of one Spawnable Group may use (#376). 0 uses the runtime's own limit. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime", meta = (ClampMin = "0"))
+    int64 MemoryBudgetBytesPerTemplate = 0;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime", meta = (ClampMin = "1"))
     int32 EventCapacity = 128;
@@ -760,6 +762,8 @@ public:
     /** #263: the counters (LbStatistics.h ids, cumulative) and the per-frame limit of valued signal firings, without
         allocating in Core; what the editor connection sends as its "statistics" message. False when nothing plays. */
     bool ReadStatisticsCounters(TMap<FString, uint64>& Counters, uint32& SignalValuesPerFrame) const;
+    /** #376: adds the Spawnable Groups that left new instances out, one entry per group and kind of limit. */
+    void ReadGroupLimits(TArray<FLiberaGroupLimit>& Groups) const;
 
     /** #153 the prepared playback pools of this component's world: hosts, idle hosts, growth and estimated bytes.
         False outside a game world. Also in "stat LiberaFX". */
@@ -861,6 +865,9 @@ private:
     uint64 ReportedVisibilitySkips = 0;
     // #128 (LiberaSpawnableComponentStatistics.cpp): engine report to the host, once-per-counter warnings, stat group.
     void ReportStatistics(liberafx::SpawnableHost& host);
+    // #376: the component's limits of a Spawnable Group; 0 keeps the runtime's own.
+    void ApplyGroupLimits(liberafx::SpawnableHostOptions& options) const;
+    bool WarnGroupLimit(const liberafx::SpawnableHost& host, liberafx::StatisticsCounter counter) const;
     bool bStopping = false;
     bool bSourceInitialAdvancePending = false;
     bool bForceTerminated = false;

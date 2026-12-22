@@ -1089,6 +1089,9 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSignalValueTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSkeletalPoseTests.cpp",
         "Plugins/Godot/Tests/signal_value_smoke.gd",
+        "Tests/InstanceLimitFixtures.cs",
+        "Plugins/Godot/Tests/instance_limit_smoke.gd",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaInstanceLimitTests.cpp",
         "Editor/Assets/Enums/SignalValueType.json",
         "docs/design/signal-values.md",
         "Plugins/Unity/Editor/Tests/Host/LiberaFxSourceBatchAcceptanceVerification*.cs",
@@ -1106,11 +1109,11 @@
       "tests": {
         "dotnet": ["--game-io", "--inner-game-io", "--source-batch-contracts", "--editor-checks"],
         "ctest": ["liberafx_instance_game_io_tests", "liberafx_inner_signal_tests", "liberafx_late_signal_tests", "liberafx_scene_binding_tests"],
-        "unreal": ["Libera.Runtime.Spawnable.GameIoRendering", "Libera.Runtime.Spawnable.InstanceGameIoFacade", "Libera.Runtime.Spawnable.SignalValues", "Libera.Runtime.SkeletalPose.AnimatedPackage"],
-        "godot": ["signal_value_smoke"],
+        "unreal": ["Libera.Runtime.Spawnable.GameIoRendering", "Libera.Runtime.Spawnable.InstanceGameIoFacade", "Libera.Runtime.Spawnable.SignalValues", "Libera.Runtime.Spawnable.InstanceLimit", "Libera.Runtime.Spawnable.FullEventQueue", "Libera.Runtime.SkeletalPose.AnimatedPackage"],
+        "godot": ["signal_value_smoke", "instance_limit_smoke"],
         "unity": [
           "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceGameIoPlayModeBatch",
-          "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSignalValueEditorBatch",
+          "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSignalValueEditorBatch", "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceLimitEditorBatch",
           "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceGameIoEditorBatch",
           "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSkeletalPoseEditorBatch",
           "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSkeletalPosePlayModeAcceptance",
@@ -1120,9 +1123,9 @@
       "smoke": {
         "dotnet": ["--game-io", "--inner-game-io"],
         "ctest": ["liberafx_instance_game_io_tests"],
-        "unreal": ["Libera.Runtime.Spawnable.InstanceGameIoFacade", "Libera.Runtime.Spawnable.SignalValues"],
-        "godot": ["signal_value_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceGameIoEditorBatch", "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSignalValueEditorBatch"]
+        "unreal": ["Libera.Runtime.Spawnable.InstanceGameIoFacade", "Libera.Runtime.Spawnable.SignalValues", "Libera.Runtime.Spawnable.InstanceLimit", "Libera.Runtime.Spawnable.FullEventQueue"],
+        "godot": ["signal_value_smoke", "instance_limit_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceGameIoEditorBatch", "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSignalValueEditorBatch", "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceLimitEditorBatch"]
       }
     },
     {

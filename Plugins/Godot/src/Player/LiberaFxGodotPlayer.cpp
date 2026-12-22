@@ -164,10 +164,7 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
     if (candidate->gpu)
         for (const auto& pack : candidate->gpu->nodePacks()) project_shader::note(pack, get_name()); // #326
     auto options = SpawnableHostOptions{};
-    if (runtimeProfile_) {
-        liberafx::profile::apply(*runtimeProfile_, effectiveQualityTier() >= 0 ? static_cast<liberafx::HostQualityTier>(effectiveQualityTier())
-            : runtimeProfile_->defaultTier.value_or(liberafx::HostQualityTier::High), options);
-    }
+    applyLimits(options);
     options.topologyBackend = hostTopologyBackend();
     options.threads = godotThreads(); // #251: large systems' lanes on the WorkerThreadPool
     const auto projectNodes = liberafx::host::projectNodes();
@@ -332,6 +329,15 @@ liberafx::TopologyBackend LiberaEffectPlayer::hostTopologyBackend() const
     return backend == 1 ? liberafx::TopologyBackend::ComputeOnly : liberafx::TopologyBackend::Parent;
 }
 
+void LiberaEffectPlayer::applyLimits(SpawnableHostOptions& options) const
+{
+    if (maxActivePerTemplate_) options.maxActivePerTemplate = static_cast<std::size_t>(maxActivePerTemplate_);
+    if (memoryBudgetBytesPerTemplate_) options.memoryBudgetBytesPerTemplate = static_cast<std::size_t>(memoryBudgetBytesPerTemplate_);
+    if (!runtimeProfile_) return;
+    liberafx::profile::apply(*runtimeProfile_, effectiveQualityTier() >= 0 ? static_cast<liberafx::HostQualityTier>(effectiveQualityTier())
+        : runtimeProfile_->defaultTier.value_or(liberafx::HostQualityTier::High), options);
+}
+
 int LiberaEffectPlayer::prewarm_package(const PackedByteArray& bytes, int capacity, int workers)
 {
     if (!Thread::is_main_thread() || !is_inside_tree()) { return code(Result::InvalidArgument); }
@@ -350,6 +356,7 @@ int LiberaEffectPlayer::prewarm_package(const PackedByteArray& bytes, int capaci
     }
     options.capacity = static_cast<std::size_t>(capacity); options.preparationWorkers = static_cast<std::size_t>(workers);
     options.host.topologyBackend = hostTopologyBackend();
+    applyLimits(options.host);
     const auto played = playedPackage(bytes); // #141: warm what the next play will create
     auto& prepared = shared_world()->prepared;
     if (runtimeProfile_) {

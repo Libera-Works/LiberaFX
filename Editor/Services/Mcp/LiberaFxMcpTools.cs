@@ -29,7 +29,7 @@ public sealed partial class LiberaFxMcpTools
     };
 
     [McpServerTool(Name = "libera_preview_clients", ReadOnly = true, OpenWorld = false)]
-    [Description("List connected preview peers, protocol, explicit engine/role/capabilities and latest telemetry metadata. A role does not imply capabilities. Read full samples with libera_preview_telemetry. statistics: the previewed effect's counters a peer with the statistics capability sent (signalValueRejects = valued signal firings dropped over the per-frame limit) and its limits (signalValuesPerFrame); statisticsWarning is the warning the editor shows for them.")]
+    [Description("List connected preview peers, protocol, explicit engine/role/capabilities and latest telemetry metadata. A role does not imply capabilities. Read full samples with libera_preview_telemetry. statistics: the previewed effect's counters a peer with the statistics capability sent (signalValueRejects = valued signal firings dropped over the per-frame limit) and its limits (signalValuesPerFrame), and groups: each Spawnable Group that left new instances out, with rejected and the limit it reached (live instances, or bytes when memory is true); statisticsWarning is the warnings the editor shows for them, one line each.")]
     public static string PreviewClients(PreviewTelemetryStore telemetry) =>
         JsonSerializer.Serialize(telemetry.Clients().Select(peer => new
         {

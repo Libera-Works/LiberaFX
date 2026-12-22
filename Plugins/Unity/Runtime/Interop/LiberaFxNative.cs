@@ -41,8 +41,8 @@ namespace LiberaFx.Unity
                             (ulong)compiledPackage.LongLength, ref options, out handle));
                     }
                 }
-                public NativeSpawnableHostBase(byte[] compiledPackage, uint maxActivePerTemplate = 32,
-                    ulong memoryBudgetBytesPerTemplate = 4 * 1024 * 1024, uint eventCapacity = 128,
+                public NativeSpawnableHostBase(byte[] compiledPackage, uint maxActivePerTemplate = 0,
+                    ulong memoryBudgetBytesPerTemplate = 0, uint eventCapacity = 128,
                     uint instructionBudget = 10000)
                 {
                     if (compiledPackage == null) throw new ArgumentNullException(nameof(compiledPackage));
@@ -997,8 +997,8 @@ namespace LiberaFx.Unity
             : base(compiledPackage, new SpawnableHostOptions { maxActivePerTemplate = maxActivePerTemplate,
                 memoryBudgetBytesPerTemplate = memoryBudgetBytesPerTemplate, eventCapacity = eventCapacity,
                 instructionBudget = instructionBudget, cpuParticleBatching = 1, topologyBackend = (uint)topologyBackend }) { }
-        public NativeSpawnableHost(byte[] compiledPackage, uint maxActivePerTemplate = 32,
-            ulong memoryBudgetBytesPerTemplate = 4 * 1024 * 1024, uint eventCapacity = 128,
+        public NativeSpawnableHost(byte[] compiledPackage, uint maxActivePerTemplate = 0,
+            ulong memoryBudgetBytesPerTemplate = 0, uint eventCapacity = 128,
             uint instructionBudget = 10000)
             : base(compiledPackage, maxActivePerTemplate, memoryBudgetBytesPerTemplate,
                 eventCapacity, instructionBudget) { }

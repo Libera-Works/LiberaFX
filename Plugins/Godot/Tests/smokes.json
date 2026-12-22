@@ -41,6 +41,28 @@
       ],
       "$comment": "Driven by the editor test binary: it writes res://breakpoint.lfxp, starts Godot headless with LIBERAFX_GODOT_TEST_DEBUG_INVITATION and resumes the paused smoke over the live execution-debug service."
     },
+    "instance_limit_smoke": {
+      "files": [
+        {
+          "from": "gameio/InstanceLimit.lfxp",
+          "to": "InstanceLimit.lfxp"
+        },
+        {
+          "from": "gameio/InstanceLimit.container",
+          "to": "InstanceLimit.container"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": false,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 120,
+      "testHooks": false,
+      "$comment": "#196 signals that carry a value: two firings in one frame keep their own values, output and instance signals carry values, wrong values are refused."
+    },
     "signal_value_smoke": {
       "files": [
         {

@@ -701,6 +701,15 @@
       "timeoutSeconds": 600,
       "quit": true
     },
+    "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceLimitEditorBatch": {
+      "env": {
+        "LIBERAFX_VERIFICATION_PROJECT": "{project}",
+        "LIBERAFX_INSTANCE_LIMIT_FIXTURE": "{fixtures}/gameio/InstanceLimit.lfxp"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "quit": true
+    },
     "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSignalValueEditorBatch": {
       "env": {
         "LIBERAFX_VERIFICATION_PROJECT": "{project}",

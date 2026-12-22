@@ -26,6 +26,48 @@ DECLARE_DWORD_COUNTER_STAT(TEXT("Prepared hosts idle"), STAT_LiberaFxPreparedIdl
 DECLARE_DWORD_COUNTER_STAT(TEXT("Prepared host KiB"), STAT_LiberaFxPreparedKiB, STATGROUP_LiberaFX);
 DECLARE_DWORD_COUNTER_STAT(TEXT("Prepared acquires refused"), STAT_LiberaFxPreparedExhausted, STATGROUP_LiberaFX);
 
+static FGuid LiberaGroupId(const liberafx::InstanceLimitReport& report)
+{
+    auto id = FGuid{};
+    FGuid::ParseExact(BytesToHex(report.containerId.data(), 16), EGuidFormats::Digits, id);
+    return id;
+}
+
+// With its owners, "Rocket / Burst"; the id when the package has no name for it.
+static FString LiberaGroupName(const liberafx::SpawnableHost& host, const liberafx::InstanceLimitReport& report)
+{
+    auto name = std::string{};
+    if (host.groupName(report.containerId.data(), name) != liberafx::Result::Ok)
+        return LiberaGroupId(report).ToString(EGuidFormats::DigitsWithHyphensLower);
+    return UTF8_TO_TCHAR(name.c_str());
+}
+
+void ULiberaSpawnableComponent::ApplyGroupLimits(liberafx::SpawnableHostOptions& options) const
+{
+    if (MaxActivePerTemplate > 0) options.maxActivePerTemplate = static_cast<std::size_t>(MaxActivePerTemplate);
+    if (MemoryBudgetBytesPerTemplate > 0)
+        options.memoryBudgetBytesPerTemplate = static_cast<std::size_t>(FMath::Max<int64>(1024, MemoryBudgetBytesPerTemplate));
+}
+
+// #376: names the Spawnable Group that left instances out, its limit and the setting; false for another counter.
+bool ULiberaSpawnableComponent::WarnGroupLimit(const liberafx::SpawnableHost& host, liberafx::StatisticsCounter counter) const
+{
+    const auto memory = counter == liberafx::StatisticsCounter::GroupMemoryRejects;
+    auto report = liberafx::InstanceLimitReport{};
+    if ((!memory && counter != liberafx::StatisticsCounter::GroupInstanceRejects) ||
+        host.instanceLimitReport(memory, report) != liberafx::Result::Ok)
+        return false;
+    const auto name = LiberaGroupName(host, report);
+    UE_LOG(LogTemp, Warning, TEXT("LIBERA FX %s: the Spawnable Group '%s' left out %llu new instance(s), over its %s of %llu %s. ")
+        TEXT("Check its Life Time against how often it is spawned, and groups inside groups. If you need that many, raise %s ")
+        TEXT("in the platform profile, whose value goes first."), *GetPathName(), *name, uint64(report.rejected),
+        memory ? TEXT("memory limit") : TEXT("limit"), uint64(memory ? report.limit / 1024 : report.limit),
+        memory ? TEXT("KiB") : TEXT("live instances"),
+        memory ? TEXT("Memory Budget Bytes Per Template on the component, or memoryPerTemplateKiB")
+               : TEXT("Max Active Per Template on the component, or maxActivePerTemplate"));
+    return true;
+}
+
 void ULiberaSpawnableComponent::ReportStatistics(liberafx::SpawnableHost& host)
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
@@ -64,6 +106,7 @@ void ULiberaSpawnableComponent::ReportStatistics(liberafx::SpawnableHost& host)
             (ReportedDrops & (1u << index)))
             continue;
         ReportedDrops |= uint16(1u << index);
+        if (WarnGroupLimit(host, static_cast<liberafx::StatisticsCounter>(index))) continue;
         const auto* limit = liberafx::findLimit(entry.limit);
         UE_LOG(LogTemp, Warning, TEXT("LIBERA FX %s: %s: %llu [limit %s: %s]"), *GetPathName(), ANSI_TO_TCHAR(entry.title),
             counters[index], ANSI_TO_TCHAR(entry.limit),
@@ -124,6 +167,29 @@ bool ULiberaSpawnableComponent::ReadStatisticsCounters(TMap<FString, uint64>& Co
     return true;
 }
 
+void ULiberaSpawnableComponent::ReadGroupLimits(TArray<FLiberaGroupLimit>& Groups) const
+{
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
+    if (!NativeHost) return;
+    for (const auto memory : {false, true})
+    {
+        auto report = liberafx::InstanceLimitReport{};
+        if (NativeHost->instanceLimitReport(memory, report) != liberafx::Result::Ok) continue;
+        const auto id = LiberaGroupId(report);
+        if (auto* known = Groups.FindByPredicate([&](const FLiberaGroupLimit& group) { return group.Id == id && group.bMemory == memory; }))
+            known->Rejected += int64(report.rejected);
+        else
+        {
+            auto& group = Groups.AddDefaulted_GetRef();
+            group.Id = id;
+            group.Name = LiberaGroupName(*NativeHost, report);
+            group.Rejected = int64(report.rejected);
+            group.Limit = int64(FMath::Min<uint64>(report.limit, uint64(MAX_int64)));
+            group.bMemory = memory;
+        }
+    }
+}
+
 bool ULiberaSpawnableComponent::GetEffectStatistics(FLiberaEffectStatistics& Out) const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
@@ -149,6 +215,7 @@ bool ULiberaSpawnableComponent::GetEffectStatistics(FLiberaEffectStatistics& Out
     if (RenderState) RenderState->GetNotDrawn(Out.NotDrawn); // #285
     if (RenderState) RenderState->GetUnmerged(Out.Unmerged); // #300
     Out.SharedMaterials = LiberaSharedMaterials::Count();
+    ReadGroupLimits(Out.GroupLimits); // #376
     for (auto index = size_t{}; index < statistics.counters.size(); ++index)
     {
         const auto& entry = liberafx::limits::kLbCounters[index];

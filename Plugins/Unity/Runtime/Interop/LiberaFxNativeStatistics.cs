@@ -91,6 +91,25 @@ namespace LiberaFx.Unity
         /// <summary>#300: materials LIBERA FX shares, over every effect in the process: one per template, not per effect.</summary>
         public int SharedMaterials { get; internal set; }
         public IReadOnlyList<LiberaFxStatisticsCounter> Counters { get; internal set; } = Array.Empty<LiberaFxStatisticsCounter>();
+        /// <summary>#376: the Spawnable Groups that left new instances out (empty while everything fits).</summary>
+        public IReadOnlyList<LiberaFxGroupLimit> GroupLimits { get; internal set; } = Array.Empty<LiberaFxGroupLimit>();
+    }
+
+    /// <summary>#376: a Spawnable Group that left new instances out, and the limit it reached.</summary>
+    public readonly struct LiberaFxGroupLimit
+    {
+        public LiberaFxGroupLimit(string id, string name, ulong rejected, ulong limit, bool memory)
+        {
+            Id = id; Name = name; Rejected = rejected; Limit = limit; Memory = memory;
+        }
+
+        public string Id { get; }
+        /// <summary>The group's name with its owners ("Rocket / Burst"), or its id when the package has no name for it.</summary>
+        public string Name { get; }
+        public ulong Rejected { get; }
+        /// <summary>Live instances, or bytes when Memory is set.</summary>
+        public ulong Limit { get; }
+        public bool Memory { get; }
     }
 
     /// <summary>One entry of the limit registry (Editor/Assets/Limits/Limits.json in the editor).</summary>
@@ -144,6 +163,14 @@ namespace LiberaFx.Unity
         }
     }
 
+    // liberafx/Statistics.h LiberaInstanceLimitReport (#376).
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe struct NativeInstanceLimitReport
+    {
+        public fixed byte containerId[16];
+        public ulong rejected, limit;
+    }
+
     internal static unsafe class StatisticsInterop
     {
 #if UNITY_IOS && !UNITY_EDITOR
@@ -162,6 +189,12 @@ namespace LiberaFx.Unity
         internal static extern NativeResult libera_spawnable_host_report_engine_statistics(ulong host, NativeEngineStatistics* values);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_add_engine_count(ulong host, uint counter, ulong count);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_instance_limit_report(ulong host, uint memory,
+            out NativeInstanceLimitReport report);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_copy_group_name(ulong host, byte* containerId,
+            byte* destination, ulong capacity, out ulong byteCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern uint libera_limit_count();
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -185,6 +218,33 @@ namespace LiberaFx.Unity
             /// <summary>#257: only the counters (no per-system numbers, nothing allocated): read every frame.</summary>
             internal NativeResult ReadCounters(ulong* counters, uint capacity, out uint count) =>
                 StatisticsInterop.libera_spawnable_host_counters(Alive, counters, capacity, out count);
+
+            /// <summary>#376: the Spawnable Group that left most instances out at this kind of limit; false when none did.</summary>
+            internal bool ReadGroupLimit(bool memory, out LiberaFxGroupLimit group)
+            {
+                group = default;
+                if (StatisticsInterop.libera_spawnable_host_instance_limit_report(Alive, memory ? 1u : 0u, out var report) != NativeResult.Ok)
+                    return false;
+                var id = new System.Text.StringBuilder(36);
+                for (var index = 0; index < 16; ++index)
+                {
+                    if (index == 4 || index == 6 || index == 8 || index == 10) id.Append('-');
+                    id.Append(report.containerId[index].ToString("x2"));
+                }
+                group = new LiberaFxGroupLimit(id.ToString(), GroupName(report.containerId) ?? id.ToString(), report.rejected, report.limit, memory);
+                return true;
+            }
+
+            private string GroupName(byte* containerId)
+            {
+                if (StatisticsInterop.libera_spawnable_host_copy_group_name(Alive, containerId, null, 0, out var size) != NativeResult.Ok || size == 0)
+                    return null;
+                var text = new byte[size];
+                fixed (byte* destination = text)
+                    if (StatisticsInterop.libera_spawnable_host_copy_group_name(Alive, containerId, destination, size, out size) != NativeResult.Ok)
+                        return null;
+                return System.Text.Encoding.UTF8.GetString(text, 0, (int)size);
+            }
 
             internal NativeResult ReportEngineStatistics(NativeEngineStatistics values)
             {

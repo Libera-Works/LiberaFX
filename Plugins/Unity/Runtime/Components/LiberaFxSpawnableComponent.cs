@@ -45,8 +45,9 @@ namespace LiberaFx.Unity
         }
         // #109: an optional platform profile (.lfxprofile as a TextAsset); its limits replace the values below.
         [SerializeField] private TextAsset runtimeProfile;
-        [SerializeField, Min(1)] private int maxActivePerTemplate = 32;
-        [SerializeField, Min(1024)] private int memoryBudgetBytesPerTemplate = 4 * 1024 * 1024;
+        // #376: the safety limits of a Spawnable Group; 0 = the runtime's own limit.
+        [SerializeField, Min(0), Tooltip("Most live instances of one Spawnable Group. 0 uses the runtime's own limit.")] private int m_MaxActivePerTemplate;
+        [SerializeField, Min(0), Tooltip("Bytes the live instances of one Spawnable Group may use. 0 uses the runtime's own limit.")] private int m_MemoryBudgetBytesPerTemplate;
         [SerializeField, Min(1)] private int eventCapacity = 128;
         [SerializeField] private uint instructionBudget = 10000;
         [SerializeField, Tooltip("#88: where this effect's CPU particle topologies are built. ProjectDefault follows LiberaFxTopology.DefaultBackend; applies from the next Play.")]
@@ -345,7 +346,21 @@ namespace LiberaFx.Unity
         private PreparedHostOptions PreparedOptions => new PreparedHostOptions {
             capacity = (uint)Math.Min(1024, Math.Max(1, preparedHostCapacity)), preparationWorkers = (uint)Math.Max(1, preparationWorkers),
             eventCapacity = (uint)Math.Max(1, eventCapacity), instructionBudget = instructionBudget,
-            topologyBackend = (uint)LiberaFxTopology.Resolve(topologyBackend) };
+            topologyBackend = (uint)LiberaFxTopology.Resolve(topologyBackend),
+            maxActivePerTemplate = MaxActiveInUse, memoryBudgetBytesPerTemplate = MemoryBudgetInUse };
+
+        // #376: the limits of one Spawnable Group: the profile's, else the component's. Prepared and ordinary hosts get the same.
+        private uint MaxActiveInUse => (uint)Math.Min(uint.MaxValue, LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.MaxActivePerTemplate,
+            LiberaFxRuntimeProfile.Tier(ReadHostQuality()), (ulong)Math.Max(0, m_MaxActivePerTemplate)));
+        private ulong MemoryBudgetInUse => LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.MemoryPerTemplateKiB,
+            LiberaFxRuntimeProfile.Tier(ReadHostQuality()), ulong.MaxValue) is var kib && kib != ulong.MaxValue
+                ? Math.Min(ulong.MaxValue / 1024, kib) * 1024 : m_MemoryBudgetBytesPerTemplate <= 0 ? 0UL : (ulong)Math.Max(1024, m_MemoryBudgetBytesPerTemplate);
+
+        private void UseRuntimeProfile()
+        {
+            if (runtimeProfile != null && !LiberaFxRuntimeProfile.SetText(runtimeProfile.text, out var error))
+                Debug.LogError("LIBERA FX profile " + runtimeProfile.name + ": " + error, this);
+        }
 
         // Call while loading, before actors start casting. Awake also prepares
         // assigned scene effects, once per shared asset/options combination.
@@ -358,6 +373,7 @@ namespace LiberaFx.Unity
             var played = LiberaFxAssetOverride.PlayedPackage(effect.PackageBytes);
             if (LiberaFxPackage.ReadInfo(played).SoftLibraryCount != 0 && (played = effect.BindSoftLibraries(played, out _)) == null)
                 return NativeResult.NotReady;
+            UseRuntimeProfile();
             return LiberaFxSharedSimulation.Prewarm(played, PreparedOptions);
         }
         private void Awake()
@@ -659,18 +675,15 @@ namespace LiberaFx.Unity
             }
             try
             {
+                UseRuntimeProfile();
                 var acquired = usePreparedHosts && Application.isPlaying && !manualPreviewTime
                     ? LiberaFxSharedSimulation.Acquire(packageBytes, PreparedOptions, out candidate) : NativeResult.NotReady;
                 if (acquired == NativeResult.InsufficientWork) return Report(acquired, "Prepared host pool is full; increase its loading-time capacity.");
                 if (acquired != NativeResult.Ok && acquired != NativeResult.NotReady && acquired != NativeResult.UnsupportedBinary)
                     return Report(acquired, "Prepared host acquisition failed.");
-                if (runtimeProfile != null && !LiberaFxRuntimeProfile.SetText(runtimeProfile.text, out var profileError))
-                    Debug.LogError("LIBERA FX profile " + runtimeProfile.name + ": " + profileError, this);
                 var profileTier = LiberaFxRuntimeProfile.Tier(ReadHostQuality());
                 if (candidate == null) candidate = new NativeSpawnableHost(packageBytes,
-                    (uint)Math.Min(uint.MaxValue, LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.MaxActivePerTemplate, profileTier, (ulong)Math.Max(1, maxActivePerTemplate))),
-                    LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.MemoryPerTemplateKiB, profileTier, ulong.MaxValue) is var kib && kib != ulong.MaxValue
-                        ? Math.Min(ulong.MaxValue / 1024, kib) * 1024 : (ulong)Math.Max(1024, memoryBudgetBytesPerTemplate),
+                    MaxActiveInUse, MemoryBudgetInUse,
                     (uint)Math.Max(1, eventCapacity), instructionBudget, LiberaFxTopology.Resolve(topologyBackend));
                 var clockSetup = candidate.SetTimeScale(manualPreviewTime ? 1 : playRate);
                 if (clockSetup != NativeResult.Ok) throw new InvalidOperationException("Invalid effect Time Scale: " + clockSetup);

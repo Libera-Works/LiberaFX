@@ -290,8 +290,7 @@ auto ULiberaSpawnableComponent::Play(bool bRestart) -> ELiberaRuntimeResult
     auto rendering = FLiberaSpawnableRenderStatePtr(new FLiberaSpawnableRenderState(*this));
     if (!rendering->Prepare(package)) return Report(ELiberaRuntimeResult::UnsupportedBinary);
     auto options = liberafx::SpawnableHostOptions{};
-    options.maxActivePerTemplate = static_cast<std::size_t>(FMath::Max(1, MaxActivePerTemplate));
-    options.memoryBudgetBytesPerTemplate = static_cast<std::size_t>(FMath::Max<int64>(1024, MemoryBudgetBytesPerTemplate));
+    ApplyGroupLimits(options);
     options.eventCapacity = static_cast<std::size_t>(FMath::Max(1, EventCapacity));
     options.instructionBudget = static_cast<std::size_t>(FMath::Max(1, InstructionBudget));
     ApplyLiberaRuntimeProfile(options);
@@ -762,6 +761,8 @@ void ULiberaSpawnableComponent::CompleteSharedFrame(liberafx::SpawnableHost* cur
     };
     LastSimulationBatchSize = batchSize;
     auto result=static_cast<liberafx::Result>(status);
+    // #376: a refused advance did nothing, the clock included: the retry below asks for this frame's time again.
+    const auto frameTime = RealTimeSeconds + deltaTime;
     RealTimeSeconds = current->timeSnapshot().realTime;
     TimeSeconds = current->timeSnapshot().effectTime;
     {
@@ -778,7 +779,8 @@ void ULiberaSpawnableComponent::CompleteSharedFrame(liberafx::SpawnableHost* cur
     if (result == liberafx::Result::QueueRejected && RenderState) RenderState->DiscardPrepared();
     for (auto attempt = 0; result == liberafx::Result::QueueRejected && attempt < 16; ++attempt)
     {
-        result = current->advance(RealTimeSeconds, deltaTime);
+        result = current->advance(frameTime, deltaTime);
+        RealTimeSeconds = current->timeSnapshot().realTime;
         TimeSeconds = current->timeSnapshot().effectTime;
         DrainEvents();
         if (HostGeneration != generation) return;
@@ -815,9 +817,7 @@ ELiberaRuntimeResult ULiberaSpawnableComponent::PrewarmEffect()
     options.preparationWorkers=static_cast<std::size_t>(FMath::Clamp(PreparationWorkers,1,16));
     options.host.eventCapacity=static_cast<std::size_t>(FMath::Max(1,EventCapacity));
     options.host.instructionBudget=static_cast<std::size_t>(FMath::Max(1,InstructionBudget));
-    options.host.maxActivePerTemplate = static_cast<std::size_t>(FMath::Max(1, MaxActivePerTemplate));
-    options.host.memoryBudgetBytesPerTemplate =
-        static_cast<std::size_t>(FMath::Max<int64>(1024, MemoryBudgetBytesPerTemplate));
+    ApplyGroupLimits(options.host);
     ApplyLiberaRuntimeProfile(options.host);
     options.host.topologyBackend = HostTopologyBackend(TopologyBackend);
     if (!registry->policies.IsEmpty())

@@ -10,6 +10,7 @@ bool LiberaBuildPreviewStatistics(TConstArrayView<const ULiberaEffectComponent*>
 {
     auto counters = TMap<FString, uint64>{};
     auto limit = uint32{0};
+    auto groups = TArray<FLiberaGroupLimit>{};
     auto read = false;
     for (const auto* effect : Effects)
     {
@@ -18,6 +19,7 @@ bool LiberaBuildPreviewStatistics(TConstArrayView<const ULiberaEffectComponent*>
         {
             read = true;
             limit = FMath::Max(limit, effectLimit);
+            effect->ReadGroupLimits(groups);
         }
     }
     if (!read) return false;
@@ -38,6 +40,21 @@ bool LiberaBuildPreviewStatistics(TConstArrayView<const ULiberaEffectComponent*>
     writer->WriteObjectStart(TEXT("limits"));
     writer->WriteRawJSONValue(TEXT("signalValuesPerFrame"), LexToString(limit));
     writer->WriteObjectEnd();
+    if (!groups.IsEmpty()) // #376
+    {
+        writer->WriteArrayStart(TEXT("groups"));
+        for (auto index = 0; index < FMath::Min(groups.Num(), 32); ++index)
+        {
+            writer->WriteObjectStart();
+            writer->WriteValue(TEXT("id"), groups[index].Id.ToString(EGuidFormats::DigitsWithHyphensLower));
+            writer->WriteValue(TEXT("name"), groups[index].Name);
+            writer->WriteRawJSONValue(TEXT("rejected"), LexToString(groups[index].Rejected));
+            writer->WriteRawJSONValue(TEXT("limit"), LexToString(groups[index].Limit));
+            writer->WriteValue(TEXT("memory"), groups[index].bMemory);
+            writer->WriteObjectEnd();
+        }
+        writer->WriteArrayEnd();
+    }
     writer->WriteObjectEnd();
     writer->Close();
     return true;

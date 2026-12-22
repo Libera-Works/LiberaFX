@@ -313,6 +313,17 @@ void LiberaEffectPlayer::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("get_runtime_profile"), &LiberaEffectPlayer::get_runtime_profile);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::STRING, "runtime_profile", godot::PROPERTY_HINT_FILE, "*.lfxprofile"),
         "set_runtime_profile", "get_runtime_profile");
+    // #376: the limits of one Spawnable Group.
+    godot::ClassDB::bind_method(godot::D_METHOD("set_max_active_per_template", "count"), &LiberaEffectPlayer::set_max_active_per_template);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_max_active_per_template"), &LiberaEffectPlayer::get_max_active_per_template);
+    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::INT, "max_active_per_template", godot::PROPERTY_HINT_RANGE, "0,4096,1"),
+        "set_max_active_per_template", "get_max_active_per_template");
+    godot::ClassDB::bind_method(godot::D_METHOD("set_memory_budget_bytes_per_template", "bytes"),
+        &LiberaEffectPlayer::set_memory_budget_bytes_per_template);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_memory_budget_bytes_per_template"),
+        &LiberaEffectPlayer::get_memory_budget_bytes_per_template);
+    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::INT, "memory_budget_bytes_per_template", godot::PROPERTY_HINT_RANGE,
+        "0,268435456,1024,or_greater,suffix:B"), "set_memory_budget_bytes_per_template", "get_memory_budget_bytes_per_template");
     godot::ClassDB::bind_method(godot::D_METHOD("set_menu_camera_path", "path"), &LiberaEffectPlayer::set_menu_camera_path);
     godot::ClassDB::bind_method(godot::D_METHOD("get_menu_camera_path"), &LiberaEffectPlayer::get_menu_camera_path);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::NODE_PATH, "menu_camera_path"), "set_menu_camera_path", "get_menu_camera_path");

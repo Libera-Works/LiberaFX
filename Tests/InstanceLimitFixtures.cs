@@ -1,0 +1,40 @@
+using System.Text.Json;
+using LiberaFx.Models.Graph;
+using LiberaFx.Converter.Cpu;
+
+// #376: a fast weapon for the three engines' tests. Every "fire" spawns one instance of the Spawnable Group "Shot",
+// which lives for a quarter of a second; a living instance answers "report" with "here". The engines set a small limit,
+// fire more than fits, and expect: the effect goes on, warns once, and spawns again when there is room.
+internal static class InstanceLimitFixtures
+{
+    private const double ShotLife = 0.25;
+
+    internal static void Write(string? folder)
+    {
+        var life = Node("LifeTime", ("seconds", ShotLife));
+        var report = Node("InstanceInputSignal", ("name", "report"));
+        var here = Node("InstanceOutputSignal", ("name", "here"));
+        var shot = Node("SpawnableGroup") with
+        {
+            Name = "Shot",
+            ChildGraph = new GraphSnapshot([life, report, here], [new(report.Id, here.Id, "signal", "then")])
+        };
+        var fire = Node("InputSignal", ("name", "fire"));
+        var graph = new GraphSnapshot([fire, shot], [new(fire.Id, shot.Id, "spawn", "then")]) { AutoDestroyWhenIdle = false };
+        GraphValidator.ValidateDocument(graph);
+        var package = SpawnableGroupPackage.Compile(graph);
+        if (package.Templates.Count != 1) throw new InvalidOperationException("The weapon has one Spawnable Group.");
+        if (string.IsNullOrWhiteSpace(folder)) return;
+        Directory.CreateDirectory(folder);
+        File.WriteAllBytes(Path.Combine(folder, "InstanceLimit.lfxp"), SpawnableGroupPackageBinary.Serialize(package));
+        File.WriteAllBytes(Path.Combine(folder, "InstanceLimit.container"), shot.Id.ToByteArray(bigEndian: true));
+    }
+
+    private static GraphNodeSnapshot Node(string kind, params (string Id, object Value)[] values)
+    {
+        var definition = GraphNodeDefinition.All.Single(item => item.Kind.Value == kind);
+        var parameters = values.Select(value => new NodeParameterSnapshot(value.Id,
+            definition.Parameters.Single(parameter => parameter.Id == value.Id).Type, JsonSerializer.SerializeToElement(value.Value))).ToArray();
+        return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory, Parameters: parameters);
+    }
+}

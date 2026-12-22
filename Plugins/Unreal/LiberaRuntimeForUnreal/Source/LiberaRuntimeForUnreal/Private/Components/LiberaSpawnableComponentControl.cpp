@@ -260,7 +260,14 @@ auto ULiberaSpawnableComponent::SetNodeParameters(
     if (result != liberafx::Result::Ok) return Report(ToLiberaResult(result));
     if (!bIsPlaying)
     {
-        result = current->advance(RealTimeSeconds, 0);
+        // #376: with a full event queue the advance does nothing until the events are read.
+        result = liberafx::Result::QueueRejected;
+        for (auto attempt = 0; result == liberafx::Result::QueueRejected && attempt < 16; ++attempt)
+        {
+            if (attempt) DrainEvents();
+            if (NativeHost.Get() != current || HostGeneration != generation) return LastResult;
+            result = current->advance(RealTimeSeconds, 0);
+        }
         if (result != liberafx::Result::Ok) return Report(ToLiberaResult(result));
         auto snapshot = current->timeSnapshot();
         RealTimeSeconds = snapshot.realTime;
