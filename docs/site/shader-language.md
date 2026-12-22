@@ -198,6 +198,7 @@ Write `.lsl` using the HLSL-style subset shared with GLSL and Godot shading lang
 ### Portable types, math, and GLSL prelude
 
 Backends map `float2..4`, `int2..4`, `uint2..4`, `bool2..4`, `float3x3`, `float4x4`, `lerp`, `frac`, `rsqrt`, `atan2`, `ddx`, `ddy`, and `DeviceMemoryBarrier` (`memoryBarrierBuffer` in GLSL).
+In a GLSL vertex shader `ddx`, `ddy` and `fwidth` become 0, because GLSL allows them only in fragment shaders, even in functions that nothing calls.
 
 The GLSL prelude (`#ifndef LIBERA_SDK_PRELUDE`) also provides HLSL-compatible overloads for `saturate` (1–4 components), `fmod` (1–4 float components), `asuint` / `asint` / `asfloat` (1–4 float/int/uint components), and `isfinite` (1–4 float components).
 

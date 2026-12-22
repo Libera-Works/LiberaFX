@@ -198,6 +198,7 @@ title: Libera 中間シェーダー言語（.lsl）
 ### 型・数学関数・GLSL プレリュード
 
 バックエンドは `float2..4`・`int2..4`・`uint2..4`・`bool2..4`・`float3x3`・`float4x4`・`lerp`・`frac`・`rsqrt`・`atan2`・`ddx`・`ddy`・`DeviceMemoryBarrier`（GLSL では `memoryBarrierBuffer`）を変換します。
+GLSL の頂点シェーダーでは、`ddx`・`ddy`・`fwidth` は 0 になります。GLSL はこれらを、呼ばれない関数の中でも、フラグメントシェーダーでしか許さないためです。
 
 さらに GLSL プレリュード（`#ifndef LIBERA_SDK_PRELUDE`）が、`saturate`（1〜4 成分）・`fmod`（float 1〜4 成分）・`asuint` / `asint` / `asfloat`（float / int / uint の 1〜4 成分）・`isfinite`（float 1〜4 成分）を HLSL と同じ意味で提供します。
 

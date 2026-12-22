@@ -277,14 +277,20 @@
       "parallel": true,
       "tier": "L3",
       "engine": "Godot",
-      "title": "Godot GDExtension build, GPU canonical comparison and the fixture smokes",
+      "title": "Godot GDExtension build, every generated shader compiled, GPU canonical comparison and the fixture smokes",
       "requires": ["fixtures-regen"],
       "drivers": { "file": "Plugins/Godot/Tests/smokes.json", "list": "smokes", "tests": "{godotSmokes}", "setup": "dotnet-bin" },
+      "setup": ["dotnet-bin"],
       "steps": [
         {
           "$comment": "Configure and build under the godot lock (other Godot runs share the machine).",
           "run": ["{python}", "Tools/Invoke-WithEngineLock.py", "--engine", "godot", "--purpose", "Godot GDExtension build (Select-Tests)",
                   "--", "cmake", "-S", "Plugins/Godot", "-B", "{godotBuildDir}", "-DLIBERAFX_GODOT_TEST_HOOKS=ON", "--then", "cmake", "--build", "{godotBuildDir}", "--config", "Release"]
+        },
+        {
+          "$comment": "Every generated Godot shader, stage by stage, in Godot's own compiler: the only GLSL compiler here (#357).",
+          "run": ["{python}", "Tools/Invoke-WithEngineLock.py", "--engine", "godot", "--purpose", "Godot shader compile check (Select-Tests)",
+                  "--", "{bin}/CommentImageSmokeTests.exe", "--shader-sdk-godot", "{godotExe}"]
         },
         { "run": ["{python}", "Plugins/Godot/Tests/RunGpuCanonical.py", "--artifact-directory", "{work}/godot-canonical", "--godot-executable", "{godotExe}"] },
         { "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/run-godot-smokes.py", "--godot-exe", "{godotExe}", "--build-dir", "{godotBuildDir}", "--fixtures", "{fixtures}", "--output", "{work}/godot", "--smokes", "{godotSmokes}", "--test-bin", "{bin}"] }

@@ -56,6 +56,12 @@ internal static partial class ShaderSdkTests
             Require(!Leftover.IsMatch(shader.AllText()), $"{name} expands every intrinsic: {Leftover.Match(shader.AllText()).Value}");
             if (shader.Backend.Id == "godot")
                 Require(!Regex.IsMatch(shader.AllText(), @"\b(float[234]|int[234]|uint[234]|lerp|frac)\b|\[unroll\]|\[loop\]"), $"{name} is GLSL, not HLSL.");
+            // GLSL refuses these outside a fragment shader, also in a function that nothing calls. Only Godot has a GLSL compiler
+            // (--shader-sdk-godot, in the godot suite), so the names are checked here.
+            if (shader.Backend.Id == "godot" && shader.Profile != ShaderProfiles.Material)
+                foreach (var (symbol, code) in GodotSources(shader.AllText()))
+                    if (!symbol.EndsWith("Fragment", StringComparison.Ordinal))
+                        Require(FragmentOnly.Match(Regex.Replace(code, "//[^\n]*", "")) is { Success: false }, $"{shader.Module.Id} {symbol} has nothing that only a fragment shader may have: {FragmentOnly.Match(code).Value}");
         }
         // Fluid 2D: 512 bytes of constants exceed the push-constant limit, so Godot reads a uniform buffer after the resources;
         // RenderFields overrides the image format of Output.
@@ -276,6 +282,7 @@ internal static partial class ShaderSdkTests
     }
 
     private const string GodotShaders = "Plugins/Godot/src/Gpu/Shaders";
+    private static readonly Regex FragmentOnly = new(@"\b(dFdx|dFdy|fwidth)(Fine|Coarse)?\s*\(|\bdiscard\b|\bgl_Frag\w+");
 
     // The text of a hand-written .inc as the C++ compiler reads it: its raw literals and those of its includes, in order.
     private static string RawLiterals(string file) => string.Concat(

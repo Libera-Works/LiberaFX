@@ -156,6 +156,9 @@ internal sealed class GlslDialect(bool material) : ShaderDialect
         $"atomicMax({ResourceName(module, resource)}[{index}],{value})";
     // A vertex stage still compiles the (unused) pixel functions; discard is only legal in fragment shaders.
     public override string Discard(ShaderStage stage) => stage == ShaderStage.Vertex ? "" : "discard";
+    // The same for screen derivatives, which only fragment shaders have: 0 in the pixel functions that a vertex stage never calls.
+    public override string ForStage(string body, ShaderStage stage) => stage != ShaderStage.Vertex ? body
+        : new[] { "dFdx", "dFdy", "fwidth" }.Aggregate(body, (text, name) => PortableSource.ExpandCalls(text, name, arguments => $"(({arguments[0]})*0.0)"));
     public override string Unroll => "";
     public override string Loop => "";
     public override string MapLanguage(string code) => PortableSource.ReplaceIdentifiers(code, Language);

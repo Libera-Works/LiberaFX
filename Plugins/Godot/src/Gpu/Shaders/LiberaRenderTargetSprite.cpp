@@ -759,7 +759,7 @@ vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint oc
 #define LIBERA_PIXEL_ARRAY 0
 #endif
 // How much of the UV one screen pixel covers.
-#define LIBERA_PIXEL_SIZE(uv) fwidth(uv)
+#define LIBERA_PIXEL_SIZE(uv) ((uv)*0.0)
 
 struct ParticleMaterialValues
 {

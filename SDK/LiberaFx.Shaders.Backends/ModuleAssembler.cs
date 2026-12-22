@@ -27,6 +27,8 @@ internal abstract class ShaderDialect
     public abstract string AtomicMin(ShaderModule module, ShaderResource resource, string index, string value);
     public abstract string AtomicMax(ShaderModule module, ShaderResource resource, string index, string value);
     public abstract string Discard(ShaderStage stage);
+    /// <summary>The whole text of one stage, without what only another stage may contain.</summary>
+    public virtual string ForStage(string body, ShaderStage stage) => body;
     public abstract IReadOnlyList<ShaderBinding> Declare(ShaderModule module, StringBuilder output, bool includeWritable, ShaderUsage usage, ShaderKernel? kernel);
     public abstract string Entry(ShaderKernel kernel);
     public abstract string Varyings(ShaderPass pass);
@@ -227,7 +229,7 @@ internal static class ModuleAssembler
             foreach (var pass in module.Passes.Where(item => onlyPass is null || item == onlyPass))
                 body.Append(dialect.RasterEntry(pass, stage));
         if (options.After is { } after) body.Append(dialect.MapLanguage(module.Snippets[after]).TrimEnd('\n')).Append('\n');
-        return new(body.ToString(), bindings);
+        return new(dialect.ForStage(body.ToString(), stage), bindings);
     }
 
     /// <summary>

@@ -112,7 +112,7 @@ HLSL の書き方を基本に、GLSL / gdshader と共通に書ける範囲に�
 | 行列 | `LIBERA_TRANSFORM(Matrix, v)`（`float4x4` の定数を列ベクトルに掛ける） | Unreal は `mul(v, M)`、Unity は `mul(M, v)`、GLSL は `M * v`（エンジンの行列の渡し方の違いを吸収する） |
 | バッファの要素数 | `LIBERA_COUNT(Buffer)` | HLSL は `GetDimensions` の補助関数、GLSL は `.length()` |
 | 不可分な操作（compute、`uint` の `rwBuffer`） | `LIBERA_ATOMIC_ADD(Name, i, v)`（足す前の値を返す）、`LIBERA_ATOMIC_COMPARE_EXCHANGE(Name, i, compare, v)`（元の値を返し、それが compare のときだけ v を書く）、`LIBERA_ATOMIC_OR`、`LIBERA_ATOMIC_MIN` / `LIBERA_ATOMIC_MAX(Name, i, v)`（`uint` の最小・最大。元の値を返す） | HLSL は `InterlockedAdd` / `InterlockedCompareExchange` / `InterlockedMin` / `InterlockedMax` を式にする補助関数、GLSL は `atomicAdd` / `atomicCompSwap` / `atomicMin` / `atomicMax` |
-| 捨てる | `LIBERA_DISCARD;`（ピクセルのコード） | GLSL の頂点の段では空（使われないピクセル関数もコンパイルされるため） |
+| 捨てる | `LIBERA_DISCARD;`（ピクセルのコード） | GLSL の頂点の段では空（使われないピクセル関数もコンパイルされるため）。同じ理由で、画面の微分 `ddx`・`ddy`・`fwidth` は頂点の段では 0 になる |
 | 置き場所 | `LIBERA_DECLARATIONS`（ここにリソース宣言）、`LIBERA_INSERT(name)`（断片の差し込み）、`LIBERA_KERNELS`（以降は compute だけ） | — |
 
 GLSL 系に無い HLSL の関数（`saturate`、`fmod`、`asuint`、`asint`、`asfloat`、`isfinite`）は、バックエンドの前置きが HLSL と同じ意味で定義する。`fmod` は float の 1〜4 成分、`asuint` / `asint` / `asfloat` は float / int / uint の 1〜4 成分のどれからでも使える。
