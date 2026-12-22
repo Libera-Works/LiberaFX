@@ -147,8 +147,8 @@ auto dispatchTemplateSignal(CustomNodeInvocation &call) noexcept -> Result {
   call.selectedBranch = 0;
   const auto effectTime = call.hasTimeContext ? call.effectTime : call.time;
   const auto ownerTag = context.ownerTag ? *context.ownerTag : 0;
-  return context.pool->dispatchSignalOwned(context.nodeId.data(), effectTime,
-                                            10000, ownerTag);
+  return context.deliver ? context.deliver(context, effectTime, ownerTag)
+                         : context.pool->dispatchSignalOwned(context.nodeId.data(), effectTime, 10000, ownerTag);
 }
 
 auto dispatchCpuParticleSignal(CustomNodeInvocation &call) noexcept -> Result {

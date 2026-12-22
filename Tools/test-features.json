@@ -742,7 +742,7 @@
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Effects.cs",
         "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Effect.cs",
         "Tests/EffectNodeTests.cs",
-        "Tests/EffectNodeEndTests.cs", "Tests/InnerOnDestroyTests.cs",
+        "Tests/EffectNodeEndTests.cs", "Tests/InnerOnDestroyTests.cs", "Tests/InnerParticleSignalTests.cs",
         "docs/design/effect-node.md",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaEffectNodeTests.cpp",
         "Plugins/Unity/Editor/Tests/Host/LiberaEffectNodeVerification.cs",
@@ -750,7 +750,7 @@
       ],
       "dependsOn": ["spawnable-package", "graph-groups"],
       "tests": {
-        "dotnet": ["--effect-node", "--inner-on-destroy"],
+        "dotnet": ["--effect-node", "--inner-on-destroy", "--inner-particle-signal"],
         "unreal": ["Libera.Runtime.EffectNode"],
         "godot": ["effect_node_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaEffectNodeVerification.Run"]
@@ -1077,6 +1077,9 @@
         "Tests/InnerGameIo*.cs",
         "Tests/SkeletalPoseSourceTests.cs",
         "Core/tests/Host/InstanceGameIoTests.cpp",
+        "Core/tests/Host/InnerSignalTests.cpp",
+        "Core/Source/Host/LbSpawnableHostSignals.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostSignals.cpp",
         "Core/tests/Host/SceneBindingTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaInstanceGameIoFacadeTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSignalValueTests.cpp",
@@ -1098,7 +1101,7 @@
       "dependsOn": ["runtime-host"],
       "tests": {
         "dotnet": ["--game-io", "--inner-game-io", "--source-batch-contracts", "--editor-checks"],
-        "ctest": ["liberafx_instance_game_io_tests", "liberafx_scene_binding_tests"],
+        "ctest": ["liberafx_instance_game_io_tests", "liberafx_inner_signal_tests", "liberafx_scene_binding_tests"],
         "unreal": ["Libera.Runtime.Spawnable.GameIoRendering", "Libera.Runtime.Spawnable.InstanceGameIoFacade", "Libera.Runtime.Spawnable.SignalValues", "Libera.Runtime.SkeletalPose.AnimatedPackage"],
         "godot": ["signal_value_smoke"],
         "unity": [

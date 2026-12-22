@@ -475,7 +475,8 @@ auto GeneratorPool::dispatchSignal(GeneratorInstanceId id,
 
 auto GeneratorPool::dispatchSignalOwned(const std::uint8_t nodeId[16], double time,
                                        std::size_t instructionBudget,
-                                       std::uint64_t ownerTag) noexcept -> Result
+                                       std::uint64_t ownerTag,
+                                       const GeneratorSignalEntry &entry) noexcept -> Result
 {
     if (!nodeId || !std::isfinite(time) || !instructionBudget ||
         instructionBudget > 10000)
@@ -499,8 +500,11 @@ auto GeneratorPool::dispatchSignalOwned(const std::uint8_t nodeId[16], double ti
         slot->signalTime = ticks::elapsedSeconds(time, slot->start);
         slot->signalEffectTime = time;
         lock.unlock();
-        auto current = slot->instance->dispatchSignal(nodeId, slot->signalTime,
-                                                      instructionBudget);
+        auto current = entry.enter ? entry.enter(entry.context, slot->id, *slot->instance) : Result::Ok;
+        if (current == Result::Ok)
+        {
+            current = slot->instance->dispatchSignal(nodeId, slot->signalTime, instructionBudget);
+        }
         lock.lock();
         if (result == Result::Ok)
         {

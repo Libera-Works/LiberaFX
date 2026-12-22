@@ -3,6 +3,10 @@
 add_executable(liberafx_scene_binding_tests tests/Host/SceneBindingTests.cpp)
 target_link_libraries(liberafx_scene_binding_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_scene_binding_tests COMMAND liberafx_scene_binding_tests)
+# #369: a Signal of an owner's graph in the running instances of its groups.
+add_executable(liberafx_inner_signal_tests tests/Host/InnerSignalTests.cpp)
+target_link_libraries(liberafx_inner_signal_tests PRIVATE liberafx_runtime)
+add_test(NAME liberafx_inner_signal_tests COMMAND liberafx_inner_signal_tests)
 if(LIBERAFX_BUILD_INTEROP)
     add_executable(liberafx_instance_game_io_tests tests/Host/InstanceGameIoTests.cpp)
     target_link_libraries(liberafx_instance_game_io_tests PRIVATE liberafx_native)

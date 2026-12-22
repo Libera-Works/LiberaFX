@@ -160,6 +160,11 @@ Not in a Graph Group: there it could not say which scope it means.
 lived, the host failed with `Busy` for good: `GeneratorPool::reset` refuses while an instance is expiring. The end now takes
 `GeneratorPool::dropAll` (as does Stop, which answered `Busy` and played on), and such a group leaves as a Stop like any other that the time cuts off (`game-api.md` §6.2).
 
+**A Signal inside an instance (R4).** `deliverSignal` and `enterSignal` (`LbSpawnableHostSignals.cpp`) name the instance as the
+running scope while its graph runs a Signal of the owner: its spawns, its Signals to inner groups and to its particles are
+its own. A group with neither inside keeps the direct way into the pool. Tests: `liberafx_inner_signal_tests`,
+`--inner-particle-signal`.
+
 ## 7. Tests
 
 R0's records against R1 and R2, byte for byte. The existing `liberafx_finish_tests`, `NestedSpawnableTests`,

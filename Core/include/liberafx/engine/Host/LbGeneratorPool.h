@@ -37,6 +37,12 @@ struct GeneratorSignalEvent final {
     std::uint64_t seed = 0;
 };
 
+// #369: called for an instance just before a Signal of its owner's graph runs in it; an error keeps the Signal out.
+struct GeneratorSignalEntry final {
+    Result (*enter)(void* context, GeneratorInstanceId id, Instance& instance) noexcept = nullptr;
+    void* context = nullptr;
+};
+
 struct GeneratorLifecycle final {
     std::uint8_t onStartNodeId[16]{};
     std::uint8_t lifeNodeId[16]{};
@@ -134,7 +140,7 @@ public:
                           double time, std::size_t instructionBudget) noexcept;
     Result dispatchSignalOwned(const std::uint8_t nodeId[16], double time,
                                std::size_t instructionBudget,
-                               std::uint64_t ownerTag) noexcept;
+                               std::uint64_t ownerTag, const GeneratorSignalEntry& entry = {}) noexcept;
     Result setTimeContext(GeneratorInstanceId id, double effectTime, double frameDelta) noexcept;
     Result setTimeContext(GeneratorInstanceId id, double effectTime, double frameDelta,
                           double realEffectTime, double realInstanceAge, double realFrameDelta) noexcept;

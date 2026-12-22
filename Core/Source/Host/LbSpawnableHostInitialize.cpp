@@ -183,7 +183,6 @@ auto SpawnableHost::Impl::initialize() -> Result {
           return result;
         }
         signalCallback.nodeId = input.templateNodeId;
-        signalCallback.ownerTag = &currentOwnerTag;
         auto &signalDescriptor = state.descriptors[descriptorIndex++];
         std::memcpy(signalDescriptor.typeId,
                     state.signalTypes[signalIndex - 1].data(), 16);
@@ -301,7 +300,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
       if (candidate->data->signalInputs) {
         for (const auto &input : *candidate->data->signalInputs) {
           (void)input;
-          state.signalCallbacks[signalIndex++].pool = candidate->pool.get();
+          connectSignal(state.signalCallbacks[signalIndex++], *candidate);
         }
       }
     }
@@ -407,8 +406,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
       if (result != Result::Ok) {
         return result;
       }
-      context.callback.pool = state.pool.get();
-      context.callback.ownerTag = &currentOwnerTag;
+      connectSignal(context.callback, state);
       context.callback.nodeId = input.templateNodeId;
       auto &descriptor = parentDescriptors[descriptorIndex++];
       std::memcpy(descriptor.typeId, context.typeId.data(), 16);

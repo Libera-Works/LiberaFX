@@ -181,6 +181,10 @@ struct SignalInputCallbackContext final {
   GeneratorPool *pool = nullptr;
   std::uint64_t *ownerTag = nullptr;
   std::array<std::uint8_t, 16> nodeId{};
+  // #369: how the Signal enters instances with groups or particles of their own (Impl::deliverSignal); null: directly.
+  Result (*deliver)(const SignalInputCallbackContext &context, double effectTime, std::uint64_t ownerTag) noexcept = nullptr;
+  void *host = nullptr;  // SpawnableHost::Impl
+  void *state = nullptr; // its TemplateState
 };
 
 struct CpuSignalCallbackContext final {
@@ -969,6 +973,14 @@ struct SpawnableHost::Impl final {
   auto dropRemainingWork() -> Result;
   void dropInstances(double at) noexcept;
   auto isWithin(std::uint64_t scopeTag, const spawnable_host_detail::ScopeRecord &scope) noexcept -> bool;
+  static auto deliverSignal(const spawnable_host_detail::SignalInputCallbackContext &context, double effectTime,
+                            std::uint64_t ownerTag) noexcept -> Result;
+  static auto enterSignal(void *context, GeneratorInstanceId id, Instance &instance) noexcept -> Result;
+  auto connectSignal(spawnable_host_detail::SignalInputCallbackContext &callback, TemplateState &target) noexcept -> void;
+  struct SignalTarget final { // what enterSignal needs of one delivery
+    Impl &host;
+    TemplateState &state;
+  };
   auto childrenKeep(const spawnable_host_detail::ScopeRecord &scope) noexcept -> bool;
   auto beginAutoEnd(double at) -> Result;
   // #264: record the instance's CPU advance (run later with its template's others), run one now, run them all.
