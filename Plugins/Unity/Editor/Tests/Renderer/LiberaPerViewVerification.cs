@@ -77,6 +77,10 @@ namespace LiberaFx.Unity.Editor
             Application.logMessageReceived += Count;
             try
             {
+                // A camera rendered by hand counts for two more frames, and the whole verification is one editor frame: forget
+                // that the checks before rendered the right one. The warning's "once per run" stays.
+                right.enabled = false;
+                LiberaFxLodViews.Reset();
                 foreach (var file in new[] { "per-view-decal.lfxp", "per-view-gpu-decal.lfxp" })
                 {
                     var bytes = File.ReadAllBytes(Path.Combine(directory, file));
