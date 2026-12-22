@@ -10,6 +10,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <map>
+#include <set>
 #include <unordered_set>
 
 namespace liberafx::gpu_payload {
@@ -184,7 +186,7 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
     auto writes = 0u;
     auto stores = false;
     auto customWrites = std::unordered_set<std::uint32_t>{};
-    auto ownPacks = std::vector<std::pair<std::string, std::uint32_t>>{};
+    auto ownCalls = std::map<std::string, std::set<std::string>>{}; // the calls of each project pack, once
     for (auto i = 0u; i < count; ++i)
     {
         const auto instruction = decode(bytes, i);
@@ -196,8 +198,7 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         // Opcodes 1..43, 48 (Ease, #99), 52..59, 66 (Decompose Transform, #182), 69 (Emit Event, #175), 70..76 (the
         // Fast ops, #144; #252) and 77 (CurveLut, #270). #225: no Constant (0); constants are pool operands.
         const auto* own = ownOperators->find(op);
-        if (own && std::none_of(ownPacks.begin(), ownPacks.end(), [&](const auto& item) { return item.first == own->pack; }))
-            ownPacks.emplace_back(own->pack, own->table);
+        if (own) ownCalls[own->pack].insert(own->call);
         if (op == 0 || (!own && op > 43 && op != 48 && (op < 52 || op > 59) && op != 66 && (op < 69 || op > 77)) || type > 6 ||
             instruction.flags != 0)
             return invalid("unsupported opcode " + std::to_string(op) + " or type " + std::to_string(type), Result::UnsupportedBinary);
@@ -429,9 +430,10 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         if ((op == 52 || op == 53) && !validConstants(words, args[3])) return invalid("invalid field default value");
         if (op != 18 && !words.write(dst, type)) return invalid("invalid or misaligned destination word");
     }
-    if (!ownPacks.empty())
+    if (!ownCalls.empty())
     {
-        ownPacks.emplace_back(gpu::kLbGpuBuiltInPack, gpu::kLbGpuBuiltInTableHash);
+        auto ownPacks = std::vector<std::pair<std::string, std::uint32_t>>{{gpu::kLbGpuBuiltInPack, gpu::kLbGpuBuiltInTableHash}};
+        for (const auto& [id, calls] : ownCalls) ownPacks.emplace_back(id, operatorCallsHash({calls.begin(), calls.end()}));
         if (word(bytes + 24) != packetTableHash(ownPacks))
             return failed(message, "the packet's instruction table hash does not match its node packs", Result::UnsupportedBinary);
     }

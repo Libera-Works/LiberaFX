@@ -394,13 +394,18 @@ void operatorNames()
         Result::InvalidBinary && says("studio.nodes.fx/Add"));
     // A project pack (#293) whose numbers moved since the package was made: names keep it working.
     auto table = builtIn;
-    table.push_back({"studio.nodes.fx", 0x1234abcdu, {{"Twist", 1030u}}});
+    auto own = OperatorPack{"studio.nodes.fx", 0, {{"Twist", 1030u}}};
+    own.version = "1.0.0";
+    own.source = "1234abcd";
+    own.calls = {"Twist FloatBroadcast a:Float b:Float"};
+    table.push_back(own);
+    const auto calls = operatorCallsHash(own.calls);
     auto packed = renderPacket();
     put(packed, 64, 1024u);
-    put(packed, 24, packetTableHash({{"studio.nodes.fx", 0x1234abcdu}, {"libera.nodes.gpu", builtIn[0].table}}));
+    put(packed, 24, packetTableHash({{"studio.nodes.fx", calls}, {"libera.nodes.gpu", builtIn[0].table}}));
     const auto carrier = "{" + replace(replace(renderOperators, R"({"op":3,"name":"libera.nodes.gpu/Add"})",
         R"({"op":1024,"name":"studio.nodes.fx/Twist"})"), R"("}],"operators")",
-        R"("},{"id":"studio.nodes.fx","table":"1234abcd"}],"operators")") + "}";
+        R"("},{"id":"studio.nodes.fx","version":"1.0.0","table":")" + operatorTableText(calls) + R"(","source":"1234abcd"}],"operators")") + "}";
     auto moved = packed;
     require(resolve(carrier, moved, table) == Result::Ok);
     auto expected = packed;
@@ -410,51 +415,99 @@ void operatorNames()
     require(resolve(carrier, moved, builtIn) == Result::UnsupportedBinary && says("'studio.nodes.fx'"));
 }
 
-// #326: the table of a project's own interpreter. A package is taken only by an engine that has the same table, by pack name.
+// #326: the packs of a project's own interpreter (docs/design/shared-contracts.md 8.8). A package is refused when the call of an
+// operator it uses is another one, and plays when only the function behind it is.
 void projectOperators()
 {
     auto error = draw::DescribeError{};
     const auto set = [&](const std::string& text) { return setProjectOperators(text.data(), text.size(), &error); };
-    const auto says = [&](const char* text) { return error.message.find(text) != std::string::npos; };
-    const auto list = [](const char* hash, const char* operators) {
-        return std::string(R"({"packs":[{"id":"studio.nodes.fx","table":")") + hash + R"(","operators":[)" + operators + "]}]}";
+    const auto says = [&](const char* text) {
+        if (error.message.find(text) == std::string::npos) std::fprintf(stderr, "'%s' is not in: %s\n", text, error.message.c_str());
+        return error.message.find(text) != std::string::npos;
     };
-    const auto wave = R"({"op":1024,"id":"Wave","inputs":2})";
-    for (const auto& bad : {std::string("{"), std::string("{}"), list("123", wave), list("1234abcd", R"({"op":1025,"id":"Wave","inputs":2})"),
-             list("1234abcd", R"({"op":1024,"id":"Wave","inputs":5})"), replace(list("1234abcd", wave), "studio.nodes.fx", "libera.nodes.gpu")})
+    const auto list = [](const std::string& operators, const char* version = "1.3.0", const char* source = "c40a7e19") {
+        return std::string(R"({"packs":[{"id":"studio.nodes.fx","version":")") + version + R"(","source":")" + source + R"(","operators":[)" + operators + "]}]}";
+    };
+    const auto entry = [](int number, const char* id, const char* policy, const char* inputs) {
+        return R"({"op":)" + std::to_string(number) + R"(,"id":")" + id + R"(","typePolicy":")" + policy + R"(","inputs":[)" + inputs + "]}";
+    };
+    constexpr auto two = R"({"id":"edge","type":"Float"},{"id":"value","type":"Float"})";
+    const auto step = entry(1024, "Step", "FloatBroadcast", two);
+    for (const auto& bad : {std::string("{"), std::string("{}"), list(step, ""), list(step, "1.3.0", "123"), list(step, "1.3.0", "C40A7E19"),
+             list(entry(1025, "Step", "FloatBroadcast", two)), list(entry(1024, "Step", "FloatBroadcast", "")), list(entry(1024, "Step", "Dot", two)),
+             list(entry(1024, "Step", "FloatBroadcast", R"({"id":"edge","type":"Float3"})")), replace(list(step), "studio.nodes.fx", "libera.nodes.gpu")})
         require(set(bad) != Result::Ok && engineOperatorTable().size() == 1);
 
-    // Spawn: Wave(1, 2) as the only value (one register word), written by nobody.
-    auto packet = kernel(spawnKernel, 0);
-    auto instruction = std::vector<std::uint8_t>(64 + 32 + 16);
+    // The example that the converter's test has too (ProjectShaderTests.SharedExample): a rule changed on one side only fails there.
+    constexpr auto exampleTable = 0x83b095d9u;
+    require(operatorCallsHash({"Step FloatBroadcast edge:Float value:Float", "Ramp FloatUnary t:Float"}) == exampleTable);
+
+    // Spawn: Step(1, 2) and Ramp(Step) as the only values, written by nobody.
+    const auto packet = kernel(spawnKernel, 0);
+    auto instruction = std::vector<std::uint8_t>(64 + 64 + 16);
     std::copy(packet.begin(), packet.begin() + 64, instruction.begin());
-    put(instruction, 12, 1);
-    put(instruction, 16, 1);
+    put(instruction, 12, 2);
+    put(instruction, 16, 2);
     put(instruction, 28, 2);
-    for (const auto& [at, value] : std::vector<std::pair<std::size_t, std::uint32_t>>{{64, 1024}, {68, 0}, {72, 0x80000000u}, {76, 0x80000001u},
-             {80, 0xffffffffu}, {84, 0xffffffffu}, {88, 0}, {92, 0}, {96, 0x3f800000u}, {100, 0x40000000u}})
-        put(instruction, at, value);
-    const auto tables = [](std::uint32_t own) { return packetTableHash({{"studio.nodes.fx", own}, {"libera.nodes.gpu", builtInOperatorTable()[0].table}}); };
-    put(instruction, 24, tables(0x1234abcdu));
+    constexpr auto none = 0xffffffffu;
+    const auto words = std::vector<std::uint32_t>{1024, 0, 0x80000000u, 0x80000001u, none, none, 0, 0, 1025, 1, 0, none, none, none, 0, 0, 0x3f800000u, 0x40000000u};
+    for (auto index = std::size_t{}; index < words.size(); ++index) put(instruction, 64 + index * 4, words[index]);
+    put(instruction, 24, packetTableHash({{"studio.nodes.fx", exampleTable}, {"libera.nodes.gpu", builtInOperatorTable()[0].table}}));
+    const auto record = std::string(R"({"id":"studio.nodes.fx","version":"1.2.0","table":")") + operatorTableText(exampleTable) + R"(","source":"c40a7e19"})";
     const auto program = replace(delivery(), noOperators + R"(,"base64":")" + base64(packet),
-        R"("operatorPacks":[{"id":"libera.nodes.gpu","table":")" + operatorTableText(builtInOperatorTable()[0].table) +
-        R"("},{"id":"studio.nodes.fx","table":"1234abcd"}],"operators":[{"op":1024,"name":"studio.nodes.fx/Wave"}],"base64":")" + base64(instruction));
-    const auto load = [&] {
-        auto out = liberafx::gpu_payload::Program{};
+        R"("operatorPacks":[{"id":"libera.nodes.gpu","table":")" + operatorTableText(builtInOperatorTable()[0].table) + R"("},)" + record +
+        R"(],"operators":[{"op":1024,"name":"studio.nodes.fx/Step"},{"op":1025,"name":"studio.nodes.fx/Ramp"}],"base64":")" + base64(instruction));
+    auto out = liberafx::gpu_payload::Program{};
+    const auto load = [&](const std::string& text) {
+        out = {};
         error = {};
-        return readGpuProgram(reinterpret_cast<const std::uint8_t*>(program.data()), program.size(), out, &error);
+        return readGpuProgram(reinterpret_cast<const std::uint8_t*>(text.data()), text.size(), out, &error);
     };
-    require(load() == Result::UnsupportedBinary && says("'studio.nodes.fx' is not in this engine's shaders"));
-    require(set(list("1234abcc", wave)) == Result::Ok && load() == Result::UnsupportedBinary &&
-        says("'studio.nodes.fx' does not match this engine's shaders"));
-    require(set(list("1234abcd", wave)) == Result::Ok);
-    if (load() != Result::Ok) { std::fprintf(stderr, "%s\n", error.message.c_str()); std::abort(); }
-    // The number of inputs is the table's; a package without project operators loads as before.
-    require(set(list("1234abcd", R"({"op":1024,"id":"Wave","inputs":1})")) == Result::Ok && load() == Result::InvalidBinary && says("operand"));
+    require(load(program) == Result::UnsupportedBinary && says("'studio.nodes.fx' 1.2.0 is not in this game's shaders. Run LiberaFxConverter shaders"));
+
+    // Ramp comes first in the engine: numbers are found by name. Another operator of the pack changes nothing.
+    const auto ramp = [&](int number) { return entry(number, "Ramp", "FloatUnary", R"({"id":"t","type":"Float"})"); };
+    const auto second = entry(1025, "Step", "FloatBroadcast", two);
+    require(set(list(ramp(1024) + "," + second, "1.2.0")) == Result::Ok);
+    if (load(program) != Result::Ok) { std::fprintf(stderr, "%s\n", error.message.c_str()); std::abort(); }
+    require(out.nodePacks.size() == 1 && out.nodePacks[0].id == "studio.nodes.fx" && !out.nodePacks[0].changed);
+    require(set(list(entry(1024, "Other", "FloatUnary", R"({"id":"x","type":"Float"})") + "," + ramp(1025) + "," +
+        entry(1026, "Step", "FloatBroadcast", two))) == Result::Ok && load(program) == Result::Ok);
+
+    // Other functions behind the same calls: it plays, and says so. A new version with the same functions is no change.
+    require(!out.nodePacks[0].changed && out.nodePacks[0].exported == "1.2.0" && out.nodePacks[0].running == "1.3.0");
+    require(set(list(ramp(1024) + "," + second, "1.3.0", "00000001")) == Result::Ok && load(program) == Result::Ok && out.nodePacks[0].changed);
+    require(nodePackNotice(out.nodePacks[0], "Sparks") == "GPU node pack 'studio.nodes.fx': this game's shaders have 1.3.0, 'Sparks' was "
+        "exported with 1.2.0. It plays with the functions of 1.3.0.");
+    require(set(list(ramp(1024) + "," + second, "1.2.0", "00000001")) == Result::Ok && load(program) == Result::Ok && out.nodePacks[0].changed);
+    require(nodePackNotice(out.nodePacks[0], "Sparks").find("1.2.0, changed since the export of 'Sparks'") != std::string::npos);
+
+    // Another call: an input renamed, moved or added, another policy. All operators the packet uses from the pack are named.
+    for (const auto* inputs : {R"({"id":"edge","type":"Float"},{"id":"amount","type":"Float"})", R"({"id":"value","type":"Float"},{"id":"edge","type":"Float"})",
+             R"({"id":"edge","type":"Float"},{"id":"value","type":"Float"},{"id":"more","type":"Float"})"})
+        require(set(list(ramp(1024) + "," + entry(1025, "Step", "FloatBroadcast", inputs))) == Result::Ok && load(program) == Result::UnsupportedBinary &&
+            says("one of 'studio.nodes.fx/Ramp', 'studio.nodes.fx/Step' changed: the effect was exported with pack version 1.2.0, this game's shaders have 1.3.0."));
+    require(set(list(entry(1024, "Ramp", "FloatBroadcast", R"({"id":"t","type":"Float"})") + "," + second, "1.2.0")) == Result::Ok &&
+        load(program) == Result::UnsupportedBinary && says("both 1.2.0, but the pack was changed without a new version"));
+    require(set(list(ramp(1024))) == Result::Ok && load(program) == Result::UnsupportedBinary &&
+        says("'studio.nodes.fx' in this game's shaders (1.3.0) has no operator 'Step'; the effect was exported with 1.2.0."));
+
+    // A broken record, a header that disagrees with it, and a packet whose instructions are not the ones that were compared.
+    require(set(list(ramp(1024) + "," + second, "1.2.0")) == Result::Ok);
+    for (const auto* field : {R"("version":"1.2.0",)", R"(,"source":"c40a7e19")"})
+        require(load(replace(program, field, "")) == Result::InvalidBinary && says("needs its version, table and source"));
+    auto header = instruction;
+    put(header, 24, 80);
+    require(load(replace(program, base64(instruction), base64(header))) == Result::UnsupportedBinary && says("does not match its node packs"));
+    auto one = instruction;
+    put(one, 96, 1024);
+    put(one, 108, 0x80000001u);
+    require(load(replace(program, base64(instruction), base64(one))) == Result::UnsupportedBinary && says("does not match its node packs"));
+
     auto payload = ScopePayload{};
-    require(read(scope(), payload, &error) == Result::Ok);
+    require(read(scope(), payload, &error) == Result::Ok && payload.programs[0].nodePacks.empty());
     require(usesProjectOperators(instruction.data(), instruction.size()) && !usesProjectOperators(packet.data(), packet.size()));
-    require(setProjectOperators(nullptr, 0) == Result::Ok && load() == Result::UnsupportedBinary);
+    require(setProjectOperators(nullptr, 0) == Result::Ok && load(program) == Result::UnsupportedBinary);
 }
 
 void rules()
@@ -530,7 +583,7 @@ void rules()
     rejects(withPrograms(renderOperators, replace(renderOperators, operatorTableText(builtInOperatorTable()[0].table), "00000000")),
         "node pack 'libera.nodes.gpu' does not match");
     rejects(withPrograms(renderOperators, replace(renderOperators, "\"id\":\"libera.nodes.gpu\"", "\"id\":\"studio.nodes.fx\"")),
-        "node pack 'studio.nodes.fx' is not in");
+        "node pack 'studio.nodes.fx' needs its version, table and source");
     // Constraints: solver words inside the custom attributes (the stride is 0 here).
     rejects(withPrograms(R"("resources":[]})", R"("resources":[],"constraints":{"stretchTopology":"Links","bendTopology":"",)"
         R"("iterations":8,"substeps":1,"compliance":0,"bendCompliance":0,"damping":0,"breakStretch":0,"plane":[0,0,0,0],"idOffset":0,)"

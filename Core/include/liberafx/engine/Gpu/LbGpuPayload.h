@@ -306,6 +306,13 @@ struct EventSpawn final {
     std::uint32_t set = 0, perEvent = 0;
 };
 
+// #326 (docs/design/shared-contracts.md 8.8): a project's node pack whose shader functions a program runs. The functions are the ones in the
+// engine's shaders, whatever the package was exported with; this tells an author when they are others. Never a reason to refuse.
+struct NodePackUse final {
+    std::string id, exported, running; // the pack's version at the export and in the engine's shaders
+    bool changed = false;              // the pack's shader files are not the ones of the export
+};
+
 struct Program final {
     Id nodeId{};
     std::string programId, contentHash, canonicalJson;
@@ -324,6 +331,7 @@ struct Program final {
     std::vector<ParticleField> particleFields;
     std::vector<PointSetPublish> pointSetPublishes; // #140
     std::optional<EventSpawn> eventSpawn; // #212
+    std::vector<NodePackUse> nodePacks; // #326, each pack once
     // The render configuration's bindings of this program.
     std::optional<MatrixRows> drawMatrix;    // gpuDrawTransforms
     std::optional<MatrixRows> emitterMatrix; // gpuEmitterTransforms
@@ -408,18 +416,22 @@ LIBERA_RUNTIME_CORE_API auto readGpuProgram(const std::uint8_t* delivery, std::s
     draw::DescribeError* error = nullptr) -> Result;
 
 // #294 (docs/design/shared-contracts.md 8.6): the GPU operators of an engine's shaders, by node pack. A pack's table
-// hash covers its operators' names and numbers and the packet layout.
+// hash covers its operators' names and numbers and the packet layout. A project's pack has no such hash: a packet's entry for it
+// covers the calls of the operators that the packet uses (operatorCallsHash).
 struct OperatorPack final {
     std::string id;                                              // "libera.nodes.gpu"
     std::uint32_t table = 0;                                     // instruction table hash
     std::vector<std::pair<std::string, std::uint32_t>> operators; // operator id, the number the shaders dispatch on
+    // A project's pack (#326): its version, the hash of its shader files, and how operators[i] is called ("Step FloatBroadcast edge:Float").
+    std::string version, source;
+    std::vector<std::string> calls;
 };
 using OperatorTable = std::vector<OperatorPack>;
 
 // The operators every shipped shader runs: the one pack libera.nodes.gpu (LbGpuInstructions.generated.h).
 LIBERA_RUNTIME_CORE_API auto builtInOperatorTable() -> const OperatorTable&;
 // #326 (docs/design/shared-contracts.md 8.7): the operators a project's own interpreter runs besides the shipped ones.
-// json is the table.json written with that interpreter; null or empty removes them. Called by an engine that has such an
+// json is the file written with that interpreter (libera-interpreter.json); null or empty removes them. Called by an engine that has such an
 // interpreter, before it reads packages. A file that is not valid changes nothing.
 LIBERA_RUNTIME_CORE_API auto setProjectOperators(const char* json, std::size_t length, draw::DescribeError* error = nullptr) -> Result;
 // The shipped operators and the project's: what readGpuPayload and readGpuProgram resolve names against.
@@ -428,13 +440,17 @@ LIBERA_RUNTIME_CORE_API auto engineOperatorTable() -> OperatorTable;
 LIBERA_RUNTIME_CORE_API auto usesProjectOperators(const std::uint8_t* packet, std::size_t byteCount) noexcept -> bool;
 // A table hash as packages write it: 8 lowercase hex digits.
 LIBERA_RUNTIME_CORE_API auto operatorTableText(std::uint32_t table) -> std::string;
+// The table hash of a project's pack in a packet: FNV-1a over the lines of the operators the packet uses, in ordinal order.
+LIBERA_RUNTIME_CORE_API auto operatorCallsHash(std::vector<std::string> calls) -> std::uint32_t;
+// What an engine logs, once for each pack, when a package runs functions that changed since its export.
+LIBERA_RUNTIME_CORE_API auto nodePackNotice(const NodePackUse& pack, const std::string& effect) -> std::string;
 // LGPK header word 6 (kLbGpuBuiltInPacketHash for the built-in pack alone): FNV-1a over "id=table\n" of the packs (id, table hash) a packet uses, in ordinal order.
 LIBERA_RUNTIME_CORE_API auto packetTableHash(std::vector<std::pair<std::string, std::uint32_t>> packs) -> std::uint32_t;
 
 // Checks the "operatorPacks" and "operators" lists of carrier (the JSON object that holds a packet) against table and
 // the packet's header, then writes the table's numbers into the packet's instructions. readGpuPayload, readGpuProgram
-// and the draw description do this for every packet they read. A pack that is missing or has another hash:
-// UnsupportedBinary, and the message names the pack.
+// and the draw description do this for every packet they read. A pack or an operator that is missing, or that is called in another
+// way: UnsupportedBinary, and the message names it.
 LIBERA_RUNTIME_CORE_API auto resolvePacketOperators(const char* carrier, std::size_t length,
     std::vector<std::uint8_t>& packet, const OperatorTable& table, draw::DescribeError* error = nullptr) -> Result;
 

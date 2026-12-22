@@ -51,14 +51,14 @@ auto bounds(Reader& reader, const json::Value& item, const std::string& where, s
 
 // #294: the packet's operator names (carrier's operators and operatorPacks) to table's numbers (LbGpuPayloadOperators.cpp).
 auto resolveOperators(Reader& reader, const json::Value& carrier, const std::string& where,
-    std::vector<std::uint8_t>& packet, const OperatorTable& table) -> bool;
-// Against engineOperatorTable().
-auto resolveOperators(Reader& reader, const json::Value& carrier, const std::string& where, std::vector<std::uint8_t>& packet) -> bool;
+    std::vector<std::uint8_t>& packet, const OperatorTable& table, std::vector<NodePackUse>* packs = nullptr) -> bool;
+// Against engineOperatorTable(). packs receives the project's packs that it does not have yet.
+auto resolveOperators(Reader& reader, const json::Value& carrier, const std::string& where, std::vector<std::uint8_t>& packet,
+    std::vector<NodePackUse>* packs = nullptr) -> bool;
 // #326: an operator of a project's interpreter: element-wise over floats, a Float input widens to the other lanes.
 struct ProjectOperator final {
     std::uint32_t number = 0, inputs = 0;
-    std::string pack;
-    std::uint32_t table = 0;
+    std::string pack, call; // call: its line in the pack's hash
 };
 struct ProjectOperators final {
     OperatorTable packs;
