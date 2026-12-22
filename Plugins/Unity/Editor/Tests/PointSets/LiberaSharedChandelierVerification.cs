@@ -34,7 +34,7 @@ namespace LiberaFx.Unity.Editor
         static Guid sharedId;
         static float rise, life, size, tolerance;
         static int startFrame, step;
-        static LiberaFxSpawnableComponent arrows;
+        static LiberaFxEffect arrows;
         static string arrowSystem;
         static Vector3 arrowOwner;
         static float arrowRadius, arrowTolerance;
@@ -213,13 +213,13 @@ namespace LiberaFx.Unity.Editor
             source.SetPointAttribute("Normal", aims);
             source.SetPointAttribute("Rotation", places.Select(_ => new Vector4(look.x, look.y, look.z, look.w)));
             source.SetPointAttribute("Radius", places.Select(_ => new Vector4(arrowRadius, 0, 0, 0)));
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, "shared-directions.lfxp")));
             var owner = new GameObject("Arrow effect");
             owner.SetActive(false);
             owner.transform.SetPositionAndRotation(arrowOwner, look);
             owner.transform.localScale = scale;
-            arrows = owner.AddComponent<LiberaFxSpawnableComponent>();
+            arrows = owner.AddComponent<LiberaFxEffect>();
             Require(arrows.ConfigureForSession(asset, ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>()) == NativeResult.Ok, "Configure the arrows: " + arrows.LastError);
             owner.SetActive(true);
             Require(arrows.Play() == NativeResult.Ok, "Play the arrows: " + arrows.LastError);

@@ -147,7 +147,7 @@ ENDCG }
             QualitySettings.shadowDistance = savedShadowDistance;
         }
 
-        private static void VerifyWorld(Case item, LiberaFxSpawnableComponent[] components)
+        private static void VerifyWorld(Case item, LiberaFxEffect[] components)
         {
             if (item.route != null)
                 foreach (var component in components)

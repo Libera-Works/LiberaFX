@@ -232,10 +232,10 @@ func spawn_arrows() -> bool:
 	source.set_point_attribute("Normal", aims)
 	source.set_point_attribute("Rotation", turns)
 	source.set_point_attribute("Radius", radii)
-	arrow_player = ClassDB.instantiate("LiberaEffectPlayer")
+	arrow_player = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(arrow_player)
 	arrow_player.global_transform = Transform3D(look * Basis.from_scale(scale), to_godot(arrow_owner))
-	return check(arrow_player.play_package(FileAccess.get_file_as_bytes("res://shared-directions.lfxp")) == 0, "Play shared-directions")
+	return check(arrow_player._play_package(FileAccess.get_file_as_bytes("res://shared-directions.lfxp")) == 0, "Play shared-directions")
 
 
 func check_arrows() -> bool:

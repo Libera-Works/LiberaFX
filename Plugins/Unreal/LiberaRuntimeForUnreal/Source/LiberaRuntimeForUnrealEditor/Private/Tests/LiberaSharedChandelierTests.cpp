@@ -282,7 +282,7 @@ bool FLiberaSharedChandelierTest::RunTest(const FString &)
     arrowEffect->Package = arrowPackage;
     arrowActor->AddInstanceComponent(arrowEffect);
     arrowEffect->RegisterComponent();
-    if (!TestEqual(TEXT("Prepare the arrows"), arrowEffect->PrewarmEffect(), ELiberaRuntimeResult::Ok) ||
+    if (!TestEqual(TEXT("Prepare the arrows"), arrowEffect->Prewarm(), ELiberaRuntimeResult::Ok) ||
         !TestEqual(TEXT("Play the arrows"), arrowEffect->Play(), ELiberaRuntimeResult::Ok))
         return false;
     {
