@@ -7,5 +7,9 @@ config/name="LIBERA FX Godot smoke test"
 ; A smoke waits in frames. With vsync each one lasts 1/60 s, whatever it does.
 window/vsync/vsync_mode=0
 
+[libera_fx]
+; #311: every run compiles, whatever the runs before it left in user://. compute_files_smoke turns it on for itself.
+runtime/keep_compute_shaders=false
+
 [rendering]
 renderer/rendering_method="gl_compatibility"

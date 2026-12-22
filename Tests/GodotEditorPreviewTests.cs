@@ -67,6 +67,7 @@ internal static class GodotEditorPreviewTests
             "config_version=5\n\n[application]\nconfig/name=\"LIBERA FX editor preview test\"\n" +
             "run/main_scene=\"res://main.tscn\"\n\n" +
             "[editor_plugins]\nenabled=PackedStringArray(\"res://addons/liberafx/plugin.cfg\")\n\n" +
+            "[libera_fx]\nruntime/keep_compute_shaders=false\n\n" +
             "[rendering]\nrenderer/rendering_method=\"forward_plus\"\n");
         File.WriteAllText(Path.Combine(projectRoot, "main.tscn"),
             "[gd_scene format=3]\n\n[node name=\"Main\" type=\"Node3D\"]\n");

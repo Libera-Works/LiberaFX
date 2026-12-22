@@ -21,6 +21,8 @@ IMPORT = r'..\..\Tools\Packaging\Native\LiberaFxNative.targets'
 PROJECT = '''config_version=5
 [application]
 config/name="LiberaFX GPU canonical verification"
+[libera_fx]
+runtime/keep_compute_shaders=false
 [rendering]
 renderer/rendering_method="mobile"
 '''

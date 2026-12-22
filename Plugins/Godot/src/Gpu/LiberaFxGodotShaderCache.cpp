@@ -1,5 +1,6 @@
 // #268: the per-process SPIR-V cache (LiberaFxGodotShaderCache.h).
 #include "LiberaFxGodotShaderCache.h"
+#include "LiberaFxGodotComputeFiles.h"
 
 #include <godot_cpp/classes/os.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
@@ -70,6 +71,18 @@ auto programs() -> SharedPrograms&
     return *instance;
 }
 
+// False: nothing is left of it.
+auto makeProgram(godot::RenderingDevice& device, const godot::PackedByteArray& binary, SharedPrograms::Program& program) -> bool
+{
+    if (binary.is_empty()) return false;
+    program.shader = device.shader_create_from_bytecode(binary);
+    if (program.shader.is_valid()) program.pipeline = device.compute_pipeline_create(program.shader);
+    if (program.pipeline.is_valid()) return true;
+    if (program.shader.is_valid()) device.free_rid(program.shader);
+    program = {};
+    return false;
+}
+
 void freeProgramsOnRenderThread()
 {
     auto* server = godot::RenderingServer::get_singleton();
@@ -119,6 +132,22 @@ auto sharedCompute(godot::RenderingDevice& device, const char* source, const god
         pipeline = found->second.pipeline;
         return true;
     }
+    const auto store = [&](const SharedPrograms::Program& program) {
+        shared.created.fetch_add(1, std::memory_order_relaxed);
+        shader = program.shader;
+        pipeline = program.pipeline;
+        shared.entries.emplace(std::move(entry), program);
+        return true;
+    };
+    auto program = SharedPrograms::Program{};
+    // #311: the binary an earlier start of the game has kept.
+    const auto file = compute_files::keyOf(device, source);
+    auto binary = godot::PackedByteArray{};
+    if (compute_files::read(file, binary))
+    {
+        if (makeProgram(device, binary, program)) return store(program);
+        compute_files::refuse(file);
+    }
     auto text = godot::Ref<godot::RDShaderSource>{};
     text.instantiate();
     text->set_stage_source(godot::RenderingDevice::SHADER_STAGE_COMPUTE, source);
@@ -130,21 +159,15 @@ auto sharedCompute(godot::RenderingDevice& device, const char* source, const god
         error = godot::String("Godot could not compile ") + name + (message.is_empty() ? godot::String{} : ": " + message);
         return false;
     }
-    auto program = SharedPrograms::Program{};
-    program.shader = device.shader_create_from_spirv(spirv, name);
-    if (program.shader.is_valid()) program.pipeline = device.compute_pipeline_create(program.shader);
-    if (!program.pipeline.is_valid())
+    binary = device.shader_compile_binary_from_spirv(spirv, name); // then the shader: the two halves of shader_create_from_spirv
+    if (!makeProgram(device, binary, program))
     {
         // Not stored: the next request tries again.
-        if (program.shader.is_valid()) device.free_rid(program.shader);
         error = godot::String("Godot could not create ") + name;
         return false;
     }
-    shared.created.fetch_add(1, std::memory_order_relaxed);
-    shader = program.shader;
-    pipeline = program.pipeline;
-    shared.entries.emplace(std::move(entry), program);
-    return true;
+    compute_files::write(file, binary);
+    return store(program);
 }
 
 void releaseSharedCompute(godot::RenderingDevice& device)

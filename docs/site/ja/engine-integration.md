@@ -252,6 +252,17 @@ Unreal の単位と軸に変換します（[単位](engine-differences.md#units)
   [Owner Discontinuity](game-io.md#owner-discontinuity-cuts-switches-teleports) でそれに反応できます。フレームの終わりにノードがツリーに戻っていなければ、エフェクトは止まります。
 - エフェクトが送るものは `signal_received` と `property_changed` で受け取ります（[Game I/O](game-io.md)）。クラスの全体はエディターのヘルプ（F1）にあります。
 
+#### 最初の GPU 再生 {#godot-first-gpu-play}
+
+compute シェーダーを使う最初のエフェクトは、グラフィックスドライバーがそのシェーダーを使えるようになるまで待ちます。
+Direct3D 12 では Godot がシェーダーを 1 つずつドライバー向けに変換し、待ち時間のほとんどがこの変換です。Vulkan ではわずかです。
+
+- GPU を使うエフェクトの `prewarm()` を、ゲームの読み込み中に呼んでください。待ち時間が読み込み画面の中に収まります。
+- プラグインは変換したシェーダーを `user://libera_fx/compute_shaders` に残します。次にゲームを起動したときは変換しません。
+  プレイヤーの PC での最初の起動と、Godot・プラグインのシェーダー・グラフィックスドライバーを更新したあとの最初の起動では、変換します。
+- 30 日間どの起動でも使わなかったファイルは消します。フォルダーに書き込めないときは、エラーを出さずに起動のたびに変換します。
+- プロジェクト設定 `libera_fx/runtime/keep_compute_shaders`（最初はオン）をオフにすると、ファイルを使いません。
+
 ### エフェクトのテクスチャーをアセットにする {#texture-assets}
 
 インポートすると、エフェクトの **Procedural Texture** も、普通のテクスチャーとしてエフェクトの隣に作られ、自動でつながります。
@@ -390,7 +401,7 @@ LIBERA FX が自分でスレッドを作ることはありません。
 | --- | --- | --- |
 | Unity | シーンに設定済みのエフェクトは `Awake` で準備。動的に割り当てる場合は `Prewarm()` を呼びます。 | `LiberaFxEffect` コンポーネントの `usePreparedHosts`、`preparedHostCapacity`、`preparationWorkers`、`useSharedSimulation`。 |
 | Unreal | ゲームの読み込み中に、Libera Effect コンポーネントの `Prewarm` を呼びます。呼ばない場合、再生に使うメモリは再生するときに作ります。 | `Libera Runtime\|Performance` の **Use Prepared Hosts**、**Prepared Host Capacity**、**Preparation Workers**、**Use Shared Simulation**。 |
-| Godot | シーンツリー内の `LiberaFxEffect` に **Package** を割り当てて `prewarm(capacity, workers)` を呼びます。 | `play()` より前に同時再生数を予約します。通常の処理は共有実行します。GPU パーティクルと、CPU のスプライト・モデルが使う compute シェーダーもここで作り、すべてのエフェクトで共有します。呼ばないと最初の `play()` で作るため、その間ゲームが待ちます。 |
+| Godot | シーンツリー内の `LiberaFxEffect` に **Package** を割り当てて `prewarm(capacity, workers)` を呼びます。 | `play()` より前に同時再生数を予約します。通常の処理は共有実行します。GPU パーティクルと、CPU のスプライト・モデルが使う compute シェーダーもここで作り、すべてのエフェクトで共有します。呼ばないと最初の `play()` で作るため、その間ゲームが待ちます。Direct3D 12 では、GPU を使うエフェクトについてゲームの読み込み中に呼んでください（[理由](#godot-first-gpu-play)）。 |
 
 ここでの容量は、パーティクル数ではなく**エフェクトの同時再生数**です。
 

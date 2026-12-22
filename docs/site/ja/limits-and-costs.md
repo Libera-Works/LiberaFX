@@ -108,6 +108,7 @@ GPU パーティクルのカーネルが約 30 秒、Fluid 2D と Fluid 3D の�
 どれも 5 秒未満、描画のパス（スプライトのバリアントをすべて含む）は全部で約 30 秒です。Unity 7.0 もほぼ同じです。時間は PC によって変わります。
 この時間は、プロジェクトのシェーダーのキャッシュ（Unity の `Library` フォルダー）
 ごとに 1 回だけかかります。そのフォルダーを消すと、もう一度かかります。
+Godot のゲームでは、compute シェーダーの分がプレイヤーの PC ごとに 1 回かかります（[最初の GPU 再生](engine-integration.md#godot-first-gpu-play)）。
 
 ### グラフのコンパイル {#how-a-graph-is-compiled}
 

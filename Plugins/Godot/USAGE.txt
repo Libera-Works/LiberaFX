@@ -16,7 +16,15 @@ prewarm() also makes the compute shaders and pipelines the first play needs
 through the GPU. They are made once and shared by every
 effect until the extension unloads; without prewarm the first play makes them
 inside play(), on the main thread. It matters most with the Direct3D 12
-driver, where Godot translates each shader.
+driver, where Godot translates each shader: there, make prewarm() of the GPU
+effects a step of your loading screen.
+What the graphics driver made of these compute shaders stays in the player's
+user://libera_fx/compute_shaders (#311), so the next start of the game does not
+translate them again. A new version of Godot, the plugin's shaders or the
+graphics driver makes new files; the first write of a run deletes files that
+were not used for 30 days. If the folder cannot be written, the shaders are
+made at each start. Project Settings libera_fx/runtime/keep_compute_shaders
+turns it off.
 
 Topology backend (#88): Project Settings libera_fx/runtime/topology_backend
 (Parent, ComputeOnly) or the player's topology_backend (-1 = the project setting)

@@ -102,6 +102,7 @@ internal static class GodotPackagePreviewTests
             File.Copy(existingExtensionDll, Path.Combine(projectRoot, "bin", "liberafx_godot.dll"));
             File.WriteAllText(Path.Combine(projectRoot, "project.godot"),
                 "[application]\nconfig/name=\"LIBERA FX isolated WSS test\"\n\n" +
+                "[libera_fx]\nruntime/keep_compute_shaders=false\n\n" +
                 "[rendering]\nrenderer/rendering_method=\"gl_compatibility\"\n");
 
             var certificatePath = Path.Combine(projectRoot, "preview-certificate.pem");

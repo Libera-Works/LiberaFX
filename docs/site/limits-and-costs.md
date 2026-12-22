@@ -115,6 +115,7 @@ Unity 6.3 (D3D11), measured on a new project on one development PC, the whole pa
 every other kernel under 5 seconds, and all graphics passes (every sprite variant included) about 30 seconds
 together. Unity 7.0 takes about the same. Times scale with the PC. The time is paid once per
 project's shader cache (Unity's `Library` folder); deleting that folder pays it again.
+In a Godot game, each player's PC pays for the compute shaders once ([first GPU play](engine-integration.md#godot-first-gpu-play)).
 
 ### How a graph is compiled {#how-a-graph-is-compiled}
 

@@ -7,6 +7,7 @@
 #include "LiberaFxGodotGpuPool.h"
 #include "../Gpu/LiberaFxGodotProjectShader.h"
 #include "../Gpu/LiberaFxGodotShaderCache.h"
+#include "../Gpu/LiberaFxGodotComputeFiles.h"
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotGameIoEvent.h"
 #include "LiberaFxGodotGlobals.h"
@@ -303,6 +304,7 @@ void initialize(godot::ModuleInitializationLevel level)
             settings->add_property_info(interpreter);
         }
         registerThreadSettings(); // #251
+        compute_files::registerSetting(); // #311
         material_parameters::initialize(); // #300
     }
 }

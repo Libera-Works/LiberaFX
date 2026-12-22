@@ -86,7 +86,7 @@ func play(folder: String, interpreter: bool) -> String:
 	for child in ["bin", "effects", "fx", "addons/liberafx", ".godot"]:
 		DirAccess.make_dir_recursive_absolute(folder.path_join(child))
 	var setting := "shaders/project_interpreter=\"res://fx/libera-interpreter.json\"\n" if interpreter else ""
-	write(folder, "project.godot", "config_version=5\n[application]\nconfig/name=\"exported\"\nrun/main_scene=\"res://main.tscn\"\n[rendering]\nrenderer/rendering_method=\"mobile\"\n[libera_fx]\n%s[editor_plugins]\nenabled=PackedStringArray(\"res://addons/liberafx/plugin.cfg\")\n" % setting)
+	write(folder, "project.godot", "config_version=5\n[application]\nconfig/name=\"exported\"\nrun/main_scene=\"res://main.tscn\"\n[rendering]\nrenderer/rendering_method=\"mobile\"\n[libera_fx]\nruntime/keep_compute_shaders=false\n%s[editor_plugins]\nenabled=PackedStringArray(\"res://addons/liberafx/plugin.cfg\")\n" % setting)
 	# Effects go into the pack as USAGE.txt tells: the non-resource filter. The interpreter needs no filter.
 	write(folder, "export_presets.cfg", "[preset.0]\nname=\"pack\"\nplatform=\"Windows Desktop\"\nrunnable=true\nexport_filter=\"all_resources\"\ninclude_filter=\"*.lfxp\"\nexclude_filter=\"\"\n[preset.0.options]\n")
 	write(folder, "main.tscn", "[gd_scene load_steps=2 format=3]\n[ext_resource type=\"Script\" path=\"res://main.gd\" id=\"1\"]\n[node name=\"Main\" type=\"Node\"]\nscript = ExtResource(\"1\")\n")

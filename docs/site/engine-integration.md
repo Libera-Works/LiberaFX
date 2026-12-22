@@ -274,6 +274,19 @@ a burst at time 0 is already born, as in Unreal and Unity.
 - `signal_received` and `property_changed` carry what the effect sends
   ([Game I/O](game-io.md)). The editor's help (F1) lists the whole class.
 
+#### First GPU play {#godot-first-gpu-play}
+
+The first effect that needs a compute shader waits until the graphics driver has it. On Direct3D 12, Godot first
+translates each one for the driver, and that is most of the wait; on Vulkan it is a small part.
+
+- Call `prewarm()` for your GPU effects while the game loads. The wait then falls into the loading screen.
+- The plugin keeps the translated shaders in `user://libera_fx/compute_shaders`, so the next start of the game does not
+  translate them again. The first start on a player's PC still does, and so does the first one after an update of
+  Godot, of the plugin's shaders or of the graphics driver.
+- Files that no start used for 30 days are deleted. If the folder cannot be written, the shaders are made at each
+  start, without an error.
+- The project setting `libera_fx/runtime/keep_compute_shaders` (on by default) turns the files off.
+
 ### The effect's textures as assets {#texture-assets}
 
 An import also makes the effect's **Procedural Textures** as ordinary textures beside the effect and links them: `Fire.lfxp` with a texture node
@@ -434,7 +447,7 @@ drawn far to near; particles with a Sort Mode are sorted together. Today this co
 | --- | --- | --- |
 | Unity | Assigned scene effects prepare in `Awake`; call `Prewarm()` for dynamically assigned assets. | `usePreparedHosts`, `preparedHostCapacity`, `preparationWorkers`, `useSharedSimulation` on the `LiberaFxEffect` component. |
 | Unreal | Call `Prewarm` on the Libera Effect component while the game loads. Without it, playback memory is created when an effect plays. | **Use Prepared Hosts**, **Prepared Host Capacity**, **Preparation Workers** and **Use Shared Simulation** under `Libera Runtime\|Performance`. |
-| Godot | Assign **Package** and call `prewarm(capacity, workers)` on a `LiberaFxEffect` in the scene tree. | Reserve the needed concurrent playback count before `play()`. Normal processing shares simulation. `prewarm` also makes the compute shaders of GPU particles and of CPU sprites and models, which every effect then shares; without it the first `play()` makes them and the game waits. |
+| Godot | Assign **Package** and call `prewarm(capacity, workers)` on a `LiberaFxEffect` in the scene tree. | Reserve the needed concurrent playback count before `play()`. Normal processing shares simulation. `prewarm` also makes the compute shaders of GPU particles and of CPU sprites and models, which every effect then shares; without it the first `play()` makes them and the game waits. On Direct3D 12 call it for your GPU effects while the game loads ([why](#godot-first-gpu-play)). |
 
 Capacity means simultaneous effect playbacks, not the number of particles.
 

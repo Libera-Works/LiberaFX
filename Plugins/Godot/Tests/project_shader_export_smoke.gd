@@ -24,7 +24,7 @@ func _initialize() -> void:
 func export_and_look(folder: String, filter: String, plugin: bool) -> String:
 	DirAccess.make_dir_recursive_absolute(folder.path_join("addons/liberafx"))
 	var enabled := "\n[editor_plugins]\nenabled=PackedStringArray(\"res://addons/liberafx/plugin.cfg\")\n" if plugin else ""
-	write(folder, "project.godot", "config_version=5\n[application]\nconfig/name=\"export\"\nrun/main_scene=\"res://main.tscn\"\n[libera_fx]\nshaders/project_interpreter=\"res://fx/%s\"\n%s" % [FILE, enabled])
+	write(folder, "project.godot", "config_version=5\n[application]\nconfig/name=\"export\"\nrun/main_scene=\"res://main.tscn\"\n[libera_fx]\nruntime/keep_compute_shaders=false\nshaders/project_interpreter=\"res://fx/%s\"\n%s" % [FILE, enabled])
 	write(folder, "export_presets.cfg", "[preset.0]\nname=\"pack\"\nplatform=\"Windows Desktop\"\nrunnable=true\nexport_filter=\"%s\"\nexport_files=PackedStringArray(\"res://main.tscn\")\ninclude_filter=\"\"\nexclude_filter=\"\"\n[preset.0.options]\n" % filter)
 	write(folder, "main.tscn", "[gd_scene load_steps=2 format=3]\n[ext_resource type=\"Script\" path=\"res://main.gd\" id=\"1\"]\n[node name=\"Main\" type=\"Node\"]\nscript = ExtResource(\"1\")\n")
 	write(folder, "main.gd", "extends Node\nfunc _ready() -> void:\n\tprint(\"FILE=\", FileAccess.get_file_as_string(\"res://fx/%s\").md5_text())\n\tget_tree().quit()\n" % FILE)

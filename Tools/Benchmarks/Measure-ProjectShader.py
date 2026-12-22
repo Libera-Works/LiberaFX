@@ -52,7 +52,7 @@ def prepare(options: argparse.Namespace) -> None:
         (work / f'{name}.compute').write_bytes((work / f'{name}-unity/Resources/LiberaProjectGpuParticle.compute').read_bytes())
     project = work / 'compile-project'
     project.mkdir(exist_ok=True)
-    (project / 'project.godot').write_text('config_version=5\n\n[application]\nconfig/name="project shader compile"\n', encoding='utf-8')
+    (project / 'project.godot').write_text('config_version=5\n\n[application]\nconfig/name="project shader compile"\n\n[libera_fx]\nruntime/keep_compute_shaders=false\n', encoding='utf-8')
     (project / 'compile.gd').write_bytes((ROOT / 'Tools/Benchmarks/Godot/project_shader_compile.gd').read_bytes())
 
 

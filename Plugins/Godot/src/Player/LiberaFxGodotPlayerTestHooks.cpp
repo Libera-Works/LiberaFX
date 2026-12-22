@@ -8,6 +8,7 @@
 #include "LiberaFxGodotGpuWorldBatch.h"
 #include "LiberaFxGodotGpuPool.h"
 #include "../Gpu/LiberaFxGodotShaderCache.h"
+#include "../Gpu/LiberaFxGodotComputeFiles.h"
 #include "../Renderer/Sprite/LiberaFxGodotCpuSpriteBatches.h"
 
 namespace liberafx::godot_adapter {
@@ -138,6 +139,12 @@ Dictionary LiberaFxEffect::_test_shader_cache()
     out["hits"] = static_cast<std::int64_t>(shaderCacheHits());
     out["programs"] = static_cast<std::int64_t>(sharedComputeCreated()); // #304: compute shaders + pipelines made
     out["programs_reused"] = static_cast<std::int64_t>(sharedComputeReused());
+    const auto files = compute_files::counts(); // #311
+    out["files_read"] = static_cast<std::int64_t>(files.read);
+    out["files_written"] = static_cast<std::int64_t>(files.written);
+    out["files_damaged"] = static_cast<std::int64_t>(files.damaged);
+    out["files_refused"] = static_cast<std::int64_t>(files.refused);
+    out["files_removed"] = static_cast<std::int64_t>(files.removed);
     return out;
 }
 

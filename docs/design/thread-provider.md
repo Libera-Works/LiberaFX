@@ -308,6 +308,24 @@ image and uniform set, plus a render-thread `force_sync` on creation. Creating t
 compiled 6 compute shaders before and compiles none now. Unity (#272) used to clone its procedural ComputeShader per texture (`LiberaFxProceduralResources.cs`), and in the
 editor each clone compiled on its own (#253). Now every procedural texture dispatches the one shipped ComputeShader and
 binds its buffer, output and inputs right before each dispatch; `Dispatch` takes them as they are at that moment.
+
+**Between starts of the game (#311, as built).** `sharedCompute` keeps the driver's binary of each program in
+`user://libera_fx/compute_shaders` (`src/Gpu/LiberaFxGodotComputeFiles.*`), because on Direct3D 12 the step from SPIR-V
+to that binary is most of the first GPU play. Godot has no call for this: `shader_create_from_spirv` translates each time,
+the setting `rendering/shader_compiler/shader_cache` keeps the engine's built-in shaders only, and a second start of the
+same project translated everything again.
+
+- Key: SHA-256 of our format number, Godot's version and commit, the rendering driver, the device's vendor and name, its
+  pipeline cache UUID, the graphics driver's version and the source text. Raise the format number when the file's layout or
+  the way the binaries are made changes.
+- File: magic, key, SHA-256 of the binary, its length, the binary. All four are checked before the device sees a byte. A
+  file that fails is deleted and the program compiled. A binary that the device refuses is deleted and compiled once.
+- Written beside the target and renamed. The first failed write ends writing for the process; nothing is reported.
+- Cleaning: the first write of a process deletes files that no start used for 30 days. A file in use gets a new time once
+  a day. Files of another key are not deleted at once, because a PC may switch between two drivers or two games' versions.
+- Test projects have the setting off, so runs do not depend on each other; `compute_files_smoke` turns it on in a folder of
+  its own.
+- Not covered: the programs made outside `sharedCompute` (fluids, post process, scene depth, topology, render targets).
 `LiberaFxProceduralCacheVerification.RunSharedShader` checks that later textures make no ComputeShader object and keep
 their own pixels, and the Slash, Shockwave and Beam captures are identical to before. Under the measuring lock, the frame
 in which 1000 ElementHits launchers take their first hit is 60 ms before and 59.5 ms after in the editor's play mode:

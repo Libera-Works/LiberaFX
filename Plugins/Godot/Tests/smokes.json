@@ -488,6 +488,28 @@
       "timeoutSeconds": 300,
       "testHooks": true
     },
+    "compute_files_smoke": {
+      "$comment": "#311: the driver's binaries of the compute shaders stay in user:// between starts of the game. Each step is a start of its own and counts compiles: second start, damaged file, another key's file, a binary the device refuses, old files, the setting off, a folder that cannot be written.",
+      "files": [
+        {
+          "from": "gpu-procedural-model.lfxp",
+          "to": "gpu-procedural-model.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "d3d12": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 300,
+      "testHooks": true
+    },
     "gpu_start_programs_smoke": {
       "$comment": "#304: compute shaders and pipelines are made once and shared: later players of a package make none, they outlive the last player, and prewarm makes them ahead of the first play, for CPU sprites and models too (test hook _test_shader_cache).",
       "files": [
