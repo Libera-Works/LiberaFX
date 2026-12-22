@@ -345,7 +345,7 @@ knows only instructions.
 | Project operators at all: #320 to #322 only move the built-in ones | #323 |
 | A project's own DLL. The loader and its trust rules do not exist; the interfaces stay `internal` until then, so they can still change | #325 |
 | A project's own `.lsl` instruction | #326 (trial), #327 |
-| The C++ version of an operator in the editor's own preview, which has no C++ of the project (§1.2) | open; preview it in the engine |
+| The C++ version of an operator in the editor's own preview, which has no C++ of the project (§1.2) | open; preview it in the engine. The editor does not say so yet: a mark on such a node is an open piece of its own |
 | Replacing or changing a built-in operator | not planned |
 | New resource kinds, attributes or uniforms from a pack | not planned |
 | New type rules from JSON; a pack picks one of the existing `typePolicy` names | #325, if a DLL needs one |

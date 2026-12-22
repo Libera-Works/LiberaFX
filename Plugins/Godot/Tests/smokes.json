@@ -1934,6 +1934,26 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "pack_operator_node_smoke": {
+      "files": [
+        {
+          "from": "project-shader/cpu/picture-cpu.lfxp",
+          "to": "pack-picture-cpu.lfxp"
+        },
+        {
+          "from": "project-shader/cpu/picture-gpu.lfxp",
+          "to": "pack-picture-gpu.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 120
+    },
     "project_shader_smoke": {
       "files": [
         {

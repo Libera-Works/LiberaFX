@@ -315,37 +315,61 @@ internal static class NodePackCpuTests
         Load(folder);
         ProjectNodePacks.Use([folder], "studio");
         if (ProjectNodePacks.Found.Single().Error is { } error) throw new InvalidOperationException(error);
-        foreach (var native in new[] { true, false })
+        void Write(string name, GraphSnapshot graph) =>
+            File.WriteAllBytes(Path.Combine(folder, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+        foreach (var (name, lanes) in new[] { ("cpu", new[] { "Step", "Curve", "Smoothstep" }), ("formula", ["Curve", "Curve", "Smoothstep"]) })
         {
-            File.WriteAllBytes(Path.Combine(folder, native ? "cpu.lfxp" : "formula.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(CpuEffect(native, out var particle))));
-            File.WriteAllText(Path.Combine(folder, native ? "cpu.txt" : "formula.txt"), $"particle {particle:D}\n");
+            Write(name, CpuEffect(lanes, out var particle));
+            File.WriteAllText(Path.Combine(folder, name + ".txt"), $"particle {particle:D}\n");
         }
+        // For Godot's pack_operator_node_smoke: red by the formula, green by the built-in node, in a CPU Update and in a GPU particle's Render Graph.
+        Write("picture-cpu", CpuEffect(["Curve", "Smoothstep"], out _));
+        Write("picture-gpu", GpuEffect());
         ProjectNodePacks.Use([], null);
     }
 
-    private static GraphSnapshot CpuEffect(bool native, out Guid particle)
+    private static NodeParameterSnapshot Set(string id, string type, object value) => new(id, type, JsonSerializer.SerializeToElement(value));
+
+    /// <summary>The graph with one curve over an age in each of the first lanes of the output's color, each lane by the named node; alpha is 1.</summary>
+    private static GraphSnapshot Curves(GraphSnapshot graph, GraphNodeSnapshot source, string age, GraphNodeSnapshot output, string[] kinds)
     {
-        static NodeParameterSnapshot Set(string id, string type, object value) => new(id, type, JsonSerializer.SerializeToElement(value));
-        static GraphNodeDefinition Studio(string name) => GraphNodeDefinition.All.Single(node => node.QualifiedName == "Studio." + name);
+        NodeParameterSnapshot[] edges = [Set("b", "float", 0.1), Set("c", "float", 0.9)];
+        var made = kinds.Distinct().ToDictionary(kind => kind, kind => kind switch
+        {
+            "Curve" => Node(GraphNodeDefinition.All.Single(node => node.QualifiedName == "Studio.Curve")),
+            "Step" => Node(GraphNodeDefinition.All.Single(node => node.QualifiedName == "Studio.Step")) with { Parameters = edges },
+            _ => Node(kind) with { Parameters = edges }
+        });
+        var (lanes, color) = (Node("ComposeVector4") with { Parameters = [Set("a", "float", 1d)] }, Node("Vector4ToColor"));
+        return graph with
+        {
+            Nodes = [.. graph.Nodes, .. made.Values, lanes, color],
+            Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "color"),
+                .. made.Values.Select(node => new GraphConnectionSnapshot(source.Id, node.Id, "a", age)),
+                .. kinds.Select((kind, lane) => new GraphConnectionSnapshot(made[kind].Id, lanes.Id, "rgb"[lane..(lane + 1)], "value")),
+                new(lanes.Id, color.Id, "a", "value"), new(color.Id, output.Id, "color")]
+        };
+    }
+
+    private static GraphSnapshot GpuEffect()
+    {
+        RenderTargetTests.GpuSample(out var system, null);
+        var child = system.ChildGraph!;
+        var renderer = child.Nodes.First(node => GpuRenderGraph.IsRenderer(node.Kind));
+        var graph = renderer.ChildGraph!;
+        graph = Curves(graph, graph.Nodes.Single(node => node.Kind.Value == "RenderParticle"), "normalizedAge", graph.Nodes.Single(node => node.Kind.Value == "RenderOutput"), ["Curve", "Smoothstep"]);
+        system = system with { ChildGraph = child with { Nodes = [.. child.Nodes.Select(node => node.Id == renderer.Id ? renderer with { ChildGraph = graph } : node)] } };
+        return new([system], []) { AutoDestroyWhenIdle = false };
+    }
+
+    private static GraphSnapshot CpuEffect(string[] kinds, out Guid particle)
+    {
         var graph = RenderTargetTests.CpuSample(out var system, null, material: false);
         var update = system.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleUpdate");
         var stage = update.ChildGraph!;
         var input = stage.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesInput");
         var output = stage.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
-        NodeParameterSnapshot[] edges = [Set("b", "float", 0.1), Set("c", "float", 0.9)];
-        var step = Node(Studio("Step")) with { Parameters = edges };
-        var curve = Node(Studio("Curve"));
-        var builtIn = Node("Smoothstep") with { Parameters = edges };
-        var (lanes, color) = (Node("ComposeVector4"), Node("Vector4ToColor"));
-        GraphNodeSnapshot[] curves = native ? [step, curve, builtIn] : [curve, curve, builtIn];
-        stage = stage with
-        {
-            Nodes = [.. stage.Nodes, .. curves.Distinct(), lanes, color],
-            Connections = [.. stage.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "color"),
-                .. curves.Distinct().Select(node => new GraphConnectionSnapshot(input.Id, node.Id, "a", "age")),
-                .. curves.Select((node, lane) => new GraphConnectionSnapshot(node.Id, lanes.Id, "rgb"[lane..(lane + 1)], "value")),
-                new(lanes.Id, color.Id, "a", "value"), new(color.Id, output.Id, "color")]
-        };
+        stage = Curves(stage, input, "age", output, kinds);
         particle = system.Id;
         var changed = system with
         {
