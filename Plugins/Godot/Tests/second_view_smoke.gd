@@ -4,7 +4,8 @@ extends SceneTree
 # SubViewports share a world; the effect sits in the first. Per package (CPU sprites, CPU model, GPU model, GPU ribbon):
 #   - the first camera has seen the effect and then looks away, the second one sees it: it keeps being built;
 #   - an effect that starts while the first camera looks away and the second one sees it is built, and is in its picture;
-#   - what does not draw does not count: the second viewport not updating, in a hidden container, showing another world, or
+#   - what does not draw does not count: the second viewport not updating, in a hidden container, with 3D disabled, showing
+#     another world, a hidden window, or
 #     its camera looking away as well: the draw is skipped as with one viewport. (A GPU ribbon
 #     card is never skipped, the particles behind it are.)
 const PACKAGES := ["draw-order", "engine-fountain-sim-1k", "direct-model", "gpu-procedural-model", "per-view-gpu-ribbon"]
@@ -12,6 +13,7 @@ const AT := Vector3(0, 1, 10)
 var failures := 0
 var views := []
 var container: SubViewportContainer
+var window: Window
 
 
 func _initialize() -> void:
@@ -47,6 +49,16 @@ func run() -> void:
 		viewport.add_child(camera)
 		camera.make_current()
 		views.append(viewport)
+	root.gui_embed_subwindows = true
+	window = Window.new()
+	window.size = Vector2i(160, 120)
+	window.world_3d = world
+	window.hide()
+	root.add_child(window)
+	var window_camera := Camera3D.new()
+	window.add_child(window_camera)
+	window_camera.make_current()
+	window_camera.look_at_from_position(AT, Vector3.ZERO)
 	for name: String in PACKAGES:
 		await package(name, world)
 	if failures == 0:
@@ -82,6 +94,18 @@ func package(name: String, world: World3D) -> void:
 	await frames(player, 10)
 	expect(player, name + ": the second viewport's container is hidden", true)
 	container.show()
+	views[1].disable_3d = true
+	await frames(player, 10)
+	expect(player, name + ": the second viewport has 3D disabled", true)
+	views[1].render_target_update_mode = SubViewport.UPDATE_DISABLED
+	views[1].disable_3d = false
+	window.show()
+	await frames(player, 10)
+	expect(player, name + ": a window sees it", false)
+	window.hide()
+	await frames(player, 10)
+	expect(player, name + ": the window is hidden", true)
+	views[1].render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	views[1].world_3d = World3D.new()
 	await frames(player, 10)
 	expect(player, name + ": the second viewport shows another world", true)
