@@ -319,7 +319,7 @@
       "title": "Godot cameras per camera-dependent draw",
       "value": "8 cameras by default: the reserved LOD view layers (libera_fx/lod/first_view_layer 13, libera_fx/lod/view_layer_count 8; at most 20)",
       "behavior": "drop",
-      "description": "Godot shows a draw evaluated per camera (camera-views.md, Per-view evaluation) or per LOD band to each camera through that camera's own render layer bit. A rendering 3D camera past the reserved layers gets no bit: per-camera and LOD-limited draws do not show to it. It is logged once and counted while it lasts (get_effect_statistics()[\"cameras_without_view_layer\"], the statistics overlay).",
+      "description": "Godot shows a draw evaluated per camera (camera-views.md, Per-view evaluation) or per LOD band to each camera through that camera's own render layer bit. A rendering 3D camera past the reserved layers gets no bit: per-camera and LOD-limited draws do not show to it. It is logged once and counted while it lasts (get_statistics()[\"cameras_without_view_layer\"], the statistics overlay).",
       "fix": "Raise libera_fx/lod/view_layer_count (and keep the layers free in your scene), or render fewer 3D cameras at once."
     }
   ],
