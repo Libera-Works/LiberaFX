@@ -238,6 +238,9 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("e9778c40-209b-4ce8-918d-35c00000010a")] = "LogicRuntimeSelectColor",
         [Guid.Parse("e9778c40-209b-4ce8-918d-35c00000010b")] = "LogicRuntimeSelectMatrix",
         [Guid.Parse("e9778c40-209b-4ce8-918d-35c000000110")] = "Select",
+        [Guid.Parse("e9778c40-209b-4ce8-918d-35c000000130")] = "Variable",
+        [Guid.Parse("e9778c40-209b-4ce8-918d-35c000000131")] = "ReadVariable",
+        [Guid.Parse("e9778c40-209b-4ce8-918d-35c000000132")] = "SetVariable",
         [Guid.Parse("6de117f0-f386-4cc6-a43d-920000000001")] = "ParticleEmission",
         [Guid.Parse("6de117f0-f386-4cc6-a43d-920000000003")] = "EmitterContext",
         [Guid.Parse("6de117f0-f386-4cc6-a43d-920000000004")] = "PreviousValue",
@@ -774,7 +777,7 @@ public sealed record GraphNodeDefinition(
                    builtInKind is "OutputProperty" or "OutputSignal" or "SpawnOutputSignal" or
                        "InstanceOutputProperty" or "InstanceOutputSignal" or "PostProcessScreen" or "DebugText" or "DebugModel" or
                        "CpuParticle" or "CpuParticleSpawn" or "CpuParticleUpdate" or "CpuParticleSpriteDraw" or
-                       "RenderOutput" or "ImageResult" or "GeometryResult" or "Fluid2D" or "Fluid3D" or "FlowMapField" or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.AttributeLayerKind or GraphLayers.LocalFieldLayerKind or "PointSetOutput" or
+                       VariableSchema.DeclarationKind or "RenderOutput" or "ImageResult" or "GeometryResult" or "Fluid2D" or "Fluid3D" or "FlowMapField" or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.AttributeLayerKind or GraphLayers.LocalFieldLayerKind or "PointSetOutput" or
                        "WorldFieldCollectParticles" or "WorldFieldPublishAttractor" or "WorldFieldCollectFields" or "WorldFieldSceneDepth" or "WorldFieldCollectExternal" or "WorldFieldCollectFluids" or "TopologyOutput")))
                 throw new InvalidDataException("Output port definitions must not be empty.");
         }

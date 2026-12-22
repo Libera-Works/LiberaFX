@@ -162,7 +162,7 @@ public static partial class CpuParticleCompilation
                     throw new InvalidDataException("Use CPU Stage Event and particle Life. Deferred lifecycle continuations are not supported inside CPU particle kernels.");
                 }
                 // #172: unconnected Random Seeds read the particle's Seed.
-                var flattened = ParticleRandomLowering.Lower(GroupBoundaryLowering.Lower(stageGraph), NodePlace.CpuStage);
+                var flattened = ParticleRandomLowering.Lower(GroupBoundaryLowering.Lower(ScopeVariables(stageGraph)), NodePlace.CpuStage);
                 if (stageName == "CpuParticleSpawn" && flattened.Nodes.Any(node =>
                         CpuParticleSchema.Name(node.Kind) is "CpuParticlePathPosition" or "CpuParticlePathScalar" or "CpuParticlePathBool"))
                 {
@@ -211,6 +211,9 @@ public static partial class CpuParticleCompilation
             var renderGraphs = AssignRenderAttributeSlots(stageEntries.Select(entry => entry.LoweredAttrs).ToArray(), ref customCount,
                 out var renderChannels);
             stageEntries = stageEntries.Select((entry, index) => entry with { LoweredAttrs = renderGraphs[index] }).ToArray();
+            // #359: the variables' channels.
+            var variableGraphs = AssignVariableSlots(stageEntries.Select(entry => entry.LoweredAttrs).ToArray(), ref customCount);
+            stageEntries = stageEntries.Select((entry, index) => entry with { LoweredAttrs = variableGraphs[index] }).ToArray();
             // Constraint Solver channels come last (RestScale 1 when used, PrevPosition 3, InvMass 1, Tension 1); the runtime finds them there.
             var constraintGraphs = AssignConstraintSlots(stageEntries.Select(entry => entry.LoweredAttrs).ToArray(), ref customCount,
                 system.Id, pointSetTable, pointSetsUsed);

@@ -90,7 +90,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     public string BrowseResourceHint => LocalizationService.Shared.Get("Resources.BrowseParameter");
     public string RevealResourceHint => LocalizationService.Shared.Get("Resources.RevealParameter");
     public NodeParameterEditorDefinition? Editor => _definition.Editor;
-    public IReadOnlyList<NodeParameterChoice> StringChoices => IsGpuAttributeChoice ? GpuAttributeChoices() : IsTopologyChoice ? TopologyChoices() : IsFieldChoice ? FieldChoices() : IsPointSetChoice ? PointSetChoices() : IsEventSourceChoice ? EventSourceChoices() : (_definition.Editor?.Choices ?? [])
+    public IReadOnlyList<NodeParameterChoice> StringChoices => IsVariableChoice ? VariableChoices() : IsGpuAttributeChoice ? GpuAttributeChoices() : IsTopologyChoice ? TopologyChoices() : IsFieldChoice ? FieldChoices() : IsPointSetChoice ? PointSetChoices() : IsEventSourceChoice ? EventSourceChoices() : (_definition.Editor?.Choices ?? [])
         .Select(choice => choice with { Name = LocalizationService.Shared.GetOrDefault(choice.DisplayNameKey, choice.Name) }).ToArray();
     /// <summary>The Shape and the Pick of Emit from Shape (#192) have an editor of their own; null for every other parameter.</summary>
     internal LiberaFx.Views.Graph.EmitShapeEditor? CreateEmitShapeEditor()
@@ -135,6 +135,17 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
 
     // #225: Render Particle Custom of GPU particles names one of the GPU Particle's attributes.
     private bool IsGpuAttributeChoice => _exposed is null && RenderParticleCustomSchema.Is(_node.Definition.Kind) && Id == RenderParticleCustomSchema.Attribute;
+
+    // #359: Read Variable and Set Variable name one of the Variable cards of their own graph.
+    private bool IsVariableChoice => _exposed is null && VariableSchema.IsUse(_node.Definition.Kind) && Id == VariableSchema.Name;
+
+    private IReadOnlyList<NodeParameterChoice> VariableChoices()
+    {
+        var names = _graph.VariableNames().ToList();
+        var current = Value.ValueKind == JsonValueKind.String ? Value.GetString() ?? "" : "";
+        if (current.Length > 0 && !names.Contains(current, StringComparer.Ordinal)) names.Add(current); // kept, so it can be seen and changed
+        return [new NodeParameterChoice("", LocalizationService.Shared.Get("Variable.Choice.None")), .. names.Select(name => new NodeParameterChoice(name, name))];
+    }
 
     private IReadOnlyList<NodeParameterChoice> GpuAttributeChoices()
     {

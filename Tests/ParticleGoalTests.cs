@@ -48,7 +48,7 @@ public static class ParticleGoalTests
         File.WriteAllBytes(Path.Combine(directory, name + ".id"), id);
     }
 
-    private static uint CustomCount(GraphSnapshot graph)
+    internal static uint CustomCount(GraphSnapshot graph)
     {
         var payload = SpawnableGroupPackage.Compile(graph).CpuPrograms;
         Require(payload.Length > FirstCustomCountOffset + 4, "A CPU payload is written.");
@@ -221,7 +221,7 @@ public static class ParticleGoalTests
     }
 
     /// <summary>A CPU particle with one burst particle and a long life, built from the default stages.</summary>
-    private static GraphSnapshot Container()
+    internal static GraphSnapshot Container()
     {
         var definition = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticle");
         var system = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 80, 80, definition.PortType, definition.PortCategory,
@@ -238,7 +238,7 @@ public static class ParticleGoalTests
         });
     }
 
-    private static GraphSnapshot Edit(GraphSnapshot graph, Func<GraphSnapshot, GraphSnapshot>? spawn = null, Func<GraphSnapshot, GraphSnapshot>? update = null)
+    internal static GraphSnapshot Edit(GraphSnapshot graph, Func<GraphSnapshot, GraphSnapshot>? spawn = null, Func<GraphSnapshot, GraphSnapshot>? update = null)
     {
         var system = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
         var child = system.ChildGraph!;

@@ -716,6 +716,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         foreach (var node in Nodes)
         {
             node.ApplyResolvedDefinition(effective[node.Id]);
+            node.RefreshVariableSummary();
         }
 
         var byId = Nodes.ToDictionary(node => node.Id);

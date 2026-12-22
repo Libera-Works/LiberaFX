@@ -212,6 +212,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         UnknownNodes.RequireNone(graph);
         // #121: every node is usable where it sits (node places); the error names the node.
         NodeAvailability.RequireUsable(graph);
+        VariableSchema.Require(graph); // #359
         // #290: global cards take the project's list and become one port per id. #369: cards inside groups and Effect nodes
         // get their ports at the root too; what leaves a Spawnable Group as a value is a route.
         graph = GlobalGameIoLowering.Lower(graph, out var valueRoutes);

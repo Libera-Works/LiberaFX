@@ -25,7 +25,7 @@ This reference covers 479 built-in authoring definitions. Some typed variants ar
     - [Instance events and age (3)](#family-16-scope)
     - [Spawnable inputs (8)](#family-16-inputs)
     - [Spawnable outputs (8)](#family-16-outputs)
-  - [Logic (13)](#family-8)
+  - [Logic (16)](#family-8)
   - [Emission (5)](#family-group-emission)
 - [Values and math](#category-values)
   - [Parameter nodes (9)](#family-13)
@@ -534,6 +534,18 @@ This reference covers 479 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Tier (0 Low to 4 Cinematic) `value`: `Float`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
+<span id="node-readvariable"></span>
+#### Read Variable
+
+`ReadVariable` — The value of a variable of this graph.
+
+- **Inputs:** None
+- **Outputs:** Value `value`: `Float`
+- **Usable in:** CPU stage
+- **Also found by:** `get variable`, `local variable`, `変数を読む`, `変数`, `読む`
+- **Settings and defaults:**
+  - Variable `name` (`string`): `""`
+
 <span id="node-scalability"></span>
 #### Scalability
 
@@ -561,6 +573,19 @@ This reference covers 479 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Choose `index` (`float`): `0`
   - Out of range `outOfRange` (`SelectRange`): Stop at the End (0) — Options: Stop at the End / Wrap Around
+
+<span id="node-setvariable"></span>
+#### Set Variable
+
+`SetVariable` — Gives a variable of this graph a new value when the signal arrives.
+
+- **Inputs:** Set `signal`: `Signal`, Value `value`: `Float`
+- **Outputs:** Then `then`: `Signal`
+- **Usable in:** CPU stage
+- **Also found by:** `write variable`, `local variable`, `store`, `remember`, `変数に書く`, `変数`, `書く`, `覚える`
+- **Settings and defaults:**
+  - Variable `name` (`string`): `""`
+  - Value `value` (`float`): `0`
 
 <span id="node-signaland"></span>
 #### Signal AND
@@ -601,6 +626,20 @@ This reference covers 479 built-in authoring definitions. Some typed variants ar
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Settings and defaults:**
   - Mode `mode` (`SignalToNumberMode`): Pulse (0) — Options: Pulse / Latch / Counter
+
+<span id="node-variable"></span>
+#### Variable
+
+`Variable` — A value that a particle remembers from step to step. Only this graph can read and set it: not the other stage, not the renderer, not the graph of a group. To pass a value there, use an attribute.
+
+- **Inputs:** None
+- **Outputs:** None
+- **Usable in:** CPU stage
+- **Also found by:** `local variable`, `declare`, `state`, `memory`, `remember`, `変数`, `宣言`, `覚える`, `記憶`
+- **Settings and defaults:**
+  - Name `name` (`string`): `"Variable"`
+  - Type `type` (`string`): `"Float"`
+  - Initial value `initial` (`float`): `0`
 
 <span id="node-xor"></span>
 #### Xor

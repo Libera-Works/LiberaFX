@@ -25,7 +25,7 @@ title: 標準ノード図鑑
     - [インスタンスのイベントと経過時間 (3)](#family-16-scope)
     - [Spawnable の入力 (8)](#family-16-inputs)
     - [Spawnable の出力 (8)](#family-16-outputs)
-  - [ロジック (13)](#family-8)
+  - [ロジック (16)](#family-8)
   - [Emission (5)](#family-group-emission)
 - [値と演算](#category-values)
   - [パラメーターノード (9)](#family-13)
@@ -534,6 +534,18 @@ title: 標準ノード図鑑
 - **出力:** ティア（0 Low〜4 Cinematic） `value`: `Float`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
+<span id="node-readvariable"></span>
+#### 変数を読む（Read Variable）
+
+`ReadVariable` — このグラフにある変数の値です。
+
+- **入力:** なし
+- **出力:** Value `value`: `Float`
+- **使える場所:** CPU ステージ
+- **検索でも見つかる語:** `get variable`, `local variable`, `変数を読む`, `変数`, `読む`
+- **設定と既定値:**
+  - 変数 `name` (`string`): `""`
+
 <span id="node-scalability"></span>
 #### スケーラビリティ
 
@@ -561,6 +573,19 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - 選ぶ値 `index` (`float`): `0`
   - 範囲の外 `outOfRange` (`SelectRange`): 端で止まる (0) — 選択肢: 端で止まる / くり返す
+
+<span id="node-setvariable"></span>
+#### 変数に書く（Set Variable）
+
+`SetVariable` — シグナルが来たとき、このグラフにある変数に新しい値を書きます。
+
+- **入力:** 書く `signal`: `Signal`, Value `value`: `Float`
+- **出力:** Then `then`: `Signal`
+- **使える場所:** CPU ステージ
+- **検索でも見つかる語:** `write variable`, `local variable`, `store`, `remember`, `変数に書く`, `変数`, `書く`, `覚える`
+- **設定と既定値:**
+  - 変数 `name` (`string`): `""`
+  - 値 `value` (`float`): `0`
 
 <span id="node-signaland"></span>
 #### Signal AND
@@ -601,6 +626,20 @@ title: 標準ノード図鑑
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
   - モード `mode` (`SignalToNumberMode`): Pulse (0) — 選択肢: Pulse / Latch / Counter
+
+<span id="node-variable"></span>
+#### 変数（Variable）
+
+`Variable` — 粒が、ステップをまたいで覚えている値です。読み書きできるのは、このグラフの中だけです。ほかのステージ、描画、グループの中のグラフからは読めません。そこへ渡すときは、属性を使ってください。
+
+- **入力:** なし
+- **出力:** なし
+- **使える場所:** CPU ステージ
+- **検索でも見つかる語:** `local variable`, `declare`, `state`, `memory`, `remember`, `変数`, `宣言`, `覚える`, `記憶`
+- **設定と既定値:**
+  - 名前 `name` (`string`): `"Variable"`
+  - 型 `type` (`string`): `"Float"`
+  - 最初の値 `initial` (`float`): `0`
 
 <span id="node-xor"></span>
 #### どちらか一方（Xor）

@@ -1,0 +1,287 @@
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using LiberaFx.Converter.Cpu;
+using LiberaFx.Models.Commands;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Preview;
+using LiberaFx.Services.Project;
+using LiberaFx.Services.Settings;
+using LiberaFx.Tests;
+using LiberaFx.ViewModels.Graph;
+using LiberaFx.Views.Graph;
+using static ValueLogicTests;
+
+/// <summary>
+/// #359 variables (docs/design/variables.md): the cards of one graph stay together in the editor, a wrong name says what to do,
+/// memory is taken only for what is set and read, and a CPU particle starts with the initial value and keeps the one that was set.
+/// Which value a Read gives in the very step of a Set is not tested: it is not decided yet.
+/// </summary>
+internal static class VariableTests
+{
+    private const double SetAt = 0.5, Frame = 1 / 60.0;
+
+    // The initial value and the one that is set, as numbers in the order of the components.
+    private static readonly (string Type, object Initial, object Set, double[] First, double[] Then)[] Cases =
+    [
+        ("Float", 1.5, -2d, [1.5], [-2]),
+        ("FloatX2", new[] { 1d, 0 }, new[] { 3d, 4 }, [1, 0], [3, 4]),
+        ("FloatX3", new[] { 0d, 0, 0 }, new[] { 3d, 4, 5 }, [0, 0, 0], [3, 4, 5]),
+        ("FloatX4", new[] { 0d, 2, 0, 1 }, new[] { 3d, 4, 5, 6 }, [0, 2, 0, 1], [3, 4, 5, 6]),
+        ("Color", new[] { .5, .25, 0, 1 }, new[] { 0d, 1, 2, .5 }, [.5, .25, 0, 1], [0, 1, 2, .5]),
+        ("Bool", false, true, [0], [1]),
+        ("Bool", true, false, [1], [0])
+    ];
+
+    public static void Run()
+    {
+        VerifyAuthoring();
+        VerifyErrors();
+        VerifyMemory();
+        VerifyValues();
+        Console.WriteLine("Variables: authoring, errors, memory, and every type kept from step to step on the CPU passed.");
+    }
+
+    private static GraphNodeSnapshot Card(string kind, string name, string type = "Float", object? value = null) => Node(kind, [("name", "string", name), ("type", "string", type),
+        .. value is null ? Array.Empty<(string, string, object)>() : [(kind == "Variable" ? "initial" : "value", VariableSchema.ParameterType(type), value)]]);
+
+    private static void VerifyAuthoring()
+    {
+        var history = new UndoRedoManager();
+        var workspace = new GraphWorkspaceViewModel(history);
+        var system = workspace.CreateNode(Kind("CpuParticle"));
+        Require(!NodeAvailability.IsUsable(GraphNodeDefinition.Find(new("Variable"))!, NodePlace.CpuRender), "A renderer has no variables.");
+        Require(workspace.EnterGraph(system) && workspace.EnterGraph(workspace.Nodes.Single(node => node.Definition.TypeName == "CpuParticleUpdate")), "The Update stage opens.");
+        GraphNodeViewModel Add(string kind) => workspace.CreateNode(Kind(kind));
+        void Edit(GraphNodeViewModel node, string id, object value) => workspace.SetParameter(node, id, JsonSerializer.SerializeToElement(value));
+        string NameOf(GraphNodeViewModel node) => VariableSchema.NameOf(node.Parameters, node.Definition.Kind);
+        var (first, second, read, write) = (Add("Variable"), Add("Variable"), Add("ReadVariable"), Add("SetVariable"));
+        Require(NameOf(first) == "Variable" && NameOf(second) == "Variable 2", "Each new card has a name of its own.");
+        var choices = read.InlineParameters.Single(item => item.Id == "name").StringChoices.Select(choice => choice.Value).ToArray();
+        Require(choices.SequenceEqual(["", "Variable", "Variable 2"]), "A Read offers the variables of its graph: " + string.Join(", ", choices));
+        Require(read.InlineParameters.All(item => item.Id != "type"), "The type of a Read is the variable's, not a setting.");
+        Edit(first, "type", "FloatX3");
+        Edit(read, "name", "Variable"); Edit(write, "name", "Variable");
+        Require(read.Definition.GetOutputPortType("value") == "FloatX3" && write.Definition.GetInputPortType("value") == "FloatX3" &&
+            write.InlineParameters.Single(item => item.Id == "value").Type == "vector3" && first.InlineParameters.Single(item => item.Id == "initial").Type == "vector3",
+            "The pins and the numbers on the cards have the variable's type.");
+        var summary = first.VariableSummary;
+        var (vector, compare, setVelocity) = (Add("FloatX3"), Add("Compare"), Add("CpuParticleSetVelocity"));
+        Require(workspace.TryConnectNodes(vector, write, out var error, "value"), error ?? "");
+        Require(workspace.TryConnectNodes(compare, write, out error, "signal", "event"), error ?? "");
+        Require(workspace.TryConnectNodes(read, setVelocity, out error, "value", "value"), error ?? "");
+        Require(first.VariableSummary != summary && first.VariableSummary.Contains("12") && second.VariableSummary == summary, "Set and read, a Vector 3 takes 12 bytes: " + first.VariableSummary);
+        Edit(first, "name", "wind");
+        Require(NameOf(read) == "wind" && NameOf(write) == "wind" && workspace.Connections.Any(edge => edge.Source == read), "A new name goes to the cards that use it, and the wires stay.");
+        Require(read.DisplayName.EndsWith(": wind", StringComparison.Ordinal), "The closed card says the variable's name: " + read.DisplayName);
+        var before = workspace.CreateSnapshot();
+        Edit(first, "type", "Bool");
+        Require(read.PortType == "Bool" && write.Definition.GetInputPortType("value") == "Bool" && workspace.Connections.All(edge => edge.Source != read && edge.Source != vector) &&
+            workspace.Connections.Any(edge => edge.Source == compare), "A new type goes to the cards that use it, without the wires it does not fit.");
+        history.Undo();
+        Require(GraphSnapshot.ContentEquals(before, workspace.CreateSnapshot()), "One undo brings the type, the numbers and the wires back.");
+        using var stream = new MemoryStream();
+        new ProjectFileService().SaveAsync(stream, workspace).GetAwaiter().GetResult();
+        stream.Position = 0;
+        Require(GraphSnapshot.ContentEquals(workspace.CreateSnapshot(), ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph), "Variables survive save and load.");
+        workspace.DeleteNode(workspace.Nodes.Single(node => NameOf(node) == "wind" && node.IsVariable));
+        stream.SetLength(0);
+        new ProjectFileService().SaveAsync(stream, workspace).GetAwaiter().GetResult();
+        stream.Position = 0;
+        _ = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult(); // without the Variable card the project still opens
+    }
+
+    /// <summary>A particle whose Update sends the color it reads; a Compare fires once, when the particle is 0.5 seconds old.</summary>
+    private static GraphSnapshot Particle(Func<GraphNodeSnapshot, GraphNodeSnapshot, (GraphNodeSnapshot[] Nodes, GraphConnectionSnapshot[] Edges)> content) =>
+        ParticleGoalTests.Edit(ParticleGoalTests.Container(), update: stage =>
+        {
+            GraphNodeSnapshot Of(string kind) => stage.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == kind);
+            var (entry, output) = (Of("CpuParticleStageEvent"), Of("CpuParticleAttributesOutput"));
+            var compare = Node("Compare", ("operation", "enum:" + GraphLogicalSchema.CompareOperatorTypeId.ToString("D"), 5));
+            var (age, limit) = (Node("CpuParticleAge"), Node("Float", ("value", "float", SetAt)));
+            var (nodes, edges) = content(compare, output);
+            return new([entry, output, compare, age, limit, .. nodes],
+                [new(entry.Id, output.Id, "signal", "then"), new(age.Id, compare.Id, "a", "value"), new(limit.Id, compare.Id, "b"), .. edges]);
+        });
+
+    /// <summary>One variable with a Set on the Compare and a Read whose components are the particle's color.</summary>
+    private static GraphSnapshot One(string type, object initial, object set, bool wired, bool isSet = true, bool isRead = true) => Particle((compare, output) =>
+    {
+        var nodes = new List<GraphNodeSnapshot> { Card("Variable", "kept", type, initial) };
+        var edges = new List<GraphConnectionSnapshot>();
+        if (isSet)
+        {
+            var write = Card("SetVariable", "kept", type, wired ? null : set);
+            nodes.Add(write); edges.Add(new(compare.Id, write.Id, "signal", "event"));
+            if (wired)
+            {
+                var value = Node(type, ("value", VariableSchema.ParameterType(type), set));
+                nodes.Add(value); edges.Add(new(value.Id, write.Id, "value"));
+            }
+        }
+        if (!isRead) return ([.. nodes], [.. edges]);
+        var read = Card("ReadVariable", "kept", type);
+        nodes.Add(read);
+        var (source, port) = (read, "value");
+        void Pass(string kind, string output) { var next = Node(kind); nodes.Add(next); edges.Add(new(source.Id, next.Id, "a", port)); (source, port) = (next, output); }
+        string? Port(string kind) => GraphNodeDefinition.Find(Kind(kind))!.OutputPorts?.FirstOrDefault()?.Id;
+        if (type != "Color")
+        {
+            if (type == "Bool") Pass("BoolToFloat", Port("BoolToFloat")!);
+            var width = VariableSchema.Width(type);
+            if (width > 1) Pass("BreakVector" + width, "x");
+            var vector = Node("ComposeVector4");
+            for (var lane = 0; lane < width; lane++) edges.Add(new(source.Id, vector.Id, "rgba"[lane].ToString(), width == 1 ? port : "xyzw"[lane].ToString()));
+            nodes.Add(vector);
+            (source, port) = (vector, Port("ComposeVector4")!);
+            Pass("Vector4ToColor", Port("Vector4ToColor")!);
+        }
+        edges.Add(new(source.Id, output.Id, "color", port));
+        return ([.. nodes], [.. edges]);
+    });
+
+    private static void VerifyErrors()
+    {
+        void Fails(string label, string part, GraphNodeSnapshot[] nodes, GraphNodeSnapshot? at)
+        {
+            try { SpawnableGroupPackage.Compile(Particle((_, _) => (nodes, []))); }
+            catch (InvalidDataException error) when (error.Message.Contains(part, StringComparison.Ordinal))
+            {
+                Require(at is null || NodeAvailability.TryGetNode(error, out var id, out var path) && id == at.Id && path.Count >= 2, label + ": the error points at the card.");
+                return;
+            }
+            throw new InvalidOperationException(label + " must be an error that says: " + part);
+        }
+        var (kept, again) = (Card("Variable", "kept"), Card("Variable", "kept"));
+        Fails("Two of one name", "'kept'", [kept, again], again);
+        var missing = Card("ReadVariable", "gone");
+        Fails("An unknown name", "There is no variable 'gone'", [kept, missing], missing);
+        var other = Card("ReadVariable", "kept", "Color");
+        Fails("Another type", "is Float", [kept, other], other);
+        var none = Card("SetVariable", "");
+        Fails("No name", "names no variable", [none], none);
+        var inner = Card("ReadVariable", "kept");
+        var group = Node("GraphGroup") with { ChildGraph = new([inner], []) };
+        Fails("A Read in a group", "use an attribute", [kept, group], inner);
+        var spawned = ParticleGoalTests.Edit(ParticleGoalTests.Container(), spawn: stage => stage with { Nodes = [.. stage.Nodes, Card("Variable", "kept")] });
+        try { SpawnableGroupPackage.Compile(spawned); throw new InvalidOperationException("Spawn has no variables."); }
+        catch (InvalidDataException error) when (error.Message.Contains("use an attribute", StringComparison.Ordinal)) { }
+    }
+
+    private static void VerifyMemory()
+    {
+        foreach (var (type, initial, set, first, _) in Cases)
+        {
+            Require(ParticleGoalTests.CustomCount(One(type, initial, set, true)) == first.Length && VariableSchema.Bytes(type) == first.Length * 4, $"A {type} has {first.Length} channels.");
+            Require(ParticleGoalTests.CustomCount(One(type, initial, set, true, isSet: false)) == 0 && ParticleGoalTests.CustomCount(One(type, initial, set, true, isRead: false)) == 0,
+                $"A {type} that is not both set and read has none.");
+        }
+    }
+
+    private static void VerifyValues()
+    {
+        var library = NativeLibrary.Load(Environment.GetEnvironmentVariable("LIBERAFX_NATIVE_TEST_LIBRARY") is { Length: > 0 } path
+            ? path : PreviewNativeLibrary.ResolveLibraryPath());
+        try
+        {
+            foreach (var (type, initial, set, first, then) in Cases)
+            {
+                foreach (var wired in new[] { false, true })
+                    Check(library, One(type, initial, set, wired), first, then, $"{type}, {(wired ? "a wire" : "the number on the card")}");
+                Check(library, One(type, initial, set, false, isSet: false), first, first, $"{type} that nothing sets");
+            }
+            Check(library, WithGroup(), [1, 10], [2, 20], "A group's variable of the same name");
+        }
+        finally { NativeLibrary.Free(library); }
+    }
+
+    // The stage and a group in it each have a variable "kept"; both are set by the same Compare, one after the other.
+    private static GraphSnapshot WithGroup() => Particle((compare, output) =>
+    {
+        var (outer, outerSet, outerRead) = (Card("Variable", "kept", value: 1d), Card("SetVariable", "kept", value: 2d), Card("ReadVariable", "kept"));
+        var (inner, innerSet, innerRead) = (Card("Variable", "kept", value: 10d), Card("SetVariable", "kept", value: 20d), Card("ReadVariable", "kept"));
+        var (signal, result) = (Node("GroupInputSignal"), Node("GroupOutputFloat"));
+        var group = Node("GraphGroup") with { ChildGraph = new([inner, innerSet, innerRead, signal, result],
+            [new(signal.Id, innerSet.Id, "signal"), new(innerRead.Id, result.Id, null, "value")]) };
+        var (vector, color) = (Node("ComposeVector4"), Node("Vector4ToColor"));
+        string? Port(GraphNodeSnapshot node) => GraphNodeDefinition.Find(node.Kind)!.OutputPorts?.FirstOrDefault()?.Id;
+        return ([outer, outerSet, outerRead, group, vector, color],
+            [new(compare.Id, outerSet.Id, "signal", "event"), new(outerSet.Id, group.Id, GroupBoundarySchema.InputPortId(signal.Id), "then"),
+             new(outerRead.Id, vector.Id, "r", "value"), new(group.Id, vector.Id, "g", GroupBoundarySchema.OutputPortId(result.Id)),
+             new(vector.Id, color.Id, "a", Port(vector)), new(color.Id, output.Id, "color", Port(color))]);
+    });
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int HostCreate(byte[] bytes, ulong size, uint active, ulong budget, uint events, uint instructions, out ulong host);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int HostAdvance(ulong host, double time, double delta);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int HostRelease(ulong host);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ParticleAt(ulong host, byte[] system, uint index, byte[] particle);
+
+    // The step of the Set itself is left out on purpose.
+    private static void Check(IntPtr library, GraphSnapshot graph, double[] first, double[] then, string label)
+    {
+        T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
+        var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
+        var system = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind)).Id.ToByteArray(true);
+        var (advance, at) = (Export<HostAdvance>("libera_spawnable_host_advance"), Export<ParticleAt>("libera_spawnable_host_cpu_particle_at"));
+        Require(Export<HostCreate>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, 8, 4 << 20, 128, 10000, out var host) == 0, label + ": the package loads.");
+        try
+        {
+            Require(advance(host, 0, 0) == 0, label + ": the effect starts.");
+            var particle = new byte[48];
+            for (var frame = 1; frame <= 60; frame++)
+            {
+                Require(advance(host, frame * Frame, Frame) == 0, $"{label}: step {frame} runs.");
+                if (Math.Abs(frame * Frame - SetAt) < 3 * Frame) continue;
+                Require(at(host, system, 0, particle) == 0, label + ": the particle lives.");
+                var expected = frame * Frame < SetAt ? first : then;
+                for (var lane = 0; lane < expected.Length; lane++)
+                    Require(BitConverter.ToSingle(particle, 20 + lane * 4) == (float)expected[lane],
+                        $"{label}: component {lane} in step {frame} is {BitConverter.ToSingle(particle, 20 + lane * 4)}, not {expected[lane]}.");
+            }
+        }
+        finally { Export<HostRelease>("libera_spawnable_host_release")(host); }
+    }
+
+    /// <summary>--variables &lt;directory&gt;: a picture of the three cards in English and Japanese.</summary>
+    public static void Capture(string directory)
+    {
+        Directory.CreateDirectory(directory);
+        var appearance = new ThemeSettingsService();
+        appearance.Apply(appearance.Current with { ColorScheme = "Dark" });
+        var text = LocalizationService.Shared;
+        var (language, nodes) = (text.SelectedLanguage, text.SelectedNodeLanguage);
+        try
+        {
+            foreach (var id in new[] { "en", "ja" })
+            {
+                text.SelectedLanguage = text.SelectedNodeLanguage = text.Languages.Single(item => item.Id == id);
+                var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+                var system = graph.CreateNode(Kind("CpuParticle"));
+                Require(graph.EnterGraph(system) && graph.EnterGraph(graph.Nodes.Single(node => node.Definition.TypeName == "CpuParticleUpdate")), "The Update stage opens.");
+                foreach (var node in graph.Nodes.ToArray()) graph.DeleteNode(node);
+                GraphNodeViewModel Add(string kind, double x, double y) { var node = graph.CreateNode(Kind(kind), x, y); node.IsDetailsExpanded = true; return node; }
+                var (hit, wind, compare, write, read, next) = (Add("Variable", 30, 60), Add("Variable", 30, 330), Add("Compare", 400, 60), Add("SetVariable", 760, 60),
+                    Add("ReadVariable", 760, 330), Add("BoolToFloat", 1120, 330));
+                void Edit(GraphNodeViewModel node, string parameter, string value) => graph.SetParameter(node, parameter, JsonSerializer.SerializeToElement(value));
+                Edit(hit, "name", "hit"); Edit(hit, "type", "Bool"); Edit(wind, "name", "wind"); Edit(wind, "type", "FloatX3");
+                Edit(write, "name", "hit"); Edit(read, "name", "hit");
+                Require(graph.TryConnectNodes(compare, write, out var error, "signal", "event") && graph.TryConnectNodes(read, next, out error, "a", "value"), error ?? "");
+                var view = new GraphEditorView { DataContext = graph };
+                var window = new Window { Content = view, Width = 1500, Height = 640, ShowActivated = false };
+                window.Show();
+                try
+                {
+                    for (var turn = 0; turn < 20; turn++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(20); }
+                    using var bitmap = new RenderTargetBitmap(new PixelSize(1500, 640));
+                    bitmap.Render(view);
+                    bitmap.Save(Path.Combine(directory, $"variables-{id}.png"), PngBitmapEncoderOptions.Default);
+                }
+                finally { window.Close(); }
+            }
+        }
+        finally { (text.SelectedNodeLanguage, text.SelectedLanguage) = (nodes, language); }
+    }
+}

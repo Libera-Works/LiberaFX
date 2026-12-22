@@ -1366,6 +1366,12 @@ reducing runtime work; a Spawnable Group changes runtime identity/lifetime.
   Float, Vector 2 to 4, Color, Bool, Matrix. Unwired inputs are the numbers of
   the parameters `in0`, …. In kernel text: `choose(["wrap",] index, a, b, …)`,
   no Matrix.
+- In the Update stage of a CPU particle, keep a value for that graph only with
+  a **Variable** (`Variable`: `name`, `type` Float, FloatX2 to FloatX4, Color or
+  Bool, `initial`), **Set Variable** (`SetVariable`: `signal`, `value`, `then`) and
+  **Read Variable** (`ReadVariable`: output `value`). Read and Set need the
+  variable's `name` and the same `type`. A group or another stage cannot read it:
+  use an attribute for that.
 - When a value may drop on weaker hardware, prefer **Scalability**
   (`Scalability`, group Logic; parameters `low` `medium` `high` `ultra`
   `cinematic`) over lowering it for everyone: the value follows the quality

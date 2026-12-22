@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "typeId": "e9778c40-209b-4ce8-918d-35c000000130",
+  "namespace": "LiberaFx",
+  "kind": "Variable",
+  "name": "Variable",
+  "displayNameKey": "Variable.Node.Variable",
+  "descriptionKey": "Variable.Description.Variable",
+  "groupNameKey": "Editor.NodeGroup.Logic",
+  "group": "Logic",
+  "keywords": [
+    "local variable",
+    "declare",
+    "state",
+    "memory",
+    "remember",
+    "変数",
+    "宣言",
+    "覚える",
+    "記憶"
+  ],
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "places": {
+    "cpuStage": "usable"
+  },
+  "inputPorts": [],
+  "outputPorts": [],
+  "parameters": [
+    {
+      "id": "name",
+      "name": "Name",
+      "displayNameKey": "Variable.Parameter.Name",
+      "type": "string",
+      "defaultValue": "Variable"
+    },
+    {
+      "id": "type",
+      "name": "Type",
+      "displayNameKey": "Variable.Parameter.Type",
+      "type": "string",
+      "defaultValue": "Float",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "Float",
+            "name": "Float",
+            "displayNameKey": "Variable.Type.Float"
+          },
+          {
+            "value": "FloatX2",
+            "name": "Vector2",
+            "displayNameKey": "Variable.Type.Vector2"
+          },
+          {
+            "value": "FloatX3",
+            "name": "Vector3",
+            "displayNameKey": "Variable.Type.Vector3"
+          },
+          {
+            "value": "FloatX4",
+            "name": "Vector4",
+            "displayNameKey": "Variable.Type.Vector4"
+          },
+          {
+            "value": "Color",
+            "name": "Color",
+            "displayNameKey": "Variable.Type.Color"
+          },
+          {
+            "value": "Bool",
+            "name": "Bool",
+            "displayNameKey": "Variable.Type.Bool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "initial",
+      "name": "Initial value",
+      "displayNameKey": "Variable.Parameter.Initial",
+      "descriptionKey": "Variable.Help.Initial",
+      "type": "float",
+      "defaultValue": 0
+    }
+  ]
+}

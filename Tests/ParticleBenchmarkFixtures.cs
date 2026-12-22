@@ -121,7 +121,7 @@ internal static class ParticleBenchmarkFixtures
                 File.WriteAllBytes(Path.Combine(directory, "CpuBatch-late-error.lfxp"),
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(MathVariant(graph, lateError: true), options: referenceOptions)));
                 // #151: Compare nodes whose Signals run for some particles of a block. The late error keeps long-lived ones.
-                foreach (var mode in new[] { "signals", "move", "late-error", "select", "select-error" })
+                foreach (var mode in new[] { "signals", "move", "late-error", "select", "select-error", "variables" })
                     File.WriteAllBytes(Path.Combine(directory, "CpuCompare-" + mode + ".lfxp"),
                         SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
                             CompareVariant(mode is "late-error" or "select-error" ? graph : shortLived, mode), options: referenceOptions)));
@@ -259,6 +259,7 @@ internal static class ParticleBenchmarkFixtures
     // "select" (#359): every particle divides by zero behind inputs that it does not choose, beside the chosen one, in Selects
     // of 16 inputs for a number, a vector and a matrix, one of Bools, and one inside another; nothing fails.
     // "select-error": the same, and particle 40 chooses a wrong input.
+    // "variables" (#359): a Bool, a number and a vector that some particles set, at different ages, and all read.
     private static GraphSnapshot CompareVariant(GraphSnapshot graph, string mode)
     {
         var system = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
@@ -320,6 +321,26 @@ internal static class ParticleBenchmarkFixtures
                 var move = Add("CpuParticleMove", ("acceleration", "vector3", new double[] { 30, 5, 0 })); Send(late, move);
                 var end = Compare(age, 5, 1, .6);
                 var life = Add("CpuParticleSetLife", ("value", "float", 0d)); Send(end, life);
+            }
+            else if (mode == "variables")
+            {
+                GraphNodeSnapshot Variable(string kind, string name, string type, params (string, string, object)[] value) =>
+                    Add(kind, [("name", "string", name), ("type", "string", type), .. value]);
+                Variable("Variable", "hit", "Bool"); Variable("Variable", "since", "Float", ("initial", "float", -1d));
+                Variable("Variable", "push", "FloatX3", ("initial", "vector3", new double[] { 0, 1, 0 }));
+                // The delay grows with the ID, and particles that die first never set anything.
+                var delay = Add("Multiply", ("b", "float", .01)); Wire(id, delay, "a");
+                var left = Add("Subtract"); Wire(age, left, "a"); Wire(delay, left, "b");
+                var late = Compare(left, 5, 0, .1);
+                var hit = Variable("SetVariable", "hit", "Bool", ("value", "bool", true)); Send(late, hit);
+                var since = Variable("SetVariable", "since", "Float"); Wire(age, since, "value"); Then(hit, since);
+                var position = Add("CpuParticlePosition");
+                var push = Variable("SetVariable", "push", "FloatX3"); Wire(position, push, "value"); Then(since, push);
+                var flag = Add("BoolToFloat"); Wire(Variable("ReadVariable", "hit", "Bool"), flag, "a");
+                var kick = Add("CpuParticleSetVelocity"); Wire(Variable("ReadVariable", "push", "FloatX3"), kick, "value"); Then(last, kick);
+                var positive = Add("Abs"); Wire(Variable("ReadVariable", "since", "Float"), positive, "a"); // a size is never negative
+                var size = Add("ComposeVector2"); Wire(flag, size, "x"); Wire(positive, size, "y");
+                var setSize = Add("CpuParticleSetSize"); Wire(size, setSize, "value"); Then(kick, setSize);
             }
             else if (mode is "select" or "select-error")
             {

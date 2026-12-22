@@ -91,6 +91,12 @@ public sealed partial class GraphNodeViewModel : ObservableObject
             return animated ? summary + " • Flipbook" : summary;
         }
     }
+    public bool IsVariable => VariableSchema.IsDeclaration(Definition.Kind);
+    /// <summary>#359: the memory of a Variable card, or that it needs none.</summary>
+    public string VariableSummary => !IsVariable ? string.Empty : _workspace.VariableNeedsMemory(this)
+        ? LocalizationService.Shared.Get("Variable.Card.Memory", VariableSchema.Bytes(VariableSchema.TypeOf(Parameters)))
+        : LocalizationService.Shared.Get("Variable.Card.Unused");
+    internal void RefreshVariableSummary() { if (IsVariable) OnPropertyChanged(nameof(VariableSummary)); }
     public bool IsVisibilityToggleable => PreviewVisibilityFilter.IsToggleable(Definition.Kind);
     public bool IsPreviewMuted
     {
@@ -643,6 +649,9 @@ public sealed partial class GraphNodeViewModel : ObservableObject
                     return text.GetNodeLabel(key, Name);
                 }
             }
+            // #359: the closed card says which variable it is.
+            if (VariableSchema.Is(BaseDefinition.Kind) && Name == BaseDefinition.Name && VariableSchema.NameOf(Parameters, BaseDefinition.Kind) is { Length: > 0 } variable)
+                return $"{text.GetNodeLabel(BaseDefinition.DisplayNameKey, Name)}: {variable}";
             return Name == BaseDefinition.Name ? text.GetNodeLabel(BaseDefinition.DisplayNameKey, Name) : Name;
         }
     }
@@ -708,6 +717,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         OnPropertyChanged(nameof(FieldReadbackSummary));
         OnPropertyChanged(nameof(LifecycleSummary));
         OnPropertyChanged(nameof(LifecycleSummaryHelp));
+        RefreshVariableSummary();
     }
     public IBrush BorderBrush => HasDiagnostics ? Brushes.Red :
         ThemeSettingsService.EditorBrush(IsSelected ? "NodeSelectedBorder" : "NodeBorder");

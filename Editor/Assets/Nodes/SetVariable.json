@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "typeId": "e9778c40-209b-4ce8-918d-35c000000132",
+  "namespace": "LiberaFx",
+  "kind": "SetVariable",
+  "name": "Set Variable",
+  "displayNameKey": "Variable.Node.SetVariable",
+  "descriptionKey": "Variable.Description.SetVariable",
+  "groupNameKey": "Editor.NodeGroup.Logic",
+  "group": "Logic",
+  "keywords": [
+    "write variable",
+    "local variable",
+    "store",
+    "remember",
+    "変数に書く",
+    "変数",
+    "書く",
+    "覚える"
+  ],
+  "portType": "Signal",
+  "portCategory": "Signal",
+  "places": {
+    "cpuStage": "usable"
+  },
+  "inputPorts": [
+    {
+      "id": "signal",
+      "name": "Set",
+      "displayNameKey": "Variable.Port.Set",
+      "portType": "Signal",
+      "category": "Signal"
+    },
+    {
+      "id": "value",
+      "name": "Value",
+      "portType": "Float",
+      "category": "Parameter"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "then",
+      "name": "Then",
+      "portType": "Signal",
+      "category": "Signal"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "name",
+      "name": "Variable",
+      "displayNameKey": "Variable.Parameter.Variable",
+      "descriptionKey": "Variable.Help.Pick",
+      "type": "string",
+      "defaultValue": "",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "",
+            "name": "(choose a variable)",
+            "displayNameKey": "Variable.Choice.None"
+          }
+        ]
+      }
+    },
+    {
+      "id": "type",
+      "name": "Type",
+      "displayNameKey": "Variable.Parameter.Type",
+      "type": "string",
+      "defaultValue": "Float",
+      "hidden": true,
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "Float",
+            "name": "Float",
+            "displayNameKey": "Variable.Type.Float"
+          },
+          {
+            "value": "FloatX2",
+            "name": "Vector2",
+            "displayNameKey": "Variable.Type.Vector2"
+          },
+          {
+            "value": "FloatX3",
+            "name": "Vector3",
+            "displayNameKey": "Variable.Type.Vector3"
+          },
+          {
+            "value": "FloatX4",
+            "name": "Vector4",
+            "displayNameKey": "Variable.Type.Vector4"
+          },
+          {
+            "value": "Color",
+            "name": "Color",
+            "displayNameKey": "Variable.Type.Color"
+          },
+          {
+            "value": "Bool",
+            "name": "Bool",
+            "displayNameKey": "Variable.Type.Bool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "value",
+      "name": "Value",
+      "displayNameKey": "Editor.Parameter.Value",
+      "type": "float",
+      "defaultValue": 0
+    }
+  ]
+}

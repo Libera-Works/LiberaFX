@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "typeId": "e9778c40-209b-4ce8-918d-35c000000131",
+  "namespace": "LiberaFx",
+  "kind": "ReadVariable",
+  "name": "Read Variable",
+  "displayNameKey": "Variable.Node.ReadVariable",
+  "descriptionKey": "Variable.Description.ReadVariable",
+  "groupNameKey": "Editor.NodeGroup.Logic",
+  "group": "Logic",
+  "keywords": [
+    "get variable",
+    "local variable",
+    "変数を読む",
+    "変数",
+    "読む"
+  ],
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "places": {
+    "cpuStage": "usable"
+  },
+  "inputPorts": [],
+  "outputPorts": [
+    {
+      "id": "value",
+      "name": "Value"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "name",
+      "name": "Variable",
+      "displayNameKey": "Variable.Parameter.Variable",
+      "descriptionKey": "Variable.Help.Pick",
+      "type": "string",
+      "defaultValue": "",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "",
+            "name": "(choose a variable)",
+            "displayNameKey": "Variable.Choice.None"
+          }
+        ]
+      }
+    },
+    {
+      "id": "type",
+      "name": "Type",
+      "displayNameKey": "Variable.Parameter.Type",
+      "type": "string",
+      "defaultValue": "Float",
+      "hidden": true,
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "Float",
+            "name": "Float",
+            "displayNameKey": "Variable.Type.Float"
+          },
+          {
+            "value": "FloatX2",
+            "name": "Vector2",
+            "displayNameKey": "Variable.Type.Vector2"
+          },
+          {
+            "value": "FloatX3",
+            "name": "Vector3",
+            "displayNameKey": "Variable.Type.Vector3"
+          },
+          {
+            "value": "FloatX4",
+            "name": "Vector4",
+            "displayNameKey": "Variable.Type.Vector4"
+          },
+          {
+            "value": "Color",
+            "name": "Color",
+            "displayNameKey": "Variable.Type.Color"
+          },
+          {
+            "value": "Bool",
+            "name": "Bool",
+            "displayNameKey": "Variable.Type.Bool"
+          }
+        ]
+      }
+    }
+  ]
+}

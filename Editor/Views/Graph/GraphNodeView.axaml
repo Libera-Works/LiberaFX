@@ -171,6 +171,11 @@
                                Text="{Binding FieldReadbackSummary}" TextWrapping="Wrap" FontSize="{DynamicResource EditorSmallFontSize}"
                                Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                 </viewsControls:LazyPart>
+                <viewsControls:LazyPart Grid.Row="1" When="{Binding IsVariable}">
+                    <TextBlock Margin="8,4"
+                               Text="{Binding VariableSummary}" TextWrapping="Wrap" FontSize="{DynamicResource EditorSmallFontSize}"
+                               Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                </viewsControls:LazyPart>
                 <viewsControls:LazyPart Grid.Row="1" When="{Binding IsCpuSpriteDraw}">
                     <TextBlock Margin="8,4"
                                Text="{Binding CpuSpriteDrawSummary}" TextWrapping="Wrap" FontSize="{DynamicResource EditorSmallFontSize}"

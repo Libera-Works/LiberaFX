@@ -46,6 +46,7 @@ public static class DynamicPinSchema
         if (definition.Kind.Value == RenderGraphSchema.OutputKind) return RenderGraphSchema.SchemaKey(definition, parameters);
         if (PointAttributeReadSchema.IsNode(definition.Kind)) return PointAttributeReadSchema.SchemaKey(parameters);
         if (RenderParticleCustomSchema.Is(definition.Kind)) return RenderParticleCustomSchema.SchemaKey(parameters);
+        if (VariableSchema.Is(definition.Kind)) return VariableSchema.SchemaKey(parameters);
         if (definition.DynamicPins is not { Count: > 0 } groups) return string.Empty;
         return string.Join(",", groups.Select(group => Count(group, parameters).ToString(CultureInfo.InvariantCulture)));
     }
@@ -55,6 +56,7 @@ public static class DynamicPinSchema
     {
         definition = RenderParticleCustomSchema.Effective(PointAttributeReadSchema.Effective(
             RenderGraphSchema.Effective(TemporalValueSchema.Effective(definition, parameters), parameters), parameters), parameters);
+        definition = VariableSchema.Effective(definition, parameters);
         if (definition.DynamicPins is not { Count: > 0 } groups) return definition;
         var inputs = definition.InputPorts?.ToList();
         var outputs = definition.OutputPorts?.ToList();

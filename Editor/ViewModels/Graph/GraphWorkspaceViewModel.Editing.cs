@@ -400,6 +400,7 @@ public sealed partial class GraphWorkspaceViewModel
         if (GlobalGameIoCard.KindOf(node.BaseDefinition.Kind) is not null) // #290
             parameters = [.. GlobalGameIoCard.Edited(node.BaseDefinition.Kind, parameters, id)];
         var commands = new List<IUndoableCommand>();
+        if (VariableSchema.Is(node.Definition.Kind)) parameters = [.. EditVariable(node, id, parameters, commands)];
         if (id == RenderParticleCustomSchema.Attribute && RenderParticleCustomSchema.Is(node.Definition.Kind))
         {
             // #225: the pin takes the attribute's type; a wire the new type does not fit goes.
@@ -720,6 +721,9 @@ public sealed partial class GraphWorkspaceViewModel
                 : AppendNewRenderer(definition, parameters),
             isPolymorphic: isPolymorphic,
             childGraph: childGraph);
+        // #359: a new Variable card has a name of its own.
+        if (VariableSchema.IsDeclaration(kind) && parameters is null)
+            node.SetParametersValue(VariableSchema.With(null, VariableSchema.FreeName(VariableNames()), "Float"));
         // #130: new renderer cards go to the end of their Draw Stack section.
         AppendNewRenderers(node);
         ExecuteEdit(new AddGraphNodeCommand(this, node, Nodes.Count));
