@@ -34,6 +34,8 @@ internal readonly record struct PictureKey(float Position, PixelRow Color);
 /// </summary>
 internal sealed record PictureNode(Guid Id, PictureKind Kind, int[] Inputs, float[] Values)
 {
+    /// <summary>What the author calls it, for messages.</summary>
+    public string Name { get; init; } = Kind.ToString();
     public uint Seed { get; init; } = 1;
     public int Variant { get; init; }
     public uint[] Wired { get; init; } = [];
@@ -50,11 +52,12 @@ internal sealed class PixelProgramCompiler
 {
     private const float SmallestStep = 1e-4f, LargestStep = .25f, DefaultStep = .005f;
     private readonly IReadOnlyList<PictureNode> _nodes;
-    private readonly PixelProgramValues _values = new();
+    private PixelProgramValues _values = new();
     private readonly Dictionary<(int Node, int Uv), int> _results = [];
     /// <summary>The node that made a UV to ask others at.</summary>
     private readonly Dictionary<int, Guid> _moved = [];
     private readonly Dictionary<Guid, (long Runs, List<Guid> AskedBy)> _runs = [];
+    private readonly bool _optimise;
     private int _answer;
     private Asking _asking = null!;
 
@@ -67,28 +70,29 @@ internal sealed class PixelProgramCompiler
         public bool MadeSteps { get; set; }
     }
 
-    private PixelProgramCompiler(IReadOnlyList<PictureNode> nodes) => _nodes = nodes;
+    private PixelProgramCompiler(IReadOnlyList<PictureNode> nodes, bool optimise) => (_nodes, _optimise) = (nodes, optimise);
 
     /// <summary>
     /// The program of <paramref name="output"/> (counted from 1). Above <paramref name="registers"/> values are computed again.
+    /// Tests turn <paramref name="optimise"/> off to compare: then each node makes its own steps, in the plain order.
     /// </summary>
-    public static PixelProgram Compile(IReadOnlyList<PictureNode> nodes, int output, int registers = PixelProgram.MaximumRegisters)
+    public static PixelProgram Compile(IReadOnlyList<PictureNode> nodes, int output, int registers = PixelProgram.MaximumRegisters, bool optimise = true)
     {
         if (output < 1 || output > nodes.Count) throw new InvalidDataException("The picture has no result.");
-        var compiler = new PixelProgramCompiler(nodes);
+        var compiler = new PixelProgramCompiler(nodes, optimise);
         return compiler.Finish(compiler.Ask(output, PixelProgramValues.Uv), registers);
     }
 
     /// <summary>The program of a Procedural Texture or Material, with the wires its effect graph has (<see cref="ProceduralLowering"/> has run).</summary>
-    public static PixelProgram Compile(string kind, ProceduralRecipe recipe, GraphNodeSnapshot node, ILookup<Guid, GraphConnectionSnapshot> incoming) =>
-        Compile(kind, recipe, node, Wired(node, incoming));
+    public static PixelProgram Compile(string kind, ProceduralRecipe recipe, GraphNodeSnapshot node, ILookup<Guid, GraphConnectionSnapshot> incoming, bool optimise = true) =>
+        Compile(kind, recipe, node, Wired(node, incoming), optimise);
 
     /// <summary>The same with the wired components of each value block, one bit for each.</summary>
-    public static PixelProgram Compile(string kind, ProceduralRecipe recipe, GraphNodeSnapshot node, Func<Guid, int, uint> wired)
+    public static PixelProgram Compile(string kind, ProceduralRecipe recipe, GraphNodeSnapshot node, Func<Guid, int, uint> wired, bool optimise = true)
     {
         var lowered = ProceduralResourceSchema.WithOutputChannels(recipe);
         var nodes = Nodes(lowered, node, wired);
-        return Compile(nodes, (int)lowered.OutputRegister, kind == "ProceduralTexture" ? PixelProgram.BakeRegisters : PixelProgram.MaximumRegisters);
+        return Compile(nodes, (int)lowered.OutputRegister, kind == "ProceduralTexture" ? PixelProgram.BakeRegisters : PixelProgram.MaximumRegisters, optimise);
     }
 
     private static Func<Guid, int, uint> Wired(GraphNodeSnapshot node, ILookup<Guid, GraphConnectionSnapshot> incoming)
@@ -110,6 +114,7 @@ internal sealed class PixelProgramCompiler
         return [.. recipe.Operations.Select(op => new PictureNode(op.Id, (PictureKind)op.Kind, Inputs(op),
             ProceduralDefinitionWriter.Values(node, op.Id, op.Values))
         {
+            Name = string.IsNullOrWhiteSpace(op.Name) ? ProceduralResourceSchema.PixelNames[op.Kind] : op.Name.Trim(),
             Seed = op.Seed, Variant = op.Mode, Curve = op.Curve?.TableOver(0, 1),
             Keys = [.. (op.Keys ?? []).Select(key => new PictureKey(key.Position, new(key.Red, key.Green, key.Blue, key.Alpha)))],
             Wired = op.Kind == ProceduralResourceSchema.OutputChannelsKind ? [] : [wired(op.Id, 0), wired(op.Id, 1), wired(op.Id, 2)]
@@ -407,13 +412,28 @@ internal sealed class PixelProgramCompiler
     {
         var steps = new List<PixelProgramRegisters.Placed>();
         var (outputRegister, used) = (0, 1);
+        // What the author's nodes ask for; the steps of several of them may become one.
+        var owners = Live(output);
+        var plain = (Values: _values, Output: output);
+        if (_optimise)
+        {
+            plain = PixelProgramFusing.Simplify(_values, output);
+            (_values, output) = PixelProgramFusing.Fuse(plain.Values, plain.Output);
+        }
         if (output >= 0)
         {
-            // A picture that fits in the usual registers does not ask for the texture's second kernel.
-            var placed = (registers > PixelProgram.MaximumRegisters ? PixelProgramRegisters.Reuse(_values, output, PixelProgram.MaximumRegisters) : null)
-                ?? PixelProgramRegisters.Place(_values, output, registers, PixelProgram.MaximumRows / 2)
-                ?? throw new InvalidDataException($"The picture needs more than {registers} values at one time. Make a part of it a texture.");
-            (steps, outputRegister, used) = placed;
+            var placed = PixelProgramRegisters.Reuse(_values, output, registers);
+            if (placed is null && _optimise)
+            {
+                // Values must be computed again, so another order or a form with narrower steps can be cheaper.
+                (PixelProgramValues, int)[] reordered = [PixelProgramFusing.Reorder(plain.Values, plain.Output, PixelProgramFusing.Chain.MostRegistersFirst),
+                    PixelProgramFusing.Reorder(plain.Values, plain.Output, PixelProgramFusing.Chain.FirstMadeFirst)];
+                if (PixelProgramRegisters.Search([(_values, output), .. reordered.Select(form => PixelProgramFusing.Fuse(form.Item1, form.Item2)), .. reordered],
+                    registers, PixelProgram.MaximumRows / 2) is { } found)
+                    (_values, placed) = (found.Values, (found.Steps, found.Output, found.Registers));
+            }
+            (steps, outputRegister, used) = placed ?? PixelProgramRegisters.Place(_values, output, registers, PixelProgram.MaximumRows / 2)
+                ?? throw TooLarge(output, registers);
         }
         // The rows stand in the order in which the steps read them.
         var starts = new Dictionary<int, int>();
@@ -441,12 +461,52 @@ internal sealed class PixelProgramCompiler
             var (value, register, a, b, c, d) = steps[at];
             var step = _values.Values[value];
             result[at] = new(step.Kind, register, Operand(step.A, a), Operand(step.B, b), Operand(step.C, c), Operand(step.D, d),
-                step.Table < 0 ? 0 : Start(step.Table), step.Variant);
+                step.Table < 0 ? 0 : Start(step.Table), step.Variant, step.Saturate);
         }
         if (output < 0) outputRegister = -1 - Start(-1 - output);
-        var program = new PixelProgram(result, [.. rows], outputRegister, used, [.. bindings], Cost(steps));
+        var program = new PixelProgram(result, [.. rows], outputRegister, used, [.. bindings], Cost(steps, owners));
         return program.Rows <= PixelProgram.MaximumRows ? program
             : throw new InvalidDataException($"The picture's program has {program.Rows} rows; a program can have {PixelProgram.MaximumRows}.");
+    }
+
+    // Names the node to make a texture: then the rest is one step, and it needs one register.
+    private InvalidDataException TooLarge(int output, int registers)
+    {
+        var values = _values.Values;
+        var need = PixelProgramRegisters.Needs(values, output);
+        // The first value that cannot be made even if nothing is shared; what it reads can. Without one the program became too long.
+        var at = Array.FindIndex(need, registersNeeded => registersNeeded > registers - 1);
+        // A texture cannot read the particle or the scene.
+        var fixedPicture = new bool[output + 1];
+        fixedPicture[PixelProgramValues.Uv] = true;
+        var weight = new double[output + 1];
+        for (var value = 1; value <= output; ++value)
+        {
+            fixedPicture[value] = CanBecomeTexture(values[value].Kind) && values[value].Sources().All(source => fixedPicture[source]);
+            weight[value] = Math.Min(PixelStepWeights.Of(values[value], _values) + values[value].Sources().Sum(source => weight[source]), 1e300);
+        }
+        var parts = (at > 0 ? values[at].Sources() : Enumerable.Range(1, output - 1)).Where(value => value != PixelProgramValues.Uv && fixedPicture[value]).ToArray();
+        var part = parts.Length == 0 ? "a part of it" : $"'{Name(parts.MaxBy(value => at > 0 ? need[value] : weight[value]))}'";
+        return new($"The picture needs more than {registers} values at one time{(at > 0 ? $", at '{Name(at)}'" : "")}. Make {part} a texture.");
+
+        string Name(int value) => _nodes.FirstOrDefault(node => node.Id == _values.Owners[value][^1])?.Name ?? "";
+    }
+
+    private static bool CanBecomeTexture(PixelStepKind kind) => kind is < PixelStepKind.Particle or > PixelStepKind.CameraFade and not PixelStepKind.TextureSample;
+
+    // The nodes whose steps the output needs.
+    private HashSet<Guid> Live(int output)
+    {
+        var live = new bool[Math.Max(output, 0) + 1];
+        live[^1] = output > 0;
+        var owners = new HashSet<Guid>();
+        for (var value = output; value > 0; --value)
+        {
+            if (!live[value]) continue;
+            owners.UnionWith(_values.Owners[value]);
+            foreach (var source in _values.Values[value].Sources()) live[source] = true;
+        }
+        return owners;
     }
 
     // A wired speed may move at any time.
@@ -460,7 +520,7 @@ internal sealed class PixelProgramCompiler
         return speed.Wires.Length > 0 || (old ? speed.Rows[0] is not { Z: 0, W: 0 } : speed.Rows[0] is { Z: > 0 } and not { X: 0, Y: 0 });
     }
 
-    private PixelProgramCost Cost(List<PixelProgramRegisters.Placed> steps)
+    private PixelProgramCost Cost(List<PixelProgramRegisters.Placed> steps, HashSet<Guid> owners)
     {
         var weights = new Dictionary<Guid, double>();
         var (total, noises, texture, time) = (0.0, 0L, true, false);
@@ -469,14 +529,15 @@ internal sealed class PixelProgramCompiler
             var step = _values.Values[placed.Value];
             var weight = PixelStepWeights.Of(step, _values);
             total += weight;
-            var owner = _values.Owners[placed.Value];
-            weights[owner] = weights.GetValueOrDefault(owner) + weight;
+            // The nodes of one step share its weight.
+            var makers = _values.Owners[placed.Value];
+            foreach (var owner in makers) weights[owner] = weights.GetValueOrDefault(owner) + weight / makers.Length;
             if (PixelStepWeights.IsNoise(step.Kind)) ++noises;
-            texture &= step.Kind is < PixelStepKind.Particle or > PixelStepKind.CameraFade and not PixelStepKind.TextureSample;
+            texture &= CanBecomeTexture(step.Kind);
             time |= Moves(step);
         }
         return new(steps.Count, noises, total, texture, time,
-            _runs.Where(run => weights.ContainsKey(run.Key)).ToDictionary(run => run.Key, run => new PixelNodeCost(run.Value.Runs, weights[run.Key], run.Value.AskedBy)));
+            _runs.Where(run => owners.Contains(run.Key)).ToDictionary(run => run.Key, run => new PixelNodeCost(run.Value.Runs, weights.GetValueOrDefault(run.Key), run.Value.AskedBy)));
     }
 }
 

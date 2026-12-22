@@ -95,7 +95,7 @@ void testBrokenPackets()
         {"emission", [nan](auto& p) { p.header.emission = nan; }},
         {"cutoff without masked", [](auto& p) { p.header.cutoff = 0.5f; }},
         {"no registers", [](auto& p) { p.header.registerCount = 0; }},
-        {"registers of a material", [](auto& p) { p.header.registerCount = 33; }},
+        {"registers of a material", [](auto& p) { p.header.registerCount = 9; }},
         {"output not written", [](auto& p) { p.header.output = 3; }},
         {"output row", [](auto& p) { p.header.output = -100; }},
         {"output nothing", [](auto& p) { p.header.output = kPixelNoInput; }},

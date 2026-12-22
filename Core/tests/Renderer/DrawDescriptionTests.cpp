@@ -462,6 +462,15 @@ void proceduralResources()
         Result::UnsupportedBinary);
     rejects(proceduralConfig(both, "", ""));                                     // no version
     rejects(proceduralConfig(pixelResource(texture, 1) + "," + pixelResource(texture, 1))); // the same node twice
+    // A material that needs more registers than the shaders have says so.
+    auto tooLarge = pixel_program_test::ProgramBuilder{};
+    tooLarge.header.kind = 2;
+    tooLarge.header.output = tooLarge.value(1, 0, 0, 1);
+    tooLarge.header.registerCount = 12;
+    auto material12 = pixelResource(material, 2);
+    const auto small = pixelDefinition(2);
+    material12.replace(material12.find(small), small.size(), base64(tooLarge.packet()));
+    require(describe(proceduralConfig(material12), description, &error) != Result::Ok && error.message.find("needs 12 values") != std::string::npos);
     // A wire writes a constant row that is there, and only components it has.
     for (const auto* target : {R"("lanes":[0,-1,-1,1])", R"("row":1,"lanes":[0,-1,-1,1])", R"("row":-1,"lanes":[0,-1,-1,1])",
              R"("row":0)", R"("row":0,"lanes":[0,-1,-1])", R"("row":0,"lanes":[2,-1,-1,-1])", R"("row":0,"lanes":[-2,0,0,0])",

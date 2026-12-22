@@ -9,7 +9,7 @@ internal sealed class PixelProgramValues
     public const int Uv = 0;
     public const int None = int.MaxValue;
 
-    internal readonly record struct Value(PixelStepKind Kind, int A, int B, int C, int D, int Table, int Variant)
+    internal readonly record struct Value(PixelStepKind Kind, int A, int B, int C, int D, int Table, int Variant, bool Saturate = false)
     {
         public int Input(int index) => index switch { 0 => A, 1 => B, 2 => C, _ => D };
         /// <summary>The different values it reads, in input order.</summary>
@@ -30,11 +30,16 @@ internal sealed class PixelProgramValues
     internal readonly record struct Link(int Offset, int Lane, int Block);
 
     private readonly Dictionary<Value, int> _known = [];
-    private readonly Dictionary<string, int> _blocks = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _blocks;
+
+    public PixelProgramValues() => (_blocks, Blocks) = (new(StringComparer.Ordinal), []);
+    /// <summary>No values yet, and the rows of another one: a rewriting reads the same rows and may add to them.</summary>
+    public PixelProgramValues(PixelProgramValues rows) => (_blocks, Blocks) = (rows._blocks, rows.Blocks);
 
     public List<Value> Values { get; } = [default];
-    public List<Guid> Owners { get; } = [Guid.Empty];
-    public List<Block> Blocks { get; } = [];
+    /// <summary>The nodes whose work a value is: one, or several if their steps became one.</summary>
+    public List<Guid[]> Owners { get; } = [[]];
+    public List<Block> Blocks { get; }
 
     /// <summary>The operand of a block's first row.</summary>
     public static int Constant(int block) => -1 - block;
@@ -42,10 +47,14 @@ internal sealed class PixelProgramValues
     /// <summary>The value of a step, and whether nothing had asked for it before.</summary>
     public (int Value, bool New) Step(Guid owner, PixelStepKind kind, int a = None, int b = None, int c = None, int d = None, int table = -1, int variant = 0)
     {
-        var step = new Value(kind, a, b, c, d, table, variant);
+        return Step([owner], new(kind, a, b, c, d, table, variant));
+    }
+
+    public (int Value, bool New) Step(Guid[] owners, in Value step)
+    {
         if (_known.TryGetValue(step, out var known)) return (known, false);
         Values.Add(step);
-        Owners.Add(owner);
+        Owners.Add(owners);
         return (_known[step] = Values.Count - 1, true);
     }
 

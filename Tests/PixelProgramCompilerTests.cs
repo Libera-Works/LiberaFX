@@ -52,11 +52,11 @@ internal static class PixelProgramCompilerTests
             foreach (var registers in new[] { 16, 32, 128 })
             {
                 var program = PixelProgramCompiler.Compile(nodes, output, registers);
-                yield return new(name, Guid.Empty, program.Encode("ProceduralTexture", new ProceduralRecipe()), program);
+                yield return new(name, Guid.Empty, program.Encode("ProceduralTexture", new ProceduralRecipe()), program, program);
             }
         foreach (var (name, played, saved) in Played())
             foreach (var program in new[] { played, saved, saved })
-                yield return new(name, Guid.Empty, program.Encode("ProceduralMaterial", new ProceduralRecipe()), program);
+                yield return new(name, Guid.Empty, program.Encode("ProceduralMaterial", new ProceduralRecipe()), program, program);
     }
 
     // The numbers and limits of the C++ contract are those of PixelProgram.cs.
@@ -64,7 +64,7 @@ internal static class PixelProgramCompilerTests
     {
         var header = File.ReadAllText(Path.Combine(repository, "Core", "include", "liberafx", "engine", "Procedural", "LbPixelProgram.h"));
         var counted = 0;
-        foreach (var (type, prefix) in new[] { ("PixelOperation", ""), ("OldPixelNoise", "Old") })
+        foreach (var (type, prefix) in new[] { ("PixelOperation", ""), ("FusedPixelOperation", ""), ("OldPixelNoise", "Old") })
         {
             var body = Regex.Replace(Regex.Match(header, $@"enum class {type} : std::uint32_t\s*\{{(.*?)\n\}};", RegexOptions.Singleline).Groups[1].Value, "//[^\n]*", "");
             var next = 0;
@@ -80,11 +80,11 @@ internal static class PixelProgramCompilerTests
                 ++counted;
             }
         }
-        Require(counted == 30 + 7, $"LbPixelProgram.h has {counted} operations.");
+        Require(counted == 30 + 8 + 7, $"LbPixelProgram.h has {counted} operations.");
         foreach (var (name, value) in new[] { ("kPixelNoInput", PixelProgram.NoInput), ("kPixelRegisters", PixelProgram.MaximumRegisters),
-            ("kPixelBakeRegisters", PixelProgram.BakeRegisters), ("kPixelMaximumRows", PixelProgram.MaximumRows), ("kPixelCurveHolds", PixelProgram.CurveHolds) })
+            ("kPixelBakeRegisters", PixelProgram.BakeRegisters), ("kPixelMaximumRows", PixelProgram.MaximumRows), ("kPixelCurveHolds", PixelProgram.CurveHolds), ("kPixelSaturate", PixelProgram.Saturate) })
             Require(Regex.IsMatch(header, $@"\b{name} = {value};"), $"{name} is not {value}.");
-        foreach (var kind in Enum.GetValues<PixelStepKind>().Where(kind => (int)kind < 1024))
+        foreach (var kind in Enum.GetValues<PixelStepKind>().Where(kind => (int)kind < 1000))
             Require(Enum.IsDefined((GpuInstructionOpcode)(uint)kind), $"{kind} is not in the shared table.");
         Require((uint)GpuInstructionOpcode.Lerp == 30 && (uint)GpuInstructionOpcode.Smoothstep == 31 && (uint)GpuInstructionOpcode.Pow == 26 &&
             (uint)GpuInstructionOpcode.Saturate == 36 && (uint)GpuInstructionOpcode.Round == 22 && (uint)GpuInstructionOpcode.Clamp == 9, "The shared table moved.");
@@ -133,7 +133,7 @@ internal static class PixelProgramCompilerTests
             new(.55f, new(.9f, .1f, .02f, 1)), new(.8f, new(1, .6f, .1f, 1)), new(1, new(1, 1, .8f, 1))] }
     ];
 
-    private static GpuCurveTable Curve(uint[] levels, uint? held = null)
+    internal static GpuCurveTable Curve(uint[] levels, uint? held = null)
     {
         var words = new uint[GpuCurveTable.WordCount(levels.Length, 16, held is not null)];
         for (var index = 0; index < levels.Length; ++index) words[index / 2] |= levels[index] << index % 2 * 16;
@@ -141,13 +141,13 @@ internal static class PixelProgramCompilerTests
         return new(0, (levels.Length - 1) * 256, MathF.ScaleB(1, -24), 0, levels.Length, 16, words, held is not null);
     }
 
-    private static PictureNode Node(PictureKind kind, int[] inputs, params float[] values)
+    internal static PictureNode Node(PictureKind kind, int[] inputs, params float[] values)
     {
         Array.Resize(ref values, 12);
         return new(Guid.NewGuid(), kind, inputs, values);
     }
 
-    private static PictureNode Noise(int kind, float u, float v, uint seed) =>
+    internal static PictureNode Noise(int kind, float u, float v, uint seed) =>
         Node(PictureKind.Noise, [0], u, v, 0, 0, 1, .5f) with { Variant = kind, Seed = seed };
 
     // The table of section 1: what is asked at one place once is computed once.
@@ -229,17 +229,38 @@ internal static class PixelProgramCompilerTests
         return ([.. nodes], output);
     }
 
+    /// <summary>A graph as many nodes read earlier ones at random: harsher than what is drawn by hand.</summary>
+    internal static (PictureNode[] Nodes, int Output) Drawn(int size, int seed)
+    {
+        var random = new Random(seed * 1000 + size);
+        var nodes = new List<PictureNode>();
+        PictureKind[] kinds = [PictureKind.Add, PictureKind.Multiply, PictureKind.Subtract, PictureKind.Max, PictureKind.Compose3, PictureKind.Saturate, PictureKind.Curve];
+        for (var index = 0; index < size; ++index)
+        {
+            int Earlier() => random.Next(Math.Max(1, index - 40), index + 1);
+            if (index < 3 || random.Next(6) == 0) { nodes.Add(Noise(2, 4, 4, (uint)index)); continue; }
+            var kind = kinds[random.Next(kinds.Length)];
+            nodes.Add(kind == PictureKind.Curve ? Node(kind, [Earlier()]) with { Curve = Curve([0, 4096, 65535]) } : Node(kind, [Earlier(), Earlier(), Earlier()]));
+        }
+        // What nobody reads is mixed into the result.
+        var read = nodes.SelectMany(node => node.Inputs).ToHashSet();
+        var output = size;
+        for (var index = 1; index < size; ++index)
+            if (!read.Contains(index)) { nodes.Add(Node(PictureKind.Add, [output, index])); output = nodes.Count; }
+        return ([.. nodes], output);
+    }
+
     private static void Registers()
     {
         // A graph of 300 nodes gives one result with few and with many registers.
         for (var seed = 1; seed <= 8; ++seed)
         {
             var (nodes, output) = Graph(seed);
-            var many = PixelProgramCompiler.Compile(nodes, output, 1024);
+            var many = PixelProgramCompiler.Compile(nodes, output, 1024, false);
             var meaning = Meaning(many);
             foreach (var registers in new[] { 16, 32, 128 })
             {
-                var program = PixelProgramCompiler.Compile(nodes, output, registers);
+                var program = PixelProgramCompiler.Compile(nodes, output, registers, false);
                 Require(program.Registers <= registers && Meaning(program) == meaning, $"Graph {seed} has another result with {registers} registers.");
                 Rules(program);
                 if (registers == 32) Require(program.Steps.Length < many.Steps.Length * 4, $"Graph {seed} runs {program.Steps.Length} steps instead of {many.Steps.Length}.");
@@ -251,18 +272,24 @@ internal static class PixelProgramCompilerTests
         PictureNode[] sums = [.. Enumerable.Range(0, 60).Select(index => Noise(2, 4, 4, (uint)index)),
             .. Enumerable.Range(0, 120).SelectMany(index => (PictureNode[])[Node(PictureKind.Multiply, [wide.Next(1, 61), wide.Next(1, 61)]),
                 Node(PictureKind.Add, [60 + index * 2, 61 + index * 2])])];
-        var free = PixelProgramCompiler.Compile(sums, 300, 1024);
+        var free = PixelProgramCompiler.Compile(sums, 300, 1024, false);
         Require(free.Registers > 32, "The sums must need more than 32 registers to prove something.");
         foreach (var registers in new[] { 8, 32, 128 })
-            Require(PixelProgramCompiler.Compile(sums, 300, registers) is var program && program.Registers <= registers && Meaning(program) == Meaning(free),
+            Require(PixelProgramCompiler.Compile(sums, 300, registers, false) is var program && program.Registers <= registers && Meaning(program) == Meaning(free),
                 $"The sums have another result with {registers} registers.");
         // What cannot fit is refused, not wrong.
         Refused(() => PixelProgramCompiler.Compile(sums, 300, 2), "needs more than 2 values");
-        // A texture uses its second kernel only where the usual registers are not enough.
-        Require(PixelProgramCompiler.Compile(Flame(), 9, PixelProgram.BakeRegisters).Registers == 3, "The dark flame needs 3 registers in a bake too.");
+        // 48 different noises put together four by four, twice, need nine registers at once: the smallest picture that a material refuses.
+        // The message names what to change.
+        List<PictureNode> tree = [.. Enumerable.Range(0, 48).Select(index => Noise(2, 4, 4, (uint)index))];
+        for (var first = 1; tree.Count < 63; first += 4) tree.Add(Node(PictureKind.Compose4, [first, first + 1, first + 2, first + 3]) with { Name = $"Part {tree.Count}" });
+        Require(PixelProgramCompiler.Compile(tree, 63).Registers <= 8, "A third of it fits.");
+        tree.Add(Node(PictureKind.Compose3, [61, 62, 63]) with { Name = "All" });
+        Refused(() => PixelProgramCompiler.Compile(tree, 64), "needs more than 8 values at one time, at 'All'. Make 'Part 60' a texture.");
+        Require(PixelProgramCompiler.Compile(tree, 64, PixelProgram.BakeRegisters).Registers > 8, "A texture has more registers.");
         // Chains and wide sums of any length.
         PictureNode[] chain = [Noise(2, 4, 4, 1), .. Enumerable.Range(1, 9999).Select(index => Node(PictureKind.Saturate, [index]))];
-        Require(PixelProgramCompiler.Compile(chain, 10000) is { Steps.Length: 10000, Registers: 1 or 2 }, "A chain needs one register beside the UV.");
+        Require(PixelProgramCompiler.Compile(chain, 10000, optimise: false) is { Steps.Length: 10000, Registers: 1 or 2 }, "A chain needs one register beside the UV.");
         Refused(() => PixelProgramCompiler.Compile([Node(PictureKind.Add, [2, 2]), Node(PictureKind.Add, [1, 1])], 1), "circle");
         Refused(() => PixelProgramCompiler.Compile([Noise(2, 4, 4, 1), .. Enumerable.Range(1, 40).Select(level => Node(PictureKind.Displace, [level, level, 0], .1f, 0, .5f))], 41), "make one of them a texture");
     }
@@ -304,7 +331,7 @@ internal static class PixelProgramCompilerTests
         Require(sum.Constants.Length == 2 && sum.Bindings is [var green] && green.Lanes.SequenceEqual([-1, 1, -1, -1]) && green.Row == -1 - sum.Steps[0].A, "Only the wired lane is written.");
         // Normal Map with a wired step: the four offsets come from one value, limited as today.
         var normal = PixelProgramCompiler.Compile([Noise(2, 4, 4, 1), Node(PictureKind.NormalMap, [1], 2, .01f, 1) with { Wired = [2] }], 2);
-        Require(normal.Steps.Count(item => item.Kind == PixelStepKind.Multiply) == 4 && normal.Steps.Count(item => item.Kind == PixelStepKind.Clamp) == 1 &&
+        Require(normal.Steps.Count(item => item.Kind == PixelStepKind.MultiplyAdd) == 4 && normal.Steps.Count(item => item.Kind == PixelStepKind.Clamp) == 1 &&
             normal.Bindings is [var distance] && distance.Lanes.SequenceEqual([1, 1, 1, 1]), "A wired step moves all four heights.");
         // The picture is asked at two places and reads one row, so a wire is written once.
         PictureNode[] ring = [Node(PictureKind.Radial, [0], .5f, .5f, 2) with { Wired = [7] }, Node(PictureKind.Displace, [1, 1, 0], .1f, 0, .5f)];
@@ -312,9 +339,10 @@ internal static class PixelProgramCompilerTests
         foreach (var program in new[] { lerp, sum, normal }) Rules(program);
     }
 
-    private sealed record Asset(string File, Guid Node, byte[] Bytes, PixelProgram Program);
+    /// <summary>Plain: the program without the optimiser.</summary>
+    internal sealed record Asset(string File, Guid Node, byte[] Bytes, PixelProgram Program, PixelProgram Plain);
 
-    private static List<Asset> Assets(string repository)
+    internal static List<Asset> Assets(string repository)
     {
         var assets = new List<Asset>();
         foreach (var path in new[] { Path.Combine(repository, "Editor", "Assets", "Samples"), Path.Combine(repository, "Tests", "PastAssets") }
@@ -339,7 +367,7 @@ internal static class PixelProgramCompilerTests
                         foreach (var port in incoming[node.Id].Select(edge => edge.TargetPortId).OfType<string>().Where(port => Reached(recipe).Contains(port)))
                             Require(program.Bindings.Any(binding => binding.Port == port), $"{path}: the wire to {port} writes no row.");
                         assets.Add(new(Path.GetRelativePath(repository, path).Replace('\\', '/'), node.Id,
-                            program.Encode(kind, recipe), program));
+                            program.Encode(kind, recipe), program, PixelProgramCompiler.Compile(kind, recipe, node, incoming, false)));
                     }
                     if (node.ChildGraph is { } child) Visit(child);
                 }
@@ -350,7 +378,7 @@ internal static class PixelProgramCompilerTests
     }
 
     // Each kind of node on noises, on the UV and on a moved UV, with its default values and with others.
-    private static IEnumerable<Asset> Kinds()
+    internal static IEnumerable<Asset> Kinds()
     {
         var random = new Random(356);
         foreach (var kind in Enumerable.Range(0, ProceduralResourceSchema.PixelNames.Length).Select(kind => (uint)kind))
@@ -397,7 +425,7 @@ internal static class PixelProgramCompilerTests
                 var none = Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId);
                 var program = PixelProgramCompiler.Compile("ProceduralMaterial", recipe, node, none);
                 yield return new($"{ProceduralResourceSchema.PixelNames[(int)kind]} {round}", node.Id,
-                    program.Encode("ProceduralMaterial", recipe), program);
+                    program.Encode("ProceduralMaterial", recipe), program, PixelProgramCompiler.Compile("ProceduralMaterial", recipe, node, none, false));
             }
     }
 
@@ -421,7 +449,7 @@ internal static class PixelProgramCompilerTests
                 case 39: (after[0], after[1], after[2], after[3]) = (5, 3, 1, 2); break;
             }
             ProceduralRecipe Recipe(float[] values) => new() { Operations = [ProceduralResourceSchema.CreatePixel(13, 0) with { Id = Guid.Empty },
-                before with { InputA = kind is 1 or 45 ? 0u : kind is >= 22 and <= 32 ? 1u : 0u, InputB = kind is 16 or 22 or 39 ? 1u : 0u, Values = values }], OutputRegister = 2 };
+                before with { InputA = kind is 1 or 45 ? 0u : kind is >= 22 and <= 32 ? 1u : 0u, InputB = kind is 16 or 39 ? 1u : 0u, Values = values }], OutputRegister = 2 };
             var node = new GraphNodeSnapshot(Guid.NewGuid(), new GraphNodeKind(ProceduralResourceSchema.MaterialId), "", 0, 0, "", default);
             var bits = exposed.Aggregate(0u, (all, index) => all | 1u << index);
             var played = PixelProgramCompiler.Compile("ProceduralMaterial", Recipe(before.Values), node, (id, block) => id == before.Id ? bits >> block * 4 & 15 : 0);
@@ -441,7 +469,7 @@ internal static class PixelProgramCompilerTests
             .Select(block => ProceduralResourceSchema.Port(op.Id, block)))];
 
     /// <summary>The rules of LbPixelProgram.h that Core checks: whole numbers, registers that were written, rows that exist.</summary>
-    private static void Rules(PixelProgram program)
+    internal static void Rules(PixelProgram program)
     {
         var written = new bool[Math.Max(1, program.Registers)];
         written[0] = true;
@@ -475,7 +503,7 @@ internal static class PixelProgramCompilerTests
                 PixelStepKind.Curve when program.Constants[step.Table + 1] is var range => [program.Constants[step.Table], range with { Y = 0 }, .. Rows((int)range.Y, ((int)range.X + 3) / 4)],
                 _ => []
             };
-            var text = $"{step.Kind}/{step.Variant}({Input(step.A)};{Input(step.B)};{Input(step.C)};{Input(step.D)})[{string.Join(' ', table)}]";
+            var text = $"{step.Kind}/{step.Variant}{(step.Saturate ? "+" : "")}({Input(step.A)};{Input(step.B)};{Input(step.C)};{Input(step.D)})[{string.Join(' ', table)}]";
             registers[step.Destination] = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)), 0, 12);
         }
         return Input(program.Output);

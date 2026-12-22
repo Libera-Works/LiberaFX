@@ -13,7 +13,33 @@ internal static class PixelProgramRegisters
     public static (List<Placed> Steps, int Output, int Registers)? Place(PixelProgramValues values, int output, int registers, int maximumSteps)
     {
         var order = Order(values.Values, output);
-        return Reuse(values.Values, order, output, registers) ?? ComputeAgain(values.Values, order, output, registers, maximumSteps);
+        return Reuse(values.Values, order, output, registers) ?? ComputeAgain(values, order, output, registers, maximumSteps);
+    }
+
+    // How many steps all tries together may look at, and how many orders of one form. Not a time: the same graph must give the same program everywhere.
+    private const int SearchedSteps = 12000, FewestOrders = 2, MostOrders = 12;
+
+    /// <summary>
+    /// The cheapest of several orders for several forms of one picture. For a picture that does not fit without computing a value again.
+    /// </summary>
+    public static (PixelProgramValues Values, List<Placed> Steps, int Output, int Registers)? Search(IReadOnlyList<(PixelProgramValues Values, int Output)> forms, int registers, int maximumSteps)
+    {
+        (PixelProgramValues, List<Placed> Steps, int, int)? best = null;
+        var least = double.PositiveInfinity;
+        foreach (var (values, output) in forms)
+        {
+            if (output <= PixelProgramValues.Uv) continue;
+            var orders = Math.Clamp(SearchedSteps / forms.Count / output, FewestOrders, MostOrders);
+            for (var attempt = 0; attempt < orders; ++attempt)
+            {
+                var order = Order(values.Values, output, attempt);
+                if ((Reuse(values.Values, order, output, registers) ?? ComputeAgain(values, order, output, registers, maximumSteps)) is not { } placed) continue;
+                var cost = placed.Steps.Sum(step => PixelStepWeights.Of(values.Values[step.Value], values));
+                if (cost > least || cost == least && placed.Steps.Count >= best!.Value.Steps.Count) continue;
+                (best, least) = ((values, placed.Steps, placed.Output, placed.Registers), cost);
+            }
+        }
+        return best;
     }
 
     /// <summary>The same without computing anything again.</summary>
@@ -21,7 +47,7 @@ internal static class PixelProgramRegisters
         Reuse(values.Values, Order(values.Values, output), output, registers);
 
     /// <summary>How many registers each value needs if nothing is shared.</summary>
-    private static int[] Needs(List<PixelProgramValues.Value> values, int output)
+    internal static int[] Needs(List<PixelProgramValues.Value> values, int output)
     {
         // A value only reads earlier ones, so one pass over them is enough.
         var need = new int[output + 1];
@@ -35,10 +61,11 @@ internal static class PixelProgramRegisters
         return need;
     }
 
-    /// <summary>Each value after what it reads. What needs the most registers comes first, so its registers are free for the rest.</summary>
-    private static List<int> Order(List<PixelProgramValues.Value> values, int output)
+    /// <summary>Each value after what it reads. What needs the most registers comes first, so its registers are free for the rest.
+    /// Another attempt changes these numbers a little, always in the same way.</summary>
+    private static List<int> Order(List<PixelProgramValues.Value> values, int output, int attempt = 0)
     {
-        var need = Needs(values, output);
+        double[] need = [.. Needs(values, output).Select((registers, value) => registers * (attempt == 0 ? 1 : .6 + .8 * Part(attempt, value)))];
         var order = new List<int>();
         var state = new byte[output + 1]; // 0 new, 1 open, 2 done
         state[PixelProgramValues.Uv] = 2;
@@ -61,7 +88,15 @@ internal static class PixelProgramRegisters
         return order;
     }
 
-    private static (List<Placed>, int, int)? Reuse(List<PixelProgramValues.Value> values, List<int> order, int output, int registers)
+    // A number from 0 to 1 that looks random.
+    private static double Part(int attempt, int value)
+    {
+        var hash = unchecked((uint)value * 0x9e3779b9u ^ (uint)attempt * 0x85ebca6bu);
+        hash = unchecked((hash ^ hash >> 15) * 0x2c1b3c6du);
+        return (hash ^ hash >> 13) / 4294967296.0;
+    }
+
+    private static (List<Placed> Steps, int Output, int Registers)? Reuse(List<PixelProgramValues.Value> values, List<int> order, int output, int registers)
     {
         var last = new int[output + 1];
         for (var at = 0; at < order.Count; ++at)
@@ -102,14 +137,20 @@ internal static class PixelProgramRegisters
     }
 
     // Values that are read soon or are dear to compute stay; the UV always stays, as nothing can compute it.
-    private static (List<Placed>, int, int)? ComputeAgain(List<PixelProgramValues.Value> values, List<int> order, int output, int registers, int maximumSteps)
+    private static (List<Placed> Steps, int Output, int Registers)? ComputeAgain(PixelProgramValues all, List<int> order, int output, int registers, int maximumSteps) =>
+        ComputeAgain(all, order, output, registers, maximumSteps, true) ?? ComputeAgain(all, order, output, registers, maximumSteps, false);
+
+    // presentFirst: a step's inputs that are there are kept first, which saves steps. Otherwise what needs the most registers comes first,
+    // and then every picture fits whose parts would fit if nothing were shared.
+    private static (List<Placed> Steps, int Output, int Registers)? ComputeAgain(PixelProgramValues all, List<int> order, int output, int registers, int maximumSteps, bool presentFirst)
     {
+        var values = all.Values;
         var need = Needs(values, output);
         var reads = new List<int>?[output + 1];
         var cost = new double[output + 1];
         for (var at = 0; at < order.Count; ++at)
         {
-            cost[order[at]] = 1;
+            cost[order[at]] = PixelStepWeights.Of(values[order[at]], all);
             foreach (var source in values[order[at]].Sources())
             {
                 (reads[source] ??= []).Add(at);
@@ -142,7 +183,7 @@ internal static class PixelProgramRegisters
         var open = new Stack<Making>();
         for (var at = 0; at < order.Count; ++at)
         {
-            open.Push(new(order[at], [.. values[order[at]].Sources().OrderBy(source => held[source] < 0).ThenByDescending(source => need[source])]));
+            open.Push(new(order[at], [.. values[order[at]].Sources().OrderBy(source => presentFirst && held[source] < 0).ThenByDescending(source => need[source])]));
             while (open.Count > 0)
             {
                 var making = open.Peek();

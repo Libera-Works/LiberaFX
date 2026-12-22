@@ -227,6 +227,7 @@
     <Compile Include="..\Cpu\PixelProgram.cs" Link="Services\PixelProgram.cs" />
     <Compile Include="..\Cpu\PixelProgramCompiler.cs" Link="Services\PixelProgramCompiler.cs" />
     <Compile Include="..\Cpu\PixelProgramRegisters.cs" Link="Services\PixelProgramRegisters.cs" />
+    <Compile Include="..\Cpu\PixelProgramFusing.cs" Link="Services\PixelProgramFusing.cs" />
     <Compile Include="..\Cpu\PixelProgramValues.cs" Link="Services\PixelProgramValues.cs" />
     <Compile Include="..\Cpu\PreviewDebugDraw.cs" Link="Services\PreviewDebugDraw.cs" />
     <Compile Include="..\..\Editor\Services\Sprite\SpriteAnimationData.cs" Link="Services\SpriteAnimationData.cs" />

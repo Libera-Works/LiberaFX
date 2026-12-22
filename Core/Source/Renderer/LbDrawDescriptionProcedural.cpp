@@ -5,7 +5,9 @@
 #include "LbDrawDescriptionDetail.h"
 
 #include <cmath>
+#include <cstring>
 #include <map>
+#include <string>
 #include <utility>
 
 namespace liberafx::draw {
@@ -184,6 +186,15 @@ auto kindName(ProceduralKind kind) -> const char*
         : "ProceduralMaterial";
 }
 
+// The registers a material's program asks for, or 0 if the bytes are no such program.
+auto materialRegisters(const std::vector<std::uint8_t>& bytes) -> std::uint32_t
+{
+    auto header = procedural::PixelProgramHeader{};
+    if (bytes.size() < sizeof(header)) return 0;
+    std::memcpy(&header, bytes.data(), sizeof(header));
+    return header.magic == procedural::kPixelProgramMagic && header.kind == LIBERA_PROCEDURAL_KIND_MATERIAL ? header.registerCount : 0;
+}
+
 auto resource(Reader& reader, const json::Value& item, const std::string& where, ProceduralResource& out) -> bool
 {
     if (!item.isObject()) return reader.fail(where, "expected an object");
@@ -197,7 +208,13 @@ auto resource(Reader& reader, const json::Value& item, const std::string& where,
     if (decoded == LIBERA_UNSUPPORTED_BINARY)
         return reader.fail(where + ".definition", "this procedural model is from an older converter: export the effect again",
             Result::UnsupportedBinary);
-    if (decoded != LIBERA_OK) return reader.fail(where + ".definition", "not a valid procedural definition");
+    if (decoded != LIBERA_OK)
+    {
+        const auto registers = materialRegisters(bytes);
+        return reader.fail(where + ".definition", registers <= procedural::kPixelRegisters ? "not a valid procedural definition"
+            : "this material needs " + std::to_string(registers) + " values at one time and a material can have " +
+                std::to_string(procedural::kPixelRegisters) + ": export the effect again");
+    }
     auto& definition = out.definition;
     out.kind = static_cast<ProceduralKind>(definition.kind);
     if (item["kind"].string() != kindName(out.kind)) return reader.fail(where + ".kind", "does not match the definition");

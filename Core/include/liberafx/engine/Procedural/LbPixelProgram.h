@@ -27,8 +27,8 @@ inline constexpr std::uint32_t kPixelProgramMagic = 0x31584650u; // PFX1
 inline constexpr std::uint32_t kPixelProgramVersion = 1;
 inline constexpr std::uint32_t kPixelStepRows = 2;
 inline constexpr std::int32_t kPixelNoInput = 8388607;
-// Above this many the compiler computes a value again. A texture bake may have kPixelBakeRegisters.
-inline constexpr std::uint32_t kPixelRegisters = 32;
+// Of a material. Above this many the compiler computes a value again. A texture bake may have kPixelBakeRegisters.
+inline constexpr std::uint32_t kPixelRegisters = 8;
 inline constexpr std::uint32_t kPixelBakeRegisters = 128;
 // Added to the destination of a step whose result is limited to 0..1: the same as a Saturate step after it.
 inline constexpr std::uint32_t kPixelSaturate = 256;
@@ -41,8 +41,8 @@ inline constexpr std::uint32_t kPixelMaximumResolution = 8192;
 // In a material the rows lie in a float texture of this width: row n is at (n % width, n / width).
 inline constexpr std::uint32_t kPixelRowTextureWidth = 256;
 
-// Operations below 1024 are the shared operation table's (Converter/Gpu/GpuInstructionOpcode.generated.cs: Add is 3), on
-// all four lanes. In the comments below a, b, c and d are the inputs, t the rows of the table, in reading order.
+// Operations below 1000 are the shared operation table's (Converter/Gpu/GpuInstructionOpcode.generated.cs: Add is 3), on
+// all four lanes; those from 1000 are FusedPixelOperation. In the comments below a, b, c and d are the inputs, t the rows of the table, in reading order.
 // A result of one number stands in all four lanes. New operations go at the end.
 enum class PixelOperation : std::uint32_t
 {

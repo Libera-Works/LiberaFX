@@ -221,7 +221,11 @@ internal static class Program
             var repository = GodotPackagePreviewTests.FindRepositoryRoot();
             if (args[0] == "--pixel-program-fixture") LiberaFx.Tests.PixelProgramCompilerTests.WriteFixture(args[1]);
             else if (args.Length == 2) LiberaFx.Tests.PixelProgramCompilerTests.Write(repository, args[1]);
-            else LiberaFx.Tests.PixelProgramCompilerTests.Run(repository);
+            else
+            {
+                LiberaFx.Tests.PixelProgramCompilerTests.Run(repository);
+                LiberaFx.Tests.PixelProgramOptimiserTests.Run(repository);
+            }
             return;
         }
         if (args is ["--procedural-graphs"])

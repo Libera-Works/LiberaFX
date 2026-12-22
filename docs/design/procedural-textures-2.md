@@ -11,7 +11,7 @@ its limit numbers. The tile and shape nodes of #348 are not built here, but the 
 - **Curve** is one node with the F-Curve editor and the F-Curve tables. **Color Ramp** takes any number of keys.
 - **Noise** is one card with a picture list of kinds. Its scale is a whole number, so every kind always tiles.
 - The program gets **one new form**, made once before the first release: no packed bits, no 32 operations, no 4,096 bytes.
-- Registers are reused. A graph that needs more than 32 at one time computes a value again instead of being refused.
+- Registers are reused. A material that needs more than 8 at one time computes a value again.
 - The CPU preview is compiled from the shader source. The hand-written copy goes away, so nothing is written twice.
 
 **What was measured, and how.** Counts come from small Python programs and from the HLSL compiler (`fxc /O3`, loops
@@ -189,12 +189,51 @@ bytes, which Core must read and the converter must write.
 | Random graph of 120 nodes, all used | 158 steps, 28 registers |
 | Random graph of 300 nodes, all used | 369 steps, 55 registers |
 
-The compiler gives a register back after its last use and computes the hungriest input first. Both shaders keep 32
-registers, about what they reserve today, so a light graph pays nothing new.
+The compiler gives a register back after its last use and computes the hungriest input first. **A material has 8 registers, a
+texture bake 128.** With eight variables instead of an array of 32 a graphics card reads a register faster, and every pixel
+pays for that. The large form stays in the shader source behind its define, tested, and no engine uses it.
 
-Above 32 the compiler **drops a value and computes it again**. The 300-node graph then runs 457 steps instead of 369.
-With 16 registers it would run 11,240, so 32 is the right size. The alternative is a second shader with 128 registers. For Unreal that means
-24 more material assets. The texture bake is one kernel for each engine, so it gets the 128 variant as well.
+Above the limit the compiler **drops a value and computes it again**. What that costs, and which pictures a material refuses:
+
+| Measured with the real compiler, 8 registers | Over 8 | Cost against no limit | Refused |
+| --- | --- | --- | --- |
+| Bundled pictures (479) | 0, at most 4 registers | 1.00 | 0 |
+| The two flames | 0, 8 registers | 1.00 | 0 |
+| Six graphs as a designer makes them, 42 to 397 plain steps | 1 | 1.36 for that one | 0 |
+| 100 random graphs of 32 nodes | 90 | median 1.13, most 2.19 | 0 |
+| 100 random graphs of 120 nodes | 100 | median 5.1, most 29 | 0 |
+| 100 random graphs of 200 nodes | 100 | median 12.5 | 38 |
+
+Random graphs read any earlier node anywhere, which nobody draws by hand. The one designer graph over the limit has 12
+patterns, and each is read for the colour and again for the edge. Nothing in it reads the particle, so any pattern, or all of
+it, can be a texture. The smallest picture that can be refused has 64 nodes: 48 different noises, put together four by four.
+The message names the node where it happens and the node to make a texture.
+
+### Fewer steps
+
+The compiler joins steps before it gives out registers (`PixelProgramFusing.cs`). The operations 1000 to 1006 of
+`LbPixelProgram.h` do two to four plain steps at once, and a bit in the destination limits a result to 0..1. The editor's
+costs and errors still name the author's nodes: nodes that share a step share its weight.
+
+- **What changes nothing is left out**: x + 0, x * 1, a Saturate of a noise, sums of constants.
+- **Joined**: multiply and add; a times (b - c); products and sums of three and four; the largest of three and four; a power
+  with its limit. Each keeps the limits between its steps, so the result has the same bits.
+- **Only when a value must be computed again**: long sums and products in another order, and several orders of all steps. The
+  cheapest wins. The number of tries is fixed and never a time, so one graph gives the same bytes on every machine. This may
+  change the last bits of a result.
+
+The bundled pictures run 1,205 steps instead of 1,537. `PixelProgramOptimiserTests.cs` draws all of them, and 1,500 small
+graphs with infinite, huge and tiny numbers, with and without this, in Core's CPU form: the numbers are equal.
+
+**Two things we do not do:**
+
+- **Several numbers in the lanes of one register.** Each input would need a choice of lanes. The loop alone grows from 142 to
+  190 instructions (FXC) for one lane and to 527 for any lanes. All steps pay that, and only graphs with more than about 30
+  nodes that share many values would gain.
+- **16-bit numbers.** UVs, seeds, scroll times, the places on a curve and the heights of a normal map need 32 bits. The author
+  cannot be asked which value may be short. Two halves packed by hand cost more than the lanes above. `min16float` left the
+  loop at 142 instructions with FXC and made it 486 instead of 435 with DXC; real 16-bit types need DXC. It stays an idea for
+  mobile and VR, whose cards may gain, and needs a measurement there.
 
 ### Limits
 
@@ -274,7 +313,7 @@ Each stage lands alone with green tests. A letter is one agent's work. Engine sm
 | **B** Form, compiler | Asking at a UV, constants, registers, computing again, Normal Map without its loop | `ProceduralPixelCompilation.cs`, `ProceduralDefinitionWriter.cs`, new `Converter/Cpu/Pixel*.cs` | 0 |
 | **N** Noise functions | The seven functions in a new file, with tests as C++ | New `Core/Shared/Shaders/Procedural/PixelNoise.lsl`, `Core/tests/Procedural` | Nothing |
 | **E** Editor parts | Picture list, ramp editor with many keys, curve on a card, 2 × 2 tiles, PNG, cost marks (first with made-up numbers) | `Editor/Views/Procedural`, new view files | Nothing |
-| **A + B** join | One merge; measured times set 32 registers and the two cost borders | | A, B |
+| **A + B** join | One merge; measured times set the registers and the two cost borders | | A, B |
 | **C** Displace and Curve | Two nodes, and the ramp with many keys | `ImageNodeCatalog.cs`, `ProceduralResourceSchema.cs`, node JSON, interpreter | A + B |
 | **D** Noise card | The node, presets, seed pin, scroll; the old six noise nodes convert once and go | The same catalogue files, `PixelNoise.lsl` import, `Tools/Convert-ProceduralGraphs.py`, samples | A + B, N |
 | **F** Limits | 8,192 textures, `Limits.json`, texts, the docs page | `Limits.json`, `ProceduralResourceSchema.cs`, engine texture creation | A + B |
@@ -351,8 +390,8 @@ Why: exact, works in materials, and nesting costs nothing extra.
 rounded, so every noise always tiles; (b) a switch *Tiles* that can be turned off. Why: one rule, no seams by accident. The cost: a wire cannot zoom
 smoothly. Transform UV still can.
 
-**Q3. What happens above 32 registers in a material?** (a, recommended) A value is computed again; (b) a second shader with
-128 registers. Why: no bundled graph needs more than 4, and (b) doubles Unreal's 24 materials.
+**Q3. What happens above the registers of a material?** A value is computed again. Decided 2026-12-22: 8 registers, measured
+(section 4), and no second shader with more: that would double Unreal's 24 materials.
 
 **Q4. Do all fifteen formulas go into materials too?** (a, recommended) Yes, with the cost shown, and Gabor only in textures if
 the shaders compile too slowly; (b) the heavy ones only in textures from the start.

@@ -148,7 +148,7 @@ typedef struct LiberaProceduralPixelProgram {
     uint32_t stepCount;
     uint32_t constantRows;
     int32_t output;          /* a register, or -1 - n for constant row n */
-    uint32_t registerCount;  /* 1 to 32; a texture may have 128 */
+    uint32_t registerCount;  /* 1 to 8; a texture may have 128 */
 } LiberaProceduralPixelProgram;
 
 enum { LIBERA_PIXEL_MAX_TEXTURES = 4 };
