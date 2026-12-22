@@ -838,7 +838,7 @@
         "docs/design/spawnable-group.md",
         "docs/design/instance-sessions.md",
         "Core/Source/Host/LbSpawnableHost*.cpp",
-        "Core/Source/Host/LbSpawnableHostInternal.h",
+        "Core/Source/Host/LbSpawnableHostInternal.h", "Core/Source/Host/LbScopeRecord.h",
         "Core/Source/Host/LbGeneratorPool*",
         "Core/Source/Host/LbInstanceSession.cpp",
         "Core/Source/Interop/LbInterop.cpp",

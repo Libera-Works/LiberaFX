@@ -1,7 +1,8 @@
 # One rule for life, end and signals: the root as a Spawnable inside (#369)
 
-Status: design, 2026-12-22. Nothing here is built. Read at 96509bdef; a statement without a mark was read in the code,
-[assumed] was not. The author and the game never see any of this: no graph, file or menu changes.
+Status, 2026-12-22: **R0 and R1 are built** (`Core/tests/Host/ScopeRecordTests.cpp`, `Core/Source/Host/LbScopeRecord.h`);
+R2 and R4 are not. §2 and §3 were read at 96509bdef, before R1, and name the fields as they were then; a statement without
+a mark was read in the code, [assumed] was not. The author and the game never see any of this: no graph, file or menu changes.
 
 ## 1. Why
 
@@ -116,6 +117,15 @@ landed; R1 stands on its own, and the game API needs only R1.
 **R3, recommended: the package keeps its shape.** The loader can build template 0 from today's root fields. Rewriting them
 as a template entry would change every sample and every reader in three engines for no new ability. #359 and #360 need the
 one rule in Core, not the one layout.
+
+**What R1 did.** `ScopeRecord` holds start, Life Time, owner, ending, end Signal sent, finished, stopped and forced. An
+instance's `InstanceInfo` is one; the root's `RootScopeRecord` adds its clock and the times of Finish and the automatic end.
+The two automatic ends are still two functions, so `waitsForChildren` and `waitsForGpu` come with R2, where one function
+reads them.
+
+**Found by R0, not changed.** When the time given to Finish runs out in the step in which an instance's Life Time is over
+(Finish(1.5) at 0.5 s, a group of 2 s), the host fails with `Busy` for good: `GeneratorPool::reset` refuses while an
+instance is expiring. The recording holds this (`signals-ending`); the fix changes those lines.
 
 ## 7. Tests
 
