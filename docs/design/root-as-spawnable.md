@@ -185,6 +185,35 @@ scope that nothing there computes, and maybe a Signal. Several levels are severa
 
 Tests: `liberafx_inner_signal_tests`, `liberafx_spawnable_package_version_tests`, `--inner-game-io-played`.
 
+**Waiting for a Signal (R4).** *End automatically when idle* alone decides, alone and in an Effect node; an Input Signal
+never changes what idle means. On: the scope ends as soon as nothing is left to do. Off: it waits for Signals until its Life
+Time, Finish, Stop or its owner's end. An effect with only Signals and values follows the same rule and lasts one step with
+the switch on (before, it stayed for good when played alone). GPU work without a known end keeps an effect, and so does an
+effect that only draws (Direct Draw, Post Process Screen).
+**Known and left as it is:** a running group without a Life Time that starts nothing more does not hold the end back. The
+effect begins to end, refuses Signals and then waits for that group for good. The Problems list names this, an Input Signal
+that can come too late, and an effect with only values (`IdleEndHints`). Tests: `--wait-for-signal`, `liberafx_finish_tests`.
+
+**The effect's own Life Time (R4).** One Life Time node may stand directly at the effect root.
+- **Meaning.** Its seconds are read once, when the effect starts. When they are over the effect ends as if the game had called
+  Finish without a time, whichever way *End automatically when idle* stands. Before that it does not end by itself, also when
+  nothing is left to do, as a Spawnable Group with a Life Time does not. Finish, Stop and Force work as before.
+- **One difference to Finish:** children of GPU events are still born, as in every end that the game did not ask for (§4.2).
+  GPU particles without a known longest life are not waited for.
+- **Without the node** nothing changes, neither results nor packages.
+- **How.** `ScopeRecord::life` has been there since R1; for the root it is now set. A step is cut where the Life Time is over,
+  as for an instance. `endScopeIfDone` begins the end there, by the same code as the automatic end (`endScope`).
+- **In an Effect node** the instance has the Life Time of its effect, and the host ends it by the same function, not the pool as
+  for an ordinary group: its graph runs on until it is over and its GPU particles are waited for, as alone. The converter
+  marks such a template with *End when idle*, also when the switch of the effect is off; with a Life Time that mark only says
+  "ends by the rules of an effect".
+- **Package.** Header flag 4096 and the node's id, after the templates' life and before the value routes.
+- **Cost.** An effect without the node pays one comparison per step.
+- **Rules against it.** None is broken: the root still has no pool and no Destroy output. `spawnable-group.md` said "the effect
+  root has no Life Time", because the root had no record to keep it in; that is changed there.
+
+Tests: `liberafx_finish_tests`, `liberafx_spawnable_package_version_tests`, `--wait-for-signal`, `--effect-node-ends`.
+
 ## 7. Tests
 
 R0's records against R1 and R2, byte for byte. The existing `liberafx_finish_tests`, `NestedSpawnableTests`,

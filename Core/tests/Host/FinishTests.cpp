@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <limits>
 #include <memory>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -200,6 +201,31 @@ void rootGpuLifetime() {
   LIBERAFX_CHECK(host->advance(3, 1) == Result::Ok && host->rootFinished());
 }
 
+// #369: an effect with only Signals and values lasts a step; GPU work without a known end or the switch keeps it.
+void onlySignalsAndValues() {
+  auto data = SpawnablePackage{};
+  data.packageVersion = formatVersions::kLbSpawnablePackage;
+  data.parentBytecode = runtime_test_fixture::promoteSimpleProgram(binary(0));
+  data.autoDestroyWhenIdle = true;
+  const auto ends = [&] {
+    auto host = start(data);
+    LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok && !host->rootFinished());
+    LIBERAFX_CHECK(host->advance(0.5, 0.5) == Result::Ok);
+    return host->rootFinished();
+  };
+  LIBERAFX_CHECK(ends());
+  data.rootGpuContainersJson = {'[', '1', ']'};
+  LIBERAFX_CHECK(!ends());
+  data.rootGpuContainersJson = {'[', ']'};
+  const auto draws = std::string_view{R"({"cpuParticles":[{}]})"}; // a Direct Ribbon of a Point Set has no particle program
+  data.rootRenderConfiguration.assign(draws.begin(), draws.end());
+  LIBERAFX_CHECK(!ends());
+  data.rootRenderConfiguration.clear();
+  LIBERAFX_CHECK(ends());
+  data.autoDestroyWhenIdle = false;
+  LIBERAFX_CHECK(!ends());
+}
+
 // A launch of 2 s whose natural Destroy starts a second stage (a child of 1 s), End automatically when idle on.
 auto launched() -> SpawnablePackage {
   auto data = package();
@@ -317,6 +343,7 @@ auto main() -> int {
   withoutTimeWaitsForTheChild();
   stopDuringFinish();
   laterCallOnlyShortens();
+  onlySignalsAndValues();
   rootGpuLifetime();
   automaticEndWaitsForWhatComesNext();
   effectTimeRules();

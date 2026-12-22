@@ -134,21 +134,15 @@ auto SpawnableHost::Impl::advanceScope(const ScopeRef &scope, double at) -> Resu
              : result;
 }
 
-auto SpawnableHost::Impl::lifetimeless(const CpuParticleWorld *cpu, const std::array<std::uint8_t, 16> *container,
-                                       const std::vector<std::uint8_t> &gpuContainersJson) const -> bool {
-  if (!cpu || !cpu->lifetimeless()) {
+auto SpawnableHost::Impl::lifetimeless(const ScopeRef &scope) const -> bool {
+  const auto *state = scope.state;
+  if (!(state ? state->draws : rootDraws) || (scope.world && !scope.world->lifetimeless()) ||
+      hasGpuContainers(state ? state->data->gpuContainersJson : packageData.rootGpuContainersJson)) {
     return false;
   }
-  // The compiler writes the scope's GPU containers as a JSON array; "[]" (or nothing) means none.
-  const auto gpu = std::count_if(gpuContainersJson.begin(), gpuContainersJson.end(), [](std::uint8_t byte) {
-    return byte != '[' && byte != ']' && byte != ' ' && byte != '\t' && byte != '\r' && byte != '\n';
-  });
-  if (gpu != 0) {
-    return false;
-  }
-  return std::none_of(templates.begin(), templates.end(), [container](const auto &state) {
-    const auto &parent = state->data->parentContainerId;
-    return container ? parent && *parent == *container : !parent;
+  return std::none_of(templates.begin(), templates.end(), [state](const auto &other) {
+    const auto &parent = other->data->parentContainerId;
+    return state ? parent && *parent == state->data->containerId : !parent;
   });
 }
 
@@ -161,16 +155,20 @@ auto SpawnableHost::Impl::endScopeIfIdle(const ScopeRef &scope, double at, bool 
   if (record.ending || record.finished || std::isfinite(record.life)) {
     return Result::Ok;
   }
-  if (!state && (!packageData.autoDestroyWhenIdle ||
-                 (templates.empty() && packageData.cpuPrograms.empty() && !packageData.rootGpuLifetimeKnown))) {
+  if (!state && !packageData.autoDestroyWhenIdle) {
     return Result::Ok;
   }
   // #290: the engine births a GPU burst in the first frame that has a length.
   const auto gpu = state ? state->data->gpuLifetime : rootGpuLifetime();
-  // An Effect node lasts at least a step, so two that start each other do not go round for ever in one. With GPU
-  // particles only and no known lifetime nothing says when they are over: it stays, as at the root.
-  if (state && !state->ownsTemplates && (!(at > record.start) || (!scope.world && gpu && !gpu->known))) {
-    return Result::Ok;
+  // An effect lasts at least a step, so two Effect nodes that start each other do not go round for ever in one. With GPU
+  // particles only and no known lifetime nothing says when they are over: it stays. Signals and values keep nothing (#369).
+  if (state ? !state->ownsTemplates : templates.empty()) {
+    const auto unknownGpu = state ? !scope.world && gpu && !gpu->known
+                                  : packageData.cpuPrograms.empty() && !(gpu && gpu->known) &&
+                                        hasGpuContainers(packageData.rootGpuContainersJson);
+    if (!(at > record.start) || unknownGpu) {
+      return Result::Ok;
+    }
   }
   if (gpu && gpu->known && !(at > record.start)) {
     return Result::Ok;
@@ -180,9 +178,8 @@ auto SpawnableHost::Impl::endScopeIfIdle(const ScopeRef &scope, double at, bool 
   if (state ? state->data->dynamicEmissionKeepAlive : packageData.dynamicEmissionKeepAlive) {
     return Result::Ok;
   }
-  // #194: a scope that holds only lifetime-less things (Direct Draws) stays until stopped.
-  if (lifetimeless(scope.world, state ? &state->data->containerId : nullptr,
-                   state ? state->data->gpuContainersJson : packageData.rootGpuContainersJson)) {
+  // #194: a scope that only draws lifetime-less things (Direct Draws, a Post Process Screen) stays until stopped.
+  if (lifetimeless(scope)) {
     return Result::Ok;
   }
   if (scope.world && (scope.world->canEmit() || scope.world->holdsIdle() || scope.world->hasPendingRoutes() ||

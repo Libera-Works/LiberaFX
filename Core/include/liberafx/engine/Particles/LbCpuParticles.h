@@ -207,7 +207,7 @@ public:
     bool holdsIdle() const noexcept;
     // #194: no particle system of the scope ends by itself: every system is a Direct Draw item (persistent), or there
     // is none (a Direct Ribbon drawing a Point Set topology has no particle program). SpawnableHost decides with it
-    // whether the scope is lifetime-less (it then stays until stopped).
+    // and with what the scope draws whether it is lifetime-less (it then stays until stopped).
     bool lifetimeless() const noexcept;
     // #264: true when a stage binds a project custom node (typeId receives the first one's type id, may be null): unless
     // the host's project nodes are declared worker-safe, the world then does not advance on a thread beside another.

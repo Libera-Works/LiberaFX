@@ -621,10 +621,12 @@ auto SpawnableHost::create(std::shared_ptr<const SpawnablePackage> package,
       return result;
     }
     impl->configureExecutionSafety();
-    // #283: the Draw Matrix rows that follow the owner, from every scope's render configuration.
-    result = impl->loadOwnerDrawRows(impl->packageData.rootRenderConfiguration);
-    for (const auto &template_ : impl->packageData.templates)
-      if (result == Result::Ok) result = impl->loadOwnerDrawRows(template_.renderConfiguration);
+    // #283: the Draw Matrix rows that follow the owner, from every scope's render configuration; and whether it draws.
+    result = impl->loadOwnerDrawRows(impl->packageData.rootRenderConfiguration, impl->rootDraws);
+    for (const auto &state : impl->templates)
+      if (result == Result::Ok) result = impl->loadOwnerDrawRows(state->data->renderConfiguration, state->draws);
+    for (const auto &port : impl->packageData.gameIoPorts)
+      impl->rootDraws = impl->rootDraws || port.kind == static_cast<std::uint8_t>(NamedIoKind::PostProcess);
     if (result != Result::Ok) return result;
     // #146: the project's default tier, applied until the game provides one.
     if (const auto& render = impl->packageData.rootRenderConfiguration; !render.empty())

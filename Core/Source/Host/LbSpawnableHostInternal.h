@@ -329,6 +329,7 @@ struct SpawnableHost::Impl final {
     // #290: a Destroy or a Signal of its instances is wired in the owner's graph, so they can start something there.
     bool leadsOn = false;
     bool ownsTemplates = false; // a Spawnable Group sits in its graph
+    bool draws = false;         // it has a renderer (see lifetimeless)
     // #369: the live inputs whose source is the value of a Signal, and their values for the delivery that runs.
     std::vector<SpawnablePackageCapture> signalValueInputs;
     std::vector<GeneratorCapture> signalValues;
@@ -497,7 +498,7 @@ struct SpawnableHost::Impl final {
   std::vector<std::array<std::array<std::uint8_t, 16>, 4>> ownerDrawRows;
   std::array<double, 16> stepOwnerMatrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
   std::array<double, 16> ownerCorrection{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-  auto loadOwnerDrawRows(const std::vector<std::uint8_t> &renderConfiguration) -> Result;
+  auto loadOwnerDrawRows(const std::vector<std::uint8_t> &renderConfiguration, bool &draws) -> Result;
   void updateOwnerCorrection() noexcept;
   // Applies the correction to a value read of nodeId (width 4) when it is an owner-following Draw Matrix row; read
   // gives the uncorrected rows of the same scope.
@@ -1013,9 +1014,16 @@ struct SpawnableHost::Impl final {
   // whose particle programs are all Direct Draw items (or that has none, like Direct Ribbons of a Point Set topology)
   // and which has no Spawnable or Effect node template of its own has nothing that ends by itself: End automatically
   // when idle never ends it, it stays until stopped. GPU particles have lifetimes, so a scope with GPU containers
-  // (gpuContainersJson, a JSON array) is never lifetime-less. Waiting Signals and Field publishing are checked as before.
-  auto lifetimeless(const CpuParticleWorld *cpu, const std::array<std::uint8_t, 16> *container,
-                    const std::vector<std::uint8_t> &gpuContainersJson) const -> bool;
+  // is never lifetime-less. Waiting Signals and Field publishing are checked as before.
+  // A scope that draws nothing (only Signals and values, #369) is not lifetime-less: it is over once it is idle.
+  auto lifetimeless(const ScopeRef &scope) const -> bool;
+  // The compiler writes a scope's GPU containers as a JSON array; "[]" (or nothing) means none.
+  static auto hasGpuContainers(const std::vector<std::uint8_t> &json) noexcept -> bool {
+    return std::any_of(json.begin(), json.end(), [](std::uint8_t byte) {
+      return byte != '[' && byte != ']' && byte != ' ' && byte != '\t' && byte != '\r' && byte != '\n';
+    });
+  }
+  bool rootDraws = false; // the root has a renderer (its render configuration lists it) or a Post Process Screen
   using RetirementCursor = spawnable_host_detail::RetirementCursor;
   using FinishCursor = spawnable_host_detail::FinishCursor;
   auto finishIfQuiescent() -> Result;

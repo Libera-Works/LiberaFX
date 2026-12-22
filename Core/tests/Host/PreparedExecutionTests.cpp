@@ -48,6 +48,7 @@ SpawnablePackage basic()
 SpawnablePackage custom(const CustomNodeDescriptor &descriptor)
 {
     auto package = SpawnablePackage{};
+    package.autoDestroyWhenIdle = false; // it only has a value, which the test reads for several steps
     auto &bytes = package.parentBytecode;
     bytes.resize(272);
     std::copy_n("LFXB", 4, bytes.data());

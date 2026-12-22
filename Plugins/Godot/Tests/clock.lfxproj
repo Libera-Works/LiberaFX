@@ -33,6 +33,7 @@
     }
   ],
   "Connections": [],
+  "AutoDestroyWhenIdle": false,
   "History": {
     "RootId": "5a3c1e2f-7b64-4d1a-9c0e-c10c00000001",
     "CurrentNodeId": "5a3c1e2f-7b64-4d1a-9c0e-c10c00000001",
@@ -79,7 +80,8 @@
               ]
             }
           ],
-          "Connections": []
+          "Connections": [],
+          "AutoDestroyWhenIdle": false
         }
       }
     ]
