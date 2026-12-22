@@ -22,7 +22,10 @@ struct ScopeRecord {
   bool waitsForChildren = true; // for every group it owns that still runs; the root only for one that can lead on
   bool waitsForGpu = false;     // for its GPU particles
 
-  auto lifeEnd() const noexcept -> double { return ticks::add(start, life); }
+  auto lifeEnd() const noexcept -> double {
+    return life == std::numeric_limits<double>::infinity() ? life : ticks::add(start, life);
+  }
+  auto emitsAt(double now) const noexcept -> bool { return !ending && now < lifeEnd(); }
   auto ended() const noexcept -> bool { return finished || stopped; }
   auto takesSignals() const noexcept -> bool { return !ending && !ended(); }
   // Until when an instance emits, asked at effect time `now` (its CPU step: only while now < lifeEnd()).

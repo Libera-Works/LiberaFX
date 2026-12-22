@@ -13,7 +13,7 @@ struct CpuStep final {
   bool prepare = false;
   bool deliverSignals = false;
   bool advance = true;
-  HostQualitySnapshot quality{};
+  const HostQualitySnapshot *quality = nullptr; // the host's own, as it is when the particles advance
   Result *journalFailure = nullptr;
 };
 

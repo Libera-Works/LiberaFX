@@ -633,6 +633,9 @@ struct SpawnableHost::Impl final {
     return packageData.fixedSeed.value_or(math::instanceSeedOf(spawnSeed));
   }
   auto realTimeAt(double effectAt) const noexcept -> double {
+    if (effectAt == effectElapsed) {
+      return realElapsed; // the end of the frame: nearly every call
+    }
     if (timeScale == 1) {
       // Taken in ticks, so the real time of an effect grid time is a grid time too.
       const auto behind = ticks::ticksFromGridSeconds(effectElapsed) - std::min(ticks::ticksFromGridSeconds(effectAt),
@@ -1089,7 +1092,7 @@ struct SpawnableHost::Impl final {
   auto advanceScope(const ScopeRef &scope, double at) -> Result;
   auto cpuStep(const ScopeRef &scope, double at, double delta) noexcept -> spawnable_host_detail::CpuStep;
   auto stepWorld(const ScopeRef &scope, spawnable_host_detail::CpuStep &step) noexcept -> Result;
-  auto enterInstance(const ScopeRef &scope, double at) -> Result;
+  auto enterInstance(const ScopeRef &scope, double at, spawnable_host_detail::CpuStep &step) -> Result;
   // The one automatic end: a scope with End when idle begins to end once nothing in it can still emit or signal.
   auto endScopeIfIdle(const ScopeRef &scope, double at, bool &began) -> Result;
   auto pump(double at) -> Result;

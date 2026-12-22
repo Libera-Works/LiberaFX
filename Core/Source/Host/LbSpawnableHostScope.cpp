@@ -25,7 +25,7 @@ auto runCpuStep(void *context, Instance &instance) noexcept -> Result {
   }
   if (result == Result::Ok && step.advance) {
     result = step.world->advance(instance, step.time, step.emitting,
-                                 step.quality, step.frameDelta);
+                                 *step.quality, step.frameDelta);
   }
   if (result != Result::Ok && step.journalFailure) {
     // QueueRejected from CPU simulation is not the host event-ring
@@ -41,9 +41,9 @@ using namespace spawnable_host_detail;
 
 // A step of the scope's particles with nothing chosen yet: the caller says which of prepare, deliver and advance run.
 auto SpawnableHost::Impl::cpuStep(const ScopeRef &scope, double at, double delta) noexcept -> CpuStep {
-  auto step = CpuStep{scope.world, at, delta, options.instructionBudget, !scope.record.ending && at < scope.record.lifeEnd()};
+  auto step = CpuStep{scope.world, at, delta, options.instructionBudget, scope.record.emitsAt(at)};
   step.advance = false;
-  step.quality = quality;
+  step.quality = &quality;
   // An error of the root's particles always stays with the host; an instance's comes back through its pool.
   step.journalFailure = !scope.state || options.cpuTopologyJournal ? &failure : nullptr;
   return step;
@@ -60,14 +60,14 @@ auto SpawnableHost::Impl::stepWorld(const ScopeRef &scope, CpuStep &step) noexce
 // Quality, time, live inputs and the particles' prepare. #276: one pool call, with the results and order of
 // setHostQuality, setTimeContext, setLive and withInstance. The owner is read first; a read error is reported where
 // setLive would have run.
-auto SpawnableHost::Impl::enterInstance(const ScopeRef &scope, double at) -> Result {
+auto SpawnableHost::Impl::enterInstance(const ScopeRef &scope, double at, CpuStep &step) -> Result {
   phase_timers::Scope setupPhase{phase_timers::Phase::InstanceSetup};
   auto frame = GeneratorPool::InstanceFrame{};
   frame.quality = quality;
   frame.effectTime = at;
   frame.frameDelta = frameDelta;
   frame.realEffectTime = realTimeAt(at);
-  frame.realInstanceAge = std::max(0.0, ticks::elapsedSeconds(realTimeAt(at), scope.instance->realStart));
+  frame.realInstanceAge = std::max(0.0, ticks::elapsedSeconds(frame.realEffectTime, scope.instance->realStart));
   frame.realFrameDelta = realFrameDelta;
   const auto &liveInputs = scope.state->data->liveInputs;
   if (liveInputs && !liveInputs->empty()) {
@@ -77,8 +77,6 @@ auto SpawnableHost::Impl::enterInstance(const ScopeRef &scope, double at) -> Res
     frame.captures = captureScratch.data();
     frame.captureCount = captureScratch.size();
   }
-  auto step = cpuStep(scope, at, frameDelta);
-  step.prepare = true;
   if (scope.world) {
     frame.access = runCpuStep;
     frame.context = &step;
@@ -91,10 +89,9 @@ auto SpawnableHost::Impl::enterInstance(const ScopeRef &scope, double at) -> Res
 // Destroy route); the root's is, until the effect ends.
 auto SpawnableHost::Impl::advanceScope(const ScopeRef &scope, double at) -> Result {
   auto result = Result::Ok;
-  auto step = CpuStep{};
+  auto step = cpuStep(scope, at, frameDelta);
+  step.prepare = true;
   if (!scope.state) {
-    step = cpuStep(scope, at, frameDelta);
-    step.prepare = true;
     result = stepWorld(scope, step);
     if (result == Result::Ok) {
       result = evaluateParent(at);
@@ -105,12 +102,9 @@ auto SpawnableHost::Impl::advanceScope(const ScopeRef &scope, double at) -> Resu
     if (result != Result::Ok || scope.record.forced) {
       return result;
     }
-    step = cpuStep(scope, at, frameDelta); // anew: the evaluation moved the Finish state and may have ended the root
-  } else if (scope.record.ending) {
-    step = cpuStep(scope, at, frameDelta);
-    step.prepare = true;
-  } else {
-    result = enterInstance(scope, at);
+    step.prepare = false;
+  } else if (!scope.record.ending) {
+    result = enterInstance(scope, at, step);
     if (result == Result::Ok && scope.state->data->endWhenIdle) {
       phase_timers::Scope idlePhase{phase_timers::Phase::InstanceIdle};
       auto began = false;
@@ -123,8 +117,9 @@ auto SpawnableHost::Impl::advanceScope(const ScopeRef &scope, double at) -> Resu
     if (result != Result::Ok) {
       return result;
     }
-    step = cpuStep(scope, at, frameDelta);
+    step.prepare = false;
   }
+  step.emitting = scope.record.emitsAt(at); // asked again: the evaluation may have ended the scope
   step.deliverSignals = true;
   if (!scope.state) {
     step.advance = true;
