@@ -216,7 +216,8 @@ bool LiberaDrawBatchPixels(FAutomationTestBase& test, const FString& path, bool 
     test.TestTrue(*(name + TEXT(": the effects are drawn")), lit > 40);
     test.TestTrue(*(name + TEXT(": batched and separate draws look the same")), different <= on.Num() / 500);
     // #300: a material value that changes every frame (here an animated one, below the time) must not make draw objects every frame.
-    const auto keeps = [&](const TCHAR* what)
+    // meets: every second frame all effects have the same time, so the batches merge and split.
+    const auto keeps = [&](const TCHAR* what, bool meets = false)
     {
         const auto objects = []
         {
@@ -225,7 +226,18 @@ bool LiberaDrawBatchPixels(FAutomationTestBase& test, const FString& path, bool 
             for (TObjectIterator<UTexture2D> it; it; ++it) ++count;
             return count;
         };
-        frames(2, false);
+        // A fountain that still fills outgrows its batch now and then, and a larger one is made (LiberaCpuSpriteBatches::Capacity).
+        // So the particle counts are steady first, also the slowest effect's: then nothing at all may be made.
+        for (auto* actor : actors) actor->CustomTimeDilation = 4;
+        frames(60, false);
+        // One speed for all, so no two effects of different ages have the same time for a moment and share a new batch (meets does).
+        for (auto* actor : actors) actor->CustomTimeDilation = 1;
+        const auto meet = [&](int32 frame) { if (meets) perParticle->Set(frame % 2, ECVF_SetByCode); };
+        for (auto frame = 0; frame < 4; ++frame)
+        {
+            meet(frame);
+            frames(1, false);
+        }
         const auto primitivesBefore = LiberaCpuSpriteBatches::PrimitivesMade();
         const auto objectsBefore = objects();
         constexpr int32 kLbFrames = 30;
@@ -235,16 +247,20 @@ bool LiberaDrawBatchPixels(FAutomationTestBase& test, const FString& path, bool 
             if (!readsTime)
                 for (TObjectIterator<UMaterialInstanceDynamic> it; it; ++it)
                     it->SetScalarParameterValue(TEXT("LiberaTestAnimated"), float(frame + 1));
+            meet(frame);
             frames(1, false);
+            if (!meets) continue;
+            LiberaCpuSpriteBatches::Stats(world, batches, members);
+            test.TestEqual(*FString::Printf(TEXT("%s: batches while the effects %s"), *name, frame % 2 ? TEXT("meet") : TEXT("differ")),
+                batches, frame % 2 ? 1 : kLbEffects - 1);
         }
         const auto primitives = int32(LiberaCpuSpriteBatches::PrimitivesMade() - primitivesBefore), made = objects() - objectsBefore;
         LiberaCpuSpriteBatches::Stats(world, batches, members);
         test.AddInfo(FString::Printf(TEXT("%s, %s: %d primitives, %d materials and textures made in %d frames, %d batches"), *name, what,
             primitives, made, kLbFrames, batches));
-        // A particle count that grows may still enlarge a batch now and then.
-        test.TestTrue(*FString::Printf(TEXT("%s: %s makes no primitive every frame"), *name, what), primitives < kLbFrames / 2);
-        test.TestTrue(*FString::Printf(TEXT("%s: %s makes no material or texture every frame"), *name, what), made < kLbFrames / 2);
-        test.TestTrue(*FString::Printf(TEXT("%s: %s still draws"), *name, what), batches > (readsTime ? 1 : 0));
+        test.TestEqual(*FString::Printf(TEXT("%s: %s makes no primitive"), *name, what), primitives, 0);
+        test.TestEqual(*FString::Printf(TEXT("%s: %s makes no material or texture"), *name, what), made, 0);
+        test.TestTrue(*FString::Printf(TEXT("%s: %s still draws"), *name, what), batches > 0);
     };
     if (!readsTime)
     {
@@ -273,6 +289,40 @@ bool LiberaDrawBatchPixels(FAutomationTestBase& test, const FString& path, bool 
     test.AddInfo(FString::Printf(TEXT("%s: %d pixels differ from the time as a parameter (worst %.4f)"), *name, different, worst));
     test.TestTrue(*(name + TEXT(": each effect shows its own time")), different <= on.Num() / 500);
     keeps(TEXT("the time in the material"));
+    test.TestTrue(*(name + TEXT(": the time in the material splits the batches")), batches > 1);
+    // From the side: effects at the same distance have no order of their own, so one batch per effect may draw them either way.
+    camera->SetWorldLocation(eye + FVector(0, 7, 0));
+    capture->SetActorLocation(eye + FVector(0, 7, 0));
+    keeps(TEXT("a value that is now and then the same"), true);
+    // The batches that wait are hidden and the others shown: the picture is the one of separate draws. Both states from the kept
+    // batches first, as separate draws end them.
+    TArray<FFloat16Color> kept[2], separate[2];
+    for (const auto batched : {1, 0})
+    {
+        batching->Set(batched, ECVF_SetByCode);
+        for (const auto meeting : {1, 0})
+        {
+            perParticle->Set(meeting, ECVF_SetByCode);
+            const auto made = LiberaCpuSpriteBatches::PrimitivesMade();
+            frames(batched ? 2 : 6, true); // new draws are measured some frames later, and their order comes from their bounds
+            if (!test.TestTrue(TEXT("Read a capture of the kept batches or the separate draws"), read((batched ? kept : separate)[meeting]))) return false;
+            if (batched) test.TestEqual(*(name + TEXT(": the picture is of kept batches")), LiberaCpuSpriteBatches::PrimitivesMade(), made);
+        }
+    }
+    for (const auto meeting : {1, 0})
+    {
+        auto shown = 0, wrong = 0;
+        for (auto index = 0; index < kept[meeting].Num(); ++index)
+        {
+            const auto a = FLinearColor(kept[meeting][index]), b = FLinearColor(separate[meeting][index]);
+            if (b.R + b.G + b.B > 0.02f) ++shown;
+            if (FMath::Max3(FMath::Abs(a.R - b.R), FMath::Abs(a.G - b.G), FMath::Abs(a.B - b.B)) > 0.02f) ++wrong;
+        }
+        const auto* state = meeting ? TEXT("after they met") : TEXT("after they split");
+        test.AddInfo(FString::Printf(TEXT("%s, %s: %d lit pixels, %d differ"), *name, state, shown, wrong));
+        test.TestTrue(*FString::Printf(TEXT("%s, %s: drawn"), *name, state), shown > 40);
+        test.TestTrue(*FString::Printf(TEXT("%s, %s: batched and separate draws look the same"), *name, state), wrong == 0);
+    }
     return true;
 }
 }

@@ -109,6 +109,7 @@ void CopyValues(const UMaterialInstanceDynamic& from, UMaterialInstanceDynamic& 
 }
 
 int64 PrimitivesCreated = 0; // PrimitivesMade
+constexpr int32 kLbSpareFlushes = 120; // about two seconds
 
 struct FDrawBatch
 {
@@ -119,6 +120,7 @@ struct FDrawBatch
     TSharedPtr<FLiberaGpuCpuSprites, ESPMode::ThreadSafe> Sprites;
     uint64 Signature = 0;
     uint64 Shape = 0; // Shape() of the member the primitive was made for
+    int32 Unused = 0; // flushes since it was drawn (FWorldBatches::Spare)
     int32 Members = 0;
     // One member draws exactly as its own primitive would (its placement, its measured box); several share the union.
     bool bSingle = true;
@@ -132,6 +134,7 @@ struct FWorldBatches
 {
     TArray<TWeakPtr<FLiberaCpuSpriteBatchMember>> Members;
     TMap<uint64, TUniquePtr<FDrawBatch>> Batches;
+    TMap<uint64, TUniquePtr<FDrawBatch>> Spare; // by shape: not drawn now, kept for a while
     bool bDirty = false;
 };
 
@@ -181,8 +184,8 @@ FVector CameraOf(const FLiberaGpuCpuSpriteFrame& frame)
 }
 
 // What a batch's primitive is made of, for the member it is made for: a batch with this shape can draw the member whatever its
-// material values are now. (An Engine Material is drawn with the member's own instance, so it is part of the shape.)
-uint64 Shape(const FLiberaCpuSpriteBatchMember& member)
+// material values are now. single: it draws the member alone, which decides its placement. (An Engine Material is drawn with the member's own instance, so it is part of the shape.)
+uint64 Shape(const FLiberaCpuSpriteBatchMember& member, bool single)
 {
     const auto* material = member.Material.Get();
     const auto* drawn = member.bProcedural && material ? static_cast<const UObject*>(material->Parent.Get()) : material;
@@ -191,7 +194,7 @@ uint64 Shape(const FLiberaCpuSpriteBatchMember& member)
              static_cast<const void*>(member.Placement.Anchor.Get())}) hash = Mix(hash, uint64(reinterpret_cast<UPTRINT>(part)));
     hash = Mix(hash, uint64(member.Sprites ? member.Sprites->ChainHash() : 0));
     const auto& placement = member.Placement;
-    const int32 numbers[]{member.bProcedural ? 1 : 0, int32(member.ExtraCount), member.ExtraFloats, placement.bSorted ? 1 : 0,
+    const int32 numbers[]{single ? 1 : 0, member.bProcedural ? 1 : 0, int32(member.ExtraCount), member.ExtraFloats, placement.bSorted ? 1 : 0,
         placement.Order, placement.Group, placement.Priority, int32(placement.BoundsMode), placement.LodEntry, int32(placement.Views.Index)};
     hash = MixBytes(hash, numbers, sizeof numbers);
     hash = MixBytes(hash, &placement.Padding, sizeof placement.Padding);
@@ -412,25 +415,37 @@ void Flush(UWorld* world)
         }
         groups = MoveTemp(split);
     }
-    // #300: a material value that changes every frame gives a new key every frame. Its batch is taken over, not made
-    // again: a new one per effect and frame (primitive, and a Procedural Material's instance and values texture, which wait for the
-    // garbage collector) used up the memory of the machine.
-    TMap<uint64, TUniquePtr<FDrawBatch>> left; // by shape
+    // #300: a material value that changes every frame gives a new key every frame, and effects whose values meet for a moment merge
+    // and split. The batches are kept and taken over, not made again: new ones all the time (primitive, and a Procedural
+    // Material's instance and values texture, which wait for the garbage collector) used up the memory of the machine.
+    const auto fits = [](const FDrawBatch& batch, const TArray<TSharedPtr<FLiberaCpuSpriteBatchMember>>& members)
+    {
+        return !batch.Primitive || (batch.bSingle == (members.Num() == 1) && members.ContainsByPredicate(
+            [&batch](const TSharedPtr<FLiberaCpuSpriteBatchMember>& member) { return member->Owner == batch.PrimitiveOwner; }));
+    };
     for (auto it = batches->Batches.CreateIterator(); it; ++it)
     {
-        if (groups.Contains(it.Key())) continue;
-        if (it.Value() && it.Value()->Primitive) left.Add(it.Value()->Shape, MoveTemp(it.Value()));
+        const auto* members = groups.Find(it.Key());
+        if (members && it.Value() && fits(*it.Value(), *members)) continue;
+        if (it.Value() && it.Value()->Primitive)
+        {
+            const auto shape = it.Value()->Shape;
+            it.Value()->Unused = 0;
+            batches->Spare.Add(shape, MoveTemp(it.Value()));
+        }
         it.RemoveCurrent();
     }
-    if (!left.IsEmpty())
+    if (!batches->Spare.IsEmpty())
     {
+        TSet<const ULiberaSpawnableComponent*> owners;
         for (const auto& [key, members] : groups)
         {
+            for (const auto& member : members) owners.Add(member->Owner.Get());
             if (batches->Batches.Contains(key)) continue;
             for (const auto& member : members)
             {
                 auto taken = TUniquePtr<FDrawBatch>{};
-                if (!left.RemoveAndCopyValue(Shape(*member), taken)) continue;
+                if (!batches->Spare.RemoveAndCopyValue(Shape(*member, members.Num() == 1), taken)) continue;
                 taken->Signature = 0;
                 if (member->bProcedural && taken->Values.Material)
                 {
@@ -441,7 +456,13 @@ void Flush(UWorld* world)
                 break;
             }
         }
-        left.Empty();
+        // The others wait, hidden, while their owner draws; at most two for a member (alone and shared).
+        for (auto it = batches->Spare.CreateIterator(); it; ++it)
+        {
+            auto& batch = *it.Value();
+            if (!owners.Contains(batch.PrimitiveOwner.Get()) || ++batch.Unused > kLbSpareFlushes) it.RemoveCurrent();
+            else if (batch.Unused == 1) batch.Primitive->SetVisible(false);
+        }
     }
     for (auto& [key, members] : groups)
     {
@@ -603,7 +624,7 @@ void Flush(UWorld* world)
             if (!owner || !created->CreateForCompute(*owner, first.Mesh.Get(), overrides, capacity, first.ExtraFloats))
                 continue;
             batch.Primitive = MoveTemp(created);
-            batch.Shape = Shape(first);
+            batch.Shape = Shape(first, single);
             ++PrimitivesCreated;
             batch.Capacity = capacity;
             batch.PrimitiveOwner = owner;
