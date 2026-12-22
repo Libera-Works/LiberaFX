@@ -561,6 +561,14 @@ Each returns the engine's result type; doing what is already done returns Ok.
 - One change of timing belongs to A2, because A2 gives the call its new name: Output Signals caused by `SendSignal` arrive
   with the next completed advance (§2.6), never inside the call. The rest of the timing, and which results count as errors,
   is A3.
+- **Until then they wait in Core's event queue**, not in a list of the engine: an event's Output Properties can be read only up to
+  the first advance after the event was taken from the queue (G2), so an engine that takes it early could not answer the
+  getters. The queue (Event Capacity, 256 on the effect component in Unreal and Unity) then holds the answers of a whole
+  frame. When it is full, `SendSignal` returns `QueueRejected` and the effect goes on: a limit as in §2.6. 256 is also the default
+  number of valued Signals in one frame.
+- **Without a package** Play returns `NotReady` and the state is Failed. With a broken one it returns the reader's result.
+- **`GetGameIoPorts`**: Unreal gives name, kind and width at any time. Godot gives them, and Unity only the names, while the
+  effect plays: reading them before Play needs an addition to the C ABI for Unity. That is A3, with the initial values.
 
 ### 3.5 Time, quality, tags
 
