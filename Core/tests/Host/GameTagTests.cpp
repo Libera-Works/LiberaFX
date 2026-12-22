@@ -199,6 +199,9 @@ void stopWithoutWorld(const char *gameIo, const char *fountain)
     check(listener->advance(0, 0));
     check(listener->stopWithSignal("missing", outcome));
     require(outcome == StopOutcome::Killed, "An unknown Signal name kills.");
+    auto prepared = host(gameIo); // hears nothing before its start step
+    check(prepared->stopWithSignal("trigger", outcome));
+    require(outcome == StopOutcome::Killed && prepared->stopped(), "An effect that has not started is killed.");
 }
 
 void poolRelease(const char *gameIo)

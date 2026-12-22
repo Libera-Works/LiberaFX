@@ -146,7 +146,8 @@ auto SpawnableHost::stopWithSignal(const char *signal, StopOutcome &outcome) noe
     }
     const auto result = fireGameSignal(signal);
     // #290: with the event queue full the Signal was heard; the next advance finishes its work.
-    if (result != Result::Ok && result != Result::QueueRejected) return result;
+    // An effect that cannot take it (not started, or failed) cannot decide its own end either: it is killed.
+    if (result != Result::Ok && result != Result::QueueRejected) return stop();
     try
     {
         host.stopSignalSent = signal;

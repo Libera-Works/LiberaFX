@@ -46,6 +46,8 @@ struct GeneratorLifecycle final {
     bool enableDeferredSignals = false;
 };
 
+using GeneratorDropped = void (*)(void* context, GeneratorInstanceId id, std::uint64_t seed) noexcept;
+
 // enqueueSpawn may be called concurrently; all other operations belong to one
 // owner thread. The Program, bytecode, registry and bindings must outlive the pool.
 // Evaluation is synchronous; events are host data, never engine object operations.
@@ -90,9 +92,9 @@ public:
     Result endNow(GeneratorInstanceId id, double time) noexcept;
     Result stop(GeneratorInstanceId id) noexcept;
     Result reset() noexcept;
-    // #290: reset that also cuts off instances whose Destroy was published but which are not finalized yet (their
-    // particles still live): every instance leaves with one Stop.
-    Result dropAll() noexcept;
+    // #290: ends every instance at once, also one whose Destroy was published but which is not finalized yet, and
+    // clears what is queued. No event: `dropped` is told of each instance, so it never fails for want of queue space.
+    Result dropAll(GeneratorDropped dropped, void* context) noexcept;
     // Loading-time slabs; reset emits no events and restarts lease-local IDs/seeds.
     // #153: prepares up to `slots` instance slots now (at most maxActive). A spawn that finds none free still makes
     // one within the memory budget; the slot list was reserved to maxActive, so that never reallocates it.

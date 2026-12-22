@@ -9,3 +9,6 @@ target_link_libraries(liberafx_scope_record_tests PRIVATE liberafx_runtime)
 target_compile_definitions(liberafx_scope_record_tests PRIVATE
     LIBERAFX_SCOPE_RECORD_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/tests/Host/ScopeRecord.expected.txt")
 add_test(NAME liberafx_scope_record_tests COMMAND liberafx_scope_record_tests)
+add_executable(liberafx_stop_tests tests/Host/StopTests.cpp)
+target_link_libraries(liberafx_stop_tests PRIVATE liberafx_runtime)
+add_test(NAME liberafx_stop_tests COMMAND liberafx_stop_tests)

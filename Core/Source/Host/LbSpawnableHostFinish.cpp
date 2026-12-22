@@ -145,6 +145,26 @@ auto SpawnableHost::Impl::waitsForRootGpu() const noexcept -> bool {
   return packageData.rootGpu && rootScope.age < rootGpuEnd();
 }
 
+// Ends every instance of every group in this call: a Stop event each, after what the event queue holds, and no Destroy.
+// It cannot fail: neither a full queue nor a group whose particles still live keeps an instance.
+void SpawnableHost::Impl::dropInstances(double at) noexcept {
+  struct Drop final { Impl &host; TemplateState &state; double at; };
+  for (auto &state : templates) {
+    auto drop = Drop{*this, *state, at};
+    (void)state->pool->dropAll([](void *context, GeneratorInstanceId id, std::uint64_t seed) noexcept {
+      auto &item = *static_cast<Drop *>(context);
+      if (!item.host.findInstance(item.state, id)) {
+        return; // its Spawn was never announced
+      }
+      item.host.appendLastEvent(SpawnableHostEventKind::Stop, item.state.data->containerId.data(), id, item.at, seed);
+    }, &drop);
+    for (auto &instance : state->instances) {
+      (void)recycleCpuWorld(*state, instance);
+    }
+    state->instances.clear();
+  }
+}
+
 // The time given to Finish is over: what is still left ends without a natural Destroy of its own. Instances leave as
 // Stop events, so Signals they already sent still reach the game (a Force would take them back). That includes one
 // whose Life Time is over and whose particles still live: its Destroy (natural) had not fired, and does not.
@@ -153,17 +173,10 @@ auto SpawnableHost::Impl::dropRemainingWork() -> Result {
   if (result == Result::Ok) {
     result = pump(rootScope.age);
   }
-  for (const auto &state : templates) {
-    if (result == Result::Ok && (state->pool->activeCount() != 0 || !state->instances.empty())) {
-      result = state->pool->dropAll();
-    }
-  }
-  if (result == Result::Ok) {
-    result = pump(rootScope.age);
-  }
   if (result != Result::Ok || rootScope.forced) {
     return result;
   }
+  dropInstances(rootScope.age);
   scheduledRoutes.clear();
   ownerNotices.clear();
   if (cpuParticles) {

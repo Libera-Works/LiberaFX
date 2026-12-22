@@ -295,24 +295,8 @@ auto SpawnableHost::stopImpl() -> Result {
   if (host.rootScope.stopped) {
     return Result::NotReady;
   }
-  for (const auto &state : host.templates) {
-    auto result = state->pool->reset();
-    if (result != Result::Ok) {
-      if (host.options.cpuTopologyJournal) {
-        host.failure = result;
-      }
-      return result;
-    }
-  }
-  auto result = host.pump(host.started ? host.rootScope.age : 0);
-  if (result != Result::Ok) {
-    if (host.options.cpuTopologyJournal) {
-      host.failure = result;
-    }
-    return result;
-  }
   if (host.started && !host.rootScope.finished) {
-    result = host.lifecycle->stop();
+    const auto result = host.lifecycle->stop();
     if (result != Result::Ok) {
       if (host.options.cpuTopologyJournal) {
         host.failure = result;
@@ -320,6 +304,15 @@ auto SpawnableHost::stopImpl() -> Result {
       return result;
     }
   }
+  // From here on nothing can keep the effect: no graph runs, so nothing starts and no end Signal fires.
+  (void)host.runCpuGroup();
+  host.dropInstances(host.started ? host.rootScope.age : 0);
+  if (host.gameIo) {
+    auto waiting = NamedIoEvent{};
+    while (host.gameIo->popEvent(waiting)) {
+    }
+  }
+  host.pendingPump = false;
   host.scheduledRoutes.clear();
   host.ownerNotices.clear();
   host.discardChildGameEvents({});

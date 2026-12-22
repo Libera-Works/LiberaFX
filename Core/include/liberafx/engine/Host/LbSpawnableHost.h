@@ -375,7 +375,8 @@ public:
     bool frozen() const noexcept;
     // The effect world that keeps this host for game-tag operations (the last that advanced it), or null.
     EffectWorld* linkedEffectWorld() const noexcept;
-    // Stop with an optional Signal name (GameTagOperation::Stop): see StopOutcome. NotReady once stopped or finished.
+    // Stop with an optional Signal name (GameTagOperation::Stop): see StopOutcome. An effect that cannot take the
+    // Signal (not started, failed) is killed. NotReady once stopped or finished.
     Result stopWithSignal(const char* signal, StopOutcome& outcome) noexcept;
     // One game-tag operation on this instance (what EffectWorld::applyGameTagOperation does to each match, and what an
     // engine does to a player it found): Hide hides, HideAndFreeze hides and freezes, Show shows and thaws, Stop is
@@ -400,7 +401,8 @@ public:
     // infinite: no limit. A later call can only bring the end nearer.
     Result finish(double seconds = kLbFinishWithoutTime);
     EffectFinishState finishState() const noexcept;
-    // At once: no Owner Destroy, no On Destroy, waiting work dropped. Not a Finish of 0 seconds.
+    // At once, whatever plays: no Owner Destroy, no On Destroy, waiting work and Output Signals dropped, one Stop event
+    // for each live instance (also when the event queue is full). Not a Finish of 0 seconds. NotReady once stopped.
     Result stop();
     // Notification only: nodeId is an explicit user-authored signal entry.
     // Every call is a separate arrival; no fixed immediate/boundary End policy,

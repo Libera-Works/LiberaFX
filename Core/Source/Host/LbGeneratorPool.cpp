@@ -307,6 +307,11 @@ auto GeneratorPool::forceTerminate(GeneratorInstanceId id) noexcept -> Result
 
 auto GeneratorPool::forceTerminateAll() noexcept -> Result
 {
+    return dropAll(nullptr, nullptr);
+}
+
+auto GeneratorPool::dropAll(GeneratorDropped dropped, void *context) noexcept -> Result
+{
     auto lock = std::unique_lock<std::mutex>(impl_->mutex);
     if (impl_->executing)
     {
@@ -319,6 +324,10 @@ auto GeneratorPool::forceTerminateAll() noexcept -> Result
     impl_->commandHead = impl_->commandCount = 0;
     for (auto &slot : impl_->slots)
     {
+        if (slot->id && dropped)
+        {
+            dropped(context, slot->id, slot->seed);
+        }
         slot->id = 0;
     }
     impl_->live.clear();
@@ -510,25 +519,17 @@ auto GeneratorPool::resetForPoolReuse() noexcept -> Result
 }
 auto GeneratorPool::reset() noexcept -> Result
 {
-    {
-        const auto lock = std::lock_guard<std::mutex>(impl_->mutex);
-        for (const auto &slot : impl_->slots)
-        {
-            if (slot->id && slot->expiring)
-            {
-                return Result::Busy;
-            }
-        }
-    }
-    return dropAll();
-}
-
-auto GeneratorPool::dropAll() noexcept -> Result
-{
     auto lock = std::unique_lock<std::mutex>(impl_->mutex);
     if (impl_->executing)
     {
         return Result::Busy;
+    }
+    for (const auto &slot : impl_->slots)
+    {
+        if (slot->id && slot->expiring)
+        {
+            return Result::Busy;
+        }
     }
     if (impl_->active > impl_->events.size() - impl_->eventCount)
     {

@@ -948,6 +948,24 @@ struct SpawnableHost::Impl final {
     return Result::Ok;
   }
 
+  // The end of an instance is told also when the queue is full: the event then waits behind it.
+  void appendLastEvent(SpawnableHostEventKind kind, const std::uint8_t container[16], GeneratorInstanceId instance,
+                       double eventTime, std::uint64_t seed) noexcept {
+    if (appendEvent(kind, container, instance, eventTime, seed) == Result::Ok) {
+      return;
+    }
+    auto event = SpawnableHostEvent{};
+    event.kind = kind;
+    std::memcpy(event.containerId, container, 16);
+    event.instanceId = instance;
+    event.time = eventTime;
+    event.seed = seed;
+    try {
+      pendingForceEvents.push_back(event);
+    } catch (...) { // out of memory: the instance ends all the same
+    }
+  }
+
   auto appendForceEvent(const std::uint8_t container[16],
                         GeneratorInstanceId instance,
                         double eventTime) -> Result {
@@ -1100,6 +1118,7 @@ struct SpawnableHost::Impl final {
   auto rootGpuEnd() const noexcept -> double;
   auto waitsForRootGpu() const noexcept -> bool;
   auto dropRemainingWork() -> Result;
+  void dropInstances(double at) noexcept;
   auto instanceLeadsOn() const noexcept -> bool;
   auto beginAutoEnd(double at) -> Result;
   // #264: record the instance's CPU advance (run later with its template's others), run one now, run them all.

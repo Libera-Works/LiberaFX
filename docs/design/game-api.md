@@ -589,7 +589,8 @@ Stop removes it.
 | Output Signals sent by those | reach the game | none; what was waiting is dropped |
 | Afterwards | finished | stopped |
 
-`Stop` during a running Finish is a Stop: no On Destroy.
+`Stop` during a running Finish is a Stop: no On Destroy. A Stop always ends the effect in the call, also while a group that
+is over still has particles, with a full event queue, or after an error (`liberafx_stop_tests`).
 
 ### 6.2 When it ends
 

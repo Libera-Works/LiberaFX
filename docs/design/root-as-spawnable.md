@@ -131,7 +131,7 @@ while the root's goes on. A root alone takes one direct call.
 
 **Found by R0, fixed after R1.** When the time given to Finish ran out while a group was over but its particles still
 lived, the host failed with `Busy` for good: `GeneratorPool::reset` refuses while an instance is expiring. The end now takes
-`GeneratorPool::dropAll`, and such a group leaves as a Stop like any other that the time cuts off (`game-api.md` §6.2).
+`GeneratorPool::dropAll` (as does Stop, which answered `Busy` and played on), and such a group leaves as a Stop like any other that the time cuts off (`game-api.md` §6.2).
 
 ## 7. Tests
 

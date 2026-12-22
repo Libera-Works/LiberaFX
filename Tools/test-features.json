@@ -1655,7 +1655,7 @@
         "Core/Source/Host/LbSpawnableHostFinish.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostFinish.cpp",
         "Core/include/liberafx/engine/Host/LbHostSignalContext.h",
-        "Core/tests/Host/FinishTests.cpp", "Core/tests/Host/ScopeRecordTests.cpp", "Core/tests/Host/ScopeRecord.expected.txt",
+        "Core/tests/Host/FinishTests.cpp", "Core/tests/Host/ScopeRecordTests.cpp", "Core/tests/Host/StopTests.cpp", "Core/tests/Package/ScopeLifePackages.h", "Core/tests/Host/ScopeRecord.expected.txt",
         "Core/tests/Package/ScopedPackageFixture.h",
         "Editor/Assets/Nodes/FinishState*.json",
         "Converter/Gpu/GpuFinishUniforms.cs",
@@ -1674,14 +1674,14 @@
       "dependsOn": ["lifecycle-signals", "runtime-host", "cpu-particles", "gpu-particles", "render-graph"],
       "tests": {
         "dotnet": ["--finish", "--lifecycle-authoring-ui"],
-        "ctest": ["liberafx_finish_tests", "liberafx_scope_record_tests"],
+        "ctest": ["liberafx_finish_tests", "liberafx_scope_record_tests", "liberafx_stop_tests"],
         "unreal": ["Libera.Runtime.Finish"],
         "godot": ["finish_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFinishVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--finish"],
-        "ctest": ["liberafx_finish_tests", "liberafx_scope_record_tests"],
+        "ctest": ["liberafx_finish_tests", "liberafx_scope_record_tests", "liberafx_stop_tests"],
         "unreal": ["Libera.Runtime.Finish"],
         "godot": ["finish_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFinishVerification.Run"]

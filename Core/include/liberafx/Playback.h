@@ -175,7 +175,8 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_finish
    is born at the root: an engine stops taking GPU events for its event spawns there (docs/design/gpu-event-spawn.md). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_finish_state(
     LiberaSpawnableHostHandle host, double outValues[3]);
-/* At once: no Owner Destroy, no On Destroy, waiting work dropped. Not a Finish of 0 seconds. */
+/* At once, whatever plays: no Owner Destroy, no On Destroy, waiting work and Output Signals dropped, one Stop event for
+   each live instance (also when the event queue is full). Not a Finish of 0 seconds. NOT_READY once stopped. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_stop(
     LiberaSpawnableHostHandle host);
 /* Additive ABI-1 APIs. Call on the thread that created this host; other threads
