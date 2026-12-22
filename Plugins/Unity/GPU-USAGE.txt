@@ -58,7 +58,7 @@ scope. It is borrowed and becomes invalid when the scope stops; do not destroy
 or retain it. TryGetFluidStats reports the latest substep count and discarded
 delta. No synchronous readback occurs during normal playback.
 
-Editor/Tests/LiberaFluid2DVerification.cs is a graphics-enabled executeMethod
+Editor/Tests/Fields/LiberaFluid2DVerification.cs is a graphics-enabled executeMethod
 check. Set absolute LIBERAFX_DATA_ROOT, LIBERAFX_FLUID_UNITY_OUTPUT and
 LIBERAFX_FLUID_SETTINGS paths in a dedicated project. On Unity 7 alpha's
 built-in pipeline use -force-d3d11 -enable-builtin-rp-fallback. This check
@@ -211,13 +211,13 @@ BlueEmitter.delivery.json, written by the editor test host:
   dotnet run --project Tests -- --unity-gpu-fixtures <output-directory>
 
 Copy them into Assets\LiberaFXGPUValidation\Fixtures.
-Editor/Tests/LiberaGpuVerification.cs contains a graphics-enabled executeMethod
+Editor/Tests/Gpu/LiberaGpuVerification.cs contains a graphics-enabled executeMethod
 test. It performs explicit diagnostic GPU readback, 1000 zero-managed-allocation
 steps, render-target pixel checks, resource reconfiguration and error checks.
-Editor/Tests/LiberaGpuPlayModeVerification.cs is a separate bounded batch
+Editor/Tests/Gpu/LiberaGpuPlayModeVerification.cs is a separate bounded batch
 executeMethod test for automatic component updates, camera rendering, hot
 reconfiguration, disable/reenable, destruction and deferred retirement.
-Editor/Tests/LiberaGpuMathNoiseVerification.cs compares real GPU math and noise
+Editor/Tests/Gpu/LiberaGpuMathNoiseVerification.cs compares real GPU math and noise
 outputs with the Core reference fixtures, including finite guards and curl
 divergence. It also checks FlowMap UV and world sampling on the GPU using a
 point/repeat texture to verify that those texture settings do not affect the

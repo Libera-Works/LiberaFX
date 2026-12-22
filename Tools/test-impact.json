@@ -451,8 +451,7 @@
     {
       "name": "Unity sources compiled into the .NET tests",
       "globs": [
-        "Plugins/Unity/Runtime/Render/LiberaFxParticleSpriteAnimation.cs",
-        "Plugins/Unity/Runtime/LiveGame/LiveGameDebugLease.cs"
+        "Plugins/Unity/Runtime/Renderer/Sprite/LiberaFxParticleSpriteAnimation.cs"
       ],
       "suites": ["dotnet-smoke"]
     },

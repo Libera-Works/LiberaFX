@@ -7,7 +7,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="..\Plugins\Unity\Runtime\Render\LiberaFxParticleSpriteAnimation.cs" Link="Contracts\LiberaFxParticleSpriteAnimation.cs" />
+    <Compile Include="..\Plugins\Unity\Runtime\Renderer\Sprite\LiberaFxParticleSpriteAnimation.cs" Link="Contracts\LiberaFxParticleSpriteAnimation.cs" />
     <!-- #139: the Unity sprite timeline samples through Core (liberafx_native); its P/Invoke declarations come along. -->
     <Compile Include="..\Plugins\Unity\Runtime\Interop\LiberaFxNativeParticleSprite.cs" Link="Contracts\LiberaFxNativeParticleSprite.cs" />
     <!-- #300: the converter's "parameters" command, run in the test process (exit codes). -->

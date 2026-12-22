@@ -89,7 +89,7 @@ internal static class EngineCoordinateTests
                 [int.Parse(match.Groups[1].Value), int.Parse(match.Groups[2].Value), int.Parse(match.Groups[3].Value)],
                 Units(match.Groups[4].Value));
         }
-        var component = Read("Plugins", "Unity", "Runtime", "Spawnable", "LiberaFxSpawnableComponent.cs");
+        var component = Read("Plugins", "Unity", "Runtime", "Components", "LiberaFxSpawnableComponent.cs");
         Require(component.Contains("private CoordinateBasis coordinateBasis = CoordinateBasis.Unity;", StringComparison.Ordinal),
             "Unity's spawnable component does not default to CoordinateBasis.Unity.");
 
