@@ -8,7 +8,7 @@
 #include "liberafx/LbGeneratorPool.h"
 #include "liberafx/LbNamedIo.h"
 #include "liberafx/LbPostProcess.h"
-#include "liberafx/LbProceduralModel.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/LbSharedPointSets.h"
 #include "liberafx/LbSpawnablePackage.h"
 #include "liberafx/platform/LbJobScheduler.h"

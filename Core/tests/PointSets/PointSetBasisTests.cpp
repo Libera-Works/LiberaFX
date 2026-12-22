@@ -2,7 +2,7 @@
 #include "liberafx/LbCoordinateBasis.h"
 #include "liberafx/LbCpuParticles.h"
 #include "liberafx/LbPointSet.h"
-#include "liberafx/LbProceduralModel.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "../../Source/Host/LbSpawnableHostInternal.h"
 #include "../TestCheck.h"

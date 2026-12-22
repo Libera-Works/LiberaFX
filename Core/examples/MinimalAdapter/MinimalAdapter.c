@@ -23,13 +23,14 @@
    creates a host from an asset, an engine asks Core for an override (libera_asset_override_copy_for_package); the
    editor's transfer registers one. Host A is created before the transfer and keeps the asset's package; host B is
    created after it and plays the transferred package; after the revoke, host C plays the asset again. */
-#include "liberafx/LbInterop.h"
-#include "liberafx/LbInteropAdapters.h"
-#include "liberafx/LbInteropAssetOverrides.h"
-#include "liberafx/LbInteropDrawDescription.h"
-#include "liberafx/LbInteropFrameInputs.h"
-#include "liberafx/LbInteropGpuPayload.h"
-#include "liberafx/LbInteropPackage.h"
+/* Only the entries this adapter uses; liberafx/LiberaFX.h includes them all. */
+#include "liberafx/Base.h"
+#include "liberafx/Package.h"
+#include "liberafx/Playback.h"
+#include "liberafx/GameIo.h"
+#include "liberafx/Particles.h"
+#include "liberafx/Renderer.h"
+#include "liberafx/Gpu.h"
 
 #include <stdio.h>
 #include <stdlib.h>

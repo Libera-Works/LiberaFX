@@ -25,7 +25,7 @@ namespace LiberaFx.Unity
     }
 
     // Fluid 2D settings (liberafx/gpu/LbFluid2D.h Fluid2DSettings) as Core read and checked them
-    // (libera_gpu_payload_fluid2d_settings). Core plans and steps them (Native(), LbInteropFluid.h).
+    // (libera_gpu_payload_fluid2d_settings). Core plans and steps them (Native(), Fields.h).
     internal sealed class LiberaFluid2DSettings
     {
         public int version = 1, width, height, pressureIterations, maximumSubsteps;
@@ -41,7 +41,7 @@ namespace LiberaFx.Unity
         internal LiberaFluid2DForceNode[] forces = Array.Empty<LiberaFluid2DForceNode>();
         internal LiberaFluid2DWorldForce[] worldForces = Array.Empty<LiberaFluid2DWorldForce>();
 
-        /// <summary>The settings as Core reads them (LbInteropFluid.h LiberaFluid2DSettings).</summary>
+        /// <summary>The settings as Core reads them (Fields.h LiberaFluid2DSettings).</summary>
         internal unsafe NativeFluid2DSettings Native()
         {
             var forceNodes = forces ?? Array.Empty<LiberaFluid2DForceNode>();

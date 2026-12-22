@@ -1,4 +1,4 @@
-#include "liberafx/LbInterop.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/LbMetaballMesher.h"
 
 #include "../../TestCheck.h"

@@ -6,7 +6,7 @@ namespace LiberaFx.Unity
 {
     // One instance per authored GPU container per effect scope. No GameObject
     // or engine component is allocated for a fluid. Core validates the settings, plans each substep's passes, splits a
-    // frame into substeps and writes the constant buffer (LbInteropFluid.h); Unity dispatches the kernels.
+    // frame into substeps and writes the constant buffer (Fields.h); Unity dispatches the kernels.
     internal sealed unsafe class LiberaFluid2DInstance : IDisposable, ILiberaGpuFieldSource
     {
         // The kernels in LIBERA_FLUID2D_PASS_* order.

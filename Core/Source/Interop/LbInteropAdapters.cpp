@@ -1,8 +1,8 @@
-// #139 render adapters through the C ABI (liberafx/LbInteropAdapters.h): ribbon geometry and procedural resources
+// #139 render adapters through the C ABI (liberafx/Renderer.h): ribbon geometry and procedural resources
 // built by Core from a render description and a playing host.
 #include "LbInteropInternal.h"
 #include "LbInteropDrawDescriptionInternal.h"
-#include "liberafx/LbInteropAdapters.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/host/LbRibbonParticleValues.h"
 
 #include <algorithm>

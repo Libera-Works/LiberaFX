@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 
 namespace LiberaFx.Unity
 {
-    // #128 limits and costs (docs/design/limits-and-costs.md, liberafx/LbInteropStatistics.h).
+    // #128 limits and costs (docs/design/limits-and-costs.md, liberafx/Statistics.h).
     [StructLayout(LayoutKind.Sequential)]
     internal unsafe struct NativeEffectStatistics
     {

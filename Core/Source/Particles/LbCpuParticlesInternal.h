@@ -7,7 +7,7 @@
 #include "liberafx/LbCustomNodePolicy.h"
 #include "liberafx/LbField.h"
 #include "liberafx/LbPointSet.h"
-#include "liberafx/LbRibbonDraw.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/LbStatistics.h"
 #include "liberafx/LbVfxRuntime.h"
 #include "liberafx/host/LbProceduralAdapter.h"

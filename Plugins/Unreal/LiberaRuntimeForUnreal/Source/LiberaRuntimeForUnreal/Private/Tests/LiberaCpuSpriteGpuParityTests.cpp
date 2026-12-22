@@ -16,7 +16,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "liberafx/LbCpuSpriteGpu.h"
-#include "liberafx/LbProceduralPixel.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/LbDrawDescription.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbSpawnablePackage.h"

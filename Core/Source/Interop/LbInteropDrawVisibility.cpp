@@ -1,6 +1,6 @@
 #include "LbInteropInternal.h"
 #include "liberafx/LbDrawVisibility.h"
-#include "liberafx/LbInteropDrawVisibility.h"
+#include "liberafx/LiberaFX.h"
 
 #include <memory>
 #include <mutex>

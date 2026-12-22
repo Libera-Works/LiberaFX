@@ -1,5 +1,5 @@
 #include "LbInteropInternal.h"
-#include "liberafx/LbInteropProfile.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/LbRuntimeProfile.h"
 #include "liberafx/LbEffectWorld.h"
 #include "liberafx/LbSpawnableHost.h"

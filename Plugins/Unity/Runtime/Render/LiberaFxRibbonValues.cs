@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    // LiberaRibbonParticleValues (liberafx/LbInteropAdapters.h).
+    // LiberaRibbonParticleValues (liberafx/Renderer.h).
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe struct NativeRibbonParticleValues
     {

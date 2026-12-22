@@ -1,4 +1,4 @@
-#include "liberafx/LbProceduralPixel.h"
+#include "liberafx/LiberaFX.h"
 #include "../Math/LbDeterministicMath.h"
 #include "LbProceduralNoise.h"
 #include <algorithm>

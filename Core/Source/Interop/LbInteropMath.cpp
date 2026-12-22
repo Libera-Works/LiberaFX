@@ -1,7 +1,7 @@
 // Curve sampling and the weighted expansion must keep their bits on every compiler (#291): rule 1 of #144.
 #include "../Math/LbFloatPolicy.h"
 #include "LbInteropInternal.h"
-#include "liberafx/LbInteropMath.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/math/LbMathDeterminism.h"
 #include "../Vm/LbVmReference.h"
 #include "liberafx/LbHostSignalContext.h"

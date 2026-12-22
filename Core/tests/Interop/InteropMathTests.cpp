@@ -1,7 +1,7 @@
 // #291 (docs/design/shared-contracts.md section 4): the C ABI the converter and its tests use instead of their own
 // maths. libera_vm_evaluate gives evaluateReference's bits; libera_curve_sample is the authored F-Curve the editor
 // bakes tables from.
-#include "liberafx/LbInteropMath.h"
+#include "liberafx/LiberaFX.h"
 #include "../../Source/Vm/LbVmReference.h"
 #include "../../Source/Math/LbRandomMath.h"
 

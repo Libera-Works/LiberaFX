@@ -1,8 +1,6 @@
 // #139: particle sprite animation, Render View rules and the World Field consumer matrix through the C ABI
-// (liberafx/LbInteropParticleSprite.h, liberafx/LbInteropRenderViews.h).
-#include "liberafx/LbInteropParticleSprite.h"
-#include "liberafx/LbInteropRenderViews.h"
-#include "liberafx/LbInterop.h"
+// (liberafx/Renderer.h).
+#include "liberafx/LiberaFX.h"
 
 #include <cmath>
 #include <cstdio>

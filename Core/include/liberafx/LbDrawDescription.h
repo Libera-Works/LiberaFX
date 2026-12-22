@@ -5,7 +5,7 @@
 // settings, blend, the Material pin merge on model renderers). Adapters turn a DrawDescription into engine draw
 // calls; they do not parse the JSON. docs/design/custom-engine-core.md lists the rules.
 //
-// The C ABI view of the same data is liberafx/LbInteropDrawDescription.h.
+// The C ABI view of the same data is liberafx/Renderer.h.
 
 #include "liberafx/LbDrawLevels.h"
 #include "liberafx/LbParticleSort.h"

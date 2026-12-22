@@ -1,6 +1,6 @@
 // Particle Goal (#99, docs/design/particle-goal.md): CPU runtime checks on compiler fixtures written by
 // `CommentImageSmokeTests --particle-goal-fixtures <root>/goal`. Without the fixture folder the test skips (77).
-#include "liberafx/LbInterop.h"
+#include "liberafx/LiberaFX.h"
 #include <algorithm>
 #include <array>
 #include "../TestCheck.h"

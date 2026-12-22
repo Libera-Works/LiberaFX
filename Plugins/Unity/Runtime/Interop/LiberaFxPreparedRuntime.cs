@@ -19,7 +19,7 @@ namespace LiberaFx.Unity
         public uint capacity, preparationWorkers, eventCapacity, instructionBudget;
         public uint topologyBackend; // #88 LiberaFxTopologyBackend: 0 Parent, 1 ComputeOnly
     }
-    // liberafx/LbInterop.h LiberaSpawnableHostPoolOptions (#153). NativePreparedHostPool keeps its fixed size
+    // liberafx/LiberaFX.h LiberaSpawnableHostPoolOptions (#153). NativePreparedHostPool keeps its fixed size
     // (maximumCapacity = capacity); the prepared cache behind LiberaFxSpawnableComponent grows.
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal struct NativeHostPoolOptions
@@ -34,7 +34,7 @@ namespace LiberaFx.Unity
             eventCapacity = options.eventCapacity, instructionBudget = options.instructionBudget,
             maximumCapacity = options.capacity };
     }
-    // liberafx/LbInteropPlayback.h LiberaPreparedCacheStats (#153).
+    // liberafx/Playback.h LiberaPreparedCacheStats (#153).
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal struct NativePreparedCacheStats
     {
@@ -42,7 +42,7 @@ namespace LiberaFx.Unity
         public ulong hosts, active, available, preparing, growths, exhausted, reservedBytes, memoryBudgetBytes;
         public ulong trimmed, peakHosts, peakActive;
     }
-    // liberafx/LbInteropCustomNodes.h LiberaSpawnableHostOptions (#139); zero keeps Core's defaults.
+    // liberafx/CustomNodes.h LiberaSpawnableHostOptions (#139); zero keeps Core's defaults.
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal struct SpawnableHostOptions
     {
@@ -108,7 +108,7 @@ namespace LiberaFx.Unity
         public double radius, strength;
         public uint forceMode, impulse; // 0 attract, 1 along direction, 2 vortex
     }
-    // liberafx/LbInteropPlayback.h LiberaThreads (#259): Unity hands its form B workers; they also run the pools'
+    // liberafx/Playback.h LiberaThreads (#259): Unity hands its form B workers; they also run the pools'
     // background jobs (growth, freeing trimmed hosts). 0 workers = everything on the owner thread.
     [StructLayout(LayoutKind.Sequential)]
     internal struct NativeThreads
@@ -134,7 +134,7 @@ namespace LiberaFx.Unity
         internal static extern NativeResult libera_prepared_cache_set_threads(ulong cache, ref NativeThreads threads);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_pool_acquire(ulong pool, out ulong host);
-        // Core's prepared playback cache (liberafx/LbInteropPlayback.h, #139).
+        // Core's prepared playback cache (liberafx/Playback.h, #139).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_create_ex(byte* bytes, ulong count, ref SpawnableHostOptions options,
             out ulong host);

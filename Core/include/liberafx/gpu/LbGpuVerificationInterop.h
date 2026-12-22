@@ -1,5 +1,5 @@
 #pragma once
-#include "liberafx/LbInterop.h"
+#include "liberafx/LiberaFX.h"
 
 /* INTERNAL clock / exact lifecycle fixture verification, NOT a general Host API.
    No package/callback pointers are accepted. Calls except release require the

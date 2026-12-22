@@ -1,22 +1,17 @@
-#ifndef LIBERAFX_INTEROP_CUSTOM_NODES_H
-#define LIBERAFX_INTEROP_CUSTOM_NODES_H
+#ifndef LIBERAFX_CUSTOM_NODES_H
+#define LIBERAFX_CUSTOM_NODES_H
 
-/* #139 runtime custom nodes and full host options through the C ABI.
+/* LIBERA FX C interface: Custom nodes of a project, registered by the engine. */
 
-   Custom nodes: the C view of liberafx::CustomNodeDescriptor and CustomNodePolicy. Register them once, before the hosts
-   that use them are created; hosts, host pools and effect worlds created afterwards see every registered node next to
-   the project nodes compiled into the library. Registration is process-wide and permanent: a registered node's
-   callbacks and context must stay valid until the library unloads. A type id can be registered once.
-
-   Callbacks: function runs on scheduler workers for Parameter nodes (only when workerSafe is set may more than one
-   instance run at once) and only from owner-thread dispatch for Signal nodes. Callbacks must not call back into the
-   library, block, or allocate per call. */
-
-#include "liberafx/LbInterop.h"
+#include "liberafx/Base.h"
+#include "liberafx/Playback.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/* Host ABI records keep this packing whatever the includer uses (see Base.h). */
+#pragma pack(push, 8)
 
 enum { LIBERA_CUSTOM_EXECUTION_PARAMETER = 1, LIBERA_CUSTOM_EXECUTION_SIGNAL = 2 };
 
@@ -102,39 +97,14 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_custom_nodes_register
 /* Registered nodes plus the project nodes compiled in. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_custom_nodes_count(uint32_t* outCount);
 
-/* Every SpawnableHostOptions field. Zero keeps the C++ default for the limits marked so. */
-typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSpawnableHostOptions {
-    uint32_t structSize;
-    uint32_t maxActivePerTemplate;         /* 0 = 32 */
-    uint64_t memoryBudgetBytesPerTemplate; /* 0 = 4 MiB */
-    uint32_t eventCapacity;                /* 0 = 128 */
-    uint32_t instructionBudget;            /* 0 = 10000 */
-    uint32_t cpuParticleBatching;          /* 1 normally; 0 forces the interpreter (comparisons) */
-    uint32_t cpuTopologyJournal;
-    uint64_t cpuTopologyJournalCapacityPerSystem;
-    uint64_t cpuTopologyMaxStreamsPerEpoch;      /* 0 = 128 */
-    uint32_t cpuTopologyRequireCoordinator;      /* needs the journal */
-    uint32_t topologyBackend;                    /* #88 LIBERA_TOPOLOGY_BACKEND_*: 0 Parent, 1 ComputeOnly */
-    uint64_t cpuTopologyMaxCoordinators;         /* 0 = 128 */
-    /* #151 / #251, read when structSize covers them (a caller built before passes the smaller size: one thread).
-       The game's threads one CPU Particle system's Update may split over when the host is advanced on its own
-       (a host in an effect world uses the world's threads); see LiberaEffectWorldOptions (LbInteropPlayback.h).
-       Results are bit-identical for any value. */
-    uint32_t lanes;            /* form A: 1 to 16 */
-    uint32_t reserved;
-    void* parallelFor;         /* form A: a LiberaParallelFor (LbInteropPlayback.h); NULL = none */
-    void* parallelForUser;
-    uint64_t workerThreads;    /* form B: a LiberaWorkerThreadsHandle; 0 = none */
-} LiberaSpawnableHostOptions;
-/* structSize of a caller built before lanes. */
-#define LIBERA_SPAWNABLE_HOST_OPTIONS_SIZE_V1 64u
-
 /* libera_spawnable_host_create with every option. options NULL = all defaults. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_create_ex(const uint8_t* bytes,
     uint64_t byteCount, const LiberaSpawnableHostOptions* options, LiberaSpawnableHostHandle* outHost);
+
+#pragma pack(pop)
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif
+#endif /* LIBERAFX_CUSTOM_NODES_H */

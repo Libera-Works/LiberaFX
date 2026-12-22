@@ -1,11 +1,105 @@
-#ifndef LIBERAFX_INTEROP_PACKAGE_H
-#define LIBERAFX_INTEROP_PACKAGE_H
+#ifndef LIBERAFX_PACKAGE_H
+#define LIBERAFX_PACKAGE_H
 
-#include "liberafx/LbInterop.h"
+/* LIBERA FX C interface: Reading packages, bundles and libraries; asset overrides; runtime profiles (.lfxprofile). */
+
+#include "liberafx/Base.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/* Host ABI records keep this packing whatever the includer uses (see Base.h). */
+#pragma pack(push, 8)
+/* Instances retain program ownership even after its public handle is released. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_program_release(LiberaProgram program);
+
+/* The engine asset kinds a package references (LiberaLiveGameEngine.hasAsset, libera_package_engine_asset). */
+enum {
+    LIBERA_ENGINE_ASSET_MODEL = 0,
+    LIBERA_ENGINE_ASSET_TEXTURE = 1,
+    LIBERA_ENGINE_ASSET_MATERIAL = 2
+};
+
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaAssetOverrideInfo {
+    uint32_t structSize;
+    uint32_t reserved;
+    uint8_t assetId[16];   /* big-endian GUID bytes */
+    uint64_t byteCount;    /* the override package's size */
+    uint64_t revision;     /* the registry revision that added it */
+} LiberaAssetOverrideInfo;
+
+/* How many overrides the process holds and the registry revision (changes on every add and revoke). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_asset_override_count(uint32_t* outCount,
+    uint64_t* outRevision);
+/* Copies the override package of the asset these package bytes belong to (the engine's own asset bytes).
+   LIBERA_NODE_NOT_FOUND when there is none or the bytes carry no asset identity; LIBERA_INVALID_BINARY when the
+   bytes are not a package. Fast while no override exists. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_asset_override_copy_for_package(const uint8_t* package,
+    uint64_t packageByteCount, uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
+/* The same by asset identity (16 bytes, e.g. LiberaPackageInfo.assetId). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_asset_override_copy(const uint8_t* assetId,
+    uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
+/* Registers an override directly (the endpoint does this for editor transfers): the package checks of
+   liberafx/host/LbAssetOverrides.h, with hasAsset (may be NULL) asked for each engine asset it references.
+   engine: the game's engine id. On failure the reason is copied to error (same copy rule; 512 bytes suffice) and
+   nothing changes. LIBERA_NODE_NOT_FOUND: a referenced engine asset is missing; LIBERA_QUEUE_REJECTED: limits. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_asset_override_register(const uint8_t* package,
+    uint64_t byteCount, const uint8_t* engine, uint64_t engineLength, const uint8_t* label, uint64_t labelLength,
+    uint32_t(LIBERA_INTEROP_CALL* hasAsset)(void* user, uint32_t kind, const uint8_t* path, uint64_t pathLength),
+    void* user, uint8_t* outAssetId, uint8_t* error, uint64_t errorCapacity, uint64_t* outErrorBytes);
+/* LIBERA_NODE_NOT_FOUND when the asset has no override. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_asset_override_revoke(const uint8_t* assetId);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_asset_override_revoke_all(uint32_t* outRemoved);
+/* The overrides by index (0 .. count-1 of a snapshot taken by index 0), and each one's label. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_asset_override_info(uint32_t index,
+    LiberaAssetOverrideInfo* out, uint8_t* label, uint64_t labelCapacity, uint64_t* outLabelBytes);
+
+/* A copy of a package carrying assetId (16 bytes; all zero removes it), for tools and tests that stamp packages. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_with_asset_id(const uint8_t* package,
+    uint64_t byteCount, const uint8_t* assetId, uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
+/* The engine assets a package references: count, then each kind and path (copy rule) by index. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_engine_asset_count(const uint8_t* package,
+    uint64_t byteCount, uint32_t* outCount);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_engine_asset(const uint8_t* package,
+    uint64_t byteCount, uint32_t index, uint32_t* outKind, uint8_t* path, uint64_t capacity, uint64_t* outByteCount);
+
+typedef uint64_t LiberaRuntimeProfileHandle;
+
+enum {
+    LIBERA_PROFILE_MAX_EFFECTS = 0,
+    LIBERA_PROFILE_MAX_ACTIVE_PER_TEMPLATE = 1,
+    LIBERA_PROFILE_MEMORY_PER_TEMPLATE_KIB = 2,
+    LIBERA_PROFILE_PREPARED_HOST_POOL = 3,
+    LIBERA_PROFILE_MAX_CPU_PARTICLES = 4,
+    LIBERA_PROFILE_MAX_GPU_PARTICLES = 5,
+    LIBERA_PROFILE_FLUID_MEMORY_MIB = 6,
+    LIBERA_PROFILE_FIELD_MEMORY_MIB = 7,
+    LIBERA_PROFILE_CONSTRAINT_ITERATIONS = 8,
+    LIBERA_PROFILE_PREPARED_POOL_MEMORY_MIB = 9, /* #153: budget for every prepared host of a world's cache */
+    LIBERA_PROFILE_PREPARED_POOL_IDLE_TRIM_SECONDS = 10, /* #153: automatic shrinking after idle seconds; unset = off */
+    LIBERA_PROFILE_BUDGET_EFFECTS = 11, /* #233: live instances a world lets Run */
+    LIBERA_PROFILE_SIGNAL_VALUES_PER_FRAME = 12, /* #257: valued signal firings an effect accepts per frame, 1 to 65536 */
+    LIBERA_PROFILE_LIMIT_COUNT = 13
+};
+
+/* Parses UTF-8 text (at most 64 KiB). On LIBERA_INVALID_ARGUMENT, error (if given) receives "line N: …",
+   NUL-terminated and truncated to errorCapacity. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_parse(
+    const char* text, uint32_t length, LiberaRuntimeProfileHandle* outProfile, char* error, uint32_t errorCapacity);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_release(LiberaRuntimeProfileHandle profile);
+/* The limit for a tier (0 Low … 4 Cinematic): *found = 0 when the profile leaves it at the built-in default. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_limit(
+    LiberaRuntimeProfileHandle profile, uint32_t limit, uint8_t tier, uint64_t* value, uint8_t* found);
+/* *found = 0 when the profile names no default tier. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_default_tier(
+    LiberaRuntimeProfileHandle profile, uint8_t* tier, uint8_t* found);
+/* The profile name, NUL-terminated; *bytes = length without the NUL (the needed capacity is bytes + 1). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_name(
+    LiberaRuntimeProfileHandle profile, char* buffer, uint32_t capacity, uint32_t* bytes);
+/* Warnings (unknown sections or keys), one per line, NUL-terminated; *bytes as for the name. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_warnings(
+    LiberaRuntimeProfileHandle profile, char* buffer, uint32_t capacity, uint32_t* bytes);
 
 /* #139: package metadata for C ABI hosts, read by the Core loader (no second header parser in the engine).
    structSize is the first field: set it to sizeof(LiberaPackageInfo) before the call. Core fills only the fields that
@@ -174,7 +268,10 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_library_register(
    LIBERA_INVALID_ARGUMENT when the key is not registered. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_library_unregister(const uint8_t* key);
 
+#pragma pack(pop)
+
 #ifdef __cplusplus
 }
 #endif
-#endif
+
+#endif /* LIBERAFX_PACKAGE_H */

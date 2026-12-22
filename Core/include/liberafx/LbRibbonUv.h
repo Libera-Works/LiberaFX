@@ -3,7 +3,7 @@
 
 /* The one U mapping of every CPU ribbon (#89). GpuShared/GpuRibbonUv.lsl is its
    GPU twin; keep both in step. Header-only so host adapters can validate too. */
-#include "liberafx/LbRibbonDraw.h"
+#include "liberafx/LiberaFX.h"
 
 #ifdef __cplusplus
 #include <cfloat>

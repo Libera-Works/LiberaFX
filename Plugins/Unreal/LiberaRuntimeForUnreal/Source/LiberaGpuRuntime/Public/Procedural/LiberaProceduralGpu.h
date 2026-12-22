@@ -1,7 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "UObject/StrongObjectPtr.h"
-#include "liberafx/LbProceduralPixel.h"
+#include "liberafx/LiberaFX.h"
 
 class UTexture;
 class UTextureRenderTarget2D;

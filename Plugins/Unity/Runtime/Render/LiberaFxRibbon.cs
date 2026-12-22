@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 namespace LiberaFx.Unity
 {
     // A Ribbon renderer as Core describes it (libera_render_description_draw_ribbon). Core builds its strip
-    // (libera_ribbon_adapter_*, liberafx/LbInteropAdapters.h): list, history, particle and Field topologies, the Render
+    // (libera_ribbon_adapter_*, liberafx/Renderer.h): list, history, particle and Field topologies, the Render
     // Graph and the Draw Matrices. Unity keeps the facing (a camera-facing ribbon needs a camera) and where to make the
     // adapters from: the scope's render configuration and the draw's index in Core's description.
     internal sealed class LiberaFxRibbonDescription

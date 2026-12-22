@@ -1,7 +1,6 @@
 // #139: Fluid 2D / 3D, the fluid grid pool, the Particle Field grid and the GPU particle layout through the C ABI
-// (liberafx/LbInteropFluid.h, liberafx/LbInteropGpuLayout.h), checked against the Core headers they wrap.
-#include "liberafx/LbInteropFluid.h"
-#include "liberafx/LbInteropGpuLayout.h"
+// (liberafx/Fields.h, liberafx/Gpu.h), checked against the Core headers they wrap.
+#include "liberafx/LiberaFX.h"
 #include "liberafx/LbParticleField.h"
 #include "liberafx/gpu/LbFluidField.h"
 #include "liberafx/gpu/LbGpuParticleLayout.h"

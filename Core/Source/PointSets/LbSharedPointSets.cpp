@@ -1,5 +1,5 @@
 #include "LbSharedPointSetsInternal.h"
-#include "liberafx/LbProceduralModel.h"
+#include "liberafx/LiberaFX.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>

@@ -4,7 +4,7 @@ using System.Text;
 
 namespace LiberaFx.Unity
 {
-    // #139 liberafx/LbInteropPreview.h: the live preview protocol through Core (frame decoding, the sequence cursor, frame
+    // #139 liberafx/Live.h: the live preview protocol through Core (frame decoding, the sequence cursor, frame
     // dispatch, the preview clock and connection invitations). The WebSocket transport and the Unity binding metadata
     // of program frames stay Unity's. Results are LiberaResult codes.
     [StructLayout(LayoutKind.Sequential)]

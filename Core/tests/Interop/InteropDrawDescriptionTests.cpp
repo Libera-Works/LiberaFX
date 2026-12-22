@@ -1,8 +1,6 @@
-// #139: draw descriptions through the C ABI (liberafx/LbInteropDrawDescription.h). Crafted cases, then (with a
+// #139: draw descriptions through the C ABI (liberafx/Renderer.h). Crafted cases, then (with a
 // fixture directory) every call on every draw of every compiled package there.
-#include "liberafx/LbInteropCpuSpriteGpu.h"
-#include "liberafx/LbInteropDrawDescription.h"
-#include "liberafx/LbInteropPackage.h"
+#include "liberafx/LiberaFX.h"
 
 #include <algorithm>
 #include <cstdint>

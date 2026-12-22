@@ -1,7 +1,6 @@
-// #289: the game tags C ABI (LbInteropGameTags.h) over a pool, an effect world and a Stop with a Signal name.
+// #289: the game tags C ABI (GameIo.h) over a pool, an effect world and a Stop with a Signal name.
 // Argument: a package with a Game I/O input Signal "trigger" (CpuPool-gameio.lfxp).
-#include "liberafx/LbInterop.h"
-#include "liberafx/LbInteropGameTags.h"
+#include "liberafx/LiberaFX.h"
 #include <cstdint>
 #include <cstring>
 #include <fstream>

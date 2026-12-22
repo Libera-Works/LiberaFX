@@ -26,7 +26,7 @@ namespace liberafx::host {
 using HostTransform = std::array<double, 16>;
 
 inline constexpr const char* kLbGameView = "Game";
-// The Core contract for QueueRejected (LbInterop.h): drain events and advance again at the same time.
+// The Core contract for QueueRejected (LiberaFX.h): drain events and advance again at the same time.
 inline constexpr int kLbQueueRejectedRetries = 16;
 
 enum class DiscontinuityKind : std::int32_t { Reattach = -1, Teleport = -2, CameraCut = -3 };

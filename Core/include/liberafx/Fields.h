@@ -1,19 +1,122 @@
-#ifndef LIBERAFX_INTEROP_FLUID_H
-#define LIBERAFX_INTEROP_FLUID_H
+#ifndef LIBERAFX_FIELDS_H
+#define LIBERAFX_FIELDS_H
 
-/* #139 Fluid 2D / 3D through the C ABI: the C view of liberafx/gpu/LbFluid2D.h, LbFluid3D.h, LbFluidField.h and
-   LbFluidGridPool.h. Engines run the grids on their GPU API; Core decides the passes, the substeps, the shader
-   constants, the Fluid Field grid and the grid pool rules. Pure functions (any thread) except the grid pool.
+/* LIBERA FX C interface: Fields: world fields, external shapes, field queries, particle fields and fluids. */
 
-   Settings come from the compiled fluid program (the engine's GPU payload reader fills them). Each settings struct is
-   structSize followed by the Core settings in declaration order; sourceEnabled is 0 or 1. The uniform / constant
-   structs are the shader's constant layout and carry no structSize. */
-
-#include "liberafx/LbInterop.h"
+#include "liberafx/Base.h"
+#include "liberafx/Math.h"
+#include "liberafx/Particles.h"
+#include "liberafx/Gpu.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/* Host ABI records keep this packing whatever the includer uses (see Base.h). */
+#pragma pack(push, 8)
+/* World Field glue (world-layers.md §8), on the world's owner thread between
+   advances, in the basis' host coordinates. W7a: shapes stay registered until
+   removed (type 0 sphere: extent[0] radius; 1 capsule: extent[0] radius,
+   extent[2] half length along axes[6..8]; 2 box: half size per axis). W7b: read
+   the published Fields of the last advance (mode 0 any/1 all/2 none, combine
+   0 add/1 max/2 min). §8 part 3: the physics events of the last advance.
+   #100 (actor-field.md): strength multiplies the reader's push strength (1 = as
+   the node says); channels are four values readers get from the nearest shape;
+   ignoredHosts (at most 64, live host handles) are effects that never see it. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaExternalFieldShape {
+    uint32_t type, reserved;
+    double center[3], axes[9], extent[3], velocity[3];
+    double strength, channels[4];
+} LiberaExternalFieldShape;
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaFieldQueryResult {
+    double influence, inside, distance, count;
+    double direction[3], nearest[3], force[3];
+} LiberaFieldQueryResult;
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaFieldPhysicsEvent {
+    double position[3], direction[3];
+    double radius, strength;
+    uint32_t forceMode, impulse; /* forceMode 0 attract, 1 along direction, 2 vortex */
+} LiberaFieldPhysicsEvent;
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_set_external_shape(
+    LiberaEffectWorldHandle world, uint64_t id, const char* const* tags, uint32_t tagCount,
+    const LiberaExternalFieldShape* shape, const LiberaCoordinateBasis* basis,
+    const LiberaSpawnableHostHandle* ignoredHosts, uint32_t ignoredHostCount);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_remove_external_shape(
+    LiberaEffectWorldHandle world, uint64_t id);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_query_fields(
+    LiberaEffectWorldHandle world, const char* const* tags, uint32_t tagCount, uint32_t mode, uint32_t combine,
+    const double position[3], const LiberaCoordinateBasis* basis, LiberaFieldQueryResult* result);
+/* #144 stage 5: the World Field origin F, host coordinates (double). Effects exchange Field data relative to F;
+   unset, F is the first effect's origin at the first advance. Moving it clears the lingering wind. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_set_field_origin(
+    LiberaEffectWorldHandle world, const double position[3], const LiberaCoordinateBasis* basis);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_get_field_origin(
+    LiberaEffectWorldHandle world, const LiberaCoordinateBasis* basis, double position[3]);
+/* outCount = all events; at most capacity are written. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_physics_events(
+    LiberaEffectWorldHandle world, const LiberaCoordinateBasis* basis, LiberaFieldPhysicsEvent* events,
+    uint32_t capacity, uint32_t* outCount);
+/* #110 Bake: the root effect's Simulation Field `field` (World Field table row) velocity grid: dims, cubic cell
+   size (m) and xyz floats per cell, x fastest. Call with values = NULL to get the count. */
+/* #110 Bake (Flow Map): samples the root effect's World Field `field` at `count` effect-space positions (xyz
+   doubles each) after the last advance; out receives force xyz, influence, distance and direction xyz (8 doubles
+   per position; for an SDF Field the signed distance and the outward normal, #111). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_world_field_sample(
+    LiberaSpawnableHostHandle host, uint32_t field, const double* positions, uint64_t count, double* out);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_world_field_grid(
+    LiberaSpawnableHostHandle host, uint32_t field, uint32_t outDims[3], double* outCell,
+    float* values, uint64_t capacity, uint64_t* outCount);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_field_read(
+    LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
+    uint32_t field, uint32_t first, LiberaCpuParticleSnapshot* out, uint32_t capacity, uint32_t* written);
+/* W6-1: the scope's World Field bindings packed for GPU particles
+   (world_field::pack layout) as of the last advance. Copies min(capacity, words)
+   words to out (out may be null when capacity is 0); *words is the full size,
+   0 when no Field is read by GPU particles or the scope has no CPU world.
+   A zero container UUID and instanceId=0 select the root effect. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_world_field_gpu_data(
+    LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
+    uint32_t* out, uint32_t capacity, uint32_t* words);
+/* W6-3 / W8-5: GPU particle system `source` (engine-chosen id) as a World Field source with
+   tagCount UTF-8 tags; points are count xyz triples in effect space (one per occupied cell of the
+   engine's GPU reduction) and ids one stable cell key per point. tagCount 0 removes the source.
+   Owner thread, between advances. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_gpu_field_source(
+    LiberaSpawnableHostHandle host, uint32_t source, const char* const* tags, uint32_t tagCount,
+    const double* points, const uint64_t* ids, uint32_t count);
+/* *collected = 1 when a Collect Libera Particles Field took GPU source `source` in the last
+   advance (engines reduce and read back only then). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_field_source_collected(
+    LiberaSpawnableHostHandle host, uint32_t source, uint32_t* collected);
+/* Fluid Field (docs/design/field-kinds.md 7.1): engine fluid `source` (engine-chosen id) as a World
+   Field source with tagCount UTF-8 tags. domainToEffect: 16 doubles, row-major with column vectors,
+   the fluid's domain metres to effect world. The grid fills [boxMin, boxMin + boxSize] (3 doubles
+   each, domain metres) with dims[3] cells (each 1..64, at most 32768 in all); cells holds 4 floats a
+   cell (velocity along the domain axes in m/s, density), x fastest. tagCount 0 removes the source.
+   Owner thread, between advances. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_fluid_field_source(
+    LiberaSpawnableHostHandle host, uint32_t source, const char* const* tags, uint32_t tagCount,
+    const double* domainToEffect, const double* boxMin, const double* boxSize, const uint32_t* dims,
+    const float* cells);
+/* *collected = 1 when a Collect Libera Fluids Field took fluid source `source` in the last advance
+   (engines reduce and read back only then). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fluid_field_source_collected(
+    LiberaSpawnableHostHandle host, uint32_t source, uint32_t* collected);
+/* Particle Field (docs/design/field-kinds.md 10.6): GPU particle system grid `source` (engine-chosen id) for Field
+   table row `field` (the program's particleFields entry), gathered by the GPU pass (shader module GpuFieldGather) and
+   read back: dims[3] cells (each 1..64, at most 32768 in all), 4 fixed-point words a cell, x fastest
+   (liberafx/LbParticleField.h). Null dims or cells remove the source. Owner thread, between advances. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_particle_field_source(
+    LiberaSpawnableHostHandle host, uint32_t source, uint32_t field, const uint32_t* dims, const uint32_t* cells);
+/* *collected = 1 when a Particle Field took source `source` in the last advance (engines gather and read back only
+   then; register once with a zero grid to find out). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_particle_field_source_collected(
+    LiberaSpawnableHostHandle host, uint32_t source, uint32_t* collected);
+// World Field (#92): GPU source `source`'s Draw Matrix (simulation space -> effect world, row-major,
+// translation at 3, 7, 11, effect space; null = identity). Its points are captured through it.
+// Call every frame the matrix may change; it is kept until the source is removed.
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_gpu_field_source_draw_matrix(
+    LiberaSpawnableHostHandle host, uint32_t source, const double values[16]);
 
 /* Grids a pass reads or writes (LIBERA_FLUID_FIELD_NONE = unused). */
 enum {
@@ -245,8 +348,33 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid_grid_pool_trim(
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid_grid_pool_statistics(LiberaFluidGridPoolHandle pool,
     LiberaFluidGridPoolStatistics* outStatistics);
 
+/* dims = ceil(2 * half / cell) an axis (1..64, 32768 in all); INVALID_ARGUMENT when it does not fit. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_particle_field_grid_dims(const double half[3],
+    double cell, uint32_t dims[3]);
+/* Adds one particle at grid coordinates g (cell centres at i + 0.5) to cells (cellWordCount words, x fastest).
+   value NULL: weight only. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_particle_field_scatter(const float g[3],
+    const float value[3], const uint32_t dims[3], uint32_t* cells, uint64_t cellWordCount);
+/* The gather pass's rows GridRow0..2: simulation position -> grid coordinates. drawMatrix: the GPU system's Draw
+   Matrix (row-major, column vectors; NULL = identity). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_particle_field_grid_from_simulation(
+    const double drawMatrix[16], const double boxMin[3], double cell, float rows[12]);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_particle_field(
+    LiberaGpuPayloadHandle payload, uint32_t program, uint32_t index, LiberaGpuParticleField* field);
+
+/* ---- World Fields on the GPU ----
+   libera_spawnable_host_world_field_gpu_data gives a scope's World Fields in effect world. Each GPU consumer (a GPU
+   particle system, a Fluid 2D or 3D) samples them in its own simulation space, which its Draw Matrix maps to effect
+   world: before uploading the words for one consumer, write its Draw Matrix (row-major, column vectors, translation
+   at 3, 7, 11; NULL = identity) and inverse into a copy's header. INVALID_ARGUMENT (words unchanged) for a block
+   without a header or a singular or non-finite matrix. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_world_field_set_consumer_matrix(uint32_t* words,
+    uint32_t wordCount, const double matrix[16]);
+
+#pragma pack(pop)
+
 #ifdef __cplusplus
 }
 #endif
 
-#endif
+#endif /* LIBERAFX_FIELDS_H */

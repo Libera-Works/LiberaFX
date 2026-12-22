@@ -1,0 +1,165 @@
+#ifndef LIBERAFX_POINT_SETS_H
+#define LIBERAFX_POINT_SETS_H
+
+/* LIBERA FX C interface: Point Sets: meshes, curves, points, shared points and GPU point sets. */
+
+#include "liberafx/Base.h"
+#include "liberafx/Math.h"
+#include "liberafx/Renderer.h"
+#include "liberafx/Gpu.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Host ABI records keep this packing whatever the includer uses (see Base.h). */
+#pragma pack(push, 8)
+/* #201 Shared Point Sets (docs/design/shared-point-sets.md), on the world's owner thread between advances. The next
+   advance hands every effect that reads `name` (asset-rooted, '/'-separated, at most 512 bytes) the points of all its
+   publishers. positions: count x 3 doubles in the basis' host coordinates; ids: a stable id a point, unique within the
+   call; attributeNames: up to 15 names (never "Alive"); values: count x attributeCount x 4 floats. count 0 removes the
+   publisher from the name. LIBERA_INVALID_VALUE_TYPE: the attribute names do not match the name's schema; the
+   publisher is kept but not merged and counted in the stats. remove_publisher removes it from every name.
+   set_schema fixes a name's attribute names (explicit 1) or hands them back to the first publisher (explicit 0). */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSharedPointStats {
+    uint32_t structSize;
+    uint32_t explicitSchema;
+    uint64_t publishers, points, rejectedPublishers, droppedPoints, missingAttributes, readers;
+} LiberaSharedPointStats;
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_set_shared_points(
+    LiberaEffectWorldHandle world, uint64_t publisher, const char* name, const double* positions, const uint64_t* ids,
+    uint32_t count, const char* const* attributeNames, uint32_t attributeCount, const float* values,
+    const LiberaCoordinateBasis* basis);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_remove_shared_point_publisher(
+    LiberaEffectWorldHandle world, uint64_t publisher);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_set_shared_point_schema(
+    LiberaEffectWorldHandle world, const char* name, const char* const* attributeNames, uint32_t attributeCount,
+    uint32_t explicitSchema);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_shared_point_stats(
+    LiberaEffectWorldHandle world, const char* name, LiberaSharedPointStats* stats);
+/* #203 stage C: dangling reads, the shared names effects read at the last advance that no accepted publisher fills,
+   in name order. count: how many; read: entry index copied into name (UTF-8, NUL-ended, truncated to capacity - 1
+   bytes), *length the full byte length. Engines warn when a name stays dangling (nothing publishes what an effect
+   reads). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_dangling_shared_reads(
+    LiberaEffectWorldHandle world, uint32_t* count);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_dangling_shared_read(
+    LiberaEffectWorldHandle world, uint32_t index, char* name, uint32_t capacity, uint32_t* length);
+/* #110 Point Set freeze (editor bake): the root effect's Point Set `index` (package order) as built now, 12 floats a
+   point (position 3, normal 3, colour 4, uv0 2; effect space) and its primitives (*primitive 0 points, 1 lines as index
+   pairs, 2 triangles as triples). pointFloats, indexCount and primitive are always set; LIBERA_INSUFFICIENT_WORK when a
+   buffer is null or too small (nothing written). Curve sets are refused (LIBERA_INVALID_ARGUMENT). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_freeze(
+    LiberaSpawnableHostHandle host, uint32_t index, float* points, uint64_t pointCapacity, uint64_t* pointFloats,
+    uint32_t* indices, uint64_t indexCapacity, uint64_t* indexCount, uint32_t* primitive);
+/* Field topology (W4): what Field `field` (index in the scope's Field table;
+   it must remember) holds now, in capture order: id = capture order,
+   effect-space position, white, size 1. written < capacity ends the read.
+   A zero container UUID and instanceId=0 select the root effect. */
+/* #103 Engine Mesh Point Sets. point_set_mesh_identities writes the asset identities the
+   package's Point Sets need as NUL-terminated UTF-8 strings one after another (bytes = the
+   total size, count = how many); with too small a capacity it writes nothing and returns
+   LIBERA_INSUFFICIENT_WORK with bytes and count set. set_point_set_mesh supplies one mesh in
+   host space (the mesh's units and axes; the host's coordinate basis converts it; triangles as
+   index triples); vertexCount 0 clears it.
+   Vertices are LiberaProceduralModelVertex (LbProceduralModel.h): 18 floats each. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_mesh_identities(
+    LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh(
+    LiberaSpawnableHostHandle host, const char* identity, const struct LiberaProceduralModelVertex* vertices, uint32_t vertexCount,
+    const uint32_t* indices, uint32_t indexCount);
+/* #102 Engine Textures read by Point Texture (docs/design/morph-colors.md). point_set_texture_identities lists the asset
+   identities the package's Point Attributes read (buffer rules as point_set_mesh_identities). set_point_set_texture sends
+   one texture once: width x height RGBA8 texels (4 bytes each, no row padding), row 0 at UV v = 0 of the engine's own
+   meshes; srgb 1 when R, G and B are sRGB-encoded (read back as linear). At most 2048 a side; width or height 0
+   clears it. The sets that read it are coloured again at the next step. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_texture_identities(
+    LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_texture(
+    LiberaSpawnableHostHandle host, const char* identity, uint32_t width, uint32_t height, const uint8_t* rgba, uint32_t srgb);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_point_set_curve_preview(
+    const float* knots, uint32_t count, uint32_t type, uint32_t closed, float* samples, uint32_t capacity, uint32_t* floats);
+/* #106 Point Attributes preview (editor viewer; no host): runs an LFPA rule (the compiled per-point graph) over count
+   Core vertices (18 floats each: position 3, normal 3, tangent 4, uv0 2, uv1 2, color 4) and writes count RGBA colours,
+   as the runtime does when it builds the Point Set. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_point_set_attributes_preview(
+    const uint8_t* rule, uint32_t ruleBytes, const float* vertices, uint32_t count, float* colors);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_skinned_mesh_identities(
+    LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh_skin(
+    LiberaSpawnableHostHandle host, const char* identity, const uint16_t* bones, const float* weights, uint32_t vertexCount,
+    uint32_t boneCount, const char* boneNames, uint32_t boneNamesBytes);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh_pose(
+    LiberaSpawnableHostHandle host, const char* identity, const float* matrices, uint32_t boneCount);
+/* #101 material sections, after set_point_set_mesh: section k covers triangles [first[k], first[k + 1]) (first[0] = 0,
+   sub-meshes in order); names (may be null): sectionCount UTF-8 names, each ending in '\0', namesBytes in all. They
+   select parts of the mesh in Point Set Weight (Sections). A new mesh clears them. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh_sections(
+    LiberaSpawnableHostHandle host, const char* identity, const uint32_t* first, uint32_t sectionCount,
+    const char* names, uint32_t namesBytes);
+/* Morphs (blend shapes / morph targets, <= 256): set_point_set_mesh_morphs once after the mesh, morphCount blocks
+   of vertexCount * 6 floats (position delta, normal delta; host space); set_point_set_mesh_morph_weights gives a
+   weight a morph whenever they change. Reads add sum(weight * delta) before skinning. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh_morphs(
+    LiberaSpawnableHostHandle host, const char* identity, const float* deltas, uint32_t vertexCount, uint32_t morphCount);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh_morph_weights(
+    LiberaSpawnableHostHandle host, const char* identity, const float* weights, uint32_t morphCount);
+/* #105 Engine Splines. point_set_curve_slots writes the Engine Spline slot names the package's Point Sets need
+   (NUL-terminated UTF-8, one after another; buffer rules as point_set_mesh_identities) and, when maxima is not null,
+   each slot's most splines into maxima[0..count). set_point_set_curve supplies spline `index` (0 to most - 1) of a
+   slot: count knots of 16 floats (position 3, arrive 3, leave 3 as offsets from the knot, up 3 (zero: free), roll in
+   radians, scale 3) in host space; type 0 Bezier, 1 Catmull-Rom; count 0 clears it. Resend whenever it changes.
+   External Points: point_set_point_slots lists their slots (same buffer rules); set_point_set_points supplies a slot's
+   points as LiberaProceduralModelVertex in host space (no triangles); count 0 clears it. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_curve_slots(
+    LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* maxima, uint32_t maximaCapacity,
+    uint32_t* bytes, uint32_t* count);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_curve(
+    LiberaSpawnableHostHandle host, const char* slot, uint32_t index, uint32_t type, uint32_t closed, const float* knots, uint32_t count);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_point_slots(
+    LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_points(
+    LiberaSpawnableHostHandle host, const char* slot, const struct LiberaProceduralModelVertex* vertices, uint32_t count);
+/* #140 GPU particles and GPU topologies as Point Set sources (docs/design/gpu-point-set-sources.md). gpu_point_set_read_back
+   sets *wanted to 1 when a CPU reader of the scope reads Point Set `set` (a GPU source): only then the engine reads its
+   snapshot region back. set_gpu_point_set hands over one read-back region (count = gpu_point_set::regionWords words,
+   liberafx/LbGpuPointSetSource.h); it becomes the set CPU readers see from the next advance. INVALID_ARGUMENT when the
+   set is not a GPU source or the region does not match it. A zero container UUID and instanceId=0 select the root
+   effect. Owner thread, between advances. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_point_set_read_back(
+    LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId, uint32_t set, uint32_t* wanted);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_gpu_point_set(
+    LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId, uint32_t set, const uint32_t* words,
+    uint64_t count);
+/* #140 reference regions: what GpuPointSetParticles / GpuPointSetTopology write for the same inputs (Core's
+   gpu_point_set::publishParticles / publishTopology), so engine tests compare the GPU's region with the CPU's word for word.
+   particles: `slots` particles of 80 bytes (the GPU particle layout); topology: GpuTopology's points (12 floats each,
+   pointCapacity of them), segment starts (segmentCount) and built point count. out receives regionWords(points,
+   primitives) words; *words is set to that count (call with out = NULL to size). #175 events (0..3): with event kinds the
+   particles are a system's Events buffer (slots = 2 x capacity: Emit Event copies, then deaths). 4 (#193): its broken links
+   (slots = 10 x capacity; 8 words a point more for PointA and PointB). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_point_set_reference_particles(
+    const void* particles, uint32_t slots, uint32_t points, uint32_t events, uint32_t* out, uint64_t capacity, uint64_t* words);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_point_set_reference_topology(
+    const float* points, uint32_t built, uint32_t pointCapacity, const uint32_t* segments, uint32_t segmentCount,
+    uint32_t pointLimit, uint32_t primitiveLimit, uint32_t* out, uint64_t capacity, uint64_t* words);
+
+/* #140 a Point Set the program publishes (docs/design/gpu-point-set-sources.md): scope table index `set`, from the
+   particles (topology = 0xffffffff) or topology draw `topology` (publish-only); the region's point and primitive
+   capacities, the element count the publish kernels walk (slots) and the snapshot's region and scratch words.
+   #175 events: Event Points kinds (1 deaths | 2 Emit Event; 0 = the live particles). With events the kernels walk the
+   system's Events buffer (2 x capacity particle copies; slots = 2 x capacity) with Source.w = events. */
+typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuPointSetPublish {
+    uint32_t structSize;
+    uint32_t set, topology, points, primitives, slots, regionWords, scratchWords, events;
+} LiberaGpuPointSetPublish;
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_point_set_publish(
+    LiberaGpuPayloadHandle payload, uint32_t program, uint32_t index, LiberaGpuPointSetPublish* publish);
+
+#pragma pack(pop)
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* LIBERAFX_POINT_SETS_H */

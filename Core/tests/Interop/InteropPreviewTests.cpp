@@ -1,5 +1,5 @@
-// #139: the live preview protocol through the C ABI (liberafx/LbInteropPreview.h).
-#include "liberafx/LbInteropPreview.h"
+// #139: the live preview protocol through the C ABI (liberafx/Live.h).
+#include "liberafx/LiberaFX.h"
 
 #include <cstdio>
 #include <cstdlib>

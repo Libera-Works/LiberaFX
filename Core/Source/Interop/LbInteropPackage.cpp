@@ -1,6 +1,6 @@
-// Package metadata through the C ABI (#139; LbInteropPackage.h).
+// Package metadata through the C ABI (#139; Package.h).
 #if defined(LIBERA_INTEROP_BUILD)
-#include "liberafx/LbInteropPackage.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/LbSpawnablePackage.h"
 #include "../Package/LbPackageLibraries.h"
 

@@ -1,7 +1,7 @@
 #pragma once
 #include "liberafx/LbGeometryPlan.h"
 #include "liberafx/LbPointSet.h"
-#include "liberafx/LbProceduralPixel.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/host/LbRibbonAdapter.h"
 #include <cstring>
 #include <functional>

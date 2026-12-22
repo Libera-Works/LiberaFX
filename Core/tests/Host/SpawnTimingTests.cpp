@@ -3,7 +3,7 @@
 // zero-delta advance at the same time births nothing more; each frame of 1/60 s then moves the particles by
 // Speed / 60. Fixture: `CommentImageSmokeTests --spawn-timing-fixtures <root>/spawn-timing`
 // (spawn-timing.lfxp and spawn-timing.txt). Without the fixture folder the test skips (77).
-#include "liberafx/LbInterop.h"
+#include "liberafx/LiberaFX.h"
 #include "../TestCheck.h"
 #include <array>
 #include <cmath>

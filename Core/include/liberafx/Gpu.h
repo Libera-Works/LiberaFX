@@ -1,23 +1,75 @@
-#ifndef LIBERAFX_INTEROP_GPU_PAYLOAD_H
-#define LIBERAFX_INTEROP_GPU_PAYLOAD_H
+#ifndef LIBERAFX_GPU_H
+#define LIBERAFX_GPU_H
 
-/* #139 GPU payloads through the C ABI: the C view of liberafx/gpu/LbGpuPayload.h. Core reads one scope's packaged GPU
-   JSON (libera_spawnable_host_copy_root_payload / copy_template_payload: GPU containers, GPU programs and the render
-   configuration) once, applies every engine-neutral rule, and the host reads plain values back: validated LGPK
-   packets, resources, renderers, topology draws, fluids and bindings. Textures, materials and meshes stay identity
-   strings the engine resolves. Field meanings and rules are documented on the C++ structs.
+/* LIBERA FX C interface: GPU simulation: payloads, batches, particle layouts and pure operations. */
 
-   Structs that may grow start with structSize: set it to sizeof(...) before the call; Core writes only the fields
-   that fit. Strings are copied as UTF-8 without a NUL: query with destination NULL / capacity 0 for the byte count
-   (LIBERA_INSUFFICIENT_WORK when the buffer is too small, nothing written). Values lists count elements the same
-   way. A payload is immutable and may be read from any thread; destroy it once. */
-
-#include "liberafx/LbInterop.h"
-#include "liberafx/LbInteropDrawDescription.h"
+#include "liberafx/Base.h"
+#include "liberafx/Renderer.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/* Host ABI records keep this packing whatever the includer uses (see Base.h). */
+#pragma pack(push, 8)
+/* #231 (docs/design/quality-lod.md §8.1): *outStopped = 1 while the GPU Particle system systemId (its node id) of the
+   scope containerId (null: the root) is set to Stop and its row is off at the host's quality tier. The engine then
+   skips its simulation and clears its particles; when it turns back on the system starts empty. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_system_stopped(
+    LiberaSpawnableHostHandle host, const uint8_t containerId[16], const uint8_t systemId[16], uint8_t* outStopped);
+
+/* ---- GPU particle layout ---- */
+
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuParticleLayout {
+    uint32_t structSize;
+    uint32_t particleStrideBytes;     /* one particle without custom lanes */
+    uint32_t uniformBufferBytes;
+    uint32_t instructionBytes;        /* #225: one LGPK instruction (the header is 64 bytes) */
+    uint32_t kernelThreadsX;
+    uint32_t maxRegisterWords;        /* #225: register words per particle and kernel */
+    uint32_t maxParticlesPerPlayer;
+    uint32_t maxFlowSteps;
+    uint32_t maxTextureSlots;         /* flow maps, Fluid 2D fields, Fluid 3D volumes, Scene Depth: one each */
+    uint32_t maxFlowBytes;
+    uint32_t flowHeaderBytes;
+    uint32_t fieldMappingRowsPerSlot; /* FieldMappings: rows per texture slot */
+    uint32_t discontinuityRow;        /* then the Owner Discontinuity rows */
+    uint32_t discontinuityRowCount;
+    uint32_t fieldMappingRowCount;
+    uint32_t packetVersion, metadataVersion;
+    uint32_t attributeCount;          /* built-in LGPK slots */
+    uint32_t attributeTypes[12];      /* the value type of each built-in slot */
+    uint32_t uniformCount;
+    uint32_t uniformByteOffsets[10];  /* capacity, count, spawnStart, spawnCount, deltaTime, time, emitterSeed,
+                                         spawnTotal (#213), emitterPosition, padding */
+    uint32_t reserved;
+    uint64_t maxWorkBytes;
+    double maxSpawnRate;
+    char packetMagic[4];              /* "LGPK", not NUL-terminated */
+    uint32_t reserved2;
+} LiberaGpuParticleLayout;
+
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_particle_layout(LiberaGpuParticleLayout* outLayout);
+/* Bytes of capacity particles with customStride float lanes each. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_particle_storage_bytes(uint32_t capacity,
+    uint32_t customStride, uint64_t* outBytes);
+/* Whether an attribute slot (built-in, or a custom lane after them) may hold a value type. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_particle_valid_attribute(uint32_t slot, uint32_t type,
+    uint32_t customStride, uint32_t* outValid);
+/* The presentation texture: texels a particle takes (stride) and particles a row (columns; 0 = does not fit in
+   maxDimension x maxDimension). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_particle_presentation(uint32_t capacity,
+    uint32_t customStride, uint32_t maxDimension, uint32_t* outStride, uint32_t* outColumns);
+
+/* ---- Particle Field: particles gathered into a grid ----
+   A cell is 4 words: the weight sum and three value sums, fixed-point so the sum is order-independent (the GPU
+   gather kernel runs the same arithmetic). Engines read the GPU grid back and hand it to
+   libera_spawnable_host_set_particle_field_source. */
+
+enum {
+    LIBERA_PARTICLE_FIELD_WORDS_PER_CELL = 4, LIBERA_PARTICLE_FIELD_MAX_PARTICLES = 65536,
+    LIBERA_PARTICLE_FIELD_MAX_AXIS_CELLS = 64, LIBERA_PARTICLE_FIELD_MAX_CELLS = 32768
+};
 
 typedef struct LiberaGpuPayload* LiberaGpuPayloadHandle;
 
@@ -172,21 +224,6 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuProgramInfo {
     uint32_t eventSpawnSet, eventSpawnPerEvent;
 } LiberaGpuProgramInfo;
 
-/* #193: links come from the program's link topologies (LIBERA_GPU_TOPOLOGY_LINKS); restScaleOffset and tensionOffset
-   are 0xffffffff when the program has no RestScale or Tension attribute. shapes: shapeCount Constraint
-   Shapes of eight floats as GpuConstraint.lsl reads them (center and kind, size and 0); collideRadius (metres) and
-   collideFriction (the share of the sliding a substep takes) count for all of them. linkWordsPerParticle: the Links buffer holds 4 header words, then this many a slot. */
-typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuConstraints {
-    uint32_t structSize;
-    uint32_t iterations, substeps;
-    float compliance, bendCompliance, damping, breakStretch;
-    float collideRadius, collideFriction;
-    uint32_t shapeCount;
-    float shapes[64];
-    uint32_t idOffset, prevOffset, linkOffset, restOffset, invMassOffset, restScaleOffset, tensionOffset;
-    uint32_t scratchFloat4PerParticle, linkWordsPerParticle;
-} LiberaGpuConstraints;
-
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuKernelInfo {
     uint32_t structSize;
     uint32_t instructions, registers, threadsX, dispatchGroupsX, flowMapResourceCount;
@@ -279,16 +316,6 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuParticleField {
     double boxMin[3], cell;
 } LiberaGpuParticleField;
 
-/* #140 a Point Set the program publishes (docs/design/gpu-point-set-sources.md): scope table index `set`, from the
-   particles (topology = 0xffffffff) or topology draw `topology` (publish-only); the region's point and primitive
-   capacities, the element count the publish kernels walk (slots) and the snapshot's region and scratch words.
-   #175 events: Event Points kinds (1 deaths | 2 Emit Event; 0 = the live particles). With events the kernels walk the
-   system's Events buffer (2 x capacity particle copies; slots = 2 x capacity) with Source.w = events. */
-typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuPointSetPublish {
-    uint32_t structSize;
-    uint32_t set, topology, points, primitives, slots, regionWords, scratchWords, events;
-} LiberaGpuPointSetPublish;
-
 /* A force graph node of a fluid (z is 0 for Fluid 2D). */
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuFluidForce {
     uint32_t kind;
@@ -378,9 +405,6 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_program(
     LiberaGpuPayloadHandle payload, uint32_t program, LiberaGpuProgramInfo* info);
 /* #274: the stable name of a LIBERA_GPU_BATCH_FALLBACK_* value ("batch", "topology", ...; "unknown" otherwise). */
 LIBERA_INTEROP_API const char* LIBERA_INTEROP_CALL libera_gpu_batch_fallback_name(uint32_t fallback);
-/* LIBERA_INVALID_ARGUMENT when the program has no constraints. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_constraints(
-    LiberaGpuPayloadHandle payload, uint32_t program, LiberaGpuConstraints* constraints);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_kernel(
     LiberaGpuPayloadHandle payload, uint32_t program, uint32_t stage, LiberaGpuKernelInfo* info);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_resource(
@@ -414,10 +438,6 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology_
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology_list_string(
     LiberaGpuPayloadHandle payload, uint32_t program, uint32_t draw, uint32_t list, uint32_t index, uint32_t part,
     uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_particle_field(
-    LiberaGpuPayloadHandle payload, uint32_t program, uint32_t index, LiberaGpuParticleField* field);
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_point_set_publish(
-    LiberaGpuPayloadHandle payload, uint32_t program, uint32_t index, LiberaGpuPointSetPublish* publish);
 /* volume 0: Fluid 2D, 1: Fluid 3D. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid(
     LiberaGpuPayloadHandle payload, uint32_t volume, uint32_t fluid, LiberaGpuFluidInfo* info);
@@ -438,7 +458,22 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_values(
     LiberaGpuPayloadHandle payload, uint32_t which, uint32_t owner, uint32_t index, void* destination, uint64_t capacity,
     uint64_t* outCount);
 
+/* #291: one operation of the GPU interpreter that reads only its operands, computed by the shader source itself
+   (GpuShared/GpuInterpreterCore.lsl LiberaGpuPureOperation with GpuSupport.lsl, LiberaMath.lsl and Random.lsl, compiled
+   into this library): the GPU's value, which the tools and the engine GPU references compare with. instruction: the
+   packet's eight words (op | type << 16, destination, a, b, c, d, aux, integer); an operand reference carries its
+   value type in bits 24-27. operands: a, b, c and d, four words each. constants: the packet's constant pool (Curve LUT
+   reads its table there). LIBERA_INVALID_ARGUMENT for an operation that needs the particle, the globals, the outputs
+   or a resource. A GPU may round differently (fused multiply-add, approximate reciprocal square root), so compare
+   with a tolerance, not bits. A tools-only export: built when the library is built from a checkout (the .lsl sources
+   are there); an engine SDK's copy of Core does not export it. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_pure_operation(const uint32_t instruction[8],
+    const uint32_t operands[16], const uint32_t* constants, uint32_t constantWords, uint32_t result[4]);
+
+#pragma pack(pop)
+
 #ifdef __cplusplus
 }
 #endif
-#endif
+
+#endif /* LIBERAFX_GPU_H */

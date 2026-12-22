@@ -1,5 +1,5 @@
-// #139 Live Game through the C ABI (liberafx/LbInteropLiveGame.h).
-#include "liberafx/LbInteropLiveGame.h"
+// #139 Live Game through the C ABI (liberafx/Live.h).
+#include "liberafx/LiberaFX.h"
 #include "liberafx/host/LbLiveGame.h"
 #include "LbInteropInternal.h"
 

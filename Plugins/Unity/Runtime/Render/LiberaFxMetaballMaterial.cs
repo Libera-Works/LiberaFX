@@ -118,7 +118,7 @@ namespace LiberaFx.Unity
         }
     }
 
-    // Core's metaball entry points (LbInterop.h) for the CPU mesher and the GPU kernels' triangle table.
+    // Core's metaball entry points (LiberaFX.h) for the CPU mesher and the GPU kernels' triangle table.
     internal static class LiberaFxMetaballNative
     {
 #if UNITY_IOS && !UNITY_EDITOR

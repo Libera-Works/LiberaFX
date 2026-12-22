@@ -174,7 +174,7 @@ disable. Configure the Spawnable component and its package before activation.
 
 ABI and ownership
 -----------------
-LbInterop.h compiles as C or C++; cdecl exports use uint64 program/instance handles,
+LiberaFX.h compiles as C or C++; cdecl exports use uint64 program/instance handles,
 uint32 instance-local binding tokens, int32 result codes and fixed-layout POD.
 LiberaValue is 40 bytes; LiberaAtlasFrame 20; LiberaSpriteVertex 36.
 Host ABI records are not wire overlays. The C header asserts every field offset,

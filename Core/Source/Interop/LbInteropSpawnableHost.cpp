@@ -1,8 +1,7 @@
 #include "LbInteropThreads.h"
 #include <cstddef>
 #include "LbInteropInternal.h"
-#include "liberafx/LbInteropProfile.h"
-#include "liberafx/LbInteropCustomNodes.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/host/LbPackagePreviewContract.h"
 #include "liberafx/host/LbProjectNodes.h"
 

@@ -1,7 +1,6 @@
-// #139: GPU payloads through the C ABI (liberafx/LbInteropGpuPayload.h). Crafted cases, then (with a fixture
+// #139: GPU payloads through the C ABI (liberafx/Gpu.h). Crafted cases, then (with a fixture
 // directory) every getter on every GPU scope of every compiled package there, read through the spawnable host.
-#include "liberafx/LbInteropGpuPayload.h"
-#include "liberafx/LbInteropPackage.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/gpu/LbGpuParticleLayout.h"
 #include "liberafx/gpu/LbGpuInstructions.generated.h"
 

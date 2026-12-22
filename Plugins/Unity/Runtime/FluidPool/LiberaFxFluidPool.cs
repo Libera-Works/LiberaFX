@@ -23,7 +23,7 @@ namespace LiberaFx.Unity
     /// process-wide pool: a stopped fluid returns its grids, the next play of the same size reuses them, and
     /// <see cref="Prewarm"/> allocates them at load time so the first play does not allocate. The capacity is the
     /// runtime profile's fluidMemoryMiB (none = unlimited); idle grids are kept within 256 MiB until <see cref="Trim"/>.
-    /// Core's grid pool (LbInteropFluid.h) applies those rules; Unity allocates the grid sets. Main thread only.
+    /// Core's grid pool (Fields.h) applies those rules; Unity allocates the grid sets. Main thread only.
     /// </summary>
     public static class LiberaFxFluidPool
     {

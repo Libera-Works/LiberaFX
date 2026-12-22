@@ -146,7 +146,7 @@ instead of substituting placeholder resources.
 
 ## Additive public C ABI and engine owner facades
 
-`include/liberafx/LbInteropSession.h` and `Core/Source/Interop/LbInteropSession.cpp` provide additive
+`include/liberafx/Live.h` and `Core/Source/Interop/LbInteropSession.cpp` provide additive
 ABI v1 exports named `libera_session_*`. No old function, structure, handle
 registry or `libera_abi_version` changes. New session/request/instance records
 contain only integer nonces, incarnation, sequence, generation and slot. The C

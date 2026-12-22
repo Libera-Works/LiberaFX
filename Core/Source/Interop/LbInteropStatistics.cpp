@@ -1,6 +1,6 @@
-// #128 limits and costs: the statistics C ABI (liberafx/LbInteropStatistics.h).
+// #128 limits and costs: the statistics C ABI (liberafx/Statistics.h).
 #include "LbInteropInternal.h"
-#include "liberafx/LbInteropStatistics.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/LbStatistics.h"
 
 #include <algorithm>

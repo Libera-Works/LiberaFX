@@ -2,7 +2,7 @@
 // CPU particle topology on a local RenderingDevice and reads the built points back in the same update.
 #pragma once
 
-#include "liberafx/LbTopologyCompute.h"
+#include "liberafx/LiberaFX.h"
 
 #include <godot_cpp/variant/rid.hpp>
 

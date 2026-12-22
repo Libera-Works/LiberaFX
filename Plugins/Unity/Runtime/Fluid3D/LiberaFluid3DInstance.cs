@@ -11,7 +11,7 @@ namespace LiberaFx.Unity
     /// (LiberaFluid3DVolumeSource, §5.1: the copy of Published after every step, or an engine Texture3D), the Published
     /// grid that GPU particles sample (VolumeOutput) and the Collect table for World Field publication.
     /// Spaces: domain metres [0, Domain] (y up); domainToWorld places it in Unity's world. Core validates the settings,
-    /// plans the passes, splits a frame into substeps and writes the constants and nodes (LbInteropFluid.h).
+    /// plans the passes, splits a frame into substeps and writes the constants and nodes (Fields.h).
     /// </summary>
     internal sealed unsafe class LiberaFluid3DInstance : IDisposable, ILiberaGpuVolumeFieldSource
     {

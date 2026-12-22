@@ -80,12 +80,12 @@ Editor UI maths (colour wheel, timeline, viewport, preview motion pad) is not a 
 | Copy | Holds |
 |---|---|
 | `Core/include/liberafx/gpu/LbGpuParticleLayout.h` | stride 80, uniform 48 B, packet header 64 B, instruction 32 B, register and flow limits, FieldMappings rows (16, 22, 27), attribute types, uniform names and offsets |
-| `Core/include/liberafx/LbInteropGpuLayout.h` | the C view of the same constants (`LiberaGpuParticleLayout`) |
+| `Core/include/liberafx/Gpu.h` | the C view of the same constants (`LiberaGpuParticleLayout`) |
 | `Converter/Gpu/Model.cs` (`Stride = 80`), `CompiledGpuProgram.cs` (`ParticleStride = 80`), `Editor/Services/Preview/GpuBatchReport.cs` (`* 80`) | stride |
 | `Plugins/Unity/Runtime/**/*.cs` | 35 literal `80`s (ComputeBuffer strides, byte counts) |
 | 12 `.lsl` particle structs (until stage 1b; now one generated struct): `LiberaParticle` (GpuInterpreterCore) and `LiberaConstraintParticle`, `LiberaGatherParticle`, `LiberaFieldParticle`, `LiberaMetaballParticle`, `LiberaModelParticle`, `LiberaBlendParticle`, `LiberaSortParticle`, `LiberaPointSetParticle`, `LiberaReceiptParticle`, `LiberaSpriteParticle`, `LiberaTopologyParticle` | the five `float4/uint4` rows (`positionAge`, `velocityLifetime`, `color`, `sizeRotation`, `seedAlive`) |
 | `GpuParticle.lsl` `LiberaGpuDiscontinuityRow() { return 16u; }`, `LiberaGpuEmitterDeltaRow() { return 22u; }`, `slot < 12u` | FieldMappings rows, built-in attribute count |
-| C++ structs `LbGpuPointSetSource.h`, `LbTopologyCompute.h`, `LbCpuSpriteGpu.h` (`seedAlive[4]`, word comments) | the particle words |
+| C++ structs `LbGpuPointSetSource.h`, `Renderer.h`, `LbCpuSpriteGpu.h` (`seedAlive[4]`, word comments) | the particle words |
 | `Core/tests/Gpu/GpuContractParityTests.cpp` | the same numbers again, as literals |
 
 Godot and Unreal glue include `LbGpuParticleLayout.h` and so follow it; Unity's C# and every shader do not.
@@ -167,10 +167,10 @@ Generated:
 | `Core/Shared/Shaders/GpuShared/GpuLayout.generated.lsl` | one `struct LiberaParticle` and the row functions; the 11 per-kernel copies use it (a kernel that names its struct differently gets a `typedef`-style alias in the dialects, or is renamed) |
 | `Gpu/<converter>/GpuLayout.generated.cs` | `Model.cs` `Stride`, `CompiledGpuProgram.ParticleStride` default, `GpuBatchReport` |
 | `Plugins/Unity/Runtime/Gpu/LiberaGpuLayout.generated.cs` | the 35 literal `80`s and the row offsets in Unity C# |
-| `LbInteropGpuLayout.h` (C ABI) | stays hand-written; its values come from the generated header, and a ctest compares the C view with the JSON |
+| `Gpu.h` (C ABI) | stays hand-written; its values come from the generated header, and a ctest compares the C view with the JSON |
 
 Not generated, cross-checked instead: the C++ structs that mirror particle words for CPU-side upload
-(`LbGpuPointSetSource.h`, `LbTopologyCompute.h`) get `static_assert`s against the generated offsets.
+(`LbGpuPointSetSource.h`, `Renderer.h`) get `static_assert`s against the generated offsets.
 `GpuContractParityTests.cpp` reads the JSON (path from CMake) instead of repeating literals.
 
 ### 3.3 Format of every definition
@@ -182,7 +182,7 @@ Not generated, cross-checked instead: the C++ structs that mirror particle words
 
 ## 4. C# calls the native Core (decision 2)
 
-The C ABI as built (stage 1c, `LbInteropMath.h`, `Core/Source/Interop/LbInteropMath.cpp`):
+The C ABI as built (stage 1c, `Math.h`, `Core/Source/Interop/LbInteropMath.cpp`):
 
 ```c
 /* The generated VM table: its size and one row (types, offsets, batch). */
@@ -376,7 +376,7 @@ Decision 2 still holds: a pack's C# does conversion and emission only, never val
 | Piece | How it is added | Where it runs |
 |---|---|---|
 | Node definitions (ports, parameters, `places`, `runtime.kind`) | JSON files in the profile's **Project node definitions directory** (Settings → Project → Projects and Folders). Saved projects record them under `nodes/`. Data only, with no editor rebuild | editor and converter (graph, Inspector, validation) |
-| CPU behaviour of a `custom` node | C++ against the custom node ABI v2 (`LbInteropCustomNodes.h`: `float` values, typed ports, up to 16 in and 8 out, an optional `functionBatch`). It is compiled into the **game** and registered through `FLiberaNativeNodes::Register` (Unreal) or `host::ProjectNodeRegistry` (Unity, Godot), with a `CustomNodePolicy`. The package calls it by type id (`CallParameter` / `CallSignal`) | game runtime, every platform: no runtime loading, because the game build links it |
+| CPU behaviour of a `custom` node | C++ against the custom node ABI v2 (`CustomNodes.h`: `float` values, typed ports, up to 16 in and 8 out, an optional `functionBatch`). It is compiled into the **game** and registered through `FLiberaNativeNodes::Register` (Unreal) or `host::ProjectNodeRegistry` (Unity, Godot), with a `CustomNodePolicy`. The package calls it by type id (`CallParameter` / `CallSignal`) | game runtime, every platform: no runtime loading, because the game build links it |
 | Editor code | trusted extension packages (`liberafx-extension.json` + `IEditorExtension`, `docs/extension-sdk.txt`): commands, providers, Inspectors. Manifest first, explicit trust, the fingerprint is reset when contents change, restart to load | editor process only. Today it is **not** loaded by the headless converter or any runtime |
 | GPU operators | **not possible.** `GpuOp`, `GpuOperationRegistry`, the lowering passes, the node-kind switches and the interpreter `.lsl` are all inside the converter and the shipped shaders | — |
 

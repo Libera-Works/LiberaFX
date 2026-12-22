@@ -1,7 +1,7 @@
 #pragma once
 // #251: LiberaParallelFor / LiberaWorkerThreadsHandle to Core's Threads (LbInteropThreads.cpp).
 #include "LbInteropInternal.h"
-#include "liberafx/LbInteropPlayback.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/platform/LbThreads.h"
 
 namespace liberafx::interop_detail {

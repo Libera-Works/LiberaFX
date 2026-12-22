@@ -2,8 +2,7 @@
 // (libera_package_read_info's dependencyCount, libera_package_read_dependency); malformed tables are refused; stamping an
 // asset identity keeps the table and every other header flag (the identity stays the last 16 bytes).
 #include "liberafx/LbFormatVersions.h"
-#include "liberafx/LbInteropAssetOverrides.h"
-#include "liberafx/LbInteropPackage.h"
+#include "liberafx/LiberaFX.h"
 #include "../TestCheck.h"
 
 #include <cstddef>

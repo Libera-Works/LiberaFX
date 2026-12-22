@@ -66,3 +66,25 @@ liberafx_fixture_tests(
     liberafx_interop_scoped_termination_tests
     liberafx_prepared_pool_memory_tests
 )
+
+# #366: each public entry (liberafx/<Feature>.h, not the engine headers) compiles alone as C99, in its own translation
+# unit, so a custom engine may include only the entries it uses. Entries are found by name: a new one is checked too.
+enable_language(C)
+file(GLOB liberafx_public_entries CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/include/liberafx/*.h")
+list(FILTER liberafx_public_entries EXCLUDE REGEX "/Lb[^/]*\\.h$")
+set(liberafx_public_entry_sources)
+foreach(liberafx_entry IN LISTS liberafx_public_entries)
+    get_filename_component(liberafx_entry_name "${liberafx_entry}" NAME_WE)
+    set(liberafx_entry_source "${CMAKE_CURRENT_BINARY_DIR}/public-entries/${liberafx_entry_name}.c")
+    file(CONFIGURE OUTPUT "${liberafx_entry_source}" CONTENT
+        "#include \"liberafx/${liberafx_entry_name}.h\"\nint liberafx_entry_${liberafx_entry_name}(void) { return 0; }\n")
+    list(APPEND liberafx_public_entry_sources "${liberafx_entry_source}")
+    string(APPEND liberafx_public_entry_calls "liberafx_entry_${liberafx_entry_name}() + ")
+    string(APPEND liberafx_public_entry_declarations "int liberafx_entry_${liberafx_entry_name}(void);\n")
+endforeach()
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/public-entries/main.c" CONTENT
+    "${liberafx_public_entry_declarations}int main(void) { return ${liberafx_public_entry_calls}0; }\n")
+add_executable(liberafx_public_entries_c ${liberafx_public_entry_sources} "${CMAKE_CURRENT_BINARY_DIR}/public-entries/main.c")
+target_include_directories(liberafx_public_entries_c PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+set_target_properties(liberafx_public_entries_c PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+add_test(NAME liberafx_public_entries_c COMMAND liberafx_public_entries_c)

@@ -10,7 +10,7 @@ using Object = UnityEngine.Object;
 namespace LiberaFx.Unity
 {
     /// <summary>
-    /// Package-backed Unity component instances. Core's Live Game session (liberafx/LbInteropLiveGame.h) keeps the
+    /// Package-backed Unity component instances. Core's Live Game session (liberafx/Live.h) keeps the
     /// slots, requests and completions; this class only makes, ends and counts the playbacks (#139).
     /// Construct/pump/list/close on main thread; Submit/TakeCompletion on workers.
     /// Keep this object alive until producers have joined and completions drained.

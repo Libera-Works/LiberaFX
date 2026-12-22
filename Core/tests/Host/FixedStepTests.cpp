@@ -4,8 +4,7 @@
 // watched at Play; at 30 and 60 fps every step reports its end time n / 60 and the counter Core recorded after it,
 // the same at both rates. Fixture: `CommentImageSmokeTests --fixed-step-fixtures <root>/fixed-step` (fixed-step.lfxp
 // and fixed-step.txt). Without the fixture folder the test skips (77).
-#include "liberafx/LbInterop.h"
-#include "liberafx/LbRibbonDraw.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "../TestCheck.h"
 #include <algorithm>

@@ -37,24 +37,29 @@ LIBERA FX には Unreal Engine、Unity、Godot 向けのアダプターがあり
 Core の公開面は 2 つです。
 
 - **C++**（`Core/include/liberafx/`）：`LbSpawnableHost.h`、`LbSpawnablePackage.h`、`LbRenderGraph.h`、`LbCpuParticles.h`、`LbRenderViews.h` と `liberafx/host/` 以下のヘルパー。Unreal と Godot のアダプターはこちらを使います。エンジンが C++ ならこちらです。
-- **C ABI**（`LbInterop.h` と、`LbInteropPackage.h`、`LbInteropSession.h`、`LbInteropStatistics.h`、`LbInteropDrawVisibility.h`、`LbRibbonDraw.h`、`LbPostProcess.h`）。共有ライブラリ `liberafx_native` が公開します。Unity のアダプターはこれだけを使います。マネージドやスクリプトのホスト、安定したバイナリ境界が必要なときはこちらです。どの呼び出しも `LiberaResult` を返し、ハンドルは不透明な 64 ビット値です。起動時に `libera_abi_version` を確認してください。
+- **C ABI**（`liberafx/LiberaFX.h`。下のエントリをすべて含みます。使うエントリだけを含めてもかまいません）。共有ライブラリ `liberafx_native` が公開します。Unity のアダプターはこれだけを使います。マネージドやスクリプトのホスト、安定したバイナリ境界が必要なときはこちらです。どの呼び出しも `LiberaResult` を返し、ハンドルは不透明な 64 ビット値です。起動時に `libera_abi_version` を確認してください。
 
-C ABI は、スポーナブルホスト、Game I/O、イベント、CPU パーティクルの読み出し、Point Set の入力、Field、Render Graph、スプライトとリボンのヘルパー、ポストプロセス、統計をカバーします。#139 からは、以前は C++ にしかなかった機能も、それぞれ専用のヘッダーで使えます。
+C ABI は、スポーナブルホスト、Game I/O、イベント、CPU パーティクルの読み出し、Point Set の入力、Field、Render Graph、スプライトとリボンのヘルパー、ポストプロセス、統計をカバーします。#139 からは、以前は C++ にしかなかった機能も使えます。宣言は機能ごとに `liberafx/` の下のエントリに分かれています。どのエントリも単独で C99 としてコンパイルでき、必要なエントリを自分で含みます。
 
-| ヘッダー | C ABI のアダプターで使えるもの |
+| エントリ | C ABI のアダプターで使えるもの |
 |---|---|
-| `LbInteropCustomNodes.h` | 実行時のカスタムノード登録（`libera_custom_nodes_register`）と、ホストのすべてのオプション（`LiberaSpawnableHostOptions`、`libera_spawnable_host_create_ex`）。カスタムノード ABI v2：値は `float` で、ポートごとに型を持ちます（`LiberaVmType`：Float〜Float4、Int32、Matrix3x3/3x4/4x4。行列は行優先の 1 つの値）。入力は最大 16、出力は最大 8 で、`inputSlots` / `outputSlots` で位置を示します。省略可能な `functionBatch` は SoA の列を受け取ります。`lanes` と `parallelFor` と `parallelForUser`、または `workerThreads` で、単独で進めるホストにゲームのスレッドを渡します。粒の多い CPU パーティクルのシステムが Update に使います（[スレッド](#threads) を参照） |
-| `LbInteropPlayback.h` | 準備済み再生のキャッシュ（`libera_prepared_cache_*`。互換のホストの取得も含む）と、エンジンのジョブシステムを使う Effect World のオプション（`libera_effect_world_create_ex`、統計） |
-| `LbInteropAdapters.h` | 描画の記述とホストから作るリボンのジオメトリ（`libera_ribbon_adapter_*`。描画の `viewDependent` が 0 でないときは、更新のあとに `libera_ribbon_adapter_build_view` で、2 台目からのカメラごとに帯を作り直します。15 台まで）、プロシージャルのリソースと、変化しないリソースの識別子（`libera_render_description_procedural*`、`libera_procedural_adapter_*`） |
-| `LbInteropPreview.h` | ライブプレビューのプロトコル。フレーム、シーケンス、コールバックへの振り分け、プレビューの時計、招待、ライブ再起動の判定（`libera_preview_*`） |
-| `LbInteropParticleSprite.h` | スプライトアニメーションのサンプル。マテリアルのフリップブックのチャンネルも含む（`libera_particle_sprite_animation_*`） |
-| `LbInteropCpuSpriteGpu.h` | CPU スプライトをエンジンの GPU スプライトの経路で描く（#151）。描画の GPU プログラム（`libera_render_description_draw_cpu_sprite_gpu`、パケットと入力のリスト）、アップロード用の CPU パーティクルの詰め込み（`libera_cpu_sprite_gpu_pack`）、Auto バウンズのヘルパー（`libera_cpu_sprite_gpu_position_box`、`_reach`、`_size_reach`） |
-| `LbInteropRenderViews.h` | Render View の規則（名前、カメラの一覧、ステレオの中心、同じビューの判定）と、World Field を使う側の行列（`libera_world_field_set_consumer_matrix`） |
-| `LbInteropMath.h` | 決定性の確認（`libera_math_determinism_check`）。ビルドのテストで一度呼んでください。Core の CPU の結果は、fast-math も融合積和（FMA）も使わないときだけ全プラットフォームでビット単位で一致します。一致しないときは、コンパイラのフラグが `Core/CMakeLists.txt` と違っています。ツール向けに、Core 自身の値も返します。番号で選んだ VM の演算 1 つ（`libera_vm_operation_info`、`libera_vm_evaluate`）と、作ったままの F-Curve の指定した時刻での値（`libera_curve_sample`）と、重み付きの区間をパッケージと同じ形に分けたキー（`libera_curve_expand_weighted`）、状態を持たない組み込みノード（`libera_builtin_node_evaluate`）、共通の乱数の規則（`libera_random_*`）です |
-| `LbInteropFluid.h` | Fluid 2D / 3D のパスの計画、サブステップ、シェーダーの定数、Fluid Field の格子、Fluid のグリッドプール |
-| `LbInteropGpuLayout.h` | GPU パーティクルのレイアウトの定数と、Particle Field の格子 |
-| `LbInteropHooks.h` | どのプラットフォームでも使える実行デバッグのフックと、プロファイラーのマーカー |
-| `LbInteropProfile.h` | プラットフォームのプロファイル。`_ex` の作成オプションにも適用できます |
+| `Base.h` | 公開と呼び出し規約のマクロ、ハンドル、結果コード（`LIBERA_OK` など）、値（`LiberaValue`）、`libera_abi_version` |
+| `Package.h` | パッケージ、バンドル、ライブラリの読み込み（`libera_package_read_info` など）、アセットの差し替え（`libera_asset_override_*`）、プラットフォームのプロファイル（`.lfxprofile`、`libera_runtime_profile_*`） |
+| `Playback.h` | スポーナブルホストとそのプール、Effect World、時間、品質、固定ステップ、終了、イベント、テンプレート、予算。準備済み再生のキャッシュ（`libera_prepared_cache_*`。互換のホストの取得も含む）、エンジンのジョブシステムを使う Effect World のオプション（`libera_effect_world_create_ex`、統計）、ホストのすべてのオプション（`LiberaSpawnableHostOptions`、`libera_spawnable_host_create_ex`）。プラットフォームのプロファイルをホストや World に適用する関数 |
+| `GameIo.h` | Game I/O のプロパティとシグナル、フレームの入力（`libera_frame_inputs_*`）、ゲームタグ |
+| `Particles.h` | CPU パーティクルの数、読み出し、時間、イベント |
+| `PointSets.h` | Point Set の入力（メッシュ、スキン、モーフ、カーブ、点、テクスチャ）、共有の Point Set、GPU の Point Set |
+| `Fields.h` | World Field、外部の形状と Field の問い合わせ、GPU・Fluid・パーティクルの Field のソース、Fluid 2D / 3D のパスの計画、サブステップ、シェーダーの定数、Fluid Field の格子、Fluid のグリッドプール |
+| `Topology.h` | CPU のトポロジーの記録（ノード、リンク、そのライフサイクルのイベント） |
+| `Constraints.h` | GPU プログラムのコンストレイントのデータ |
+| `Collision.h` | CPU パーティクルが衝突するシーンの深度 |
+| `Renderer.h` | Render Graph、描画の記述、LOD と可視性、Render View の規則（名前、カメラの一覧、ステレオの中心、同じビューの判定）、パーティクルの並べ替え、スプライトとスプライトアニメーションのサンプル（`libera_particle_sprite_animation_*`）、CPU スプライトをエンジンの GPU スプライトの経路で描く関数（#151：`libera_render_description_draw_cpu_sprite_gpu`、`libera_cpu_sprite_gpu_pack`、Auto バウンズのヘルパー）、リボン（`libera_ribbon_*`。`libera_ribbon_adapter_*` は描画の記述とホストからリボンのジオメトリを作ります。描画の `viewDependent` が 0 でないときは、更新のあとに `libera_ribbon_adapter_build_view` で、2 台目からのカメラごとに帯を作り直します。15 台まで）、トポロジーに沿ったリボン（`libera_ribbon_topology_*`、`LiberaTopologyComputeExecutor`）、メタボール、プロシージャルのモデルとピクセル、変化しないリソースの識別子（`libera_render_description_procedural*`、`libera_procedural_adapter_*`）、ポストプロセスのエントリ |
+| `Gpu.h` | GPU のペイロード、バッチ、GPU パーティクルのレイアウト、GPU の純粋な演算 |
+| `Vm.h` | スポーナブルホストより下のプログラム、インスタンス、ジェネレーター。ツール向けの Core 自身の値として、番号で選んだ VM の演算 1 つ（`libera_vm_operation_info`、`libera_vm_evaluate`）と、状態を持たない組み込みノード（`libera_builtin_node_evaluate`） |
+| `Math.h` | 座標の基底（`libera_coordinate_convert`）、作ったままの F-Curve の指定した時刻での値（`libera_curve_sample`）と、重み付きの区間をパッケージと同じ形に分けたキー（`libera_curve_expand_weighted`）、共通の乱数の規則（`libera_random_*`）、決定性の確認（`libera_math_determinism_check`）。ビルドのテストで一度呼んでください。Core の CPU の結果は、fast-math も融合積和（FMA）も使わないときだけ全プラットフォームでビット単位で一致します。一致しないときは、コンパイラのフラグが `Core/CMakeLists.txt` と違っています |
+| `CustomNodes.h` | 実行時のカスタムノード登録（`libera_custom_nodes_register`）。カスタムノード ABI v2：値は `float` で、ポートごとに型を持ちます（`LiberaVmType`：Float〜Float4、Int32、Matrix3x3/3x4/4x4。行列は行優先の 1 つの値）。入力は最大 16、出力は最大 8 で、`inputSlots` / `outputSlots` で位置を示します。省略可能な `functionBatch` は SoA の列を受け取ります。`lanes` と `parallelFor` と `parallelForUser`、または `workerThreads` で、単独で進めるホストにゲームのスレッドを渡します。粒の多い CPU パーティクルのシステムが Update に使います（[スレッド](#threads) を参照） |
+| `Statistics.h` | カウンター、制限、コストの計測、プロファイラーのマーカー |
+| `Live.h` | Live Game、ライブプレビューのプロトコル（フレーム、シーケンス、コールバックへの振り分け、プレビューの時計、招待、ライブ再起動の判定：`libera_preview_*`）、どのプラットフォームでも使える実行デバッグのフック |
 
 ## ステップ 1：Core をビルドする
 
@@ -82,7 +87,7 @@ ctest --test-dir build -C Release
 ```
 
 - `id` は、アダプターが接続するときに名乗るエンジン名です（[ライブプレビュー](#live-preview) を参照）。
-- `fileSuffix` は書き出すパッケージの名前になります：`Fire.myengine.lfxp`。パッケージは対象エンジンを記録しているので、インポーターはほかのエンジン向けのパッケージを拒否してください。組み込みの 3 つのインポーターもそうしています。対象エンジンは `libera_package_read_info`（`LbInteropPackage.h`：対象エンジン、パッケージの版、テンプレートと Game I/O のポートの数、フラグ。フラグには `LIBERA_PACKAGE_AUTO_DESTROY_WHEN_IDLE` や、放出が続けられる間ルートが生き続けることを示す `LIBERA_PACKAGE_ROOT_EMISSION_KEEP_ALIVE` があります）か、C++ なら `loadSpawnablePackage` の `targetEngine` で読みます。ヘッダーを自分で読まないでください。
+- `fileSuffix` は書き出すパッケージの名前になります：`Fire.myengine.lfxp`。パッケージは対象エンジンを記録しているので、インポーターはほかのエンジン向けのパッケージを拒否してください。組み込みの 3 つのインポーターもそうしています。対象エンジンは `libera_package_read_info`（`Package.h`：対象エンジン、パッケージの版、テンプレートと Game I/O のポートの数、フラグ。フラグには `LIBERA_PACKAGE_AUTO_DESTROY_WHEN_IDLE` や、放出が続けられる間ルートが生き続けることを示す `LIBERA_PACKAGE_ROOT_EMISSION_KEEP_ALIVE` があります）か、C++ なら `loadSpawnablePackage` の `targetEngine` で読みます。ヘッダーを自分で読まないでください。
 - `binding` は `path`（アセットをパス文字列で参照し、`pathPrefix` を付ける）か `engine`（エンジンが不透明な識別子を解決する）です。
 - `coordinates`（必須）は、あなたのエンジンの空間です。ここが唯一の置き場所です。`axes` は、エフェクトの X（右）、Y（上）、Z（前）がエンジンのどの軸になるかです。1、2、3 があなたの X、Y、Z で、マイナスで向きが逆になり、どれも 1 回ずつ使います。`unitsPerMetre` は 1 m があなたの単位でいくつかです（1e-9〜1e9）。例は Z アップ・左手系・センチメートルのエンジンで、エフェクトの上は +Z、前は −Y になります。エディターは壊れた基準を受け付けず、右手系か左手系かを割り出して表示し（`libera_target_engines`）、アダプターが送るエンジンのメッシュをこの基準で変換します。そのため `asset_mesh` の返事では `axes` と `unitsPerMetre` を省けます。返事にそれらがあって定義と違うときは、そのメッシュには返事の値を使い、エディターのログに警告を出します。実行時は同じ値を `setCoordinateBasis`（ステップ 3）で Core に渡します。独自の空間を持つゲームは、そこで別の値を設定できます（[単位](engine-differences.md#units)）。
 - `preview`（任意）は、[ライブプレビュー](#live-preview) があなたのエンジンへどう届くかを決めます。
@@ -150,7 +155,7 @@ C ABI では `libera_spawnable_host_create(bytes, size, maxActivePerTemplate, me
 
 Core は描画コールを渡しません。渡すのは **データと規則** です。
 
-- スコープごとの **レンダー設定**（レンダラーごとの種類、ブレンド、マテリアルの識別子、テクスチャ、Render Graph、スプライトアニメーション、モデル、リボンの設定）は、パッケージから UTF-8 の JSON で取れます（C ABI では `copy_root_payload` / `copy_template_payload`、C++ では `renderConfiguration`）。自分でパースせず、**`describeRender`**（`LbDrawDescription.h`）か **`libera_render_describe`**（`LbInteropDrawDescription.h`）に渡してください。レンダラーごとの記述が、共通の規則を適用した状態で返ります。Target とその Sort Group の Global Order、順番、検査済みのバウンズ、ブレンド、メタボールの設定、Render Graph（読み込み済み。レンダラーの種類が必要とする出力の位置つき）、マテリアルのスロット・テクスチャ・入力、Model レンダラーでは Material ピンを合成したあとのモデル。壊れた値や範囲外の値は、JSON の場所を示すメッセージつきのエラーになり、黙って既定値に戻ることはありません。
+- スコープごとの **レンダー設定**（レンダラーごとの種類、ブレンド、マテリアルの識別子、テクスチャ、Render Graph、スプライトアニメーション、モデル、リボンの設定）は、パッケージから UTF-8 の JSON で取れます（C ABI では `copy_root_payload` / `copy_template_payload`、C++ では `renderConfiguration`）。自分でパースせず、**`describeRender`**（`LbDrawDescription.h`）か **`libera_render_describe`**（`Renderer.h`）に渡してください。レンダラーごとの記述が、共通の規則を適用した状態で返ります。Target とその Sort Group の Global Order、順番、検査済みのバウンズ、ブレンド、メタボールの設定、Render Graph（読み込み済み。レンダラーの種類が必要とする出力の位置つき）、マテリアルのスロット・テクスチャ・入力、Model レンダラーでは Material ピンを合成したあとのモデル。壊れた値や範囲外の値は、JSON の場所を示すメッセージつきのエラーになり、黙って既定値に戻ることはありません。
 - **粒**：`cpuParticleRead` / `libera_spawnable_host_scoped_cpu_particle_read` で、生きている粒（位置、色、サイズ、回転、カスタムデータ）をページ単位で読みます。
 - **Render Graph**：レンダラーごとに評価器を作り（`LbRenderGraph.h`、`libera_render_graph_*`）、ビューとコンテキストを設定して、粒ごとに評価します。マテリアルが読むインスタンスごとの値（向き、サイズ、色、最大 32 のカスタムチャンネル）ができます。
 
@@ -190,7 +195,7 @@ GPU プログラムの JSON は自分でパースしないでください。`rea
 
 ### CPU パーティクルのトポロジーを compute で作る（任意） {#topology-backend}
 
-`LiberaSpawnableHostOptions::topologyBackend = LIBERA_TOPOLOGY_BACKEND_COMPUTE_ONLY`（C++ では `SpawnableHostOptions::topologyBackend`）で作ったホストは、リボンのアダプターごとに実行役を渡すと、CPU パーティクルのトポロジーを GPU パーティクルと同じ compute カーネル（`GpuTopology` モジュール）で作ります。渡し方は `libera_ribbon_adapter_set_topology_compute` に `LiberaTopologyComputeExecutor`（`LbTopologyCompute.h`）を渡します。Core はアダプターの更新の中でそれを呼び、`LiberaTopologyComputeFrame` を渡します。中身は、アップロードする粒、バッファの大きさ、128 バイトの定数ブロック、ディスパッチの並び（カーネル、ルールのワード、回数。それぞれ `ceil(capacity / 64)` グループ）です。`keepState` が 1 なら History と Meta を前回から残し、先に Counters を 0 にしてから並びを実行し、戻る前に Counters と使われた Points を `LiberaTopologyComputeReadback` に入れて返します。Core はそこから、CPU と同じ帯を作ります。実行役がないときや失敗したときは CPU で作ります。どちらで作ったかと理由は `libera_ribbon_adapter_topology_status`（`libera_topology_fallback_name`）でわかります。
+`LiberaSpawnableHostOptions::topologyBackend = LIBERA_TOPOLOGY_BACKEND_COMPUTE_ONLY`（C++ では `SpawnableHostOptions::topologyBackend`）で作ったホストは、リボンのアダプターごとに実行役を渡すと、CPU パーティクルのトポロジーを GPU パーティクルと同じ compute カーネル（`GpuTopology` モジュール）で作ります。渡し方は `libera_ribbon_adapter_set_topology_compute` に `LiberaTopologyComputeExecutor`（`Renderer.h`）を渡します。Core はアダプターの更新の中でそれを呼び、`LiberaTopologyComputeFrame` を渡します。中身は、アップロードする粒、バッファの大きさ、128 バイトの定数ブロック、ディスパッチの並び（カーネル、ルールのワード、回数。それぞれ `ceil(capacity / 64)` グループ）です。`keepState` が 1 なら History と Meta を前回から残し、先に Counters を 0 にしてから並びを実行し、戻る前に Counters と使われた Points を `LiberaTopologyComputeReadback` に入れて返します。Core はそこから、CPU と同じ帯を作ります。実行役がないときや失敗したときは CPU で作ります。どちらで作ったかと理由は `libera_ribbon_adapter_topology_status`（`libera_topology_fallback_name`）でわかります。
 
 ## ステップ 7：エンジンのデータ
 
@@ -218,7 +223,7 @@ GPU プログラムの JSON は自分でパースしないでください。`rea
 プロトコルはすべて Core が持ちます。セッション（スロット、世代、上限付きのリクエストキュー、完了通知、バイト数の上限、どの差し替えを許すか）と、隔離したローカルの spool の受け口（専用フォルダーの `endpoint.json`、`request.json`、`response.json`。ネットワークのポートは開きません）です。エンジンは再生を作って数えるだけです。
 
 - C++：`host::LiveGameEngine`（パッケージのバイト列から再生を隠した状態で `create`、`commit` で表示）と `host::LiveGamePlayback`（`naturalEnd`、`finished`、`renderCount`、`clearDebugDraw`）を実装し、`LiveGameEndpoint::open(root, "<engine>", session, processId)` を一度、`pump(engine)` を毎フレーム呼びます（`liberafx/host/LbLiveGame.h`）。
-- C ABI：コールバック表 `LiberaLiveGameEngine` を埋め、`libera_live_game_create`、`libera_live_game_endpoint_open`、`libera_live_game_endpoint_pump` を使います（`liberafx/LbInteropLiveGame.h`）。Core がコールバックを呼ぶのは `process`、`pump`、シャットダウンの中だけで、所有スレッドから、ロックを持たずに呼びます。
+- C ABI：コールバック表 `LiberaLiveGameEngine` を埋め、`libera_live_game_create`、`libera_live_game_endpoint_open`、`libera_live_game_endpoint_pump` を使います（`liberafx/Live.h`）。Core がコールバックを呼ぶのは `process`、`pump`、シャットダウンの中だけで、所有スレッドから、ロックを持たずに呼びます。
 
 開発ビルドで、明示的にオプトインしたときだけ、既存の専用の絶対パスのフォルダーで動かしてください。信頼の境界と規則は `Core/LIVE-GAME-SESSIONS.txt` にあります。エンジン側でいちばん短いのは Godot のノード `LiberaLiveGameEndpoint`（`src/Player/LiberaFxGodotLiveGame.cpp`）です。
 
@@ -226,7 +231,7 @@ GPU プログラムの JSON は自分でパースしないでください。`rea
 
 同じつながりで、2 つ目の操作もできます。**転送** は開いているアセット全体を送ります。ゲームはそれを、そのアセットの上書きとして、プロセスが終わるまで（またはエディターが取り消すまで）持ちます。そのあとにゲームがそのアセットから作るエフェクトは、転送されたパッケージを再生します。再生中のエフェクトには触れず、ゲームのコードも変えません。書き出したパッケージにはどれもアセットの識別子（最初の保存で付きます）が入っているので、Core はエンジンがすでに読み込んでいるバイト列から上書きを見つけます。上書きの登録簿は Core が持ちます（プロセス全体で 1 つ、スレッドセーフ、最大 64 件、1 件 16 MiB、合計 256 MiB）。転送はどれも `.lfxp` と同じように検査します。さらに、対象エンジンが合っていること、パッケージが参照するエンジンのアセットがゲームのプロジェクトにすべてあることも確かめます。受け口は `asset-override`、`asset-revoke`、`asset-revoke-all` に答えます。エンジン側のつなぎ（開発ビルドだけ）：
 
-1. **アセットからホストを作る前に**、上書きを問い合わせ、あればそのバイト列を再生します。C++：`host::processAssetOverrides().find(bytes, count)` が上書きのパッケージを返します（読むあいだは `shared_ptr` を持っておきます）。C ABI：`libera_asset_override_copy_for_package(bytes, count, destination, capacity, &size)`（`LIBERA_NODE_NOT_FOUND` なら自分のバイト列を再生。`liberafx/LbInteropAssetOverrides.h`）。アセットのためにプリウォームやプールをしている箇所でも同じようにして、温めたパッケージが次のエフェクトの再生するものと同じになるようにします。
+1. **アセットからホストを作る前に**、上書きを問い合わせ、あればそのバイト列を再生します。C++：`host::processAssetOverrides().find(bytes, count)` が上書きのパッケージを返します（読むあいだは `shared_ptr` を持っておきます）。C ABI：`libera_asset_override_copy_for_package(bytes, count, destination, capacity, &size)`（`LIBERA_NODE_NOT_FOUND` なら自分のバイト列を再生。`liberafx/Package.h`）。アセットのためにプリウォームやプールをしている箇所でも同じようにして、温めたパッケージが次のエフェクトの再生するものと同じになるようにします。
 2. **足りないアセットの確認に答えます**：`LiveGameEngine::hasAsset(kind, identity)` を実装します（C ABI では `LiberaLiveGameEngine` の末尾の `hasAsset` コールバック。これがない表はすべて受け入れます）。識別子はレンダラーと同じ方法で解決します。false を返すと、そのアセットの名前を添えて転送を断ります。アセットそのものは転送しません。
 3. **上書きが有効なことを見せます**：`processAssetOverrides().size()`（C ABI では `libera_asset_override_count`）が 0 でないあいだ、開発ビルドでは画面に印を出します。`revision()` は転送や取り消しのたびに変わります。
 
@@ -238,7 +243,7 @@ Unity のアダプターは、同じことを C ABI だけで行います（`Run
 
 ## スレッド {#threads}
 
-LIBERA FX はシミュレーション用のスレッドを自分では作りません。エンジンが次のどちらかの形で渡します（`LbInteropPlayback.h`）。
+LIBERA FX はシミュレーション用のスレッドを自分では作りません。エンジンが次のどちらかの形で渡します（`Playback.h`）。
 
 - **parallel-for 関数を 1 つ渡す。** `LiberaEffectWorldOptions.lanes`（同時に動いてよいスレッド数。呼び出し元も含む）と `parallelFor(user, count, task, context)` を渡します。この関数は、0 から `count - 1` までのすべての `i` について `task(context, i)` を 1 回ずつ、どのスレッドで実行してもかまいません。すべて終わってから戻ります。Unreal の `ParallelFor` や Godot の WorkerThreadPool のグループタスクがこの形です。
 - **タスクで advance する（#256）。** advance をゲームの処理と並べて動かすには、タスクで `libera_effect_world_claim_owner_thread(world)` を呼び、そのタスクで `libera_effect_world_advance` を呼びます。ホストはゲームスレッドのもののままです。タスクを待ってから、そのフレームのワールドやホストに触る前に、ゲームスレッドでもう一度 `libera_effect_world_claim_owner_thread(world)` を呼び、そこでエフェクトを完了させます（イベント、描画データ）。その間、ゲームスレッドからそのワールドを呼ぶと `LIBERA_BUSY` が返ります。ワーカーで動かせないホスト（`libera_spawnable_host_worker_safe`）はコールバックをオーナーのスレッドで動かすので、それを含むフレームはゲームスレッドで進めてください。C++ では `EffectWorld::claimOwnerThread()` です。

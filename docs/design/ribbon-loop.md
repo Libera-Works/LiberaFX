@@ -23,7 +23,7 @@ and the Ribbon renderer's **Loop** setting closes every strip it draws on top of
 
 ## Strip flag API
 
-- C ABI (`LbRibbonDraw.h`): `LIBERA_RIBBON_STRIP_CLOSED`; `libera_ribbon_generate_strip` (one strip with flags),
+- C ABI (`Renderer.h`): `LIBERA_RIBBON_STRIP_CLOSED`; `libera_ribbon_generate_strip` (one strip with flags),
   `libera_ribbon_tangents_strip`, `libera_ribbon_topology_strip_flags` (each strip's flags of the last update),
   `libera_ribbon_topology_generate_strips` (renderer flags ORed onto every strip).
 - C++ inside Core: a topology rule adds a ring with `liberafx::ribbon_topology::addStyledStrip(topology, points, origin,

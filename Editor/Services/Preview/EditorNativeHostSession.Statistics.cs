@@ -9,7 +9,7 @@ namespace LiberaFx.Services.Preview;
 /// </summary>
 public sealed record NativeStagePath(CpuBatchFallback Fallback, Guid Node, ulong BatchedRuns, ulong InterpretedRuns, uint Lanes = 0);
 
-/// <summary>One CPU Particle system of the effect (liberafx/LbInteropStatistics.h LiberaSystemStatistics).</summary>
+/// <summary>One CPU Particle system of the effect (liberafx/Statistics.h LiberaSystemStatistics).</summary>
 public sealed record NativeSystemStatistics(Guid SystemId, uint Scopes, ulong Particles, ulong Capacity, ulong Bytes,
     ulong DroppedSpawns, ulong DroppedEvents, ulong DroppedSignals, NativeStagePath? Spawn = null, NativeStagePath? Update = null);
 

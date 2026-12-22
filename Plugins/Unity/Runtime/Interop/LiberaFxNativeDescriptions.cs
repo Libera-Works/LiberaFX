@@ -4,7 +4,7 @@ using System.Text;
 
 namespace LiberaFx.Unity
 {
-    // #139 the C views of liberafx/LbInteropGpuPayload.h and liberafx/LbInteropDrawDescription.h: Core reads a scope's
+    // #139 the C views of liberafx/Gpu.h and liberafx/Renderer.h: Core reads a scope's
     // GPU program JSON and render configuration, applies every engine-neutral rule and returns plain values. Unity only
     // resolves the identity strings (textures, materials, meshes) and creates its GPU state and draws. Layouts are
     // checked against Core's sizeof values in NativeDescriptions.ValidateLayout. Results are LiberaResult codes (0 = Ok).
@@ -267,9 +267,9 @@ namespace LiberaFx.Unity
 #else
         private const string Library = "liberafx_native";
 #endif
-        internal const int Ok = 0, InsufficientWork = 4; // LIBERA_OK, LIBERA_INSUFFICIENT_WORK (LbInterop.h)
+        internal const int Ok = 0, InsufficientWork = 4; // LIBERA_OK, LIBERA_INSUFFICIENT_WORK (LiberaFX.h)
 
-        // LIBERA_GPU_* (LbInteropGpuPayload.h)
+        // LIBERA_GPU_* (Gpu.h)
         internal const uint StageSpawn = 0, StageUpdate = 1;
         internal const uint ResourceTexture2D = 0, ResourceFlowMap2D = 1, ResourceField2D = 2, ResourceSceneDepth = 3;
         internal const uint OutputNone = 0, OutputDye = 1, OutputColor = 2, OutputField = 3, OutputVolume = 4;
@@ -300,7 +300,7 @@ namespace LiberaFx.Unity
             ValuesRendererSpriteAnimation = 4, ValuesTopologyCustomPacket = 5, ValuesTopologyCustomInputs = 6,
             ValuesTopologyRenderGraph = 7, ValuesRendererMaterialParameters = 8; // #300
 
-        // LIBERA_DRAW_* (LbInteropDrawDescription.h)
+        // LIBERA_DRAW_* (Renderer.h)
         internal const uint DrawSprite = 0, DrawModel = 1, DrawMetaball = 2, DrawRibbon = 3, DrawDebugText = 4, DrawDebugModel = 5, DrawDecal = 6;
         internal const uint TargetFramebuffer = 0, TargetRenderTexture = 1;
         // #285 LIBERA_VIEW_DEPENDENT_VIEW_ROWS | _PROJECTION | _SORT: what a CPU card evaluates again for another camera.
@@ -388,7 +388,7 @@ namespace LiberaFx.Unity
             out ulong byteCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_render_description_draw(IntPtr description, uint draw, ref NativeDrawInfo info);
-        // #146/#185 quality and LOD of draws (LbInteropDrawDescription.h, LbInteropGpuPayload.h).
+        // #146/#185 quality and LOD of draws (Renderer.h, Gpu.h).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_render_description_level_count(IntPtr description, out uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

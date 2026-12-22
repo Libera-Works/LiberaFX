@@ -1,7 +1,7 @@
 // #291 (docs/design/shared-contracts.md section 4): libera_gpu_pure_operation runs the GPU interpreter's own shader
 // source compiled into liberafx_native. The guarded policy (zero for a non-finite or out-of-domain value), the fast math
 // (LiberaMath.lsl, the bits of Core's fast functions), the noise (the CPU noise nodes' twin) and Decompose Transform.
-#include "liberafx/LbInteropMath.h"
+#include "liberafx/LiberaFX.h"
 #include "../../Source/Math/LbFastMath.h"
 #include "../../Source/Fields/LbFieldNoise.h"
 

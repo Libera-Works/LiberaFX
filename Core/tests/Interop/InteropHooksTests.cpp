@@ -1,7 +1,6 @@
-// #139: debug hooks, profile event names and profile apply through the C ABI (liberafx/LbInteropHooks.h,
-// liberafx/LbInteropProfile.h).
-#include "liberafx/LbInteropHooks.h"
-#include "liberafx/LbInteropProfile.h"
+// #139: debug hooks, profile event names and profile apply through the C ABI (liberafx/Live.h,
+// liberafx/Package.h).
+#include "liberafx/LiberaFX.h"
 
 #include <cstdio>
 #include <cstdlib>

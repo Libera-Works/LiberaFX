@@ -196,7 +196,7 @@ when one appears. The only exception is the execution debugger's pipe thread (ed
 
 - `Threads` has an optional background function, `background(user, task, context)`: it runs `task(context, 0)` once
   on another thread, later, and returns false when it will not (Core then does that work itself). C ABI:
-  `LiberaThreads.runInBackground` (`LbInteropPlayback.h`), a struct with `structSize`.
+  `LiberaThreads.runInBackground` (`Playback.h`), a struct with `structSize`.
 - `SpawnableHostPoolOptions::threads` (C ABI `libera_spawnable_host_pool_create_ex`; for every pool of a prepared
   cache `PreparedPlaybackCache::setThreads`, `libera_prepared_cache_set_threads`). The parallel-for prepares hosts
   (at most `preparationWorkers` lanes); the background function grows the pool (a chunk, when fewer than a quarter of

@@ -165,7 +165,7 @@ engine's Cube asset; the default Cube material does not expose Color/Tint.
 
 Public API / adapter integration
 --------------------------------------------------------
-LbInterop.h exports these additive ABI-1 calls (existing POD sizes unchanged):
+LiberaFX.h exports these additive ABI-1 calls (existing POD sizes unchanged):
   libera_spawnable_host_force_terminate(host, scopeKind, containerId, instance)
   libera_spawnable_host_notify_end_request(host, scopeKind, containerId, instance,
                                          userSignalNodeId)

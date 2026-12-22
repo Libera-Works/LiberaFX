@@ -1,7 +1,7 @@
 #include "liberafx/LbPointSet.h"
 #include "../Math/LbDeterministicMath.h"
 #include "liberafx/LbGpuPointSetSource.h"
-#include "liberafx/LbProceduralModel.h"
+#include "liberafx/LiberaFX.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>

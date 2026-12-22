@@ -1,7 +1,7 @@
-// #139 particle sprite animation through the C ABI (liberafx/LbInteropParticleSprite.h).
+// #139 particle sprite animation through the C ABI (liberafx/Renderer.h).
 #include "LbInteropInternal.h"
 #include "LbInteropDrawDescriptionInternal.h"
-#include "liberafx/LbInteropParticleSprite.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/LbParticleSprite.h"
 
 #include <algorithm>

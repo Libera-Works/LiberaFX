@@ -31,7 +31,7 @@ bytes (`Guid.TryWriteBytes(bigEndian: true)`).
 | 7 | Matrix3x4 | 12 | row-major, translation in column 3, implied row (0, 0, 0, 1) |
 | 8 | Matrix4x4 | 16 | row-major |
 
-The ids are `LbVmType` / `VmType` in the generated operation tables and `LiberaVmType` in the custom node C ABI (`LiberaValueType` in `LbInterop.h` is the public parameter type).
+The ids are `LbVmType` / `VmType` in the generated operation tables and `LiberaVmType` in the custom node C ABI (`LiberaValueType` in `LiberaFX.h` is the public parameter type).
 Values in the work area and in the constant pool are aligned: Float3, Float4 and matrices to 4 words, Float2 to 2.
 
 ### Header (32 bytes)
@@ -146,7 +146,7 @@ A custom node declares up to 16 typed inputs and up to 8 typed outputs (`CustomN
 (type, Color flag, words, word offset) and float `inputs` / `outputs`. Each input starts on a 4-word boundary and a
 matrix arrives as one row-major value. `constants` holds the input defaults in the same layout. An optional
 `functionBatch` entry receives one column pointer per input and output word. The C ABI mirrors this in
-`LbInteropCustomNodes.h`. `abiVersion` stays the node's own version; `structSize` identifies the layout. There is no
+`CustomNodes.h`. `abiVersion` stays the node's own version; `structSize` identifies the layout. There is no
 v1 shim.
 
 Load programs that contain custom nodes with `Program::load(bytes, size, registry, registryCount, bindings,

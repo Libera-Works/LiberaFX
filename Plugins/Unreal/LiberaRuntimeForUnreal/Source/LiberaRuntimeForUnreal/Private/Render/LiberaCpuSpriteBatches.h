@@ -10,7 +10,7 @@
 #include "CoreMinimal.h"
 #include "UObject/StrongObjectPtr.h"
 #include "LiberaDrawPlacement.h"
-#include "liberafx/LbProceduralPixel.h"
+#include "liberafx/LiberaFX.h"
 
 class FLiberaGpuCpuSprites;
 class FLiberaNativeInstancedMeshPrimitive;

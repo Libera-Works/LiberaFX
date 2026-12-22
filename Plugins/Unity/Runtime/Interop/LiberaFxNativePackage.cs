@@ -5,7 +5,7 @@ using System.Text;
 
 namespace LiberaFx.Unity
 {
-    // #139: package metadata read by the Core loader (liberafx/LbInteropPackage.h), so Unity keeps no header parser.
+    // #139: package metadata read by the Core loader (liberafx/Package.h), so Unity keeps no header parser.
     [StructLayout(LayoutKind.Sequential, Pack = 4)]
     internal unsafe struct NativePackageInfo
     {
@@ -16,7 +16,7 @@ namespace LiberaFx.Unity
         public uint softLibraryCount, missingLibraryCount; // #215
     }
 
-    // #215 (liberafx/LbInteropPackage.h): a soft Point Set library file's header.
+    // #215 (liberafx/Package.h): a soft Point Set library file's header.
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe struct NativeLibraryInfo
     {
@@ -31,7 +31,7 @@ namespace LiberaFx.Unity
         public fixed byte output[1028];
     }
 
-    // #203 (liberafx/LbInteropPackage.h): one entry of a package's dependency table.
+    // #203 (liberafx/Package.h): one entry of a package's dependency table.
     [StructLayout(LayoutKind.Sequential, Pack = 4)]
     internal unsafe struct NativePackageDependency
     {

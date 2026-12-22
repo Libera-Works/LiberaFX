@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using LiberaFx.Converter.Gpu;
 
 /// <summary>
-/// #291: the values these tests expect, from the native Core over the C ABI (liberafx/LbInteropMath.h). The GPU
+/// #291: the values these tests expect, from the native Core over the C ABI (liberafx/Math.h). The GPU
 /// interpreter's operations come from its own shader source compiled into liberafx_native (libera_gpu_pure_operation);
 /// the random rule and the VM operations from Core. C# keeps no copy of the maths (docs/design/shared-contracts.md).
 /// The library is the one LiberaFxNative.targets copies beside the tests, or LIBERAFX_NATIVE_TEST_LIBRARY /

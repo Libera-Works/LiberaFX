@@ -18,7 +18,7 @@ namespace LiberaFx.Unity
             choice == LiberaFxTopologyBackendChoice.ComputeOnly ? LiberaFxTopologyBackend.ComputeOnly : DefaultBackend;
     }
 
-    // liberafx/LbTopologyCompute.h and LbInteropAdapters.h (#88).
+    // liberafx/Renderer.h (#88).
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe struct NativeTopologyComputeFrame
     {

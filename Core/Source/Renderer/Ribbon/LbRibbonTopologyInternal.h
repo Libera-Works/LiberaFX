@@ -1,6 +1,6 @@
 #pragma once
 
-#include "liberafx/LbTopologyCompute.h"
+#include "liberafx/LiberaFX.h"
 #include "LbRibbonTopologyCustom.h"
 #include <array>
 #include <cstdint>

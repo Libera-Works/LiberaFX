@@ -7,7 +7,7 @@
 #include "RenderCommandFence.h"
 #include "SceneTypes.h"
 #include "UObject/StrongObjectPtr.h"
-#include "liberafx/LbProceduralPixel.h"
+#include "liberafx/LiberaFX.h"
 #include "LiberaCompiledMaterialRefresh.h"
 #include "LiberaDrawPlacement.h"
 // Complete type: the primitives own a TUniquePtr<FLiberaRenderTargetHandle>, and their implicit constructors need its

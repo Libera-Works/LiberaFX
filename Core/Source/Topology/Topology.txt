@@ -72,7 +72,7 @@ generation/identity scheme is needed before GPU integration.
 ## Particle ribbons
 
 Particle Trail and Chain ribbons are drawn by the Topology graph's Ribbon renderer
-through `libera_ribbon_topology_*` (see `LbRibbonDraw.h`). The former private
+through `libera_ribbon_topology_*` (see `Renderer.h`). The former private
 CPU Ribbon owner, playback, queue and consumer APIs were removed in #82 W3-2.
 
 ## Sequential lifecycle producer and C++ host boundary
@@ -149,7 +149,7 @@ canonical UUID conversion via `NativeSignal.ToCanonicalBytes()`. A matching
 new native plugin is required; an older plugin is not silently substituted.
 No C ABI or managed sequential builder is provided, so a coordinator must
 implement or bridge that update before committing a capture. See
-`Core/TOPOLOGY-PATHS.txt`, `LbInterop.h` and `LbSpawnableHost.h` for full
+`Core/TOPOLOGY-PATHS.txt`, `LiberaFX.h` and `LbSpawnableHost.h` for full
 transaction, scope, failure and ownership rules. None of these APIs submit rendering.
 
 The standalone journal reserves world-owned bounded storage when enabled; it

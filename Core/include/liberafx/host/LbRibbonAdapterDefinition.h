@@ -4,10 +4,8 @@
 // The Geometry that builds strips from it is in LbRibbonAdapter.h.
 
 #include "liberafx/LbRenderGraph.h"
-#include "liberafx/LbRibbonDraw.h"
-#include "liberafx/LbProceduralPixel.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/LbRibbonUv.h"
-#include "liberafx/LbTopologyCompute.h"
 #include <algorithm>
 #include <array>
 #include <cmath>

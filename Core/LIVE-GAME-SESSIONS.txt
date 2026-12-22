@@ -9,7 +9,7 @@ only the destination differs.
 This is NOT the numerical program session facade or an editor preview.
 Core owns the session and the protocol: liberafx/host/LbLiveGame.h
 (host::LiveGameSession, host::LiveGameEndpoint) and its C view
-liberafx/LbInteropLiveGame.h (libera_live_game_*, an engine callback table).
+liberafx/Live.h (libera_live_game_*, an engine callback table).
 Slots, generations, the bounded request queue, completions, byte budgets, the
 restart validator, debug-draw transfer and the spool protocol are Core's. An
 engine only implements host::LiveGameEngine (create a playback from bytes, show

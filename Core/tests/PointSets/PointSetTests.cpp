@@ -1,7 +1,7 @@
 #include "../../Source/Particles/LbCpuParticlesInternal.h"
 #include "../Procedural/ModelPacket.h"
 #include "liberafx/LbPointSet.h"
-#include "liberafx/LbProceduralModel.h"
+#include "liberafx/LiberaFX.h"
 #include <array>
 #include "../TestCheck.h"
 #include <cmath>

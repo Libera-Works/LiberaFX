@@ -1,6 +1,6 @@
-// #139 Fluid 2D / 3D through the C ABI (liberafx/LbInteropFluid.h).
+// #139 Fluid 2D / 3D through the C ABI (liberafx/Fields.h).
 #include "LbInteropInternal.h"
-#include "liberafx/LbInteropFluid.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/gpu/LbFluid2D.h"
 #include "liberafx/gpu/LbFluid3D.h"
 #include "liberafx/gpu/LbFluidField.h"

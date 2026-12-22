@@ -10,7 +10,7 @@ using Object = UnityEngine.Object;
 namespace LiberaFx.Unity
 {
     /// <summary>
-    /// #141 Tune while playing: the Unity glue for Core's asset overrides (liberafx/LbInteropAssetOverrides.h).
+    /// #141 Tune while playing: the Unity glue for Core's asset overrides (liberafx/Package.h).
     /// The editor transfers an effect asset over the Live Game link; Core keeps it until the game exits or the editor
     /// revokes it. Effects created from that asset afterwards play the transferred package; running effects are never
     /// touched. Development builds only (the editor and DEVELOPMENT_BUILD players); other builds play the asset's own
@@ -18,7 +18,7 @@ namespace LiberaFx.Unity
     /// </summary>
     public static class LiberaFxAssetOverride
     {
-        // LiberaResult values (liberafx/LbInterop.h) and LIBERA_ENGINE_ASSET_* (liberafx/LbInteropAssetOverrides.h).
+        // LiberaResult values (liberafx/LiberaFX.h) and LIBERA_ENGINE_ASSET_* (liberafx/Package.h).
         internal const uint ModelKind = 0, TextureKind = 1, MaterialKind = 2;
 
         /// <summary>The package an effect created now from these asset bytes plays: the transferred override of

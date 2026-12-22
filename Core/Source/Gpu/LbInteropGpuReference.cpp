@@ -4,7 +4,7 @@
 // no hand-written copy of the shader maths exists (decision 2 of docs/design/shared-contracts.md).
 #include "../Math/LbFloatPolicy.h"
 #include "LbLslCpp.h"
-#include "liberafx/LbInteropMath.h"
+#include "liberafx/LiberaFX.h"
 
 #include <cstdint>
 

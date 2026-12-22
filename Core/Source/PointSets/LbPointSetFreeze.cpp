@@ -1,5 +1,5 @@
 #include "liberafx/LbPointSet.h"
-#include "liberafx/LbProceduralModel.h"
+#include "liberafx/LiberaFX.h"
 
 #include <array>
 #include <cmath>

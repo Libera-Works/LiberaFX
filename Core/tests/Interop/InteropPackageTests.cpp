@@ -1,5 +1,4 @@
-#include "liberafx/LbInterop.h"
-#include "liberafx/LbExecutionDebugInterop.h"
+#include "liberafx/LiberaFX.h"
 #if defined(_WIN32)
 #define NOMINMAX
 #include <Windows.h>

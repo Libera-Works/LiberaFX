@@ -1,5 +1,4 @@
-#include "liberafx/LbInterop.h"
-#include "liberafx/LbInteropGameTags.h"
+#include "liberafx/LiberaFX.h"
 #include <array>
 #include <cmath>
 #include <cstdlib>

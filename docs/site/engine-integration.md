@@ -403,7 +403,7 @@ Read and trim a world's pools:
 | Unreal | `GetPreparedPoolStatistics` (Blueprint, Libera Prepared Pool Library or a Spawnable component); `stat LiberaFX` shows prepared hosts, idle hosts, KiB and refused acquires. | `TrimPreparedPools(Keep)` (Blueprint, Libera Prepared Pool Library) |
 | Unity | `LiberaFxPreparedPools.Statistics` | `LiberaFxPreparedPools.Trim(keep)` |
 | Godot | `get_prepared_pool_statistics()` on a `LiberaEffectPlayer` (Dictionary) | `trim_prepared_pools(keep)` on a `LiberaEffectPlayer` |
-| C ABI | `libera_prepared_cache_stats`, `libera_prepared_cache_set_limits` (`liberafx/LbInteropPlayback.h`); `libera_spawnable_host_pool_stats` for a single pool. | `libera_prepared_cache_trim`; `libera_prepared_cache_set_idle_trim` with `libera_prepared_cache_update` once a frame |
+| C ABI | `libera_prepared_cache_stats`, `libera_prepared_cache_set_limits` (`liberafx/Playback.h`); `libera_spawnable_host_pool_stats` for a single pool. | `libera_prepared_cache_trim`; `libera_prepared_cache_set_idle_trim` with `libera_prepared_cache_update` once a frame |
 
 The statistics also count trimmed hosts and the most hosts prepared and in use
 at once (`trimmed`, `peakHosts`, `peakActive`).
@@ -543,7 +543,7 @@ of dropped, truncated and skipped work, each with the limit behind it: Unreal
 `Get Effect Statistics` and `stat LiberaFX`, Unity `GetEffectStatistics()` and
 **Window → LIBERA FX → Statistics**, Godot `get_effect_statistics()` and
 `liberafx_statistics_overlay.gd`. A custom host uses the C ABI in
-`liberafx/LbInteropStatistics.h`. See [Limits and costs](limits-and-costs.md).
+`liberafx/Statistics.h`. See [Limits and costs](limits-and-costs.md).
 
 Effects of one template share one material, whatever their number. The statistics
 name each renderer that cannot, with the reason (`Unmerged`; Godot `unmerged`), and
@@ -691,7 +691,7 @@ renderer has no compute and always uses the CPU). A custom host passes `topology
 
 ## Ribbon geometry in a custom host
 
-The packaged renderers above draw ribbons for you. A custom host can generate the same geometry with the portable C API in `Core/include/liberafx/LbRibbonDraw.h`:
+The packaged renderers above draw ribbons for you. A custom host can generate the same geometry with the portable C API in `Core/include/liberafx/Renderer.h`:
 
 * `libera_ribbon_generate` takes caller-owned point, vertex and 32-bit index buffers. Call it with empty buffers to get the counts, allocate, then call again. It writes two vertices per distinct point and six indices per segment, allocates nothing and accepts at most 4096 points. Buffers must not overlap.
 * Build it into the native plugin with `LIBERA_INTEROP_BUILD`, into a static host with `LIBERA_RIBBON_STATIC`, or define `LIBERA_RIBBON_API` to your shared module's export macro.

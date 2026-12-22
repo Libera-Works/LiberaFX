@@ -5,7 +5,7 @@ using System.Text;
 
 namespace LiberaFx.Unity
 {
-    // #244 (liberafx/LbInteropPackage.h): one soft library slot of a package.
+    // #244 (liberafx/Package.h): one soft library slot of a package.
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe struct NativeLibrarySlot
     {

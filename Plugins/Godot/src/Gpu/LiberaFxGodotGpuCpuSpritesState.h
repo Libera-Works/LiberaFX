@@ -12,7 +12,7 @@
 #include "Shaders/LiberaGpuRenderGraphBatch.h"
 #include "liberafx/LbCpuSpriteGpu.h"
 #include "liberafx/LbParticleSort.h"
-#include "liberafx/LbProceduralPixel.h"
+#include "liberafx/LiberaFX.h"
 
 #include <godot_cpp/classes/os.hpp>
 #include <godot_cpp/variant/callable_custom.hpp>

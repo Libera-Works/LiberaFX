@@ -1,5 +1,5 @@
 #pragma once
-#include "liberafx/LbProceduralPixel.h"
+#include "liberafx/LiberaFX.h"
 #include <array>
 #include <algorithm>
 #include <cstddef>

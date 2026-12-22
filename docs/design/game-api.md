@@ -124,7 +124,7 @@ property set before Play returns `NotReady`.
 | Hide, freeze, stop with a Signal on *one* component | none | none | none | `..._set_hidden`, `_set_frozen`, `_stop_with_signal` |
 | Playing? | `bIsPlaying` (false while paused) | none (`IsRootFinished`, `IsPaused`) | `is_playing()` (true while paused) | `..._game_state`, `..._root_finished` |
 | Time | `TimeSeconds` | `ElapsedTime` | `get_effect_time()` | `..._time_snapshot` |
-| Statistics | struct | struct | Dictionary | `LbInteropStatistics.h` |
+| Statistics | struct | struct | Dictionary | `Statistics.h` |
 | Finished event | none | none | none | poll `..._root_finished` |
 | Instance events | `OnHostEvent` | `HostEventReceived` | none | `..._next_event` |
 | Output Signals | `OnGameIoEvent` | `GameIoEventReceived` | `game_io_event` | `..._next_game_io_event` |
@@ -268,7 +268,7 @@ the point in 1.2. C ABI names start with `libera_spawnable_host_` unless the fun
 | --- | --- | --- | --- | --- |
 | State and flags | `GetState`, `IsPlaying`, `IsPaused` | `State`, `IsPlaying`, `IsPaused` | `state`, `is_playing()`, `paused` | `game_state`, two more bits: ending, finished |
 | Effect time | `GetEffectTime` | `EffectTime` | `get_effect_time()`, a number | `time_snapshot` |
-| Particle counts, cost, counted drops | `GetStatistics` | `Statistics` | `get_statistics()` | `LbInteropStatistics.h` |
+| Particle counts, cost, counted drops | `GetStatistics` | `Statistics` | `get_statistics()` | `Statistics.h` |
 | Bounds | the component's `Bounds` | `Bounds` | `get_aabb()` | the draw description's bounds [assumed] |
 | **Finished** event, with a reason: Ended, Stopped, Failed | `OnFinished` | `Finished` | `finished(reason)` | `game_state` after an advance |
 | Signal from the effect | `OnSignal(Name, Values)` | `SignalReceived` | `signal_received(name, values)` | `next_game_io_event` |

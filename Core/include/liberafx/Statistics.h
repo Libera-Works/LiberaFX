@@ -1,18 +1,47 @@
-#ifndef LIBERAFX_INTEROP_STATISTICS_H
-#define LIBERAFX_INTEROP_STATISTICS_H
+#ifndef LIBERAFX_STATISTICS_H
+#define LIBERAFX_STATISTICS_H
 
-/* #128 / #94 section 6: limits and costs (docs/design/limits-and-costs.md, liberafx/LbStatistics.h).
-   One effect's statistics (a spawnable host): CPU time of advance, CPU particles, capacity and bytes, what the engine
-   reported (GPU capacity, bytes and time, vertices), and the counters of every drop, truncation and skip. Limits and
-   counters come from Editor/Assets/Limits/Limits.json (liberafx/LbLimits.generated.h).
-   Structs start with structSize: the caller sets the size it knows and the runtime reads or writes at most that many
-   bytes, so fields are only ever added at the end. Owner thread of the host, between advances. */
+/* LIBERA FX C interface: Counters, limits and profiling hooks. */
 
-#include "liberafx/LbInterop.h"
+#include "liberafx/Base.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/* Host ABI records keep this packing whatever the includer uses (see Base.h). */
+#pragma pack(push, 8)
+
+/* ---- Profiling hooks: begin / end markers around runtime work ---- */
+
+enum {
+    LIBERA_PROFILE_EVENT_LOAD = 0, LIBERA_PROFILE_EVENT_INITIALIZE = 1, LIBERA_PROFILE_EVENT_CLEANUP = 2,
+    LIBERA_PROFILE_EVENT_SCHEDULE = 3, LIBERA_PROFILE_EVENT_EVALUATE = 4, LIBERA_PROFILE_EVENT_NODE = 5,
+    LIBERA_PROFILE_EVENT_SIGNAL = 6, LIBERA_PROFILE_EVENT_BIND = 7, LIBERA_PROFILE_EVENT_READ_VALUE = 8,
+    LIBERA_PROFILE_EVENT_READ_PARAMETER = 9, LIBERA_PROFILE_EVENT_WRITE_PARAMETER = 10,
+    LIBERA_PROFILE_EVENT_RENDER_SUBMIT = 11, LIBERA_PROFILE_EVENT_COUNT = 12
+};
+enum { LIBERA_PROFILE_NO_NODE = 0xffffffffu };
+
+/* begin returns a token (0 = not traced: end is not called); a traced begin is ended on the same thread. */
+typedef uint64_t (LIBERA_INTEROP_CALL *LiberaProfileBegin)(void* context, uint32_t event, uint32_t nodeIndex);
+typedef void (LIBERA_INTEROP_CALL *LiberaProfileEnd)(void* context, uint64_t token);
+
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaProfilingHooks {
+    uint32_t structSize;
+    uint32_t nodes;     /* 1: a NODE event per node evaluation */
+    uint32_t accessors; /* 1: BIND / READ_* / WRITE_PARAMETER events */
+    uint32_t reserved;
+    LiberaProfileBegin begin; /* begin and end both set, or both NULL (removes the hooks) */
+    LiberaProfileEnd end;
+    void* context;
+} LiberaProfilingHooks;
+
+/* The event's marker name ("Libera.Evaluate", ...), a static NUL-terminated string. */
+LIBERA_INTEROP_API const char* LIBERA_INTEROP_CALL libera_profile_event_name(uint32_t event);
+/* Profiles a standalone instance. BUSY while it evaluates. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_instance_set_profiling(LiberaInstance instance,
+    const LiberaProfilingHooks* hooks);
 
 /* Counters, the "counters" of Limits.json in order. */
 enum {
@@ -205,8 +234,10 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_limit_info(
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_statistics_counter_info(
     uint32_t counter, const char** id, const char** kind, const char** limit, uint8_t* engine);
 
+#pragma pack(pop)
+
 #ifdef __cplusplus
 }
 #endif
 
-#endif
+#endif /* LIBERAFX_STATISTICS_H */

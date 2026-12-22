@@ -1,6 +1,6 @@
 #pragma once
 
-#include "liberafx/LbProceduralModel.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/LbRuntimeResult.h"
 #include <cstdint>
 #include <memory>

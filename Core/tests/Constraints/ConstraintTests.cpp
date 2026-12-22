@@ -3,7 +3,7 @@
 // constraint-rope: 8 particles 0.25 apart linked by a Chain topology (#193), the first pinned, swinging under gravity.
 // constraint-break: the same rope launched apart (particle k at 24 k m/s) with Break Stretch 1.5: each substep
 // predicts a 1.8x stretch, past the break ratio.
-#include "liberafx/LbInterop.h"
+#include "liberafx/LiberaFX.h"
 #include <array>
 #include "../TestCheck.h"
 #include <cmath>

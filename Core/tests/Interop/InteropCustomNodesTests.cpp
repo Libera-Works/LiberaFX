@@ -1,6 +1,5 @@
-// #139: runtime custom nodes and full host options through the C ABI (liberafx/LbInteropCustomNodes.h).
-#include "liberafx/LbInteropCustomNodes.h"
-#include "liberafx/LbTopologyCompute.h"
+// #139: runtime custom nodes and full host options through the C ABI (liberafx/CustomNodes.h).
+#include "liberafx/LiberaFX.h"
 
 #include <cstdio>
 #include <cstdlib>

@@ -1,7 +1,6 @@
 #pragma once
 #include "liberafx/LbPointSet.h"
-#include "liberafx/LbProceduralModel.h"
-#include "liberafx/LbRibbonDraw.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/gpu/LbGpuLayout.generated.h"
 
 #include <cstdint>

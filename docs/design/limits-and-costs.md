@@ -46,7 +46,7 @@ enum in `LbStatistics.h` (static_assert against the generated count) and the C e
 - `reportEngineStatistics(EngineStatistics)`: gauges of the last frame (GPU capacity and bytes, GPU time when valid,
   vertices, instances, render bytes), replaced by each report.
 - `addEngineCount(counter, n)`: only engine counters; runtime counters return InvalidArgument.
-- C ABI `liberafx/LbInteropStatistics.h`: structs start with `structSize` and grow only at the end.
+- C ABI `liberafx/Statistics.h`: structs start with `structSize` and grow only at the end.
 
 ## GPU
 

@@ -1,5 +1,5 @@
-// #139: prepared playback cache and effect world options through the C ABI (liberafx/LbInteropPlayback.h).
-#include "liberafx/LbInteropPlayback.h"
+// #139: prepared playback cache and effect world options through the C ABI (liberafx/Playback.h).
+#include "liberafx/LiberaFX.h"
 
 #include <atomic>
 #include <cstdio>

@@ -1,7 +1,7 @@
-// #139 GPU payloads through the C ABI (liberafx/LbInteropGpuPayload.h).
+// #139 GPU payloads through the C ABI (liberafx/Gpu.h).
 #if defined(LIBERA_INTEROP_BUILD)
 #include "LbInteropMaterialParameters.h"
-#include "liberafx/LbInteropGpuPayload.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/gpu/LbGpuPayload.h"
 #include "liberafx/gpu/LbGpuBatch.h"
 

@@ -126,10 +126,10 @@ The adapter keeps the last reason and counts updates per backend (`libera_ribbon
 
 - `LiberaSpawnableHostOptions::topologyBackend` (the former reserved field; 0 Parent, 1 ComputeOnly; other values are
   invalid). `libera_spawnable_host_topology_backend` reads it back.
-- `liberafx/LbTopologyCompute.h`: the frame (`LiberaTopologyComputeFrame`), constants (the shader's constant block,
+- `liberafx/Renderer.h`: the frame (`LiberaTopologyComputeFrame`), constants (the shader's constant block,
   128 bytes, in its order), particle record (80 bytes), dispatch entries, readback, executor (`structSize` first in
   every struct passed in or out) and `libera_ribbon_topology_compute_prepare` / `_complete` / `_abandon`.
-- `liberafx/LbInteropAdapters.h`: `libera_ribbon_adapter_set_topology_compute` (the engine's executor) and
+- `liberafx/Renderer.h`: `libera_ribbon_adapter_set_topology_compute` (the engine's executor) and
   `libera_ribbon_adapter_topology_status` (backend used, last fallback reason, counts).
 
 ## Tests

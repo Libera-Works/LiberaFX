@@ -6,7 +6,7 @@
 #include "Engine/Texture2D.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/StrongObjectPtr.h"
-#include "liberafx/LbProceduralPixel.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/procedural/LbParticleMaterial.h"
 
 namespace LiberaCpuParticleRendering

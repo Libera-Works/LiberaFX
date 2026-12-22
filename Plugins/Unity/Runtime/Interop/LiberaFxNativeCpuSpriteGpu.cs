@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace LiberaFx.Unity
 {
-    // #151 fix 2b liberafx/LbInteropCpuSpriteGpu.h: a CPU sprite's GPU program, the particle packing for upload and the
+    // #151 fix 2b liberafx/Renderer.h: a CPU sprite's GPU program, the particle packing for upload and the
     // Auto bounds helpers (docs/design/cpu-particle-speed.md, "Fix 2b" and "Bounds"). Results are LiberaResult codes.
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe struct NativeDrawCpuSpriteGpu

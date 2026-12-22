@@ -521,7 +521,7 @@ namespace LiberaFx.Unity
         internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_at(ulong host, byte* containerId, ulong instance, byte* systemId, uint index, out NativeCpuParticleSnapshot particle);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_timing(ulong host, byte* containerId, ulong instance, byte* systemId, uint index, out double age, out double life);
-        // #135 visibility skip (LbInteropDrawVisibility.h, LiberaFxDrawVisibility).
+        // #135 visibility skip (Renderer.h, LiberaFxDrawVisibility).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_draw_visibility_create(out ulong tracker);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace LiberaFx.Unity
 {
-    // #201 Shared Point Sets and #203 stage C dangling reads (liberafx/LbInterop.h), on the shared effect world.
+    // #201 Shared Point Sets and #203 stage C dangling reads (liberafx/LiberaFX.h), on the shared effect world.
     [StructLayout(LayoutKind.Sequential)]
     internal struct NativeSharedPointStats
     {

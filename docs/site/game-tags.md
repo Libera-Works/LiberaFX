@@ -80,7 +80,7 @@ var result := LiberaGameTags.stop(["Battle"], "BattleEnd") # {matched, killed, s
 var players := LiberaGameTags.find(["Field"], false, ["Field.Keep"])
 ```
 
-**Custom engines (C ABI):** `libera_spawnable_host_pool_acquire_with_options` takes the creation tags; `libera_effect_world_apply_game_tags` and `libera_effect_world_find_by_game_tags` act on the instances a shared effect world advanced; `libera_spawnable_host_matches_game_tags` and `libera_spawnable_host_apply_game_tag_operation` work on one instance (see `LbInteropGameTags.h`).
+**Custom engines (C ABI):** `libera_spawnable_host_pool_acquire_with_options` takes the creation tags; `libera_effect_world_apply_game_tags` and `libera_effect_world_find_by_game_tags` act on the instances a shared effect world advanced; `libera_spawnable_host_matches_game_tags` and `libera_spawnable_host_apply_game_tag_operation` work on one instance (see `GameIo.h`).
 
 ## Time while paused
 

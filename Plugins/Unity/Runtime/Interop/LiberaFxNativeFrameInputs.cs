@@ -4,7 +4,7 @@ using System.Text;
 
 namespace LiberaFx.Unity
 {
-    // #139: Core's per-frame rules through the C ABI (liberafx/LbInteropFrameInputs.h): camera views and cuts, the
+    // #139: Core's per-frame rules through the C ABI (liberafx/GameIo.h): camera views and cuts, the
     // Owner Matrix, owner discontinuities, the GPU emission window and draw bounds. The component samples Unity; Core
     // decides and writes the reserved inputs. Transforms are Unity world matrices as 16 lanes, row-major, column
     // vectors (matrix[row, column]).

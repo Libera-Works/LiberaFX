@@ -29,7 +29,7 @@ Read in the source at `3d57a5dd9`. Section 9 lists what was not checked.
 | A pixel operation has a kind number, two inputs given as **earlier row numbers**, and 12 values. Compose hides its third and fourth input inside the values | same (`ProceduralPixelOperation`) |
 | So the data is already a graph, but only of two-input rows in a fixed order. Moving a row renumbers the others | same |
 | Every value exists twice (recipe and `stage_<id>_<block>` parameters), and every value always has an outside pin `stage_<id>_p<i>` | same |
-| 24 shapes, 13 modifiers, 51 pixel kinds (0 to 50), numbered by hand in C#, C, C++ and the shader | same, `LbProceduralPixel.h`, `PixelInterpreter.lsl` |
+| 24 shapes, 13 modifiers, 51 pixel kinds (0 to 50), numbered by hand in C#, C, C++ and the shader | same, `Renderer.h`, `PixelInterpreter.lsl` |
 | Limits: 32 operations, 16 modifiers, 4 textures, 1024 x 1024 | same |
 
 Bundled files use this a little, not a lot. Samples and modules hold 253 procedural nodes in 69 files, but only 73 of
@@ -46,7 +46,7 @@ Saturate, Invert, Channel).
 | GPU, texture | Compute shader, loop over the rows, every value is a float4 | `Core/Shared/Shaders/Procedural/Procedural.lsl`, `PixelInterpreter.lsl` |
 | GPU, material | The same loop runs **in every pixel** that is drawn, in all three engines | generated from the same source |
 | CPU, pixel | A **second, hand-written copy** of the shader. Used by editor previews, and in games by Point Texture | `Core/Source/Procedural/LbProceduralPixel.cpp`, `LbPointRule.cpp` |
-| CPU, model | Plan, stages, welds and normals in Core. Keeps the part that does not change. Same vertices in every engine | `Core/Source/Procedural/`, `LbProceduralModel.h` |
+| CPU, model | Plan, stages, welds and normals in Core. Keeps the part that does not change. Same vertices in every engine | `Core/Source/Procedural/`, `Renderer.h` |
 
 Two facts limit growth:
 

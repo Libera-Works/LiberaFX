@@ -1,8 +1,6 @@
 #pragma once
 
-#include "liberafx/LbExecutionDebugInterop.h"
-#include "liberafx/LbInterop.h"
-#include "liberafx/LbInteropCustomNodes.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/host/LbSpawnableDebugJob.h"
 #if defined(_WIN32)
 #ifndef NOMINMAX

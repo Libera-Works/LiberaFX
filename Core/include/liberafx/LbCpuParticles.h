@@ -1,7 +1,7 @@
 #pragma once
 #include "liberafx/LbSharedPointSets.h"
 #include "liberafx/LbVfxRuntime.h"
-#include "liberafx/LbProceduralPixel.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/LbTopology.h"
 #include "liberafx/LbRenderGraph.h"
 #include "liberafx/LbStatistics.h"

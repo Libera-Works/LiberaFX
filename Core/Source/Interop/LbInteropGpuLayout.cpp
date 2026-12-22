@@ -1,6 +1,6 @@
-// #139 GPU particle constants and the Particle Field grid through the C ABI (liberafx/LbInteropGpuLayout.h).
+// #139 GPU particle constants and the Particle Field grid through the C ABI (liberafx/Gpu.h).
 #include "LbInteropInternal.h"
-#include "liberafx/LbInteropGpuLayout.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/LbParticleField.h"
 #include "liberafx/gpu/LbGpuParticleLayout.h"
 

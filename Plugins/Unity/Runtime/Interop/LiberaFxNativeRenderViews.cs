@@ -4,7 +4,7 @@ using System.Text;
 
 namespace LiberaFx.Unity
 {
-    // #139 liberafx/LbInteropRenderViews.h: the Render View rules (LbRenderViews.h, #128) through Core. Strings are UTF-8
+    // #139 liberafx/Renderer.h: the Render View rules (LbRenderViews.h, #128) through Core. Strings are UTF-8
     // with an explicit length. Results are LiberaResult codes (0 = Ok).
     internal static unsafe class NativeRenderViews
     {

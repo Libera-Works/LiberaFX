@@ -1,6 +1,6 @@
 #include "LiberaCpuSpriteInstances.h"
 #include "liberafx/LbCpuSpriteGpu.h"
-#include "liberafx/LbProceduralPixel.h"
+#include "liberafx/LiberaFX.h"
 
 bool LiberaCpuSpriteInstances::Build(const double* outputs, const FSlots& slots, const liberafx::RenderParticle* particles,
     int32 count, const uint32* order, const liberafx::ParticleSpriteAnimation* animation, bool frameBlend,

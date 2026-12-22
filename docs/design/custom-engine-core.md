@@ -23,13 +23,13 @@ the Unreal, Unity and Godot adapters each re-implement moves into Core, reachabl
 | Item | Where |
 |---|---|
 | GPU verification host interop moved from `Plugins/Unity/Native` into Core | `Core/Source/Interop/LbInteropGpuVerification.cpp` |
-| Package metadata (target engine, version, template / Game I/O port counts, flags) | `libera_package_read_info`, `LbInteropPackage.h`; Unity importer uses it |
+| Package metadata (target engine, version, template / Game I/O port counts, flags) | `libera_package_read_info`, `Package.h`; Unity importer uses it |
 | Pool options carry the per-host limits (`maxActivePerTemplate`, `memoryBudgetBytesPerTemplate`; 0 = default) | `LiberaSpawnableHostPoolOptions` |
 | C++20 build option | `Core/CMakeLists.txt` |
 | Core JSON reader (strict, escapes, depth 64) | `liberafx/detail/LbJson.h` |
-| Render configuration → draw descriptions, C++ and C ABI | `LbDrawDescription.h`, `LbInteropDrawDescription.h`; 313 fixture configurations pass |
-| Camera views, Owner Matrix, owner discontinuities, QueueRejected retry, emission window | `host/LbFrameInputs.h`, `LbInteropFrameInputs.h` |
-| GPU program JSON (one scope: containers, manifest, render configuration) → checked payload, C++ and C ABI; Godot uses it | `gpu/LbGpuPayload.h`, `LbInteropGpuPayload.h`; `Core/Source/LbGpuPayload*.cpp`; 316 fixture GPU scopes pass |
+| Render configuration → draw descriptions, C++ and C ABI | `LbDrawDescription.h`, `Renderer.h`; 313 fixture configurations pass |
+| Camera views, Owner Matrix, owner discontinuities, QueueRejected retry, emission window | `host/LbFrameInputs.h`, `GameIo.h` |
+| GPU program JSON (one scope: containers, manifest, render configuration) → checked payload, C++ and C ABI; Godot uses it | `gpu/LbGpuPayload.h`, `Gpu.h`; `Core/Source/LbGpuPayload*.cpp`; 316 fixture GPU scopes pass |
 
 ## C ABI gaps 1–17 closed (#139, 2026-12-11)
 
@@ -37,16 +37,16 @@ The audit below found 17 C++-only features. Each now has a C ABI with a native c
 
 | # | Feature | C ABI |
 |---|---|---|
-| 1, 3 | Runtime custom nodes; all `SpawnableHostOptions` | `LbInteropCustomNodes.h` |
-| 2, 4 | `PreparedPlaybackCache` incl. `acquireCompatible`; `EffectWorldOptions` with an engine scheduler, stats | `LbInteropPlayback.h` |
-| 5, 6 | Ribbon adapter from a draw description; procedural resources, adapter and constant identity | `LbInteropAdapters.h` |
-| 7 | Live preview frames, cursor, dispatch, clock, invitation, live restart | `LbInteropPreview.h` |
-| 8 | Particle sprite animation | `LbInteropParticleSprite.h` |
-| 9, 10 | Render View rules; World Field consumer matrix | `LbInteropRenderViews.h` |
-| 11–13 | Fluid 2D / 3D plan, frame, constants, Fluid Field grid; fluid grid pool; Particle Field grid | `LbInteropFluid.h`, `LbInteropGpuLayout.h` |
-| 14, 15 | Execution debug hooks (all platforms); profiling hooks (standalone instances) | `LbInteropHooks.h` |
-| 16 | `profile::apply` onto the `_ex` options | `LbInteropProfile.h` |
-| 17 | GPU particle layout constants | `LbInteropGpuLayout.h` |
+| 1, 3 | Runtime custom nodes; all `SpawnableHostOptions` | `CustomNodes.h` |
+| 2, 4 | `PreparedPlaybackCache` incl. `acquireCompatible`; `EffectWorldOptions` with an engine scheduler, stats | `Playback.h` |
+| 5, 6 | Ribbon adapter from a draw description; procedural resources, adapter and constant identity | `Renderer.h` |
+| 7 | Live preview frames, cursor, dispatch, clock, invitation, live restart | `Live.h` |
+| 8 | Particle sprite animation | `Renderer.h` |
+| 9, 10 | Render View rules; World Field consumer matrix | `Renderer.h` |
+| 11–13 | Fluid 2D / 3D plan, frame, constants, Fluid Field grid; fluid grid pool; Particle Field grid | `Fields.h`, `Gpu.h` |
+| 14, 15 | Execution debug hooks (all platforms); profiling hooks (standalone instances) | `Live.h` |
+| 16 | `profile::apply` onto the `_ex` options | `Package.h` |
+| 17 | GPU particle layout constants | `Gpu.h` |
 
 Callbacks that run inside evaluation (custom nodes, debug and profiling hooks, the effect world's enqueue) are called
 with the library lock held and must not call back into the library; the others (preview dispatch, fluid grid pool)
@@ -162,8 +162,8 @@ name is malformed JSON.
    `expected/*.log`; `advanceFrame` / `libera_frame_inputs_advance` run publish → advance → drain in one call, with
    the C ABI drain outside the registry lock.
 4. Done 2026-12-11: live preview is selected by the engine definition JSON (`preview` block). Live Game is in Core
-   (`host/LbLiveGame.h`, C ABI `LbInteropLiveGame.h`); Unreal and Godot use the C++ API, Unity the C ABI. Applying
+   (`host/LbLiveGame.h`, C ABI `Live.h`); Unreal and Godot use the C++ API, Unity the C ABI. Applying
    a transfer to the next spawned instance of a game's own effect (not only session-owned playbacks) is #141:
-   phase A (Core registry `host/LbAssetOverrides.h`, C ABI `LbInteropAssetOverrides.h`, the endpoint's
+   phase A (Core registry `host/LbAssetOverrides.h`, C ABI `Package.h`, the endpoint's
    `asset-override` / `asset-revoke` / `asset-revoke-all`, package asset identity, editor Transfer, Unreal glue) is
    done; Unity (C ABI) and Godot (C++) glue are phase B. See `Core/LIVE-GAME-SESSIONS.txt`, "Asset overrides".

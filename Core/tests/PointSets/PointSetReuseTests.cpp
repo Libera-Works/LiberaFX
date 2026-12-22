@@ -3,7 +3,7 @@
 // every frame. Arguments: the compiled samples and the Point Set fixtures.
 #include "../TestCheck.h"
 #include "liberafx/LbGpuPointSetSource.h"
-#include "liberafx/LbInterop.h"
+#include "liberafx/LiberaFX.h"
 #include <array>
 #include <cstdint>
 #include <cstring>

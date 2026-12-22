@@ -2,7 +2,7 @@
 // membership per tier, per-view state and the C ABI.
 #include "liberafx/LbDrawDescription.h"
 #include "liberafx/LbDrawLevels.h"
-#include "liberafx/LbInteropDrawDescription.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/detail/LbJson.h"
 #include "../TestCheck.h"
 

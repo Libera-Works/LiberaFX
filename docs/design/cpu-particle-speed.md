@@ -393,7 +393,7 @@ wall time per frame above an empty scene after a 10 s warm-up, 600 frames, `LIBE
 
 #### Unity
 
-Unity reads the program through the C ABI (`liberafx/LbInteropCpuSpriteGpu.h`): `libera_render_description_draw_cpu_sprite_gpu`
+Unity reads the program through the C ABI (`liberafx/Renderer.h`): `libera_render_description_draw_cpu_sprite_gpu`
 (stride, instructions, registers, slots, customStride, positionSource, sizeSource, sizeConstant), the
 `LIBERA_DRAW_LIST_CPU_SPRITE_GPU_PACKET` / `_INPUTS` lists and the `boundsFallback` string; Core packs the particles
 (`libera_cpu_sprite_gpu_pack`) and computes the bounds (`libera_cpu_sprite_gpu_position_box`, `_reach`, `_size_reach`).

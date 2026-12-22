@@ -7,7 +7,7 @@
 //   world; one launcher taking K hits a frame (signal -> Spawnable instance); K hosts a frame from a prepared pool (one
 //   effect per shot); one BulletHell effect following P game points.
 #include "liberafx/LbEffectWorld.h"
-#include "liberafx/LbProceduralModel.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbSpawnableHostPool.h"
 #include "liberafx/LbStatistics.h"

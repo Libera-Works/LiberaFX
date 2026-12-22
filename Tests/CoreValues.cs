@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using LiberaFx.Converter.Cpu;
 
 /// <summary>
-/// #291: the values these tests expect, computed by Core over the C ABI (LbInteropMath.h): the shared random rule, the
+/// #291: the values these tests expect, computed by Core over the C ABI (Math.h): the shared random rule, the
 /// built-in nodes and the VM table operations. C# keeps no copy of them (runtime.md, "C# never re-implements a value
 /// computation").
 /// </summary>

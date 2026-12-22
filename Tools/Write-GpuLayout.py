@@ -59,9 +59,8 @@ TEST_SHADERS = SHADERS | {".cpp", ".h"}
 ALLOWED: dict[str, tuple[int, str]] = {
     "Core/Source/Interop/LbInteropCpuSpriteGpu.cpp": (1, "the size of another struct"),
     "Core/Source/Interop/LbInteropPostProcess.cpp": (1, "the size of another struct"),
-    "Core/include/liberafx/LbProceduralModel.h": (1, "the size of another struct"),
     "Core/include/liberafx/gpu/LbGpuVerificationInterop.h": (1, "the size of another struct"),
-    "Core/include/liberafx/LbTopologyCompute.h": (1, "the record in the C ABI; Core asserts that it is the same"),
+    "Core/include/liberafx/Renderer.h": (2, "the size of another struct; a record in the C ABI that Core asserts is the same"),
     "Plugins/Godot/src/Gpu/LiberaFxGodotGpuCpuSprites.cpp": (2, "the size of a push constant block"),
     "Plugins/Unity/Runtime/Gpu/LiberaGpuVerificationHost.cs": (1, "the size of another struct"),
     "Plugins/Unity/Runtime/Interop/LiberaFxNativeDescriptions.cs": (1, "the size of another struct"),

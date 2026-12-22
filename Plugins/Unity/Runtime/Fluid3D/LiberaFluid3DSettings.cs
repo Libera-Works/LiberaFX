@@ -3,7 +3,7 @@ using System;
 namespace LiberaFx.Unity
 {
     // Fluid 3D (docs/design/fluid-3d.md) settings as Core read them. Core validates them, plans the passes of a substep,
-    // steps a frame and writes the constants and nodes of the SDK module Fluid3D (LbInteropFluid.h).
+    // steps a frame and writes the constants and nodes of the SDK module Fluid3D (Fields.h).
     internal sealed class LiberaFluid3DForceNode
     {
         internal int kind; // Fluid 2D force kinds, evaluated with three components.
@@ -75,7 +75,7 @@ namespace LiberaFx.Unity
         internal static readonly string[] Kernels =
             { "Clear", "InitializeWater", "AdvectVelocity", "ApplyForces", "Divergence", "Jacobi", "ProjectVelocity", "AdvectState", "Publish", "Output", "Collect", "FieldGrid" };
 
-        /// <summary>The settings as Core reads them (LbInteropFluid.h LiberaFluid3DSettings).</summary>
+        /// <summary>The settings as Core reads them (Fields.h LiberaFluid3DSettings).</summary>
         internal unsafe NativeFluid3DSettings Native()
         {
             var forceNodes = forces ?? Array.Empty<LiberaFluid3DForceNode>();

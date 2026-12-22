@@ -29,7 +29,7 @@ static_assert(static_cast<std::uint32_t>(StatisticsCounter::Count) == limits::kL
 
 // #151: why a CPU Particle stage (Spawn or Update) ran on the interpreter instead of the batch path (blocks of 32
 // particles over columns, docs/design/cpu-particle-speed.md). None: the last step ran on the batch path. The values
-// are the C ABI's LIBERA_CPU_BATCH_FALLBACK_* (liberafx/LbInteropStatistics.h); names: cpuBatchFallbackName.
+// are the C ABI's LIBERA_CPU_BATCH_FALLBACK_* (liberafx/Statistics.h); names: cpuBatchFallbackName.
 enum class CpuBatchFallback : std::uint8_t {
     None = 0,             // batch path
     NotRun = 1,           // the stage has not run yet (or has no Signal entry)

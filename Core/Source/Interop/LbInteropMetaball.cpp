@@ -1,11 +1,11 @@
-#include "liberafx/LbInterop.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/LbMetaballMesher.h"
 
 #include <cstring>
 #include <new>
 #include <vector>
 
-// Metaball Renderer C ABI (LbInterop.h): a C ABI host (Unity today) builds its CPU metaball mesh and uploads the GPU
+// Metaball Renderer C ABI (LiberaFX.h): a C ABI host (Unity today) builds its CPU metaball mesh and uploads the GPU
 // TriTable through these, so every engine meshes with the same Core code.
 LiberaResult LIBERA_INTEROP_CALL libera_metaball_build(
     const float* spheres, uint32_t count, float isoLevel, float voxelSize, int32_t maxGridResolution,

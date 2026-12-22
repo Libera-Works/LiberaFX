@@ -1,6 +1,6 @@
 #pragma once
 #include "liberafx/LbCoordinateBasis.h"
-#include "liberafx/LbProceduralModel.h"
+#include "liberafx/LiberaFX.h"
 #include <array>
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>

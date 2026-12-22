@@ -621,7 +621,7 @@ drawing only, Stop saves both.
   `EffectWorld::setBudget(tables, 5)` (one `BudgetTable` per tier; `profile::budget(profile, tier)` builds them),
   `EffectWorld::budgetUsage()`, `EffectWorld::budgetGroupUsage(index)`; `SpawnableHost::setBudgetPriority`, `budget()` (state, reason, priority, distance,
   serial, costs), `budgetHidden()`. `gpuSystemStopped` answers true for every GPU system of a Stopped host, so the
-  engines' GPU Stop path (§8.1.2) needs no new code. C ABI `LbInteropBudget.h`: `libera_effect_world_set_views`,
+  engines' GPU Stop path (§8.1.2) needs no new code. C ABI `Playback.h`: `libera_effect_world_set_views`,
   `libera_effect_world_set_profile_budget`, `libera_effect_world_budget_usage`, `libera_spawnable_host_budget`,
   `libera_spawnable_host_set_budget_priority`, `libera_effect_world_budget_groups`,
   `libera_effect_world_budget_group_usage`. Removing the budget (`setBudget(nullptr, 0)`, or tables without numbers)

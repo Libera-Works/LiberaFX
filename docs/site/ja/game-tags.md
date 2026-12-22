@@ -80,7 +80,7 @@ var result := LiberaGameTags.stop(["Battle"], "BattleEnd") # {matched, killed, s
 var players := LiberaGameTags.find(["Field"], false, ["Field.Keep"])
 ```
 
-**独自エンジン（C ABI）：** `libera_spawnable_host_pool_acquire_with_options` で作成時のタグを渡します。`libera_effect_world_apply_game_tags` と `libera_effect_world_find_by_game_tags` は共有エフェクトワールドが進めたインスタンスに、`libera_spawnable_host_matches_game_tags` と `libera_spawnable_host_apply_game_tag_operation` は 1 つのインスタンスに働きます（`LbInteropGameTags.h` を参照）。
+**独自エンジン（C ABI）：** `libera_spawnable_host_pool_acquire_with_options` で作成時のタグを渡します。`libera_effect_world_apply_game_tags` と `libera_effect_world_find_by_game_tags` は共有エフェクトワールドが進めたインスタンスに、`libera_spawnable_host_matches_game_tags` と `libera_spawnable_host_apply_game_tag_operation` は 1 つのインスタンスに働きます（`GameIo.h` を参照）。
 
 ## ポーズ中の時間
 

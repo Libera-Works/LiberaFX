@@ -2,7 +2,7 @@
 // #88: the gpu-topology kernels (Core/Shared/Shaders/GpuTopology/GpuTopology.lsl, the same source the Shader SDK
 // turns into the Unreal, Unity and Godot shaders) compiled as C++ through a small HLSL shim, and an executor that runs
 // a LiberaTopologyComputeFrame like an engine: one thread at a time, every group of 64, buffers kept per topology.
-#include "liberafx/LbTopologyCompute.h"
+#include "liberafx/LiberaFX.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>

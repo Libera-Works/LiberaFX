@@ -1,9 +1,9 @@
-// #151 fix 2b through the C ABI (liberafx/LbInteropCpuSpriteGpu.h).
+// #151 fix 2b through the C ABI (liberafx/Renderer.h).
 #if defined(LIBERA_INTEROP_BUILD)
 #include "LbInteropDrawDescriptionInternal.h"
 #include "LbInteropInternal.h"
 #include "liberafx/LbCpuSpriteGpu.h"
-#include "liberafx/LbInteropCpuSpriteGpu.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/gpu/LbGpuPayload.h"
 
 #include <algorithm>
@@ -22,7 +22,7 @@ static_assert(sizeof(LiberaRenderParticle) == sizeof(RenderParticle) &&
 static_assert(LIBERA_CPU_SPRITE_GPU_PARTICLE_WORDS == kLbCpuSpriteGpuParticleWords, "particle words match Core");
 // The managed adapters mirror these layouts (Unity: LiberaFxNativeCpuSpriteGpu.cs, checked by ValidateLayout).
 static_assert(sizeof(LiberaDrawCpuSpriteGpu) == 80 && sizeof(LiberaCpuSpriteGpuInput) == 16 && sizeof(LiberaCpuSpriteGpuBox) == 56,
-    "C ABI layouts of liberafx/LbInteropCpuSpriteGpu.h");
+    "C ABI layouts of liberafx/Renderer.h");
 static_assert(LIBERA_CPU_SPRITE_GPU_INPUT_CUSTOM == static_cast<int>(Source::Custom) &&
     LIBERA_CPU_SPRITE_GPU_INPUT_ORIENTATION == static_cast<int>(Source::Orientation), "input sources follow Core's");
 static_assert(LIBERA_CPU_SPRITE_GPU_POSITION_DRAWN_PARTICLE == static_cast<int>(CpuSpriteProgram::PositionSource::DrawnParticle) &&

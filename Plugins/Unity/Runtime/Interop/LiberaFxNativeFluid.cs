@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace LiberaFx.Unity
 {
-    // #139 liberafx/LbInteropFluid.h: Fluid 2D / 3D through Core. Core validates the settings, plans the passes of a
+    // #139 liberafx/Fields.h: Fluid 2D / 3D through Core. Core validates the settings, plans the passes of a
     // substep, splits a frame into substeps and writes the shader constants; Unity runs the grids on its compute API.
     // Each settings struct is structSize followed by Core's settings in declaration order (forces as raw words:
     // LiberaFluid2DForceNode 11 words, LiberaFluid3DForceNode 12, LiberaFluidWorldForce 3).

@@ -1,4 +1,4 @@
-// #139 draw descriptions through the C ABI (liberafx/LbInteropDrawDescription.h).
+// #139 draw descriptions through the C ABI (liberafx/Renderer.h).
 #if defined(LIBERA_INTEROP_BUILD)
 #include "LbInteropMaterialParameters.h"
 #include "LbInteropDrawDescriptionInternal.h"
@@ -332,7 +332,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_values(LiberaRen
             destination, capacity, outCount);
     case LIBERA_DRAW_LIST_CPU_SPRITE_GPU_INPUTS:
     {
-        // LiberaCpuSpriteGpuInput rows (liberafx/LbInteropCpuSpriteGpu.h): source, index, offset, width.
+        // LiberaCpuSpriteGpuInput rows (liberafx/Renderer.h): source, index, offset, width.
         auto rows = std::vector<std::uint32_t>{};
         if (draw->gpuRenderGraph)
             for (const auto& input : draw->gpuRenderGraph->inputs)

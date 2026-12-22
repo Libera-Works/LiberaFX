@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "liberafx/LbTopologyCompute.h"
+#include "liberafx/LiberaFX.h"
 
 // #88 Topology backend (docs/design/topology-backend.md): runs a CPU particle topology's frame
 // (libera_ribbon_topology_compute_prepare) through the GPU topology kernels and reads the points back.

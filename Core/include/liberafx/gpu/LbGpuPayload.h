@@ -11,7 +11,7 @@
 //
 // Textures, materials and meshes stay identity strings (engine paths or builtin: tokens): the engine resolves them.
 // Malformed or out-of-range data is an error naming the JSON path; unknown keys are ignored. The C ABI view is
-// liberafx/LbInteropGpuPayload.h; docs/design/custom-engine-core.md lists the rules.
+// liberafx/Gpu.h; docs/design/custom-engine-core.md lists the rules.
 
 #include "liberafx/LbDrawDescription.h"
 #include "liberafx/LbField.h"

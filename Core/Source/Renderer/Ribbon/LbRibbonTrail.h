@@ -2,7 +2,7 @@
 
 // #149 Max Length (docs/design/ribbon-trails.md): the one length cut of every CPU trail (Ribbon Point History and the
 // particle topology Trail rule). GpuTopology.lsl TrailMain is its GPU twin; keep both in step.
-#include "liberafx/LbRibbonDraw.h"
+#include "liberafx/LiberaFX.h"
 
 #include <algorithm>
 #include <cmath>

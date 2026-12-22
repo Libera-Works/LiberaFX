@@ -326,7 +326,7 @@ Not equivalent and stated as such: the timing runs in the Editor's Play Mode (th
 
 **Conventions**
 - Column vectors: `p' = M·(p,1)`, and Multiply is `parent × local`.
-- Storage is row-major, and the translation is in column 3 of rows 0-2 (`LbInterop.h:917`, `CameraFollowLowering.cs:87`).
+- Storage is row-major, and the translation is in column 3 of rows 0-2 (`LiberaFX.h:917`, `CameraFollowLowering.cs:87`).
 - Rotation is in degrees: X roll, Y pitch, Z yaw. The order enum is TRS..SRT, and the rightmost acts first.
 
 ### C++ runtime
@@ -361,7 +361,7 @@ Not equivalent and stated as such: the timing runs in the Editor's Play Mode (th
 - Time is double everywhere.
 
 **Custom node ABI**
-- `CustomNodeInvocation` (`LbVfxRuntime.h:60`) and `LiberaCustomNodeInvocation` (`LbInteropCustomNodes.h:25`).
+- `CustomNodeInvocation` (`LbVfxRuntime.h:60`) and `LiberaCustomNodeInvocation` (`CustomNodes.h:25`).
 - `inputs` is 4 double lanes per input, with at most 4 inputs of width 1..4.
 - One output of width 0..4. Int32 ports are rejected (`CustomNodeCompilation.cs:753`).
 
@@ -985,7 +985,7 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
   - `LbDeterministicMath` (`LbDeterministicMath.h/.cpp`): every function within 1 ulp of the correctly rounded float result on the sampled ranges (0 ulp measured against the double C library); signed zero, NaN, infinity and `pow` special cases as C. `sinCosDegrees` reduces in degrees, so multiples of 90° are exact and sin 30° is exactly 0.5.
   - `LbTypedMath` (`LbTypedMath.h`, `LbTypedMath.cpp`, `LbTypedRotation.cpp`, `LbTypedMathInternal.h`).
   - `Editor/Assets/Vm/Operations.json` (70 operations) → `Tools/Write-VmOperations.py` → `LbVmOperations.generated.h` (`LbVmType`, `LbVmOp`, `kLbVmOperations` with input/output types and result offsets). `LbVmReference` evaluates any operation by id; Int32 overflow and division by zero are errors.
-  - `LbMathDeterminism` (golden digests: 4096 inputs per function, 256 per operation, from splitmix64) and the C ABI `libera_math_determinism_check` (`LbInteropMath.h`).
+  - `LbMathDeterminism` (golden digests: 4096 inputs per function, 256 per operation, from splitmix64) and the C ABI `libera_math_determinism_check` (`Math.h`).
   - Tests: `liberafx_deterministic_math_tests`, `liberafx_typed_math_tests`, `liberafx_vm_operations_generated`; feature `vm-typed-math` in `Tools/test-features.json`. Golden bits are equal for MSVC x64 and clang-cl 22 with AVX2+FMA, and in the Unreal module: `Libera.Runtime.MathDeterminism` (in `LiberaRuntimeCore`, so it runs the code built with that module's `FPSemantics = Precise`) passes on UE 5.9 with MSVC x64 (2026-12-12; `FPSemantics` exists in UE 5.8 and 5.9). Not yet run: ARM64, gcc.
 - 2026-12-12: stages 2 and 3 done together (compiler and interpreter land as one format change).
   - Format: `Core/BYTECODE.md` (32-byte header, `NODE`/`SMAP`/`CODE`/`CNST`/`VALS`/`PMAP`/`TYPE`/`CURV`/`CLUT`, then `LFEB`,

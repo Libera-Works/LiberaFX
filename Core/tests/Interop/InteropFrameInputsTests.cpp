@@ -1,5 +1,5 @@
-// #139: per-frame rules through the C ABI (liberafx/LbInteropFrameInputs.h).
-#include "liberafx/LbInteropFrameInputs.h"
+// #139: per-frame rules through the C ABI (liberafx/GameIo.h).
+#include "liberafx/LiberaFX.h"
 
 #include <cstdint>
 #include <cstdio>

@@ -1,5 +1,5 @@
-// #139: Live Game through the C ABI (liberafx/LbInteropLiveGame.h), with callbacks as the engine.
-#include "liberafx/LbInteropLiveGame.h"
+// #139: Live Game through the C ABI (liberafx/Live.h), with callbacks as the engine.
+#include "liberafx/LiberaFX.h"
 
 #include <cstdio>
 #include <cstdlib>

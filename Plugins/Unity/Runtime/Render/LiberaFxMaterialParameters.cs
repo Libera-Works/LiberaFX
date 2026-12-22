@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    // LiberaMaterialParameterBlock (LbInteropDrawDescription.h): four channels of a draw's parameters.
+    // LiberaMaterialParameterBlock (Renderer.h): four channels of a draw's parameters.
     [StructLayout(LayoutKind.Sequential)]
     internal unsafe struct NativeMaterialParameterBlock
     {

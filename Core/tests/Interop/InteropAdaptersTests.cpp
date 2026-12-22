@@ -1,5 +1,5 @@
-// #139: ribbon and procedural adapters through the C ABI (liberafx/LbInteropAdapters.h).
-#include "liberafx/LbInteropAdapters.h"
+// #139: ribbon and procedural adapters through the C ABI (liberafx/Renderer.h).
+#include "liberafx/LiberaFX.h"
 
 #include <cstdint>
 #include <cstdio>

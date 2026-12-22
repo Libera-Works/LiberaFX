@@ -3,7 +3,7 @@
 // particles over many updates (moves, births, deaths, time going back); one through libera_ribbon_topology_update,
 // one through libera_ribbon_topology_compute_prepare -> the emulated kernels -> _complete. Then the fallbacks.
 #include "TopologyComputeEmulator.h"
-#include "liberafx/LbRibbonDraw.h"
+#include "liberafx/LiberaFX.h"
 #include "liberafx/gpu/LbGpuLayout.generated.h"
 #include <cmath>
 #include <cstdint>

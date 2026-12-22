@@ -37,7 +37,7 @@ namespace LiberaFx.Unity
 
     /// <summary>
     /// Per-view drawing: the view lists of Unity's cameras (tags and effect mappings), which Core's Render View rules
-    /// (LbInteropRenderViews.h) match against a scope's Render View, the camera a scope evaluates its view-dependent
+    /// (Renderer.h) match against a scope's Render View, the camera a scope evaluates its view-dependent
     /// parts for, and the log of a Render View no camera draws.
     /// </summary>
 #if UNITY_6000_5_OR_NEWER

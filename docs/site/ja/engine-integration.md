@@ -362,7 +362,7 @@ LIBERA FX が自分でスレッドを作ることはありません。
 | Unreal | `GetPreparedPoolStatistics`(Blueprint。Libera Prepared Pool Library または Spawnable コンポーネント)。`stat LiberaFX` に準備済みホスト数、待機中のホスト数、KiB、拒否した取得の数を表示します。 | `TrimPreparedPools(Keep)`(Blueprint、Libera Prepared Pool Library) |
 | Unity | `LiberaFxPreparedPools.Statistics` | `LiberaFxPreparedPools.Trim(keep)` |
 | Godot | `LiberaEffectPlayer` の `get_prepared_pool_statistics()`(Dictionary) | `LiberaEffectPlayer` の `trim_prepared_pools(keep)` |
-| C ABI | `libera_prepared_cache_stats`、`libera_prepared_cache_set_limits`(`liberafx/LbInteropPlayback.h`)。単一のプールは `libera_spawnable_host_pool_stats`。 | `libera_prepared_cache_trim`。自動の縮小は `libera_prepared_cache_set_idle_trim` と、毎フレームの `libera_prepared_cache_update` |
+| C ABI | `libera_prepared_cache_stats`、`libera_prepared_cache_set_limits`(`liberafx/Playback.h`)。単一のプールは `libera_spawnable_host_pool_stats`。 | `libera_prepared_cache_trim`。自動の縮小は `libera_prepared_cache_set_idle_trim` と、毎フレームの `libera_prepared_cache_update` |
 
 統計には、解放したホストの数と、同時に準備した・使用したホストの最大数
 (`trimmed`、`peakHosts`、`peakActive`)も含まれます。
@@ -482,7 +482,7 @@ Unreal のこの経路はタスクとシーンへの反映の検証で、配布�
 
 ## エフェクトの統計
 
-再生中のエフェクトは、CPU 時間、CPU パーティクル、メモリ、落とした・切り詰めた・省いた処理のカウンターを、原因の制限と一緒に報告します。Unreal は `Get Effect Statistics` と `stat LiberaFX`、Unity は `GetEffectStatistics()` と **Window → LIBERA FX → Statistics**、Godot は `get_effect_statistics()` と `liberafx_statistics_overlay.gd` です。独自ホストは `liberafx/LbInteropStatistics.h` の C ABI を使います。[制限とコスト](limits-and-costs.md) を見てください。
+再生中のエフェクトは、CPU 時間、CPU パーティクル、メモリ、落とした・切り詰めた・省いた処理のカウンターを、原因の制限と一緒に報告します。Unreal は `Get Effect Statistics` と `stat LiberaFX`、Unity は `GetEffectStatistics()` と **Window → LIBERA FX → Statistics**、Godot は `get_effect_statistics()` と `liberafx_statistics_overlay.gd` です。独自ホストは `liberafx/Statistics.h` の C ABI を使います。[制限とコスト](limits-and-costs.md) を見てください。
 
 同じテンプレートのエフェクトは、いくつ出してもマテリアル 1 つを共有します。共有できないレンダラーは、統計に理由付きで出ます（`Unmerged`、Godot は `unmerged`）。プロセス全体で共有しているマテリアルの数も出ます（`SharedMaterials`、Godot は `shared_materials`）。[まとめて描けないレンダラー](limits-and-costs.md#unmerged-draws) を見てください。
 
@@ -607,7 +607,7 @@ CPU パーティクルのトポロジーをどこで作るかは、エフェク�
 
 ## 独自ホストでのリボンの頂点生成 {#ribbon-geometry-in-a-custom-host}
 
-上の各エンジン向けレンダラーはリボンを自動で描きます。独自のホストでは、`Core/include/liberafx/LbRibbonDraw.h` の C API で同じジオメトリを作れます。
+上の各エンジン向けレンダラーはリボンを自動で描きます。独自のホストでは、`Core/include/liberafx/Renderer.h` の C API で同じジオメトリを作れます。
 
 * `libera_ribbon_generate` は、呼び出し側が持つ点・頂点・32 bit インデックスのバッファーを受け取ります。空のバッファーで呼ぶと必要な数を返すので、確保してからもう一度呼びます。異なる点ごとに頂点 2 つ、区間ごとにインデックス 6 つを書き、メモリーは確保しません。点は最大 4096 個で、バッファーは重ねられません。
 * ネイティブプラグインには `LIBERA_INTEROP_BUILD`、静的なホストには `LIBERA_RIBBON_STATIC` でビルドします。共有モジュールでは `LIBERA_RIBBON_API` をそのモジュールのエクスポート用マクロに定義します。

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "liberafx/LbRibbonDraw.h"
+#include "liberafx/LiberaFX.h"
 #include <cmath>
 
 namespace liberafx::ribbon {

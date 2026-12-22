@@ -11,7 +11,7 @@ namespace LiberaFx.Unity
     /// Explicit local-only isolated spool, NOT the editor preview/TLS endpoint.
     /// No socket, discovery broadcast, token/credential, upload, or arbitrary path
     /// in a command. The caller provisions a private same-user session directory.
-    /// Core's Live Game endpoint (liberafx/LbInteropLiveGame.h) speaks the spool protocol (#139).
+    /// Core's Live Game endpoint (liberafx/Live.h) speaks the spool protocol (#139).
     /// </summary>
     public sealed class LiberaFxLiveGameEndpoint : MonoBehaviour
     {

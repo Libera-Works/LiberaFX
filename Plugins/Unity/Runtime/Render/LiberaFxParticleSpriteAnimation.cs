@@ -8,7 +8,7 @@ namespace LiberaFx.Unity
         public uint cell;
     }
     // The Sprite editor timeline (LbParticleSprite.h): validated and sampled by Core through
-    // liberafx/LbInteropParticleSprite.h. The serialized fields are the render payload's.
+    // liberafx/Renderer.h. The serialized fields are the render payload's.
     [Serializable]
     internal sealed class ParticleSpriteAnimation
     {

@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 namespace LiberaFx.Unity
 {
     // #151 fix 2b (docs/design/cpu-particle-speed.md): a CPU Sprite Renderer's GPU program, read from Core's draw
-    // description (liberafx/LbInteropCpuSpriteGpu.h). Null when the sprite stays on the CPU path.
+    // description (liberafx/Renderer.h). Null when the sprite stays on the CPU path.
     internal sealed class LiberaFxCpuSpriteGpuProgram
     {
         internal uint[] packet;

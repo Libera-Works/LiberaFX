@@ -1,8 +1,8 @@
-// #139 prepared playback and effect world options through the C ABI (liberafx/LbInteropPlayback.h).
+// #139 prepared playback and effect world options through the C ABI (liberafx/Playback.h).
 #include "LbInteropThreads.h"
 #include "LbInteropInternal.h"
 #include "liberafx/LbEffectWorld.h"
-#include "liberafx/LbInteropPlayback.h"
+#include "liberafx/LiberaFX.h"
 
 namespace liberafx::interop_detail {
 namespace interop_playback_detail {

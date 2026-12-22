@@ -11,7 +11,7 @@
 namespace liberafx {
 
 // #215/#244 (docs/design/shared-libraries.md §5.3): soft Point Set libraries (.lfxpts files) for engines that call Core
-// directly (the C ABI is libera_library_* / libera_package_bind_library in LbInteropPackage.h).
+// directly (the C ABI is libera_library_* / libera_package_bind_library in Package.h).
 struct LibraryFileInfo final {
     std::array<std::uint8_t, 16> id{};  // the library asset id (big-endian GUID bytes; the dependency table's id)
     std::array<std::uint8_t, 16> key{}; // the content key a package names once the file is bound to its slot

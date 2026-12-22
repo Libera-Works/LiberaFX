@@ -37,7 +37,7 @@ namespace LiberaFx.Unity
     }
 
     /// <summary>
-    /// #139 the engine side of a live preview (liberafx/LbInteropPreview.h): Core decodes each message, its sequence
+    /// #139 the engine side of a live preview (liberafx/Live.h): Core decodes each message, its sequence
     /// cursor says whether to take it, libera_preview_dispatch hands it to the target, and its preview clock says when
     /// to restart. Owner thread only.
     /// </summary>

@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    // #139: procedural resources through the C ABI (liberafx/LbInteropAdapters.h). Core reads and checks them with the
+    // #139: procedural resources through the C ABI (liberafx/Renderer.h). Core reads and checks them with the
     // render configuration (libera_render_describe) and evaluates them (libera_procedural_adapter_*); Unity uploads.
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal struct LiberaProceduralVertex

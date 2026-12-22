@@ -47,11 +47,11 @@ rotation, Custom0), `seedAlive` (uint4: seed, alive, Custom1, Custom2). Alive is
 | Place | What it holds | |
 |---|---|---|
 | `include/liberafx/gpu/LbGpuParticleLayout.h` | stride, 12 attribute slots and types, storage size, presentation stride, FieldMappings row numbers | H (the main copy) |
-| `LbInteropGpuLayout.h/.cpp` | the same over the C ABI | uses the main copy |
-| `LbGpuPayloadProgram.cpp` (l. 365), `LbGpuPayloadPacket.cpp`, `LbGpuPayloadOperators.cpp` (l. 16), `LbGpuPayloadTopology.cpp`, `LbGpuPayloadDetail.h`, `LbInteropGpuPayload.h/.cpp` | refuse another stride than 80; LGPK word 52 = custom stride; slot numbers of read and write instructions | H in parts |
+| `Gpu.h`, `LbInteropGpuLayout.cpp` | the same over the C ABI | uses the main copy |
+| `LbGpuPayloadProgram.cpp` (l. 365), `LbGpuPayloadPacket.cpp`, `LbGpuPayloadOperators.cpp` (l. 16), `LbGpuPayloadTopology.cpp`, `LbGpuPayloadDetail.h`, `Gpu.h`, `LbInteropGpuPayload.cpp` | refuse another stride than 80; LGPK word 52 = custom stride; slot numbers of read and write instructions | H in parts |
 | `LbGpuPointSetSource.h/.cpp` | a C++ `Particle` struct, `sizeof == 80` | H |
-| `LbTopologyCompute.h`, `LbRibbonTopologyCompute.cpp` | CPU particles written as GPU records | H |
-| `LbCpuSpriteGpu.h`, `RenderGraph/LbCpuSpriteGpu.cpp`, `LbInteropCpuSpriteGpu.h/.cpp` | 20 words for each CPU sprite; the Custom1 word carries the instance random value | H |
+| `Renderer.h`, `LbRibbonTopologyCompute.cpp` | CPU particles written as GPU records | H |
+| `LbCpuSpriteGpu.h`, `RenderGraph/LbCpuSpriteGpu.cpp`, `Renderer.h`, `LbInteropCpuSpriteGpu.cpp` | 20 words for each CPU sprite; the Custom1 word carries the instance random value | H |
 | `gpu/LbGpuVerificationTopology.h`, `gpu/LbGpuVerificationInterop.h` | many `* 80 + 68` | H |
 | `LbGpuBatch.h/.cpp` | reads packet words to choose the batch | no bytes of the record |
 
@@ -412,7 +412,7 @@ The engine shaders are then generated from the `.lsl` as now.
 
 | Part | Check in CI |
 |---|---|
-| C ABI (`LbInteropGpuLayout.h`) | `static_assert` against the generated header |
+| C ABI (`Gpu.h`) | `static_assert` against the generated header |
 | The packing rule for named attributes: the converter packs, Core checks | a native test compares both for every sample and a list of edge cases |
 | CPU upload structs | `static_assert`; native test reads them with the generated reader |
 | `LiberaGpuBillboard.usf`, `LiberaGpuModelSceneWriter.usf`, Unity sprite pass | include the generated shader file |
@@ -481,7 +481,7 @@ shader (they need the layout word of the program), the buffer sizes, and the Cor
 an order of its own; it is a separate format and does not have to change.
 
 Places with the size written by hand that the trial of §4.5 had to change too: `Write-VmOperations.py`, `Converter/Gpu/Model.cs`,
-`LbTopologyCompute.h`, the words of a CPU sprite (`LbInteropCpuSpriteGpu.h` and Unity's `LiberaFxNativeCpuSpriteGpu.cs`), and a few
+`Renderer.h`, the words of a CPU sprite (also `Renderer.h`, and Unity's `LiberaFxNativeCpuSpriteGpu.cs`), and a few
 tests.
 
 Each stage can land alone, with all tests passing on Unreal, Unity and Godot.

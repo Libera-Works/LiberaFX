@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace LiberaFx.Unity
 {
-    // #139 liberafx/LbInteropParticleSprite.h: the Sprite editor timeline, validated and sampled by Core. Kept apart from
+    // #139 liberafx/Renderer.h: the Sprite editor timeline, validated and sampled by Core. Kept apart from
     // LiberaFxNativeTypes.cs so the editor's tests can compile it on its own. Results are LiberaResult codes (0 = Ok).
     [StructLayout(LayoutKind.Sequential)]
     internal unsafe struct NativeParticleSpriteSample
