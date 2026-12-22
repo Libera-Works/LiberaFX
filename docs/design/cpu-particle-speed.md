@@ -859,10 +859,9 @@ for `HitFlash`).
 ### Enum Select (2026-12-19)
 
 In a particle stage an Enum comes from a literal, through a group's Enum input or not; the one other source is Current
-Phase, which keeps its stage on the interpreter. So the plan knows the chosen branch when it is built and needs no masks:
+Phase (below, 2026-12-22). So the plan knows the chosen branch when it is built and needs no masks:
 the nodes of the other branches are left out, as the interpreter skips them, with the Signals they would send or answer,
-and an Enum Select is only a name for the chosen value's columns (`EnumBranches`). Branch clocks can be seen only through
-Branch Time, which also keeps its stage on the interpreter. `CpuBranch-signals` has Compare nodes and Signals in a chosen
+and an Enum Select is only a name for the chosen value's columns (`EnumBranches`). `CpuBranch-signals` has Compare nodes and Signals in a chosen
 and in an unchosen branch; the unchosen one would divide by zero.
 
 `CpuBranch-10000` (10,000 particles, the same branches), ms per frame under the measure lock, median of five rounds (four
@@ -875,8 +874,7 @@ A particle stage has a VM of its own, whose phase never left Start. Current Phas
 the effect or Spawnable instance the system belongs to: `System::tick` takes it from the owner's VM after the owner's
 evaluation (`InstanceAccess::phase`, the values the owner's own nodes gave), and the stage VMs read it (`setOwnerPhase`).
 It is one value for the step, so on the batch path the two nodes are steps that run once per step (`BatchStepKind::OwnerPhase`).
-An Enum Select that Current Phase drives still keeps its stage on the interpreter: its branch can change from step to step,
-and the plan holds one set of branches. `CpuPhase` plays the three phases at the root and in a Spawnable instance.
+`CpuPhase` plays the three phases at the root and in a Spawnable instance.
 
 ### And, Or, Signal to Number, Quality Branch (2026-12-20)
 
@@ -910,8 +908,7 @@ on the stored state, never on what a command writes. So it is worked out with th
   a Sequence kept its stage on the interpreter (`SignalFlow`).
 
 **What stays a fallback** (`Logical`): Loop Clock (it samples a clock with its own errors, and its state is large), Signal
-Capture (the value travels with the Signal, so one arrival's later commands read another value than the next one's), the
-Temporal nodes (they keep whole values from earlier steps). Also a step that depends on such a number and that the
+Capture (the value travels with the Signal, so one arrival's later commands read another value than the next one's). Also a step that depends on such a number and that the
 interpreter would not compute again (it reports an error there), and a flow past the limits of 256 arrivals, 256 commands,
 4,096 columns or the program's Signal queue. An entry flow with such masks runs its commands particle by particle. One rare
 case with the default compile (value words reused): a Compare node's Signal sets the age, a curve without an input samples it, and the stage's own
@@ -921,6 +918,35 @@ The fixtures `CpuLogical-*` compare the path with the interpreter on 1, 2 and 8 
 steps, gates behind gates, numbers read before and after a Signal of the same step, the same graphs from the default compile,
 and an error that only the kept count brings about. No timings were taken yet.
 
-Still on the interpreter: the Logical nodes named above, an Enum Select that Current
-Phase drives, Branch Time, Game I/O outputs, stateful custom nodes. The order of work is in
-[vm-speed.md](vm-speed.md), "What is left".
+### Game I/O outputs (2026-12-22)
+
+An output Property publishes a value per particle and step, an output Signal an event per arrival; both go into the system's
+queue, which drops and counts what does not fit, so their order is part of the result.
+
+- An output Signal is a command (`kLbPublishSignal`) with the mask of its arrival. An output Property reads its node's
+  column as the Signals left it, after the particle's commands (`ParticleBatchPlan::outputs`).
+- A block only keeps them (`BatchEvents::published`), at most a queue's length per lane, the rest counted. The join
+  publishes them lane by lane, so in slot order, between the replayed blocks; after a command error what came before it
+  stays. A block of births keeps Spawn's and Update's apart and publishes them particle by particle.
+- What only an input Signal reaches is not in the plan. A step in which one arrives runs on the interpreter, through the
+  stage's shared VM with the kept state (`Events`); the next step is in blocks again.
+
+`CpuGameIo-*`: Signals from a Compare node, the stage's flow and an input Signal, a count behind them, both stages, a queue of
+100 with more outputs than that, and an error on particle 40.
+
+### Branches that Current Phase chooses, Branch Time, Previous Value (2026-12-22)
+
+- **Phases.** There are three (Start, Loop, End), one at a time for all particles of a system. A stage whose branches depend on it
+  gets a plan for each, decoded with Current Phase as a literal (`decodePhases`), and a step starts by making the owner's
+  plan the active one (`selectPhasePlans`: swaps, no allocation). Nodes of a branch that does not run keep their state, so the
+  places of the state are the same in all three.
+- **Branch Time.** A clock per branch and particle (`ParticleStorage::clocks`): 0 at the first evaluation, then the frame's time
+  while the branch runs, added in the interpreter's ticks.
+- **Previous Value.** Each step has a later time than the one before, so all that is needed is the last input
+  and whether there was one: 1 + width columns of `ParticleStorage::logical`. With a Reset that the stage's own Signals
+  reach it stays on the interpreter (one that only an input Signal reaches does not).
+
+`CpuPhase-branches` has a Compare node, a count, Branch Time and Previous Value in the branches of the three phases, in both stages;
+`CpuGameIo-*` publish what Previous Value gives, across interpreted steps and a replay.
+
+What is left on the interpreter, and why: [vm-speed.md](vm-speed.md), "What still sends a particle stage to the interpreter".

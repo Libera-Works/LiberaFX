@@ -573,7 +573,7 @@ In order of benefit:
 | 2 | **Built 2026-12-19** (same document), without masks, because the branch is known when the plan is built: Enum Select and branch guards (#151) | the same factor for graphs with branches; no sample has one in a particle stage | middle | 1 (masks and state) |
 | 3 | **Built 2026-12-19** (same document): the constraint Signal (#151); flows that branch, merge or reach a node twice came with 1 | at most 23 % of the cloth's frame, 50 % of the rope's | small | none |
 | 4 | **Built 2026-12-19** (same document): constant and frame steps once per simulation step instead of once per block (#270 B, #151) | 4–5 % of the fountains' frame, 2–7 % of the value time of small effects | small | none; a failing step fails every block, so the interpreter replays in order |
-| 5 | The interpreter in blocks of 32 (#151) | only for what 1–3 leave: Game I/O outputs, nodes with their own state, steps that receive events | large | 1–3; decide then |
+| 5 | **Not needed** (2026-12-22): Game I/O outputs, Branch Time, Previous Value and Current Phase's branches went to the batch path instead; the table below has the rest. Was: the interpreter in blocks of 32 (#151) | only for what 1–3 leave | large | |
 | 6 | Skipping sections whose inputs did not change (#270 B) | mostly taken by the steady nodes of #297 | middle | a measurement of an idle root first |
 
 Not built, by the rule that a pass whose effect is under about 1 % is left out:
@@ -590,7 +590,30 @@ are left: six Update stages with Game I/O outputs, the six Spawn stages beside t
 which is there to test the interpreter. So what is left costs only effects that users make.
 
 And, Or, Signal to Number and Quality Branch, whose state also changes while Signals run, followed on 2026-12-20
-([cpu-particle-speed.md](cpu-particle-speed.md)). Loop Clock, Signal Capture and the Temporal nodes stay on the interpreter. Work that needs the GPU particle record (#225) and the other CPU renderers is not here.
+([cpu-particle-speed.md](cpu-particle-speed.md)). Work that needs the GPU particle record (#225) and the other CPU renderers is not here.
+
+### What still sends a particle stage to the interpreter (2026-12-22)
+
+From the planner (`decodeBatch`, `buildBatch`, `System::tick`), counted by loading every package. Samples: the 97 sample
+packages, 274 stages, all on the batch path before and after. Fixtures: the 615 packages of the compiler fixtures with 1,092
+stages, before this change; 19 were not on the batch path.
+
+| Reason | What it is | Samples | Fixtures before | Now |
+| --- | --- | --- | --- | --- |
+| `gameIo` | output Property, output Signal, input Signal port | 0 | 7 | batch path; only a port whose value has no columns is left |
+| `branchGuard`, `enumSelect` | a branch that Current Phase chooses | 0 | 2 | batch path, a plan per phase. Left: a selector that is neither a literal nor the phase |
+| `statefulNode` | Branch Time | 0 | 0 | batch path |
+| `logical` | Previous Value | 0 | 0 | batch path, unless the stage's own Signals reach its Reset |
+| `logical` | Loop Clock, Signal Capture | 0 | 1 | interpreter: large state and errors of its own; a value that travels with one arrival |
+| `customNodeState` | a custom node with state, set-up or clean-up | 0 | 0 | interpreter: the state is the project's own memory per particle |
+| `particleRead`, `operation`, `boundCustomInput` | a particle operation, VM operation or bound custom input without a block form | 0 | 0 | interpreter |
+| `signalFlow`, `columns` | more than 256 commands or arrivals, 4,096 columns | 0 | 0 | interpreter |
+| `spawnNeedsUpdate` | a Spawn beside one of these Updates | 0 | 9 | follows its Update |
+| `events` | a step in which an input Signal arrives | — | — | that step only |
+| `valueError`, `timeContext` | an error, or a time the VM refuses | — | — | the error must come in particle order |
+
+All items of the table above that were planned for this path are in: steps every particle shares, the Constraint Solver's Signal, Enum
+Select and branches, And / Or / Signal to Number / Quality Branch, Current Phase and Phase Time.
 
 ## Existing code these rules affect
 

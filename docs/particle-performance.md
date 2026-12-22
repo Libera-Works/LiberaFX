@@ -364,9 +364,12 @@ sampled once per step and are the same for every particle, so the plan keeps the
 parameter words in constant columns and refills them once per step through the
 shared reference VM's `setUnconnectedParameter`, exactly the value the interpreter
 evaluates with. A value it rejects fails every block of the step, so the
-interpreter replays it and reports the same error. Stages with outputs or Signal
-ports, Logical nodes, Enum Select, phase or branch clocks, guards, neighbour or
-Field reads, or a Signal node reached twice stay on the interpreter. Every
+interpreter replays it and reports the same error. Game I/O outputs, Compare and
+the other gates, Enum Select, Current Phase, Branch Time and Previous Value run in
+blocks too. Loop Clock, Signal Capture, a Previous Value whose Reset the stage's own
+Signals reach, and custom nodes with state keep their stage on the interpreter; so
+does, for that step only, an input Signal that arrives. The whole list is in
+[vm-speed.md](design/vm-speed.md), "What still sends a particle stage to the interpreter". Every
 kernel does the interpreter's float operations in the same order, so batch and
 interpreter results are bit-identical; `liberafx_cpu_particle_batch_tests`
 compares full snapshots, timing and events over 300 frames for every CI

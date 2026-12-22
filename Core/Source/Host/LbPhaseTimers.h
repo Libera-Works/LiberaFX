@@ -75,7 +75,7 @@ struct Totals
 
 // Batch value steps by (step kind, VM op or custom node): time-stamp counter cycles (steady-clock nanoseconds off
 // x86-64) and blocks.
-inline constexpr std::size_t kLbStepKinds = 8, kLbStepOps = 1024;
+inline constexpr std::size_t kLbStepKinds = 16, kLbStepOps = 1024;
 struct StepTotals
 {
     std::uint64_t cycles[kLbStepKinds][kLbStepOps]{};
