@@ -6,6 +6,7 @@ logic on purpose, one place at a time in a copy of the scripts, and checks that 
 (run it after changing the CI)."""
 import argparse
 import concurrent.futures
+import contextlib
 import json
 import os
 import re
@@ -967,13 +968,21 @@ def a_busy_queue(world: World) -> None:
 
     def told() -> int:
         return (world.root / 'runner.log').read_text(encoding='utf-8').count('Waiting for the queue')
+
+    def taken(held: contextlib.ExitStack) -> bool:
+        try:
+            held.enter_context(store.open_alone(world.root / 'queue.lock'))
+            return True
+        except OSError:
+            return False
     for case in ('the end of a run', 'the loop'):
         if case == 'the end of a run':
             name = world.try_run('one', 'godot:a')
             runner = world.start_runner()
             wait_until(lambda: world.calls(), 'the try to be tested')
         before = told()
-        with store.open_alone(world.root / 'queue.lock'):
+        with contextlib.ExitStack() as held:
+            wait_until(lambda: taken(held), 'the queue to be free for a moment')
             if case == 'the loop':
                 (world.root / 'requests' / waits / 'cancel').touch()
             wait_until(lambda: told() >= before + 2, f'the runner to wait in {case}')
