@@ -466,6 +466,12 @@
 		<member name="material_bindings" type="Dictionary" setter="set_material_bindings" getter="get_material_bindings" default="{}">
 			The materials for the identities that the package names, applied when the effect starts. They go before those of the package itself.
 		</member>
+		<member name="max_active_per_template" type="int" setter="set_max_active_per_template" getter="get_max_active_per_template" default="0">
+			The most live instances of one Spawnable Group; 0 uses the limit of the runtime, which is the highest. The platform profile goes first. Over the limit only the new instance is left out, and one warning names the group. From the next play on.
+		</member>
+		<member name="memory_budget_bytes_per_template" type="int" setter="set_memory_budget_bytes_per_template" getter="get_memory_budget_bytes_per_template" default="0">
+			The most memory, in bytes, that the instances of one Spawnable Group may use; 0 uses the limit of the runtime. See [member max_active_per_template].
+		</member>
 		<member name="menu_camera_path" type="NodePath" setter="set_menu_camera_path" getter="get_menu_camera_path" default="NodePath(&quot;&quot;)">
 			The camera of the view named Menu.
 		</member>

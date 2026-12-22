@@ -103,7 +103,7 @@ maxCpuParticles = 8000
 | 1 つのグループの、同時に生きているインスタンスの数 | **Max Active Per Template** | `max_active_per_template` | `maxActivePerTemplate` |
 | グループのインスタンスが使うメモリ | **Memory Budget Bytes Per Template**（バイト） | `memory_budget_bytes_per_template`（バイト） | `memoryPerTemplateKiB`（KiB） |
 
-グループが上限に達したときに出ないのは、新しいインスタンスだけです。エフェクトも、生きているインスタンスもそのまま続き、空きができれば新しいインスタンスがまた出ます。エンジンは、エフェクトごと、上限の種類ごとに 1 回だけ警告をログに出し、グループの名前、上限、その上限を決めている設定を示します。ライブプレビューでは、LIBERA FX が同じ警告を、出なかったインスタンスの数と一緒に表示します。エフェクトの統計（`GetEffectStatistics`、Godot では `get_effect_statistics`）は、これらのグループを **Group Limits**（`GroupLimits`、`group_limits`）に並べ、`groupInstanceRejects` と `groupMemoryRejects` で数えます。
+グループが上限に達したときに出ないのは、新しいインスタンスだけです。エフェクトも、生きているインスタンスもそのまま続き、空きができれば新しいインスタンスがまた出ます。エンジンは、エフェクトごと、上限の種類ごとに 1 回だけ警告をログに出し、グループの名前、上限、その上限を決めている設定を示します。ライブプレビューでは、LIBERA FX が同じ警告を、出なかったインスタンスの数と一緒に表示します。エフェクトの統計（`GetEffectStatistics`、Godot では `get_statistics`）は、これらのグループを **Group Limits**（`GroupLimits`、`group_limits`）に並べ、`groupInstanceRejects` と `groupMemoryRejects` で数えます。
 
 上限に達したら、まずグループに **Life Time** があるか、出す頻度に対して長すぎないか、グループの中のグループが掛け算で増えていないか（10 × 10 × 10 で 1000 個になります）を確かめてください。
 

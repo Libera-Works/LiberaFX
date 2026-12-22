@@ -38,7 +38,7 @@ func run() -> void:
 			return
 	var log := WarningLog.new()
 	OS.add_logger(log)
-	player = ClassDB.instantiate("LiberaEffectPlayer")
+	player = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
 	check(player.max_active_per_template == 0 and player.memory_budget_bytes_per_template == 0, "0 is the default: the runtime's own limits")
 	player.max_active_per_template = 100000
@@ -49,7 +49,7 @@ func run() -> void:
 	player.max_active_per_template = LIMIT
 	var bytes := FileAccess.get_file_as_bytes("res://InstanceLimit.lfxp")
 	container = uuid(FileAccess.get_file_as_bytes("res://InstanceLimit.container"))
-	if bytes.is_empty() or player.play_package(bytes) != 0:
+	if bytes.is_empty() or player._play_package(bytes) != 0:
 		push_error("FAIL: InstanceLimit.lfxp does not play")
 		quit(1)
 		return
@@ -84,7 +84,7 @@ func run() -> void:
 	profile.store_string("[limits]\nmaxActivePerTemplate = 2\n")
 	profile.close()
 	player.runtime_profile = "user://instance_limit_smoke.lfxprofile"
-	check(player.play_package(bytes) == 0, "the weapon plays again")
+	check(player._play_package(bytes) == 0, "the weapon plays again")
 	frame(LIMIT)
 	check(alive() == 2, "the platform profile's limit goes first")
 	full_event_queue(bytes)
@@ -100,18 +100,18 @@ func full_event_queue(bytes: PackedByteArray) -> void:
 	player.runtime_profile = ""
 	player.max_active_per_template = 256
 	player.memory_budget_bytes_per_template = 64 * 1024 * 1024
-	check(player.play_package(bytes) == 0, "the weapon plays with room for every shot")
+	check(player._play_package(bytes) == 0, "the weapon plays with room for every shot")
 	frame(0)
-	var before: float = player.get_effect_time()["real_time"]
+	var before: float = player.get_effect_time()
 	frame(SHOTS)
 	check(player.is_playing() and alive() == SHOTS, "every shot spawned: %d of %d" % [alive(), SHOTS])
-	check(absf(player.get_effect_time()["real_time"] - before - 1.0 / 60.0) < 1e-9, "the time moved by the whole frame")
+	check(absf(player.get_effect_time() - before - 1.0 / 60.0) < 1e-9, "the time moved by the whole frame")
 
 
 func frame(shots: int) -> void:
 	for shot in range(shots):
-		check(player.fire_game_signal("fire") == 0, "a shot over the limit is no error")
-	check(player.advance(1.0 / 60.0) == 0, "the effect goes on")
+		check(player.send_signal("fire") == 0, "a shot over the limit is no error")
+	check(player._advance(1.0 / 60.0) == 0, "the effect goes on")
 
 
 func alive() -> int:
@@ -123,7 +123,7 @@ func alive() -> int:
 
 
 func groups() -> Array:
-	return player.get_effect_statistics().get("group_limits", [])
+	return player.get_statistics().get("group_limits", [])
 
 
 func uuid(bytes: PackedByteArray) -> String:

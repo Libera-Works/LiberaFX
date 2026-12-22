@@ -49,7 +49,7 @@ void releaseOldParameterTexture();
 // The CPU path's values, whole texels from firstTexel on.
 void uploadParameterValues(std::uint32_t firstTexel, const godot::PackedByteArray& values);
 void releaseParameterStore(); // the texture and the scratch buffer
-// Render thread: the two programs, ahead of the first draw that needs them (prewarm_package, #304).
+// Render thread: the two programs, ahead of the first draw that needs them (prewarm, #304).
 auto prepareParameterPrograms(godot::RenderingDevice& device, godot::String& error) -> liberafx::Result;
 auto parameterDispatches() -> std::uint64_t; // tests: draws written since the process started
 
