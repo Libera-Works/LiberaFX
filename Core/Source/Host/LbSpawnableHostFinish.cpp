@@ -146,7 +146,8 @@ auto SpawnableHost::Impl::waitsForRootGpu() const noexcept -> bool {
 }
 
 // The time given to Finish is over: what is still left ends without a natural Destroy of its own. Instances leave as
-// Stop events, so Signals they already sent still reach the game (a Force would take them back).
+// Stop events, so Signals they already sent still reach the game (a Force would take them back). That includes one
+// whose Life Time is over and whose particles still live: its Destroy (natural) had not fired, and does not.
 auto SpawnableHost::Impl::dropRemainingWork() -> Result {
   auto result = runCpuGroup();
   if (result == Result::Ok) {
@@ -154,7 +155,7 @@ auto SpawnableHost::Impl::dropRemainingWork() -> Result {
   }
   for (const auto &state : templates) {
     if (result == Result::Ok && (state->pool->activeCount() != 0 || !state->instances.empty())) {
-      result = state->pool->reset();
+      result = state->pool->dropAll();
     }
   }
   if (result == Result::Ok) {

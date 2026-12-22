@@ -410,11 +410,52 @@ void same(const std::string& expected, const std::string& actual, const std::str
     LIBERAFX_CHECK(expected == actual);
 }
 
+// Finish(seconds) whose time runs out while a group is over but its particles still live: in the step its Life Time
+// ends, or later. The effect ends then (game-api.md §6.2): the groups leave as Stop, without a Destroy (natural), and
+// On Destroy of the root still fires. It once left the host with Busy for good.
+void timeRunsOutWhileGroupsDrain(const Threads& threads)
+{
+    struct Seen final { int stops = 0, destroys = 0, spawns = 0; double last = 0; };
+    for (const auto isNested : {false, true})
+        for (const auto rate : {0, 60})
+            for (const auto end : {2.0, 2.5}) { // the group's Life Time is 2 s
+                auto data = isNested ? nested() : listening();
+                data.fixedStepRate = static_cast<std::uint16_t>(rate);
+                data.fixedStepMaxSteps = rate ? kLbFixedStepMaxStepsLimit : 0;
+                if (isNested) data.templates[1].bytecode = program({{1, 2}}, {{2, kLbSignalPassthroughTypeId}}); // both end at 2 s
+                auto host = std::unique_ptr<SpawnableHost>{};
+                LIBERAFX_CHECK(SpawnableHost::create(data, options(threads), host) == Result::Ok);
+                auto seen = Seen{};
+                const auto advance = [&](double time) {
+                    LIBERAFX_CHECK(host->advance(time, time ? 0.25 : 0) == Result::Ok);
+                    auto event = SpawnableHostEvent{};
+                    while (host->popEvent(event)) {
+                        seen.stops += event.kind == SpawnableHostEventKind::Stop;
+                        seen.destroys += event.kind == SpawnableHostEventKind::Destroy;
+                        seen.spawns += event.kind == SpawnableHostEventKind::Spawn;
+                        seen.last = event.time;
+                    }
+                };
+                for (auto time = 0.0; time <= 0.5; time += 0.25) advance(time);
+                const auto groups = isNested ? 2 : 1;
+                LIBERAFX_CHECK(seen.spawns == groups && host->finish(end - 0.5) == Result::Ok);
+                for (auto time = 0.75; time < end; time += 0.25) advance(time);
+                LIBERAFX_CHECK(!host->rootFinished() && seen.stops == 0);
+                advance(end);
+                LIBERAFX_CHECK(host->rootFinished() && host->activeCount() == 0 && host->finishState().progress == 1);
+                // On Destroy started one more group (with its inner one), which the same step cut off as well.
+                LIBERAFX_CHECK(seen.spawns == 2 * groups && seen.stops == seen.spawns && seen.destroys == 0 && seen.last == end);
+                advance(end + 0.25);
+                LIBERAFX_CHECK(seen.spawns == 2 * groups);
+            }
+}
+
 void compare(bool write)
 {
     auto two = test_threads::TestWorkerThreads(1), eight = test_threads::TestWorkerThreads(7);
     two.waitReady();
     eight.waitReady();
+    for (const auto& threads : {Threads{}, two.threads(), eight.threads()}) timeRunsOutWhileGroupsDrain(threads);
     auto all = std::string{};
     for (const auto& [packageName, make] : packages())
         for (const auto rate : {0, 60})

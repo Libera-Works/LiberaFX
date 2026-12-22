@@ -90,6 +90,9 @@ public:
     Result endNow(GeneratorInstanceId id, double time) noexcept;
     Result stop(GeneratorInstanceId id) noexcept;
     Result reset() noexcept;
+    // #290: reset that also cuts off instances whose Destroy was published but which are not finalized yet (their
+    // particles still live): every instance leaves with one Stop.
+    Result dropAll() noexcept;
     // Loading-time slabs; reset emits no events and restarts lease-local IDs/seeds.
     // #153: prepares up to `slots` instance slots now (at most maxActive). A spawn that finds none free still makes
     // one within the memory budget; the slot list was reserved to maxActive, so that never reallocates it.

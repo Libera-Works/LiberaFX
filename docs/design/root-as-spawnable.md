@@ -123,9 +123,9 @@ instance's `InstanceInfo` is one; the root's `RootScopeRecord` adds its clock an
 The two automatic ends are still two functions, so `waitsForChildren` and `waitsForGpu` come with R2, where one function
 reads them.
 
-**Found by R0, not changed.** When the time given to Finish runs out in the step in which an instance's Life Time is over
-(Finish(1.5) at 0.5 s, a group of 2 s), the host fails with `Busy` for good: `GeneratorPool::reset` refuses while an
-instance is expiring. The recording holds this (`signals-ending`); the fix changes those lines.
+**Found by R0, fixed after R1.** When the time given to Finish ran out while a group was over but its particles still
+lived, the host failed with `Busy` for good: `GeneratorPool::reset` refuses while an instance is expiring. The end now takes
+`GeneratorPool::dropAll`, and such a group leaves as a Stop like any other that the time cuts off (`game-api.md` §6.2).
 
 ## 7. Tests
 

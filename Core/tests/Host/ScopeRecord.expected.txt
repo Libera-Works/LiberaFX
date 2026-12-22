@@ -578,22 +578,16 @@ end request =0 finished 0 stopped 0 active 5 ending 11 1.25 0.83333333333333337 
   instance 42/1 emits until 0 2
   values 1=2 90=1.75 91=1.75 92=1.25 93=0.83333331346511841
   particles 9: 1@1.75/2 all bef1eb63f36cabbd
-advance 2 =5 finished 0 stopped 0 active 3 ending 11 1.5 1 emits until 5 0
+advance 2 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
+  event 2 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
+  event 1 42/2 at 2 seed 2726973158 signal 0 parent 0
+  event 4 42/2 at 2 seed 3494708955852438945 signal 2 parent 0
+  event 2 42/2 at 2 seed 3494708955852438945 signal 0 parent 0
   values 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
-signal =7 finished 0 stopped 0 active 3 ending 11 1.5 1 emits until 5 0
+signal =7 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
-end request =5 finished 0 stopped 0 active 3 ending 11 1.5 1 emits until 5 0
+advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
-advance 2.25 =5 finished 0 stopped 0 active 3 ending 11 1.5 1 emits until 5 0
-  values 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
 # listening time-scale
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
   event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
@@ -849,22 +843,16 @@ end request =0 finished 0 stopped 0 active 4 ending 11 1.25 0.83333333333333337 
   instance 42/1 emits until 0 2
   values 1=2 90=1.75 91=1.75 92=1.25 93=0.83333331346511841
   particles 9: 1@1.7333333333333321/2 all cbf1a3711d6f446f
-advance 2 =5 finished 0 stopped 0 active 4 ending 11 1.5 1 emits until 5 0
+advance 2 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
+  event 2 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
+  event 1 42/2 at 2 seed 2726973158 signal 0 parent 0
+  event 4 42/2 at 2 seed 3494708955852438945 signal 2 parent 0
+  event 2 42/2 at 2 seed 3494708955852438945 signal 0 parent 0
   values 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
-signal =7 finished 0 stopped 0 active 4 ending 11 1.5 1 emits until 5 0
+signal =7 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
-end request =5 finished 0 stopped 0 active 4 ending 11 1.5 1 emits until 5 0
+advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
-advance 2.25 =5 finished 0 stopped 0 active 4 ending 11 1.5 1 emits until 5 0
-  values 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
 # delayed play
 advance 0.5 =0 finished 0 stopped 0 active 5 ending 00 0 0 emits until 0 inf
   event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
@@ -1479,22 +1467,16 @@ end request =0 finished 0 stopped 0 active 5 ending 11 1.25 0.83333333333333337 
   instance 42/1 emits until 0 2
   values 1=2 90=1.75 91=1.75 92=1.25 93=0.83333331346511841
   particles 9: 1@1.75/2 all bef1eb63f36cabbd
-advance 2 =5 finished 0 stopped 0 active 3 ending 11 1.5 1 emits until 5 0
+advance 2 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
+  event 2 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
+  event 1 42/2 at 2 seed 2726973158 signal 0 parent 0
+  event 4 42/2 at 2 seed 3494708955852438945 signal 2 parent 0
+  event 2 42/2 at 2 seed 3494708955852438945 signal 0 parent 0
   values 5=0.75 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
-signal =7 finished 0 stopped 0 active 3 ending 11 1.5 1 emits until 5 0
+signal =7 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 5=0.75 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
-end request =5 finished 0 stopped 0 active 3 ending 11 1.5 1 emits until 5 0
+advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 5=0.75 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
-advance 2.25 =5 finished 0 stopped 0 active 3 ending 11 1.5 1 emits until 5 0
-  values 5=0.75 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
 # delayed time-scale
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
   event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
@@ -1760,22 +1742,16 @@ end request =0 finished 0 stopped 0 active 4 ending 11 1.25 0.83333333333333337 
   instance 42/1 emits until 0 2
   values 1=2 90=1.75 91=1.75 92=1.25 93=0.83333331346511841
   particles 9: 1@1.7333333333333321/2 all cbf1a3711d6f446f
-advance 2 =5 finished 0 stopped 0 active 4 ending 11 1.5 1 emits until 5 0
+advance 2 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
+  event 2 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
+  event 1 42/2 at 2 seed 2726973158 signal 0 parent 0
+  event 4 42/2 at 2 seed 3494708955852438945 signal 2 parent 0
+  event 2 42/2 at 2 seed 3494708955852438945 signal 0 parent 0
   values 5=0.75 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
-signal =7 finished 0 stopped 0 active 4 ending 11 1.5 1 emits until 5 0
+signal =7 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 5=0.75 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
-end request =5 finished 0 stopped 0 active 4 ending 11 1.5 1 emits until 5 0
+advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 5=0.75 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
-advance 2.25 =5 finished 0 stopped 0 active 4 ending 11 1.5 1 emits until 5 0
-  values 5=0.75 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
 # launch play
 advance 0.5 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
   event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
@@ -2280,22 +2256,13 @@ end request =0 finished 0 stopped 0 active 1 ending 11 1.25 0.83333333333333337 
   instance 42/1 emits until 0 2
   values 1=2 90=1.75 91=1.75 92=1.25 93=0.83333331346511841
   particles 9: 1@1.75/2 all bef1eb63f36cabbd
-advance 2 =5 finished 0 stopped 0 active 1 ending 11 1.5 1 emits until 5 0
+advance 2 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
+  event 2 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
   values 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
-signal =7 finished 0 stopped 0 active 1 ending 11 1.5 1 emits until 5 0
+signal =7 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
-end request =5 finished 0 stopped 0 active 1 ending 11 1.5 1 emits until 5 0
+advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
-advance 2.25 =5 finished 0 stopped 0 active 1 ending 11 1.5 1 emits until 5 0
-  values 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
 # launch time-scale
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
   event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
@@ -2508,22 +2475,13 @@ end request =0 finished 0 stopped 0 active 1 ending 11 1.25 0.83333333333333337 
   instance 42/1 emits until 0 2
   values 1=2 90=1.75 91=1.75 92=1.25 93=0.83333331346511841
   particles 9: 1@1.7333333333333321/2 all cbf1a3711d6f446f
-advance 2 =5 finished 0 stopped 0 active 1 ending 11 1.5 1 emits until 5 0
+advance 2 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
+  event 2 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
   values 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
-signal =7 finished 0 stopped 0 active 1 ending 11 1.5 1 emits until 5 0
+signal =7 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
-end request =5 finished 0 stopped 0 active 1 ending 11 1.5 1 emits until 5 0
+advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
-advance 2.25 =5 finished 0 stopped 0 active 1 ending 11 1.5 1 emits until 5 0
-  values 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
 # nested play
 advance 0.5 =0 finished 0 stopped 0 active 6 ending 00 0 0 emits until 0 inf
   event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
@@ -3465,31 +3423,20 @@ end request =0 finished 0 stopped 0 active 6 ending 11 1.25 0.83333333333333337 
   instance 50/1 emits until 0 5
   values 1=5 90=1.75 91=1.75 92=1.25 93=0.83333331346511841
   particles 6: 1@1.75/2 all 7961ac1823d6c097
-advance 2 =5 finished 0 stopped 0 active 4 ending 11 1.5 1 emits until 5 0
+advance 2 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   event 4 50/1 at 2 seed 1214899217026818737 signal 2 parent 0
+  event 2 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
+  event 2 50/1 at 2 seed 1214899217026818737 signal 0 parent 0
+  event 1 42/2 at 2 seed 2726973158 signal 0 parent 0
+  event 1 50/2 at 2 seed 70369134 signal 0 parent 2
+  event 4 42/2 at 2 seed 3494708955852438945 signal 2 parent 0
+  event 2 42/2 at 2 seed 3494708955852438945 signal 0 parent 0
+  event 2 50/2 at 2 seed 14011262630979944014 signal 0 parent 0
   values 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
-  instance 50/1 emits until 5 0
-  values 1=5 90=2 91=2 92=1.5 93=1
-signal =7 finished 0 stopped 0 active 4 ending 11 1.5 1 emits until 5 0
+signal =7 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
-  instance 50/1 emits until 5 0
-  values 1=5 90=2 91=2 92=1.5 93=1
-end request =5 finished 0 stopped 0 active 4 ending 11 1.5 1 emits until 5 0
+advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
-  instance 50/1 emits until 5 0
-  values 1=5 90=2 91=2 92=1.5 93=1
-advance 2.25 =5 finished 0 stopped 0 active 4 ending 11 1.5 1 emits until 5 0
-  values 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
-  instance 50/1 emits until 5 0
-  values 1=5 90=2 91=2 92=1.5 93=1
 # nested time-scale
 advance 0.25 =0 finished 0 stopped 0 active 5 ending 00 0 0 emits until 0 inf
   event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
@@ -3865,31 +3812,20 @@ end request =0 finished 0 stopped 0 active 5 ending 11 1.25 0.83333333333333337 
   instance 50/1 emits until 0 5
   values 1=5 90=1.75 91=1.75 92=1.25 93=0.83333331346511841
   particles 6: 1@1.7333333333333321/2 all d866702b78bdab5b
-advance 2 =5 finished 0 stopped 0 active 5 ending 11 1.5 1 emits until 5 0
+advance 2 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   event 4 50/1 at 2 seed 1214899217026818737 signal 2 parent 0
+  event 2 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
+  event 2 50/1 at 2 seed 1214899217026818737 signal 0 parent 0
+  event 1 42/2 at 2 seed 2726973158 signal 0 parent 0
+  event 1 50/2 at 2 seed 70369134 signal 0 parent 2
+  event 4 42/2 at 2 seed 3494708955852438945 signal 2 parent 0
+  event 2 42/2 at 2 seed 3494708955852438945 signal 0 parent 0
+  event 2 50/2 at 2 seed 14011262630979944014 signal 0 parent 0
   values 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
-  instance 50/1 emits until 5 0
-  values 1=5 90=2 91=2 92=1.5 93=1
-signal =7 finished 0 stopped 0 active 5 ending 11 1.5 1 emits until 5 0
+signal =7 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
-  instance 50/1 emits until 5 0
-  values 1=5 90=2 91=2 92=1.5 93=1
-end request =5 finished 0 stopped 0 active 5 ending 11 1.5 1 emits until 5 0
+advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
-  instance 50/1 emits until 5 0
-  values 1=5 90=2 91=2 92=1.5 93=1
-advance 2.25 =5 finished 0 stopped 0 active 5 ending 11 1.5 1 emits until 5 0
-  values 90=2 91=2 92=1.5 93=1
-  instance 42/1 emits until 5 0
-  values 1=2 90=2 91=2 92=1.5 93=1
-  instance 50/1 emits until 5 0
-  values 1=5 90=2 91=2 92=1.5 93=1
 # gpu play
 advance 0.5 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
   event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
