@@ -41,13 +41,13 @@ namespace LiberaFx.Unity.Editor
             var container = File.ReadAllBytes(Path.ChangeExtension(fixture, ".container"));
             var owner = new GameObject("Full event queue owner");
             owner.SetActive(false);
-            var package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-            LiberaFxSpawnableComponent component = null;
+            LiberaFxEffect component = null;
             try
             {
                 package.SetPackageBytes(File.ReadAllBytes(fixture));
-                component = owner.AddComponent<LiberaFxSpawnableComponent>();
+                component = owner.AddComponent<LiberaFxEffect>();
                 using (var settings = new SerializedObject(component))
                 {
                     settings.FindProperty("eventCapacity").intValue = 2;
@@ -76,7 +76,7 @@ namespace LiberaFx.Unity.Editor
                 Require(result == NativeResult.Ok && component.PreviewHost != null, "The effect must play on, got " + result + ": " + component.LastError);
                 Require(alive == 2 * shots, "Every shot must spawn, got " + alive);
                 Require(component.PreviewHost.GetTimeSnapshot(out var clock) == NativeResult.Ok &&
-                    Math.Abs(clock.realTime - 3 * delta) < 1e-9 && Math.Abs(component.ElapsedTime - 3 * delta) < 1e-9,
+                    Math.Abs(clock.realTime - 3 * delta) < 1e-9 && Math.Abs(component.EffectTime - 3 * delta) < 1e-9,
                     "The time must move by the whole frame: " + clock.realTime);
             }
             finally
@@ -96,9 +96,9 @@ namespace LiberaFx.Unity.Editor
             var container = File.ReadAllBytes(Path.ChangeExtension(fixture, ".container"));
             var owner = new GameObject("Instance limit owner");
             owner.SetActive(false);
-            var package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-            LiberaFxSpawnableComponent component = null;
+            LiberaFxEffect component = null;
             var warnings = 0;
             var warning = "";
             void OnLog(string text, string stack, LogType type)
@@ -111,7 +111,7 @@ namespace LiberaFx.Unity.Editor
             try
             {
                 package.SetPackageBytes(File.ReadAllBytes(fixture));
-                component = owner.AddComponent<LiberaFxSpawnableComponent>();
+                component = owner.AddComponent<LiberaFxEffect>();
                 using (var settings = new SerializedObject(component))
                 {
                     settings.FindProperty("m_MaxActivePerTemplate").intValue = limit;
@@ -124,7 +124,7 @@ namespace LiberaFx.Unity.Editor
                 void Frame(int shots)
                 {
                     for (var shot = 0; shot < shots; ++shot)
-                        Require(component.FireGameSignal("fire") == NativeResult.Ok, "A shot over the limit must not be an error.");
+                        Require(component.SendSignal("fire") == NativeResult.Ok, "A shot over the limit must not be an error.");
                     time += 1.0 / 60;
                     var result = component.AdvancePreview(time);
                     Require(result == NativeResult.Ok, "The effect must go on, got " + result + ": " + component.LastError);
@@ -133,10 +133,10 @@ namespace LiberaFx.Unity.Editor
                     .Count(id => component.GetInstanceTarget(container, (ulong)id, out _) == NativeResult.Ok);
 
                 Frame(limit);
-                Require(Alive() == limit && warnings == 0 && component.GetEffectStatistics().GroupLimits.Count == 0,
+                Require(Alive() == limit && warnings == 0 && component.Statistics.GroupLimits.Count == 0,
                     "As many shots as the limit fit without a warning: " + Alive() + " alive, " + warning);
                 for (var frame = 0; frame < 4; ++frame) Frame(2);
-                var groups = component.GetEffectStatistics().GroupLimits;
+                var groups = component.Statistics.GroupLimits;
                 Require(Alive() == limit && groups.Count == 1 && groups[0].Rejected == 8 && groups[0].Limit == limit &&
                     !groups[0].Memory && groups[0].Name == "Shot", "The eight shots over the limit are left out and counted.");
                 Require(warnings == 1 && warning.Contains("'Shot'") && warning.Contains("limit of " + limit + " live instances") &&
@@ -150,9 +150,9 @@ namespace LiberaFx.Unity.Editor
                 for (var frame = 0; frame < 30; ++frame) Frame(0);
                 Require(Alive() == 0, "Every shot ended after its quarter of a second.");
                 Frame(2);
-                Require(Alive() == 2 && component.GetEffectStatistics().GroupLimits[0].Rejected == 8, "There is room again: both new shots live.");
+                Require(Alive() == 2 && component.Statistics.GroupLimits[0].Rejected == 8, "There is room again: both new shots live.");
                 Frame(5);
-                Require(Alive() == limit && component.GetEffectStatistics().GroupLimits[0].Rejected == 11 && warnings == 1,
+                Require(Alive() == limit && component.Statistics.GroupLimits[0].Rejected == 11 && warnings == 1,
                     "At the limit again the count goes on, without another warning.");
                 Require(component.Stop() == NativeResult.Ok, "Stop failed.");
             }
