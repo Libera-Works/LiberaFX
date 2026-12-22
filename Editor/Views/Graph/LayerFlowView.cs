@@ -225,6 +225,13 @@ public sealed partial class LayerFlowView : UserControl
 
     private void Refresh()
     {
+        _rebuilding = true;
+        try { Rebuild(); }
+        finally { _rebuilding = false; }
+    }
+
+    private void Rebuild()
+    {
         if (_graph is not { IsLayerFlow: true } graph) { _canvas.Children.Clear(); return; }
         var text = LocalizationService.Shared;
         _title.Text = graph.IsParticleTopologyGraph ? text.Get("Layers.ParticleTopology")

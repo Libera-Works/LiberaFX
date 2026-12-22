@@ -32,6 +32,18 @@ public static class ShapeCards
         node.Parameters?.FirstOrDefault(parameter => parameter.Id == NameParameter)?.Value is { ValueKind: JsonValueKind.String } name
             ? name.GetString()?.Trim() ?? "" : "";
 
+    /// <summary>
+    /// <paramref name="recipe"/> as another shape. Segments that are still the old shape's own become the new shape's; segments
+    /// that the author chose stay.
+    /// </summary>
+    public static ProceduralRecipe WithShape(ProceduralRecipe recipe, string shape)
+    {
+        var (u, v) = Segments(shape);
+        var next = recipe with { Shape = Array.IndexOf(ProceduralResourceSchema.ShapeNames, shape) };
+        return (recipe.SegmentsU, recipe.SegmentsV) == Segments(ProceduralResourceSchema.ShapeNames[recipe.Shape])
+            ? next with { SegmentsU = u, SegmentsV = v } : next;
+    }
+
     /// <summary>The recipe of a new shape.</summary>
     public static ProceduralRecipe Recipe(string shape)
     {
@@ -52,13 +64,31 @@ public static class ShapeCards
 
     public static NodeParameterSnapshot NameValue(string name) => new(NameParameter, "string", JsonSerializer.SerializeToElement(name));
 
-    /// <summary><paramref name="name"/>, or with the first free number behind it.</summary>
+    /// <summary><paramref name="name"/>, or with the first free number behind it: a second "Ball" is "Ball 2", a copy of "Ball 2" is "Ball 3".</summary>
     public static string FreeName(string name, IEnumerable<string> taken)
     {
         var used = taken.ToHashSet(StringComparer.Ordinal);
         if (!used.Contains(name)) return name;
+        var space = name.LastIndexOf(' ');
+        if (space > 0 && int.TryParse(name.AsSpan(space + 1), System.Globalization.NumberStyles.None, null, out _)) name = name[..space];
         for (var number = 2; ; ++number)
             if (!used.Contains($"{name} {number}")) return $"{name} {number}";
+    }
+
+    /// <summary>Copied nodes for a graph that has the Point Sets <paramref name="taken"/>: a shape card whose name is there gets a free one.</summary>
+    public static GraphSnapshot WithFreeNames(GraphSnapshot copies, IEnumerable<string> taken)
+    {
+        var names = taken.ToList();
+        return copies with
+        {
+            Nodes = [.. copies.Nodes.Select(node =>
+            {
+                if (Name(node) is not { Length: > 0 } name) return node;
+                var free = FreeName(name, names);
+                names.Add(free);
+                return free == name ? node : node with { Parameters = [.. node.Parameters!.Where(value => value.Id != NameParameter), NameValue(free)] };
+            })]
+        };
     }
 
     /// <summary>The node of the Point Set Output that <see cref="Expand"/> gives a card.</summary>

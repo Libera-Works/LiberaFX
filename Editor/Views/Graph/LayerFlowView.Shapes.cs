@@ -128,8 +128,8 @@ public sealed partial class LayerFlowView
         shapes.SelectionChanged += (_, _) =>
         {
             if (shapes.SelectedIndex < 0) return;
-            var index = Array.IndexOf(ProceduralResourceSchema.ShapeNames, names[shapes.SelectedIndex]);
-            if (index != recipe.Shape) Choose(graph, node, recipe with { Shape = index });
+            var next = names[shapes.SelectedIndex];
+            if (next != ProceduralResourceSchema.ShapeNames[recipe.Shape]) Choose(graph, node, ShapeCards.WithShape(recipe, next));
         };
         var segments = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,*"), ColumnSpacing = 3 };
         segments.Children.Add(Field(node, "SegmentsU", Format(recipe.SegmentsU), editable,
@@ -242,11 +242,11 @@ public sealed partial class LayerFlowView
         ? value : throw new ArgumentException(LocalizationService.Shared.Get("Procedural.IntegerRange"));
 
     // A text field that sets its value on Enter or when it is left. A value that is refused goes back, with the reason in the status line.
-    private static TextBox Field(GraphNodeViewModel node, string id, string value, bool editable, Action<string> set, string label, string? tip = null)
+    private TextBox Field(GraphNodeViewModel node, string id, string value, bool editable, Action<string> set, string label, string? tip = null)
     {
         var box = new TextBox
         {
-            Text = value, MinHeight = InputHeight, Height = InputHeight, MinWidth = 0, Padding = new Thickness(5, 3), IsReadOnly = !editable,
+            Text = value, Tag = value, MinHeight = InputHeight, Height = InputHeight, MinWidth = 0, Padding = new Thickness(5, 3), IsReadOnly = !editable,
             PlaceholderText = label, VerticalContentAlignment = VerticalAlignment.Center
         };
         AutomationProperties.SetName(box, label);
@@ -256,12 +256,13 @@ public sealed partial class LayerFlowView
         void Commit()
         {
             var next = box.Text ?? "";
-            if (next == committed || !editable) return;
-            committed = next;
+            // Building the cards anew takes the keyboard away from this field too: what is typed goes on in the new one.
+            if (next == committed || !editable || _rebuilding) return;
+            box.Tag = committed = next;
             node.Workspace.RunAuthoringAction(() =>
             {
                 try { set(next); }
-                catch { box.Text = committed = value; throw; }
+                catch { box.Tag = box.Text = committed = value; throw; }
             });
         }
         box.LostFocus += (_, _) => Commit();
@@ -273,17 +274,27 @@ public sealed partial class LayerFlowView
         return box;
     }
 
-    // A refresh builds the cards anew: the field that had the keyboard gets it back.
-    private string? FocusedField() => TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control control && _canvas.IsVisualAncestorOf(control) &&
-        AutomationProperties.GetAutomationId(control) is { } id && id.StartsWith("Shape.", StringComparison.Ordinal) ? id : null;
+    private bool _rebuilding;
 
-    private void FocusField(string? id)
+    // What a field had when the cards are built anew: the text that is not set yet, and where the caret stands.
+    private sealed record FieldState(string Id, string? Text, int Caret, int SelectionStart, int SelectionEnd);
+
+    // A refresh builds the cards anew: the field that had the keyboard gets it back, with the text and the caret.
+    private FieldState? FocusedField() => TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control control && _canvas.IsVisualAncestorOf(control) &&
+        AutomationProperties.GetAutomationId(control) is { } id && id.StartsWith("Shape.", StringComparison.Ordinal)
+            ? control is TextBox box ? new(id, box.Text != box.Tag as string ? box.Text : null, box.CaretIndex, box.SelectionStart, box.SelectionEnd) : new(id, null, 0, 0, 0) : null;
+
+    private void FocusField(FieldState? state)
     {
-        if (id is null) return;
+        if (state is not { Id: var id }) return;
         _canvas.UpdateLayout();
         if (_canvas.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => AutomationProperties.GetAutomationId(control) == id) is not { } field) return;
         field.Focus();
-        if (field is TextBox box) box.SelectAll();
+        if (field is not TextBox box) return;
+        if (state.Text is { } typed) box.Text = typed;
+        box.CaretIndex = state.Caret;
+        box.SelectionStart = state.SelectionStart;
+        box.SelectionEnd = state.SelectionEnd;
     }
 
     // Add Node ▸ Shape: the common ones, and the others under More.

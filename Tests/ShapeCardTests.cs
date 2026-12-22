@@ -122,18 +122,31 @@ internal static class ShapeCardTests
             Set(window, second, "Name", "Ground");
             Require(workspace.PointSetNames().SequenceEqual(["Sphere", "Ground", "Circle"]), "The name is changed on the card.");
             Require(second.ChildGraph is not null && Read(second).Shape == Array.IndexOf(ProceduralResourceSchema.ShapeNames, "Sphere"), "The name leaves the shape alone.");
+            VerifyTyping(window, workspace, ball);
             Set(window, ball, "Radius", "1");
             Require(workspace.PointSetNames()[0] == "Sphere", "An edit of the shape leaves the name.");
             var shapes = window.GetVisualDescendants().OfType<ComboBox>().Single(box => AutomationProperties.GetAutomationId(box) == LayerFlowView.FieldId(second, "Shape"));
             shapes.SelectedIndex = Array.IndexOf(ShapeCards.Common, "Box");
             Pump(window);
-            Recipe(second, recipe => ProceduralResourceSchema.ShapeNames[recipe.Shape] == "Box", "The shape is changed on the card.");
+            Recipe(second, recipe => ProceduralResourceSchema.ShapeNames[recipe.Shape] == "Box" && recipe.SegmentsU == 1 && recipe.SegmentsV == 1,
+                "The shape is changed on the card, and a box needs no segments.");
+            Require(ShapeCards.WithShape(ShapeCards.Recipe("Sphere") with { SegmentsU = 40 }, "Box") is { SegmentsU: 40, SegmentsV: 16 }, "Segments the author chose stay.");
             _ = Box(window, second, "SizeY");
             workspace.History.Undo(); // restores the state: the nodes are other objects now
             Pump(window);
             second = workspace.Nodes.Single(node => node.Id == second.Id);
             ball = workspace.Nodes.Single(node => node.Id == ball.Id);
             Recipe(second, recipe => ProceduralResourceSchema.ShapeNames[recipe.Shape] == "Sphere", "Undo brings the shape back.");
+            // A copy gets a name of its own, as a new shape does; a cut one keeps its name.
+            workspace.SelectNode(ball);
+            var copied = workspace.CreateClipboardSnapshot();
+            workspace.PasteSnapshot(copied, 720, 0);
+            workspace.PasteSnapshot(copied, 960, 0);
+            Require(workspace.PointSetNames().SequenceEqual(["Sphere", "Ground", "Circle", "Sphere 2", "Sphere 3"]), "Copies get free names: " + string.Join(", ", workspace.PointSetNames()));
+            workspace.History.Undo();
+            workspace.History.Undo();
+            Pump(window);
+            ball = workspace.Nodes.Single(node => node.Id == ball.Id);
             // Cards do not cover each other: a card below starts under the tallest one of its row.
             var output = workspace.CreateNode(new(PointSetTable.OutputKind), 0, 600);
             Require(workspace.TryConnectNodes(ball, output, out var error, targetPortId: "model", sourcePortId: "value"), error ?? "");
@@ -145,6 +158,27 @@ internal static class ShapeCardTests
                 Require(card.Value.Bounds.Height <= 285, $"The shape card needs {card.Value.Bounds.Height}, more than its place.");
         }
         finally { window.Close(); }
+    }
+
+    // The cards are built anew while a number is typed: counts arrive, or another card changes.
+    private static void VerifyTyping(Window window, GraphWorkspaceViewModel workspace, GraphNodeViewModel ball)
+    {
+        var before = Read(ball).SegmentsU;
+        var steps = workspace.History.CurrentNodeId;
+        var box = Box(window, ball, "SegmentsU");
+        box.Focus();
+        box.Text = "12";
+        box.CaretIndex = 1;
+        workspace.SelectNode(workspace.Nodes.First(node => node != ball));
+        Pump(window);
+        var again = Box(window, ball, "SegmentsU");
+        Require(!ReferenceEquals(box, again) && again.IsFocused && again.Text == "12" && again.CaretIndex == 1 && again.SelectionStart == again.SelectionEnd,
+            $"The new field goes on with '12' and its caret, not '{again.Text}' at {again.CaretIndex}.");
+        Require(Read(ball).SegmentsU == before && workspace.History.CurrentNodeId == steps, "Building the cards anew sets no value.");
+        again.Text = "128";
+        Box(window, ball, "SegmentsV").Focus();
+        Pump(window);
+        Require(Read(ball).SegmentsU == 128 && Box(window, ball, "SegmentsV").IsFocused, "Leaving the field sets the whole number, and the next field keeps the keyboard.");
     }
 
     private static TextBox Box(Window window, GraphNodeViewModel node, string field) => window.GetVisualDescendants().OfType<TextBox>()
