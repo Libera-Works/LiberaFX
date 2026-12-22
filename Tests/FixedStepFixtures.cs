@@ -16,7 +16,7 @@ namespace LiberaFx.Tests;
 // inputs (SpawnableHost::fixedStepValue), so the GPU particles are bit-identical at 30, 60 and 144 fps.
 // Engine checks (Unreal Libera.Runtime.FixedStep, Unity LiberaFixedStepVerification, Godot fixed_step_smoke) play the
 // fixture at each frame rate for Seconds and compare the CPU and GPU particles across frame rates.
-// --fixed-step-fixtures DIR writes fixed-step.lfxp and fixed-step.txt ("<role> <node id>" for cpu and gpu, and
+// --fixed-step-fixtures DIR writes fixed-step.lfxp, free-step.lfxp (the same effect without a fixed step) and fixed-step.txt ("<role> <node id>" for cpu and gpu, and
 // "counter": the GPU's emission total that liberafx_fixed_step_tests reads per step).
 internal static class FixedStepFixtures
 {
@@ -34,6 +34,9 @@ internal static class FixedStepFixtures
         var graph = Graph();
         GraphValidator.ValidateDocument(graph);
         File.WriteAllBytes(Path.Combine(directory, "fixed-step.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+        // The same effect without a fixed step (same node ids), for the native game API test.
+        File.WriteAllBytes(Path.Combine(directory, "free-step.lfxp"),
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph with { FixedStepRate = 0 })));
         var counter = ParticleEmission.DerivedId(graph.Nodes.Single(node => node.Name == "gpu").Id, "output");
         File.WriteAllLines(Path.Combine(directory, "fixed-step.txt"),
             new[] { "cpu", "gpu" }.Select(role => $"{role} {graph.Nodes.Single(node => node.Name == role).Id:D}")
