@@ -227,6 +227,7 @@
     <Compile Include="..\..\Editor\Models\Graph\ProceduralGraph.cs" Link="Models\ProceduralGraph.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GeometryNodeCatalog.cs" Link="Models\GeometryNodeCatalog.cs" />
     <Compile Include="..\..\Editor\Models\Graph\ProceduralGeometryGraph.cs" Link="Models\ProceduralGeometryGraph.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\ShapeCards.cs" Link="Models\ShapeCards.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GeometrySweep.cs" Link="Models\GeometrySweep.cs" />
     <Compile Include="..\..\Editor\Models\Graph\CurveParameter.cs" Link="Models\CurveParameter.cs" />
     <Compile Include="..\..\Editor\Models\Graph\ColorKeysParameter.cs" Link="Models\ColorKeysParameter.cs" />
