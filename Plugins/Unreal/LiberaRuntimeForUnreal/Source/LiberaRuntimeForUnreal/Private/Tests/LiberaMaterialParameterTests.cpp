@@ -291,6 +291,7 @@ struct FPose
     bool bMarkerOnly = false; // the camera has the second effect's marker and none of the particles
     bool bPair = false; // the picture of all three engines: 8 m around (0, 3 m), the effects two metres apart
     UTexture2D* Texture = nullptr; // #380 the material's own texture; with it the effects of the picture stand upright
+    bool bUpright = false; // #192 the same without a texture
 };
 
 bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* material, const TCHAR* name, FShown& shown,
@@ -332,7 +333,7 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
         auto* root = NewObject<USceneComponent>(actor);
         actor->SetRootComponent(root);
         root->RegisterComponent();
-        actor->SetActorTransform(FTransform(pose.bPair && !pose.Texture ? FQuat(0.1, 0.2, 0.3, 0.92736185).GetNormalized() : pose.Turn.Quaternion(), place, FVector(pose.Scale)));
+        actor->SetActorTransform(FTransform(pose.bPair && !pose.Texture && !pose.bUpright ? FQuat(0.1, 0.2, 0.3, 0.92736185).GetNormalized() : pose.Turn.Quaternion(), place, FVector(pose.Scale)));
         auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = package.Get();
@@ -1120,6 +1121,40 @@ bool FLiberaOneSidedModelPixelTest::RunTest(const FString&)
         }
         TestTrue(*FString::Printf(TEXT("%s: the boxes draw (%d pixels)"), renderer, green[0]), green[0] > 1000);
         TestEqual(*FString::Printf(TEXT("%s: their near faces are in front of the plane"), renderer), green[1], green[0]);
+    }
+    return !HasAnyErrors();
+}
+
+// #192: a Procedural Model that starts from the engine's cube is drawn, with its outside outside: three copies, twisted
+// (Tests/MaterialParameterFixtures.ModelShapes.cs). A red plane goes through the middle of the towers; two thirds of their green stays.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaModelShapePixelTest, "Libera.Render.MaterialParameters.ModelShapes",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaModelShapePixelTest::RunTest(const FString&)
+{
+    using namespace LiberaMaterialParameterPixels;
+    auto directory = FString{};
+    if (!Fixtures(*this, directory)) return true;
+    const auto red = Surface(BLEND_Opaque, FLinearColor(0.5f, 0, 0), true);
+    if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
+    for (const auto* renderer : {TEXT("cpu"), TEXT("direct"), TEXT("gpu")})
+    {
+        const auto name = FString(TEXT("shape-model-")) + renderer;
+        auto pose = FPose{};
+        pose.bPair = true;
+        pose.bUpright = true;
+        int32 green[2]{};
+        for (auto split = 0; split < 2; ++split)
+        {
+            auto shown = FShown{};
+            if (!Show(*this, FPaths::Combine(directory, name + TEXT(".lfxp")), red.Get(), *(split != 0 ? name : name + TEXT("-whole")), shown,
+                    [&](UWorld* world) { AddPlane(world, split != 0 ? 0 : 400, red.Get(), 0); }, 165, true, pose)) continue;
+            for (const auto& pixel : shown.Pixels) green[split] += pixel.G.GetFloat() > 0.25f && pixel.R.GetFloat() < 0.25f ? 1 : 0;
+        }
+        AddInfo(FString::Printf(TEXT("%s: %d green pixels, %d with the plane through the middle"), *name, green[0], green[1]));
+        // Four towers of three cubes, each at least a metre wide: 64 pixels a metre.
+        TestTrue(*FString::Printf(TEXT("%s: the towers draw (%d pixels)"), *name, green[0]), green[0] > 4 * 3 * 64 * 64);
+        TestTrue(*FString::Printf(TEXT("%s: their near half is in front of the plane (%d of %d)"), *name, green[1], green[0]), green[1] * 3 > green[0] * 2);
     }
     return !HasAnyErrors();
 }

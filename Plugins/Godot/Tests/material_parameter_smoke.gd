@@ -179,6 +179,7 @@ func run() -> void:
 	for renderer in ["cpu", "direct", "gpu"]:
 		if renderer != "gpu" or not compatibility:
 			await shape_live(renderer)
+			await shape_model(renderer)
 	await uv_rows("cpu-sprite")
 	await uv_rows("direct-ribbon")
 	for engine in ["cpu", "gpu"]:
@@ -433,6 +434,31 @@ func shape_live(renderer: String) -> void:
 		check(absf(low - foot) < 0.1, "%s: the box at %s stands at %.2f m (%.2f)" % [name, place, foot, low])
 		check(high - low > 2.95, "%s: the box at %s is three metres high (%.2f to %.2f)" % [name, place, low, high])
 	await finish(players)
+
+
+# #192 a Procedural Model that starts from the engine's cube is drawn, with its outside outside: three copies, twisted
+# (Tests/MaterialParameterFixtures.ModelShapes.cs). A red plane goes through the middle of the towers; two thirds of their green stays.
+func shape_model(renderer: String) -> void:
+	var name := "shape-model-" + renderer
+	var green := [0, 0]
+	for split in 2:
+		var red := plane(0.0 if split else -4.0, ", cull_disabled", "vec3(0.5, 0.0, 0.0)", 0)
+		var players: Array = await start(name, null, 4, 1.0)
+		if players.is_empty():
+			red.queue_free()
+			return
+		var image := await front(players, name if split else name + "-whole")
+		for y in image.get_height():
+			for x in image.get_width():
+				var shown := image.get_pixel(x, y)
+				if shown.g > 0.25 and shown.r < 0.25:
+					green[split] += 1
+		red.queue_free()
+		await finish(players)
+	print("OBS %s: %d green pixels, %d with the plane through the middle" % [name, green[0], green[1]])
+	# Four towers of three cubes, each at least a metre wide: 64 pixels a metre.
+	check(green[0] > 4 * 3 * 64 * 64, "%s: the towers draw (%d pixels)" % [name, green[0]])
+	check(green[1] * 3 > green[0] * 2, "%s: their near half is in front of the plane (%d of %d)" % [name, green[1], green[0]])
 
 
 # 2.75 s later, 8 m around (0, 3): the view of the pictures all three engines draw.

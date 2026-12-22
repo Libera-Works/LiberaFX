@@ -24,6 +24,7 @@ namespace LiberaFx.Tests;
 //   world-{cpu,direct,gpu}-shape.lfxp          the same Engine Material on LIBERA FX's own box of one metre (#380), of a particle and of a Direct Draw:
 //                                              the particles' must look like world-{cpu,gpu}-model
 //   shape-live-{cpu,direct,gpu}.lfxp           that box while it changes (MaterialParameterFixtures.LiveShapes.cs, #380)
+//   shape-model-{cpu,direct,gpu}.lfxp          copies of the engine's own cube, twisted (MaterialParameterFixtures.ModelShapes.cs, #192)
 //   color-{cpu,gpu}-{sprite,model}.lfxp        a Procedural Material whose colour is its Particle Color, on red particles that
 //                                              the Render Graph draws white: white where the node gives the draw's colour after
 //                                              the Render Graph (the rule), red where it gives the particle's own
@@ -86,6 +87,7 @@ internal static partial class MaterialParameterFixtures
             File.WriteAllBytes(Path.Combine(directory, $"world-{renderer}.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ShapeGraph(renderer, WorldPorts))));
         WriteLiveShapes(directory);
+        WriteModelShapes(directory);
         foreach (var renderer in Renderers.Concat(["cpu-metaball", "gpu-metaball"]))
             File.WriteAllBytes(Path.Combine(directory, $"color-{renderer}.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleColorGraph(renderer))));
@@ -141,7 +143,7 @@ internal static partial class MaterialParameterFixtures
     /// <summary>#380 an Engine Material on a Procedural Model (a box when shape is null): a particle's, as Graph("{cpu,gpu}-model") has it,
     /// or one Direct Draw. slot: the material slot of the Engine Material.</summary>
     private static GraphSnapshot ShapeGraph(string renderer, string names, int slot = 0, GraphNodeSnapshot? material = null,
-        GraphNodeSnapshot? shape = null, GraphSnapshot? wires = null)
+        GraphNodeSnapshot? shape = null, GraphSnapshot? wires = null, bool white = false)
     {
         GraphNodeSnapshot system;
         string materialPin;
@@ -153,6 +155,9 @@ internal static partial class MaterialParameterFixtures
             system = Changed(Node("DirectDraw") with { ChildGraph = child }, CpuParticleSchema.IsRenderer, node => Parameterized(node, names));
         }
         else (system, materialPin, modelPin) = renderer.StartsWith("gpu", StringComparison.Ordinal) ? Gpu(true, names) : Cpu(true, names);
+        // The particles are black, and a Procedural Material is multiplied by the colour after the Render Graph.
+        if (white && renderer.StartsWith("cpu", StringComparison.Ordinal)) system = Changed(system, CpuParticleSchema.IsRenderer, White);
+        if (white && renderer.StartsWith("gpu", StringComparison.Ordinal)) system = Changed(system, GpuRenderGraph.IsRenderer, White);
         var owner = Node("OwnerMatrix");
         material ??= Node("EngineMaterial", Parameter("materialSchema", "string",
             RenderNodeSchema.EncodeMaterials([new EngineMaterial(slot, MaterialPath, "M_Parameters", [])])));
@@ -538,6 +543,7 @@ internal static partial class MaterialParameterFixtures
             Refused(MaterialParameterList.Current, ShapeGraph(renderer, "", slot: 1), "has one material slot");
         }
         LiveShapeEntries();
+        ModelShapeEntries();
         // #225: a GPU renderer's link names an attribute; an older preview's number is refused with the script that converts it.
         foreach (var renderer in new[] { "gpu-model", "gpu-sprite" })
         {

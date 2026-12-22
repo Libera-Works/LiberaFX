@@ -61,6 +61,7 @@ namespace LiberaFx.Unity.Editor
             internal World world;  // #375 the world ports (LiberaWorldPortCases.cs)
             internal bool uv;      // #375 what a UV shows on an engine's mesh and on a ribbon (LiberaUvCases.cs)
             internal bool live;    // #380 a Procedural Model that changes while it plays (LiberaLiveShapeCases.cs)
+            internal bool tower;   // #192 a Procedural Model that starts from the engine's cube (LiberaModelShapeCases.cs)
             internal bool urp, deferred;
             internal string pick;  // the URP sub graph's entry
         }
@@ -95,7 +96,7 @@ namespace LiberaFx.Unity.Editor
             new Case { name = "URP sub graph, Glow", package = "parameters-cpu-model", shader = "Glow", route = "expanded", pick = "studio.params/Glow" },
             new Case { name = "URP sub graph, ParticleTime", package = "parameters-cpu-model", shader = "Time", route = "expanded", pick = "libera.params/ParticleTime" },
             new Case { name = "URP sub graph, a name the list lacks", package = "parameters-cpu-model", shader = "Gone", route = "expanded", pick = "studio.params/Gone" }
-        }.Concat(WorldCases()).Concat(LiveCases()).Concat(UvCases()).Concat(RibbonCases()).Concat(SurfaceCases()).ToArray();
+        }.Concat(WorldCases()).Concat(LiveCases()).Concat(TowerCases()).Concat(UvCases()).Concat(RibbonCases()).Concat(SurfaceCases()).ToArray();
 
         static LiberaMaterialParameterVerification() => EditorApplication.playModeStateChanged += Changed;
 
@@ -416,6 +417,11 @@ ENDCG } } }
                 BeginLive(item);
                 return;
             }
+            if (item.tower)
+            {
+                BeginTower(item);
+                return;
+            }
             if (item.world != World.None) BeginWorld(item);
             var path = Folder + "/" + (item.world != World.None ? "World" : "") + item.shader + (item.pick != null ? ".shadergraph" : ".shader");
             var shader = AssetDatabase.LoadAssetAtPath<Shader>(path);
@@ -447,6 +453,11 @@ ENDCG } } }
             if (item.live)
             {
                 VerifyLive(item);
+                return;
+            }
+            if (item.tower)
+            {
+                VerifyTower(item);
                 return;
             }
             if (item.world != World.None)

@@ -55,6 +55,20 @@
         "shape-live-direct": "One box of three metres on the ground",
         "shape-live-gpu": "The same as the CPU boxes"
       }
+    },
+    {
+      "name": "shape-model",
+      "title": "A Procedural Model that starts from the engine's own cube (#192): shape-model-*.lfxp, three copies, twisted, a green one-sided material, a red plane through the middle, 512 x 512, 8 m around (0, 3) in every engine",
+      "tests": {
+        "unreal": "Libera.Render.MaterialParameters.ModelShapes",
+        "unity": "LiberaMaterialParameterVerification.Run",
+        "godot": "material_parameter_smoke.forward_plus"
+      },
+      "images": {
+        "shape-model-cpu": "Towers of three cubes, one for each particle, a metre apart; the red cuts into them where they are behind the plane",
+        "shape-model-direct": "One tower on each place",
+        "shape-model-gpu": "The same as the CPU towers"
+      }
     }
   ]
 }
