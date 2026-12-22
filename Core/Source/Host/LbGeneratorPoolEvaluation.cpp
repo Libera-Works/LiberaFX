@@ -677,14 +677,17 @@ auto GeneratorPool::evaluate(GeneratorInstanceId id, double time) noexcept
         return slot->startResult;
     }
     auto elapsed = ticks::elapsedSeconds(time, slot->start);
-    if (impl_->lifecycle.enableDeferredSignals && slot->sampleReady &&
-        time < ticks::add(slot->start, slot->sampledAge))
+    if (slot->sampleReady)
     {
-        return Result::InvalidArgument;
-    }
-    if (slot->sampleReady && time == ticks::add(slot->start, slot->sampledAge))
-    {
-        elapsed = slot->sampledAge;
+        const auto sampledAt = ticks::add(slot->start, slot->sampledAge);
+        if (impl_->lifecycle.enableDeferredSignals && time < sampledAt)
+        {
+            return Result::InvalidArgument;
+        }
+        if (time == sampledAt)
+        {
+            elapsed = slot->sampledAge;
+        }
     }
     auto sample = LifetimeSample{};
     if (slot->lifetime.sample(elapsed, sample) != Result::Ok)

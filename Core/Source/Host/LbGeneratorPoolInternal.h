@@ -293,6 +293,7 @@ struct GeneratorPool::Impl final
     // #257: live slots sorted by id (ids only grow, so a new one goes last), for a find in O(log n): a launcher with
     // hundreds of live instances looks each one up several times a step. It has a place for every slot (grow).
     spawnable_host_detail::RunningList<std::pair<GeneratorInstanceId, Slot *>> live;
+    std::size_t foundAt = 0; // find: where the last one was, only a place to look first
     std::atomic<std::uint32_t> forcePending{0};
     std::atomic<std::uint32_t> deferredPending{0}; // instances of this pool holding deferred signals // instances of this pool holding a force request (Instance::setForceScope)
     void track(Slot &slot) noexcept { live.push_back({slot.id, &slot}); }
@@ -311,9 +312,23 @@ struct GeneratorPool::Impl final
         {
             return nullptr;
         }
+        // #281: a frame asks for the same instance several times, then for the next one. An id is in the list once.
+        for (auto next = foundAt; next < live.size() && next < foundAt + 2; ++next)
+        {
+            if (live[next].first == id)
+            {
+                foundAt = next;
+                return live[next].second;
+            }
+        }
         const auto at = std::lower_bound(live.begin(), live.end(), id,
             [](const auto &item, GeneratorInstanceId key) { return item.first < key; });
-        return at != live.end() && at->first == id ? at->second : nullptr;
+        if (at == live.end() || at->first != id)
+        {
+            return nullptr;
+        }
+        foundAt = static_cast<std::size_t>(at - live.begin());
+        return at->second;
     }
     // #376: what a spawn past a limit answers: a host's pool leaves it out, any other refuses it.
     auto pastLimit(bool memory) noexcept -> Result
