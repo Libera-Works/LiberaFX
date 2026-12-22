@@ -255,8 +255,13 @@ dispatch can make the system reset the graphics driver. Bands cannot help a mate
 - **What an engine passes.** A bake gets the rows as a buffer, the number of steps, and the result as a signed number (a
   register, or −1 − n for constant row n). Unity's materials get the same buffer. Unreal and Godot get a texture 256 wide,
   and there the count is **one more than the steps**: 0 means no program, and a program that is one constant has no step.
-- **Registers.** The snippets `registers-bake.lsl` (128) and `registers-material.lsl` (32) set the number. It changes neither
-  the instruction count nor the compile time in a way that could be measured.
+- **Registers.** One source, one define. A bake (`registers-bake.lsl`) has an array of 128. A material (`registers-material.lsl`)
+  has eight variables, which a GPU reads faster than an array. Three macros in `PixelInterpreter.lsl` are all that knows the
+  difference. `LIBERA_PIXEL_LARGE` makes an array of 32 for a material; no engine defines it, only the tests, which draw the
+  same programs with both. Core refuses a material that needs more than eight.
+- **Inputs.** A step reads only the inputs that it has. This is one question before each input, and it matters: see the times.
+- **Several operations in one step.** Operations 1000 to 1006, and 256 in the destination to saturate the result. They give the
+  same bits as the separate steps, also far out of range; `liberafx_pixel_program_operation_tests` compares them.
 - **Bound.** The interpreter itself refuses more than 32,768 steps (`kPixelMaximumSteps`) and returns 0. A count that nobody
   set must cost a wrong picture, not the graphics device: 0 less 1 is four billion steps. Checks in the callers stay.
 - **Bands.** `libera_procedural_pixel_bake_lines` says how many lines one dispatch draws: 2^27 pixels × plain steps, where a
@@ -269,12 +274,40 @@ Compiled outside the engines, today's shader and the new one, which also has all
 
 | Shader | Instructions, FXC | Instructions, DXC |
 | --- | --- | --- |
-| Unity material | 4,178 → 2,862 | 6,999 → 4,450 |
-| Unreal material | 4,410 → 2,944 | 7,374 → 4,539 |
-| Bake | 3,788 → 2,698 | 6,494 → 4,249 |
+| Unity material | 4,178 → 2,976 | 6,999 → 4,809 |
+| Unreal material | 4,410 → 3,078 | 7,374 → 4,905 |
+| Bake | 3,788 → 2,776 | 6,494 → 4,408 |
 
 Compile time did not grow with FXC and DXC. In Godot the bake's pipeline takes the same time; the material's times were too
-noisy to compare and are measured again with the other timings. GPU time is not measured yet.
+noisy to compare and are measured again with the other timings.
+
+GPU time against the shader before this change, **measured on one GPU** (Radeon RX 6700 XT) in Unity, while other work ran on
+the machine. A material is a layer of 1,024 x 1,024 pixels, the fastest of 15 rounds; a bake is 2,048 x 2,048, of 9. Below 1.00
+the new one is faster. "Converted" is the same sample with the Noise card, which is what ships.
+
+| Program | Before, ms (D3D11) | Fused, D3D11 | Fused, D3D12 with FXC / DXC | Converted, D3D11 | Converted, D3D12 with FXC / DXC |
+| --- | --- | --- | --- | --- | --- |
+| Light, 2 steps (3 before) | 0.14 | 0.63 | 0.86 / 0.75 | 0.61 | 0.96 / 0.81 |
+| Tornado, 10 (12); converted 14 | 0.63 | 1.03 | 1.18 / 1.12 | 1.44 | 1.57 / 1.23 |
+| Smoke, 19 (22); converted 23 | 0.92 | 0.86 | 0.97 / 0.86 | 1.11 | 1.18 / 1.03 |
+| Fireworks, 16 (22) | 0.91 | 0.90 | 1.04 / 0.78 | 0.90 | 1.06 / 0.77 |
+| Bake of the tornado | 2.55 | 0.72 | | 1.09 | |
+| Bake of the smoke | 4.12 | 0.69 | | 0.86 | |
+
+The same program measured twice in one run differed by up to 1 % on D3D11 and up to 15 % on D3D12, so the D3D12 columns are rough.
+
+**Why the converted tornado is slower.** Each of its two old noises became three steps: Scroll UV (0.030 ms), fBm (0.208 ms against
+0.101 before the change) and a two-key ramp for the contrast (0.040 ms). The new fBm adds layers of Perlin noise with a direction
+of any angle at every corner; the old one added layers of value noise. A layer costs about 0.040 ms. Two cures that keep
+the bits were tried: wrapping the four corners once saved 2 %, asking for the layered kinds first nothing. For a heavy picture that no particle value drives, a
+texture is the cure.
+
+What was learned with FXC on D3D11:
+
+- Reading only the inputs that are there makes a step with one or two inputs 20 to 45 % faster.
+- An operation that is rare but large belongs in a branch of its own: moving the old noises out took 5 % off every other step.
+- These gained nothing and are left out: a `switch` for the maths, common operations first, other ways to write a register, a
+  branch hint, and a bit that says that a step's second row is empty.
 
 ## 5. Places for tiles and shapes (#348)
 
