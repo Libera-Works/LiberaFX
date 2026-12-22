@@ -78,12 +78,12 @@ void System::buildBatch(std::uint32_t stageIndex)
         if (stageIndex == 1)
             particleData.logical.assign(plan.gateStates, std::vector<double>(particleData.slots));
         if (stageIndex == 1)
-            particleData.clocks.assign(plan.clocks.size(),
+            particleData.clocks.assign(plan.extra().clocks.size(),
                 std::vector<double>(particleData.slots, ParticleStorage::kLbClockNotStarted));
         if (plan.emits != 0)
             spawnEvents.points.reserve(std::min<std::size_t>(kLbMaxEventPoints, spawnEvents.points.capacity() + kLbBatchLanes * plan.emits));
         // A block of births keeps everything both stages publish: it is recorded particle by particle.
-        spawnEvents.publishLimit += kLbBatchLanes * plan.publishes;
+        spawnEvents.publishLimit += kLbBatchLanes * plan.extra().publishes;
         spawnEvents.published.reserve(spawnEvents.publishLimit);
     }
     catch (const std::bad_alloc&)
@@ -118,16 +118,16 @@ auto System::decodePhases(std::uint32_t stageIndex, std::vector<ParticleBatchPla
         const auto reason = decodeBatch(stageIndex, plan, node, phase);
         if (reason != CpuBatchFallback::None) return reason;
         if (plan.conditionNodes != plans[0].conditionNodes || plan.gateStates != plans[0].gateStates ||
-            plan.clocks.size() != plans[0].clocks.size())
+            plan.extra().clocks.size() != plans[0].extra().clocks.size())
             return CpuBatchFallback::BranchGuard;
         emits = std::max(emits, plan.emits);
-        publishes = std::max(publishes, plan.publishes);
+        publishes = std::max(publishes, plan.extra().publishes);
     }
     // Event storage is reserved for the phase that needs the most, so a change of the phase allocates nothing.
     for (auto& plan : plans)
     {
         plan.emits = emits;
-        plan.publishes = publishes;
+        if (plan.extra().publishes != publishes) plan.addExtras().publishes = publishes;
     }
     return CpuBatchFallback::None;
 }

@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <vector>
 
 namespace liberafx::cpu_particle_detail {
@@ -72,7 +73,7 @@ struct BatchCommand final {
     std::uint32_t mask = kLbNoMask;
 };
 
-// #151: a command that publishes an output Signal of the stage (Game I/O); firstInput indexes ParticleBatchPlan::signalOutputs.
+// #151: a command that publishes an output Signal of the stage (Game I/O); firstInput indexes BatchExtras::signalOutputs.
 inline constexpr std::uint8_t kLbPublishSignal = 0xFE;
 
 // #151: an output Property of the stage (Game I/O), published for every particle after its Signals. `input` indexes
@@ -126,6 +127,20 @@ struct BatchTemporal final {
     std::uint32_t state = kLbNoMask;
 };
 
+// #151: the parts of a plan that most stages do not have. Every prepared host pays for the plan's own size, so these are
+// allocated only for a stage that has one.
+struct BatchExtras final {
+    std::vector<BatchClock> clocks;
+    std::vector<BatchTemporal> temporals;
+    // What the stage publishes (Game I/O), in the interpreter's order.
+    std::vector<BatchOutput> outputs;
+    std::vector<const Io*> signalOutputs;
+    std::size_t publishes = 0;             // entries a particle can publish
+    // Whether the block's values leave something for the next step besides the Compare nodes and gates.
+    auto keepsValues() const noexcept -> bool { return !clocks.empty() || !temporals.empty(); }
+};
+inline const BatchExtras kLbNoBatchExtras{};
+
 struct ParticleBatchPlan final {
     static constexpr std::size_t batchSize = kLbBatchLanes;
     bool enabled = false;
@@ -152,20 +167,20 @@ struct ParticleBatchPlan final {
     std::uint32_t emits = 0;               // Emit Event commands
     std::vector<BatchGate> gates;
     std::uint32_t gateStates = 0;          // columns of ParticleStorage::logical, those of branches that do not run too
-    std::vector<BatchClock> clocks;
-    std::vector<BatchTemporal> temporals;
-    // Whether the block's values leave something for the next step besides the Compare nodes and gates.
-    auto keepsValues() const noexcept -> bool { return !clocks.empty() || !temporals.empty(); }
     std::vector<BatchGateSignal> gateSignals;
     bool entryMasked = false;              // a gate decides about a command of the entry's
     // #151: program nodes of the Compare nodes that remember their last condition. Update keeps it in
     // ParticleStorage::conditions, from the output columns `conditionColumns`; a Spawn stage runs once, from false.
     // A node in a branch that does not run has no column (kLbNoMask): it keeps its condition.
     std::vector<std::uint32_t> conditionNodes, conditionColumns;
-    // #151: what the stage publishes (Game I/O), in the interpreter's order.
-    std::vector<BatchOutput> outputs;
-    std::vector<const Io*> signalOutputs;
-    std::size_t publishes = 0;             // entries a particle can publish
+    // #151: what few stages have, or null. Lane copies of the plan share it; only decodeBatch and decodePhases change it.
+    std::shared_ptr<BatchExtras> extras;
+    auto extra() const noexcept -> const BatchExtras& { return extras ? *extras : kLbNoBatchExtras; }
+    auto addExtras() -> BatchExtras&
+    {
+        if (!extras) extras = std::make_shared<BatchExtras>();
+        return *extras;
+    }
     std::vector<std::uint32_t> inputs;     // first column of each input
     std::vector<std::uint8_t> inputTypes;  // LbVmType of each input
     std::vector<float> callConstants;      // per Call step: the packed input defaults (aux = offset)

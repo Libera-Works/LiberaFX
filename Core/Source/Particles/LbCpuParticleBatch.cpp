@@ -157,7 +157,7 @@ void gatherSharedSteps(cpu_particle_detail::ParticleBatchPlan& plan)
     };
     for (auto index = shared; index < plan.values.size(); ++index) reads(plan.values[index].firstInput, plan.values[index].inputCount);
     for (const auto& command : plan.commands) reads(command.firstInput, command.inputCount);
-    for (const auto& output : plan.outputs) reads(output.input, 1);
+    for (const auto& output : plan.extra().outputs) reads(output.input, 1);
     for (auto index = std::size_t{}; index < shared; ++index)
     {
         const auto& step = plan.values[index];
@@ -426,10 +426,10 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
         }
     };
     const auto clockOf = [&](std::uint32_t guard, bool runs) {
-        for (auto clock = std::size_t{}; clock < plan.clocks.size(); ++clock)
-            if (plan.clocks[clock].guard == guard) return static_cast<std::uint32_t>(clock);
-        plan.clocks.push_back({guard, runs});
-        return static_cast<std::uint32_t>(plan.clocks.size() - 1);
+        for (auto clock = std::size_t{}; clock < plan.extra().clocks.size(); ++clock)
+            if (plan.extra().clocks[clock].guard == guard) return static_cast<std::uint32_t>(clock);
+        plan.addExtras().clocks.push_back({guard, runs});
+        return static_cast<std::uint32_t>(plan.extra().clocks.size() - 1);
     };
     for (auto index = 0u; index < view.nodeCount; ++index)
     {
@@ -591,7 +591,7 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
                 const auto width = temporal.settings.width;
                 pure = false;
                 step.kind = BatchStepKind::Temporal;
-                step.aux = static_cast<std::uint32_t>(plan.temporals.size());
+                step.aux = static_cast<std::uint32_t>(plan.extra().temporals.size());
                 temporal.node = index;
                 if (count != (width == 0 ? 3u : 4u)) return fail(F::Logical, index);
                 if (width != 0 && !addInput(operandWords[3], static_cast<std::uint8_t>(kLbTypeFloat + width - 1))) return columns();
@@ -603,7 +603,7 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
                     temporal.state = plan.gateStates;
                     plan.gateStates += 1u + width;
                 }
-                plan.temporals.push_back(temporal);
+                plan.addExtras().temporals.push_back(temporal);
                 break;
             }
             auto gate = BatchGate{};
@@ -797,8 +797,8 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
                 if (const auto* output = signalOutput(view.nodeId(index)))
                 {
                     if (plan.commands.size() >= kLbBatchMaxCommands) return fail(F::SignalFlow, index);
-                    plan.commands.push_back({kLbPublishSignal, index, static_cast<std::uint32_t>(plan.signalOutputs.size()), 0, mask});
-                    plan.signalOutputs.push_back(output);
+                    plan.commands.push_back({kLbPublishSignal, index, static_cast<std::uint32_t>(plan.extra().signalOutputs.size()), 0, mask});
+                    plan.addExtras().signalOutputs.push_back(output);
                 }
             }
             else
@@ -868,7 +868,7 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
         auto column = std::uint32_t{};
         if (vmTypeWords(value.type) != io.width || io.width > 4 || !map.source(value.offset, io.width, column) ||
             !late.now(column, io.width, column)) return fail(F::GameIo, index);
-        plan.outputs.push_back({&io, static_cast<std::uint32_t>(plan.inputs.size())});
+        plan.addExtras().outputs.push_back({&io, static_cast<std::uint32_t>(plan.inputs.size())});
         plan.inputs.push_back(column);
         plan.inputTypes.push_back(value.type);
     }
@@ -897,7 +897,7 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
             [&](const BatchUniform& entry) { return entry.column == cached.second; });
         if (!uniform) constantColumns.push_back(cached.second);
     }
-    plan.publishes = plan.outputs.size() + plan.signalOutputs.size();
+    if (plan.extras) plan.extras->publishes = plan.extras->outputs.size() + plan.extras->signalOutputs.size();
     plan.fusedLifetimeColors = fuseLifetimeColor(plan, constantColumns);
     gatherSharedSteps(plan);
     return F::None;

@@ -46,9 +46,9 @@ auto System::reserveSlots(std::size_t needed) noexcept -> Result
         if ((eventPointKinds & kLbEventEmitted) != 0)
             for (auto& lane : updateLanes)
                 lane.events.points.reserve(std::min<std::size_t>(kLbMaxEventPoints, target * updateBatch.emits));
-        if (updateBatch.publishes != 0)
+        if (updateBatch.extra().publishes != 0)
             for (auto& lane : updateLanes)
-                lane.events.published.reserve(std::min(pending.size(), target * updateBatch.publishes));
+                lane.events.published.reserve(std::min(pending.size(), target * updateBatch.extra().publishes));
         // #270 D: the Update chunk widens with the slots, here where storage grows, not in a frame: a prepared pool
         // host (every slot reserved) runs its frames at its widest chunk without allocating.
         widenUpdateBatch(target);

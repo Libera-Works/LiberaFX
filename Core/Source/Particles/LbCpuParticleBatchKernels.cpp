@@ -205,7 +205,7 @@ void compare(ParticleBatchPlan& plan, const BatchStep& step, const ParticleStora
 auto temporal(ParticleBatchPlan& plan, const BatchStep& step, const ParticleStorage& data, const std::uint32_t* particles,
     std::size_t size) noexcept -> Result
 {
-    const auto& node = plan.temporals[step.aux];
+    const auto& node = plan.extra().temporals[step.aux];
     const auto width = std::uint32_t{node.settings.width};
     if (width != 0 && !step.inputsFinite && !finiteWords(plan.column(node.input), width, size, plan.width)) return Result::NonFinite;
     const auto* evaluated = node.state == kLbNoMask ? nullptr : data.logical[node.state].data();

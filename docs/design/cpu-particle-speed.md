@@ -924,7 +924,7 @@ An output Property publishes a value per particle and step, an output Signal an 
 queue, which drops and counts what does not fit, so their order is part of the result.
 
 - An output Signal is a command (`kLbPublishSignal`) with the mask of its arrival. An output Property reads its node's
-  column as the Signals left it, after the particle's commands (`ParticleBatchPlan::outputs`).
+  column as the Signals left it, after the particle's commands (`BatchExtras::outputs`).
 - A block only keeps them (`BatchEvents::published`), at most a queue's length per lane, the rest counted. The join
   publishes them lane by lane, so in slot order, between the replayed blocks; after a command error what came before it
   stays. A block of births keeps Spawn's and Update's apart and publishes them particle by particle.
@@ -938,7 +938,7 @@ queue, which drops and counts what does not fit, so their order is part of the r
 
 - **Phases.** There are three (Start, Loop, End), one at a time for all particles of a system. A stage whose branches depend on it
   gets a plan for each, decoded with Current Phase as a literal (`decodePhases`), and a step starts by making the owner's
-  plan the active one (`selectPhasePlans`: swaps, no allocation). Nodes of a branch that does not run keep their state, so the
+  plan the active one (`selectPhasePlans`: a swap; lanes copy the plan again). Nodes of a branch that does not run keep their state, so the
   places of the state are the same in all three.
 - **Branch Time.** A clock per branch and particle (`ParticleStorage::clocks`): 0 at the first evaluation, then the frame's time
   while the branch runs, added in the interpreter's ticks.

@@ -97,9 +97,9 @@ struct ParticleStorage final {
     // #151: the last condition of the batched Update's Compare nodes (ParticleBatchPlan::conditionNodes).
     std::vector<std::vector<std::uint8_t>> conditions;
     // #151: what the batched Update's gates keep (ParticleBatchPlan::gates, gateState). A node of Previous Value has
-    // 1 + width such columns: whether it was evaluated, its last input (ParticleBatchPlan::temporals).
+    // 1 + width such columns: whether it was evaluated, its last input (BatchExtras::temporals).
     std::vector<std::vector<double>> logical;
-    // #151: the seconds each branch with a Branch Time node has run (ParticleBatchPlan::clocks).
+    // #151: the seconds each branch with a Branch Time node has run (BatchExtras::clocks).
     static constexpr double kLbClockNotStarted = -1;
     std::vector<std::vector<double>> clocks;
     std::size_t slots = 0;

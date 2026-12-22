@@ -115,7 +115,7 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
             : std::min<std::size_t>(kLbMaxEventPoints, range * updateBatch.emits);
     };
     // Past the queue's length a lane's outputs are only counted.
-    const auto published = [&](std::size_t range) { return std::min(pending.size(), range * updateBatch.publishes); };
+    const auto published = [&](std::size_t range) { return std::min(pending.size(), range * updateBatch.extra().publishes); };
     // #270 D: reserveSlots widens the chunk with the slots (live <= slots). Out of memory there keeps the width.
     // Lane state and death lists are reserved here: a lane may not allocate. Out of memory: one lane.
     try

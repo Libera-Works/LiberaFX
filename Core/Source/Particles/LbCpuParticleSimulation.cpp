@@ -111,10 +111,10 @@ auto System::run(std::uint32_t slot, std::uint32_t stageIndex, double time, cons
         if (gate.settings.keepsState())
             setGateState(gate.settings.kind, vfx_runtime_detail::InstanceAccess::state(instance, gate.node),
                 gate.state != kLbNoMask ? particleData.logical[gate.state][slot] : 0.0);
-    for (auto index = std::size_t{}; index < plan.clocks.size(); ++index)
-        vfx_runtime_detail::InstanceAccess::setBranchClock(instance, plan.clocks[index].guard,
+    for (auto index = std::size_t{}; index < plan.extra().clocks.size(); ++index)
+        vfx_runtime_detail::InstanceAccess::setBranchClock(instance, plan.extra().clocks[index].guard,
             stageIndex == 1 ? particleData.clocks[index][slot] : ParticleStorage::kLbClockNotStarted);
-    for (const auto& node : plan.temporals)
+    for (const auto& node : plan.extra().temporals)
     {
         const auto kept = node.state != kLbNoMask;
         auto input = std::array<double, 4>{};
@@ -126,8 +126,8 @@ auto System::run(std::uint32_t slot, std::uint32_t stageIndex, double time, cons
     {
         result = instance.updateAsync(particleData.age[slot], enqueueInline, nullptr);
     }
-    for (auto index = std::size_t{}; index < plan.clocks.size() && stageIndex == 1; ++index)
-        particleData.clocks[index][slot] = vfx_runtime_detail::InstanceAccess::branchClock(instance, plan.clocks[index].guard);
+    for (auto index = std::size_t{}; index < plan.extra().clocks.size() && stageIndex == 1; ++index)
+        particleData.clocks[index][slot] = vfx_runtime_detail::InstanceAccess::branchClock(instance, plan.extra().clocks[index].guard);
     if (stageIndex == 1)
         for (auto index = std::size_t{}; index < conditionNodes.size(); ++index)
             particleData.conditions[index][slot] =
@@ -159,7 +159,7 @@ auto System::run(std::uint32_t slot, std::uint32_t stageIndex, double time, cons
         if (gate.state != kLbNoMask)
             particleData.logical[gate.state][slot] = gateState(gate.settings.kind,
                 vfx_runtime_detail::InstanceAccess::state(instance, gate.node));
-    for (const auto& node : plan.temporals)
+    for (const auto& node : plan.extra().temporals)
     {
         if (node.state == kLbNoMask) continue;
         auto input = std::array<double, 4>{};

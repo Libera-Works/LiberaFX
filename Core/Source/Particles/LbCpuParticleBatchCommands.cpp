@@ -45,7 +45,7 @@ auto System::runBatchCommand(const ParticleBatchPlan& plan, const BatchCommand& 
         if (blockEvents) deferEmittedEvent(*blockEvents, slot);
         return Result::Ok;
     case kLbPublishSignal:
-        if (blockEvents) blockEvents->publish(slot, *plan.signalOutputs[command.firstInput], {});
+        if (blockEvents) blockEvents->publish(slot, *plan.extra().signalOutputs[command.firstInput], {});
         return Result::Ok;
     case 0xC1: return readConstraint(plan, command, slot, lane, blockEvents);
     default:
@@ -249,8 +249,8 @@ auto System::runCompareCommands(ParticleBatchPlan& plan, const std::uint32_t* pa
 
 void System::keepValues(const ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t first, std::size_t size) noexcept
 {
-    if (!plan.keepsValues() || &plan == &spawnBatch) return; // a Spawn stage runs once
-    for (const auto& node : plan.temporals)
+    if (!plan.extra().keepsValues() || &plan == &spawnBatch) return; // a Spawn stage runs once
+    for (const auto& node : plan.extra().temporals)
     {
         auto* evaluated = particleData.logical[node.state].data();
         for (auto p = first; p < first + size; ++p) evaluated[particles[p]] = 1;
@@ -261,10 +261,10 @@ void System::keepValues(const ParticleBatchPlan& plan, const std::uint32_t* part
             for (auto p = first; p < first + size; ++p) kept[particles[p]] = in[p];
         }
     }
-    for (auto index = std::size_t{}; index < plan.clocks.size(); ++index)
+    for (auto index = std::size_t{}; index < plan.extra().clocks.size(); ++index)
     {
         auto* clock = particleData.clocks[index].data();
-        for (auto p = first; p < first + size; ++p) clock[particles[p]] = branchClock(clock[particles[p]], plan.clocks[index].runs);
+        for (auto p = first; p < first + size; ++p) clock[particles[p]] = branchClock(clock[particles[p]], plan.extra().clocks[index].runs);
     }
 }
 
@@ -272,7 +272,7 @@ void System::keepOutputs(const ParticleBatchPlan& plan, const std::uint32_t* par
     BatchEvents& blockEvents) const noexcept
 {
     for (auto p = first; p < first + size; ++p)
-        for (const auto& output : plan.outputs)
+        for (const auto& output : plan.extra().outputs)
         {
             auto values = std::array<double, 4>{};
             for (auto word = 0u; word < output.io->width; ++word)
@@ -292,7 +292,7 @@ auto System::runBatchCommands(ParticleBatchPlan& plan, const std::uint32_t* part
     if (begin == plan.generated && !plan.entryMasked &&
         runColumnCommands(plan, particles + first, size, first, deaths, blockEvents))
     {
-        if (blockEvents && !plan.outputs.empty()) keepOutputs(plan, particles, first, size, *blockEvents);
+        if (blockEvents && !plan.extra().outputs.empty()) keepOutputs(plan, particles, first, size, *blockEvents);
         return Result::Ok;
     }
     for (auto p = first; p < first + size; ++p)
@@ -305,7 +305,7 @@ auto System::runBatchCommands(ParticleBatchPlan& plan, const std::uint32_t* part
             const auto result = runBatchCommand(plan, command, slot, p, blockEvents);
             if (result != Result::Ok) return result;
         }
-        if (blockEvents && !plan.outputs.empty()) keepOutputs(plan, particles, p, 1, *blockEvents);
+        if (blockEvents && !plan.extra().outputs.empty()) keepOutputs(plan, particles, p, 1, *blockEvents);
         // Update retires the particle now; its death is recorded by the caller in slot order (#151).
         if (deaths && particleData.age[slot] >= particleData.life[slot])
         {
