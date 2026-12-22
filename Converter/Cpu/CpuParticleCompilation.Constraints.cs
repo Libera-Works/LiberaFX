@@ -88,12 +88,29 @@ public static partial class CpuParticleCompilation
         }
         foreach (var system in root.Nodes.Where(node => CpuParticleSchema.IsContainer(node.Kind)))
             if (system.ChildGraph is { } child) Scan(child);
+        RejectSpawnedConstraints(root, root, spawned: false);
         foreach (var name in PointSetConstraintCompilation.Topologies(root))
             if (!names.Contains(name, StringComparer.Ordinal)) names.Add(name);
         if (names.Count == 0) return [];
         return names.SelectMany(name => Enumerable.Range(0, Math.Clamp(TopologyLayer.BranchCount(root, name), 0, MaximumConstraintBranches))
             .Select(branch => (ConstraintPointSetName(name, branch), name, branch))).ToArray();
     }
+
+    // The links are built for the effect's own particles only, so say that instead of "there is no topology" (#369).
+    private static void RejectSpawnedConstraints(GraphSnapshot root, GraphSnapshot scope, bool spawned)
+    {
+        foreach (var node in scope.Nodes)
+        {
+            if (node.ChildGraph is not { } child) continue;
+            if (spawned && CpuParticleSchema.IsContainer(node.Kind) && SolverTopology(child) is { } topology && TopologyLayer.BranchCount(root, topology) > 0)
+                throw new InvalidDataException($"CPU particle '{node.Name}' has a Constraint Solver (links ◆ {topology}). That is not supported inside a Spawnable Group or an Effect node yet; place the particle directly in the effect.");
+            RejectSpawnedConstraints(root, child, spawned || node.Kind == GraphNodeKind.SpawnableGroup);
+        }
+    }
+
+    private static string? SolverTopology(GraphSnapshot graph) => graph.Nodes.Select(node =>
+        IsConstraintSolver(node) ? ParameterText(node, "stretchTopology", "").Trim() is { Length: > 0 } name ? name : null
+            : node.ChildGraph is { } child ? SolverTopology(child) : null).FirstOrDefault(name => name is not null);
 
     private readonly record struct ConstraintSetup(string Stretch, string Bend, int Iterations, int Substeps,
         double Compliance, double BendCompliance, double Damping, double BreakStretch, double CollideRadius, double CollideFriction);

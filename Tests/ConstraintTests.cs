@@ -82,6 +82,8 @@ public static class ConstraintTests
     {
         Reject(EditSolver(Rope(), ("stretchTopology", "string", "")), "needs its links");
         Reject(EditSolver(Rope(), ("stretchTopology", "string", "Nowhere")), "there is no topology");
+        var group = Node("SpawnableGroup") with { ChildGraph = Rope() };
+        Reject(new GraphSnapshot([group], []), "not supported inside a Spawnable Group or an Effect node yet");
         Reject(EditSolver(Rope(), ("bendTopology", "string", RopeTopology)), "both Stretch and Bend");
         Reject(Rope(rule: TopologyLayer.TrailKind), "joins no particle pairs");
         Reject(WithShapes(Rope(), Shape("plane", ("normal", "vector3", new[] { 0d, 0, 0 }))), "Normal must not be zero");

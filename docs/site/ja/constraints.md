@@ -140,7 +140,7 @@ Update の床や球は、つながりを解く前に働きます。そのため�
 
 ## 制限
 
-- Constraint Solver は CPU パーティクルシステムに 1 つ、その Constraint の中に置きます。Constrain Points は Point Set に 1 つ。
+- Constraint Solver は CPU パーティクルシステムに 1 つ、その Constraint の中に置きます。Constrain Points は Point Set に 1 つ。その CPU パーティクルはエフェクトの直下に置きます。Spawnable Group の中では使えません。Constraint Solver のあるエフェクトは、まだ Effect ノードで置けません。
 - 1 つの Constraint に置ける Constraint Shape は 8 つまで。どの形も、つながった点ごとに毎反復で調べます。
 - 1 点のつながりは最大 16 本。それを超えるつながり（全体で 262144 本を超えるもの）は無視されます。
 - 処理量は 点数 × つながり × Iterations × Substeps で増えます。数百点で 16 回なら軽い処理です。Compliance 0 のロープが伸びるときは Iterations か Substeps を上げます。
