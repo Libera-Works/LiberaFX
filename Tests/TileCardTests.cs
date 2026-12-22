@@ -113,6 +113,15 @@ internal static class TileCardTests
                 }
                 Require(across < 4 || values.Values.Distinct().Count() > 5, name + " has different values");
             }
+        // Cell UV is a UV: blue is 0 and alpha is 1, also when the UV comes from a picture with more in it than two numbers.
+        var picture = Node(1, 0, 0, (0, .3f), (1, .6f), (2, .7f), (3, .4f));
+        var kinds = Kinds.Select((_, mode) => (Name: Kinds[mode], Op: Node(Tiles, 1, mode), Output: TileCard.CellUv))
+            .Concat(ProceduralResourceSchema.PixelMode(ProceduralResourceSchema.NoiseKind)!.Value.Names.Select((noise, mode) => (noise, Node(ProceduralResourceSchema.NoiseKind, 1, mode) with { Seed = 123456789 }, 3)));
+        foreach (var (name, op, output) in kinds)
+        {
+            var place = At(Material([picture, op], PixelSource.Of(2, output)), .1f, .2f);
+            Require(place[2] == 0 && place[3] == 1, $"{name}: Cell UV has {place[2]} in blue and {place[3]} in alpha");
+        }
         // The line is one rule for all: as far as Line width in the unit of Distance.
         for (var mode = 0; mode < Kinds.Length; ++mode)
         {

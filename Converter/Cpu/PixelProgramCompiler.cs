@@ -230,7 +230,8 @@ internal sealed class PixelProgramCompiler
             return Step(PixelStepKind.Curve, Step(PixelStepKind.Linear, pixel, Row(1, side)), table: BlueTable());
         }
 
-        // The centre of a cell from a row of section 5 as a UV, and the place inside the cell, 0 to 1.
+        // The centre of a cell from a row of section 5 as a UV, and the place inside the cell, 0 to 1. cells: how many, with 0 in z and w, because a
+        // place can have more in it than a UV.
         int Centre(int row) => Step(PixelStepKind.OutputChannels, row, row, table: Table(node, [[2, 3, -1, -1], [0, 0, 0, 1]]));
         int InCell(int place, int row, int cells) => Step(PixelStepKind.Add, Step(PixelStepKind.Multiply, Step(PixelStepKind.Subtract, place, Centre(row)), cells), Row(.5f, .5f, 0, 1));
 
@@ -373,7 +374,8 @@ internal sealed class PixelProgramCompiler
                 // A noise without cells has one number, and the whole picture is its cell.
                 if (output > 1 && node.Variant is not (>= NoiseCard.WorleyF1 and <= NoiseCard.VoronoiBorders or NoiseCard.VoronoiCells))
                 {
-                    result = output == 2 ? Row(.5f, .5f, 0, 1) : place;
+                    result = output == 2 ? Row(.5f, .5f, 0, 1) : place == PixelProgramValues.Uv ? place
+                        : Step(PixelStepKind.OutputChannels, place, place, table: Table(node, [[0, 1, -1, -1], [0, 0, 0, 1]]));
                     break;
                 }
                 if (node.Kind == PictureKind.Noise && node.Variant == NoiseCard.Blue) { result = Blue(place, up, seeded); break; }
@@ -397,7 +399,7 @@ internal sealed class PixelProgramCompiler
                     0 => Lanes(result, node.Variant == NoiseCard.VoronoiCells ? 1 : 0),
                     1 => Lanes(result, 1),
                     2 => Centre(result),
-                    _ => InCell(place, result, scale)
+                    _ => InCell(place, result, Step(PixelStepKind.Multiply, scale, Row(1, 1)))
                 };
                 break;
             }
