@@ -176,8 +176,9 @@ public static class NodeAvailability
                 var why = PackProblem(definition, place);
                 if (why is not null || definition.Places.Use(place) == PlaceUse.Unusable)
                 {
-                    // #377: a placed effect keeps its own Attribute and Topology graphs.
-                    if (why is not null || !GraphLayers.IsLayer(node.Kind) || EffectNodeSchema.MatrixInput(scope) is null)
+                    // #377: a placed effect keeps its own Attribute and Topology graphs and its Owner Discontinuity.
+                    var kept = GraphLayers.IsLayer(node.Kind) || InnerGameIoLowering.IsDiscontinuity(node.Kind);
+                    if (why is not null || !kept || EffectNodeSchema.MatrixInput(scope) is null)
                         yield return new NodeAvailabilityProblem(node, path, place, null, why);
                 }
                 else

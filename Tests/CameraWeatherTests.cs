@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Samples;
 
@@ -47,7 +48,7 @@ internal static partial class CameraWeatherTests
                 Export<HostRelease>("libera_spawnable_host_release"), Export<HostProperty>("libera_spawnable_host_set_game_property"),
                 Export<HostCount>("libera_spawnable_host_scoped_cpu_particle_count"), Export<HostAt>("libera_spawnable_host_scoped_cpu_particle_at"));
             VerifyJumps(host);
-            VerifyGpuJumps(host, Export<RootValue>("libera_spawnable_host_root_value"));
+            VerifyGpuJumps(host, Export<RootValue>("libera_spawnable_host_root_value"), Export<ChildValue>("libera_spawnable_host_child_value"));
             VerifySamples();
         }
         finally { NativeLibrary.Free(library); }
@@ -183,7 +184,7 @@ internal static partial class CameraWeatherTests
     // Plays a sample with the camera at the origin for 1 s, then moves the camera to jumpMatrix and reports an Owner
     // Discontinuity from the origin to it (as the engine glue does on a camera cut, Kind -3), then plays one more frame
     // with nothing reported. Returns the particle positions before and after.
-    private static (double[][] Before, double[][] After) Play(Host native, GraphSnapshot graph, double[] jumpMatrix)
+    private static (double[][] Before, double[][] After) Play(Host native, GraphSnapshot graph, double[] jumpMatrix, Guid effectNode = default)
     {
         var package = SpawnableGroupPackage.Compile(graph);
         var bytes = SpawnableGroupPackageBinary.Serialize(package);
@@ -196,7 +197,7 @@ internal static partial class CameraWeatherTests
             Set(GameIoSchema.DiscontinuityProperty, [0]);
             Require(native.Advance(host, 0, 0) == 0, "advance");
             for (var frame = 1; frame <= 60; frame++) Require(native.Advance(host, frame / 60.0, 1 / 60.0) == 0, "advance");
-            var before = Positions(native, host, system);
+            var before = Positions(native, host, system, effectNode);
             Set(GameIoSchema.CurrentCameraProperty, jumpMatrix);
             Set(GameIoSchema.DiscontinuityPreviousProperty, Identity);
             Set(GameIoSchema.DiscontinuityNextProperty, jumpMatrix);
@@ -205,20 +206,22 @@ internal static partial class CameraWeatherTests
             Require(native.Advance(host, 61 / 60.0, 1 / 60.0) == 0, "advance");
             Set(GameIoSchema.DiscontinuityProperty, [0]);
             Require(native.Advance(host, 62 / 60.0, 1 / 60.0) == 0, "advance");
-            return (before, Positions(native, host, system));
+            return (before, Positions(native, host, system, effectNode));
         }
         finally { native.Release(host); }
     }
 
-    private static double[][] Positions(Host native, ulong host, Guid system)
+    // effectNode: the first instance of that node instead of the root.
+    private static double[][] Positions(Host native, ulong host, Guid system, Guid effectNode)
     {
-        var container = new byte[16];
+        var container = effectNode.ToByteArray(bigEndian: true);
+        var instance = effectNode == Guid.Empty ? 0ul : 1ul;
         var id = system.ToByteArray(bigEndian: true);
-        Require(native.Count(host, container, 0, id, out var count) == 0, "count");
+        Require(native.Count(host, container, instance, id, out var count) == 0, "count");
         var result = new double[count][];
         for (uint index = 0; index < count; index++)
         {
-            Require(native.At(host, container, 0, id, index, out var particle) == 0, "particle");
+            Require(native.At(host, container, instance, id, index, out var particle) == 0, "particle");
             result[index] = Array.ConvertAll(particle.Position, value => (double)value);
         }
         return result;
@@ -251,6 +254,18 @@ internal static partial class CameraWeatherTests
         var (dustBefore, dustAfter) = Play(native, dust, turned);
         Require(dustBefore.Average(p => p[2]) > 3, "Before the turn the dust is ahead along +Z.");
         Require(dustAfter.Average(p => p[0]) > 3 && Math.Abs(dustAfter.Average(p => p[2])) < 2, "After the turn (relocated) it is ahead along +X.");
+
+        // #377: the same in an Effect node, whose effect reacts to the owner of the one that plays it.
+        foreach (var (name, graph, jump) in new[] { ("snow", snow, Moved(100)), ("dust", dust, turned) })
+        {
+            var node = EffectNodeAssets.CreateNode(new EffectNodeAssets.LoadedEffect(Path.GetFullPath(name + ".lfxproj"), graph with { FixedSeed = 1 }, "1", []), null, null, 0, 0);
+            var start = FinishFixtures.Node("OnStart");
+            var alone = Play(native, graph with { FixedSeed = 1 }, jump);
+            var inside = Play(native, new GraphSnapshot([start, node], [new(start.Id, node.Id, "spawn", "then")]) { FixedSeed = 1 }, jump, node.Id);
+            foreach (var (one, other) in new[] { (alone.Before, inside.Before), (alone.After, inside.After) })
+                Require(one.Length == other.Length && one.Zip(other).All(pair => pair.First.Zip(pair.Second).All(lane => Math.Abs(lane.First - lane.Second) < 1e-4)),
+                    $"The {name} in an Effect node jumps as it does alone ({one.Length} and {other.Length} particles).");
+        }
 
         // GPU: Owner Discontinuity's Then drives a GPU particle's Emission burst (the host-side reaction).
         SpawnableGroupPackage.Compile(GpuJumpGraph());

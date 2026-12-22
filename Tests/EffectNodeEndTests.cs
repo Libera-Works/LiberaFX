@@ -15,7 +15,6 @@ internal static class EffectNodeEndTests
     private static readonly string[] Limits =
     [
         "; an Effect node cannot play an effect with a Field graph yet.",
-        "'Owner Discontinuity' (Owner Discontinuity) is not usable in a Spawnable Group.",
         "Post Process Screen must be at the top of the Effect Graph, not inside a group, particle system or spawned group."
     ];
 

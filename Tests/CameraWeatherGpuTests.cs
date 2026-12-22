@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Samples;
 
@@ -15,10 +16,11 @@ namespace LiberaFx.Tests;
 internal static partial class CameraWeatherTests
 {
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int RootValue(ulong host, byte[] id, out Value value);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ChildValue(ulong host, byte[] container, ulong instance, byte[] id, out Value value);
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     private struct Value { public double X, Y, Z, W; public uint ComponentCount, Reserved; }
 
-    private static void VerifyGpuJumps(Host native, RootValue rootValue)
+    private static void VerifyGpuJumps(Host native, RootValue rootValue, ChildValue childValue)
     {
         // Snow: a 3 m jump leaves Happened (the far-jump gate) at 0; a 100 m jump sets it, so Update kills.
         var snow = ParticleSamples.Create(ParticleSamples.GpuCameraSnowFollow);
@@ -52,6 +54,18 @@ internal static partial class CameraWeatherTests
             "Without a jump the auto-wired Delta Matrix is the identity.");
         Require(Math.Abs(farRows[3][3]) < 1e-9 && Math.Abs(farRows[2][3] - 100) < 1e-6 && Math.Abs(farRows[1][0] - 100) < 1e-6,
             "On the far jump the auto-wired Delta Matrix and Offset carry the 100 m move.");
+
+        // #377: an Effect node's instance has the same rows in the same frames.
+        foreach (var (name, graph, jump, alone) in new[] { ("snow", snow, Moved(100), (farRows, farAfter)), ("dust", dust, turned, (rows, after)) })
+        {
+            var node = EffectNodeAssets.CreateNode(new EffectNodeAssets.LoadedEffect(Path.GetFullPath(name + ".lfxproj"), graph, "1", []), null, null, 0, 0);
+            var start = FinishFixtures.Node("OnStart");
+            var container = node.Id.ToByteArray(bigEndian: true);
+            var inside = PlayGpu(native, (ulong host, byte[] id, out Value value) => childValue(host, container, 1, id, out value),
+                new GraphSnapshot([start, node], [new(start.Id, node.Id, "spawn", "then")]), jump);
+            Require(alone.Item1.Concat(alone.Item2).Zip(inside.Jump.Concat(inside.After)).All(pair => pair.First.SequenceEqual(pair.Second)),
+                $"The GPU {name} in an Effect node gets the rows it gets alone.");
+        }
     }
 
     private static void RequireReads(GraphSnapshot sample, string uniform)
@@ -66,7 +80,7 @@ internal static partial class CameraWeatherTests
     private static (double[][] Jump, double[][] After) PlayGpu(Host native, RootValue rootValue, GraphSnapshot graph, double[] jumpMatrix)
     {
         var package = SpawnableGroupPackage.Compile(graph);
-        using var render = JsonDocument.Parse(package.RootRenderConfiguration);
+        using var render = JsonDocument.Parse(package.Templates.Count == 0 ? package.RootRenderConfiguration : package.Templates[0].RenderConfiguration);
         var binding = render.RootElement.GetProperty("gpuDiscontinuity").EnumerateArray().Single();
         var ids = binding.GetProperty("rowNodeIds").EnumerateArray().Select(id => id.GetGuid().ToByteArray(bigEndian: true)).ToArray();
         Require(ids.Length == 6, "gpuDiscontinuity carries six rows.");

@@ -36,7 +36,11 @@ public static class InnerGameIoLowering
     // ---- Up to the root ----
 
     /// <summary>Every card below the root goes to the root.</summary>
-    public static GraphSnapshot Lift(GraphSnapshot graph) => Lift(graph, node => IsCard(node.Kind));
+    public static GraphSnapshot Lift(GraphSnapshot graph) => Lift(graph, node => IsCard(node.Kind) || IsDiscontinuity(node.Kind));
+
+    /// <summary>#377: Owner Discontinuity stands at the root of an effect, so below the root it is that of a placed effect:
+    /// the owner that jumps is the one of the effect the game plays.</summary>
+    public static bool IsDiscontinuity(GraphNodeKind kind) => kind.Value == LiberaFx.Converter.Cpu.OwnerDiscontinuityLowering.Kind;
 
     /// <summary>The cards that become pins of an Effect node; global cards and Current Camera stay where they are, because
     /// the effect that is played in the end moves them.</summary>
@@ -147,6 +151,7 @@ public static class InnerGameIoLowering
     private static string Describe(GraphNodeSnapshot card)
     {
         if (card.Kind.Value == "CurrentCamera") return "a Current Camera";
+        if (IsDiscontinuity(card.Kind)) return "an Owner Discontinuity";
         var definition = GraphNodeDefinition.Find(card.Kind)!;
         var type = card.Kind.Value is "InputSignal" or "OutputSignal"
             ? GameIoSchema.SignalValuePropertyIndex(definition, card.Parameters)
@@ -155,7 +160,7 @@ public static class InnerGameIoLowering
     }
 
     private static string Key(GraphNodeSnapshot card) =>
-        card.Kind.Value == "CurrentCamera" ? "camera:" + GameIoSchema.CameraView(card) :
+        card.Kind.Value == "CurrentCamera" ? "camera:" + GameIoSchema.CameraView(card) : IsDiscontinuity(card.Kind) ? "discontinuity" :
         GlobalGameIoCard.Read(card) is { Name.Length: > 0 } global ? "global:" + global.PortName :
         Text(card) is { Length: > 0 } name && !GlobalGameIoCard.IsGlobal(card) ? "name:" + name : "id:" + card.Id;
 
