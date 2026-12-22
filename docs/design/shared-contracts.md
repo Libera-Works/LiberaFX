@@ -638,9 +638,8 @@ pays for the larger shader, also one that uses no project operator. This is meas
    stay byte-identical.** Five modules have a copy of the interpreter (simulation, Render Graph and its batched form, two topology ones). The trial
    writes the simulation's only; an operator in a Render Graph is refused.
 3. *Converter:* `LiberaFxConverter shaders --project <file> --nodes <folder> --engine godot --outdir <folder>` writes one file,
-   `libera-interpreter.json`: the shader text, the packs with their hashes and numbers, and the hash of the shipped text it was made from. One file, because
-   text and numbers must fit together; not `.glsl`, because Godot imports that by itself. Numbers follow §8.6. The pack's hash also covers each operator's inputs and type policy and the `.lsl` text (line
-   ends do not count): a package made with another text is refused, not drawn wrongly.
+   `libera-interpreter.json`: the shader text, the packs with their versions, operators and numbers, and the hash of the shipped text it was made from. One file, because
+   text and numbers must fit together; not `.glsl`, because Godot imports that by itself. Numbers follow §8.6. What a package records about the pack, and when it is refused, is §8.8.
 4. *Package:* `operatorPacks` names the project's pack only when a packet uses one. Other packages stay byte-identical.
 5. *Core:* the operator table becomes data that an engine can extend with that file, and packet validation takes number of inputs and types of a project
    operator from it. A runtime without the pack refuses the package by name. **That is what the new header flag of U3 was for, so no flag is needed.**
@@ -727,15 +726,16 @@ recommended: skipping fxc's optimizer in the editor. It makes another shader tha
 - Godot: whether stored SPIR-V instead of text is worth it. It would remove a part of the stop at first use, not the pipeline.
 - One shader for each project means that two effects packages made for different projects cannot run in one game, unless both packs are installed there.
 
-### 8.8 What a package records about the packs of its shader operators (proposal, 2026-12-22, #326)
+### 8.8 What a package records about the packs of its shader operators (decided, 2026-12-22, #326)
 
-**Not built as described here; waits for a decision.** It fixes a part of the package format, so it must be settled before RC. The trial (§8.7) records the
-pack's id and one hash over the whole pack, shader text included.
+**Decided by the user on 2026-12-22: alternative A below, with the `source` field and the version note in the log and the statistics (never a warning or an
+error). Built in the converter, Core and Godot.** It is a part of the package format. "Trial" is what the first version of §8.7 did: one hash over the
+whole pack, shader text included.
 
 **What can go wrong.** A package holds the operator's name and which values go into which input. The function itself is only in the game's
 shaders. So a package cannot hold half of an old function; what can differ is the *call*:
 
-| Changed in the pack after the export | Trial | Proposal | Why |
+| Changed in the pack after the export | Trial | Now | Why |
 |---|---|---|---|
 | The maths of a function | refused | **plays, with the new maths** | U4: a change must reach every effect that uses the operator. The built-in table hash does not cover the maths either (§8.6) |
 | An input added, removed, renamed or moved; another type or `typePolicy` | refused | **refused** | values would go into the wrong input without an error |
@@ -748,7 +748,7 @@ shaders. So a package cannot hold half of an old function; what can differ is th
 ```json
 "operatorPacks": [
   { "id": "libera.nodes.gpu", "table": "9f03c2aa" },
-  { "id": "studio.nodes.fx", "version": "1.2.0", "table": "5be1d07c", "source": "c40a7e19" }
+  { "id": "studio.nodes.fx", "table": "5be1d07c", "version": "1.2.0", "source": "c40a7e19" }
 ]
 ```
 
@@ -758,9 +758,12 @@ shaders. So a package cannot hold half of an old function; what can differ is th
   `<id> <typePolicy> <input id>:<type> ...`. The built-in pack keeps its generated hash.
 - The 64-byte packet header does not change: its hash runs over `id=table` as before. No header flag, no new format version.
 - `libera-interpreter.json` gets each pack's `version` and `source`, and for each operator `typePolicy` and the inputs with id and type instead of their number. Core
-  works out the same line from it, so the engine needs no hash from the converter and the two cannot disagree on the rule without a test noticing.
+  works out the same line from it, so the engine needs no hash from the converter. One example of the hashed text is in the tests of both sides (`ProjectShaderTests.SharedExample` and
+  `projectOperators` in `GpuPayloadTests.cpp`); the first also checks that the second has the same one.
 
-**Where it is checked.** In Core, once, while a package loads (`resolveOperators`), for the three engines alike. Nothing per frame.
+**Where it is checked.** In Core, once, while a package loads (`resolveOperators`), for the three engines alike. Nothing per frame. The order is: pack
+there, operators there, calls the same, so that a removed operator is named as such. `validateKernelPacket` works out the same hash again from the
+instructions, because a packet can also reach it another way.
 
 **Messages** (the package's path comes first, as today):
 
@@ -775,12 +778,15 @@ message names all that the packet uses from the pack, because a hash cannot say 
 
 **How an author notices changed maths.** The effect plays, so this is never an error or a warning:
 
-- **One log line for each pack**, at the normal level, once per run of the game or editor, when the first package with other maths loads:
+- **One log line for each pack**, at the normal level, once per run of the game or editor, when the first package with other maths plays:
   `GPU node pack 'studio.nodes.fx': this game's shaders have 1.3.0, 'Sparks' was exported with 1.2.0. It plays with the functions of 1.3.0.`
-- **The statistics** of an effect name its packs with both versions and mark the ones that differ. This finds every such effect, not only the first.
-- The version alone is not enough: an author may change a function and keep the number (U4 has no rule). The record therefore gets a third field, `source`,
+  A package does not know its effect's name, so the name is the one of the player's node, as in the other messages of a player.
+- **The statistics** of an effect name its packs with both versions and mark the ones that changed (Godot: `node_packs` of `get_effect_statistics()`). This
+  finds every such effect, not only the first.
+- **`source` decides, not the version.** A new version with the same shader files is no change: both versions are in the statistics, nothing is marked or logged.
+- The version alone is not enough: an author may change a function and keep the number (U4 has no rule). The record therefore has a third field, `source`,
   the first 32 bits of the SHA-256 of the pack's shader files (line ends do not count). It is told, never a reason to refuse. When the
-  versions are the same and `source` differs, both places say `1.2.0, changed since the export`.
+  versions are the same and `source` differs, the log line says `1.2.0, changed since the export of 'Sparks'`.
 - An edit that only touches a comment is reported too. That is accepted: it costs one line.
 - To make the line go away, export the effects again. Nothing has to be done when the new look is wanted.
 
@@ -791,12 +797,12 @@ that use this operator; a batch export does it.
 
 | | For | Against |
 |---|---|---|
-| **A. Hash over the calls that the packet uses (recommended)** | refuses exactly what would be wrong; follows U4 | a package plays with maths its author never saw, which U4 wants |
+| **A. Hash over the calls that the packet uses (chosen)** | refuses exactly what would be wrong; follows U4 | a package plays with maths its author never saw, which U4 wants |
 | B. Hash over the whole pack and its text (the trial) | package and shader are always of one state | every edit of any function stops every effect of the pack until all are exported again; against U4 |
 | C. Compare the version | simple to explain | relies on authors who raise it; U4 says no comparison |
 
-**To build:** converter (`NodePackShader.Table`, the packs of a compiled kernel, the interpreter file), Core (`setProjectOperators`, `resolveOperators`),
-the packet check in `validateKernelPacket`, which must build the same hash from the operators it finds in the packet, tests on both sides with one shared example of the hashed text, and fixtures for the two refusals in Godot. The rest of the trial stays as it is.
+**Not built:** the C ABI does not give the packs of a package to an engine that uses Core through it. Unity needs that together with `setProjectOperators`
+(#327). Core has the text of the log line (`nodePackNotice`), so that all engines say the same.
 
 ## 9. Stages
 

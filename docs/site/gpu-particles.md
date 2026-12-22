@@ -330,6 +330,26 @@ Changing a node of a pack changes every effect that uses it at the next conversi
 
 A kernel with such a node has no text view. On the command line, add `--nodes` and `--project` ([Batch conversion](batch-conversion.md)).
 
+#### A node with a shader function (Godot, a trial) {#own-shader-nodes}
+
+When a formula is not enough, a node can call a function that you write in shader code. This works in Godot only, in Spawn and Update kernels, and the command below needs the LIBERA FX source code beside your project. Use a formula where you can: it works in every engine and needs none of these steps.
+
+1. In the pack's file, write `"lsl": "StudioWobble"` instead of `"graph"`. `typePolicy` is `FloatUnary` or `FloatBroadcast`, with 1 to 4 `Float` inputs.
+2. Put the function into a `.lsl` file in the pack's `shaders` folder: `float StudioWobble(float time, float speed) { ... }`. Its name starts with the project's owner name (`studio` gives `Studio`). It gets numbers and gives a number; it cannot read particles or textures.
+3. Write the shaders of the project: `LiberaFxConverter shaders --project project.lfxsettings --nodes <folder> --engine godot --outdir <folder in the Godot project>`. Add `--root <source folder>` when you run it outside the source code.
+4. Set the Godot project setting `libera_fx/shaders/project_interpreter` to the `libera-interpreter.json` it wrote. An exported game gets the file too.
+
+The function is in the game's shaders, not in the effect. After a change, this is what you have to do:
+
+| Changed in the pack | Existing effects | To do |
+|---|---|---|
+| The code of a function | play with the new code | write the shaders again (step 3) |
+| Another node of the pack | play as before | write the shaders again |
+| The inputs of a node (added, removed, renamed, moved) or its `typePolicy` | are refused, the message names the node | write the shaders again and export the effects that use the node |
+| A node removed or renamed | are refused, the message names the node | change the effects that use it |
+
+When an effect plays with a function that changed since its export, Godot's output has one line for the pack, with both versions. It is not a warning. `get_effect_statistics()` lists the packs of each effect under `node_packs` and marks the changed ones. To make the line go away, export the effects again. Raise the pack's `version` when you change it: LIBERA FX does not compare versions, but the messages show them.
+
 ### Random numbers {#random}
 
 GPU and CPU particles draw the same random numbers. A particle's **Seed** comes from the system's **Seed** and the order the particle was born in, so the fifth particle of a GPU Particle with Seed 1 has the same Seed as the fifth particle of a CPU Particle with Seed 1. `random(@Seed, n)` then gives the value a CPU **Random Float** node with that Seed and **Sample Index** n gives. Moving an effect from CPU to GPU keeps its random look.

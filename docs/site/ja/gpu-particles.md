@@ -307,6 +307,26 @@ let initializeParticle_variation = lerp(1 - 0, 1 + 0, random(@Seed, 1001u));
 
 このノードがあるカーネルには、テキスト表示がありません。コマンドラインでは `--nodes` と `--project` を付けます（[一括変換](batch-conversion.md)）。
 
+#### シェーダー関数を使うノード（Godot、試験的） {#own-shader-nodes}
+
+数式では足りないとき、自分でシェーダーに書いた関数をノードから呼べます。今は Godot だけで、Spawn と Update のカーネルで使えます。下のコマンドには LIBERA FX のソースコードも必要です。数式で書けるものは数式で書いてください。どのエンジンでも動き、この手順もいりません。
+
+1. パックのファイルで、`"graph"` の代わりに `"lsl": "StudioWobble"` と書きます。`typePolicy` は `FloatUnary` か `FloatBroadcast`、入力は `Float` を 1〜4 個です。
+2. パックの `shaders` フォルダーの `.lsl` ファイルに関数を書きます：`float StudioWobble(float time, float speed) { ... }`。名前は、プロジェクトの owner から始めます（`studio` なら `Studio`）。関数は数値を受け取って数値を返すだけで、パーティクルやテクスチャは読めません。
+3. プロジェクトのシェーダーを書き出します：`LiberaFxConverter shaders --project project.lfxsettings --nodes <フォルダー> --engine godot --outdir <Godot プロジェクトの中のフォルダー>`。ソースコードのフォルダーの外で実行するときは `--root <ソースのフォルダー>` を付けます。
+4. Godot のプロジェクト設定 `libera_fx/shaders/project_interpreter` に、できた `libera-interpreter.json` を指定します。書き出したゲームにも、このファイルが入ります。
+
+関数はエフェクトではなく、ゲームのシェーダーに入っています。パックを変えたあとにすることは、次のとおりです。
+
+| パックで変えたもの | 今あるエフェクト | すること |
+|---|---|---|
+| 関数の中身 | 新しい中身で再生される | シェーダーを書き出し直す（手順 3） |
+| パックの別のノード | 今までどおり再生される | シェーダーを書き出し直す |
+| ノードの入力（追加、削除、名前、順番）や `typePolicy` | 再生されず、メッセージにノードの名前が出る | シェーダーを書き出し直し、そのノードを使うエフェクトも書き出し直す |
+| ノードの削除や名前の変更 | 再生されず、メッセージにノードの名前が出る | そのノードを使うエフェクトを直す |
+
+書き出したあとに中身が変わった関数でエフェクトが再生されると、Godot の出力に、パックごとに 1 行、両方のバージョンが出ます。警告ではありません。`get_effect_statistics()` の `node_packs` には、エフェクトごとに使っているパックが並び、変わったものに印が付きます。この行を消したいときは、エフェクトを書き出し直します。パックを変えたら `version` も上げてください。LIBERA FX はバージョンを比べませんが、メッセージに出ます。
+
 ### 乱数 {#random}
 
 GPU と CPU のパーティクルは、同じ乱数を引きます。パーティクルの **Seed** は、システムの **Seed** と、パーティクルが生まれた順番から作られます。たとえば Seed 1 の GPU Particle の 5 番目のパーティクルは、Seed 1 の CPU Particle の 5 番目と同じ Seed を持ちます。`random(@Seed, n)` は、同じ Seed で **Sample Index** が n の CPU の **Random Float** ノードと同じ値になります。エフェクトを CPU から GPU に移しても、乱数による見た目は変わりません。

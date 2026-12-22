@@ -2,13 +2,13 @@
 
 Status: **2026-12-20.** Built: the converter's own side of §2 and §3, for the built-in pack (§8), and what happens to an operator whose
 pack is missing (§5). Of #323: packs are found and read (§1), and their operators are
-converted (§1.1). Of #324: the packs are ticked on the settings page **Node Packs**. What a package records (U3) is decided with #326. Choices marked **U1** to **U7** are visible to users or fix a file
+converted (§1.1). Of #324: the packs are ticked on the settings page **Node Packs**. What a package records (U3) was decided with #326. Choices marked **U1** to **U7** are visible to users or fix a file
 format; everything else is internal and may change.
 
 | Choice | State |
 |---|---|
 | U1 one file, U7 the DLL contract's name | as recommended (project coordination, 2026-12-20) |
-| U3 what a package records about its packs | the pack's id and table hash, and only when the effect uses a shader function of the pack; no header flag (project coordination, 2026-12-20; shared-contracts §8.7, a trial). Proposed since: also its version, and a hash that covers only the operators' inputs (§8.8, waits for a decision) |
+| U3 what a package records about its packs | only when the effect uses a shader function of the pack: the pack's id, its version, a hash of how the used operators are called, and one of the shader files. Other inputs are refused; changed maths plays and is told, never as a warning. No header flag (decided by the user, 2026-12-22; shared-contracts §8.8) |
 | U2 the choice of packs is in `project.lfxsettings` | follows from #324: the command line follows the same choice. The file lists the packs that are **not** used |
 | U5 a missing pack keeps the node | follows from #323 and #117 |
 | U6 `graph` is a short formula, for example `0.5 + 0.5 * sin(time)` | decided by the user, 2026-12-20 |
@@ -136,6 +136,8 @@ With A, `convert` and `batch` need a `--project <project.lfxsettings>` option be
 **Decided with #326** (project coordination, 2026-12-20). The project file keeps only full names. A package records nothing about packs for now: a
 formula operator is expanded by the converter, so a runtime needs no pack. Ids and versions matter only for operators with a shader. They
 need a new flag in the package header, which older runtimes refuse. A package without such operators must stay byte-identical.
+
+**Since 2026-12-22** (decided by the user): no flag, because a runtime without the pack refuses the package by name. The record is in shared-contracts §8.8.
 
 **U4. An operator must change after effects use it.**
 
