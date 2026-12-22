@@ -742,6 +742,7 @@
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Effects.cs",
         "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Effect.cs",
         "Tests/EffectNodeTests.cs",
+        "Tests/EffectNodeEndTests.cs",
         "docs/design/effect-node.md",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaEffectNodeTests.cpp",
         "Plugins/Unity/Editor/Tests/Host/LiberaEffectNodeVerification.cs",

@@ -41,15 +41,23 @@ public sealed record SpawnableTemplate(Guid ContainerId, Guid SignalTypeId, byte
     // #180: an Effect node's template ends naturally once idle, like an effect root with End automatically when idle.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool EndWhenIdle { get; init; }
+    // #369: how long an Effect node's GPU particles can outlive emission (header flag 2048); null: it has none, or this
+    // is an ordinary Spawnable Group, whose Destroy (natural) does not wait for them.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PackageGpuLifetime? GpuLifetime { get; init; }
     // #262: the index in Inputs of row 0 of the instance's Instance Matrix (rows 0..3 follow), null without one.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? InstanceMatrixInput { get; init; }
     public bool UsesExtendedCaptureInputs => Inputs.Count > 4 || Inputs.Sum(input => input.Width) > 16;
 }
-/// <summary>#290: seconds the root's GPU particles can outlive the end of emission; Known is false when some of them (or
-/// a fluid) have no known longest lifetime, so Seconds covers the others only (game-api.md §6). FinishSeconds and
-/// FinishKnown: the same after Finish, where children of GPU events are no longer born.</summary>
-public sealed record PackageGpuLifetime(double Seconds, bool Known, double FinishSeconds, bool FinishKnown);
+/// <summary>#290: seconds the GPU particles of the root or of an Effect node can outlive the end of emission; Known is
+/// false when some of them (or a fluid) have no known longest lifetime, so Seconds covers the others only (game-api.md
+/// §6). FinishSeconds and FinishKnown: the same after Finish, where children of GPU events are no longer born.</summary>
+public sealed record PackageGpuLifetime(double Seconds, bool Known, double FinishSeconds, bool FinishKnown)
+{
+    public static PackageGpuLifetime? Of(GraphSnapshot loweredScope) => GpuRootLifetime.Of(loweredScope) is { } gpu
+        ? new(gpu.Seconds, gpu.Unbounded.Count == 0, gpu.FinishSeconds, gpu.FinishKnown) : null;
+}
 /// <summary>#290: a port that is global (header flag 1024): the id game code uses, and the name, type (null: a Signal
 /// without a value) and initial value the project's list had when the package was made. A Signal's value port is the next one.</summary>
 public sealed record PackageGlobal(int Port, Guid Id, string Name, int? Type, IReadOnlyList<double> Initial)
@@ -295,10 +303,11 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             // Flow Map Fields become each reading particle's FlowMap2D resource.
             source = FlowMapFieldLowering.Lower(source, ancestors.FlowMaps);
             var emissionScope = GroupBoundaryLowering.Lower(source);
-            // #290: at the root an emission that only counts events ends with them. In a Spawnable Group it counts as one
-            // that may go on: an instance does not wait for its GPU particles.
+            // #290: in a scope that ends when idle (the root, #369 an Effect node) an emission that only counts events
+            // ends with them. In a Spawnable Group it counts as one that may go on: it does not wait for its GPU particles.
+            var endsWhenIdle = ownerContainerId is not { } owner || endWhenIdle.Contains(owner);
             bool Ends(GraphNodeSnapshot node) => ParticleEmission.TryStaticDefaults(node.ChildGraph, out var rate, out _) ? rate == 0
-                : ownerContainerId is null && ParticleEmission.EndsWithItsEvents(node.ChildGraph);
+                : endsWhenIdle && ParticleEmission.EndsWithItsEvents(node.ChildGraph);
             var emitters = emissionScope.Nodes.Where(node => ParticleNode(node) && ParticleEmission.Stage(node.ChildGraph) is not null).ToArray();
             var countsOnGpu = emitters.Any(node => GpuParticleEditorService.IsGpu(node.Kind) && !ParticleEmission.TryStaticDefaults(node.ChildGraph, out _, out _));
             var emissionKeepAlive = emitters.Any(node => !Ends(node)) ||
@@ -406,6 +415,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                         ? new(input.TemplateNodeId, input.Width, null, GameIoSchema.SignalValueNodeId(binding.Id), 0)
                         : new(input.TemplateNodeId, input.Width, null, binding.Id, ParameterSourceComponent(binding, edge.SourcePortId)));
                 }
+                var gpuLifetime = endWhenIdle.Contains(node.Id) ? PackageGpuLifetime.Of(childBuild.Graph) : null;
                 templates.Add(new(node.Id, SignalTypeId(node.Id, child), childBuild.Bytecode, inputs,
                     childBuild.RenderConfiguration, CollectGpu(gpuChild).ToArray(),
                     new(onStart.SingleOrDefault()?.Id, life.SingleOrDefault()?.Id, ownerDestroy.SingleOrDefault()?.Id),
@@ -415,7 +425,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                     ParentContainerId = ownerContainerId,
                     InstanceMatrixInput = InstanceMatrixInput(node, inputs),
                     CpuPrograms = childBuild.CpuPrograms,
-                    DynamicEmissionKeepAlive = childBuild.EmissionKeepAlive || HasDynamicEmission(childBuild.CpuPrograms, childBuild.RenderConfiguration, childBuild.Graph),
+                    GpuLifetime = gpuLifetime,
+                    DynamicEmissionKeepAlive = KeepsAlive(childBuild, gpuLifetime) || HasDynamicEmission(childBuild.CpuPrograms, childBuild.RenderConfiguration, childBuild.Graph),
                     WarmupTime = child.WarmupTime,
                     WarmupFps = child.WarmupFps,
                     EndWhenIdle = endWhenIdle.Contains(node.Id)
@@ -447,7 +458,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         if (starts.Length > 1) throw new InvalidDataException("Only one direct On Start entry is supported.");
         var destroys = graph.Nodes.Where(node => node.Kind.Value == "OnDestroy").ToArray();
         if (destroys.Length > 1) throw new InvalidDataException("Only one root On Destroy entry is supported.");
-        var rootGpuLifetime = GpuRootLifetime.Of(rootBuild.Graph);
+        var rootGpuLifetime = PackageGpuLifetime.Of(rootBuild.Graph);
         var package = new SpawnableGroupPackage(rootBuild.Bytecode, templates.AsReadOnly())
         {
             AssetId = assetId,
@@ -469,16 +480,19 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             GlobalGameIo = PackageGlobal.From(rootBuild.GameIoPorts, globalCards),
             RootRenderConfiguration = rootBuild.RenderConfiguration,
             CpuPrograms = rootBuild.CpuPrograms,
-            // #290: GPU particles born from events and without a known longest lifetime keep the effect until it is stopped.
-            DynamicEmissionKeepAlive = rootBuild.EmissionKeepAlive || rootBuild.CountsOnGpu && rootGpuLifetime is { Unbounded.Count: > 0 } || HasDynamicEmission(rootBuild.CpuPrograms, rootBuild.RenderConfiguration, rootBuild.Graph),
+            DynamicEmissionKeepAlive = KeepsAlive(rootBuild, rootGpuLifetime) || HasDynamicEmission(rootBuild.CpuPrograms, rootBuild.RenderConfiguration, rootBuild.Graph),
             RootGpuContainers = CollectGpu(rootBuild.Graph).ToArray(),
             RootGpuPrograms = CreateGpuPrograms(rootBuild.Graph, rootBuild.RenderConfiguration, resourceContext, GpuAncestorContext.Root),
             PointSetLibraries = options?.PointSets?.LibraryPayloads.Entries ?? [],
             CostWeight = PackageCostWeight.Of(graph),
-            RootGpuLifetime = rootGpuLifetime is { } gpu ? new(gpu.Seconds, gpu.Unbounded.Count == 0, gpu.FinishSeconds, gpu.FinishKnown) : null
+            RootGpuLifetime = rootGpuLifetime
         };
         return package;
     }
+
+    // #290: GPU particles born from events and without a known longest lifetime keep the effect until it is stopped.
+    private static bool KeepsAlive(ScopeBuild build, PackageGpuLifetime? gpu) =>
+        build.EmissionKeepAlive || build.CountsOnGpu && gpu is { Known: false };
 
     private static bool HasLegacyBurst(GraphSnapshot graph) => graph?.Connections?.Any(e =>
         e is not null && e.TargetPortId is "burstTrigger" or "burstCount") == true ||

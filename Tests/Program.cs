@@ -1316,12 +1316,19 @@ internal static class Program
             EffectNodeTests.WriteFixtures(effectNodeDirectory);
             return;
         }
+        if (args is ["--effect-node-ends"])
+        {
+            InitializeIsolatedUi();
+            EffectNodeEndTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
+            return;
+        }
         if (args is ["--effect-node"])
         {
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))
                 throw new ArgumentException("Set isolated LIBERAFX_DATA_ROOT for the Effect node regression.");
             AppBuilder.Configure<App>().UsePlatformDetect().SetupWithoutStarting();
             EffectNodeTests.Run();
+            EffectNodeEndTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
             return;
         }
         if (args is ["--instance-matrix-ui"])

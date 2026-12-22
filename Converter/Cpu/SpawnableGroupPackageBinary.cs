@@ -40,7 +40,9 @@ public static partial class SpawnableGroupPackageBinary
     private const uint HeaderRootGpuLifetime = 512;
     // #290: the global ports after the root GPU lifetime, before the identity (WriteGlobals).
     public const uint HeaderGlobalGameIo = 1024;
-    // 2048 and 4096: the root's life and the template fields of #369.
+    // #369: per template one byte of TemplateLife bits, each followed by what it names, after the root's GPU lifetime.
+    private const uint HeaderTemplateLife = 2048;
+    private const byte TemplateLifeGpuLifetime = 1;
     public const uint HeaderValueRoutes = 8192;
     /// <summary>
     /// Whether Core reads the global ports. Until it does, an export with globals is refused (RequireGlobalsReadable), and a
@@ -87,6 +89,7 @@ public static partial class SpawnableGroupPackageBinary
             (libraries.Count == 0 ? 0u : HeaderLibraries) | (package.CostWeight == 0 ? 0u : HeaderCostWeight) |
             (package.Templates.Any(template => template.InstanceMatrixInput is not null) ? HeaderInstanceMatrix : 0u) |
             (package.RootGpuLifetime is null ? 0u : HeaderRootGpuLifetime) |
+            (package.Templates.Any(template => TemplateLife(template) != 0) ? HeaderTemplateLife : 0u) |
             (globals && package.GlobalGameIo.Count > 0 ? HeaderGlobalGameIo : 0u) |
             (package.ValueRoutes.Count == 0 ? 0u : HeaderValueRoutes));
         if (package.TargetEngine.Length > 64 || package.TargetEngine.Any(char.IsControl))
@@ -156,13 +159,13 @@ public static partial class SpawnableGroupPackageBinary
         if (package.Templates.Any(template => template.InstanceMatrixInput is not null))
             foreach (var template in package.Templates)
                 writer.Write(template.InstanceMatrixInput is { } row ? checked((ushort)row) : NoInstanceMatrix);
-        if (package.RootGpuLifetime is { } gpuLifetime)
-        {
-            writer.Write(gpuLifetime.Seconds);
-            writer.Write(gpuLifetime.Known);
-            writer.Write(gpuLifetime.FinishSeconds);
-            writer.Write(gpuLifetime.FinishKnown);
-        }
+        if (package.RootGpuLifetime is { } gpuLifetime) WriteGpuLifetime(writer, gpuLifetime);
+        if (package.Templates.Any(template => TemplateLife(template) != 0))
+            foreach (var template in package.Templates)
+            {
+                writer.Write(TemplateLife(template));
+                if (template.GpuLifetime is { } templateGpu) WriteGpuLifetime(writer, templateGpu);
+            }
         if (globals && package.GlobalGameIo.Count > 0) WriteGlobals(writer, package.GlobalGameIo, package.GameIoPorts);
         if (package.ValueRoutes.Count != 0) WriteValueRoutes(writer, package.ValueRoutes, package.Templates);
         if (package.AssetId != Guid.Empty) WriteGuid(writer, package.AssetId);
@@ -174,6 +177,24 @@ public static partial class SpawnableGroupPackageBinary
         writer.Write(stream.Length);
         writer.Flush();
         return stream.ToArray();
+    }
+
+    private static byte TemplateLife(SpawnableTemplate template) => template.GpuLifetime is null ? (byte)0 : TemplateLifeGpuLifetime;
+
+    private static void WriteGpuLifetime(BinaryWriter writer, PackageGpuLifetime life)
+    {
+        writer.Write(life.Seconds);
+        writer.Write(life.Known);
+        writer.Write(life.FinishSeconds);
+        writer.Write(life.FinishKnown);
+    }
+
+    private static PackageGpuLifetime ReadGpuLifetime(BinaryReader reader)
+    {
+        var life = new PackageGpuLifetime(reader.ReadDouble(), ReadBoolean(reader), reader.ReadDouble(), ReadBoolean(reader));
+        if (!double.IsFinite(life.Seconds) || life.Seconds < 0 || !double.IsFinite(life.FinishSeconds) || life.FinishSeconds < 0)
+            throw new InvalidDataException("Invalid package GPU lifetime.");
+        return life;
     }
 
     public static SpawnableGroupPackage Deserialize(ReadOnlySpan<byte> bytes)
@@ -199,7 +220,7 @@ public static partial class SpawnableGroupPackageBinary
             throw new InvalidDataException("Spawnable binary package length mismatch.");
         var packageVersion = reader.ReadInt32();
         var headerFlags = reader.ReadUInt32();
-        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep | HeaderTemplateEndWhenIdle | HeaderTemplateBodies | HeaderDependencies | HeaderFixedSeed | HeaderLibraries | HeaderCostWeight | HeaderInstanceMatrix | HeaderRootGpuLifetime | HeaderGlobalGameIo | HeaderValueRoutes)) != 0)
+        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep | HeaderTemplateEndWhenIdle | HeaderTemplateBodies | HeaderDependencies | HeaderFixedSeed | HeaderLibraries | HeaderCostWeight | HeaderInstanceMatrix | HeaderRootGpuLifetime | HeaderGlobalGameIo | HeaderValueRoutes | HeaderTemplateLife)) != 0)
             throw new InvalidDataException("Unsupported or malformed Spawnable package metadata.");
 
         var targetEngine = ReadString(reader);
@@ -303,12 +324,16 @@ public static partial class SpawnableGroupPackageBinary
                     throw new InvalidDataException("Invalid template Instance Matrix.");
                 templates[index] = templates[index] with { InstanceMatrixInput = row };
             }
-        PackageGpuLifetime? rootGpuLifetime = null;
-        if ((headerFlags & HeaderRootGpuLifetime) != 0)
+        var rootGpuLifetime = (headerFlags & HeaderRootGpuLifetime) != 0 ? ReadGpuLifetime(reader) : null;
+        if ((headerFlags & HeaderTemplateLife) != 0)
         {
-            rootGpuLifetime = new(reader.ReadDouble(), ReadBoolean(reader), reader.ReadDouble(), ReadBoolean(reader));
-            if (!double.IsFinite(rootGpuLifetime.Seconds) || rootGpuLifetime.Seconds < 0 || !double.IsFinite(rootGpuLifetime.FinishSeconds) || rootGpuLifetime.FinishSeconds < 0)
-                throw new InvalidDataException("Invalid package GPU lifetime.");
+            for (var index = 0; index < templates.Length; index++)
+            {
+                var fields = reader.ReadByte();
+                if ((fields & ~TemplateLifeGpuLifetime) != 0) throw new InvalidDataException("Invalid template life metadata.");
+                if ((fields & TemplateLifeGpuLifetime) != 0) templates[index] = templates[index] with { GpuLifetime = ReadGpuLifetime(reader) };
+            }
+            if (templates.All(template => TemplateLife(template) == 0)) throw new InvalidDataException("Invalid template life metadata.");
         }
         var globals = (headerFlags & HeaderGlobalGameIo) != 0 ? ReadGlobals(reader, gameIoPorts) : [];
         var valueRoutes = (headerFlags & HeaderValueRoutes) != 0 ? ReadValueRoutes(reader, templates) : [];
