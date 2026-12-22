@@ -89,8 +89,9 @@ public sealed class PointSetLibraryPayloads
 
 // #201 (shared-point-sets.md §3): the registry entry an External Points card reads, the names it expands to, and the
 // user column (0-based, PointAttributeColumns numbering) each attribute fills; Alive is one of them.
+// Conversion (#367): SharedPointConversions.Code; a converted Normal is the point's own normal and fills no column (0).
 public sealed record SharedPointRead(Guid Id, string Name, IReadOnlyList<string> Names,
-    IReadOnlyList<(string Attribute, int Column)> Columns);
+    IReadOnlyList<(string Attribute, int Column, int Conversion)> Columns);
 
 // #183 Sort Points (Core point_set::SortOrder). Key: 0 keep, 1 along Axis, 2 angle around Axis through Center, 3
 // distance from Center, 4 attribute value. Strips: 0 one, 1 Parts equal runs, 2 by the strip attribute rounded to Step.
@@ -622,10 +623,21 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         var entry = SharedEntry(model) ?? throw new InvalidDataException(Parameter(model, "shared").Length == 0 && seen.Length == 0
             ? $"Point Set '{name}': choose the shared name its External Points reads."
             : $"Point Set '{name}': shared name '{(seen.Length > 0 ? seen : Parameter(model, "shared"))}' is not registered in this project. Register it, or choose another.");
-        var read = new List<(string, int)>();
-        foreach (var column in entry.Attributes.Select(item => new PointAttributeColumns.Column(item.Name, item.Width))
-                     .Append(new PointAttributeColumns.Column(SharedPointNames.AliveAttribute, 1)))
+        var read = new List<(string, int, int)>();
+        int Conversion(SharedPointAttribute item)
         {
+            try { return SharedPointConversions.Code(item); }
+            catch (InvalidDataException ex) { throw new InvalidDataException($"Point Set '{name}': shared name '{entry.Name}': {ex.Message}"); }
+        }
+        foreach (var (column, conversion) in entry.Attributes
+                     .Select(item => (new PointAttributeColumns.Column(item.Name, item.Width), Conversion(item)))
+                     .Append((new PointAttributeColumns.Column(SharedPointNames.AliveAttribute, 1), 0)))
+        {
+            if (column.Name == SharedPointConversions.Normal)
+            {
+                read.Add((column.Name, 0, conversion));
+                continue;
+            }
             var index = columns.FindIndex(item => item.Name == column.Name);
             if (index >= 0 && columns[index].Width != column.Width)
                 throw new InvalidDataException($"Attribute '{column.Name}' is {columns[index].Type} here and {column.Type} on shared name '{entry.Name}'. Give it one type.");
@@ -634,7 +646,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                 index = columns.Count;
                 columns.Add(column);
             }
-            read.Add((column.Name, index));
+            read.Add((column.Name, index, conversion));
         }
         return new SharedPointRead(entry.Id, entry.Name, SharedPointNames.Expand(entry), read);
     }

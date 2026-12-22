@@ -307,7 +307,8 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         }
         if (kind == 12) {
             // #201 Shared Points (docs/design/shared-point-sets.md): u8 names (1..64), each a u32-length UTF-8 shared
-            // name; u8 attributes (0..16), each a u32-length UTF-8 name and a u8 user column. Empty until the shared
+            // name; u8 attributes (0..16), each a u32-length UTF-8 name and a u8: the user column in the low four bits, the
+            // conversion (#367, shared_points::AttributeConversion) in the high four. Empty until the shared
             // effect world supplies the gathered points.
             auto source = std::make_unique<PointSetSource>();
             source->engineMesh = true;
@@ -340,14 +341,19 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             key += '\x1d';
             for (auto a = 0u; a < attributes; ++a) {
                 auto name = std::string{};
-                if (!readText(name) || rest < 1 || *at >= point_set::kLbMaxUserColumns) return Result::InvalidBinary;
-                const auto column = static_cast<std::uint32_t>(*at);
+                if (!readText(name) || rest < 1 || (*at >> 4) >= shared_points::kLbAttributeConversions) return Result::InvalidBinary;
+                const auto column = static_cast<std::uint32_t>(*at & 15);
+                const auto conversion = static_cast<shared_points::AttributeConversion>(*at >> 4);
+                static_assert(point_set::kLbMaxUserColumns == 16, "a user column fits four bits");
                 ++at;
                 --rest;
-                for (const auto& [other, used] : source->sharedAttributes)
-                    if (other == name || used == column) return Result::InvalidBinary;
-                key += name + '=' + std::to_string(column) + ';';
-                source->sharedAttributes.emplace_back(std::move(name), column);
+                for (const auto& other : source->sharedAttributes)
+                    if (other.name == name || (other.column == column && other.conversion != shared_points::AttributeConversion::Normal &&
+                            conversion != shared_points::AttributeConversion::Normal)) return Result::InvalidBinary;
+                key += name + '=' + std::to_string(column);
+                if (conversion != shared_points::AttributeConversion::None) key += ':' + std::to_string(*(at - 1) >> 4);
+                key += ';';
+                source->sharedAttributes.push_back({std::move(name), column, conversion});
             }
             source->slot = key;
             source->meshIdentity = pointSetSharedKey(key);

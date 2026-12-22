@@ -30,7 +30,7 @@ internal static partial class PointSetCompilationTests
             var set = PointSetTable.Extract(graph).Sets.Single();
             Require(set.Shared is { Name: "Castle/Candles" } shared &&
                     shared.Names.SequenceEqual(["SM_Chandelier_A/Candles", "SM_Chandelier_B/Candles"]) &&
-                    shared.Columns.SequenceEqual([("Flame", 0), (SharedPointNames.AliveAttribute, 1)]),
+                    shared.Columns.SequenceEqual([("Flame", 0, 0), (SharedPointNames.AliveAttribute, 1, 0)]),
                 "A group reads its names, with a column for Flame and one for Alive.");
             Require(PointSetTable.Extract(graph).Columns.Select(column => column.Name).SequenceEqual(["Flame", "Alive"]),
                 "Flame and Alive are user columns of the scope (Read Point Attribute reads them by name).");
@@ -62,6 +62,7 @@ internal static partial class PointSetCompilationTests
             Play(graph, system, library);
             // #377: the same in an Effect node.
             Play(Placed(graph, null, out var node, out var inner), inner, library, node);
+            FixedNames(graph, names);
         }
         finally { SharedPointNames.Current = saved; }
     }
@@ -80,6 +81,41 @@ internal static partial class PointSetCompilationTests
         Expect(() => SharedPointNames.Validate([.. names, new(Guid.NewGuid(), "Castle/More", [new("Flame")], [CastleCandles])]), "list its names instead");
         Require(SharedPointNames.IsValidName("SM_Chandelier_A/Candles") && !SharedPointNames.IsValidName("A/") && !SharedPointNames.IsValidName("A\u0001"),
             "Names follow the Core rule.");
+    }
+
+    // #367: the names LIBERA FX converts: their types, what the package carries, and that any other name is as before.
+    private static void FixedNames(GraphSnapshot graph, IReadOnlyList<SharedPointName> names)
+    {
+        static SharedPointName Named(string attributes) => new(Guid.NewGuid(), "A/B", SharedPointNames.ParseAttributes(attributes));
+        const string text = "Normal:Float3, Velocity:Float3, Rotation:Float4, Radius:Float, Aim:Float3";
+        Require(SharedPointNames.AttributeText(SharedPointNames.ParseAttributes("Normal, Velocity, Rotation, Radius, Aim:Vector3")) == text, "A fixed name brings its type.");
+        Require(SharedPointNames.AttributeText(SharedPointNames.Parse(SharedPointNames.Serialize([Named(text)])).Single().Attributes) == text, "The registry keeps them, Normal too.");
+        Expect(() => Named("Velocity:Float4"), "'Velocity' is Float4, but LIBERA FX converts this name from the game's axes and units as Float3. For other content choose another name");
+        Expect(() => SharedPointNames.Validate([Named("Normal, Normal")]), "'Normal' is declared twice");
+        Expect(() => SharedPointNames.Validate([Named("Position:Float3")]), "'Position' is a built-in attribute");
+
+        SharedPointRead Read(params SharedPointAttribute[] attributes)
+        {
+            SharedPointNames.Current = names.Select(item => item with { Attributes = attributes }).ToArray();
+            return PointSetTable.Extract(graph).Sets.Single().Shared!;
+        }
+        Require(Read(new("Tint", "Float3"), new("Normal", "Float3"), new("Radius"), new("Rotation", "Float4"), new("Velocity", "Float3")).Columns.SequenceEqual(
+            [("Tint", 0, 0), ("Normal", 0, 1), ("Radius", 1, 4), ("Rotation", 2, 3), ("Velocity", 3, 2), (SharedPointNames.AliveAttribute, 4, 0)]),
+            "Each fixed name has its number, and Normal no column.");
+        Require(PointSetTable.Extract(graph).Columns.All(column => column.Name != "Normal"), "Normal is the point's own.");
+        // A project from before with other content under a fixed name still opens; the compile names the attribute.
+        Expect(() => Read(new SharedPointAttribute("Velocity")), "shared name 'Castle/Candles': attribute 'Velocity' is Float, but");
+
+        // The package: Radius is 4 in the high four bits of its column byte, a plain name of the same length 0.
+        byte[] Package(string attribute)
+        {
+            Read(new SharedPointAttribute(attribute));
+            return SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
+        }
+        static bool Carries(byte[] package, string attribute, byte value) => Enumerable.Range(0, package.Length - 6).Any(index =>
+            package[index + 6] == value && System.Text.Encoding.UTF8.GetString(package, index, 6) == attribute);
+        Require(Carries(Package("Radius"), "Radius", 4 << 4) && !Carries(Package("Weight"), "Weight", 4 << 4) && Carries(Package("Weight"), "Weight", 0), "The number is beside the column.");
+        SharedPointNames.Current = names;
     }
 
     // The Attribute Graph's source replaced by External Points reading a shared name.

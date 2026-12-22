@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <functional>
 #include <new>
 
 // #201 Shared Point Sets (docs/design/shared-point-sets.md): publishers put points under a name; each read gathers
@@ -35,6 +36,19 @@ bool finite(const float* values, std::size_t count)
     for (auto i = std::size_t{}; i < count; ++i)
         if (!std::isfinite(values[i])) return false;
     return true;
+}
+// #367: four published numbers of an attribute with a fixed name, in the effect's axes and metres.
+void convert(AttributeConversion conversion, const HostToEffect& map, const float* host, float* lanes)
+{
+    if (conversion == AttributeConversion::Radius)
+    {
+        for (auto lane = 0; lane < 4; ++lane) lanes[lane] = static_cast<float>(host[lane] * map.metresPerUnit);
+        return;
+    }
+    double turned[3];
+    map.turn(host, conversion == AttributeConversion::Velocity ? map.metresPerUnit : conversion == AttributeConversion::Rotation ? map.mirror : 1, turned);
+    for (auto axis = 0; axis < 3; ++axis) lanes[axis] = static_cast<float>(turned[axis]);
+    lanes[3] = host[3];
 }
 std::string viewKey(const std::vector<std::string>& names)
 {
@@ -86,7 +100,7 @@ Result Registry::accept(Name& name, Publisher& publisher) const
 
 Result Registry::setPoints(std::uint64_t publisher, const std::string& nameText, const double* positions,
                            const std::uint64_t* ids, std::size_t count, const std::vector<std::string>& attributeNames,
-                           const float* values)
+                           const float* values, const CoordinateBasis& basis)
 {
     const auto aliveColumn = static_cast<std::size_t>(
         std::find(attributeNames.begin(), attributeNames.end(), kLbSharedAliveAttribute) - attributeNames.begin());
@@ -101,9 +115,13 @@ Result Registry::setPoints(std::uint64_t publisher, const std::string& nameText,
             return Result::InvalidArgument;
     if (count && (!finite(positions, count * 3) || (!attributeNames.empty() && !finite(values, count * attributeNames.size() * 4))))
         return Result::NonFinite;
-    auto sortedIds = std::vector<std::uint64_t>(ids, ids + count);
-    std::sort(sortedIds.begin(), sortedIds.end());
-    if (std::adjacent_find(sortedIds.begin(), sortedIds.end()) != sortedIds.end()) return Result::InvalidArgument;
+    // Ids that rise, as the engines' components give them, are unique already.
+    if (std::adjacent_find(ids, ids + count, std::greater_equal<>{}) != ids + count)
+    {
+        auto sortedIds = std::vector<std::uint64_t>(ids, ids + count);
+        std::sort(sortedIds.begin(), sortedIds.end());
+        if (std::adjacent_find(sortedIds.begin(), sortedIds.end()) != sortedIds.end()) return Result::InvalidArgument;
+    }
     auto* name = findName(nameText);
     if (count == 0)
     {
@@ -125,6 +143,7 @@ Result Registry::setPoints(std::uint64_t publisher, const std::string& nameText,
     entry.ids.assign(ids, ids + count);
     entry.positions.assign(positions, positions + count * 3);
     entry.attributeNames = attributeNames;
+    entry.basis = basis;
     if (!attributeNames.empty()) entry.publishedValues.assign(values, values + count * attributeNames.size() * 4);
     if (givesAlive)
     {
@@ -276,6 +295,7 @@ Result Registry::update(View& view)
                 slot.id = publisher.ids[p];
                 slot.order = static_cast<std::uint32_t>(p);
                 if (present || !known) std::copy_n(publisher.positions.data() + p * 3, 3, slot.position);
+                slot.basis = publisher.basis;
                 slot.values.assign(publisher.values.begin() + static_cast<std::ptrdiff_t>(p * width * 4),
                                    publisher.values.begin() + static_cast<std::ptrdiff_t>((p + 1) * width * 4));
             }
@@ -374,7 +394,7 @@ Result Registry::build(const void* host, const Read& read, const double origin[3
             }
             ++name->readers;
             for (const auto& attribute : read.attributes)
-                if (sourceOf(*name, attribute.first) == -2) ++name->missingAttributes;
+                if (sourceOf(*name, attribute.name) == -2) ++name->missingAttributes;
         }
         if (entry == cache_.end()) entry = cache_.try_emplace(CacheKey{host, read.key}).first;
         auto& cached = entry->second;
@@ -391,15 +411,19 @@ Result Registry::build(const void* host, const Read& read, const double origin[3
         auto sources = std::vector<std::vector<int>>(view.names.size(), std::vector<int>(read.attributes.size(), -2));
         for (auto n = std::size_t{}; n < view.names.size(); ++n)
             if (const auto* name = findName(view.names[n]))
-                for (auto a = std::size_t{}; a < read.attributes.size(); ++a) sources[n][a] = sourceOf(*name, read.attributes[a].first);
+                for (auto a = std::size_t{}; a < read.attributes.size(); ++a) sources[n][a] = sourceOf(*name, read.attributes[a].name);
         const auto count = static_cast<std::uint32_t>(view.slots.size());
         auto vertices = std::vector<LiberaProceduralModelVertex>(count);
         auto columns = std::vector<std::vector<float>>(point_set::kLbMaxUserColumns);
-        for (const auto& [attribute, column] : read.attributes)
+        for (const auto& attribute : read.attributes)
         {
-            if (column >= point_set::kLbMaxUserColumns) return Result::InvalidArgument;
-            columns[column].assign(std::size_t{count} * 4, 0.0f);
+            if (attribute.conversion == AttributeConversion::Normal) continue;
+            if (attribute.column >= point_set::kLbMaxUserColumns) return Result::InvalidArgument;
+            columns[attribute.column].assign(std::size_t{count} * 4, 0.0f);
         }
+        // Points of one publisher follow each other, so the map of its basis is seldom built again.
+        auto basis = CoordinateBasis{};
+        auto map = HostToEffect{basis};
         for (auto index = std::uint32_t{}; index < count; ++index)
         {
             const auto& slot = view.slots[index];
@@ -412,11 +436,28 @@ Result Registry::build(const void* host, const Read& read, const double origin[3
                 for (auto axis = 0; axis < 3; ++axis) vertex.position[axis] = static_cast<float>(slot.position[axis] - origin[axis]);
             for (auto a = std::size_t{}; a < read.attributes.size(); ++a)
             {
-                auto* lanes = columns[read.attributes[a].second].data() + std::size_t{index} * 4;
                 if (!slot.used) continue;
+                const auto conversion = read.attributes[a].conversion;
+                float normal[4];
+                auto* lanes = conversion == AttributeConversion::Normal ? normal : columns[read.attributes[a].column].data() + std::size_t{index} * 4;
                 const auto source = sources[slot.name][a];
                 if (source == -1) lanes[0] = slot.alive ? 1.0f : 0.0f;
-                else if (source >= 0) std::copy_n(slot.values.data() + static_cast<std::size_t>(source) * 4, 4, lanes);
+                else if (source >= 0)
+                {
+                    const auto* published = slot.values.data() + static_cast<std::size_t>(source) * 4;
+                    if (conversion == AttributeConversion::None)
+                    {
+                        std::copy_n(published, 4, lanes);
+                        continue;
+                    }
+                    if (!sameCoordinateBasis(basis, slot.basis)) map = HostToEffect{basis = slot.basis};
+                    convert(conversion, map, published, lanes);
+                    if (conversion != AttributeConversion::Normal) continue;
+                    std::copy_n(normal, 3, vertex.normal);
+                    // The tangent has no source; it only must not lie along the normal (the binormal would be 0).
+                    if (std::abs(normal[0]) > std::abs(normal[1]) && std::abs(normal[0]) > std::abs(normal[2]))
+                        vertex.tangent[0] = 0, vertex.tangent[2] = 1;
+                }
             }
         }
         auto set = std::make_shared<point_set::PointSet>();

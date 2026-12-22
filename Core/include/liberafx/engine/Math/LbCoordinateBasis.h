@@ -34,6 +34,33 @@ inline auto sameCoordinateBasis(const CoordinateBasis& left, const CoordinateBas
 LIBERA_RUNTIME_CORE_API auto convertCoordinates(const CoordinateBasis& basis,
     SpatialValueKind kind, bool toHost, const double* source, std::size_t width,
     double* out) noexcept -> Result;
+// #367: the host-to-effect side of one checked basis, built once for many values. Gives what convertCoordinates gives.
+struct HostToEffect final {
+    explicit HostToEffect(const CoordinateBasis& basis) noexcept : metresPerUnit(1 / basis.unitsPerMetre)
+    {
+        for (auto i = 0; i < 3; ++i)
+        {
+            source[i] = (basis.axes[i] < 0 ? -basis.axes[i] : basis.axes[i]) - 1;
+            sign[i] = basis.axes[i] < 0 ? -1.0 : 1.0;
+            mirror *= sign[i];
+        }
+        for (auto i = 0; i < 3; ++i)
+            for (auto j = i + 1; j < 3; ++j)
+                if (source[i] > source[j]) mirror = -mirror;
+    }
+    // scale: metresPerUnit for a position or a vector, 1 for a direction, mirror for the x, y, z of a quaternion.
+    template <typename Value> void turn(const Value* host, double scale, double out[3]) const noexcept
+    {
+        const double x = host[source[0]], y = host[source[1]], z = host[source[2]];
+        out[0] = x * sign[0] * scale;
+        out[1] = y * sign[1] * scale;
+        out[2] = z * sign[2] * scale;
+    }
+    int source[3]{};
+    double sign[3]{};
+    double mirror = 1; // -1 between a left-handed and a right-handed host
+    double metresPerUnit;
+};
 // #162: an effect-space value the effect hands out (a Game I/O output, a root value, a debug Matrix), relative to the
 // instance origin O as every effect output is (#144 stage 5), in host world coordinates: the basis converts it once
 // and a Position or a Transform gets O (hostOrigin, host coordinates; null = the world origin). Vector, Direction and

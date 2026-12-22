@@ -2,6 +2,7 @@
 // #201 Shared Point Sets: the registry the shared effect world owns (docs/design/shared-point-sets.md §4, §5).
 #include "liberafx/engine/PointSets/LbPointSet.h"
 #include "liberafx/engine/Host/LbRuntimeResult.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "liberafx/engine/PointSets/LbSharedPointSets.h"
 #include <array>
 #include <cstdint>
@@ -19,9 +20,11 @@ class Registry final {
   public:
     // Owner thread, between advances. positions: count x 3, effect axes and metres, absolute (already converted from
     // the host). values: count x attributeNames.size() x 4 floats. count 0 removes the publisher from the name.
+    // basis: the publisher's axes and units, which values are still in; a read converts those with a fixed name (#367).
     // The reserved name Alive may be among the attributes: a point whose value is not above 0 is absent now (#374).
     Result setPoints(std::uint64_t publisher, const std::string& name, const double* positions, const std::uint64_t* ids,
-                     std::size_t count, const std::vector<std::string>& attributeNames, const float* values);
+                     std::size_t count, const std::vector<std::string>& attributeNames, const float* values,
+                     const CoordinateBasis& basis = {});
     Result removePublisher(std::uint64_t publisher);
     // Fixes a name's attribute names (the project registry). explicitSchema false hands the schema back to the
     // first publisher. Publishers that no longer match are rejected (kept and counted, not merged).
@@ -47,6 +50,7 @@ class Registry final {
         std::vector<float> values; // in the name's schema order, 4 floats an attribute
         std::vector<std::string> attributeNames; // as published
         std::vector<float> publishedValues;      // as published
+        CoordinateBasis basis;
         std::vector<bool> absent;                // empty: every point is there
         bool present(std::size_t point) const { return absent.empty() || !absent[point]; }
         bool rejected = false;
@@ -66,6 +70,7 @@ class Registry final {
         std::uint32_t order = 0; // its place in what its publisher gave
         std::uint64_t freeAt = 0;
         double position[3]{};
+        CoordinateBasis basis;     // the publisher's: the values stay convertible while a gone point fades
         std::vector<float> values; // the name's schema order
     };
     struct View final {

@@ -554,7 +554,7 @@ struct PointSetSource final {
     std::uint8_t external = 0; // 3: #201 Shared Points (table kind 12)
     // #201 Shared Points: the shared names gathered and, per attribute read, its user column.
     std::vector<std::string> sharedNames;
-    std::vector<std::pair<std::string, std::uint32_t>> sharedAttributes;
+    std::vector<shared_points::ReadAttribute> sharedAttributes;
     std::string slot;
     std::uint32_t slotIndex = 0, slotCount = 1;
     std::string meshIdentity;

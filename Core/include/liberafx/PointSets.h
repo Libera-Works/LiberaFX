@@ -17,7 +17,9 @@ extern "C" {
 /* #201 Shared Point Sets (docs/design/shared-point-sets.md), on the world's owner thread between advances. The next
    advance hands every effect that reads `name` (asset-rooted, '/'-separated, at most 512 bytes) the points of all its
    publishers. positions: count x 3 doubles in the basis' host coordinates; ids: a stable id a point, unique within the
-   call; attributeNames: up to 15 names; values: count x attributeCount x 4 floats. The reserved name "Alive"
+   call; attributeNames: up to 15 names; values: count x attributeCount x 4 floats, in the host's
+   axes and units like the positions: a reading effect gets Normal, Velocity, Rotation (a quaternion x, y, z, w) and
+   Radius converted with this basis (#367), any other name as given. The reserved name "Alive"
    may be added to them: a point whose value is 0 is absent now, but keeps its place (its last position, Alive 0), so the
    points after it do not move up. count 0 removes the publisher from the name. LIBERA_INVALID_VALUE_TYPE: the attribute names do not match the name's schema; the
    publisher is kept but not merged and counted in the stats. remove_publisher removes it from every name.

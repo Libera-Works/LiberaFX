@@ -5,7 +5,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
-#include <utility>
 #include <vector>
 
 namespace liberafx {
@@ -25,13 +24,30 @@ inline constexpr const char* kLbSharedAliveAttribute = "Alive";
 // A valid shared name: 1..512 UTF-8 bytes, '/'-separated, no empty segment, no control characters.
 LIBERA_RUNTIME_CORE_API bool validName(const char* name) noexcept;
 
+// #367 (docs/design/shared-point-sets.md §5a): the attributes with a fixed name, which a read converts from the publisher's
+// axes and units into the effect's. The effect's package says it; the numbers are the package's, so they never change.
+enum class AttributeConversion : std::uint8_t {
+    None = 0,     // any other name: as published
+    Normal = 1,   // x, y, z: axes only; becomes the point's own normal and has no user column
+    Velocity = 2, // x, y, z: axes and units
+    Rotation = 3, // a quaternion x, y, z, w: axes and handedness
+    Radius = 4    // units only
+};
+inline constexpr std::uint32_t kLbAttributeConversions = 5;
+
+struct ReadAttribute final {
+    std::string name;
+    std::uint32_t column = 0;
+    AttributeConversion conversion = AttributeConversion::None;
+};
+
 // What one Point Set of a loaded effect reads (Point Set table kind 12): the names it gathers, in order, and for each
 // attribute it reads, the user column (0..kLbMaxUserColumns-1) the value lands in. `key` is the Point Set's identity in
 // the host's supplied sets (pointSetSharedKey).
 struct Read final {
     std::string key;
     std::vector<std::string> names;
-    std::vector<std::pair<std::string, std::uint32_t>> attributes;
+    std::vector<ReadAttribute> attributes;
 };
 
 // Diagnostics for one name, as of the last advance.

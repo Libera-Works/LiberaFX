@@ -27,6 +27,14 @@ auto position(const point_set::PointSet& set, std::uint32_t point) -> std::vecto
     return out;
 }
 
+auto normalOf(const point_set::PointSet& set, std::uint32_t point) -> std::vector<double>
+{
+    auto out = std::vector<double>(3);
+    LIBERAFX_CHECK(set.read(point_set::Location{0, point_set::Domain::Point, point, 0, 0},
+                            static_cast<std::uint32_t>(point_set::Attribute::Normal), out.data()) == Result::Ok);
+    return out;
+}
+
 auto user(const point_set::PointSet& set, std::uint32_t point, std::uint32_t column) -> std::vector<double>
 {
     const auto* columns = set.userColumns();
@@ -261,13 +269,157 @@ void runTable()
     auto library = cpu_particle_detail::PointSetLibrary{};
     LIBERAFX_CHECK(library.load(table) == Result::Ok);
     LIBERAFX_CHECK(library.sources.size() == 1 && library.sources[0]->external == 3);
-    LIBERAFX_CHECK(library.sources[0]->sharedNames.size() == 2 && library.sources[0]->sharedAttributes[1].second == 1);
+    LIBERAFX_CHECK(library.sources[0]->sharedNames.size() == 2 && library.sources[0]->sharedAttributes[1].column == 1);
     LIBERAFX_CHECK(library.sources[0]->meshIdentity == pointSetSharedKey(library.sources[0]->slot));
+    LIBERAFX_CHECK(library.sources[0]->sharedAttributes[0].conversion == AttributeConversion::None);
+    // #367: the conversion is in the high four bits of Flame's column byte; one that does not exist is not a package.
+    const auto plainKey = library.sources[0]->slot;
+    const auto columnAt = table.size() - 12 - 1 - 4 - std::strlen(kLbSharedAliveAttribute);
+    LIBERAFX_CHECK(table[columnAt + 1 + 4] == 'A' && table[columnAt] == 0);
+    auto meant = table;
+    meant[columnAt] = 2 << 4 | 5;
+    auto vectors = cpu_particle_detail::PointSetLibrary{};
+    LIBERAFX_CHECK(vectors.load(meant) == Result::Ok);
+    LIBERAFX_CHECK(vectors.sources[0]->sharedAttributes[0].column == 5 &&
+                   vectors.sources[0]->sharedAttributes[0].conversion == AttributeConversion::Velocity && vectors.sources[0]->slot != plainKey);
+    // A Normal goes into the point's own normal: its column number says nothing, so it may be Alive's.
+    meant[columnAt] = 1 << 4 | 1;
+    auto normals = cpu_particle_detail::PointSetLibrary{};
+    LIBERAFX_CHECK(normals.load(meant) == Result::Ok);
+    meant[columnAt] = 5 << 4;
+    auto unknown = cpu_particle_detail::PointSetLibrary{};
+    LIBERAFX_CHECK(unknown.load(meant) == Result::InvalidBinary);
     // The same column twice, or an invalid name, is not a package.
     auto twice = table;
     twice[twice.size() - 12] = 0; // Alive's column, the same as Flame's
     auto broken = cpu_particle_detail::PointSetLibrary{};
     LIBERAFX_CHECK(broken.load(twice) == Result::InvalidBinary);
+}
+
+// #367: what one engine sends for the same thing in the world: right, up and forward in its own axes.
+struct Engine final {
+    const char* name;
+    CoordinateBasis basis;
+    double right[3], up[3], forward[3];
+};
+const Engine kLbEngines[] = {
+    {"Unity", CoordinateBasis::unity(), {1, 0, 0}, {0, 1, 0}, {0, 0, 1}},
+    {"Unreal", CoordinateBasis::unreal(), {0, 1, 0}, {0, 0, 1}, {1, 0, 0}},
+    {"Godot", CoordinateBasis::godot(), {1, 0, 0}, {0, 1, 0}, {0, 0, -1}},
+};
+
+// v turned by the quaternion q (x, y, z, w), as every engine and the effect's own nodes do it.
+void rotate(const double q[4], const double v[3], double out[3])
+{
+    const double t[3] = {2 * (q[1] * v[2] - q[2] * v[1]), 2 * (q[2] * v[0] - q[0] * v[2]), 2 * (q[0] * v[1] - q[1] * v[0])};
+    out[0] = v[0] + q[3] * t[0] + q[1] * t[2] - q[2] * t[1];
+    out[1] = v[1] + q[3] * t[1] + q[2] * t[0] - q[0] * t[2];
+    out[2] = v[2] + q[3] * t[2] + q[0] * t[1] - q[1] * t[0];
+}
+
+// #367: a normal, a velocity, a rotation and a radius in six directions from each engine: the same effect values.
+void runFixedNames()
+{
+    const double effect[6][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+    const auto names = std::vector<std::string>{"Plain", "Normal", "Velocity", "Rotation", "Radius"};
+    const auto read = Read{"key", {"A/B"}, {{"Plain", 0}, {"Normal", 0, AttributeConversion::Normal}, {"Velocity", 1, AttributeConversion::Velocity},
+        {"Rotation", 2, AttributeConversion::Rotation}, {"Radius", 3, AttributeConversion::Radius}, {kLbSharedAliveAttribute, 4}}};
+    const double origin[3] = {10, 20, 30};
+    // A turn about no axis in particular: a wrong handedness cannot hide.
+    const auto size = std::sqrt(0.2 * 0.2 + 0.5 * 0.5 + 0.3 * 0.3 + 0.7 * 0.7);
+    const double turn[4] = {0.2 / size, -0.5 / size, 0.3 / size, 0.7 / size};
+    for (const auto& engine : kLbEngines)
+    {
+        const auto units = engine.basis.unitsPerMetre;
+        const auto host = [&](const double v[3], double scale, double out[3]) {
+            for (auto i = 0; i < 3; ++i) out[i] = (engine.right[i] * v[0] + engine.up[i] * v[1] + engine.forward[i] * v[2]) * scale;
+        };
+        double positions[18];
+        const std::uint64_t ids[] = {5, 3, 1, 0, 2, 4}; // in no order
+        float values[6 * 5 * 4];
+        for (auto p = 0; p < 6; ++p)
+        {
+            const double place[3] = {11.0 + p, 22, 33};
+            double aim[3], velocity[3], turned[3];
+            host(place, units, positions + p * 3);
+            host(effect[p], 1, aim);
+            host(effect[p], 3 * units, velocity);
+            rotate(turn, aim, turned); // the engine turns its own direction with its own quaternion
+            const double lanes[5][4] = {{aim[0], aim[1], aim[2], 9}, {turned[0], turned[1], turned[2], 9},
+                {velocity[0], velocity[1], velocity[2], 9}, {turn[0], turn[1], turn[2], turn[3]}, {units, 2 * units, 3 * units, 4 * units}};
+            for (auto a = 0; a < 5; ++a)
+                for (auto lane = 0; lane < 4; ++lane) values[(p * 5 + a) * 4 + lane] = static_cast<float>(lanes[a][lane]);
+        }
+        auto registry = Registry{};
+        LIBERAFX_CHECK(registry.setPoints(1, "A/B", positions, ids, 6, names, values, engine.basis) == Result::Ok);
+        auto current = std::shared_ptr<const point_set::PointSet>{};
+        const auto check = [&](const point_set::PointSet& set, double alive) {
+            for (auto p = 0; p < 6; ++p)
+            {
+                const auto plain = user(set, p, 0), velocity = user(set, p, 1), rotation = user(set, p, 2), radius = user(set, p, 3);
+                const auto normal = normalOf(set, p), place = position(set, p);
+                for (auto lane = 0; lane < 4; ++lane) LIBERAFX_CHECK(plain[lane] == values[p * 5 * 4 + lane]); // to the bit
+                const double expected[3] = {1.0 + p, 2, 3};
+                double again[3];
+                rotate(rotation.data(), effect[p], again);
+                for (auto i = 0; i < 3; ++i)
+                {
+                    LIBERAFX_CHECK(near(velocity[i], 3 * effect[p][i]) && near(place[i], expected[i], 1e-4));
+                    LIBERAFX_CHECK(near(again[i], normal[i])); // turned here = turned in the engine
+                }
+                for (auto lane = 0; lane < 4; ++lane) LIBERAFX_CHECK(near(radius[lane], lane + 1));
+                LIBERAFX_CHECK(velocity[3] == 9 && near(rotation[3], turn[3]));
+                LIBERAFX_CHECK(user(set, p, 4)[0] == alive);
+            }
+        };
+        auto set = advance(registry, read, origin, current);
+        check(*set, 1);
+        // Its values stay what they are while the points fade (a name without a fixed schema forgets it with its last publisher).
+        LIBERAFX_CHECK(registry.setSchema("A/B", names, true) == Result::Ok);
+        LIBERAFX_CHECK(registry.removePublisher(1) == Result::Ok);
+        check(*advance(registry, read, origin, current), 0);
+    }
+    // Two engines' axes under one name: each point by its own publisher's.
+    auto registry = Registry{};
+    const std::uint64_t id[] = {1};
+    const double at[3] = {};
+    for (auto e = 0; e < 3; ++e)
+    {
+        float value[8]{};
+        for (auto i = 0; i < 3; ++i)
+        {
+            value[i] = static_cast<float>(kLbEngines[e].forward[i] * kLbEngines[e].basis.unitsPerMetre);
+            value[4 + i] = static_cast<float>(kLbEngines[e].right[i]);
+        }
+        LIBERAFX_CHECK(registry.setPoints(e + 1, "A/B", at, id, 1, {"Velocity", "Normal"}, value, kLbEngines[e].basis) == Result::Ok);
+    }
+    auto current = std::shared_ptr<const point_set::PointSet>{};
+    const auto set = advance(registry, Read{"k", {"A/B"}, {{"Velocity", 0, AttributeConversion::Velocity}, {"Normal", 0, AttributeConversion::Normal}}}, at, current);
+    for (auto e = 0u; e < 3; ++e)
+        LIBERAFX_CHECK(near(user(*set, e, 0)[0], 0) && near(user(*set, e, 0)[1], 0) && near(user(*set, e, 0)[2], 1) &&
+                       near(normalOf(*set, e)[0], 1) && near(normalOf(*set, e)[1], 0) && near(normalOf(*set, e)[2], 0));
+    // The quick map gives the bits of convertCoordinates, in every basis there is.
+    const double sample[3] = {1.25, -7.1, 0.3};
+    for (auto code = 0; code < 6 * 6 * 6; ++code)
+    {
+        const auto axis = [](int item) { return item < 3 ? item + 1 : 2 - item; };
+        const auto basis = CoordinateBasis{{axis(code % 6), axis(code / 6 % 6), axis(code / 36)}, 100};
+        if (!validCoordinateBasis(basis)) continue;
+        const auto map = HostToEffect{basis};
+        const std::pair<SpatialValueKind, double> kinds[] = {{SpatialValueKind::Position, map.metresPerUnit},
+            {SpatialValueKind::Vector, map.metresPerUnit}, {SpatialValueKind::Direction, 1}, {SpatialValueKind::AngularVector, map.mirror}};
+        for (const auto& [kind, scale] : kinds)
+        {
+            double slow[3], quick[3];
+            LIBERAFX_CHECK(convertCoordinates(basis, kind, false, sample, 3, slow) == Result::Ok);
+            map.turn(sample, scale, quick);
+            LIBERAFX_CHECK(slow[0] == quick[0] && slow[1] == quick[1] && slow[2] == quick[2]);
+        }
+    }
+    // An id twice is refused in any order.
+    const double three[9] = {};
+    for (const auto& twice : {std::vector<std::uint64_t>{1, 1, 2}, std::vector<std::uint64_t>{2, 1, 2}})
+        LIBERAFX_CHECK(registry.setPoints(9, "A/B", three, twice.data(), 3, {}, nullptr) == Result::InvalidArgument);
 }
 
 // The shared effect world: host coordinates converted once (an Unreal basis: centimetres, Z up).
@@ -331,6 +483,7 @@ int main()
     runOrigins();
     runSchemas();
     runMissing();
+    runFixedNames();
     runTable();
     runDangling();
     runWorld();

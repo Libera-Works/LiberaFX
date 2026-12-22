@@ -288,17 +288,17 @@ public static partial class CpuParticleCompilation
                     else if (set.Shared is { } shared)
                     {
                         // 12 Shared Points (#201): u8 names, each u32 length + UTF-8; u8 attributes, each u32 length +
-                        // UTF-8 + u8 user column (Core LbCpuParticlePointSets.cpp).
+                        // UTF-8 + u8: the user column, and the conversion (#367) in the high four bits (Core LbCpuParticlePointSets.cpp).
                         if (shared.Columns.Any(item => item.Column >= PointAttributeColumns.MaximumColumns))
                             throw new InvalidDataException($"Point Set '{set.Name}': the Point Sets declare more than {PointAttributeColumns.MaximumColumns} attributes in all.");
                         source_.Write((byte)12);
                         source_.Write((byte)shared.Names.Count);
                         foreach (var item in shared.Names) WriteText(source_, item);
                         source_.Write((byte)shared.Columns.Count);
-                        foreach (var (attribute, column) in shared.Columns)
+                        foreach (var (attribute, column, conversion) in shared.Columns)
                         {
                             WriteText(source_, attribute);
-                            source_.Write((byte)column);
+                            source_.Write((byte)(column | conversion << 4));
                         }
                     }
                     else if (set.PointSlot is { } pointSlot)

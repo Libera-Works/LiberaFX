@@ -16,6 +16,28 @@ public sealed record SharedPointAttribute(string Name, string Type = "Float")
     public int Width => PointAttributeColumns.WidthOf(Type);
 }
 
+/// <summary>
+/// #367 (docs/design/shared-point-sets.md §5a): the attribute names whose numbers a read converts from the game's axes and
+/// units into the effect's, like Position. Any other name is plain numbers. A name's place in the list plus 1 is its
+/// number in the package (Core shared_points::AttributeConversion), so the list only grows.
+/// </summary>
+public static class SharedPointConversions
+{
+    public const string Normal = "Normal";
+    private static readonly SharedPointAttribute[] Fixed = [new(Normal, "Float3"), new("Velocity", "Float3"), new("Rotation", "Float4"), new("Radius")];
+
+    public static string? TypeOf(string name) => Fixed.FirstOrDefault(item => item.Name == name)?.Type;
+
+    /// <summary>The attribute's number in the package; 0: as sent. Throws when a fixed name has another type.</summary>
+    public static int Code(SharedPointAttribute attribute)
+    {
+        var index = Array.FindIndex(Fixed, item => item.Name == attribute.Name);
+        if (index >= 0 && Fixed[index].Width != attribute.Width)
+            throw new InvalidDataException($"attribute '{attribute.Name}' is {attribute.Type}, but LIBERA FX converts this name from the game's axes and units as {Fixed[index].Type}. For other content choose another name.");
+        return index + 1;
+    }
+}
+
 /// <summary>A registered shared name. <paramref name="Members"/>: the ids of the names a group reads; null for a name.</summary>
 public sealed record SharedPointName(Guid Id, string Name, IReadOnlyList<SharedPointAttribute> Attributes,
     IReadOnlyList<Guid>? Members = null)
@@ -117,7 +139,9 @@ public static partial class SharedPointNames
         if (entry.Attributes is null) throw new InvalidDataException($"Shared name '{entry.Name}' needs an attribute list (it may be empty).");
         if (entry.Attributes.Count > MaximumAttributes)
             throw new InvalidDataException($"Shared name '{entry.Name}' carries at most {MaximumAttributes} attributes.");
-        var text = string.Join(", ", entry.Attributes.Select(item => $"{item?.Name}:{item?.Type}"));
+        if (entry.Attributes.Count(item => item?.Name == SharedPointConversions.Normal) > 1)
+            throw new InvalidDataException($"Shared name '{entry.Name}': Attribute '{SharedPointConversions.Normal}' is declared twice.");
+        var text = string.Join(", ", entry.Attributes.Where(item => item?.Name != SharedPointConversions.Normal).Select(item => $"{item?.Name}:{item?.Type}"));
         try { PointAttributeColumns.Parse(text); }
         catch (InvalidDataException ex) { throw new InvalidDataException($"Shared name '{entry.Name}': {ex.Message}"); }
         if (entry.Attributes.Any(item => item.Name == AliveAttribute))
@@ -129,7 +153,27 @@ public static partial class SharedPointNames
         left.Attributes.Zip(right.Attributes).All(pair => pair.First.Name == pair.Second.Name && pair.First.Width == pair.Second.Width);
 
     private static string Describe(SharedPointName entry) =>
-        entry.Attributes.Count == 0 ? "no attributes" : string.Join(", ", entry.Attributes.Select(item => $"{item.Name}:{item.Type}"));
+        entry.Attributes.Count == 0 ? "no attributes" : AttributeText(entry.Attributes);
+
+    /// <summary>"Name:Type, …": the text <see cref="ParseAttributes"/> reads.</summary>
+    public static string AttributeText(IReadOnlyList<SharedPointAttribute> attributes) =>
+        string.Join(", ", attributes.Select(item => $"{item.Name}:{item.Type}"));
+
+    /// <summary>Reads "Name:Type, …" as a user types it. No type: Float, or the type of a name LIBERA FX converts
+    /// (<see cref="SharedPointConversions"/>), which takes no other. Throws with a readable message.</summary>
+    public static IReadOnlyList<SharedPointAttribute> ParseAttributes(string? text)
+    {
+        var attributes = new List<SharedPointAttribute>();
+        foreach (var entry in (text ?? "").Split([',', ';', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var parts = entry.Split(':', 2, StringSplitOptions.TrimEntries);
+            var type = parts.Length > 1 ? parts[1] : SharedPointConversions.TypeOf(parts[0]) ?? "Float";
+            var attribute = new SharedPointAttribute(parts[0], PointAttributeColumns.Types[PointAttributeColumns.WidthOf(type) - 1]);
+            SharedPointConversions.Code(attribute);
+            attributes.Add(attribute);
+        }
+        return attributes;
+    }
 
     public static IReadOnlyList<SharedPointName> Parse(string json)
     {

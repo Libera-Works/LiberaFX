@@ -736,16 +736,13 @@ Result EffectWorld::setSharedPoints(std::uint64_t publisher, const char *name, c
             if (!attributeNames[i]) return Result::InvalidArgument;
             names.emplace_back(attributeNames[i]);
         }
-        // Converted once from the host to effect coordinates (#161, #162), kept absolute.
+        // Converted once from the host to effect coordinates (#161, #162), kept absolute; setPoints checks that they are
+        // finite. The attributes stay as given: the reading effect converts those with a fixed name (#367).
+        if (count && !positions) return Result::InvalidArgument;
+        const auto map = HostToEffect{basis};
         auto canonical = std::vector<double>(count * 3);
-        for (auto p = std::size_t{}; p < count; ++p)
-        {
-            if (!positions) return Result::InvalidArgument;
-            const double host[3] = {positions[p * 3], positions[p * 3 + 1], positions[p * 3 + 2]};
-            if (!std::isfinite(host[0]) || !std::isfinite(host[1]) || !std::isfinite(host[2])) return Result::NonFinite;
-            if (!toCanonical(basis, SpatialValueKind::Position, host, canonical.data() + p * 3)) return Result::InvalidArgument;
-        }
-        return impl_->sharedPoints.setPoints(publisher, name, canonical.data(), ids, count, names, values);
+        for (auto p = std::size_t{}; p < count; ++p) map.turn(positions + p * 3, map.metresPerUnit, canonical.data() + p * 3);
+        return impl_->sharedPoints.setPoints(publisher, name, canonical.data(), ids, count, names, values, basis);
     }
     catch (const std::bad_alloc &)
     {
