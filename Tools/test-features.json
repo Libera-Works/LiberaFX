@@ -3526,7 +3526,7 @@
       "dependsOn": ["render-graph", "engine-resources"],
       "ui": ["--material-authoring"],
       "tests": {
-        "dotnet": ["--material-authoring", "--editor-checks"],
+        "dotnet": ["--material-authoring", "--cpu-particles", "--editor-checks"],
         "unreal": ["Libera.Runtime.ParticleMaterial.RealRhi"],
         "godot": ["particle_material_smoke", "material_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaParticleMaterialVerification.Run"]
@@ -4842,7 +4842,7 @@
       "dependsOn": ["runtime-host", "spawnable-package", "world-field"],
       "ui": ["--runtime-integration"],
       "tests": {
-        "dotnet": ["--preview-pictures", "--preview-protocol", "--compiled-preview-protocol", "--runtime-integration", "--editor-checks"],
+        "dotnet": ["--preview-pictures", "--preview-protocol", "--game-io", "--compiled-preview-protocol", "--runtime-integration", "--editor-checks"],
         "ctest": ["liberafx_live_preview_tests", "liberafx_live_package_tests", "liberafx_preview_invitation_tests", "liberafx_prepared_execution_tests", "liberafx_live_preview_fixture_tests"],
         "unreal": [
           "Libera.Editor.Preview.ConnectionInvitation",

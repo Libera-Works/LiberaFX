@@ -1439,7 +1439,7 @@ Material bindings, per-particle material parameters and Render Graph colour pass
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--material-authoring` (smoke) |
-| Logic | .NET | `--editor-checks` |
+| Logic | .NET | `--cpu-particles`, `--editor-checks` |
 | Engine | Unreal | `Libera.Runtime.ParticleMaterial.RealRhi` (smoke) |
 | Engine | Godot | `particle_material_smoke`, `material_smoke` (smoke) |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaParticleMaterialVerification.Run` (smoke) |
@@ -1762,7 +1762,7 @@ Editor-to-engine preview protocol, compiled package preview, viewer discovery, c
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--runtime-integration` |
-| Logic | .NET | `--preview-pictures`, `--preview-protocol` (smoke), `--compiled-preview-protocol`, `--editor-checks` |
+| Logic | .NET | `--preview-pictures`, `--preview-protocol` (smoke), `--game-io`, `--compiled-preview-protocol`, `--editor-checks` |
 | Native | ctest | `liberafx_live_preview_tests` (smoke), `liberafx_live_package_tests`, `liberafx_preview_invitation_tests`, `liberafx_prepared_execution_tests`, `liberafx_live_preview_fixture_tests` |
 | Engine | Unreal | `Libera.Editor.Preview.ConnectionInvitation`, `Libera.Editor.Preview.DeferredTabRestoration`, `Libera.Editor.Preview.EmptySceneAndDeferredConnection`, `Libera.Editor.Preview.LocalDiscovery`, `Libera.Editor.Preview.MenuShowLifecycle`, `Libera.Editor.Preview.NativeCameraNavigation`, `Libera.Editor.Preview.ProfileRestart`, `Libera.Runtime.EditorConnection.PreviewMotionInstances`, `Libera.Runtime.EditorConnection.PreviewMotionWorldFields`, `Libera.Runtime.EditorTransport.ReceiveQueueBurst`, `Libera.Runtime.EditorTransport.Validation` (smoke) |
 | Engine | Godot | `preview_pictures_smoke`, `package_preview_smoke` (smoke), `godot_wss_editor_send_smoke`, `godot_editor_preview` |
