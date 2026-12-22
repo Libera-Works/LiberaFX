@@ -18,6 +18,9 @@
 #include "Misc/ScopeExit.h"
 #include "Render/LiberaCpuSpriteBatches.h"
 #include "RenderingThread.h"
+#include "UObject/UObjectIterator.h"
+#include "Engine/Texture2D.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 // #265 draw batching (docs/design/draw-batching.md) in pixels, for two effects beside the -LiberaDrawOrderFixtures=<dir>
 // folder: direct-sprite.lfxp (one Direct Draw sprite, a CPU sprite card on the GPU sprite path) and
@@ -212,7 +215,43 @@ bool LiberaDrawBatchPixels(FAutomationTestBase& test, const FString& path, bool 
     test.AddInfo(FString::Printf(TEXT("%s: %d lit pixels, %d differ (worst %.4f)"), *name, lit, different, worst));
     test.TestTrue(*(name + TEXT(": the effects are drawn")), lit > 40);
     test.TestTrue(*(name + TEXT(": batched and separate draws look the same")), different <= on.Num() / 500);
-    if (!readsTime) return true;
+    // #300: a material value that changes every frame (here an animated one, below the time) must not make draw objects every frame.
+    const auto keeps = [&](const TCHAR* what)
+    {
+        const auto objects = []
+        {
+            auto count = 0;
+            for (TObjectIterator<UMaterialInstanceDynamic> it; it; ++it) ++count;
+            for (TObjectIterator<UTexture2D> it; it; ++it) ++count;
+            return count;
+        };
+        frames(2, false);
+        const auto primitivesBefore = LiberaCpuSpriteBatches::PrimitivesMade();
+        const auto objectsBefore = objects();
+        constexpr int32 kLbFrames = 30;
+        for (auto frame = 0; frame < kLbFrames; ++frame)
+        {
+            // No master reads this one, so the picture stays; the batches tell materials apart by every value.
+            if (!readsTime)
+                for (TObjectIterator<UMaterialInstanceDynamic> it; it; ++it)
+                    it->SetScalarParameterValue(TEXT("LiberaTestAnimated"), float(frame + 1));
+            frames(1, false);
+        }
+        const auto primitives = int32(LiberaCpuSpriteBatches::PrimitivesMade() - primitivesBefore), made = objects() - objectsBefore;
+        LiberaCpuSpriteBatches::Stats(world, batches, members);
+        test.AddInfo(FString::Printf(TEXT("%s, %s: %d primitives, %d materials and textures made in %d frames, %d batches"), *name, what,
+            primitives, made, kLbFrames, batches));
+        // A particle count that grows may still enlarge a batch now and then.
+        test.TestTrue(*FString::Printf(TEXT("%s: %s makes no primitive every frame"), *name, what), primitives < kLbFrames / 2);
+        test.TestTrue(*FString::Printf(TEXT("%s: %s makes no material or texture every frame"), *name, what), made < kLbFrames / 2);
+        test.TestTrue(*FString::Printf(TEXT("%s: %s still draws"), *name, what), batches > (readsTime ? 1 : 0));
+    };
+    if (!readsTime)
+    {
+        batching->Set(1, ECVF_SetByCode);
+        keeps(TEXT("an animated value"));
+        return true;
+    }
 
     // The time as a material parameter: the reference picture, one draw per age.
     batching->Set(1, ECVF_SetByCode);
@@ -233,6 +272,7 @@ bool LiberaDrawBatchPixels(FAutomationTestBase& test, const FString& path, bool 
     }
     test.AddInfo(FString::Printf(TEXT("%s: %d pixels differ from the time as a parameter (worst %.4f)"), *name, different, worst));
     test.TestTrue(*(name + TEXT(": each effect shows its own time")), different <= on.Num() / 500);
+    keeps(TEXT("the time in the material"));
     return true;
 }
 }

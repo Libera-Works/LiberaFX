@@ -74,6 +74,42 @@ uint64 MaterialHash(const UMaterialInstanceDynamic* material)
     return hash;
 }
 
+// Whether one instance sets a parameter the other does not (per-draw ones aside): then a copy of all is needed.
+template<typename FValues>
+bool SameParameters(const FValues& from, const FValues& to)
+{
+    auto count = 0;
+    for (const auto& value : to) count += PerDrawParameter(value.ParameterInfo) ? 0 : 1;
+    for (const auto& value : from)
+    {
+        if (PerDrawParameter(value.ParameterInfo)) continue;
+        if (!to.ContainsByPredicate([&value](const auto& other) { return other.ParameterInfo == value.ParameterInfo; })) return false;
+        --count;
+    }
+    return count == 0;
+}
+
+// Gives a batch's own instance the values of another of the same parent; only what changed goes to the renderer.
+void CopyValues(const UMaterialInstanceDynamic& from, UMaterialInstanceDynamic& to)
+{
+    if (!from.DoubleVectorParameterValues.IsEmpty() || !to.DoubleVectorParameterValues.IsEmpty() ||
+        !SameParameters(from.ScalarParameterValues, to.ScalarParameterValues) ||
+        !SameParameters(from.VectorParameterValues, to.VectorParameterValues) ||
+        !SameParameters(from.TextureParameterValues, to.TextureParameterValues))
+    {
+        to.CopyParameterOverrides(const_cast<UMaterialInstanceDynamic*>(&from));
+        return;
+    }
+    for (const auto& value : from.ScalarParameterValues)
+        if (!PerDrawParameter(value.ParameterInfo)) to.SetScalarParameterValueByInfo(value.ParameterInfo, value.ParameterValue);
+    for (const auto& value : from.VectorParameterValues)
+        if (!PerDrawParameter(value.ParameterInfo)) to.SetVectorParameterValueByInfo(value.ParameterInfo, value.ParameterValue);
+    for (const auto& value : from.TextureParameterValues)
+        if (!PerDrawParameter(value.ParameterInfo)) to.SetTextureParameterValueByInfo(value.ParameterInfo, value.ParameterValue);
+}
+
+int64 PrimitivesCreated = 0; // PrimitivesMade
+
 struct FDrawBatch
 {
     TUniquePtr<FLiberaNativeInstancedMeshPrimitive> Primitive;
@@ -82,6 +118,7 @@ struct FDrawBatch
     TStrongObjectPtr<UMaterialInstanceDynamic> Material;
     TSharedPtr<FLiberaGpuCpuSprites, ESPMode::ThreadSafe> Sprites;
     uint64 Signature = 0;
+    uint64 Shape = 0; // Shape() of the member the primitive was made for
     int32 Members = 0;
     // One member draws exactly as its own primitive would (its placement, its measured box); several share the union.
     bool bSingle = true;
@@ -141,6 +178,29 @@ FVector CameraOf(const FLiberaGpuCpuSpriteFrame& frame)
     for (auto row = 0; row < 3; ++row)
         host[row] = basis.M[row][0] * camera.X + basis.M[row][1] * camera.Y + basis.M[row][2] * camera.Z;
     return frame.HostOrigin + host;
+}
+
+// What a batch's primitive is made of, for the member it is made for: a batch with this shape can draw the member whatever its
+// material values are now. (An Engine Material is drawn with the member's own instance, so it is part of the shape.)
+uint64 Shape(const FLiberaCpuSpriteBatchMember& member)
+{
+    const auto* material = member.Material.Get();
+    const auto* drawn = member.bProcedural && material ? static_cast<const UObject*>(material->Parent.Get()) : material;
+    auto hash = uint64(reinterpret_cast<UPTRINT>(member.Owner.Get()));
+    for (const void* part : {static_cast<const void*>(drawn), static_cast<const void*>(member.Mesh.Get()),
+             static_cast<const void*>(member.Placement.Anchor.Get())}) hash = Mix(hash, uint64(reinterpret_cast<UPTRINT>(part)));
+    hash = Mix(hash, uint64(member.Sprites ? member.Sprites->ChainHash() : 0));
+    const auto& placement = member.Placement;
+    const int32 numbers[]{member.bProcedural ? 1 : 0, int32(member.ExtraCount), member.ExtraFloats, placement.bSorted ? 1 : 0,
+        placement.Order, placement.Group, placement.Priority, int32(placement.BoundsMode), placement.LodEntry, int32(placement.Views.Index)};
+    hash = MixBytes(hash, numbers, sizeof numbers);
+    hash = MixBytes(hash, &placement.Padding, sizeof placement.Padding);
+    hash = MixBytes(hash, &placement.Center, sizeof placement.Center);
+    hash = MixBytes(hash, &placement.Extent, sizeof placement.Extent);
+    hash = Mix(hash, GetTypeHash(placement.View));
+    for (const auto token : {placement.ViewToken, placement.LodToken, placement.FadeToken}) hash = Mix(hash, token.PrimIDValue);
+    for (const auto key : placement.Views.Keys) hash = Mix(hash, key);
+    return hash;
 }
 
 void Release(FDrawBatch& batch)
@@ -352,8 +412,37 @@ void Flush(UWorld* world)
         }
         groups = MoveTemp(split);
     }
+    // #300: a material value that changes every frame gives a new key every frame. Its batch is taken over, not made
+    // again: a new one per effect and frame (primitive, and a Procedural Material's instance and values texture, which wait for the
+    // garbage collector) used up the memory of the machine.
+    TMap<uint64, TUniquePtr<FDrawBatch>> left; // by shape
     for (auto it = batches->Batches.CreateIterator(); it; ++it)
-        if (!groups.Contains(it.Key())) it.RemoveCurrent();
+    {
+        if (groups.Contains(it.Key())) continue;
+        if (it.Value() && it.Value()->Primitive) left.Add(it.Value()->Shape, MoveTemp(it.Value()));
+        it.RemoveCurrent();
+    }
+    if (!left.IsEmpty())
+    {
+        for (const auto& [key, members] : groups)
+        {
+            if (batches->Batches.Contains(key)) continue;
+            for (const auto& member : members)
+            {
+                auto taken = TUniquePtr<FDrawBatch>{};
+                if (!left.RemoveAndCopyValue(Shape(*member), taken)) continue;
+                taken->Signature = 0;
+                if (member->bProcedural && taken->Values.Material)
+                {
+                    CopyValues(*member->Material, *taken->Values.Material);
+                    taken->Values.BoundValuesMaterial = nullptr; // binds its own values again
+                }
+                batches->Batches.Add(key, MoveTemp(taken));
+                break;
+            }
+        }
+        left.Empty();
+    }
     for (auto& [key, members] : groups)
     {
         // Far to near from the first member's camera (by each member's own anchor), as the engine orders separate
@@ -514,6 +603,8 @@ void Flush(UWorld* world)
             if (!owner || !created->CreateForCompute(*owner, first.Mesh.Get(), overrides, capacity, first.ExtraFloats))
                 continue;
             batch.Primitive = MoveTemp(created);
+            batch.Shape = Shape(first);
+            ++PrimitivesCreated;
             batch.Capacity = capacity;
             batch.PrimitiveOwner = owner;
             batch.bSingle = single;
@@ -553,6 +644,8 @@ void AddOwnedStats(const ULiberaSpawnableComponent* owner, int32& primitives, in
         }
     }
 }
+
+int64 PrimitivesMade() { return PrimitivesCreated; }
 
 void Stats(const UWorld* world, int32& batches, int32& members)
 {
