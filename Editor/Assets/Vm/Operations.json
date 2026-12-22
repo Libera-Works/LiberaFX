@@ -671,6 +671,18 @@
       {
         "op": 82,
         "id": "Choose"
+      },
+      {
+        "op": 83,
+        "id": "Variable"
+      },
+      {
+        "op": 84,
+        "id": "ReadVariable"
+      },
+      {
+        "op": 85,
+        "id": "SetVariable"
       }
     ]
   }

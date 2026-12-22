@@ -119,6 +119,7 @@ internal static partial class Program
             Run("Particle sort twin: Cells and Buckets digits and the stable counting order (#226)", VerifyParticleBucketSort);
             Run("Particle Goal spring and arrive lowering", VerifyGoals);
             Run("Named attributes nothing writes are not stored", VerifyUnwrittenAttributes);
+            Run("Variables of a kernel", VerifyVariables);
             Run("Collide Shape lowering matches the CPU Collide nodes", VerifyCollideShapes);
             Run("Scalability and Quality Tier in GPU programs", VerifyScalability);
             Run("an F-Curve in a GPU Particle is one instruction (#270)", () =>

@@ -108,7 +108,7 @@ public static class GpuCompiler
     /// </summary>
     public static GpuProgram Lower(GpuProgram program)
     {
-        program = GpuCollideRadius.Lower(NodePackFormula.Expand(program));
+        program = GpuVariables.Lower(GpuCollideRadius.Lower(NodePackFormula.Expand(program)));
         // The steps of the converter itself stand here; those of single operators are handlers (GpuLowering).
         program = GpuMatrixLowering.RemoveMatrices(GpuLowering.Run(program, GpuLoweringStage.Early));
         program = GpuEmitterShapeLowering.LowerSpawnShape(program);
@@ -234,6 +234,7 @@ public static class GpuCompiler
             if (ValidId(k.Id)) kernels.TryAdd(k.Id, k);
             if (!Enum.IsDefined(k.Stage) || k.Stage == KernelStage.Render) Add("Stage", k.Stage == KernelStage.Render ? "Render kernels are compiled from a renderer's Render Graph and are not stored in the program." : "Unsupported kernel stage.", k.Id);
             ValidateKernel(k, attributes, resources, limits, d, p.WorldFields, p.PointSets);
+            GpuVariables.Validate(k, p, d);
         }
         bool rendered = false;
         bool updated = false;
@@ -349,7 +350,7 @@ public static class GpuCompiler
                 _ => checks?.Payload(n.Op) ?? default
             };
             if (n.Value.Count != 0 && payload.Values != -1 && n.Value.Count != payload.Values ||
-                n.Op is not (GpuOp.ReadAttribute or GpuOp.ReadAttributeById) && n.Attribute is not null ||
+                n.Op is not (GpuOp.ReadAttribute or GpuOp.ReadAttributeById) && !payload.Attribute && n.Attribute is not null ||
                 n.Op != GpuOp.ReadUniform && n.Uniform is not null ||
                 !payload.Resource && n.Resource is not null || !payload.Component && n.ComponentIndex is not null ||
                 !payload.Curve && (n.Curve is not null || n.CurveTable is not null) ||

@@ -15,7 +15,9 @@ public enum TypePolicy
     // #359 And, Or, Xor, Not: Bool in, Bool out.
     Logic,
     // #359 Select with any number of inputs: a Float or a Bool chooses, the others have the result's type.
-    Choose
+    Choose,
+    // #359 Variable and Read Variable (no inputs), Set Variable (a Bool, then a value of the node's type).
+    Variable
 }
 public sealed record GpuInputDescriptor(string Id, GpuType DefaultType, IReadOnlyList<double> DefaultValue,
     bool OptionalInDsl = false, double? Minimum = null, double? Maximum = null);
@@ -113,7 +115,8 @@ public static partial class GpuOperationRegistry
         result = d.ResultType ?? d.Policy switch
         {
             TypePolicy.Compose => inputs.Count switch { 2 => GpuType.Float2, 3 => GpuType.Float3, 4 => GpuType.Float4, _ => GpuType.Float },
-            TypePolicy.Select or TypePolicy.Choose => inputs[1],
+            TypePolicy.Variable when inputs.Count == 0 => GpuType.Float,
+            TypePolicy.Select or TypePolicy.Choose or TypePolicy.Variable => inputs[1],
             TypePolicy.ArithmeticBroadcast or TypePolicy.FloatBroadcast => inputs.OrderByDescending(Components).First(),
             _ => inputs[0]
         };
@@ -159,6 +162,7 @@ public static partial class GpuOperationRegistry
             TypePolicy.PointSetRead => inputs[0] == GpuType.Float4 && result is GpuType.Float or GpuType.Float2 or GpuType.Float3 or GpuType.Float4,
             TypePolicy.PointSetCount or TypePolicy.Scalability => inputs.Count == 0,
             TypePolicy.Choose => inputs[0] is GpuType.Float or GpuType.Bool && (Float(result) || result == GpuType.Bool) && inputs.Skip(1).All(type => type == result),
+            TypePolicy.Variable => GpuVariables.IsType(result) && (inputs.Count == 0 || inputs[0] == GpuType.Bool && inputs[1] == result),
             TypePolicy.Logic => inputs.All(type => type == GpuType.Bool),
             TypePolicy.EmitEvent => inputs.Count == 1 && inputs[0] == GpuType.Float,
             TypePolicy.Spring => inputs.Count == 5 && inputs.Take(3).All(type => type == GpuType.Float3) &&
@@ -180,7 +184,7 @@ public static partial class GpuOperationRegistry
     {
         if (d.Policy == TypePolicy.FlowMapSample)
             return preferredResult == GpuType.Float3 ? [In(d.Inputs[0].Id, GpuType.Float3, 0)] : d.Inputs;
-        if (d.Policy is not (TypePolicy.ArithmeticBroadcast or TypePolicy.FloatBroadcast or TypePolicy.FloatUnary or TypePolicy.NumericUnary or TypePolicy.Select or TypePolicy.Choose or TypePolicy.VectorUnary or TypePolicy.Remap))
+        if (d.Policy is not (TypePolicy.ArithmeticBroadcast or TypePolicy.FloatBroadcast or TypePolicy.FloatUnary or TypePolicy.NumericUnary or TypePolicy.Select or TypePolicy.Choose or TypePolicy.Variable or TypePolicy.VectorUnary or TypePolicy.Remap))
             return d.Inputs;
         // A Matrix (#182) or Quaternion result is never valid here; validation reports it.
         if (preferredResult is GpuType.Matrix or GpuType.Quaternion) return d.Inputs;
@@ -188,7 +192,7 @@ public static partial class GpuOperationRegistry
             throw new ArgumentOutOfRangeException(nameof(preferredResult));
         var defaults = Array.AsReadOnly(d.Inputs.Select((input, i) =>
         {
-            if (d.Policy == TypePolicy.Remap && i > 0 || d.Policy == TypePolicy.Choose && i == 0) return input;
+            if (d.Policy == TypePolicy.Remap && i > 0 || d.Policy is TypePolicy.Choose or TypePolicy.Variable && i == 0) return input;
             var t = d.Policy == TypePolicy.Select && i == 0 ? GpuType.Bool : preferredResult;
             if (t == input.DefaultType) return input;
             return input with { DefaultType = t, DefaultValue = Array.AsReadOnly(Enumerable.Repeat(input.DefaultValue[0], Components(t)).ToArray()) };
@@ -198,7 +202,7 @@ public static partial class GpuOperationRegistry
     public static bool TryGetDslOperation(string name, out GpuOp op)
     {
         foreach (var d in Operations.Values)
-            if (d.DslName == name && d.Policy is not (TypePolicy.Literal or TypePolicy.Attribute or TypePolicy.Uniform or TypePolicy.Component or TypePolicy.FieldSample or TypePolicy.Scalability or TypePolicy.Decompose))
+            if (d.DslName == name && d.Policy is not (TypePolicy.Literal or TypePolicy.Attribute or TypePolicy.Uniform or TypePolicy.Component or TypePolicy.FieldSample or TypePolicy.Variable or TypePolicy.Scalability or TypePolicy.Decompose))
             { op = d.Op; return true; }
         op = default; return false;
     }

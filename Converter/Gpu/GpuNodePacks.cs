@@ -86,6 +86,7 @@ internal sealed class LiberaGpuPack : IGpuNodePack
         registry.Lower(GpuLoweringStage.Normal, "__gpuCollide_", new GpuCollideLowering.Handler(), GpuOp.CollideShape);
         registry.Lower(GpuLoweringStage.Late, "__gpuScalability_", new GpuScalabilityLowering.Handler(), GpuOp.Scalability);
         registry.Lower(GpuLoweringStage.Late, "__gpuLogic_", new GpuLogicLowering(), GpuOp.And, GpuOp.Or, GpuOp.Xor, GpuOp.Not, GpuOp.Choose);
+        registry.Lower(GpuLoweringStage.Early, GpuVariables.IdPrefix, new GpuVariables.Handler(), GpuOp.Variable, GpuOp.ReadVariable, GpuOp.SetVariable);
         GpuInstructionHandlers.Register(registry);
     }
 }

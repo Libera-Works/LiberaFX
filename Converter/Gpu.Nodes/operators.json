@@ -333,6 +333,19 @@
       "id": "Choose", "displayName": "Select", "typePolicy": "Choose", "growsTo": 17,
       "inputs": [{ "id": "index", "type": "Float" }, { "id": "in0", "type": "Float" }, { "id": "in1", "type": "Float" }],
       "comment": "#359: the CPU node Select. ComponentIndex 1 wraps a number out of range. The converter replaces it with the instruction Select (GpuLogicLowering)."
+    },
+    {
+      "id": "Variable", "typePolicy": "Variable", "inputs": [],
+      "comment": "#359: the CPU node Variable. Attribute is its name, Value the initial value. The converter replaces the three with a hidden attribute (GpuVariables)."
+    },
+    {
+      "id": "ReadVariable", "displayName": "Read Variable", "dslName": "read", "typePolicy": "Variable", "inputs": [],
+      "comment": "#359: the CPU node Read Variable: the value at the start of the step."
+    },
+    {
+      "id": "SetVariable", "displayName": "Set Variable", "dslName": "set", "typePolicy": "Variable",
+      "inputs": [{ "id": "condition", "type": "Bool", "default": 1 }, { "id": "value", "type": "Float" }],
+      "comment": "#359: the CPU node Set Variable, with a condition where that one has a Signal. Nothing reads its result."
     }
   ]
 }

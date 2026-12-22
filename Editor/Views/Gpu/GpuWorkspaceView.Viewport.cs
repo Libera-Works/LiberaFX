@@ -342,8 +342,8 @@ public partial class GpuWorkspaceView : UserControl
                                 KernelId = kernel.Id,
                                 NodeId = created.Id,
                                 SourceId = pendingSourceId,
-                                // A Select (#359) takes a vector on its first value, not on what chooses.
-                                Input = descriptor.Op != GpuOp.Choose ? 0 : vm.CompatibleInputs(pendingSourceId)
+                                // A Select and a Set Variable (#359) take a value on their value pin, not on what decides.
+                                Input = descriptor.Op is not (GpuOp.Choose or GpuOp.SetVariable) ? 0 : vm.CompatibleInputs(pendingSourceId)
                                     .Where(pin => pin.Node == created.Id).Select(pin => pin.Input).DefaultIfEmpty(0).Min()
                             });
                         }

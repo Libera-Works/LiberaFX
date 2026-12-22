@@ -34,7 +34,7 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
     }
     // Scene Depth reads are World Field nodes on a Scene Depth Field; the op itself is produced at compile.
     public IReadOnlyList<GpuOperationDescriptor> Palette =>
-        [.. GpuOperationRegistry.Operations.Values.Where(d => d.Op != GpuOp.SceneDepth && GpuNodeCards.IsListed(d.Op)), .. ProjectNodePacks.Usable.Select(item => item.Descriptor)];
+        [.. GpuOperationRegistry.Operations.Values.Where(d => d.Op != GpuOp.SceneDepth && GpuNodeCards.IsListed(d.Op, Kernel?.Stage)), .. ProjectNodePacks.Usable.Select(item => item.Descriptor)];
     private IReadOnlyList<GpuDiagnostic>? _diagnostics;
     private string? _text;
     private JsonElement? _stateValue;
@@ -168,7 +168,7 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
         var valid = new HashSet<(string, int)>();
         if (Kernel is not { } kernel || Graph.IsReadOnly) return valid;
         var nodes = kernel.Nodes.ToDictionary(node => node.Id, StringComparer.Ordinal);
-        if (!nodes.TryGetValue(sourceId, out var source)) return valid;
+        if (!nodes.TryGetValue(sourceId, out var source) || GpuVariables.HasNoOutput(source.Op)) return valid;
         var ancestors = new HashSet<string>(StringComparer.Ordinal);
         var pending = new Stack<string>(); pending.Push(sourceId);
         while (pending.TryPop(out var id))
@@ -272,6 +272,7 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
             Curve = op == GpuOp.FCurve ? GpuCurveData.DefaultLinear() : null,
             Inputs = descriptors.Select(_ => "").ToList()
         };
+        n = GpuVariableEdits.Fill(n, k);
         position ??= new(350, k.Nodes.Where(node => !GpuGraphLayout.IsStageInputNode(node)).Select(node => GetPosition(node).Y + GpuGraphLayout.NodeHeight(node))
             .DefaultIfEmpty(0).Max() + 60);
         // Particle Goal (#99): Spring and Arrive start wired to the particle's own values, so they work as placed.

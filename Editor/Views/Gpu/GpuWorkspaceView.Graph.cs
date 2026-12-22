@@ -103,6 +103,7 @@ public partial class GpuWorkspaceView : UserControl
                 outputRow.Children.Add(outputLabel);
                 Grid.SetColumn(output, 1);
                 outputRow.Children.Add(output);
+                outputRow.IsVisible = !GpuVariables.HasNoOutput(n.Op);
 
                 var destinationLabel = PortLabel();
                 destinationLabel.IsVisible = false;
@@ -131,7 +132,7 @@ public partial class GpuWorkspaceView : UserControl
                         string.IsNullOrEmpty(n.Inputs.ElementAtOrDefault(i)) &&
                         i != GpuGoalLowering.EaseInput(n.Op) &&
                         GpuOperationRegistry.GetDefaultInputs(n.Op, n.Type).ElementAtOrDefault(i) is { } inputDef &&
-                        (inputDef.DefaultType == GpuType.Float || n.Op == GpuOp.Choose && inputDef.DefaultType != GpuType.Bool))
+                        (inputDef.DefaultType == GpuType.Float || n.Op is GpuOp.Choose or GpuOp.SetVariable && inputDef.DefaultType != GpuType.Bool))
                     {
                         var initialVal = n.InputDefaults is not null && i < n.InputDefaults.Count && n.InputDefaults[i].Count > 0
                             ? n.InputDefaults[i][0]
@@ -276,7 +277,7 @@ public partial class GpuWorkspaceView : UserControl
                     BorderThickness = new Thickness(2), Tag = n.Id, Cursor = new Cursor(StandardCursorType.SizeAll)
                 };
                 var visual = new NodeVisual(n, border, title, output, inputs, outputLabel, destinationLabel, inputLabels)
-                { CanvasOrigin = _viewport.Origin };
+                { CanvasOrigin = _viewport.Origin, Footer = footer };
                 border.RenderTransform = visual.Translation;
                 _nodeVisuals.Add(n.Id, visual);
                 border.PointerPressed += (_, e) => BeginDrag(visual, e);
@@ -330,6 +331,7 @@ public partial class GpuWorkspaceView : UserControl
             var visual = _nodeVisuals[n.Id];
             visual.Model = n;
             visual.Title.Text = NodeDisplayName(n);
+            if (n.Op == GpuOp.Variable) visual.Footer!.Text = VariableSummary(k, n);
             var targets = destinations[n.Id].Select(wire =>
             {
                 var target = modelsById[wire.Target.Model.Id];
@@ -357,7 +359,7 @@ public partial class GpuWorkspaceView : UserControl
                 var source = k.Nodes.FirstOrDefault(x => x.Id == n.Inputs.ElementAtOrDefault(i));
                 var defaults = GpuOperationRegistry.GetDefaultInputs(n.Op, n.Type);
                 var descriptor = defaults.ElementAtOrDefault(i);
-                visual.InputLabels[i].Text = (GpuNodeCards.InputName(n.Op, i, ChoosesByBool(k, n)) ?? InputDisplayName(descriptor?.Id ?? "input")) + (GpuOperatorNames.IsMissing(n.Op) ? $" {i + 1}" : "");
+                visual.InputLabels[i].Text = n.Op == GpuOp.SetVariable && i == 0 && source is null ? LocalizationService.Shared.Get("Variable.Port.EveryStep") : (GpuNodeCards.InputName(n.Op, i, ChoosesByBool(k, n)) ?? InputDisplayName(descriptor?.Id ?? "input")) + (GpuOperatorNames.IsMissing(n.Op) ? $" {i + 1}" : "");
                 visual.Inputs[i].Foreground = TypeBrush(source?.Type ?? descriptor?.DefaultType ?? n.Type);
             }
         }
@@ -477,6 +479,7 @@ public partial class GpuWorkspaceView : UserControl
             GpuOp.PointSetCount => "▲ " + node.Resource + " · " + (node.ComponentIndex == 0 ? "points" : "triangles"),
             GpuOp.PointSetRead when node.Resource is not null => OperationDisplayName(node.Op) + " · " + node.Resource,
             GpuOp.PointSetRead => OperationDisplayName(node.Op) + " · " + GpuPointSets.Attributes[Math.Clamp(node.ComponentIndex ?? 0, 0, GpuPointSets.Attributes.Count - 1)],
+            _ when GpuVariables.Is(node.Op) => OperationDisplayName(node.Op) + ": " + (string.IsNullOrWhiteSpace(node.Attribute) ? "?" : node.Attribute),
             GpuOp.DecomposeTransform => OperationDisplayName(node.Op) + " · " + LocalizationService.Shared.Get("Gpu.DecomposeOutput." +
                 GpuOperationRegistry.DecomposeOutputs[Math.Clamp(node.ComponentIndex ?? 0, 0, GpuOperationRegistry.DecomposeOutputs.Count - 1)]),
             GpuOp.Scalability => OperationDisplayName(node.Op) + " · " +

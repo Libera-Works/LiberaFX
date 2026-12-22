@@ -11,13 +11,16 @@ particle, and a group can have a variable of the same name.
 | Set Variable | Set (Signal), Value, Then | a new value when the signal arrives |
 
 Usable in the Update stage of CPU particles (one value per particle), and in the Effect Graph, a Spawnable Group and an
-Emission graph (one value per running effect or instance).
+Emission graph (one value per running effect or instance). The Update kernel of a GPU particle has the same three cards (one
+value per particle); its Set Variable has a condition where the others have a Signal.
 
 ## Contract
 
 - Types: Float, Vector 2 to 4, Color, Bool. Read and Set take the type of the variable they name.
 - **Read Variable gives the value from the start of the step.** A Set changes what the next step reads, so every Read of a step
   agrees, in whatever order the signals run; `a = b` and `b = a` swap. Of two Sets in one step the later one counts.
+- In a GPU kernel a Set without a wire on its condition sets in every step. Two Sets of one variable in a kernel are refused:
+  a kernel has no order, so no Set would be the later one.
 - Spawn has no variables: it runs once, so there is no later step to remember for.
 - Before the first Set the value is the initial value. It is a constant; for a value that Spawn computes, use an attribute.
 - Names are unique in one graph. Reading or setting a variable of another graph (the other stage, the graph of a group or
@@ -41,5 +44,12 @@ Emission graph (one value per running effect or instance).
 - `Converter/Cpu/VariableLowering.cs`: outside particle stages a Variable becomes one logical node that holds the value for a
   step, and each Set one that changes the next value (`Core/Source/Vm/LbVariableNodes.h`, type ids `...0133` and `...0134`).
   Both carry a Vector 4. The Set's configuration is the number of the value's node; loading a program checks it.
+- `Converter/Gpu/GpuVariables.cs`: the operators `Variable`, `ReadVariable` and `SetVariable` of a kernel, their checks, and the
+  lowering, the first of all: a variable that is set and read becomes a hidden attribute (`__variable0`, ...), a Set writes
+  `condition ? value : the value so far`, and the flow's Spawn kernel writes an initial value other than 0. The engines get
+  ordinary attributes and need nothing new. In kernel text: `variable "hits" = 0.0;`, `read("hits")` and
+  `set "hits" = read("hits") + 1.0 when landed;` (without `when`: every step).
+- `Editor/Services/Gpu/GpuVariableEdits.cs`: name and type go to the Read and Set cards of the kernel in one undo step.
+- `Converter/Gpu.Tests/VariableTests.cs`: the same cases as on the CPU, run on the lowered kernels.
 - `Tests/VariableTests.cs`: authoring, errors, memory, and every type before and after a Set over the C ABI. The fixture
   `CpuCompare-variables` compares the batch with the interpreter bit for bit.

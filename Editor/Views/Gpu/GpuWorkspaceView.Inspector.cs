@@ -119,6 +119,12 @@ public partial class GpuWorkspaceView : UserControl
             AddWireAndRemoveButtons(vm, n);
             return;
         }
+        if (GpuVariables.Is(n.Op))
+        {
+            InspectVariable(vm, vm.Kernel!, n);
+            AddWireAndRemoveButtons(vm, n);
+            return;
+        }
         var type = new ComboBox
         {
             // Matrix is only a stage input or a Decompose / Transform input, never a chosen result type (#182).

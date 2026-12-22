@@ -42,6 +42,7 @@ internal static class VariableTests
         VerifyErrors();
         VerifyMemory();
         VerifyValues();
+        GpuVariableTests.Run();
         Console.WriteLine("Variables: authoring, errors, memory, and every type kept from step to step on the CPU passed.");
     }
 

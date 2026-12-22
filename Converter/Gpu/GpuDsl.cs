@@ -14,6 +14,8 @@ public sealed record DslSwizzle(DslExpression Value, string Components, TextSpan
 public abstract record DslStatement(TextSpan Span);
 public sealed record DslLet(string Name, DslExpression Value, TextSpan Source) : DslStatement(Source);
 public sealed record DslAssign(string Attribute, string? Components, string Operator, DslExpression Value, TextSpan Source) : DslStatement(Source);
+/// <summary>#359: <c>variable "hits" = 0.0;</c> with the initial value, or <c>set "hits" = read("hits") + 1.0 when landed;</c>.</summary>
+public sealed record DslVariable(string Name, bool IsSet, DslExpression Value, DslExpression? Condition, TextSpan Source) : DslStatement(Source);
 public sealed record GpuDslAst(IReadOnlyList<DslStatement> Statements);
 public sealed record DslLoweringOptions
 {
@@ -152,6 +154,14 @@ public static class GpuDsl
                     var name = Name(); Require("="); var value = Expression();
                     statements.Add(new DslLet(name, value, Through(start, Require(";"))));
                 }
+                else if (Current is { String: false, Text: "variable" or "set" })
+                {
+                    var isSet = Take("set") || !Take("variable");
+                    if (!Current.String) throw Error("The name of a variable stands in quotes: variable \"hits\" = 0.0;", Current.Span);
+                    var name = Current.Text; index++; Require("="); var value = Expression();
+                    var condition = isSet && Take("when") ? Expression() : null;
+                    statements.Add(new DslVariable(name, isSet, value, condition, Through(start, Require(";"))));
+                }
                 else
                 {
                     Require("@"); var attribute = Name(); string? components = null;
@@ -201,7 +211,12 @@ public static class GpuDsl
                 if (Take("("))
                 {
                     var args = new List<DslExpression>(); string? parameter = null;
-                    if (name == "param")
+                    if (name == "read")
+                    {
+                        if (!Current.String) throw Error("read requires the name of a variable in quotes.", Current.Span);
+                        parameter = Current.Text; index++; Require(")");
+                    }
+                    else if (name == "param")
                     {
                         if (!Current.String) throw Error("param requires a fixed uniform-name string.", Current.Span);
                         parameter = Current.Text; index++; Require(")");
@@ -263,6 +278,7 @@ public static class GpuDsl
         private readonly Dictionary<string, GpuNode> locals = new(StringComparer.Ordinal);
         private readonly Dictionary<string, GpuNode> attributes = new(StringComparer.Ordinal);
         private readonly Dictionary<string, AttributeWrite> writes = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, GpuType> variables = new(StringComparer.Ordinal);
         private readonly HashSet<string> reservedIds;
         private int sequence, depth;
         /// <summary>#323: what the names of a formula mean; null for the text of a kernel.</summary>
@@ -458,6 +474,9 @@ public static class GpuDsl
                     throw Error("Unknown fixed uniform parameter.", c.Span, id);
                 return New(new() { Op = GpuOp.ReadUniform, Type = t, Uniform = c.Parameter }, c.Span);
             }
+            if (c.Name == "read" && formula is null)
+                return variables.TryGetValue(c.Parameter ?? "", out var kept) ? New(new() { Op = GpuOp.ReadVariable, Type = kept, Attribute = c.Parameter }, c.Span)
+                    : throw Error($"There is no variable '{c.Parameter}' in this kernel. Add: variable \"{c.Parameter}\" = 0.0;", c.Span, id);
             if (c.Name == "sampleFlowMap")
             {
                 if (c.Arguments.Count != 1 || c.Parameter is null ||
@@ -638,9 +657,28 @@ public static class GpuDsl
             GpuCompiler.Validate(new GpuProgram(), limits);
             if (ast?.Statements is null || ast.Statements.Count > limits.MaxNodesPerKernel * 2L)
                 throw Error("Null AST or statement limit exceeded.", new(0, 0), id);
+            // Variables first: a Read takes its type from the declaration, wherever that stands.
+            foreach (var declaration in ast.Statements.OfType<DslVariable>().Where(statement => !statement.IsSet))
+            {
+                var first = nodes.Count;
+                var value = Expression(declaration.Value);
+                if (value.Op != GpuOp.Constant || !GpuVariables.IsType(value.Type))
+                    throw Error("The initial value of a variable is a number, float2(..) to float4(..), true or false.", declaration.Span, id);
+                nodes.RemoveRange(first, nodes.Count - first);
+                variables.TryAdd(declaration.Name, value.Type);
+                New(new() { Op = GpuOp.Variable, Type = value.Type, Attribute = declaration.Name, Value = value.Value }, declaration.Span);
+            }
             foreach (var statement in ast.Statements)
             {
                 if (statement?.Span is null) throw Error("Null AST statement/span.", new(0, 0), id);
+                if (statement is DslVariable { IsSet: true } set)
+                {
+                    var condition = set.Condition is null ? null : Expression(set.Condition);
+                    var value = Expression(set.Value);
+                    New(new() { Op = GpuOp.SetVariable, Type = value.Type, Attribute = set.Name, Inputs = [condition?.Id ?? "", value.Id] }, set.Span);
+                    continue;
+                }
+                if (statement is DslVariable) continue;
                 if (statement is DslLet l)
                 {
                     if (!ValidLocal(l.Name) || l.Name is "dt" or "true" or "false" or "let" ||
@@ -699,17 +737,25 @@ public static class GpuDsl
         var errors = GpuCompiler.Validate(p, limits);
         if (errors.Count > 0) throw new GpuValidationException(errors);
         var order = GpuCompiler.Topological(kernel.Nodes.ToDictionary(n => n.Id, StringComparer.Ordinal));
-        var names = order.Select((n, i) => (n.Id, Name: $"r{i:D4}")).ToDictionary(x => x.Id, x => x.Name, StringComparer.Ordinal);
+        var names = order.Where(n => !GpuVariables.HasNoOutput(n.Op)).Select((n, i) => (n.Id, Name: $"r{i:D4}")).ToDictionary(x => x.Id, x => x.Name, StringComparer.Ordinal);
         var text = new StringBuilder();
         var nodeMap = new Dictionary<TextSpan, string>();
         var writeMap = new Dictionary<TextSpan, string>();
-        foreach (var n in order)
+        void Statement(GpuNode n, string statement)
+        {
+            nodeMap.Add(new(text.Length, statement.Length), n.Id);
+            text.Append(statement).Append('\n');
+        }
+        foreach (var n in order.Where(n => n.Op == GpuOp.Variable))
+            Statement(n, $"variable \"{EscapeString(n.Attribute!)}\" = {DslLiteralText(n)};");
+        foreach (var n in order.Where(n => !GpuVariables.HasNoOutput(n.Op)))
         {
             string[] args = n.Inputs.Select(i => names[i]).ToArray();
             string expression = n.Op switch
             {
                 GpuOp.Constant => DslLiteralText(n),
                 GpuOp.ReadAttribute => $"@{n.Attribute}",
+                GpuOp.ReadVariable => $"read(\"{EscapeString(n.Attribute!)}\")",
                 GpuOp.ReadUniform => $"param(\"{n.Uniform}\")",
                 GpuOp.SampleFlowMap => $"sampleFlowMap(\"{EscapeString(n.Resource!)}\", {args[0]})",
                 GpuOp.SampleField => $"sampleField(\"{EscapeString(n.Resource!)}\", {args[0]})",
@@ -735,6 +781,8 @@ public static class GpuDsl
             nodeMap.Add(new(text.Length, expression.Length), n.Id);
             text.Append(expression).Append(";\n");
         }
+        foreach (var n in order.Where(n => n.Op == GpuOp.SetVariable))
+            Statement(n, $"set \"{EscapeString(n.Attribute!)}\" = {names[n.Inputs[1]]} when {names[n.Inputs[0]]};");
         foreach (var w in kernel.Writes.OrderBy(w => w.Attribute, StringComparer.Ordinal))
         {
             int start = text.Length;

@@ -15,15 +15,16 @@ public static class GpuNodeCards
     {
         GpuOp.And or GpuOp.Or or GpuOp.Xor or GpuOp.Not => GraphNodeDefinition.Find(new GraphNodeKind(op.ToString())),
         GpuOp.Choose => GraphNodeDefinition.Find(new GraphNodeKind(SelectSchema.Kind)),
+        GpuOp.Variable or GpuOp.ReadVariable or GpuOp.SetVariable => GraphNodeDefinition.Find(new GraphNodeKind(op.ToString())),
         _ => null
     };
 
-    /// <summary>Not in the node list: Choose is the Select an author places, and takes a condition too.</summary>
-    public static bool IsListed(GpuOp op) => op != GpuOp.Select;
+    /// <summary>Whether the node list has it. Not Select: Choose is the Select an author places, and takes a condition too. Spawn has no variables.</summary>
+    public static bool IsListed(GpuOp op, KernelStage? stage = null) => op != GpuOp.Select && !(stage == KernelStage.Spawn && GpuVariables.Is(op));
 
     public static string? Name(GpuOp op) => Node(op) is { } node ? LocalizationService.Shared.GetNodeLabel(node.DisplayNameKey, node.Name) : null;
 
-    public static string? Description(GpuOp op) => Node(op) is { } node ? LocalizationService.Shared.GetOrDefault(node.DescriptionKey, node.Name) : null;
+    public static string? Description(GpuOp op) => op == GpuOp.SetVariable ? LocalizationService.Shared.Get("Variable.Description.SetVariableGpu") : Node(op) is { } node ? LocalizationService.Shared.GetOrDefault(node.DescriptionKey, node.Name) : null;
 
     /// <summary>What a search finds the node by, in every language; the words of the node list of the other graphs.</summary>
     public static string SearchTerms(GpuOp op) => Node(op) is { } node
@@ -31,6 +32,7 @@ public static class GpuNodeCards
 
     /// <param name="byBool">A Bool is wired to the first input (Select).</param>
     public static string? InputName(GpuOp op, int input, bool byBool = false) => Node(op) is not { } node ? null :
+        op == GpuOp.SetVariable && input == 0 ? LocalizationService.Shared.Get("Variable.Port.Condition") :
         op == GpuOp.Choose && (input == 0 || byBool && input < 3)
             ? LocalizationService.Shared.Get(input switch { 0 => "ValueLogic.Port.Choose", 1 => "ValueLogic.Port.False", _ => "ValueLogic.Port.True" }) :
         node.DynamicPins?.FirstOrDefault(group => !group.IsOutput) is { } group ? DynamicPinSchema.PinName(group, input - (node.InputPorts?.Count ?? 0)) :

@@ -79,6 +79,7 @@ public partial class GpuWorkspaceView : UserControl
         public bool AnchorInitialized;
         public bool IsHovered;
         public Point OutputAnchor;
+        public TextBlock? Footer;
         public readonly Point[] InputAnchors = new Point[inputs.Length];
         public Point Origin => Position + PreviewOffset;
         public Point CanvasPosition => Origin + CanvasOrigin;

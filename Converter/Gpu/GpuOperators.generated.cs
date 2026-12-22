@@ -108,6 +108,12 @@ public enum GpuOp
     Not = 81,
     /// <summary>#359: the CPU node Select. ComponentIndex 1 wraps a number out of range. The converter replaces it with the instruction Select (GpuLogicLowering).</summary>
     Choose = 82,
+    /// <summary>#359: the CPU node Variable. Attribute is its name, Value the initial value. The converter replaces the three with a hidden attribute (GpuVariables).</summary>
+    Variable = 83,
+    /// <summary>#359: the CPU node Read Variable: the value at the start of the step.</summary>
+    ReadVariable = 84,
+    /// <summary>#359: the CPU node Set Variable, with a condition where that one has a Signal. Nothing reads its result.</summary>
+    SetVariable = 85,
 }
 
 public static partial class GpuOperationRegistry
@@ -271,6 +277,12 @@ public static partial class GpuOperationRegistry
             [In("in0", GpuType.Bool, 0)], [new("result", GpuType.Bool)]),
         Op(GpuOp.Choose, "libera.nodes.gpu/Choose", "Select", "choose", 3, 17, TypePolicy.Choose,
             [In("index", GpuType.Float, 0), In("in0", GpuType.Float, 0), In("in1", GpuType.Float, 0), In("in2", GpuType.Float, 0), In("in3", GpuType.Float, 0), In("in4", GpuType.Float, 0), In("in5", GpuType.Float, 0), In("in6", GpuType.Float, 0), In("in7", GpuType.Float, 0), In("in8", GpuType.Float, 0), In("in9", GpuType.Float, 0), In("in10", GpuType.Float, 0), In("in11", GpuType.Float, 0), In("in12", GpuType.Float, 0), In("in13", GpuType.Float, 0), In("in14", GpuType.Float, 0), In("in15", GpuType.Float, 0)], [], grows: true),
+        Op(GpuOp.Variable, "libera.nodes.gpu/Variable", "Variable", "variable", 0, 0, TypePolicy.Variable,
+            [], []),
+        Op(GpuOp.ReadVariable, "libera.nodes.gpu/ReadVariable", "Read Variable", "read", 0, 0, TypePolicy.Variable,
+            [], []),
+        Op(GpuOp.SetVariable, "libera.nodes.gpu/SetVariable", "Set Variable", "set", 2, 2, TypePolicy.Variable,
+            [In("condition", GpuType.Bool, 1), In("value", GpuType.Float, 0)], []),
     ];
     private static GpuOutputDescriptor[] DecomposeTransformOutputs() => [new("position", GpuType.Float3), new("rotation", GpuType.Float3), new("scale", GpuType.Float3), new("valid", GpuType.Float), new("quaternion", GpuType.Float4)];
 
