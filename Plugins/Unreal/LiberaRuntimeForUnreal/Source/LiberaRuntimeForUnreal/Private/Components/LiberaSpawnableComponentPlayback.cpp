@@ -109,8 +109,8 @@ auto ULiberaSpawnableComponent::Stop(const FString& SignalName) -> ELiberaRuntim
         auto result = bForceTerminated ? liberafx::Result::Ok : liberafx::Result::QueueRejected;
         for (auto attempt = 0; result == liberafx::Result::QueueRejected && attempt < 16; ++attempt)
         {
-            result = current->stop();
-            DrainEvents();
+            result = current->stop(); // drops the Output Signals that wait
+            DrainEvents(false);
             if (HostGeneration != generation) return LastResult;
         }
         if (result != liberafx::Result::Ok) return Report(ToLiberaResult(result));

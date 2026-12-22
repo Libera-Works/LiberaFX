@@ -198,6 +198,14 @@ static void Finishes(FScene& scene, ULiberaSpawnableAsset* rockets, ULiberaSpawn
     for (frames = 0; effect->GetState() != ELiberaEffectState::Finished && frames < 120; ++frames) scene.Step();
     scene.Check(effect->GetState() == ELiberaEffectState::Finished && scene.Listener->Heard == TArray<FString>{TEXT("finished")},
         TEXT("It ends, and its last Output Signal arrives"));
+
+    // What Finish causes does not come inside the call either.
+    scene.Place(launch);
+    effect = scene.Effect;
+    if (!scene.Play()) return;
+    scene.Step(6);
+    scene.Listener->Heard.Reset();
+    scene.Check(effect->Finish(0) == kLbOk && scene.Listener->Heard.IsEmpty(), TEXT("Finish calls no handler inside the call"));
 }
 
 static void Fails(FScene& scene, ULiberaSpawnableAsset* asset)

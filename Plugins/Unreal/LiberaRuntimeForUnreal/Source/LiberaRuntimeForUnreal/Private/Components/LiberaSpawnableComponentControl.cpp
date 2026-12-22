@@ -25,7 +25,7 @@ auto ULiberaSpawnableComponent::DispatchSignal(FGuid nodeId) -> ELiberaRuntimeRe
     }
 #endif
     auto result = NativeHost->dispatchSignal(bytes);
-    DrainEvents();
+    DrainEvents(false); // #290: Output Signals come with the next completed advance
     if (generation != HostGeneration || !RefreshRendering()) return LastResult;
     return Report(ToLiberaResult(result));
 }

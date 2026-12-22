@@ -805,7 +805,7 @@ private:
     UPROPERTY(Transient)
     TArray<TObjectPtr<ULiberaLibraryAsset>> LoadedLibraries;
     // #290: Output Signals and changed Output Properties reach the game with the next completed advance, never inside the
-    // game's own SendSignal: withGameIo false leaves them in Core's queue until then.
+    // game's own call (SendSignal, Finish, an End request ...): withGameIo false leaves them in Core's queue until then.
     void DrainEvents(bool withGameIo = true);
     void ReleaseHost();
     // #289 (LiberaSpawnableComponentGameTags.cpp): creation game tags, the time source, and the release after a

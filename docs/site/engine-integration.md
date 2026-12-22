@@ -230,7 +230,7 @@ Input Signal sends that Signal and leaves the end to the effect. `GetState` tell
 | Finished | It ended by itself or after `Finish`. |
 | Failed | It could not start or broke off. `LastError` and `OnError` say why. |
 
-What an effect answers to `SendSignal` arrives in `OnSignal` with the next frame, not inside the call.
+What an effect answers to `SendSignal` or `Finish` arrives in `OnSignal` with the next frame, not inside the call.
 
 ### Godot
 

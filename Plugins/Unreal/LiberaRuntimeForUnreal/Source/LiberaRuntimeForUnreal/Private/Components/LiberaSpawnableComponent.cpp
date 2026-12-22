@@ -191,9 +191,9 @@ void ULiberaSpawnableComponent::DetachExecutionDebugger()
     if (!DebugState) return;
     auto generation = HostGeneration;
     ReleaseDebugger();
-    DrainEvents();
+    DrainEvents(false);
     if (HostGeneration == generation) RefreshRendering();
-    if (HostGeneration == generation && !bIsPlaying) SetComponentTickEnabled(false);
+    if (HostGeneration == generation && !bIsPlaying) SetComponentTickEnabled(NeedsIdleTick());
 }
 
 void ULiberaSpawnableComponent::BeginPlay()
@@ -415,7 +415,7 @@ auto ULiberaSpawnableComponent::Finish(float seconds) -> ELiberaRuntimeResult
 #endif
     auto generation = HostGeneration;
     auto result = NativeHost->finish(seconds);
-    DrainEvents();
+    DrainEvents(false); // #290: Output Signals come with the next completed advance
     if (generation != HostGeneration || !RefreshRendering()) return LastResult;
     return Report(ToLiberaResult(result));
 }
@@ -445,7 +445,7 @@ auto ULiberaSpawnableComponent::ForceTerminateChild(FGuid containerId, int64 ins
             if (RenderState) RenderState->Stop(containerId, instanceId);
         }
         if (HostGeneration != generation) return LastResult;
-        DrainEvents(); // releases render/GPU state before broadcasting kind 5
+        DrainEvents(false); // releases render/GPU state before broadcasting kind 5
         if (HostGeneration != generation) return LastResult;
         if (result != liberafx::Result::QueueRejected) break;
     }
@@ -497,7 +497,7 @@ auto ULiberaSpawnableComponent::NotifyEndRequestScope(FGuid containerId, int64 i
 #endif
     auto generation = HostGeneration;
     auto result = NativeHost->notifyEndRequest(scope, nodeBytes);
-    DrainEvents();
+    DrainEvents(false); // #290: Output Signals come with the next completed advance
     if (generation != HostGeneration || !RefreshRendering()) return LastResult;
     return Report(ToLiberaResult(result));
 }
@@ -521,7 +521,7 @@ void ULiberaSpawnableComponent::TickDebugger(float deltaTime)
             RealTimeSeconds = request.time;
             TimeSeconds = NativeHost->timeSnapshot().effectTime;
         }
-        DrainEvents();
+        DrainEvents(advance); // #290: what a Signal or Finish causes comes with the next completed advance
         if (generation != HostGeneration || DebugState.Get() != state || bForceTerminated) return;
         if (advance && result == liberafx::Result::QueueRejected && ++state->attempts < 16)
         {
@@ -534,10 +534,15 @@ void ULiberaSpawnableComponent::TickDebugger(float deltaTime)
             Report(ToLiberaResult(result));
         }
         else if (RefreshRendering()) LastResult = ELiberaRuntimeResult::Ok;
-        if (generation == HostGeneration && !bIsPlaying && !DebugJobPending()) SetComponentTickEnabled(false);
+        if (generation == HostGeneration && !bIsPlaying && !DebugJobPending()) SetComponentTickEnabled(NeedsIdleTick());
         return;
     }
-    if (!bIsPlaying) { SetComponentTickEnabled(false); return; }
+    if (!bIsPlaying)
+    {
+        if (NeedsIdleTick()) DrainEvents(); // finished: what its end sent
+        if (generation == HostGeneration && !bIsPlaying) SetComponentTickEnabled(false);
+        return;
+    }
     auto request = liberafx::host::SpawnableDebugJob::Request{};
     request.time = RealTimeSeconds + static_cast<double>(deltaTime);
     request.frameDelta = deltaTime;

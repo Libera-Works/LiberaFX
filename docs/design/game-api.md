@@ -410,8 +410,8 @@ foreach (var effect in LiberaFxGameTags.Find(new[] { "Crowd" })) {
 - **Where in the frame.** "Now" calls wait for an advance in flight (Unreal) and then run. A property set before the
   effects advance (1.2) is seen this frame, after it next frame. The safe place is the ordinary update: an actor tick
   in `TG_PrePhysics`, `Update`, `_process`.
-- **Events** come on the main thread. Output Signals caused by `SendSignal` arrive **with the next completed advance**
-  in all engines (Godot's way today). A handler is then never called from inside the game's own call, which removes
+- **Events** come on the main thread. Output Signals and changed Output Properties arrive **with the next completed
+  advance** in all engines, whatever caused them: `SendSignal`, `Finish`, an End request, `DispatchSignal`. No exception. A handler is then never called from inside the game's own call, which removes
   a class of re-entrancy. Cost: an answer is up to a frame later.
 - **Calls from inside a handler** are allowed: Stop, Play, Restart, destroying the object, properties and Signals.
   An `action.*` script handler still refuses Signals (`Busy`), as today.
@@ -558,14 +558,15 @@ Each returns the engine's result type; doing what is already done returns Ok.
   signals go to every listener, who compares the name). `BindSignal` calls the handler with the same event object, only for that
   name, root and child instances alike, and before the general event. A binding stays over Stop and Play until it is unbound. A name
   the package does not have is refused with the list of names it has (§2.6); without a package the binding waits for one.
-- One change of timing belongs to A2, because A2 gives the call its new name: Output Signals caused by `SendSignal` arrive
-  with the next completed advance (§2.6), never inside the call. The rest of the timing, and which results count as errors,
+- One change of timing belongs to A2, because A2 gives the call its new name: every Output Signal arrives with
+  the next completed advance (§2.6), never inside the call that caused it (`SendSignal`, `Finish`, the End requests,
+  `DispatchSignal`). The rest of the timing, and which results count as errors,
   is A3.
 - **Until then they wait in Core's event queue**, not in a list of the engine: an event's Output Properties can be read only up to
   the first advance after the event was taken from the queue (G2), so an engine that takes it early could not answer the
-  getters. The queue (Event Capacity, 256 on the effect component in Unreal and Unity) then holds the answers of a whole
-  frame. When it is full, `SendSignal` returns `QueueRejected` and the effect goes on: a limit as in §2.6. 256 is also the default
-  number of valued Signals in one frame.
+  getters. The queue grows (#376), so a full one never stops a Signal half way through its graph. Event Capacity, 128 in all
+  three engines, is the number of unread events from which an advance does nothing and asks the engine to read them first
+  (`QueueRejected`); the engine reads them and advances again in the same frame.
 - **Without a package** Play returns `NotReady` and the state is Failed. With a broken one it returns the reader's result.
 - **`GetGameIoPorts`**: Unreal gives name, kind and width at any time. Godot gives them, and Unity only the names, while the
   effect plays: reading them before Play needs an addition to the C ABI for Unity. That is A3, with the initial values.
@@ -585,7 +586,8 @@ Each returns the engine's result type; doing what is already done returns Ok.
 
 Everything else a component has (cameras, coordinates, origin, discontinuity, splines and points, bindings, performance)
 keeps its name; in Unreal the effect component gets what only the inner one had. The limits of a Spawnable Group belong to
-#376: A2 does not touch those lines. In Unreal `EventCapacity` had two defaults, 256 on the effect and 128 inside; 256 stays.
+#376: A2 does not touch those lines. In Unreal `EventCapacity` had two defaults, 256 on the effect and 128 inside; 128 stays, as in
+Unity and Godot, because the queue grows (§3.4).
 
 ### 3.6 Off the public surface
 

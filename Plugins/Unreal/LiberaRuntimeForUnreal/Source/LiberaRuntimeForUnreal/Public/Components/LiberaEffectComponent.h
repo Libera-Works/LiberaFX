@@ -62,7 +62,7 @@ public:
     int64 MemoryBudgetBytesPerTemplate = 0;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Limits", meta = (ClampMin = "1"))
-    int32 EventCapacity = 256;
+    int32 EventCapacity = 128;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Limits", meta = (ClampMin = "1", DisplayName = "Instruction Budget"))
     int32 PackageInstructionBudget = 10000;
