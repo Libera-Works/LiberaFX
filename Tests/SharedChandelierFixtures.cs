@@ -39,6 +39,7 @@ internal static class SharedChandelierFixtures
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
         File.WriteAllLines(Path.Combine(directory, "shared-chandelier.txt"), Lines(graph));
         DependencyCheckFixtures.Write(directory); // #217
+        SharedDirectionFixtures.Write(directory); // #367
         Console.WriteLine($"Shared chandelier fixtures written to {directory}.");
     }
 
@@ -83,7 +84,11 @@ internal static class SharedChandelierFixtures
         var saved = SharedPointNames.Current;
         SharedPointNames.Current = ParticleSamples.SharedNames(ParticleSamples.SharedChandelierName);
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
-        try { Run(library); }
+        try
+        {
+            Run(library);
+            SharedDirectionFixtures.Run(library); // #367
+        }
         finally
         {
             SharedPointNames.Current = saved;

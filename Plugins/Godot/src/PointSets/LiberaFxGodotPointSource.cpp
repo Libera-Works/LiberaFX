@@ -146,7 +146,9 @@ public:
     bool get_include_children() const { return includeChildren_; }
     // Points in global space set from a script, after the nodes, local points and children.
     void set_world_points(const PackedVector3Array& value) { worldPoints_ = value; }
-    // One value a point, in the order of the points (missing values are 0). Adds the attribute when missing.
+    // One value a point, in the order of the points (missing values are 0): a float, Vector3, Vector4 or Quaternion. Adds
+    // the attribute when missing. LIBERA FX converts Normal, Velocity, Rotation and Radius from Godot's axes (#367); any
+    // other name arrives as sent.
     void set_point_attribute(const String& name, const godot::Array& values)
     {
         auto index = attributeNames_.find(name);
@@ -161,6 +163,7 @@ public:
             const auto& value = values[i];
             if (value.get_type() == godot::Variant::VECTOR4) lanes.push_back(value);
             else if (value.get_type() == godot::Variant::VECTOR3) { const Vector3 v = value; lanes.push_back(godot::Vector4(v.x, v.y, v.z, 0)); }
+            else if (value.get_type() == godot::Variant::QUATERNION) { const godot::Quaternion q = value; lanes.push_back(godot::Vector4(q.x, q.y, q.z, q.w)); }
             else lanes.push_back(godot::Vector4(static_cast<godot::real_t>(static_cast<double>(value)), 0, 0, 0));
         }
     }

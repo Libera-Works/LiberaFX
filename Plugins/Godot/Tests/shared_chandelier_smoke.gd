@@ -7,8 +7,10 @@ extends SceneTree
 # gone. Before anything publishes, the effect's read is a dangling read (#203 stage C).
 # #217: dependency-check.godot.lfxp's table has a resource that exists, one that does not and one named only by its
 # display name: check_package_dependencies reports exactly the last two, without loading anything.
-# Fixtures: LiberaFx.Tests --shared-chandelier-fixtures <dir>; copy shared-chandelier.lfxp, shared-chandelier.txt and
-# dependency-check.godot.lfxp next to this script. Requires LIBERAFX_GODOT_TEST_HOOKS.
+# #367: shared-directions.lfxp on a turned and scaled player reads places, velocities, aims, rotations and radii sent in
+# Godot's axes; every particle is where the fixture says.
+# Fixtures: LiberaFx.Tests --shared-chandelier-fixtures <dir>; copy shared-chandelier.lfxp, shared-chandelier.txt,
+# shared-directions.lfxp, shared-directions.txt and dependency-check.godot.lfxp next to this script. Requires LIBERAFX_GODOT_TEST_HOOKS.
 
 var system := ""
 var shared_name := ""
@@ -100,6 +102,8 @@ func run() -> void:
 				world.append(to_godot(candle))
 			source.set_world_points(world)
 		nodes[chandelier_name] = source
+	if not spawn_arrows():
+		return
 	await wait(60, 0.6)
 	if not check(probe.get_unpublished_shared_point_names().is_empty(), "A published name no longer dangles"):
 		return
@@ -121,6 +125,8 @@ func run() -> void:
 	var stats: Dictionary = probe.get_shared_point_stats(shared_name)
 	if not check(stats.get("publishers", 0) == 3 and stats.get("points", 0) == candles.size() and stats.get("readers", 0) == 1,
 			"Three publishers, six candles, one reader: " + str(stats)):
+		return
+	if not check_arrows():
 		return
 	# B leaves the tree: its LiberaPointSource leaves the name.
 	nodes[removed].queue_free()
@@ -171,6 +177,83 @@ func check_missing_point() -> bool:
 	ok = ok and check(not hands.publish(), "Alive stays reserved")
 	hands.free()
 	return ok
+
+
+var arrow_player: Variant
+var arrow_system := ""
+var arrow_owner := Vector3.ZERO # Libera metres
+var arrow_radius := 0.0
+var arrow_tolerance := 0.0
+var arrow_targets := []
+
+
+# #367: the values as a Godot game has them (Godot's axes, metres).
+func spawn_arrows() -> bool:
+	var arrow_name := ""
+	var scale := Vector3.ONE
+	var forward := Vector3.FORWARD
+	var up := Vector3.UP
+	var places := PackedVector3Array()
+	var speeds := []
+	var aims := []
+	for line in FileAccess.get_file_as_string("res://shared-directions.txt").strip_edges().split("\n"):
+		var w := line.strip_edges().split(" ", false)
+		var v := []
+		if w.size() >= 4:
+			for i in range(1, w.size() - 2, 3):
+				v.append(Vector3(float(w[i]), float(w[i + 1]), float(w[i + 2])))
+		match w[0]:
+			"system": arrow_system = w[1]
+			"name": arrow_name = w[1]
+			"radius": arrow_radius = float(w[1])
+			"tolerance": arrow_tolerance = float(w[1])
+			"owner": arrow_owner = v[0]
+			"ownerscale": scale = v[0]
+			"forward": forward = to_godot(v[0])
+			"up": up = to_godot(v[0])
+			"arrow":
+				places.append(to_godot(v[0]))
+				speeds.append(to_godot(v[1]))
+				aims.append(to_godot(v[2]))
+				arrow_targets.append(v[3])
+	if not check(arrow_system != "" and arrow_name != "" and arrow_targets.size() == 6, "shared-directions.txt is complete"):
+		return false
+	var look := Basis.looking_at(forward, up)
+	var turns := []
+	var radii := []
+	for place in places:
+		turns.append(look.get_rotation_quaternion())
+		radii.append(arrow_radius)
+	var source: Variant = ClassDB.instantiate("LiberaPointSource")
+	source.shared_name = arrow_name
+	root.add_child(source)
+	source.set_world_points(places)
+	source.set_point_attribute("Velocity", speeds)
+	source.set_point_attribute("Normal", aims)
+	source.set_point_attribute("Rotation", turns)
+	source.set_point_attribute("Radius", radii)
+	arrow_player = ClassDB.instantiate("LiberaEffectPlayer")
+	root.add_child(arrow_player)
+	arrow_player.global_transform = Transform3D(look * Basis.from_scale(scale), to_godot(arrow_owner))
+	return check(arrow_player.play_package(FileAccess.get_file_as_bytes("res://shared-directions.lfxp")) == 0, "Play shared-directions")
+
+
+func check_arrows() -> bool:
+	var values: PackedFloat64Array = arrow_player.call("_test_read_cpu_particles", arrow_system)
+	var found := {}
+	for i in range(0, values.size() - 9, 10):
+		var at := arrow_owner + Vector3(values[i + 1], values[i + 2], values[i + 3])
+		var target := -1
+		for t in arrow_targets.size():
+			if at.distance_to(arrow_targets[t]) < 2.0 * arrow_tolerance:
+				target = t
+		if not check(target >= 0, "The arrow particle at " + str(at) + " is where no arrow points"):
+			return false
+		if not check(absf(values[i + 8] - arrow_radius) < 1e-5, "The radius arrives in metres"):
+			return false
+		found[target] = true
+	print("OBS: ", values.size() / 10, " arrow particles on ", found.size(), " targets")
+	return check(found.size() == arrow_targets.size(), "Every arrow has a particle")
 
 
 # At least `frames` frames and `seconds` seconds of 1/60 s frames (the runner's --fixed-fps 60).

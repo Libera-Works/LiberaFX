@@ -21,7 +21,9 @@
 // Point Source (A: one child Scene Component a candle, B: Local Points, C: Set World Points) under one shared name; ONE
 // effect spawns a flame on every candle. B is destroyed: its candles read Alive 0 (flames of size 0) during the grace,
 // then they are gone. Before anything publishes, the effect's read is a dangling read (#203 stage C). #217: the hard
-// dependencies of dependency-check.unreal.lfxp's table (ULiberaSpawnableAsset::CheckDependencies).
+// dependencies of dependency-check.unreal.lfxp's table (ULiberaSpawnableAsset::CheckDependencies). #367:
+// shared-directions.lfxp on a turned and scaled actor reads places, velocities, aims, rotations and radii sent in Unreal's
+// axes and centimetres; every particle is where the fixture says.
 // Fixtures: `LiberaFx.Tests --shared-chandelier-fixtures <dir>`, passed as -LiberaSharedChandelierFixtures=<dir>.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaSharedChandelierTest, "Libera.Runtime.SharedChandelier",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -45,6 +47,47 @@ struct FFlame
 {
     FVector Position; // Libera metres, relative to the effect (at the world origin)
     double Size = 0;
+};
+
+// #367: shared-directions.txt, Libera metres and axes.
+struct FArrowFixture
+{
+    FGuid System;
+    FString Name;
+    double Radius = 0, Tolerance = 0;
+    FVector Owner, OwnerScale, Forward, Up;
+    TArray<FVector> Places, Speeds, Aims, Targets;
+
+    bool Read(const FString &path)
+    {
+        TArray<FString> lines;
+        if (!FFileHelper::LoadFileToStringArray(lines, *path)) return false;
+        for (const auto &line : lines)
+        {
+            TArray<FString> words;
+            line.ParseIntoArrayWS(words);
+            if (words.Num() < 2) continue;
+            const auto at = [&](int32 first) {
+                return FVector(FCString::Atod(*words[first]), FCString::Atod(*words[first + 1]), FCString::Atod(*words[first + 2]));
+            };
+            if (words[0] == TEXT("system")) FGuid::Parse(words[1], System);
+            else if (words[0] == TEXT("name")) Name = words[1];
+            else if (words[0] == TEXT("radius")) Radius = FCString::Atod(*words[1]);
+            else if (words[0] == TEXT("tolerance")) Tolerance = FCString::Atod(*words[1]);
+            else if (words[0] == TEXT("owner") && words.Num() == 4) Owner = at(1);
+            else if (words[0] == TEXT("ownerscale") && words.Num() == 4) OwnerScale = at(1);
+            else if (words[0] == TEXT("forward") && words.Num() == 4) Forward = at(1);
+            else if (words[0] == TEXT("up") && words.Num() == 4) Up = at(1);
+            else if (words[0] == TEXT("arrow") && words.Num() == 13)
+            {
+                Places.Add(at(1));
+                Speeds.Add(at(4));
+                Aims.Add(at(7));
+                Targets.Add(at(10));
+            }
+        }
+        return System.IsValid() && !Name.IsEmpty() && Radius > 0 && Tolerance > 0 && Targets.Num() == 6;
+    }
 };
 } // namespace
 
@@ -170,10 +213,12 @@ bool FLiberaSharedChandelierTest::RunTest(const FString &)
     }
     TArray<ULiberaPointSourceComponent *> sources;
     TMap<FString, AActor *> actors;
+    ULiberaSpawnableComponent *secondEffect = nullptr; // #367, from the first check on
     const auto tick = [&] {
         for (auto *source : sources)
             if (IsValid(source)) source->TickComponent(1.0f / 60, LEVELTICK_All, &source->PrimaryComponentTick);
         effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
+        if (secondEffect) secondEffect->TickComponent(1.0f / 60, LEVELTICK_All, &secondEffect->PrimaryComponentTick);
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
     };
     // Nothing publishes yet: the effect's read dangles.
@@ -217,6 +262,54 @@ bool FLiberaSharedChandelierTest::RunTest(const FString &)
         sources.Add(source);
         actors.Add(fixture.Name, chandelier);
     }
+    // #367: the values as an Unreal game has them, and an effect on a turned and scaled actor away from the origin.
+    FArrowFixture arrows;
+    TArray<uint8> arrowBytes;
+    if (!TestTrue(TEXT("shared-directions.txt is complete"), arrows.Read(FPaths::Combine(directory, TEXT("shared-directions.txt")))) ||
+        !TestTrue(TEXT("Read shared-directions.lfxp"), FFileHelper::LoadFileToArray(arrowBytes, *FPaths::Combine(directory, TEXT("shared-directions.lfxp")))))
+        return false;
+    const auto look = FRotationMatrix::MakeFromXZ(ToUnreal(arrows.Forward), ToUnreal(arrows.Up)).ToQuat();
+    auto *arrowActor = world->SpawnActor<AActor>();
+    auto *arrowRoot = NewObject<USceneComponent>(arrowActor);
+    arrowActor->SetRootComponent(arrowRoot);
+    arrowRoot->RegisterComponent();
+    // The effect's x, y, z scale lies on Unreal's y, z, x.
+    arrowActor->SetActorTransform(FTransform(look, ToUnreal(arrows.Owner), ToUnreal(arrows.OwnerScale) / 100));
+    auto *arrowPackage = NewObject<ULiberaSpawnableAsset>();
+    if (!TestEqual(TEXT("Accept the arrows"), arrowPackage->SetPackageBytes(arrowBytes), ELiberaRuntimeResult::Ok)) return false;
+    auto *arrowEffect = NewObject<ULiberaSpawnableComponent>(arrowActor);
+    arrowEffect->bAutoPlay = false;
+    arrowEffect->Package = arrowPackage;
+    arrowEffect->SetupAttachment(arrowRoot);
+    arrowActor->AddInstanceComponent(arrowEffect);
+    arrowEffect->RegisterComponent();
+    if (!TestEqual(TEXT("Prepare the arrows"), arrowEffect->PrewarmEffect(), ELiberaRuntimeResult::Ok) ||
+        !TestEqual(TEXT("Play the arrows"), arrowEffect->Play(), ELiberaRuntimeResult::Ok))
+        return false;
+    {
+        auto *source = NewObject<ULiberaPointSourceComponent>(arrowActor);
+        source->SharedName = arrows.Name;
+        source->SetupAttachment(arrowRoot);
+        arrowActor->AddInstanceComponent(source);
+        source->RegisterComponent();
+        TArray<FVector> points;
+        TArray<FVector4> speeds, aims, turns, radii;
+        for (auto index = 0; index < arrows.Targets.Num(); ++index)
+        {
+            points.Add(ToUnreal(arrows.Places[index]));
+            speeds.Add(FVector4(ToUnreal(arrows.Speeds[index]), 0));
+            aims.Add(FVector4(ToUnreal(arrows.Aims[index]) / 100, 0)); // a direction: length 1 in Unreal too
+            turns.Add(FVector4(look.X, look.Y, look.Z, look.W));
+            radii.Add(FVector4(arrows.Radius * 100, 0, 0, 0));
+        }
+        source->SetWorldPoints(points);
+        source->SetPointAttribute(TEXT("Velocity"), speeds);
+        source->SetPointAttribute(TEXT("Normal"), aims);
+        source->SetPointAttribute(TEXT("Rotation"), turns);
+        source->SetPointAttribute(TEXT("Radius"), radii);
+        sources.Add(source);
+        secondEffect = arrowEffect;
+    }
     const auto flames = [&] {
         TArray<FFlame> out;
         uint32 count = 0;
@@ -256,6 +349,28 @@ bool FLiberaSharedChandelierTest::RunTest(const FString &)
     FLiberaSharedPointStats stats;
     TestTrue(TEXT("Shared point stats"), ULiberaPointSourceComponent::GetSharedPointStats(world, sharedName, stats));
     TestTrue(TEXT("Three publishers, six candles, one reader"), stats.Publishers == 3 && stats.Points == candles.Num() && stats.Readers == 1);
+
+    {
+        TSet<int32> found;
+        uint32 count = 0;
+        TestTrue(TEXT("The arrow effect spawns particles"), arrowEffect->ReadCpuParticleCount(arrows.System, count) == ELiberaRuntimeResult::Ok && count > 0);
+        for (uint32 index = 0; index < count; ++index)
+        {
+            uint64 id = 0;
+            double x, y, z, r, g, b, a, sx, sy;
+            if (!TestEqual(TEXT("Read an arrow particle"), arrowEffect->ReadCpuParticleAt(arrows.System, index, id, x, y, z, r, g, b, a, sx, sy), ELiberaRuntimeResult::Ok))
+                return false;
+            const auto at = arrows.Owner + FVector(x, y, z);
+            const auto target = arrows.Targets.IndexOfByPredicate([&](const FVector &item) { return item.Equals(at, arrows.Tolerance); });
+            if (target == INDEX_NONE || FMath::Abs(sx - arrows.Radius) > 1e-5)
+            {
+                AddError(FString::Printf(TEXT("The arrow particle at %s (size %f) is where no arrow points"), *at.ToString(), sx));
+                return false;
+            }
+            found.Add(target);
+        }
+        TestEqual(TEXT("Every arrow has a particle"), found.Num(), arrows.Targets.Num());
+    }
 
     // B is destroyed: its Point Source leaves the name.
     const auto *gone = chandeliers.FindByPredicate([&](const auto &item) { return item.Name == removed; });

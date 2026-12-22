@@ -836,6 +836,14 @@
           "to": "shared-chandelier.txt"
         },
         {
+          "from": "shared-chandelier/shared-directions.lfxp",
+          "to": "shared-directions.lfxp"
+        },
+        {
+          "from": "shared-chandelier/shared-directions.txt",
+          "to": "shared-directions.txt"
+        },
+        {
           "from": "shared-chandelier/dependency-check.godot.lfxp",
           "to": "dependency-check.godot.lfxp"
         }

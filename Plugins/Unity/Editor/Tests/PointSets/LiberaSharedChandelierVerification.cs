@@ -15,6 +15,8 @@ namespace LiberaFx.Unity.Editor
     /// candle. B is destroyed: its candles read Alive 0 (flames of size 0) during the grace, then they are gone. Before
     /// anything publishes, the effect's read is a dangling read (#203 stage C). #217: the hard dependencies of
     /// dependency-check.unity.lfxp's table (LiberaFxEffectAsset.CheckDependencies).
+    /// #367: shared-directions.lfxp on a turned and scaled object reads places, velocities, aims, rotations and radii sent
+    /// in Unity's axes and units; every particle is where the fixture says.
     /// Fixtures: LiberaFx.Tests --shared-chandelier-fixtures DIR; set LIBERAFX_UNITY_SHARED_CHANDELIER_FIXTURES=DIR.
     /// Run LiberaFx.Unity.Editor.LiberaSharedChandelierVerification.Run in a dedicated project (no -quit); it exits the Editor.
     /// </summary>
@@ -32,6 +34,11 @@ namespace LiberaFx.Unity.Editor
         static Guid sharedId;
         static float rise, life, size, tolerance;
         static int startFrame, step;
+        static LiberaFxSpawnableComponent arrows;
+        static string arrowSystem;
+        static Vector3 arrowOwner;
+        static float arrowRadius, arrowTolerance;
+        static readonly List<Vector3> arrowTargets = new List<Vector3>();
         static string report = "";
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "shared-chandelier-verification.txt");
 
@@ -173,6 +180,69 @@ namespace LiberaFx.Unity.Editor
             UnityEngine.Object.DestroyImmediate(right.gameObject);
         }
 
+        // #367: the values as a Unity game has them (Unity's axes and metres are the effect's).
+        static void SpawnArrows()
+        {
+            var directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_SHARED_CHANDELIER_FIXTURES");
+            string arrowName = null;
+            Vector3 scale = Vector3.one, forward = Vector3.forward, up = Vector3.up;
+            List<Vector4> places = new List<Vector4>(), speeds = new List<Vector4>(), aims = new List<Vector4>();
+            foreach (var line in File.ReadAllLines(Path.Combine(directory, "shared-directions.txt")))
+            {
+                var w = line.Trim().Split(' ');
+                Vector3 At(int first) => new Vector3(F(w[first]), F(w[first + 1]), F(w[first + 2]));
+                switch (w[0])
+                {
+                    case "system": arrowSystem = w[1]; break;
+                    case "name": arrowName = w[1]; break;
+                    case "radius": arrowRadius = F(w[1]); break;
+                    case "tolerance": arrowTolerance = F(w[1]); break;
+                    case "owner": arrowOwner = At(1); break;
+                    case "ownerscale": scale = At(1); break;
+                    case "forward": forward = At(1); break;
+                    case "up": up = At(1); break;
+                    case "arrow": places.Add(At(1)); speeds.Add(At(4)); aims.Add(At(7)); arrowTargets.Add(At(10)); break;
+                }
+            }
+            Require(arrowSystem != null && arrowName != null && arrowTargets.Count == 6, "shared-directions.txt is complete.");
+            var look = Quaternion.LookRotation(forward, up);
+            var source = new GameObject("Arrows").AddComponent<LiberaFxPointSource>();
+            source.sharedName = arrowName;
+            source.SetWorldPoints(places.Select(place => (Vector3)place));
+            source.SetPointAttribute("Velocity", speeds);
+            source.SetPointAttribute("Normal", aims);
+            source.SetPointAttribute("Rotation", places.Select(_ => new Vector4(look.x, look.y, look.z, look.w)));
+            source.SetPointAttribute("Radius", places.Select(_ => new Vector4(arrowRadius, 0, 0, 0)));
+            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, "shared-directions.lfxp")));
+            var owner = new GameObject("Arrow effect");
+            owner.SetActive(false);
+            owner.transform.SetPositionAndRotation(arrowOwner, look);
+            owner.transform.localScale = scale;
+            arrows = owner.AddComponent<LiberaFxSpawnableComponent>();
+            Require(arrows.ConfigureForSession(asset, ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>()) == NativeResult.Ok, "Configure the arrows: " + arrows.LastError);
+            owner.SetActive(true);
+            Require(arrows.Play() == NativeResult.Ok, "Play the arrows: " + arrows.LastError);
+        }
+
+        static void CheckArrows()
+        {
+            var id = new NativeSignal(arrowSystem).Id;
+            Require(arrows.InspectCpuParticleCount(id, out var count) == NativeResult.Ok && count > 0, "Read the arrow particles.");
+            var found = new HashSet<int>();
+            for (uint index = 0; index < count; ++index)
+            {
+                Require(arrows.InspectCpuParticle(id, index, out var particle) == NativeResult.Ok, "Read an arrow particle.");
+                var at = arrowOwner + new Vector3((float)particle.PositionX, (float)particle.PositionY, (float)particle.PositionZ);
+                var target = arrowTargets.FindIndex(item => (item - at).magnitude < 2 * arrowTolerance);
+                Require(target >= 0, $"The arrow particle at {at:F4} is where no arrow points.");
+                Require(Mathf.Abs((float)particle.SizeX - arrowRadius) < 1e-5f, "The radius arrives in metres.");
+                found.Add(target);
+            }
+            Require(found.Count == arrowTargets.Count, $"Every arrow has a particle ({found.Count}).");
+            report += $"{count} arrow particles on {found.Count} targets\n";
+        }
+
         static bool OnCandle(Flame flame, Vector3 candle) =>
             Mathf.Abs(flame.position.x - candle.x) < tolerance && Mathf.Abs(flame.position.z - candle.z) < tolerance &&
             flame.position.y > candle.y - tolerance && flame.position.y < candle.y + rise * life + .05f;
@@ -202,6 +272,7 @@ namespace LiberaFx.Unity.Editor
                         Require(dangling.Count == 1 && dangling[0] == sharedName, "An unpublished shared name the effect reads dangles: " + string.Join(", ", dangling));
                         CheckMissingPoint();
                         Spawn();
+                        SpawnArrows();
                         startFrame = Time.frameCount;
                         step = 1;
                         break;
@@ -219,6 +290,7 @@ namespace LiberaFx.Unity.Editor
                         Require(LiberaFxPointSource.GetSharedPointStats(sharedName, out var stats) &&
                                 stats.publishers == 3 && stats.points == candles.Count && stats.readers == 1,
                             $"Stats: {stats.publishers} publishers, {stats.points} points, {stats.readers} readers.");
+                        CheckArrows();
                         UnityEngine.Object.Destroy(objects[removed]);
                         startFrame = Time.frameCount;
                         step = 2;

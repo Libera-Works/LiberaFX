@@ -395,6 +395,18 @@ Set **From** to **Shared name** to read points that many publishers give under o
 * its child objects, one point each,
 * a list your script sets in world space (Set World Points).
 
+**Attributes with a fixed name are converted.** LIBERA FX turns these from the game's axes and units into the effect's, like the position. Every other name arrives as sent.
+
+| Attribute | Type | What LIBERA FX does | Read it with |
+| --- | --- | --- | --- |
+| **Normal** | Float3 | converts axes: any direction | Read Point Attributes |
+| **Velocity** | Float3 | converts axes and units | Read Point Attribute |
+| **Rotation** | Float4 | converts a quaternion (x, y, z, w) | Read Point Attribute |
+| **Radius** | Float | converts units | Read Point Attribute |
+| any other name | any | nothing: color, weight, index | Read Point Attribute |
+
+The game sends its own axes and units, with the same call in Unreal, Unity and Godot. The effect gets metres with X right, Y up and Z forward. The values follow the world's axes, like the points: turning or scaling the effect's object does not change them. If your game already sends an attribute called Velocity that holds something else, or that it converts by itself, give it another name. Export the effects that read a name again after you change its attributes.
+
 Per-point attributes follow the same order. A socket, bone, transform or node in the list that is missing keeps its place with Alive 0, so the points after it keep their numbers; the engine logs one warning that names it. The component publishes every frame, so the points follow the object. It leaves the name when it is disabled or destroyed, or when its level unloads; its points then fade with Alive 0. You decide when the object loads; LIBERA FX never loads anything for a shared name. Every chandelier publishes under the same name, and each one is its own publisher. Try the sample **CpuSharedChandelier**: one effect lights the candles of every chandelier in the level. Function names for each engine are in the [SDK and runtime reference](engine-integration.md#shared-point-sources).
 
 ## Use engine meshes

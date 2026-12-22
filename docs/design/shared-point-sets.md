@@ -104,6 +104,50 @@ and go.
 - The reserved attribute `Alive` (lanes: 1 or 0, 0, 0, 0) is always available to readers.
 - The Point Set's count is the highest used slot + 1; free slots in between read `Alive` = 0 at the origin.
 
+## 5a. Names that are converted (#367)
+
+A position is converted from the engine's axes and units to the effect's. An attribute is four numbers: a velocity needs
+the same, a colour must not have it, and the type cannot tell them apart. So the **name** decides, like a special port of a
+material (material-axes.md). Nobody chooses a conversion, and nothing follows a value through the graph.
+
+| Attribute | Type | What happens to the value | Read with |
+| --- | --- | --- | --- |
+| Position (every point has it) | Float3 | axes, units, relative to the reading effect's origin | Read Point Attributes |
+| **Normal** | Float3 | axes only; its length stays | Read Point Attributes |
+| **Velocity** | Float3 | axes and units | Read Point Attribute |
+| **Rotation** | Float4 | a quaternion (x, y, z, w) of the engine: axes and handedness | Read Point Attribute |
+| **Radius** | Float | units only | Read Point Attribute |
+| any other name | any | nothing: colour, weight, index | Read Point Attribute |
+
+**The space a read gives** is the same for all of them: effect axes and metres, along the world's axes, with the effect's origin
+O as zero. The effect's own rotation and scale are not in it: nothing follows an actor by itself, only through a wired
+Owner Matrix (#92). So a particle born at the point with the point's velocity flies where the game's object flies, however the
+effect's object is turned or scaled. An effect that wants the values in its own frame turns all of them with the inverse Owner
+Matrix (Transform Point, Transform Direction).
+
+- **The game** sends its own axes and units and says nothing: `SetPointAttribute` is the same call in every engine, and no C ABI
+  changes. Only one of each per name: a second velocity is a plain attribute, which the game turns with the convert helper.
+- **Normal** is the point's own normal, not a user column. Without it a shared point's normal is up, as before. The tangent
+  has no source; it is only kept off the normal.
+- **An attribute that already has one of these names with other content:** with another type, the compile stops and names it, and the
+  list refuses it when it is typed (a project from before still opens). With the same type it is converted from the next
+  export on; a game that converts by itself is then converted twice and gives it another name. Exported packages stay as they are.
+- **A Point Attributes card** may declare the same names; its numbers are already in effect axes and metres.
+- **Where the editor says so:** Settings ▸ Project ▸ Shared Names, the help of External Points and Read Point Attribute, the MCP
+  tool; in the engines at the attribute's name on the Libera Point Source. The list is `SharedPointConversions`.
+- **One conversion, in Core:** when a read is built (`Registry::build`), with the basis its publisher gave. The registry
+  keeps what the game sent, so an effect exported before the change and one after it may read the same name.
+- **Package:** kind 12 writes the user column in the low four bits of an attribute's last byte and the conversion
+  (`shared_points::AttributeConversion`) in the high four. A package without these names has the same bytes as before. A runtime from
+  before this refuses the others instead of showing them wrong.
+- **Mirrors:** Godot is right-handed, the effect left-handed. A quaternion's axis then turns the other way; the native test
+  turns a direction in the engine and in the effect and compares the two.
+- **Tests:** `liberafx_shared_point_sets_tests` (every basis), `--shared-chandelier` (one package, three bases, on a turned and
+  scaled owner), and the same package in the shared chandelier check of each engine, with rotations from the engine's own
+  look function.
+- **Other game values:** Game I/O properties and valued signals take their kind with the call (Location, Transform, or the
+  spatial call for a direction or a vector). They have no gap to close here.
+
 ## 6. Limits
 
 | What | Limit |

@@ -17,7 +17,8 @@ struct LIBERARUNTIMEFORUNREAL_API FLiberaPointAttribute
 {
     GENERATED_BODY()
 
-    // The attribute's name on the shared name (Alive is reserved).
+    // The attribute's name on the shared name (Alive is reserved). Normal, Velocity, Rotation and Radius are converted
+    // from Unreal's axes and centimetres; any other name arrives as sent.
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera FX|Points")
     FString Name;
 
@@ -100,7 +101,8 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Libera FX|Points")
     void SetWorldPoints(const TArray<FVector> &Points);
 
-    // Replaces one attribute's values (adds it when missing).
+    // Replaces one attribute's values (adds it when missing). LIBERA FX converts Normal, Velocity, Rotation (a
+    // quaternion X, Y, Z, W) and Radius from Unreal's axes and centimetres; any other name arrives as sent.
     UFUNCTION(BlueprintCallable, Category = "Libera FX|Points")
     void SetPointAttribute(const FString &Name, const TArray<FVector4> &Values);
 

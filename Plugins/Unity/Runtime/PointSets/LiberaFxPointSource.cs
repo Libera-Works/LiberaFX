@@ -15,7 +15,7 @@ namespace LiberaFx.Unity
     [Serializable]
     public sealed class LiberaPointAttribute
     {
-        [Tooltip("The attribute's name on the shared name (Alive is reserved).")]
+        [Tooltip("The attribute's name on the shared name (Alive is reserved). Normal, Velocity, Rotation and Radius are converted from Unity's axes and units; any other name arrives as sent.")]
         public string name = "";
         [Tooltip("One value a point, in the order of the points; missing values are 0.")]
         public List<Vector4> values = new List<Vector4>();
@@ -60,7 +60,8 @@ namespace LiberaFx.Unity
             if (positions != null) worldPoints.AddRange(positions);
         }
 
-        // Replaces one attribute's values (adds it when missing).
+        // Replaces one attribute's values (adds it when missing). LIBERA FX converts Normal, Velocity, Rotation (a
+        // quaternion x, y, z, w) and Radius from Unity's axes and units (#367); any other name arrives as sent.
         public void SetPointAttribute(string attribute, IEnumerable<Vector4> values)
         {
             var found = attributes.Find(item => item != null && item.name == attribute);
