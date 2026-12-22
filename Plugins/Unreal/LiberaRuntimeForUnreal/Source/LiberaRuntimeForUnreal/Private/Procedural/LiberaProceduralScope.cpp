@@ -84,7 +84,8 @@ struct FLiberaProceduralScope::FImpl
             return FVector3f::ZeroVector;
         return FVector3f(host[0], host[1], host[2]);
     }
-    // A mirroring basis (an odd number of swaps or negated axes) turns the triangles inside out: flip the winding.
+    // A basis with an odd number of swaps or negated axes. Core's faces point along (b - a) x (c - a); Unreal's, in a space of the
+    // same hand, the other way. So the winding is turned unless the basis mirrors, which turns it already.
     static bool Mirrors(const liberafx::CoordinateBasis& basis)
     {
         auto determinant = 1;
@@ -214,8 +215,8 @@ struct FLiberaProceduralScope::FImpl
         for (auto i = 0u; i < view.indexCount; i += 3)
         {
             upload.Indices[i] = view.indices[i];
-            upload.Indices[i + 1] = view.indices[mirrors ? i + 2 : i + 1];
-            upload.Indices[i + 2] = view.indices[mirrors ? i + 1 : i + 2];
+            upload.Indices[i + 1] = view.indices[mirrors ? i + 1 : i + 2];
+            upload.Indices[i + 2] = view.indices[mirrors ? i + 2 : i + 1];
         }
         resource.Geometry->Submit(upload.Vertices, upload.Indices, resource.IndexRevision != view.indexRevision, upload.Fence);
         resource.VertexRevision = view.vertexRevision; resource.IndexRevision = view.indexRevision;
@@ -460,7 +461,7 @@ UStaticMesh* FLiberaProceduralScope::GetModelMesh(const FString& resourceId, FSt
     if (resource.GpuMesh.IsValid() && resource.GpuMeshVertexRevision == view.vertexRevision &&
         resource.GpuMeshIndexRevision == view.indexRevision)
         return resource.GpuMesh.Get();
-    // The same conversion as Upload (host basis, mirrored winding), with the pivot moved to the instance origin: an
+    // The same conversion as Upload (host basis, winding), with the pivot moved to the instance origin: an
     // instance's transform then places the model by its pivot.
     const auto& basis = resource.Basis;
     const auto pivot = FVector3f(FImpl::Convert(basis, view.pivot));
@@ -489,7 +490,7 @@ UStaticMesh* FLiberaProceduralScope::GetModelMesh(const FString& resourceId, FSt
     }
     for (auto i = 0u; i + 2 < view.indexCount; i += 3)
     {
-        const auto a = view.indices[i], b = view.indices[mirrors ? i + 2 : i + 1], c = view.indices[mirrors ? i + 1 : i + 2];
+        const auto a = view.indices[i], b = view.indices[mirrors ? i + 1 : i + 2], c = view.indices[mirrors ? i + 2 : i + 1];
         if (a >= view.vertexCount || b >= view.vertexCount || c >= view.vertexCount) continue;
         description.CreateTriangle(group, {instances[a], instances[b], instances[c]});
     }
