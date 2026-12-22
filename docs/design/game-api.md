@@ -935,3 +935,90 @@ or an instance that is over by then, the value it reads no longer belongs to the
 
 Values are in effect coordinates, World ones absolute, as `get_game_property` gives them. In Core: `SpawnableHost::eventProperty`,
 `GlobalGameIo::signalProperty`, `LbSignalProperties.h`. The event structures only got the number of the copy (`properties`).
+
+## 9. A3 and G3: the game hears a Signal (proposal, not approved)
+
+Three things in every engine: hear one Signal, read the Output Properties that came with it, and the same for the whole game
+(`global-game-io.md`). Core and the C ABI have all of it (§8, G2). Names marked **new** are not in §3 yet; they move there
+once approved.
+
+### 9.1 A Signal, and a Signal with properties
+
+It is one binding. A game that needs only the Signal ignores the event; one that needs the properties asks the event.
+
+```cpp
+// Unreal; in Blueprint the same two nodes: Bind Signal with a Custom Event, and Get Property Float (Event)
+Effect->BindSignal(TEXT("Hit"), OnHit);                                   // OnHit(const FLiberaGameIoEvent& Event)
+ULiberaGameIoEventLibrary::GetPropertyFloat(Event, TEXT("Strength"), Strength);
+```
+```csharp
+effect.BindSignal("Hit", e => sound.Play());                              // Unity: only the Signal
+effect.BindSignal("Hit", e => { if (e.TryGetProperty("Strength", out float strength)) Shake(strength); });
+```
+```gdscript
+effect.bind_signal("Hit", func(event): shake(event.get_property("Strength")))   # Godot
+```
+
+| Case | What happens |
+| --- | --- |
+| Order | per event: the handlers bound to its name in the order of binding, then `OnSignal` / `SignalReceived` / `signal_received` |
+| Whose Signals | those of the effect and of its instances (`InstanceId` is not 0 then) |
+| The same handler twice for one name | bound once, `Ok` |
+| Binding or unbinding inside a handler | counts from the next event |
+| A name the package does not have | `NodeNotFound`, and one log line with the names it has; nothing is bound |
+| No package yet, or another package later | the binding stays; one warning if the package that comes lacks the name |
+| Stop, Restart or destroying the effect in a handler | allowed; the events that still waited are dropped, as today |
+| Getters after Stop in the same handler | still answer; after Restart they return `NotReady` (`false`, `null`) |
+| Getters after the handler returned (a Blueprint Delay, a coroutine, `await`) | `NotReady`, never the values of another step |
+| Getters on a changed Output Property's event | `NotReady`: only a Signal brings properties |
+| No such property; another type | `NodeNotFound`; `InvalidValueType` (`false`; `null` in Godot when there is none) |
+
+When an advance returns `QueueRejected`, the engine hands the events it read to the handlers **before** it advances again.
+Otherwise the values of these events are gone in Core by the time a handler asks.
+
+How the engine knows that the handler still runs: the event carries its effect (weak) and a number that the effect raises
+after each event. Nothing is copied from Core until a getter asks.
+
+### 9.2 The whole game
+
+The approved words of §3.3 are used here too, so `FireSignal` of `global-game-io.md` §4 becomes `SendSignal`. An id replaces
+the name; it comes from the generated file or from a picker.
+
+| Meaning | Unreal: `ULiberaGlobals` (game instance subsystem) | Unity: `LiberaFxGlobals` (static) | Godot: `LiberaFxGlobals` (singleton) |
+| --- | --- | --- | --- |
+| Set | `SetPropertyFloat`, `…Bool`, `…Color`, `…Location`, `…Transform`, `…Spatial`, `…Values(Id, …)` **new** | `SetProperty(id, …)`, the overloads of §3.3 **new**; `SetPropertySpatial` **new** | `set_property(id, value)` **new** |
+| Read, back to the initial value | `GetProperty…(Id, …)`, `ClearProperty(Id)` **new** | `TryGetProperty(id, out …)`, `ClearProperty(id)` **new** | `get_property(id)`, `clear_property(id)` **new** |
+| Send | `SendSignal(Id)`, `SendSignalFloat`, `…Color`, `…Location`, `…Transform`, `…Spatial`, `…Values` **new** | `SendSignal(id)`, `SendSignal(id, …)` **new** | `send_signal(id, value)` **new** |
+| Hear all | `OnSignal` | `SignalReceived` | `signal_received` |
+| Hear one | `BindSignal(Id, Event)`, `UnbindSignal(Id, Event)` **new** | `BindSignal(id, handler)`, `UnbindSignal(id, handler)` **new** | `bind_signal(id, callable)`, `unbind_signal(id, callable)` **new** |
+| Id | `FLiberaGlobalId` | `LiberaFxGlobalId` | `StringName` |
+| Generated | `SetWindDirection(World, Value)`, `SendLightning(World)` (was `FireLightning`) **new** | `SetWindDirection(value)`, `SendLightning()` **new** | `set_wind_direction(value)`, `send_lightning()` **new** |
+
+- **One event type.** A global Signal arrives as the same `FLiberaGameIoEvent` / `LiberaFxGameIoEvent` with the same getters,
+  plus two members: `Effect` **new**, the component or node that sent it (empty when it is gone), and `GlobalId` **new**, empty
+  for a Signal of 9.1. One handler can serve both, and there is one thing to learn.
+- **When.** Once per advance of the shared world, on the main thread, after every effect of that advance has handed over its own
+  events. A global Signal is not also in the `OnSignal` of its effect.
+- **An effect that a handler destroyed before:** `Effect` is empty, and the properties can still be read.
+- **Threads.** Set, clear, send and read work from any thread, because Core's store does; the `Busy` rule of §2.6 stays for
+  the effect objects. Blueprint calls come from the game thread anyway.
+- **Life.** As decided (A, §5): one store per running game, kept over a level change; each preview and each Play In Editor client has its own.
+
+### 9.3 Building it
+
+| Step | What | Needs |
+| --- | --- | --- |
+| 1 | Event getters and `BindSignal` on the effect; one worker per engine | A2 and G2 in the batch |
+| 2 | The global object, the list's file in the packed game, delivery, generated files | step 1 (event type, getters) |
+| 3 | Pickers for names and ids | step 2 |
+
+No change of format or C ABI. Tests, the same table in each engine: every row of 9.1; two steps in one frame with different
+values; two instances; a global Signal of a destroyed effect; two effects in one frame; game and preview at once; a binding
+that outlives Restart. An effect without a binding and a game without globals must cost nothing: no store is made before the
+first use or the first effect with a global port.
+
+**To decide:**
+
+1. One event type for effect and global Signals. Recommended: yes. Two types would double the getters in Blueprint.
+2. `SendSignal` and `SendLightning` instead of `FireSignal` and `FireLightning`. Recommended: yes; the C ABI keeps `fire`.
+3. Global calls from any thread. Recommended: yes. The other choice is `Busy` outside the main thread, as for effects.
