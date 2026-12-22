@@ -770,8 +770,10 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         }
 
         byTarget = problems.ToLookup(problem => problem.Node);
+        var notes = CardNotes(snapshot).ToDictionary(item => item.NodeId, item => item.Note);
         foreach (var node in Nodes)
         {
+            node.CardNote = notes.GetValueOrDefault(node.Id, string.Empty);
             node.SetDiagnostics(string.Join(Environment.NewLine,
                 byTarget[node].Select(problem => problem.Message)));
         }

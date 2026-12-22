@@ -140,6 +140,8 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                     if (const auto* pool = instance->GpuDecals.Find(index); pool && *pool) (*pool)->Show(0, false);
                     continue;
                 }
+                if (NeedsViews(model.ViewDependent)) // #285
+                    LiberaDrawViews::WarnDecal(Owner, model.Placement.ViewToken, instance->Lod, model.Placement.LodEntry);
                 if (auto* runtime = GpuModelRuntime(*instance, model.GpuIndex))
                     UpdateGpuDecals(*instance, index, *runtime, visible &&
                         LiberaLodViews::DrawnAnywhere(instance->Lod, model.Placement.LodEntry), // #146/#185

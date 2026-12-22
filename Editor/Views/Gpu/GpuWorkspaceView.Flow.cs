@@ -13,6 +13,7 @@ using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Settings;
+using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Panels;
 using LiberaFx.Views.Graph;
 
@@ -167,6 +168,13 @@ public partial class GpuWorkspaceView : UserControl
                 };
                 summaryText.Bind(TextBlock.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectMutedForegroundBrush"));
                 panel.Children.Add(summaryText);
+                // #285: a decal that reads the camera follows one camera.
+                if (rendererCard is not null && GraphWorkspaceViewModel.DecalCameraNote(rendererCard) is { Length: > 0 } note)
+                {
+                    var noteText = new TextBlock { Name = "CardNote", Text = note, TextWrapping = TextWrapping.Wrap };
+                    noteText.Bind(TextBlock.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectMutedForegroundBrush"));
+                    panel.Children.Add(noteText);
+                }
                 if (flow.Kernel is not null)
                 {
                     var unexpected = new TextBlock

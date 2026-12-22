@@ -16,6 +16,9 @@ extends SceneTree
 #     X >= 0 sees it, the other none of it; after the cameras changed places, the other way around.
 #   - per-view-ribbon.lfxp and per-view-chain-ribbon.lfxp (CPU ribbons: a list and a particle topology) colour their strips,
 #     per-view-metaball.lfxp (a CPU surface) scales its ball the same way, in every renderer.
+#   - per-view-decal.lfxp (a CPU decal) and per-view-gpu-decal.lfxp (GPU decals) size their boxes by the camera. A decal is
+#     one object for every camera, so it follows the effect's camera (the left view's): both views see the same, and a
+#     warning says so once, not before a second camera draws one.
 #   - #303: two effects of per-view.lfxp in one shared world draw in one batch per camera (two with two cameras, one with
 #     one), and each view still sees only its own colour on both; before, the first camera's batch showed to both cameras
 #     and the second camera's copies did not batch. Hidden, no camera's copy draws.
@@ -23,6 +26,21 @@ extends SceneTree
 const SIZE := Vector2i(160, 120)
 const MIN_PIXELS := 20
 var artifact_dir := ""
+
+
+class WarningLog:
+	extends Logger
+	var lock := Mutex.new()
+	var decals := 0
+
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String, _editor_notify: bool,
+			_error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		if (code + rationale).contains("a Decal Renderer of"):
+			lock.lock()
+			decals += 1
+			lock.unlock()
+
+
 var failures := 0
 
 
@@ -65,6 +83,7 @@ func run() -> void:
 		await check(left, right, "per-view-gpu-ribbon.lfxp")
 		await check_model(left, right, "per-view-model.lfxp")
 		await check_model(left, right, "per-view-gpu-model.lfxp")
+		await check_decals(left, right, world)
 	else:
 		print("OBS: no RenderingDevice: GPU Particle part skipped")
 	print("per_view_smoke: %d failure(s)" % failures)
@@ -90,6 +109,81 @@ func camera_in(viewport: SubViewport, x: float) -> Camera3D:
 	camera.look_at_from_position(Vector3(x, 0, 6), Vector3.ZERO)
 	camera.make_current()
 	return camera
+
+
+# Decals on a black floor, seen from above on either side.
+func check_decals(left: SubViewport, right: SubViewport, world: World3D) -> void:
+	var log := WarningLog.new()
+	OS.add_logger(log)
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color.BLACK
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color.WHITE
+	environment.ambient_light_energy = 1.0
+	world.environment = environment
+	var floor_mesh := PlaneMesh.new()
+	floor_mesh.size = Vector2(12, 12)
+	var black := StandardMaterial3D.new()
+	black.albedo_color = Color.BLACK
+	black.metallic_specular = 0.0
+	floor_mesh.material = black
+	var ground := MeshInstance3D.new()
+	ground.mesh = floor_mesh
+	left.add_child(ground)
+	for file in ["per-view-decal.lfxp", "per-view-gpu-decal.lfxp"]:
+		var package := FileAccess.get_file_as_bytes("res://" + file)
+		var holder := Node3D.new()
+		left.add_child(holder)
+		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		holder.add_child(player)
+		if package.is_empty() or player.play_package(package) != 0:
+			fail("%s is missing or does not play" % file)
+			holder.queue_free()
+			continue
+		player.set_process(false)
+		var before := log.decals
+		var seen := []
+		for step in ["one", "both", "swapped"]:
+			right.render_target_update_mode = SubViewport.UPDATE_DISABLED if step == "one" else SubViewport.UPDATE_ALWAYS
+			var side := 3.0 if step == "swapped" else -3.0
+			left.get_camera_3d().look_at_from_position(Vector3(side, 5, 6), Vector3.ZERO)
+			right.get_camera_3d().look_at_from_position(Vector3(-side, 5, 6), Vector3.ZERO)
+			for i in range(30):
+				player.advance(1.0 / 60.0)
+				await process_frame
+				await RenderingServer.frame_post_draw
+			var pair := [reddish(left.get_texture().get_image()), reddish(right.get_texture().get_image())]
+			if not artifact_dir.is_empty():
+				DirAccess.make_dir_recursive_absolute(artifact_dir)
+				left.get_texture().get_image().save_png(artifact_dir.path_join("%s.%s.png" % [file.get_basename(), step]))
+			seen.append(pair)
+			if step == "one" and before == 0 and log.decals != 0:
+				fail("%s: one camera draws the decal, and yet the warning came" % file)
+		print("OBS: ", file, " reddish pixels (left, right): one camera, both, swapped ", seen, ", warnings ", log.decals)
+		var first: bool = seen[0][0] > MIN_PIXELS
+		if (seen[1][0] > MIN_PIXELS) != first or (seen[1][1] > MIN_PIXELS) != first:
+			fail("%s: both views show the decal as the effect's one camera has it: %s" % [file, seen])
+		if (seen[2][0] > MIN_PIXELS) == first or (seen[2][1] > MIN_PIXELS) == first:
+			fail("%s: the decal follows the effect's camera when it changes sides: %s" % [file, seen])
+		player.stop()
+		holder.queue_free()
+		await process_frame
+	if log.decals != 1:
+		fail("two cameras and two decals that read the camera: one warning, not %d" % log.decals)
+	OS.remove_logger(log)
+	ground.queue_free()
+	world.environment = null
+
+
+func reddish(image: Image) -> int:
+	var pixels := 0
+	for y in range(image.get_height()):
+		for x in range(image.get_width()):
+			var color := image.get_pixel(x, y)
+			if color.r > 0.1 and color.r > 1.5 * color.g:
+				pixels += 1
+	return pixels
 
 
 func check(left: SubViewport, right: SubViewport, file: String) -> void:

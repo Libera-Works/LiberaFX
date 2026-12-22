@@ -59,6 +59,7 @@ namespace LiberaFx.Unity
             // #146/#185: decals are scene objects, not per camera: placed while some camera's band draws them.
             if (total > 0 && LiberaFxDecalProjectors.Available && LiberaFxLodViews.DrawnAnywhere(definition.sort, parent))
             {
+                LiberaFxLodViews.WarnDecalCameras(definition.viewDependent, definition.sort, parent); // #285
                 var effectToWorld = host.EffectToHostMatrix();
                 var drawMatrix = definition.drawRows != null
                     ? LiberaFxRenderScope.ReadDrawTransform(host, containerId == null, containerId, instanceId, definition.drawRows)

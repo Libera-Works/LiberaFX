@@ -3,6 +3,7 @@
 #include "liberafx/engine/Renderer/LbDrawLevels.h"
 #include "liberafx/engine/Renderer/LbRenderGraph.h"
 
+#include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/variant/vector3.hpp>
 
 #include <cstdint>
@@ -87,6 +88,10 @@ void cameraGroups(std::uint64_t instanceKey, std::uint32_t viewLayer, std::vecto
 // camera's value) and variantCamera the current group's camera (0 when the draw is not split per camera).
 auto splitsByCamera(std::uint64_t instanceKey, std::uint32_t viewLayer) -> int;
 auto variantCamera(std::uint64_t instanceKey) -> std::uint64_t;
+// A decal is one scene object for every camera (docs/site/decal-renderer.md): one whose Render Graph reads the camera
+// (viewDependent, draw::ViewDependence bits) follows one of them. Warns once per run, naming the effect's node, when more
+// than one camera draws such a decal. Main thread.
+void warnDecalCameras(const godot::Node& effect, std::uint32_t viewDependent, std::uint64_t instanceKey, std::uint32_t viewLayer);
 // Rendering 3D cameras that got no LOD view layer at the last collection (0 while they fit).
 auto camerasWithoutLayer() -> int;
 // Verification: the band a camera got last for instanceKey, or levels::kLbNoPreviousBand.

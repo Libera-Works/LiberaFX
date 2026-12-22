@@ -17,7 +17,8 @@ namespace LiberaFx.Unity.Editor
     /// side look at the owner in one scene (as in split screen): each sees only its own colour, not one pixel of the
     /// other's, in every frame. One camera alone sees one colour. per-view-model.lfxp (a CPU model),
     /// per-view-gpu-model.lfxp (GPU models) and per-view-metaball.lfxp (a CPU surface) scale what they draw by the camera: the camera at X of at least 0 sees it, the
-    /// other one sees nothing. LIBERAFX_PER_VIEW_ARTIFACTS keeps the captures. Exits the
+    /// other one sees nothing. per-view-decal.lfxp (a CPU decal) and per-view-gpu-decal.lfxp (GPU decals) size their boxes by the
+    /// camera: a decal is one object for every camera, so it follows the main camera, and one warning says so. LIBERAFX_PER_VIEW_ARTIFACTS keeps the captures. Exits the
     /// Editor (0 = pass).
     /// </summary>
     public static class LiberaPerViewVerification
@@ -51,6 +52,71 @@ namespace LiberaFx.Unity.Editor
                 Check(directory, file, left, right);
             foreach (var file in new[] { "per-view-model.lfxp", "per-view-gpu-model.lfxp", "per-view-metaball.lfxp" })
                 CheckModel(directory, file, left, right);
+            CheckDecals(directory, left, right);
+        }
+
+        // The projectors placed while the main camera is on one side, on the other, and back; one warning for both packages,
+        // and none while one camera draws.
+        static void CheckDecals(string directory, Camera left, Camera right)
+        {
+            if (!LiberaFxDecalProjectors.Available)
+            {
+                Debug.Log("OBS: per view decals: not checked, this project has no URP DecalProjector.");
+                return;
+            }
+            var warnings = 0;
+            void Count(string message, string stack, LogType type)
+            {
+                if (type == LogType.Warning && message.Contains("a Decal Renderer of")) ++warnings;
+            }
+            var tag = left.tag;
+            var place = left.transform.position;
+            left.tag = "MainCamera";
+            Application.logMessageReceived += Count;
+            try
+            {
+                foreach (var file in new[] { "per-view-decal.lfxp", "per-view-gpu-decal.lfxp" })
+                {
+                    var bytes = File.ReadAllBytes(Path.Combine(directory, file));
+                    right.enabled = false;
+                    var before = warnings;
+                    var component = Play(file, bytes, GpuBindings(bytes));
+                    var time = 3 / 60d;
+                    var shown = new int[4];
+                    for (var turn = 0; turn < shown.Length; ++turn)
+                    {
+                        // One camera, then two; then the main camera on the other side, and back.
+                        if (turn == 1)
+                        {
+                            Check(warnings == before, $"{file}: one camera draws the decals, and yet the warning came.");
+                            right.enabled = true;
+                        }
+                        left.transform.position = turn == 2 ? new Vector3(-place.x, place.y, place.z) : place;
+                        for (var frame = 0; frame < 6; ++frame)
+                        {
+                            Require(component.AdvancePreview(time += 1 / 60d) == NativeResult.Ok, "Advance failed: " + component.LastError);
+                            Object.DestroyImmediate(Capture(left));
+                            if (right.enabled) Object.DestroyImmediate(Capture(right));
+                            foreach (var gpu in component.GetComponentsInChildren<LiberaGpuParticleRuntime>()) gpu.FlushDecalsForVerification();
+                        }
+                        foreach (var item in component.GetComponentsInChildren<Transform>())
+                            if (item.name.StartsWith("Libera FX decal", StringComparison.Ordinal)) ++shown[turn];
+                    }
+                    Debug.Log($"OBS: per view {file}: decals {string.Join(", ", shown)}; warnings {warnings}");
+                    Check(shown[0] > 0 != shown[2] > 0 && shown[1] == shown[0] && shown[3] == shown[0],
+                        $"{file}: the decals follow the main camera: {string.Join(", ", shown)}.");
+                    component.Stop();
+                    Object.DestroyImmediate(component.gameObject);
+                }
+                Check(warnings == 1, $"Two cameras and two decals that read the camera: one warning, not {warnings}.");
+            }
+            finally
+            {
+                Application.logMessageReceived -= Count;
+                left.tag = tag;
+                left.transform.position = place;
+                right.enabled = true;
+            }
         }
 
         static void Check(string directory, string file, Camera left, Camera right)

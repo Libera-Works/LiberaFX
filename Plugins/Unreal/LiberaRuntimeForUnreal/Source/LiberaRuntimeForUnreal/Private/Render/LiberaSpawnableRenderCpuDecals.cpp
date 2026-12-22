@@ -10,6 +10,17 @@
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "Runtime/Launch/Resources/Version.h"
 
+namespace LiberaCpuDecals
+{
+// A box without a volume (a size of 0, a dead slot's zero row) or not finite: it places no decal.
+bool Empty(const double (&box)[16])
+{
+    const auto determinant = FMatrix(FPlane(box[0], box[4], box[8], 0), FPlane(box[1], box[5], box[9], 0),
+        FPlane(box[2], box[6], box[10], 0), FPlane(0, 0, 0, 1)).Determinant();
+    return !FMath::IsFinite(determinant) || FMath::Abs(determinant) < 1e-12;
+}
+}
+
 bool FLiberaSpawnableRenderState::FImpl::ReadCpuDecal(const liberafx::draw::Draw& description, FCpuParticleDraw& draw)
 {
     // Core checked the Render Graph's outputs, the framebuffer target and that the Material is an Engine Material.
@@ -163,6 +174,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuDecal(FInstance& instance, con
         LiberaLodViews::DrawnAnywhere(instance.Lod, system.Placement.LodEntry);
     const auto* slots = system.DecalSlots;
     auto* material = batch.Material.Get();
+    auto shown = 0;
     for (auto index = 0; index < count; ++index)
     {
         const auto* row = outputs.GetData() + index * stride;
@@ -172,11 +184,13 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuDecal(FInstance& instance, con
             for (auto lane = 0; lane < 3; ++lane) box[lane * 4 + axis] = row[slots[1 + axis] + lane] * row[slots[4] + axis];
         for (auto lane = 0; lane < 3; ++lane) box[lane * 4 + 3] = row[slots[0] + lane];
         box[15] = 1;
-        if (!PlaceDecal(*batch.Decals, index, box, FLinearColor(row[slots[5]], row[slots[5] + 1], row[slots[5] + 2], row[slots[5] + 3]),
+        if (LiberaCpuDecals::Empty(box)) continue;
+        if (!PlaceDecal(*batch.Decals, shown, box, FLinearColor(row[slots[5]], row[slots[5] + 1], row[slots[5] + 2], row[slots[5] + 3]),
                 material))
             return Fail(TEXT("CPU decal transform is not finite, or an engine decal could not be created."));
+        ++shown;
     }
-    batch.Decals->Show(count, visible);
+    batch.Decals->Show(shown, visible);
     return true;
 }
 
@@ -204,9 +218,7 @@ void FLiberaSpawnableRenderState::FImpl::UpdateGpuDecals(FInstance& instance, in
                 for (auto lane = 0; lane < 3; ++lane) box[lane * 4 + axis] = double(row[slots[1 + axis] + lane]) * row[slots[4] + axis];
             for (auto lane = 0; lane < 3; ++lane) box[lane * 4 + 3] = row[slots[0] + lane];
             box[15] = 1;
-            const auto determinant = FMatrix(FPlane(box[0], box[4], box[8], 0), FPlane(box[1], box[5], box[9], 0),
-                FPlane(box[2], box[6], box[10], 0), FPlane(0, 0, 0, 1)).Determinant();
-            if (!FMath::IsFinite(determinant) || FMath::Abs(determinant) < 1e-12) continue;
+            if (LiberaCpuDecals::Empty(box)) continue;
             if (!PlaceDecal(*pool, shown, box, FLinearColor(row[slots[5]], row[slots[5] + 1], row[slots[5] + 2], row[slots[5] + 3]),
                     material))
                 continue;

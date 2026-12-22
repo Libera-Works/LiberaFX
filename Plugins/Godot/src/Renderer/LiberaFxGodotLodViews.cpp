@@ -1,5 +1,6 @@
 #include "LiberaFxGodotLodViews.h"
 #include "../Host/LiberaFxGodotQuality.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
 
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/engine.hpp>
@@ -333,6 +334,18 @@ void cameraGroups(std::uint64_t instanceKey, std::uint32_t viewLayer, std::vecto
             limited->cameraFade[static_cast<std::size_t>(index)].end(), group.fade);
         out.push_back(group);
     }
+}
+
+void warnDecalCameras(const godot::Node& effect, std::uint32_t viewDependent, std::uint64_t instanceKey, std::uint32_t viewLayer)
+{
+    static auto warned = false;
+    if (warned || (viewDependent & (draw::kLbViewDependentViewRows | draw::kLbViewDependentProjection)) == 0) return;
+    auto groups = std::vector<CameraGroup>{};
+    cameraGroups(instanceKey, viewLayer, groups);
+    if (groups.size() < 2) return;
+    warned = true;
+    godot::UtilityFunctions::push_warning("LiberaFX: a Decal Renderer of '", effect.get_name(), "' reads the camera, and ",
+        static_cast<std::int64_t>(groups.size()), " cameras draw it. A decal follows one camera: every camera shows it as placed for that one.");
 }
 
 auto splitsByCamera(std::uint64_t instanceKey, std::uint32_t viewLayer) -> int

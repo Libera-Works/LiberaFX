@@ -993,7 +993,8 @@ and refreshes the graph context before the next shared message.
   metres width/depth/length, color whose alpha fades it); setting `maxAngle` (0, 180]; its
   Material pin takes an Engine Material only, and it draws into the Framebuffer only. A GPU Decal
   Renderer's boxes are read back to the CPU, so its decals follow the particles a few frames late
-  (sample GpuDecalSplats). A
+  (sample GpuDecalSplats). A decal whose Render Graph reads the camera follows one camera, also when
+  several draw it: `libera_graph_status` lists that under `notes` (not a problem). A
   Direct Draw has no lifetime: it lasts as long as its scope and never keeps
   the effect from ending (use a Spawnable Group with Lifetime to time it).
 - **Every renderer card takes its Material (and a Model card its Model) through pins** (#181): CPU,

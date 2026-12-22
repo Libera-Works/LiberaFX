@@ -288,6 +288,8 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             }
             if (system.bDecal)
             {
+                if (particleCount > 0 && NeedsViews(system.ViewDependent)) // #285
+                    LiberaDrawViews::WarnDecal(Owner, system.Placement.ViewToken, instance->Lod, system.Placement.LodEntry);
                 if (!UpdateCpuDecal(*instance, system, batch, static_cast<int32>(particleCount))) return false;
                 continue;
             }

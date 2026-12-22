@@ -250,6 +250,7 @@ namespace LiberaFx.Unity
                 sort = draw.sort,
                 decal = true,
                 decalMaxAngle = info.decalMaxAngle,
+                viewDependent = info.viewDependent,
                 metaballMaterial = draw.materials.Length == 0 ? null : ResolveMetaballMaterial(draw.nodeId, null,
                     draw.materials, draw.textures, draw.inputs, generated, "CPU Decal Renderer " + draw.nodeId)
             };

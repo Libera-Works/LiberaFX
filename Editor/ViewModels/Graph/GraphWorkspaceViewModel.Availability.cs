@@ -63,12 +63,34 @@ public sealed partial class GraphWorkspaceViewModel
         foreach (var node in level.Nodes)
         {
             if (LiberaFx.Converter.Cpu.CpuParticleCompilation.CameraProblem(node) is not { } problem) continue;
-            var reads = new List<string>();
-            foreach (var (bit, key) in new[] { (LiberaFx.Converter.Cpu.ViewDependence.ViewRows, "ViewRows"),
-                         (LiberaFx.Converter.Cpu.ViewDependence.Projection, "Projection"), (LiberaFx.Converter.Cpu.ViewDependence.Sort, "Sort") })
-                if (problem.Bits.HasFlag(bit)) reads.Add(LocalizationService.Shared.Get("Camera.PerView.Reads." + key));
             yield return (node.Id, LocalizationService.Shared.Get("Camera.PerView.NotOnGpu", node.Name,
-                string.Join(LocalizationService.Shared.Get("Camera.PerView.ReadsSeparator"), reads), problem.Reason));
+                CameraReads(problem.Bits), problem.Reason));
+        }
+    }
+
+    private static string CameraReads(LiberaFx.Converter.Cpu.ViewDependence bits)
+    {
+        var reads = new List<string>();
+        foreach (var (bit, key) in new[] { (LiberaFx.Converter.Cpu.ViewDependence.ViewRows, "ViewRows"),
+                     (LiberaFx.Converter.Cpu.ViewDependence.Projection, "Projection"), (LiberaFx.Converter.Cpu.ViewDependence.Sort, "Sort") })
+            if (bits.HasFlag(bit)) reads.Add(LocalizationService.Shared.Get("Camera.PerView.Reads." + key));
+        return string.Join(LocalizationService.Shared.Get("Camera.PerView.ReadsSeparator"), reads);
+    }
+
+    /// <summary>#285: the note on the card of a CPU or GPU Decal Renderer that reads the camera, or empty. Not a problem:
+    /// the decal is drawn, but it follows one camera.</summary>
+    internal static string DecalCameraNote(GraphNodeSnapshot renderer) =>
+        LiberaFx.Converter.Cpu.CpuParticleCompilation.DecalCamera(renderer) is var bits and not LiberaFx.Converter.Cpu.ViewDependence.None
+            ? LocalizationService.Shared.Get("Camera.PerView.DecalOneCamera", renderer.Name, CameraReads(bits)) : string.Empty;
+
+    /// <summary>The notes of the nodes of a graph level: a renderer's own, and on a particle node those of its renderers.</summary>
+    internal static IEnumerable<(Guid NodeId, string Note)> CardNotes(GraphSnapshot level)
+    {
+        foreach (var node in level.Nodes)
+        {
+            var notes = string.Join(Environment.NewLine, (node.ChildGraph?.Nodes ?? []).Prepend(node)
+                .Select(DecalCameraNote).Where(note => note.Length != 0));
+            if (notes.Length != 0) yield return (node.Id, notes);
         }
     }
 

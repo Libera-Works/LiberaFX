@@ -4,6 +4,7 @@ using LiberaFx.Services.Assets;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Views.Gpu;
+using LiberaFx.Services.Samples;
 
 namespace LiberaFx.Tests;
 
@@ -55,8 +56,15 @@ public static partial class DrawOrderTests
     /// <summary>#285 per-view-gpu-model.lfxp: the same camera scale on the default GPU Particle's cubes.</summary>
     public const string PerViewGpuModelFixture = "per-view-gpu-model.lfxp";
 
-    // A model renderer whose scale (a metaball renderer: whose radius) is step(view X, 0).
-    private static GraphNodeSnapshot CameraScaleRenderer(GraphNodeSnapshot renderer, bool radius = false)
+    /// <summary>
+    /// #285 per-view-decal.lfxp (a red Direct Decal at the owner) and per-view-gpu-decal.lfxp (the GpuDecalSplats sample):
+    /// the boxes' size is the same camera scale. A decal is one object for every camera: it follows one of them.
+    /// </summary>
+    public const string PerViewDecalFixture = "per-view-decal.lfxp";
+    public const string PerViewGpuDecalFixture = "per-view-gpu-decal.lfxp";
+
+    // A model renderer whose scale (a metaball renderer: whose radius; a decal renderer: whose size) is step(view X, 0).
+    private static GraphNodeSnapshot CameraScaleRenderer(GraphNodeSnapshot renderer, string port = "scale")
     {
         renderer = RenderGraphSchema.WithDefault(renderer);
         var graph = renderer.ChildGraph!;
@@ -71,13 +79,40 @@ public static partial class DrawOrderTests
             ChildGraph = graph with
             {
                 Nodes = [.. graph.Nodes, view, rows, lanes, side, scale],
-                Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != (radius ? "radius" : "scale")),
+                Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != port),
                     new(view.Id, rows.Id, "matrix", "matrix"), new(rows.Id, lanes.Id, "a", "row0"),
                     new(lanes.Id, side.Id, "a", "w"), new(side.Id, scale.Id, "x", "value"), new(side.Id, scale.Id, "y", "value"),
                     new(side.Id, scale.Id, "z", "value"),
-                    radius ? new(side.Id, output.Id, "radius", "value") : new(scale.Id, output.Id, "scale", "value")]
+                    port == "radius" ? new(side.Id, output.Id, port, "value") : new(scale.Id, output.Id, port, "value")]
             }
         };
+    }
+
+    /// <summary>The graph of per-view-decal.lfxp; its Direct Draw is decal.</summary>
+    internal static GraphSnapshot CameraDecal(out GraphNodeSnapshot decal)
+    {
+        var owner = MakeFadeNode("OwnerMatrix");
+        var child = DirectDrawSchema.CreateDecalChild(out var card, out _);
+        child = child with { Nodes = child.Nodes.Select(node => node.Id == card ? CameraScaleRenderer(node, "size") : node).ToArray() };
+        decal = DirectDrawAuthoring.WithFade(Node(DirectDrawSchema.Kind, child) with { Name = "Camera decal" }, 1e6, [1, .1, .1]);
+        return new GraphSnapshot([owner, decal], [new(owner.Id, decal.Id, "drawMatrix", "value")]);
+    }
+
+    /// <summary>The graph of per-view-gpu-decal.lfxp; its GPU Particle is particle.</summary>
+    internal static GraphSnapshot CameraGpuDecal(out GraphNodeSnapshot particle)
+    {
+        var graph = LiberaFx.Services.Samples.ParticleSamples.Create(LiberaFx.Services.Samples.ParticleSamples.GpuDecalSplats);
+        var source = graph.Nodes.Single(node => node.Kind == GpuParticleEditorService.Kind);
+        var child = GpuRenderGraph.Synchronize(source.ChildGraph, GpuParticleEditorService.ReadState(source), source.Id);
+        var changed = source with
+        {
+            ChildGraph = child with
+            {
+                Nodes = child.Nodes.Select(node => GpuRenderGraph.IsRenderer(node.Kind) ? CameraScaleRenderer(node, "size") : node).ToArray()
+            }
+        };
+        particle = changed;
+        return graph with { Nodes = graph.Nodes.Select(node => node.Id == source.Id ? changed : node).ToArray() };
     }
 
     private static GraphNodeSnapshot UnlitMaterial(out string schema)
@@ -231,6 +266,8 @@ public static partial class DrawOrderTests
             WritePerViewFixture(directory, file, colored, "cpu");
         }
         WritePerViewModelFixtures(directory);
+        WritePerViewFixture(directory, PerViewDecalFixture, CameraDecal(out _), "cpu");
+        WritePerViewFixture(directory, PerViewGpuDecalFixture, CameraGpuDecal(out _), "gpu");
         var surface = LiberaFx.Services.Samples.ParticleSamples.Create("DirectMetaball");
         surface = surface with
         {
@@ -238,7 +275,7 @@ public static partial class DrawOrderTests
             {
                 ChildGraph = node.ChildGraph! with
                 {
-                    Nodes = node.ChildGraph.Nodes.Select(item => DrawOrder.IsRenderer(item.Kind) ? CameraScaleRenderer(item, radius: true) : item).ToArray()
+                    Nodes = node.ChildGraph.Nodes.Select(item => DrawOrder.IsRenderer(item.Kind) ? CameraScaleRenderer(item, "radius") : item).ToArray()
                 }
             }).ToArray()
         };

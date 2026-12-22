@@ -3570,6 +3570,14 @@
           "to": "per-view-model.lfxp"
         },
         {
+          "from": "draw-order/per-view-decal.lfxp",
+          "to": "per-view-decal.lfxp"
+        },
+        {
+          "from": "draw-order/per-view-gpu-decal.lfxp",
+          "to": "per-view-gpu-decal.lfxp"
+        },
+        {
           "from": "draw-order/per-view-model-wired.lfxp",
           "to": "per-view-model-wired.lfxp"
         },
@@ -3605,7 +3613,7 @@
       },
       "args": [],
       "timeoutSeconds": 120,
-      "$comment": "#285 per-camera evaluation: per-view.lfxp (CPU sprite) and per-view-gpu.lfxp (GPU sprites, RenderingDevice renderers) and per-view-gpu-ribbon.lfxp (GPU ribbons), per-view-ribbon.lfxp and per-view-chain-ribbon.lfxp (CPU ribbons) colour their cards by the camera's side; two SubViewport cameras on either side each see their own colour (red / green); one camera alone sees one colour. per-view-model.lfxp, per-view-gpu-model.lfxp and per-view-metaball.lfxp scale a cube or ball by the camera: one camera sees it, the other none of it. #300: per-view-model-wired.lfxp and per-view-metaball-material.lfxp: every view's copy draws with the one material."
+      "$comment": "#285 per-camera evaluation: per-view.lfxp (CPU sprite) and per-view-gpu.lfxp (GPU sprites, RenderingDevice renderers) and per-view-gpu-ribbon.lfxp (GPU ribbons), per-view-ribbon.lfxp and per-view-chain-ribbon.lfxp (CPU ribbons) colour their cards by the camera's side; two SubViewport cameras on either side each see their own colour (red / green); one camera alone sees one colour. per-view-model.lfxp, per-view-gpu-model.lfxp and per-view-metaball.lfxp scale a cube or ball by the camera: one camera sees it, the other none of it. #300: per-view-model-wired.lfxp and per-view-metaball-material.lfxp: every view's copy draws with the one material. per-view-decal.lfxp and per-view-gpu-decal.lfxp: a decal follows the effect's one camera in both views, and one warning says so."
     }
   }
 }

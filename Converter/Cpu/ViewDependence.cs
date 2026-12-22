@@ -47,7 +47,7 @@ public static class ViewDependenceRules
     public const ViewDependence PerCamera = ViewDependence.ViewRows | ViewDependence.Projection | ViewDependence.Sort;
 
     /// <summary>
-    /// #285: a CPU sprite, model or decal that reads the camera is evaluated once per camera on the GPU (the GPU chain of
+    /// #285: a CPU sprite or model that reads the camera is evaluated once per camera on the GPU (the GPU chain of
     /// CPU sprites and models); one whose graph cannot run there is an error naming it.
     /// <paramref name="gpuFallback"/>: why its graph cannot run on the GPU (null when it can).
     /// </summary>

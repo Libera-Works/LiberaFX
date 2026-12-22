@@ -1,4 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR // its test material uses editor-only material data
+#include "Camera/CameraComponent.h"
+#include "Components/DecalComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Engine.h"
@@ -32,6 +34,8 @@
 //    the cameras changed places, the other one;
 //  - per-view*-model.lfxp scale a model by the camera's side: one view sees it, the other sees none of it, then vice versa.
 //  - per-view-model-wired.lfxp (#300): that cube with a wired Engine Material; both views draw with one material object.
+//  - per-view-decal.lfxp and per-view-gpu-decal.lfxp size decals by the camera's side: a decal is one component for every
+//    view, so it follows one camera (here the effect's camera override), and the log says so once.
 // CPU draws run on the GPU chain and on the CPU path (Libera.CpuSprites.Gpu 1 / 0). With one view left the draw goes back to
 // one set of render data. Needs -LiberaDrawOrderPixels on a real RHI.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPerViewTest, "Libera.Runtime.PerView",
@@ -245,6 +249,46 @@ bool FLiberaPerViewTest::RunTest(const FString&)
             effect->UnregisterComponent();
             effect = nullptr;
         }
+    }
+    AddExpectedError(TEXT("A Decal Renderer of"), EAutomationExpectedErrorFlags::Contains, 1); // for both decals
+    auto* scopeCamera = NewObject<UCameraComponent>(actor);
+    scopeCamera->SetupAttachment(root);
+    scopeCamera->RegisterComponent();
+    place(views[0], 1);
+    place(views[1], -1);
+    for (const auto* fixture : {TEXT("per-view-decal.lfxp"), TEXT("per-view-gpu-decal.lfxp")})
+    {
+        TArray<uint8> bytes;
+        auto* package = NewObject<ULiberaSpawnableAsset>();
+        if (!TestTrue(*FString::Printf(TEXT("Read %s"), fixture),
+                FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, fixture))) ||
+            !TestEqual(*FString::Printf(TEXT("Accept %s"), fixture), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok))
+            return false;
+        effect = NewObject<ULiberaSpawnableComponent>(actor);
+        effect->bAutoPlay = false;
+        effect->Package = package;
+        effect->EffectCameraOverride = scopeCamera;
+        actor->AddInstanceComponent(effect);
+        effect->RegisterComponent();
+        if (!TestEqual(*FString::Printf(TEXT("Play %s: %s"), fixture, *effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok))
+            return false;
+        int32 shown[3];
+        for (auto turn = 0; turn < 3; ++turn)
+        {
+            // Beside view 0, beside view 1, and back: a decal shown before must go, and come again.
+            scopeCamera->SetWorldLocation(views[turn % 2]->GetComponentLocation());
+            for (auto step = 0; step < 60; ++step) frame(2);
+            TArray<UDecalComponent*> decals;
+            actor->GetComponents<UDecalComponent>(decals);
+            decals.RemoveAll([](const UDecalComponent* decal) { return !decal || !decal->IsVisible(); });
+            shown[turn] = decals.Num();
+        }
+        AddInfo(FString::Printf(TEXT("%s: %d, %d and %d decals"), fixture, shown[0], shown[1], shown[2]));
+        TestTrue(*FString::Printf(TEXT("%s: the decals follow the scope's one camera"), fixture),
+            (shown[0] > 0) != (shown[1] > 0) && shown[2] == shown[0]);
+        effect->Stop();
+        effect->UnregisterComponent();
+        effect = nullptr;
     }
     return !HasAnyErrors();
 }

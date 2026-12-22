@@ -205,6 +205,8 @@ void placeGpuDecals(Emitter& emitter, Node3D& root)
     if (!shared) return;
     if (shared->lodKey == 0) shared->lodKey = lod_views::nextDrawKey();
     gpu_decals_detail::placeRows(emitter, root, *shared);
+    if (shared->active > 0)
+        lod_views::warnDecalCameras(root, emitter.viewDependent, shared->lodKey, emitter.sort.viewLayer); // #285
 }
 
 void releaseGpuDecals(GpuDecalState* state)

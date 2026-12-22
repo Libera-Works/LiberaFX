@@ -17,7 +17,7 @@ namespace LiberaFx.Services.Mcp;
 public sealed class ProjectFileMcpTools
 {
     [McpServerTool(Name = "libera_graph_status", ReadOnly = true, OpenWorld = false)]
-    [Description("Read the current document path (null for unsaved documents), graph breadcrumbs, editor problems and undo/redo availability. Unavailable to graph-scoped chat requests.")]
+    [Description("Read the current document path (null for unsaved documents), graph breadcrumbs, editor problems, notes on nodes that work but have a limit to know (a decal that reads the camera follows one camera) and undo/redo availability. Unavailable to graph-scoped chat requests.")]
     public static Task<string> Status(MainViewModel documents)
     {
         ChatMcpExecution.RequireProjectFileAccess();
@@ -39,6 +39,7 @@ public sealed class ProjectFileMcpTools
                     nodeId = crumb.Depth > 0 && crumb.Depth <= path.Count ? (Guid?)path[crumb.Depth - 1] : null
                 }),
                 problems = graph.TypeProblems.Select(problem => new { nodeId = problem.Node.Id, message = problem.Message }),
+                notes = graph.Nodes.Where(node => node.HasCardNote).Select(node => new { nodeId = node.Id, message = node.CardNote }),
                 canUndo = graph.History.CanUndo, canRedo = graph.History.CanRedo
             });
         });

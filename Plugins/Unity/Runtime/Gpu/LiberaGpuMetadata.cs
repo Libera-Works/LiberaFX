@@ -63,6 +63,8 @@ namespace LiberaFx.Unity
         public bool IsMetaball { get; }
         public bool IsDecal { get; }
         public double DecalMaxAngle { get; } = 180;
+        /// <summary>#285: what a decal's Render Graph reads of the camera (LIBERA_VIEW_DEPENDENT_* bits).</summary>
+        internal uint DecalViewDependent { get; }
         // #168 Sprite / Model: the per-particle draw order (0 none, 1 view depth, 2 distance, 3 oldest, 4 youngest first).
         public uint SortMode { get; }
         // #226 the method (0 exact, 1 cells, 2 buckets), its resolution and the renderer's Fixed box (effect space) the
@@ -149,7 +151,11 @@ namespace LiberaFx.Unity
             IsModel = renderer.kind == NativeDescriptions.RendererModel;
             IsMetaball = renderer.kind == NativeDescriptions.RendererMetaball;
             IsDecal = renderer.kind == NativeDescriptions.RendererDecal;
-            if (IsDecal) DecalMaxAngle = renderer.decalMaxAngle;
+            if (IsDecal)
+            {
+                DecalMaxAngle = renderer.decalMaxAngle;
+                DecalViewDependent = renderer.viewDependent;
+            }
             SortMode = IsMetaball || IsDecal || renderer.sortMode > 4 ? 0u : renderer.sortMode;
             SortMethod = SortMode == 0 ? 0u : renderer.sortMethod;
             SortResolution = renderer.sortResolution;

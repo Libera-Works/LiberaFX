@@ -176,7 +176,7 @@ time it is one more write in the same compute pass: below the noise next to the 
 | **Engine registration** (instance counts, primitives) | Capacity on the CPU; the live count on the GPU through indirect args. | Unchanged. Capacity is known on the CPU, and the GPU writes the count. |
 | **LOD band / fade** | Per scope and view on the CPU (anchor distance). | Unchanged. It is a per-view uniform. |
 | **Statistics** | CPU particle counts come from the simulation. | Unchanged. Vertex and instance counts stay engine-side. |
-| **Decal placement, Point Set / editor reads of Render Graph outputs** | Readback. | Readback (2–3 frames late, as now). Decals are view-independent unless the graph reads the camera, which is a compile error. |
+| **Decal placement, Point Set / editor reads of Render Graph outputs** | Readback. | Readback (2–3 frames late, as now). A decal whose graph reads the camera follows one camera (camera-views.md, "Decals follow one camera"). |
 | **Editor preview** (native CPU runtime) | LFRG VM on the CPU. | It keeps the CPU VM as the reference (see §3). |
 
 ## 3. Platforms without compute

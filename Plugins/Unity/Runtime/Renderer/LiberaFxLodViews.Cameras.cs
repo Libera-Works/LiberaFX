@@ -63,6 +63,26 @@ namespace LiberaFx.Unity
             return Mathf.Max(1, grouping.cameras.Count);
         }
 
+        static bool decalCamerasWarned;
+
+        /// <summary>
+        /// #285: a decal is one scene object for every camera (docs/site/decal-renderer.md): one whose Render Graph reads the
+        /// camera (viewDependent) follows one of them. Warns once per run, naming the effect, when more than one camera of
+        /// the game draws such a decal (the editor's Scene view is not counted).
+        /// </summary>
+        internal static void WarnDecalCameras(uint viewDependent, LiberaFxDrawSort sort, Transform owner)
+        {
+            if (decalCamerasWarned || (viewDependent & NativeDescriptions.ViewDependentPerCamera) == 0) return;
+            if (CameraGroups(sort, owner) < 2) return;
+            var cameras = 0;
+            foreach (var camera in CameraGroupingOf(sort, owner).cameras)
+                if (camera.cameraType != CameraType.SceneView) ++cameras;
+            if (cameras < 2) return;
+            decalCamerasWarned = true;
+            Debug.LogWarning("LiberaFX: a Decal Renderer of '" + owner.name + "' reads the camera, and " + cameras +
+                " cameras draw it. A decal follows one camera: every camera shows it as placed for that one.", owner);
+        }
+
         static CameraGrouping CameraGroupingOf(LiberaFxDrawSort sort, Transform owner) =>
             sort != null && owner && cameraGroupings.TryGetValue((owner.GetHashCode(), sort), out var grouping) &&
             Time.frameCount - grouping.frame <= 1 ? grouping : null;

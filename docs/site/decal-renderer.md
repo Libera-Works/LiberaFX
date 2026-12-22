@@ -47,6 +47,10 @@ The Render Graph ([Decal contract](render-graph.md#decal-contract)) places one b
 | Size | Vector3 | `[1, 0.5, 1]` | Width (X), projection depth (Y) and length (Z) in metres. |
 | Color | Color | the particle's color | Tints the decal. Its alpha fades it out. In Unity an Engine Material receives the tint only through a Color property named `_LiberaDecalColor` ([Engine differences](engine-differences.md#notes)). |
 
+<a id="one-camera"></a>
+
+A decal is one object in the scene, and every camera shows the same one. If its Render Graph reads the camera (**Render View**, **Facing** a camera), the decal follows **one camera**: the one that [Render View](render-graph.md#engine-support) uses for decals. With one camera on screen nothing is special. In split screen, or with a second camera that draws the effect, every camera shows the decal as placed for that one camera. The card shows a note about it, and the game logs a warning once when more than one camera draws such a decal.
+
 The decal covers every surface inside the box. Make the box only as deep as needed, so it does not reach a floor below or a ceiling above.
 
 ## Settings

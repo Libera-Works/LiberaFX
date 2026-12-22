@@ -6,6 +6,8 @@ using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Samples;
+using LiberaFx.ViewModels.Graph;
+using LiberaFx.Models.Commands;
 
 namespace LiberaFx.Tests;
 
@@ -60,6 +62,42 @@ public static class DecalRendererTests
             "A Procedural Material");
 
         Gpu();
+        ReadsCamera();
+    }
+
+    // #285 a decal that reads the camera (docs/site/decal-renderer.md): it compiles on the CPU and the GPU with its view
+    // dependence, it is no problem of the editor, and its card says that it follows one camera.
+    private static void ReadsCamera()
+    {
+        var cpu = DrawOrderTests.CameraDecal(out var direct);
+        Require(Decals(cpu).Single().GetProperty("viewDependent").GetUInt32() == (uint)ViewDependence.ViewRows,
+            "A CPU decal that reads the Render View compiles and carries the view rows bit.");
+        var gpu = DrawOrderTests.CameraGpuDecal(out var particle);
+        var binding = JsonDocument.Parse(SpawnableGroupPackage.Compile(gpu).RootGpuPrograms).RootElement.GetProperty("programs")[0]
+            .GetProperty("delivery").GetProperty("rendererBindings")[0];
+        Require(binding.GetProperty("viewDependent").GetUInt32() == (uint)ViewDependence.ViewRows,
+            "A GPU decal that reads the Render View carries the view rows bit.");
+        foreach (var (graph, owner) in new[] { (cpu, direct), (gpu, particle) })
+        {
+            var renderer = owner.ChildGraph!.Nodes.Single(node => DrawOrder.IsRenderer(node.Kind) || GpuRenderGraph.IsRenderer(node.Kind));
+            Require(CpuParticleCompilation.DecalCamera(renderer) == ViewDependence.ViewRows &&
+                CpuParticleCompilation.CameraProblem(renderer) is null, $"{owner.Name}: a decal that reads the camera is no camera problem.");
+            var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+            workspace.InitializeFromSnapshot(graph);
+            var node = workspace.Nodes.Single(item => item.Id == owner.Id);
+            Require(node.CardNote.Contains(renderer.Name, StringComparison.Ordinal) && !node.HasDiagnostics,
+                $"{owner.Name} notes that its decal follows one camera, without a red frame: '{node.CardNote}' '{node.DiagnosticText}'.");
+        }
+        var inside = new GraphWorkspaceViewModel(new UndoRedoManager());
+        inside.InitializeFromSnapshot(cpu);
+        Require(inside.EnterGraph(inside.Nodes.Single(item => item.Id == direct.Id)) &&
+            inside.Nodes.Single(item => DrawOrder.IsRenderer(item.Definition.Kind)).HasCardNote, "The Direct Decal card shows the note.");
+        foreach (var name in new[] { "ReferenceExplosion", ParticleSamples.GpuDecalSplats })
+        {
+            var plain = new GraphWorkspaceViewModel(new UndoRedoManager());
+            plain.InitializeFromSnapshot(ParticleSamples.Create(name));
+            Require(plain.Nodes.All(item => !item.HasCardNote), $"{name}: a decal that does not read the camera has no note.");
+        }
     }
 
     // #175 (#171 on the GPU): the GPU Decal Renderer card, its "builtin:decal" binding (Render Graph contract, Max angle,

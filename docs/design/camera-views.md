@@ -200,10 +200,10 @@ Unreal can face each eye where the pass already runs per view (GPU particles): `
 
 **Limitations.** Godot keeps `Game` draws on their nodes' layers, so a view camera also sees `Game` effects unless its
 cull mask leaves those layers out; at most four non-`Game` views per process (a fifth draws into `Game`, logged).
-Render Texture slot draws filter per view in Unity only. Fluid 2D / 3D volumes ignore the scope's view so far. CPU ribbons and
-metaballs are evaluated once per step for one camera per scope: two cameras drawing the same view share that
-evaluation. Sprites, models and GPU ribbons that depend on the camera are evaluated per camera (#285, below; the table
-above is the state before it).
+Render Texture slot draws filter per view in Unity only. Fluid 2D / 3D volumes ignore the scope's view so far. The columns
+"Evaluated ..." of the table above are the state before #285: now sprites, models, ribbons and metaballs that depend on
+the camera are evaluated for each camera that draws them, in every engine, and only decals and Render Texture slots for
+one camera per scope (below).
 
 ## Per-view evaluation (#285, design 2026-12-17)
 
@@ -353,8 +353,22 @@ the same for every node: no node patterns get special treatment.
 - **LOD Fade** is read by the material as a per-view constant (quality-lod.md §8.2.9), never by the Render Graph.
 - **C ABI.** Besides the ribbon call above nothing more was needed: `viewDependent` says which draws to evaluate per camera,
   `libera_render_graph_set_view` takes each camera, and the sort takes the same view.
-- **Limits.** A CPU decal whose Render Graph reads the camera does not compile (below). At most 16 views get their own evaluation in
-  Unreal, and as many as there are reserved LOD layers in Godot. A Render Texture slot is one texture for every view.
+- **Limits.** At most 16 views get their own evaluation in Unreal, and as many as there are reserved LOD layers in Godot. A
+  Render Texture slot is one texture for every view. A decal follows one camera (below).
+
+### Decals follow one camera (user, 2026-12-19; built 2026-12-22)
+
+A decal is one engine object (Unreal decal component, URP Decal Projector, Godot decal) that every camera draws, so it
+cannot have a place per camera. A decal whose Render Graph reads the camera is allowed, on the CPU and the GPU: it is
+evaluated once, for the scope's camera (the CPU one was a compile error before). To make that visible:
+
+- **Editor.** The Decal Renderer card and the Inspector show a note (`GraphNodeViewModel.CardNote`, text
+  `Camera.PerView.DecalOneCamera`): no red frame, not in Problems. `libera_graph_status` returns it under `notes`.
+  `CpuParticleCompilation.DecalCamera` decides it.
+- **Runtime.** A warning, once per run, when more than one camera draws such a decal: Unreal `LiberaDrawViews::WarnDecal`,
+  Unity `LiberaFxLodViews.WarnDecalCameras` (the editor's Scene view does not count), Godot `lod_views::warnDecalCameras`.
+- **Tests.** `per-view-decal.lfxp` and `per-view-gpu-decal.lfxp` in `Libera.Runtime.PerView`, `LiberaPerViewVerification`
+  and `per_view_smoke`; `DecalRendererTests` for the compiler and the note.
 
 ### Status (2026-12-17)
 
@@ -365,8 +379,8 @@ the same for every node: no node patterns get special treatment.
   `LiberaDrawInfo.viewDependent` (344 bytes), `LiberaGpuRendererInfo.viewDependent` (296),
   `LiberaGpuTopologyInfo.viewDependent` (384), `LIBERA_VIEW_DEPENDENT_*`. Render Graph inputs that reach no Render
   Output slot do not count (the default metaball graph's unconnected Render View).
-- **Compile error.** A CPU sprite, model, decal or metaball whose bits include view rows, projection or a View Depth /
-  Distance sort and that cannot run on the GPU (only CPU sprites have a GPU chain) fails to compile with its name and
+- **Compile error.** A CPU sprite or model whose bits include view rows, projection or a View Depth /
+  Distance sort and that cannot run on the GPU fails to compile with its name and
   the reason; the editor frames it red with the same text (`CpuParticleCompilation.CameraProblem`).
 - **Godot.** CPU sprites on the GPU chain, GPU sprites / models and GPU ribbons whose Render Graph reads the camera get
   one copy per rendering camera on that camera's LOD view layer bit (the #249 / #258 copies, keyed per camera), each

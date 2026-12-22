@@ -79,7 +79,8 @@ checked in all three engines.
   evaluated for each camera that draws them; one that does not is evaluated once
   for all. A CPU metaball is meshed again for each such camera, which costs about
   as much as another metaball. Decals and render-target slots are evaluated for
-  one camera.
+  one camera; a decal that reads the camera [says so](decal-renderer.md#one-camera) on its card, and once in the log when
+  more than one camera draws it.
   Unreal makes one primitive per view, for up to 16 views. Godot makes one copy
   per camera on that camera's reserved LOD layer; a camera past the reserved
   layers does not draw them (logged once).

@@ -163,6 +163,7 @@ auto PackageRenderRenderer::updateCpuDecals(SpawnableHost& host, const Spawnable
     if (renderable.decalKey == 0) renderable.decalKey = lod_views::nextDrawKey(); // one LOD key for all its decals
     if (count > 0)
     {
+        lod_views::warnDecalCameras(node, draw.viewDependent, renderable.decalKey, draw.sort.viewLayer); // #285
         result = renderable.renderEvaluator->evaluate(renderable.renderParticles.data(), count,
             customStride ? renderable.renderCustom.data() : nullptr, customStride, renderable.renderOutputs.data());
         if (result != Result::Ok) return result;

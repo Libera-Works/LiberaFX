@@ -117,8 +117,6 @@ public static partial class CpuParticleCompilation
                 if (ParticleMaterialBindings.Read(draw.Parameters).Count > 0)
                     throw new InvalidDataException(DecalRenderer.MaterialLinksUnsupported);
                 var decalGraph = RenderGraphCompilation.Compile(draw, resources, options);
-                ViewDependenceRules.RequireGpu("Decal Renderer", draw.Name, ViewDependenceRules.Of(decalGraph.Inputs),
-                    DecalOnCpu);
                 return (object)new CpuParticleDecalDescriptor(system.Id, "decal",
                     Convert.ToBase64String(decalGraph.Binary), decalRows, maxAngle)
                 {

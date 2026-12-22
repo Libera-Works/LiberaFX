@@ -177,6 +177,18 @@ TArray<FView> Of(const ULiberaSpawnableComponent& owner, FPrimitiveComponentId r
     return result;
 }
 
+void WarnDecal(const ULiberaSpawnableComponent& owner, FPrimitiveComponentId renderView,
+    const TSharedPtr<LiberaLodViews::FScope>& lod, int32 lodEntry)
+{
+    static auto logged = false;
+    if (logged) return;
+    const auto views = Of(owner, renderView, lod, lodEntry).Num();
+    if (views < 2) return;
+    logged = true;
+    UE_LOG(LogLiberaDrawViews, Warning, TEXT("A Decal Renderer of '%s' reads the camera, and %d views draw it. A decal follows ")
+        TEXT("one camera: every view shows it as placed for that one."), *GetNameSafe(owner.GetOwner()), views);
+}
+
 FScopedView::FScopedView(const TArray<FView>& views, int32 index) : PreviousView(Registry::Current), PreviousFilter(Registry::Filter)
 {
     if (!views.IsValidIndex(index)) return;
