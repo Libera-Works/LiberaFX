@@ -252,14 +252,20 @@ With the **LIBERA FX** plugin enabled, a `.lfxp` under `res://` imports as a
 `LiberaFxPackage` resource, and the `res://` resources it names are resolved
 at import. Add a `LiberaFxEffect` node, assign the package to **Package** and
 leave **Autoplay** on; its **Mesh Bindings**, **Texture Bindings** and
-**Material Bindings** map other keys to Godot resources. For script control,
-add a `LiberaEffectPlayer` instead and call
-`play_package(FileAccess.get_file_as_bytes("res://effect.lfxp"))` after the
-player enters the scene tree. A result of `0` means the package loaded and ran
-its [start step](time-and-determinism.md#start-step), so a burst at time 0 is
-already born, as in Unreal and Unity; wait for the first process tick before firing a game input signal. Observe authored
-outputs via `game_io_event`. Include `.lfxp` files in the export preset's
-non-resource filter if you load them with `FileAccess`.
+**Material Bindings** map other keys to Godot resources. From a script the same
+node has `play()`, `restart()`, `finish()` (the soft end: what is alive ends by
+itself), `stop()` (nothing is left) and `paused`. `play()` returns `0` when the
+package loaded and ran its [start step](time-and-determinism.md#start-step), so
+a burst at time 0 is already born, as in Unreal and Unity.
+
+- `get_state()` says what the effect does: `STATE_IDLE`, `STATE_LOADING`,
+  `STATE_PLAYING`, `STATE_ENDING`, `STATE_FINISHED` or `STATE_FAILED`. After
+  `STATE_FAILED`, `get_gpu_error()` says why.
+- While a soft Point Set library of the package is not bound yet, the state is
+  `STATE_LOADING`, and the effect starts once it is bound.
+- Hiding the node or one of its parents hides the effect; the simulation goes on.
+- `signal_received` and `property_changed` carry what the effect sends
+  ([Game I/O](game-io.md)). The editor's help (F1) lists the whole class.
 
 ### Place the effect at its owner
 
@@ -340,7 +346,7 @@ origin yourself, call `SetEffectOrigin` (Unreal, Unity) or `set_effect_origin`
   - Embedded effects are inside the package, so they are always there.
   - Unreal logs the table when an asset loads or receives new bytes (`LogLiberaDependencies`) and warns about each problem. `ULiberaSpawnableAsset::CheckDependencies(Problems)` (Blueprint too) returns them.
   - Unity logs the table and warns at import; a development player does both when the asset loads. A player checks the bindings the import resolved, which are Unity's own references. `LiberaFxPackage.ReadDependencies(bytes)` returns the table and `LiberaFxEffectAsset.CheckDependencies()` the problems.
-  - Godot prints the table and warns the first time a package plays. `LiberaEffectPlayer.check_package_dependencies(bytes)` (static) returns the problems.
+  - Godot prints the table and warns the first time a package plays. `LiberaFxEffect.check_package_dependencies(bytes)` (static) returns the problems.
   - Nothing is loaded to check a dependency: loading stays the engine's.
 - **Order across effects:** every effect reads the shared world as it was at the start of the frame, so the order in which effects advance never changes what they read. A publish between two frames reaches every reader at the next frame.
 
@@ -387,7 +393,7 @@ drawn far to near; particles with a Sort Mode are sorted together. Today this co
 | --- | --- | --- |
 | Unity | Assigned scene effects prepare in `Awake`; call `Prewarm()` for dynamically assigned assets. | `usePreparedHosts`, `preparedHostCapacity`, `preparationWorkers`, `useSharedSimulation` on the Spawnable component. |
 | Unreal | Call `Prewarm` on the Libera Effect component while the game loads. Without it, playback memory is created when an effect plays. | **Use Prepared Hosts**, **Prepared Host Capacity**, **Preparation Workers** and **Use Shared Simulation** under `Libera Runtime\|Performance`. |
-| Godot | Call `prewarm_package(bytes, capacity, workers)` on an in-tree player. | Reserve the needed concurrent playback count before `play_package`. Normal processing shares simulation; explicit `advance(delta)` stays immediate. It also makes the compute shaders of GPU particles and of CPU sprites and models, which every player then shares; without it the first `play_package` makes them and the game waits. |
+| Godot | Assign **Package** and call `prewarm(capacity, workers)` on a `LiberaFxEffect` in the scene tree. | Reserve the needed concurrent playback count before `play()`. Normal processing shares simulation. `prewarm` also makes the compute shaders of GPU particles and of CPU sprites and models, which every effect then shares; without it the first `play()` makes them and the game waits. |
 
 Capacity means simultaneous effect playbacks, not the number of particles.
 
@@ -430,7 +436,7 @@ Read and trim a world's pools:
 | --- | --- | --- |
 | Unreal | `GetPreparedPoolStatistics` (Blueprint, Libera Prepared Pool Library or a Spawnable component); `stat LiberaFX` shows prepared hosts, idle hosts, KiB and refused acquires. | `TrimPreparedPools(Keep)` (Blueprint, Libera Prepared Pool Library) |
 | Unity | `LiberaFxPreparedPools.Statistics` | `LiberaFxPreparedPools.Trim(keep)` |
-| Godot | `get_prepared_pool_statistics()` on a `LiberaEffectPlayer` (Dictionary) | `trim_prepared_pools(keep)` on a `LiberaEffectPlayer` |
+| Godot | `get_prepared_pool_statistics()` on a `LiberaFxEffect` (Dictionary) | `trim_prepared_pools(keep)` on a `LiberaFxEffect` |
 | C ABI | `libera_prepared_cache_stats`, `libera_prepared_cache_set_limits` (`liberafx/Playback.h`); `libera_spawnable_host_pool_stats` for a single pool. | `libera_prepared_cache_trim`; `libera_prepared_cache_set_idle_trim` with `libera_prepared_cache_update` once a frame |
 
 The statistics also count trimmed hosts and the most hosts prepared and in use
@@ -569,7 +575,7 @@ how to keep the tools and SDK in sync.
 Each playing effect reports its CPU time, CPU particles, memory and the counters
 of dropped, truncated and skipped work, each with the limit behind it: Unreal
 `Get Statistics` and `stat LiberaFX`, Unity `Statistics` and
-**Window → LIBERA FX → Statistics**, Godot `get_effect_statistics()` and
+**Window → LIBERA FX → Statistics**, Godot `get_statistics()` and
 `liberafx_statistics_overlay.gd`. A custom host uses the C ABI in
 `liberafx/Statistics.h`. See [Limits and costs](limits-and-costs.md).
 
@@ -707,7 +713,7 @@ Where CPU particle topologies are built is chosen when an effect starts playing 
 | Engine | Project setting | Per effect |
 | --- | --- | --- |
 | Unreal | **Project Settings > Plugins > Libera Topology > Topology Backend** | **Topology Backend** on the Libera Spawnable component (`Libera Runtime\|Performance`; Project Default, Parent, ComputeOnly). `GetTopologyBackendInUse()` reports the playing host's value. |
-| Godot | `libera_fx/runtime/topology_backend` (Parent, ComputeOnly) | `topology_backend` on `LiberaEffectPlayer` (-1 follows the project setting). `get_topology_ribbons()` reports what each Ribbon renderer used. |
+| Godot | `libera_fx/runtime/topology_backend` (Parent, ComputeOnly) | `topology_backend` on `LiberaFxEffect` (-1 follows the project setting). `get_topology_ribbons()` reports what each Ribbon renderer used. |
 | Unity | `LiberaFxTopology.DefaultBackend`, set from start-up code before effects play | **Topology Backend** on the Spawnable component (`TopologyBackend` in scripts). `TopologyBackendInUse` reports the playing host's value. |
 
 A change applies to effects started afterwards. With ComputeOnly each Ribbon renderer of CPU particles dispatches the

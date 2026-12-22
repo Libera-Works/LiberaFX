@@ -781,7 +781,7 @@ message names all that the packet uses from the pack, because a hash cannot say 
 - **One log line for each pack**, at the normal level, once per run of the game or editor, when the first package with other maths plays:
   `GPU node pack 'studio.nodes.fx': this game's shaders have 1.3.0, 'Sparks' was exported with 1.2.0. It plays with the functions of 1.3.0.`
   A package does not know its effect's name, so the name is the one of the player's node, as in the other messages of a player.
-- **The statistics** of an effect name its packs with both versions and mark the ones that changed (Godot: `node_packs` of `get_effect_statistics()`). This
+- **The statistics** of an effect name its packs with both versions and mark the ones that changed (Godot: `node_packs` of `get_statistics()`). This
   finds every such effect, not only the first.
 - **`source` decides, not the version.** A new version with the same shader files is no change: both versions are in the statistics, nothing is marked or logged.
 - The version alone is not enough: an author may change a function and keep the number (U4 has no rule). The record therefore has a third field, `source`,

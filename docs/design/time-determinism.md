@@ -81,7 +81,7 @@ Built 2026-12-14.
     (`DrawParticles`), driven by `LiberaFxRenderScope.BlendFixed`. Effects without a fixed step allocate nothing.
   - *Engine switch.* Unreal `ULiberaEffectComponent::SetRenderInterpolation`, `ULiberaSpawnableComponent::ReadRenderBlend` (C++), Unity
     `LiberaFxEffect.RenderInterpolation` (null = the runtime default) / `RenderBlend`, Godot
-    `LiberaEffectPlayer.set_render_interpolation` / `get_render_interpolation` / `get_render_blend`.
+    `LiberaFxEffect.set_render_interpolation` / `get_render_interpolation` / `get_render_blend`.
   - *Attached effects (#283).* A draw whose Draw Matrix is the owner's matrix times a matrix that does not depend on
     the owner (Owner Matrix itself, or through Reroute, Matrix Multiply's Parent and Transform's Parent, the other
     inputs not reading the owner; found by data flow in `OwnerDrawRows.Targets`, before Owner Matrix nodes are routed
@@ -158,8 +158,8 @@ spawn place in the Play frame and frame N shows N engine deltas of motion.
 - **Engines.** Unreal (`ULiberaSpawnableComponent::Play`) and Unity (`LiberaFxEffect.Play`) already ran
   the start step, and their GPU paths spawn a pending burst on a zero-delta dispatch (Unreal
   `LiberaGpuFrameBoundary::NeedsSimulation`, Unity `LiberaFxRenderScope.Initialize`). Godot did not:
-  `LiberaEffectPlayer::play_package` only armed playback and the GPU renderer skipped every zero-delta frame, so the
-  burst appeared one `_process` later and had already moved. Now `play_package` ends with `advance(0)` and
+  `LiberaFxEffect::play` only armed playback and the GPU renderer skipped every zero-delta frame, so the
+  burst appeared one `_process` later and had already moved. Now `play` ends with `advance(0)` and
   `PackageGpuRenderer::advance` reads the burst triggers on a zero-delta frame (`readBurstInputs`) and dispatches
   when one is pending. A second zero-delta advance at the same time births nothing (trigger counters).
 - **Skinned sources.** When a Skeletal Mesh Point Set source exists, Unreal and Unity run the start step in the

@@ -18,7 +18,7 @@ clear debug draw):
   - Unity LiberaFxLiveGameSession (C ABI) owns real LiberaFxEffect GameObjects.
   - Unreal FLiberaLiveGameSession owns real ULiberaSpawnableComponents on dedicated game
     actors, attached to the supplied game owner when it has a scene root.
-  - Godot LiberaLiveGameEndpoint owns LiberaEffectPlayer nodes under hidden Node3D holders.
+  - Godot LiberaLiveGameEndpoint owns LiberaFxEffect nodes under hidden Node3D holders.
 Gameplay must opt in and route instances through this service to expose them.
 Existing unregistered components and production games are not enumerated or modified.
 
@@ -223,8 +223,8 @@ Engine glue (development builds only; shipping builds skip it):
     (bindings, loaded assets' resource overrides, then the path); an on-screen
     line plus a log line on each change (LiberaAssetOverride.cpp).
   - Godot (debug builds: OS.is_debug_build): playedPackage() in
-    LiberaEffectPlayer.play_package, prewarm_package and LiberaFxFluidPool.prewarm;
-    the endpoint's hasAsset (its resource_bindings, any scene LiberaEffectPlayer's
+    LiberaFxEffect.play, prewarm and LiberaFxFluidPool.prewarm;
+    the endpoint's hasAsset (its resource_bindings, any scene LiberaFxEffect's
     bindings, then a res:// resource of the kind; a played override binds the
     res:// resources it names); a scene-root marker node with an on-screen line
     and a print on each change (src/Live/LiberaFxGodotAssetOverride.cpp).

@@ -89,7 +89,7 @@ with the MCP tool `libera_fixed_step`.
 * A game can turn interpolation off per effect, to draw the last step:
   Unreal `ULiberaEffectComponent::SetRenderInterpolation(false)` (C++),
   Unity `LiberaFxEffect.RenderInterpolation = false`, Godot
-  `LiberaEffectPlayer.set_render_interpolation(false)`, custom engines
+  `LiberaFxEffect.render_interpolation = false`, custom engines
   `libera_spawnable_host_set_render_interpolation(host, 0)`. An attached effect
   then follows its owner only on the frames that run a step. Without interpolation, choose a step rate at or above
   the frame rate you show, or motion moves in steps.

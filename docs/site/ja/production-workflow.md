@@ -290,7 +290,7 @@ Godot を終了し、`LiberaForGodot` の `liberafx` を `<Project>\addons\liber
 同梱版は **Godot 4.8** 向け（Windows x64 / Linux x64 / macOS ARM64 対応）で、
 それ以外の環境では対応するビルドが必要です。Godot を開き直し、
 **プロジェクト → プロジェクト設定 → プラグイン** で **LIBERA FX** を有効にして、
-`LiberaEffectPlayer` と `LiberaFxEffect` が使えることを確認します。
+`LiberaFxEffect` ノードが使えることを確認します。
 このプラグインが `.lfxp` をインポートし、ライブプレビュー用の下部パネル **LIBERA FX** を追加します。
 GPU パーティクルと流体には Forward+ か Mobile のレンダラーが必要です。
 
@@ -319,11 +319,11 @@ LIBERA FX を再起動したら再接続が必要です。
 `LiberaFxPackage` としてインポートした `.lfxp` は、パッケージが指す `res://` のリソースを解決します
 （**表示 → コンテンツ** で選んだアセットや、このプロジェクト向けに書き出したリソース ID の対応付け）。
 それ以外のキーは、`LiberaFxEffect` ノードの **Mesh Bindings**・**Texture Bindings**・
-**Material Bindings**、または停止中の `LiberaEffectPlayer` で対応付けます。
+**Material Bindings**、または停止中にスクリプトから対応付けます。
 
 ```gdscript
-$LiberaEffectPlayer.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", BoxMesh.new())
-$LiberaEffectPlayer.set_texture_binding("/Game/FX/T_Atlas.T_Atlas", preload("res://atlas.png"))
+$LiberaFxEffect.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", BoxMesh.new())
+$LiberaFxEffect.set_texture_binding("/Game/FX/T_Atlas.T_Atlas", preload("res://atlas.png"))
 ```
 
 文字列は**グラフ側の参照キーの例**であり、Godot のファイルパスでも
@@ -334,7 +334,7 @@ Material は `set_material_binding(identity, material)` を使います。
 
 ### 4. 実行中のシーンでプレビューする（スクリプト接続）
 
-停止中の専用 `LiberaEffectPlayer`、Camera3D、必要な照明・環境を持つ検証シーンを用意します。
+停止中の専用 `LiberaFxEffect`（**Autoplay** はオフ）、Camera3D、必要な照明・環境を持つ検証シーンを用意します。
 ゲーム再生中の Player と兼用しないでください。Player と接続用 Node の両方をシーンツリーへ入れてから接続します。
 上と同じく **手動接続用の情報をコピー** と **Godot 用の公開 TLS 証明書をコピー** を使い、
 同梱スクリプトを追加します。
@@ -349,7 +349,7 @@ func _ready() -> void:
 
 func connect_desktop(invitation_json: String, public_pem: String) -> Error:
     return desktop_preview.connect_package_local(
-        $LiberaEffectPlayer, invitation_json, public_pem)
+        $LiberaFxEffect, invitation_json, public_pem)
 ```
 
 引数は一時的なローカル接続 UI などからメモリー上で渡します。
@@ -367,20 +367,18 @@ GPU を任意フレームへ完全復元する保証ではありません。
 **ファイル → VFX を書き出す...** で書き出した `Name.godot.lfxp` を Godot プロジェクトへ配置します。
 エフェクトを置きたい場所に `LiberaFxEffect` ノードを追加し、インポートしたパッケージを **Package** に
 割り当てて **Autoplay** をオンのままにするか、`play()` を呼びます。
-スクリプトで再生を制御する場合は、シーンツリー内の `LiberaEffectPlayer` に同じ割り当てを設定してから読み込みます。
+スクリプトで再生を制御する場合は、**Autoplay** をオフにします。
 
 ```gdscript
-var result = $LiberaEffectPlayer.play_package(
-    FileAccess.get_file_as_bytes("res://effects/firework.lfxp"))
+var result = $LiberaFxEffect.play()
 if result != 0:
-    push_error("LIBERA FX package load failed: %s" % result)
+    push_error("LIBERA FX could not play: %s" % $LiberaFxEffect.get_gpu_error())
 ```
 
 `0` はパッケージ読込成功であり、画素が出た証明ではありません。
-グラフの出力通知は `game_io_event` で確認します。
-ゲーム側の入力 Signal は最初の process tick 後に送ってください。
-プレビュー用 Player を使い直す場合は先にライブ接続を解除します。
-プレイヤーは最も近い祖先の `Node3D` から親の行列を渡します。追従させるには、
+グラフの出力通知は `signal_received` と `property_changed` で受け取ります。
+プレビュー用のノードを使い直す場合は先にライブ接続を解除します。
+ノード自身のトランスフォームが親の行列になります。追従させるには、
 グラフで[親の行列（Owner Matrix）](authoring.md#world-placement)をつなぎます。
 
 ### 6. 更新と配布

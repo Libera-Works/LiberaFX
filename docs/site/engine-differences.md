@@ -43,7 +43,7 @@ checked in all three engines.
 ## Notes {#notes}
 
 * **Quality Branch, Godot:** the branch compares the tier the game passes
-  (`LiberaFxQuality.set_tier`, or a player's own `quality_tier`; without one,
+  (`LiberaFxQuality.set_tier`, or a player's own `quality_tier_override`; without one,
   the profile's default tier, then the project's default tier, else High, as in
   every engine).
 * **Quality and LOD:** in every engine a render-target slot is one texture for
@@ -262,7 +262,7 @@ so the same `.lfxp` looks the same size everywhere:
   properties, Field shapes, queries and physics events, Point Sets from engine
   meshes, Skeletal Pose Source bones, procedural meshes, and spatial
   Input Properties set with **Set Property Spatial** (Unreal),
-  `SetPropertySpatial` (Unity) or `set_game_spatial_property` (Godot).
+  `SetPropertySpatial` (Unity) or `set_property_spatial` (Godot).
   **Set Property Values** (Unreal; the call without a kind in the others) passes numbers through unchanged: use it for
   values that are not positions or directions.
 * **Sprite size:** a sprite's size is metres from its Render Graph times the

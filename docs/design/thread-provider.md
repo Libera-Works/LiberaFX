@@ -205,7 +205,7 @@ when one appears. The only exception is the execution debugger's pipe thread (ed
 - Form B fills the background function itself: `WorkerThreads` queues the job and an idle worker runs it (a frame's
   batch first). A queued job always runs: `stop()` runs those left.
 - Engines: Unreal `FLiberaTaskScheduler::GetGameThreads` (a `UE::Tasks` background task) for its prepared cache;
-  Godot `godotThreads` (a `WorkerThreadPool` task, collected once finished) for `prewarm_package`; Unity its
+  Godot `godotThreads` (a `WorkerThreadPool` task, collected once finished) for `prewarm`; Unity its
   `LiberaFxWorkerThreads` handle for the prepared cache and `NativePreparedHostPool`.
 - Tests: `liberafx_spawnable_host_pool_tests` (`gameThreads`: growth and freeing as jobs on the game's threads,
   never the owner's; a refused job grows in the acquire; a pool destroyed during a job waits; form B),

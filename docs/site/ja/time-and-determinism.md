@@ -80,7 +80,7 @@ Unity、Godot はどれもこう動くので、最初のパーティクルはど
 * ゲームはエフェクトごとに補間を切って、最後のステップを描けます。Unreal は
   `ULiberaEffectComponent::SetRenderInterpolation(false)`（C++）、Unity は
   `LiberaFxEffect.RenderInterpolation = false`、Godot は
-  `LiberaEffectPlayer.set_render_interpolation(false)`、独自エンジンは
+  `LiberaFxEffect.render_interpolation = false`、独自エンジンは
   `libera_spawnable_host_set_render_interpolation(host, 0)` です。持ち主に付いたエフェクトは、
   そのときステップを進めたフレームでだけ持ち主に付いていきます。補間を切るときは、刻みが
   表示のフレームレートより低いと動きがステップ状になるので、表示するフレームレート以上の刻みを

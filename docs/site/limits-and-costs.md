@@ -186,7 +186,7 @@ The same numbers come from the runtime in every engine, plus what only the engin
 
 - **Unreal:** `Get Statistics` on the Libera Effect component (Blueprint), `stat LiberaFX` in the console, and `stat gpu` for the engine-wide GPU time of LiberaFX GPU Simulate, Render Graph and Fluid 3D.
 - **Unity:** `LiberaFxEffect.Statistics`, the profiler marker **LiberaFX.Advance**, and **Window → LIBERA FX → Statistics**. `LiberaFxLimits.All()` lists the limits.
-- **Godot:** `get_effect_statistics()` on a `LiberaEffectPlayer` returns a Dictionary. Add `liberafx_statistics_overlay.gd` (in the add-on folder) to a `CanvasLayer` for an on-screen overlay while you test.
+- **Godot:** `get_statistics()` on a `LiberaFxEffect` returns a Dictionary. Add `liberafx_statistics_overlay.gd` (in the add-on folder) to a `CanvasLayer` for an on-screen overlay while you test.
 
 When many effects play over the game's threads, two more numbers say how the effect world orders this one: its **schedule weight**, the cost the compiler wrote into the package and used until the effect has been timed, and its **schedule time**, the measured advance time inside the world, smoothed over frames (Unreal `ScheduleWeight` / `ScheduleMs`, Unity `ScheduleWeight` / `ScheduleMs`, Godot `schedule_weight` / `schedule_ms`, MCP `libera_statistics` `schedule`, whose time comes from the one-thread run of [CPU on this machine](#cpu-on-this-machine)). They only change the order, never the result; see [Threads](custom-engine.md#threads).
 

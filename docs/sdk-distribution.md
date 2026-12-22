@@ -253,9 +253,9 @@ dotnet run --project Converter\Cli -- convert C:\Effects\input.lfxproj C:\Effect
 | Step | Unity | Unreal | Godot |
 | --- | --- | --- | --- |
 | Install | Add the local package and the matching `liberafx_native` plugin. | Copy-install with the script below into a blank C++ project, then build its Editor target. | Install the built GDExtension descriptor and matching library. |
-| Load | Copy `.lfxp` into Assets and assign the imported asset to `LiberaFxEffect`. | Import `.lfxp` as `ULiberaSpawnableAsset`, then drag it into the level or assign it to **Package** of a **Libera Effect** component. | Copy `.lfxp` under `res://`, add `LiberaEffectPlayer`, and pass the file bytes to `play_package` after the node enters the tree. |
-| Start | Enter Play mode with Play On Enable set, or call `Play()`. Check `LastError` if startup is rejected. | Start Play In Editor with Auto Play set, or call `Play()` and check its result. | Check `play_package` returns `0` before issuing game I/O. |
-| Drive and observe | Use `SetProperty` / `SendSignal` and subscribe to `SignalReceived` and `PropertyChanged`. | Use `SetPropertyValues` / `SendSignal` and bind `OnSignal`. | Use `set_game_property` / `fire_game_signal` and connect `game_io_event`. |
+| Load | Copy `.lfxp` into Assets and assign the imported asset to `LiberaFxEffect`. | Import `.lfxp` as `ULiberaSpawnableAsset`, then drag it into the level or assign it to **Package** of a **Libera Effect** component. | Copy `.lfxp` under `res://`, add a `LiberaFxEffect` node and assign the imported `LiberaFxPackage` to its **Package**. |
+| Start | Enter Play mode with Play On Enable set, or call `Play()`. Check `LastError` if startup is rejected. | Start Play In Editor with Auto Play set, or call `Play()` and check its result. | Leave **Autoplay** on, or call `play()` and check that it returns `0`; `get_gpu_error()` says why not. |
+| Drive and observe | Use `SetProperty` / `SendSignal` and subscribe to `SignalReceived` and `PropertyChanged`. | Use `SetPropertyValues` / `SendSignal` and bind `OnSignal`. | Use `set_property` / `send_signal` and connect `signal_received` / `property_changed`. |
 | Retire | Call `Stop()` or disable the component. | Call `Stop()` or destroy the actor. | Call `stop()` or remove the player from the scene tree. |
 
 Use the exact published port name and lane count from the graph; an ordinary
@@ -371,19 +371,19 @@ player.Play();
 player.SendSignal("sample");
 ```
 
-In Godot, bind on a `LiberaEffectPlayer` that's in the scene tree before starting
-playback. `package_bytes` holds the exported `.lfxp` package:
+In Godot, bind on a `LiberaFxEffect` that's in the scene tree before starting
+playback:
 
 ```gdscript
-func resolve_speed(_event: Dictionary) -> PackedFloat64Array:
+func resolve_speed(_event: LiberaFxGameIoEvent) -> PackedFloat64Array:
     return PackedFloat64Array([2.5])
 
-func start_effect(player, package_bytes: PackedByteArray) -> void:
+func start_effect(player: LiberaFxEffect) -> void:
     player.bind_script_action("action.sampleSpeed", resolve_speed, "speed")
-    player.play_package(package_bytes)
+    player.play()
 ```
 
-Fire `player.fire_game_signal("sample")` from gameplay after the package's first
+Send `player.send_signal("sample")` from gameplay after the package's first
 process tick (or first manual `advance`).
 
 Bindings are case-sensitive and belong to the component/player, not the package.
@@ -492,7 +492,7 @@ not part of CPU stepping.
 Build `Plugins\Godot` from the staged source with a separate
 `godot-cpp` checkout supplying the 4.8 API: pass `-DGODOT_CPP_DIR=<checkout>`,
 set the `GODOT_CPP_DIR` environment variable, or put it in `.ci\godot-cpp`. Copy `liberafx.gdextension` and
-the matching DLL into the Godot project and add a `LiberaEffectPlayer` node.
+the matching DLL into the Godot project and add a `LiberaFxEffect` node.
 Convert `.lfxproj` to `.lfxp` using the Converter from the full authoring
 repository before copying the bytecode into the project. See the included
 `Plugins\Godot\USAGE.txt` for exact build, installation, and smoke

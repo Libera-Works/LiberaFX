@@ -391,7 +391,7 @@ evaluated once, for the scope's camera (the CPU one was a compile error before).
   one copy per rendering camera on that camera's LOD view layer bit (the #249 / #258 copies, keyed per camera), each
   evaluated and sorted with its camera's view rows and projection. One camera: no copy. Copies are culled by their
   box, never ignore-culling (which also skips the cameras' layer test). A camera past the reserved layers is logged
-  once and counted (`get_effect_statistics()["cameras_without_view_layer"]`, overlay, limit `godot-camera-view-layers`).
+  once and counted (`get_statistics()["cameras_without_view_layer"]`, overlay, limit `godot-camera-view-layers`).
   Test: `per_view_smoke` (two SubViewport cameras, zero pixels of the other camera's colour in every frame).
 - **Unity.** CPU sprites on the GPU chain and GPU ribbons build one copy per camera group (`LiberaFxLodViews.CameraGroups`);
   submissions are filtered per camera. The sprite copies of one camera batch across effects (#307, draw-batching.md), and a

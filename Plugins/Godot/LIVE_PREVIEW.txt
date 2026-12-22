@@ -41,7 +41,7 @@ preview.
 Use matching builds of the editor and Godot extension.
 
 The editor's Quality tier and LOD distance apply while the preview is connected
-(the player's quality_tier and LiberaFxQuality.set_lod_distance); closing the
+(the node's quality_tier_override and LiberaFxQuality.set_lod_distance); closing the
 preview gives back the values the game had set.
 
 To exercise the real local WSS connection and Editor Send on Windows, set

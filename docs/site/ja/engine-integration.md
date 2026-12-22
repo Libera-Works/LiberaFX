@@ -238,13 +238,15 @@ Unreal の単位と軸に変換します（[単位](engine-differences.md#units)
 リソースとしてインポートされ、パッケージが指す `res://` のリソースもインポート時に解決されます。
 `LiberaFxEffect` ノードを追加し、**Package** にパッケージを割り当て、**Autoplay** をオンのままにします。
 それ以外のキーは **Mesh Bindings**・**Texture Bindings**・**Material Bindings** で Godot の
-リソースに対応付けます。スクリプトで制御する場合は `LiberaEffectPlayer` を追加し、
-プレイヤーがシーンツリーに入った後に
-`play_package(FileAccess.get_file_as_bytes("res://effect.lfxp"))` を呼びます。
-戻り値 `0` は読み込みと [開始ステップ](time-and-determinism.md#start-step) の成功で、
-時刻 0 のバーストは Unreal や Unity と同じくもう生まれています。最初の処理フレームを待ってから入力 Signal を送り、
-`game_io_event` で出力を確認します。`FileAccess` で読む場合は、エクスポートプリセットの
-非リソースフィルターに `.lfxp` を含めます。
+リソースに対応付けます。スクリプトからは、同じノードの `play()`、`restart()`、`finish()`（やわらかい終わり方。生きているものは自然に終わります）、
+`stop()`（何も残りません）、`paused` を使います。`play()` の戻り値 `0` は読み込みと
+[開始ステップ](time-and-determinism.md#start-step) の成功で、時刻 0 のバーストは Unreal や Unity と同じくもう生まれています。
+
+- `get_state()` で今の状態がわかります：`STATE_IDLE`、`STATE_LOADING`、`STATE_PLAYING`、`STATE_ENDING`、
+  `STATE_FINISHED`、`STATE_FAILED`。`STATE_FAILED` の理由は `get_gpu_error()` で読めます。
+- パッケージのソフトな Point Set ライブラリーがまだ割り当てられていない間は `STATE_LOADING` で、割り当てられると再生が始まります。
+- ノードかその親を隠すとエフェクトも隠れます。シミュレーションは進み続けます。
+- エフェクトが送るものは `signal_received` と `property_changed` で受け取ります（[Game I/O](game-io.md)）。クラスの全体はエディターのヘルプ（F1）にあります。
 
 ### エフェクトを所有者の位置に置く
 
@@ -321,7 +323,7 @@ Unreal では、利用者が触る Libera Effect そのものをシーンコン�
   - 埋め込んだエフェクトはパッケージの中にあるので、いつもそろっています。
   - Unreal は、アセットを読み込んだときと新しいバイト列を受け取ったときに一覧をログに出し（`LogLiberaDependencies`）、問題ごとに警告します。`ULiberaSpawnableAsset::CheckDependencies(Problems)`（Blueprint からも）で問題の一覧を取れます。
   - Unity はインポート時に一覧をログに出して警告します。開発用ビルドのプレイヤーは、アセットを読み込んだときに両方を行います。プレイヤーは、インポートが解決した結び付け（Unity 自身の参照）を確かめます。`LiberaFxPackage.ReadDependencies(bytes)` で一覧を、`LiberaFxEffectAsset.CheckDependencies()` で問題を取れます。
-  - Godot は、パッケージを最初に再生したときに一覧を出して警告します。`LiberaEffectPlayer.check_package_dependencies(bytes)`（static）で問題を取れます。
+  - Godot は、パッケージを最初に再生したときに一覧を出して警告します。`LiberaFxEffect.check_package_dependencies(bytes)`（static）で問題を取れます。
   - 依存を確かめるために何かを読み込むことはありません。読み込みはエンジンに任せます。
 - **エフェクトをまたぐ順番**：どのエフェクトも、フレームの始めの共有ワールドを読みます。エフェクトを進める順番で読む内容が変わることはなく、2 つのフレームの間に出した点は、次のフレームですべての読み手に届きます。
 
@@ -348,7 +350,7 @@ LIBERA FX が自分でスレッドを作ることはありません。
 | --- | --- | --- |
 | Unity | シーンに設定済みのエフェクトは `Awake` で準備。動的に割り当てる場合は `Prewarm()` を呼びます。 | Spawnable コンポーネントの `usePreparedHosts`、`preparedHostCapacity`、`preparationWorkers`、`useSharedSimulation`。 |
 | Unreal | ゲームの読み込み中に、Libera Effect コンポーネントの `Prewarm` を呼びます。呼ばない場合、再生に使うメモリは再生するときに作ります。 | `Libera Runtime\|Performance` の **Use Prepared Hosts**、**Prepared Host Capacity**、**Preparation Workers**、**Use Shared Simulation**。 |
-| Godot | シーンツリー内のプレイヤーで `prewarm_package(bytes, capacity, workers)` を呼びます。 | `play_package` より前に同時再生数を予約します。通常の処理は共有実行し、明示的な `advance(delta)` は即時実行します。GPU パーティクルと、CPU のスプライト・モデルが使う compute シェーダーもここで作り、すべてのプレイヤーで共有します。呼ばないと最初の `play_package` で作るため、その間ゲームが待ちます。 |
+| Godot | シーンツリー内の `LiberaFxEffect` に **Package** を割り当てて `prewarm(capacity, workers)` を呼びます。 | `play()` より前に同時再生数を予約します。通常の処理は共有実行します。GPU パーティクルと、CPU のスプライト・モデルが使う compute シェーダーもここで作り、すべてのエフェクトで共有します。呼ばないと最初の `play()` で作るため、その間ゲームが待ちます。 |
 
 ここでの容量は、パーティクル数ではなく**エフェクトの同時再生数**です。
 
@@ -389,7 +391,7 @@ LIBERA FX が自分でスレッドを作ることはありません。
 | --- | --- | --- |
 | Unreal | `GetPreparedPoolStatistics`(Blueprint。Libera Prepared Pool Library または Spawnable コンポーネント)。`stat LiberaFX` に準備済みホスト数、待機中のホスト数、KiB、拒否した取得の数を表示します。 | `TrimPreparedPools(Keep)`(Blueprint、Libera Prepared Pool Library) |
 | Unity | `LiberaFxPreparedPools.Statistics` | `LiberaFxPreparedPools.Trim(keep)` |
-| Godot | `LiberaEffectPlayer` の `get_prepared_pool_statistics()`(Dictionary) | `LiberaEffectPlayer` の `trim_prepared_pools(keep)` |
+| Godot | `LiberaFxEffect` の `get_prepared_pool_statistics()`(Dictionary) | `LiberaFxEffect` の `trim_prepared_pools(keep)` |
 | C ABI | `libera_prepared_cache_stats`、`libera_prepared_cache_set_limits`(`liberafx/Playback.h`)。単一のプールは `libera_spawnable_host_pool_stats`。 | `libera_prepared_cache_trim`。自動の縮小は `libera_prepared_cache_set_idle_trim` と、毎フレームの `libera_prepared_cache_update` |
 
 統計には、解放したホストの数と、同時に準備した・使用したホストの最大数
@@ -510,7 +512,7 @@ Unreal のこの経路はタスクとシーンへの反映の検証で、配布�
 
 ## エフェクトの統計
 
-再生中のエフェクトは、CPU 時間、CPU パーティクル、メモリ、落とした・切り詰めた・省いた処理のカウンターを、原因の制限と一緒に報告します。Unreal は `Get Statistics` と `stat LiberaFX`、Unity は `Statistics` と **Window → LIBERA FX → Statistics**、Godot は `get_effect_statistics()` と `liberafx_statistics_overlay.gd` です。独自ホストは `liberafx/Statistics.h` の C ABI を使います。[制限とコスト](limits-and-costs.md) を見てください。
+再生中のエフェクトは、CPU 時間、CPU パーティクル、メモリ、落とした・切り詰めた・省いた処理のカウンターを、原因の制限と一緒に報告します。Unreal は `Get Statistics` と `stat LiberaFX`、Unity は `Statistics` と **Window → LIBERA FX → Statistics**、Godot は `get_statistics()` と `liberafx_statistics_overlay.gd` です。独自ホストは `liberafx/Statistics.h` の C ABI を使います。[制限とコスト](limits-and-costs.md) を見てください。
 
 同じテンプレートのエフェクトは、いくつ出してもマテリアル 1 つを共有します。共有できないレンダラーは、統計に理由付きで出ます（`Unmerged`、Godot は `unmerged`）。プロセス全体で共有しているマテリアルの数も出ます（`SharedMaterials`、Godot は `shared_materials`）。[まとめて描けないレンダラー](limits-and-costs.md#unmerged-draws) を見てください。
 
@@ -628,7 +630,7 @@ CPU パーティクルのトポロジーをどこで作るかは、エフェク�
 | エンジン | プロジェクトの設定 | エフェクトごと |
 | --- | --- | --- |
 | Unreal | **Project Settings > Plugins > Libera Topology > Topology Backend** | Libera Spawnable コンポーネントの **Topology Backend**（`Libera Runtime\|Performance`。Project Default、Parent、ComputeOnly）。`GetTopologyBackendInUse()` で再生中のホストの値がわかります。 |
-| Godot | `libera_fx/runtime/topology_backend`（Parent、ComputeOnly） | `LiberaEffectPlayer` の `topology_backend`（-1 でプロジェクトの設定に従う）。`get_topology_ribbons()` で各 リボンレンダラー がどちらで作られたかがわかります。 |
+| Godot | `libera_fx/runtime/topology_backend`（Parent、ComputeOnly） | `LiberaFxEffect` の `topology_backend`（-1 でプロジェクトの設定に従う）。`get_topology_ribbons()` で各 リボンレンダラー がどちらで作られたかがわかります。 |
 | Unity | `LiberaFxTopology.DefaultBackend`。エフェクトが再生される前に、起動時のコードで設定します | Spawnable コンポーネントの **Topology Backend**（スクリプトからは `TopologyBackend`）。`TopologyBackendInUse` で再生中のホストの値がわかります。 |
 
 変更は、そのあとで始めたエフェクトから効きます。ComputeOnly では、CPU パーティクルの リボンレンダラー ごとにトポロジーのカーネルをディスパッチし、同じフレームのうちに結果を待ちます。リボンレンダラー と更新ごとに GPU との往復が 1 回かかります。GPU では同じ線にならないときは CPU で作り、エンジンが理由を一度だけログに出します（Godot の Compatibility レンダラーには compute がないので、常に CPU です）。独自ホストでは `LiberaSpawnableHostOptions` の `topologyBackend` を渡し、リボンのアダプターごとに実行役を渡します（[独自エンジン](custom-engine.md#topology-backend)）。

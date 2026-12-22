@@ -28,7 +28,7 @@ An effect has two kinds of tags, and they never mix:
 ## Tagging an effect
 
 - **On the asset:** select the effect root and type tags in the **Game Tags** card, separated by commas or new lines, for example `Battle.Enemy, Cutscene.Keep`. A tag is free text: there is no list to pick from. Copy the names from your project's wiki; a game tag may be an enum, a hashed string or a Gameplay Tag on the game's side.
-- **When the effect starts playing:** give more tags on the component or node (Unity: **Game Tags** on `LiberaFxEffect`; Unreal: **Game Tags** on the Libera Spawnable component; Godot: `game_tags` on `LiberaEffectPlayer`).
+- **When the effect starts playing:** give more tags on the component or node (Unity: **Game Tags** on `LiberaFxEffect`; Unreal: **Game Tags** on the Libera Spawnable component; Godot: `game_tags` on `LiberaFxEffect`).
 
 The effect's tags are both sets together. Up to 64 tags, each 1 to 255 bytes; a duplicate counts once. Tags the game never asks for are simply ignored.
 

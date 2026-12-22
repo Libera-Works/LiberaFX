@@ -160,21 +160,20 @@ guide. Pool preparation does not replace engine resource binding.
 
 ## Godot
 
-Prepare a package from an in-tree player during loading:
+Prepare a package from a `LiberaFxEffect` in the scene tree during loading:
 
 ```gdscript
-var bytes := FileAccess.get_file_as_bytes("res://effects/fountain.lfxp")
-var result: int = $LiberaEffectPlayer.prewarm_package(bytes, 8, 4)
+$LiberaFxEffect.package = preload("res://effects/fountain.lfxp")
+var result: int = $LiberaFxEffect.prewarm(8, 4)
 if result != 0:
     push_error("Effect preparation failed: %s" % result)
-# Later, normal play_package uses the matching prepared pool.
-result = $LiberaEffectPlayer.play_package(bytes)
+# Later, every effect with this package uses the matching prepared pool.
+result = $LiberaFxEffect.play()
 ```
 
 Normal `_process` playback gathers independent players into one internal
 scene-tree world. Its late process priority joins simulation before updating
-rendering. Explicit `advance(delta)` remains immediate for deterministic tests
-and manual stepping. Stop/restart or a manual advance invalidates queued work's
+rendering. Stop or restart invalidates queued work's
 presentation identity. Unprepared packages retain ordinary creation. A loader
 can prepare a nondefault capacity once; subsequent players share a compatible
 pool by package content and host settings. Stop a live playback before replacing

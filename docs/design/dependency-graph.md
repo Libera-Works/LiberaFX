@@ -156,7 +156,7 @@ count × {
   embedded effects are inside the package, so they are always satisfied. Renderer resource keys the table does not
   list are still checked. API: Unreal `ULiberaSpawnableAsset::CheckDependencies` (warnings in `LogLiberaDependencies`
   at load), Unity `LiberaFxEffectAsset.CheckDependencies` (import warnings; a player checks the import's
-  bindings), Godot `LiberaEffectPlayer.check_package_dependencies` (warnings at first play). Tests:
+  bindings), Godot `LiberaFxEffect.check_package_dependencies` (warnings at first play). Tests:
   `dependency-check.<engine>.lfxp` beside the shared chandelier fixtures, checked by each engine's shared chandelier
   test.
 

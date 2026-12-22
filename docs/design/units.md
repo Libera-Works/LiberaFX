@@ -164,7 +164,7 @@ would make a second source that the game's own setting then has to override.
 **A game with its own space** changes the basis where the effect is played, in all three engines: Unity
 `LiberaFxEffect.CoordinateBasis` (Inspector or script, from the next Play), Unreal `EffectAxes` and
 `HostUnitsPerMetre` on Libera Effect / Libera Spawnable (Details or Blueprint), Godot
-`LiberaEffectPlayer.set_coordinate_basis()` before playing. A custom host calls `setCoordinateBasis` /
+`LiberaFxEffect.set_coordinate_basis()` before playing. A custom host calls `setCoordinateBasis` /
 `libera_spawnable_host_set_coordinate_basis` with the values of its definition.
 
 Tests (`--engine-resources`): the three definitions; the adapter defaults against them; validation (repeated, zero or

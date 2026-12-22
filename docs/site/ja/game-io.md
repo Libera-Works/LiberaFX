@@ -76,8 +76,8 @@ fx.SendSignal("Charge", 0.8f);                           // Float の Signal。�
 
 ```gdscript
 # Godot
-$LiberaEffectPlayer.fire_game_signal_at("Impact", hit_position)
-$LiberaEffectPlayer.fire_game_signal_value("Charge", PackedFloat64Array([0.8]))
+$LiberaFxEffect.send_signal("Impact", hit_position)
+$LiberaFxEffect.send_signal("Charge", 0.8)
 ```
 
 Unreal では **Send Signal Location**（cm を 1 回だけ変換）、**Send Signal Float**・**Send Signal Color**・**Send Signal Transform**・**Send Signal Values**、**Send Signal Spatial** を使います。
@@ -91,14 +91,14 @@ Unreal では **Send Signal Location**（cm を 1 回だけ変換）、**Send Si
 
 ## 3. エンジンから呼び出す
 
-| | Unity（`LiberaFxEffect`） | Unreal（`ULiberaEffectComponent`） | Godot（`LiberaEffectPlayer`） |
+| | Unity（`LiberaFxEffect`） | Unreal（`ULiberaEffectComponent`） | Godot（`LiberaFxEffect`） |
 | --- | --- | --- | --- |
-| 入力 Signal を送る | `SendSignal("Impact")` | **Send Signal**（Blueprint カテゴリー *Libera Runtime \| Game I/O*） | `fire_game_signal("Impact")` |
-| 値を持つ Signal を、値をそのまま渡して送る | `SendSignal(name, double[])`、`SendSignal(name, float)`、`SendSignal(name, Color)` | **Send Signal Values / Float / Color** | `fire_game_signal_value(name, PackedFloat64Array)` |
-| 位置・向き・トランスフォームをエンジンの座標で渡して送る | `SendSignal(name, Vector3 worldPosition)`、`SendSignal(name, Matrix4x4)`、`SendSignalSpatial(name, kind, values)` | **Send Signal Location**、**Send Signal Transform**、**Send Signal Spatial** | `fire_game_signal_at(name, position)`、`fire_game_spatial_signal(name, kind, values)` |
-| 入力プロパティを設定 | `SetProperty("Charge", 0.8f)`。`bool`・`Color`・`double[]` も渡せます。`ClearProperty(name)` でパッケージの値に戻ります | **Set Property Float**・**Set Property Bool**・**Set Property Color**、または **Set Property Values**（double の配列） | `set_game_property("Charge", PackedFloat64Array([0.8]))`、`set_game_bool_property(name, value)` |
-| 位置・向き・トランスフォームをエンジンの座標で設定（[メートル・Y が上に変換](engine-differences.md#units)） | `SetProperty(name, Vector3 worldPosition)`、`SetProperty(name, Matrix4x4)`、`SetPropertySpatial(name, kind, values)` | **Set Property Spatial**、**Set Property Location**、**Set Property Transform** | `set_game_spatial_property(name, kind, values)` |
-| 出力を受け取る | `SignalReceived` と `PropertyChanged` イベント（`LiberaFxGameIoEvent`：`Name`・`Values`・`ContainerId`・`InstanceId`）。`SendSignal` への答えは呼び出しの中ではなく、エフェクトの次のフレームで届きます。`TryGetProperty(name, out …)` ならいつでもプロパティを読めます | **On Signal** と **On Property Changed**（`Name`・`Values`・`Container Id`・`Instance Id`） | `game_io_event(event)` シグナル（辞書：`name`・`kind_name`・`values`・`container_id`・`instance_id`） |
+| 入力 Signal を送る | `SendSignal("Impact")` | **Send Signal**（Blueprint カテゴリー *Libera Runtime \| Game I/O*） | `send_signal("Impact")` |
+| 値を持つ Signal を、値をそのまま渡して送る | `SendSignal(name, double[])`、`SendSignal(name, float)`、`SendSignal(name, Color)` | **Send Signal Values / Float / Color** | `send_signal(name, value)` |
+| 位置・向き・トランスフォームをエンジンの座標で渡して送る | `SendSignal(name, Vector3 worldPosition)`、`SendSignal(name, Matrix4x4)`、`SendSignalSpatial(name, kind, values)` | **Send Signal Location**、**Send Signal Transform**、**Send Signal Spatial** | `send_signal(name, position)`（World Position の Signal）、`send_signal_spatial(name, kind, values)` |
+| 入力プロパティを設定 | `SetProperty("Charge", 0.8f)`。`bool`・`Color`・`double[]` も渡せます。`ClearProperty(name)` でパッケージの値に戻ります | **Set Property Float**・**Set Property Bool**・**Set Property Color**、または **Set Property Values**（double の配列） | `set_property("Charge", 0.8)`。読むのは `get_property(name)`、パッケージの値に戻すのは `clear_property(name)` |
+| 位置・向き・トランスフォームをエンジンの座標で設定（[メートル・Y が上に変換](engine-differences.md#units)） | `SetProperty(name, Vector3 worldPosition)`、`SetProperty(name, Matrix4x4)`、`SetPropertySpatial(name, kind, values)` | **Set Property Spatial**、**Set Property Location**、**Set Property Transform** | World Position には `Vector3`、Matrix には `Transform3D` を `set_property(name, value)` で渡す。それ以外は `set_property_spatial(name, kind, values)` |
+| 出力を受け取る | `SignalReceived` と `PropertyChanged` イベント（`LiberaFxGameIoEvent`：`Name`・`Values`・`ContainerId`・`InstanceId`）。`SendSignal` への答えは呼び出しの中ではなく、エフェクトの次のフレームで届きます。`TryGetProperty(name, out …)` ならいつでもプロパティを読めます | **On Signal** と **On Property Changed**（`Name`・`Values`・`Container Id`・`Instance Id`） | `signal_received(event)` と `property_changed(event)` シグナル（`LiberaFxGameIoEvent`：`name`・`values`・`container_id`・`instance_id`） |
 | 出力の位置・向き・トランスフォームをエンジンの座標にする | `ConvertEffectToWorld(kind, values, out world)`、`EffectPositionToWorld(position)` | **Convert Effect To World**（kind、values）、**Effect Location To World** | `convert_coordinates(values, kind, true)` のあと、位置には `get_effect_origin()` を足す |
 | ポートの一覧 | `GetGameIoPorts()` | — | `get_game_io_ports()` |
 
@@ -115,14 +115,14 @@ fx.SendSignal("Impact");
 
 ```gdscript
 # Godot
-$LiberaEffectPlayer.game_io_event.connect(func(e):
+$LiberaFxEffect.signal_received.connect(func(e):
     if e.name == "ImpactStarted":
         print("Impact started"))
-$LiberaEffectPlayer.set_game_property("Charge", PackedFloat64Array([0.8]))
-$LiberaEffectPlayer.fire_game_signal("Impact")
+$LiberaFxEffect.set_property("Charge", 0.8)
+$LiberaFxEffect.send_signal("Impact")
 ```
 
-どの呼び出しも結果を返します。OK 以外のときは何も反映されていません。存在しない名前は *NodeNotFound*、値の個数違いは *InvalidValueType*、再生していないエフェクトは *NotReady* です。例外が 1 つあります。値のない Signal で *QueueRejected* が返ったときは、エフェクトのイベントキューがいっぱいです。Signal は受け付けられていて、残りの処理は次のフレームで終わるので、送り直さないでください。イベントはエフェクトが進むときに、エンジンのメイン（ゲーム）スレッドで届きます。Godot では `play_package` の後、最初の process tick を待ってから入力 Signal を送ってください。その結果のイベントは次の更新で届きます。
+どの呼び出しも結果を返します。OK 以外のときは何も反映されていません。存在しない名前は *NodeNotFound*、値の個数違いは *InvalidValueType*、再生していないエフェクトは *NotReady* です。例外が 1 つあります。値のない Signal で *QueueRejected* が返ったときは、エフェクトのイベントキューがいっぱいです。Signal は受け付けられていて、残りの処理は次のフレームで終わるので、送り直さないでください。イベントはエフェクトが進むときに、エンジンのメイン（ゲーム）スレッドで届きます。Godot では、入力 Signal の結果のイベントは次の更新で届きます。
 
 **出力プロパティ** は、最初に評価されたときと値が変わったときにだけイベントを送ります。毎フレームではありません。
 
@@ -164,7 +164,7 @@ Spawnable Group の中のゲーム I/O ノードと **現在のカメラ** は�
 * **出力** は、ルートの出力と同じイベントで届き、Spawnable のコンテナー ID とインスタンス ID が入っています。
 * **入力** にはこの 2 つの ID が必要です。生成イベント（Unity の `HostEventReceived`、Unreal の **On Host Event**）か、インスタンスの出力イベントから受け取ります。
   * Unity・Unreal：`GetInstanceTarget(container, instance, out generation)` で取得した generation を使い、`SetInstanceProperty`・`GetInstanceProperty`・`FireInstanceSignal` を呼びます。
-  * Godot：`game_io_event` の UUID 文字列を使い、`set_instance_property(container_id, instance_id, name, values)` と `fire_instance_signal(container_id, instance_id, name)` を呼びます。
+  * Godot：イベントの UUID 文字列を使い、`set_instance_property(container_id, instance_id, name, values)` と `fire_instance_signal(container_id, instance_id, name)` を呼びます。
   * 値の型を持つインスタンス入力Signal には値を渡します：Unity は `FireInstanceSignal(generation, container, instance, name, values, kind)`（kind が `null` ならそのまま、`SpatialValueKind` なら Unity の座標から変換）、Unreal は **Fire Instance Signal With Values**・**Fire Instance Spatial Signal**、Godot は `fire_instance_signal_value(container_id, instance_id, name, values, kind = -1)`（0〜5 で位置〜トランスフォームを Godot の座標から変換）。
 * インスタンスが終わった後の呼び出しは *InvalidHandle* を返します。
 * インスタンス別ゲーム I/O には `.lfxp` パッケージが必要です。
@@ -186,7 +186,7 @@ Spawnable Group の中のゲーム I/O ノードと **現在のカメラ** は�
 
 だれが報告するか：
 
-| | Unity（`LiberaFxEffect`） | Unreal（`ULiberaEffectComponent`） | Godot（`LiberaEffectPlayer`） |
+| | Unity（`LiberaFxEffect`） | Unreal（`ULiberaEffectComponent`） | Godot（`LiberaFxEffect`） |
 | --- | --- | --- | --- |
 | ゲームが両方のトランスフォームで | `ReportOwnerDiscontinuity(previous, next, kind)` | **Report Owner Discontinuity** | `report_owner_discontinuity(previous, next, kind)` |
 | ゲームが、持ち主の前と今の位置で | `ReportOwnerJump(kind)` | **Report Owner Jump** | `report_owner_jump(kind)` |

@@ -26,7 +26,7 @@ title: エフェクトを増やさずに出す
 2. **「End automatically when idle」をオフにします。** ルートの Effect Graph の何もないところをクリックし、インスペクターの **Effect lifetime** カードで **End automatically when idle** のチェックを外します。オンのままだと、何も生きていなくなった時点でエフェクトが終わり、次のシグナルを受け取るエフェクトがありません。オフにすると、粒やインスタンスがすべて消えてもエフェクトは残り、ゲームが **Stop** か **Finish** を呼ぶまでシグナルを受け取り続けます。ルートの一覧では、このエフェクトの Effect カードに **Signal を待ち続ける（自動で終わらない）** の表示が出ます。
 3. **起こりうることごとに、Value Type を持つ Input Signal を足します。** たとえば Value Type が **World Position** の `HitFire` です（[値を持つシグナル](game-io.md#signal-values)）。
 4. **1 回の発火で見せるものを Spawnable Group に入れます。** シグナルの **Then** をグループの **Spawn** に、**Value** をグループの **Spawn Input** につなぎます。グループの中では、その Spawn Input を粒の出る場所（たとえばエミッターの位置）に使います。こうすると、1 フレームに何回発火しても、発火ごとに自分の位置を持つインスタンスができます。
-5. **ゲームから、ヒットの位置を付けてシグナルを発火します。** Unity は `SendSignal("HitFire", hit.point)`、Unreal は **Send Signal Location**、Godot は `fire_game_signal_at("HitFire", position)` です。
+5. **ゲームから、ヒットの位置を付けてシグナルを発火します。** Unity は `SendSignal("HitFire", hit.point)`、Unreal は **Send Signal Location**、Godot は `send_signal("HitFire", position)` です。
 
 このエフェクトは自分では終わりません。持ち主がいなくなるときに **Stop** で消します。
 

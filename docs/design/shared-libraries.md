@@ -277,7 +277,7 @@ engine loads it with the effect; nothing to do in the engines. No soft option.
     `library:points:<id>` dependency edges; editor Save as library / Use library / Make local; MCP
     `libera_library_assets kind=points`.
   - Engines: Unreal `ULiberaLibraryAsset` + `.lfxlib` factory (fills Soft Libraries by the `LiberaLibraryId` tag)
-    + async load on Play; Godot `LiberaLibraryResource` + ResourceFormatLoader (`play_package` returns NOT_READY);
+    + async load on Play; Godot `LiberaLibraryResource` + ResourceFormatLoader (the effect is `STATE_LOADING` until it is bound);
     Unity `LiberaFxLibraryAsset` + importer + `LazyLoadReference` Soft Libraries (Play returns NotReady). The
     Point Set GPU tests of all three run the soft fixture (NOT_READY, then the library, then the Sphere) and the
     hard one; results equal the effect's own set.

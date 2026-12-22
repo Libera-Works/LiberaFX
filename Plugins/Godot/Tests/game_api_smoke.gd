@@ -79,6 +79,7 @@ func names() -> void:
 	effect.signal_received.connect(func(event: RefCounted) -> void: signals.append(event))
 	if not play(effect):
 		return
+	check(effect.send_signal("trigger") == 0, "a Signal right after play is taken")
 	step(effect, 1)
 	var before: Variant = effect.get_property("position")
 	check(before is Vector3 and effect.get_property("tint") is Color, "a property has its type: %s" % [before])
@@ -113,6 +114,12 @@ func stops() -> void:
 		check(effect.stop("trigger") == 0 and effect.is_playing(), "stop with a Signal leaves the end to the effect")
 		step(effect, 1)
 		check(signals.size() == 1, "the effect heard it")
+	if play(effect):
+		signals.clear()
+		check(effect.send_signal("trigger") == 0 and effect.finish(0.0) == 0, "a Signal and the end in one frame")
+		step(effect, 1)
+		check(effect.get_state() == FINISHED and signals.size() == 1, "its answer still arrives, with the step that ends the effect: %d" % signals.size())
+		check(effect.stop() == 0 and effect.get_state() == IDLE and effect.get_statistics().is_empty(), "stop lets go of the finished effect")
 	effect.free()
 
 

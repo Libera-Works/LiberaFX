@@ -42,7 +42,7 @@ title: エンジンごとの違い
 ## 補足 {#notes}
 
 * **品質とLOD：** どのエンジンでもレンダーターゲットのスロットはシーン全体で 1 枚のテクスチャなので、その下のカードはどれかのカメラの帯が描画している間はスロットに描画されます。Unreal と Unity はデカールも同じように配置します。Godot のデカールは他のカードと同じくカメラごとに描画されます。Godot で LOD 帯を持てるのは、予約したレイヤー 1 つにつきカメラ 1 台です（`libera_fx/lod/view_layer_count`、既定 8、レイヤー 1〜20 の範囲内）。LOD Fade（切り替え時間、#249）は、ビューごとにそのビューの値になります（[複数のビューでの LOD Fade](quality-lod.md#lod-fade-views)）。デカールはどのエンジンでもフェードせず、境目ですぐに切り替わります。Unreal で必要なときだけ描く Scene Capture に自分の LOD Fade を持たせるには **Always Persist Rendering State** が要ります。
-* **品質による分岐（Godot）：** ゲームが渡すティア（`LiberaFxQuality.set_tier`、またはプレイヤー自身の `quality_tier`）と比べます。渡されていなければ、どのエンジンでも同じく、プロファイルの既定ティア、次にプロジェクトの既定ティア、それもなければ High です。
+* **品質による分岐（Godot）：** ゲームが渡すティア（`LiberaFxQuality.set_tier`、またはプレイヤー自身の `quality_tier_override`）と比べます。渡されていなければ、どのエンジンでも同じく、プロファイルの既定ティア、次にプロジェクトの既定ティア、それもなければ High です。
 * **インスタンス別ゲーム I/O（Godot）：** 呼び出しはありますが、専用のテストはまだありません。
 * **ライブプレビュー：** 3つのエンジンとも、Windows では **Connect to LIBERA FX** がこの PC の LIBERA FX を見つけます。
   ほかのプラットフォームでは招待情報を貼り付けます（[対応プラットフォーム](production-workflow.md#platform-scope)）。
@@ -107,7 +107,7 @@ Procedural Material の **深度フェード** と **カメラフェード** は
   プロパティ、Field の形状・問い合わせ・物理イベント、エンジンのメッシュから作る
   Point Set、Skeletal Pose Source のボーン、プロシージャルメッシュ、そして
   **Set Property Spatial**（Unreal）、`SetPropertySpatial`（Unity）、
-  `set_game_spatial_property`（Godot）で設定した空間の Input Property です。
+  `set_property_spatial`（Godot）で設定した空間の Input Property です。
   **Set Property Values**（Unreal。ほかのエンジンでは種類を渡さない呼び出し）は数値をそのまま渡すので、位置や向きではない値に使います。
 * **スプライトの大きさ：** スプライトの大きさは、Render Graph が決めるメートルに
   Draw Scale を掛けたものです。パーティクルシステムの Draw Matrix（と持ち主の

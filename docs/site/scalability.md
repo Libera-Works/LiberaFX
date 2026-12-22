@@ -115,7 +115,7 @@ The game passes the tier: 0 to 4 (the slot number), -1 = not provided. LIBERA FX
 |---|---|
 | Unreal | `Set Libera Quality Tier` (Blueprint, `ULiberaQualityLibrary`) or the console variable `libera.QualityTier`. |
 | Unity | `LiberaFxQuality.Tier = 2;` |
-| Godot | `LiberaFxQuality.set_tier(2)`. An effect player's own **quality_tier** (0 to 4) overrides it for that player. |
+| Godot | `LiberaFxQuality.set_tier(2)`. An effect player's own **quality_tier_override** (0 to 4) overrides it for that player. |
 
 When the game passes nothing, the profile's `defaultTier` is used, then the project's default tier (**Settings ▸ Project ▸ Quality and LOD**, saved into each effect when it compiles), else **High**. Quality Branch, Scalability and the LOD bands all use this tier.
 

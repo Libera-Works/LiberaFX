@@ -76,8 +76,8 @@ fx.SendSignal("Charge", 0.8f);                           // a Float signal, as i
 
 ```gdscript
 # Godot
-$LiberaEffectPlayer.fire_game_signal_at("Impact", hit_position)
-$LiberaEffectPlayer.fire_game_signal_value("Charge", PackedFloat64Array([0.8]))
+$LiberaFxEffect.send_signal("Impact", hit_position)
+$LiberaFxEffect.send_signal("Charge", 0.8)
 ```
 
 In Unreal, use **Send Signal Location** (cm, converted once), **Send Signal Float**, **Send Signal Color**, **Send Signal Transform**, **Send Signal Values** or **Send Signal Spatial**.
@@ -91,14 +91,14 @@ In Unreal, use **Send Signal Location** (cm, converted once), **Send Signal Floa
 
 ## 3. Call it from the engine
 
-| | Unity (`LiberaFxEffect`) | Unreal (`ULiberaEffectComponent`) | Godot (`LiberaEffectPlayer`) |
+| | Unity (`LiberaFxEffect`) | Unreal (`ULiberaEffectComponent`) | Godot (`LiberaFxEffect`) |
 | --- | --- | --- | --- |
-| Fire an Input Signal | `SendSignal("Impact")` | **Send Signal** (Blueprint category *Libera Runtime \| Game I/O*) | `fire_game_signal("Impact")` |
-| Fire a signal with a value, as it is | `SendSignal(name, double[])`, `SendSignal(name, float)`, `SendSignal(name, Color)` | **Send Signal Values / Float / Color** | `fire_game_signal_value(name, PackedFloat64Array)` |
-| Fire a signal with a position, direction or transform in engine coordinates | `SendSignal(name, Vector3 worldPosition)`, `SendSignal(name, Matrix4x4)`, `SendSignalSpatial(name, kind, values)` | **Send Signal Location**, **Send Signal Transform**, **Send Signal Spatial** | `fire_game_signal_at(name, position)`, `fire_game_spatial_signal(name, kind, values)` |
-| Set an Input Property | `SetProperty("Charge", 0.8f)`, also with `bool`, `Color` or `double[]`; `ClearProperty(name)` goes back to the package's value | **Set Property Float**, **Set Property Bool**, **Set Property Color**, or **Set Property Values** with an array of doubles | `set_game_property("Charge", PackedFloat64Array([0.8]))`, `set_game_bool_property(name, value)` |
-| Set a position, direction or transform in engine coordinates ([converted to metres, Y up](engine-differences.md#units)) | `SetProperty(name, Vector3 worldPosition)`, `SetProperty(name, Matrix4x4)`, `SetPropertySpatial(name, kind, values)` | **Set Property Spatial**, **Set Property Location**, **Set Property Transform** | `set_game_spatial_property(name, kind, values)` |
-| Receive outputs | `SignalReceived` and `PropertyChanged` events (`LiberaFxGameIoEvent`: `Name`, `Values`, `ContainerId`, `InstanceId`); the answer to a `SendSignal` comes with the effect's next frame, never inside the call; `TryGetProperty(name, out …)` reads a property at any time | **On Signal** and **On Property Changed** (`Name`, `Values`, `Container Id`, `Instance Id`) | `game_io_event(event)` signal (dictionary: `name`, `kind_name`, `values`, `container_id`, `instance_id`) |
+| Fire an Input Signal | `SendSignal("Impact")` | **Send Signal** (Blueprint category *Libera Runtime \| Game I/O*) | `send_signal("Impact")` |
+| Fire a signal with a value, as it is | `SendSignal(name, double[])`, `SendSignal(name, float)`, `SendSignal(name, Color)` | **Send Signal Values / Float / Color** | `send_signal(name, value)` |
+| Fire a signal with a position, direction or transform in engine coordinates | `SendSignal(name, Vector3 worldPosition)`, `SendSignal(name, Matrix4x4)`, `SendSignalSpatial(name, kind, values)` | **Send Signal Location**, **Send Signal Transform**, **Send Signal Spatial** | `send_signal(name, position)` for a World Position signal, `send_signal_spatial(name, kind, values)` |
+| Set an Input Property | `SetProperty("Charge", 0.8f)`, also with `bool`, `Color` or `double[]`; `ClearProperty(name)` goes back to the package's value | **Set Property Float**, **Set Property Bool**, **Set Property Color**, or **Set Property Values** with an array of doubles | `set_property("Charge", 0.8)`; `get_property(name)` reads it, `clear_property(name)` puts the package's value back |
+| Set a position, direction or transform in engine coordinates ([converted to metres, Y up](engine-differences.md#units)) | `SetProperty(name, Vector3 worldPosition)`, `SetProperty(name, Matrix4x4)`, `SetPropertySpatial(name, kind, values)` | **Set Property Spatial**, **Set Property Location**, **Set Property Transform** | `set_property(name, value)` with a `Vector3` for a World Position or a `Transform3D` for a Matrix; `set_property_spatial(name, kind, values)` for the others |
+| Receive outputs | `SignalReceived` and `PropertyChanged` events (`LiberaFxGameIoEvent`: `Name`, `Values`, `ContainerId`, `InstanceId`); the answer to a `SendSignal` comes with the effect's next frame, never inside the call; `TryGetProperty(name, out …)` reads a property at any time | **On Signal** and **On Property Changed** (`Name`, `Values`, `Container Id`, `Instance Id`) | `signal_received(event)` and `property_changed(event)` signals (`LiberaFxGameIoEvent`: `name`, `values`, `container_id`, `instance_id`) |
 | Turn an output position, direction or transform into engine coordinates | `ConvertEffectToWorld(kind, values, out world)`, `EffectPositionToWorld(position)` | **Convert Effect To World** (kind, values), **Effect Location To World** | `convert_coordinates(values, kind, true)`, then add `get_effect_origin()` to a position |
 | List the ports | `GetGameIoPorts()` | — | `get_game_io_ports()` |
 
@@ -115,14 +115,14 @@ fx.SendSignal("Impact");
 
 ```gdscript
 # Godot
-$LiberaEffectPlayer.game_io_event.connect(func(e):
+$LiberaFxEffect.signal_received.connect(func(e):
     if e.name == "ImpactStarted":
         print("Impact started"))
-$LiberaEffectPlayer.set_game_property("Charge", PackedFloat64Array([0.8]))
-$LiberaEffectPlayer.fire_game_signal("Impact")
+$LiberaFxEffect.set_property("Charge", 0.8)
+$LiberaFxEffect.send_signal("Impact")
 ```
 
-Each call returns a result. Anything other than OK means nothing was applied: an unknown name returns *NodeNotFound*, a wrong number of values *InvalidValueType*, and an effect that is not playing *NotReady*. One exception: *QueueRejected* for a signal without a value means that the effect's event queue is full. The signal was taken, and the rest of its work finishes in the next frame, so do not fire it again. Events are delivered on the engine's main/game thread while the effect advances. In Godot, wait for the first process tick after `play_package` before firing an input signal; the events it causes arrive on the next advance.
+Each call returns a result. Anything other than OK means nothing was applied: an unknown name returns *NodeNotFound*, a wrong number of values *InvalidValueType*, and an effect that is not playing *NotReady*. One exception: *QueueRejected* for a signal without a value means that the effect's event queue is full. The signal was taken, and the rest of its work finishes in the next frame, so do not fire it again. Events are delivered on the engine's main/game thread while the effect advances. In Godot, the events that an input signal causes arrive on the next advance.
 
 An **Output Property** sends an event the first time it is evaluated and then whenever its value changes, not every frame.
 
@@ -164,7 +164,7 @@ The **Instance Game I/O** group has the same four nodes for a single spawned ins
 * **Outputs** arrive through the same event as root outputs, with the Spawnable's container ID and the instance ID filled in.
 * **Inputs** need those two IDs. Take them from a spawn event (Unity `HostEventReceived`, Unreal **On Host Event**) or from an instance output event.
   * Unity and Unreal: `GetInstanceTarget(container, instance, out generation)`, then `SetInstanceProperty`, `GetInstanceProperty` or `FireInstanceSignal` with that generation.
-  * Godot: `set_instance_property(container_id, instance_id, name, values)` and `fire_instance_signal(container_id, instance_id, name)`, with the UUID string from `game_io_event`.
+  * Godot: `set_instance_property(container_id, instance_id, name, values)` and `fire_instance_signal(container_id, instance_id, name)`, with the UUID string from the event.
   * An Instance Input Signal with a Value Type takes its value: Unity `FireInstanceSignal(generation, container, instance, name, values, kind)` (kind `null` = as it is, or a `SpatialValueKind` in Unity coordinates), Unreal **Fire Instance Signal With Values** / **Fire Instance Spatial Signal**, Godot `fire_instance_signal_value(container_id, instance_id, name, values, kind = -1)` (0–5 = position … transform in Godot coordinates).
 * Once the instance has ended, calls for it return *InvalidHandle*.
 * Instance Game I/O needs an `.lfxp` package.
@@ -184,7 +184,7 @@ keep their values until the next one.
 
 Who reports a jump:
 
-| | Unity (`LiberaFxEffect`) | Unreal (`ULiberaEffectComponent`) | Godot (`LiberaEffectPlayer`) |
+| | Unity (`LiberaFxEffect`) | Unreal (`ULiberaEffectComponent`) | Godot (`LiberaFxEffect`) |
 | --- | --- | --- | --- |
 | The game, with both transforms | `ReportOwnerDiscontinuity(previous, next, kind)` | **Report Owner Discontinuity** | `report_owner_discontinuity(previous, next, kind)` |
 | The game, from where the owner was and is | `ReportOwnerJump(kind)` | **Report Owner Jump** | `report_owner_jump(kind)` |

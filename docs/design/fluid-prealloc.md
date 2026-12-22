@@ -38,7 +38,7 @@ A reused set is cleared before use, exactly like a new one, so a pooled fluid st
 | Engine | Prewarm | Trim / statistics | Cap |
 | --- | --- | --- | --- |
 | Unreal | `ULiberaFluidPoolLibrary::PrewarmFluids(Package, Copies)` (Blueprint); engine-level `LiberaPrewarmFluidGrids` (`LiberaGpuFluidPool.h`) | `TrimFluidPool()`, `GetFluidPoolStatistics()`; `LiberaSetFluidPoolCapacity` | profile `fluidMemoryMiB` (a profile without the key keeps the game's capacity) |
-| Godot | `LiberaFxFluidPool.prewarm(package_bytes, copies)` (the player takes bytes) | `LiberaFxFluidPool.trim()`, `LiberaFxFluidPool.statistics()`; `set_capacity_mib` | `runtime_profile` `fluidMemoryMiB`, applied by `play_package` |
+| Godot | `LiberaFxFluidPool.prewarm(package_bytes, copies)` (the player takes bytes) | `LiberaFxFluidPool.trim()`, `LiberaFxFluidPool.statistics()`; `set_capacity_mib` | `runtime_profile` `fluidMemoryMiB`, applied by `play` |
 | Unity | `LiberaFxFluidPool.Prewarm(LiberaFxEffectAsset, copies)` | `LiberaFxFluidPool.Trim()`, `LiberaFxFluidPool.Statistics` | Runtime Profile `fluidMemoryMiB` |
 
 Unreal's `TrimFluidPool` frees only sets already returned (Stop returns on the render thread; flush rendering commands first if Trim must include them).

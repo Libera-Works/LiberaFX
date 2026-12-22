@@ -11,7 +11,7 @@ the parts of that draft not taken here stay ideas (§9).
 | Scalability node / Quality Tier node | CPU graphs, GPU Spawn/Update, Render Graphs (`scalability.md`) | five values, one per tier; changes **values**, never structure |
 | Platform profile | `.lfxprofile`, Core parser | hard caps per platform, optional per-tier caps |
 | Unseen draws | `LbDrawVisibility.h` (#135) | a card nobody saw for 2 frames stops building render data; simulation runs |
-| Where the tier comes from | Unreal `LiberaQualityContext.cpp` reads `sg.EffectsQuality`; Unity `UnityHostQuality.Read` maps `QualitySettings.GetQualityLevel()`; Godot player `quality_tier` | Unreal and Unity read the engine's own setting (against the 2026-12-12 decision) |
+| Where the tier comes from | Unreal `LiberaQualityContext.cpp` reads `sg.EffectsQuality`; Unity `UnityHostQuality.Read` maps `QualitySettings.GetQualityLevel()`; Godot `quality_tier_override` | Unreal and Unity read the engine's own setting (against the 2026-12-12 decision) |
 | Editor preview | timeline **Quality** selector: Engine, Low … Cinematic | "Engine" means the engine's own setting |
 | LOD | — | none: no distance, no per-instance level, no budget |
 

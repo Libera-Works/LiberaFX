@@ -1,26 +1,26 @@
 LIBERA FX for Godot 4.8
 ======================
 
-Prepared/shared simulation: call player.prewarm_package(bytes, capacity, workers)
-from an in-tree player during loading. Normal play_package reuses the matching
-prepared pool. Normal _process gathers independent players into a shared bounded
-executor; explicit advance(delta) stays immediate. See source SDK
+Prepared/shared simulation: assign the package to a LiberaFxEffect in the scene
+tree and call prewarm(capacity, workers) while the game loads. Every effect that
+plays the package takes a prepared instance. Normal _process gathers independent
+effects into a shared bounded executor. See source SDK
 docs/runtime-shared-simulation.md for limits.
-prewarm_package(bytes) prepares 16 hosts with 4 preparation workers (#153); the
+prewarm() prepares 16 hosts with 4 preparation workers (#153); the
 pool grows in chunks of that size up to the profile's preparedHostPool (1024)
-within preparedPoolMemoryMiB, then reports InsufficientWork (play_package then
+within preparedPoolMemoryMiB, then reports InsufficientWork (play() then
 uses an ordinary host). get_prepared_pool_statistics() returns hosts, active,
 idle, growths, exhausted and reserved_bytes of the shared world's pools.
-prewarm_package also makes the compute shaders and pipelines the first play needs
+prewarm() also makes the compute shaders and pipelines the first play needs
 (#304), for GPU particles and for CPU sprites and models, which Godot draws
 through the GPU. They are made once and shared by every
-player until the extension unloads; without prewarm the first play makes them
-inside play_package, on the main thread. It matters most with the Direct3D 12
-driver, where Godot translates each shader. Call it while the game loads.
+effect until the extension unloads; without prewarm the first play makes them
+inside play(), on the main thread. It matters most with the Direct3D 12
+driver, where Godot translates each shader.
 
 Topology backend (#88): Project Settings libera_fx/runtime/topology_backend
 (Parent, ComputeOnly) or the player's topology_backend (-1 = the project setting)
-choose where CPU particle topologies are built when play_package starts.
+choose where CPU particle topologies are built when the effect starts.
 ComputeOnly runs them on a local RenderingDevice (Forward+ / Mobile) and draws
 the same lines; Compatibility has no compute and stays on the CPU (NoCompute).
 get_topology_ribbons() reports what each Ribbon renderer used.
@@ -114,7 +114,7 @@ Editor plugin: copy the folder to `res://addons/liberafx` and enable "LIBERA FX"
 Project Settings > Plugins. It adds a `.lfxp` importer (each package becomes a
 `LiberaFxPackage` resource; the meshes, textures and materials it names by
 `res://` path are loaded and bound automatically), the `LiberaFxEffect` Node3D
-(assign the imported package, `autoplay`, `duration_seconds`, plus
+(assign the imported package, `autoplay`, plus
 `mesh_bindings` / `texture_bindings` / `material_bindings` dictionaries for
 identities that are not `res://` paths), and the LIBERA FX bottom panel.
 Its "Connect to LIBERA FX" button finds the LIBERA FX editor running on this PC
@@ -129,35 +129,25 @@ Convert graphs offline using the authoring repository:
 
   dotnet run --project Converter\Cli -- convert path\input.lfxproj path\effect.lfxp
 
-Play the exported `.lfxp` package from GDScript on the main thread after the player has entered the tree. Use the package-only entry point; the file suffix does not bypass package validation:
+Control the effect from GDScript on the main thread, with the node in the scene tree (the editor's help, F1, lists the whole class LiberaFxEffect):
 
-  var result: int = $LiberaFxEffect.play(FileAccess.get_file_as_bytes("res://effect.lfxp"))
+  var result: int = $LiberaFxEffect.play()
   if result != 0:
-      push_error("LIBERA FX could not play the effect: %d" % result)
+      push_error("LIBERA FX could not play: %s" % $LiberaFxEffect.get_gpu_error())
 
-The player advances automatically with Godot's process clock. For deterministic
-stepping, call set_process(false) after play and then advance(delta_seconds).
-play and advance return numeric Core Result codes (0 = Ok; see
-Core\include\liberafx\LbRuntimeResult.h). An optional duration in seconds
-limits playback; the default -1 runs until stop or scene removal. A failed
-play call preserves the current effect. Each player owns its own storage.
-read_value(node_uuid) returns the evaluated lanes as PackedFloat64Array, or
-an empty array if the player is stopped or the UUID has no value. Use these
-values to drive Godot properties from your scene script.
-
-The explicit package entry point accepts the compiled `.lfxp` package bytes:
-
-  var package := FileAccess.get_file_as_bytes("res://effect.lfxp")
-  var result: int = $LiberaFxEffect.play_package(package)
-  if result != 0:
-      push_error("LIBERA FX package could not play: %d" % result)
-
-The package is loaded and validated before replacing current playback. The
-player advances its Spawnable lifecycle, children, routing and timing on the
-Godot main thread. An optional duration uses the same -1 / finite-seconds
-convention as play(). The `play` entry point also accepts `.lfxp` package bytes;
-internal instruction data is not an external playback input. Renaming a file
-does not convert its contents. Scalar-only exports use package lifecycle behavior.
+* play() does nothing on an effect that plays and goes on when it is paused;
+  restart() plays from 0; paused holds it.
+* finish(seconds = -1) is the soft end: no more emission, what is alive ends by
+  itself. stop() leaves nothing. stop("Out") sends that Input Signal instead when
+  the effect has it, and the effect ends by itself.
+* get_state(): STATE_IDLE, STATE_LOADING, STATE_PLAYING, STATE_ENDING,
+  STATE_FINISHED or STATE_FAILED; is_playing(); get_effect_time() in seconds.
+  After STATE_FINISHED the last properties and statistics can still be read.
+* A soft library that is not bound yet makes play() wait in STATE_LOADING; one
+  warning names it. A package that cannot play is STATE_FAILED.
+* Hiding the node or a parent hides the effect; the simulation goes on.
+* Numeric results are Core Result codes (0 = Ok; see
+  Core\include\liberafx\LbRuntimeResult.h).
 
 Focused package coverage in `Tests/package_smoke.gd` checks package playback, rejects truncated LFXP without replacing active playback, and checks callback-driven package replacement. No build, Godot execution or rendered-pixel validation was performed for this change.
 
@@ -166,9 +156,12 @@ Named Game I/O is available for packages:
 * get_game_io_ports() returns dictionaries with name, kind, kind_name, width
   and is_color. Kinds are input_property, input_signal, output_property,
   output_signal, owner_matrix and post_process.
-* set_game_property(name, PackedFloat64Array) and fire_game_signal(name)
-  return Core result codes. The player feeds a package's Owner Matrix every
-  frame from the nearest Node3D ancestor's global transform (plus the preview
+* set_property(name, value), get_property(name), clear_property(name) and
+  send_signal(name, value = null) use a bool, number, Vector2, Vector3, Vector4,
+  Color or Transform3D; an array of numbers is taken as it is. A Vector3 for a
+  World Position and a Transform3D for a Matrix are places in the Godot world.
+  The node feeds the package's Owner Matrix every
+  frame from its global transform (plus the preview
   offset); set_owner_matrix(PackedFloat64Array) can still override it.
 * Large worlds (#144 stage 5): the first Owner Matrix fixes the effect's
   origin O, and everything the effect computes is relative to it, so an
@@ -182,17 +175,14 @@ Named Game I/O is available for packages:
   or Emitter Matrix is always the world origin.
 * LiberaFxEffect.math_determinism_check() (static) reports whether this
   build reproduces Core's golden math bits (matches, contraction_off).
-* dispatch_signal(node_uuid) dispatches an authored root Signal node by UUID;
-  it is separate from the named Game I/O signal input.
-* Connect to game_io_event(event). The event dictionary contains name,
+* Connect to signal_received(event) and property_changed(event). The event, a
+  LiberaFxGameIoEvent, has name,
   kind/kind_name, container_id, instance_id (decimal string), is_color and
   values (PackedFloat64Array). Events are emitted on the main thread while
   advancing; an input signal's resulting events are drained on the next
   advance. Root names use root package port metadata; child names are resolved
   through the matching container's port table, never through root indices.
-* read_value(node_uuid) reads root-program node values for either playback
-  mode. Spawned child instance values are not currently exposed by this node.
-* get_effect_statistics() (#128, docs/site/limits-and-costs.md) returns the
+* get_statistics() (#128, docs/site/limits-and-costs.md) returns the
   effect's costs: cpu_ms_last/max/average, cpu_particles, cpu_capacity,
   cpu_bytes, gpu_capacity, gpu_bytes (GPU particle buffers and fluid grids),
   vertices (ribbons), instances, node_packs (the project's node packs whose
@@ -233,7 +223,7 @@ explicit in-memory Godot resource bindings:
 
 Each identity must exactly match the compiled mesh, material or material
 texture identity. Bindings
-must be set while stopped; a missing/invalid resource rejects play_package and
+must be set while stopped; a missing/invalid resource rejects play() and
 preserves current playback. Godot does not load assetPath values or substitute
 placeholder resources. Root and spawned-child draws retain separate Node3D
 effect scopes and use owned direct RenderingServer RIDs rather than per-draw
@@ -248,8 +238,7 @@ Position, rotation, scale and other numeric draw inputs are read from the root
 or matching child instance, not from shared/root values. Rotation is applied
 as Godot-local Euler degrees. Direct instances synchronize their composed scope
 transform, scenario and visibility even while the player and SceneTree are
-paused. The nearest Node3D ancestor of the playback Node supplies the owner
-visibility across the intervening non-spatial playback Node, and its global
+paused. The effect node supplies the owner visibility, and its global
 transform feeds the Owner Matrix. Nothing is placed at the owner implicitly:
 an unconnected Draw or Emitter Matrix is the world origin, so an effect follows
 its owner only through a wired Owner Matrix.
@@ -629,7 +618,7 @@ Additive are supported; transparent sorting is by emitter, not by particle.
 `drawScale` applies to effect-local position and XY size.
 
 Draw order (docs/site/draw-order.md): every Framebuffer renderer (CPU, Direct and GPU sprites, models, metaballs
-and ribbons) sorts from the effect owner's position, the nearest Node3D above the player. Its RenderingServer
+and ribbons) sorts from the effect owner's position, the effect node. Its RenderingServer
 instance (or GPU node) sits there with the draw's basis, its geometry placed relative to it, and its sort offset is
 target.order x 1 mm with AABB-centre sorting off (instance_set_pivot_data); culling keeps the real bounds. A Sort
 Group's non-zero Global Order is set as render_priority on the renderer's own materials, and on copies of shared
@@ -638,7 +627,7 @@ metaball surface see that space moved to the owner's position.
 
 On the main thread, call `pop_cpu_particle_event()` until it returns an empty
 dictionary. For automatic playback, connect `cpu_particle_events_ready` and
-drain synchronously there, including before a duration-limited playback ends.
+drain synchronously there.
 Kind 1 is Property and kind 2 is Signal. `particle_id` is an unsigned decimal
 string and `values` contains `width` values. At natural completion, polling
 may still drain the queues; the completed host is released only after all root

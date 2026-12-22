@@ -115,7 +115,7 @@ maxCpuParticles = 8000
 |---|---|
 | Unreal | `Set Libera Quality Tier`（Blueprint、`ULiberaQualityLibrary`）またはコンソール変数 `libera.QualityTier`。 |
 | Unity | `LiberaFxQuality.Tier = 2;` |
-| Godot | `LiberaFxQuality.set_tier(2)`。エフェクトプレイヤー自身の **quality_tier**（0〜4）は、そのプレイヤーだけ上書きします。 |
+| Godot | `LiberaFxQuality.set_tier(2)`。エフェクトプレイヤー自身の **quality_tier_override**（0〜4）は、そのプレイヤーだけ上書きします。 |
 
 ゲームが何も渡さないときは、プロファイルの `defaultTier`、次にプロジェクトの既定のティア（**設定 ▸ プロジェクト ▸ 品質とLOD**。コンパイル時に各エフェクトに保存されます）、それもなければ **High** を使います。品質による分岐、スケーラビリティ、LODの帯はすべてこのティアを使います。
 

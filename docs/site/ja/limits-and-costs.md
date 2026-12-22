@@ -175,7 +175,7 @@ GPU パーティクル、流体、描画のコストは、次のとおりエン�
 
 - **Unreal:** Libera Effect コンポーネントの `Get Statistics`（Blueprint）、コンソールの `stat LiberaFX`、エンジン全体の GPU 時間（LiberaFX GPU Simulate、Render Graph、Fluid 3D）は `stat gpu`。
 - **Unity:** `LiberaFxEffect.Statistics`、プロファイラーマーカー **LiberaFX.Advance**、**Window → LIBERA FX → Statistics**。制限の一覧は `LiberaFxLimits.All()`。
-- **Godot:** `LiberaEffectPlayer` の `get_effect_statistics()` が Dictionary を返します。テスト中に画面へ表示するには、アドオンフォルダーの `liberafx_statistics_overlay.gd` を `CanvasLayer` に付けてください。
+- **Godot:** `LiberaFxEffect` の `get_statistics()` が Dictionary を返します。テスト中に画面へ表示するには、アドオンフォルダーの `liberafx_statistics_overlay.gd` を `CanvasLayer` に付けてください。
 
 多くのエフェクトをゲームのスレッドで動かすときは、エフェクトワールドがこのエフェクトをどの順で動かすかを示す数値が 2 つ増えます。**スケジュールの重み** は、コンパイラーがパッケージに書いたコストで、エフェクトを計測するまで使います。**スケジュール時間** は、ワールドの中で計測した advance の時間を、フレームをまたいで平滑化したものです（Unreal `ScheduleWeight` / `ScheduleMs`、Unity `ScheduleWeight` / `ScheduleMs`、Godot `schedule_weight` / `schedule_ms`、MCP `libera_statistics` の `schedule`。時間は [このマシンでの CPU](#cpu-on-this-machine) の 1 スレッドの計測から取ります）。変わるのは順番だけで、結果は変わりません。[スレッド](custom-engine.md#threads) を参照してください。
 

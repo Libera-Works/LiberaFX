@@ -306,7 +306,7 @@ Close Godot. Extract `LiberaForGodot` and copy `liberafx` to
 The supplied extension targets **Godot 4.8** with Windows x64, Linux x64 and
 macOS ARM64 binaries; other platforms need a matching build. Reopen Godot,
 enable **LIBERA FX** under **Project → Project Settings → Plugins**, and
-confirm that `LiberaEffectPlayer` and `LiberaFxEffect` are available. The
+confirm that the `LiberaFxEffect` node is available. The
 plugin imports `.lfxp` files and adds the **LIBERA FX** bottom panel for live preview.
 GPU particles and fluids need the Forward+ or Mobile renderer.
 
@@ -338,12 +338,12 @@ To preview inside a running scene instead, use the script connection in step 4.
 A `.lfxp` imported as `LiberaFxPackage` resolves the `res://` resources it names
 (assets picked in **View → Content**, or Resource identity mappings exported
 for this project). Map any other key on the `LiberaFxEffect` node's
-**Mesh Bindings**, **Texture Bindings** and **Material Bindings**, or on a
-`LiberaEffectPlayer` while it is stopped:
+**Mesh Bindings**, **Texture Bindings** and **Material Bindings**, or from a
+script while it is stopped:
 
 ```gdscript
-$LiberaEffectPlayer.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", BoxMesh.new())
-$LiberaEffectPlayer.set_texture_binding("/Game/FX/T_Atlas.T_Atlas", preload("res://atlas.png"))
+$LiberaFxEffect.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", BoxMesh.new())
+$LiberaFxEffect.set_texture_binding("/Game/FX/T_Atlas.T_Atlas", preload("res://atlas.png"))
 ```
 
 The strings are **example authored lookup keys**, not Godot paths or automatic
@@ -355,7 +355,7 @@ While connected (the **LIBERA FX** panel or the script connection below), Godot 
 
 ### 4. Preview in a running scene (script connection)
 
-Make a Godot test scene with a dedicated, idle `LiberaEffectPlayer`, a Camera3D
+Make a Godot test scene with a dedicated, idle `LiberaFxEffect` (**Autoplay** off), a Camera3D
 and appropriate lighting/environment; do not connect a player already used by
 gameplay. Both the player and the connection Node must be in the scene tree.
 Use **Copy manual connection information** and **Copy public TLS certificate for Godot**
@@ -371,7 +371,7 @@ func _ready() -> void:
 
 func connect_desktop(invitation_json: String, public_pem: String) -> Error:
     return desktop_preview.connect_package_local(
-        $LiberaEffectPlayer, invitation_json, public_pem)
+        $LiberaFxEffect, invitation_json, public_pem)
 ```
 
 Pass the current invitation and certificate through your temporary local
@@ -390,20 +390,18 @@ frame-exact GPU reconstruction.
 Export with **File → Export VFX...** and place `Name.godot.lfxp` in the Godot
 project. Add a `LiberaFxEffect` node where the effect belongs, assign the
 imported package to **Package** and leave **Autoplay** on, or call its `play()`.
-To control playback from script instead, use a `LiberaEffectPlayer` in the
-scene tree, set the same bindings, then:
+To control playback from a script, turn **Autoplay** off, then:
 
 ```gdscript
-var result = $LiberaEffectPlayer.play_package(
-    FileAccess.get_file_as_bytes("res://effects/firework.lfxp"))
+var result = $LiberaFxEffect.play()
 if result != 0:
-    push_error("LIBERA FX package load failed: %s" % result)
+    push_error("LIBERA FX could not play: %s" % $LiberaFxEffect.get_gpu_error())
 ```
 
-`0` means the package was admitted, not proof of rendered pixels. Observe
-`game_io_event` for authored outputs. Wait for the first process tick before
-sending gameplay input signals. Disconnect live preview before reusing its player.
-The player feeds Owner Matrix from its nearest `Node3D` ancestor; wire
+`0` means the package was admitted, not proof of rendered pixels. Connect
+`signal_received` and `property_changed` for authored outputs. Disconnect live
+preview before reusing its node.
+The transform of the node feeds Owner Matrix; wire
 [Owner Matrix](authoring.md#world-placement) in the graph to follow it.
 
 ### 6. Iterate and prepare distribution
