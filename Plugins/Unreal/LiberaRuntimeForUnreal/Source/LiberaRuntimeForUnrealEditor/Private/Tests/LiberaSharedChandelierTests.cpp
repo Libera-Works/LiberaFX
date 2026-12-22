@@ -280,7 +280,6 @@ bool FLiberaSharedChandelierTest::RunTest(const FString &)
     auto *arrowEffect = NewObject<ULiberaSpawnableComponent>(arrowActor);
     arrowEffect->bAutoPlay = false;
     arrowEffect->Package = arrowPackage;
-    arrowEffect->SetupAttachment(arrowRoot);
     arrowActor->AddInstanceComponent(arrowEffect);
     arrowEffect->RegisterComponent();
     if (!TestEqual(TEXT("Prepare the arrows"), arrowEffect->PrewarmEffect(), ELiberaRuntimeResult::Ok) ||
