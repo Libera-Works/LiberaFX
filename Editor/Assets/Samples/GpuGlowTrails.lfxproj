@@ -618,7 +618,7 @@
               {
                 "Id": "width",
                 "Type": "float",
-                "Value": 1.6
+                "Value": 3.2
               },
               {
                 "Id": "uvMode",
@@ -4409,7 +4409,7 @@
                       {
                         "Id": "width",
                         "Type": "float",
-                        "Value": 1.6
+                        "Value": 3.2
                       },
                       {
                         "Id": "uvMode",

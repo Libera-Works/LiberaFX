@@ -3,7 +3,9 @@ extends SceneTree
 # #181: a GPU Ribbon Renderer takes its look through the Material pin on the GPU Particle. With an Engine Material
 # (a ShaderMaterial that includes libera_metaball.gdshaderinc, red here) the strips the GPU builds are expanded into a
 # surface drawn with it; a Procedural Material runs in the strip's pixels (#341). Both must show on screen.
-# Fixtures: CommentImageSmokeTests --topology-fixtures <dir> (gpu-ribbon-engine.lfxp, gpu-ribbon-procedural.lfxp).
+# #378: then ribbon-width-*.lfxp, a white ribbon of Size 0.4 along +Y each, are measured in a flat picture: the GPU strip and
+# its surfaces are 0.4 m wide, as the CPU ribbon is.
+# Fixtures: CommentImageSmokeTests --topology-fixtures <dir> (gpu-ribbon-engine.lfxp, gpu-ribbon-procedural.lfxp, ribbon-width-*.lfxp).
 # Needs a RenderingDevice: run windowed (not --headless).
 
 const METABALL_INCLUDE := "res://addons/liberafx/shaders/libera_metaball.gdshaderinc"
@@ -29,6 +31,19 @@ func run() -> void:
 		return
 	if not await capture("res://gpu-ribbon-procedural.lfxp", false):
 		return
+	const METRES := 4.0 # the picture's height
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = METRES
+	var cpu := 0.0
+	for kind in ["cpu", "gpu-strip", "gpu-engine", "gpu-procedural"]:
+		var width := await measure("res://ribbon-width-" + kind + ".lfxp", kind == "gpu-engine", METRES)
+		if width < 0.0:
+			return
+		if kind == "cpu":
+			cpu = width
+		if not check(absf(width - 0.4) < 0.04 and absf(width - cpu) < 0.03,
+				"%s: Size 0.4 is %.3f m wide, the CPU ribbon %.3f m" % [kind, width, cpu]):
+			return
 	print("GPU_RIBBON_MATERIAL_SMOKE_PASS")
 	quit(0)
 
@@ -37,14 +52,8 @@ func capture(path: String, engine: bool) -> bool:
 	var label := path.get_file().get_basename()
 	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
-	if engine:
-		var shader := Shader.new()
-		shader.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled;\n#include \"" + METABALL_INCLUDE + \
-				"\"\nvoid vertex() { LIBERA_METABALL_VERTEX }\nvoid fragment() { ALBEDO = vec3(1.0, 0.0, 0.0); }\n"
-		var material := ShaderMaterial.new()
-		material.shader = shader
-		if not check(player.set_material_binding(ENGINE_MATERIAL, material) == 0, label + ": bind the Engine Material"):
-			return false
+	if engine and not bind_red(player, label):
+		return false
 	var bytes := FileAccess.get_file_as_bytes(path)
 	if not check(not bytes.is_empty(), label + ": fixture exists"):
 		return false
@@ -78,6 +87,47 @@ func capture(path: String, engine: bool) -> bool:
 	for frame in 5:
 		await process_frame
 	return true
+
+
+func bind_red(player: Variant, label: String) -> bool:
+	var shader := Shader.new()
+	shader.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled;\n#include \"" + METABALL_INCLUDE + \
+			"\"\nvoid vertex() { LIBERA_METABALL_VERTEX }\nvoid fragment() { ALBEDO = vec3(1.0, 0.0, 0.0); }\n"
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	return check(player.set_material_binding(ENGINE_MATERIAL, material) == 0, label + ": bind the Engine Material")
+
+
+# Metres of the picture's middle line, one metre above the origin, that are lit; -1 after a failure.
+func measure(path: String, engine: bool, metres: float) -> float:
+	var label := path.get_file().get_basename()
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
+	root.add_child(player)
+	if engine and not bind_red(player, label):
+		return -1.0
+	var bytes := FileAccess.get_file_as_bytes(path)
+	if not check(not bytes.is_empty(), label + ": fixture exists"):
+		return -1.0
+	if not check(player._play_package(bytes) == 0, label + ": play " + player.get_gpu_error()):
+		return -1.0
+	for frame in 180: # particles above and below the line
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var picture := root.get_texture().get_image()
+	load("res://liberafx_test_capture.gd").save(picture, label)
+	var lit := 0
+	for x in picture.get_width():
+		if picture.get_pixel(x, picture.get_height() / 2).r > 0.25:
+			lit += 1
+	var width := lit * metres / picture.get_height()
+	print("OBS: ", label, " width=%.3f m" % width)
+	if not check(player.get_gpu_error() == "", label + ": no GPU error: " + player.get_gpu_error()):
+		return -1.0
+	player.stop()
+	player.queue_free()
+	for frame in 5:
+		await process_frame
+	return width
 
 
 func check(condition: bool, message: String) -> bool:

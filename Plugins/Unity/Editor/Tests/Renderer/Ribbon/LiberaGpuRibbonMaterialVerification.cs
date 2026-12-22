@@ -13,6 +13,8 @@ namespace LiberaFx.Unity.Editor
     /// into a surface drawn with it; with a Procedural Material the same surface runs its program (#341). A camera render of
     /// each must show it (red for the Engine Material). Same contract as Unreal's Libera.Editor.GpuRibbonMaterial and
     /// Godot's gpu_ribbon_material_smoke.gd.
+    /// #378: then ribbon-width-*.lfxp, a white ribbon of Size 0.4 along +Y each, are measured in a flat picture: the GPU strip and
+    /// its surfaces are 0.4 m wide, as the CPU ribbon is.
     /// Fixtures: dotnet run --project Tests -- --topology-fixtures DIR (gpu-ribbon-engine / gpu-ribbon-procedural and
     /// gpu-ribbon-material.txt); set LIBERAFX_UNITY_TOPOLOGY_FIXTURES=DIR.
     /// </summary>
@@ -25,6 +27,7 @@ namespace LiberaFx.Unity.Editor
         static Material red;
         static LiberaFxEffect effect;
         static int current, startFrame;
+        static float cpuWidth;
         static Camera camera;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "gpu-ribbon-material-verification.txt");
 
@@ -47,6 +50,9 @@ namespace LiberaFx.Unity.Editor
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_TOPOLOGY_FIXTURES.");
                 lines = File.ReadAllLines(Path.Combine(directory, "gpu-ribbon-material.txt")).Select(line => line.Split(' ')).ToArray();
                 Require(lines.Length == 2, "Two GPU ribbon material fixtures (engine, procedural).");
+                var widths = File.ReadAllLines(Path.Combine(directory, "gpu-ribbon-width.txt")).Select(line => line.Split(' ')).ToArray();
+                Require(widths.Length == 4 && widths[0][0] == "ribbon-width-cpu", "Four ribbon width fixtures, the CPU ribbon first.");
+                lines = lines.Concat(widths).ToArray();
                 camera = new GameObject("GPU ribbon camera").AddComponent<Camera>();
                 camera.transform.position = new Vector3(0, 0, -4); // close: the strips are thin, and Unlit/Color culls back faces
                 camera.clearFlags = CameraClearFlags.SolidColor;
@@ -72,7 +78,8 @@ namespace LiberaFx.Unity.Editor
         {
             var name = lines[current][0];
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-            Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = lines[current][1], spawnRate = 1, sizeScale = 1 } });
+            Set(bindings, "gpuPrograms", name == "ribbon-width-cpu" ? Array.Empty<LiberaFxUnityGpuProgramBinding>()
+                : new[] { new LiberaFxUnityGpuProgramBinding { nodeId = lines[current][1], spawnRate = 1, sizeScale = 1 } });
             Set(bindings, "renderAssets", Array.Empty<LiberaFxUnityRenderAssetBinding>());
             Set(bindings, "materials", new[] { new LiberaFxUnityMaterialBinding { assetIdentity = "/Game/LiberaTests/M_RibbonSurface",
                 material = red, tintPropertyName = "_Color" } });
@@ -87,13 +94,26 @@ namespace LiberaFx.Unity.Editor
             startFrame = Time.frameCount;
         }
 
+        static bool Measures => lines[current][0].StartsWith("ribbon-width-", StringComparison.Ordinal);
+
         static void Check()
         {
-            if (Time.frameCount < startFrame + 30 || effect.EffectTime < 0.5) return;
+            // The ribbons that are measured need particles above and below the line one metre up.
+            if (Time.frameCount < startFrame + 30 || effect.EffectTime < (Measures ? 3 : 0.5)) return;
             try
             {
                 var name = lines[current][0];
                 Require(string.IsNullOrEmpty(effect.LastError), name + " has no error: " + effect.LastError);
+                if (Measures)
+                {
+                    var width = Width();
+                    report += $"{name}: {width:F3} m\n";
+                    if (name == "ribbon-width-cpu") cpuWidth = width;
+                    Require(Math.Abs(width - .4f) < .04f && Math.Abs(width - cpuWidth) < .03f,
+                        $"{name}: Size 0.4 is {width:F3} m wide, the CPU ribbon {cpuWidth:F3} m: " + report);
+                    Next();
+                    return;
+                }
                 var engine = name.EndsWith("engine", StringComparison.Ordinal);
                 var topologies = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>()
                     .SelectMany(gpu => Enumerable.Range(0, gpu.TopologyCount).Select(gpu.Topology)).ToArray();
@@ -103,20 +123,56 @@ namespace LiberaFx.Unity.Editor
                 report += $"{name}: lit={lit} red={redPixels}\n";
                 if (engine) Require(redPixels > 50, name + ": the Engine Material draws the ribbon surface: " + report);
                 else Require(lit > 50, name + ": the Procedural Material's ribbon is visible: " + report);
-                UnityEngine.Object.Destroy(effect.gameObject);
-                if (++current < lines.Length)
-                {
-                    Spawn();
-                    return;
-                }
-                EditorApplication.update -= Check;
-                File.WriteAllText(ResultPath, report + "PASS: Unity draws GPU ribbons with their Material pin\n");
-                Finish(null);
+                Next();
             }
             catch (Exception error)
             {
                 EditorApplication.update -= Check;
                 Finish(error);
+            }
+        }
+
+        static void Next()
+        {
+            UnityEngine.Object.DestroyImmediate(effect.gameObject);
+            if (++current < lines.Length)
+            {
+                Spawn();
+                return;
+            }
+            EditorApplication.update -= Check;
+            File.WriteAllText(ResultPath, report + "PASS: Unity draws GPU ribbons with their Material pin, as wide as their Size\n");
+            Finish(null);
+        }
+
+        // Metres of the picture's middle line, one metre above the origin, that are lit.
+        static float Width()
+        {
+            const float metres = 4;
+            var (place, target) = (camera.transform.position, new RenderTexture(512, 512, 24));
+            var pixels = new Texture2D(512, 512, TextureFormat.RGBA32, false);
+            var previous = RenderTexture.active;
+            try
+            {
+                camera.orthographic = true;
+                camera.orthographicSize = metres / 2;
+                camera.transform.position = new Vector3(0, 1, -4);
+                camera.targetTexture = target;
+                camera.Render();
+                RenderTexture.active = target;
+                pixels.ReadPixels(new Rect(0, 0, 512, 512), 0, 0);
+                pixels.Apply();
+                LiberaTestCapture.Save(pixels, lines[current][0]);
+                return pixels.GetPixels32().Skip(256 * 512).Take(512).Count(pixel => pixel.r > 60) * metres / 512;
+            }
+            finally
+            {
+                camera.targetTexture = null;
+                camera.orthographic = false;
+                camera.transform.position = place;
+                RenderTexture.active = previous;
+                UnityEngine.Object.Destroy(target);
+                UnityEngine.Object.Destroy(pixels);
             }
         }
 

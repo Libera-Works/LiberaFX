@@ -20,6 +20,7 @@ public static partial class TopologyLayerTests
         VerifyRestoredRules();
         VerifyGpuParticles();
         VerifyGpuRibbonMaterials();
+        MaterialParameterFixtures.VerifyGpuRibbonSamples();
         VerifyParticleRibbonRenderer();
         VerifyParticleTopologyGraph();
         TopologyDrawMatrixTests.Run();
@@ -366,7 +367,7 @@ public static partial class TopologyLayerTests
             : node).ToList();
         // #155: the GPU particle's own GPU Ribbon Renderer card draws the topology.
         var draw = Node(RibbonRendererCompiler.GpuTypeId, Text(TopologyLayer.DrawParameter, "Wake"),
-            new NodeParameterSnapshot("width", "float", JsonSerializer.SerializeToElement(2.0)),
+            new NodeParameterSnapshot("width", "float", JsonSerializer.SerializeToElement(4.0)),
             // #133: a Ribbon renderer of GPU particles is a Fixed box (Auto is a compile error).
             Text(RendererBounds.ModeParameterId, RendererBounds.Fixed));
         draw = draw with { ChildGraph = RibbonRendererCompiler.DefaultRenderGraph(draw) };
@@ -402,7 +403,7 @@ public static partial class TopologyLayerTests
         var draw = draws.EnumerateArray().Single();
         Require(draw.GetProperty("rule").GetString() == "trail" && draw.GetProperty("trailPoints").GetInt32() == 16 &&
                 draw.GetProperty("maxAge").GetDouble() == 0.5 && !draw.TryGetProperty("additive", out _) &&
-                draw.GetProperty("width").GetDouble() == 2 && draw.GetProperty("material").GetString() == RibbonRendererCompiler.DefaultMaterial &&
+                draw.GetProperty("width").GetDouble() == 4 && draw.GetProperty("material").GetString() == RibbonRendererCompiler.DefaultMaterial &&
                 draw.GetProperty("tailWidth").GetDouble() == 0 && draw.GetProperty("cameraFacing").GetBoolean(),
             "The GPU program carries the Trail and the draw's settings.");
         var chain = Node(TopologyLayer.ChainKind, new NodeParameterSnapshot("maxSegment", "float", JsonSerializer.SerializeToElement(1.5)));
@@ -569,6 +570,13 @@ public static partial class TopologyLayerTests
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph))));
             var system = graph.Nodes.First(node => TopologyLayer.IsGpuParticleProducer(node.Kind));
             File.AppendAllText(Path.Combine(directory, "gpu-ribbon-material.txt"), $"{name} {system.Id:D}" + Environment.NewLine);
+        }
+        // #378: how wide a ribbon is (gpu-ribbon-width.txt: name and particle node id).
+        foreach (var (name, graph) in MaterialParameterFixtures.RibbonWidths())
+        {
+            File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+            File.AppendAllText(Path.Combine(directory, "gpu-ribbon-width.txt"),
+                $"{name} {graph.Nodes.Single(node => GraphLayers.IsParticle(node.Kind)).Id:D}" + Environment.NewLine);
         }
         // W4 (Libera.Runtime.AkiraField): the AkiraField sample, and the same effect without its Ribbon renderer.
         var akira = LiberaFx.Services.Samples.ParticleSamples.Create("AkiraField");

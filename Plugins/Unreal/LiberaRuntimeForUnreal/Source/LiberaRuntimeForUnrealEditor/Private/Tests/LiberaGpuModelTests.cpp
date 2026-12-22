@@ -3,6 +3,7 @@
 #include "LiberaEffectComponent.h"
 #include "LiberaSpawnableAsset.h"
 #include "AssetCompilingManager.h"
+#include "Camera/CameraComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Engine/Engine.h"
 #include "Engine/SceneCapture2D.h"
@@ -35,7 +36,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuProceduralModelTest, "Libera.Editor.G
 
 // #181: GPU Ribbon Renderers with a Material on the card's pin (gpu-ribbon-engine / gpu-ribbon-procedural in the
 // topology fixtures): an Engine Material (an unlit red one, bound to /Game/LiberaTests/M_RibbonSurface) draws the
-// strips as a surface the GPU expands, and a Procedural Material's texture shows on the strips.
+// strips as a surface the GPU expands, and a Procedural Material's texture shows on the strips. #378: then ribbon-width-*,
+// a white ribbon of Size 0.4 along effect +Y each, are measured in a flat picture: the GPU strip and its surfaces are 0.4 m wide,
+// as the CPU ribbon is.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuRibbonMaterialTest, "Libera.Editor.GpuRibbonMaterial",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -49,6 +52,7 @@ struct FGpuCaptureCase
     FString Key; // an asset binding for the effect, if any
     UObject* Bound = nullptr;
     bool bRed = false; // count red pixels only (the Engine Material) instead of any lit pixel
+    double* Width = nullptr; // measure the ribbon: metres that are lit of the line one metre above the origin
 };
 
 bool RunGpuModelCapture(FAutomationTestBase& test, const FGpuCaptureCase& use)
@@ -88,9 +92,18 @@ bool RunGpuModelCapture(FAutomationTestBase& test, const FGpuCaptureCase& use)
     camera->ShowFlags.SetTemporalAA(false);
     camera->ShowFlags.SetFog(false);
     camera->ShowFlags.SetAtmosphere(false);
-    const auto viewLocation = FVector(-1500, 0, 300);
+    const auto viewLocation = FVector(-1500, 0, use.Width ? 100 : 300);
     capture->SetActorLocation(viewLocation);
     capture->SetActorRotation((FVector(0, 0, 100) - viewLocation).Rotation());
+    if (use.Width)
+    {
+        camera->ProjectionType = ECameraProjectionMode::Orthographic;
+        camera->OrthoWidth = 400;
+        camera->ShowFlags.SetAntiAliasing(false);
+        camera->ShowFlags.SetBloom(false);
+        camera->ShowFlags.SetEyeAdaptation(false);
+    }
+    auto line = 0; // lit pixels of the picture's middle line
     const auto covered = [&](int32& count) -> bool
     {
         world->SendAllEndOfFrameUpdates();
@@ -104,11 +117,20 @@ bool RunGpuModelCapture(FAutomationTestBase& test, const FGpuCaptureCase& use)
         for (const auto& pixel : pixels)
             count += use.bRed ? pixel.R.GetFloat() > 0.5f && pixel.G.GetFloat() < 0.2f && pixel.B.GetFloat() < 0.2f
                 : pixel.R.GetFloat() + pixel.G.GetFloat() + pixel.B.GetFloat() > 0.05f;
+        line = 0;
+        for (auto x = 0; x < 256; ++x) line += pixels[128 * 256 + x].R.GetFloat() > 0.05f;
         return true;
     };
     auto actor = world->SpawnActor<ALiberaEffectActor>();
     auto component = actor->EffectComponent;
     component->bAutoPlay = false;
+    if (use.Width) // what the CPU ribbon faces
+    {
+        auto* eye = NewObject<UCameraComponent>(actor);
+        eye->RegisterComponent();
+        eye->SetWorldLocationAndRotation(capture->GetActorLocation(), capture->GetActorRotation());
+        component->EffectCameraOverride = eye;
+    }
     if (use.Bound) component->AssetBindings.Add({use.Key, use.Bound});
     auto asset = NewObject<ULiberaSpawnableAsset>(actor);
     if (!test.TestEqual(TEXT("GPU model package validates"), asset->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok))
@@ -121,22 +143,26 @@ bool RunGpuModelCapture(FAutomationTestBase& test, const FGpuCaptureCase& use)
     if (!test.TestEqual(*FString::Printf(TEXT("GPU model effect plays: %s"), *component->LastError),
         component->Play(), ELiberaRuntimeResult::Ok)) return false;
     auto after = 0;
+    auto ticks = 0;
     const auto deadline = FPlatformTime::Seconds() + 30;
     do
     {
+        ++ticks;
         component->TickComponent(0.1f, LEVELTICK_All, nullptr);
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 0.1f);
         FAssetCompilingManager::Get().ProcessAsyncTasks(true);
         if (GShaderCompilingManager) GShaderCompilingManager->ProcessAsyncResults(false, false);
         if (!test.TestTrue(*FString::Printf(TEXT("Capture while playing: %s"), *component->LastError), covered(after)))
             return false;
-        if (after > 50) break;
+        // A ribbon that is measured needs particles above and below the line, and its material compiled.
+        if (after > 50 && (!use.Width || (ticks >= 30 && line > 0 && !(GShaderCompilingManager && GShaderCompilingManager->IsCompiling())))) break;
         FPlatformProcess::Sleep(0.01f);
     } while (FPlatformTime::Seconds() < deadline);
     if (!test.TestTrue(*FString::Printf(TEXT("GPU particles draw their models (%d covered pixels): %s"), after,
             *component->LastError), after > 50))
         return false;
     test.AddInfo(FString::Printf(TEXT("GPU model coverage: %d pixels"), after));
+    if (use.Width) *use.Width = line * 4.0 / 256;
     component->Stop();
     return true;
 }
@@ -167,7 +193,26 @@ bool FLiberaGpuRibbonMaterialTest::RunTest(const FString& parameters)
         ESceneCaptureSource::SCS_FinalColorLDR, TEXT("/Game/LiberaTests/M_RibbonSurface"), red, true});
     const auto procedural = RunGpuModelCapture(*this, {TEXT("LiberaTopologyFixtures="), TEXT("gpu-ribbon-procedural.lfxp"),
         ESceneCaptureSource::SCS_FinalColorLDR});
-    return engine && procedural;
+    auto same = true;
+    auto cpu = 0.0;
+    for (const auto* name : {TEXT("cpu"), TEXT("gpu-strip"), TEXT("gpu-engine"), TEXT("gpu-procedural")})
+    {
+        auto width = 0.0;
+        const auto file = FString::Printf(TEXT("ribbon-width-%s.lfxp"), name);
+        auto use = FGpuCaptureCase{TEXT("LiberaTopologyFixtures="), *file, ESceneCaptureSource::SCS_FinalColorLDR};
+        if (file.Contains(TEXT("engine")))
+        {
+            use.Key = TEXT("/Game/LiberaTests/M_RibbonSurface");
+            use.Bound = red;
+            use.bRed = true;
+        }
+        use.Width = &width;
+        if (!RunGpuModelCapture(*this, use)) return false;
+        if (cpu == 0) cpu = width;
+        same &= TestTrue(*FString::Printf(TEXT("%s: Size 0.4 is %.3f m wide, the CPU ribbon %.3f m"), *file, width, cpu),
+            FMath::Abs(width - 0.4) < 0.04 && FMath::Abs(width - cpu) < 0.03);
+    }
+    return engine && procedural && same;
 }
 // #122: a GPU Model Renderer's Material pin input driven by the graph updates every frame. The fixture draws the
 // engine Cube with builtin:unlit-color whose Color = (frac(Time), 0.25, 0.5, 1); the material instance the

@@ -1802,6 +1802,22 @@
         {
           "from": "topo/gpu-ribbon-procedural.lfxp",
           "to": "gpu-ribbon-procedural.lfxp"
+        },
+        {
+          "from": "topo/ribbon-width-cpu.lfxp",
+          "to": "ribbon-width-cpu.lfxp"
+        },
+        {
+          "from": "topo/ribbon-width-gpu-strip.lfxp",
+          "to": "ribbon-width-gpu-strip.lfxp"
+        },
+        {
+          "from": "topo/ribbon-width-gpu-engine.lfxp",
+          "to": "ribbon-width-gpu-engine.lfxp"
+        },
+        {
+          "from": "topo/ribbon-width-gpu-procedural.lfxp",
+          "to": "ribbon-width-gpu-procedural.lfxp"
         }
       ],
       "repoFiles": [],
