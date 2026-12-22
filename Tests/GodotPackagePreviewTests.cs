@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Net.WebSockets;
+using System.Reflection;
 using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Text;
@@ -243,6 +244,10 @@ internal static class GodotPackagePreviewTests
         group = graph.GetNode(group.Id);
         Require(graph.TryConnectNodes(signal, group, out var error, "spawn"),
             "Cannot connect the Godot preview Send fixture: " + error);
+        // The new nodes start a measurement of the effect's length, which ends in the background whenever it likes. Its result is a new
+        // playback range, published as a Playback frame: it could come between the frames that this test expects.
+        ((CancellationTokenSource)typeof(MainViewModel).GetField("_lengthMeasurement", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(model)!).Cancel();
         model.Playback.Pause();
         model.Playback.Frame = 0;
         var view = new GraphNodeView { DataContext = signal };
