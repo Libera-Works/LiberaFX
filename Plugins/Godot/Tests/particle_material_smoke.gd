@@ -30,12 +30,12 @@ func run() -> void:
 	camera.current = true
 	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	viewport.add_child(player)
-	# The CPU batch, GPU Custom2, and GPU named values of four types. GpuTyped also adds an attribute that nothing writes
+	# The CPU batch, GPU Custom2, twenty GPU named values, and GPU named values of four types. GpuTyped also adds an attribute that nothing writes
 	# (#225): the particle has no word for it, so the values are right only when it reads 0.
-	for package: String in ["TwoParticles", "GpuRendererLinked", "GpuTyped"]:
+	for package: String in ["TwoParticles", "GpuRendererLinked", "GpuDynamic", "GpuTyped"]:
 		if not await verify(player, viewport, package):
 			return
-	print("PASS particle material: distinct values in one CPU and one GPU batch, GPU Custom2, an unwritten value reads 0, real framebuffer, stop disappearance")
+	print("PASS particle material: distinct values in one CPU and two GPU batches, GPU Custom2, an unwritten value reads 0, real framebuffer, stop disappearance")
 	quit(0)
 
 func verify(player: Variant, viewport: SubViewport, package: String) -> bool:

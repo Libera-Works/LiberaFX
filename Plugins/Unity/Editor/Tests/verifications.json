@@ -958,8 +958,7 @@
         "LIBERAFX_PARTICLE_MATERIAL_OUTPUT": "{artifacts}"
       },
       "draws": true,
-      "timeoutSeconds": 600,
-      "$comment": "Optional LIBERAFX_PARTICLE_MATERIAL_GPU / _GPU_PAIR / _SPRITE select extra packages; the GPU ones need a sibling <name>.node.txt that regen does not write."
+      "timeoutSeconds": 600
     },
     "LiberaFx.Unity.Editor.LiberaPointSetEngineMeshVerification.Run": {
       "env": {

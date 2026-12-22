@@ -2,36 +2,29 @@
 
 #include "LiberaNativeRenderRhiTestSupport.h"
 
-// Particle materials on a real RHI: named per-particle values in one batch (CPU and GPU), and a Procedural
-// Material that reads the sprite flipbook (sprite-materials.md, -LiberaParticleMaterialSprite).
+// Particle materials on a real RHI: named per-particle values in one batch (CPU and GPU), a GPU Custom value on one
+// particle, and a Procedural Material that reads the sprite flipbook (sprite-materials.md).
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaParticleMaterialRealRhiTest,
+class FLiberaParticleMaterialTestBase : public FAutomationTestBase
+{
+public:
+    using FAutomationTestBase::FAutomationTestBase;
+
+protected:
+    bool PlayPackage(const FString& name, const FString& fixtures, const FString& output);
+};
+
+IMPLEMENT_CUSTOM_SIMPLE_AUTOMATION_TEST(FLiberaParticleMaterialRealRhiTest, FLiberaParticleMaterialTestBase,
     "Libera.Runtime.ParticleMaterial.RealRhi", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FLiberaParticleMaterialRealRhiTest::RunTest(const FString& testCase)
+bool FLiberaParticleMaterialRealRhiTest::RunTest(const FString&)
 {
     using namespace LiberaNativeRenderRhiTests;
-    const auto suite = FParse::Param(FCommandLine::Get(), TEXT("LiberaParticleMaterialSuite"));
-    if (suite && testCase.IsEmpty())
-        return RunTest(TEXT("cpu")) && RunTest(TEXT("gpu")) && RunTest(TEXT("typed")) && RunTest(TEXT("sprite"));
-    // Without the suite, the given fixture directory plays its main case and then the sprite flipbook case.
-    if (!suite && testCase.IsEmpty() && !FParse::Param(FCommandLine::Get(), TEXT("LiberaParticleMaterialSprite")))
-        return RunTest(TEXT("main")) && RunTest(TEXT("sprite"));
     auto fixtures = FString{}, output = FString{};
-    // The sprite case reads SpriteFlipbook.lfxp, written next to the CPU fixtures (ParticleMaterialTests).
-    const auto sprite = testCase == TEXT("sprite") || FParse::Param(FCommandLine::Get(), TEXT("LiberaParticleMaterialSprite"));
-    const auto gpuMaterial = !sprite && (suite ? testCase != TEXT("cpu") : FParse::Param(FCommandLine::Get(), TEXT("LiberaParticleMaterialGpu")));
-    const auto gpuPair = suite || FParse::Param(FCommandLine::Get(), TEXT("LiberaParticleMaterialGpuPair"));
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaParticleMaterialFixtures="), fixtures) ||
         !FParse::Value(FCommandLine::Get(), TEXT("LiberaParticleMaterialOutput="), output))
     {
         AddError(TEXT("Absolute particle material fixture/output paths are required.")); return false;
-    }
-    if (suite)
-    {
-        fixtures = FPaths::Combine(fixtures, (sprite ? FString(TEXT("cpu")) : testCase) + TEXT("-fixtures"));
-        output = FPaths::Combine(output, testCase);
-        AddInfo(TEXT("Particle material case: ") + testCase);
     }
     for (auto ribbon : {false, true})
     for (auto blend : {liberafx::procedural_adapter::Blend::Alpha, liberafx::procedural_adapter::Blend::Additive})
@@ -44,6 +37,23 @@ bool FLiberaParticleMaterialRealRhiTest::RunTest(const FString& testCase)
         }
     }
     if (!WaitForShaderCompilation(*this, TEXT("Particle material masters"), 600.0)) return false;
+    // The fixtures of ParticleMaterialTests and ParticleMaterialBindingTests, as in Godot's particle_material_smoke. GpuDynamic
+    // links twenty values, GpuTyped values of four types and one that nothing writes (it reads 0).
+    for (const auto* name : {TEXT("TwoParticles"), TEXT("SpriteFlipbook"), TEXT("GpuRendererLinked"), TEXT("GpuDynamic"), TEXT("GpuTyped")})
+        if (!PlayPackage(name, fixtures, output))
+        {
+            AddError(FString::Printf(TEXT("%s: the case above failed."), name)); return false;
+        }
+    return !HasAnyErrors();
+}
+
+bool FLiberaParticleMaterialTestBase::PlayPackage(const FString& name, const FString& fixtures, const FString& output)
+{
+    using namespace LiberaNativeRenderRhiTests;
+    AddInfo(TEXT("Particle material case: ") + name);
+    const auto sprite = name == TEXT("SpriteFlipbook");
+    const auto gpuMaterial = name.StartsWith(TEXT("Gpu"));
+    const auto single = name == TEXT("GpuRendererLinked");
     auto* world = CreateWorld(*this, TEXT("LiberaParticleMaterialVerification"));
     ON_SCOPE_EXIT { DestroyWorld(world); };
     if (!world || !GDynamicRHI) return false;
@@ -51,7 +61,7 @@ bool FLiberaParticleMaterialRealRhiTest::RunTest(const FString& testCase)
     auto* actor = CreateEffectActor(*world, component, root);
     if (!actor) return false;
     auto bytes = TArray<uint8>{};
-    if (!TestTrue(TEXT("Particle material fixture loads"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(fixtures, sprite ? TEXT("SpriteFlipbook.lfxp") : TEXT("TwoParticles.lfxp"))))) return false;
+    if (!TestTrue(TEXT("Particle material fixture loads"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(fixtures, name + TEXT(".lfxp"))))) return false;
     auto* package = NewObject<ULiberaSpawnableAsset>(actor);
     if (!TestEqual(TEXT("Particle package validates"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
     component->Package = package;
@@ -113,15 +123,15 @@ bool FLiberaParticleMaterialRealRhiTest::RunTest(const FString& testCase)
     }
     auto pixels = TArray<FColor>{};
     if (!TestTrue(TEXT("Particle framebuffer capture"), CapturePixels(*world, capture, pixels))) return false;
-    SavePixels(output, TEXT("particle-material.png"), pixels);
+    SavePixels(output, *(name + TEXT(".png")), pixels);
     auto left = uint64{}, right = uint64{};
     for (auto y = 0; y < 256; ++y)
     for (auto x = 0; x < 256; ++x)
     {
         (x < 128 ? left : right) += static_cast<uint64>(FLinearColor::FromSRGBColor(pixels[y * 256 + x]).R * 65535);
     }
-    AddInfo(FString::Printf(TEXT("Particle material red sums: left=%llu right=%llu"), left, right));
-    if (gpuMaterial && !gpuPair)
+    AddInfo(FString::Printf(TEXT("Particle material red sums: left=%llu right=%llu centre=%d"), left, right, pixels[128 * 256 + 128].R));
+    if (single)
     {
         const auto center = pixels[128 * 256 + 128].R;
         TestTrue(TEXT("GPU Custom2 reaches fragment"), center > 20 && center < 240);

@@ -2852,6 +2852,10 @@
           "to": "GpuRendererLinked.lfxp"
         },
         {
+          "from": "pm/GpuDynamic.lfxp",
+          "to": "GpuDynamic.lfxp"
+        },
+        {
           "from": "pm/GpuTyped.lfxp",
           "to": "GpuTyped.lfxp"
         }
