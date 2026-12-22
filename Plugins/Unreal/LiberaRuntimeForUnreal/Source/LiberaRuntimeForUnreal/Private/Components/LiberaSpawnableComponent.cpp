@@ -587,7 +587,7 @@ void ULiberaSpawnableComponent::TickComponent(float deltaTime, ELevelTick tickTy
         if (NativeHost && bRootFinished && bGameIoWaiting)
         {
             DrainEvents();
-            if (!bIsPlaying && !bLoading) SetComponentTickEnabled(false);
+            if (!bIsPlaying) SetComponentTickEnabled(NeedsIdleTick());
         }
         return;
     }
@@ -724,7 +724,7 @@ void ULiberaSpawnableComponent::CompleteSharedFrame(liberafx::SpawnableHost* cur
     if (bRootFinished)
     {
         bIsPlaying = false;
-        SetComponentTickEnabled(false);
+        SetComponentTickEnabled(NeedsIdleTick());
     }
 }
 

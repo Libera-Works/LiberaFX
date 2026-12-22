@@ -87,7 +87,7 @@ namespace LiberaFx.Unity.Editor
         static IEnumerator<object> Script()
         {
             for (var frame = 0; frame < 2; ++frame) yield return null; // until frames have the length set above
-            foreach (var part in new[] { PlayAndPause(), Names(), StartStep(), ForcesAGroup(), Stops(), Threads(), Finishes(), Fails(), FailsWhilePlaying(), WaitsForPoses(), CountsLeftOut(), WaitsForLibrary() })
+            foreach (var part in new[] { PlayAndPause(), Names(), StartStep(), OverAtOnce(), ForcesAGroup(), Stops(), Threads(), Finishes(), Fails(), FailsWhilePlaying(), WaitsForPoses(), CountsLeftOut(), WaitsForLibrary() })
                 while (part.MoveNext()) yield return null;
         }
 
@@ -166,6 +166,29 @@ namespace LiberaFx.Unity.Editor
             Require(heard == 1 && inside == 0 && Ok(restarted), "They come with the first frame, and a handler's Restart does not call it again: " + heard + ", " + inside + ", " + restarted);
             yield return null;
             Require(heard > 1 && effect.IsPlaying, "The new play tells its own start values, one frame later: " + heard);
+        }
+
+        // It sends a Signal at time 0 and is over at once: Ending until the next frame has delivered the Signal, then Finished.
+        static IEnumerator<object> OverAtOnce()
+        {
+            var package = File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(Fixture("LIBERAFX_UNITY_GAME_API_FIXTURE")), "StartSignalOver.lfxp"));
+            foreach (var shared in new[] { false, true })
+            {
+                Place(package);
+                Set(effect, "useSharedSimulation", shared);
+                var heard = 0;
+                var inside = LiberaFxEffectState.Idle;
+                effect.SignalReceived += _ => { ++heard; inside = effect.State; };
+                Require(Ok(effect.Play()), "Play: " + effect.LastError);
+                Is(LiberaFxEffectState.Ending, "Over at once, before the next frame");
+                Require(effect.IsPlaying && heard == 0, "No event inside Play: " + heard);
+                Require(Ok(effect.Play()), "Play again does nothing.");
+                yield return null;
+                Require(heard == 1 && inside == LiberaFxEffectState.Ending, "The next frame delivers its Signal while it is Ending: " + heard + ", " + inside);
+                Is(LiberaFxEffectState.Finished, "Then");
+                for (var frame = 0; frame < 2; ++frame) yield return null;
+                Require(heard == 1, "Once: " + heard);
+            }
         }
 
         // Two outer instances, each with one inside it, report on Ping. The handler of the first report forces the other outer

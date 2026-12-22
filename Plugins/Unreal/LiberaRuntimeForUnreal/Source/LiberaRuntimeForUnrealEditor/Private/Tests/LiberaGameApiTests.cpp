@@ -19,7 +19,7 @@
 // #290 (docs/design/game-api.md §3 and the scenario of §4, the rows of stage A2): the Libera Effect component's states,
 // play / play again / pause / resume / restart / finish / stop, Signals and properties by name, a package that cannot
 // play and one that waits for a library. The same table as Godot's game_api_smoke and Unity's LiberaGameApiVerification.
-// Fixtures: RootGameIo.lfxp (Input Property "position", Input Signal "trigger" -> Output Signal "finished", Output
+// Fixtures: StartSignalOver.lfxp (On Start -> Output Signal "born", ends by itself), RootGameIo.lfxp (Input Property "position", Input Signal "trigger" -> Output Signal "finished", Output
 // Property "tint"), NestedReports.lfxp beside it, finish-cpu-rockets.lfxp and finish-launch.lfxp (Tests/FinishFixtures.cs), and
 // gpu-point-set-library-soft.lfxp (one soft library slot; it plays GPU particles, so that row needs a real RHI).
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGameApiTest, "Libera.Runtime.GameApi",
@@ -130,6 +130,31 @@ static void StartStep(FGameScene& scene, ULiberaSpawnableAsset* asset)
     scene.Check(changed.Num() == 1 && inside == 0 && restarted == kLbOk, TEXT("It comes with the first step, and not inside a handler's Restart"));
     scene.Step();
     scene.Check(changed.Num() == 2 && effect->IsPlaying(), TEXT("The new play tells its own, one step later"));
+}
+
+// It sends a Signal at time 0 and is over at once: Ending until the next frame has delivered the Signal, then Finished.
+static void OverAtOnce(FGameScene& scene, ULiberaSpawnableAsset* asset)
+{
+    for (const auto shared : {false, true})
+    {
+        scene.Place(asset);
+        auto* effect = scene.Effect;
+        effect->bUseSharedSimulation = shared;
+        auto& heard = scene.Listener->Heard;
+        auto inside = ELiberaEffectState::Idle;
+        scene.Listener->OnAnySignal = [&](const FLiberaGameIoEvent&) { inside = effect->GetState(); };
+        if (scene.Play())
+        {
+            scene.Check(effect->GetState() == ELiberaEffectState::Ending && effect->IsPlaying() && heard.IsEmpty(), TEXT("Over at once: Ending, no event inside Play"));
+            scene.Check(effect->Play() == kLbOk && effect->GetState() == ELiberaEffectState::Ending, TEXT("Play again does nothing"));
+            scene.Step();
+            scene.Check(heard == TArray<FString>{TEXT("born")} && inside == ELiberaEffectState::Ending && effect->GetState() == ELiberaEffectState::Finished,
+                TEXT("The next frame delivers its Signal, then it is Finished"));
+            scene.Step(2);
+            scene.Check(heard.Num() == 1 && effect->GetState() == ELiberaEffectState::Finished, TEXT("Once"));
+        }
+        scene.Listener->OnAnySignal = nullptr;
+    }
 }
 
 // The shared simulation advances on a task while the game goes on (#256). A frame in flight completes although the game
@@ -426,6 +451,7 @@ bool FLiberaGameApiTest::RunTest(const FString&)
     if (!asset || !rockets || !launch) return false;
     PlayAndPause(scene, asset);
     StartStep(scene, asset);
+    if (auto* over = scene.Read(FPaths::Combine(FPaths::GetPath(gameIo), TEXT("StartSignalOver.lfxp")))) OverAtOnce(scene, over);
     PausesInFlight(scene, asset);
     Threads(scene, asset);
     Names(scene, asset);

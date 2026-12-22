@@ -13,6 +13,8 @@ auto ULiberaSpawnableComponent::GetState() const -> ELiberaEffectState
     if (bFailed) return ELiberaEffectState::Failed;
     if (bLoading) return ELiberaEffectState::Loading;
     if (!NativeHost) return ELiberaEffectState::Idle;
+    // Over, but its last Signals come with the next frame: Ending until they are delivered, also for their handlers.
+    if (bRootFinished && !bForceTerminated && (bGameIoWaiting || EventDrainDepth > 0)) return ELiberaEffectState::Ending;
     if (bRootFinished || bForceTerminated) return ELiberaEffectState::Finished;
     if (bSourceInitialAdvancePending) return ELiberaEffectState::Loading; // skeletal sources: it starts with their first poses
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
@@ -26,7 +28,8 @@ auto ULiberaSpawnableComponent::Play() -> ELiberaRuntimeResult
     check(IsInGameThread());
     if (!IsRegistered()) return Report(ELiberaRuntimeResult::NotReady);
     if (bStopping) return Report(ELiberaRuntimeResult::Busy);
-    if (bLoading || (NativeHost && !bRootFinished && !bForceTerminated)) return SetPaused(false);
+    const auto state = GetState();
+    if (state == ELiberaEffectState::Loading || state == ELiberaEffectState::Playing || state == ELiberaEffectState::Ending) return SetPaused(false);
     return Restart();
 }
 
