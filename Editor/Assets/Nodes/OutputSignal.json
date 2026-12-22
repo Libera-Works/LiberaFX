@@ -10,7 +10,8 @@
   "portType": "Signal",
   "portCategory": "Signal",
   "places": {
-    "effect": "usable"
+    "effect": "usable",
+    "spawnable": "usable"
   },
   "inputPorts": [
     {

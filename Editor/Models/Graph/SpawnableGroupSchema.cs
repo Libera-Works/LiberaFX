@@ -97,8 +97,7 @@ public static class SpawnableGroupSchema
         // #262: an Effect node's copy keeps its own Matrix pin as its instance matrix, so it has no Instance Matrix pin.
         var inputs = new List<GraphInputPortDefinition>((definition.InputPorts ?? []).Where(port =>
             port.Id != InstanceMatrixLowering.PortId || EffectNodeSchema.MatrixInput(child) is null));
-        // #290: a global card of a played effect is no pin of the Effect node (GlobalGameIoLowering connects it).
-        foreach (var node in child.Nodes.Where(node => IsInput(node.Kind) && !GlobalGameIoLowering.IsBoundary(node)))
+        foreach (var node in child.Nodes.Where(node => IsInput(node.Kind)))
         {
             var inputDefinition = GraphNodeDefinition.All.Single(item => item.Kind == node.Kind);
             // A Matrix input has no default value: unconnected, it is identity.
@@ -107,13 +106,13 @@ public static class SpawnableGroupSchema
             inputs.Add(new GraphInputPortDefinition(PortId(node.Id), node.Name, node.PortType,
                 GraphPortCategory.Parameter, value));
         }
-        foreach (var node in child.Nodes.Where(node => IsSignalInput(node.Kind) && !GlobalGameIoLowering.IsBoundary(node)))
+        foreach (var node in child.Nodes.Where(node => IsSignalInput(node.Kind)))
             inputs.Add(new GraphInputPortDefinition(PortId(node.Id), node.Name, "Signal", GraphPortCategory.Signal));
         var outputs = new List<GraphOutputPortDefinition>(definition.OutputPorts ?? []);
         foreach (var node in child.Nodes.Where(node => IsOutput(node.Kind)))
             outputs.Add(new GraphOutputPortDefinition(OutputPortId(node.Id), node.Name,
                 node.PortType, GraphPortCategory.Parameter));
-        foreach (var node in child.Nodes.Where(node => IsSignalOutput(node.Kind) && !GlobalGameIoLowering.IsBoundary(node)))
+        foreach (var node in child.Nodes.Where(node => IsSignalOutput(node.Kind)))
             outputs.Add(new GraphOutputPortDefinition(OutputPortId(node.Id), node.Name, "Signal", GraphPortCategory.Signal));
         return definition with { InputPorts = inputs.AsReadOnly(), OutputPorts = outputs.AsReadOnly() };
     }

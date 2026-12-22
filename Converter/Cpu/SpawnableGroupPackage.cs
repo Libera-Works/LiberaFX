@@ -113,6 +113,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     public Guid? OnDestroyNodeId { get; init; }
     public IReadOnlyList<SpawnableDestroyRoute> DestroyRoutes { get; init; } = [];
     public IReadOnlyList<SpawnableSignalRoute> SignalRoutes { get; init; } = [];
+    // #369 R4: values from running instances up to their parents (header flag 8192), inner scopes first.
+    public IReadOnlyList<SpawnableValueRoute> ValueRoutes { get; init; } = [];
     public IReadOnlyList<GameIoPort> GameIoPorts { get; init; } = [];
     // #290: which of the ports are global (header flag 1024), in port order. Output Signals with a value can share an id.
     public IReadOnlyList<PackageGlobal> GlobalGameIo { get; init; } = [];
@@ -188,8 +190,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         UnknownNodes.RequireNone(graph);
         // #121: every node is usable where it sits (node places); the error names the node.
         NodeAvailability.RequireUsable(graph);
-        // #290: global cards take the project's list and become one port per id; those of played effects join them.
-        graph = GlobalGameIoLowering.Lower(graph);
+        // #290: global cards take the project's list and become one port per id. #369: cards inside groups and Effect nodes
+        // get their ports at the root too; what leaves a Spawnable Group as a value is a route.
+        graph = GlobalGameIoLowering.Lower(graph, out var valueRoutes);
         var globalCards = graph.Nodes.Select(node => (node.Id, Card: GlobalGameIoCard.Read(node))).Where(item => item.Card is not null)
             .ToDictionary(item => item.Id, item => item.Card!);
         // #183: fluids and Flow Maps are stored in their scope's Local Field graph; they run as the scope's GPU work.
@@ -256,7 +259,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         graph = RerouteLowering.Lower(graph);
         CpuParticleSchema.ValidateContext(graph);
         if (options?.IncludePreviewDebugDraw != true) graph = PreviewDebugDraw.Strip(graph);
-        RejectTemplateGameIo(graph, withinTemplate: false);
+        RejectTemplateSources(graph, withinTemplate: false);
         VfxProgram.ValidateForCompilation(graph);
         graph = GroupExposedItems.Materialize(graph);
         VfxProgram.ValidateForCompilation(graph);
@@ -398,8 +401,10 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                     var binding = nodes[edge.SourceNodeId];
                     if (binding.Kind == GraphNodeKind.SpawnableGroup)
                         throw new InvalidDataException("Live cannot read a completed Spawnable's local output. Use CaptureAtSpawn on Destroy routes.");
-                    liveInputs.Add(new(input.TemplateNodeId, input.Width, null, binding.Id,
-                        ParameterSourceComponent(binding, edge.SourcePortId)));
+                    // A valued Input Signal's Value pin: as for a captured input above.
+                    liveInputs.Add(GameIoSchema.IsSignalValueSource(binding, edge.SourcePortId)
+                        ? new(input.TemplateNodeId, input.Width, null, GameIoSchema.SignalValueNodeId(binding.Id), 0)
+                        : new(input.TemplateNodeId, input.Width, null, binding.Id, ParameterSourceComponent(binding, edge.SourcePortId)));
                 }
                 templates.Add(new(node.Id, SignalTypeId(node.Id, child), childBuild.Bytecode, inputs,
                     childBuild.RenderConfiguration, CollectGpu(gpuChild).ToArray(),
@@ -421,7 +426,16 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         }
 
         var rootBuild = BuildScope(graph, null, resourceContext, GpuAncestorContext.Root);
-        if (sharedIds.Count != 0) ShareTemplateIds(templates, destroyRoutes, signalRoutes, sharedIds);
+        if (sharedIds.Count != 0)
+        {
+            ShareTemplateIds(templates, destroyRoutes, signalRoutes, sharedIds);
+            // A shared body holds no Spawnable Group, so only the sources of a value can be in one.
+            valueRoutes = valueRoutes.Select(route => !sharedIds.TryGetValue(route.SourceContainerId, out var map) ? route : route with
+            {
+                SourceNodeId = map.GetValueOrDefault(route.SourceNodeId, route.SourceNodeId),
+                SignalNodeId = route.SignalNodeId is { } signal ? map.GetValueOrDefault(signal, signal) : null
+            }).ToArray();
+        }
         // #231: the rows set to Stop, with system ids as the package names them (an Effect node's shared body).
         rootBuild = rootBuild with
         {
@@ -450,6 +464,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             HasChildDeferredSignals = hasChildDeferredSignals,
             DestroyRoutes = destroyRoutes.AsReadOnly(),
             SignalRoutes = signalRoutes,
+            ValueRoutes = valueRoutes,
             GameIoPorts = rootBuild.GameIoPorts,
             GlobalGameIo = PackageGlobal.From(rootBuild.GameIoPorts, globalCards),
             RootRenderConfiguration = rootBuild.RenderConfiguration,
@@ -541,7 +556,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         Visit(graph, false);
     }
 
-    private static void RejectTemplateGameIo(GraphSnapshot graph, bool withinTemplate)
+    private static void RejectTemplateSources(GraphSnapshot graph, bool withinTemplate)
     {
         if (graph?.Nodes is null) return;
         foreach (var node in graph.Nodes)
@@ -551,12 +566,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                 throw new InvalidDataException(
                     $"SOURCE node '{node.Name}' is not supported inside a Spawnable Group template. " +
                     "SOURCE adapters currently publish effect-root inputs only; template pose capture requires instance-scoped support.");
-            if (withinTemplate && GameIoSchema.IsNode(node.Kind) && !GameIoSchema.IsInstanceNode(node.Kind))
-                throw new InvalidDataException(
-                    $"Spawnable Group template '{node.Name}' cannot contain named Game I/O. " +
-                    "Use Spawn Input/Output for template data, or place named Game I/O at the effect root.");
             if (node.ChildGraph is { } child)
-                RejectTemplateGameIo(child, withinTemplate || node.Kind == GraphNodeKind.SpawnableGroup);
+                RejectTemplateSources(child, withinTemplate || node.Kind == GraphNodeKind.SpawnableGroup);
         }
     }
 

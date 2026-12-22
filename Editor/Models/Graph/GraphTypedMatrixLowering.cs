@@ -15,6 +15,12 @@ namespace LiberaFx.Models.Graph;
 /// </summary>
 public static class GraphTypedMatrixLowering
 {
+    /// <summary>The node that holds row <paramref name="row"/> of a Matrix Output Property.</summary>
+    public static Guid OutputRowId(Guid output, int row) => Hashed(output, $"output-row{row}");
+
+    private static Guid Hashed(Guid owner, string key) =>
+        new(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.matrix:{owner:D}:{key}")).AsSpan(0, 16));
+
     /// <summary>Matrix node kinds the VM compiles as typed operations.</summary>
     public static readonly IReadOnlySet<string> TypedKinds = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -129,7 +135,7 @@ public static class GraphTypedMatrixLowering
 
             Guid Derived(Guid owner, string key)
             {
-                var id = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.matrix:{owner:D}:{key}")).AsSpan(0, 16));
+                var id = Hashed(owner, key);
                 if (id == Guid.Empty || !occupied.Add(id))
                     throw new InvalidDataException($"Matrix expansion ID conflicts at node {owner}.");
                 return id;
@@ -198,6 +204,17 @@ public static class GraphTypedMatrixLowering
                     // Output Property: a Break keeps the node id; Game I/O names four Float4 copies. The host reads
                     // four rows, so a 3x4 or 3x3 source arrives as its 4x4 equivalent (implied rows).
                     removed.Add(node.Id);
+                    if (InnerGameIoLowering.IsWritten(node))
+                    {
+                        // #369: the runtime writes the rows (a Spawnable Group's value), so nothing computes them here.
+                        outputs[(node.Id, "value")] = Enumerable.Range(0, 4).Select(row =>
+                        {
+                            var written = Create("FloatX4", Derived(node.Id, $"output-row{row}"), $"{node.Name}: row {row}", node,
+                                ("value", "vector4", Enumerable.Range(0, 4).Select(column => row == column ? 1d : 0d).ToArray()));
+                            return new GraphRuntimeOutput(written.Id, null);
+                        }).ToArray();
+                        continue;
+                    }
                     var outputType = InputType(node, "value") ?? GraphMatrixTypes.Matrix4x4;
                     var split = Create("MatrixBreak", node.Id, node.Name, node,
                         ("type", GraphMatrixTypes.TypeEnum, GraphMatrixTypes.TypeValue(outputType)));

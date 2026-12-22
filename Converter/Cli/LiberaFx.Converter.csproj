@@ -96,9 +96,11 @@
     <Compile Include="..\..\Editor\Models\Graph\GlobalGameIo.cs" Link="Models\GlobalGameIo.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GlobalGameIoCard.cs" Link="Models\GlobalGameIoCard.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GlobalGameIoLowering.cs" Link="Models\GlobalGameIoLowering.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\InnerGameIoLowering.cs" Link="Models\InnerGameIoLowering.cs" />
     <Compile Include="..\..\Editor\Services\GeneratedFiles.cs" Link="Services\GeneratedFiles.cs" />
     <Compile Include="..\..\Editor\Services\Globals\GlobalGameIoFiles.cs" Link="Services\GlobalGameIoFiles.cs" />
     <Compile Include="..\Cpu\SpawnableGroupPackageBinary.Globals.cs" Link="Services\SpawnableGroupPackageBinary.Globals.cs" />
+    <Compile Include="..\Cpu\SpawnableGroupPackageBinary.ValueRoutes.cs" Link="Services\SpawnableGroupPackageBinary.ValueRoutes.cs" />
     <Compile Include="..\..\Editor\Models\Graph\SkeletalPoseSchema.cs" Link="Models\SkeletalPoseSchema.cs" />
     <Compile Include="..\..\Editor\Models\Graph\SequenceSchema.cs" Link="Models\SequenceSchema.cs" />
     <Compile Include="..\..\Editor\Models\Graph\DynamicPinSchema.cs" Link="Models\DynamicPinSchema.cs" />

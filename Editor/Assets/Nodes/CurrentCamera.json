@@ -10,7 +10,7 @@
   "groupNameKey": "Modules.Category.Orientation",
   "portType": "Matrix",
   "portCategory": "Parameter",
-  "places": { "effect": "usable" },
+  "places": { "effect": "usable", "spawnable": "usable" },
   "inputPorts": [],
   "outputPorts": [
     { "id": "matrix", "name": "Camera Matrix", "displayNameKey": "Modules.CurrentCamera.Matrix", "portType": "Matrix" },

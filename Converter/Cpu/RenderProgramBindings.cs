@@ -118,6 +118,7 @@ public static class RenderProgramBindings
         var instanceScopes = CollectInstanceScopes(graph);
         graph = GroupExposedItems.Materialize(graph);
         graph = SkeletalPoseSchema.Lower(graph);
+        graph = InnerGameIoLowering.Lift(graph);
         if (GameIoSchema.HasCurrentCamera(graph))
         {
             graph = GameIoSchema.Lower(graph).Graph;

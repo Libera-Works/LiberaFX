@@ -40,6 +40,8 @@ public static partial class SpawnableGroupPackageBinary
     private const uint HeaderRootGpuLifetime = 512;
     // #290: the global ports after the root GPU lifetime, before the identity (WriteGlobals).
     public const uint HeaderGlobalGameIo = 1024;
+    // 2048 and 4096: the root's life and the template fields of #369.
+    public const uint HeaderValueRoutes = 8192;
     /// <summary>
     /// Whether Core reads the global ports. Until it does, an export with globals is refused (RequireGlobalsReadable), and a
     /// preview or a bake gets a package without them, which plays with the initial values.
@@ -85,7 +87,8 @@ public static partial class SpawnableGroupPackageBinary
             (libraries.Count == 0 ? 0u : HeaderLibraries) | (package.CostWeight == 0 ? 0u : HeaderCostWeight) |
             (package.Templates.Any(template => template.InstanceMatrixInput is not null) ? HeaderInstanceMatrix : 0u) |
             (package.RootGpuLifetime is null ? 0u : HeaderRootGpuLifetime) |
-            (globals && package.GlobalGameIo.Count > 0 ? HeaderGlobalGameIo : 0u));
+            (globals && package.GlobalGameIo.Count > 0 ? HeaderGlobalGameIo : 0u) |
+            (package.ValueRoutes.Count == 0 ? 0u : HeaderValueRoutes));
         if (package.TargetEngine.Length > 64 || package.TargetEngine.Any(char.IsControl))
             throw new InvalidDataException("Invalid package target engine.");
         WriteString(writer, package.TargetEngine);
@@ -161,6 +164,7 @@ public static partial class SpawnableGroupPackageBinary
             writer.Write(gpuLifetime.FinishKnown);
         }
         if (globals && package.GlobalGameIo.Count > 0) WriteGlobals(writer, package.GlobalGameIo, package.GameIoPorts);
+        if (package.ValueRoutes.Count != 0) WriteValueRoutes(writer, package.ValueRoutes, package.Templates);
         if (package.AssetId != Guid.Empty) WriteGuid(writer, package.AssetId);
 
         writer.Flush();
@@ -195,7 +199,7 @@ public static partial class SpawnableGroupPackageBinary
             throw new InvalidDataException("Spawnable binary package length mismatch.");
         var packageVersion = reader.ReadInt32();
         var headerFlags = reader.ReadUInt32();
-        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep | HeaderTemplateEndWhenIdle | HeaderTemplateBodies | HeaderDependencies | HeaderFixedSeed | HeaderLibraries | HeaderCostWeight | HeaderInstanceMatrix | HeaderRootGpuLifetime | HeaderGlobalGameIo)) != 0)
+        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep | HeaderTemplateEndWhenIdle | HeaderTemplateBodies | HeaderDependencies | HeaderFixedSeed | HeaderLibraries | HeaderCostWeight | HeaderInstanceMatrix | HeaderRootGpuLifetime | HeaderGlobalGameIo | HeaderValueRoutes)) != 0)
             throw new InvalidDataException("Unsupported or malformed Spawnable package metadata.");
 
         var targetEngine = ReadString(reader);
@@ -307,6 +311,7 @@ public static partial class SpawnableGroupPackageBinary
                 throw new InvalidDataException("Invalid package GPU lifetime.");
         }
         var globals = (headerFlags & HeaderGlobalGameIo) != 0 ? ReadGlobals(reader, gameIoPorts) : [];
+        var valueRoutes = (headerFlags & HeaderValueRoutes) != 0 ? ReadValueRoutes(reader, templates) : [];
         var assetId = (headerFlags & HeaderAssetId) != 0 ? ReadGuid(reader) : Guid.Empty;
         if ((headerFlags & HeaderAssetId) != 0 && assetId == Guid.Empty)
             throw new InvalidDataException("Invalid package asset identity.");
@@ -331,6 +336,7 @@ public static partial class SpawnableGroupPackageBinary
             GlobalGameIo = globals,
             DestroyRoutes = Array.AsReadOnly(destroyRoutes),
             SignalRoutes = Array.AsReadOnly(signalRoutes),
+            ValueRoutes = valueRoutes,
             RootRenderConfiguration = rootRenderConfiguration,
             RootGpuContainers = Array.AsReadOnly(rootGpuContainers),
             RootGpuPrograms = rootGpuPrograms,

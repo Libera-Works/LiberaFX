@@ -14,7 +14,7 @@ public sealed partial class VfxProgram
     {
         // #270: the effect's F-Curve table defaults while its programs compile (a child scope keeps its root's).
         using var curveLut = CurveLutSettings.Use(graph.CurveLut ?? CurveLutSettings.Current);
-        graph = RibbonRendererCompiler.BindDrawMatrices(DirectDrawSchema.Lower(GraphLayers.StripLayers(TopologyLayer.Lower(OwnerMatrixLowering.Lower(CameraFollowLowering.Lower(graph))))));
+        graph = RibbonRendererCompiler.BindDrawMatrices(DirectDrawSchema.Lower(GraphLayers.StripLayers(TopologyLayer.Lower(OwnerMatrixLowering.Lower(CameraFollowLowering.Lower(InnerGameIoLowering.Lift(graph)))))));
         ValidateForCompilation(graph);
         graph = RerouteLowering.Lower(graph);
         CpuParticleSchema.ValidateContext(graph);
@@ -73,7 +73,7 @@ public sealed partial class VfxProgram
     {
         // #270: the effect's F-Curve table defaults while its programs compile (a child scope keeps its root's).
         using var curveLut = CurveLutSettings.Use(graph.CurveLut ?? CurveLutSettings.Current);
-        graph = CameraFollowLowering.Lower(EngineTextureWiring.Apply(graph));
+        graph = CameraFollowLowering.Lower(EngineTextureWiring.Apply(InnerGameIoLowering.Lift(graph)));
         graph = RibbonRendererCompiler.BindDrawMatrices(DirectDrawSchema.Lower(OwnerMatrixLowering.Lower(graph)));
         ValidateForCompilation(graph);
         graph = RerouteLowering.Lower(graph);

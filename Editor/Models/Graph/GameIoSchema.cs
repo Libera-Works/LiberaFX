@@ -222,6 +222,7 @@ public static class GameIoSchema
                 ]);
             if (input && previewValues && index != 5)
                 value = value with { Parameters = [.. value.Parameters!, PreviewParameter(definition, node.Parameters)] };
+            if (InnerGameIoLowering.IsWritten(node)) value = value with { Parameters = [.. value.Parameters!, InnerGameIoLowering.WrittenMark] };
             if (nodes.Any(item => item.Id == value.Id))
                 throw new InvalidDataException("A Signal value ID collides with a graph node.");
             nodes.Add(value);
@@ -518,7 +519,7 @@ public static class GameIoSchema
         foreach (var node in graph.Nodes)
         {
             if (IsNode(node.Kind) && !IsInstanceNode(node.Kind) && !isRoot)
-                throw new InvalidDataException("Game I/O nodes must be directly in the root graph.");
+                throw new InvalidDataException($"Game I/O node '{node.Name}' was not brought to the root. Place it in the effect graph, a Graph Group or a Spawnable Group.");
             if (node.ChildGraph is { } child) ValidateLocations(child, false);
         }
     }

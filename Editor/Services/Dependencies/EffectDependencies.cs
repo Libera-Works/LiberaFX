@@ -85,7 +85,7 @@ public static class EffectDependencies
                     DependencyEdgeKind.Reference, points.Link.Soft ? DependencyStrength.Soft : DependencyStrength.Hard, node, scope);
             }
             // #290: the globals an effect uses, for the list's page. The package names its own in another place.
-            if (!embedded && scope.Count == 0)
+            if (!embedded)
                 foreach (var node in graph.Nodes)
                     if (GlobalGameIoCard.IsGlobal(node) && GlobalGameIoCard.Read(node) is { Name.Length: > 0 } global)
                         Add(new DependencyVertex(DependencyKeys.Library(DependencyKeys.Global, global.Entry?.Id ?? global.EffectiveId), DependencyVertexKind.Library,

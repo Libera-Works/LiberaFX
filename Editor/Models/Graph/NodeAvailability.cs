@@ -206,8 +206,8 @@ public static class NodeAvailability
 
     // What to use instead, where the replacement is not obvious from the place.
     private static string Hint(NodeAvailabilityProblem problem) =>
-        GameIoSchema.IsNode(problem.Node.Kind) && !GameIoSchema.IsInstanceNode(problem.Node.Kind) && problem.Place != NodePlace.Effect
-            ? " Use Spawn Input/Output for template data, or place named Game I/O at the effect root."
+        GameIoSchema.IsNode(problem.Node.Kind) && !GameIoSchema.IsInstanceNode(problem.Node.Kind)
+            ? " Place it in the effect graph, a Graph Group or a Spawnable Group, and wire its value in."
             : CpuParticleSchema.IsConstraintCard(problem.Node.Kind)
                 ? " It belongs in the Constraint graph of its CPU particle, the card between Update and Topology."
                 : "";

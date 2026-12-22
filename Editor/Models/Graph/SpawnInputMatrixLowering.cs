@@ -106,6 +106,14 @@ public static class SpawnInputMatrixLowering
         foreach (var node in child.Nodes)
         {
             if (!IsOutputNode(node.Kind)) { nodes.Add(node); continue; }
+            if (InnerGameIoLowering.IsWritten(node))
+            {
+                // #369: the runtime writes the rows (a value from a Spawnable Group inside this one).
+                for (var row = 0; row < 4; row++)
+                    nodes.Add(Create("SpawnOutputVector4", OutputRowId(node.Id, row), $"{node.Name} row {row}", node.X, node.Y, new NodeParameterSnapshot("value", "vector4",
+                        JsonSerializer.SerializeToElement(Enumerable.Range(0, 4).Select(column => row == column ? 1d : 0d).ToArray()))));
+                continue;
+            }
             var split = Create("MatrixBreak", Derived(node.Id, "output-break"), node.Name, node.X, node.Y);
             nodes.Add(split);
             edges = edges.Select(edge => edge.TargetNodeId == node.Id

@@ -60,14 +60,11 @@ public static class GraphValidator
         var effectiveDefinitions = new Dictionary<Guid, GraphNodeDefinition>();
         foreach (var node in snapshot.Nodes)
         {
-            // Owner Matrix may sit in any Graph Group, Spawnable Group or Local Field graph (where it places a fluid, #183);
-            // compilation routes the one root port in.
+            // Game I/O, Current Camera and Owner Matrix may sit in any Graph Group or Spawnable Group; compilation gives them
+            // their root ports (InnerGameIoLowering, OwnerMatrixLowering). Owner Matrix also in a Local Field graph (it places a fluid, #183).
             if (node is not null && GameIoSchema.IsNode(node.Kind) && !GameIoSchema.IsInstanceNode(node.Kind) && depth != 0 &&
-                !(OwnerMatrixLowering.IsNode(node.Kind) && (parentKind == GraphNodeKind.GraphGroup || parentKind == GraphNodeKind.SpawnableGroup ||
-                    parentKind == GraphLayers.LocalFieldKind)))
-                throw new InvalidDataException(insideSpawnable
-                    ? "Shared Game I/O nodes must be in the root graph. Use dedicated Instance Input/Output nodes or Spawn Input/Output boundaries inside a Spawnable Group."
-                    : "Game I/O nodes must be directly in the root graph.");
+                !InnerGameIoLowering.IsPlace(parentKind) && !(OwnerMatrixLowering.IsNode(node.Kind) && parentKind == GraphLayers.LocalFieldKind))
+                throw new InvalidDataException($"'{node.Name}' must be directly in the effect graph, a Graph Group or a Spawnable Group. Place it there and wire its value in.");
             if (node is not null && GameIoSchema.IsInstanceNode(node.Kind) &&
                 (isDocumentRoot || depth != 0 && parentKind != GraphNodeKind.SpawnableGroup))
                 throw new InvalidDataException("Instance Game I/O nodes must be directly inside a Spawnable Group.");
@@ -168,6 +165,10 @@ public static class GraphValidator
 
         var connections = new HashSet<(Guid SourceId, string? SourcePortId, Guid TargetId, string? TargetPortId)>();
         var occupiedInputs = new HashSet<(Guid TargetId, string PortId)>();
+        // #369: values of several Spawnable Groups may meet at one output (the youngest running instance gives it).
+        bool SharesOutput(GraphNodeSnapshot target, string port) =>
+            (target.Kind.Value is "OutputProperty" or "OutputSignal" || SpawnableGroupSchema.IsOutput(target.Kind)) &&
+            snapshot.Connections.Where(edge => edge.TargetNodeId == target.Id && edge.TargetPortId == port).All(edge => InnerGameIoLowering.ComesFromSpawnable(snapshot, edge));
         var occupiedSignalOutputs = new HashSet<(Guid SourceId, string? PortId)>();
         foreach (var connection in snapshot.Connections)
         {
@@ -186,7 +187,7 @@ public static class GraphValidator
                       !effectiveDefinitions[target.Id].InputPorts!.Any(item => item.Id == port) ||
                       (target.Kind.Value is "Reroute" or "NamedRerouteDeclaration" ||
                        effectiveDefinitions[target.Id].GetInputPortCategory(port) != GraphPortCategory.Signal) &&
-                      !occupiedInputs.Add((target.Id, port))) ||
+                      !occupiedInputs.Add((target.Id, port)) && !SharesOutput(target, port)) ||
                 !connections.Add((source.Id, connection.SourcePortId, target.Id, connection.TargetPortId)))
                 throw new InvalidDataException($"The project contains an invalid graph connection: {connection?.SourceNodeId}/{connection?.SourcePortId} -> {connection?.TargetNodeId}/{connection?.TargetPortId}.");
             if (effectiveDefinitions[source.Id].GetOutputPortCategory(connection.SourcePortId) == GraphPortCategory.Signal &&
