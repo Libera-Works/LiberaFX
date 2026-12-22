@@ -290,9 +290,6 @@ logs both numbers. `textureMemoryProblem` does the same for the graphics memory:
 program (`FRHIMemoryStats::BudgetLocal`), Unity the size of the whole memory, which is all it reports. The budget is not what is free at
 that moment, because an engine can move its streamed textures out.
 
-**At the merge of stage D: the limit of 8 octaves becomes 16**, the limit of the interpreter. It is in `ProceduralResourceSchema.Validate`,
-the names "(1–8)" of the parameter (EN and JA), `docs/procedural-resources.md` and `docs/site/procedural-resources.md` with its JA page.
-
 A bake that would hold the GPU too long is split into bands over several submissions. This is needed: a very large program in one
 dispatch can make the system reset the graphics driver. Bands cannot help a material, so its red mark says it plainly.
 
