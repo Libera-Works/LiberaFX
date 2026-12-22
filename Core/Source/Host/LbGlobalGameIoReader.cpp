@@ -15,8 +15,6 @@ using namespace global_game_io_detail;
 namespace global_game_io_detail {
 // A value is one parameter write: fewer effects than this are done before other threads would have woken up.
 inline constexpr std::size_t kLbMinimumParallelGlobals = 256;
-// The Signals an effect may be behind with; later ones are lost to it.
-inline constexpr std::size_t kLbMaxHeldSignals = 1024;
 } // namespace global_game_io_detail
 
 // ---- The named I/O of a package with globals ----
@@ -158,15 +156,22 @@ auto SpawnableHost::advanceWithGlobals(double at, double delta) -> Result
     auto* self = this;
     auto* ports = globalPorts();
     if (!ports || !ports->own || impl_->operationActive) return advanceImpl(at, delta, false);
+    // A Signal or the advance may end the effect for good, and its ports with it: the reader that is at work must not go too.
+    struct Borrowed final {
+        SpawnableHost& host;
+        std::unique_ptr<GlobalGameIoReader> reader;
+        ~Borrowed()
+        {
+            if (auto* left = host.globalPorts()) left->own = std::move(reader);
+        }
+    } borrowed{*this, std::move(ports->own)};
     try
     {
-        ports->own->begin(&self, 1, {});
+        borrowed.reader->begin(&self, 1, {});
         auto frame = EffectFrame{};
         frame.host = this;
         const auto result = advanceImpl(at, delta, false);
-        // The advance may have ended the effect for good, and its ports with it.
-        ports = globalPorts();
-        if (ports && ports->own) ports->own->end(&frame, 1);
+        borrowed.reader->end(&frame, 1);
         return result;
     }
     catch (const std::bad_alloc&)
@@ -309,6 +314,8 @@ void GlobalGameIoReader::take()
     auto rebind = false;
     {
         const auto lock = std::lock_guard<std::mutex>(impl.mutex);
+        std::rotate(inbox.begin(), inbox.begin() + static_cast<std::ptrdiff_t>(oldest), inbox.end());
+        oldest = 0;
         signals_.swap(inbox);
         values_.resize(impl.slots.size());
         auto changed = false;
@@ -352,6 +359,19 @@ void GlobalGameIoReader::write(Link& link) noexcept
     }
 }
 
+// Under the store's mutex, with room for one more.
+void GlobalGameIoReader::hear(const Fired& signal) noexcept
+{
+    if (inbox.size() < kLbMaxWaitingSignals)
+    {
+        inbox.push_back(signal);
+        return;
+    }
+    inbox[oldest] = signal;
+    oldest = (oldest + 1) % inbox.size();
+    store->impl_->droppedSignals.fetch_add(1, std::memory_order_relaxed);
+}
+
 void GlobalGameIoReader::fire(Link& link, bool fresh) noexcept
 {
     const auto had = !link.held.empty();
@@ -362,6 +382,7 @@ void GlobalGameIoReader::fire(Link& link, bool fresh) noexcept
         for (const auto& binding : link.bindings)
         {
             if (binding.slot != static_cast<std::int32_t>(signal.slot)) continue;
+            if (signal.type != globals[binding.global].type) return true; // the list gave it another type since the call
             if (link.host->impl_->pendingPump) return false; // the last Signal is not done until its events are read
             try
             {
@@ -386,12 +407,19 @@ void GlobalGameIoReader::fire(Link& link, bool fresh) noexcept
             if (link.held.empty() && deliver(signal)) continue;
             try
             {
-                if (link.held.size() < kLbMaxHeldSignals) link.held.push_back(signal);
+                link.held.push_back(signal);
             }
             catch (...)
             {
+                store->impl_->droppedSignals.fetch_add(1, std::memory_order_relaxed);
             }
         }
+    if (link.held.size() > kLbMaxWaitingSignals)
+    {
+        const auto over = link.held.size() - kLbMaxWaitingSignals;
+        link.held.erase(link.held.begin(), link.held.begin() + static_cast<std::ptrdiff_t>(over));
+        store->impl_->droppedSignals.fetch_add(over, std::memory_order_relaxed);
+    }
     if (!link.held.empty() && !had) held_.fetch_add(1, std::memory_order_relaxed);
     if (link.held.empty() && had) held_.fetch_sub(1, std::memory_order_relaxed);
 }

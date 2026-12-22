@@ -215,6 +215,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_global_io_statistics(LiberaGlobalIoHandl
         out->mostWaitingSignals = now.mostWaitingSignals;
         out->typeMismatches = now.typeMismatches;
         out->droppedProperties = now.droppedProperties;
+        out->droppedSignals = now.droppedSignals;
         return LIBERA_OK;
     });
 }

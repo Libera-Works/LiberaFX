@@ -44,6 +44,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGlobalIoStatistics {
     uint64_t mostWaitingSignals; /* the most there ever were: the queue has no limit */
     uint64_t typeMismatches;     /* see libera_spawnable_host_global_io_mismatches; counts every effect that joined */
     uint64_t droppedProperties;  /* Signals that came without Output Properties: more than 1048576 numbers were unread */
+    uint64_t droppedSignals;     /* Signals of the game lost to a world or an effect that was more than 1024 of them behind */
 } LiberaGlobalIoStatistics;
 
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_create(LiberaGlobalIoHandle* outGlobals);
@@ -103,7 +104,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_global
 
 #ifdef LIBERA_INTEROP_ASSERT
 LIBERA_INTEROP_ASSERT(sizeof(LiberaGlobalSignal) == 200 && offsetof(LiberaGlobalSignal, values) == 40);
-LIBERA_INTEROP_ASSERT(sizeof(LiberaGlobalIoStatistics) == 40);
+LIBERA_INTEROP_ASSERT(sizeof(LiberaGlobalIoStatistics) == 48);
 #endif
 
 #ifdef __cplusplus

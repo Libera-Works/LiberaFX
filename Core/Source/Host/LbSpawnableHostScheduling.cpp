@@ -747,6 +747,10 @@ auto SpawnableHost::Impl::forceTerminate(const SpawnableScope &scope)
     host.scheduledRoutes.clear();
     host.retiredCpuEvents.clear();
     if (host.gameIo) host.gameIo->discardEvents();
+    if (auto *properties = host.signalProperties()) { // of Signals that are taken back; there is nothing left to read them from
+      properties->closeStep();
+      host.clearOrigins();
+    }
     // Release facades before the instance and its caller-owned storage.
     // Even a failed first start can have initialized custom/deferred state.
     host.lifecycle.reset();

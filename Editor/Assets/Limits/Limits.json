@@ -100,6 +100,15 @@
       "fix": "Take all Signals of an effect each frame, or give the effect fewer Output Properties."
     },
     {
+      "id": "global-signals-waiting",
+      "class": "constraint",
+      "title": "Global Game I/O Signals that wait for a world or an effect",
+      "value": "1024 for each world and each effect, the newest",
+      "behavior": "drop",
+      "description": "A Signal that the game sends to all effects waits until their world advances. A world that does not advance (paused, hidden), or an effect that got too many Signals with a value in one frame, keeps the newest; older ones are dropped and counted (droppedSignals in the statistics of the store).",
+      "fix": "Send Global Signals only when something happens, not every frame. For a state that lasts, set a Global Input Property."
+    },
+    {
       "id": "group-instances",
       "class": "constraint",
       "title": "Running instances per Spawnable Group",

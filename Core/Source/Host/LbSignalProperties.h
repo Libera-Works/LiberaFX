@@ -21,6 +21,14 @@ inline constexpr std::uint32_t kLbNone = 0, kLbOver = std::numeric_limits<std::u
 // Numbers of 8 bytes that wait to be read. Limits.json has both.
 inline constexpr std::size_t kLbMaxEffectLanes = std::size_t{1} << 16, kLbMaxGlobalLanes = std::size_t{1} << 20;
 
+// The numbers begin again long before they reach kLbOver, at a moment when no snapshot is kept. An event that the game has
+// kept since then finds nothing, or what 2^31 snapshots later has its number.
+inline constexpr std::uint32_t kLbRestartNumbers = std::uint32_t{1} << 31;
+inline auto nextNumber(std::uint32_t next, bool nothingKept) noexcept -> std::uint32_t
+{
+    return nothingKept && next >= kLbRestartNumbers ? 1u : next;
+}
+
 // The Output Properties of one kind of sender: the effect, or the instances of one template.
 struct Layout final {
     struct Field final {
@@ -115,7 +123,7 @@ private:
     }
 };
 
-// The snapshots of one effect. Numbers count up and are never used again, so an old event finds nothing.
+// The snapshots of one effect. Numbers count up, so an old event finds nothing (kLbRestartNumbers).
 class Store final {
 public:
     struct Snapshot final {
@@ -123,6 +131,8 @@ public:
         std::uint32_t offset = 0; // of its lanes
         std::uint32_t step = 0;   // the number of the first snapshot of its step
     };
+
+    explicit Store(std::uint32_t firstNumber = 1) noexcept : first_(firstNumber), step_(firstNumber) {}
 
     std::vector<std::shared_ptr<const Layout>> layouts; // the effect's, then each template's; null: sends none
     std::uint32_t origin = 0; // of what the effect's own graph sends now
@@ -184,6 +194,7 @@ public:
         lanes_.erase(lanes_.begin(), lanes_.begin() + static_cast<std::ptrdiff_t>(offset));
         for (auto& left : snapshots_) left.offset -= static_cast<std::uint32_t>(offset);
         first_ += count;
+        if (snapshots_.empty()) first_ = step_ = nextNumber(first_, true); // what was not kept has no open step either
     }
     void clear() noexcept
     {
@@ -201,7 +212,7 @@ private:
     std::vector<Snapshot> snapshots_;
     std::vector<double> lanes_;
     SenderTable table_;
-    std::uint32_t first_ = 1, step_ = 1;
+    std::uint32_t first_, step_;
 
     auto over() noexcept -> std::uint32_t
     {

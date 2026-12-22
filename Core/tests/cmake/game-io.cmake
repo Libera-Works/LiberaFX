@@ -16,7 +16,7 @@ if(LIBERAFX_BUILD_INTEROP)
     target_compile_features(liberafx_instance_game_io_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
     add_test(NAME liberafx_instance_game_io_tests COMMAND liberafx_instance_game_io_tests)
     set_tests_properties(liberafx_instance_game_io_tests PROPERTIES SKIP_RETURN_CODE 77)
-    add_executable(liberafx_global_game_io_tests tests/Host/GlobalGameIoTests.cpp) # #290
+    add_executable(liberafx_global_game_io_tests tests/Host/GlobalGameIoTests.cpp tests/Host/GlobalGameIoEndTests.cpp) # #290
     target_link_libraries(liberafx_global_game_io_tests PRIVATE liberafx_native)
     target_compile_features(liberafx_global_game_io_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
     add_test(NAME liberafx_global_game_io_tests COMMAND liberafx_global_game_io_tests)

@@ -22,7 +22,7 @@ struct CounterEntry final {
     bool engine;        // reported by the engine glue (SpawnableHost::addEngineCount)
 };
 
-inline constexpr std::uint32_t kLbLimitCount = 34;
+inline constexpr std::uint32_t kLbLimitCount = 35;
 inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"cpu-particle-capacity", LimitClass::Constraint, "CPU particle capacity", "Capacity of each CPU Particle system (set on the node)"},
     {"cpu-particle-event-queue", LimitClass::Constraint, "CPU particle event queue", "The system's event queue capacity"},
@@ -33,6 +33,7 @@ inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"event-points-per-frame", LimitClass::Constraint, "Event Points per frame", "4096 events per CPU particle system or constrained Point Set each frame"},
     {"game-signal-values-per-frame", LimitClass::Constraint, "Signal firings with a value per frame", "256 firings of signals with a value per effect each frame by default (root and instance signals together); the platform profile's signalValuesPerFrame sets 1 to 65536"},
     {"signal-properties-per-effect", LimitClass::Constraint, "Output Properties with unread Output Signals", "65536 numbers (512 KiB) per effect, 1048576 (8 MiB) per Global Game I/O store"},
+    {"global-signals-waiting", LimitClass::Constraint, "Global Game I/O Signals that wait for a world or an effect", "1024 for each world and each effect, the newest"},
     {"group-instances", LimitClass::Constraint, "Running instances per Spawnable Group", "4096, all instances of the group in one effect together; Max Active Per Template of the component or maxActivePerTemplate of the platform profile sets a lower one"},
     {"group-memory", LimitClass::Constraint, "Memory for the instances of a Spawnable Group", "4 MiB per group by default (usually 1 to 3 KiB per instance, its particles not counted); the component or memoryPerTemplateKiB of the platform profile sets it"},
     {"field-grid-cells", LimitClass::Constraint, "Field grid size", "64 cells along an axis, 32768 cells in all"},

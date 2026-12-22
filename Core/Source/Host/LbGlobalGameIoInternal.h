@@ -19,6 +19,10 @@ struct SpawnablePackageGlobal;
 
 namespace global_game_io_detail {
 
+// The Signals of the game that a world which does not advance, or an effect that cannot hear them, may be behind with: the
+// newest. Limits.json has it.
+inline constexpr std::size_t kLbMaxWaitingSignals = 1024;
+
 struct Slot final {
     GlobalId id{};
     GlobalKind kind{};
@@ -32,7 +36,7 @@ struct Slot final {
 
 struct Fired final {
     std::uint32_t slot = 0;
-    std::uint8_t width = 0;
+    std::uint8_t type = kLbGlobalNoType, width = 0; // the slot's when the game fired it
     std::array<double, 16> values{};
 };
 
@@ -89,6 +93,7 @@ struct GlobalGameIo::Impl final {
     std::size_t propertyLanes = 0;
     std::uint32_t nextProperties = 1;
     std::uint64_t droppedProperties = 0;
+    std::atomic<std::uint64_t> droppedSignals{0}; // for a world or for an effect
 
     // Under the mutex.
     auto index(const GlobalId& id) const noexcept -> std::int32_t;
@@ -132,13 +137,15 @@ struct GlobalGameIoReader final {
     };
 
     std::shared_ptr<GlobalGameIo> store;
-    std::vector<global_game_io_detail::Fired> inbox; // under the store's mutex
+    std::vector<global_game_io_detail::Fired> inbox; // under the store's mutex; once full a ring, which begins at `oldest`
+    std::size_t oldest = 0;
 
     GlobalGameIoReader() = default;
     ~GlobalGameIoReader();
     GlobalGameIoReader(const GlobalGameIoReader&) = delete;
     GlobalGameIoReader& operator=(const GlobalGameIoReader&) = delete;
 
+    void hear(const global_game_io_detail::Fired& signal) noexcept; // the game fired it
     static auto hasGlobals(const SpawnableHost& host) noexcept -> bool;
     void attach(std::shared_ptr<GlobalGameIo> value);
     void join(SpawnableHost& host); // a host without globals is ignored

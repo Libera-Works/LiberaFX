@@ -52,6 +52,8 @@ struct GlobalGameIoStatistics final {
     // effect is exported again.
     std::uint64_t typeMismatches = 0;
     std::uint64_t droppedProperties = 0; // Signals that came without Output Properties because too many were unread
+    // Signals of the game that a world, or an effect that could not hear them, lost: each keeps the newest 1024.
+    std::uint64_t droppedSignals = 0;
 };
 
 class LIBERA_RUNTIME_CORE_API GlobalGameIo final {

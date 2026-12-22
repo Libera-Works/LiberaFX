@@ -131,7 +131,10 @@ being advanced keeps the values of its advance to the end; what is set meanwhile
 **What an advance does.** Values first, then Signals in the order of the calls, then the hosts advance. A host that is born
 in the advance gets the values before its first step and the Signals right after it. A frame that is held
 (`LIBERA_FRAME_HOLD`) or refused takes neither. An effect that had its number of valued
-firings for the frame keeps the Signal and hears it in a later advance, in order (at most 1024 wait, `kLbMaxHeldSignals`).
+firings for the frame keeps the Signal and hears it in a later advance, in order.
+A world that does not advance (paused, hidden) and an effect that cannot keep up are at most 1024 Signals behind
+(`kLbMaxWaitingSignals`, limit `global-signals-waiting`): the newest stay, the statistics count the others (`droppedSignals`,
+once for each world or effect that lost one). A Signal whose type the list changed after the call is not delivered.
 An advance that only asks the game to read its events first (`QueueRejected`, `limits-and-costs.md`) has taken both: the
 Signals were heard as if the game had fired them just before it, and the repeated advance does not hear them again.
 
@@ -237,6 +240,9 @@ What is missing is the position:
 
 - Core (`GlobalGameIoTests.cpp`): value before birth and in the burst at time 0; two worlds on one store; two stores;
   the order of Signals; paused and frozen; a type that differs; 1/2/8 lanes give the same events in the same order.
+  `GlobalGameIoEndTests.cpp`: an effect that a Signal ends, alone, from a pool and in a world; force, stop and release in a
+  handler; a world that ends while its events wait; a type that changes after the call; more than 1024 waiting Signals.
+  Run them with AddressSanitizer too: a reader used after its effect is gone shows only there.
 - C#: list, provisional names, register, rename without saving effects, duplicate id, folding, Effect nodes, byte-identical
   packages without globals, generated files compile (C++ and C#) and stay unwritten when unchanged.
 - Each engine: the same table of calls and expected values; game and preview at once; level travel (Unreal); two Play In

@@ -37,7 +37,7 @@ internal static class GlobalGameIoTests
             EffectNodes(root);
             Command(root);
             Compiles(Path.Combine(root, "code"));
-            WriteNativeFixtures();
+            WriteFixtures(Path.Combine(root, "fixtures"));
         }
         finally
         {
@@ -294,9 +294,9 @@ internal static class GlobalGameIoTests
     }
 
     // For Core/tests/Host/GlobalGameIoTests.cpp, which knows these ids and names.
-    private static void WriteNativeFixtures()
+    // --global-game-io-fixtures DIR writes them alone: that needs no converter and no C++ compiler.
+    public static void WriteFixtures(string folder)
     {
-        if (Environment.GetEnvironmentVariable("LIBERAFX_GLOBAL_GAMEIO_FIXTURES") is not { Length: > 0 } folder) return;
         Directory.CreateDirectory(folder);
         GlobalGameIoEntry[] list =
         [
@@ -339,6 +339,21 @@ internal static class GlobalGameIoTests
                     new(all.Id, there.Id, "signal", SequenceSchema.OutputId(1)), new(all.Id, sound.Id, "signal", SequenceSchema.OutputId(2)),
                     new(near.Id, there.Id, "position"), new(far.Id, sound.Id, "position"), new(volume.Id, sound.Id, "value"), new(owner.Id, at.Id, "matrix", "value"), new(at.Id, shown.Id, "value", "value")
                 ]) { AutoDestroyWhenIdle = false })));
+        }
+        // A Signal that is sent, and then the effect ends itself: by a global Signal and by one of its own.
+        {
+            var (wind, shown, strike, go) = (Global("InputProperty", list[0]), Node("OutputProperty", Text("name", "WindNow"), Type(2)), Global("InputSignal", list[1]), Node("InputSignal", Text("name", "Go")));
+            var nodes = new List<GraphNodeSnapshot> { wind, shown, strike, go };
+            var wires = new List<GraphConnectionSnapshot> { new(wind.Id, shown.Id, "value", "value") };
+            foreach (var trigger in new[] { strike, go })
+            {
+                var (all, last, sound, end) = (Node("Sequence", new NodeParameterSnapshot("outputs", "int", JsonSerializer.SerializeToElement(3))), Node("OutputSignal", Text("name", trigger == go ? "LastOwn" : "Last")), Global("OutputSignal", list[2]), Node("ForceEffect"));
+                nodes.AddRange([all, last, sound, end]);
+                wires.AddRange([new(trigger.Id, all.Id, "signal", "then"), new(all.Id, last.Id, "signal", SequenceSchema.OutputId(0)),
+                    new(all.Id, sound.Id, "signal", SequenceSchema.OutputId(1)), new(all.Id, end.Id, "signal", SequenceSchema.OutputId(2))]);
+            }
+            File.WriteAllBytes(Path.Combine(folder, "Forced.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
+                new GraphSnapshot([.. nodes], [.. wires]) { AutoDestroyWhenIdle = false })));
         }
         // For the benchmark: one value in an Output Property, of the effect or global.
         void Small(string name, GraphNodeSnapshot wind)

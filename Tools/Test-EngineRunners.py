@@ -471,6 +471,8 @@ def fixture_writers(root: Path) -> None:
     check(bench.call(f"--direct-draw-fixture {output / 'direct-ribbon.lfxp'}")['words'][-1] == 'ribbon', 'Fixtures: further arguments')
     check(bench.call('--source-batch-contracts')['env'].get('LIBERAFX_UNREAL_TEST_BONE_PATH') == 'Root/pelvis/thigh_r/calf_r/foot_r'
           and bench.call('--game-io')['env'].get('LIBERAFX_INSTANCE_GAMEIO_FIXTURES') == str(output / 'gameio'), 'Fixtures: the folder variables')
+    module = load('regen-fixtures')
+    check(set(module.FOLDER_VARIABLES) <= {switch for switch, *_ in module.WRITERS}, 'Fixtures: every test with a folder variable is run')
     calls = bench.calls()
     check(len(calls) == len(list((output / '_logs').iterdir())) > 60, 'Fixtures: a log per step')
     check(len({call['env'].get('LIBERAFX_DATA_ROOT') for call in calls}) == len(calls), 'Fixtures: a data folder of its own for every step')

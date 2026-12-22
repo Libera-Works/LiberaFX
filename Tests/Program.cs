@@ -1948,6 +1948,11 @@ internal static class Program
             LiberaFx.Tests.InnerGameIoTests.SignalValues();
             return;
         }
+        if (args is ["--global-game-io-fixtures", var globalFixtures])
+        {
+            LiberaFx.Tests.GlobalGameIoTests.WriteFixtures(globalFixtures);
+            return;
+        }
         if (args is ["--global-game-io"])
         {
             LiberaFx.Tests.GlobalGameIoTests.Run();

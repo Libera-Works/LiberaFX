@@ -677,7 +677,7 @@ Finish and Finish(seconds) in Core, the C ABI and the engines, the longest lifet
 
 - Depends on: `game-io`, `project-settings`
 - Used by: nothing
-- Files: `docs/design/global-game-io.md`, `Editor/Models/Graph/GlobalGameIo*.cs`, `Editor/Services/Globals/**`, `Editor/Services/GeneratedFiles.cs`, `Editor/Services/Mcp/GlobalGameIoMcpTools.cs`, `Editor/ViewModels/Graph/*.GlobalGameIo.cs`, `Editor/ViewModels/Main/MainViewModel.GlobalGameIo.cs`, `Editor/Views/Controls/GlobalGameIoCardView.cs`, `Editor/Views/Windows/SettingsWindow.GlobalGameIo.cs`, `Converter/Cli/GlobalsCommand.cs`, `Converter/Cpu/SpawnableGroupPackageBinary.Globals.cs`, `Tests/GlobalGameIo*.cs`, `Core/include/liberafx/GlobalGameIo.h`, `Core/include/liberafx/engine/Host/LbGlobalGameIo.h`, `Core/Source/Host/LbGlobalGameIo*`, `Core/Source/Host/LbSignalProperties.h`, `Core/Source/Interop/LbInteropGlobalGameIo.cpp`, `Core/tests/Host/GlobalGameIoTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealGlobalGameIo*.cpp`
+- Files: `docs/design/global-game-io.md`, `Editor/Models/Graph/GlobalGameIo*.cs`, `Editor/Services/Globals/**`, `Editor/Services/GeneratedFiles.cs`, `Editor/Services/Mcp/GlobalGameIoMcpTools.cs`, `Editor/ViewModels/Graph/*.GlobalGameIo.cs`, `Editor/ViewModels/Main/MainViewModel.GlobalGameIo.cs`, `Editor/Views/Controls/GlobalGameIoCardView.cs`, `Editor/Views/Windows/SettingsWindow.GlobalGameIo.cs`, `Converter/Cli/GlobalsCommand.cs`, `Converter/Cpu/SpawnableGroupPackageBinary.Globals.cs`, `Tests/GlobalGameIo*.cs`, `Core/include/liberafx/GlobalGameIo.h`, `Core/include/liberafx/engine/Host/LbGlobalGameIo.h`, `Core/Source/Host/LbGlobalGameIo*`, `Core/Source/Host/LbSignalProperties.h`, `Core/Source/Interop/LbInteropGlobalGameIo.cpp`, `Core/tests/Host/GlobalGameIoTests.cpp`, `Core/tests/Host/GlobalGameIoEndTests.cpp`, `Core/tests/Host/GlobalGameIoTestSupport.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealGlobalGameIo*.cpp`
 - Translations: `GlobalGameIo.*`
 
 | Layer | Kind | Tests |
@@ -2148,6 +2148,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | Kind | Name | Why |
 | --- | --- | --- |
 | dotnet | `--finish-fixtures` | fixture writer |
+| dotnet | `--global-game-io-fixtures` | fixture writer |
 | dotnet | `--preview-range-lengths` | diagnostic listing of every sample's measured length |
 | dotnet | `--constraint-fixtures` | fixture writer |
 | dotnet | `--cpu-particle-fixture` | fixture writer |

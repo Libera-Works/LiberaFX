@@ -216,19 +216,20 @@ auto GlobalGameIo::Impl::fire(const GlobalId& id, const SpatialValueKind* kind, 
     const auto lock = std::lock_guard<std::mutex>(mutex);
     auto* slot = find(id, GlobalKind::InputSignal);
     if (!slot) return Result::NodeNotFound;
-    auto fired = Fired{static_cast<std::uint32_t>(slot - slots.data()), static_cast<std::uint8_t>(width), {}};
+    auto fired = Fired{static_cast<std::uint32_t>(slot - slots.data()), slot->type, static_cast<std::uint8_t>(width), {}};
     if (const auto result = toEffect(*slot, kind, values, width, fired.values); result != Result::Ok) return result;
     try
     {
         // All or none hear it.
         for (auto* reader : readers)
-            if (reader->inbox.size() == reader->inbox.capacity()) reader->inbox.reserve(reader->inbox.size() * 2 + 8);
+            if (reader->inbox.size() == reader->inbox.capacity() && reader->inbox.size() < kLbMaxWaitingSignals)
+                reader->inbox.reserve(std::min(reader->inbox.size() * 2 + 8, kLbMaxWaitingSignals));
     }
     catch (...)
     {
         return Result::InsufficientWork;
     }
-    for (auto* reader : readers) reader->inbox.push_back(fired);
+    for (auto* reader : readers) reader->hear(fired);
     if (!readers.empty()) revision.fetch_add(1, std::memory_order_release);
     return Result::Ok;
 }
@@ -421,13 +422,15 @@ void GlobalGameIo::Impl::releaseProperties(const GlobalGameIoReader* reader) noe
         spareProperties.push_back(std::move(*block));
     }
     properties.erase(done, properties.end());
+    nextProperties = signal_properties::nextNumber(nextProperties, properties.empty());
     propertyBlocks.store(properties.size(), std::memory_order_relaxed);
 }
 
 auto GlobalGameIo::statistics() const noexcept -> GlobalGameIoStatistics
 {
     const auto lock = std::lock_guard<std::mutex>(impl_->mutex);
-    return {impl_->slots.size(), impl_->sent.size(), impl_->mostSent, impl_->mismatches, impl_->droppedProperties};
+    return {impl_->slots.size(), impl_->sent.size(), impl_->mostSent, impl_->mismatches, impl_->droppedProperties,
+            impl_->droppedSignals.load(std::memory_order_relaxed)};
 }
 
 } // namespace liberafx

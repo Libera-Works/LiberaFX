@@ -4363,6 +4363,8 @@
         "Core/Source/Host/LbSignalProperties.h",
         "Core/Source/Interop/LbInteropGlobalGameIo.cpp",
         "Core/tests/Host/GlobalGameIoTests.cpp",
+        "Core/tests/Host/GlobalGameIoEndTests.cpp",
+        "Core/tests/Host/GlobalGameIoTestSupport.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealGlobalGameIo*.cpp"
       ],
       "dependsOn": ["game-io", "project-settings"],
@@ -5775,6 +5777,7 @@
   ],
   "unassigned": [
     {"kind": "dotnet", "name": "--finish-fixtures", "reason": "fixture writer"},
+    {"kind": "dotnet", "name": "--global-game-io-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--preview-range-lengths", "reason": "diagnostic listing of every sample's measured length"},
     {"kind": "dotnet", "name": "--constraint-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--cpu-particle-fixture", "reason": "fixture writer"},
