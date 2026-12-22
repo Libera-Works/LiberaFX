@@ -66,11 +66,13 @@ def check(condition: object, message: str) -> None:
 
 
 class Bench:
+    """Only the member that hangs has a short time limit: alone, the limit counts the start of the stand-in too, and that takes seconds on a busy
+    machine."""
     def __init__(self, folder: Path, *names: str, **entries: dict):
         self.folder, self.output, self.starts = folder, folder / 'out', []
         for path, text in {'project/ProjectSettings/ProjectVersion.txt': 'm_EditorVersion: 6000.3.1f1\n', 'project/Assets/a.txt': 'a', 'editor.py': EDITOR, 'fixtures/a': 'a',
                            'repo/Plugins/Unity/Editor/Tests/verifications.json': json.dumps({'verifications': {
-                               f'N.{name}.Run': {'group': True, 'draws': True, 'timeoutSeconds': 2, 'env': {'LIBERAFX_NAME': name}} | entries.get(name, {}) for name in names}})}.items():
+                               f'N.{name}.Run': {'group': True, 'draws': True, 'timeoutSeconds': 2 if name == 'Hangs' else 600, 'env': {'LIBERAFX_NAME': name}} | entries.get(name, {}) for name in names}})}.items():
             (folder / path).parent.mkdir(parents=True, exist_ok=True)
             (folder / path).write_text(text, encoding='utf-8')
         spec = importlib.util.spec_from_file_location('run_unity_verifications', RUNNER)
