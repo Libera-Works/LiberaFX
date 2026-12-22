@@ -148,8 +148,8 @@ GPU Fluid3D smoke/fire/water (docs/design/fluid-3d.md)
   Fluid3D, like other root GPU systems, needs AutoDestroyWhenIdle off.
   Automation: Libera.Runtime.Spawnable.Fluid3DSamples with
     -LiberaFluid3DSamples=<dir of the Fluid3D*.lfxp samples>
-  (CommentImageSmokeTests --particle-samples with
-  LIBERAFX_AUTHORING_SAMPLE_FIXTURES=<dir>). It plays each sample through the
+  (CommentImageSmokeTests --particle-sample-fixtures <dir>). It plays each
+  sample through the
   public component and checks the Published buffer (rising smoke, heat,
   water volume within 30% over 2 s), volume pixels in an offscreen target,
   particles moving with the volume velocity, World Field points arriving by

@@ -18,7 +18,7 @@
 #include "UObject/UObjectHash.h"
 
 // Fluid 3D (docs/design/fluid-3d.md) through the public effect component: the compiler's
-// Fluid3D samples (ParticleSamplesTests with LIBERAFX_AUTHORING_SAMPLE_FIXTURES=<dir>) are
+// Fluid3D samples (LiberaFx.Tests --particle-sample-fixtures <dir>) are
 // played on a real SM5 GPU and their Published buffers, volume pixels, particles and World
 // Field readback are checked.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaSpawnableFluid3DSamplesTest,

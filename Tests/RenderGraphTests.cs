@@ -9,7 +9,7 @@ namespace LiberaFx.Tests;
 /// <summary>Render Graph (#94): generic contract, mandatory graph, compilation and fixtures.</summary>
 internal static class RenderGraphTests
 {
-    public static void Run(string? fixtureDirectory = null)
+    public static void Run()
     {
         VerifyContracts();
         VerifyDefaultGraph();
@@ -20,10 +20,6 @@ internal static class RenderGraphTests
         RenderGraphOrientationTests.Run();
         VerifyCpuSpriteGpuProgram();
         CpuSpriteGpuCurveTests.Run();
-        if (!string.IsNullOrEmpty(fixtureDirectory))
-        {
-            WriteFixtures(fixtureDirectory);
-        }
         Console.WriteLine("Render Graph contract, default graph, compilation, validation and persistence checks passed.");
     }
 
@@ -269,6 +265,7 @@ internal static class RenderGraphTests
         Require(renderer.ChildGraph!.Nodes.Count == 4, "The Render Graph round-trips through the project format.");
     }
 
+    /// <summary>--render-graph-fixtures: compiled Render Graphs for the native tests.</summary>
     public static void WriteFixtures(string directory)
     {
         Directory.CreateDirectory(directory);

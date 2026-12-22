@@ -18,7 +18,7 @@
 
 // World forces on a Fluid 2D (world-layers.md §4.6): the compiler's FluidWind sample (smoke whose
 // World force reads the Air Field, where Breeze blows along +X) against FluidSmoke (the same smoke
-// without World forces). Samples come from ParticleSamplesTests with LIBERAFX_AUTHORING_SAMPLE_FIXTURES.
+// without World forces). Samples come from LiberaFx.Tests --particle-sample-fixtures <dir>.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaSpawnableFluidWindTest,
     "Libera.Runtime.Spawnable.FluidWind",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

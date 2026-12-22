@@ -1632,7 +1632,7 @@
       ],
       "dependsOn": ["cpu-particles", "gpu-particles"],
       "tests": {
-        "dotnet": ["--particle-goal", "--moving-home"],
+        "dotnet": ["--particle-goal", "--moving-home", "--cpu-particles"],
         "ctest": ["liberafx_particle_goal_tests"],
         "unreal": ["Libera.Runtime.MovingHome"],
         "godot": ["moving_home_smoke"],
@@ -2106,7 +2106,7 @@
       "dependsOn": ["cpu-particles", "gpu-particles"],
       "ui": ["--gpu-constraints"],
       "tests": {
-        "dotnet": ["--constraints", "--constrain-points", "--shared-chains", "--gpu-constraints"],
+        "dotnet": ["--constraints", "--constrain-points", "--shared-chains", "--gpu-constraints", "--cpu-particles"],
         "ctest": ["liberafx_constraint_tests", "liberafx_constraint_parity_tests", "liberafx_constrained_points_tests"],
         "unreal": ["Libera.Runtime.GpuConstraints", "Libera.Runtime.SharedChains"],
         "godot": ["gpu_constraint_smoke", "shared_chains_smoke"],
@@ -4658,7 +4658,7 @@
       "dependsOn": ["draw-order"],
       "tests": {
         "ctest": ["liberafx_render_views_tests", "liberafx_draw_description_tests"],
-        "dotnet": ["--draw-order", "--particle-sort"],
+        "dotnet": ["--draw-order", "--particle-sort", "--cpu-particles"],
         "godot": ["render_view_smoke", "per_view_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaRenderViewVerification.Run", "LiberaFx.Unity.Editor.LiberaPerViewVerification.Run", "LiberaFx.Unity.Editor.LiberaDecalCameraVerification.Run", "LiberaFx.Unity.Editor.LiberaSplitScreenVerification.Run"],
         "unreal": ["Libera.Runtime.RenderViews", "Libera.Runtime.PerView"]
@@ -4811,7 +4811,7 @@
       ],
       "dependsOn": ["render-graph", "game-io", "bounds", "cpu-particles", "gpu-particles", "matrix-transforms"],
       "tests": {
-        "dotnet": ["--camera-weather", "--bounds", "--particle-samples"]
+        "dotnet": ["--camera-weather", "--bounds", "--particle-samples", "--render-graph"]
       },
       "smoke": {
         "dotnet": ["--camera-weather"]
@@ -5828,6 +5828,8 @@
     {"kind": "dotnet", "name": "--debugger-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--direct-draw-fixture", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--fireworks-fixtures", "reason": "fixture writer"},
+    {"kind": "dotnet", "name": "--render-graph-fixtures", "reason": "fixture writer"},
+    {"kind": "dotnet", "name": "--particle-material-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--signal-timeline-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--particle-sample-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--render-target-fixtures", "reason": "fixture writer"},

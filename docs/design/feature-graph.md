@@ -951,7 +951,7 @@ Goal-seeking particle behaviour (arrive at targets) for CPU and GPU particles.
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--particle-goal` (smoke), `--moving-home` (smoke) |
+| Logic | .NET | `--particle-goal` (smoke), `--moving-home` (smoke), `--cpu-particles` |
 | Native | ctest | `liberafx_particle_goal_tests` (smoke) |
 | Engine | Unreal | `Libera.Runtime.MovingHome` (smoke) |
 | Engine | Godot | `moving_home_smoke` (smoke) |
@@ -1033,7 +1033,7 @@ The Constraint domain: position correction along topology links for particles (r
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--gpu-constraints` |
-| Logic | .NET | `--constraints` (smoke), `--constrain-points`, `--shared-chains` |
+| Logic | .NET | `--constraints` (smoke), `--constrain-points`, `--shared-chains`, `--cpu-particles` |
 | Native | ctest | `liberafx_constraint_tests` (smoke), `liberafx_constraint_parity_tests` (smoke), `liberafx_constrained_points_tests` (smoke) |
 | Engine | Unreal | `Libera.Runtime.GpuConstraints` (smoke), `Libera.Runtime.SharedChains` |
 | Engine | Godot | `gpu_constraint_smoke` (smoke), `shared_chains_smoke` |
@@ -1715,7 +1715,7 @@ Renderer sortGroup / sortOrder parameters, scope Sort Groups (root SortGroups, a
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--draw-order`, `--particle-sort` |
+| Logic | .NET | `--draw-order`, `--particle-sort`, `--cpu-particles` |
 | Native | ctest | `liberafx_render_views_tests` (smoke), `liberafx_draw_description_tests` |
 | Engine | Unreal | `Libera.Runtime.RenderViews`, `Libera.Runtime.PerView` |
 | Engine | Godot | `render_view_smoke`, `per_view_smoke` |
@@ -1781,7 +1781,7 @@ Per-renderer bounds (#133): boundsMode / boundsPadding / boundsCenter / boundsEx
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--camera-weather` (smoke), `--bounds`, `--particle-samples` |
+| Logic | .NET | `--camera-weather` (smoke), `--bounds`, `--particle-samples`, `--render-graph` |
 
 ### Preview, live sessions and debugging
 
@@ -2174,6 +2174,8 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | dotnet | `--debugger-fixtures` | fixture writer |
 | dotnet | `--direct-draw-fixture` | fixture writer |
 | dotnet | `--fireworks-fixtures` | fixture writer |
+| dotnet | `--render-graph-fixtures` | fixture writer |
+| dotnet | `--particle-material-fixtures` | fixture writer |
 | dotnet | `--signal-timeline-fixtures` | fixture writer |
 | dotnet | `--particle-sample-fixtures` | fixture writer |
 | dotnet | `--render-target-fixtures` | fixture writer |

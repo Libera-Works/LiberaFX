@@ -5,7 +5,7 @@ const GpuParticles := preload("res://gpu_particles.generated.gd")
 # Fluid 3D in Godot (docs/design/fluid-3d.md), the same samples and frames as Unreal's
 # Libera.Runtime.Spawnable.Fluid3DSamples: play, read Published, step 66 frames of 1/30 s, read again,
 # check the physics and compare the totals with Unreal's run; then the volume must cover pixels.
-# Stage Fluid3D*.lfxp (ParticleSamplesTests, LIBERAFX_AUTHORING_SAMPLE_FIXTURES) next to this script.
+# Stage Fluid3D*.lfxp (LiberaFx.Tests --particle-sample-fixtures <dir>) next to this script.
 
 # Unreal 5.7 D3D12 totals after 2.2 s (density, smoke, water).
 const UNREAL := {

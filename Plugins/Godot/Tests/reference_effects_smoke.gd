@@ -5,7 +5,7 @@ extends SceneTree
 # succeeds, CPU particles appear within the first second, and a looping effect (byte 28 = 0: no auto-end when idle) is
 # still playing after it. Nothing is bound: the ribbons (Trail, Beam) draw with the built-in ribbon material, as in
 # Unity and Unreal (#211).
-# Fixtures: LIBERAFX_AUTHORING_SAMPLE_FIXTURES=<dir> LiberaFx.Tests --particle-samples; copy <dir>/Reference*.lfxp
+# Fixtures: LiberaFx.Tests --particle-sample-fixtures <dir>; copy <dir>/Reference*.lfxp
 # next to this script (smokes.json lists them).
 
 const NAMES := ["ReferenceFire", "ReferenceSmoke", "ReferenceSparks", "ReferenceExplosion", "ReferenceHitImpact",

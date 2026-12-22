@@ -12,7 +12,7 @@ namespace LiberaFx.Unity.Editor
     /// reported, CPU particles appear within the first second, and a looping effect (byte 28 = 0: no auto-end when idle)
     /// has not finished after it. Nothing is bound (an empty binding asset): the ribbons (Trail, Beam) draw with the
     /// shipped default ribbon material, as in Unreal (#211) and Godot.
-    /// Fixtures: LIBERAFX_AUTHORING_SAMPLE_FIXTURES=DIR LiberaFx.Tests --particle-samples; set
+    /// Fixtures: LiberaFx.Tests --particle-sample-fixtures DIR; set
     /// LIBERAFX_UNITY_REFERENCE_FIXTURES=DIR. Run LiberaFx.Unity.Editor.LiberaReferenceEffectsVerification.Run in a
     /// dedicated project (no -quit); it exits the Editor.
     /// </summary>

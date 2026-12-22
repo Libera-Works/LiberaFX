@@ -21,7 +21,7 @@
 #include <vector>
 
 // Render Graph (#94) Core tests against compiler-produced LFRG fixtures
-// (dotnet run --project Tests -- --render-graph <folder>).
+// (dotnet run --project Tests -- --render-graph-fixtures <folder>).
 namespace {
 using namespace liberafx;
 

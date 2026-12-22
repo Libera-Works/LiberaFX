@@ -23,7 +23,7 @@
 // reference_effects_smoke and Unity's LiberaReferenceEffectsVerification: each package plays, every advance succeeds,
 // CPU particles appear within the first second, and a looping effect (byte 28 = 0: no auto-end when idle) has not
 // finished after it. Nothing is bound to "builtin:ribbon": ribbons (Trail, Beam) draw with the plugin's shipped
-// M_LiberaRibbon (#211), as in Unity and Godot. Fixtures: `LIBERAFX_AUTHORING_SAMPLE_FIXTURES=<dir> LiberaFx.Tests --particle-samples`.
+// M_LiberaRibbon (#211), as in Unity and Godot. Fixtures: `LiberaFx.Tests --particle-sample-fixtures <dir>`.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaReferenceEffectsTest, "Libera.Runtime.ReferenceEffects",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

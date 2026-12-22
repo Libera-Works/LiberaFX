@@ -528,10 +528,16 @@ internal static class Program
             AllDocumentationCapture.Capture(allDocumentationDirectory);
             return;
         }
-        if (args is ["--render-graph", ..])
+        if (args is ["--render-graph-fixtures", var renderGraphFixtures])
         {
             InitializeIsolatedUi();
-            LiberaFx.Tests.RenderGraphTests.Run(args.Length == 2 ? args[1] : null);
+            LiberaFx.Tests.RenderGraphTests.WriteFixtures(renderGraphFixtures);
+            return;
+        }
+        if (args is ["--render-graph"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.RenderGraphTests.Run();
             LiberaFx.Tests.RenderParticleCustomTests.Run();
             return;
         }
@@ -726,6 +732,13 @@ internal static class Program
             InitializeIsolatedUi();
             LiberaFx.Tests.LiberaTagTests.Run();
             LiberaFx.Tests.ViewSmokeTests.VerifyTagPickerView();
+            return;
+        }
+        if (args is ["--particle-material-fixtures"])
+        {
+            // The checks of the materials write their graphs into LIBERAFX_PARTICLE_MATERIAL_FIXTURES.
+            InitializeIsolatedUi();
+            LiberaFx.Tests.ParticleMaterialTests.Run();
             return;
         }
         if (args is ["--cpu-particles"])

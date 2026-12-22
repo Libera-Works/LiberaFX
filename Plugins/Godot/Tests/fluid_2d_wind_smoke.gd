@@ -3,7 +3,7 @@ extends "res://fluid_2d_gpu_smoke.gd"
 # World forces on a Fluid 2D (world-layers.md §4.6), same expectations as Unreal's
 # Libera.Runtime.Spawnable.FluidWind and Unity's LiberaFluidWindVerification: FluidWind (smoke whose
 # World force reads Air, where Breeze blows +X) leans right; FluidSmoke rises straight up.
-# Stage FluidSmoke.lfxp and FluidWind.lfxp (ParticleSamplesTests, LIBERAFX_AUTHORING_SAMPLE_FIXTURES).
+# Stage FluidSmoke.lfxp and FluidWind.lfxp (LiberaFx.Tests --particle-sample-fixtures <dir>).
 
 
 func run() -> void:

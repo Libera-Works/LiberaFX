@@ -13,7 +13,7 @@ namespace LiberaFx.Unity.Editor
     /// Fluid 3D in Unity (docs/design/fluid-3d.md), the same samples and frames as Unreal's
     /// Libera.Runtime.Spawnable.Fluid3DSamples: 2.2 s of 1/30 s frames, then the physics checks and the totals
     /// against Unreal's run, the GPU particles of Fluid3DParticles / Fluid3DWorldField and the volume's pixels.
-    /// Fixtures: ParticleSamplesTests with LIBERAFX_AUTHORING_SAMPLE_FIXTURES=DIR; set LIBERAFX_UNITY_FLUID_SAMPLES=DIR.
+    /// Fixtures: LiberaFx.Tests --particle-sample-fixtures DIR; set LIBERAFX_UNITY_FLUID_SAMPLES=DIR.
     /// Run LiberaFx.Unity.Editor.LiberaFluid3DVerification.Run in a dedicated project (no -quit); it exits the Editor.
     /// </summary>
     [InitializeOnLoad]
