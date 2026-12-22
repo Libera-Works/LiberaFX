@@ -565,6 +565,23 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
             if (!any)
                 return Result::InvalidBinary;
         }
+        // #369: values that go from the instances up into their parent scope.
+        if (headerFlags & kLbPackageHeaderValueRoutes)
+        {
+            const auto none = std::array<std::uint8_t, 16>{};
+            if (!readList(reader, package.valueRoutes, [&](SpawnablePackageValueRoute& route) {
+                    auto width = std::int32_t{};
+                    if (!reader.readGuid(route.sourceContainerId) || !reader.readGuid(route.sourceNodeId) ||
+                        !reader.readGuid(route.targetNodeId) || !reader.readI32(width) || width < 1 || width > 4 ||
+                        !reader.readOptionalGuid(route.signalNodeId) || route.sourceNodeId == none ||
+                        route.targetNodeId == none || (route.signalNodeId && *route.signalNodeId == none))
+                        return false;
+                    route.width = static_cast<std::uint32_t>(width);
+                    return std::any_of(package.templates.begin(), package.templates.end(),
+                        [&](const auto& item) { return item.containerId == route.sourceContainerId; });
+                }) || package.valueRoutes.empty())
+                return Result::InvalidBinary;
+        }
         // #141: the saved asset's identity closes the package when the header flag says so (never all zero).
         if (headerFlags & kLbPackageHeaderAssetId)
         {

@@ -1079,6 +1079,8 @@
         "Core/tests/Host/InstanceGameIoTests.cpp",
         "Core/tests/Host/InnerSignalTests.cpp",
         "Core/Source/Host/LbSpawnableHostSignals.cpp",
+        "Core/Source/Host/LbSpawnableHostValueRoutes.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostValueRoutes.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostSignals.cpp",
         "Core/tests/Host/SceneBindingTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaInstanceGameIoFacadeTests.cpp",

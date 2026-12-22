@@ -150,10 +150,108 @@ void valueArrivesWithTheSignal()
     auto width = std::uint8_t{};
     LIBERAFX_CHECK(pool->value(instance, one.data(), value, width) == Result::Ok && value[0] == 3);
 }
+
+// The root's node 70 has no wire; the group 42 gives it its age (its node 91).
+auto givesItsAge() -> SpawnablePackage
+{
+    auto data = single();
+    data.parentBytecode = program({{70, -1}}, {{42, id(77)}});
+    auto route = SpawnablePackageValueRoute{};
+    route.sourceContainerId = id(42);
+    route.sourceNodeId = id(91);
+    route.targetNodeId = id(70);
+    route.width = 1;
+    data.valueRoutes.push_back(route);
+    return data;
+}
+
+// Without a Signal: the youngest running instance's value after each step; with none left the last value stays.
+void youngestInstanceGivesItsValue()
+{
+    auto host = start(givesItsAge());
+    const auto atRoot = [&] {
+        double value[4]{};
+        auto width = std::uint8_t{};
+        LIBERAFX_CHECK(host->rootValue(id(70).data(), value, width) == Result::Ok && width == 1);
+        return value[0];
+    };
+    LIBERAFX_CHECK(host->advance(0.5, 0.5) == Result::Ok && atRoot() == 0.5);
+    LIBERAFX_CHECK(host->advance(1, 0.5) == Result::Ok && atRoot() == 1);
+    LIBERAFX_CHECK(host->dispatchSignal(id(42).data()) == Result::Ok); // a second one, from t = 1
+    LIBERAFX_CHECK(host->advance(1.5, 0.5) == Result::Ok && atRoot() == 0.5);
+    LIBERAFX_CHECK(host->advance(2.5, 1) == Result::Ok && atRoot() == 1.5 && host->activeCount() == 1);
+    LIBERAFX_CHECK(host->advance(3.5, 1) == Result::Ok && host->activeCount() == 0);
+    const auto last = atRoot();
+    LIBERAFX_CHECK(last >= 1.5 && host->advance(4, 0.5) == Result::Ok && atRoot() == last);
+}
+
+void badValueRoutesAreRefused()
+{
+    const auto refused = [](auto change) {
+        auto data = givesItsAge();
+        change(data.valueRoutes[0]);
+        auto host = HostPtr{};
+        const auto result = SpawnableHost::create(std::move(data), {}, host);
+        return result == Result::InvalidBinary || (result == Result::Ok && host->advance(0, 0) == Result::InvalidBinary);
+    };
+    LIBERAFX_CHECK(refused([](auto& route) { route.sourceNodeId = id(9); }));
+    LIBERAFX_CHECK(refused([](auto& route) { route.targetNodeId = id(9); }));
+    LIBERAFX_CHECK(refused([](auto& route) { route.signalNodeId = id(3); })); // not a Signal that leaves the group
+}
+
+// A queued Signal keeps the value it was fired with, also when the queue closes up behind an instance that is stopped.
+void queuedSignalKeepsItsValue()
+{
+    auto pass = CustomNodeDescriptor{};
+    pass.typeId[15] = 77;
+    pass.abiVersion = 1;
+    pass.execution = CustomExecution::Signal;
+    pass.branchCount = 1;
+    pass.function = [](CustomNodeInvocation& call) noexcept {
+        call.selectedBranch = 0;
+        return Result::Ok;
+    };
+    auto simple = binary(2);
+    constant(simple, 0, id(1), 0);
+    signal(simple, 1, id(2), id(77));
+    const auto bytes = runtime_test_fixture::promoteSimpleProgram(simple, &pass, 1);
+    auto bindings = std::array<CustomNodeBinding, 2>{};
+    auto code = Program{};
+    LIBERAFX_CHECK(Program::load(bytes.data(), bytes.size(), &pass, 1, bindings.data(), bindings.size(), code) == Result::Ok);
+    auto pool = std::unique_ptr<GeneratorPool>{};
+    LIBERAFX_CHECK(GeneratorPool::create(code, id(42).data(), 4, 65536, 4, pool) == Result::Ok);
+    LIBERAFX_CHECK(pool->configureLifecycle({}) == Result::Ok);
+    LIBERAFX_CHECK(pool->setSignalOutputs(id(2).data(), 1) == Result::Ok);
+    auto carried = GeneratorSignalValue{};
+    carried.signalNodeId[15] = 2;
+    carried.sourceNodeId[15] = 1;
+    carried.width = 1;
+    LIBERAFX_CHECK(pool->setSignalValues(&carried, 1, 0) == Result::InvalidArgument);
+    LIBERAFX_CHECK(pool->setSignalValues(&carried, 1, 1) == Result::Ok);
+    GeneratorInstanceId instances[2]{};
+    auto live = GeneratorCapture{};
+    live.nodeId[15] = 1;
+    for (auto& instance : instances) {
+        LIBERAFX_CHECK(pool->spawn(0, nullptr, 0, instance) == Result::Ok);
+        live.value += 10;
+        LIBERAFX_CHECK(pool->setLive(instance, &live, 1) == Result::Ok && pool->start(instance) == Result::Ok);
+    }
+    LIBERAFX_CHECK(pool->dispatchSignalOwned(id(2).data(), 0, 100, 0) == Result::Ok);
+    live.value = 99;
+    LIBERAFX_CHECK(pool->writeNow(instances[1], &live, 1) == Result::Ok);
+    LIBERAFX_CHECK(pool->forceTerminate(instances[0]) == Result::Ok);
+    auto event = GeneratorSignalEvent{};
+    auto value = 0.0;
+    LIBERAFX_CHECK(pool->popSignalEvent(event, &value) && event.instanceId == instances[1] && value == 20);
+    LIBERAFX_CHECK(!pool->popSignalEvent(event, &value));
+}
 } // namespace
 
 int main()
 {
+    youngestInstanceGivesItsValue();
+    badValueRoutesAreRefused();
+    queuedSignalKeepsItsValue();
     valueArrivesWithTheSignal();
     spawnBelongsToTheInstance();
     signalGoesOnInside();

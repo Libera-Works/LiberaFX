@@ -39,6 +39,7 @@ auto SpawnableHost::Impl::advanceFrameBoundary(double at) -> Result {
     phase_timers::Scope evaluatePhase{phase_timers::Phase::FrameEvaluate};
     result = advanceScope(rootRef(), at);
     if (result == Result::Ok && !rootScope.forced) result = advanceInstances(at);
+    if (result == Result::Ok && valueRoutes && !rootScope.forced) result = passYoungestValues(); // #369
   }
   if (result == Result::Ok) {
     phase_timers::Scope dispatchPhase{phase_timers::Phase::FrameDispatch};

@@ -125,7 +125,7 @@ target_sources(liberafx_runtime PRIVATE Source/Topology/LbTopologySequential.cpp
 target_sources(liberafx_runtime PRIVATE Source/Host/LbSpawnableHostReuse.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Host/LbSpawnableHostCpuGroups.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Host/LbSpawnableHostInstanceLoop.cpp Source/Host/LbGeneratorPoolFrame.cpp) # #276
-target_sources(liberafx_runtime PRIVATE Source/Host/LbSpawnableHostScope.cpp Source/Host/LbSpawnableHostSignals.cpp) # #369
+target_sources(liberafx_runtime PRIVATE Source/Host/LbSpawnableHostScope.cpp Source/Host/LbSpawnableHostSignals.cpp Source/Host/LbSpawnableHostValueRoutes.cpp) # #369
 target_sources(liberafx_runtime PRIVATE Source/Vm/LbLogicalNodes.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Vm/LbPhasePrimitives.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Renderer/Metaball/LbMetaballMesher.cpp)

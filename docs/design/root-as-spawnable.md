@@ -172,6 +172,19 @@ without any pays nothing, and the package has no field for it. What the owner's 
 **Limit:** an input that a node with a state reads (one that only computes at an evaluation) has the value from the next
 step on, as before.
 
+**A value that goes up (R4).** Header flag 8192 and `SpawnablePackageValueRoute`: a node of a group, a node of its parent
+scope that nothing there computes, and maybe a Signal. Several levels are several routes. (`LbSpawnableHostValueRoutes.cpp`)
+- **With a Signal** the pool reads the value when the instance fires and keeps it with the queued Signal, so two instances
+  that fire in one step each send their own. Just before the Signal runs in the parent, the value is written there. At the
+  root it also travels with the Signal: an Output Signal whose value node has a wire of its own sends the instance's value
+  for this Signal and its own value for the root's Signals.
+- **Without a Signal** the parent has, after each step, the value of the youngest running instance of all groups that write
+  the node. An instance runs until it is destroyed, so also while only its particles live. With none running the last value
+  stays, and the game gets no event.
+- A package without value routes has no field, no memory (one empty pointer per host and per pool) and no work for it.
+
+Tests: `liberafx_inner_signal_tests`, `liberafx_spawnable_package_version_tests`, `--inner-game-io-played`.
+
 ## 7. Tests
 
 R0's records against R1 and R2, byte for byte. The existing `liberafx_finish_tests`, `NestedSpawnableTests`,

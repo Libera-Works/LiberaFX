@@ -175,10 +175,9 @@ inline Result applyParameters(Instance &instance, const GeneratorCapture *values
 }
 
 // #369: live inputs the graph reads in this very call: the inputs, their nodes' values and what depends on them, as the
-// value of a game's Signal at the root (NamedIo::writeSignalValue). liveApplied keeps what the instance has now.
-inline Result applyNow(Slot &slot, const GeneratorCapture *values, std::size_t count) noexcept
+// value of a game's Signal at the root (NamedIo::writeSignalValue). A slot's liveApplied keeps what it has now.
+inline Result applyNow(Instance &instance, const GeneratorCapture *values, std::size_t count) noexcept
 {
-    auto &instance = *slot.instance;
     auto result = applyParameters(instance, values, count);
     for (auto first = std::size_t{}; result == Result::Ok && first < count;)
     {
@@ -197,6 +196,11 @@ inline Result applyNow(Slot &slot, const GeneratorCapture *values, std::size_t c
         }
         first = next;
     }
+    return result;
+}
+inline Result applyNow(Slot &slot, const GeneratorCapture *values, std::size_t count) noexcept
+{
+    const auto result = applyNow(*slot.instance, values, count);
     for (auto index = std::size_t{}; index < count; ++index)
     {
         for (auto &applied : slot.liveApplied)
@@ -230,6 +234,13 @@ struct GeneratorPool::Impl final
     std::vector<GeneratorEvent> events;
     std::vector<GeneratorSignalEvent> signalEvents;
     std::vector<std::array<std::uint8_t, 16>> signalOutputs;
+    // #369: what the queued Signals carry; lanes has a row of `stride` for each place of signalEvents. Null: nothing.
+    struct SignalValues final {
+        std::vector<GeneratorSignalValue> list;
+        std::vector<double> lanes;
+        std::size_t stride = 0;
+    };
+    std::unique_ptr<SignalValues> signalValues;
     std::vector<SpawnCommand> commands;
     std::vector<GeneratorCapture> commandCaptures;
     std::size_t eventHead = 0, eventCount = 0, signalEventHead = 0,
@@ -307,6 +318,50 @@ struct GeneratorPool::Impl final
         ++eventCount;
         maybePending.store(true, std::memory_order_relaxed);
     }
+    auto readSignalValues(Slot &slot, const std::uint8_t nodeId[16], std::size_t place) noexcept -> Result
+    {
+        for (const auto &item : signalValues->list)
+        {
+            if (std::memcmp(item.signalNodeId, nodeId, 16) != 0)
+            {
+                continue;
+            }
+            double value[4]{};
+            auto width = std::uint8_t{};
+            const auto result = slot.instance->valueComponents(item.sourceNodeId, value, width);
+            if (result != Result::Ok || width < item.width)
+            {
+                return result != Result::Ok ? result : Result::InvalidValueType;
+            }
+            std::copy_n(value, item.width, signalValues->lanes.data() + place * signalValues->stride + item.lane);
+        }
+        return Result::Ok;
+    }
+    // The queued Signals of an instance go, and the values of the others move with them.
+    auto removeSignals(GeneratorInstanceId id) noexcept -> void
+    {
+        if (signalValues)
+        {
+            auto kept = std::size_t{};
+            const auto row = [&](std::size_t index) {
+                return signalValues->lanes.data() + ((signalEventHead + index) % signalEvents.size()) * signalValues->stride;
+            };
+            for (auto index = std::size_t{}; index < signalEventCount; ++index)
+            {
+                if (signalEvents[(signalEventHead + index) % signalEvents.size()].instanceId == id)
+                {
+                    continue;
+                }
+                if (kept != index)
+                {
+                    std::copy_n(row(index), signalValues->stride, row(kept));
+                }
+                ++kept;
+            }
+        }
+        removeQueued(signalEvents, signalEventHead, signalEventCount,
+                     [id](const auto &event) { return event.instanceId == id; });
+    }
     static auto observeSignal(void *context,
                               const std::uint8_t nodeId[16]) noexcept -> Result
     {
@@ -341,6 +396,14 @@ struct GeneratorPool::Impl final
                 return Result::InvalidArgument;
             }
             event.seed = slot->seed;
+            if (impl->signalValues)
+            {
+                const auto place = static_cast<std::size_t>(&event - impl->signalEvents.data());
+                if (const auto read = impl->readSignalValues(*slot, nodeId, place); read != Result::Ok)
+                {
+                    return read;
+                }
+            }
             ++impl->signalEventCount;
             impl->maybePending.store(true, std::memory_order_relaxed);
             break;

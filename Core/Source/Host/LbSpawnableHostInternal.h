@@ -950,6 +950,17 @@ struct SpawnableHost::Impl final {
   auto endScopeIfIdle(const ScopeRef &scope, double at, bool &began) -> Result;
   auto endIdleInstances(double at, bool &began) -> Result;
   auto pump(double at) -> Result;
+  // #369: the package's value routes (LbSpawnableHostValueRoutes.cpp); null without any.
+  struct ValueRoutes;
+  struct ValueRoutesDelete final { void operator()(ValueRoutes *value) const noexcept; };
+  std::unique_ptr<ValueRoutes, ValueRoutesDelete> valueRoutes;
+  auto prepareValueRoutes() -> Result;
+  auto signalValueLanes() noexcept -> double *; // where popSignalEvent writes
+  auto passSignalValues(TemplateState &state, const GeneratorSignalEvent &signal, std::uint64_t ownerTag) -> Result;
+  auto endSignalValues() noexcept -> void;
+  auto passYoungestValues() -> Result;
+  auto writeScope(TemplateState *owner, InstanceInfo *instance, const std::uint8_t node[16], const double *value,
+                  std::uint32_t width) -> Result;
   auto processPoolEvent(TemplateState &state, const GeneratorEvent &event,
                         double at) -> Result;
   auto publishNaturalDestroy(TemplateState &state, const InstanceInfo &instance,

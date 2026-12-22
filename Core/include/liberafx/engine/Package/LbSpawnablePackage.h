@@ -112,6 +112,18 @@ struct SpawnablePackageSignalRoute final {
     std::array<std::uint8_t, 16> targetNodeId{};
 };
 
+// #369: a value of a group's instance that goes up into its parent scope, to a node nothing there computes (at the root
+// the node a Game I/O output reads, which may have a wire of its own when signalNodeId is set). With a Signal: the value of
+// the instance that fired, just before that Signal reaches the parent. Without: that of the youngest running instance of
+// all groups that write the target, after each step.
+struct SpawnablePackageValueRoute final {
+    std::array<std::uint8_t, 16> sourceContainerId{};
+    std::array<std::uint8_t, 16> sourceNodeId{};
+    std::array<std::uint8_t, 16> targetNodeId{};
+    std::uint32_t width = 0; // 1..4; a Matrix is four routes
+    std::optional<std::array<std::uint8_t, 16>> signalNodeId;
+};
+
 // #141: header flag (the u32 after packageVersion): the package ends with the 16-byte identity of the saved asset it
 // was exported from. Every other header flag bit is invalid.
 inline constexpr std::uint32_t kLbPackageHeaderAssetId = 1u;
@@ -151,11 +163,13 @@ inline constexpr std::uint32_t kLbPackageHeaderRootGpuLifetime = 512u;
 inline constexpr std::uint32_t kLbPackageHeaderTemplateLife = 2048u;
 inline constexpr std::uint8_t kLbTemplateLifeGpuLifetime = 1u;
 inline constexpr std::uint8_t kLbTemplateLifeOnDestroy = 2u;
+// #369: header flag: a list of value routes (1 or more; SpawnablePackageValueRoute in its order) after the templates' life.
+inline constexpr std::uint32_t kLbPackageHeaderValueRoutes = 8192u;
 // Every header flag this build reads; a package with another one is refused.
 inline constexpr std::uint32_t kLbPackageHeaderKnown = kLbPackageHeaderAssetId | kLbPackageHeaderFixedStep |
     kLbPackageHeaderTemplateEndWhenIdle | kLbPackageHeaderTemplateBodies | kLbPackageHeaderDependencies |
     kLbPackageHeaderFixedSeed | kLbPackageHeaderLibraries | kLbPackageHeaderCostWeight | kLbPackageHeaderInstanceMatrix |
-    kLbPackageHeaderRootGpuLifetime | kLbPackageHeaderTemplateLife;
+    kLbPackageHeaderRootGpuLifetime | kLbPackageHeaderTemplateLife | kLbPackageHeaderValueRoutes;
 inline constexpr std::uint8_t kLbPackageLibrarySpriteAnimation = 1u;
 // #215: a Point Set table source (table kind 13 + key); flag kLbPackageLibrarySoft: no payload, the engine registers
 // the library's .lfxpts file (libera_library_register).
@@ -248,6 +262,7 @@ struct SpawnablePackage final {
     std::vector<SpawnablePackageTemplate> templates;
     std::vector<SpawnablePackageDestroyRoute> destroyRoutes;
     std::vector<SpawnablePackageSignalRoute> signalRoutes;
+    std::vector<SpawnablePackageValueRoute> valueRoutes; // #369
     // #203: what the effect references, reads and publishes; empty when the package carries no table.
     std::vector<SpawnablePackageDependency> dependencies;
     // #215: the package's Point Set library sources (held in the process library registry while the package lives)

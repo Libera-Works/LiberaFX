@@ -287,9 +287,7 @@ auto GeneratorPool::forceTerminate(GeneratorInstanceId id) noexcept -> Result
     // Purge even after natural retirement: host may not have routed the notice.
     removeQueued(impl_->events, impl_->eventHead, impl_->eventCount,
                  [id](const auto &event) { return event.instanceId == id; });
-    removeQueued(impl_->signalEvents, impl_->signalEventHead,
-                 impl_->signalEventCount,
-                 [id](const auto &event) { return event.instanceId == id; });
+    impl_->removeSignals(id);
     if (!slot)
     {
         return Result::Ok;
@@ -582,7 +580,7 @@ auto GeneratorPool::popEvent(GeneratorEvent &out) noexcept -> bool
     return true;
 }
 
-auto GeneratorPool::popSignalEvent(GeneratorSignalEvent &out) noexcept -> bool
+auto GeneratorPool::popSignalEvent(GeneratorSignalEvent &out, double *values) noexcept -> bool
 {
     auto lock = std::lock_guard<std::mutex>(impl_->mutex);
     if (impl_->executing || !impl_->signalEventCount)
@@ -590,10 +588,60 @@ auto GeneratorPool::popSignalEvent(GeneratorSignalEvent &out) noexcept -> bool
         return false;
     }
     out = impl_->signalEvents[impl_->signalEventHead];
+    if (values && impl_->signalValues)
+    {
+        const auto stride = impl_->signalValues->stride;
+        std::copy_n(impl_->signalValues->lanes.data() + impl_->signalEventHead * stride, stride, values);
+    }
     impl_->signalEventHead =
         (impl_->signalEventHead + 1) % impl_->signalEvents.size();
     --impl_->signalEventCount;
     return true;
+}
+
+auto GeneratorPool::setSignalValues(const GeneratorSignalValue *values, std::size_t count, std::size_t lanes) noexcept
+    -> Result
+{
+    if (!count || !values || !lanes ||
+        std::any_of(values, values + count, [&](const auto &item) {
+            return item.width < 1 || item.width > 4 || item.lane > lanes || lanes - item.lane < item.width;
+        }))
+    {
+        return Result::InvalidArgument;
+    }
+    auto lock = std::lock_guard<std::mutex>(impl_->mutex);
+    if (impl_->executing || impl_->active || impl_->signalEventCount)
+    {
+        return Result::Busy;
+    }
+    try
+    {
+        auto store = std::make_unique<Impl::SignalValues>();
+        store->list.assign(values, values + count);
+        store->stride = lanes;
+        store->lanes.resize(impl_->signalEvents.size() * lanes);
+        impl_->signalValues = std::move(store);
+        return Result::Ok;
+    }
+    catch (const std::bad_alloc &)
+    {
+        return Result::InsufficientWork;
+    }
+}
+
+auto GeneratorPool::writeNow(GeneratorInstanceId id, const GeneratorCapture *values, std::size_t count) noexcept -> Result
+{
+    if (!values || count > 256)
+    {
+        return Result::InvalidArgument;
+    }
+    auto lock = std::lock_guard<std::mutex>(impl_->mutex);
+    if (impl_->executing)
+    {
+        return Result::Busy;
+    }
+    auto slot = impl_->find(id);
+    return slot ? generator_pool_detail::applyNow(*slot, values, count) : Result::InvalidHandle;
 }
 
 auto GeneratorPool::pendingEventCount() const noexcept -> std::size_t

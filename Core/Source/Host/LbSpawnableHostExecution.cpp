@@ -582,7 +582,7 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
       };
       while (eventCount < events.size() && !childGameFull()) {
         auto signal = GeneratorSignalEvent{};
-        if (!state.pool->popSignalEvent(signal)) {
+        if (!state.pool->popSignalEvent(signal, valueRoutes ? signalValueLanes() : nullptr)) {
           break;
         }
         auto ownerTag = std::uint64_t{};
@@ -621,6 +621,16 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
           return fail(result);
         }
         auto ownerContext = OwnerTagOperation(currentOwnerTag, ownerTag);
+        struct Values final { // #369: what the Signal carries is there while the owner's graph runs it
+          Impl *host;
+          ~Values() { if (host) host->endSignalValues(); }
+        } carried{valueRoutes ? this : nullptr};
+        if (valueRoutes) {
+          result = passSignalValues(state, signal, ownerTag);
+          if (result != Result::Ok) {
+            return fail(result);
+          }
+        }
         for (const auto &route : packageData.signalRoutes) {
           if (!sameId(route.sourceContainerId.data(), signal.containerId) ||
               !sameId(route.sourceNodeId.data(), signal.nodeId)) {

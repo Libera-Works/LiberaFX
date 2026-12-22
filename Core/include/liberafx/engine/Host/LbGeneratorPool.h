@@ -46,6 +46,14 @@ struct GeneratorSignalEntry final {
     std::size_t liveCount = 0;
 };
 
+// #369: a value that leaves an instance with one of its Signals: read when the Signal fires, kept with the queued event.
+struct GeneratorSignalValue final {
+    std::uint8_t signalNodeId[16]{};
+    std::uint8_t sourceNodeId[16]{};
+    std::uint32_t width = 0; // 1..4
+    std::uint32_t lane = 0;  // its place in the values of an event
+};
+
 struct GeneratorLifecycle final {
     std::uint8_t onStartNodeId[16]{};
     std::uint8_t lifeNodeId[16]{};
@@ -201,7 +209,12 @@ public:
     Result valueInDispatch(GeneratorInstanceId id, const std::uint8_t nodeId[16],
                            double out[4], std::uint8_t& width, std::uint8_t port = 0) noexcept;
     bool popEvent(GeneratorEvent& out) noexcept;
-    bool popSignalEvent(GeneratorSignalEvent& out) noexcept;
+    // values: room for the lanes given to setSignalValues, written when the pool has such values; or null.
+    bool popSignalEvent(GeneratorSignalEvent& out, double* values = nullptr) noexcept;
+    // Before the first spawn. lanes: the size of one event's values.
+    Result setSignalValues(const GeneratorSignalValue* values, std::size_t count, std::size_t lanes) noexcept;
+    // Unwired inputs of a running instance and their nodes' values, for the readers of this very call.
+    Result writeNow(GeneratorInstanceId id, const GeneratorCapture* values, std::size_t count) noexcept;
     std::size_t pendingEventCount() const noexcept;
     std::size_t pendingSignalEventCount() const noexcept;
     std::size_t activeCount() const noexcept;

@@ -540,7 +540,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
   } else {
     lifecycle.emplace(*rootInstance);
   }
-  return Result::Ok;
+  return packageData.valueRoutes.empty() ? Result::Ok : prepareValueRoutes();
 }
 
 } // namespace liberafx

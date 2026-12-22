@@ -29,6 +29,12 @@ struct NamedIoPort final {
     bool signalValue = false;
 };
 
+// #369: a value for the node an Output Signal's value port reads, that came from a group with the Signal.
+struct NamedIoTravel final {
+    std::uint8_t nodeId[16]{};
+    double values[4]{};
+};
+
 struct NamedIoIdentity final {
     std::uint8_t containerId[16]{};
     std::uint64_t instanceId = 0;
@@ -97,6 +103,9 @@ public:
     Result fireDeferredSignal(double time, std::size_t instructionBudget) noexcept;
     // Intended for a compiled output-signal callback. Only queues a record.
     Result emitSignal(const char* name) noexcept;
+    // #369: until called again, an Output Signal whose value node is one of these carries that value instead of its own.
+    // The caller keeps the list alive and ends with (null, 0).
+    void setTravelling(const NamedIoTravel* values, std::size_t count) noexcept;
     // Retry this after draining if update reported QueueRejected.
     Result publishProperties() noexcept;
     bool popEvent(NamedIoEvent& out) noexcept;

@@ -90,6 +90,48 @@ int main()
     auto flagOnly = bytes;
     put(flagOnly.data() + 20, liberafx::kLbPackageHeaderFixedStep, 4);
     require(liberafx::loadSpawnablePackage(flagOnly.data(), flagOnly.size(), package) == liberafx::Result::InvalidBinary);
+    // #369: header flag 8192: at least one value route, each from a template of the package.
+    const auto withRoute = [&](std::int32_t count, std::uint8_t container, std::uint8_t source, std::uint8_t target,
+                               std::int32_t width, int signal) {
+        constexpr auto kLbTemplates = std::size_t{41}, kLbTemplateSize = std::size_t{54}, kLbTail = std::size_t{9};
+        auto value = bytes;
+        put(value.data() + 20, liberafx::kLbPackageHeaderValueRoutes, 4);
+        put(value.data() + kLbTemplates, 1, 4);
+        auto body = std::vector<std::uint8_t>(kLbTemplateSize, 0);
+        body[0] = 7;
+        value.insert(value.begin() + kLbTemplates + 4, body.begin(), body.end());
+        value.insert(value.end() - 1, kLbTail, 0); // the template's GPU programs, parent and CPU programs
+        value.push_back(0);                           // and its keep-alive flag
+        const auto number = [&](std::int32_t item) {
+            value.resize(value.size() + 4);
+            put(value.data() + value.size() - 4, static_cast<std::uint32_t>(item), 4);
+        };
+        const auto guid = [&](std::uint8_t first) {
+            value.push_back(first);
+            value.resize(value.size() + 15);
+        };
+        number(count);
+        if (count > 0) {
+            guid(container);
+            guid(source);
+            guid(target);
+            number(width);
+            value.push_back(signal >= 0 ? 1 : 0);
+            if (signal >= 0) guid(static_cast<std::uint8_t>(signal));
+        }
+        put(value.data() + 8, value.size(), 8);
+        return liberafx::loadSpawnablePackage(value.data(), value.size(), package);
+    };
+    require(withRoute(1, 7, 1, 2, 3, -1) == liberafx::Result::Ok && package.valueRoutes.size() == 1);
+    require(package.valueRoutes[0].width == 3 && package.valueRoutes[0].targetNodeId[0] == 2 && !package.valueRoutes[0].signalNodeId);
+    require(withRoute(1, 7, 1, 2, 4, 5) == liberafx::Result::Ok && (*package.valueRoutes[0].signalNodeId)[0] == 5);
+    require(withRoute(0, 7, 1, 2, 3, -1) == liberafx::Result::InvalidBinary); // no route
+    require(withRoute(1, 8, 1, 2, 3, -1) == liberafx::Result::InvalidBinary); // unknown group
+    require(withRoute(1, 7, 0, 2, 3, -1) == liberafx::Result::InvalidBinary); // no source, no target, no Signal
+    require(withRoute(1, 7, 1, 0, 3, -1) == liberafx::Result::InvalidBinary);
+    require(withRoute(1, 7, 1, 2, 3, 0) == liberafx::Result::InvalidBinary);
+    require(withRoute(1, 7, 1, 2, 0, -1) == liberafx::Result::InvalidBinary); // width
+    require(withRoute(1, 7, 1, 2, 5, -1) == liberafx::Result::InvalidBinary);
     // #180: header flag 4 needs at least one template that ends when idle; this package has no templates.
     auto endWhenIdleOnly = bytes;
     put(endWhenIdleOnly.data() + 20, liberafx::kLbPackageHeaderTemplateEndWhenIdle, 4);

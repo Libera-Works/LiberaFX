@@ -89,6 +89,8 @@ struct NamedIo::Impl final {
     bool observerAttached = false;
     NamedIoIdentity identity{};
     std::array<double, 3> origin{};
+    const NamedIoTravel* travelling = nullptr;
+    std::size_t travellingCount = 0;
 
     explicit Impl(Instance& value) : instance(value) {}
 
@@ -148,6 +150,7 @@ struct NamedIo::Impl final {
                        std::size_t width) noexcept -> Result;
     auto readOutputValues(const named_io_detail::Port& port,
                           std::array<double, 16>& values) noexcept -> Result;
+    auto readSignalOutput(const named_io_detail::Port& port, std::array<double, 16>& values) noexcept -> Result;
     auto outputChanged(const named_io_detail::Port& port,
                        const std::array<double, 16>& values) const noexcept -> bool;
     auto publishProperties() noexcept -> Result;

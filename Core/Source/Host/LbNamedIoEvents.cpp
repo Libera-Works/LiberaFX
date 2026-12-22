@@ -1,6 +1,31 @@
 #include "LbNamedIoInternal.h"
 
+#include <algorithm>
+
 namespace liberafx {
+
+auto NamedIo::Impl::readSignalOutput(const named_io_detail::Port& port, std::array<double, 16>& values) noexcept -> Result
+{
+    const auto result = readOutputValues(port, values);
+    const auto rowWidth = port.width == 16 ? 4u : port.width;
+    for (auto item = std::size_t{}; item < travellingCount; ++item)
+    {
+        for (auto row = 0u; row < port.nodeCount; ++row)
+        {
+            if (std::memcmp(port.nodeIds[row].data(), travelling[item].nodeId, 16) == 0)
+            {
+                std::copy_n(travelling[item].values, rowWidth, values.data() + row * rowWidth);
+            }
+        }
+    }
+    return result;
+}
+
+void NamedIo::setTravelling(const NamedIoTravel* values, std::size_t count) noexcept
+{
+    impl_->travelling = values;
+    impl_->travellingCount = count;
+}
 
 auto NamedIo::observeSignal(void* context, const std::uint8_t nodeId[16]) noexcept -> Result
 {
@@ -29,7 +54,7 @@ auto NamedIo::observeSignal(void* context, const std::uint8_t nodeId[16]) noexce
         if (const auto* value = impl.signalValueOf(index))
         {
             auto values = std::array<double, 16>{};
-            const auto result = impl.readOutputValues(*value, values);
+            const auto result = impl.readSignalOutput(*value, values);
             if (result != Result::Ok)
             {
                 return result;
@@ -62,7 +87,7 @@ auto NamedIo::emitSignal(const char* name) noexcept -> Result
     if (const auto* value = impl_->signalValueOf(index))
     {
         auto values = std::array<double, 16>{};
-        const auto result = impl_->readOutputValues(*value, values);
+        const auto result = impl_->readSignalOutput(*value, values);
         if (result != Result::Ok)
         {
             return result;
