@@ -174,7 +174,7 @@ tests of the three engines. For the automatic end of R4:
 
 ## 8. Game I/O and Current Camera inside groups (R4, second half)
 
-Status: agreed by the coordinator on 2026-12-22; 8.1 is still to be shown to the user, because authors see it. The converter
+Status: decided on 2026-12-22, 8.1 by the user, the rest by the coordinator. The converter
 and editor side is built (`Editor/Models/Graph/InnerGameIoLowering.cs`), Core's part (8.5) is not.
 
 The converter lifts such a card to the root of its file and routes it in, as `OwnerMatrixLowering` does. Inputs go in
@@ -183,8 +183,9 @@ without such cards is not touched, so its package stays the same byte for byte.
 
 ### 8.1 Output Property written by several instances
 
-- **Recommended:** the game reads one value per name: that of the **youngest running instance** (the latest spawned;
+- **Decided (2026-12-22):** the game reads one value per name: that of the **youngest running instance** (the latest spawned;
   of two spawned in one step, the higher instance id). When it ends, the next youngest gives the value.
+  An instance counts as running until it is destroyed.
 - **When none runs:** the last value stays and no event is sent. Before the first instance the value is the type's
   zero (identity for a Matrix). A game that must know whether one runs uses its own Output Property or Signal.
 - **Why:** the order does not depend on slot order, and one instance, the common case, behaves like the root.
@@ -265,4 +266,4 @@ One name gets its value from Spawnable Groups **or** from the rest of the effect
   Two ports of one name are no way out: Core and the converter require unique names.
 - **Output Property: stay with the refusal.** It is a question of meaning, not of cost: while an instance runs, two values
   want to be the current one. "The root's value when no instance runs" is a possible rule, but it contradicts "the last value
-  stays" (8.1), so it belongs to the user's answer to question 1.
+  stays", which is decided (8.1).
