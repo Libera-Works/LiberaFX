@@ -32,7 +32,7 @@ internal sealed class BakeHost : IDisposable
 
     public ulong Create(byte[] package, uint eventCapacity = 4096)
     {
-        Check(Export<CreateHost>("libera_spawnable_host_create")(package, (ulong)package.Length, 32, 256UL * 1024 * 1024, eventCapacity, 10000, out var host), "create");
+        Check(Export<CreateHost>("libera_spawnable_host_create")(package, (ulong)package.Length, 0, 256UL * 1024 * 1024, eventCapacity, 10000, out var host), "create");
         return host;
     }
     public int Advance(ulong host, double time, double delta)

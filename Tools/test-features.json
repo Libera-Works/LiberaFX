@@ -5056,6 +5056,7 @@
         "Tests/InstanceLimitTests.cs",
         "Core/tests/Host/InstanceLimitTests.cpp",
         "Core/Source/Host/LbGrowingRing.h",
+        "Core/Source/Host/LbRunningList.h",
         "Plugins/Godot/src/Player/LiberaFxGodotPlayerStatistics.cpp",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuStatistics.cpp",
         "Plugins/Godot/liberafx_statistics_overlay.gd",

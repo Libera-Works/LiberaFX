@@ -14,7 +14,7 @@ extern "C" {
 /* Host ABI records keep this packing whatever the includer uses (see Base.h). */
 #pragma pack(push, 8)
 /* maxActivePerTemplate and memoryBudgetBytesPerTemplate are the per-host limits libera_spawnable_host_create takes;
-   0 keeps the C++ defaults (32 and 4 MiB). #153: capacity is the hosts prepared up front (0 = 16); the pool grows in
+   0 keeps the C++ defaults (4096 and 4 MiB). #153: capacity is the hosts prepared up front (0 = 16); the pool grows in
    growthChunk steps (0 = capacity) up to maximumCapacity (0 = 1024; below capacity = never grows) and
    memoryBudgetBytes (0 = none; estimated bytes of all prepared hosts). */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSpawnableHostPoolOptions {
@@ -304,7 +304,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_r
 /* Every SpawnableHostOptions field. Zero keeps the C++ default for the limits marked so. */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSpawnableHostOptions {
     uint32_t structSize;
-    uint32_t maxActivePerTemplate;         /* 0 = 32 */
+    uint32_t maxActivePerTemplate;         /* 0 = 4096, the most */
     uint64_t memoryBudgetBytesPerTemplate; /* 0 = 4 MiB */
     uint32_t eventCapacity;                /* 0 = 128 */
     uint32_t instructionBudget;            /* 0 = 10000 */

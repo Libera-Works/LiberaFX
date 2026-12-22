@@ -94,16 +94,16 @@
       "id": "group-instances",
       "class": "constraint",
       "title": "Running instances per Spawnable Group",
-      "value": "32 by default, all instances of the group in one effect together; Max Active Per Template of the component or maxActivePerTemplate of the platform profile sets 1 to 4096",
+      "value": "4096, all instances of the group in one effect together; Max Active Per Template of the component or maxActivePerTemplate of the platform profile sets a lower one",
       "behavior": "drop",
       "description": "A spawn past the limit is left out and counted (groupInstanceRejects): the new instance does not exist, nothing waits for it and none of its Signals fire. The Signal that asked for it goes on, and so do the running instances.",
-      "fix": "Give the group a Life Time, or a shorter one, spawn it less often, or raise the limit. Groups inside groups multiply: 10 that each start 10 that each start 10 make 1000."
+      "fix": "Give the group a Life Time, or a shorter one, or spawn it less often. Raise the limit if the component or the platform profile sets a low one. Groups inside groups multiply: 10 that each start 10 that each start 10 make 1000."
     },
     {
       "id": "group-memory",
       "class": "constraint",
       "title": "Memory for the instances of a Spawnable Group",
-      "value": "4 MiB per group by default (a few KiB per instance, its particles not counted); the component or memoryPerTemplateKiB of the platform profile sets it",
+      "value": "4 MiB per group by default (usually 1 to 3 KiB per instance, its particles not counted); the component or memoryPerTemplateKiB of the platform profile sets it",
       "behavior": "drop",
       "description": "A spawn that finds no memory left is left out and counted (groupMemoryRejects), like one past the number of running instances.",
       "fix": "As for the number of running instances, or raise the memory limit."

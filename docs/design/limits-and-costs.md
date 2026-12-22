@@ -87,6 +87,35 @@ full; a slot chunk holds at most 32 instances, so an instance never moves. The s
 group counts, not `eventCapacity`. A step that needs no more room allocates nothing. What has grown stays: a host that
 goes back to its engine's pool keeps its room for the next user, because the same effect usually needs it again.
 
+### Many instances
+
+The limit is 4096 instances a group and host (`kLbMaxInstancesPerGroup`), which is also the default: it only stops an
+effect that starts groups faster than they end. Nothing in the format or in the code needs that number. Cycles per
+instance, measured on one PC (2026-12-22), a group with a Life Time and nothing else:
+
+| Running | A spawn by a game Signal | A step | A step in which all end | Memory |
+| --- | --- | --- | --- | --- |
+| 256 | 6,000-8,500 | 530-950 | 1,800 | 1.0 KiB |
+| 1,000 | 7,300-10,000 | 640-1,140 | 1,900 | 1.0 KiB |
+| 4,000 | 11,000-15,000 | 820-1,280 | 1,900-3,000 | 1.0 KiB |
+
+The step that takes a new block of 32 slots or doubles a list costs 0.1 to 0.2 ms at 4,000 instances. What keeps the
+cost per instance flat: a list closes a gap from its nearer end (`LbRunningList.h`), an instance counts its children, and
+an owner is found by its tag, which only grows. Still over all instances: a Signal of the root or of the game looks once
+for instances that are over, and each different time at which a Delay runs out looks for the next one (at most 128 a frame).
+
+Groups of the samples need 1.7 to 12 KiB an instance (median 1.8), so 4 MiB hold 2,340 instances of the median group and
+346 of the largest. In the sum over them: values 26 %, defaults 29 %, event masks 17 %, node states 7 %, the Signal queue
+3 %; the rest is the slot itself (648 bytes). Of the values, 39 % are only passed on inside one evaluation, 29 % come from
+constants and never change, and 32 % must stay.
+
+**Not in the group's memory limit:** its CPU particles. A world with room for 10 particles takes about 31 KiB, so 1,000
+instances take 31 MB and 4,000 take 125 MB. Only the number of instances bounds that.
+
+**GPU particles** do not depend on the limit either. Every engine keeps one pool for each GPU Particle program, which
+starts small and doubles (Unreal: one buffer up to 1 GiB; Unity and Godot: more and more chunks of at most 256 MiB each).
+A system that finds no place in it gets buffers of its own, so only the graphics memory bounds them.
+
 ## GPU
 
 The GpuParticle kernel binds 4 UAVs (Particles, CustomData, Registers, Trace) and 8 SRVs (Instructions, VolumeFields,
