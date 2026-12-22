@@ -99,8 +99,8 @@ namespace LiberaFx.Unity.Editor
                 foreach (var name in TileCells)
                 {
                     owner = new GameObject("Procedural " + name) { layer = 8 }; owner.SetActive(false);
-                    var player = owner.AddComponent<LiberaFxSpawnableComponent>();
-                    var package = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>("Assets/ProceduralFixtures/" + name + ".lfxp");
+                    var player = owner.AddComponent<LiberaFxEffect>();
+                    var package = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>("Assets/ProceduralFixtures/" + name + ".lfxp");
                     Require(package && player.ConfigureForSession(package, null, true) == NativeResult.Ok, "Configure failed.");
                     owner.SetActive(true);
                     Require(player.Play() == NativeResult.Ok && player.AdvancePreview(.1) == NativeResult.Ok, name + ": " + player.LastError);

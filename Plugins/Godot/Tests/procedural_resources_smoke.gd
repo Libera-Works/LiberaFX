@@ -99,12 +99,12 @@ func numbers(file: String) -> Array:
 func has_core_tile_cells(viewport: SubViewport, output: String, sample: String) -> bool:
 	var owner := Node3D.new()
 	viewport.add_child(owner)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	owner.add_child(player)
-	if not require(player.play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0, "Cannot play " + sample + ": " + player.get_gpu_error()):
+	if not require(player._play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0, "Cannot play " + sample + ": " + player.get_gpu_error()):
 		return false
 	player.set_process(false)
-	if not require(player.advance(0.1) == 0, "Cannot advance " + sample):
+	if not require(player._advance(0.1) == 0, "Cannot advance " + sample):
 		return false
 	var drawn: Image = await capture(viewport, sample)
 	drawn.save_png(output + "/" + sample + ".png")
