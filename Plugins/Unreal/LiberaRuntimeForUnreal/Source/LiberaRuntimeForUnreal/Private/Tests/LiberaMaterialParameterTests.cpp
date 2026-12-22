@@ -686,7 +686,8 @@ bool FLiberaWorldPortPixelTest::RunTest(const FString&)
         {
             auto shown = FShown{};
             const auto name = label + what;
-            if (!Show(*this, path, material, *name, shown, {}, 165, true, pose)) return;
+            // 270: the oldest particle is 3.5 s old, and a way that leaves out the effect's turn ends 75 cm from the marker (limit 50).
+            if (!Show(*this, path, material, *name, shown, {}, 270, true, pose)) return;
             auto green = 0, red = 0;
             for (const auto& pixel : shown.Pixels)
             {

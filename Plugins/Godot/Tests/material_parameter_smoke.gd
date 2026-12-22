@@ -351,7 +351,9 @@ func world_ports(renderer: String, how: String) -> void:
 		var holder: Node3D = player.get_parent()
 		holder.rotation = Vector3(0.35, 0.6, 0.26)
 		holder.scale = Vector3.ONE * 0.5
-	await step(players, 165)
+	# The oldest particle is 3.5 s old then: a way that leaves out the effect's turn ends 0.75 m from the marker, one that has the
+	# scale twice 0.87 m, one without the scale 1.75 m. The limit in WORLD_SHADER is 0.35 m.
+	await step(players, 270)
 	var ways := world_pixels(await picture(what.replace(" ", "_").replace("(", "").replace(")", "")))
 	check(ways.y == 0 and ways.x > 200, "%s: every way ends at the marker (%d green, %d red pixels)" % [what, ways.x, ways.y])
 	if renderer == "cpu-sprite" and how.is_empty() and not compatibility:
