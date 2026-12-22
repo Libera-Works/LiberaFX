@@ -248,6 +248,8 @@ Unreal の単位と軸に変換します（[単位](engine-differences.md#units)
   `STATE_FINISHED`、`STATE_FAILED`。`STATE_FAILED` の理由は `get_gpu_error()` で読めます。
 - パッケージのソフトな Point Set ライブラリーがまだ割り当てられていない間は `STATE_LOADING` で、割り当てられると再生が始まります。
 - ノードかその親を隠すとエフェクトも隠れます。シミュレーションは進み続けます。
+- `reparent()` や、`remove_child()` と `add_child()` で同じフレームのうちに別の親へ移すと、エフェクトはそのまま続きます。グラフは
+  [Owner Discontinuity](game-io.md#owner-discontinuity-cuts-switches-teleports) でそれに反応できます。フレームの終わりにノードがツリーに戻っていなければ、エフェクトは止まります。
 - エフェクトが送るものは `signal_received` と `property_changed` で受け取ります（[Game I/O](game-io.md)）。クラスの全体はエディターのヘルプ（F1）にあります。
 
 ### エフェクトのテクスチャーをアセットにする {#texture-assets}

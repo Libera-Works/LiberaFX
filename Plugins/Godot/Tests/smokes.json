@@ -612,6 +612,32 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "reparent_smoke": {
+      "$comment": "#290 a node that changes its parent: the effect survives within one frame (playing, paused, Loading, in a handler, GPU nodes), reports the jump, and stops when it is not added again.",
+      "files": [
+        {
+          "from": "gameio/Reattach.lfxp",
+          "to": "Reattach.lfxp"
+        },
+        {
+          "from": "gpu-procedural-model.lfxp",
+          "to": "gpu-procedural-model.lfxp"
+        },
+        {
+          "from": "point-set/gpu-point-set-library-soft.lfxbundle",
+          "to": "gpu-point-set-library-soft.lfxbundle"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 120,
+      "testHooks": false
+    },
     "game_api_handlers_smoke": {
       "$comment": "#290 handlers of the game API: free, restart and force in a handler, Signals of time 0 come with the first advance, calls from another thread are Busy.",
       "files": [

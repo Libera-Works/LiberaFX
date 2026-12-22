@@ -316,13 +316,19 @@ LiberaSharedEffectWorld* LiberaFxEffect::shared_world() { return LiberaSharedEff
 LiberaSharedEffectWorld* LiberaSharedEffectWorld::of(Node& node)
 {
     if (!node.get_tree()) { return nullptr; }
-    auto* root = node.get_tree()->get_root();
-    auto* found = godot::Object::cast_to<LiberaSharedEffectWorld>(root->get_node_or_null(godot::NodePath("__LiberaFxSharedWorld")));
+    auto* found = existing(node);
     if (!found) {
         found = memnew(LiberaSharedEffectWorld);
-        found->set_name("__LiberaFxSharedWorld"); root->add_child(found);
+        found->set_name("__LiberaFxSharedWorld"); node.get_tree()->get_root()->add_child(found);
     }
     return found;
+}
+
+LiberaSharedEffectWorld* LiberaSharedEffectWorld::existing(Node& node)
+{
+    if (!node.get_tree()) { return nullptr; }
+    return godot::Object::cast_to<LiberaSharedEffectWorld>(
+        node.get_tree()->get_root()->get_node_or_null(godot::NodePath("__LiberaFxSharedWorld")));
 }
 
 liberafx::TopologyBackend LiberaFxEffect::hostTopologyBackend() const

@@ -102,6 +102,9 @@ class LiberaSharedEffectWorld final : public Node {
     struct Pending { uint64_t player = 0, generation = 0; double time = 0, delta = 0; uint64_t revision = 0; };
     std::unique_ptr<EffectWorld> world_;
     std::vector<Pending> pending_, ready_;
+    std::vector<uint64_t> leftTree_;
+    uint64_t processedFrame_ = UINT64_MAX; // the last process frame _process ran in
+    void askLeftTree();
     // #256: players stamp the pass they queue in; a new pass each time pending_ is taken. Passes come from one counter
     // for every world, so a world created at a freed world's address never sees an old stamp.
     static inline uint64_t nextQueuePass_ = 0;
@@ -131,6 +134,11 @@ public:
     ~LiberaSharedEffectWorld() override;
     // The tree's shared world (created on first use).
     static LiberaSharedEffectWorld* of(Node& node);
+    // The same without creating it: null when there is none.
+    static LiberaSharedEffectWorld* existing(Node& node);
+    // An effect whose node left the tree: it is asked at the end of this frame whether it is back.
+    void left_tree(LiberaFxEffect& player);
+    void _exit_tree() override;
     bool set_external_shape(uint64_t id, const godot::PackedStringArray& tags, const ExternalFieldShape& shape);
     void remove_external_shape(uint64_t id);
     bool query_fields(const godot::PackedStringArray& tags, int mode, int combine, const godot::Vector3& position, FieldQueryResult& out) const;
@@ -528,13 +536,14 @@ public:
 
     void _ready() override;
     void _process(double delta) override;
-    void _exit_tree() override
-    {
-        stop();
-    }
+    // The effect survives when the node is in the tree again within the same frame (reparent, or remove_child and
+    // add_child); otherwise it stops at the end of that frame (LiberaFxGodotPlayerState.cpp).
+    void _enter_tree() override;
+    void _exit_tree() override;
 
 protected:
     static void _bind_methods();
+    void _notification(int what);
 
 private:
     static int code(Result result) { return static_cast<int>(result); }
@@ -571,6 +580,10 @@ private:
     void pollLibraries();
     int prewarmBytes(const PackedByteArray& bytes, int capacity, int workers);
     void release(State state);
+    friend class LiberaSharedEffectWorld;
+    void stopUnlessBack(bool last);
+    bool outOfTree_ = false, outOfTreeCheck_ = false; // left the tree; stopUnlessBack will be called
+    std::uint64_t outOfTreeFrame_ = 0, outOfTreeOf_ = 0; // the process frame it left in, and the tree
     int failPlay(Result result);
     // The host whose values can be read: the playing one, or the finished one until the next play or stop.
     bool instanceTarget(const String& containerId, std::int64_t instanceId, SpawnableDebugTarget& out) const;

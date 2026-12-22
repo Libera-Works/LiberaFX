@@ -74,6 +74,7 @@ public static class GameIoCompilationTests
             WriteStartSignalFixture(fixtureDirectory, "StartSignal.lfxp", autoDestroy: false);
             WriteStartSignalFixture(fixtureDirectory, "StartSignalOver.lfxp", autoDestroy: true);
             WriteManyStartSignalsFixture(fixtureDirectory);
+            WriteReattachFixture(fixtureDirectory);
         }
         var spawnableDefinition = GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.SpawnableGroup);
         var templateWithGameIo = new GraphNodeSnapshot(Guid.NewGuid(), spawnableDefinition.Kind,
@@ -156,6 +157,22 @@ public static class GameIoCompilationTests
             }
         }
         WriteFixture(fixtureDirectory, "ManyStartSignals.lfxp", new GraphSnapshot([.. nodes], [.. connections]) { AutoDestroyWhenIdle = false });
+    }
+
+    // What the game hears of a jump of the owner: Signal "jumped" and Property "kind"; "trigger" answers "heard".
+    private static void WriteReattachFixture(string fixtureDirectory)
+    {
+        var jump = Node(new GraphNodeKind("OwnerDiscontinuity"));
+        var jumped = Node(GraphNodeKind.OutputSignal, ("name", "jumped"));
+        var kind = Node(GraphNodeKind.OutputProperty, ("name", "kind"), ("valueType", 0));
+        var trigger = Node(GraphNodeKind.InputSignal, ("name", "trigger"));
+        var heard = Node(GraphNodeKind.OutputSignal, ("name", "heard"));
+        WriteFixture(fixtureDirectory, "Reattach.lfxp", new GraphSnapshot([jump, jumped, kind, trigger, heard],
+        [
+            new(jump.Id, jumped.Id, "signal", "then"),
+            new(jump.Id, kind.Id, "value", "kind"),
+            new(trigger.Id, heard.Id, "signal", "then")
+        ]) { AutoDestroyWhenIdle = false });
     }
 
     private static void WriteFixture(string fixtureDirectory, string file, GraphSnapshot graph) =>

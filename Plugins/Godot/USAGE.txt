@@ -146,6 +146,8 @@ Control the effect from GDScript on the main thread, with the node in the scene 
 * A soft library that is not bound yet makes play() wait in STATE_LOADING; one
   warning names it. A package that cannot play is STATE_FAILED.
 * Hiding the node or a parent hides the effect; the simulation goes on.
+* A new parent within one frame (reparent(), or remove_child() and add_child())
+  keeps the effect playing. A node outside the tree when the frame ends stops it.
 * Numeric results are Core Result codes (0 = Ok; see
   Core\include\liberafx\LbRuntimeResult.h).
 

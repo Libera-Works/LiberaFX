@@ -267,6 +267,10 @@ a burst at time 0 is already born, as in Unreal and Unity.
 - While a soft Point Set library of the package is not bound yet, the state is
   `STATE_LOADING`, and the effect starts once it is bound.
 - Hiding the node or one of its parents hides the effect; the simulation goes on.
+- The effect goes on when the node gets another parent within one frame, with
+  `reparent()` or with `remove_child()` and `add_child()`; the graph can react to
+  it with [Owner Discontinuity](game-io.md#owner-discontinuity-cuts-switches-teleports).
+  When the node is not in the tree again at the end of that frame, the effect stops.
 - `signal_received` and `property_changed` carry what the effect sends
   ([Game I/O](game-io.md)). The editor's help (F1) lists the whole class.
 

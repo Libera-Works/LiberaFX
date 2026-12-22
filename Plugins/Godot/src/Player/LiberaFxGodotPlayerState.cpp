@@ -9,6 +9,7 @@
 #include <godot_cpp/classes/resource.hpp>
 #include <mutex>
 #include <optional>
+#include <utility>
 
 namespace liberafx::godot_adapter {
 
@@ -17,6 +18,51 @@ void LiberaFxEffect::_ready()
     set_process((playback_ && !paused_) || state_ == STATE_LOADING);
     if (!autoplay_ || package_.is_null() || godot::Engine::get_singleton()->is_editor_hint()) return;
     if (!static_cast<PackedByteArray>(package_->get("package_bytes")).is_empty()) play();
+}
+
+// reparent(), and remove_child() then add_child(), take the node out of the tree and put it back. The effect goes on when
+// that happens within one frame (detect_reattach then reports the jump); the render nodes are children and follow.
+void LiberaFxEffect::_exit_tree()
+{
+    if (state_ == STATE_IDLE) return;
+    auto* world = LiberaSharedEffectWorld::existing(*this);
+    if (world && !world->is_inside_tree()) { // the whole tree is ending
+        stop();
+        return;
+    }
+    outOfTree_ = true;
+    outOfTreeFrame_ = godot::Engine::get_singleton()->get_process_frames();
+    outOfTreeOf_ = static_cast<std::uint64_t>(get_tree()->get_instance_id());
+    if (outOfTreeCheck_) return;
+    outOfTreeCheck_ = true;
+    if (world) world->left_tree(*this);
+    else callable_mp(this, &LiberaFxEffect::stopUnlessBack).call_deferred(false); // Loading or Failed before any play
+}
+
+void LiberaFxEffect::_enter_tree()
+{
+    if (!outOfTree_) return;
+    outOfTree_ = false;
+    // Left while the frame was being drawn, or taken to another tree, whose shared world does not know it.
+    if (outOfTreeFrame_ != godot::Engine::get_singleton()->get_process_frames() ||
+        outOfTreeOf_ != static_cast<std::uint64_t>(get_tree()->get_instance_id())) stop();
+}
+
+// Deferred twice, so that an add_child the game has deferred itself comes first.
+void LiberaFxEffect::stopUnlessBack(bool last)
+{
+    if (outOfTree_ && !last) {
+        callable_mp(this, &LiberaFxEffect::stopUnlessBack).call_deferred(true);
+        return;
+    }
+    outOfTreeCheck_ = false;
+    if (std::exchange(outOfTree_, false)) stop();
+}
+
+void LiberaFxEffect::_notification(int what)
+{
+    // Freed: everything goes while this node and its render nodes still exist.
+    if (what == NOTIFICATION_PREDELETE && state_ != STATE_IDLE) release(STATE_IDLE);
 }
 
 void LiberaFxEffect::set_package(const Ref<godot::Resource>& package)

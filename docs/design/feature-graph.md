@@ -660,13 +660,13 @@ Finish and Finish(seconds) in Core, the C ABI and the engines, the longest lifet
 
 - Depends on: `runtime-host`, `game-io`, `fixed-step-engines`
 - Used by: nothing
-- Files: `docs/design/game-api.md`, `Core/tests/Interop/InteropGameApiTests.cpp`, `Core/tests/cmake/game-api.cmake`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEffectComponentGameIo.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaSpawnableComponentPlayback.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGameApiTests.cpp`, `Plugins/Godot/src/Player/LiberaFxGodotPlayerState.cpp`, `Plugins/Godot/src/Player/LiberaFxGodotGameIoEvent.h`, `Plugins/Godot/doc_classes/**`, `Plugins/Godot/Tests/game_api_handlers_smoke.gd`, `Plugins/Godot/Tests/game_api_smoke.gd`, `Plugins/Unity/Runtime/Components/LiberaFxEffect.GameIo.cs`, `Plugins/Unity/Runtime/Components/LiberaFxEffect.State.cs`, `Plugins/Unity/Editor/Tests/Host/LiberaGameApiVerification.cs`
+- Files: `docs/design/game-api.md`, `Core/tests/Interop/InteropGameApiTests.cpp`, `Core/tests/cmake/game-api.cmake`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEffectComponentGameIo.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaSpawnableComponentPlayback.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGameApiTests.cpp`, `Plugins/Godot/src/Player/LiberaFxGodotPlayerState.cpp`, `Plugins/Godot/src/Player/LiberaFxGodotGameIoEvent.h`, `Plugins/Godot/doc_classes/**`, `Plugins/Godot/Tests/game_api_handlers_smoke.gd`, `Plugins/Godot/Tests/reparent_smoke.gd`, `Plugins/Godot/Tests/game_api_smoke.gd`, `Plugins/Unity/Runtime/Components/LiberaFxEffect.GameIo.cs`, `Plugins/Unity/Runtime/Components/LiberaFxEffect.State.cs`, `Plugins/Unity/Editor/Tests/Host/LiberaGameApiVerification.cs`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Native | ctest | `liberafx_interop_game_api_tests` (smoke) |
 | Engine | Unreal | `Libera.Runtime.GameApi` (smoke) |
-| Engine | Godot | `game_api_smoke` (smoke), `game_api_handlers_smoke` |
+| Engine | Godot | `game_api_smoke` (smoke), `game_api_handlers_smoke`, `reparent_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaGameApiVerification.Run` (smoke) |
 
 #### Global Game I/O (`global-game-io`)

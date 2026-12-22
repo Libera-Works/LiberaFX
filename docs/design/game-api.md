@@ -429,6 +429,9 @@ foreach (var effect in LiberaFxGameTags.Find(new[] { "Crowd" })) {
 - **A destroyed object.** The engine's own rule: a null or invalid object in Unreal, Unity's destroyed object, a freed
   instance in Godot. Destroying stops at once and releases GPU work (#274), and raises no Finished. In the C ABI a
   released handle returns an invalid-handle result.
+- **A new parent.** The effect goes on and the owner's jump is reported (kind -1), in all three engines. A Godot node leaves the
+  tree for that, so there the effect lives on until the end of the frame: back in the tree by then, it never stopped;
+  still outside, it stops and releases its GPU work.
 - **Errors.** Three kinds:
 
 | Kind | Examples | What happens |

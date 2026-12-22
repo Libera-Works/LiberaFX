@@ -5,6 +5,7 @@
 	</brief_description>
 	<description>
 		Add the node, assign an imported effect to [member package], and it plays. Its transform is the owner of the effect. Hiding the node or one of its parents hides the effect, and the simulation goes on.
+		The effect goes on when the node gets another parent within one frame, with [method Node.reparent] or [method Node.remove_child] and [method Node.add_child]. A node that is not in the tree again when the frame ends stops its effect.
 		[codeblock]
 		$Torch.set_property("Colour", Color.GREEN)
 		$Torch.send_signal("Impact", hit_position)
@@ -452,7 +453,7 @@
 			A camera cut counts as a jump of the owner.
 		</member>
 		<member name="detect_reattach" type="bool" setter="set_detect_reattach" getter="get_detect_reattach" default="true">
-			A new parent counts as a jump of the owner.
+			A new parent counts as a jump of the owner. The effect goes on, see the description of this class.
 		</member>
 		<member name="game_tags" type="PackedStringArray" setter="set_game_tags" getter="get_game_tags" default="PackedStringArray()">
 			The tags that LiberaGameTags finds the effect by, added to those in the package.

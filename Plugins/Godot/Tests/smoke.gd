@@ -47,7 +47,8 @@ func run() -> void:
 	if not check(player._play_package(program) == 0, "Package playback still works after preview"):
 		return
 	root.remove_child(player)
-	if not check(not player.is_playing(), "Exiting the scene releases playback"):
+	await process_frame
+	if not check(not player.is_playing(), "Outside the scene when the frame ends: playback is released"):
 		return
 	player.free()
 	print("PASS: Godot GDExtension executed converter-produced LIBERA FX bytecode")

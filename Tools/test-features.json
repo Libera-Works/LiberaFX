@@ -2319,6 +2319,7 @@
         "Plugins/Godot/src/Player/LiberaFxGodotGameIoEvent.h",
         "Plugins/Godot/doc_classes/**",
         "Plugins/Godot/Tests/game_api_handlers_smoke.gd",
+        "Plugins/Godot/Tests/reparent_smoke.gd",
         "Plugins/Godot/Tests/game_api_smoke.gd",
         "Plugins/Unity/Runtime/Components/LiberaFxEffect.GameIo.cs",
         "Plugins/Unity/Runtime/Components/LiberaFxEffect.State.cs",
@@ -2328,7 +2329,7 @@
       "tests": {
         "ctest": ["liberafx_interop_game_api_tests"],
         "unreal": ["Libera.Runtime.GameApi"],
-        "godot": ["game_api_smoke", "game_api_handlers_smoke"],
+        "godot": ["game_api_smoke", "game_api_handlers_smoke", "reparent_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaGameApiVerification.Run"]
       },
       "smoke": {

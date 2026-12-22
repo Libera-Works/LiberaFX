@@ -1,5 +1,6 @@
 // The shared effect world and the GDExtension entry point.
 #include <optional>
+#include <utility>
 #include "LiberaFxGodotGpuWorldBatch.h"
 #include "LiberaFxGodotMaterialParameters.h"
 #include "LiberaFxGodotSharedMaterials.h"
@@ -9,6 +10,7 @@
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotGameIoEvent.h"
 #include "LiberaFxGodotLibrary.h"
+#include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
 #include "LiberaFxGodotLiveGame.h"
 #include "LiberaFxGodotPreviewDiscovery.h"
@@ -55,8 +57,31 @@ LiberaSharedEffectWorld::~LiberaSharedEffectWorld()
     cpu_sprite_batches::release(this); // #265: its batches' instances and chains
 }
 
+void LiberaSharedEffectWorld::left_tree(LiberaFxEffect& player)
+{
+    leftTree_.push_back(static_cast<uint64_t>(player.get_instance_id()));
+    // This node processes last: before that, a node that left in a physics step can still come back in _process.
+    if (processedFrame_ == godot::Engine::get_singleton()->get_process_frames()) askLeftTree();
+}
+
+void LiberaSharedEffectWorld::askLeftTree()
+{
+    for (const auto id : std::exchange(leftTree_, {}))
+        if (auto* player = godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(id)))
+            callable_mp(player, &LiberaFxEffect::stopUnlessBack).call_deferred(false);
+}
+
+// The tree ends: nobody asks them any more.
+void LiberaSharedEffectWorld::_exit_tree()
+{
+    for (const auto id : std::exchange(leftTree_, {}))
+        if (auto* player = godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(id))) player->stopUnlessBack(true);
+}
+
 void LiberaSharedEffectWorld::_process(double)
 {
+    processedFrame_ = godot::Engine::get_singleton()->get_process_frames();
+    askLeftTree();
     // #153: automatic shrinking of grown pools (off unless the profile sets preparedPoolIdleTrimSeconds).
     (void)prepared.update();
     gpu_runtime_detail::requestGpuPoolTrim(); // #278: emptied pool chunks go after their hold
