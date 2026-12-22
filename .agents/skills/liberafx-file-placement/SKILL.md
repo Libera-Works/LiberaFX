@@ -28,12 +28,17 @@ each engine**. Files of different features piled up in one folder are a defect, 
 
 Use these names in `Core/Source`, `Core/tests`, and inside each plugin's runtime, editor and test folders:
 
-`Interop`, `Host`, `Vm`, `Math`, `Particles`, `Topology`, `Procedural`, `Renderer`, `PointSets`, `Fields`, `Fluids`,
+`Interop`, `Host`, `Vm`, `Math`, `Particles`, `PointSets`, `Topology`, `Constraints`, `Collision`, `Procedural`,
+`Renderer`, `Fields`, `Fluids`,
 `Gpu`, `Package`, `Live`
 
 `Renderer` has a folder per renderer the editor shows (`Sprite`, `Metaball`, `Ribbon`, …), named as in the editor;
 what every renderer shares (draw descriptions, draw levels, Render Graph, post-process) stays in `Renderer` itself (user,
 2026-12-22). A new renderer gets its own folder.
+
+A system that acts on points of any kind (`Topology`, `Constraints`, `Collision`) is a top folder of its own, not
+part of `Particles`, even while only particles use it: point sets, and what an effect made itself, are meant to take it
+too (user, 2026-12-22).
 
 - A new file goes into the folder of its feature. Pick by what the file is *about*, not by who calls it.
 - A feature in Core and in an engine has the same folder name in both (`Core/Source/PointSets`,

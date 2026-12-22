@@ -11,7 +11,7 @@ namespace LiberaFx.Tests;
 // #193 DirectSharedChains (docs/design/constraint-domain.md §11.2): the sample compiles, its card refuses a Field that is not
 // there, the editor offers the Fields, and in the native effect world one effect hangs every lamp's chain: the hooks follow
 // their lamps, the World Field sways them, and a lamp that goes takes its line with it in the same frame. How chains follow
-// their points is checked in Core/tests/Particles/ConstrainedPointsTests.cpp.
+// their points is checked in Core/tests/Constraints/ConstrainedPointsTests.cpp.
 internal static class SharedChainsTests
 {
     private const int Points = 9;

@@ -11,7 +11,7 @@ GPUParticlesCollision). Field and scene-depth collision (#111, W7c) stay for sha
 
 ## One formula, two places
 
-* **CPU**: three built-in custom nodes (`Core/Source/Particles/LbCollideNodes.cpp`, Unreal wrapper
+* **CPU**: three built-in custom nodes (`Core/Source/Collision/LbCollideNodes.cpp`, Unreal wrapper
   `LbUnrealCollideNodes.cpp`, type ids `5e1d0167-7a1d-4e2b-9c3f-0000000000{01,02,03}`). Inputs Position, Velocity,
   Radius, Bounce, Friction and the shape; outputs Position, Velocity, Hit. Custom node JSON may now declare up to 16
   inputs and 8 outputs, as the custom ABI v2 compiler already allowed (#144).
@@ -43,7 +43,7 @@ Compare (Hit > 0.5) → Emit Event feeds [Event Points](event-points.md) (#152),
 ## CPU scene depth (#175)
 
 **Collide Scene Depth** (CPU op `0x76`) is the CPU form of the GPU `LiberaGpuSceneDepth` / `LiberaGpuSceneCollide`
-steps (`Core/Source/Particles/LbSceneDepthCollide.cpp`, the same projection, neighbour normal, thickness and
+steps (`Core/Source/Collision/LbSceneDepthCollide.cpp`, the same projection, neighbour normal, thickness and
 response), computed in the particle's space so distances stay in effect units.
 Contact and push-out use the height above the plane through the surface point (along its normal), not the
 distance along the view ray: pushing to the view-ray point moved a resting particle sideways, off the view axis,

@@ -3,7 +3,7 @@
 // Points), moves free points by Gravity and the Force of a Field, solves the links its ◆ topologies give with
 // ConstraintCore (the same solver the CPU particle Constraint Solver uses), and publishes the constrained set in the
 // source's place: Topology, Draw and the other readers see the constrained points.
-#include "LbCpuParticlesInternal.h"
+#include "../Particles/LbCpuParticlesInternal.h"
 #include "../Renderer/Ribbon/LbRibbonTopologyInternal.h"
 
 namespace liberafx::cpu_particle_detail {

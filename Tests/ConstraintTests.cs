@@ -12,7 +12,7 @@ namespace LiberaFx.Tests;
 
 // Constraint domain for CPU particles (#108, #193; docs/design/constraint-domain.md): the Constraint Solver's compile
 // rules (links from a ◆ topology of the particle) and channel layout, then compiled packages run in the native CPU
-// runtime (rope length, pin, break, Constraint Shapes, Tension, determinism, the two samples). Core/tests/Particles/ConstraintTests.cpp runs the fixtures written by
+// runtime (rope length, pin, break, Constraint Shapes, Tension, determinism, the two samples). Core/tests/Constraints/ConstraintTests.cpp runs the fixtures written by
 // `--constraint-fixtures <dir>` in ctest.
 public static class ConstraintTests
 {

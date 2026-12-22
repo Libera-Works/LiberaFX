@@ -142,8 +142,11 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/Source/Procedural/ProceduralModel.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/Source/Procedural/GeometryPlan.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/Source/Math/QuaternionRandom/QuaternionRandomNodes.cmake")
 target_sources(liberafx_runtime PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Source/Math/LbNoiseNodes.cpp)
-target_sources(liberafx_runtime PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Source/Particles/LbCollideNodes.cpp)
-target_sources(liberafx_runtime PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Source/Particles/LbSceneDepthCollide.cpp)
+target_sources(liberafx_runtime PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Source/Collision/LbCollideNodes.cpp)
+target_sources(liberafx_runtime PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Source/Collision/LbSceneDepthCollide.cpp)
+target_sources(liberafx_runtime PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/Source/Constraints/LbCpuParticleConstraints.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/Source/Constraints/LbCpuParticleConstrainedPoints.cpp)
 include("${CMAKE_CURRENT_SOURCE_DIR}/Source/UnityCheck.cmake")
 add_library(LiberaRuntimeCore ALIAS liberafx_runtime)
 target_include_directories(liberafx_runtime PUBLIC include)

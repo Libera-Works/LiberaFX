@@ -4,7 +4,7 @@
 // each substep runs Jacobi iterations on the owner side with an accumulated Lagrange multiplier per link end: every
 // point computes its own correction from the previous iteration's positions, so the result does not depend on the
 // order of the points. ConstraintSolver binds the core to a CPU particle system (positions written back).
-#include "LbCpuParticlesInternal.h"
+#include "../Particles/LbCpuParticlesInternal.h"
 #include "../Renderer/Ribbon/LbRibbonTopologyInternal.h"
 #include "liberafx/LbGpuPointSetSource.h"
 #include "liberafx/math/LbDeterministicMath.h"

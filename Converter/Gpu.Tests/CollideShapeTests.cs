@@ -2,7 +2,7 @@ using LiberaFx.Converter.Gpu;
 
 // Collide Shape (#167, docs/design/collide-shapes.md): the GPU authoring op lowers to existing math, compiles to
 // existing opcodes, round-trips through the DSL, and gives the same results as the CPU Collide Plane / Sphere /
-// Box nodes (the cases of Core/tests/Particles/CollideNodeTests.cpp), run with a small managed evaluator.
+// Box nodes (the cases of Core/tests/Collision/CollideNodeTests.cpp), run with a small managed evaluator.
 internal static partial class Program
 {
     private static void VerifyCollideShapes()

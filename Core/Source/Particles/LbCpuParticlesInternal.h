@@ -1,6 +1,6 @@
 #pragma once
 #include "liberafx/math/LbFloatPolicy.h"
-#include "LbCollideNodes.h"
+#include "../Collision/LbCollideNodes.h"
 #include "../PointSets/LbPointRule.h"
 #include "../Fields/LbWorldField.h"
 #include "liberafx/LbCpuParticles.h"

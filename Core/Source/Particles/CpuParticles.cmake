@@ -10,8 +10,6 @@ target_sources(liberafx_runtime PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/LbCpuParticleParallel.cpp
     ${CMAKE_CURRENT_LIST_DIR}/LbCpuParticleSlots.cpp
     ${CMAKE_CURRENT_LIST_DIR}/LbCpuParticleRenderBlend.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/LbCpuParticleConstraints.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/LbCpuParticleConstrainedPoints.cpp
     ${CMAKE_CURRENT_LIST_DIR}/LbCpuParticleHost.cpp
     ${CMAKE_CURRENT_LIST_DIR}/LbCpuParticleHostPointSets.cpp
     ${CMAKE_CURRENT_LIST_DIR}/LbCpuParticleGather.cpp
