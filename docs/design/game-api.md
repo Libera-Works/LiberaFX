@@ -565,7 +565,7 @@ Each returns the engine's result type; doing what is already done returns Ok.
   it for ever. The getters read the effect only when asked, so nothing is copied for nobody, and they work **only until the
   handler returns**. After that they return `NotReady` (Unity `false`, Godot `null`), never the values of another step. Who
   needs a property later reads it in the handler and keeps the value.
-- **One Signal by its name** is a proposal for A3; no engine has a filter of its own (Unreal's and Unity's events and Godot's
+- **One Signal by its name** comes with A3 (§9); no engine has a filter of its own (Unreal's and Unity's events and Godot's
   signals go to every listener, who compares the name). `BindSignal` calls the handler with the same event object, only for that
   name, root and child instances alike, and before the general event. A binding stays over Stop and Play until it is unbound. A name
   the package does not have is refused with the list of names it has (§2.6); without a package the binding waits for one.
@@ -936,11 +936,11 @@ or an instance that is over by then, the value it reads no longer belongs to the
 Values are in effect coordinates, World ones absolute, as `get_game_property` gives them. In Core: `SpawnableHost::eventProperty`,
 `GlobalGameIo::signalProperty`, `LbSignalProperties.h`. The event structures only got the number of the copy (`properties`).
 
-## 9. A3 and G3: the game hears a Signal (proposal, not approved)
+## 9. A3 and G3: the game hears a Signal (approved 2026-12-23, not built yet)
 
 Three things in every engine: hear one Signal, read the Output Properties that came with it, and the same for the whole game
 (`global-game-io.md`). Core and the C ABI have all of it (§8, G2). Names marked **new** are not in §3 yet; they move there
-once approved.
+with the stage that builds them.
 
 ### 9.1 A Signal, and a Signal with properties
 
@@ -1017,8 +1017,8 @@ values; two instances; a global Signal of a destroyed effect; two effects in one
 that outlives Restart. An effect without a binding and a game without globals must cost nothing: no store is made before the
 first use or the first effect with a global port.
 
-**To decide:**
+**Decided** (user, 2026-12-23):
 
-1. One event type for effect and global Signals. Recommended: yes. Two types would double the getters in Blueprint.
-2. `SendSignal` and `SendLightning` instead of `FireSignal` and `FireLightning`. Recommended: yes; the C ABI keeps `fire`.
-3. Global calls from any thread. Recommended: yes. The other choice is `Busy` outside the main thread, as for effects.
+1. One event type for the Signals of an effect and the global ones. Two types would double the getters in Blueprint.
+2. `SendSignal` and `SendLightning`, not `FireSignal` and `FireLightning`. The C ABI keeps `fire`. Old names go without shims.
+3. Global calls work from any thread. The objects of an effect stay `Busy` outside the main thread.
