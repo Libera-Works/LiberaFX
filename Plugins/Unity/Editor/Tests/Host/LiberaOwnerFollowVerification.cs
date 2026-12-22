@@ -29,7 +29,7 @@ namespace LiberaFx.Unity.Editor
             catch (Exception error) { failure = error; }
             if (failure != null) Debug.LogError("Owner follow FAILED: " + failure + "\n" + report);
             else Debug.Log(report + "PASS: Unity draws owner-attached Draw Matrices at the owner's present pose between fixed steps");
-            EditorApplication.Exit(failure == null ? 0 : 1);
+            LiberaVerification.End(failure == null ? 0 : 1);
         }
 
         sealed class Result

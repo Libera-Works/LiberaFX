@@ -210,13 +210,13 @@ namespace LiberaFx.Unity.Editor
                 Require(!runtime.IsConfigured, "Dispose");
                 Require(LiberaGpuParticleRuntime.PendingRetirements > 0, "Submitted buffers must await retirement");
                 File.WriteAllText(output, "PASS\nUnity: " + Application.unityVersion + "\nDevice: " + SystemInfo.graphicsDeviceName + "\nAPI: " + SystemInfo.graphicsDeviceType + "\nPipeline: " + (GraphicsSettings.currentRenderPipeline == null ? "Built-in" : GraphicsSettings.currentRenderPipeline.GetType().FullName) + "\n1000 steps managed bytes: " + allocated + "\nOrange: " + orange + "\nBlue: " + bluePixel + "\nAsync compute: " + SystemInfo.supportsAsyncCompute + "\n");
-                EditorApplication.Exit(0);
+                LiberaVerification.End(0);
             }
             catch (Exception e)
             {
                 File.WriteAllText(output, "FAIL\n" + e);
                 Debug.LogException(e);
-                EditorApplication.Exit(1);
+                LiberaVerification.End(1);
             }
             finally
             {

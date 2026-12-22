@@ -258,7 +258,7 @@ namespace LiberaFx.Unity.Editor
                 exitCode = 1;
                 Debug.LogException(error);
             }
-            if (Application.isBatchMode) EditorApplication.Exit(exitCode);
+            if (Application.isBatchMode) LiberaVerification.End(exitCode);
         }
     }
 }

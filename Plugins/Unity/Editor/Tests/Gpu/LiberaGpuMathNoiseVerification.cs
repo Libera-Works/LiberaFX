@@ -160,13 +160,13 @@ namespace LiberaFx.Unity.Editor
                     "\nNoise cases: " + noise.cases.Length + "\nMath cases: " + math.cases.Length +
                     "\nMath kernels: " + groups.Count + "\nNoise guards: passed\nCurl divergence: " + divergence +
                     "\nFlowMap UV, world axes, bilinear filtering and clamping: passed\n");
-                EditorApplication.Exit(0);
+                LiberaVerification.End(0);
             }
             catch (Exception e)
             {
                 File.WriteAllText(Output("math-noise-verification.txt"), "FAIL\n" + e);
                 Debug.LogException(e);
-                EditorApplication.Exit(1);
+                LiberaVerification.End(1);
             }
         }
 

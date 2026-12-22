@@ -37,7 +37,7 @@ namespace LiberaFx.Unity.Editor
                 failure = new InvalidOperationException(failures.Count + " checks failed:\n  " + string.Join("\n  ", failures));
             if (failure != null) Debug.LogError("LOD views FAILED: " + failure);
             else Debug.Log("PASS: Unity draws each card only in the cameras whose quality tier and LOD band include it");
-            EditorApplication.Exit(failure == null ? 0 : 1);
+            LiberaVerification.End(failure == null ? 0 : 1);
         }
 
         static int BandFor(double[] bands, double distance, int previous, double hysteresis) =>

@@ -37,7 +37,7 @@ namespace LiberaFx.Unity.Editor
             throw new InvalidOperationException("Malformed fluid manifest was accepted.");
         }
 
-        public static void Run() => EditorApplication.Exit(Verify());
+        public static void Run() => LiberaVerification.End(Verify());
         internal static int Verify()
         {
             var outputDirectory = Environment.GetEnvironmentVariable("LIBERAFX_FLUID_UNITY_OUTPUT");
@@ -356,12 +356,12 @@ namespace LiberaFx.Unity.Editor
                 if (capture) UnityEngine.Object.DestroyImmediate(capture);
                 if (imported) AssetDatabase.DeleteAsset(assetPath);
             }
-            EditorApplication.Exit(exitCode);
+            LiberaVerification.End(exitCode);
         }
 
         // Exercises the actual compiler JSON for fluid-only, mixed, and nested
         // scope shapes, including imported particle assets for the mixed scope.
-        public static void RunCompiledScopes() => EditorApplication.Exit(VerifyCompiledScopes());
+        public static void RunCompiledScopes() => LiberaVerification.End(VerifyCompiledScopes());
         internal static int VerifyCompiledScopes()
         {
             const string folder = "Assets/LiberaFluidCompiledScopeCheck";
@@ -555,7 +555,7 @@ namespace LiberaFx.Unity.Editor
                 if (owner) UnityEngine.Object.DestroyImmediate(owner);
                 if (created) AssetDatabase.DeleteAsset(assetPath);
             }
-            EditorApplication.Exit(exitCode);
+            LiberaVerification.End(exitCode);
         }
 
         private static Vector2 ScreenCentroid(Camera camera, RenderTexture target, Texture2D capture)
@@ -652,7 +652,7 @@ namespace LiberaFx.Unity.Editor
                 if (target) { target.Release(); UnityEngine.Object.DestroyImmediate(target); }
                 if (capture) UnityEngine.Object.DestroyImmediate(capture);
             }
-            EditorApplication.Exit(exitCode);
+            LiberaVerification.End(exitCode);
         }
     }
 }

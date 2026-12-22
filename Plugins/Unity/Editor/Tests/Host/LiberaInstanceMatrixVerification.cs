@@ -33,7 +33,7 @@ namespace LiberaFx.Unity.Editor
                 failure = new InvalidOperationException(failures.Count + " checks failed:\n  " + string.Join("\n  ", failures));
             if (failure != null) Debug.LogError("Instance matrix FAILED: " + failure);
             else Debug.Log("PASS: Unity measures each Spawnable instance's LOD at its Instance Matrix position");
-            EditorApplication.Exit(failure == null ? 0 : 1);
+            LiberaVerification.End(failure == null ? 0 : 1);
         }
 
         static void Verify()

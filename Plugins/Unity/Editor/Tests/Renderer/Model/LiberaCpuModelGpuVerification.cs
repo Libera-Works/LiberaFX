@@ -42,7 +42,7 @@ ENDCG } } }";
                 failure = new InvalidOperationException(failures.Count + " checks failed:\n  " + string.Join("\n  ", failures));
             if (failure != null) Debug.LogError("CPU model GPU route FAILED: " + failure);
             else Debug.Log("PASS: CPU models on the GPU chain (vertex expansion) match the CPU path and draw mirrors outside-in");
-            EditorApplication.Exit(failure == null ? 0 : 1);
+            LiberaVerification.End(failure == null ? 0 : 1);
         }
 
         static void Verify()

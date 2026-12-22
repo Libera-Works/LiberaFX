@@ -127,6 +127,7 @@
         { "run": ["{python}", "Tools/Test-Benchmarks.py"] },
         { "run": ["{python}", "Tools/Test-LiveGameTools.py"] },
         { "run": ["{python}", "Tools/Test-EngineRunners.py"] },
+        { "run": ["{python}", "Tools/Test-UnityGroups.py"] },
         { "run": ["{python}", "Tools/Test-CompareEngineCaptures.py"] },
         { "run": ["{python}", "Tools/Test-ConvertGpuOperatorNames.py"] },
         { "run": ["{python}", "Tools/Test-GpuOperators.py"] },
@@ -541,7 +542,7 @@
     },
     {
       "name": "The check of the test suite runners (#315)",
-      "globs": ["Tools/Test-EngineRunners.py", "Tools/liberatools/engine_run.py", ".agents/skills/liberafx-local-test-suites/scripts/*.py"],
+      "globs": ["Tools/Test-EngineRunners.py", "Tools/Test-UnityGroups.py", "Tools/liberatools/unity_groups.py", "Plugins/Unity/Editor/Tests/verifications.json", "Tools/liberatools/engine_run.py", ".agents/skills/liberafx-local-test-suites/scripts/*.py"],
       "suites": ["docs-links"]
     },
     {
@@ -586,7 +587,7 @@
     },
     {
       "name": "Unity staging runner",
-      "globs": [".agents/skills/liberafx-local-test-suites/scripts/stage-unity.py", "Tools/liberatools/unity_template.py", "Tools/liberatools/unity_project.py", "Tools/liberatools/files.py", "Tools/Test-UnityLibraryTemplate.py", ".agents/skills/liberafx-local-test-suites/scripts/run-unity-verifications.py", "Plugins/Unity/Editor/Tests/verifications.json"],
+      "globs": [".agents/skills/liberafx-local-test-suites/scripts/stage-unity.py", "Tools/liberatools/unity_template.py", "Tools/liberatools/unity_groups.py", "Tools/liberatools/unity_project.py", "Tools/liberatools/files.py", "Tools/Test-UnityLibraryTemplate.py", ".agents/skills/liberafx-local-test-suites/scripts/run-unity-verifications.py", "Plugins/Unity/Editor/Tests/verifications.json"],
       "suites": ["unity", "docs-links"]
     },
     {

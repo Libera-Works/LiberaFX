@@ -70,7 +70,8 @@ def failed_tests(suite: str, work: Path, since: float) -> list[str]:
         return _failed_unreal(lines)
     if suite in ('godot', 'unity'):
         rows = json.loads('\n'.join(lines(f'{suite}/results.json') or ['[]']))
-        names = list(dict.fromkeys(row['Smoke' if suite == 'godot' else 'Method'] for row in rows if row['Result'] == 'FAIL'))
+        # A Unity verification that depends on state is named with the ones before it in the same editor (unity_groups.py).
+        names = list(dict.fromkeys(row.get('Sequence') or row['Smoke' if suite == 'godot' else 'Method'] for row in rows if row['Result'] == 'FAIL'))
         # "(shader warm-up)" and "shard 1" are not tests that can be run by name.
         return [] if any(name.startswith(('(', 'shard ')) for name in names) else [f'{suite}:{name}' for name in names]
     return []

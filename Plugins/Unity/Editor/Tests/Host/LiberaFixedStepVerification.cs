@@ -31,7 +31,7 @@ namespace LiberaFx.Unity.Editor
             catch (Exception error) { failure = error; }
             if (failure != null) Debug.LogError("Fixed step FAILED: " + failure + "\n" + report);
             else Debug.Log(report + "PASS: Unity fixed step gives the same CPU and GPU particles at 30, 60 and 144 fps; interpolation draws between steps");
-            EditorApplication.Exit(failure == null ? 0 : 1);
+            LiberaVerification.End(failure == null ? 0 : 1);
         }
 
         sealed class Result

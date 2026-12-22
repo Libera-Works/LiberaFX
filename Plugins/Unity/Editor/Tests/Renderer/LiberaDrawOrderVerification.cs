@@ -71,7 +71,7 @@ namespace LiberaFx.Unity.Editor
                 failure = new InvalidOperationException(failures.Count + " checks failed:\n  " + string.Join("\n  ", failures));
             if (failure != null) Debug.LogError("Draw order FAILED: " + failure);
             else Debug.Log("PASS: Unity draws each scope in its Draw Stack order from the owner's position, copies whole, Global Order in front, package bounds");
-            EditorApplication.Exit(failure == null ? 0 : 1);
+            LiberaVerification.End(failure == null ? 0 : 1);
         }
 
         static void Verify()

@@ -46,7 +46,7 @@ namespace LiberaFx.Unity.Editor
                 if (item) Object.DestroyImmediate(item);
             if (error != null) Debug.LogError("GPU stages verification FAILED: " + error);
             else Debug.Log(report + "PASS: Unity GPU systems look the same with their stages shared");
-            EditorApplication.Exit(error == null ? 0 : 1);
+            LiberaVerification.End(error == null ? 0 : 1);
         }
 
         static string Compare()

@@ -48,7 +48,7 @@ namespace LiberaFx.Unity.Editor
             }
             catch (Exception error) { File.WriteAllText(ResultPath, "FAIL: " + error + "\n"); }
             finally { AssetDatabase.DeleteAsset(path); }
-            EditorApplication.Exit(exit);
+            LiberaVerification.End(exit);
         }
 
         static Reply Ask(string path) => JsonUtility.FromJson<Reply>(LiberaFx.UnityIntegration.Editor.LiberaFxUnityAssetBrowser.ProcessRequest(

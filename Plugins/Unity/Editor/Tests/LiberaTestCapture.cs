@@ -14,7 +14,7 @@ namespace LiberaFx.Unity.Editor
     /// </summary>
     public static class LiberaTestCapture
     {
-        static readonly string Folder = Environment.GetEnvironmentVariable("LIBERAFX_TEST_CAPTURE_DIR");
+        static string Folder => Environment.GetEnvironmentVariable("LIBERAFX_TEST_CAPTURE_DIR");
 
         public static void Save(Texture2D texture, string name)
         {

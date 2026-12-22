@@ -110,13 +110,13 @@ namespace LiberaFx.Unity.Editor
                     "\nDevice: " + SystemInfo.graphicsDeviceName +
                     "\nAPI: " + SystemInfo.graphicsDeviceType +
                     "\nFractional spawn cursor, independent buffers, local GPU age and per-scope seed (same seed repeats, CPU rule): passed\n");
-                EditorApplication.Exit(0);
+                LiberaVerification.End(0);
             }
             catch (Exception error)
             {
                 File.WriteAllText(OutputPath(), "FAIL\n" + error);
                 Debug.LogException(error);
-                EditorApplication.Exit(1);
+                LiberaVerification.End(1);
             }
             finally
             {

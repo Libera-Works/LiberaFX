@@ -65,7 +65,7 @@ namespace LiberaFx.Unity.Editor
             {
                 File.WriteAllText(resultPath, "FAIL\n" + error);
                 Debug.LogException(error);
-                EditorApplication.Exit(2);
+                LiberaVerification.End(2);
             }
             finally
             {

@@ -280,7 +280,7 @@ def unity_shards(root: Path) -> None:
     module = load('run-unity-verifications')
     runner = object.__new__(module.Runner)
     runner.entries = {'A': {}, 'B': {'after': 'A'}, 'C': {}, 'D': {'driver': '--x'}, 'E': {'driver': '--y'}}
-    runner.wanted, runner.options = list(runner.entries), mock.Mock(workers=3)
+    runner.wanted, runner.given, runner.options = list(runner.entries), [], mock.Mock(workers=3)
     runner.timings = object.__new__(module.Timings)
     runner.timings.seconds = {'A': 50, 'B': 5, 'C': 30}
     check(runner.shards() == [['A', 'B'], ['C'], ['D', 'E']], f'Unity: three shards are {runner.shards()}')

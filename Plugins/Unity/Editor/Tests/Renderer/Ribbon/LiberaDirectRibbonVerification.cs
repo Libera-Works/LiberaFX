@@ -19,7 +19,7 @@ namespace LiberaFx.Unity.Editor
             catch (Exception error) { failure = error; }
             if (failure != null) Debug.LogError("Direct Draw ribbon FAILED: " + failure);
             else Debug.Log("PASS: Unity draws a Direct Draw ribbon placed by its Render Graph");
-            EditorApplication.Exit(failure == null ? 0 : 1);
+            LiberaVerification.End(failure == null ? 0 : 1);
         }
 
         private static void Verify()

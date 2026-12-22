@@ -28,7 +28,7 @@ namespace LiberaFx.Unity.Editor
             foreach (var value in values) sum += value[lane];
             return sum;
         }
-        public static void Run() => EditorApplication.Exit(Verify());
+        public static void Run() => LiberaVerification.End(Verify());
         internal static int Verify()
         {
             var fixtures = Environment.GetEnvironmentVariable("LIBERAFX_FLUID_FIXTURES");

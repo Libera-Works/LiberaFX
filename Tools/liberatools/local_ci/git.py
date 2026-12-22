@@ -11,7 +11,7 @@ import tarfile
 import tempfile
 from pathlib import Path
 
-from .. import engine_run, processes
+from .. import engine_run, processes, unity_groups
 from . import store
 from .store import Ci
 
@@ -289,7 +289,7 @@ def test_exists(ci: Ci, commit: str, test: str) -> bool:
         case 'godot':
             return _has_text(ci, commit, f'"{name}":', 'Plugins/Godot/Tests/smokes.json')
         case 'unity':
-            return _has_text(ci, commit, f'"{name}":', 'Plugins/Unity/Editor/Tests/verifications.json')
+            return all(_has_text(ci, commit, f'"{part}":', 'Plugins/Unity/Editor/Tests/verifications.json') for part in unity_groups.split_sequence(name))
         case 'dotnet':
             return _has_text(ci, commit, f'"{name}"', 'Tests/Program.cs')
         case 'ctest':

@@ -8,7 +8,7 @@ namespace LiberaFx.Unity.Editor
     /// <summary>Graphics-enabled isolated test. GPU readback is confined to this verification code.</summary>
     public static class LiberaFluid2DVorticityVerification
     {
-        public static void Run() => EditorApplication.Exit(Verify());
+        public static void Run() => LiberaVerification.End(Verify());
         internal static int Verify()
         {
             ComputeShader compute = null;

@@ -59,7 +59,7 @@ namespace LiberaFx.Unity.Editor
             if (failure != null) Debug.LogError("Scene preview FAILED: " + failure);
             else Debug.Log("PASS ScenePreview: the desktop preview plays in the Scene view (built-in and URP), hidden and unsaved, " +
                 "with the Scene view camera as its camera input, and follows Place at");
-            EditorApplication.Exit(failure == null ? 0 : 1);
+            LiberaVerification.End(failure == null ? 0 : 1);
         }
 
         static void Verify(byte[] package, string label)

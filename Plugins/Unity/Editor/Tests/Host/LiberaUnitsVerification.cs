@@ -48,7 +48,7 @@ namespace LiberaFx.Unity.Editor
                 failure = new InvalidOperationException(failures.Count + " checks failed:\n  " + string.Join("\n  ", failures));
             if (failure != null) Debug.LogError("Units FAILED: " + failure);
             else Debug.Log("PASS: Unity plays units.lfxp in metres at 1 and 100 units per metre: Field readings, positions and camera-distance sizes match Core");
-            EditorApplication.Exit(failure == null ? 0 : 1);
+            LiberaVerification.End(failure == null ? 0 : 1);
         }
 
         static void Scenario(byte[] bytes, string system, double[] owner, double[] camera, double[][] probes, double units)

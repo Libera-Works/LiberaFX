@@ -14,7 +14,7 @@ namespace LiberaFx.Unity.Editor
             // In batch mode (-executeMethod) the editor exits with the result, like the other verifications.
             var passed = false;
             try { Verify(); passed = true; }
-            finally { if (Application.isBatchMode) EditorApplication.Exit(passed ? 0 : 1); }
+            finally { if (Application.isBatchMode) LiberaVerification.End(passed ? 0 : 1); }
         }
 
         private static void Verify()

@@ -16,7 +16,7 @@ import time
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
-from . import crash_dialogs, engine_lock, engine_run, files, fixture_cache, paths, processes, test_captures, test_names, test_selection, test_skips
+from . import crash_dialogs, engine_lock, engine_run, files, fixture_cache, paths, processes, test_captures, test_names, test_selection, test_skips, unity_groups
 from .test_selection import ENGINE_VERSION_SUITES, Selection, unique
 
 # One JSON line for each suite as it ends, for whoever watches the run (the local CI). test-timing.json comes at the very end.
@@ -250,7 +250,7 @@ class SuiteRun:
         if drivers := definition.get('drivers'):
             entries = json.loads((self.selection.repository / drivers['file']).read_text(encoding='utf-8-sig'))[drivers['list']]
             chosen = engine_run.split_names(self.placeholders.text(drivers['tests'], suite))
-            wanted = entries if 'all' in chosen else chosen
+            wanted = entries if 'all' in chosen else [part for name in chosen for part in unity_groups.split_sequence(name)]
             if any(name not in entries or entries[name].get('driver') for name in wanted):
                 names = [drivers['setup']]
         return unique([*names, *definition.get('setup', [])])

@@ -65,13 +65,13 @@ namespace LiberaFx.Unity.Editor
                 }
                 Require(worst <= 0.25f, "The far particles must be drawn next to their owner (off by " + worst + ").");
                 File.WriteAllText(ResultPath, $"PASS: {count} particles equal at O = 0 and O = 1e6; far placement within {worst}\n");
-                EditorApplication.Exit(0);
+                LiberaVerification.End(0);
             }
             catch (Exception error)
             {
                 File.WriteAllText(ResultPath, "FAIL: " + error + "\n");
                 Debug.LogException(error);
-                EditorApplication.Exit(1);
+                LiberaVerification.End(1);
             }
         }
 
@@ -119,13 +119,13 @@ namespace LiberaFx.Unity.Editor
                     $"{report.operations:X16} (expected {report.expectedOperations:X16}), contraction off {report.contractionOff}";
                 Require(report.matches == 1 && report.contractionOff == 1, "The native library's math drifted: " + text);
                 File.WriteAllText(path, "PASS: " + text + "\n");
-                EditorApplication.Exit(0);
+                LiberaVerification.End(0);
             }
             catch (Exception error)
             {
                 File.WriteAllText(path, "FAIL: " + error + "\n");
                 Debug.LogException(error);
-                EditorApplication.Exit(1);
+                LiberaVerification.End(1);
             }
         }
 

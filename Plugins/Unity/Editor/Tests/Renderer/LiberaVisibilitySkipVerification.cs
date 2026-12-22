@@ -24,7 +24,7 @@ namespace LiberaFx.Unity.Editor
             catch (Exception error) { failure = error; }
             if (failure != null) Debug.LogError("Visibility skip FAILED: " + failure);
             else Debug.Log("PASS: Unity skips render data of CPU particle cards no camera saw and resumes when seen");
-            EditorApplication.Exit(failure == null ? 0 : 1);
+            LiberaVerification.End(failure == null ? 0 : 1);
         }
 
         static void Verify()
