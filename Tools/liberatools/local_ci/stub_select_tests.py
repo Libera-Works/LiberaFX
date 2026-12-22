@@ -107,13 +107,13 @@ class Suites:
                 sys.exit(1)
             if 'LOCK' in text:
                 print("Engine lock 'godot' not taken after 240 minutes: busy")
-            if 'MEMORY' in text:
+            if 'MEMORY' in text and not (self.state / 'enough-memory').exists():
                 waited = 300
                 print('FAIL: the editor was stopped because the machine was nearly out of memory (40.0 GB of RAM and 13.0 GB of commit free): the process held '
                       f"{'54.0 GB in X, far more than usual (15.0 GB)' if 'OWNMEMORY' in text else '3.0 GB in X'} (log: ue.log)")
             if 'SUITE' in text:
                 print('error: the build failed')
-            whole = whole or any(word in text for word in ('LOCK', 'MEMORY', 'SUITE'))
+            whole = whole or any(word in text for word in ('LOCK', 'SUITE')) or 'MEMORY' in text and not (self.state / 'enough-memory').exists()
             bad = 'BROKEN' in text or 'FLAKY' in text and first_time(self.state / f'flaky-{name}') or \
                 'CLASH' in text and any('CLASH' in text_of(other) for other in (REPOSITORY / 'features').glob('*.txt') if other.stem != name)
             # What run-unity-verifications.py leaves beside a verification's log.

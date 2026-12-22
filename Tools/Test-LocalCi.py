@@ -332,6 +332,34 @@ def a_held_run(world: World) -> None:
     check([names_of(call) for call in world.calls()[1:]] == [{'suite:docs-links'}], f'only what is missing runs: {world.calls()}')
 
 
+def the_same_requests_again(world: World) -> None:
+    """After a stop for memory the coordinator holds back what came later. The candidate has the same content, so only the suite without a verdict
+    runs, and the later request lands afterwards, still reviewed."""
+    world.config(collectMinutes=0)
+    world.change('one', {'features/a.txt': 'MEMORY\n', 'features/net1.txt': BETTER})
+    a, runner = world.submit('one'), world.start_runner()
+    wait_until(lambda: 'out of memory' in world.detail(a), 'the stop for memory sends the request back')
+    world.stop_runner(runner)
+    world.change('later', {'Tools/liberatools/new.py': '# decides how tests run\n', 'features/b.txt': BETTER})
+    world.change('above', {'features/c.txt': BETTER}, 'later')
+    b = world.submit('later')
+    c = world.submit('above')
+    world.good('review', '--id', b)
+    world.good('hold', '--id', b, '--note', 'after the rerun')
+    world.is_state(held=b, waiting=(a, c))
+    check('after the rerun' in world.detail(b), f'the reason is told: {world.detail(b)}')
+    world.write(world.root, {'stub-state/enough-memory': ''})
+    before = len(world.calls())
+    world.run_once()
+    world.is_state(green=a, held=b, waiting=c)
+    check([names_of(call) for call in world.calls()[before:]] == [{'godot:a'}], f'only the suite without a verdict runs: {world.calls()[before:]}')
+    world.good('review', '--id', a)
+    world.good('review', '--id', c)
+    world.good('retry', '--id', b)
+    world.run_once()
+    world.is_state(landed=(a, b, c))
+
+
 def a_chain_of_repairs(world: World) -> None:
     # c passes, is changed and changed back: it is compared with the commit on which it ran last, not with the first one.
     world.config(collectMinutes=0)
@@ -1081,7 +1109,7 @@ def its_compiles_come_first(world: World) -> None:
 def out_of_memory(world: World) -> None:
     """An editor that was stopped for want of memory says nothing about the requests: they run again, and nobody is searched for."""
     world.config(collectMinutes=60)
-    world.change('good', {'features/a.txt': 'new\n'})
+    world.change('good', {'features/a.txt': 'new\n', 'features/net1.txt': BETTER})
     world.change('short', {'features/b.txt': 'MEMORY\n'})
     a, b, runner = world.submit('good'), world.submit('short'), world.start_runner()
     world.good('now')
@@ -1091,8 +1119,13 @@ def out_of_memory(world: World) -> None:
     log = (world.root / 'runner.log').read_text(encoding='utf-8')
     check('(300s of it waiting for memory)' in log, f'the wait for memory is told apart: {log}')
     check('rerun' not in log and 'without any of these requests' not in log, f'nobody is searched for: {log}')
-    for name in (a, b):
-        world.good('cancel', '--id', name)
+    # What the other suites of that run said still counts.
+    world.good('cancel', '--id', b)
+    world.config(collectMinutes=0)
+    before = len(world.calls())
+    world.run_once()
+    world.is_state(green=a)
+    check([names_of(call) for call in world.calls()[before:]] == [{'godot:a'}], f'only the suite without a verdict runs again: {world.calls()[before:]}')
     # An editor that takes it all by itself would do so again in every run: somebody has to look.
     world.change('greedy', {'features/c.txt': 'OWNMEMORY\n'})
     c, runner = world.try_run('greedy', 'godot:c'), world.start_runner()
@@ -1104,7 +1137,7 @@ def out_of_memory(world: World) -> None:
     step.mkdir()
     line = f'FAIL: the editor was {memory_watch.STOPPED}'
     (step / 'select.log').write_text(f'==> [docs-links] x\n{line}\n==> [unreal] x\nfine\n', encoding='utf-8')
-    check(not ci_tests._memory_stop(step, 'docs-links') and not ci_tests._memory_stop(step, 'unreal'), 'the line of another suite does not count')
+    check(not ci_tests.memory_stop(step, 'docs-links') and not ci_tests.memory_stop(step, 'unreal'), 'the line of another suite does not count')
 
 
 def a_folder_in_use(world: World) -> None:
@@ -1223,7 +1256,7 @@ def the_scripts_change(world: World) -> None:
 
 SCENARIOS = {function.__name__.replace('_', ' '): function for function in (
     conflict_at_submit, conflict_of_stacked_work, green_lands_after_review, change_that_needs_no_test, one_of_three_is_bad, rejected_during_the_search, two_rejected_and_a_restart, a_failure_shows_while_the_run_goes_on, a_file_in_no_feature, the_check_breaks,
-    a_gap_that_shows_late, retest_affected_only, a_repair_after_a_stop, a_suite_beside_a_single_test, a_held_run, a_chain_of_repairs, a_stopped_run, nothing_is_kept_in_doubt, another_batch_head, two_bad_ones_two_suites, clash_and_new_test, older_failure, broken_before_every_test,
+    a_gap_that_shows_late, retest_affected_only, a_repair_after_a_stop, a_suite_beside_a_single_test, a_held_run, the_same_requests_again, a_chain_of_repairs, a_stopped_run, nothing_is_kept_in_doubt, another_batch_head, two_bad_ones_two_suites, clash_and_new_test, older_failure, broken_before_every_test,
     a_fixture_step_that_fails_once,
     an_engine_suite_without_tests, pre_release_suites_are_refused, logs_of_the_compile_suites, unreal_run_to_its_end, intermittent_failure, intermittent_beside_a_bad_one, crash_in_the_middle, half_done_run_starts_again,
     batch_moved_meanwhile, taken_back_after_green, handed_in_again_after_green, stacked_work, collecting_and_try_runs, no_runner_held_timing, withdrawn_while_it_waits_for_a_lock, a_timing_waits_for_landings,
@@ -1236,7 +1269,7 @@ MUTATIONS = [
     ('runner', "    ci.patient = True\n", "", a_busy_queue, 'the runner gives up on a busy queue'),
     ('tests', "engine_lock.compiles_first(), ", "", its_compiles_come_first, 'the compiles of the CI wait behind those of agents'),
     ('tests', "'MSBUILDDISABLENODEREUSE': '1', ", "", build_nodes_of_its_own, 'the CI shares build nodes'),
-    ('tests', "if stop := _memory_stop(step, suite):", "if False:", out_of_memory, 'a request is blamed for the memory of the machine'),
+    ('tests', "if stop := memory_stop(step, suite):", "if False:", out_of_memory, 'a request is blamed for the memory of the machine'),
     ('tests', "later=memory_watch.OWN_FAULT not in stop)", "later=True)", out_of_memory, 'an editor that eats the memory runs for ever'),
     ('build', "for last in (False, True):", "for last in (True,):", the_worktree_is_not_clean, 'no second try for the worktree'),
     ('landing', "if missing := [name for name, review in reviews.items() if not review]:", "reviews = {name: review or {'acceptedNotes': ''} for name, review in reviews.items()}\n    if missing := []:",
@@ -1274,6 +1307,7 @@ MUTATIONS = [
     ('kept', " or not _same_settings(ci, path, started)", "", nothing_is_kept_in_doubt, 'a pass of another engine counts'),
     ('kept', "time.time() - started > MAX_AGE", "False", nothing_is_kept_in_doubt, 'an old pass counts'),
     ('tests', "if _FIXTURE_CTEST not in tests or not single:", "if True:", a_suite_beside_a_single_test, 'the suite is lost beside a single test'),
+    ('kept', "and tests.memory_stop(path, row['Suite'])]", "and False]", out_of_memory, 'a stop for memory throws the whole run away'),
     ('kept', "(-fixture-ctest)?", "", a_suite_beside_a_single_test, 'the call of its own leaves no evidence'),
     ('kept', "reverse=True):\n        try", "reverse=False):\n        try", a_chain_of_repairs, 'the oldest pass counts, not the last run'),
     ('kept', "needed += [hit for hit in hits if", "needed += [hit for hit in [] if", another_batch_head, 'what changed is lost behind the pass of its kind'),

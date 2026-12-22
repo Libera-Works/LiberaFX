@@ -98,6 +98,9 @@ def _read(ci: Ci, path: Path, names: list[str]) -> _Step | None:
     started = store.seconds(data['started']) if 'started' in data else (path / 'tests.txt').stat().st_mtime
     if time.time() - started > MAX_AGE or not _same_settings(ci, path, started):
         return None
+    # A suite whose engine was stopped for want of memory has no verdict; the others of that run have theirs.
+    stopped = [row['Suite'] for row in data['suites'] if row['Status'] == 'FAIL' and tests.memory_stop(path, row['Suite'])]
+    data = {**data, 'untrusted': [*data.get('untrusted', ()), *stopped]}
     try:
         result, _ = tests.read_results(data, data['commit'], names, path)
     except CannotRun:

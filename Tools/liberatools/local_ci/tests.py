@@ -297,7 +297,7 @@ def read_results(data: dict, commit: str, tests: list[str], step: Path) -> tuple
         logs = [step / 'logs' / f'{suite}.log', step / 'logs' / f'{suite}.err.log', step / 'select.log']
         if any(_LOCK_TIMEOUT.search(line) for log in logs if log.is_file() for line in test_skips.read_log(log)):
             raise CannotRun(f'[{suite}] an engine lock was not free in time', later=True)
-        if stop := _memory_stop(step, suite):
+        if stop := memory_stop(step, suite):
             # Run again, unless the editor itself took the memory: that would come back in every run, so somebody has to look.
             raise CannotRun(f'[{suite}] not judged, the machine ran out of memory: {stop}', later=memory_watch.OWN_FAULT not in stop)
         if names := data['failedTests'].get(suite):
@@ -331,7 +331,7 @@ def unreal_ran_all(folder: Path) -> bool:
     return bool(outcomes) and all(not outcome.crash and 1 <= outcome.requested <= len(outcome.completed) for outcome in outcomes)
 
 
-def _memory_stop(step: Path, suite: str) -> str:
+def memory_stop(step: Path, suite: str) -> str:
     """What an engine runner said when it stopped its editor for want of memory, or ''. Only in the part of an engine's suite: the tests
     of the runners print such lines too."""
     if suite.partition('-')[0] not in engine_lock.ENGINES:

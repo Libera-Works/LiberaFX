@@ -13,6 +13,7 @@ For the coordinator:
   python Tools/LocalCi.py start                     # the runner, hidden; run = in this window, run --once = until the queue is empty
   python Tools/LocalCi.py review --id 12 [--accept-notes]
   python Tools/LocalCi.py reject --id 12 --note "why"
+  python Tools/LocalCi.py hold --id 12 --note "why"  # a waiting request stays out of the runs until its retry
   python Tools/LocalCi.py retry --id 12             # a held request
   python Tools/LocalCi.py now                       # do not wait for more requests
   python Tools/LocalCi.py stop [--now]              # after the current run; --now ends the current step
@@ -228,7 +229,7 @@ def cut(text: str, length: int) -> str:
 
 # --- The coordinator's answers ---------------------------------------------------------------------------------------------
 def answer(ci: Ci, options: argparse.Namespace) -> None:
-    """cancel, reject, review and retry."""
+    """cancel, reject, review, hold and retry."""
     command = options.command
     with ci.locked():
         request = ci.named_request(options.id)
@@ -243,6 +244,10 @@ def answer(ci: Ci, options: argparse.Namespace) -> None:
                 if state != 'held':
                     raise Refused(f'Request {name} is {state}, not held.')
                 store.set_state(ci, name, 'waiting', 'queued again')
+            case 'hold':
+                if state != 'waiting':
+                    raise Refused(f'Request {name} is {state}, not waiting.')
+                store.set_state(ci, name, 'held', f'held back by {who}' + (f': {options.note}' if options.note else ''))
             case 'cancel':
                 store.write_text(ci.file(name, 'cancel'), store.now())
             case 'reject':
@@ -327,7 +332,7 @@ def read_options() -> argparse.Namespace:
     waiting.add_argument('--until', choices=['green', 'landed'], default='green')
     waiting.add_argument('--timeout-minutes', type=float, default=0)
     command('status', status).add_argument('--id', default='')
-    for name in ('cancel', 'reject', 'retry'):
+    for name in ('cancel', 'reject', 'hold', 'retry'):
         command(name, answer, signed, with_id=True)
     command('review', answer, signed, with_id=True).add_argument('--accept-notes', action='store_true')
     command('run', lambda ci, options: runner.run(ci, options.once)).add_argument('--once', action='store_true')

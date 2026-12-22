@@ -20,6 +20,7 @@ caused a failure*. Choosing tests, building and running them stays in `Tools/Sel
 | `status [--id <id>]` | all | Queue, runner, results. |
 | `cancel --id <id>` | agent | Withdraw a request. |
 | `review --id <id> [--accept-notes]` / `reject --id <id> --note ..` | coordinator | The diff was read: it may land / it must not. `--accept-notes` is the coordinator's alone. |
+| `hold --id <id> --note <why>` | coordinator | Keep a waiting request, and those stacked on it, out of the runs until `retry`. Its review stays. |
 | `retry --id <id>` | coordinator | Queue a held request again. |
 | `prepare --unreal-source <project>` | coordinator | Once: copy an Unreal test project for the CI. Godot and Unity need nothing. |
 | `start`, `run [--once]`, `now`, `stop [--now]` | coordinator | Start the runner hidden, or in this window; start collecting now; stop. |
@@ -287,7 +288,7 @@ out of the results (`Tools/liberatools/memory_watch.py`):
   The summary and `runner.log` tell the time of this wait apart from the time of the tests (`MemoryWait`).
 - **While an Unreal editor runs**, it is stopped when less than that is free. Its runner then waits for enough memory and starts it once more, in the same
   run; the log says so, and `stopped-ue.log` stays. When that is stopped too, the CI does not count the run: the requests wait and
-  run again, and nobody is searched for. One case is different: an editor that itself held more than twice its usual peak
+  run again, and nobody is searched for. The other suites of that run keep their result. One case is different: an editor that itself held more than twice its usual peak
   would do so in every run, so the requests are held until somebody has looked.
 - **The build of the shipped Unreal plugin**, which runs beside the editor, starts 8 compilers at most. Unreal's build tool would start one for each core,
   and 16 took 28 GB of commit within a second on 2026-12-23; the CI's editor was stopped for it with 3.5 GB of its own.
