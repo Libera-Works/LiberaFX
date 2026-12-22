@@ -178,6 +178,13 @@ internal static class TileCardTests
         var twice = PixelProgramCompiler.Compile("ProceduralTexture", new ProceduralRecipe { Operations = operations, OutputRegister = 5 }, Material(operations),
             Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId));
         Require(twice.Steps.Count(step => step.Kind == PixelStepKind.Tiles) == 1, "two outputs of the same tiles calculate them once");
+        // What the editor names to be made a texture: also behind a wire from a later output.
+        ProceduralPixelOperation[] heavy = [Node(ProceduralResourceSchema.NoiseKind, 0, NoiseCard.WorleyF1), Node(16, 0) with { InputB = PixelSource.Of(1, 1) }, Node(ProceduralResourceSchema.NoiseKind, 2, NoiseCard.Fbm, (4, 8))];
+        var heavyRecipe = new ProceduralRecipe { Operations = heavy, OutputRegister = PixelSource.Of(3, 1) };
+        var none = Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId);
+        var cost = PixelProgramCompiler.Compile("ProceduralMaterial", heavyRecipe, Material(heavy), none).Cost;
+        Require(PixelProgramCompiler.TextureFor(heavyRecipe, Material(heavy), none, cost)?.Node != heavy[2].Id &&
+            PixelProgramCompiler.TooLarge("ProceduralMaterial", heavyRecipe, Material(heavy), none) is null, "the costs follow wires from every output");
         void Refused(ProceduralPixelOperation[] wrong, uint output, string what)
         {
             try { ProceduralResourceSchema.Validate(new ProceduralRecipe { Operations = wrong, OutputRegister = output }, "ProceduralTexture"); }
