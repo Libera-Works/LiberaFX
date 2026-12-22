@@ -7,6 +7,7 @@
 #include "GameFramework/Actor.h"
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
+#include "LiberaGlobalGameIo.h"
 #include "LiberaSpawnableComponent.h"
 #include "Tasks/Task.h"
 #include "Components/PrimitiveComponent.h"
@@ -91,6 +92,9 @@ struct FState
     std::atomic<double> AdvanceEnd{0};
     uint64 KickFrame = MAX_uint64, LateFrame = 0; // GFrameCounter of the last early kick / of the last late queue
     TUniquePtr<FKickTick> Kick;
+    TWeakObjectPtr<ULiberaGlobals> Globals; // #290: what the effects sent goes to it after each advance
+    std::shared_ptr<liberafx::GlobalGameIo> GlobalStore;
+    bool bAdvanced = false; // since the end of the last frame
     TMap<FString, int64> DanglingSince;
     TSet<FString> DanglingWarned;
     FState()
@@ -213,6 +217,17 @@ class FWorlds
         {
             return;
         }
+        // #290: also what effects sent that advanced on their own, or that are gone. An advance in flight delivers when it is done.
+        ON_SCOPE_EXIT
+        {
+            const auto advanced = lifetime->bAdvanced;
+            lifetime->bAdvanced = false;
+            if (lifetime->bInFlight) return;
+            // An effect that starts later does not hear what the game sent in a frame without effects.
+            if (!advanced && lifetime->GlobalStore && lifetime->Executor && lifetime->Executor->claimOwnerThread() == liberafx::Result::Ok)
+                lifetime->Executor->skipGlobalSignals();
+            if (auto *globals = lifetime->Globals.Get()) globals->Deliver();
+        };
         // #153: automatic shrinking of grown pools (off unless the profile sets preparedPoolIdleTrimSeconds).
         (void)state->Prepared.update();
         if (!AsyncWorld(world))
@@ -302,6 +317,7 @@ class FWorlds
         Finish(world, stateRef);
         if (stateRef.Pending.IsEmpty() || !stateRef.Executor) return;
         const auto count = Gather(world, stateRef);
+        stateRef.bAdvanced = true;
         const auto status = stateRef.Executor->advance(stateRef.Frames.data(), count, WorldDelta(stateRef, count));
         stateRef.AdvanceEnd = FPlatformTime::Seconds();
         stateRef.WaitSeconds = 0;
@@ -321,7 +337,7 @@ class FWorlds
                 return;
             }
         state.InFlightCount = Gather(world, state);
-        state.bInFlight = true;
+        state.bInFlight = state.bAdvanced = true;
         ++GInFlight;
         state.Task = UE::Tasks::Launch(UE_SOURCE_LOCATION, [lifetime]
         {
@@ -402,6 +418,7 @@ class FWorlds
         for (auto stage = 0; stage < static_cast<int32>(LiberaHandoffTimings::EStage::Count); ++stage)
             state->Timings.Stages[stage] = LiberaHandoffTimings::Seconds(static_cast<LiberaHandoffTimings::EStage>(stage));
         state->Timings.Wait = state->WaitSeconds;
+        if (auto *globals = state->Globals.Get()) globals->Deliver(); // last: a handler may end this world
     }
 };
 // #256: every advanced component's render data that needs no engine object (its CPU sprites' particles, read and
@@ -539,6 +556,16 @@ void ResetSharedWorld(UWorld *world)
         ApplyLiberaRuntimeProfileBudget(*fresh); // #233
         state->Executor = MoveTemp(fresh);
     }
+}
+void UseGlobals(UWorld *world, ULiberaGlobals &globals, const std::shared_ptr<liberafx::GlobalGameIo> &store)
+{
+    if (!IsInGameThread() || !IsSharedWorld(world)) return;
+    auto &state = Worlds().Get(world);
+    if (!state.Executor || state.GlobalStore == store) return;
+    FWorlds::Wait(state);
+    if (state.Executor->claimOwnerThread() != liberafx::Result::Ok || state.Executor->setGlobalGameIo(store) != liberafx::Result::Ok) return;
+    state.Globals = &globals;
+    state.GlobalStore = store;
 }
 void JoinAdvance(UWorld *world)
 {
@@ -777,6 +804,7 @@ bool Queue(ULiberaSpawnableComponent &component, liberafx::SpawnableHost &host, 
             return false;
         }
         ApplyLiberaRuntimeProfileBudget(*state.Executor); // #233
+        if (state.GlobalStore) (void)state.Executor->setGlobalGameIo(state.GlobalStore);
     }
     state.Pending.Add({&component, &host, generation, time, delta});
     return true;

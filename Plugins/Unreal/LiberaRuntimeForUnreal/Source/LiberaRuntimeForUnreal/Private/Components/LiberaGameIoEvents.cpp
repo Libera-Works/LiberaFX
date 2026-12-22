@@ -3,6 +3,7 @@
 
 #include "Components/LiberaGameThread.h"
 #include "LiberaEffectComponent.h"
+#include "LiberaGlobalGameIo.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponentPrivate.h"
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
@@ -115,8 +116,16 @@ auto ULiberaGameIoEventLibrary::GetPropertyValues(const FLiberaGameIoEvent& Even
 {
     Values.Reset();
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
+    if (const auto* globals = Event.Globals.Get()) return globals->GetEventProperty(Event, Name, Values);
     const auto* source = Event.Source.Get();
     return source ? source->GetEventProperty(Event, Name, Values) : ELiberaRuntimeResult::NotReady;
+}
+
+static ELiberaRuntimeResult InWorld(const FLiberaGameIoEvent& event, const FString& name, ELiberaSpatialValueKind kind, TArray<double>& world)
+{
+    if (const auto* globals = event.Globals.Get()) return globals->GetEventPropertyInWorld(event, name, kind, world);
+    const auto* source = event.Source.Get();
+    return source ? source->GetEventPropertyInWorld(event, name, kind, world) : ELiberaRuntimeResult::NotReady;
 }
 
 auto ULiberaGameIoEventLibrary::GetPropertyFloat(const FLiberaGameIoEvent& Event, const FString& Name, double& Value)
@@ -158,10 +167,8 @@ auto ULiberaGameIoEventLibrary::GetPropertyLocation(const FLiberaGameIoEvent& Ev
 {
     Location = FVector::ZeroVector;
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
-    const auto* source = Event.Source.Get();
-    if (!source) return ELiberaRuntimeResult::NotReady;
     auto world = TArray<double>{};
-    const auto result = source->GetEventPropertyInWorld(Event, Name, ELiberaSpatialValueKind::Position, world);
+    const auto result = InWorld(Event, Name, ELiberaSpatialValueKind::Position, world);
     if (result == ELiberaRuntimeResult::Ok) Location = FVector(world[0], world[1], world[2]);
     return result;
 }
@@ -171,10 +178,8 @@ auto ULiberaGameIoEventLibrary::GetPropertyTransform(const FLiberaGameIoEvent& E
 {
     Transform = FTransform::Identity;
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
-    const auto* source = Event.Source.Get();
-    if (!source) return ELiberaRuntimeResult::NotReady;
     auto world = TArray<double>{};
-    const auto result = source->GetEventPropertyInWorld(Event, Name, ELiberaSpatialValueKind::Transform, world);
+    const auto result = InWorld(Event, Name, ELiberaSpatialValueKind::Transform, world);
     if (result != ELiberaRuntimeResult::Ok) return result;
     // Core is row-major for column vectors (translation in the last column); FMatrix composes row vectors.
     auto matrix = FMatrix::Identity;

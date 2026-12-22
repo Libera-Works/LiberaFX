@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "liberafx/engine/Host/LbEffectWorld.h"
 #include "liberafx/engine/Host/LbPreparedPlayback.h"
+class ULiberaGlobals;
 class ULiberaSpawnableComponent;
 class UWorld;
 
@@ -29,6 +30,8 @@ liberafx::host::PreparedPlaybackStats PreparedStats(UWorld *world);
 liberafx::Result TrimPrepared(UWorld *world, std::size_t keep);
 bool Queue(ULiberaSpawnableComponent &component, liberafx::SpawnableHost &host, uint64 generation, double time,
            double delta);
+// #290: every effect of the world reads and sends to this game's globals from the next advance on.
+void UseGlobals(UWorld *world, ULiberaGlobals &globals, const std::shared_ptr<liberafx::GlobalGameIo> &store);
 // #179: lets a world that is not a game world (the editor preview's isolated scene) share one effect world, so the
 // preview's instances merge into World Fields as game instances do. Game worlds always share.
 void EnableSharedWorld(UWorld *world);

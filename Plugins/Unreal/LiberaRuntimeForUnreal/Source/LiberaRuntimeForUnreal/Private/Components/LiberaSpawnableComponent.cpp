@@ -359,6 +359,7 @@ auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
     CancelledBatchScopes.Reset();
     bIsPlaying = true;
     SetComponentTickEnabled(true);
+    JoinGlobals();
     OnHostStarted.Broadcast();
 
     auto* current = NativeHost.Get();
@@ -834,6 +835,7 @@ void ULiberaSpawnableComponent::DrainEvents(bool withGameIo)
     auto ioEvent = liberafx::NamedIoEvent{};
     // Once it is over and its last Signals were delivered, nothing new can wait: a call on a finished effect changes no state.
     bGameIoWaiting = !withGameIo && (bGameIoWaiting || !bRootFinished);
+    if (withGameIo && Globals.IsValid()) (void)NativeHost->handOverGlobalSignals(); // the world's frame delivers them
     while (withGameIo && NativeHost->popGameIoEvent(ioEvent))
     {
         auto gameIoEvent = FLiberaGameIoEvent{};
@@ -844,6 +846,7 @@ void ULiberaSpawnableComponent::DrainEvents(bool withGameIo)
         gameIoEvent.bIsColor = ioEvent.isColor;
         gameIoEvent.Values.Append(ioEvent.values, ioEvent.width);
         gameIoEvent.Source = this;
+        gameIoEvent.Effect = PublicEffect();
         gameIoEvent.Properties = ioEvent.properties;
         double position[3]{};
         if (liberafx::convertCoordinates(NativeHost->coordinateBasis(), liberafx::SpatialValueKind::Position, true,
@@ -936,6 +939,7 @@ void ULiberaSpawnableComponent::ReleaseHost()
     bSourceInitialAdvancePending = false;
     PrimaryComponentTick.TickGroup = TG_PrePhysics;
     RenderState.Reset();
+    if (auto* globals = Globals.Get()) globals->Leave(*this);
     if (NativeHost && NativeHost.Get() == DeliveringHost) HeldHost = MoveTemp(NativeHost); // its events are with handlers
     NativeHost.Reset();
     bPaused = bGameIoWaiting = false;

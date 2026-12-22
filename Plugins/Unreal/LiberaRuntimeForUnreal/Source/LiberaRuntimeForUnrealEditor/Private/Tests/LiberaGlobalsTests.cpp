@@ -1,0 +1,368 @@
+#include "LiberaGameApiScene.h"
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Async/Async.h"
+#include "Engine/GameInstance.h"
+#include "LiberaGameIoEventLibrary.h"
+#include "LiberaGlobalGameIo.h"
+#include "LiberaTestSkip.h"
+#include "Misc/ScopeExit.h"
+
+// #290 (docs/design/game-api.md §9.2): the globals of a running game. GlobalSignals.lfxp and its list: Tests/GlobalGameIoTests.cs,
+// WriteEngineFixture. Unity's LiberaGlobalsVerification and Godot's globals_smoke check the same.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGlobalsTest, "Libera.Runtime.Globals",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+namespace LiberaGlobalsTest
+{
+constexpr auto kLbStep = 1.0 / 60;
+constexpr auto kLbOk = ELiberaRuntimeResult::Ok;
+using FRead = ULiberaGameIoEventLibrary;
+
+static FLiberaGlobalId Id(uint32 first) { return FLiberaGlobalId(FGuid(first << 24 | 0xb2c3d4, 0xe5f64789, 0x8abcdef0, 0x12345678)); }
+static const auto kLbWind = Id(0x11), kLbPlace = Id(0x12), kLbTint = Id(0x13), kLbFrame = Id(0x14), kLbLevel = Id(0x15), kLbOn = Id(0x16);
+static const auto kLbLightning = Id(0x21), kLbHit = Id(0x22), kLbBoom = Id(0x31), kLbTick = Id(0x32), kLbDone = Id(0x33);
+
+// A running game: a game instance and the level it is in.
+struct FGame
+{
+    FAutomationTestBase& Test;
+    UGameInstance* Instance = nullptr;
+    UWorld* World = nullptr;
+    TArray<ULiberaEffectComponent*> Effects;
+
+    explicit FGame(FAutomationTestBase& test) : Test(test)
+    {
+        Instance = NewObject<UGameInstance>(GEngine);
+        Instance->AddToRoot();
+        Instance->Init();
+        Travel();
+    }
+    ~FGame()
+    {
+        Leave();
+        Instance->Shutdown();
+        Instance->RemoveFromRoot();
+    }
+    void Leave()
+    {
+        Effects.Reset();
+        if (World) World->DestroyWorld(false);
+        World = nullptr;
+    }
+    void Travel()
+    {
+        Leave();
+        const auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
+            .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
+        World = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
+        World->SetGameInstance(Instance);
+    }
+    ULiberaGlobals* Globals() const { return ULiberaGlobals::Get(World); }
+    ULiberaEffectComponent* Place(ULiberaSpawnableAsset* asset, bool shared)
+    {
+        auto* actor = World->SpawnActor<AActor>();
+        auto* effect = NewObject<ULiberaEffectComponent>(actor);
+        effect->bAutoPlay = false;
+        effect->bUseSharedSimulation = shared;
+        effect->Package = asset;
+        actor->SetRootComponent(effect);
+        effect->RegisterComponent();
+        Effects.Add(effect);
+        Test.TestEqual(*FString::Printf(TEXT("Play %s"), *effect->LastError), effect->Play(), kLbOk);
+        return effect;
+    }
+    void Remove(ULiberaEffectComponent* effect)
+    {
+        Effects.Remove(effect);
+        effect->GetOwner()->Destroy();
+    }
+    void Step(int32 count = 1)
+    {
+        for (auto index = 0; index < count; ++index)
+        {
+            for (auto* effect : TArray<ULiberaEffectComponent*>(Effects))
+                for (auto* component : TInlineComponentArray<UActorComponent*>(effect->GetOwner()))
+                    if (component->IsRegistered() && component->IsComponentTickEnabled())
+                        component->TickComponent(static_cast<float>(kLbStep), LEVELTICK_All, &component->PrimaryComponentTick);
+            FWorldDelegates::OnWorldPostActorTick.Broadcast(World, LEVELTICK_All, static_cast<float>(kLbStep));
+            FlushRenderingCommands();
+        }
+    }
+    FLiberaSignalHandler Handler(TFunction<void(const FLiberaGameIoEvent&)> body) const
+    {
+        auto* listener = NewObject<ULiberaFinishTestListener>(Instance);
+        Kept.Emplace(listener);
+        listener->OnAnySignal = MoveTemp(body);
+        auto handler = FLiberaSignalHandler{};
+        handler.BindUFunction(listener, GET_FUNCTION_NAME_CHECKED(ULiberaFinishTestListener, Hear));
+        return handler;
+    }
+    mutable TArray<TStrongObjectPtr<ULiberaFinishTestListener>> Kept;
+};
+
+struct FFixture
+{
+    ULiberaSpawnableAsset* Asset = nullptr;
+    ULiberaSpawnableAsset* Without = nullptr; // no global port
+    FString List;
+};
+
+static double Float(const FLiberaGameIoEvent& event, const TCHAR* name)
+{
+    auto value = 0.0;
+    return FRead::GetPropertyFloat(event, name, value) == kLbOk ? value : -1;
+}
+
+static void OnlyWhenUsed(FAutomationTestBase& test, const FFixture& fixture)
+{
+    auto game = FGame(test);
+    game.Place(fixture.Without, true);
+    game.Step(2);
+    test.TestTrue(TEXT("A game without globals has no store"), game.Globals() && !game.Globals()->HasStore());
+    game.Place(fixture.Asset, true);
+    test.TestTrue(TEXT("The first effect with a global makes it"), game.Globals()->HasStore());
+}
+
+static void EveryType(FAutomationTestBase& test, const FFixture& fixture, bool shared)
+{
+    auto game = FGame(test);
+    auto& globals = *game.Globals();
+    test.TestEqual(TEXT("The list"), globals.SetList(fixture.List), kLbOk);
+    test.TestEqual(TEXT("Not a list"), globals.SetList(TEXT("{ no")), ELiberaRuntimeResult::InvalidArgument);
+    const auto color = FLinearColor(0.25f, 0.5f, 0.75f, 1);
+    const auto place = FVector(100, 200, 300);
+    const auto frame = FTransform(FRotator(0, 90, 0), FVector(10, 20, 30), FVector(1, 2, 3));
+    auto number = 0.0;
+    test.TestTrue(TEXT("The list's initial value, without an effect"), globals.GetPropertyFloat(kLbLevel, number) == kLbOk && number == 0.5);
+    test.TestTrue(TEXT("Set each type before the effect starts"), globals.SetPropertyFloat(kLbLevel, 2.5) == kLbOk && globals.SetPropertyBool(kLbOn, true) == kLbOk &&
+        globals.SetPropertyColor(kLbTint, color) == kLbOk && globals.SetPropertyLocation(kLbPlace, place) == kLbOk &&
+        globals.SetPropertyTransform(kLbFrame, frame) == kLbOk && globals.SetPropertyValues(kLbWind, {4, 5, 6}) == kLbOk);
+    test.AddExpectedError(TEXT("has another type"), EAutomationExpectedErrorFlags::Contains, 1);
+    test.TestEqual(TEXT("Another type"), globals.SetPropertyFloat(kLbWind, 1), ELiberaRuntimeResult::InvalidValueType);
+    test.AddExpectedError(TEXT("the project has no global Input Property"), EAutomationExpectedErrorFlags::Contains, 1);
+    test.TestTrue(TEXT("An id that the project does not have; said once"), globals.SetPropertyFloat(Id(0x77), 1) == ELiberaRuntimeResult::NodeNotFound &&
+        globals.SetPropertyFloat(Id(0x77), 1) == ELiberaRuntimeResult::NodeNotFound);
+    auto heard = 0;
+    auto readColor = FLinearColor{};
+    auto readPlace = FVector{};
+    auto readFrame = FTransform{};
+    auto values = TArray<double>{};
+    auto on = false;
+    globals.BindSignal(kLbBoom, game.Handler([&](const FLiberaGameIoEvent& event)
+    {
+        ++heard;
+        test.TestTrue(TEXT("The event"), event.Name == TEXT("Boom") && event.GlobalId == kLbBoom && event.Values == TArray<double>{7} && event.Effect == game.Effects[0]);
+        test.TestTrue(TEXT("Its Float and Bool"), Float(event, TEXT("LevelNow")) == 2.5 && FRead::GetPropertyBool(event, TEXT("OnNow"), on) == kLbOk && on);
+        test.TestTrue(TEXT("Its Color"), FRead::GetPropertyColor(event, TEXT("TintNow"), readColor) == kLbOk && readColor.Equals(color));
+        test.TestTrue(TEXT("Its place"), FRead::GetPropertyLocation(event, TEXT("PlaceNow"), readPlace) == kLbOk && readPlace.Equals(place, 1e-3));
+        test.TestTrue(TEXT("Its transform"), FRead::GetPropertyTransform(event, TEXT("FrameNow"), readFrame) == kLbOk && readFrame.Equals(frame, 1e-3));
+        test.TestTrue(TEXT("Its numbers"), FRead::GetPropertyValues(event, TEXT("WindNow"), values) == kLbOk && values == TArray<double>{4, 5, 6});
+        test.TestEqual(TEXT("No such Output Property"), FRead::GetPropertyValues(event, TEXT("Nope"), values), ELiberaRuntimeResult::NodeNotFound);
+    }));
+    game.Place(fixture.Asset, shared);
+    game.Step();
+    test.TestEqual(TEXT("Send"), globals.SendSignalFloat(kLbHit, 7), kLbOk);
+    test.TestEqual(TEXT("No handler inside the game's call"), heard, 0);
+    game.Step();
+    test.TestEqual(TEXT("One Boom"), heard, 1);
+    test.TestTrue(TEXT("Read them back"), globals.GetPropertyColor(kLbTint, readColor) == kLbOk && readColor.Equals(color) &&
+        globals.GetPropertyLocation(kLbPlace, readPlace) == kLbOk && readPlace.Equals(place, 1e-3) && globals.GetPropertyTransform(kLbFrame, readFrame) == kLbOk &&
+        readFrame.Equals(frame, 1e-3) && globals.GetPropertyBool(kLbOn, on) == kLbOk && on && globals.GetPropertyValues(kLbWind, values) == kLbOk && values == TArray<double>{4, 5, 6});
+    test.TestTrue(TEXT("Clear"), globals.ClearProperty(kLbLevel) == kLbOk && globals.GetPropertyFloat(kLbLevel, number) == kLbOk && number == 0.5);
+}
+
+static void Handlers(FAutomationTestBase& test, const FFixture& fixture, bool shared)
+{
+    auto game = FGame(test);
+    auto& globals = *game.Globals();
+    globals.SetList(fixture.List);
+    auto ages = TArray<double>{};
+    auto order = FString{};
+    auto kept = FLiberaGameIoEvent{};
+    const auto tick = game.Handler([&](const FLiberaGameIoEvent& event) { ages.Add(Float(event, TEXT("Age"))); });
+    test.AddExpectedError(TEXT("the project has no global Output Signal"), EAutomationExpectedErrorFlags::Contains, 1);
+    test.TestEqual(TEXT("A wrong id"), globals.BindSignal(Id(0x78), tick), ELiberaRuntimeResult::NodeNotFound);
+    test.TestEqual(TEXT("No handler"), globals.BindSignal(kLbTick, {}), ELiberaRuntimeResult::InvalidArgument);
+    test.TestTrue(TEXT("Bound twice"), globals.BindSignal(kLbTick, tick) == kLbOk && globals.BindSignal(kLbTick, tick) == kLbOk);
+    auto* one = game.Place(fixture.Asset, shared);
+    game.Step();
+    test.TestTrue(TEXT("Two steps in one frame, each with its own value"), ages.Num() == 2 && FMath::IsNearlyEqual(ages[0], 1 / 120.0, 1e-6) &&
+        FMath::IsNearlyEqual(ages[1], 2 / 120.0, 1e-6));
+
+    const auto late = game.Handler([&](const auto&) { order += TEXT("c"); });
+    const auto first = game.Handler([&](const auto&) { order += TEXT("a"); });
+    const auto second = game.Handler([&](const FLiberaGameIoEvent& event)
+    {
+        order += TEXT("b");
+        kept = event;
+        globals.UnbindSignal(kLbBoom, first);
+        globals.BindSignal(kLbBoom, late);
+        // Its properties stay over the end of the effect, inside the handler.
+        if (event.Effect) event.Effect->Stop();
+        test.TestTrue(TEXT("Readable after Stop in the handler"), Float(event, TEXT("LevelNow")) == 0.5);
+    });
+    const auto any = game.Handler([&](const FLiberaGameIoEvent& event) { if (event.GlobalId == kLbBoom) order += TEXT("."); });
+    auto dynamic = FScriptDelegate{};
+    dynamic.BindUFunction(const_cast<UObject*>(any.GetUObject()), any.GetFunctionName());
+    globals.OnSignal.Add(dynamic);
+    globals.BindSignal(kLbBoom, first);
+    globals.BindSignal(kLbBoom, second);
+    globals.SendSignalFloat(kLbHit, 1);
+    game.Step();
+    test.TestEqual(TEXT("In the order of binding, then On Signal"), order, FString(TEXT("ab.")));
+    auto value = 0.0;
+    test.TestEqual(TEXT("Nothing after the handler"), FRead::GetPropertyFloat(kept, TEXT("LevelNow"), value), ELiberaRuntimeResult::NotReady);
+    order.Reset();
+    test.TestEqual(TEXT("Restart"), one->Restart(), kLbOk);
+    globals.SendSignalFloat(kLbHit, 1);
+    game.Step();
+    test.TestEqual(TEXT("Bindings stay over a restart, and change from the next event"), order, FString(TEXT("bc.")));
+    test.TestTrue(TEXT("Unbind"), globals.UnbindSignal(kLbBoom, late) == kLbOk && globals.UnbindSignal(kLbBoom, late) == ELiberaRuntimeResult::NodeNotFound);
+}
+
+static void SeveralEffects(FAutomationTestBase& test, const FFixture& fixture, bool shared)
+{
+    auto game = FGame(test);
+    auto& globals = *game.Globals();
+    globals.SetList(fixture.List);
+    auto senders = TArray<const ULiberaEffectComponent*>{};
+    auto struck = 0, own = 0;
+    globals.BindSignal(kLbBoom, game.Handler([&](const FLiberaGameIoEvent& event) { senders.Add(event.Effect); }));
+    auto* one = game.Place(fixture.Asset, shared);
+    auto* two = game.Place(fixture.Asset, shared);
+    for (auto* effect : {one, two})
+        effect->BindSignal(TEXT("Struck"), game.Handler([&, effect](const FLiberaGameIoEvent& event)
+        {
+            ++struck;
+            own += event.Effect == effect && !event.GlobalId.IsValid();
+        }));
+    game.Step();
+    globals.SendSignalFloat(kLbHit, 1);
+    globals.SendSignal(kLbLightning);
+    game.Step();
+    test.TestTrue(TEXT("Both hear it once, and each is the sender of its answer"), senders == TArray<const ULiberaEffectComponent*>{one, two});
+    test.TestTrue(TEXT("An effect's own event names its effect and no global"), struck == 2 && own == 2);
+
+    // What an effect sent before it was destroyed.
+    auto done = 0, withEffect = 0;
+    globals.BindSignal(kLbDone, game.Handler([&](const FLiberaGameIoEvent& event) { ++done; withEffect += event.Effect != nullptr; }));
+    globals.BindSignal(kLbBoom, game.Handler([&](const FLiberaGameIoEvent&) { if (two) game.Remove(two); two = nullptr; }));
+    senders.Reset();
+    globals.SendSignalFloat(kLbHit, 2);
+    game.Step();
+    test.TestTrue(TEXT("The Signal of an effect that a handler destroyed is heard, without an effect"),
+        senders == TArray<const ULiberaEffectComponent*>{one, nullptr});
+    test.TestEqual(TEXT("Finish"), one->Finish(), kLbOk);
+    game.Step(3);
+    test.TestTrue(TEXT("What the end of an effect sends"), done == 1 && withEffect == 1);
+}
+
+// What the game sends while no effect plays is not kept for one that starts later.
+static void FramesWithoutEffects(FAutomationTestBase& test, const FFixture& fixture, bool shared)
+{
+    auto game = FGame(test);
+    auto& globals = *game.Globals();
+    globals.SetList(fixture.List);
+    auto booms = TArray<double>{};
+    globals.BindSignal(kLbBoom, game.Handler([&](const FLiberaGameIoEvent& event) { booms.Append(event.Values); }));
+    auto* before = game.Place(fixture.Asset, shared);
+    game.Step();
+    game.Remove(before);
+    globals.SetPropertyFloat(kLbLevel, 9);
+    globals.SendSignalFloat(kLbHit, 1);
+    game.Step(2);
+    auto* effect = game.Place(fixture.Asset, shared);
+    globals.SendSignalFloat(kLbHit, 2);
+    game.Step(2);
+    auto level = 0.0;
+    test.TestTrue(TEXT("Only what was sent since it plays, but the value that holds"),
+        booms == TArray<double>{2} && effect->GetPropertyFloat(TEXT("LevelNow"), level) == kLbOk && level == 9);
+}
+
+static void LevelsAndGames(FAutomationTestBase& test, const FFixture& fixture, bool shared)
+{
+    auto game = FGame(test);
+    auto other = FGame(test); // as a second Play In Editor client
+    auto level = 0.0;
+    auto here = 0, there = 0;
+    for (auto* each : {&game, &other}) each->Globals()->SetList(fixture.List);
+    game.Globals()->BindSignal(kLbBoom, game.Handler([&](const FLiberaGameIoEvent& event) { ++here; level = Float(event, TEXT("LevelNow")); }));
+    other.Globals()->BindSignal(kLbBoom, other.Handler([&](const FLiberaGameIoEvent&) { ++there; }));
+    test.TestTrue(TEXT("Each game has its own"), game.Globals() != other.Globals());
+    game.Globals()->SetPropertyFloat(kLbLevel, 9);
+    for (auto* each : {&game, &other})
+    {
+        each->Place(fixture.Asset, shared);
+        each->Step();
+    }
+    game.Globals()->SendSignalFloat(kLbHit, 1);
+    game.Step();
+    other.Step();
+    auto theirs = 0.0;
+    test.TestTrue(TEXT("Nothing of one game reaches the other"), here == 1 && there == 0 && level == 9 &&
+        other.Globals()->GetPropertyFloat(kLbLevel, theirs) == kLbOk && theirs == 0.5);
+    level = 0;
+    game.Travel();
+    game.Place(fixture.Asset, shared);
+    game.Step();
+    game.Globals()->SendSignalFloat(kLbHit, 1);
+    game.Step();
+    test.TestTrue(TEXT("Values and bindings stay over a level change"), here == 2 && level == 9);
+
+    // The editor and its previews have none.
+    auto* preview = UWorld::CreateWorld(EWorldType::EditorPreview, false);
+    test.TestNull(TEXT("A preview has no globals of a game"), ULiberaGlobals::Get(preview));
+    preview->DestroyWorld(false);
+}
+
+static void Threads(FAutomationTestBase& test, const FFixture& fixture)
+{
+    auto game = FGame(test);
+    auto* globals = game.Globals();
+    globals->SetList(fixture.List);
+    auto booms = 0;
+    globals->BindSignal(kLbBoom, game.Handler([&](const FLiberaGameIoEvent&) { ++booms; }));
+    game.Place(fixture.Asset, true);
+    constexpr auto Count = 200;
+    std::atomic<int32> failed{0};
+    auto calls = Async(EAsyncExecution::Thread, [&]
+    {
+        for (auto index = 0; index < Count; ++index)
+            if (globals->SetPropertyFloat(kLbLevel, index) != kLbOk || globals->SendSignalFloat(kLbHit, index) != kLbOk) ++failed;
+    });
+    while (!calls.IsReady()) game.Step();
+    game.Step(2);
+    auto level = 0.0;
+    test.TestTrue(*FString::Printf(TEXT("Calls from another thread while effects advance (%d heard, %d failed)"), booms, failed.load()),
+        failed == 0 && booms == Count && globals->GetPropertyFloat(kLbLevel, level) == kLbOk && level == Count - 1);
+}
+}
+
+bool FLiberaGlobalsTest::RunTest(const FString&)
+{
+    using namespace LiberaGlobalsTest;
+    FString gameIo;
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaRootGameIoFixture="), gameIo)) return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaRootGameIoFixture"));
+    const auto folder = FPaths::GetPath(gameIo);
+    auto reader = LiberaGameApiTest::FGameScene{*this};
+    auto fixture = FFixture{};
+    const auto asset = TStrongObjectPtr<ULiberaSpawnableAsset>(reader.Read(FPaths::Combine(folder, TEXT("GlobalSignals.lfxp"))));
+    const auto without = TStrongObjectPtr<ULiberaSpawnableAsset>(reader.Read(FPaths::Combine(folder, TEXT("SignalBindings.lfxp"))));
+    if (!asset || !without || !TestTrue(TEXT("Read the list"), FFileHelper::LoadFileToString(fixture.List, *FPaths::Combine(folder, TEXT("GlobalSignals.lfxsettings")))))
+        return false;
+    fixture.Asset = asset.Get();
+    fixture.Without = without.Get();
+    OnlyWhenUsed(*this, fixture);
+    for (const auto shared : {false, true})
+    {
+        AddInfo(shared ? TEXT("Effects that advance together") : TEXT("Effects that advance on their own"));
+        EveryType(*this, fixture, shared);
+        Handlers(*this, fixture, shared);
+        SeveralEffects(*this, fixture, shared);
+        FramesWithoutEffects(*this, fixture, shared);
+        LevelsAndGames(*this, fixture, shared);
+    }
+    Threads(*this, fixture);
+    return !HasAnyErrors();
+}
+#endif

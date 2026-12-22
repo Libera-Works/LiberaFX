@@ -268,6 +268,7 @@ public:
     // Spline space). The Libera Effect that plays this spawnable sets itself here; when it is the actor's root or
     // attached (to a component, socket or bone) it is the owner, else the actor's root is, as before.
     TWeakObjectPtr<const USceneComponent> PlacementSource;
+    ULiberaEffectComponent* PublicEffect() const; // the Libera Effect that plays this spawnable, or null
     const USceneComponent* OwnerPlacement() const;
 
     UPROPERTY(EditAnywhere, Category = "Libera Runtime|Coordinates", meta = (ClampMin = "0.000000001"))
@@ -448,6 +449,7 @@ public:
     /** Broadcast after a shared simulation frame for this component completes (game thread). */
     FSimpleMulticastDelegate OnSharedFrameCompleted;
     FSimpleMulticastDelegate OnHostStarted; // #290: the names of its Signals are known
+    uint64 GlobalSender = 0; // #290: ULiberaGlobals knows the playing effect by it
 
     // #290: an Output Property as it was in the step that sent the event's Signal; NotReady outside its handlers.
     ELiberaRuntimeResult GetEventProperty(const FLiberaGameIoEvent& event, const FString& name, TArray<double>& values) const;
@@ -862,6 +864,8 @@ private:
         liberafx::SpawnableHost* Host;
         int64 OuterDelivery;
     };
+    void JoinGlobals(); // LiberaGlobalGameIo.cpp
+    TWeakObjectPtr<ULiberaGlobals> Globals; // when the effect has a global port
     liberafx::SpawnableHost* DeliveringHost = nullptr;
     FLiberaSpawnableHostPtr HeldHost;
     int64 LastDelivery = 0;

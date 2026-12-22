@@ -3,6 +3,8 @@
 #include "CoreMinimal.h"
 #include "LiberaRuntimeTypes.generated.h"
 
+class ULiberaEffectComponent;
+class ULiberaGlobals;
 class ULiberaSpawnableComponent;
 
 UENUM(BlueprintType)
@@ -134,10 +136,34 @@ struct FLiberaSpawnableHostEvent
     int64 ParentInstanceId = 0;
 };
 
+/** #290: which global input or output of the project it is. The generated LiberaGlobals.generated.h has them by name. */
+USTRUCT(BlueprintType)
+struct FLiberaGlobalId
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Globals")
+    FGuid Id;
+
+    FLiberaGlobalId() = default;
+    explicit FLiberaGlobalId(const FGuid& id) : Id(id) {}
+    bool IsValid() const { return Id.IsValid(); }
+    friend bool operator==(const FLiberaGlobalId& left, const FLiberaGlobalId& right) { return left.Id == right.Id; }
+    friend uint32 GetTypeHash(const FLiberaGlobalId& value) { return GetTypeHash(value.Id); }
+};
+
 USTRUCT(BlueprintType)
 struct FLiberaGameIoEvent
 {
     GENERATED_BODY()
+
+    /** The effect that sent it. Empty for a global Signal whose effect is gone or plays again since. */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
+    TObjectPtr<ULiberaEffectComponent> Effect;
+
+    /** Which global Signal it is; not valid for an effect's own events. */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
+    FLiberaGlobalId GlobalId;
 
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
     FGuid ContainerId;
@@ -165,9 +191,12 @@ struct FLiberaGameIoEvent
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
     FVector Position = FVector::ZeroVector;
 
-    // What ULiberaGameIoEventLibrary reads the Output Properties with: the effect, their number in Core, and the delivery.
+    // What ULiberaGameIoEventLibrary reads the Output Properties with: the effect or, for a global Signal, the store, their
+    // number in Core, and the delivery.
     UPROPERTY()
     TWeakObjectPtr<ULiberaSpawnableComponent> Source;
+    UPROPERTY()
+    TWeakObjectPtr<ULiberaGlobals> Globals;
     UPROPERTY()
     int64 Properties = 0;
     UPROPERTY()
