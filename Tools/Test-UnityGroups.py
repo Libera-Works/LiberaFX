@@ -39,7 +39,8 @@ def play(method, variables):
     if 'Skips' in method: print('LIBERA-SKIP {gpu:rt} none', file=log, flush=True)
     if 'Crashes' in method: log.close(); os._exit(5)
     if 'Hangs' in method: time.sleep(60)
-    if 'NoEnd' in method and len(words) and 'RunGroup' in ' '.join(words): return 1, 'returned without LiberaVerification.End'
+    if 'NoEnd' in method and 'RunGroup' in ' '.join(words): return 1, 'returned without LiberaVerification.End'
+    if 'Slows' in method and 'RunGroup' in ' '.join(words): return 1, 'left Time.captureDeltaTime at 0.0167 (it was 0)'
     return 0, ''
 method = words[words.index('-executeMethod') + 1]
 if method.endswith('RunGroup'):
@@ -159,7 +160,7 @@ def other_failures(folder: Path) -> None:
         check(code == 1 and rows['Broken']['Result'] == 'FAIL' and not rows['Broken'].get('Sequence') and 'depends on state' not in rows['Broken']['Detail'], f'Red both times is a plain failure: {rows}')
         check(rows['Needs']['Result'] == 'FAIL' and ('red alone, green in one editor' in rows['Needs']['Detail']) == hidden, f'Red alone is red, also when the group hides it: {order} {rows}')
         check(('unity:>N.Needs.Run' in bench.failed()) == hidden, f'and runs alone again by its name: {bench.failed()}')
-    for bad, why in (('Crashes', 'exit 5'), ('Hangs', 'timeout'), ('NoEnd', 'returned without LiberaVerification.End')):
+    for bad, why in (('Crashes', 'exit 5'), ('Hangs', 'timeout'), ('NoEnd', 'returned without LiberaVerification.End'), ('Slows', 'left Time.captureDeltaTime')):
         bench = Bench(folder / bad, 'A', bad, 'B')
         code, rows, text = bench.run('--methods', f'N.A.Run>N.{bad}.Run')
         check(code == 1 and rows[bad]['Result'] == 'FAIL' and why in rows[bad]['Detail'], f'{bad}: {rows}\n{text}')

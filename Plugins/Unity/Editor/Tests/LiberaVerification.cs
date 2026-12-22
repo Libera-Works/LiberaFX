@@ -6,6 +6,7 @@ using System.Reflection;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace LiberaFx.Unity.Editor
 {
@@ -69,12 +70,13 @@ namespace LiberaFx.Unity.Editor
             var outcome = new Outcome { method = member.method, code = 1, why = "" };
             var before = member.variables.ToDictionary(variable => variable.name, variable => Environment.GetEnvironmentVariable(variable.name));
             var files = TextFiles(member);
+            var settings = Settings.Select(setting => setting.Read()).ToArray();
             var started = EditorApplication.timeSinceStartup;
             ended = null;
             try
             {
                 foreach (var variable in member.variables) Environment.SetEnvironmentVariable(variable.name, variable.value);
-                // An Editor starts with an empty scene. Nothing else is put back: what a member leaves is for the others to find.
+                // An Editor starts with an empty scene. What a member leaves in statics, assets or native state is for the others to find.
                 EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
                 var dot = member.method.LastIndexOf('.');
                 var type = AppDomain.CurrentDomain.GetAssemblies().Select(assembly => assembly.GetType(member.method.Substring(0, dot))).First(found => found != null);
@@ -94,9 +96,37 @@ namespace LiberaFx.Unity.Editor
                 foreach (var pair in before) Environment.SetEnvironmentVariable(pair.Key, pair.Value);
             }
             outcome.seconds = EditorApplication.timeSinceStartup - started;
+            // A setting of the whole Editor that a member leaves changed is its own fault, whoever comes next. It is put back, so that the
+            // others are not red for it too.
+            for (var index = 0; index < Settings.Length; ++index)
+            {
+                var left = Settings[index].Read();
+                if (Equals(left, settings[index])) continue;
+                outcome.why += $"{(outcome.why == "" ? "" : "; ")}left {Settings[index].Name} at {left ?? "none"} (it was {settings[index] ?? "none"})";
+                if (outcome.code == 0) outcome.code = 1;
+                Settings[index].Write(settings[index]);
+            }
             outcome.reports = Keep(member, files);
             return outcome;
         }
+
+        static readonly (string Name, Func<object> Read, Action<object> Write)[] Settings =
+        {
+            ("Time.captureDeltaTime", () => Time.captureDeltaTime, value => Time.captureDeltaTime = (float)value),
+            ("Time.timeScale", () => Time.timeScale, value => Time.timeScale = (float)value),
+            ("Time.fixedDeltaTime", () => Time.fixedDeltaTime, value => Time.fixedDeltaTime = (float)value),
+            ("Time.maximumDeltaTime", () => Time.maximumDeltaTime, value => Time.maximumDeltaTime = (float)value),
+            ("Application.targetFrameRate", () => Application.targetFrameRate, value => Application.targetFrameRate = (int)value),
+            ("QualitySettings.vSyncCount", () => QualitySettings.vSyncCount, value => QualitySettings.vSyncCount = (int)value),
+            ("GraphicsSettings.defaultRenderPipeline", () => Alive(GraphicsSettings.defaultRenderPipeline), value => GraphicsSettings.defaultRenderPipeline = (RenderPipelineAsset)value),
+            ("QualitySettings.renderPipeline", () => Alive(QualitySettings.renderPipeline), value => QualitySettings.renderPipeline = (RenderPipelineAsset)value),
+            ("LiberaFxQuality.Tier", () => LiberaFxQuality.Tier, value => LiberaFxQuality.Tier = (int)value),
+            ("LiberaFxCpuSpriteGpu.Enabled", () => LiberaFxCpuSpriteGpu.Enabled, value => LiberaFxCpuSpriteGpu.Enabled = (bool)value),
+            ("LiberaFxCpuSpriteBatches.Enabled", () => LiberaFxCpuSpriteBatches.Enabled, value => LiberaFxCpuSpriteBatches.Enabled = (bool)value)
+        };
+
+        // A destroyed asset is none.
+        static object Alive(UnityEngine.Object asset) => asset ? asset : null;
 
         static Dictionary<string, (DateTime, long)> TextFiles(Member member) =>
             member.folders.Where(Directory.Exists).SelectMany(folder => Directory.GetFiles(folder, "*.txt")).Distinct()

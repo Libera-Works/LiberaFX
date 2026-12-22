@@ -17,8 +17,12 @@ An entry of `Plugins/Unity/Editor/Tests/verifications.json` with `"group": true`
 ## One editor
 
 `run-unity-verifications.py` starts `LiberaVerification.RunGroup` with a file that lists the members in order. For each member the editor sets its variables,
-opens an empty scene, runs the method, and writes one line with the result. Nothing else is put back between two members: statics, quality
-settings, the render pipeline, loaded assets and native state stay as the last one left them.
+opens an empty scene, runs the method, and writes one line with the result. Statics, loaded assets and native state stay as the last one left them,
+so that a leak can make a later member red.
+
+Settings of the whole editor are looked at after each member: `Time.captureDeltaTime` and the other times, the frame rate, vertical sync, the render
+pipeline, the quality tier and the switches of the CPU sprites. One that is not as before makes that member itself red ("left Time.captureDeltaTime at 0.0167 (it
+was 0)") and is put back. So a verification that plays in fixed steps through `Time.captureDeltaTime` has to reset it.
 
 - Each member has its own result, its own time limit, its own images, its part of the editor's log (`logs/<Class.Method>.log`) and the text files it wrote.
 - The whole log is `logs/_group-<n>.log`, the order `logs/_group-<n>.order.json`.
