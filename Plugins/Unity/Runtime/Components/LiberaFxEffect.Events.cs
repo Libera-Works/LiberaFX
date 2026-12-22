@@ -28,7 +28,7 @@ namespace LiberaFx.Unity
 
         private void DrainEventBatch(NativeSpawnableHost current)
         {
-            var events = new List<SpawnableHostEvent>();
+            List<SpawnableHostEvent> events = null; // most frames have none; not shared, as handlers can come back here
             while (host == current)
             {
                 var result = current.PopEvent(out var item);
@@ -38,15 +38,15 @@ namespace LiberaFx.Unity
                     return;
                 }
                 if (item == null) break;
-                events.Add(item);
+                (events ??= new List<SpawnableHostEvent>()).Add(item);
             }
-            ProcessHostEventBatch(current, events);
+            if (events != null) ProcessHostEventBatch(current, events);
         }
 
         // The batch is complete before the first handler runs: what a handler causes comes after the next advance.
         private void DeliverGameIo(NativeSpawnableHost current)
         {
-            var batch = new List<LiberaFxGameIoEvent>();
+            List<LiberaFxGameIoEvent> batch = null;
             while (host == current && !effectForced)
             {
                 var result = current.PopGameIoEvent(out var ioEvent);
@@ -56,8 +56,9 @@ namespace LiberaFx.Unity
                     return;
                 }
                 if (ioEvent == null) break;
-                batch.Add(ioEvent);
+                (batch ??= new List<LiberaFxGameIoEvent>()).Add(ioEvent);
             }
+            if (batch == null) return;
             foreach (var item in batch)
             {
                 if (host != current || effectForced) return;

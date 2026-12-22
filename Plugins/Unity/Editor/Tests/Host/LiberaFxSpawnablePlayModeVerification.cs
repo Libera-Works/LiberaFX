@@ -117,10 +117,10 @@ namespace LiberaFx.Unity.Editor
                 received.Clear();
                 Require(player.SendSignal("trigger") == NativeResult.Ok && replacement == NativeResult.NotReady &&
                     player.AdvancePreview(0.03) == NativeResult.Ok &&
-                    replacement == NativeResult.Ok && Observed(0),
+                    replacement == NativeResult.Ok && !Observed(0),
                     "Action failed to replace playback with a fresh package.");
-                Require(player.AdvancePreview(0.01) == NativeResult.Ok && !Observed(999),
-                    "Stale action result leaked into replacement playback.");
+                Require(player.AdvancePreview(0.01) == NativeResult.Ok && Observed(0) && !Observed(999),
+                    "The replacement's start values did not come with its first frame, or a stale action result leaked into it.");
                 proof.Add("Script action main-thread dispatch, next-evaluation reply and replacement isolation: PASS");
             }
             finally

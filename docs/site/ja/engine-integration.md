@@ -190,6 +190,8 @@ Windows の例は次のとおりです。
 
 `State` は `Idle`、`Loading`（ソフトライブラリがまだ結び付けられていない状態。`LastError` に名前が出て、
 結び付けると始まります）、`Playing`、`Ending`、`Finished`、`Failed`（理由は `LastError`。`Error` イベントでも届きます）のどれかです。
+Skeletal Mesh を読むエフェクトは、最初のフレームまで `Loading` です。**Soft Libraries** に設定したアセットが見つからないときは、
+`Loading` ではなく `Failed` になります。アセットが AssetBundle の中にあるときは、`Play` の前にバンドルを読み込んでください。
 
 プロジェクトのカラースペースはリニアにしてください（**Project Settings → Player → Other Settings → Color Space**）。
 LIBERA FX はリニアの色で計算し、ほかのエンジンと色がそろうのはリニアのプロジェクトだけです。

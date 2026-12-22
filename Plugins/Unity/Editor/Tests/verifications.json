@@ -230,6 +230,7 @@
     "LiberaFx.Unity.Editor.LiberaGameApiVerification.Run": {
       "env": {
         "LIBERAFX_UNITY_GAME_API_FIXTURE": "{fixtures}/gameio/RootGameIo.lfxp",
+        "LIBERAFX_UNITY_GAME_API_SKELETAL_FIXTURE": "{fixtures}/skeletal/AnimatedSkeletalSpaces.lfxp",
         "LIBERAFX_UNITY_FINISH_FIXTURES": "{fixtures}/finish",
         "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"
       },

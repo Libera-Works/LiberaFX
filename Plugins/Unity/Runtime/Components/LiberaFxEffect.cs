@@ -409,14 +409,21 @@ namespace LiberaFx.Unity
                 if (quality != NativeResult.Ok)
                 {
                     FailPlayback(quality, "Publishing host quality failed: " + quality + ".", current);
-                    enabled = false;
                     return;
                 }
                 var startResult = NativeResult.QueueRejected;
                 for (var attempt = 0; attempt < 16; ++attempt)
                 {
                     startResult = current.Advance(0, 0);
-                    DrainEvents(current, true); // also when rejected: a full queue is emptied for the next try
+                    if (startResult == NativeResult.Ok)
+                    {
+                        // No longer Loading when the handlers run: they may send Signals, finish or stop.
+                        sourceInitialAdvancePending = false;
+                        rootRenderScope.QualityTier = GpuQualityTier();
+                        WatchFixedStepInputs(current);
+                        rootRenderScope.Initialize(current, 0);
+                    }
+                    DrainEvents(current, startResult == NativeResult.Ok); // also when rejected: a full queue is emptied for the next try
                     if (host != current || effectForced) return;
                     if (startResult != NativeResult.QueueRejected) break;
                 }
@@ -424,13 +431,8 @@ namespace LiberaFx.Unity
                 {
                     FailPlayback(startResult,
                         "Native Spawnable initialization failed: " + startResult + ".", current);
-                    enabled = false;
                     return;
                 }
-                sourceInitialAdvancePending = false;
-                rootRenderScope.QualityTier = GpuQualityTier();
-                WatchFixedStepInputs(current);
-                rootRenderScope.Initialize(current, 0);
                 FinishFrame(current);
                 return;
             }
@@ -440,7 +442,6 @@ namespace LiberaFx.Unity
             if (double.IsNaN(rate) || double.IsInfinity(rate) || rate < 0)
             {
                 FailPlayback(NativeResult.InvalidArgument, "Time Scale must be finite and nonnegative.", current);
-                enabled = false;
                 return;
             }
 
@@ -466,6 +467,7 @@ namespace LiberaFx.Unity
             LastSimulationBatchSize = batchSize;
             realElapsed = time;
             if (current.GetTimeSnapshot(out var clock) == NativeResult.Ok) elapsed = clock.effectTime;
+            ReportStatistics(current); // #128
             DrainEvents(current, true);
             if (!SharedFrameIsCurrent(current)) return;
             if (result == NativeResult.QueueRejected) { AdvanceFrame(current, time, delta); return; }
@@ -517,7 +519,6 @@ namespace LiberaFx.Unity
             if (qualityResult != NativeResult.Ok)
             {
                 FailPlayback(qualityResult, "Publishing host quality failed: " + qualityResult + ".", current);
-                enabled = false;
                 return qualityResult;
             }
             var result = NativeResult.QueueRejected;
@@ -540,7 +541,6 @@ namespace LiberaFx.Unity
             if (result != NativeResult.Ok)
             {
                 FailPlayback(result, "Native Spawnable advance failed: " + result + ".", current);
-                enabled = false;
                 return result;
             }
 
@@ -614,7 +614,6 @@ namespace LiberaFx.Unity
             catch (Exception error)
             {
                 FailPlayback(NativeResult.InternalError, "Unity render update failed: " + error.Message, current);
-                enabled = false;
                 return NativeResult.InternalError;
             }
         }
@@ -629,14 +628,12 @@ namespace LiberaFx.Unity
             if (inputResult != NativeResult.Ok)
             {
                 FailPlayback(inputResult, "Publishing camera views, Owner Matrix and discontinuities failed: " + inputResult + ".", current);
-                enabled = false;
                 return false;
             }
             var poseResult = PublishPointSetPoses(current);
             if (poseResult != NativeResult.Ok)
             {
                 FailPlayback(poseResult, "Publishing Skeletal Mesh poses failed: " + poseResult + ".", current);
-                enabled = false;
                 return false;
             }
             foreach (var source in skeletalPoseSources)
@@ -644,7 +641,6 @@ namespace LiberaFx.Unity
                 var result = source.Publish(this, current);
                 if (result == NativeResult.Ok) continue;
                 FailPlayback(result, "Publishing SOURCE pose inputs failed: " + result + ".", current);
-                enabled = false;
                 return false;
             }
             return true;
@@ -763,15 +759,16 @@ namespace LiberaFx.Unity
                         rootRenderScope.QualityTier = GpuQualityTier();
                         WatchFixedStepInputs(current);
                         rootRenderScope.Initialize(current, 0);
-                        DrainEvents(current, true);
+                        DrainEvents(current); // #290: the start step's Output Signals come with the next advance, not inside Play
                         break;
                     }
-                    DrainEvents(current, true);
-                    if (host != current) return NativeResult.Busy;
+                    DrainEvents(current);
+                    if (host != current) break;
                     if (effectForced) return NativeResult.Ok;
                     if (result != NativeResult.QueueRejected) break;
                 }
-                if (host != current) return NativeResult.Busy;
+                // A handler stopped the effect or started it again: Play did what it was asked. Failed has told its error.
+                if (host != current) return host == null && failed ? NativeResult.InternalError : NativeResult.Ok;
                 if (result != NativeResult.Ok)
                     return FailPlayback(result, "Native Spawnable initialization failed: " + result + ".", current);
                 return NativeResult.Ok;
@@ -800,7 +797,7 @@ namespace LiberaFx.Unity
                 var detached = DetachExecutionDebugger();
                 if (detached != NativeResult.Ok || host != current) return detached;
             }
-            if (effectForced)
+            if (effectForced || sourceInitialAdvancePending) // over, or not started yet
             {
                 ReleasePlayback(current);
                 return NativeResult.Ok;

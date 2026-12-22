@@ -65,7 +65,7 @@ namespace LiberaFx.Unity
         private bool RefuseSignal(out NativeResult result)
         {
             result = WrongThread(nameof(SendSignal)) || scriptActionDepth != 0 ? NativeResult.Busy :
-                host == null || rootFinished || effectForced ? NativeResult.NotReady : NativeResult.Ok;
+                host == null || rootFinished || effectForced || sourceInitialAdvancePending ? NativeResult.NotReady : NativeResult.Ok;
             return result != NativeResult.Ok;
         }
 

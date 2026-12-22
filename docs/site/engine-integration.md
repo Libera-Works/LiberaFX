@@ -200,7 +200,10 @@ Mode, or call `Play()` explicitly. Inspect `LastError` on failure and use
 
 `State` is `Idle`, `Loading` (a soft library is not bound yet: `LastError` names
 it, and the effect starts once it is bound), `Playing`, `Ending`, `Finished` or
-`Failed` (`LastError` says why; the `Error` event reports it).
+`Failed` (`LastError` says why; the `Error` event reports it). An effect that reads
+a Skeletal Mesh is `Loading` until its first frame. A **Soft Libraries** entry
+whose asset is missing is `Failed`, not `Loading`; if the asset is in an
+AssetBundle, load the bundle before `Play`.
 
 Set the project's colour space to Linear (**Project Settings → Player → Other
 Settings → Color Space**). LIBERA FX works in linear colour, and its colours

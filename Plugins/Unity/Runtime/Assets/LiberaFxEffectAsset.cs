@@ -22,7 +22,7 @@ namespace LiberaFx.Unity
         /// library does not fit. A package without slots is returned as it is.</summary>
         public byte[] BindSoftLibraries(byte[] bytes, out string error) => BindSoftLibraries(bytes, out error, out _);
 
-        /// <summary>The same; unbound says that a slot has no library yet, not that a library does not fit.</summary>
+        /// <summary>The same; unbound says that a slot has no library yet, not that a library cannot be loaded or does not fit.</summary>
         internal byte[] BindSoftLibraries(byte[] bytes, out string error, out bool unbound)
         {
             error = "";
@@ -30,7 +30,13 @@ namespace LiberaFx.Unity
             var slots = LiberaFxPackage.ReadLibrarySlots(bytes);
             for (var index = 0; index < slots.Length; ++index)
             {
-                var library = index < softLibraries.Length && softLibraries[index].isSet ? softLibraries[index].asset : null;
+                var set = index < softLibraries.Length && softLibraries[index].isSet;
+                var library = set ? softLibraries[index].asset : null;
+                if (set && library == null)
+                {
+                    error = $"{name} reads the soft Point Set library {slots[index]}, but the asset that Soft Libraries {index} refers to cannot be loaded: it is missing, or the AssetBundle that holds it is not loaded yet.";
+                    return null;
+                }
                 if (library == null)
                 {
                     unbound = true;
@@ -42,12 +48,12 @@ namespace LiberaFx.Unity
             }
             return bytes;
         }
-        /// <summary>Whether the first count slots have a library (a lazy one is loaded here).</summary>
+        /// <summary>Whether the first count slots are set; the start says when a library cannot be loaded.</summary>
         internal bool HasSoftLibraries(uint count)
         {
             if (softLibraries.Length < count) return false;
             for (var index = 0; index < count; ++index)
-                if (!softLibraries[index].isSet || !softLibraries[index].asset) return false;
+                if (!softLibraries[index].isSet) return false;
             return true;
         }
 

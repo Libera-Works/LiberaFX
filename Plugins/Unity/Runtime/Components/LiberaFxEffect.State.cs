@@ -52,7 +52,10 @@ namespace LiberaFx.Unity
         /// <summary>Playing or Ending, paused or not.</summary>
         public bool IsPlaying => State is LiberaFxEffectState.Playing or LiberaFxEffectState.Ending;
 
-        public bool IsPaused => paused && host != null && !rootFinished && !effectForced;
+        public bool IsPaused => paused && CanPause;
+
+        // While waiting for a library too: the effect then starts paused.
+        private bool CanPause => host != null ? !rootFinished && !effectForced : waitingForLibraries;
 
         /// <summary>Loading because of an unbound soft library, which only the game or the author can bind.</summary>
         internal bool WaitsForLibraries => waitingForLibraries;
@@ -89,7 +92,7 @@ namespace LiberaFx.Unity
         public NativeResult Pause()
         {
             if (WrongThread(nameof(Pause))) return NativeResult.Busy;
-            if (host != null && !rootFinished && !effectForced) paused = true;
+            if (CanPause) paused = true;
             return NativeResult.Ok;
         }
 
@@ -110,12 +113,13 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>Sends the effect's Input Signal of this name once and lets the effect end itself. An effect without
-        /// such a Signal, or an empty name, stops at once.</summary>
+        /// such a Signal, or an empty name, stops at once. A finished one stays Finished: nobody is there to take it.</summary>
         public NativeResult Stop(string signal)
         {
             if (WrongThread(nameof(Stop))) return NativeResult.Busy;
             var current = host;
-            if (string.IsNullOrEmpty(signal) || current == null || rootFinished || effectForced) return Stop();
+            if (string.IsNullOrEmpty(signal) || current == null || sourceInitialAdvancePending) return Stop();
+            if (rootFinished || effectForced) return NativeResult.Ok;
             var result = LiberaFxGameTags.StopOne(current, LiberaFxGameTags.Utf8(signal), out var outcome);
             if (result != NativeResult.Ok) return Report(result, "Stop with the Signal '" + signal + "' failed: " + result + ".");
             DrainEvents(current);
@@ -141,7 +145,7 @@ namespace LiberaFx.Unity
 
         private void StartWhenLibrariesAreBound()
         {
-            if (!waitingForLibraries || paused || package == waitedPackage && package && !package.HasSoftLibraries(waitedSlots)) return;
+            if (!waitingForLibraries || package == waitedPackage && package && !package.HasSoftLibraries(waitedSlots)) return;
             waitingForLibraries = false;
             StartPlayback();
         }

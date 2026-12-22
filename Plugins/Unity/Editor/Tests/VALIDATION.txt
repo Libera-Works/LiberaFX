@@ -258,7 +258,7 @@ Spawnable CPU lifecycle and material-property mapping:
 
   Actual MonoBehaviour callbacks also passed half-rate Update, child draining,
   exactly-once natural Destroy ordering/times/identities and removal of render
-  scopes; timeScale/PlayRate pause; manual Stop without natural Destroy and
+  scopes; Time.timeScale/Time Scale pause; manual Stop without natural Destroy and
   renderer cleanup; OnDisable/OnEnable restart; explicit restart, non-restarting
   Play and actual object destruction. Result file:
   spawnable-playmode-verification.txt.
@@ -309,7 +309,7 @@ Spawnable event/GPU scheduling regressions:
   render scopes.
   A large frame crossing a complete finite lifetime forwards Spawn/terminal
   events but does not recreate a scope for an already finalized instance.
-  With PlayRate=0, scoped GPU dispatch/draw counts, frame counter, and particle
+  With Time Scale 0, scoped GPU dispatch/draw counts, frame counter, and particle
   buffer remain unchanged. Root completion is checked before rendering/GPU
   updates, and the completion frame issues no extra GPU dispatch. The existing
   Game I/O rendering Play Mode check also passed after event-batch changes.

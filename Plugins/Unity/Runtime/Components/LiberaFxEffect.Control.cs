@@ -21,6 +21,7 @@ namespace LiberaFx.Unity
             var current = host;
             if (current == null) return waitingForLibraries ? Stop() : NativeResult.Ok; // nothing to end
             if (rootFinished || effectForced) return NativeResult.Ok;
+            if (sourceInitialAdvancePending) return Stop(); // Loading: nothing has started
             if (debugging) return SubmitDebug(3, time: seconds);
             var result = current.Finish(seconds);
             DrainEvents(current);
