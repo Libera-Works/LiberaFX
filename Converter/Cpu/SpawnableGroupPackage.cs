@@ -45,6 +45,8 @@ public sealed record SpawnableTemplate(Guid ContainerId, Guid SignalTypeId, byte
     // is an ordinary Spawnable Group, whose Destroy (natural) does not wait for them.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public PackageGpuLifetime? GpuLifetime { get; init; }
+    /// <summary>#369: On Destroy of the group's own graph: once, when nothing of the instance is left, before its Destroy (natural).</summary>
+    public Guid? OnDestroyNodeId { get; init; }
     // #262: the index in Inputs of row 0 of the instance's Instance Matrix (rows 0..3 follow), null without one.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? InstanceMatrixInput { get; init; }
@@ -385,9 +387,11 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                 var life = childBuild.Graph.Nodes.Where(item => item.Kind.Value == "LifeTime").ToArray();
                 var onStart = childBuild.Graph.Nodes.Where(item => item.Kind.Value == "OnStart").ToArray();
                 var ownerDestroy = childBuild.Graph.Nodes.Where(item => item.Kind.Value == "OwnerDestroy").ToArray();
+                var onDestroy = childBuild.Graph.Nodes.Where(item => item.Kind.Value == "OnDestroy").ToArray();
                 if (life.Length > 1) throw new InvalidDataException($"Spawnable '{node.Name}' has multiple Life Times; exactly one or none is supported.");
                 if (onStart.Length > 1) throw new InvalidDataException($"Spawnable '{node.Name}' has multiple On Start entries.");
                 if (ownerDestroy.Length > 1) throw new InvalidDataException($"Spawnable '{node.Name}' has multiple Owner Destroy entries.");
+                if (onDestroy.Length > 1) throw new InvalidDataException($"Spawnable '{node.Name}' has multiple On Destroy entries.");
                 if (life.Length == 1 && !childBuild.Graph.Connections.Any(edge => edge.TargetNodeId == life[0].Id))
                 {
                     var seconds = life[0].Parameters?.SingleOrDefault(parameter => parameter.Id == "seconds")?.Value.GetDouble() ?? 2;
@@ -426,6 +430,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                     InstanceMatrixInput = InstanceMatrixInput(node, inputs),
                     CpuPrograms = childBuild.CpuPrograms,
                     GpuLifetime = gpuLifetime,
+                    OnDestroyNodeId = onDestroy.SingleOrDefault()?.Id,
                     DynamicEmissionKeepAlive = KeepsAlive(childBuild, gpuLifetime) || HasDynamicEmission(childBuild.CpuPrograms, childBuild.RenderConfiguration, childBuild.Graph),
                     WarmupTime = child.WarmupTime,
                     WarmupFps = child.WarmupFps,
@@ -561,8 +566,6 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                     throw new InvalidDataException("Group Output must be directly inside a Spawnable Group.");
                 if (node.Kind.Value == "OwnerDestroy" && root)
                     throw new InvalidDataException("Owner Destroy must be directly inside a Spawnable Group.");
-                if (node.Kind.Value == "OnDestroy" && !root)
-                    throw new InvalidDataException("On Destroy must be directly at the effect root.");
                 if (root && node.Kind.Value == "LifeTime")
                     throw new InvalidDataException("Life Time is only valid directly inside a Spawnable Group; the effect root has no Life Time.");
             }

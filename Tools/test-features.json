@@ -742,7 +742,7 @@
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Effects.cs",
         "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Effect.cs",
         "Tests/EffectNodeTests.cs",
-        "Tests/EffectNodeEndTests.cs",
+        "Tests/EffectNodeEndTests.cs", "Tests/InnerOnDestroyTests.cs",
         "docs/design/effect-node.md",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaEffectNodeTests.cpp",
         "Plugins/Unity/Editor/Tests/Host/LiberaEffectNodeVerification.cs",
@@ -750,7 +750,7 @@
       ],
       "dependsOn": ["spawnable-package", "graph-groups"],
       "tests": {
-        "dotnet": ["--effect-node"],
+        "dotnet": ["--effect-node", "--inner-on-destroy"],
         "unreal": ["Libera.Runtime.EffectNode"],
         "godot": ["effect_node_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaEffectNodeVerification.Run"]

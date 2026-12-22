@@ -43,6 +43,7 @@ public static partial class SpawnableGroupPackageBinary
     // #369: per template one byte of TemplateLife bits, each followed by what it names, after the root's GPU lifetime.
     private const uint HeaderTemplateLife = 2048;
     private const byte TemplateLifeGpuLifetime = 1;
+    private const byte TemplateLifeOnDestroy = 2;
     public const uint HeaderValueRoutes = 8192;
     /// <summary>
     /// Whether Core reads the global ports. Until it does, an export with globals is refused (RequireGlobalsReadable), and a
@@ -165,6 +166,7 @@ public static partial class SpawnableGroupPackageBinary
             {
                 writer.Write(TemplateLife(template));
                 if (template.GpuLifetime is { } templateGpu) WriteGpuLifetime(writer, templateGpu);
+                if (template.OnDestroyNodeId is { } onDestroy) WriteGuid(writer, onDestroy);
             }
         if (globals && package.GlobalGameIo.Count > 0) WriteGlobals(writer, package.GlobalGameIo, package.GameIoPorts);
         if (package.ValueRoutes.Count != 0) WriteValueRoutes(writer, package.ValueRoutes, package.Templates);
@@ -179,7 +181,8 @@ public static partial class SpawnableGroupPackageBinary
         return stream.ToArray();
     }
 
-    private static byte TemplateLife(SpawnableTemplate template) => template.GpuLifetime is null ? (byte)0 : TemplateLifeGpuLifetime;
+    private static byte TemplateLife(SpawnableTemplate template) => (byte)(
+        (template.GpuLifetime is null ? 0 : TemplateLifeGpuLifetime) | (template.OnDestroyNodeId is null ? 0 : TemplateLifeOnDestroy));
 
     private static void WriteGpuLifetime(BinaryWriter writer, PackageGpuLifetime life)
     {
@@ -330,8 +333,9 @@ public static partial class SpawnableGroupPackageBinary
             for (var index = 0; index < templates.Length; index++)
             {
                 var fields = reader.ReadByte();
-                if ((fields & ~TemplateLifeGpuLifetime) != 0) throw new InvalidDataException("Invalid template life metadata.");
+                if ((fields & ~(TemplateLifeGpuLifetime | TemplateLifeOnDestroy)) != 0) throw new InvalidDataException("Invalid template life metadata.");
                 if ((fields & TemplateLifeGpuLifetime) != 0) templates[index] = templates[index] with { GpuLifetime = ReadGpuLifetime(reader) };
+                if ((fields & TemplateLifeOnDestroy) != 0) templates[index] = templates[index] with { OnDestroyNodeId = ReadGuid(reader) };
             }
             if (templates.All(template => TemplateLife(template) == 0)) throw new InvalidDataException("Invalid template life metadata.");
         }

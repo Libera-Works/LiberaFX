@@ -158,7 +158,7 @@ internal static class FinishFixtures
         return new GraphSnapshot(nodes, edges) with { AutoDestroyWhenIdle = automatic };
     }
 
-    private static GraphNodeSnapshot Signal(string name) => Node("OutputSignal", Parameter("name", "string", name));
+    internal static GraphNodeSnapshot Signal(string name) => Node("OutputSignal", Parameter("name", "string", name));
 
     private static GraphNodeSnapshot Child()
     {
