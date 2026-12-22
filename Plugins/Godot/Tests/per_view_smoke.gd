@@ -51,6 +51,7 @@ func _initialize() -> void:
 
 
 func fail(message: String) -> void:
+	print("FAIL: " + message) # a kept log may hold the standard output only
 	push_error("FAIL: " + message)
 	failures += 1
 
@@ -157,14 +158,15 @@ func check_decals(left: SubViewport, right: SubViewport, world: World3D) -> void
 				player.advance(1.0 / 60.0)
 				await process_frame
 				await RenderingServer.frame_post_draw
-			var pair := [reddish(left.get_texture().get_image()), reddish(right.get_texture().get_image())]
+			# A viewport that is off keeps its last picture: nothing to read there.
+			var pair := [reddish(left.get_texture().get_image()), -1 if step == "one" else reddish(right.get_texture().get_image())]
 			if not artifact_dir.is_empty():
 				DirAccess.make_dir_recursive_absolute(artifact_dir)
 				left.get_texture().get_image().save_png(artifact_dir.path_join("%s.%s.png" % [file.get_basename(), step]))
 			seen.append(pair)
 			if step == "one" and before == 0 and log.decals != 0:
 				fail("%s: one camera draws the decal, and yet the warning came" % file)
-		print("OBS: ", file, " reddish pixels (left, right): one camera, both, swapped ", seen, ", warnings ", log.decals)
+		print("OBS: ", file, " reddish pixels (left, right; -1: that camera is off): one camera, both, swapped ", seen, ", warnings ", log.decals)
 		var first: bool = seen[0][0] > MIN_PIXELS
 		if (seen[1][0] > MIN_PIXELS) != first or (seen[1][1] > MIN_PIXELS) != first:
 			fail("%s: both views show the decal as the effect's one camera has it: %s" % [file, seen])
@@ -343,8 +345,10 @@ func check_model(left: SubViewport, right: SubViewport, file: String) -> void:
 	print("OBS: %s: %s view copies, %s with a material of their own" % [file, stats.get("view_copies"), stats.get("view_copy_materials")])
 	if not file.contains("gpu") and int(stats.get("view_copies", 0)) < 1:
 		fail("%s: the second view has its copy" % file)
-	if int(stats.get("view_copy_materials", -1)) != 0:
-		fail("%s: every view's copy draws with the one material (%s)" % [file, stats.get("view_copy_materials")])
+	# A CPU sprite's built-in material holds the texture with its draw's values and order, which are each view's own.
+	var own := int(stats.get("view_copies", 0)) if file == "per-view-wrap.lfxp" else 0
+	if int(stats.get("view_copy_materials", -1)) != own:
+		fail("%s: %d of the views' copies draw with a material of their own, not %s" % [file, own, stats.get("view_copy_materials")])
 	print("OBS: %s [left, right], then with the cameras' places changed: %s" % [file, str(seen)])
 	var side := 0 if seen[0][0] > 0 else 1
 	if seen[0][side] <= MIN_PIXELS or seen[0][1 - side] != 0:
