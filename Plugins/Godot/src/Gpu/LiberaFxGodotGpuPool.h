@@ -61,6 +61,8 @@ inline constexpr double kLbGpuPoolHoldSeconds = 2.0;
 void trimGpuPools(godot::RenderingDevice& device);
 // Main thread: when a chunk waits out its hold, asks the render thread to trim (at most twice a second).
 void requestGpuPoolTrim();
+// Extension uninitialize (main thread), after every player: the empty chunks go without waiting out their hold (#385).
+void releaseGpuPools();
 
 // The shared pools now (any thread): pools, chunks, allocated and used slots, their bytes (particles and custom data).
 struct GpuPoolTotals

@@ -26,10 +26,10 @@ auto cachedSpirv(godot::RenderingDevice& device, const godot::Ref<godot::RDShade
 // The device's thread (the render thread for the global device). False: error names the program and says why (error is untouched on success).
 auto sharedCompute(godot::RenderingDevice& device, const char* source, const godot::String& name, godot::RID& shader,
     godot::RID& pipeline, godot::String& error) -> bool;
-// Extension uninitialize (main thread), after every player and while the RenderingServer still exists.
+// Extension uninitialize (main thread), after every player and while the RenderingServer still exists. The SPIR-V goes too.
 void releaseSharedCompute();
-// The owner of a local RenderingDevice, on its thread, before it deletes the device: frees that device's programs, so a
-// later device at the same address never gets them.
+// The owner of a local RenderingDevice, on its thread, before it deletes the device: frees that device's programs and
+// drops its SPIR-V, so a later device at the same address never gets them and nothing piles up with every device (#385).
 void releaseSharedCompute(godot::RenderingDevice& device);
 
 // Test hooks: compute programs (a shader and its pipeline) made and requests that reused one, since the process started.
@@ -38,5 +38,6 @@ auto sharedComputeReused() -> std::uint64_t;
 // Test hooks: how many sources were compiled and how many requests reused one, since the process started.
 auto shaderCacheCompiles() -> std::uint64_t;
 auto shaderCacheHits() -> std::uint64_t;
+auto shaderCacheEntries() -> std::uint64_t; // sources kept now
 
 } // namespace liberafx::godot_adapter

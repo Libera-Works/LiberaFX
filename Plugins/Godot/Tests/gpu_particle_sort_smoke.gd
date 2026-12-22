@@ -26,6 +26,7 @@ func run() -> void:
 		return
 	var player = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
+	var kept := int(player.call("_test_shader_cache").entries)
 	for item in fixture["cases"]:
 		var capacity: int = item["capacity"]
 		var particles := PackedByteArray()
@@ -54,6 +55,10 @@ func run() -> void:
 		print("OBS: ", item["name"], " capacity ", capacity, " first ", Array(result["order"]).slice(0, 8))
 		if not check(result["order"] == expected, "Sort %s matches the CPU twin" % item["name"]):
 			return
+	# #385: every case had a local device of its own; their compiled shaders went with them.
+	var after := int(player.call("_test_shader_cache").entries)
+	if not check(after == kept, "No compiled shader of a device that is gone is kept (%d, %d before)" % [after, kept]):
+		return
 	print("PASS: Godot GPU particle sort orders every fixture case as the CPU twin")
 	quit(0)
 

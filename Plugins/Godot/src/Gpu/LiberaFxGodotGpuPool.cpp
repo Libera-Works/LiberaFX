@@ -226,7 +226,8 @@ void releaseGpuPoolSlot(RenderingDevice& device, EmitterResources& resources)
     (void)device;
 }
 
-void trimGpuPools(RenderingDevice& device)
+// Frees the chunks that have been empty for `hold` seconds.
+static void freeEmptyChunks(RenderingDevice& device, double hold)
 {
     if (!waiting.load()) return;
     const auto now = seconds();
@@ -241,7 +242,7 @@ void trimGpuPools(RenderingDevice& device)
             {
                 auto& current = **chunk;
                 if (current.live != 0 || current.emptySince < 0) { ++chunk; continue; }
-                if (now - current.emptySince < kLbGpuPoolHoldSeconds) { stillWaiting = true; ++chunk; continue; }
+                if (now - current.emptySince < hold) { stillWaiting = true; ++chunk; continue; }
                 for (auto& scratch : current.scratch) releaseGpuBatchScratch(device, scratch);
                 freeRid(device, current.particles);
                 freeRid(device, current.custom);
@@ -253,6 +254,25 @@ void trimGpuPools(RenderingDevice& device)
     }
     waiting = stillWaiting;
     recount();
+}
+
+void trimGpuPools(RenderingDevice& device)
+{
+    freeEmptyChunks(device, kLbGpuPoolHoldSeconds);
+}
+
+static void freeEmptyChunksOnRenderThread()
+{
+    auto* server = RenderingServer::get_singleton();
+    if (auto* device = server ? server->get_rendering_device() : nullptr) freeEmptyChunks(*device, 0);
+}
+
+void releaseGpuPools()
+{
+    auto* server = RenderingServer::get_singleton();
+    if (!server) return; // the device went first and took its buffers with it
+    server->call_on_render_thread(callable_mp_static(&freeEmptyChunksOnRenderThread));
+    server->force_sync();
 }
 
 void requestGpuPoolTrim()

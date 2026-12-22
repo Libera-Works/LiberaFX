@@ -30,6 +30,8 @@ struct SceneDepthState final {
     bool valid() const { return texture.is_valid() && p00 > 0 && p11 > 0 && width > 0; }
 };
 SceneDepthState& kLbSceneDepth();
+// Extension uninitialize (main thread), after every player: frees the depth texture, which outlives the cameras (#385).
+void releaseSceneDepth();
 
 // #175 CPU scene-depth collision: while an effect of the shared world collides with the scene depth, the capture
 // effect also writes a small copy (every step-th texel, at most kLbCpuSceneDepthSide a side) and reads it back

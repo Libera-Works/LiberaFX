@@ -325,6 +325,8 @@ void uninitialize(godot::ModuleInitializationLevel level)
         ribbon_material::releaseShaders();
         render_targets::shutdownLayers();
         fluid_pool::shutdown(); // idle fluid grids and the shared fluid pipelines (#123)
+        gpu_runtime_detail::releaseGpuPools(); // #385: chunks still waiting out their hold
+        releaseSceneDepth();
         releaseSharedCompute(); // #304: the compute programs every player shares, after everything that bound them
         unregisterLibraryLoader();
         LiberaFxGlobals::uninitialize();

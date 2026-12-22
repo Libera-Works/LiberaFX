@@ -14,6 +14,7 @@
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/variant/callable_method_pointer.hpp>
 #include <godot_cpp/variant/projection.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
 #include <algorithm>
@@ -68,6 +69,23 @@ SceneDepthState& kLbSceneDepth()
 {
     static SceneDepthState state;
     return state;
+}
+
+static void releaseOnRenderThread()
+{
+    auto& state = kLbSceneDepth();
+    if (auto* rd = device(); rd && state.texture.is_valid()) rd->free_rid(state.texture);
+    const auto generation = state.generation + 1;
+    state = SceneDepthState{}; // a later start finds no depth, as the first one did
+    state.generation = generation;
+}
+
+void releaseSceneDepth()
+{
+    auto* server = RenderingServer::get_singleton();
+    if (!server) return;
+    server->call_on_render_thread(callable_mp_static(&releaseOnRenderThread));
+    server->force_sync();
 }
 
 // #175: the small copy for CPU particles. Render thread: texture, pending camera, in flight; under lock: the newest.

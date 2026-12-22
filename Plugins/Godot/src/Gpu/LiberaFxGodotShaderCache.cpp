@@ -7,6 +7,7 @@
 #include <godot_cpp/variant/callable_method_pointer.hpp>
 
 #include <atomic>
+#include <iterator>
 #include <map>
 #include <mutex>
 #include <string>
@@ -22,7 +23,8 @@ struct Cache final {
     std::atomic<std::uint64_t> hits{0};
 };
 
-// Leaked on purpose: Ref<> members must not be released after Godot's object database is gone at exit.
+// Leaked on purpose: Ref<> members must not be released after Godot's object database is gone at exit. releaseSharedCompute
+// empties it before (#385).
 auto cache() -> Cache&
 {
     static auto* instance = new Cache{};
@@ -52,6 +54,15 @@ auto key(const godot::Ref<godot::RDShaderSource>& source) -> std::string
         text.append(utf8.get_data(), static_cast<std::size_t>(utf8.length()));
     }
     return text;
+}
+
+// The entries of one device, or all of them (nullptr).
+void forgetSpirv(const godot::RenderingDevice* device)
+{
+    auto& shared = cache();
+    std::lock_guard<std::mutex> guard(shared.lock);
+    for (auto entry = shared.entries.begin(); entry != shared.entries.end();)
+        entry = !device || entry->first.first == device ? shared.entries.erase(entry) : std::next(entry);
 }
 
 // #304 (sharedCompute). The lock covers entries: a device of its own may be used from another thread.
@@ -172,6 +183,8 @@ auto sharedCompute(godot::RenderingDevice& device, const char* source, const god
 
 void releaseSharedCompute(godot::RenderingDevice& device)
 {
+    // #385: the bytecode too. A local device made later has another address, so it never finds these entries again.
+    forgetSpirv(&device);
     auto& shared = programs();
     std::lock_guard<std::mutex> guard(shared.lock);
     for (auto entry = shared.entries.begin(); entry != shared.entries.end();)
@@ -193,6 +206,7 @@ void releaseSharedCompute()
     if (!server) return; // the device went first and took its shaders and pipelines with it
     server->call_on_render_thread(callable_mp_static(&freeProgramsOnRenderThread));
     server->force_sync();
+    forgetSpirv(nullptr);
 }
 
 auto sharedComputeCreated() -> std::uint64_t
@@ -208,6 +222,13 @@ auto sharedComputeReused() -> std::uint64_t
 auto shaderCacheCompiles() -> std::uint64_t
 {
     return cache().compiles.load(std::memory_order_relaxed);
+}
+
+auto shaderCacheEntries() -> std::uint64_t
+{
+    auto& shared = cache();
+    std::lock_guard<std::mutex> guard(shared.lock);
+    return shared.entries.size();
 }
 
 auto shaderCacheHits() -> std::uint64_t
