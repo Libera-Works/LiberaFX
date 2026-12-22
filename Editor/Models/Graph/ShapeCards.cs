@@ -39,6 +39,7 @@ public static class ShapeCards
     public static ProceduralRecipe WithShape(ProceduralRecipe recipe, string shape)
     {
         var (u, v) = Segments(shape);
+        if (shape != "Disk") recipe = WithStanding(recipe, false); // only a Circle has the setting
         var next = recipe with { Shape = Array.IndexOf(ProceduralResourceSchema.ShapeNames, shape) };
         return (recipe.SegmentsU, recipe.SegmentsV) == Segments(ProceduralResourceSchema.ShapeNames[recipe.Shape])
             ? next with { SegmentsU = u, SegmentsV = v } : next;
@@ -56,6 +57,14 @@ public static class ShapeCards
     {
         Size = [radius * 2, ProceduralResourceSchema.ShapeNames[recipe.Shape] == "Disk" ? recipe.Size[1] : radius * 2, radius * 2]
     };
+
+    public static bool IsCircle(ProceduralRecipe recipe) => ProceduralResourceSchema.ShapeNames[recipe.Shape] == "Disk";
+
+    /// <summary>The Facing setting of a Circle: it stands and faces forward (Z) when its first modifier is the one that turns it.</summary>
+    public static bool IsStanding(ProceduralRecipe recipe) => IsCircle(recipe) && recipe.Modifiers.Length > 0 && EmitShapes.IsFacing(recipe.Modifiers[0]);
+
+    public static ProceduralRecipe WithStanding(ProceduralRecipe recipe, bool standing) => IsStanding(recipe) == standing ? recipe
+        : recipe with { Modifiers = standing ? [EmitShapes.FacingModifier(), .. recipe.Modifiers] : recipe.Modifiers[1..] };
 
     /// <summary>The recipe of a new shape.</summary>
     public static ProceduralRecipe Recipe(string shape)

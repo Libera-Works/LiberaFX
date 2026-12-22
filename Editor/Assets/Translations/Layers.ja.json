@@ -426,5 +426,10 @@
   "Layers.Ability.Lines": "線",
   "Layers.Ability.Lines.Tip": "面のない線です。点と、線の上の場所を使えます。",
   "Layers.Ability.Points": "点",
-  "Layers.Ability.Points.Tip": "点だけです。面も線もありません。"
+  "Layers.Ability.Points.Tip": "点だけです。面も線もありません。",
+  "Layers.Shape.Facing": "向き",
+  "Layers.Shape.Facing.Up": "上向き",
+  "Layers.Shape.Facing.Forward": "前向き",
+  "Layers.Shape.Facing.Tip": "向き: 「上向き」は地面に寝ます（X と Z）。「前向き」は立ちます（X と Y）。",
+  "Layers.Card.ParticlesNone": "パーティクルを選んでください。"
 }

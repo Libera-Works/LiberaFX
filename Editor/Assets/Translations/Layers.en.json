@@ -426,5 +426,10 @@
   "Layers.Ability.Lines": "Lines",
   "Layers.Ability.Lines.Tip": "Lines without faces: points and places along the lines can be used.",
   "Layers.Ability.Points": "Points",
-  "Layers.Ability.Points.Tip": "Points only, without faces or lines."
+  "Layers.Ability.Points.Tip": "Points only, without faces or lines.",
+  "Layers.Shape.Facing": "Facing",
+  "Layers.Shape.Facing.Up": "Up",
+  "Layers.Shape.Facing.Forward": "Forward",
+  "Layers.Shape.Facing.Tip": "Facing: Up lies on the ground (X and Z). Forward stands upright (X and Y).",
+  "Layers.Card.ParticlesNone": "Choose a particle system."
 }

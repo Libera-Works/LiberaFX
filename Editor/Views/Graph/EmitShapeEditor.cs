@@ -77,7 +77,7 @@ internal sealed class EmitShapeEditor : StackPanel
         var editable = _target.Editable();
         var others = _shape ? _target.Others?.Invoke() ?? [] : [];
         var shown = string.Join('\n', [name, pick, source?.Ability.ToString() ?? "", source?.Imported.ToString() ?? "", source?.Bare?.ToString() ?? "", source?.Modified.ToString() ?? "",
-            card is { } c ? c.Recipe.Shape + ":" + string.Join(',', c.Recipe.Size) : "", uses.ToString(CultureInfo.InvariantCulture), editable.ToString(),
+            card is { } c ? c.Recipe.Shape + ":" + ShapeCards.IsStanding(c.Recipe) + string.Join(',', c.Recipe.Size) : "", uses.ToString(CultureInfo.InvariantCulture), editable.ToString(),
             text.SelectedLanguage?.Id ?? "", .. names, .. others.Select(item => item.Name + item.Current)]);
         if (shown == _shown) return;
         // A number that is being typed goes on; the fields follow when it is set.
@@ -107,7 +107,7 @@ internal sealed class EmitShapeEditor : StackPanel
         foreach (var set in name.Length == 0 || names.Contains(name, StringComparer.Ordinal) ? names : [.. names, name]) // one that is gone stays in sight
         {
             if (set == name) selected = choices.Count;
-            choices.Add(("▲ " + set, () => _target.Choose(set)));
+            choices.Add((set, () => _target.Choose(set)));
         }
         foreach (var shape in new[] { "Sphere", "Box", "Disk" })
             choices.Add((text.Get("PointSet.EmitNew", LayerFlowView.ShapeText(shape)), () =>
@@ -139,7 +139,7 @@ internal sealed class EmitShapeEditor : StackPanel
         var text = LocalizationService.Shared;
         var size = recipe.Size;
         var round = ShapeCards.IsRound(recipe);
-        var fields = new Grid { ColumnDefinitions = new ColumnDefinitions(round ? "Auto,*" : "Auto,*,*,*"), ColumnSpacing = 4 };
+        var fields = new Grid { ColumnDefinitions = new ColumnDefinitions(round ? "Auto,*,Auto" : "Auto,*,*,*,Auto"), ColumnSpacing = 4 };
         fields.Children.Add(new TextBlock { Text = text.Get(round ? "Layers.Shape.Radius" : "Procedural.Size"), VerticalAlignment = VerticalAlignment.Center });
         void Add(string id, string label, float value, int column, Func<float, ProceduralRecipe, ProceduralRecipe> set)
         {
@@ -159,6 +159,12 @@ internal sealed class EmitShapeEditor : StackPanel
                     return old with { Size = next };
                 });
             }
+        if (ShapeCards.IsCircle(recipe))
+        {
+            var facing = LayerFlowView.FacingBox(recipe, editable, "EmitShape.Facing", standing => Do(() => _graph.EditShapeCard(name, old => ShapeCards.WithStanding(old, standing))));
+            Grid.SetColumn(facing, round ? 2 : 4);
+            fields.Children.Add(facing);
+        }
         if (uses < 2) return fields;
         var copy = new Button { Content = text.Get("PointSet.EmitCopy"), MinHeight = InputHeight, Padding = new Thickness(8, 2), IsEnabled = editable };
         ToolTip.SetTip(copy, text.Get("PointSet.EmitCopy.Tip"));

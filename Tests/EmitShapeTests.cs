@@ -59,6 +59,18 @@ internal static partial class EmitShapeTests
         Require(Failure(Scene([With("Leaf")], FromShape("Leaf", "inside"))) is { } stop && stop.Contains(EmitShapes.Text("Open", "Leaf"), StringComparison.Ordinal), "The export stops with the same sentence.");
         Require(Failure(Scene([With("Sphere")], FromShape("Ball", "surface")))?.Contains("'Ball'", StringComparison.Ordinal) == true, "An unknown shape is named.");
 
+        // Where the faces cannot be made (no native library beside the converter), a pick that needs them stops too.
+        var measure = EmitShapes.Measure;
+        EmitShapes.Measure = null;
+        try
+        {
+            foreach (var pick in new[] { "inside", "edge" })
+                Require(Failure(Scene([With("Leaf")], FromShape("Leaf", pick)))?.Contains("'Leaf'", StringComparison.Ordinal) == true, $"An unknown shape is not quietly its surface ({pick}).");
+            Require(Failure(Scene([With("Leaf")], FromShape("Leaf", "surface"))) is null && Failure(Scene([With("Sphere")], FromShape("Sphere", "inside"))) is null,
+                "Surface, and the formulas, need no faces.");
+        }
+        finally { EmitShapes.Measure = measure; }
+
         var sample = ParticleSamples.Create("CpuPointSetFieldTopology");
         var lines = GraphLayers.Find(sample, GraphLayer.Attribute)!.ChildGraph!.Nodes.Where(node => node.Kind.Value == PointSetTable.OutputKind)
             .Select(PointSetTable.OutputName).Select(name => EmitShapes.Find(sample, name)!).First(source => source.Ability == ShapeAbility.Lines);

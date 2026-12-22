@@ -27,7 +27,7 @@ internal static class EmitShapeLowering
             if (!sources.TryGetValue(name, out var source))
                 sources.Add(name, source = EmitShapes.Find(root, name) ?? throw new InvalidDataException(
                     $"'{owner}' emits from '{name}', which is not in the Attribute Graph. Add a shape named '{name}'."));
-            if (EmitShapes.Refusal(source, pick) is { } reason) throw new InvalidDataException($"{owner}: {EmitShapes.Text(reason, name)}");
+            if (EmitShapes.ExportRefusal(source, pick) is { } reason) throw new InvalidDataException($"{owner}: {EmitShapes.Text(reason, name)}");
             if (source.Formula(pick)) formulas.Add(name);
             return source;
         }

@@ -49,10 +49,14 @@ public static class EmitShapes
         ["Points"] = "'{0}' has points without faces. Use Points.",
         ["ClosedEdge"] = "'{0}' is closed, so it has no edge. Use Surface.",
         ["Edge"] = "The edge of '{0}' is not known yet. Use Surface.",
+        ["Unknown"] = "What '{0}' can do is not known here, because its faces could not be made. Use Surface, or put the native library of LIBERA FX beside the converter.",
         ["Location"] = "A place inside '{0}', or on the edge of a circle, has no Location. Use Position, or pick Surface."
     };
 
-    /// <summary>Why <paramref name="pick"/> does not fit, as a key of <see cref="Reasons"/>; null when it fits, or when it is not known yet.</summary>
+    /// <summary>
+    /// Why <paramref name="pick"/> does not fit, as a key of <see cref="Reasons"/>; null when it fits, or when it is not known yet.
+    /// An editor shows the latter as free until the faces are there; an export takes <see cref="ExportRefusal"/>.
+    /// </summary>
     public static string? Refusal(EmitSource source, EmitPick pick)
     {
         if (pick == EmitPick.Points || source.Formula(pick) || source.Ability is not { } ability) return null;
@@ -71,6 +75,10 @@ public static class EmitShapes
             }
         };
     }
+
+    /// <summary>The same for an export, which has nothing to wait for: a pick that needs the faces stops when they are not known.</summary>
+    public static string? ExportRefusal(EmitSource source, EmitPick pick) =>
+        source.Ability is null && pick is (EmitPick.Edge or EmitPick.Inside) && !source.Formula(pick) ? "Unknown" : Refusal(source, pick);
 
     public static string Text(string reason, string name) => string.Format(Reasons[reason], name);
 

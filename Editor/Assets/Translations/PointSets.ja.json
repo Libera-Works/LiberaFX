@@ -208,7 +208,7 @@
   "PointSet.Library.Used": "{0} を読みます。",
   "PointSet.Library.Choose": "先にライブラリの Point Set を選んでください。",
   "PointSet.Node.EmitFromShape": "形状から放出",
-  "PointSet.Help.EmitFromShape": "新しいパーティクルごとに、Attribute Graph の形状の上の場所を出します。点・表面・縁・内側から選びます。「エミッターに従う」がオンなら、場所はエフェクトと一緒に動き、回ります。オフセットは形状自身の空間で足されます。",
+  "PointSet.Help.EmitFromShape": "新しいパーティクルごとに、Attribute Graph の形状の上の場所を出します。点・表面・縁・内側から選びます。「エミッターに従う」がオンなら、場所はエフェクトと一緒に動き、回ります。オフセットは形状自身の空間で足されます。内側の場所の法線は、表面の法線ではなく、真ん中からの向きです。",
   "PointSet.EmitShape": "形状",
   "PointSet.EmitPosition": "位置",
   "PointSet.EmitNormal": "法線",
@@ -237,6 +237,7 @@
   "PointSet.EmitCopy.Tip": "このエミッター専用の形状を作ります。大きさを変えても、ほかの場所は変わりません。",
   "PointSet.Pick.Points.Tip": "形状の点の上から、ランダムに選びます。",
   "PointSet.Pick.Surface.Tip": "面の上のどこか。面積に合わせて均等に選びます。",
-  "PointSet.Pick.Edge.Tip": "円の縁の上、または線の上です。",
-  "PointSet.Pick.Inside.Tip": "形状の内側のどこかです。"
+  "PointSet.Pick.Edge.Tip": "円の縁の上、または線の上です。縦と横の大きさが違う円では、細い側に場所が集まります。",
+  "PointSet.Pick.Inside.Tip": "形状の内側のどこかです。",
+  "PointSet.PickNo.Unknown": "「{0}」に何ができるかは、面を作れなかったため、ここでは分かりません。「表面」を使うか、LIBERA FX のネイティブライブラリをコンバーターの隣に置いてください。"
 }

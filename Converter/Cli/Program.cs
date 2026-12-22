@@ -6,6 +6,8 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Models.Resources;
 
+// #192: whether an emitter can use the inside or the edge of a shape is seen on its faces, which Core makes.
+EmitShapes.Measure = LiberaFx.Services.PointSets.ShapeMeasure.Of;
 return await Converter.RunAsync(args);
 
 internal static class Converter

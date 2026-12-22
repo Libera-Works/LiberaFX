@@ -176,7 +176,7 @@ public sealed partial class LayerFlowView
         var text = LocalizationService.Shared;
         var size = recipe.Size;
         var round = ShapeCards.IsRound(recipe);
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(round ? "Auto,*" : "Auto,*,*,*"), ColumnSpacing = 4 };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(round ? "Auto,*,Auto" : "Auto,*,*,*,Auto"), ColumnSpacing = 4 };
         grid.Children.Add(new TextBlock { Text = text.Get(round ? "Layers.Shape.Radius" : "Procedural.Size"), VerticalAlignment = VerticalAlignment.Center });
         if (round)
         {
@@ -198,7 +198,30 @@ public sealed partial class LayerFlowView
                 Grid.SetColumn(box, axis + 1);
                 grid.Children.Add(box);
             }
+        if (ShapeCards.IsCircle(recipe))
+        {
+            var facing = FacingBox(recipe, editable, FieldId(node, "Facing"), standing => Choose(graph, node, ShapeCards.WithStanding(recipe, standing)));
+            Grid.SetColumn(facing, round ? 2 : 4);
+            grid.Children.Add(facing);
+        }
         return grid;
+    }
+
+    /// <summary>Up or Forward: how a Circle lies. The list says it, so it needs no label beside it.</summary>
+    internal static ComboBox FacingBox(ProceduralRecipe recipe, bool editable, string id, Action<bool> set)
+    {
+        var text = LocalizationService.Shared;
+        var standing = ShapeCards.IsStanding(recipe);
+        var box = new ComboBox
+        {
+            ItemsSource = new[] { text.Get("Layers.Shape.Facing.Up"), text.Get("Layers.Shape.Facing.Forward") }, SelectedIndex = standing ? 1 : 0,
+            MinHeight = InputHeight, Height = InputHeight, IsEnabled = editable
+        };
+        ToolTip.SetTip(box, text.Get("Layers.Shape.Facing.Tip"));
+        AutomationProperties.SetName(box, text.Get("Layers.Shape.Facing"));
+        AutomationProperties.SetAutomationId(box, id);
+        box.SelectionChanged += (_, _) => { if (box.SelectedIndex >= 0 && box.SelectedIndex == 1 != standing) set(box.SelectedIndex == 1); };
+        return box;
     }
 
     // The modifiers in their order. A press opens a small menu; their values are in the graph, one button below.
@@ -206,7 +229,7 @@ public sealed partial class LayerFlowView
     {
         var text = LocalizationService.Shared;
         var wrap = new WrapPanel { ItemSpacing = 4, LineSpacing = 4 };
-        foreach (var modifier in recipe.Modifiers)
+        foreach (var modifier in recipe.Modifiers.Skip(ShapeCards.IsStanding(recipe) ? 1 : 0)) // the Facing setting is not shown twice
         {
             var name = text.Get("Procedural.Modifier." + ProceduralResourceSchema.ModifierNames[modifier.Kind]);
             var off = (modifier.Flags & 1) == 0;
@@ -228,7 +251,7 @@ public sealed partial class LayerFlowView
             chip.Flyout = menu;
             wrap.Children.Add(chip);
         }
-        var add = new Button { Content = recipe.Modifiers.Length == 0 ? "+ " + text.Get("Layers.Shape.Modifier") : "+", Padding = new Thickness(6, 1),
+        var add = new Button { Content = recipe.Modifiers.Length == (ShapeCards.IsStanding(recipe) ? 1 : 0) ? "+ " + text.Get("Layers.Shape.Modifier") : "+", Padding = new Thickness(6, 1),
             MinHeight = InputHeight, IsEnabled = editable };
         AutomationProperties.SetName(add, text.Get("Layers.Shape.Modifier"));
         var kinds = new MenuFlyout();

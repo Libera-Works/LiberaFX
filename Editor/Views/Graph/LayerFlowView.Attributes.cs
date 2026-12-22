@@ -68,7 +68,7 @@ public sealed partial class LayerFlowView
                     : text.Get("Layers.Card.ExternalPoints", Parameter(model, "slot")));
                 break;
             case PointSetTable.ParticlesKind:
-                lines.Add(text.Get("Layers.Card.Particles", Parameter(model, "system")));
+                lines.Add(Parameter(model, "system") is { Length: > 0 } system ? text.Get("Layers.Card.Particles", system) : text.Get("Layers.Card.ParticlesNone"));
                 break;
             case PointSetTable.EventsKind:
                 // #152: the events of the previous frame (the delay readers see).

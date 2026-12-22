@@ -64,7 +64,7 @@ Right-click in the Attribute Graph and choose **Add Node ▸ Shape**: Sphere, Bo
 [![Four shape cards: a sphere, a circle, a moving horn with two modifiers and a leaf](images/editor/point-set-shape-cards-en.png)](images/editor/point-set-shape-cards-en.png)
 
 * **Name:** what particles, fields and topologies read. Two Point Sets cannot have the same name. Clear the name when the shape is only a source for the cards wired to it.
-* **Shape, segments and size:** a sphere and a circle have a **Radius**; other shapes have a size on each axis. A sphere starts with 32 × 16 segments.
+* **Shape, segments and size:** a sphere and a circle have a **Radius**; other shapes have a size on each axis. A sphere starts with 32 × 16 segments. A circle also has a **facing**: **Up** lies on the ground, **Forward** stands upright (X and Y).
 * **+ Modifier:** adds a modifier such as Twist or Bend. Press a modifier to turn it off, delete it or change its values.
 * **Open as graph:** all settings of the shape. It is the same Procedural Model graph as before.
 * **The mark** says what the shape can do: **Solid** (closed, it has an inside), **Surface** (faces only), **Lines** or **Points**. The wires say the same: thick, thin, dashed or dotted.
@@ -102,6 +102,8 @@ Play the preview: the particles leave the sphere's surface. Set **Pick** to **Ve
 * **Pick:** **Inside**, **Surface** (evenly by area), **Edge** (of a Circle, or along a line) or **Points**.
 * **Offset** moves the place in the shape's own space. **Follow emitter** moves and turns the place with the effect.
 * **Location** is for **Read Point Attributes** (UV0, Color and your own attributes). A place inside a shape, or on the edge of a circle, has none.
+* **Normal** points outwards. For **Inside** it is the direction from the middle, not the normal of the skin.
+* A circle with two different sizes is a stretched circle: **Edge** gives more places where it is narrow.
 
 What a shape cannot do stays in the list, grey, with the reason:
 

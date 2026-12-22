@@ -208,7 +208,7 @@
   "PointSet.Library.Used": "Reading {0}.",
   "PointSet.Library.Choose": "Choose a library Point Set first.",
   "PointSet.Node.EmitFromShape": "Emit from Shape",
-  "PointSet.Help.EmitFromShape": "Gives each new particle a place on a shape of the Attribute Graph: on its points, its surface, its edge or inside it. Follow emitter moves and turns the place with the effect. Offset is added in the shape's own space.",
+  "PointSet.Help.EmitFromShape": "Gives each new particle a place on a shape of the Attribute Graph: on its points, its surface, its edge or inside it. Follow emitter moves and turns the place with the effect. Offset is added in the shape's own space. Inside a shape, Normal is the direction from the middle, not the normal of the skin.",
   "PointSet.EmitShape": "Shape",
   "PointSet.EmitPosition": "Position",
   "PointSet.EmitNormal": "Normal",
@@ -237,6 +237,7 @@
   "PointSet.EmitCopy.Tip": "Gives this emitter a shape of its own, so that a new size does not change the others.",
   "PointSet.Pick.Points.Tip": "On a random point of the shape.",
   "PointSet.Pick.Surface.Tip": "Anywhere on the faces, evenly by area.",
-  "PointSet.Pick.Edge.Tip": "On the edge of a Circle, or along a line.",
-  "PointSet.Pick.Inside.Tip": "Anywhere inside the shape."
+  "PointSet.Pick.Edge.Tip": "On the edge of a Circle, or along a line. A circle with two different sizes gets more places where it is narrow.",
+  "PointSet.Pick.Inside.Tip": "Anywhere inside the shape.",
+  "PointSet.PickNo.Unknown": "What '{0}' can do is not known here, because its faces could not be made. Use Surface, or put the native library of LIBERA FX beside the converter."
 }

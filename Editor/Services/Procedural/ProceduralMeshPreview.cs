@@ -35,7 +35,11 @@ internal static class ProceduralMeshPreview
     private static byte[] Plan(GraphNodeSnapshot node)
     {
         if (GeometryPointSetBinding.ReadsPointSets(node)) // only the effect has the points
+#if LIBERAFX_CONVERTER
+            throw new InvalidDataException("The points of a model that reads a Point Set are only known in the effect.");
+#else
             throw new InvalidDataException(Settings.LocalizationService.Shared.Get("Procedural.PointSetPreview"));
+#endif
         return ProceduralDefinitionWriter.EncodeModel(ProceduralResourceSchema.ReadEffective(node), node,
             Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId));
     }

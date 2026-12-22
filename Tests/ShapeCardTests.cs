@@ -8,6 +8,7 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.PointSets;
+using LiberaFx.Services.Procedural;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Views.Graph;
@@ -114,6 +115,16 @@ internal static class ShapeCardTests
             Recipe(ball, recipe => recipe.Size.All(size => size == 4), "The radius is half the size.");
             Set(window, circle, "Radius", "3");
             Recipe(circle, recipe => recipe.Size.SequenceEqual([6f, 1f, 6f]), "A Circle's radius leaves its height.");
+            var facing = window.GetVisualDescendants().OfType<ComboBox>().Single(box => AutomationProperties.GetAutomationId(box) == LayerFlowView.FieldId(circle, "Facing"));
+            facing.SelectedIndex = 1;
+            Pump(window);
+            Recipe(circle, recipe => ShapeCards.IsStanding(recipe) && EmitShapes.Bare(recipe) is { Standing: true }, "A Circle can face forward, and stays a circle for its emitters.");
+            var up = ProceduralMeshPreview.Render(ShapeCards.Create("Disk", "Up"), 0, CancellationToken.None);
+            var forward = ProceduralMeshPreview.Render(workspace.CreateCurrentSnapshot().Nodes.Single(node => node.Id == circle.Id), 0, CancellationToken.None);
+            Require(Enumerable.Range(0, up.Vertices.Length / 18).All(point => Math.Abs(up.Vertices[point * 18 + 1]) < 1e-5 && up.Vertices[point * 18 + 4] > .99) &&
+                Enumerable.Range(0, forward.Vertices.Length / 18).All(point => Math.Abs(forward.Vertices[point * 18 + 2]) < 1e-5 && forward.Vertices[point * 18 + 5] > .99),
+                "Up lies in X and Z and looks up; Forward stands in X and Y and looks along Z.");
+            Require(ShapeCards.WithShape(Read(circle), "Sphere").Modifiers.Length == 0, "Another shape has no facing.");
             Set(window, ball, "SegmentsU", "0");
             Recipe(ball, recipe => recipe.SegmentsU == 32, "Segments out of range are refused.");
             Require(Box(window, ball, "SegmentsU").Text == "32", "A refused value goes back.");

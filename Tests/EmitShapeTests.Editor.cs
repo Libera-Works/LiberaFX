@@ -156,7 +156,7 @@ internal static partial class EmitShapeTests
             workspace.History.Undo();
             Pump(window);
             Require(Current().PointSet is null && workspace.PointSetNames().SequenceEqual(["Leaf"]), "Undo takes it back.");
-            Choose(window, "▲ Leaf");
+            Choose(window, "Leaf");
             Require(Current() is { PointSet: "Leaf", Pick: "surface" } && !Find<RadioButton>(window, "EmitShape.Pick.inside").IsEnabled, "A named shape at the Spawn step, with its grey picks.");
             Choose(window, LocalizationService.Shared.Get("Gpu.EmitterShape.Point"));
             Require(Current() is { PointSet: null, Kind: GpuSpawnShapeKind.Point }, "Back to one point.");
@@ -182,6 +182,14 @@ internal static partial class EmitShapeTests
     private static void Capture(string directory)
     {
         Directory.CreateDirectory(directory);
+        // Projects for the command line converter: a leaf from its inside (refused) and from its surface.
+        foreach (var pick in new[] { "inside", "surface" })
+        {
+            using var file = File.Create(Path.Combine(directory, $"leaf-{pick}.lfxproj"));
+            var saved = new LiberaFx.Services.Project.ProjectFileService().SaveAsync(file, Open(FromShape("Leaf", pick), Shape("Leaf", "Leaf", ShapeCards.Recipe("Leaf"))));
+            while (!saved.IsCompleted) Dispatcher.UIThread.RunJobs();
+            saved.GetAwaiter().GetResult();
+        }
         var text = LocalizationService.Shared;
         var (language, nodes) = (text.SelectedLanguage, text.SelectedNodeLanguage);
         try
@@ -202,7 +210,7 @@ internal static partial class EmitShapeTests
                 Measure(leaf);
                 var particle = GpuParticleEditorService.Create(graph).Id;
                 var (gpu, view) = GpuInspector(graph, particle);
-                try { Choose(gpu, "▲ Leaf"); Save(gpu, Path.Combine(directory, $"emit-from-shape-gpu-{id}.png")); }
+                try { Choose(gpu, "Leaf"); Save(gpu, Path.Combine(directory, $"emit-from-shape-gpu-{id}.png")); }
                 finally { view.CloseWorkspace(); gpu.Close(); }
                 // The wires of the Attribute Graph have the form of the mark: solid, surface, lines, points.
                 var sources = new[] { ShapeCards.Create("Sphere", ""), ShapeCards.Create("Leaf", ""), Node(PointSetTable.ProceduralSplineKind), Node(PointSetTable.ParticlesKind) };
