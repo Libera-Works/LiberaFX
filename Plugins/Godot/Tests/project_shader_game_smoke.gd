@@ -43,7 +43,7 @@ func _ready() -> void:
 	var changing := 0
 	var worst := 0.0
 	if own.size() == plain.size():
-		for index in plain.size() / 80:
+		for index in plain.size() / GpuParticles.STRIDE:
 			if not GpuParticles.alive(plain, index):
 				continue
 			alive += 1

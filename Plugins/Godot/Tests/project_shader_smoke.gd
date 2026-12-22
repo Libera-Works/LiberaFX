@@ -83,7 +83,7 @@ func run() -> void:
 	var alive := 0
 	var changing := 0
 	var worst := 0.0
-	for index in shipped.size() / 80:
+	for index in shipped.size() / GpuParticles.STRIDE:
 		if not GpuParticles.alive(shipped, index):
 			continue
 		alive += 1
