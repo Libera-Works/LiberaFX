@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 473 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 476 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -67,7 +67,7 @@ title: 標準ノード図鑑
   - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Set (14)](#family-group-point-sets)
   - [ポストプロセス (1)](#family-group-post-process)
-  - [プロシージャル (70)](#family-group-procedural)
+  - [プロシージャル (73)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (13)](#family-group-topology)
 - [標準 Group モジュール (44)](#standard-modules)
@@ -5330,7 +5330,7 @@ title: 標準ノード図鑑
 `ImageNoise` — 必ずつなぎ目なく並ぶ、0 から 1 のノイズです。種類は絵の一覧から選びます（パーリン、シンプレックス、ウォーリー、ボロノイ、fBm、タービュランス、リッジ、ガボール、ブルーノイズなど）。スケールは横に並ぶセルの数で、整数です。
 
 - **入力:** UV `uv`: `FloatX4`, シード `extraSeed`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`, セルの値 `cellValue`: `FloatX4`, セルの中心 `center`: `FloatX4`, セルの UV `cellUv`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - ノイズの種類 `noise` (`string`): `"perlin"` — 選択肢: ホワイト `white` / バリュー `value` / パーリン `perlin` / シンプレックス `simplex` / ウォーリー F1 `worleyF1` / ウォーリー F2 `worleyF2` / ウォーリー F2 − F1 `worleyF2MinusF1` / ボロノイ セル `voronoiCells` / ボロノイ 境界 `voronoiBorders` / fBm `fbm` / タービュランス `turbulence` / リッジ `ridged` / ガボール `gabor` / ブルー `blue`
@@ -5427,6 +5427,20 @@ title: 標準ノード図鑑
 - **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Material
 
+<span id="node-imagepolaruv"></span>
+#### 極座標 UV
+
+`ImagePolarUV` — 中心のまわりの角度（真上から時計回りに、1 周で 0 から 1）と、中心からの距離を UV として出します。後ろの模様が、放射状の筋、輪、渦になります。横のくり返しを整数にすると、つなぎ目が合います。
+
+- **入力:** UV `uv`: `FloatX4`
+- **出力:** 極座標 UV `value`: `FloatX4`, 角度 `angle`: `FloatX4`, 距離 `distance`: `FloatX4`
+- **使える場所:** Procedural Texture、Procedural Material
+- **設定と既定値:**
+  - 中心 U `centerU` (`float`): `0.5`
+  - 中心 V `centerV` (`float`): `0.5`
+  - 距離の倍率 `scale` (`float`): `2`
+  - 始まりの角度（度） `angle` (`float`): `0`
+
 <span id="node-imagepower"></span>
 #### べき乗
 
@@ -5507,6 +5521,26 @@ title: 標準ノード図鑑
   - 縦に流れる回数 `turnsV` (`int`): `1`
   - 秒数 `seconds` (`float`): `10`
 
+<span id="node-imageshape"></span>
+#### 図形
+
+`ImageShape` — 多角形か星を 1 つ、塗りつぶしか輪郭で描きます。「距離」はタイルと同じく縁で 0、真ん中で 1 で、外側は負の数です。多角形は平らな辺で立ち、星は先端が上を向きます。
+
+- **入力:** UV `uv`: `FloatX4`
+- **出力:** 図形 `value`: `FloatX4`, 輪郭 `outline`: `FloatX4`, 距離 `distance`: `FloatX4`
+- **使える場所:** Procedural Texture、Procedural Material
+- **設定と既定値:**
+  - 図形の種類 `shape` (`string`): `"polygon"` — 選択肢: 多角形 `polygon` / 星 `star`
+  - 角の数 `corners` (`int`): `5`
+  - 大きさ `size` (`float`): `0.4`
+  - 回転（度） `angle` (`float`): `0`
+  - 内側の半径 `dent` (`float`): `0.45`
+  - 角の丸み `roundness` (`float`): `0`
+  - ぼかし `softness` (`float`): `0`
+  - 線の太さ `lineWidth` (`float`): `0.08`
+  - 中心 U `centerU` (`float`): `0.5`
+  - 中心 V `centerV` (`float`): `0.5`
+
 <span id="node-imagesmoothstep"></span>
 #### 滑らかな段階
 
@@ -5584,6 +5618,25 @@ title: 標準ノード図鑑
 - **使える場所:** Procedural Material
 - **設定と既定値:**
   - テクスチャスロット（0～3） `textureSlot` (`int`): `0`
+
+<span id="node-imagetiles"></span>
+#### タイル
+
+`ImageTiles` — 必ずつなぎ目なく並ぶ、六角形、れんが、三角形、ひし形です。「線」は縁を描きます。「距離」は縁で 0、タイルの真ん中で 1 です。「セルの値」はタイルごとのランダムな数、「セルの中心」は真ん中の UV、「セルの UV」はタイルの中で 0 から 1 になります。
+
+- **入力:** UV `uv`: `FloatX4`, シード `extraSeed`: `FloatX4`
+- **出力:** 線 `value`: `FloatX4`, 距離 `distance`: `FloatX4`, セルの値 `cellValue`: `FloatX4`, セルの中心 `center`: `FloatX4`, セルの UV `cellUv`: `FloatX4`
+- **使える場所:** Procedural Texture、Procedural Material
+- **設定と既定値:**
+  - タイルの種類 `tiles` (`string`): `"hexagons"` — 選択肢: 六角形 `hexagons` / れんが `bricks` / 三角形 `triangles` / ひし形 `rhombuses`
+  - 1 段のタイル数 `scaleU` (`int`): `8`
+  - 段の数を自分で決める `stretch` (`bool`): `false`
+  - 段の数 `scaleV` (`int`): `8`
+  - 段のずれ `rowShift` (`float`): `0.5`
+  - 段の向き `tileRows` (`TileRows`): 横 (0) — 選択肢: 横 / 縦
+  - 線の太さ `lineWidth` (`float`): `0.08`
+  - ぼかし `softness` (`float`): `0.04`
+  - シード `seed` (`int`): `1`
 
 <span id="node-imagetime"></span>
 #### 時間

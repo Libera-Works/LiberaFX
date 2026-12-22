@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 473 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 476 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -67,7 +67,7 @@ This reference covers 473 built-in authoring definitions. Some typed variants ar
   - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Sets (14)](#family-group-point-sets)
   - [Post Process (1)](#family-group-post-process)
-  - [Procedural (70)](#family-group-procedural)
+  - [Procedural (73)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (13)](#family-group-topology)
 - [Standard Group Modules (44)](#standard-modules)
@@ -5330,7 +5330,7 @@ This reference covers 473 built-in authoring definitions. Some typed variants ar
 `ImageNoise` — A noise that always tiles, 0 to 1. Choose its kind from the list of pictures: Perlin, Simplex, Worley, Voronoi, fBm, Turbulence, Ridged, Gabor, blue noise and more. Scale is the number of cells across, a whole number.
 
 - **Inputs:** UV `uv`: `FloatX4`, Seed `extraSeed`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`, Cell value `cellValue`: `FloatX4`, Center `center`: `FloatX4`, Cell UV `cellUv`: `FloatX4`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Noise kind `noise` (`string`): `"perlin"` — Options: White `white` / Value `value` / Perlin `perlin` / Simplex `simplex` / Worley F1 `worleyF1` / Worley F2 `worleyF2` / Worley F2 − F1 `worleyF2MinusF1` / Voronoi cells `voronoiCells` / Voronoi borders `voronoiBorders` / fBm `fbm` / Turbulence `turbulence` / Ridged `ridged` / Gabor `gabor` / Blue `blue`
@@ -5427,6 +5427,20 @@ This reference covers 473 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Value `value`: `FloatX4`
 - **Usable in:** Procedural Material
 
+<span id="node-imagepolaruv"></span>
+#### Polar UV
+
+`ImagePolarUV` — The angle around a center (0 to 1 for a whole turn, clockwise from above) and the distance from it, as a UV. Patterns after it become rays, rings and swirls. Whole numbers across meet at the seam.
+
+- **Inputs:** UV `uv`: `FloatX4`
+- **Outputs:** Polar UV `value`: `FloatX4`, Angle `angle`: `FloatX4`, Distance `distance`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Center U `centerU` (`float`): `0.5`
+  - Center V `centerV` (`float`): `0.5`
+  - Distance scale `scale` (`float`): `2`
+  - Start angle (degrees) `angle` (`float`): `0`
+
 <span id="node-imagepower"></span>
 #### Power
 
@@ -5507,6 +5521,26 @@ This reference covers 473 built-in authoring definitions. Some typed variants ar
   - Turns up `turnsV` (`int`): `1`
   - Seconds `seconds` (`float`): `10`
 
+<span id="node-imageshape"></span>
+#### Shape
+
+`ImageShape` — One polygon or star, filled or as an outline. Distance is 0 at the edge and 1 in the middle, as with Tiles, and negative outside. A polygon stands on a flat side; a star has a tip above.
+
+- **Inputs:** UV `uv`: `FloatX4`
+- **Outputs:** Shape `value`: `FloatX4`, Outline `outline`: `FloatX4`, Distance `distance`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Shape `shape` (`string`): `"polygon"` — Options: Polygon `polygon` / Star `star`
+  - Corners `corners` (`int`): `5`
+  - Size `size` (`float`): `0.4`
+  - Rotation (degrees) `angle` (`float`): `0`
+  - Inner radius `dent` (`float`): `0.45`
+  - Roundness `roundness` (`float`): `0`
+  - Softness `softness` (`float`): `0`
+  - Line width `lineWidth` (`float`): `0.08`
+  - Center U `centerU` (`float`): `0.5`
+  - Center V `centerV` (`float`): `0.5`
+
 <span id="node-imagesmoothstep"></span>
 #### Smoothstep
 
@@ -5584,6 +5618,25 @@ This reference covers 473 built-in authoring definitions. Some typed variants ar
 - **Usable in:** Procedural Material
 - **Settings and defaults:**
   - Texture slot (0–3) `textureSlot` (`int`): `0`
+
+<span id="node-imagetiles"></span>
+#### Tiles
+
+`ImageTiles` — Hexagons, bricks, triangles or rhombuses that always tile. Line draws their edges. Distance is 0 at the edge and 1 in the middle of a tile. Cell value is a random number for each tile, Center is the UV of its middle, and Cell UV goes from 0 to 1 inside it.
+
+- **Inputs:** UV `uv`: `FloatX4`, Seed `extraSeed`: `FloatX4`
+- **Outputs:** Line `value`: `FloatX4`, Distance `distance`: `FloatX4`, Cell value `cellValue`: `FloatX4`, Center `center`: `FloatX4`, Cell UV `cellUv`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Tiles `tiles` (`string`): `"hexagons"` — Options: Hexagons `hexagons` / Bricks `bricks` / Triangles `triangles` / Rhombuses `rhombuses`
+  - Tiles in a row `scaleU` (`int`): `8`
+  - Choose the rows `stretch` (`bool`): `false`
+  - Rows `scaleV` (`int`): `8`
+  - Row shift `rowShift` (`float`): `0.5`
+  - Rows run `tileRows` (`TileRows`): Across (0) — Options: Across / Up
+  - Line width `lineWidth` (`float`): `0.08`
+  - Softness `softness` (`float`): `0.04`
+  - Seed `seed` (`int`): `1`
 
 <span id="node-imagetime"></span>
 #### Time

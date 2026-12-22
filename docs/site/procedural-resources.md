@@ -373,6 +373,34 @@ Add **Noise** to a Procedural Texture or Material. Every kind tiles: the left ed
 **Curl Noise** gives a direction in red and green that flows without gathering anywhere. It stands still at 0.5. Use it as the map of
 **Displace**. **Scroll UV** moves any other pattern by whole turns.
 
+## Make tiles and shapes {#tiles}
+
+**Tiles** draws hexagons, bricks, triangles or rhombuses that always tile. **Shape** draws one polygon or star.
+
+1. Add **Tiles** and choose the kind from the list of pictures.
+2. Set **Tiles in a row**. The number of rows follows, so the tiles stay regular; the card says what it draws. Turn on
+   **Choose the rows** to set that number yourself.
+3. For bricks, **Row shift** moves every second row: 0.5 is a wall, 0 a grid. **Rows run** Up turns the pattern by a quarter.
+4. Connect the output that you need:
+
+| Output | What it gives |
+| --- | --- |
+| **Line** | The edges, with **Line width** and **Softness**. A line thinner than a pixel gets weaker instead of flickering. |
+| **Distance** | 0 at the edge, 1 in the middle of the tile. |
+| **Cell value** | A random number for each tile, 0 to 1. **Seed** changes it. |
+| **Center** | The UV of the middle of the tile. Connect it as the UV of a Ring, and the ring lights whole tiles. |
+| **Cell UV** | 0 to 1 inside each tile, for a small picture in every tile. |
+
+**Shape** has the outputs **Shape** (filled), **Outline** and **Distance**. Distance is 0 at the edge and 1 in the middle, as with Tiles,
+and below 0 outside, which makes a glow with Smoothstep and Color Ramp. With Rotation 0 a polygon stands on a flat side,
+whatever its number of corners, and a star has a tip above.
+
+**Polar UV** gives the angle around a center and the distance from it as a UV. Put it before a Noise for rays, or before Stripes for rings.
+Whole numbers across meet at the seam.
+
+- For another angle put **Transform UV** before Tiles. Then the picture no longer tiles.
+- The cellular kinds of **Noise** (Worley and Voronoi) also have **Cell value**, **Center** and **Cell UV**.
+
 ## Bake what does not change {#bake-what-does-not-change}
 
 A Procedural Material computes its picture for every pixel it draws, again for every particle that overlaps. A Procedural

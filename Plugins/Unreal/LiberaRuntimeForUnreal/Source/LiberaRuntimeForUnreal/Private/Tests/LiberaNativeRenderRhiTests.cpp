@@ -1019,6 +1019,43 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
         component->Stop();
         if (spline) spline->DestroyComponent();
     }
+    // #348: for each kind of tile a material and a baked texture that compare the cell values with those of Core: green where
+    // they are the same, red where not (Tests/TileCellFixture.cs).
+    for (const auto* name : {TEXT("TileCellsHexagons"), TEXT("TileCellsBricks"), TEXT("TileCellsTriangles"), TEXT("TileCellsRhombuses")})
+    {
+        const auto label = FString(name);
+        auto bytes = TArray<uint8>{};
+        auto* package = NewObject<ULiberaSpawnableAsset>(actor);
+        if (!TestTrue(*(label + TEXT(" loads")), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(fixtures, label + TEXT(".lfxp"))) &&
+                package->SetPackageBytes(bytes) == ELiberaRuntimeResult::Ok))
+        {
+            return false;
+        }
+        component->Package = package;
+        TestEqual(*(label + TEXT(" starts")), component->Play(), ELiberaRuntimeResult::Ok);
+        if (!WaitForShaderCompilation(*this, *(label + TEXT(" materials"))))
+        {
+            return false;
+        }
+        for (auto frame = 0; frame < 5; ++frame)
+        {
+            StepFrame(*world, *component, .02f);
+            FPlatformProcess::Sleep(.01f);
+        }
+        auto drawn = TArray<FColor>{};
+        TestTrue(*(label + TEXT(" is captured")), CapturePixels(*world, capture, drawn));
+        SavePixels(output, *(label + TEXT(".png")), drawn);
+        LiberaTestCapture::Save(name, capture.Target, drawn);
+        auto same = 0, other = 0;
+        for (const auto& pixel : drawn)
+        {
+            same += pixel.G > 50 && pixel.G > pixel.R * 1.5f;
+            other += pixel.R > 50 && pixel.R > pixel.G;
+        }
+        AddInfo(FString::Printf(TEXT("%s: %d green and %d red pixels"), name, same, other));
+        TestTrue(*(label + TEXT(" has the cell values of Core, live and baked")), same > 1000 && other == 0);
+        component->Stop();
+    }
     return !HasAnyErrors();
 }
 

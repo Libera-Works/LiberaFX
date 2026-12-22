@@ -522,10 +522,10 @@ internal static class ProceduralResourceTests
         if (!Path.IsPathFullyQualified(directory) || Directory.Exists(directory))
             throw new ArgumentException("Use a new isolated absolute fixture directory.");
         Directory.CreateDirectory(directory);
-        foreach (var name in new[] { "Slash", "Shockwave", "Beam", "ModelOnly", "FixedModel", "ConnectedModel", "PointModels", "Petals", "PointSetPetals", "SplinePetals", "GpuSplinePetals", "Tornado", "Vine", "SweepShapes", "SplineBeam" })
+        foreach (var name in (string[])["Slash", "Shockwave", "Beam", "ModelOnly", "FixedModel", "ConnectedModel", "PointModels", "Petals", "PointSetPetals", "SplinePetals", "GpuSplinePetals", "Tornado", "Vine", "SweepShapes", "SplineBeam", .. TileCellFixture.Names])
         {
             var shapes = default(GraphNodeSnapshot);
-            var snapshot = name == "SweepShapes" ? SweepShapes(out shapes) : name == "Tornado" ? ParticleSamples.Create(ParticleSamples.TornadoName) : name == "SplineBeam" ? TwistingBeam() : name == "Vine" ? ParticleSamples.Create(ParticleSamples.VineName) : name == "PointModels" ? PointModels() : name == "PointSetPetals" ? PointSetPetals("ProceduralModel") : name == "SplinePetals" ? SplinePetals() : name == "GpuSplinePetals" ? GpuSplinePetals() : name == "Petals" ? ParticleSamples.Create(ParticleSamples.PetalsName) :
+            var snapshot = Array.IndexOf(TileCellFixture.Names, name) is >= 0 and var tiles ? TileCellFixture.Create(tiles) : name == "SweepShapes" ? SweepShapes(out shapes) : name == "Tornado" ? ParticleSamples.Create(ParticleSamples.TornadoName) : name == "SplineBeam" ? TwistingBeam() : name == "Vine" ? ParticleSamples.Create(ParticleSamples.VineName) : name == "PointModels" ? PointModels() : name == "PointSetPetals" ? PointSetPetals("ProceduralModel") : name == "SplinePetals" ? SplinePetals() : name == "GpuSplinePetals" ? GpuSplinePetals() : name == "Petals" ? ParticleSamples.Create(ParticleSamples.PetalsName) :
                 ProceduralSamples.Create(name is "ModelOnly" or "FixedModel" or "ConnectedModel" ? "Slash" : name);
             if (name is "FixedModel" or "ConnectedModel") snapshot = Reshaped(snapshot, connected: name == "ConnectedModel");
             if (name == "ModelOnly")

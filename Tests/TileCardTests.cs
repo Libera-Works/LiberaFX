@@ -30,6 +30,8 @@ internal static class TileCardTests
         Card();
         Outputs();
         Shapes();
+        TileCellFixture.Check();
+        for (var kind = 0; kind < Kinds.Length; ++kind) SpawnableGroupPackage.Compile(TileCellFixture.Create(kind));
         Wires();
         Screen();
         Canvas();

@@ -54,6 +54,7 @@
     <Compile Include="..\..\Editor\Models\Graph\BuiltInAssets.cs" Link="Models\BuiltInAssets.cs" />
     <Compile Include="..\..\Editor\Models\Graph\BlueNoise.cs" Link="Models\BlueNoise.cs" />
     <Compile Include="..\..\Editor\Models\Graph\NoiseCard.cs" Link="Models\NoiseCard.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\PictureCards.cs" Link="Models\PictureCards.cs" />
     <Compile Include="..\..\Editor\Models\Graph\SharedPointNames.cs" Link="Models\SharedPointNames.cs" />
     <Compile Include="..\..\Editor\Models\Graph\ProjectOwner.cs" Link="Models\ProjectOwner.cs" />
     <Compile Include="..\..\Editor\Models\Graph\MaterialParameters.cs" Link="Models\MaterialParameters.cs" />

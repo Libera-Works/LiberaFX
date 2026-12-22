@@ -622,7 +622,7 @@ internal sealed class PixelProgramCompiler
         {
             changed = false;
             for (var index = 0; index < not.Length; ++index)
-                if (!not[index] && (ProceduralResourceSchema.IsMaterialOnly((uint)nodes[index].Kind) || nodes[index].Inputs.Any(input => input > 0 && not[input - 1])))
+                if (!not[index] && (ProceduralResourceSchema.IsMaterialOnly((uint)nodes[index].Kind) || nodes[index].Inputs.Any(input => input > 0 && not[(int)PixelSource.Row((uint)input) - 1])))
                     not[index] = changed = true;
         }
         return [.. nodes.Where((_, index) => !not[index]).Select(node => node.Id)];
@@ -678,12 +678,12 @@ internal sealed class PixelProgramCompiler
             while (open.TryPop(out var at))
             {
                 weight += cost.Nodes.GetValueOrDefault(nodes[at].Id)?.Weight ?? 0;
-                foreach (var source in nodes[at].Inputs) if (source > 0 && seen.Add(source - 1)) open.Push(source - 1);
+                foreach (var source in nodes[at].Inputs) if (source > 0 && (int)PixelSource.Row((uint)source) - 1 is var row && seen.Add(row)) open.Push(row);
             }
             return weight;
         }
         var textures = TextureNodes(nodes);
-        var tried = Enumerable.Range(0, nodes.Count).Where(node => node != output - 1 && textures.Contains(nodes[node].Id) && cost.Nodes.ContainsKey(nodes[node].Id))
+        var tried = Enumerable.Range(0, nodes.Count).Where(node => node != (int)PixelSource.Row((uint)output) - 1 && textures.Contains(nodes[node].Id) && cost.Nodes.ContainsKey(nodes[node].Id))
             .Select(node => (Node: node, Weight: Below(node))).OrderByDescending(node => node.Weight).ThenBy(node => node.Node).Take(TriedTextures)
             .Select(node => (node.Node, Weight: With(node.Node, false)?.Weight ?? double.PositiveInfinity)).ToArray();
         if (tried.Length == 0) return null;

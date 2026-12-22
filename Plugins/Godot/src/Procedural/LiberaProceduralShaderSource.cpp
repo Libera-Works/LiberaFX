@@ -14,6 +14,14 @@ layout(local_size_x=8,local_size_y=8,local_size_z=1) in;
 // Needs GpuShared/LiberaMath.lsl. Compiled as C++ by liberafx_pixel_noise_tests.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 #endif
+#ifndef LIBERA_IMPORT_PIXELTILES_TYPES
+#define LIBERA_IMPORT_PIXELTILES_TYPES
+// Tiles and shapes of the image nodes (#348, docs/design/procedural-textures-2.md, section 5). Every tiling meets itself at the
+// edges of the picture when its repeats are whole, and the number of rows is even for the kinds whose rows are shifted.
+// Distances are measured in the picture, so a line is equally wide on every side of a stretched tile.
+// Needs GpuShared/LiberaMath.lsl and PixelNoise.lsl. Compiled as C++ by liberafx_pixel_tile_tests.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
 #ifndef LIBERA_IMPORT_PIXELINTERPRETER_TYPES
 #define LIBERA_IMPORT_PIXELINTERPRETER_TYPES
 // Trusted interpreter of a pixel program (docs/design/procedural-textures-2.md section 4). The rows of the program are data:
@@ -21,7 +29,7 @@ layout(local_size_x=8,local_size_y=8,local_size_z=1) in;
 // Core/include/liberafx/engine/Procedural/LbPixelProgram.h; Core checks a program before any engine sees it.
 // Core runs this same text as C++ (Core/Source/Procedural/LbPixelShader.generated.inl, written by PixelShaderCpp.cmake), so
 // float literals have a digit on both sides of the point here.
-// Needs GpuShared/LiberaMath.lsl, Distortion/Distortion.lsl and PixelNoise.lsl.
+// Needs GpuShared/LiberaMath.lsl, Distortion/Distortion.lsl, PixelNoise.lsl and PixelTiles.lsl.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 #endif
 layout(set=0,binding=0,std430) readonly buffer RowsBlock { vec4 _Rows[]; };
@@ -267,7 +275,8 @@ float LiberaMathSin(float x)
     if (q == 0u) return LiberaMathKernelSin(reduced.x);
     if (q == 1u) return LiberaMathKernelCos(reduced.x);
     if (q == 2u) return -LiberaMathKernelSin(reduced.x);
-    return -LiberaMathKernelCos(reduced.x);
+)LFX"
+R"LFX(    return -LiberaMathKernelCos(reduced.x);
 }
 float LiberaMathCos(float x)
 {
@@ -285,8 +294,7 @@ float LiberaMathTan(float x)
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
-)LFX"
-R"LFX(    float c = LiberaMathKernelCos(reduced.x);
+    float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
@@ -517,7 +525,8 @@ float LiberaNoisePerlin(vec2 p, vec2 period, uint seed)
     vec2 t = LiberaNoiseFade(f);
     float a = LiberaNoiseGradient(LiberaNoiseHash(cell, period, seed), f);
     float b = LiberaNoiseGradient(LiberaNoiseHash(cell + vec2(1.0, 0.0), period, seed), f - vec2(1.0, 0.0));
-    float c = LiberaNoiseGradient(LiberaNoiseHash(cell + vec2(0.0, 1.0), period, seed), f - vec2(0.0, 1.0));
+)LFX"
+R"LFX(    float c = LiberaNoiseGradient(LiberaNoiseHash(cell + vec2(0.0, 1.0), period, seed), f - vec2(0.0, 1.0));
     float d = LiberaNoiseGradient(LiberaNoiseHash(cell + vec2(1.0, 1.0), period, seed), f - vec2(1.0, 1.0));
     return mix(mix(a, b, t.x), mix(c, d, t.x), t.y) * 1.41421356;
 }
@@ -528,8 +537,7 @@ float LiberaNoiseSimplexCorner(vec2 corner, vec2 p, vec2 period, uint seed)
     vec2 offset = p - vec2(corner.x + corner.y * 0.5, corner.y);
     float weight = max(0.75 - dot(offset, offset), 0.0);
     weight = weight * weight;
-)LFX"
-R"LFX(    uint h = LiberaNoiseHash(vec2(corner.x * 2.0 + corner.y, corner.y), vec2(period.x * 2.0, period.y), seed);
+    uint h = LiberaNoiseHash(vec2(corner.x * 2.0 + corner.y, corner.y), vec2(period.x * 2.0, period.y), seed);
     return weight * weight * LiberaNoiseGradient(h, offset);
 }
 // About -1 to 1. Tiles when period.y is even.
@@ -722,6 +730,152 @@ vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint oc
 }
 #endif
 
+#ifndef LIBERA_IMPORT_PIXELTILES
+#define LIBERA_IMPORT_PIXELTILES
+
+// Tiles: 0 Hexagons, 1 Bricks, 2 Triangles, 3 Rhombuses. repeat.x is the number of tiles in a row, repeat.y the number of rows.
+
+// How far the middle of a tile is from its nearest edge, in the picture's width: the distance that counts as 1.
+float LiberaTileRadius(uint kind, vec2 repeat)
+{
+    if (kind == 1u) return 0.5 / max(repeat.x, repeat.y);
+    if (kind == 2u) return 1.0 / (repeat.y + 2.0 * length(vec2(repeat.x, repeat.y * 0.5)));
+    if (kind == 3u) return 0.5 / length(repeat);
+    return 0.5 / max(repeat.x, length(vec2(repeat.x * 0.5, repeat.y * 0.75)));
+}
+// Whole rows with an odd number are shifted by `shift` tiles.
+float LiberaTileShift(float row, float shift) { return row - floor(row * 0.5) * 2.0 >= 0.5 ? shift : 0.0; }
+
+// (distance to the edge: 0 at the edge, 1 in the middle; the tile's random value; its middle in UV, not wrapped).
+// shift: how far every second row of bricks is moved, in bricks. turned: the rows run upwards.
+vec4 LiberaTiles(vec2 uv, uint kind, vec2 repeat, uint seed, float shift, bool turned)
+{
+    vec2 p = (turned ? vec2(uv.y, uv.x) : uv) * repeat;
+    vec2 middle = vec2(0.0, 0.0);
+    vec2 cell = vec2(0.0, 0.0);
+    vec2 period = vec2(repeat.x * 2.0, repeat.y);
+    float edge = 0.0;
+    if (kind == 1u)
+    {
+        float row = floor(p.y);
+        float moved = LiberaTileShift(row, shift);
+        float column = floor(p.x - moved);
+        middle = vec2(column + moved + 0.5, row + 0.5);
+        cell = vec2(column * 2.0, row);
+        vec2 away = vec2(abs(p.x - middle.x), abs(p.y - middle.y));
+        edge = min((0.5 - away.x) / repeat.x, (0.5 - away.y) / repeat.y);
+    }
+    else if (kind == 2u)
+    {
+        float row = floor(p.y);
+        float up = p.y - row;
+        float moved = LiberaTileShift(row, 0.5);
+        float skewed = p.x - moved - up * 0.5;
+        float column = floor(skewed);
+        float right = skewed - column;
+        // The three edges as parts of the tile's height above each of them.
+        bool down = right + up >= 1.0;
+        vec3 heights = down ? vec3(1.0 - up, 1.0 - right, right + up - 1.0) : vec3(up, right, 1.0 - right - up);
+        float slope = length(vec2(repeat.x, repeat.y * 0.5));
+        edge = min(heights.x / repeat.y, min(heights.y, heights.z) / slope);
+        // The place that is equally far from all three edges.
+        float above = LiberaTileRadius(kind, repeat) * repeat.y;
+        middle = vec2(column + moved + (down ? 1.0 : 0.5), row + (down ? 1.0 - above : above));
+        cell = vec2(column * 2.0 + (down ? 1.0 : 0.0), row);
+    }
+    else if (kind == 3u)
+    {
+        float a = floor(p.x + p.y + 0.5);
+        float b = floor(p.x - p.y + 0.5);
+        middle = vec2((a + b) * 0.5, (a - b) * 0.5);
+        cell = middle * 2.0;
+        period.y = repeat.y * 2.0;
+        vec2 away = vec2(abs(p.x - middle.x), abs(p.y - middle.y));
+        edge = (0.5 - away.x - away.y) / length(repeat);
+    }
+    else
+    {
+        // The nearer of the nearest middles in the two rows around the place.
+        float low = floor(p.y);
+        float lowMoved = LiberaTileShift(low, 0.5);
+        float highMoved = 0.5 - lowMoved;
+        vec2 lower = vec2(floor(p.x - lowMoved + 0.5) + lowMoved, low);
+)LFX"
+R"LFX(        vec2 upper = vec2(floor(p.x - highMoved + 0.5) + highMoved, low + 1.0);
+        vec2 toLower = p - lower;
+        vec2 toUpper = p - upper;
+        bool first = toLower.x * toLower.x + toLower.y * toLower.y * 0.75 <= toUpper.x * toUpper.x + toUpper.y * toUpper.y * 0.75;
+        middle = first ? lower : upper;
+        cell = vec2(middle.x * 2.0, middle.y);
+        vec2 away = vec2(abs(p.x - middle.x), abs(p.y - middle.y));
+        edge = min((0.5 - away.x) / repeat.x, (0.5 - away.x * 0.5 - away.y * 0.75) / length(vec2(repeat.x * 0.5, repeat.y * 0.75)));
+    }
+    float value = LiberaNoiseUnit(LiberaNoiseHash(cell, period, seed ^ 0x68bc21ebu));
+    middle = middle / repeat;
+    if (turned) middle = vec2(middle.y, middle.x);
+    return vec4(saturate(edge / LiberaTileRadius(kind, repeat)), value, middle.x, middle.y);
+}
+
+// A polygon, or a star whose corners between the tips lie at `dent` of its size. (distance to the edge: 1 in the middle, 0 at the
+// edge, negative outside; how long 1 is, in UV; 0; 0). size: from the middle to a corner. A polygon stands on a flat side, whatever
+// the number of its corners; a star has a tip above. turn: in radians, clockwise. roundness 0 to 1: at 1 the shape is a circle.
+vec4 LiberaShape(vec2 uv, bool star, vec2 middle, float size, float turn, float corners, float dent, float roundness)
+{
+    vec2 p = uv - middle;
+    float halfSide = 3.14159265 / corners;
+    float angle = LiberaMathAtan2(p.x, -p.y) - turn - (star ? 0.0 : 3.14159265 + halfSide);
+    // Every half side is the same one, mirrored and turned.
+    angle = abs(angle - floor(angle / (halfSide * 2.0) + 0.5) * halfSide * 2.0);
+    vec2 place = vec2(LiberaMathCos(angle), LiberaMathSin(angle)) * length(p);
+    vec2 tip = vec2(size, 0.0);
+    vec2 between = vec2(LiberaMathCos(halfSide), LiberaMathSin(halfSide)) * (star ? size * dent : size * LiberaMathCos(halfSide));
+    vec2 side = between - tip;
+    float straight = tip.x * between.y / length(side);
+    // A smaller shape with a round border around it. The straight sides stay where they were.
+    tip = tip * (1.0 - roundness);
+    side = side * (1.0 - roundness);
+    float border = roundness * straight;
+    float squared = dot(side, side);
+    vec2 from = place - tip;
+    float away = length(from - side * saturate(dot(from, side) / squared));
+    if (side.x * from.y - side.y * from.x < 0.0) away = -away;
+    float deepest = length(tip + side * saturate(-dot(tip, side) / squared)) + border;
+    return vec4((away + border) / deepest, deepest, 0.0, 0.0);
+}
+
+// The edge of a tile or shape as a line or a filled area, 0 to 1. what: 0 to 3 the lines of that kind of tiles, 4 the outline of a
+// shape, 5 a filled shape. row is the result of LiberaTiles or LiberaShape. width and softness are in its distance. A line that is thinner than
+// a pixel gets weaker instead of flickering, and tiles smaller than a pixel become their mean.
+float LiberaEdge(uint what, vec4 row, vec2 repeat, float width, float softness, vec2 pixelSize)
+{
+    float unit = what < 4u ? LiberaTileRadius(what, repeat) : max(row.y, 0.000001);
+    float pixel = max(max(pixelSize.x, pixelSize.y) / unit, 0.000001);
+    if (what == 5u)
+    {
+        float t = saturate((row.x + pixel * 0.5) / (pixel + softness));
+        return saturate(t * t * (3.0 - 2.0 * t));
+    }
+    float low = max(width - pixel * 0.5, 0.0);
+    float high = width + pixel * 0.5 + softness;
+    float s = saturate((abs(row.x) - low) / (high - low));
+    float result = (1.0 - s * s * (3.0 - 2.0 * s)) * saturate((width * 2.0 + softness) / pixel);
+    if (what < 4u && pixel > 0.5)
+    {
+        float inside = 1.0 - saturate(width + softness * 0.5);
+        result = mix(result, 1.0 - inside * inside, saturate(pixel - 0.5));
+    }
+    return saturate(result);
+}
+
+// (angle around the middle as a part of a whole turn, 0 up and clockwise; distance from the middle times scale).
+vec2 LiberaPolar(vec2 uv, vec2 middle, float turn, float scale)
+{
+    vec2 p = uv - middle;
+    float part = (p.x == 0.0 && p.y == 0.0 ? 0.0 : LiberaMathAtan2(p.x, -p.y)) * 0.159154943 - turn;
+    return vec2(part - floor(part), length(p) * scale);
+}
+#endif
+
 #ifndef LIBERA_IMPORT_PIXELINTERPRETER
 #define LIBERA_IMPORT_PIXELINTERPRETER
 // A bake has one kernel in each engine, so it holds the large set of registers (LbPixelProgram.h).
@@ -811,8 +965,7 @@ vec4 PixelWithLane(vec4 v, uint lane, float value)
 {
     return vec4(lane == 0u ? value : v.x, lane == 1u ? value : v.y, lane == 2u ? value : v.z, lane == 3u ? value : v.w);
 }
-)LFX"
-R"LFX(float PixelSmooth(float lo, float hi, float value)
+float PixelSmooth(float lo, float hi, float value)
 {
     float t = hi == lo ? (value >= hi ? 1.0 : 0.0) : saturate((value - lo) / (hi - lo));
     return t * t * (3.0 - 2.0 * t);
@@ -912,7 +1065,8 @@ vec4 PixelColorRamp(float position, uint table, uint mode)
 {
     uint keys = uint(PixelRow(table).x);
     uint positions = (keys + 3u) / 4u;
-    uint passed = 0u;
+)LFX"
+R"LFX(    uint passed = 0u;
     float before = 0.0;
     float after = 0.0;
     bool ended = false;
@@ -1106,8 +1260,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     case 1041u:
     {
         vec4 lanes = max(b, vec4(0.0, 0.0, 0.0, 0.0));
-)LFX"
-R"LFX(        v = vec4(PixelLane(a, uint(lanes.x)), PixelLane(a, uint(lanes.y)), PixelLane(a, uint(lanes.z)), PixelLane(a, uint(lanes.w)));
+        v = vec4(PixelLane(a, uint(lanes.x)), PixelLane(a, uint(lanes.y)), PixelLane(a, uint(lanes.z)), PixelLane(a, uint(lanes.w)));
         break;
     }
     case 1042u: v = vec4(a.x, b.x, c.x, d.x); break;
@@ -1152,6 +1305,15 @@ R"LFX(        v = vec4(PixelLane(a, uint(lanes.x)), PixelLane(a, uint(lanes.y)),
     // Soft particles (soft-particles.md): metres of scene depth behind the pixel, and metres from the camera.
     case 1051u: v = vec4(saturate(particle.view.x / max(b.x, 0.0001))); break;
     case 1052u: v = vec4(saturate((particle.view.y - b.x) / max(b.y, 0.0001))); break;
+    case 1053u: v = LiberaTiles(a.xy, variant, PixelNoiseScale(b), PixelNoiseSeed(b, c), clamp(c.x, 0.0, 1.0), c.y >= 0.5); break;
+    case 1054u: v = LiberaShape(a.xy, variant == 1u, b.xy, max(b.z, 0.0001), b.w * 0.0174532925199433, clamp(floor(c.x + 0.5), 3.0, 256.0), clamp(c.y, 0.01, 1.0), clamp(c.z, 0.0, 0.999)); break;
+    case 1055u: v = vec4(LiberaEdge(variant, a, PixelNoiseScale(b), max(c.x, 0.0), max(c.y, 0.0), pixelSize)); break;
+    case 1056u:
+    {
+        vec2 polar = LiberaPolar(a.xy, b.xy, b.w / 360.0, b.z);
+        v = vec4(polar, a.z, a.w);
+        break;
+    }
     default: break;
     }
     if (op == 1038u || op == 1048u)
@@ -1172,7 +1334,8 @@ R"LFX(        v = vec4(PixelLane(a, uint(lanes.x)), PixelLane(a, uint(lanes.y)),
 #else
 #define LIBERA_PIXEL_REGISTERS(uv) vec4 r0 = vec4(uv, 0.0, 1.0); vec4 r1 = zero; vec4 r2 = zero; vec4 r3 = zero; vec4 r4 = zero; vec4 r5 = zero; vec4 r6 = zero; vec4 r7 = zero;
 #define LIBERA_PIXEL_READ(to, at) if (at < 8) to = at < 4 ? (at < 2 ? (at == 0 ? r0 : r1) : (at == 2 ? r2 : r3)) : (at < 6 ? (at == 4 ? r4 : r5) : (at == 6 ? r6 : r7));
-#define LIBERA_PIXEL_WRITE(at, value) if (at == 0u) r0 = value; else if (at == 1u) r1 = value; else if (at == 2u) r2 = value; else if (at == 3u) r3 = value; else if (at == 4u) r4 = value; else if (at == 5u) r5 = value; else if (at == 6u) r6 = value; else if (at == 7u) r7 = value;
+)LFX"
+R"LFX(#define LIBERA_PIXEL_WRITE(at, value) if (at == 0u) r0 = value; else if (at == 1u) r1 = value; else if (at == 2u) r2 = value; else if (at == 3u) r3 = value; else if (at == 4u) r4 = value; else if (at == 5u) r5 = value; else if (at == 6u) r6 = value; else if (at == 7u) r7 = value;
 #endif
 // A register, a constant row (negative), or what it was for an input that is not there. Most steps have two inputs or fewer, and
 // the first question is what makes the others free: without it a step took up to 45 % longer (#357, measured with FXC on one GPU).

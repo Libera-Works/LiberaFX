@@ -94,6 +94,35 @@ func numbers(file: String) -> Array:
 	return Array(FileAccess.get_file_as_string(file).split("\n", false)).map(func(line: String) -> PackedFloat64Array:
 		return line.strip_edges().split_floats(" "))
 
+# #348: for each kind of tile a material and a baked texture that compare the cell values of tiles with those of Core: green where they are the same, red
+# where not (Tests/TileCellFixture.cs).
+func has_core_tile_cells(viewport: SubViewport, output: String, sample: String) -> bool:
+	var owner := Node3D.new()
+	viewport.add_child(owner)
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	owner.add_child(player)
+	if not require(player.play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0, "Cannot play " + sample + ": " + player.get_gpu_error()):
+		return false
+	player.set_process(false)
+	if not require(player.advance(0.1) == 0, "Cannot advance " + sample):
+		return false
+	var drawn: Image = await capture(viewport, sample)
+	drawn.save_png(output + "/" + sample + ".png")
+	var same := 0
+	var other := 0
+	for y in range(drawn.get_height()):
+		for x in range(drawn.get_width()):
+			var c := drawn.get_pixel(x, y)
+			if c.g > 0.2 and c.g > c.r * 1.5:
+				same += 1
+			if c.r > 0.2:
+				other += 1
+	print("LIBERAFX ", sample, " green ", same, " red ", other)
+	player.stop()
+	owner.queue_free()
+	await process_frame
+	return require(same > 1000 and other == 0, "%s has not the cell values of Core: %d green and %d red pixels" % [sample, same, other])
+
 func run() -> void:
 	if not GDExtensionManager.is_extension_loaded("res://liberafx.gdextension"):
 		if not require(GDExtensionManager.load_extension("res://liberafx.gdextension") == GDExtensionManager.LOAD_STATUS_OK, "Cannot load procedural extension"):
@@ -185,6 +214,9 @@ func run() -> void:
 	OS.remove_logger(log)
 	for sample in ["SweepShapes", "SplineBeam"]:
 		if not await has_core_vertices(viewport, output, sample):
+			return
+	for sample in ["TileCellsHexagons", "TileCellsBricks", "TileCellsTriangles", "TileCellsRhombuses"]:
+		if not await has_core_tile_cells(viewport, output, sample):
 			return
 	print("PASS: compiler-produced procedural samples; Vulkan compute, generated Model Draw, animation and stop disappearance")
 	quit(0)

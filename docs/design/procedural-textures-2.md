@@ -384,6 +384,23 @@ triangles and rhombuses:
 
 So #348 adds operation numbers and code, and no change of the form.
 
+### As built (#348)
+
+- **Shader and CPU:** `PixelTiles.lsl` has the four operations Tiles, Shape, Edge and Polar UV (1053 to 1056). Pixel Size (above) is not an
+  operation of the nodes: Edge reads the size of a pixel itself.
+- **Distance has one meaning:** 0 at the edge and 1 in the middle, for every tile and shape, measured in the picture. Outside a shape it is negative.
+  The middle of a triangle is the place equally far from its three sides.
+- **Tiles that tile:** the numbers are whole. Hexagons, bricks and triangles have an even number of rows. `TileCard` in
+  `Editor/Models/Graph/PictureCards.cs` has the one rule that the card, the compiler and the note on the card use.
+- **Only quarter turns** (Rows run). Another angle needs Transform UV, and such a picture does not tile.
+- **Polygons stand on a flat side** at Rotation 0, whatever the number of corners. A star has a tip above.
+- **Several outputs:** a wire in a recipe is a `PixelSource`, the row and the place of the output in the node file. The first output
+  is the row alone, so nothing else changed. The steps that two outputs share are made once.
+- The cellular kinds of the Noise card have Cell value, Center and Cell UV as further ports. A noise without cells is one cell.
+- **Tests:** `liberafx_pixel_tile_tests`, `--tile-card`. `Tests/TileCellFixture.cs` makes one effect for each kind of tile whose material and texture
+  compare the cell values with those of Core, over the seam of a row and a column and with a large seed. The three procedural engine tests draw them.
+- Still open: hexagons on a sphere.
+
 ## 6. One source for the shader and the CPU
 
 `Core/Source/Gpu/GpuReference.cmake` already compiles shader text as C++. The interpreter and the noises go the same way.

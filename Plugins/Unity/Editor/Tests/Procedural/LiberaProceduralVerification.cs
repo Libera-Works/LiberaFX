@@ -23,6 +23,9 @@ namespace LiberaFx.Unity.Editor
         // SplineBeam is one Sweep that follows a spline, which moves while it plays.
         private static readonly string[] SweepSamples = { "SweepShapes", SplineBeam };
         private const string SplineBeam = "SplineBeam";
+        // #348: for each kind of tile a material and a baked texture that compare the cell values of tiles with those of Core: green where they are the same, red
+        // where not (Tests/TileCellFixture.cs).
+        private static readonly string[] TileCells = { "TileCellsHexagons", "TileCellsBricks", "TileCellsTriangles", "TileCellsRhombuses" };
         private static void Require(bool condition, string message)
         {
             if (!condition) throw new InvalidOperationException(message);
@@ -46,7 +49,7 @@ namespace LiberaFx.Unity.Editor
                 LiberaFxProceduralCacheVerification.Run();
                 LiberaPixelFormsVerification.Run(Shader.Find("Hidden/LiberaFx/Verification/PixelForms"));
                 Directory.CreateDirectory("Assets/ProceduralFixtures");
-                foreach (var name in Samples.Concat(SplineSamples).Concat(SweepSamples))
+                foreach (var name in Samples.Concat(SplineSamples).Concat(SweepSamples).Concat(TileCells))
                     File.Copy(Path.Combine(fixtures, name + ".lfxp"), "Assets/ProceduralFixtures/" + name + ".lfxp", true);
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 cameraObject = new GameObject("Procedural verification camera") { tag = "MainCamera" };
@@ -91,6 +94,24 @@ namespace LiberaFx.Unity.Editor
                 {
                     owner = new GameObject("Procedural " + name) { layer = 8 };
                     await HasCoreVertices(owner, name, Path.Combine(fixtures, name), camera, target, image, output);
+                    UnityEngine.Object.DestroyImmediate(owner); owner = null;
+                }
+                foreach (var name in TileCells)
+                {
+                    owner = new GameObject("Procedural " + name) { layer = 8 }; owner.SetActive(false);
+                    var player = owner.AddComponent<LiberaFxSpawnableComponent>();
+                    var package = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>("Assets/ProceduralFixtures/" + name + ".lfxp");
+                    Require(package && player.ConfigureForSession(package, null, true) == NativeResult.Ok, "Configure failed.");
+                    owner.SetActive(true);
+                    Require(player.Play() == NativeResult.Ok && player.AdvancePreview(.1) == NativeResult.Ok, name + ": " + player.LastError);
+                    await NextFrame();
+                    var cells = Capture(camera, target, image);
+                    File.WriteAllBytes(Path.Combine(output, name + ".png"), image.EncodeToPNG());
+                    LiberaTestCapture.Save(image, name);
+                    var (same, other) = (cells.Count(c => c.g > 50 && c.g > c.r * 1.5f), cells.Count(c => c.r > 50));
+                    Debug.Log("LIBERAFX " + name + " green " + same + " red " + other);
+                    Require(same > 1000 && other == 0, name + " has not the cell values of Core: " + same + " green and " + other + " red pixels.");
+                    Require(player.Stop() == NativeResult.Ok, "Stop failed.");
                     UnityEngine.Object.DestroyImmediate(owner); owner = null;
                 }
                 LiberaFxProceduralCacheVerification.RunSharedShader(); // #272: after the captures (it adds textures)

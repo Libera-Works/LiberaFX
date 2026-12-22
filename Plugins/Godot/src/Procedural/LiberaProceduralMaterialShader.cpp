@@ -12,6 +12,14 @@ R"LFX(
 // Needs GpuShared/LiberaMath.lsl. Compiled as C++ by liberafx_pixel_noise_tests.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 #endif
+#ifndef LIBERA_IMPORT_PIXELTILES_TYPES
+#define LIBERA_IMPORT_PIXELTILES_TYPES
+// Tiles and shapes of the image nodes (#348, docs/design/procedural-textures-2.md, section 5). Every tiling meets itself at the
+// edges of the picture when its repeats are whole, and the number of rows is even for the kinds whose rows are shifted.
+// Distances are measured in the picture, so a line is equally wide on every side of a stretched tile.
+// Needs GpuShared/LiberaMath.lsl and PixelNoise.lsl. Compiled as C++ by liberafx_pixel_tile_tests.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
 #ifndef LIBERA_IMPORT_PIXELINTERPRETER_TYPES
 #define LIBERA_IMPORT_PIXELINTERPRETER_TYPES
 // Trusted interpreter of a pixel program (docs/design/procedural-textures-2.md section 4). The rows of the program are data:
@@ -19,7 +27,7 @@ R"LFX(
 // Core/include/liberafx/engine/Procedural/LbPixelProgram.h; Core checks a program before any engine sees it.
 // Core runs this same text as C++ (Core/Source/Procedural/LbPixelShader.generated.inl, written by PixelShaderCpp.cmake), so
 // float literals have a digit on both sides of the point here.
-// Needs GpuShared/LiberaMath.lsl, Distortion/Distortion.lsl and PixelNoise.lsl.
+// Needs GpuShared/LiberaMath.lsl, Distortion/Distortion.lsl, PixelNoise.lsl and PixelTiles.lsl.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 #endif
 uniform sampler2D pixel_program : filter_nearest, repeat_disable;
@@ -241,7 +249,8 @@ vec2 LiberaMathSplit(float x)
     }
     return vec2(float(exponent), mantissa);
 }
-float LiberaMathFLogKernel(float x)
+)LFX"
+R"LFX(float LiberaMathFLogKernel(float x)
 {
     vec2 split = LiberaMathSplit(x);
     float f = split.y - 1.0;
@@ -260,8 +269,7 @@ float LiberaMathFLog(float x)
 }
 float LiberaMathFAtanUnit(float t)
 {
-)LFX"
-R"LFX(    float u = t;
+    float u = t;
     float base = 0.0;
     if (u > 0.267949194)
     {
@@ -509,7 +517,8 @@ vec2 LiberaDistortionOffset(vec2 quadUv, vec2 screenRight, vec2 screenUp, vec2 n
 // F2 - F1, 7 Voronoi borders, 8 Gabor, 9 fBm, 10 Turbulence, 11 Ridged multifractal.
 // Distances of the Worley kinds: 0 Euclidean, 1 Manhattan, 2 Chebyshev. Voronoi borders are always Euclidean.
 
-// A cell is given as whole floats. The half keeps the floor right on GPUs whose division is not exact.
+)LFX"
+R"LFX(// A cell is given as whole floats. The half keeps the floor right on GPUs whose division is not exact.
 uint LiberaNoiseHash(vec2 cell, vec2 period, uint seed)
 {
     vec2 wrapped = cell - floor((cell + 0.5) / period) * period;
@@ -522,8 +531,7 @@ uint LiberaNoiseHash(vec2 cell, vec2 period, uint seed)
 }
 float LiberaNoiseUnit(uint h) { return float(h >> 8u) / 16777216.0; }
 vec2 LiberaNoisePair(uint h) { return vec2(float(h & 65535u), float(h >> 16u)) / 65536.0; }
-)LFX"
-R"LFX(vec2 LiberaNoiseFade(vec2 t) { return t * t * t * (t * (t * 6.0 - 15.0) + 10.0); }
+vec2 LiberaNoiseFade(vec2 t) { return t * t * t * (t * (t * 6.0 - 15.0) + 10.0); }
 // offset along a direction of any angle: half a turn from the upper bits, the other half by the sign.
 float LiberaNoiseGradient(uint h, vec2 offset)
 {
@@ -757,6 +765,152 @@ vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint oc
 }
 #endif
 
+#ifndef LIBERA_IMPORT_PIXELTILES
+#define LIBERA_IMPORT_PIXELTILES
+
+// Tiles: 0 Hexagons, 1 Bricks, 2 Triangles, 3 Rhombuses. repeat.x is the number of tiles in a row, repeat.y the number of rows.
+
+// How far the middle of a tile is from its nearest edge, in the picture's width: the distance that counts as 1.
+float LiberaTileRadius(uint kind, vec2 repeat)
+{
+    if (kind == 1u) return 0.5 / max(repeat.x, repeat.y);
+    if (kind == 2u) return 1.0 / (repeat.y + 2.0 * length(vec2(repeat.x, repeat.y * 0.5)));
+    if (kind == 3u) return 0.5 / length(repeat);
+    return 0.5 / max(repeat.x, length(vec2(repeat.x * 0.5, repeat.y * 0.75)));
+}
+// Whole rows with an odd number are shifted by `shift` tiles.
+float LiberaTileShift(float row, float shift) { return row - floor(row * 0.5) * 2.0 >= 0.5 ? shift : 0.0; }
+
+// (distance to the edge: 0 at the edge, 1 in the middle; the tile's random value; its middle in UV, not wrapped).
+// shift: how far every second row of bricks is moved, in bricks. turned: the rows run upwards.
+vec4 LiberaTiles(vec2 uv, uint kind, vec2 repeat, uint seed, float shift, bool turned)
+{
+    vec2 p = (turned ? vec2(uv.y, uv.x) : uv) * repeat;
+    vec2 middle = vec2(0.0, 0.0);
+    vec2 cell = vec2(0.0, 0.0);
+    vec2 period = vec2(repeat.x * 2.0, repeat.y);
+    float edge = 0.0;
+)LFX"
+R"LFX(    if (kind == 1u)
+    {
+        float row = floor(p.y);
+        float moved = LiberaTileShift(row, shift);
+        float column = floor(p.x - moved);
+        middle = vec2(column + moved + 0.5, row + 0.5);
+        cell = vec2(column * 2.0, row);
+        vec2 away = vec2(abs(p.x - middle.x), abs(p.y - middle.y));
+        edge = min((0.5 - away.x) / repeat.x, (0.5 - away.y) / repeat.y);
+    }
+    else if (kind == 2u)
+    {
+        float row = floor(p.y);
+        float up = p.y - row;
+        float moved = LiberaTileShift(row, 0.5);
+        float skewed = p.x - moved - up * 0.5;
+        float column = floor(skewed);
+        float right = skewed - column;
+        // The three edges as parts of the tile's height above each of them.
+        bool down = right + up >= 1.0;
+        vec3 heights = down ? vec3(1.0 - up, 1.0 - right, right + up - 1.0) : vec3(up, right, 1.0 - right - up);
+        float slope = length(vec2(repeat.x, repeat.y * 0.5));
+        edge = min(heights.x / repeat.y, min(heights.y, heights.z) / slope);
+        // The place that is equally far from all three edges.
+        float above = LiberaTileRadius(kind, repeat) * repeat.y;
+        middle = vec2(column + moved + (down ? 1.0 : 0.5), row + (down ? 1.0 - above : above));
+        cell = vec2(column * 2.0 + (down ? 1.0 : 0.0), row);
+    }
+    else if (kind == 3u)
+    {
+        float a = floor(p.x + p.y + 0.5);
+        float b = floor(p.x - p.y + 0.5);
+        middle = vec2((a + b) * 0.5, (a - b) * 0.5);
+        cell = middle * 2.0;
+        period.y = repeat.y * 2.0;
+        vec2 away = vec2(abs(p.x - middle.x), abs(p.y - middle.y));
+        edge = (0.5 - away.x - away.y) / length(repeat);
+    }
+    else
+    {
+        // The nearer of the nearest middles in the two rows around the place.
+        float low = floor(p.y);
+        float lowMoved = LiberaTileShift(low, 0.5);
+        float highMoved = 0.5 - lowMoved;
+        vec2 lower = vec2(floor(p.x - lowMoved + 0.5) + lowMoved, low);
+        vec2 upper = vec2(floor(p.x - highMoved + 0.5) + highMoved, low + 1.0);
+        vec2 toLower = p - lower;
+        vec2 toUpper = p - upper;
+        bool first = toLower.x * toLower.x + toLower.y * toLower.y * 0.75 <= toUpper.x * toUpper.x + toUpper.y * toUpper.y * 0.75;
+        middle = first ? lower : upper;
+        cell = vec2(middle.x * 2.0, middle.y);
+        vec2 away = vec2(abs(p.x - middle.x), abs(p.y - middle.y));
+        edge = min((0.5 - away.x) / repeat.x, (0.5 - away.x * 0.5 - away.y * 0.75) / length(vec2(repeat.x * 0.5, repeat.y * 0.75)));
+    }
+    float value = LiberaNoiseUnit(LiberaNoiseHash(cell, period, seed ^ 0x68bc21ebu));
+    middle = middle / repeat;
+    if (turned) middle = vec2(middle.y, middle.x);
+    return vec4(saturate(edge / LiberaTileRadius(kind, repeat)), value, middle.x, middle.y);
+}
+
+// A polygon, or a star whose corners between the tips lie at `dent` of its size. (distance to the edge: 1 in the middle, 0 at the
+// edge, negative outside; how long 1 is, in UV; 0; 0). size: from the middle to a corner. A polygon stands on a flat side, whatever
+// the number of its corners; a star has a tip above. turn: in radians, clockwise. roundness 0 to 1: at 1 the shape is a circle.
+vec4 LiberaShape(vec2 uv, bool star, vec2 middle, float size, float turn, float corners, float dent, float roundness)
+{
+    vec2 p = uv - middle;
+    float halfSide = 3.14159265 / corners;
+    float angle = LiberaMathAtan2(p.x, -p.y) - turn - (star ? 0.0 : 3.14159265 + halfSide);
+    // Every half side is the same one, mirrored and turned.
+    angle = abs(angle - floor(angle / (halfSide * 2.0) + 0.5) * halfSide * 2.0);
+    vec2 place = vec2(LiberaMathCos(angle), LiberaMathSin(angle)) * length(p);
+    vec2 tip = vec2(size, 0.0);
+    vec2 between = vec2(LiberaMathCos(halfSide), LiberaMathSin(halfSide)) * (star ? size * dent : size * LiberaMathCos(halfSide));
+    vec2 side = between - tip;
+    float straight = tip.x * between.y / length(side);
+    // A smaller shape with a round border around it. The straight sides stay where they were.
+    tip = tip * (1.0 - roundness);
+    side = side * (1.0 - roundness);
+    float border = roundness * straight;
+    float squared = dot(side, side);
+    vec2 from = place - tip;
+    float away = length(from - side * saturate(dot(from, side) / squared));
+    if (side.x * from.y - side.y * from.x < 0.0) away = -away;
+    float deepest = length(tip + side * saturate(-dot(tip, side) / squared)) + border;
+    return vec4((away + border) / deepest, deepest, 0.0, 0.0);
+}
+
+// The edge of a tile or shape as a line or a filled area, 0 to 1. what: 0 to 3 the lines of that kind of tiles, 4 the outline of a
+// shape, 5 a filled shape. row is the result of LiberaTiles or LiberaShape. width and softness are in its distance. A line that is thinner than
+// a pixel gets weaker instead of flickering, and tiles smaller than a pixel become their mean.
+float LiberaEdge(uint what, vec4 row, vec2 repeat, float width, float softness, vec2 pixelSize)
+{
+    float unit = what < 4u ? LiberaTileRadius(what, repeat) : max(row.y, 0.000001);
+    float pixel = max(max(pixelSize.x, pixelSize.y) / unit, 0.000001);
+    if (what == 5u)
+    {
+        float t = saturate((row.x + pixel * 0.5) / (pixel + softness));
+        return saturate(t * t * (3.0 - 2.0 * t));
+    }
+    float low = max(width - pixel * 0.5, 0.0);
+    float high = width + pixel * 0.5 + softness;
+    float s = saturate((abs(row.x) - low) / (high - low));
+    float result = (1.0 - s * s * (3.0 - 2.0 * s)) * saturate((width * 2.0 + softness) / pixel);
+    if (what < 4u && pixel > 0.5)
+    {
+        float inside = 1.0 - saturate(width + softness * 0.5);
+        result = mix(result, 1.0 - inside * inside, saturate(pixel - 0.5));
+    }
+    return saturate(result);
+}
+
+// (angle around the middle as a part of a whole turn, 0 up and clockwise; distance from the middle times scale).
+vec2 LiberaPolar(vec2 uv, vec2 middle, float turn, float scale)
+{
+    vec2 p = uv - middle;
+    float part = (p.x == 0.0 && p.y == 0.0 ? 0.0 : LiberaMathAtan2(p.x, -p.y)) * 0.159154943 - turn;
+    return vec2(part - floor(part), length(p) * scale);
+}
+#endif
+
 #ifndef LIBERA_IMPORT_PIXELINTERPRETER
 #define LIBERA_IMPORT_PIXELINTERPRETER
 // A material has eight registers, in variables: as many as Core and the compiler allow it (kPixelRegisters in LbPixelProgram.h).
@@ -800,8 +954,7 @@ struct ParticleMaterialValues
 float ParticleCustomDecodeBits(uint bits, uint kind)
 {
     if(kind==1u) return float(asint(bits));
-)LFX"
-R"LFX(    if(kind==2u) return float(bits);
+    if(kind==2u) return float(bits);
     if(kind==3u) return bits!=0u?1.0:0.0;
     return asfloat(bits);
 }
@@ -892,7 +1045,8 @@ float PixelScalar(uint op, float a, float b, float c)
     {
         float whole = floor(abs(a));
         float rest = abs(a) - whole;
-        if (rest > 0.5 || (rest == 0.5 && fmod(whole, 2.0) != 0.0)) whole = whole + 1.0;
+)LFX"
+R"LFX(        if (rest > 0.5 || (rest == 0.5 && fmod(whole, 2.0) != 0.0)) whole = whole + 1.0;
         return a < 0.0 ? -whole : whole;
     }
     if (op == 24u) return b == 0.0 ? 0.0 : fmod(a, b);
@@ -1089,8 +1243,7 @@ vec4 PixelCurl(vec2 uv, vec4 scale, vec4 shape)
     for (uint i = 0u; i < 4u; ++i)
     {
         vec2 offset = vec2(i == 2u ? 0.015625 : i == 3u ? -0.015625 : 0.0, i == 0u ? 0.015625 : i == 1u ? -0.015625 : 0.0);
-)LFX"
-R"LFX(        around = PixelWithLane(around, i, LiberaNoiseOctaves(uv * period + offset, period, seed, uint(clamp(shape.x, 1.0, 16.0)),
+        around = PixelWithLane(around, i, LiberaNoiseOctaves(uv * period + offset, period, seed, uint(clamp(shape.x, 1.0, 16.0)),
             clamp(shape.y, 0.0, 1.0), 0u));
     }
     return vec4((around.x - around.y) * 32.0, (around.w - around.z) * 32.0, 0.0, 1.0);
@@ -1182,7 +1335,8 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     case 1046u:
     {
         if (variant == 0u) v = particle.standard;
-        else if (variant == 1u) v = particle.color;
+)LFX"
+R"LFX(        else if (variant == 1u) v = particle.color;
         else v = vec4(1.0 - particle.lodFade.x, 1.0 - particle.lodFade.y, particle.lodFade.z, 0.0);
         break;
     }
@@ -1204,6 +1358,15 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     // Soft particles (soft-particles.md): metres of scene depth behind the pixel, and metres from the camera.
     case 1051u: v = vec4(saturate(particle.view.x / max(b.x, 0.0001))); break;
     case 1052u: v = vec4(saturate((particle.view.y - b.x) / max(b.y, 0.0001))); break;
+    case 1053u: v = LiberaTiles(a.xy, variant, PixelNoiseScale(b), PixelNoiseSeed(b, c), clamp(c.x, 0.0, 1.0), c.y >= 0.5); break;
+    case 1054u: v = LiberaShape(a.xy, variant == 1u, b.xy, max(b.z, 0.0001), b.w * 0.0174532925199433, clamp(floor(c.x + 0.5), 3.0, 256.0), clamp(c.y, 0.01, 1.0), clamp(c.z, 0.0, 0.999)); break;
+    case 1055u: v = vec4(LiberaEdge(variant, a, PixelNoiseScale(b), max(c.x, 0.0), max(c.y, 0.0), pixelSize)); break;
+    case 1056u:
+    {
+        vec2 polar = LiberaPolar(a.xy, b.xy, b.w / 360.0, b.z);
+        v = vec4(polar, a.z, a.w);
+        break;
+    }
     default: break;
     }
     if (op == 1038u || op == 1048u)

@@ -42,6 +42,10 @@ Notes the next release must carry (#357, one Noise card; remove this list once r
 - A noise now always tiles, so a small Scale repeats. For a coarse noise use Scale 16 behind a Transform UV of 0.1 to 0.2.
 - The bundled samples with a noise look a little different.
 
+Notes the next release must carry (#348, tiles and shapes; remove this list once released):
+- New image nodes: Tiles (hexagons, bricks, triangles, rhombuses), Shape (polygon, star) and Polar UV. Their outputs give the line, the distance to the edge, a random value for each tile, its center and a UV inside it. The cellular kinds of Noise have the last three too.
+- Install the new plugin before you play an effect that uses them: an older plugin refuses it.
+
 Notes the next release must carry (#114, #356, pixel programs in the row form; remove this list once released):
 - Export every effect with a Procedural Texture or Material again: the plugins refuse the pixel programs of older converters.
 - The pictures are the same as before, with two exceptions, because every value of a picture is now limited to ±65,504. Power with a negative exponent stops there near 0 (before: up to about 10^20). A Particle Param that reads a particle's whole number above 65,504 gives 65,504.
