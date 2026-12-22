@@ -87,6 +87,7 @@
 2 --gpu-program-export
 2 --game-io
 2 --engine-resources
+2 --burst-signals
 2 --emission-graphs
 2 --effect-binary
 2 --direct-draw

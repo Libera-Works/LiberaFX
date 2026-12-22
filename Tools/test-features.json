@@ -1189,6 +1189,7 @@
         "Tests/CpuParticleCompilationTests.cs",
         "Tests/CpuParticleFlowTests.cs",
         "Tests/EmissionGraphTests.cs",
+        "Tests/BurstSignalTests.cs",
         "Tests/ParticleDynamicRateTests.cs",
         "Tests/StandardModuleTests.cs",
         "Tests/StandardModuleInterfaceTests.cs",
@@ -1250,7 +1251,7 @@
       "dependsOn": ["runtime-host", "builtin-nodes", "world-field", "point-sets"],
       "ui": ["--emission-ui", "--standard-modules-ui"],
       "tests": {
-        "dotnet": ["--cpu-particles", "--emitter-input", "--emission-ui", "--emission-graphs", "--particle-dynamic-rate", "--standard-modules", "--standard-modules-ui", "--linked-standard-modules"],
+        "dotnet": ["--cpu-particles", "--emitter-input", "--emission-ui", "--emission-graphs", "--burst-signals", "--particle-dynamic-rate", "--standard-modules", "--standard-modules-ui", "--linked-standard-modules"],
         "ctest": ["liberafx_cpu_particle_tests", "liberafx_cpu_particle_batch_tests", "liberafx_cpu_particle_batch_logic_tests", "liberafx_cpu_particle_batch_event_tests", "liberafx_cpu_particle_phase_tests"],
         "godot": ["cpu_render_submission_smoke", "sort_order_spike_smoke"],
         "unity": [
