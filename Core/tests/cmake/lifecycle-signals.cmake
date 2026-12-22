@@ -23,5 +23,16 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
     add_test(NAME liberafx_host_signal_context_fixture_tests COMMAND liberafx_host_signal_context_tests)
     set_tests_properties(liberafx_host_signal_context_fixture_tests PROPERTIES ENVIRONMENT "LIBERAFX_QUALITY_FIXTURE_DIR=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/quality")
 endif()
+# #255: the same program with the compiler packages its other checks need (native-fixture-ctest).
+if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+    add_test(NAME liberafx_effect_lifecycle_fixture_tests
+        COMMAND liberafx_effect_lifecycle_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/fireworks")
+    add_test(NAME liberafx_logical_node_fixture_tests
+        COMMAND liberafx_logical_node_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/logical"
+            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/logical/logical-matrix.lfxp")
+    add_test(NAME liberafx_emission_context_fixture_tests
+        COMMAND liberafx_logical_node_tests --emission "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/emission")
+endif()
 # #255: these read compiler fixtures (native-fixture-ctest).
-liberafx_fixture_tests(liberafx_host_signal_context_fixture_tests)
+liberafx_fixture_tests(liberafx_effect_lifecycle_fixture_tests liberafx_logical_node_fixture_tests
+    liberafx_emission_context_fixture_tests liberafx_host_signal_context_fixture_tests)

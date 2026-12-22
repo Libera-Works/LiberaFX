@@ -59,7 +59,7 @@ void write32(std::array<std::uint8_t, 16 + 2 * 256>& bytes, std::size_t offset, 
 
 void compiledFixture(const char* directory)
 {
-    auto root = std::string(directory) + "\\";
+    auto root = std::string(directory) + "/";
     auto binary = std::ifstream(root + "Fireworks.lfxp", std::ios::binary);
     auto identity = std::ifstream(root + "Fireworks.native-fixture", std::ios::binary);
     LIBERAFX_CHECK(binary && identity);

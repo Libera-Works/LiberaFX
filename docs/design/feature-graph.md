@@ -563,7 +563,7 @@ Spawnable host, host pool, generator pool, instance sessions, scheduling and the
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Native | ctest | `liberafx_public_entries_c`, `liberafx_spawnable_host_pool_tests` (smoke), `liberafx_prepared_pool_memory_tests`, `liberafx_generator_pool_tests`, `liberafx_scoped_termination_tests`, `liberafx_interop_scoped_termination_tests`, `liberafx_interop_host_pool_tests`, `liberafx_interop_package_cpu_tests` (smoke), `liberafx_interop_package_debug_tests`, `liberafx_effect_world_tests`, `liberafx_scoped_termination_fixture_tests` |
+| Native | ctest | `liberafx_public_entries_c`, `liberafx_spawnable_host_pool_tests` (smoke), `liberafx_spawnable_host_pool_fixture_tests` (smoke), `liberafx_prepared_pool_memory_tests`, `liberafx_generator_pool_tests`, `liberafx_scoped_termination_tests`, `liberafx_interop_scoped_termination_tests`, `liberafx_interop_host_pool_tests`, `liberafx_interop_host_pool_fixture_tests`, `liberafx_spawnable_package_fixture_tests`, `liberafx_spawnable_host_fixture_tests`, `liberafx_nested_spawnable_fixture_tests`, `liberafx_interop_package_cpu_tests` (smoke), `liberafx_interop_package_debug_tests`, `liberafx_effect_world_tests`, `liberafx_scoped_termination_fixture_tests` |
 | Engine | Unreal | `Libera.Runtime.Adapters.EngineTasks`, `Libera.Runtime.Adapters.RenderThreadSnapshot`, `Libera.Runtime.Spawnable.ComponentFixture` (smoke), `Libera.Runtime.SharedSimulation` |
 | Engine | Godot | `package_smoke` (smoke), `advance_failure_smoke`, `world_swap_control_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxSpawnablePlayModeVerification.Run` (smoke) |
@@ -581,7 +581,7 @@ Effect lifecycle phases, signals, logical/enum branches, delays, temporal values
 | --- | --- | --- |
 | UI | .NET | `--lifecycle-authoring-ui` |
 | Logic | .NET | `--logical-signals` (smoke), `--value-logic`, `--select-node`, `--runtime-enum-branches`, `--authored-lifecycle`, `--fireworks-lifecycle`, `--fixed-step` |
-| Native | ctest | `liberafx_enum_branch_tests`, `liberafx_logical_node_tests`, `liberafx_host_signal_context_tests`, `liberafx_effect_lifecycle_tests` (smoke), `liberafx_phase_primitives_tests`, `liberafx_lifetime_tests`, `liberafx_host_signal_context_fixture_tests` |
+| Native | ctest | `liberafx_enum_branch_tests`, `liberafx_logical_node_tests`, `liberafx_logical_node_fixture_tests`, `liberafx_emission_context_fixture_tests`, `liberafx_host_signal_context_tests`, `liberafx_effect_lifecycle_tests` (smoke), `liberafx_effect_lifecycle_fixture_tests` (smoke), `liberafx_phase_primitives_tests`, `liberafx_lifetime_tests`, `liberafx_host_signal_context_fixture_tests` |
 | Engine | Unreal | `Libera.Runtime.Lifecycle.AuthoredPhaseRender` (smoke) |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch` (smoke) |
 
@@ -902,7 +902,7 @@ CPU particle emitters, update stages, custom attributes, modules and the native 
 | --- | --- | --- |
 | UI | .NET | `--emission-ui`, `--standard-modules-ui` |
 | Logic | .NET | `--cpu-particles` (smoke), `--emitter-input`, `--emission-graphs`, `--burst-signals`, `--particle-dynamic-rate`, `--standard-modules`, `--linked-standard-modules` |
-| Native | ctest | `liberafx_cpu_particle_tests` (smoke), `liberafx_cpu_particle_batch_tests`, `liberafx_cpu_particle_batch_logic_tests`, `liberafx_cpu_particle_batch_event_tests`, `liberafx_cpu_particle_phase_tests` |
+| Native | ctest | `liberafx_cpu_particle_tests` (smoke), `liberafx_cpu_particle_fixture_tests` (smoke), `liberafx_cpu_particle_material_fixture_tests` (smoke), `liberafx_cpu_particle_material_z_fixture_tests` (smoke), `liberafx_cpu_particle_material_high_fixture_tests` (smoke), `liberafx_cpu_particle_material_dynamic_fixture_tests` (smoke), `liberafx_cpu_particle_batch_tests`, `liberafx_cpu_particle_batch_logic_tests`, `liberafx_cpu_particle_batch_event_tests`, `liberafx_cpu_particle_phase_tests` |
 | Engine | Unreal | `Libera.Runtime.SortOrderSpike` |
 | Engine | Godot | `cpu_render_submission_smoke` (smoke), `sort_order_spike_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunCpuPackage` (smoke), `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunCpuParticleLifecycle`, `LiberaFx.Unity.Editor.LiberaSortOrderVerification.RunSpike` |
@@ -1815,7 +1815,7 @@ Editor-to-engine preview protocol, compiled package preview, viewer discovery, c
 | --- | --- | --- |
 | UI | .NET | `--runtime-integration` |
 | Logic | .NET | `--preview-pictures`, `--preview-protocol` (smoke), `--game-io`, `--compiled-preview-protocol`, `--editor-checks` |
-| Native | ctest | `liberafx_live_preview_tests` (smoke), `liberafx_live_package_tests`, `liberafx_preview_invitation_tests`, `liberafx_prepared_execution_tests`, `liberafx_live_preview_fixture_tests` |
+| Native | ctest | `liberafx_live_preview_tests` (smoke), `liberafx_live_package_tests`, `liberafx_preview_invitation_tests`, `liberafx_prepared_execution_tests`, `liberafx_prepared_execution_fixture_tests`, `liberafx_live_preview_fixture_tests` |
 | Engine | Unreal | `Libera.Editor.Preview.ConnectionInvitation`, `Libera.Editor.Preview.DeferredTabRestoration`, `Libera.Editor.Preview.EmptySceneAndDeferredConnection`, `Libera.Editor.Preview.LocalDiscovery`, `Libera.Editor.Preview.MenuShowLifecycle`, `Libera.Editor.Preview.NativeCameraNavigation`, `Libera.Editor.Preview.ProfileRestart`, `Libera.Runtime.EditorConnection.PreviewMotionInstances`, `Libera.Runtime.EditorConnection.PreviewMotionWorldFields`, `Libera.Runtime.EditorTransport.ReceiveQueueBurst`, `Libera.Runtime.EditorTransport.Validation` (smoke) |
 | Engine | Godot | `preview_pictures_smoke`, `package_preview_smoke` (smoke), `godot_wss_editor_send_smoke`, `godot_editor_preview` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxWssPreviewVerification.Run`, `LiberaFx.Unity.Editor.LiberaFxPreviewDiscoveryVerification.Run`, `LiberaFx.Unity.Editor.LiberaFxScenePreviewVerification.Run` |
@@ -1928,7 +1928,7 @@ An .lfxp import makes the effect's textures as assets beside it: the table, reim
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--limits` (smoke), `--statistics`, `--instance-limits` |
-| Native | ctest | `liberafx_statistics_tests` (smoke), `liberafx_instance_limit_tests`, `liberafx_cpu_particle_tests` |
+| Native | ctest | `liberafx_statistics_tests` (smoke), `liberafx_instance_limit_tests`, `liberafx_cpu_particle_tests`, `liberafx_cpu_particle_fixture_tests`, `liberafx_cpu_particle_material_fixture_tests`, `liberafx_cpu_particle_material_z_fixture_tests`, `liberafx_cpu_particle_material_high_fixture_tests`, `liberafx_cpu_particle_material_dynamic_fixture_tests` |
 | Engine | Godot | `visibility_skip_smoke` |
 
 #### Third-party notices (licenses) (`third-party-notices`)

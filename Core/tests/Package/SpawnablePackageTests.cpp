@@ -38,10 +38,15 @@ auto main(int argc, char** argv) -> int
             !package.rootRenderConfiguration.empty() &&
             package.rootGpuContainersJson == std::vector<std::uint8_t>{'[', ']'} &&
             package.rootGpuProgramsJson == std::vector<std::uint8_t>{
-                '{', '"', 'v', 'e', 'r', 's', 'i', 'o', 'n', '"', ':', '4', ',', '"',
+                '{', '"', 'v', 'e', 'r', 's', 'i', 'o', 'n', '"', ':', '1', ',', '"',
                 'p', 'r', 'o', 'g', 'r', 'a', 'm', 's', '"', ':', '[', ']', '}'},
             "Decoded LFXP lifecycle metadata is incomplete.");
-        require(package.destroyRoutes[0].captures.size() == 1 &&
+        // Every input of the group a Destroy spawns is captured from the instance that ends.
+        const auto target = std::find_if(package.templates.begin(), package.templates.end(), [&](const auto& item) {
+            return package.destroyRoutes[0].targetContainerId == item.containerId;
+        });
+        require(target != package.templates.end() && !target->inputs.empty() &&
+            package.destroyRoutes[0].captures.size() == target->inputs.size() &&
             std::any_of(package.templates.begin(), package.templates.end(), [&](const auto& item) {
                 return package.destroyRoutes[0].sourceContainerId == item.containerId;
             }),
@@ -66,7 +71,7 @@ auto main(int argc, char** argv) -> int
             metadata.signalRoutes.size() == 1 &&
             metadata.rootRenderConfiguration == std::vector<std::uint8_t>{11, 12} &&
             metadata.rootGpuProgramsJson == std::vector<std::uint8_t>{
-                '{', '"', 'v', 'e', 'r', 's', 'i', 'o', 'n', '"', ':', '4', ',', '"',
+                '{', '"', 'v', 'e', 'r', 's', 'i', 'o', 'n', '"', ':', '1', ',', '"',
                 'p', 'r', 'o', 'g', 'r', 'a', 'm', 's', '"', ':', '[', ']', '}'},
             "Decoded LFXP optional/runtime metadata is incomplete.");
 
@@ -142,7 +147,7 @@ auto main(int argc, char** argv) -> int
             liberafx::Result::InvalidBinary && package.rootGpuProgramsJson == previous.rootGpuProgramsJson,
             "Invalid root GPU UTF-8 was accepted or changed the output package.");
         auto mixed = bytes;
-        mixed[4] = 1;
+        mixed[4] = static_cast<std::uint8_t>(liberafx::formatVersions::kLbSpawnablePackage + 1);
         require(liberafx::loadSpawnablePackage(mixed.data(), mixed.size(), package) ==
             liberafx::Result::UnsupportedBinary, "Mismatched container/package versions were accepted.");
         std::cout << "Compiler-produced LFXP decode and malformed-input checks passed.\n";

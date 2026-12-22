@@ -942,11 +942,16 @@
         "ctest": [
           "liberafx_public_entries_c",
           "liberafx_spawnable_host_pool_tests",
+          "liberafx_spawnable_host_pool_fixture_tests",
           "liberafx_prepared_pool_memory_tests",
           "liberafx_generator_pool_tests",
           "liberafx_scoped_termination_tests",
           "liberafx_interop_scoped_termination_tests",
           "liberafx_interop_host_pool_tests",
+          "liberafx_interop_host_pool_fixture_tests",
+          "liberafx_spawnable_package_fixture_tests",
+          "liberafx_spawnable_host_fixture_tests",
+          "liberafx_nested_spawnable_fixture_tests",
           "liberafx_interop_package_cpu_tests",
           "liberafx_interop_package_debug_tests",
           "liberafx_effect_world_tests",
@@ -962,7 +967,7 @@
         "unity": ["LiberaFx.Unity.Editor.LiberaFxSpawnablePlayModeVerification.Run"]
       },
       "smoke": {
-        "ctest": ["liberafx_spawnable_host_pool_tests", "liberafx_interop_package_cpu_tests"],
+        "ctest": ["liberafx_spawnable_host_pool_tests", "liberafx_spawnable_host_pool_fixture_tests", "liberafx_interop_package_cpu_tests"],
         "unreal": ["Libera.Runtime.Spawnable.ComponentFixture"],
         "godot": ["package_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxSpawnablePlayModeVerification.Run"]
@@ -1049,8 +1054,11 @@
         "ctest": [
           "liberafx_enum_branch_tests",
           "liberafx_logical_node_tests",
+          "liberafx_logical_node_fixture_tests",
+          "liberafx_emission_context_fixture_tests",
           "liberafx_host_signal_context_tests",
           "liberafx_effect_lifecycle_tests",
+          "liberafx_effect_lifecycle_fixture_tests",
           "liberafx_phase_primitives_tests",
           "liberafx_lifetime_tests",
           "liberafx_host_signal_context_fixture_tests"
@@ -1060,7 +1068,7 @@
       },
       "smoke": {
         "dotnet": ["--logical-signals"],
-        "ctest": ["liberafx_effect_lifecycle_tests"],
+        "ctest": ["liberafx_effect_lifecycle_tests", "liberafx_effect_lifecycle_fixture_tests"],
         "unreal": ["Libera.Runtime.Lifecycle.AuthoredPhaseRender"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch"]
       }
@@ -1264,7 +1272,7 @@
       "ui": ["--emission-ui", "--standard-modules-ui"],
       "tests": {
         "dotnet": ["--cpu-particles", "--emitter-input", "--emission-ui", "--emission-graphs", "--burst-signals", "--particle-dynamic-rate", "--standard-modules", "--standard-modules-ui", "--linked-standard-modules"],
-        "ctest": ["liberafx_cpu_particle_tests", "liberafx_cpu_particle_batch_tests", "liberafx_cpu_particle_batch_logic_tests", "liberafx_cpu_particle_batch_event_tests", "liberafx_cpu_particle_phase_tests"],
+        "ctest": ["liberafx_cpu_particle_tests", "liberafx_cpu_particle_fixture_tests", "liberafx_cpu_particle_material_fixture_tests", "liberafx_cpu_particle_material_z_fixture_tests", "liberafx_cpu_particle_material_high_fixture_tests", "liberafx_cpu_particle_material_dynamic_fixture_tests", "liberafx_cpu_particle_batch_tests", "liberafx_cpu_particle_batch_logic_tests", "liberafx_cpu_particle_batch_event_tests", "liberafx_cpu_particle_phase_tests"],
         "godot": ["cpu_render_submission_smoke", "sort_order_spike_smoke"],
         "unity": [
           "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunCpuPackage",
@@ -1275,7 +1283,7 @@
       },
       "smoke": {
         "dotnet": ["--cpu-particles"],
-        "ctest": ["liberafx_cpu_particle_tests"],
+        "ctest": ["liberafx_cpu_particle_tests", "liberafx_cpu_particle_fixture_tests", "liberafx_cpu_particle_material_fixture_tests", "liberafx_cpu_particle_material_z_fixture_tests", "liberafx_cpu_particle_material_high_fixture_tests", "liberafx_cpu_particle_material_dynamic_fixture_tests"],
         "godot": ["cpu_render_submission_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunCpuPackage"]
       }
@@ -4927,7 +4935,7 @@
       "ui": ["--runtime-integration"],
       "tests": {
         "dotnet": ["--preview-pictures", "--preview-protocol", "--game-io", "--compiled-preview-protocol", "--runtime-integration", "--editor-checks"],
-        "ctest": ["liberafx_live_preview_tests", "liberafx_live_package_tests", "liberafx_preview_invitation_tests", "liberafx_prepared_execution_tests", "liberafx_live_preview_fixture_tests"],
+        "ctest": ["liberafx_live_preview_tests", "liberafx_live_package_tests", "liberafx_preview_invitation_tests", "liberafx_prepared_execution_tests", "liberafx_prepared_execution_fixture_tests", "liberafx_live_preview_fixture_tests"],
         "unreal": [
           "Libera.Editor.Preview.ConnectionInvitation",
           "Libera.Editor.Preview.DeferredTabRestoration",
@@ -5233,7 +5241,7 @@
       "dependsOn": ["runtime-host", "cpu-particles", "visibility-skip"],
       "tests": {
         "dotnet": ["--limits", "--statistics", "--instance-limits"],
-        "ctest": ["liberafx_statistics_tests", "liberafx_instance_limit_tests", "liberafx_cpu_particle_tests"],
+        "ctest": ["liberafx_statistics_tests", "liberafx_instance_limit_tests", "liberafx_cpu_particle_tests", "liberafx_cpu_particle_fixture_tests", "liberafx_cpu_particle_material_fixture_tests", "liberafx_cpu_particle_material_z_fixture_tests", "liberafx_cpu_particle_material_high_fixture_tests", "liberafx_cpu_particle_material_dynamic_fixture_tests"],
         "godot": ["visibility_skip_smoke"]
       },
       "smoke": {

@@ -56,6 +56,22 @@ endif()
 set_tests_properties(liberafx_cpu_particle_phase_tests PROPERTIES SKIP_RETURN_CODE 77)
 target_link_libraries(liberafx_cpu_particle_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_cpu_particle_tests COMMAND liberafx_cpu_particle_tests)
+# #255: the same program with the compiler packages its other checks need (native-fixture-ctest).
+if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+    add_test(NAME liberafx_cpu_particle_fixture_tests
+        COMMAND liberafx_cpu_particle_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/cpu/cpu-particles.lfxp")
+    add_test(NAME liberafx_cpu_particle_material_fixture_tests
+        COMMAND liberafx_cpu_particle_tests --material "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/pm/TwoParticles.lfxp")
+    add_test(NAME liberafx_cpu_particle_material_z_fixture_tests
+        COMMAND liberafx_cpu_particle_tests --material-z "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/pm/RendererLinked.lfxp")
+    add_test(NAME liberafx_cpu_particle_material_high_fixture_tests
+        COMMAND liberafx_cpu_particle_tests --material-high "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/pm/HighCustomSlot.lfxp")
+    add_test(NAME liberafx_cpu_particle_material_dynamic_fixture_tests
+        COMMAND liberafx_cpu_particle_tests --material-dynamic "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/pm/DynamicCustom.lfxp")
+endif()
 # #255: these read compiler fixtures (native-fixture-ctest).
-liberafx_fixture_tests(liberafx_cpu_particle_batch_tests liberafx_cpu_particle_batch_logic_tests liberafx_cpu_particle_batch_event_tests
+liberafx_fixture_tests(liberafx_cpu_particle_fixture_tests liberafx_cpu_particle_material_fixture_tests
+    liberafx_cpu_particle_material_z_fixture_tests liberafx_cpu_particle_material_high_fixture_tests
+    liberafx_cpu_particle_material_dynamic_fixture_tests
+    liberafx_cpu_particle_batch_tests liberafx_cpu_particle_batch_logic_tests liberafx_cpu_particle_batch_event_tests
     liberafx_cpu_particle_phase_tests)

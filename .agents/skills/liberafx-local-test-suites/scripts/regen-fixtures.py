@@ -92,6 +92,8 @@ WRITERS = [
     ['--particle-benchmark-fixtures', 'batch'],
     ['--cpu-particle-fixture', 'fallback'],
     ['--int32'],
+    ['--logical-signals', 'logical'],
+    ['--emission-graphs', 'emission'],
     ['--debugger-fixtures', 'debugger'],
     ['--render-graph-fixtures', 'render-graph'],
     ['--runtime-enum-branches', 'enum-branch'],

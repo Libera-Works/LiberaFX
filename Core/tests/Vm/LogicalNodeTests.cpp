@@ -741,16 +741,16 @@ void verifyMatrixLateRefreshFixture(const std::filesystem::path& directory)
     LIBERAFX_CHECK(instance.updateAsync(0, runInline, nullptr) == Result::Ok);
     LIBERAFX_CHECK(instance.dispatchGeneratedSignals(128) == Result::Ok);
     read(233, counter, counterWidth);
-    read(236, position, positionWidth);
+    read(234, position, positionWidth);
     LIBERAFX_CHECK(counterWidth == 1 && counter[0] == 1);
     LIBERAFX_CHECK(positionWidth == 3 && position[0] == 1);
 
-    // The converter's render config points ModelDraw.position at this exact
-    // DecomposeTransform node; both values must be visible in their update tick.
+    // The Transform the draw's matrix comes from takes its position from this vector; both values must be visible in
+    // their update tick.
     LIBERAFX_CHECK(instance.updateAsync(1, runInline, nullptr) == Result::Ok);
     LIBERAFX_CHECK(instance.dispatchGeneratedSignals(128) == Result::Ok);
     read(233, counter, counterWidth);
-    read(236, position, positionWidth);
+    read(234, position, positionWidth);
     LIBERAFX_CHECK(counterWidth == 1 && counter[0] == 2);
     LIBERAFX_CHECK(positionWidth == 3 && position[0] == 2);
 }
@@ -1010,16 +1010,19 @@ void verifyEmitterContext(const std::filesystem::path& directory)
             const auto result = host->advance(time, delta);
             if (result != Result::Ok) std::fprintf(stderr, "%s context advance: %d\n", name, int(result));
             LIBERAFX_CHECK(result == Result::Ok);
+            // #144: matrices inside the effect are relative to its origin, which the first owner fixes.
+            double origin[3] = {};
+            LIBERAFX_CHECK(host->origin(origin) == Result::Ok && origin[0] == 10);
             LIBERAFX_CHECK(read(0) == time && read(1) == time - dt && read(2) == dt);
-            if (read(3) != frozen || read(4) != before) std::fprintf(stderr, "%s context matrix: %g %g expected %g %g\n", name, read(3), read(4), frozen, before);
-            LIBERAFX_CHECK(read(3) == frozen && read(4) == before);
+            if (read(3) + 10 != frozen || read(4) + 10 != before) std::fprintf(stderr, "%s context matrix: %g %g expected %g %g\n", name, read(3), read(4), frozen, before);
+            LIBERAFX_CHECK(read(3) + 10 == frozen && read(4) + 10 == before);
         };
         advance(0, 0, 10, 10, 0, 10);
         advance(0.5, 0.5, 20, 10, 0.5, 20);
         advance(0.5, 0, 30, 10, 0.5, 20);
         advance(1, 0.5, 40, 20, 0.5, 40);
         LIBERAFX_CHECK(host->fireGameSignal("Reset") == Result::Ok);
-        LIBERAFX_CHECK(read(1) == 1 && read(2) == 0 && read(3) == 40 && read(4) == 40);
+        LIBERAFX_CHECK(read(1) == 1 && read(2) == 0 && read(3) == 30 && read(4) == 30);
         advance(1.5, 0.5, 50, 40, 0.5, 50);
     }
     std::puts("Emitter context: CPU/GPU host matrices, previous time, same-step snapshots and reset passed.");
@@ -1078,9 +1081,10 @@ void verifyLogicalPackage(const std::filesystem::path& path)
     auto bytes = loadFile(path);
     auto package = SpawnablePackage{};
     LIBERAFX_CHECK(loadSpawnablePackage(bytes.data(), bytes.size(), package) == Result::Ok);
+    package.autoDestroyWhenIdle = false; // The fixture is a bare program: it names no draw that would keep it alive.
     auto host = std::unique_ptr<SpawnableHost>{};
     LIBERAFX_CHECK(SpawnableHost::create(std::move(package), {}, host) == Result::Ok);
-    auto positionId = fixtureNode(236);
+    auto positionId = fixtureNode(234);
     auto previous = 0.0;
     auto count = 0.0;
     for (auto time : {0.0, 0.5, 2.0})

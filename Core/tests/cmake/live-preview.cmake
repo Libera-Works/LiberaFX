@@ -22,5 +22,15 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
     add_test(NAME liberafx_live_preview_fixture_tests COMMAND liberafx_live_preview_tests)
     set_tests_properties(liberafx_live_preview_fixture_tests PROPERTIES ENVIRONMENT "LIBERAFX_INSTANCE_GAMEIO_FIXTURES=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/gameio")
 endif()
+# #255: the same program with the compiler packages its other checks need (native-fixture-ctest).
+if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+    add_test(NAME liberafx_prepared_execution_fixture_tests
+        COMMAND liberafx_prepared_execution_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/hier/nested-cpu-retention.lfxp"
+            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/hier/nested-capture-isolation.lfxp"
+            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/hier-extra/same-parent-template-capture.lfxp"
+            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/hier-extra/nested-cpu-only-retention.lfxp"
+            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/batch/CpuMesh-static.lfxp"
+            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/batch/CpuMesh-animated.lfxp")
+endif()
 # #255: these read compiler fixtures (native-fixture-ctest).
-liberafx_fixture_tests(liberafx_live_preview_fixture_tests liberafx_live_package_tests)
+liberafx_fixture_tests(liberafx_prepared_execution_fixture_tests liberafx_live_preview_fixture_tests liberafx_live_package_tests)
