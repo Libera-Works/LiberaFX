@@ -36,6 +36,7 @@ func run() -> void:
 		check(ClassDB.class_has_integer_constant("LiberaFxEffect", name), "the constant " + name)
 	play_and_pause()
 	names()
+	many_events()
 	stops()
 	finishes()
 	fails()
@@ -109,6 +110,25 @@ func names() -> void:
 	check(signals.size() == 1, "what a handler sends is not answered in the same step: %d" % signals.size())
 	step(effect, 1)
 	check(signals.size() == 2, "but with the next one: %d" % signals.size())
+	effect.free()
+
+
+# #376: a host with 128 waiting events asks the game to read them before it advances.
+func many_events() -> void:
+	const COUNT := 200
+	var effect: Variant = effect_of("RootGameIo")
+	signals.clear()
+	effect.signal_received.connect(func(event: RefCounted) -> void: signals.append(event))
+	if not play(effect):
+		return
+	for index in COUNT:
+		check(effect.send_signal("trigger") == 0, "Signal %d of one frame" % index)
+	var time: float = effect.get_effect_time()
+	step(effect, 1)
+	check(signals.size() == COUNT and effect.is_playing() and is_equal_approx(effect.get_effect_time(), time + STEP),
+		"all %d answers arrive with one step, and the effect goes on: %d" % [COUNT, signals.size()])
+	step(effect, 1)
+	check(signals.size() == COUNT and effect.is_playing(), "none arrives twice")
 	effect.free()
 
 
