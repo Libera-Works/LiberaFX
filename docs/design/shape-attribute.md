@@ -1,6 +1,6 @@
 # Shapes in the Attribute Graph (#192)
 
-Status: **decided by the user, 2026-12-23**, with all recommendations (section 8). Steps 1 to 3 of section 7 are built. It belongs to [#192](https://github.com/Libera-Works/LiberaFX/issues/192).
+Status: **decided by the user, 2026-12-23**, with all recommendations (section 8). Steps 1 to 4 of section 7 are built. It belongs to [#192](https://github.com/Libera-Works/LiberaFX/issues/192).
 
 Builds on [Point Sets](point-sets-attributes.md), the [geometry plan](geometry-plan.md), [procedural nodes](procedural-nodes.md) and [splines](spline-point-sets.md). Section 9 says what was measured, read and only supposed.
 
