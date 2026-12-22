@@ -114,7 +114,8 @@ namespace LiberaFx.Unity
         // #181 the Material pin: a Procedural Material's id or an Engine Material's list lengths, and a surface's vertex capacity.
         public fixed byte proceduralMaterial[16];
         public uint materialCount, textureCount, inputCount, surfaceVertices;
-        public uint viewDependent, reserved1; // #285 LIBERA_VIEW_DEPENDENT_* bits; 0 = evaluate once, share between cameras
+        public uint viewDependent; // #285 LIBERA_VIEW_DEPENDENT_* bits; 0 = evaluate once, share between cameras
+        public float exposureCompensation; // without a material: 0 follows the camera's exposure, 1 cancels it
     }
 
     // #140 (docs/design/gpu-point-set-sources.md §3): one Point Set this program publishes; topology 0xffffffff = particles.
@@ -143,7 +144,7 @@ namespace LiberaFx.Unity
         public float sourceX, sourceY, sourceRadius, sourceDensity, sourceVelocityX, sourceVelocityY, buoyancy, vorticity;
         public float gravity, initialWaterDepth, maximumWaterSpeed, fuelBurnRate, ignitionTemperature, heatYield, coolingRate,
             sourceTemperature;
-        public float colorR, colorG, colorB, colorA;
+        public float colorR, colorG, colorB, colorA, exposureCompensation;
         public uint forceCount, worldForceCount;
         public fixed uint forces[8 * 12];
         public fixed uint worldForces[4 * 3];
@@ -157,7 +158,7 @@ namespace LiberaFx.Unity
         public float sourceX, sourceY, sourceZ, sourceRadius, sourceAmount, sourceVelocityX, sourceVelocityY, sourceVelocityZ;
         public float fuelBurnRate, ignitionTemperature, heatYield, coolingRate, sourceTemperature;
         public float gravity, initialWaterLevel, maximumWaterSpeed;
-        public float colorR, colorG, colorB, colorA, absorption, emission, foam, publishThreshold;
+        public float colorR, colorG, colorB, colorA, absorption, emission, foam, publishThreshold, exposureCompensation;
         public uint forceCount, worldForceCount;
         public fixed uint forces[8 * 12];
         public fixed uint worldForces[4 * 3];
@@ -453,8 +454,8 @@ namespace LiberaFx.Unity
             if (layoutChecked) return;
             Check<NativeGpuPayloadInfo>(100); Check<NativeGpuProgramInfo>(368); Check<NativeGpuConstraints>(332);
             Check<NativeGpuKernelInfo>(28); Check<NativeGpuResourceInfo>(144); Check<NativeGpuRendererInfo>(296);
-            Check<NativeGpuTopologyInfo>(384); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(36); Check<NativeGpuFluid2DSettings>(572);
-            Check<NativeGpuFluid3DSettings>(608); Check<NativeGpuFluidInfo>(184); Check<NativeGpuGeneratedDrawBinding>(56);
+            Check<NativeGpuTopologyInfo>(384); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(36); Check<NativeGpuFluid2DSettings>(576);
+            Check<NativeGpuFluid3DSettings>(612); Check<NativeGpuFluidInfo>(184); Check<NativeGpuGeneratedDrawBinding>(56);
             Check<NativeGpuAncestorProducer>(44); Check<NativeRenderDescriptionInfo>(76); Check<NativeDrawInfo>(336);
             Check<NativeDrawInput>(88); Check<NativeDrawResource>(16); Check<NativeDrawRibbon>(288);
             Check<NativeDrawCpuSpriteGpu>(80); Check<NativeCpuSpriteGpuInput>(16); Check<NativeCpuSpriteGpuBox>(56);

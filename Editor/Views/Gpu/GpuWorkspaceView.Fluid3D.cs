@@ -84,7 +84,8 @@ public partial class GpuWorkspaceView
             {
                 Width = current.Width, Height = current.Height, Depth = current.Depth,
                 DomainWidth = current.DomainWidth, DomainHeight = current.DomainHeight, DomainDepth = current.DomainDepth,
-                Forces = current.Forces, WorldForces = current.WorldForces
+                Forces = current.Forces, WorldForces = current.WorldForces,
+                ExposureCompensation = current.ExposureCompensation
             }));
         };
         NodeInspector.Children.Add(model);
@@ -142,6 +143,8 @@ public partial class GpuWorkspaceView
         Add("MarchSteps", settings.MarchSteps, (s, v) => s with { MarchSteps = Integer(v) });
         if (settings.Model == Fluid3DModel.Combustion) Add("Emission", settings.Emission, (s, v) => s with { Emission = (float)v });
         if (settings.Model == Fluid3DModel.Water) Add("Foam", settings.Foam, (s, v) => s with { Foam = (float)v });
+        Add("ExposureCompensation", settings.ExposureCompensation, (s, v) => s with { ExposureCompensation = (float)v });
+        NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid.ExposureCompensationHint"), TextWrapping = TextWrapping.Wrap });
         Add("PublishThreshold", settings.PublishThreshold, (s, v) => s with { PublishThreshold = (float)v });
         NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid3D.Units"), TextWrapping = TextWrapping.Wrap });
         BuildFluid3DForces(vm);

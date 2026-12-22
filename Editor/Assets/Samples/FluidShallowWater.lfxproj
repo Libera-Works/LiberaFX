@@ -152,7 +152,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 42,
+                              "start": 41,
                               "length": 15
                             }
                           },
@@ -169,7 +169,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 72,
+                              "start": 70,
                               "length": 1
                             }
                           },
@@ -179,15 +179,15 @@
                             "type": "Float2",
                             "inputs": [],
                             "value": [
-                              0.1,
-                              0.1
+                              0.2,
+                              0.2
                             ],
                             "attribute": null,
                             "uniform": null,
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 84,
+                              "start": 81,
                               "length": 16
                             }
                           },
@@ -207,7 +207,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 112,
+                              "start": 108,
                               "length": 22
                             }
                           }
@@ -218,7 +218,7 @@
                             "attribute": "Color",
                             "value": "text_000004",
                             "sourceSpan": {
-                              "start": 103,
+                              "start": 99,
                               "length": 32
                             }
                           },
@@ -227,7 +227,7 @@
                             "attribute": "Lifetime",
                             "value": "text_000002",
                             "sourceSpan": {
-                              "start": 60,
+                              "start": 58,
                               "length": 14
                             }
                           },
@@ -245,7 +245,7 @@
                             "attribute": "Size",
                             "value": "text_000003",
                             "sourceSpan": {
-                              "start": 76,
+                              "start": 73,
                               "length": 25
                             }
                           },
@@ -254,7 +254,7 @@
                             "attribute": "Velocity",
                             "value": "text_000001",
                             "sourceSpan": {
-                              "start": 30,
+                              "start": 29,
                               "length": 28
                             }
                           }
@@ -360,7 +360,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 65,
+                              "start": 64,
                               "length": 2
                             }
                           },
@@ -378,7 +378,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 53,
+                              "start": 52,
                               "length": 14
                             }
                           },
@@ -393,7 +393,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 40,
+                              "start": 39,
                               "length": 28
                             }
                           },
@@ -411,7 +411,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 40,
+                              "start": 39,
                               "length": 28
                             }
                           },
@@ -428,7 +428,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 87,
+                              "start": 85,
                               "length": 1
                             }
                           },
@@ -443,7 +443,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 91,
+                              "start": 89,
                               "length": 4
                             }
                           },
@@ -458,7 +458,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 98,
+                              "start": 96,
                               "length": 9
                             }
                           },
@@ -476,7 +476,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 91,
+                              "start": 89,
                               "length": 16
                             }
                           },
@@ -494,7 +494,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 87,
+                              "start": 85,
                               "length": 20
                             }
                           },
@@ -511,7 +511,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 109,
+                              "start": 107,
                               "length": 1
                             }
                           },
@@ -528,7 +528,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 112,
+                              "start": 110,
                               "length": 1
                             }
                           },
@@ -547,7 +547,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 81,
+                              "start": 79,
                               "length": 33
                             }
                           },
@@ -562,7 +562,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 117,
+                              "start": 114,
                               "length": 16
                             }
                           },
@@ -579,7 +579,7 @@
                             "componentIndex": 0,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 117,
+                              "start": 114,
                               "length": 16
                             }
                           },
@@ -596,7 +596,7 @@
                             "componentIndex": 1,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 117,
+                              "start": 114,
                               "length": 16
                             }
                           },
@@ -613,7 +613,7 @@
                             "componentIndex": 2,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 117,
+                              "start": 114,
                               "length": 16
                             }
                           },
@@ -633,7 +633,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 117,
+                              "start": 114,
                               "length": 16
                             }
                           }
@@ -644,7 +644,7 @@
                             "attribute": "Color",
                             "value": "text_000021",
                             "sourceSpan": {
-                              "start": 117,
+                              "start": 114,
                               "length": 16
                             }
                           },
@@ -653,7 +653,7 @@
                             "attribute": "Position",
                             "value": "text_000008",
                             "sourceSpan": {
-                              "start": 40,
+                              "start": 39,
                               "length": 28
                             }
                           },
@@ -737,7 +737,8 @@
                     "colorR": 0.1,
                     "colorG": 0.4,
                     "colorB": 1,
-                    "colorA": 1
+                    "colorA": 1,
+                    "exposureCompensation": 1
                   },
                   "fluidRenderer": {
                     "material": "builtin:fluid-water",
@@ -787,11 +788,15 @@
         "WarmupFps": 60,
         "FixedStepRate": 0,
         "FixedStepMaxSteps": 4,
+        "FixedSeed": null,
+        "GameTags": null,
+        "CurveLut": null,
         "PreviewRange": null,
         "PreviewMotion": null,
         "ResourceIdentities": null,
         "TargetEngines": null,
         "SortGroups": null,
+        "LodLevels": null,
         "RenderView": null,
         "AssetId": null,
         "EndWhenIdle": false
@@ -805,13 +810,13 @@
   ],
   "Connections": [],
   "History": {
-    "RootId": "c914bb86-77bf-4423-9a9d-65d4f79c3c9e",
-    "CurrentNodeId": "c914bb86-77bf-4423-9a9d-65d4f79c3c9e",
-    "TimelineRevisionId": "1c06b602-b0a0-45aa-9e85-503d5dd23a45",
+    "RootId": "fa0e42b1-559c-42c5-b72b-97625b93dc36",
+    "CurrentNodeId": "fa0e42b1-559c-42c5-b72b-97625b93dc36",
+    "TimelineRevisionId": "a74ccad3-6b99-4f64-a3f7-91daa2c9466d",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "c914bb86-77bf-4423-9a9d-65d4f79c3c9e",
+        "Id": "fa0e42b1-559c-42c5-b72b-97625b93dc36",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "Start",
@@ -968,7 +973,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 42,
+                                      "start": 41,
                                       "length": 15
                                     }
                                   },
@@ -985,7 +990,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 72,
+                                      "start": 70,
                                       "length": 1
                                     }
                                   },
@@ -995,15 +1000,15 @@
                                     "type": "Float2",
                                     "inputs": [],
                                     "value": [
-                                      0.1,
-                                      0.1
+                                      0.2,
+                                      0.2
                                     ],
                                     "attribute": null,
                                     "uniform": null,
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 84,
+                                      "start": 81,
                                       "length": 16
                                     }
                                   },
@@ -1023,7 +1028,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 112,
+                                      "start": 108,
                                       "length": 22
                                     }
                                   }
@@ -1034,7 +1039,7 @@
                                     "attribute": "Color",
                                     "value": "text_000004",
                                     "sourceSpan": {
-                                      "start": 103,
+                                      "start": 99,
                                       "length": 32
                                     }
                                   },
@@ -1043,7 +1048,7 @@
                                     "attribute": "Lifetime",
                                     "value": "text_000002",
                                     "sourceSpan": {
-                                      "start": 60,
+                                      "start": 58,
                                       "length": 14
                                     }
                                   },
@@ -1061,7 +1066,7 @@
                                     "attribute": "Size",
                                     "value": "text_000003",
                                     "sourceSpan": {
-                                      "start": 76,
+                                      "start": 73,
                                       "length": 25
                                     }
                                   },
@@ -1070,7 +1075,7 @@
                                     "attribute": "Velocity",
                                     "value": "text_000001",
                                     "sourceSpan": {
-                                      "start": 30,
+                                      "start": 29,
                                       "length": 28
                                     }
                                   }
@@ -1176,7 +1181,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 65,
+                                      "start": 64,
                                       "length": 2
                                     }
                                   },
@@ -1194,7 +1199,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 53,
+                                      "start": 52,
                                       "length": 14
                                     }
                                   },
@@ -1209,7 +1214,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 40,
+                                      "start": 39,
                                       "length": 28
                                     }
                                   },
@@ -1227,7 +1232,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 40,
+                                      "start": 39,
                                       "length": 28
                                     }
                                   },
@@ -1244,7 +1249,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 87,
+                                      "start": 85,
                                       "length": 1
                                     }
                                   },
@@ -1259,7 +1264,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 91,
+                                      "start": 89,
                                       "length": 4
                                     }
                                   },
@@ -1274,7 +1279,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 98,
+                                      "start": 96,
                                       "length": 9
                                     }
                                   },
@@ -1292,7 +1297,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 91,
+                                      "start": 89,
                                       "length": 16
                                     }
                                   },
@@ -1310,7 +1315,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 87,
+                                      "start": 85,
                                       "length": 20
                                     }
                                   },
@@ -1327,7 +1332,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 109,
+                                      "start": 107,
                                       "length": 1
                                     }
                                   },
@@ -1344,7 +1349,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 112,
+                                      "start": 110,
                                       "length": 1
                                     }
                                   },
@@ -1363,7 +1368,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 81,
+                                      "start": 79,
                                       "length": 33
                                     }
                                   },
@@ -1378,7 +1383,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 117,
+                                      "start": 114,
                                       "length": 16
                                     }
                                   },
@@ -1395,7 +1400,7 @@
                                     "componentIndex": 0,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 117,
+                                      "start": 114,
                                       "length": 16
                                     }
                                   },
@@ -1412,7 +1417,7 @@
                                     "componentIndex": 1,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 117,
+                                      "start": 114,
                                       "length": 16
                                     }
                                   },
@@ -1429,7 +1434,7 @@
                                     "componentIndex": 2,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 117,
+                                      "start": 114,
                                       "length": 16
                                     }
                                   },
@@ -1449,7 +1454,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 117,
+                                      "start": 114,
                                       "length": 16
                                     }
                                   }
@@ -1460,7 +1465,7 @@
                                     "attribute": "Color",
                                     "value": "text_000021",
                                     "sourceSpan": {
-                                      "start": 117,
+                                      "start": 114,
                                       "length": 16
                                     }
                                   },
@@ -1469,7 +1474,7 @@
                                     "attribute": "Position",
                                     "value": "text_000008",
                                     "sourceSpan": {
-                                      "start": 40,
+                                      "start": 39,
                                       "length": 28
                                     }
                                   },
@@ -1553,7 +1558,8 @@
                             "colorR": 0.1,
                             "colorG": 0.4,
                             "colorB": 1,
-                            "colorA": 1
+                            "colorA": 1,
+                            "exposureCompensation": 1
                           },
                           "fluidRenderer": {
                             "material": "builtin:fluid-water",
@@ -1603,11 +1609,15 @@
                 "WarmupFps": 60,
                 "FixedStepRate": 0,
                 "FixedStepMaxSteps": 4,
+                "FixedSeed": null,
+                "GameTags": null,
+                "CurveLut": null,
                 "PreviewRange": null,
                 "PreviewMotion": null,
                 "ResourceIdentities": null,
                 "TargetEngines": null,
                 "SortGroups": null,
+                "LodLevels": null,
                 "RenderView": null,
                 "AssetId": null,
                 "EndWhenIdle": false
@@ -1627,13 +1637,17 @@
           "WarmupFps": 60,
           "FixedStepRate": 0,
           "FixedStepMaxSteps": 4,
+          "FixedSeed": null,
+          "GameTags": null,
+          "CurveLut": null,
           "PreviewRange": null,
           "PreviewMotion": null,
           "ResourceIdentities": null,
           "TargetEngines": null,
           "SortGroups": null,
+          "LodLevels": null,
           "RenderView": null,
-          "AssetId": null,
+          "AssetId": "609f0b6b-f9b6-4d74-b7f9-2d67953c777f",
           "EndWhenIdle": false
         },
         "ArchiveIndex": 0
@@ -1644,6 +1658,7 @@
   "ResourceIdentities": null,
   "TargetEngines": null,
   "SortGroups": null,
+  "LodLevels": null,
   "RenderView": null,
   "AssetId": "609f0b6b-f9b6-4d74-b7f9-2d67953c777f",
   "Dependencies": {

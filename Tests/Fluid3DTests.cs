@@ -72,6 +72,11 @@ public static class Fluid3DTests
         {
             Forces = [new Fluid3DForceNode { Id = Guid.NewGuid(), InputA = Guid.NewGuid() }]
         }), "Force input must be an earlier node.");
+        Throws(() => Fluid3DCompiler.Validate(settings with { ExposureCompensation = 1.01f }), "More than all of the exposure taken out.");
+        // Following the exposure (0) is not written; another value is.
+        Require(!Fluid3DCompiler.Serialize(settings).Contains("exposureCompensation", StringComparison.Ordinal) &&
+                Fluid3DCompiler.Parse(Fluid3DCompiler.Serialize(settings with { ExposureCompensation = .75f })).ExposureCompensation == .75f,
+            "The exposure compensation round-trips.");
         Throws(() => Fluid3DCompiler.Parse("{\"model\":\"Smoke\",\"MODEL\":\"Water\"}"), "Duplicate property.");
         Throws(() => Fluid3DCompiler.Parse("{\"unknown\":1}"), "Unknown property.");
 

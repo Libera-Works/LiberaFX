@@ -56,6 +56,7 @@
   "Fluid3D.MarchSteps": "レイマーチのステップ数（8〜512）",
   "Fluid3D.Emission": "炎の発光",
   "Fluid3D.Foam": "泡",
+  "Fluid3D.ExposureCompensation": "露出の打ち消し（0〜1）",
   "Fluid3D.PublishThreshold": "ワールドフィールドに公開する密度のしきい値",
   "Fluid3D.Units": "位置は箱に対して 0〜1、長さはメートル、速さは m/s です。Draw Matrix で箱を置き、回し、拡大縮小します。",
   "Fluid3D.ForcesHint": "セルごとに評価するノードを 8 個まで置けます。加速度は X・Y・Z を持ち、ノイズとカールノイズは 3D です。どこにもつながっていない値のノードは加速度に足されます。",

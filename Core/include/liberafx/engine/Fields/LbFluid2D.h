@@ -59,6 +59,8 @@ struct Fluid2DSettings {
     float colorG = 1;
     float colorB = 1;
     float colorA = 1;
+    // 0 follows the camera's exposure, 1 looks the same at every exposure (docs/design/fluid-3d.md §5.3).
+    float exposureCompensation = 0;
 };
 
 enum class Fluid2DField : std::int32_t {
@@ -166,7 +168,8 @@ inline auto validFluid2DSettings(const Fluid2DSettings& settings) noexcept -> bo
         range(settings.sourceRadius, 0.0001f, 10000) && range(settings.sourceDensity, 0, 1000) &&
         range(settings.sourceVelocityX, -1000, 1000) && range(settings.sourceVelocityY, -1000, 1000) &&
         range(settings.buoyancy, -100, 100) && range(settings.vorticity, 0, 100) && range(settings.colorR, 0, 1) &&
-        range(settings.colorG, 0, 1) && range(settings.colorB, 0, 1) && range(settings.colorA, 0, 1);
+        range(settings.colorG, 0, 1) && range(settings.colorB, 0, 1) && range(settings.colorA, 0, 1) &&
+        range(settings.exposureCompensation, 0, 1);
 }
 
 inline auto makeFluid2DPlan(const Fluid2DSettings& settings, Fluid2DPlan& out) noexcept -> bool

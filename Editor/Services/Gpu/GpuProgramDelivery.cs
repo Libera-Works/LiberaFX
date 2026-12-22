@@ -111,6 +111,12 @@ public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, 
     public double FilterLength { get; init; }
     /// <summary>#149 Trail: the tail is cut (interpolated) to this length; 0 off.</summary>
     public double MaxLength { get; init; }
+    /// <summary>
+    /// Of a ribbon without a material: how much of the camera's exposure is taken out again, 0 follows it, 1 looks the
+    /// same at every exposure (docs/design/fluid-3d.md §5.3). With a material the material decides.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double ExposureCompensation { get; init; }
     /// <summary>Custom Topology: the rule graph's register packet and inputs (GpuTopologyCustom); null for the built-in rules.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LiberaFx.Converter.Cpu.CustomTopologyCompilation.GpuProgram? Custom { get; init; }
@@ -695,7 +701,7 @@ public static class GpuProgramDeliveryService
         var edge = flatIncoming[card.Id].SingleOrDefault(item => item.TargetPortId == RendererInputs.MaterialPort);
         if (edge is null || !flatNodes.TryGetValue(edge.SourceNodeId, out var source)) return draw;
         if (ProceduralResourceSchema.Name(source.Kind) == "ProceduralMaterial")
-            return draw with { Material = SpriteMaterial.Procedural, ProceduralMaterial = ParticleMaterialRenderCompilation.RibbonMaterial(card, source) };
+            return draw with { ExposureCompensation = 0, Material = SpriteMaterial.Procedural, ProceduralMaterial = ParticleMaterialRenderCompilation.RibbonMaterial(card, source) };
         if (GraphNodeDefinition.Find(source.Kind)?.TypeName != "EngineMaterial")
             throw new InvalidDataException($"GPU Ribbon Renderer '{card.Name}': its Material pin takes an Engine or a Procedural Material.");
         var material = ReadMaterialBindings(source, resources, flatNodes, flatIncoming);
@@ -703,7 +709,7 @@ public static class GpuProgramDeliveryService
             throw new InvalidDataException($"GPU Ribbon Renderer '{card.Name}' draws one surface: its Engine Material needs exactly one material.");
         return draw with
         {
-            Material = SpriteMaterial.Engine, Materials = material.Materials,
+            ExposureCompensation = 0, Material = SpriteMaterial.Engine, Materials = material.Materials,
             Textures = material.Textures.Length > 0 ? material.Textures : null,
             Inputs = material.Inputs.Length > 0 ? material.Inputs : null
         };

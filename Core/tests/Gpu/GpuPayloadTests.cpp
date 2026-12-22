@@ -755,6 +755,16 @@ void rendererRules()
         for (const auto* bad : {"4", "16", "-1", "1.5", "\"1\""})
             rejects(withPrograms(R"("filterLength":0}])", std::string(R"("filterLength":0,"viewDependent":)") + bad + "}]"), "viewDependent");
     }
+    {
+        // The exposure compensation (absent = 0) passes through; only 0..1 is accepted.
+        auto payload = ScopePayload{};
+        require(read(withPrograms(R"("filterLength":0}])", R"("filterLength":0,"exposureCompensation":0.75}])"), payload) == Result::Ok &&
+            payload.programs[0].topologyDraws[0].exposureCompensation == 0.75f);
+        require(read(withPrograms(R"("filterLength":0}])", R"("filterLength":0}])"), payload) == Result::Ok &&
+            payload.programs[0].topologyDraws[0].exposureCompensation == 0);
+        for (const auto* bad : {"-0.1", "1.1", "\"1\""})
+            rejects(withPrograms(R"("filterLength":0}])", std::string(R"("filterLength":0,"exposureCompensation":)") + bad + "}]"));
+    }
     rejects(withPrograms(R"("uvMode":0)", R"("uvMode":4)"));
     rejects(withPrograms(R"("sizeScale":1,"radius")", R"("sizeScale":0,"radius")"));
 

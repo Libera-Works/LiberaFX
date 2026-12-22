@@ -13,6 +13,7 @@
   "Ribbon.CameraFacing": "Camera facing",
   "Ribbon.CrossRibbon": "Cross ribbon (2 planes)",
   "Ribbon.Loop": "Loop",
+  "Ribbon.ExposureCompensation": "Exposure compensation (0-1, no material)",
   "Ribbon.Up": "Fixed up",
   "Ribbon.UvMode": "UV mode",
   "Ribbon.UvMode.Stretch": "Stretch",

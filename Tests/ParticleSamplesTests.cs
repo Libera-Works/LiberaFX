@@ -17,6 +17,9 @@ internal static class ParticleSamplesTests
             File.WriteAllBytes(Path.Combine(output, name + ".lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.Create(name))));
         }
+        // Libera.Runtime.SceneColour: the smoke that looks the same at every exposure.
+        File.WriteAllBytes(Path.Combine(output, "Fluid3DSmokeCompensated.lfxp"), SpawnableGroupPackageBinary.Serialize(
+            SpawnableGroupPackage.Compile(WithExposureCompensation(ParticleSamples.Create("Fluid3DSmoke"), 1))));
     }
 
     public static void Run()
@@ -197,6 +200,20 @@ internal static class ParticleSamplesTests
         }
         ReferenceEffects();
     }
+
+    // Every Fluid 3D of the graph with this exposure compensation (docs/design/fluid-3d.md §5.3).
+    private static GraphSnapshot WithExposureCompensation(GraphSnapshot graph, float value) => graph with
+    {
+        Nodes = [.. graph.Nodes.Select(node =>
+        {
+            if (node.ChildGraph is { } child) node = node with { ChildGraph = WithExposureCompensation(child, value) };
+            if (node.Parameters?.Any(parameter => parameter.Id == GpuParticleEditorService.ParameterId) != true ||
+                GpuParticleEditorService.ReadState(node) is not { Fluid3D: { } fluid } state) return node;
+            var changed = JsonSerializer.SerializeToElement(state with { Fluid3D = fluid with { ExposureCompensation = value } }, GpuParticleEditorService.Json);
+            return node with { Parameters = [.. node.Parameters.Select(parameter =>
+                parameter.Id == GpuParticleEditorService.ParameterId ? parameter with { Value = changed } : parameter)] };
+        })]
+    };
 
     // #163: the reference effects (Effect Graph, with the shapes it emits from in the Attribute Graph) run on the native runtime: every layer makes particles within its
     // capacity, nothing is dropped, and no Field / Topology graph or other attribute is used.

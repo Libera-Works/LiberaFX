@@ -83,6 +83,9 @@ auto verifyFluid3DContract(const char* fixture) -> void
     invalid = settings;
     invalid.vorticity = std::numeric_limits<float>::quiet_NaN();
     requireFluid3D(!validFluid3DSettings(invalid), "NaN vorticity accepted.");
+    invalid = settings;
+    invalid.exposureCompensation = 1.01f;
+    requireFluid3D(!validFluid3DSettings(invalid), "More than all of the exposure taken out accepted.");
     auto frame = Fluid3DFrame{};
     requireFluid3D(makeFluid3DFrame(settings, 0, frame) && frame.substeps == 0, "Zero delta dispatches.");
     requireFluid3D(makeFluid3DFrame(settings, 2, frame) && frame.substeps == settings.maximumSubsteps &&

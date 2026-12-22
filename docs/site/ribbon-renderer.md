@@ -117,6 +117,7 @@ The material runs in the ribbon's own pixels, as on a sprite or a model, and its
 | Camera facing | on | The ribbon turns to face the camera. Turn it off to use **Fixed up**. |
 | Cross ribbon (2 planes) | off | Adds a second plane at right angles, so the ribbon looks solid from the side. |
 | Loop | off | Joins each strip's last point to its first, closing a ring. See [Close a ring](#loop). |
+| Exposure compensation (no material) | 0 | GPU Ribbon Renderer without a material, in Unreal: 0 follows the camera's exposure, 1 looks the same at every exposure. See [Exposure compensation](fluid.md#exposure-compensation). |
 | Fixed up | `[0,1,0]` | The direction the ribbon's width follows when Camera facing is off. |
 | UV mode | Stretch | How the texture runs along the ribbon. See [UV modes](#uv-modes). |
 | Repeat length | 1 | Tile and Tile (World): length of one texture repeat, in scene units. |

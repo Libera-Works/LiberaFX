@@ -85,6 +85,8 @@
   "Fluid.ColorG": "発生色 G（0〜1）",
   "Fluid.ColorB": "発生色 B（0〜1）",
   "Fluid.ColorA": "発生色 A（0〜1）",
+  "Fluid.ExposureCompensation": "露出の打ち消し（0〜1）",
+  "Fluid.ExposureCompensationHint": "0：焚き火のように、カメラの露出に従います。1：魔法の炎のように、どの露出でも同じ見え方になります。絵が変わるのは Unreal です。Unity と Godot は流体をライトの影響を受けないマテリアルとして描くため、カメラの露出の設定では変わりません。",
   "Fluid.Scale": "描画倍率",
   "Fluid.Pass.Clear": "圧力を初期化",
   "Fluid.Pass.AdvectVelocity": "速度を移流",

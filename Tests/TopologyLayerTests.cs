@@ -564,6 +564,9 @@ public static partial class TopologyLayerTests
             var system = graph.Nodes.First(node => TopologyLayer.IsGpuParticleProducer(node.Kind));
             File.AppendAllText(Path.Combine(directory, "gpu-topology.txt"), $"{name} {system.Id:D}" + Environment.NewLine);
         }
+        // Libera.Runtime.SceneColour: the gpu-trail that looks the same at every exposure (not in gpu-topology.txt: same strips).
+        File.WriteAllBytes(Path.Combine(directory, "gpu-trail-compensated.lfxp"), SpawnableGroupPackageBinary.Serialize(
+            SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(WithExposureCompensation(GpuParticles(trail), 1)))));
         // #181: GPU Trails with a Material on the Ribbon card's pin (gpu-ribbon-material.txt: name and GPU node id).
         foreach (var (name, graph) in GpuRibbonMaterialFixtures(trail))
         {

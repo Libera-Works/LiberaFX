@@ -97,6 +97,7 @@ FLiberaGpuTopologyDraw TopologyDraw(const lbgpu::TopologyDraw& source)
     draw.TailAlpha = source.tailAlpha;
     draw.MinDistance = source.minDistance;
     draw.MaxLength = source.maxLength;
+    draw.ExposureCompensation = source.exposureCompensation;
     draw.Subdivisions = source.subdivisions;
     draw.Center = FVector3f(source.center[0], source.center[1], source.center[2]);
     draw.Width = source.width;

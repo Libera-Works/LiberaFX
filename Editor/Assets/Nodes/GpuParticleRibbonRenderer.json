@@ -167,6 +167,13 @@
       "defaultValue": false
     },
     {
+      "id": "exposureCompensation",
+      "name": "Exposure compensation (no material)",
+      "displayNameKey": "Ribbon.ExposureCompensation",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
       "id": "up",
       "name": "Fixed up",
       "displayNameKey": "Ribbon.Up",

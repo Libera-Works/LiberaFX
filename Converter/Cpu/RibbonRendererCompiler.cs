@@ -512,6 +512,11 @@ public static class RibbonRendererCompiler
         var uv = ReadUv(node, definition);
         if (width < 0 || !double.IsFinite(sizeScale) || sizeScale <= 0)
             throw new InvalidDataException($"Ribbon renderer '{node.Name}' needs a width of 0 or more.");
+        // On the GPU card only: a Direct Ribbon Renderer (the CPU card) follows the camera's exposure, as its CPU strips do.
+        var exposure = node.Kind == RibbonRendererSchema.GpuKind
+            ? Number(Parameter(node, "exposureCompensation", definition), "exposureCompensation") : 0;
+        if (exposure is < 0 or > 1)
+            throw new InvalidDataException($"Ribbon renderer '{node.Name}' needs an exposure compensation of 0 to 1.");
         var crossRibbon = Parameter(node, "crossRibbon", definition).GetBoolean();
         var cameraFacing = !crossRibbon && Parameter(node, "cameraFacing", definition).GetBoolean();
         // #285 why the ribbon depends on the camera: its Render Graph's view inputs (the default graph reads none), and
@@ -531,6 +536,7 @@ public static class RibbonRendererCompiler
             MaxLength = route.MaxLength,
             Custom = route.GpuProgram,
             Loop = Parameter(node, "loop", definition).GetBoolean(),
+            ExposureCompensation = exposure,
             Target = RenderTargets.Resolve(node),
             Bounds = RendererBounds.Resolve(node, gpu: true),
             RenderGraph = renderGraph,

@@ -74,6 +74,12 @@ public sealed record Fluid3DSettings
     public uint MarchSteps { get; init; } = 128;
     public float Emission { get; init; } = 1;
     public float Foam { get; init; } = 1;
+    /// <summary>
+    /// How much of the camera's exposure is taken out again: 0 follows it, 1 looks the same at every exposure
+    /// (docs/design/fluid-3d.md §5.3).
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public float ExposureCompensation { get; init; }
     // World Field publication: cells denser than this become source points (§6.3).
     public float PublishThreshold { get; init; } = .1f;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -152,7 +158,8 @@ public static class Fluid3DCompiler
             !Range(settings.ColorR, 0, 1) || !Range(settings.ColorG, 0, 1) ||
             !Range(settings.ColorB, 0, 1) || !Range(settings.ColorA, 0, 1) ||
             !Range(settings.Absorption, 0, 10000) || settings.MarchSteps is < 8 or > 512 ||
-            !Range(settings.Emission, 0, 100) || !Range(settings.Foam, 0, 10) || !Range(settings.PublishThreshold, 0, 1000))
+            !Range(settings.Emission, 0, 100) || !Range(settings.Foam, 0, 10) || !Range(settings.PublishThreshold, 0, 1000) ||
+            !Range(settings.ExposureCompensation, 0, 1))
             throw new ArgumentException("Invalid or unsupported 3D fluid settings.", nameof(settings));
     }
 

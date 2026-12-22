@@ -85,6 +85,8 @@
   "Fluid.ColorG": "Source green (0-1)",
   "Fluid.ColorB": "Source blue (0-1)",
   "Fluid.ColorA": "Source opacity (0-1)",
+  "Fluid.ExposureCompensation": "Exposure compensation (0-1)",
+  "Fluid.ExposureCompensationHint": "0: the fluid follows the camera's exposure, as a campfire does. 1: it looks the same at every exposure, as magic fire may. Changes the picture in Unreal; Unity and Godot draw the fluid as an unlit material, which the camera's exposure setting does not change.",
   "Fluid.Scale": "Draw scale",
   "Fluid.Pass.Clear": "Clear pressure",
   "Fluid.Pass.AdvectVelocity": "Advect velocity",

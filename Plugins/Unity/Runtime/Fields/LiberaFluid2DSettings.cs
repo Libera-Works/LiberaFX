@@ -34,6 +34,9 @@ namespace LiberaFx.Unity
         public float sourceX, sourceY, sourceRadius, sourceDensity, sourceVelocityX, sourceVelocityY, buoyancy;
         public float colorR, colorG, colorB, colorA;
         public float vorticity;
+        // How much of the camera's exposure is taken out again (docs/design/fluid-3d.md §5.3). URP has no automatic exposure
+        // and this is drawn unlit: read, but nothing to take out.
+        public float exposureCompensation;
         public float gravity = 9.81f, initialWaterDepth = .25f, maximumWaterSpeed = 4, fuelBurnRate = 4;
         public float ignitionTemperature = .5f, heatYield = 2, coolingRate = 1, sourceTemperature = 1;
         // 0 Smoke, 1 FreeSurface, 2 ShallowWater, 3 Combustion.
@@ -59,7 +62,8 @@ namespace LiberaFx.Unity
                 gravity = gravity, initialWaterDepth = initialWaterDepth, maximumWaterSpeed = maximumWaterSpeed,
                 fuelBurnRate = fuelBurnRate, ignitionTemperature = ignitionTemperature, heatYield = heatYield,
                 coolingRate = coolingRate, sourceTemperature = sourceTemperature, forceCount = (uint)forceNodes.Length,
-                worldForceCount = (uint)world.Length, colorR = colorR, colorG = colorG, colorB = colorB, colorA = colorA
+                worldForceCount = (uint)world.Length, colorR = colorR, colorG = colorG, colorB = colorB, colorA = colorA,
+                exposureCompensation = exposureCompensation
             };
             for (var index = 0; index < forceNodes.Length; ++index)
             {
@@ -97,7 +101,7 @@ namespace LiberaFx.Unity
                 maximumWaterSpeed = s.maximumWaterSpeed, fuelBurnRate = s.fuelBurnRate,
                 ignitionTemperature = s.ignitionTemperature, heatYield = s.heatYield, coolingRate = s.coolingRate,
                 sourceTemperature = s.sourceTemperature, colorR = s.colorR, colorG = s.colorG, colorB = s.colorB,
-                colorA = s.colorA, ModelId = (int)s.model,
+                colorA = s.colorA, exposureCompensation = s.exposureCompensation, ModelId = (int)s.model,
                 forces = new LiberaFluid2DForceNode[s.forceCount],
                 worldForces = new LiberaFluid2DWorldForce[s.worldForceCount]
             };

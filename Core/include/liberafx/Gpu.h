@@ -311,7 +311,9 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuTopologyInfo {
     uint32_t materialCount, textureCount, inputCount, surfaceVertices;
     /* #285 why the ribbon depends on the camera (LIBERA_VIEW_DEPENDENT_* bits); 0 = evaluate once and share between
        cameras, else evaluate once per camera that draws it (docs/design/camera-views.md). */
-    uint32_t viewDependent, reserved1;
+    uint32_t viewDependent;
+    /* Without a material: how much of the camera's exposure is taken out again, 0..1 (0 follows the exposure). */
+    float exposureCompensation;
 } LiberaGpuTopologyInfo;
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuParticleField {
@@ -343,6 +345,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuFluid2DSettings {
     float gravity, initialWaterDepth, maximumWaterSpeed, fuelBurnRate, ignitionTemperature, heatYield, coolingRate,
         sourceTemperature;
     float colorR, colorG, colorB, colorA;
+    float exposureCompensation; /* 0..1: how much of the camera's exposure is taken out again (0 follows it) */
     uint32_t forceCount, worldForceCount;
     LiberaGpuFluidForce forces[8];
     LiberaGpuFluidWorldForce worldForces[4];
@@ -356,6 +359,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuFluid3DSettings {
     float fuelBurnRate, ignitionTemperature, heatYield, coolingRate, sourceTemperature;
     float gravity, initialWaterLevel, maximumWaterSpeed;
     float colorR, colorG, colorB, colorA, absorption, emission, foam, publishThreshold;
+    float exposureCompensation; /* 0..1: how much of the camera's exposure is taken out again (0 follows it) */
     uint32_t forceCount, worldForceCount;
     LiberaGpuFluidForce forces[8];
     LiberaGpuFluidWorldForce worldForces[4];

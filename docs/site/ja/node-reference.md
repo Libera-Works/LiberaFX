@@ -2979,6 +2979,7 @@ title: 標準ノード図鑑
   - カメラ向き `cameraFacing` (`bool`): `true`
   - クロスリボン（2面） `crossRibbon` (`bool`): `false`
   - ループ `loop` (`bool`): `false`
+  - 露出の打ち消し（0〜1、マテリアルなしのとき） `exposureCompensation` (`float`): `0`
   - 固定上方向 `up` (`vector3`): `[0, 1, 0]`
   - UV モード `uvMode` (`RibbonUvMode`): 引き伸ばし (0) — 選択肢: 引き伸ばし / タイル / 3 スライス (長さ) / 3 スライス (比率) / タイル (ワールド)
   - 繰り返し長 `repeatLength` (`float`): `1`

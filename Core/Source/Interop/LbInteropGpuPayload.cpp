@@ -573,6 +573,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology(
     full.width = draw->width;
     full.sizeScale = draw->sizeScale;
     full.maxLength = draw->maxLength;
+    full.exposureCompensation = draw->exposureCompensation;
     std::copy(draw->uv.begin(), draw->uv.end(), full.uv);
     std::copy(draw->center.begin(), draw->center.end(), full.center);
     std::copy(draw->up.begin(), draw->up.end(), full.up);
@@ -705,6 +706,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid2d_settings(
     full.colorG = s.colorG;
     full.colorB = s.colorB;
     full.colorA = s.colorA;
+    full.exposureCompensation = s.exposureCompensation;
     full.forceCount = s.forceCount;
     full.worldForceCount = s.worldForceCount;
     copyForces(s.forces.data(), s.forceCount, full.forces);
@@ -761,6 +763,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid3d_settings(
     full.emission = s.emission;
     full.foam = s.foam;
     full.publishThreshold = s.publishThreshold;
+    full.exposureCompensation = s.exposureCompensation;
     full.forceCount = s.forceCount;
     full.worldForceCount = s.worldForceCount;
     copyForces(s.forces.data(), s.forceCount, full.forces);

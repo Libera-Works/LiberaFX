@@ -106,7 +106,9 @@ checked in all three engines.
   In views without post processing, and where Unreal's mobile renderer runs with
   Shader Model 5 (not tested), they are laid on the finished picture instead:
   no exposure, bloom or tone curve. Below Shader Model 5 GPU effects do not
-  start. GPU ribbons without a material follow the same rules. The 2D surface is not hidden behind scene objects and is
+  start. GPU ribbons without a material follow the same rules.
+  [Exposure compensation](fluid.md#exposure-compensation) takes the exposure out
+  again; it changes the picture in Unreal only. The 2D surface is not hidden behind scene objects and is
   not sorted with other transparent objects; Unity and Godot draw it as a
   scene mesh. The 3D volume is not hidden behind objects in any engine.
 * **Compatibility renderer, Godot:** use Forward+ or Mobile. Compatibility and

@@ -28,7 +28,8 @@
 // The passes of ours that draw straight into Unreal's scene colour (docs/design/fluid-3d.md §5.2): the Fluid 3D volume, the
 // Fluid 2D surface and the GPU ribbon with the built-in look, through real scene captures.
 //  - Exposure: two stops less exposure make them a quarter as bright, as everything an engine material draws. The CPU ribbon
-//    (the same package, drawn by the engine's material) is the measure.
+//    (the same package, drawn by the engine's material) is the measure. With an exposure compensation of 1 (§5.3) they stay
+//    as bright.
 //  - Orthographic: an orthographic capture shows what a perspective one very far away shows.
 // With -LiberaSceneColourPictures it also saves each effect in front of a dim, a normal and a bright wall under auto exposure.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaSceneColourTest, "Libera.Runtime.SceneColour",
@@ -47,6 +48,7 @@ struct FEffect
     double Width;
     FVector Direction; // the camera looks along it
     bool bOrthographic;
+    bool bCompensated = false; // its exposure compensation is 1: the same light at both exposures
 };
 
 double Light(const TArray<FFloat16Color>& pixels)
@@ -181,6 +183,10 @@ bool FLiberaSceneColourTest::RunTest(const FString&)
         {TEXT("LiberaFluid3DSamples="), TEXT("Fluid3DSmoke"), 66, FVector(50, 50, 50), 160, FVector(.75, .5, -.4), true},
         {TEXT("LiberaFluidFixtures="), TEXT("fluid-only"), 60, FVector(0, 0, 0), 140, FVector(0, 1, 0), false},
         {TEXT("LiberaFluidFixtures="), TEXT("shallow-water-source"), 60, FVector(0, 0, 0), 600, FVector(.8, .3, -.3), true},
+        {TEXT("LiberaTopologyFixtures="), TEXT("gpu-trail-compensated"), 40, FVector(0, 0, 0), 600, FVector(1, 0, 0), false, true},
+        {TEXT("LiberaFluid3DSamples="), TEXT("Fluid3DSmokeCompensated"), 66, FVector(50, 50, 50), 160, FVector(.75, .5, -.4), false, true},
+        // The bundled 2D smoke.
+        {TEXT("LiberaFluid3DSamples="), TEXT("FluidSmoke"), 66, FVector(0, 0, 0), 140, FVector(0, 1, 0), false, true},
     };
     for (const auto& effect : effects)
     {
@@ -220,8 +226,11 @@ bool FLiberaSceneColourTest::RunTest(const FString&)
         const auto ratio = Light(normal) / FMath::Max(Light(dark), 1.e-9);
         AddInfo(FString::Printf(TEXT("%s: light %.5f, two stops less exposure %.5f, ratio %.2f"), effect.File, Light(normal), Light(dark), ratio));
         TestTrue(*FString::Printf(TEXT("%s is in the picture"), effect.File), Light(normal) > 1.e-3);
-        TestTrue(*FString::Printf(TEXT("%s follows the exposure: two stops are 4 times the light, not %.2f"), effect.File, ratio),
-            FMath::IsNearlyEqual(ratio, 4.0, 0.2));
+        if (effect.bCompensated)
+            TestTrue(*FString::Printf(TEXT("%s is as bright at both exposures (%.3f)"), effect.File, ratio), FMath::IsNearlyEqual(ratio, 1.0, 0.03));
+        else
+            TestTrue(*FString::Printf(TEXT("%s follows the exposure: two stops are 4 times the light, not %.2f"), effect.File, ratio),
+                FMath::IsNearlyEqual(ratio, 4.0, 0.2));
         if (effect.bOrthographic)
         {
             expose(AEM_Manual, 0);

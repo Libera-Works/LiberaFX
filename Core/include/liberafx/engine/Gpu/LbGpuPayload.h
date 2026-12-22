@@ -195,6 +195,8 @@ struct TopologyDraw final {
     bool includeSelf = false;
     float maxAge = 0, maxSegment = 0, tailWidth = 0, tailAlpha = 0, minDistance = 0, width = 1, sizeScale = 1;
     float maxLength = 0;      // #149 Trail: the tail is cut to this length (0 off); the kernels' Center.w
+    // Of a ribbon without a material: 0 follows the camera's exposure, 1 looks the same at every exposure (docs/design/fluid-3d.md §5.3).
+    float exposureCompensation = 0;
     std::uint32_t uvMode = 0; // LIBERA_RIBBON_UV_*
     std::array<float, 4> uv{};
     std::array<float, 3> center{}, up{};

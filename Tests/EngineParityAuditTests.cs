@@ -80,5 +80,12 @@ internal static class EngineParityAuditTests
         try { Fluid2DCompiler.Validate(zeroWidth); }
         catch (ArgumentException) { rejected = true; }
         Require(rejected, "Zero-width Fluid2DSettings must be rejected.");
+        rejected = false;
+        try { Fluid2DCompiler.Validate(defaults with { ExposureCompensation = 1.01f }); }
+        catch (ArgumentException) { rejected = true; }
+        Require(rejected, "An exposure compensation above 1 must be rejected.");
+        Require(!Fluid2DCompiler.Serialize(defaults).Contains("exposureCompensation", StringComparison.Ordinal) &&
+                Fluid2DCompiler.Parse(Fluid2DCompiler.Serialize(defaults with { ExposureCompensation = .75f })).ExposureCompensation == .75f,
+            "The exposure compensation round-trips.");
     }
 }

@@ -54,6 +54,12 @@ public sealed record Fluid2DSettings
     public float ColorG { get; init; } = 1;
     public float ColorB { get; init; } = 1;
     public float ColorA { get; init; } = 1;
+    /// <summary>
+    /// How much of the camera's exposure is taken out again: 0 follows it, 1 looks the same at every exposure
+    /// (docs/design/fluid-3d.md §5.3).
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public float ExposureCompensation { get; init; }
 }
 
 public enum Fluid2DField
@@ -118,7 +124,8 @@ public static class Fluid2DCompiler
             !Range(settings.SourceRadius, 0.0001f, 10000) || !Range(settings.SourceDensity, 0, 1000) ||
             !Range(settings.SourceVelocityX, -1000, 1000) || !Range(settings.SourceVelocityY, -1000, 1000) ||
             !Range(settings.Buoyancy, -100, 100) || !Range(settings.Vorticity, 0, 100) || !Range(settings.ColorR, 0, 1) ||
-            !Range(settings.ColorG, 0, 1) || !Range(settings.ColorB, 0, 1) || !Range(settings.ColorA, 0, 1))
+            !Range(settings.ColorG, 0, 1) || !Range(settings.ColorB, 0, 1) || !Range(settings.ColorA, 0, 1) ||
+            !Range(settings.ExposureCompensation, 0, 1))
         {
             throw new ArgumentException("Invalid or unsupported 2D fluid settings.", nameof(settings));
         }

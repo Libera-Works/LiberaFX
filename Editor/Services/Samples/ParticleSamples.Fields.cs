@@ -87,7 +87,8 @@ public static partial class ParticleSamples
         var root = new Builder();
         var fluid = Fluid2DPresets.Create(Fluid2DModel.Smoke) with
         {
-            WorldForces = [new FluidWorldForce { Field = FluidWindAir, Output = FluidWorldForceOutput.Force, Strength = 1 }]
+            WorldForces = [new FluidWorldForce { Field = FluidWindAir, Output = FluidWorldForceOutput.Force, Strength = 1 }],
+            ExposureCompensation = 1
         };
         root.Add(GpuParticleEditorService.FluidKind.Value, "Smoke in the wind", (GpuParticleEditorService.ParameterId, "gpuState",
             JsonSerializer.SerializeToElement(new GpuEditorState

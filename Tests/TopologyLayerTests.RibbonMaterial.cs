@@ -55,9 +55,35 @@ public static partial class TopologyLayerTests
         return wired with { Nodes = [.. wired.Nodes, texture], Connections = [.. wired.Connections, new(texture.Id, material.Id, "texture0", "value")] };
     }
 
+    /// <summary>The graph with its GPU Ribbon Renderer's exposure compensation set (docs/design/fluid-3d.md §5.3).</summary>
+    internal static GraphSnapshot WithExposureCompensation(GraphSnapshot graph, double value) => graph with
+    {
+        Nodes = [.. graph.Nodes.Select(node => node.ChildGraph is not { } child || !TopologyLayer.IsGpuParticleProducer(node.Kind) ? node : node with
+        {
+            ChildGraph = child with
+            {
+                Nodes = [.. child.Nodes.Select(card => card.Kind != RibbonRendererSchema.GpuKind ? card : card with
+                    { Parameters = [.. card.Parameters ?? [], new("exposureCompensation", "float", JsonSerializer.SerializeToElement(value))] })]
+            }
+        })]
+    };
+
     private static void VerifyGpuRibbonMaterials()
     {
         var trail = Node(TopologyLayer.TrailKind, new NodeParameterSnapshot("points", "int", JsonSerializer.SerializeToElement(16)));
+        // Without a material the card's exposure compensation is delivered; with one the material decides.
+        var plain = GpuTopologyDraws(WithExposureCompensation(GpuParticles(trail), .75), out _).EnumerateArray().Single();
+        Require(plain.GetProperty("exposureCompensation").GetDouble() == .75, "A GPU ribbon without a material carries its exposure compensation: " + plain);
+        Require(!GpuTopologyDraws(GpuParticles(trail), out _).EnumerateArray().Single().TryGetProperty("exposureCompensation", out _) &&
+                !GpuTopologyDraws(WithExposureCompensation(WithGpuRibbonMaterial(GpuParticles(trail), RibbonEngineMaterial()), .75), out _)
+                    .EnumerateArray().Single().TryGetProperty("exposureCompensation", out _),
+            "A GPU ribbon that follows the exposure, or has a material, carries none.");
+        try
+        {
+            GpuTopologyDraws(WithExposureCompensation(GpuParticles(trail), 1.5), out _);
+            throw new InvalidOperationException("A GPU ribbon with an exposure compensation above 1 was packaged.");
+        }
+        catch (InvalidDataException error) when (error.Message.Contains("exposure compensation", StringComparison.Ordinal)) { }
         var engine = GpuTopologyDraws(WithGpuRibbonMaterial(GpuParticles(trail), RibbonEngineMaterial()), out _).EnumerateArray().Single();
         Require(engine.GetProperty("material").GetString() == SpriteMaterial.Engine &&
                 engine.GetProperty("materials").EnumerateArray().Single().GetProperty("path").GetString() == RibbonSurfaceMaterial &&

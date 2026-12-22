@@ -78,6 +78,7 @@ auto topologyDraw(Reader& reader, const json::Value& entry, const std::string& w
         !real("tailAlpha", 0, 1, draw.tailAlpha) || !real("minDistance", 0, 1e6, draw.minDistance) ||
         !real("width", 0, 1e6, draw.width) || !real("sizeScale", 1e-6, 10000, draw.sizeScale) ||
         (entry.has("maxLength") && !real("maxLength", 0, 1e15, draw.maxLength)) ||
+        (entry.has("exposureCompensation") && !real("exposureCompensation", 0, 1, draw.exposureCompensation)) ||
         !vector("center", draw.center.data(), 3) || !vector("tint", draw.tint.data(), 4) || !vector("up", draw.up.data(), 3) ||
         !flag("cameraFacing", draw.cameraFacing) || !flag("crossRibbon", draw.crossRibbon) ||
         !whole("uvMode", 4, draw.uvMode) || !vector("uvParams", draw.uv.data(), 4) || !ribbon::validGpuUv(draw.uvMode, draw.uv.data()))

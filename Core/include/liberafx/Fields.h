@@ -190,6 +190,7 @@ typedef struct LiberaFluid2DSettings {
     uint32_t worldForceCount;
     LiberaFluidWorldForce worldForces[4];
     float colorR, colorG, colorB, colorA;
+    float exposureCompensation; /* 0..1: how much of the camera's exposure is taken out again when it is drawn (0 follows it) */
 } LiberaFluid2DSettings;
 
 /* The Fluid 2D constant buffer (672 bytes). worldForces[4..6]: domain metres to effect rows, [7..8] effect axes to
@@ -247,6 +248,7 @@ typedef struct LiberaFluid3DSettings {
     float absorption;
     uint32_t marchSteps;
     float emission, foam, publishThreshold;
+    float exposureCompensation; /* 0..1: how much of the camera's exposure is taken out again when it is drawn (0 follows it) */
     uint32_t forceCount;
     LiberaFluid3DForceNode forces[8];
     uint32_t worldForceCount;

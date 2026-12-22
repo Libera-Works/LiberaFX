@@ -132,7 +132,8 @@ public:
         if (!LiberaRenderViews::Draws(view, token)) return output;
         if (State->Volume)
         {
-            State->Volume->AddVolumePass(graph, view, State->HostOrigin, output.Texture, output.ViewRect, *State->ProfileName, light);
+            State->Volume->AddVolumePass(graph, view, State->HostOrigin, output.Texture, output.ViewRect, *State->ProfileName,
+                LiberaCompensatedLight(light, State->Volume->Settings.exposureCompensation));
             return output;
         }
         auto consumer = TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>{};
@@ -170,7 +171,8 @@ public:
                 // #140: built only for Topology Points, never drawn; #181: a surface draws with its material elsewhere.
                 if (topology.Draw.bPublishOnly || topology.Draw.bSurface || !lodDraws(topology.Draw.LodEntry)) continue;
                 const auto render = State->RenderView(view, topologyStep);
-                AddLiberaGpuTopologyDrawPass(graph, view, topology, render, output.Texture, output.ViewRect, *State->ProfileName, light);
+                AddLiberaGpuTopologyDrawPass(graph, view, topology, render, output.Texture, output.ViewRect, *State->ProfileName,
+                    LiberaCompensatedLight(light, topology.Draw.ExposureCompensation));
             }
         }
         if (State->bFluid2D && State->bFluidVisible && State->FluidOutput)
@@ -195,7 +197,7 @@ public:
             surface.Camera = view.IsPerspectiveProjection()
                 ? FVector4f(FVector3f(view.ViewMatrices.GetViewOrigin() + view.ViewMatrices.GetPreViewTranslation()), 1)
                 : FVector4f(-FVector3f(view.ViewMatrices.GetViewToWorld().GetUnitAxis(EAxis::Z)), 0);
-            surface.Light = light;
+            surface.Light = LiberaCompensatedLight(light, State->FluidSettings.exposureCompensation);
             surface.Fields = State->FluidFieldOutput ? graph.RegisterExternalTexture(State->FluidFieldOutput.GetReference()) : nullptr;
             AddLiberaFluidPlaneRasterPass(graph, parameters, output.ViewRect,
                 view.GetFeatureLevel(), *State->ProfileName, &surface);

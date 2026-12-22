@@ -43,6 +43,8 @@ struct Fluid3DSettings {
     float absorption = 20;
     std::uint32_t marchSteps = 128;
     float emission = 1, foam = 1, publishThreshold = 0.1f;
+    // 0 follows the camera's exposure, 1 looks the same at every exposure (docs/design/fluid-3d.md §5.3).
+    float exposureCompensation = 0;
     std::uint32_t forceCount = 0;
     std::array<Fluid3DForceNode, 8> forces{};
     std::uint32_t worldForceCount = 0;
@@ -133,7 +135,8 @@ inline auto validFluid3DSettings(const Fluid3DSettings& s) noexcept -> bool
         range(s.gravity, .001f, 100) && range(s.initialWaterLevel, 0, 1) && range(s.maximumWaterSpeed, .001f, 1000) &&
         range(s.colorR, 0, 1) && range(s.colorG, 0, 1) && range(s.colorB, 0, 1) && range(s.colorA, 0, 1) &&
         range(s.absorption, 0, 10000) && s.marchSteps >= 8 && s.marchSteps <= 512 && range(s.emission, 0, 100) &&
-        range(s.foam, 0, 10) && range(s.publishThreshold, 0, 1000);
+        range(s.foam, 0, 10) && range(s.publishThreshold, 0, 1000) &&
+        range(s.exposureCompensation, 0, 1);
 }
 
 inline auto makeFluid3DPlan(const Fluid3DSettings& settings, Fluid3DPlan& out) noexcept -> bool

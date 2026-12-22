@@ -13,6 +13,7 @@
   "Ribbon.CameraFacing": "カメラ向き",
   "Ribbon.CrossRibbon": "クロスリボン（2面）",
   "Ribbon.Loop": "ループ",
+  "Ribbon.ExposureCompensation": "露出の打ち消し（0〜1、マテリアルなしのとき）",
   "Ribbon.Up": "固定上方向",
   "Ribbon.UvMode": "UV モード",
   "Ribbon.UvMode.Stretch": "引き伸ばし",

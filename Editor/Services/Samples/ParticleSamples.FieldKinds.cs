@@ -144,7 +144,7 @@ public static partial class ParticleSamples
     {
         var root = new Builder();
         var smoke = root.Add("Fluid3D", "Fluid 3D smoke", (GpuParticleEditorService.ParameterId, "gpuState",
-            System.Text.Json.JsonSerializer.SerializeToElement(new GpuEditorState { Fluid3D = Fluid3DPresets.Create(Fluid3DModel.Smoke) },
+            System.Text.Json.JsonSerializer.SerializeToElement(new GpuEditorState { Fluid3D = Fluid3DPresets.Create(Fluid3DModel.Smoke) with { ExposureCompensation = 1 } },
                 GpuParticleEditorService.Json)));
         var dust = root.AddChild("CpuParticle", "Dust", Drifting(FluidCarryWind, "In a 0.35 m ball", [.35, .35, .35], [.5, .3, .5],
                 [1, .8, .5, .9], 6, .015, .9, glowFromCapture: false),

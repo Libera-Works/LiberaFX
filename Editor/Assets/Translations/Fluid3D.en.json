@@ -56,6 +56,7 @@
   "Fluid3D.MarchSteps": "Ray march steps (8 to 512)",
   "Fluid3D.Emission": "Fire emission",
   "Fluid3D.Foam": "Foam",
+  "Fluid3D.ExposureCompensation": "Exposure compensation (0-1)",
   "Fluid3D.PublishThreshold": "World Field publish threshold (density)",
   "Fluid3D.Units": "Positions are normalized to the box; lengths in metres, speeds in m/s. Draw Matrix places, rotates and scales the box.",
   "Fluid3D.ForcesHint": "Up to eight nodes evaluated per cell. Acceleration has X, Y and Z; noise and curl noise are 3D. Unconnected value nodes add to the acceleration.",

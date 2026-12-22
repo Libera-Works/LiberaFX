@@ -2979,6 +2979,7 @@ This reference covers 481 built-in authoring definitions. Some typed variants ar
   - Camera facing `cameraFacing` (`bool`): `true`
   - Cross ribbon (2 planes) `crossRibbon` (`bool`): `false`
   - Loop `loop` (`bool`): `false`
+  - Exposure compensation (0-1, no material) `exposureCompensation` (`float`): `0`
   - Fixed up `up` (`vector3`): `[0, 1, 0]`
   - UV mode `uvMode` (`RibbonUvMode`): Stretch (0) — Options: Stretch / Tile / 3-Slice (Length) / 3-Slice (Ratio) / Tile (World)
   - Repeat length `repeatLength` (`float`): `1`

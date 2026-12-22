@@ -119,7 +119,8 @@ public partial class GpuWorkspaceView
         {
             if (model.SelectedIndex < 0 || model.SelectedIndex == (int)vm.State.Fluid2D!.Model) return;
             Run(() => vm.Edit(new() { Action = "fluid-settings",
-                Fluid2D = Fluid2DPresets.Create((Fluid2DModel)model.SelectedIndex, settings.Width, settings.Height) }));
+                Fluid2D = Fluid2DPresets.Create((Fluid2DModel)model.SelectedIndex, settings.Width, settings.Height) with
+                    { ExposureCompensation = settings.ExposureCompensation } }));
         };
         NodeInspector.Children.Add(model);
         NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid.ModelHint"), TextWrapping = TextWrapping.Wrap });
@@ -179,6 +180,8 @@ public partial class GpuWorkspaceView
         Add("ColorG", settings.ColorG, (s, v) => s with { ColorG = (float)v });
         Add("ColorB", settings.ColorB, (s, v) => s with { ColorB = (float)v });
         Add("ColorA", settings.ColorA, (s, v) => s with { ColorA = (float)v });
+        Add("ExposureCompensation", settings.ExposureCompensation, (s, v) => s with { ExposureCompensation = (float)v });
+        NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid.ExposureCompensationHint"), TextWrapping = TextWrapping.Wrap });
         AddNumber("Scale", (vm.State.FluidRenderer ?? new("builtin:fluid-alpha", 100)).SizeScale,
             value => vm.Edit(new() { Action = "fluid-renderer", SizeScale = value }));
         NodeInspector.Children.Add(new TextBlock

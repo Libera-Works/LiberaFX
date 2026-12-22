@@ -25,7 +25,7 @@ namespace LiberaFx.Unity
         public fixed uint forces[8 * 11];
         public uint worldForceCount;
         public fixed uint worldForces[4 * 3];
-        public float colorR, colorG, colorB, colorA;
+        public float colorR, colorG, colorB, colorA, exposureCompensation;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -45,7 +45,7 @@ namespace LiberaFx.Unity
         public float colorR, colorG, colorB, colorA;
         public float absorption;
         public uint marchSteps;
-        public float emission, foam, publishThreshold;
+        public float emission, foam, publishThreshold, exposureCompensation;
         public uint forceCount;
         public fixed uint forces[8 * 12];
         public uint worldForceCount;
@@ -206,7 +206,7 @@ namespace LiberaFx.Unity
 
         static NativeFluid()
         {
-            Check<NativeFluid2DSettings>(540); Check<NativeFluid3DSettings>(608); Check<NativeFluidDispatch>(20);
+            Check<NativeFluid2DSettings>(544); Check<NativeFluid3DSettings>(612); Check<NativeFluidDispatch>(20);
             Check<NativeFluidFrame>(24); Check<NativeFluid2DUniforms>(672); Check<NativeFluid3DConstants>(272);
             Check<NativeFluid3DNodes>(576); Check<NativeFluidGridKey>(16); Check<NativeFluidGridPoolStatistics>(64);
         }

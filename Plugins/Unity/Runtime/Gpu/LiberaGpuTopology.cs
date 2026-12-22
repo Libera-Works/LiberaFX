@@ -16,6 +16,9 @@ namespace LiberaFx.Unity
         public uint rule, trailPoints, subdivisions, maxNeighbors, metric, falloff, aggregate, passes;
         public float maxAge, maxSegment, tailWidth, tailAlpha, minDistance, width, sizeScale;
         public float maxLength; // #149 Trail Max Length (the kernels' Center.w)
+        // How much of the camera's exposure is taken out again (docs/design/fluid-3d.md §5.3). URP has no automatic exposure
+        // and this is drawn unlit: read, but nothing to take out.
+        public float exposureCompensation;
         public float[] center, tint, up;
         public bool cameraFacing, crossRibbon, includeSelf;
         public bool loop; // #186: the renderer's Loop (Build closes every strip of three or more points)

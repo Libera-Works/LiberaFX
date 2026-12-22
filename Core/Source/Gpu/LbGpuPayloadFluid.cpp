@@ -167,7 +167,8 @@ auto settings2D(Reader& reader, const json::Value& values, const json::Value& in
     const std::pair<const char*, float*> optional[] = {{"vorticity", &settings.vorticity}, {"gravity", &settings.gravity},
         {"initialWaterDepth", &settings.initialWaterDepth}, {"maximumWaterSpeed", &settings.maximumWaterSpeed},
         {"fuelBurnRate", &settings.fuelBurnRate}, {"ignitionTemperature", &settings.ignitionTemperature},
-        {"heatYield", &settings.heatYield}, {"coolingRate", &settings.coolingRate}, {"sourceTemperature", &settings.sourceTemperature}};
+        {"heatYield", &settings.heatYield}, {"coolingRate", &settings.coolingRate}, {"sourceTemperature", &settings.sourceTemperature},
+        {"exposureCompensation", &settings.exposureCompensation}};
     for (const auto& [key, target] : optional)
         if (values.has(key) && !floatSetting(values, key, *target)) return invalid(key);
     if (values.has("model"))
@@ -221,6 +222,8 @@ auto settings3D(Reader& reader, const json::Value& values, const json::Value& in
         {"publishThreshold", &settings.publishThreshold}};
     for (const auto& [key, target] : numbers)
         if (!floatSetting(values, key, *target)) return invalid(key);
+    if (values.has("exposureCompensation") && !floatSetting(values, "exposureCompensation", settings.exposureCompensation))
+        return invalid("exposureCompensation");
     if (!forces(reader, values, where + ".forces", settings.forces, settings.forceCount, true) ||
         !worldForces(reader, values, indices, where, settings.worldForces, settings.worldForceCount))
         return false;
