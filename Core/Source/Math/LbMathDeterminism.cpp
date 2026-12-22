@@ -20,9 +20,10 @@ namespace math_determinism_detail
 // Recorded on Windows x64 (MSVC 19.52, /fp:precise) when the library was written, 2026-12-12. Change them only
 // together with a deliberate change of a formula, and say so in the commit. 2026-12-15: re-recorded once for the Fast
 // functions (FSin family: FSin, FCos, FTan, FExp, FLog, FAtan2, FPow) added to both lists and their FMA-proof 2 pi
-// wrap of huge angles; the 17 accurate function digests did not change.
+// wrap of huge angles; the 17 accurate function digests did not change. 2026-12-23: operations re-recorded for the
+// Select operations (#359); without them the digest is still 0xa1df1d4c0ae84543.
 constexpr std::uint64_t goldenFunctions = 0x25e3217b3d56e048ull;
-constexpr std::uint64_t goldenOperations = 0xa1df1d4c0ae84543ull;
+constexpr std::uint64_t goldenOperations = 0x97578ced84b57141ull;
 constexpr auto functionSamples = 4096u;
 constexpr auto operationSamples = 256u;
 constexpr auto fnvOffset = 14695981039346656037ull;
