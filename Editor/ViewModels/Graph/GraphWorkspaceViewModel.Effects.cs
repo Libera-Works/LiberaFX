@@ -130,15 +130,15 @@ public sealed partial class GraphWorkspaceViewModel
         EffectNodeSchema.IsEffect(node) || node.ChildGraph is { } child && HasEffectNodes(child));
 
     /// <summary>Make Unique: copies the effect's content into this project as an ordinary, editable Spawnable Group; it
-    /// no longer references the file.</summary>
+    /// no longer references the file. Shapes that it emits from become shapes of this document (#192).</summary>
     public void MakeEffectUnique(Guid nodeId) =>
-        RewriteNode(nodeId, node => EffectNodeSchema.Read(node) is not { } link
+        RewriteNode(nodeId, (document, node) => EffectNodeSchema.Read(node) is not { } link
             ? throw new InvalidOperationException(LocalizationService.Shared.Get("Effect.NotEffect"))
             : !link.IsExpanded
                 ? throw new InvalidOperationException(LocalizationService.Shared.Get("Effect.MakeUniqueMissing", node.Name))
-                : node.ChildGraph!.Nodes.Any(item => GraphLayers.IsLayer(item.Kind))
+                : WithShapesOf(document, node.ChildGraph!, out var content) is not { } whole
                     ? throw new InvalidOperationException(LocalizationService.Shared.Get("Effect.MakeUniqueGraphs", node.Name)) // #377: a group has none of its own
-                    : EffectNodeSchema.WithLink(node, null), "Make Effect node unique");
+                    : (EffectNodeSchema.WithLink(node, null) with { ChildGraph = content }, whole), "Make Effect node unique");
 
     /// <summary>Opens the Effect node's file in its own tab.</summary>
     public bool OpenEffectFile(GraphNodeViewModel node)
@@ -155,21 +155,14 @@ public sealed partial class GraphWorkspaceViewModel
         return true;
     }
 
-    private void RewriteNode(Guid nodeId, Func<GraphNodeSnapshot, GraphNodeSnapshot> rewrite, string description)
+    private void RewriteNode(Guid nodeId, Func<GraphSnapshot, GraphNodeSnapshot, (GraphNodeSnapshot Node, GraphSnapshot Document)> rewrite, string description)
     {
         Avalonia.Threading.Dispatcher.UIThread.VerifyAccess();
         var before = CreateSnapshot();
-        var found = false;
-        GraphSnapshot Visit(GraphSnapshot graph) => graph with
-        {
-            Nodes = graph.Nodes.Select(node =>
-            {
-                if (node.Id == nodeId && !found) { found = true; return rewrite(node); }
-                return node.ChildGraph is { } child && !EffectNodeSchema.IsEffect(node) ? node with { ChildGraph = Visit(child) } : node;
-            }).ToArray()
-        };
-        var after = Visit(before);
-        if (!found) throw new InvalidOperationException(LocalizationService.Shared.Get("Effect.NotEffect"));
+        static GraphNodeSnapshot? Find(GraphSnapshot graph, Guid id) => graph.Nodes.FirstOrDefault(node => node.Id == id) ??
+            graph.Nodes.Where(node => node.ChildGraph is not null && !EffectNodeSchema.IsEffect(node)).Select(node => Find(node.ChildGraph!, id)).FirstOrDefault(node => node is not null);
+        var (written, document) = rewrite(before, Find(before, nodeId) ?? throw new InvalidOperationException(LocalizationService.Shared.Get("Effect.NotEffect")));
+        var after = MapNode(document, nodeId, _ => written);
         ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, description));
     }
 

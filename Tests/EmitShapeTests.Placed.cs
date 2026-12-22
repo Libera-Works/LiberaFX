@@ -1,8 +1,10 @@
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
+using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Gpu;
+using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Tests;
 
@@ -43,6 +45,22 @@ internal static partial class EmitShapeTests
             var both = once with { Nodes = [.. once.Nodes, .. own.Nodes], Connections = [.. once.Connections, .. own.Connections] };
             Same(label + " beside the parent's shape of that name", Sum(alone, Alone(own, EffectNodePlayTests.Away)), Alone(both, EffectNodePlayTests.Away));
         }
+
+        // Make Unique: a group has no Attribute Graph, so the shape becomes one of the parent's, beside its own of that name.
+        var inner = Still(twisted, "surface");
+        var parent = EffectNodePlayTests.Parent(File("solid", inner));
+        var large = Still(ball, "inside");
+        parent = parent with { Nodes = [.. parent.Nodes, .. large.Nodes], Connections = [.. parent.Connections, .. large.Connections] };
+        var editor = new GraphWorkspaceViewModel(new UndoRedoManager());
+        editor.InitializeFromSnapshot(parent);
+        var before = editor.CreateSnapshot();
+        editor.MakeEffectUnique(before.Nodes.Single(EffectNodeSchema.IsEffect).Id);
+        var unique = editor.CreateSnapshot();
+        Require(!unique.Nodes.Any(EffectNodeSchema.IsEffect) && PointSetTable.Names(unique).Order().SequenceEqual(["Solid", "Solid 2"]) &&
+            editor.PointSetUses("Solid") == 1 && editor.PointSetUses("Solid 2") == 1, "Make Unique gives the shape a free name, and its reader follows.");
+        Same("made unique", Alone(parent, EffectNodePlayTests.Away), Alone(unique with { FixedSeed = 1, AutoDestroyWhenIdle = false }, EffectNodePlayTests.Away));
+        // Undo reads a placed effect from its file, and this one has none: the saved forms are compared.
+        Require(editor.History.Undo() && GraphSnapshot.ContentEquals(EffectNodeAssets.StripCopies(before), EffectNodeAssets.StripCopies(editor.CreateSnapshot())), "Make Unique is one undo step.");
 
         // The Spawn step of GPU particles plays in the engines only: here the placed program reads the set of its own effect.
         var gpu = PointSetGpuTests.Graph();

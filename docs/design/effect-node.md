@@ -58,7 +58,9 @@ Set `Glow`. A Constraint Solver works for the same reason; in an ordinary Spawna
 - Tagged Point Sets, and the ones that a Derived Field follows, stand where the node's Matrix puts them.
 - What the engine or the game hands over by name (Engine Mesh, Engine Spline, External Points, shared points) is one
   thing for the whole effect: every placed effect that asks for the name gets it.
-- Make Unique is refused for such an effect: an ordinary Spawnable Group cannot hold these graphs.
+- Make Unique is refused for such an effect: an ordinary Spawnable Group cannot hold these graphs. Shapes that particles
+  emit from (#192) are the exception: when the graphs hold only those, they move to the parent's Attribute Graph, under
+  free names that the group's particles follow, in the same undo step.
 - `Tests/EffectNodePlayTests.cs` plays every bundled effect alone, in an Effect node away from the origin, in a node of
   a placed effect and twice, and compares its CPU particles.
 

@@ -144,7 +144,7 @@ An Effect node is a reference: this project saves the file's path, its asset id 
 
 * The content is read from the file when this project opens, and again whenever you come back to this tab or save the other effect in another tab. Wires keep their pins by Game I/O name; a pin the file no longer has loses its wires, with a note in the log. The Inspector's **Effect** card shows the file, its revision and whether it is current; **Update** reads it now.
 * **Open** (or double-click the node) opens the other effect in its own tab. Its content cannot be edited here.
-* **Make Unique** copies the other effect's content into this project as an ordinary Spawnable Group that you can edit here; it no longer references the file.
+* **Make Unique** copies the other effect's content into this project as an ordinary Spawnable Group that you can edit here; it no longer references the file. Shapes that its particles emit from go to this project's Attribute Graph. An effect with other Attribute nodes or a Topology Graph cannot be made unique.
 * If the file moved, it is found again by its asset id in this project's folder and its subfolders, and the path is fixed.
 * If the file cannot be found, the node keeps its pins and wires and shows a red frame, and the effect cannot be previewed or exported (the error names the node and the file) until the file is back or the node is removed.
 * Saving this project to another folder keeps the paths pointing at the same files.

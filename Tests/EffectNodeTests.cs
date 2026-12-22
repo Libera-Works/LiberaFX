@@ -321,7 +321,10 @@ internal static class EffectNodeTests
             ? node with { ChildGraph = child with { EndWhenIdle = false } } : node).ToArray() });
         // Same file, same revision: one body in the package (header flag 8). Make Unique on one keeps two bodies.
         Require((BitConverter.ToUInt32(bytes, 20) & 8) != 0, "Two Effect nodes of the same file share one template body.");
-        var unique = graph with { Nodes = graph.Nodes.Select(node => node.Id == second.Id ? EffectNodeSchema.WithLink(node, null) : node).ToArray() };
+        var editor = new GraphWorkspaceViewModel(new UndoRedoManager());
+        editor.InitializeFromSnapshot(graph);
+        editor.MakeEffectUnique(second.Id);
+        var unique = editor.CreateSnapshot();
         var uniqueBytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(unique));
         var body = package.Templates[0].Bytecode.Length + package.Templates[0].CpuPrograms.Length;
         Require((BitConverter.ToUInt32(uniqueBytes, 20) & 8) == 0 && uniqueBytes.Length - bytes.Length >= body,

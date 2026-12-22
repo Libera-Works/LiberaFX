@@ -32,7 +32,7 @@ public sealed partial class GraphWorkspaceViewModel
             (node.Parameters?.Any(value => value.Id is "pointSet" or "fitTo" && value.Value.ValueKind == System.Text.Json.JsonValueKind.String &&
                 value.Value.GetString()?.Trim() == name) == true ||
              node.KindDomain == "GpuParticle" && GpuPointSets.Used(GpuParticleEditorService.ReadState(node).Program).Contains(name, StringComparer.Ordinal) ? 1 : 0) +
-            (node.ChildGraph is { } child ? Count(child) : 0));
+            (node.ChildGraph is { } child && !EffectNodeSchema.IsEffect(node) ? Count(child) : 0)); // a placed effect has names of its own
         return name.Length == 0 ? 0 : Count(_document.CreateSnapshot());
     }
 
@@ -51,7 +51,7 @@ public sealed partial class GraphWorkspaceViewModel
         {
             node = node with
             {
-                ChildGraph = node.ChildGraph is { } child ? Follow(child) : null,
+                ChildGraph = node.ChildGraph is { } child && !EffectNodeSchema.IsEffect(node) ? Follow(child) : node.ChildGraph,
                 Parameters = node.Parameters?.Select(value => value.Id is "pointSet" or "fitTo" && value.Value.ValueKind == System.Text.Json.JsonValueKind.String &&
                     New(value.Value.GetString()) is { } name ? value with { Value = System.Text.Json.JsonSerializer.SerializeToElement(name) } : value).ToArray()
             };
@@ -70,6 +70,24 @@ public sealed partial class GraphWorkspaceViewModel
         GraphSnapshot Follow(GraphSnapshot graph) => graph with { Nodes = [.. graph.Nodes.Select(Read)] };
         document = document with { Nodes = [.. document.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = free } : node)] };
         return Follow(document);
+    }
+
+    /// <summary>The content of a placed effect for a Spawnable Group of <paramref name="document"/>, which can have no Attribute Graph of
+    /// its own: its shape cards go to the document's, under free names. Null when the effect has more than shapes in its graphs.</summary>
+    private static GraphSnapshot? WithShapesOf(GraphSnapshot document, GraphSnapshot copy, out GraphSnapshot content)
+    {
+        content = copy;
+        var layers = copy.Nodes.Where(node => GraphLayers.IsLayer(node.Kind)).ToArray();
+        if (layers.Length == 0) return document;
+        if (layers is not [{ ChildGraph: { Connections.Count: 0 } shapes } layer] || layer.Kind != GraphLayers.AttributeKind ||
+            !shapes.Nodes.All(node => ShapeCards.Name(node).Length > 0)) return null;
+        content = WithFreeShapes(copy, PointSetTable.Names(document));
+        var cards = content.Nodes.Single(node => node.Id == layer.Id).ChildGraph!.Nodes;
+        content = content with { Nodes = [.. content.Nodes.Where(node => node.Id != layer.Id)] };
+        var root = GraphLayers.Ensure(document, GraphLayer.Attribute, out var target);
+        var graph = target.ChildGraph ?? new([], []);
+        var below = graph.Nodes.Count == 0 ? 0 : graph.Nodes.Max(node => node.Y) + 480 - cards.Min(node => node.Y);
+        return MapNode(root, target.Id, node => node with { ChildGraph = graph with { Nodes = [.. graph.Nodes, .. cards.Select(card => card with { Y = card.Y + below })] } });
     }
 
     /// <summary>A new shape card, which <paramref name="use"/> gives to its reader. One undo step.</summary>
