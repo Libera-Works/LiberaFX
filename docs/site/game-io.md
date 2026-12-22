@@ -150,8 +150,9 @@ A Game I/O node, or **Current Camera**, inside a Spawnable Group speaks for all 
 | **Output Property** | The game gets the value of the **youngest running instance**. When none runs, the last value stays and no event is sent. |
 
 * **One name is one entry.** Nodes with the same name, kind and Value Type share it, wherever they are. The same name with another kind or type is an error that names both nodes. Two nodes with one name directly in the root are refused.
-* An output with a value gets it from Spawnable Groups **or** from the rest of the effect. Both under one name is an error when the effect is compiled; choose another name for one of them. Output Signals without a value have no such limit.
-* A value that is **computed** from an Input Signal's Value outside the group and wired into a **Spawn Input** set to Live arrives with the next step. Put the Input Signal inside the group, or compute inside it, to have the value in the same call.
+* An **Output Signal** may fire in Spawnable Groups and in the rest of the effect under one name. Each event has the value of the place it was fired in. Outside of Spawnable Groups only one node can give the value.
+* If such a Signal goes through a **Delay** outside the group, the event has the last value an instance sent, or the value of the wire outside the group if there is one.
+* An **Output Property** gets its value from Spawnable Groups **or** from the rest of the effect. Both under one name is an error when the effect is compiled; choose another name for one of them.
 * A **Group Output** value wired to an Output Property or to an Output Signal's Value in the parent works in the same way.
 * In an effect that an **Effect node** plays, these nodes become pins of the Effect node, also those inside its groups. A Signal with a value has a second pin, *name: value*. Placing the effect twice gives two sets of pins, so names never collide.
 

@@ -8,7 +8,8 @@ namespace LiberaFx.Tests;
 // Spawnable Groups. InnerGameIoPlayed plays them through the C ABI; --inner-game-io-fixtures <folder> writes <name>.lfxp and
 // <name>.txt for native tests. A script has one step per line:
 //   needs A B N (some)      the parts of §8.5 it needs. A: refresh before delivery. B: values upwards, header flag 8192.
-//                           N: a Signal that enters an instance goes on into the groups inside it
+//                           N: a Signal that enters an instance goes on into the groups inside it. R: an output also has a
+//                           value of the root's own, which the instances' outputs do not show (no "reference")
 //   set <name> <values>     set_game_property (a spawn reads it from the next step on)
 //   fire <name> [<values>]  fire_game_signal / fire_game_signal_value (numeric)
 //   step <n>                n advances of 1/60 s; the host was advanced once at time 0 with delta 0 before the script
@@ -41,7 +42,7 @@ internal static class InnerGameIoFixtures
     {
         var folder = Path.Combine(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT") is { Length: > 0 } root ? root : Path.GetTempPath(), "inner-played-" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(folder);
-        try { return [.. SignalsIn(folder), .. Properties(folder), .. SignalsOut(folder)]; }
+        try { return [.. SignalsIn(folder), .. Properties(folder), .. SignalsOut(folder), .. SignalsBoth(folder)]; }
         finally { Directory.Delete(folder, true); }
     }
 
@@ -73,6 +74,24 @@ internal static class InnerGameIoFixtures
             fire Hit 4 5 6
             own ownHit 1 2 3; 4 5 6
             own ownTurn 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16
+            """);
+        // The root works something out from the value, and a live Spawn Input takes the result in.
+        var (computed, hit, twice) = (Root(Voice()), Card("InputSignal", "Hit", 1), Node("Multiply", ("b", 2.0)));
+        var (taken, told, group) = (Node("SpawnInputFloat", ("bindingMode", 1)), Card("InstanceOutputSignal", "ownHit", 1), computed.Nodes.Single(node => node.Kind == GraphNodeKind.SpawnableGroup));
+        var (heard, inside) = (Node("SpawnInputSignal"), group.ChildGraph!);
+        inside = inside with { Nodes = [.. inside.Nodes, taken, told, heard], Connections = [.. inside.Connections, new(heard.Id, told.Id, "signal", "then"), new(taken.Id, told.Id, "value")] };
+        yield return Make("signal-in-computed", "A", computed with
+        {
+            Nodes = [.. computed.Nodes.Where(node => node != group), group with { ChildGraph = inside }, hit, twice],
+            Connections = [.. computed.Connections, new(hit.Id, group.Id, SpawnableGroupSchema.PortId(heard.Id), "then"), new(hit.Id, twice.Id, "a", "value"), new(twice.Id, group.Id, SpawnableGroupSchema.PortId(taken.Id))]
+        }, """
+            set Life 10
+            step 1
+            fire Go 1
+            step 2
+            fire Hit 7
+            fire Hit 8
+            own ownHit 14; 16
             """);
         // No value goes up or down here: only the Signal has to reach the inner instances.
         yield return Make("signal-nested", "N", Root(Voice(Inner(OwnSound("Ping")))), """
@@ -164,6 +183,23 @@ internal static class InnerGameIoFixtures
         yield return Make("property", "B", Root(Voice(Heat())), youngest);
         // The groups' CPU particles are a step of their own, which more than one thread may run.
         yield return Make("property-particles", "B", Root(Voice(Heat(), Particles())), youngest);
+        // The second instance's Life Time ends after 0.5 s and its particles 1 s later: it runs until it is destroyed.
+        yield return Make("property-over", "B", Root(Voice(Heat(), Particles(1))), """
+            set Life 10
+            step 1
+            fire Go 1
+            step 2
+            value Heat 1
+            set Life 0.5
+            step 1
+            fire Go 2
+            step 2
+            value Heat 2
+            step 70
+            quiet Heat
+            step 40
+            value Heat 1
+            """);
         // Both groups write one entry: the youngest instance of the two. Other: an older instance of the second group.
         var other = Voice(Heat()) with { Go = "Other" };
         yield return Make("property-two-groups", "B", Root(Voice(Heat()), other), """
@@ -344,6 +380,139 @@ internal static class InnerGameIoFixtures
             """);
     }
 
+    // ---- B with a value of the root's own: each Signal has the value of the place it was fired in ----
+
+    private static IEnumerable<Case> SignalsBoth(string folder)
+    {
+        yield return Make("signal-both", "B R", WithOwnSound(Root(Voice(Sound("Ping")))), """
+            set Life 10
+            set Level 100
+            step 1
+            fire Go 1
+            fire Go 2
+            step 2
+            fire Solo
+            events Sound 100
+            fire Ping
+            events Sound 1; 2; 100
+            fire Solo
+            fire Ping
+            fire Solo
+            events Sound 1; 2; 100; 100; 100
+            set Level 200
+            step 1
+            fire Ping
+            events Sound 1; 2; 200
+            """);
+        // During one step: On Start of the root and of the instances it spawns.
+        var graph = WithOwnSound(Root(Voice(Sound("OnStart"))), null);
+        var (group, sound) = (graph.Nodes.Single(node => node.Kind == GraphNodeKind.SpawnableGroup), graph.Nodes.Single(node => node.Kind.Value == "OutputSignal"));
+        var (start, both, late, second) = (Node("OnStart"), Node("Sequence"), Voice(Sound("OnStart")), Node("Float", ("value", 5.0)));
+        var (other, heat, _) = Build(late);
+        yield return Make("signal-both-start", "B R", graph with
+        {
+            Nodes = [.. graph.Nodes, start, both, other, second],
+            Connections = [.. graph.Connections, new(start.Id, both.Id, "signal", "then"), new(both.Id, other.Id, "spawn", SequenceSchema.OutputId(0)),
+                new(both.Id, sound.Id, "signal", SequenceSchema.OutputId(1)), new(second.Id, other.Id, heat)]
+        }, """
+            events Sound 0; 5
+            set Level 100
+            step 1
+            fire Solo
+            events Sound 100
+            """);
+        yield return Make("signal-both-matrix", "B R", WithOwnSound(Root(Voice(Matrix("OutputSignal")) with { Wide = true }), wide: true), """
+            set Life 10
+            set Level 9 8 7 6
+            step 1
+            fire Go 1 2 3 4
+            step 2
+            fire Ping
+            events Sound 1 2 3 4 0 0 0 0 0 0 0 0 0 0 0 1; 9 8 7 6 0 1 0 0 0 0 1 0 0 0 0 1
+            fire Solo
+            events Sound 9 8 7 6 0 1 0 0 0 0 1 0 0 0 0 1
+            """);
+        // The same effect as an Effect node, and as one of an effect that is an Effect node itself; "Mine" is the player's own.
+        var child = ChildOf(folder, "both", graph => WithOwnSound(graph), Sound("Ping"));
+        const string played = """
+            set Power 3
+            set Level 100
+            set MyLevel 1000
+            step 4
+            fire Solo
+            events Sound 100
+            fire Mine
+            events Sound 1000
+            fire Ping
+            events Sound 3; 100
+            fire Ping
+            fire Mine
+            fire Solo
+            events Sound 3; 100; 100; 1000
+            """;
+        yield return Make("signal-both-effect", "B N R", PlaysBoth(child), played);
+        var path = Path.Combine(folder, "outer.lfxproj");
+        GlobalGameIoTests.WriteProject(path, PlaysBoth(child) with { AutoDestroyWhenIdle = false });
+        yield return Make("signal-both-effect-nested", "B N R", PlaysBoth(EffectNodeAssets.Load(path), "Outer"), """
+            set Power 3
+            set Level 100
+            set MyLevel 1000
+            set OuterLevel 10000
+            step 6
+            fire Ping
+            fire Solo
+            fire Mine
+            fire Outer
+            events Sound 3; 100; 100; 1000; 10000
+            """);
+        // The value stays where it was written: a Delay in the root sends the one that came with the Signal.
+        var plain = Placed(Child(folder, "plain", Sound("Ping")));
+        var (delay, heard) = (Node("Delay", ("seconds", 0.1)), Card("OutputSignal", "Heard", 1));
+        yield return Make("signal-out-delay", "B N R", Playing([plain], [.. Sets(plain, "Power", "Power"), .. Into(plain, "Ping", "Ping", 0),
+            (delay, [new(plain.Id, delay.Id, "signal", Pin(plain, "Sound", true))]),
+            (heard, [new(delay.Id, heard.Id, "signal", "then"), new(plain.Id, heard.Id, "value", Pin(plain, "Sound: value", true))])]), """
+            set Power 3
+            step 3
+            fire Ping
+            quiet Heard
+            set Power 5
+            step 20
+            events Heard 3
+            """);
+    }
+
+    // Plays an effect of SignalsBoth, passes its inputs on by their names, and gives its Sound a value of its own as well.
+    private static GraphSnapshot PlaysBoth(EffectNodeAssets.LoadedEffect effect, string mine = "")
+    {
+        var node = Placed(effect);
+        var (sound, signal, level) = (Card("OutputSignal", "Sound", 1), Card("InputSignal", mine.Length == 0 ? "Mine" : mine, 0), Card("InputProperty", mine.Length == 0 ? "MyLevel" : mine + "Level", 0));
+        var cards = From(node, "Sound", sound).Concat([(signal, [new(signal.Id, sound.Id, "signal", "then")]), (level, [new(level.Id, sound.Id, "value", "value")])])
+            .Concat(new[] { "Power", "Level" }.SelectMany(name => Sets(node, name, name))).Concat(new[] { "Ping", "Solo" }.SelectMany(name => Into(node, name, name, 0)));
+        if (mine.Length > 0) cards = cards.Concat(Sets(node, "MyLevel", "MyLevel")).Concat(Into(node, "Mine", "Mine", 0));
+        return Playing([node], [.. cards]);
+    }
+
+    // Sound in the root as well: with the value of the Input Property "Level", for the Signals "Solo" and, if any, from.
+    private static GraphSnapshot WithOwnSound(GraphSnapshot graph, string? from = "Ping", bool wide = false)
+    {
+        var (level, solo, card) = (Card("InputProperty", "Level", wide ? 3 : 0), Card("InputSignal", "Solo", 0), Card("OutputSignal", "Sound", wide ? 6 : 1));
+        var (nodes, edges) = (new List<GraphNodeSnapshot>(graph.Nodes) { level, solo, card }, new List<GraphConnectionSnapshot>(graph.Connections) { new(solo.Id, card.Id, "signal", "then") });
+        if (from is not null)
+        {
+            var signal = Card("InputSignal", from, 0);
+            nodes.Add(signal);
+            edges.Add(new(signal.Id, card.Id, "signal", "then"));
+        }
+        if (!wide) edges.Add(new(level.Id, card.Id, "value", "value"));
+        else
+        {
+            var matrix = Node("MatrixCompose");
+            nodes.Add(matrix);
+            edges.AddRange([new(level.Id, matrix.Id, "row0", "value"), new(matrix.Id, card.Id, "value", "value")]);
+        }
+        return graph with { Nodes = nodes, Connections = edges };
+    }
+
     // ---- The graphs ----
 
     // What a Voice holds besides its Life Time; "heat" is the value its instance was spawned with.
@@ -441,15 +610,18 @@ internal static class InnerGameIoFixtures
         return ([.. nodes], [.. edges]);
     };
 
-    private static Part Particles() => _ => ([FinishFixtures.Cpu(0.1, 200)], []);
+    private static Part Particles(double life = 0.1) => _ => ([FinishFixtures.Cpu(life, 200)], []);
 
     // An effect file: one instance from its start, with the live value of the Input Property "Power".
-    private static EffectNodeAssets.LoadedEffect Child(string folder, string name, params Part[] parts)
+    private static EffectNodeAssets.LoadedEffect Child(string folder, string name, params Part[] parts) => ChildOf(folder, name, graph => graph, parts);
+
+    private static EffectNodeAssets.LoadedEffect ChildOf(string folder, string name, Func<GraphSnapshot, GraphSnapshot> more, params Part[] parts)
     {
         var (group, heat, _) = Build(Voice(parts) with { Live = true });
         var (start, power) = (Node("OnStart"), Card("InputProperty", "Power", 0));
         var path = Path.Combine(folder, name + ".lfxproj");
-        GlobalGameIoTests.WriteProject(path, new([start, power, group], [new(start.Id, group.Id, "spawn", "then"), new(power.Id, group.Id, heat, "value")]) { AutoDestroyWhenIdle = false }); // it waits for the game
+        var graph = new GraphSnapshot([start, power, group], [new(start.Id, group.Id, "spawn", "then"), new(power.Id, group.Id, heat, "value")]) { AutoDestroyWhenIdle = false }; // it waits for the game
+        GlobalGameIoTests.WriteProject(path, more(graph));
         return EffectNodeAssets.Load(path);
     }
 
@@ -476,7 +648,11 @@ internal static class InnerGameIoFixtures
 
     private static (GraphNodeSnapshot, GraphConnectionSnapshot[])[] From(GraphNodeSnapshot effect, string pin, string name)
     {
-        var card = Card("OutputSignal", name, 1);
+        return From(effect, pin, Card("OutputSignal", name, 1));
+    }
+
+    private static (GraphNodeSnapshot, GraphConnectionSnapshot[])[] From(GraphNodeSnapshot effect, string pin, GraphNodeSnapshot card)
+    {
         return [(card, [new(effect.Id, card.Id, "signal", Pin(effect, pin, true)), new(effect.Id, card.Id, "value", Pin(effect, pin + ": value", true))])];
     }
 

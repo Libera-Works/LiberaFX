@@ -68,6 +68,22 @@ internal static class InnerGameIoTests
         var number = Node("Float");
         var inner = Outputs("OutputProperty", "Heat", "Float", 0);
         Refuses("a value from the root and from a group", "Heat", () => Compile(new([number, value, inner.Group], [new(number.Id, value.Id, "value")])));
+        // The value of an Output Signal travels with its Signal, so the root may have one of its own; two stay an error.
+        foreach (var (type, source, rows) in new[] { (1, "Float", 1), (6, "MatrixCompose", 4) })
+        {
+            GraphNodeSnapshot[] Sound() => [Node("OnStart"), Node(source), Node("OutputSignal", ("name", "Sound"), ("valueType", type))];
+            GraphConnectionSnapshot[] Wires(GraphNodeSnapshot[] nodes) => [new(nodes[0].Id, nodes[2].Id, "signal", "then"), new(nodes[1].Id, nodes[2].Id, "value", source == "MatrixCompose" ? "value" : null)];
+            GraphNodeSnapshot InGroup() => Sound() is var nodes ? Group(nodes, Wires(nodes)) : null!;
+            var root = Sound();
+            var both = Compile(new([.. root, InGroup(), InGroup()], Wires(root)));
+            Require(both.GameIoPorts.Count == 2 && both.ValueRoutes.Count == 2 * rows && both.ValueRoutes.All(route => route.SignalNodeId is not null) &&
+                both.GameIoPorts.Single(port => port.IsSignalValue).RuntimeNodeIds!.SequenceEqual(both.ValueRoutes.Take(rows).Select(route => route.TargetNodeId)), "an Output Signal has values of the root and of groups");
+            var pack = Sound();
+            Refuses("two values outside of Spawnable Groups", "Sound", () => Compile(new([.. root, Node("GraphGroup") with { ChildGraph = new GraphSnapshot(pack, Wires(pack)) }, InGroup()], Wires(root))));
+        }
+        // Without its Signal the value of a card in a group is sent by nobody.
+        var (lone, silent) = (Node("Float"), Node("OutputSignal", ("name", "Sound"), ("valueType", 1)));
+        Require(Compile(new([Group([lone, silent], new GraphConnectionSnapshot(lone.Id, silent.Id, "value"))], [])).ValueRoutes.Count == 0, "a value without its Signal has no route");
     }
 
     private static void Cameras()
@@ -183,6 +199,16 @@ internal static class InnerGameIoTests
             var ports = package.GameIoPorts.Where(port => port.IsSignalValue).Select(port => port.NodeId).ToHashSet();
             Require(package.ValueRoutes.Count(route => ports.Contains(route.TargetNodeId)) == 3, "each output with a value has a way to the root");
             _ = SpawnableGroupPackageBinary.Deserialize(SpawnableGroupPackageBinary.Serialize(package));
+            // Drawn by hand in the effect, from the outputs of its group to its card: the value goes with its Signal here too.
+            var (start, one, fires, gives, heard) = (Node("OnStart"), Node("Float"), Node("SpawnOutputSignal"), Node("SpawnOutputFloat"), Node("OutputSignal", ("name", "Sound"), ("valueType", 1)));
+            var drawn = Group([start, one, fires, gives], new(start.Id, fires.Id, "signal", "then"), new(one.Id, gives.Id, "a"));
+            path = Path.Combine(folder, "drawn.lfxproj");
+            var begin = Node("OnStart");
+            GlobalGameIoTests.WriteProject(path, new([begin, drawn, heard], [new(begin.Id, drawn.Id, "spawn", "then"), new(drawn.Id, heard.Id, "signal", SpawnableGroupSchema.OutputPortId(fires.Id)),
+                new(drawn.Id, heard.Id, "value", SpawnableGroupSchema.OutputPortId(gives.Id))]));
+            var placed = EffectNodeAssets.CreateNode(EffectNodeAssets.Load(path), null, null, 0, 0);
+            var routes = Compile(Started(placed)).ValueRoutes;
+            Require(routes is [{ SignalNodeId: not null }], "a drawn Signal and value stay together in an Effect node");
         }
         finally
         {

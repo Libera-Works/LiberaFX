@@ -165,10 +165,11 @@ public static class GraphValidator
 
         var connections = new HashSet<(Guid SourceId, string? SourcePortId, Guid TargetId, string? TargetPortId)>();
         var occupiedInputs = new HashSet<(Guid TargetId, string PortId)>();
-        // #369: values of several Spawnable Groups may meet at one output (the youngest running instance gives it).
+        // #369: values of several Spawnable Groups may meet at one output (the youngest running instance gives it). The value of
+        // an Output Signal travels with its Signal, so one other wire may join them.
         bool SharesOutput(GraphNodeSnapshot target, string port) =>
             (target.Kind.Value is "OutputProperty" or "OutputSignal" || SpawnableGroupSchema.IsOutput(target.Kind)) &&
-            snapshot.Connections.Where(edge => edge.TargetNodeId == target.Id && edge.TargetPortId == port).All(edge => InnerGameIoLowering.ComesFromSpawnable(snapshot, edge));
+            snapshot.Connections.Where(edge => edge.TargetNodeId == target.Id && edge.TargetPortId == port).Count(edge => !InnerGameIoLowering.ComesFromSpawnable(snapshot, edge)) <= (InnerGameIoLowering.IsSignalValue(target) ? 1 : 0);
         var occupiedSignalOutputs = new HashSet<(Guid SourceId, string? PortId)>();
         foreach (var connection in snapshot.Connections)
         {

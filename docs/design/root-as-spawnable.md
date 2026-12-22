@@ -230,8 +230,8 @@ tests of the three engines. For the automatic end of R4:
 
 ## 8. Game I/O and Current Camera inside groups (R4, second half)
 
-Status: decided on 2026-12-22, 8.1 by the user, the rest by the coordinator. The converter
-and editor side is built (`Editor/Models/Graph/InnerGameIoLowering.cs`), Core's part (8.5) is not.
+Status: decided on 2026-12-22, 8.1 by the user, the rest by the coordinator. Built:
+the converter and editor side in `Editor/Models/Graph/InnerGameIoLowering.cs`, Core's part (8.5) as §6 describes.
 
 The converter lifts such a card to the root of its file and routes it in, as `OwnerMatrixLowering` does. Inputs go in
 as live Spawn Inputs and Signal Spawn Inputs, a plain Output Signal comes out as a Signal Group Output. An effect
@@ -246,83 +246,68 @@ without such cards is not touched, so its package stays the same byte for byte.
   zero (identity for a Matrix). A game that must know whether one runs uses its own Output Property or Signal.
 - **Why:** the order does not depend on slot order, and one instance, the common case, behaves like the root.
   A game that wants every instance's value uses Instance Output Property, which exists.
-- **Needs Core:** the parent cannot read a running child today. Group Outputs are read only at Destroy.
 
 ### 8.2 The value of a Signal, both ways
 
-- **Into a running instance, recommended:** the value arrives in the same call, as at the root and as with
-  Instance Input Signal.
-- **Needs Core:** an instance takes its live inputs once per step (`enterInstance`), and `dispatchTemplateSignal`
-  delivers without refreshing them, so a value routed as a live input is that of an earlier step (tried: 7 and 8 arrive as 0
-  and 0; `--inner-game-io-signal-values` is the test). An instance
-  *spawned* by the Signal reads the right value already (`applyCaptures` at the spawn).
-- **Out of an instance, recommended:** each firing gives one event with the value of the instance that fired. This is
-  what a sound with a strength inside an Effect node needs. It needs Core for the same reason as 8.1.
-
+- **Into a running instance:** the value arrives in the same call, as at the root and as with Instance Input Signal, also
+  when the owner's graph works something out from it (`--inner-game-io-signal-values`).
+- **Out of an instance:** each firing gives one event with the value of the instance that fired. This is what a sound with a
+  strength inside an Effect node needs.
 - **A Matrix keeps all four rows** in a group, as at the root. A Spawn Input (Matrix) placed by hand, and so the Matrix
   pin of an Effect node, is a 3x4 whose last row is 0 0 0 1; pins that stand for a card in a group are marked.
 
 ### 8.3 Names
 
-- **Recommended:** within one file a name is **one entry for the game**, wherever its cards sit. Cards with the same
+- Within one file a name is **one entry for the game**, wherever its cards sit. Cards with the same
   name, kind and value type share it: every reader gets the value, every Input Signal card fires, every Output Signal
   card sends its own event, and Output Properties follow 8.1 over all their instances. A different kind or type under
-  the same name is an error that names both cards. Two cards of one name directly at the root stay refused, and so is an output
-  with a value that is fed both by a Spawnable Group and by its own graph.
+  the same name is an error that names both cards. Two cards of one name directly at the root stay refused. For an
+  output fed both by a Spawnable Group and by the rest of the effect see 8.6.
 - **Effect nodes:** the entries of the placed effect become pins of its Effect node, also those that sit in its groups.
   So the same effect placed twice has two sets of pins and never collides by name. Only **global** entries are shared
   between placements, which is what G1 does.
 
 ### 8.4 Current Camera
 
-- **Recommended:** the same meaning as at the root: the camera named by the card's **View**, **once per step**, not per
+- The same meaning as at the root: the camera named by the card's **View**, **once per step**, not per
   drawn view. The group reads it live. The view a group is drawn in (`renderView`) does not change it.
 - **Why:** the simulation runs once per step, whatever number of cameras draws it. What must differ per drawn camera
   belongs in a Render Graph, which has Render View.
 - **Several cards:** cards of the same View in different places share one set of inputs. Two in the same graph stay an error.
 
-### 8.5 What Core would have to give
+### 8.5 What Core gives
 
-1. **Refresh before delivery:** before a Signal enters the running instances of the owner, the live inputs whose source is a
-   Signal's value are read again and given to these instances, so that readers in the dispatch see them (parameter and
-   evaluated value, as `NamedIo::writeSignalValue` does). They are marked once when the host is made; no package field, and
-   nothing for a template that has none. A value *computed* from the Signal's value in the parent is not refreshed.
-2. **Values upwards**, header flag `8192`, after the flags 2048 and 4096 and before the asset identity
+§6 says how; `A`, `B` and `N` are the letters of the played tests.
+
+1. **A, refresh before delivery:** the live inputs that read a Signal's value are given to the running instances before the
+   Signal is.
+2. **B, values upwards:** header flag `8192`, after the template fields (2048) and before the asset identity
    (`SpawnableGroupPackageBinary.ValueRoutes.cs`): count, then per entry the source container, the source value node, the
    target node in the parent, the width (1 to 4; a Matrix is four entries) and an optional source Signal node; inner scopes
-   first. With a Signal node: written into the parent just before that Signal is dispatched there, from the instance that
-   fired; through several levels the value travels with the Signal. Without: written after the instances' step from the
-   youngest running instance of all containers that write this target, before the game's outputs are published.
-   - The target is a plain value node without a wire: the one the Game I/O port reads, or the parent's own Group Output. It
-     keeps what was written last, which is why the last value stays when no instance runs.
-   - The root's graph is evaluated before its instances, so a root node that read such a value would be one step late. No
-     node does: only output cards can be wired to it.
-3. **A Signal that enters an instance goes on into the groups inside it.** Found by the played tests on 2026-12-22, and
-   not new: a Signal the game fires reaches the outer instances, but the groups inside them get nothing, and an instance
-   *spawned* that way belongs to the effect instead of the outer instance. Read from the code, not tried:
-   `GeneratorPool::dispatchSignalOwned` runs the outer instances while `currentOwnerTag` is still the root's. It needs no
-   package field. An Effect node whose own groups listen to a Signal is such a case, so §8.2 needs it.
+   first. The target is the node the Game I/O port reads, or the parent's own Group Output.
+   The root's graph is evaluated before its instances, so a root node that read such a value would be one step late. No
+   node does: only output cards can be wired to it.
+3. **N, a Signal that enters an instance goes on into the groups inside it.** An Effect node whose own groups listen to a
+   Signal is such a case, so 8.2 needs it.
 
 **Tests:** `Tests/InnerGameIoFixtures.cs` (packages with a script each) and `Tests/InnerGameIoPlayed.cs` (plays eight copies in
 an effect world with 1, 2 and 8 lanes). `--inner-game-io-played [A | B | N | <case>]`; the letters are the three parts above.
 `--inner-game-io-fixtures <folder>` writes the packages and scripts for native tests; the script's lines are explained at the
-top of the fixtures file. `--inner-game-io-played reference` checks the scripts of part 2 on a Core without it.
+top of the fixtures file. `--inner-game-io-played reference` works out what part 2 must give from the instances' own outputs.
 
 ### 8.6 An output with a value from a group and from the rest of the effect
 
-One name gets its value from Spawnable Groups **or** from the rest of the effect, not both.
-
-- **What the author sees:** each card can be placed and wired. The compile (Live Preview, export, converter) stops with
-  *Game I/O 'Heat' gets its value in several places ('…', '…'). Only cards inside Spawnable Groups can share an output with a
-  value; choose another name for one of them.* On one card it cannot happen by hand: a second wire into **Value** replaces the
-  first. Output Signals **without** a value are not concerned, and global Output Signals with a value are not either (each has
-  its own port).
-- **The way around it:** another name, or the root's part in a Spawnable Group that On Start spawns.
-- **Output Signal with a value: Core could lift it at little cost, recommended after R4.** With part 2 the value travels with
-  its Signal. If the output takes the travelling value when there is one, and reads its wire when there is none, both
-  sources work, each firing with its own value. The package needs no new field; the converter only drops the refusal. Today's
-  plan writes into the target node, which an own wire would overwrite, so this is a small change to part 2, not nothing.
-  Two ports of one name are no way out: Core and the converter require unique names.
-- **Output Property: stay with the refusal.** It is a question of meaning, not of cost: while an instance runs, two values
-  want to be the current one. "The root's value when no instance runs" is a possible rule, but it contradicts "the last value
-  stays", which is decided (8.1).
+- **Output Signal: both work under one name** (decided 2026-12-22). The value travels with its Signal, so each event has the
+  value of the place it was fired in. Outside of Spawnable Groups one card gives the value; a second one is an error.
+  - At the root Core tells the two apart: a value node with a wire of its own is not written, the travelling value goes out
+    for the instance's Signal only. A value node without a wire is written and keeps the value, so a Delay in the root sends
+    the last one. With a wire of its own the delayed Signal has the wire's value.
+  - In an Effect node's copy the pin has one value node for both. The converter gives the groups an output of their own there,
+    wired to the same places (`InnerGameIoLowering.Split`), so Core needs the distinction at the root only.
+  - A value whose Signal does not come from the same group has no Signal to travel with; it stays refused beside a wire.
+- **Output Property: refused.** It is a question of meaning, not of cost: while an instance runs, two values want to be the
+  current one. "The root's value when no instance runs" contradicts "the last value stays" (8.1).
+  - Each card can be placed and wired. The compile (Live Preview, export, converter) stops with *Game I/O 'Heat' gets its value
+    in several places ('…', '…'). Only cards inside Spawnable Groups can share an Output Property; choose another name for one
+    of them.* On one card it cannot happen by hand: a second wire into **Value** replaces the first.
+  - The way around it: another name, or the root's part in a Spawnable Group that On Start spawns.
