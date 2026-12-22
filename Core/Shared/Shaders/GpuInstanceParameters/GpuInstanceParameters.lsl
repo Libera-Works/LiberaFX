@@ -28,15 +28,15 @@ void LiberaWriteParameters(uint3 id, bool world)
     {
         float4 value = LIBERA_CONST(Values)[b];
         uint offset = LIBERA_CONST(Offsets)[b / 4u][b % 4u];
-        if (world && (b == LIBERA_CONST(Ports).x || b == LIBERA_CONST(Ports).y))
+        if (world && (offset & 0xc0000000u) == 0x40000000u)
         {
-            // #375 as EffectToHost::turn: three numbers in the effect's axes and metres, in the host's for the material.
-            float3 read = float3(LiberaParameterLane(LIBERA_LOAD(Outputs, row + offset), value.x),
-                LiberaParameterLane(LIBERA_LOAD(Outputs, row + offset + 1u), value.y),
-                LiberaParameterLane(LIBERA_LOAD(Outputs, row + offset + 2u), value.z));
-            float units = b == LIBERA_CONST(Ports).x ? LIBERA_CONST(Axes)[0].w : 1.0;
-            value = float4(dot(LIBERA_CONST(Axes)[0].xyz, read) * units, dot(LIBERA_CONST(Axes)[1].xyz, read) * units,
-                dot(LIBERA_CONST(Axes)[2].xyz, read) * units, value.w);
+            // #375 as EffectToHost::turn: three numbers in the effect's axes and metres, in the host's for the material. Host axis i is
+            // the effect's axis abs(value[i]) - 1 with the sign of value[i], times value.w.
+            uint from = row + (offset & 0x3fffffffu);
+            uint3 axis = uint3(abs(value.xyz)) - uint3(1u, 1u, 1u);
+            value = float4(LiberaParameterLane(LIBERA_LOAD(Outputs, from + axis.x), 0.0) * sign(value.x),
+                LiberaParameterLane(LIBERA_LOAD(Outputs, from + axis.y), 0.0) * sign(value.y),
+                LiberaParameterLane(LIBERA_LOAD(Outputs, from + axis.z), 0.0) * sign(value.z), 0.0) * value.w;
         }
         else if (offset != 0xffffffffu)
         {

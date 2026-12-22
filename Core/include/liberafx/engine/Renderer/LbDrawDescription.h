@@ -111,6 +111,8 @@ inline constexpr std::size_t kLbMaxMaterialParameterBlocks = 36;
 // #375 (docs/design/material-axes.md) the two world ports, on a sprite too: three numbers of the output row, which reach the
 // material in the host's axes; World Offset also in its units. No other block is converted.
 inline constexpr std::int64_t kLbWorldOffsetChannel = 24, kLbWorldDirectionChannel = 28;
+// In a block's offset for gpu-instance-parameters: a world port, whose value is EffectToHost::code.
+inline constexpr std::uint32_t kLbWorldPortBit = 0x40000000u;
 struct MaterialParameterBlock final {
     std::int32_t offset = -1;
     float value[4]{};

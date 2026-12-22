@@ -166,8 +166,13 @@ weight the whole particle moves, which its Position does already.
   Draw Matrix in the graph.
 - **Bounds.** *Auto* bounds grow by the longest World Offset, so keep the weight
   at 1 or less. With *Fixed* bounds, which every GPU renderer has, make the box
-  large enough yourself. In Unreal a draw with World Offset is hidden as a
-  whole, not one particle at a time.
+  large enough yourself.
+- **Particles far apart in Unreal.** Unreal normally leaves out each particle
+  that is outside the view. It cannot do that when World Offset moves the
+  vertices, so it draws all particles of the renderer or none: while any part
+  of their common box is in view, the vertices of every particle are processed.
+  Particles close together are in view together anyway. For many particles spread over a level, use several
+  smaller effects, each with its own box, or a renderer without World Offset.
 - **The shadow of a GPU model in Unity** is drawn by your shader's
   `ShadowCaster` pass. Add the offset there too, or the shadow stays behind:
 
@@ -185,22 +190,29 @@ own materials, textures, shapes and ribbons use these rules in every engine:
 
 | | Rule |
 |---|---|
-| U and V | (0, 0) is the top left of the picture; U grows to the right, V **down** |
-| A flow or offset of (0, 1) | V grows, so the picture moves **up** |
-| A positive rotation of the UV | the sampling place turns **clockwise**, so the picture turns the other way |
+| U and V of a picture | (0, 0) is its top left; U grows to the right, V **down** |
+| On a sprite | the picture is upright: V grows down |
+| On a Plane, a Box or another shape made by LIBERA FX | V is 0 at the **bottom** and grows up, so the picture is upside down |
+| On a ribbon that faces you | V grows to the **left** of the way it runs: up when it runs to the right |
+| A flow or offset of (0, 1) | V grows at every place, so the picture moves towards V = 0: **up** on a sprite, **down** on a shape |
+| A positive rotation of the UV | on a sprite the sampling place turns **clockwise**, so the picture turns the other way |
 | Speed 1 | one UV unit a second, whatever the size of the plane |
 | A Procedural Texture | the same pixel at the same UV |
-| A Normal Map | red to the right, green **down** (**Flip Y** = 0) |
+| A Normal Map | red towards U = 1, green towards V = 1 (**Flip Y** = 0) |
 
-Your own material on an engine's mesh follows the engine. This is what it
-must turn:
+In your own Engine Material the UV and the images follow the engine. This is
+what it must turn:
 
 | In your material | Unreal | Unity | Godot |
 |---|---|---|---|
 | A flow, offset or rotation of LIBERA FX, on a sprite or an imported model | nothing | use `float2(uv.x, 1 - uv.y)` | nothing |
-| A Procedural Texture, on a sprite or an imported model | nothing | the same line, or it is upside down | nothing |
-| An image of the engine, on a shape or ribbon made by LIBERA FX | nothing | the same line, or it is upside down | nothing |
-| LIBERA FX's Normal Map | nothing | turn green over: `normal.y = -normal.y` | turn green over: `1.0 - texture(map, uv).g` |
+| An image of the engine, on a sprite or an imported model | nothing | nothing | nothing |
+| An image of the engine, on a ribbon that runs to the right | use `1 - V`, or it is upside down | nothing | use `1.0 - UV.y`, or it is upside down |
+
+*This second table is read from the code. Its pictures in the engines are not checked yet.*
+
+A Procedural Texture and its Normal Map go into a Procedural Material, not into
+an Engine Material, so there is nothing to turn for them.
 
 ## Any other direction, position or length {#space}
 

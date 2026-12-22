@@ -241,10 +241,10 @@ An engine of your own states its renderers in the
   stack place toward each camera): culling stays correct but is looser when
   particles move far from the owner. In Unreal a Ribbon renderer of GPU particles
   without a material draws after the scene's translucency, outside the order.
-* **UV and normal maps in your own materials:** LIBERA FX's V grows down and
-  its normal maps have green down, in every engine. A Unity material on a
-  sprite or a model turns V, and Unity and Godot materials turn green; see
-  [UV](material-parameters.md#uv).
+* **UV in your own materials:** LIBERA FX's V grows down on a sprite in every
+  engine. A Unity material turns V for a flow of LIBERA FX on a sprite or an
+  imported model; an Unreal or Godot material turns it for an image of the
+  engine on a ribbon. See [UV](material-parameters.md#uv).
 * **Point Texture with an engine texture:** each engine sends the image's
   rows in the order its own UVs use (Unreal and Godot: top row at v = 0;
   Unity: bottom row at v = 0), so on an engine mesh the colours land where

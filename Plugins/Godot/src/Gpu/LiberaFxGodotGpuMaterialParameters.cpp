@@ -15,8 +15,8 @@ using namespace gpu_runtime_detail;
 namespace {
 
 using material_parameters::kLbTextureWidth;
-// gpu-instance-parameters' constants: Capacity, OutputStride, Blocks, Base; Info; Offsets; Values; Ports; Axes.
-constexpr auto kLbConstantOffsets = 32u, kLbConstantValues = 176u, kLbConstantPorts = 752u, kLbConstantAxes = 768u, kLbConstantBytes = 816u;
+// gpu-instance-parameters' constants: Capacity, OutputStride, Blocks, Base; Info; Offsets; Values.
+constexpr auto kLbConstantOffsets = 32u, kLbConstantValues = 176u, kLbConstantBytes = 752u;
 
 // count rows of blocks texels each, from SourceStride apart to TargetStride apart.
 constexpr const char* kLbParameterCopySource = R"LFX(
@@ -141,20 +141,14 @@ auto sameSet(RenderingDevice& device, const RID& set) -> bool { return set.is_va
 auto worldAxes(const std::array<float, 12>& effectToHost) -> WorldAxes
 {
     auto axes = WorldAxes{};
-    const auto units = std::sqrt(effectToHost[0] * effectToHost[0] + effectToHost[1] * effectToHost[1] + effectToHost[2] * effectToHost[2]);
-    for (auto row = 0u; units > 0 && row < 3; ++row)
-        for (auto column = 0u; column < 3; ++column) axes[row * 4 + column] = effectToHost[row * 4 + column] / units;
-    axes[3] = units;
+    EffectToHost::code(effectToHost.data(), 4, true, axes.data());
     return axes;
 }
 
 auto worldAxes(const CoordinateBasis& basis) -> WorldAxes
 {
-    const auto host = EffectToHost{basis};
     auto axes = WorldAxes{};
-    for (auto row = 0u; row < 3; ++row)
-        for (auto column = 0u; column < 3; ++column) axes[row * 4 + column] = host.axes[row][column];
-    axes[3] = host.unitsPerMetre;
+    EffectToHost{basis}.code(true, axes.data());
     return axes;
 }
 
@@ -188,12 +182,12 @@ auto recordMaterialParameters(RenderingDevice& device, GpuParameterPass& pass, c
             for (auto block = 0u; block < blocks; ++block)
             {
                 const auto& from = layout.parameters.blocks[block];
-                putWord(data + kLbConstantOffsets + block * 4, static_cast<std::uint32_t>(from.offset)); // -1: the value below
-                for (auto lane = 0u; lane < 4; ++lane) putFloat(data + kLbConstantValues + (block * 4 + lane) * 4, from.value[lane]);
+                const auto offset = static_cast<std::int64_t>(block) == layout.parameters.port(draw::kLbWorldOffsetChannel);
+                const auto port = offset || static_cast<std::int64_t>(block) == layout.parameters.port(draw::kLbWorldDirectionChannel);
+                putWord(data + kLbConstantOffsets + block * 4, static_cast<std::uint32_t>(from.offset) | (port ? draw::kLbWorldPortBit : 0u)); // -1: the value below
+                for (auto lane = 0u; lane < 4; ++lane)
+                    putFloat(data + kLbConstantValues + (block * 4 + lane) * 4, !port ? from.value[lane] : lane == 3 && !offset ? 1.0f : draw.axes[lane]);
             }
-            putWord(data + kLbConstantPorts, static_cast<std::uint32_t>(layout.parameters.port(draw::kLbWorldOffsetChannel))); // -1: none
-            putWord(data + kLbConstantPorts + 4, static_cast<std::uint32_t>(layout.parameters.port(draw::kLbWorldDirectionChannel)));
-            for (auto index = 0u; index < 12; ++index) putFloat(data + kLbConstantAxes + index * 4, draw.axes[index]);
             if (device.buffer_update(pass.constants, 0, kLbConstantBytes, constants) != OK) return false;
             pass.capacity = draw.capacity;
             pass.flags = flags;

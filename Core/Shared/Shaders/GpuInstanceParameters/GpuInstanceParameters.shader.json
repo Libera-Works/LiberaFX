@@ -24,11 +24,9 @@
     { "name": "Info", "type": "uint4" },
     // Per block: the first of its four floats in the output row, or 0xffffffff for the constant in Values.
     { "name": "Offsets", "type": "uint4", "arrayLength": 9 },
-    { "name": "Values", "type": "float4", "arrayLength": 36 },
-    // #375, read by WriteWorld only. Ports: the blocks of World Offset and World Direction, 0xffffffff for one not passed.
-    // Axes: host x, y, z from effect x, y, z; w of the first: host units in a metre.
-    { "name": "Ports", "type": "uint4" },
-    { "name": "Axes", "type": "float4", "arrayLength": 3 }
+    // #375, WriteWorld: a world port has 0x40000000 in its offset, and its value says how it turns (Core: EffectToHost::code), as its
+    // constant is always 0. So the ports take no room here, and a draw without them sends nothing for them.
+    { "name": "Values", "type": "float4", "arrayLength": 36 }
   ],
   "kernels": [
     { "name": "Write", "threads": [64, 1, 1] },

@@ -17,10 +17,13 @@ namespace LiberaFx.Unity.Editor
     /// </summary>
     public static partial class LiberaMaterialParameterVerification
     {
-        private enum World { None, Ways, Bent, Shadow }
+        private enum World { None, Ways, Bent, Shadow, Pair }
         private const float MarkerView = .9f; // half the height of the view that has the markers alone
         private static readonly Vector3 marker = new Vector3(-.5f, 3.5f, 1.5f); // Tests/MaterialParameterFixtures.cs, WorldMarker
         private static readonly int MarkersId = Shader.PropertyToID("_LiberaCheckMarkers"), BendId = Shader.PropertyToID("_LiberaCheckBend");
+        // The picture all three engines draw (Tools/engine-capture-pairs.json, "world-ports"): a turn that is no engine's own, as (x, y, z, w)
+        // in effect axes. The Unreal and Godot tests have it in their axes.
+        private static readonly Quaternion pairTurn = new Quaternion(.2f, .3f, .1f, .92736185f);
         private static ShadowQuality savedShadows;
         private static float savedShadowDistance;
 
@@ -36,6 +39,9 @@ namespace LiberaFx.Unity.Editor
                 yield return new Case { name = what + "GPU sprite", package = "world-gpu-sprite", shader = "Sprite", world = world };
                 yield return new Case { name = what + "GPU model", package = "world-gpu-model", shader = "Instances", world = world };
             }
+            foreach (var renderer in new[] { "cpu-sprite", "cpu-model", "gpu-sprite", "gpu-model" })
+                yield return new Case { name = "world-ports-" + renderer, package = "world-" + renderer, world = World.Pair,
+                    shader = renderer.EndsWith("sprite", StringComparison.Ordinal) ? "Sprite" : renderer == "gpu-model" ? "Instances" : "Mesh" };
             yield return new Case { name = "World Offset moves the shadow, GPU model", package = "world-gpu-model", shader = "Instances", world = World.Shadow };
         }
 
@@ -68,6 +74,11 @@ v2f vert(appdata v)
     o.offset = world + offset;
     o.direction = world + LIBERA_PARAMETER(libera, WorldDirection, v.liberaRow).xyz;
     o.position = UnityWorldToClipPos(world + offset * _LiberaCheckBend);
+    if (_LiberaCheckBend < 0) // the pair: half the way, a quarter by each port
+    {
+        o.direction = LIBERA_PARAMETER(libera, WorldDirection, v.liberaRow).xyz;
+        o.position = UnityWorldToClipPos(world + (offset + o.direction) * 0.25);
+    }
     return o;
 }
 bool arrives(float3 place)
@@ -76,7 +87,11 @@ bool arrives(float3 place)
     for (int index = 0; index < 4; ++index) nearest = min(nearest, distance(place, _LiberaCheckMarkers[index].xyz));
     return nearest < 0.5; // a cube of half a metre, corner to centre: 0.44
 }
-float4 frag(v2f i) : SV_Target { return arrives(i.offset) && arrives(i.direction) ? float4(0, 1, 0, 1) : float4(1, 0, 0, 1); }
+float4 frag(v2f i) : SV_Target
+{
+    if (_LiberaCheckBend < 0) return float4(0.5 + i.direction / 8, 1); // the pair: World Direction in effect axes
+    return arrives(i.offset) && arrives(i.direction) ? float4(0, 1, 0, 1) : float4(1, 0, 0, 1);
+}
 ENDCG }
 " + (name != "Instances" ? "" : @"Pass { Tags { ""LightMode""=""ShadowCaster"" } Cull Off CGPROGRAM
 #pragma target 4.5
@@ -99,7 +114,7 @@ ENDCG }
         private static void BeginWorld(Case item)
         {
             Shader.SetGlobalVectorArray(MarkersId, places.Select(place => (Vector4)(marker + new Vector3(place, 0, 0))).ToArray());
-            Shader.SetGlobalFloat(BendId, item.world == World.Ways ? 0 : 1);
+            Shader.SetGlobalFloat(BendId, item.world == World.Ways ? 0 : item.world == World.Pair ? -1 : 1);
             if (item.world == World.Bent)
             {
                 camera.transform.position = new Vector3(places[1] + marker.x, marker.y, -20);
@@ -156,6 +171,13 @@ ENDCG }
                     float x = place + marker.x, y = marker.y - .3f * (5 - marker.z), dark = At(shown, x, y), lit = At(still, x, y);
                     Check(lit > .2f && dark < lit * .5f, item.name + ": the shadow of the moved model at " + x.ToString("F1") + ", " + y.ToString("F2") + " (" + dark + " against " + lit + ")");
                 }
+                return;
+            }
+            if (item.world == World.Pair)
+            {
+                var drawn = shown.Count(color => color.a > .5f);
+                report += item.name + ": " + drawn + " pixels\n";
+                Check(drawn > 1000, item.name + ": drawn (" + drawn + " pixels)");
                 return;
             }
             int green = 0, red = 0;

@@ -737,16 +737,6 @@
           "name": "Values",
           "engineName": "LiberaGpuParametersValues",
           "slot": -1
-        },
-        {
-          "name": "Ports",
-          "engineName": "LiberaGpuParametersPorts",
-          "slot": -1
-        },
-        {
-          "name": "Axes",
-          "engineName": "LiberaGpuParametersAxes",
-          "slot": -1
         }
       ]
     },

@@ -23,6 +23,21 @@
         "visual-ribbon-hdr": "HDR preview in every engine: linear / 4 written as sRGB (#282)",
         "visual-sort": ""
       }
+    },
+    {
+      "name": "world-ports",
+      "title": "World Offset and World Direction (#375): world-*.lfxp turned, halved and moved, 512 x 512, 8 m around (0, 3) in every engine",
+      "tests": {
+        "unreal": "Libera.Render.MaterialParameters.WorldPorts",
+        "unity": "LiberaMaterialParameterVerification.Run",
+        "godot": "material_parameter_smoke.forward_plus"
+      },
+      "images": {
+        "world-ports-cpu-sprite": "The place is both ports (a quarter of the way each), the colour is World Direction in effect axes",
+        "world-ports-cpu-model": "The same with a cube of one metre",
+        "world-ports-gpu-sprite": "The same as the CPU sprite",
+        "world-ports-gpu-model": "The same as the CPU model"
+      }
     }
   ]
 }

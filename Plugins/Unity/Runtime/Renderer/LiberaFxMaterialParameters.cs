@@ -143,12 +143,13 @@ namespace LiberaFx.Unity
             OutputStrideId = Shader.PropertyToID("_OutputStride"), BlocksId = Shader.PropertyToID("_Blocks"),
             BaseId = Shader.PropertyToID("_Base"), InfoId = Shader.PropertyToID("_Info"), OffsetsId = Shader.PropertyToID("_Offsets"),
             ValuesId = Shader.PropertyToID("_Values");
-        private static readonly int PortsId = Shader.PropertyToID("_Ports"), AxesId = Shader.PropertyToID("_Axes");
+        private const int WorldPortBit = 0x40000000; // in a block's offset: its value says how the port turns (Core: kLbWorldPortBit)
         private const int MaxBlocks = 36;
         // #375 (docs/design/material-axes.md) the two world ports' channels (Core's kLbWorldOffsetChannel, kLbWorldDirectionChannel).
         private const int WorldOffsetChannel = 24, WorldDirectionChannel = 28;
         private readonly int offsetBlock = -1, directionBlock = -1;
         private readonly Vector4[] axes = new Vector4[3];
+        private Vector4[] worldValues; // values, with the ports' turn
         private readonly int firstChannel, count;
         private readonly int[] offsets;
         private readonly Vector4[] values = new Vector4[MaxBlocks];
@@ -194,6 +195,16 @@ namespace LiberaFx.Unity
                 axes[row] = new Vector4(effectToWorld[row, 0] / units, effectToWorld[row, 1] / units, effectToWorld[row, 2] / units, units);
         }
 
+        // As Core's EffectToHost::code: for each of Unity's axes the effect's axis (1-3) with its sign, then the factor.
+        private Vector4 Code(float units)
+        {
+            var code = new Vector4(0, 0, 0, units);
+            for (var row = 0; row < 3; ++row)
+                for (var column = 0; column < 3; ++column)
+                    if (Mathf.Abs(axes[row][column]) > .5f) code[row] = (column + 1) * Mathf.Sign(axes[row][column]);
+            return code;
+        }
+
         private void Reserve(int instances)
         {
             if (buffer != null && buffer.count >= instances * count) return;
@@ -215,19 +226,23 @@ namespace LiberaFx.Unity
                     throw new InvalidOperationException("The shader LiberaGpuInstanceParameters is missing from Resources.");
                 shader = LiberaComputeClone.Of(source);
                 kernel = shader.FindKernel(name);
-                if (world) shader.SetInts(PortsId, offsetBlock, directionBlock, 0, 0);
                 // uint4[9]: four offsets each, 0xffffffff for a constant.
                 var packed = new int[36];
                 for (var index = 0; index < packed.Length; ++index) packed[index] = index < count ? offsets[index] : -1;
+                if (offsetBlock >= 0) packed[offsetBlock] |= WorldPortBit;
+                if (directionBlock >= 0) packed[directionBlock] |= WorldPortBit;
                 shader.SetInts(OffsetsId, packed);
-                shader.SetVectorArray(ValuesId, values);
+                if (!world) shader.SetVectorArray(ValuesId, values);
                 shader.SetInt(BlocksId, count);
                 shader.SetInt(BaseId, 0);
             }
             if (offsetBlock >= 0 || directionBlock >= 0)
             {
                 SetAxes(effectToWorld);
-                shader.SetVectorArray(AxesId, axes);
+                worldValues ??= (Vector4[])values.Clone();
+                if (offsetBlock >= 0) worldValues[offsetBlock] = Code(axes[0].w);
+                if (directionBlock >= 0) worldValues[directionBlock] = Code(1);
+                shader.SetVectorArray(ValuesId, worldValues);
             }
             Reserve(particles * parts);
             if (order == null) noOrder ??= new ComputeBuffer(1, 8);

@@ -56,6 +56,8 @@ render_mode unshaded, cull_disabled;
 #include \"res://addons/liberafx/shaders/params/parameters.gdshaderinc\"
 uniform vec3 markers[4];
 uniform float bend = 0.0;
+uniform bool pair = false;
+varying flat vec3 shown;
 varying vec3 offset_end;
 varying vec3 direction_end;
 void vertex() {
@@ -64,13 +66,15 @@ void vertex() {
 	offset_end = world + offset;
 	direction_end = world + LIBERA_PARAMETER(libera_WorldDirection).xyz;
 	VERTEX += inverse(mat3(MODEL_MATRIX)) * offset * bend;
+	shown = LIBERA_PARAMETER(libera_WorldDirection).xyz;
+	if (pair) VERTEX += inverse(mat3(MODEL_MATRIX)) * (offset + shown) * 0.25;
 }
 bool arrives(vec3 place) {
 	float nearest = 1e9;
 	for (int index = 0; index < 4; index++) nearest = min(nearest, distance(place, markers[index]));
 	return nearest < 0.25; // a cube of 0.2 m, corner to centre: 0.17
 }
-void fragment() { ALBEDO = arrives(offset_end) && arrives(direction_end) ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0); }
+void fragment() { ALBEDO = pair ? 0.5 + shown * vec3(1.0, 1.0, -1.0) / 8.0 : arrives(offset_end) && arrives(direction_end) ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0); }
 "
 
 var failures := 0
@@ -165,6 +169,10 @@ func run() -> void:
 			hook("_test_set_cpu_sprites_on_gpu", false)
 			await world_ports(renderer, " (CPU instances)")
 			hook("_test_set_cpu_sprites_on_gpu", true)
+		if not compatibility:
+			await world_pair(renderer)
+	await uv_rows("cpu-sprite")
+	await uv_rows("direct-ribbon")
 	for engine in ["cpu", "gpu"]:
 		if compatibility and engine == "gpu":
 			continue
@@ -190,13 +198,13 @@ func hook(method: String, on: bool) -> void:
 	player.free()
 
 
-func start(package: String, material: Material, count := 4) -> Array:
+func start(package: String, material: Material, count := 4, cube_size := 0.4) -> Array: # as the sprites
 	var bytes := FileAccess.get_file_as_bytes("res://%s.lfxp" % package)
 	if not check(not bytes.is_empty(), package + " exists"):
 		return []
 	var players: Array = []
 	var cube := BoxMesh.new()
-	cube.size = Vector3.ONE * 0.4 # as the sprites
+	cube.size = Vector3.ONE * cube_size
 	for index in count:
 		var holder := Node3D.new()
 		holder.position = Vector3(PLACES[index], 0, 0)
@@ -353,6 +361,79 @@ func world_ports(renderer: String, how: String) -> void:
 	print("OBS %s: ways %s, not moved %s, moved %s" % [what, ways, still, bent])
 	camera.position = place
 	camera.size = size
+	await finish(players)
+
+
+# The picture all three engines draw (Tools/engine-capture-pairs.json, "world-ports"): 8 m around (0, 3), the vertices moved half the way,
+# a quarter by each port, in the colour of World Direction in effect axes. The turn is (0.2, 0.3, 0.1, w) in effect axes.
+func world_pair(renderer: String) -> void:
+	var material := ShaderMaterial.new()
+	material.shader = Shader.new()
+	material.shader.code = WORLD_SHADER
+	material.set_shader_parameter("pair", true)
+	var players: Array = await start("world-" + renderer, material, 4, 1.0)
+	if players.is_empty():
+		return
+	for player in players:
+		var holder: Node3D = player.get_parent()
+		holder.basis = Basis(Quaternion(-0.2, -0.3, 0.1, 0.92736185).normalized()).scaled(Vector3.ONE * 0.5)
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(512, 512)
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	viewport.world_3d = root.world_3d
+	root.add_child(viewport)
+	var view := Camera3D.new()
+	viewport.add_child(view)
+	view.projection = Camera3D.PROJECTION_ORTHOGONAL
+	view.size = 8.0
+	view.position = Vector3(0, 3, 20)
+	view.make_current()
+	await step(players, 165)
+	await RenderingServer.frame_post_draw
+	var image: Image = load("res://liberafx_test_capture.gd").save(viewport.get_texture().get_image(), "world-ports-" + renderer)
+	var drawn := 0
+	for y in image.get_height():
+		for x in image.get_width():
+			if image.get_pixel(x, y).get_luminance() > 0.02:
+				drawn += 1
+	check(drawn > 1000, "world-ports-%s: drawn (%d pixels)" % [renderer, drawn])
+	viewport.queue_free()
+	await finish(players)
+
+
+# docs/site/material-parameters.md, "UV": an image of the engine is upright on a sprite, and upside down on a ribbon that runs to the
+# right, whose V grows up.
+func uv_rows(renderer: String) -> void:
+	var image := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	image.fill_rect(Rect2i(0, 0, 64, 32), Color(1, 0, 0))
+	image.fill_rect(Rect2i(0, 32, 64, 32), Color(0, 0, 1))
+	var material := ShaderMaterial.new()
+	material.shader = Shader.new()
+	material.shader.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled;\n%suniform sampler2D shown : filter_nearest;\nvoid fragment() { ALBEDO = texture(shown, UV).rgb; }" % (
+		"#include \"res://addons/liberafx/shaders/libera_sprite.gdshaderinc\"\nvoid vertex() { LIBERA_SPRITE_VERTEX }\n" if renderer.ends_with("sprite") else "")
+	material.set_shader_parameter("shown", ImageTexture.create_from_image(image))
+	var players: Array = await start("surface-" + renderer, material)
+	if players.is_empty():
+		return
+	await step(players, 90)
+	var seen := await picture("uv-" + renderer)
+	var ribbon := renderer.ends_with("ribbon")
+	var at := int(pixel(seen, PLACES[1] + (0.25 if ribbon else -0.1), 0.0).x)
+	var red := Vector2.ZERO # the sum of the rows, and how many
+	var blue := Vector2.ZERO
+	# One picture: the ribbon's, 0.8 m high around the effect, or that of the sprite half a metre over it.
+	var middle := pixel(seen, 0.0, 0.0 if ribbon else 0.5).y
+	for y in seen.get_height():
+		if absf(y - middle) > 0.45 * seen.get_height() / camera.size:
+			continue
+		var colour := seen.get_pixel(at, y)
+		if colour.r > 0.5:
+			red += Vector2(y, 1)
+		elif colour.b > 0.5:
+			blue += Vector2(y, 1)
+	if check(red.y > 5 and blue.y > 5, "uv-%s: both halves of the image are drawn (%d, %d rows)" % [renderer, red.y, blue.y]):
+		var upright := red.x / red.y < blue.x / blue.y
+		check(upright != ribbon, "uv-%s: the image is %s" % [renderer, "upright" if upright else "upside down"])
 	await finish(players)
 
 

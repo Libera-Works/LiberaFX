@@ -22,8 +22,6 @@ layout(set=0,binding=3,std140) uniform Parameters
     uvec4 Info;
     uvec4 Offsets[9];
     vec4 Values[36];
-    uvec4 Ports;
-    vec4 Axes[3];
 } pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
@@ -99,15 +97,15 @@ void LiberaWriteParameters(uvec3 id, bool world)
     {
         vec4 value = pc.Values[b];
         uint offset = pc.Offsets[b / 4u][b % 4u];
-        if (world && (b == pc.Ports.x || b == pc.Ports.y))
+        if (world && (offset & 0xc0000000u) == 0x40000000u)
         {
-            // #375 as EffectToHost::turn: three numbers in the effect's axes and metres, in the host's for the material.
-            vec3 read = vec3(LiberaParameterLane(_Outputs[row + offset], value.x),
-                LiberaParameterLane(_Outputs[row + offset + 1u], value.y),
-                LiberaParameterLane(_Outputs[row + offset + 2u], value.z));
-            float units = b == pc.Ports.x ? pc.Axes[0].w : 1.0;
-            value = vec4(dot(pc.Axes[0].xyz, read) * units, dot(pc.Axes[1].xyz, read) * units,
-                dot(pc.Axes[2].xyz, read) * units, value.w);
+            // #375 as EffectToHost::turn: three numbers in the effect's axes and metres, in the host's for the material. Host axis i is
+            // the effect's axis abs(value[i]) - 1 with the sign of value[i], times value.w.
+            uint from = row + (offset & 0x3fffffffu);
+            uvec3 axis = uvec3(abs(value.xyz)) - uvec3(1u, 1u, 1u);
+            value = vec4(LiberaParameterLane(_Outputs[from + axis.x], 0.0) * sign(value.x),
+                LiberaParameterLane(_Outputs[from + axis.y], 0.0) * sign(value.y),
+                LiberaParameterLane(_Outputs[from + axis.z], 0.0) * sign(value.z), 0.0) * value.w;
         }
         else if (offset != 0xffffffffu)
         {
@@ -156,8 +154,6 @@ layout(set=0,binding=3,std140) uniform Parameters
     uvec4 Info;
     uvec4 Offsets[9];
     vec4 Values[36];
-    uvec4 Ports;
-    vec4 Axes[3];
 } pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
@@ -233,15 +229,15 @@ void LiberaWriteParameters(uvec3 id, bool world)
     {
         vec4 value = pc.Values[b];
         uint offset = pc.Offsets[b / 4u][b % 4u];
-        if (world && (b == pc.Ports.x || b == pc.Ports.y))
+        if (world && (offset & 0xc0000000u) == 0x40000000u)
         {
-            // #375 as EffectToHost::turn: three numbers in the effect's axes and metres, in the host's for the material.
-            vec3 read = vec3(LiberaParameterLane(_Outputs[row + offset], value.x),
-                LiberaParameterLane(_Outputs[row + offset + 1u], value.y),
-                LiberaParameterLane(_Outputs[row + offset + 2u], value.z));
-            float units = b == pc.Ports.x ? pc.Axes[0].w : 1.0;
-            value = vec4(dot(pc.Axes[0].xyz, read) * units, dot(pc.Axes[1].xyz, read) * units,
-                dot(pc.Axes[2].xyz, read) * units, value.w);
+            // #375 as EffectToHost::turn: three numbers in the effect's axes and metres, in the host's for the material. Host axis i is
+            // the effect's axis abs(value[i]) - 1 with the sign of value[i], times value.w.
+            uint from = row + (offset & 0x3fffffffu);
+            uvec3 axis = uvec3(abs(value.xyz)) - uvec3(1u, 1u, 1u);
+            value = vec4(LiberaParameterLane(_Outputs[from + axis.x], 0.0) * sign(value.x),
+                LiberaParameterLane(_Outputs[from + axis.y], 0.0) * sign(value.y),
+                LiberaParameterLane(_Outputs[from + axis.z], 0.0) * sign(value.z), 0.0) * value.w;
         }
         else if (offset != 0xffffffffu)
         {

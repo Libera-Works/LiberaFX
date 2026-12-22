@@ -31,6 +31,7 @@
 #include "Materials/MaterialExpressionAppendVector.h"
 #include "Materials/MaterialExpressionConstant.h"
 #include "Materials/MaterialExpressionCustom.h"
+#include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTruncateLWC.h"
 #include "Materials/MaterialExpressionWorldPosition.h"
 #include "Misc/AutomationTest.h"
@@ -235,12 +236,56 @@ UMaterial* WorldPortMaterial(bool bent)
     return material;
 }
 
+// The picture all three engines draw (Tools/engine-capture-pairs.json, "world-ports"): the vertices moved half the way, a quarter by
+// each port, in the colour of World Direction in effect axes.
+UMaterial* WorldPairMaterial()
+{
+    auto* material = NewMaterial();
+    auto* offset = AddNode(material, TEXT("libera.params/WorldOffset"));
+    auto* direction = AddNode(material, TEXT("libera.params/WorldDirection"));
+    const auto custom = [&](const TCHAR* code)
+    {
+        auto* node = NewObject<UMaterialExpressionCustom>(material);
+        node->OutputType = CMOT_Float3;
+        node->Code = code;
+        node->Inputs.SetNum(2);
+        node->Inputs[0].InputName = TEXT("Offset");
+        node->Inputs[0].Input.Connect(0, offset);
+        node->Inputs[1].InputName = TEXT("Direction");
+        node->Inputs[1].Input.Connect(0, direction);
+        material->GetExpressionCollection().AddExpression(node);
+        return node;
+    };
+    material->GetEditorOnlyData()->EmissiveColor.Connect(0, custom(TEXT("return 0.5 + Direction.yzx / 8;")));
+    material->GetEditorOnlyData()->WorldPositionOffset.Connect(0, custom(TEXT("return (Offset.xyz + Direction.xyz * 100) * 0.25;")));
+    material->PostEditChange();
+    return material;
+}
+
+// U and V as red and green.
+UMaterial* UvMaterial()
+{
+    auto* material = NewMaterial();
+    auto* place = NewObject<UMaterialExpressionTextureCoordinate>(material);
+    material->GetExpressionCollection().AddExpression(place);
+    auto* color = NewObject<UMaterialExpressionCustom>(material);
+    color->OutputType = CMOT_Float3;
+    color->Code = TEXT("return float3(Place, 1);");
+    color->Inputs[0].InputName = TEXT("Place");
+    color->Inputs[0].Input.Connect(0, place);
+    material->GetExpressionCollection().AddExpression(color);
+    material->GetEditorOnlyData()->EmissiveColor.Connect(0, color);
+    material->PostEditChange();
+    return material;
+}
+
 // How the effects stand, and what sees them (#375).
 struct FPose
 {
     FRotator Turn = FRotator::ZeroRotator;
     double Scale = 1;
     bool bMarkerOnly = false; // the camera has the second effect's marker and none of the particles
+    bool bPair = false; // the picture of all three engines: 8 m around (0, 3 m), the effects two metres apart
 };
 
 bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* material, const TCHAR* name, FShown& shown,
@@ -260,7 +305,8 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
         world->DestroyWorld(false);
         GEngine->DestroyWorldContext(world);
     };
-    const auto eye = pose.bMarkerOnly ? FVector(-kLbDistance, kLbPlaces[1].Y + kLbWorldMarker.Y, kLbPlaces[1].Z + kLbWorldMarker.Z)
+    const auto size = pose.bPair ? 512 : kLbSize;
+    const auto eye = pose.bPair ? FVector(-2000, 0, 300) : pose.bMarkerOnly ? FVector(-kLbDistance, kLbPlaces[1].Y + kLbWorldMarker.Y, kLbPlaces[1].Z + kLbWorldMarker.Z)
         : FVector(-kLbDistance, 0, kLbCentreHeight);
     auto* cameraActor = world->SpawnActor<AActor>();
     auto* camera = NewObject<UCameraComponent>(cameraActor);
@@ -274,13 +320,14 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
     const auto dispatchesBefore = LiberaGpuInstanceParameterDispatches();
     auto effects = TArray<ULiberaSpawnableComponent*>{};
     ON_SCOPE_EXIT { for (auto* effect : effects) effect->Stop(); FlushRenderingCommands(); };
-    for (const auto& place : kLbPlaces)
+    for (auto index = 0; index < kLbEffects; ++index)
     {
+        const auto place = pose.bPair ? FVector(0, index * 200 - 300, 0) : kLbPlaces[index];
         auto* actor = world->SpawnActor<AActor>();
         auto* root = NewObject<USceneComponent>(actor);
         actor->SetRootComponent(root);
         root->RegisterComponent();
-        actor->SetActorTransform(FTransform(pose.Turn, place, FVector(pose.Scale)));
+        actor->SetActorTransform(FTransform(pose.bPair ? FQuat(0.1, 0.2, 0.3, 0.92736185).GetNormalized() : pose.Turn.Quaternion(), place, FVector(pose.Scale)));
         auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = package.Get();
@@ -300,7 +347,7 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
     auto* view = capture->GetCaptureComponent2D();
     auto* target = NewObject<UTextureRenderTarget2D>(capture);
     target->ClearColor = FLinearColor::Black;
-    target->InitCustomFormat(kLbSize, kLbSize, PF_FloatRGBA, true);
+    target->InitCustomFormat(size, size, PF_FloatRGBA, true);
     target->UpdateResourceImmediate();
     view->TextureTarget = target;
     view->bCaptureEveryFrame = false;
@@ -321,6 +368,11 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
     {
         view->ProjectionType = ECameraProjectionMode::Orthographic;
         view->OrthoWidth = 180;
+    }
+    if (pose.bPair)
+    {
+        view->ProjectionType = ECameraProjectionMode::Orthographic;
+        view->OrthoWidth = 800;
     }
     const auto step = [&](float seconds)
     {
@@ -351,7 +403,7 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
     shown.ParameterDispatches = LiberaGpuInstanceParameterDispatches() - dispatchesBefore;
     shown.HostToEffect = effects[0]->EffectToHostMatrix().Inverse();
     test.TestTrue(*FString::Printf(TEXT("%s: the origin the effects started at"), name),
-        effects[1]->EffectOriginHost().Equals(ownOrigin ? kLbPlaces[1] : FVector::ZeroVector, 0.01));
+        effects[1]->EffectOriginHost().Equals(!ownOrigin ? FVector::ZeroVector : pose.bPair ? FVector(0, -100, 0) : kLbPlaces[1], 0.01));
     LiberaCpuSpriteBatches::Stats(world, shown.Batches, shown.Members);
     for (auto* effect : effects)
     {
@@ -363,7 +415,7 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
         for (const auto& primitive : primitives) shown.CustomDataFloats = FMath::Max(shown.CustomDataFloats, primitive.CustomDataFloats);
     }
     const auto read = target->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(shown.Pixels) &&
-        shown.Pixels.Num() == kLbSize * kLbSize;
+        shown.Pixels.Num() == size * size;
     LiberaTestCapture::Save(name, target, shown.Pixels);
     return test.TestTrue(*FString::Printf(TEXT("%s: pixels read"), name), read);
 }
@@ -643,6 +695,60 @@ bool FLiberaWorldPortPixelTest::RunTest(const FString&)
         pose.bMarkerOnly = true;
         look(TEXT(", not moved"), still.Get(), 0, 0); // the particles are outside this view
         look(TEXT(", moved"), bent.Get(), 400, MAX_int32);
+    }
+    // The turn is (0.2, 0.3, 0.1, w) in effect axes.
+    const auto pair = TStrongObjectPtr<UMaterial>(WorldPairMaterial());
+    if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
+    for (const auto* renderer : {TEXT("cpu-sprite"), TEXT("cpu-model"), TEXT("gpu-sprite"), TEXT("gpu-model")})
+    {
+        auto pose = FPose{};
+        pose.bPair = true;
+        pose.Scale = 0.5;
+        auto shown = FShown{};
+        const auto name = FString(TEXT("world-ports-")) + renderer;
+        if (!Show(*this, FPaths::Combine(directory, FString(TEXT("world-")) + renderer + TEXT(".lfxp")), pair.Get(), *name, shown, {}, 165, true, pose))
+            continue;
+        auto drawn = 0;
+        for (const auto& pixel : shown.Pixels) drawn += pixel.R.GetFloat() + pixel.G.GetFloat() + pixel.B.GetFloat() > 0.05f;
+        AddInfo(FString::Printf(TEXT("%s: %d pixels"), *name, drawn));
+        TestTrue(*FString::Printf(TEXT("%s: drawn (%d pixels)"), *name, drawn), drawn > 1000);
+    }
+    return !HasAnyErrors();
+}
+
+// docs/site/material-parameters.md, "UV": V grows down on a sprite, and up on a ribbon that runs to the right, so there an image of the
+// engine (its first row is V = 0) is upside down.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaUvPixelTest, "Libera.Render.MaterialParameters.Uv",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaUvPixelTest::RunTest(const FString&)
+{
+    using namespace LiberaMaterialParameterPixels;
+    auto directory = FString{};
+    if (!Fixtures(*this, directory)) return true;
+    const auto material = TStrongObjectPtr<UMaterial>(UvMaterial());
+    if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
+    for (const auto* renderer : {TEXT("cpu-sprite"), TEXT("gpu-sprite"), TEXT("direct-ribbon")})
+    {
+        const auto ribbon = FString(renderer).EndsWith(TEXT("ribbon"));
+        const auto name = FString(TEXT("uv-")) + renderer;
+        auto shown = FShown{};
+        if (!Show(*this, FPaths::Combine(directory, FString(TEXT("surface-")) + renderer + TEXT(".lfxp")), material.Get(), *name, shown)) continue;
+        // Inside one picture V changes with the row: the sign of its steps, the jumps between two particles left out.
+        auto down = 0, up = 0;
+        for (auto index = 0; index + kLbSize < shown.Pixels.Num(); ++index)
+        {
+            const auto& pixel = shown.Pixels[index];
+            const auto& below = shown.Pixels[index + kLbSize];
+            if (pixel.B.GetFloat() < 0.5f || below.B.GetFloat() < 0.5f) continue;
+            const auto step = below.G.GetFloat() - pixel.G.GetFloat();
+            if (FMath::Abs(step) > 0.3f) continue;
+            down += step > 0.001f;
+            up += step < -0.001f;
+        }
+        AddInfo(FString::Printf(TEXT("%s: V grows down at %d pixels, up at %d"), *name, down, up));
+        TestTrue(*FString::Printf(TEXT("%s: V grows %s (%d pixels down, %d up)"), *name, ribbon ? TEXT("up") : TEXT("down"), down, up),
+            ribbon ? up > 100 && down == 0 : down > 100 && up == 0);
     }
     return !HasAnyErrors();
 }

@@ -699,16 +699,6 @@
           "name": "Values",
           "engineName": "pc.Values",
           "slot": -1
-        },
-        {
-          "name": "Ports",
-          "engineName": "pc.Ports",
-          "slot": -1
-        },
-        {
-          "name": "Axes",
-          "engineName": "pc.Axes",
-          "slot": -1
         }
       ]
     },

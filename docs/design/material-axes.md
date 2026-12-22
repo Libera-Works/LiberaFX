@@ -2,7 +2,7 @@
 
 Status: **built**, 2026-12-22, after the user's direction: *a material is a world of UV and plain numbers, and LIBERA FX decides
 what they mean there; only a few special ports, such as a world position offset, are converted.* The fixed names of §6 are #367, the ports
-of §2 and §3 are #375. The UV rows of §1 are read from the code of the engines and our shaders; no picture was made for them.
+of §2 and §3 are #375. The UV rows of §1 are read from the code; engine tests that show them in pictures exist (§9) and have not run yet.
 
 **The rule: the port decides, by its name.** Nobody chooses a kind for a value. A plain parameter is never converted, a special port
 always is.
@@ -15,30 +15,31 @@ textures:
 | | Rule |
 |---|---|
 | U, V | (0, 0) is the picture's top left; U grows to the right, V **down** |
-| A flow or offset of (0, 1) | adds to V: the sampling place goes down, so the picture moves up |
+| Sprite | the picture is upright |
+| Shape (Plane, Box, Cylinder, ...) | V = 0 at the **bottom** (`unscaledPosition`: y = v - 0.5): the picture is upside down, in every engine |
+| Ribbon | V = 1 on the side tangent x reference (toward the viewer): the left of the way it runs, up when it runs to the right |
+| A flow or offset of (0, 1) | adds to V: on a sprite the sampling place goes down, so the picture moves up; on a shape the other way |
 | Rotation in UV (Transform UV) | a positive angle turns the sampling place clockwise as seen, the picture the other way |
 | Procedural Texture | the same texel at the same UV in every engine |
-| Normal Map | red to the right, green **down** (Flip Y = 0) |
+| Normal Map | red to the right, green toward V = 1 (Flip Y = 0) |
 | Speed 1 | one UV unit a second, whatever the size of the plane |
 
 **Do the engines agree today?** The pixel program, its textures and the UVs of LIBERA's shapes and ribbons use the same numbers in all
 three. LIBERA's sprite pass in Unity turns V over before the program, because Unity's quad starts at the bottom. What does not agree:
 
-| Case | Unreal, Godot | Unity | Proposal |
+| Case | Unreal, Godot | Unity | Decided |
 |---|---|---|---|
-| Engine Material on a **sprite** | V grows down | V grows **up**: a flow of (0, 1) runs the other way | stays: Unity's own textures need it. A line in the guide: use `1 - v` for LIBERA's flow |
-| Procedural Texture in an Engine Material on a sprite | upright | upside down | the same line |
-| Procedural Material on an imported **Engine Model** | refused when it loads | not drawn: the model keeps its own materials, and nothing says so | see below |
-| Engine texture on a LIBERA shape | upright | upside down (the guide says it for Point Texture) | stays, a line in the guide |
-| Normal Map in an Engine Material | Unreal reads green down: right. Godot reads green up | reads green up | the texture stays the same; Unity's and Godot's material turns green over. A line in the guide |
+| Engine Material on a **sprite** or imported model | V grows down | V grows **up**: a flow of (0, 1) runs the other way | stays: Unity's own textures need it. The guide says: `1 - v` for LIBERA's flow |
+| Engine image on a LIBERA **ribbon** that runs to the right | upside down | upright | stays; the guide says it |
+| Engine Material on a LIBERA **shape**, CPU and Direct Draw | not used: the shape is white | drawn | open: the converter refuses the pair for a GPU Model Renderer only |
+| Procedural Material on an imported **Engine Model** | not drawn | not drawn | the converter refuses it, until #380 makes it work |
+
+An earlier version of this page had two more rows, a Procedural Texture and its Normal Map in an Engine Material. They cannot meet: an Engine
+Material's texture input takes an engine texture, not a Procedural Texture. It also said that an engine image on a LIBERA shape or
+ribbon is upside down in Unity. It is the other way round, which came out when the tests of §9 were written.
 
 The shared function `LiberaDistortionOffset` would read a normal map with green *up*, against LIBERA's own Normal Map. Nothing calls
-it that way today; it is made to agree when something does. The Unity cases are read from the code and have no picture yet.
-
-**A Procedural Material on an Engine Model draws in no engine.** An earlier version of this page said that Unity draws it upside down;
-it does not draw it. The converter refuses the pair for a GPU Model Renderer and lets it through for CPU and Direct Draw. Unreal and
-Godot then refuse the effect when it loads, and Unity ignores the material. The converter should refuse all of them with the GPU
-renderer's message. If the pair is ever supported, Unity's shader must turn V for engine meshes, because their V grows up.
+it that way today; it is made to agree when something does.
 
 ## 2. The special ports
 
@@ -83,8 +84,10 @@ by its own weight per vertex (height, UV, noise). That is the use of the port, a
 - *Animated Engine Material parameters*: plain. They are the engine material's own names.
 - *Conversion*: once in Core for CPU particles, once in the shared instance parameter shader for GPU particles, with the component's own
   basis. So a game with its own Effect Axes is right too, and no material function has to know the engine's axes.
-- *Cost*: a draw without the ports is unchanged: same bytes, same shader. A port takes four floats per instance, counts as one of the
-  10 parameters of a renderer, and needs three multiplications and a reordering.
+- *Cost*: a draw without the ports is unchanged: the same 752 bytes of constants, the same shader. The ports take no room of their own there: a
+  port's block has a constant that is always 0, so its four floats say instead how the port turns (`EffectToHost::code`), and a bit
+  in its offset says that it is a port. A port takes four floats per instance, counts as one of the 10 parameters of a renderer, and
+  needs a multiplication and a reordering.
 
 **Bounds.** Vertices that leave the draw's box are culled too early.
 
@@ -96,7 +99,8 @@ by its own weight per vertex (height, UV, noise). That is the use of the port, a
 - *Fixed* (all GPU renderers): the author's box and padding must contain it; the pin's help says so.
 - *Unreal, each instance*: the engine also culls every instance by the mesh's own box, for the view and for the pages of virtual shadow maps.
   It knows no box per instance that could follow the offset, so a draw with World Offset gives a box that always passes.
-  The cost: such a draw is culled as a whole, not per instance.
+  The cost: such a draw is culled as a whole, not per instance. The help of the port and the guide say what that means for many
+  particles far apart.
 
 **Shadows.** Our draws cast none, except a Unity GPU Model with an Engine Material. It draws with the material's own ShadowCaster
 pass, where the parameters can be read as in the other passes. So the shader adds the offset in both; the guide says so, and the
@@ -179,4 +183,10 @@ marker. Four effects play them in each engine, turned, scaled and moved, CPU spr
 - Points: the shared directions check of #367, with the fixed names.
 
 Tests: Unreal `Libera.Render.MaterialParameters.WorldPorts`, Unity `LiberaMaterialParameterVerification`, Godot
-`material_parameter_smoke.gd`. Open: one arrow picture per row of §1, in Unity against Unreal.
+`material_parameter_smoke.gd`.
+
+- **The same picture in every engine** (`world-ports-*`, `Tools/engine-capture-pairs.json`): the same turn, size, places and camera; the vertices
+  move half the way, a quarter by each port, and the colour is World Direction in effect axes. The comparison only reports.
+- **UV, one picture per row of §1**: Unity, an image file and a model file that Unity itself imported, on CPU and GPU sprites, CPU and GPU models and a
+  ribbon, with the mesh's own UV and with `1 - v`, and how far a flow of (0, 0.25) moves the picture (`LiberaUvCases.cs`). Unreal
+  (`Libera.Render.MaterialParameters.Uv`) and Godot: V on a sprite and on a ribbon.

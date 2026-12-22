@@ -59,6 +59,7 @@ namespace LiberaFx.Unity.Editor
             internal bool ribbon;  // #341 values, color or tile on a ribbon (LiberaRibbonMaterialCases.cs)
             internal Surface surface; // #342 how its material blends (LiberaMaterialSurfaceCases.cs)
             internal World world;  // #375 the world ports (LiberaWorldPortCases.cs)
+            internal bool uv;      // #375 what a UV shows on an engine's mesh and on a ribbon (LiberaUvCases.cs)
             internal bool urp, deferred;
             internal string pick;  // the URP sub graph's entry
         }
@@ -93,7 +94,7 @@ namespace LiberaFx.Unity.Editor
             new Case { name = "URP sub graph, Glow", package = "parameters-cpu-model", shader = "Glow", route = "expanded", pick = "studio.params/Glow" },
             new Case { name = "URP sub graph, ParticleTime", package = "parameters-cpu-model", shader = "Time", route = "expanded", pick = "libera.params/ParticleTime" },
             new Case { name = "URP sub graph, a name the list lacks", package = "parameters-cpu-model", shader = "Gone", route = "expanded", pick = "studio.params/Gone" }
-        }.Concat(WorldCases()).Concat(RibbonCases()).Concat(SurfaceCases()).ToArray();
+        }.Concat(WorldCases()).Concat(UvCases()).Concat(RibbonCases()).Concat(SurfaceCases()).ToArray();
 
         static LiberaMaterialParameterVerification() => EditorApplication.playModeStateChanged += Changed;
 
@@ -113,6 +114,7 @@ namespace LiberaFx.Unity.Editor
                 File.WriteAllText(Folder + "/Mesh.shader", ShaderText("Mesh", null, null));
                 WriteSurfaceShaders();
                 WriteWorldShaders();
+                WriteUvAssets();
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 var urp = LiberaVisualScene.CreateUrp(out var note);
                 SessionState.SetString(UrpNote, urp != null ? "" : note);
@@ -319,7 +321,7 @@ ENDCG } } }
             owner.transform.position = place;
             if (package.StartsWith("world-", StringComparison.Ordinal))
             {
-                owner.transform.rotation = Quaternion.Euler(20, 35, 15);
+                owner.transform.rotation = step >= 0 && cases[step].world == World.Pair ? pairTurn : Quaternion.Euler(20, 35, 15);
                 owner.transform.localScale = Vector3.one * .5f;
             }
             owner.SetActive(false);
@@ -356,7 +358,10 @@ ENDCG } } }
                 if (step >= 0 && frame < last + 4)
                 {
                     ++frame;
-                    if (frame % Younger == 0 && frame / Younger < places.Length) start(frame / Younger);
+                    var next = frame % Younger == 0 && frame / Younger < places.Length ? frame / Younger : -1;
+                    if (cases[step].world != World.Pair) { if (next >= 0) start(next); }
+                    else if (next == places.Length - 1) // all of one age, as in the other engines
+                        for (var index = 0; index < places.Length; ++index) start(index);
                     if (frame == last + 1)
                     {
                         Verify(cases[step]);
@@ -398,6 +403,11 @@ ENDCG } } }
                 start(0);
                 return;
             }
+            if (item.uv)
+            {
+                BeginUv(item);
+                return;
+            }
             if (item.world != World.None) BeginWorld(item);
             var path = Folder + "/" + (item.world != World.None ? "World" : "") + item.shader + (item.pick != null ? ".shadergraph" : ".shader");
             var shader = AssetDatabase.LoadAssetAtPath<Shader>(path);
@@ -408,7 +418,7 @@ ENDCG } } }
             Check(LiberaFxMaterialParameters.Reads(material), item.name + ": the material is seen to read parameters");
             var bindings = Bindings(item.package, Cube(item.secondUv), material);
             start = index => Play(item.package, bindings, new Vector3(places[index], 0, 0));
-            start(0);
+            if (item.world != World.Pair) start(0);
         }
 
 
@@ -429,6 +439,11 @@ ENDCG } } }
             if (item.world != World.None)
             {
                 VerifyWorld(item, components);
+                return;
+            }
+            if (item.uv)
+            {
+                VerifyUv(item);
                 return;
             }
             if (item.color)

@@ -271,6 +271,21 @@ void materialParameterBlocks()
             double turned[3];
             require(liberafx::convertCoordinates(host.basis, liberafx::SpatialValueKind::Vector, true, rows + 20, 3, turned) == liberafx::Result::Ok);
             for (auto lane = 0; lane < 3; ++lane) require(std::abs(turned[lane] - values[lane]) < 1e-4);
+            // The four numbers gpu-instance-parameters turns with, from the basis and from an engine's affine rows of it.
+            const auto effect = liberafx::EffectToHost{host.basis};
+            float code[4], same[4], affine[12]{};
+            effect.code(true, code);
+            for (auto lane = 0; lane < 3; ++lane)
+            {
+                const auto axis = static_cast<int>(std::abs(code[lane])) - 1;
+                require(axis >= 0 && axis < 3 && static_cast<float>(rows[20 + axis]) * (code[lane] < 0 ? -1 : 1) * code[3] == host.offset[lane]);
+                for (auto column = 0; column < 3; ++column) affine[lane * 4 + column] = effect.axes[lane][column] * effect.unitsPerMetre;
+                affine[lane * 4 + 3] = 1000;
+            }
+            liberafx::EffectToHost::code(affine, 4, true, same);
+            for (auto lane = 0; lane < 4; ++lane) require(code[lane] == same[lane]);
+            liberafx::EffectToHost::code(affine, 4, false, same);
+            require(same[3] == 1 && same[0] == code[0]);
             require(parameters.reach(rows, 23, 2) == 4); // metres: the second particle's
         }
     rows[20] = std::numeric_limits<double>::quiet_NaN();

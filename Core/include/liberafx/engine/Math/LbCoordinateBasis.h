@@ -93,8 +93,37 @@ struct EffectToHost final {
         const float x = value[0], y = value[1], z = value[2], scale = units ? unitsPerMetre : 1.0f;
         for (auto axis = 0; axis < 3; ++axis) value[axis] = (axes[axis][0] * x + axes[axis][1] * y + axes[axis][2] * z) * scale;
     }
+    // The same turn in four numbers, as gpu-instance-parameters reads it: for each host axis the effect's axis (1-3) with its sign,
+    // then the factor. rows: three rows (stride floats apart) that hold a basis: one axis times the units in each.
+    static void code(const float* rows, std::size_t stride, bool units, float out[4]) noexcept
+    {
+        out[3] = 1;
+        for (auto row = std::size_t{}; row < 3; ++row)
+            for (auto column = std::size_t{}; column < 3; ++column)
+            {
+                const auto value = rows[row * stride + column];
+                const auto size = value < 0 ? -value : value;
+                // A basis holds one number a row; what rounding left in the other places is far below the half.
+                if (size * 2 <= rowSize(rows + row * stride)) continue;
+                out[row] = static_cast<float>(column + 1) * (value < 0 ? -1.0f : 1.0f);
+                if (units) out[3] = size;
+            }
+    }
+    void code(bool units, float out[4]) const noexcept
+    {
+        code(&axes[0][0], 3, false, out);
+        if (units) out[3] = unitsPerMetre;
+    }
     float axes[3][3]{}; // host x, y, z from effect x, y, z
     float unitsPerMetre;
+
+private:
+    static auto rowSize(const float* row) noexcept -> float
+    {
+        auto size = 0.0f;
+        for (auto i = 0; i < 3; ++i) size += row[i] < 0 ? -row[i] : row[i];
+        return size;
+    }
 };
 // #162: an effect-space value the effect hands out (a Game I/O output, a root value, a debug Matrix), relative to the
 // instance origin O as every effect output is (#144 stage 5), in host world coordinates: the basis converts it once

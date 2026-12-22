@@ -3,6 +3,7 @@
 #include "LiberaGpuStages.h"
 #include "Gpu/LiberaGpuCpuSprites.h"
 #include "RenderGraphUtils.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 
 #include <atomic>
@@ -25,8 +26,6 @@ class FLiberaGpuInstanceParametersCS : public FGlobalShader
         SHADER_PARAMETER(FUintVector4, LiberaGpuParametersInfo)
         SHADER_PARAMETER_ARRAY(FUintVector4, LiberaGpuParametersOffsets, [kLbOffsetVectors])
         SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuParametersValues, [kLbValueVectors])
-        SHADER_PARAMETER(FUintVector4, LiberaGpuParametersPorts)
-        SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuParametersAxes, [3])
     END_SHADER_PARAMETER_STRUCT()
     static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
     {
@@ -108,11 +107,12 @@ FRDGBufferRef AddLiberaGpuInstanceParameters(FRDGBuilder& graph, const FLiberaGp
     }
     const auto offset = LiberaGpuStepPort(step, liberafx::draw::kLbWorldOffsetChannel);
     const auto direction = LiberaGpuStepPort(step, liberafx::draw::kLbWorldDirectionChannel);
-    pass->LiberaGpuParametersPorts = FUintVector4(uint32(offset), uint32(direction), 0u, 0u); // INDEX_NONE: 0xffffffff
-    const auto units = LiberaGpuUnitsPerMetre(effectToHost);
-    for (auto row = 0; row < 3; ++row)
-        pass->LiberaGpuParametersAxes[row] = FVector4f(effectToHost.M[row][0] / units, effectToHost.M[row][1] / units,
-            effectToHost.M[row][2] / units, units);
+    for (const auto block : {offset, direction})
+    {
+        if (block == INDEX_NONE) continue;
+        pass->LiberaGpuParametersOffsets[block / 4][block % 4] |= liberafx::draw::kLbWorldPortBit;
+        liberafx::EffectToHost::code(&effectToHost.M[0][0], 4, block == offset, &pass->LiberaGpuParametersValues[block].X);
+    }
     const auto* shaders = GetGlobalShaderMap(GMaxRHIFeatureLevel);
     const auto dispatch = [&](const auto& shader)
     {

@@ -39,7 +39,7 @@
   "MaterialParameters.Own.FlipbookTime.Lanes": "次のフレームへのブレンド (0-1)|フレーム位置|フレーム数|位相 (0-1)",
   "MaterialParameters.Own.ParticleTime": "パーティクルの経過時間と乱数",
   "MaterialParameters.Own.ParticleTime.Lanes": "経過時間（秒）|経過時間 / 寿命 (0-1)|寿命（秒）|乱数 (0-1)",
-  "MaterialParameters.Own.WorldOffset": "ワールドでの移動量です。メートル、X が右、Y が上、Z が前で渡すと、マテリアルにはエンジンの軸と単位で届き、World Position Offset にそのまま使えます。固定の範囲（すべての GPU レンダラー）では、箱と余白にこの移動量が収まるようにしてください。",
+  "MaterialParameters.Own.WorldOffset": "ワールドでの移動量です。メートル、X が右、Y が上、Z が前で渡すと、マテリアルにはエンジンの軸と単位で届き、World Position Offset にそのまま使えます。固定の範囲（すべての GPU レンダラー）では、箱と余白にこの移動量が収まるようにしてください。Unreal では、レンダラーのパーティクルを全部描くか全部省くかになります。遠くまで多く散らばるときは、小さいエフェクトに分けてください。",
   "MaterialParameters.Own.WorldOffset.Lanes": "x|y|z|0",
   "MaterialParameters.Own.WorldDirection": "ワールドでの向きです（光、風、法線など）。X が右、Y が上、Z が前で渡すと、マテリアルにはエンジンの軸で、長さはそのままで届きます。",
   "MaterialParameters.Own.WorldDirection.Lanes": "x|y|z|0"

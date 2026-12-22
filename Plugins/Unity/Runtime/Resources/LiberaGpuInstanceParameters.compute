@@ -16,8 +16,6 @@ uint _Base;
 uint4 _Info;
 uint4 _Offsets[9];
 float4 _Values[36];
-uint4 _Ports;
-float4 _Axes[3];
 
 // The read value, or the default when it is not finite (Core's MaterialParameters::write does the same).
 float LiberaParameterLane(float read, float other)
@@ -41,15 +39,15 @@ void LiberaWriteParameters(uint3 id, bool world)
     {
         float4 value = _Values[b];
         uint offset = _Offsets[b / 4u][b % 4u];
-        if (world && (b == _Ports.x || b == _Ports.y))
+        if (world && (offset & 0xc0000000u) == 0x40000000u)
         {
-            // #375 as EffectToHost::turn: three numbers in the effect's axes and metres, in the host's for the material.
-            float3 read = float3(LiberaParameterLane(_Outputs[row + offset], value.x),
-                LiberaParameterLane(_Outputs[row + offset + 1u], value.y),
-                LiberaParameterLane(_Outputs[row + offset + 2u], value.z));
-            float units = b == _Ports.x ? _Axes[0].w : 1.0;
-            value = float4(dot(_Axes[0].xyz, read) * units, dot(_Axes[1].xyz, read) * units,
-                dot(_Axes[2].xyz, read) * units, value.w);
+            // #375 as EffectToHost::turn: three numbers in the effect's axes and metres, in the host's for the material. Host axis i is
+            // the effect's axis abs(value[i]) - 1 with the sign of value[i], times value.w.
+            uint from = row + (offset & 0x3fffffffu);
+            uint3 axis = uint3(abs(value.xyz)) - uint3(1u, 1u, 1u);
+            value = float4(LiberaParameterLane(_Outputs[from + axis.x], 0.0) * sign(value.x),
+                LiberaParameterLane(_Outputs[from + axis.y], 0.0) * sign(value.y),
+                LiberaParameterLane(_Outputs[from + axis.z], 0.0) * sign(value.z), 0.0) * value.w;
         }
         else if (offset != 0xffffffffu)
         {
