@@ -32,6 +32,7 @@ WRITERS = [
     ['--world-field-fixtures', 'wf'],
     ['--emitter-delta-fixtures', 'emitter-delta'],
     ['--gpu-modules-fixtures', 'gpu-modules'],
+    ['--project-shader-fixtures', 'project-shader'],
     ['--visual-check-fixtures', 'visual-check'],
     ['--moving-home-fixtures', 'moving-home'],
     ['--shared-chandelier-fixtures', 'shared-chandelier'],
@@ -146,6 +147,10 @@ def write_tool_fixtures(steps: Steps) -> None:
     steps.run('ribbon fixture', [*ribbon, '--output-package', str(out / 'ribbon/ribbon.lfxp')])
     steps.run('camera-failure-plane fixture', [*ribbon, '--output-package', str(out / 'ribbon/camera-failure-plane.lfxp'), '--camera-facing', '--include-model'])
     steps.run('converter: clock', ['dotnet', 'run', '--project', str(repo / 'Converter/Cli'), '--', 'convert', str(tests / 'clock.lfxproj'), str(out / 'clock/clock.lfxp')])
+    for name in ('good', 'broken'):   # #326: the interpreter with the shader function of the pack that the writer left there
+        pack = out / 'project-shader' / name
+        steps.run(f'converter: project interpreter ({name})', ['dotnet', 'run', '--project', str(repo / 'Converter/Cli'), '--', 'shaders', '--root', str(repo),
+                  '--project', str(pack / 'project.lfxsettings'), '--nodes', str(pack), '--outdir', str(pack)])
     gpu_tests = ['dotnet', 'run', '--project', str(repo / 'Converter/Gpu.Tests'), '--']
     steps.run('gpu-core export', [*gpu_tests, '--export', str(out / 'gpu-core')])
     steps.run('gpu-fluid export', [*gpu_tests, '--export-fluid', str(out / 'gpu-fluid')])

@@ -186,7 +186,7 @@ COPY_READY = {
     # THIRD-PARTY-NOTICES.txt: godot-cpp is linked into bin/liberafx_godot.* (#222).
     'Godot': CopyReady(
         'liberafx', ('USAGE.txt', 'LIVE_PREVIEW.txt', 'THIRD-PARTY-NOTICES.txt', 'plugin.cfg', 'icon.png',
-                     *(f'liberafx_{name}.gd' for name in ('editor_plugin', 'import_plugin', 'bundle_import_plugin', 'library_import', 'package', 'effect_playback',
+                     *(f'liberafx_{name}.gd' for name in ('editor_plugin', 'import_plugin', 'bundle_import_plugin', 'library_import', 'export_plugin', 'package', 'effect_playback',
                                                           'live_preview', 'package_preview', 'parameter_node', 'resource_adapter', 'statistics_overlay')),
                      *(f'shaders/{name}.gdshaderinc' for name in ('libera_sprite', 'libera_metaball', 'params/lodfade', 'params/parameters'))),
         {'win-x64/liberafx.gdextension': 'liberafx.gdextension', 'win-x64/bin/liberafx_godot.dll': 'bin/liberafx_godot.dll'},

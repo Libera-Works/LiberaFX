@@ -1820,6 +1820,86 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "project_shader_smoke": {
+      "files": [
+        {
+          "from": "project-shader/own.lfxp",
+          "to": "project-own.lfxp"
+        },
+        {
+          "from": "project-shader/broken.lfxp",
+          "to": "project-broken.lfxp"
+        },
+        {
+          "from": "project-shader/plain.lfxp",
+          "to": "project-plain.lfxp"
+        },
+        {
+          "from": "project-shader/good/libera-interpreter.json",
+          "to": "project-good.json"
+        },
+        {
+          "from": "project-shader/broken/libera-interpreter.json",
+          "to": "project-broken.json"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
+    "project_shader_game_smoke": {
+      "files": [
+        {
+          "from": "project-shader/own.lfxp",
+          "to": "project-own.lfxp"
+        },
+        {
+          "from": "project-shader/plain.lfxp",
+          "to": "project-plain.lfxp"
+        },
+        {
+          "from": "project-shader/good/libera-interpreter.json",
+          "to": "project-good.json"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile"
+      ],
+      "window": false,
+      "env": {},
+      "args": [
+        "{artifacts}"
+      ],
+      "timeoutSeconds": 240,
+      "testHooks": true
+    },
+    "project_shader_export_smoke": {
+      "files": [],
+      "repoFiles": [
+        {
+          "from": "Plugins/Godot/liberafx_export_plugin.gd",
+          "to": "liberafx_export_plugin.gd"
+        }
+      ],
+      "extension": false,
+      "renderers": [
+        "mobile"
+      ],
+      "window": false,
+      "env": {},
+      "args": [
+        "{artifacts}"
+      ],
+      "timeoutSeconds": 180
+    },
     "gpu_decal_smoke": {
       "files": [
         {

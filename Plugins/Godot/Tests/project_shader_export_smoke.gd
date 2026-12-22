@@ -1,0 +1,56 @@
+extends SceneTree
+
+# #326: the project's interpreter file reaches an exported game. Writes two small projects, exports a .pck of each (--export-pack
+# needs no export templates) and asks a Godot that runs the .pck. One preset exports all resources, the other only the main scene.
+# With liberafx_export_plugin.gd the file must arrive in both; what happens without it is printed.
+
+const FILE := "libera-interpreter.json"
+
+
+func _initialize() -> void:
+	var work := OS.get_cmdline_user_args()[0]
+	for filter in ["all_resources", "scenes"]:
+		for plugin in [true, false]:
+			var found := export_and_look(work.path_join("%s-%s" % [filter, "plugin" if plugin else "plain"]), filter, plugin)
+			print("PROJECT_SHADER_EXPORT filter=%s plugin=%s -> %s" % [filter, plugin, found])
+			if plugin and found != "same":
+				push_error("The interpreter file did not reach the exported game")
+				quit(1)
+				return
+	print("LIBERA_PROJECT_SHADER_EXPORT_SMOKE_OK")
+	quit(0)
+
+
+func export_and_look(folder: String, filter: String, plugin: bool) -> String:
+	DirAccess.make_dir_recursive_absolute(folder.path_join("addons/liberafx"))
+	var enabled := "\n[editor_plugins]\nenabled=PackedStringArray(\"res://addons/liberafx/plugin.cfg\")\n" if plugin else ""
+	write(folder, "project.godot", "config_version=5\n[application]\nconfig/name=\"export\"\nrun/main_scene=\"res://main.tscn\"\n[libera_fx]\nshaders/project_interpreter=\"res://fx/%s\"\n%s" % [FILE, enabled])
+	write(folder, "export_presets.cfg", "[preset.0]\nname=\"pack\"\nplatform=\"Windows Desktop\"\nrunnable=true\nexport_filter=\"%s\"\nexport_files=PackedStringArray(\"res://main.tscn\")\ninclude_filter=\"\"\nexclude_filter=\"\"\n[preset.0.options]\n" % filter)
+	write(folder, "main.tscn", "[gd_scene load_steps=2 format=3]\n[ext_resource type=\"Script\" path=\"res://main.gd\" id=\"1\"]\n[node name=\"Main\" type=\"Node\"]\nscript = ExtResource(\"1\")\n")
+	write(folder, "main.gd", "extends Node\nfunc _ready() -> void:\n\tprint(\"FILE=\", FileAccess.get_file_as_string(\"res://fx/%s\").md5_text())\n\tget_tree().quit()\n" % FILE)
+	DirAccess.make_dir_recursive_absolute(folder.path_join("fx"))
+	var text := "{ \"simulate\": \"#version 450\\n\" }\n"
+	write(folder, "fx/" + FILE, text)
+	write(folder, "addons/liberafx/plugin.cfg", "[plugin]\nname=\"x\"\ndescription=\"\"\nauthor=\"\"\nversion=\"1\"\nscript=\"plugin.gd\"\n")
+	write(folder, "addons/liberafx/plugin.gd", "@tool\nextends EditorPlugin\nvar it: EditorExportPlugin\nfunc _enter_tree() -> void:\n\tit = preload(\"liberafx_export_plugin.gd\").new()\n\tadd_export_plugin(it)\nfunc _exit_tree() -> void:\n\tremove_export_plugin(it)\n")
+	write(folder, "addons/liberafx/liberafx_export_plugin.gd", FileAccess.get_file_as_string("res://liberafx_export_plugin.gd"))
+	var pack := folder + ".pck"
+	var output := []
+	var code := OS.execute(OS.get_executable_path(), ["--headless", "--path", folder, "--export-pack", "pack", pack], output, true)
+	if not FileAccess.file_exists(pack):
+		print("\n".join(output))
+		return "no pack (%d)" % code
+	output.clear()
+	OS.execute(OS.get_executable_path(), ["--headless", "--main-pack", pack], output, true)
+	var said := "\n".join(output)
+	if said.contains("FILE=" + text.md5_text()):
+		return "same"
+	if said.contains("FILE=" + "".md5_text()):
+		return "missing"
+	return "unknown: " + said
+
+
+func write(folder: String, name: String, text: String) -> void:
+	var file := FileAccess.open(folder.path_join(name), FileAccess.WRITE)
+	file.store_string(text)
+	file.close()

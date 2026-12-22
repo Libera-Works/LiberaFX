@@ -1,5 +1,6 @@
 // Verification only (LIBERAFX_GODOT_TEST_HOOKS): execution trace, recorded receipts and inactive recording.
 #include "LiberaFxGodotGpuImpl.h"
+#include "LiberaFxGodotProjectShader.h"
 #include "LiberaFxGodotShaderCache.h"
 
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
@@ -12,7 +13,8 @@ auto PackageGpuRenderer::Impl::ensureTracePipeline(String& error) -> Result
         return Result::Ok;
     }
     // The same interpreter (and the same shared program): a nonzero TraceCount switches the trace on.
-    return sharedCompute(*device, kLbComputeSource, "LiberaFX LGPK execution evidence", traceShader, tracePipeline, error)
+    const auto own = project_shader::current(); // #326
+    return sharedCompute(*device, own ? own->simulate.c_str() : kLbComputeSource, "LiberaFX LGPK execution evidence", traceShader, tracePipeline, error)
         ? Result::Ok : Result::NotReady;
 }
 

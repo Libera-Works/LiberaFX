@@ -2,7 +2,9 @@
 // play (PackageGpuRenderer::prewarmPrograms). The programs themselves are shared by every player (sharedCompute).
 #include "LiberaFxGodotGpuImpl.h"
 #include "LiberaFxGodotGpuMaterialParameters.h"
+#include "LiberaFxGodotProjectShader.h"
 #include "LiberaFxGodotShaderCache.h"
+#include "liberafx/engine/Gpu/LbGpuPayload.h"
 
 #include <algorithm>
 
@@ -13,7 +15,27 @@ auto PackageGpuRenderer::Impl::createPrograms(bool fixedStep, String& error) -> 
     const auto program = [&](const char* source, const char* name, RID& shader, RID& pipeline) {
         return sharedCompute(*device, source, name, shader, pipeline, error);
     };
-    if (!program(kLbComputeSource, "LiberaFX LGPK v1", shader, pipeline) ||
+    const auto any = [&](const auto& uses) {
+        return std::any_of(emitters.begin(), emitters.end(), uses) ||
+            std::any_of(templates.begin(), templates.end(), [&](const auto& definition) {
+                return std::any_of(definition.emitters.begin(), definition.emitters.end(), uses);
+            });
+    };
+    // #326: one interpreter for all effects. When the project's does not compile, only the effects that need it stop.
+    auto own = project_shader::current();
+    if (own && !program(own->simulate.c_str(), "LiberaFX LGPK v1 with the project's operators", shader, pipeline))
+    {
+        error = project_shader::failed(*own, error);
+        if (any([](const EmitterConfig& config) {
+                return std::any_of(config.kernels.begin(), config.kernels.end(), [](const Kernel& kernel) {
+                    return gpu_payload::usesProjectOperators(kernel.packet.ptr(), static_cast<std::size_t>(kernel.packet.size()));
+                });
+            }))
+            return Result::NotReady;
+        error = String();
+        own.reset();
+    }
+    if ((!own && !program(kLbComputeSource, "LiberaFX LGPK v1", shader, pipeline)) ||
         !program(kLbPublishSource, "LiberaFX GPU particle presentation", publishShader, publishPipeline) ||
         !program(kLbRenderGraphSource, "LiberaFX GPU Render Graph", renderShader, renderPipeline) ||
         !program(kLbModelInstancesSource, "LiberaFX GPU model instances", modelShader, modelPipeline) ||
@@ -22,12 +44,6 @@ auto PackageGpuRenderer::Impl::createPrograms(bool fixedStep, String& error) -> 
         !program(kLbSpriteChannelsSource, "LiberaFX GPU sprite channel shader", channelShader, channelPipeline))
         return Result::NotReady;
     // The rest only when a system of the package, or of one of its templates, uses them.
-    const auto any = [&](const auto& uses) {
-        return std::any_of(emitters.begin(), emitters.end(), uses) ||
-            std::any_of(templates.begin(), templates.end(), [&](const auto& definition) {
-                return std::any_of(definition.emitters.begin(), definition.emitters.end(), uses);
-            });
-    };
     auto result = Result::Ok;
     if (any([](const EmitterConfig& config) { return !config.topologyDraws.empty(); }))
         result = topologyPipelines.create(*device, error);

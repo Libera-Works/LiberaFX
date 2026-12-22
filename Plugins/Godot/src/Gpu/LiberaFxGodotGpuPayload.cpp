@@ -3,6 +3,7 @@
 // one renderer per GPU program, texture lookups in the player's bindings, project render target slots, the Render
 // View fallback and the emitter seed. Sprite materials and models stay Core's types for the player's resolvers.
 #include "LiberaFxGodotGpuInternal.h"
+#include "LiberaFxGodotProjectShader.h"
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
 #include "liberafx/engine/Gpu/LbGpuBatch.h"
 
@@ -297,6 +298,7 @@ auto readGpuScope(const Bytes& containers, const Bytes& manifest, const Bytes& r
     auto failure = draw::DescribeError{};
     const auto json = payload::ScopeJson{containers.data(), containers.size(), manifest.data(), manifest.size(),
         renderConfig.data(), renderConfig.size()};
+    project_shader::current(); // #326: the project's operators are known before a package names them
     if (const auto read = payload::readGpuPayload(json, scope, &failure); read != Result::Ok)
         return fail(error, String::utf8(failure.message.c_str()), read);
     // #128: the scope's Render View; a name Godot cannot use draws into Game (logged once).

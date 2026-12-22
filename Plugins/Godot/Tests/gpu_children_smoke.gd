@@ -43,6 +43,7 @@ func run() -> void:
 	root.add_child(camera)
 	camera.position = Vector3(7, 4, 20)
 	if not OS.get_environment("LIBERAFX_GPU_LIVE_CASES").is_empty():
+		ProjectSettings.set_setting("libera_fx/shaders/project_interpreter", OS.get_environment("LIBERAFX_GPU_LIVE_INTERPRETER")) # #326
 		await live_timings(OS.get_environment("LIBERAFX_GPU_LIVE_CASES"))
 		quit(1 if failures > 0 else 0)
 		return

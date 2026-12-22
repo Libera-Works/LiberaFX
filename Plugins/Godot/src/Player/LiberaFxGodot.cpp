@@ -4,6 +4,7 @@
 #include "LiberaFxGodotMaterialParameters.h"
 #include "LiberaFxGodotSharedMaterials.h"
 #include "LiberaFxGodotGpuPool.h"
+#include "../Gpu/LiberaFxGodotProjectShader.h"
 #include "../Gpu/LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotLibrary.h"
@@ -241,6 +242,15 @@ void initialize(godot::ModuleInitializationLevel level)
             info["hint"] = godot::PROPERTY_HINT_ENUM;
             info["hint_string"] = "Parent,ComputeOnly";
             settings->add_property_info(info);
+            // #326: the interpreter with the shader functions of the project's node packs (read at the first GPU effect).
+            if (!settings->has_setting(project_shader::kLbInterpreterSetting)) settings->set_setting(project_shader::kLbInterpreterSetting, "");
+            settings->set_initial_value(project_shader::kLbInterpreterSetting, "");
+            auto interpreter = godot::Dictionary{};
+            interpreter["name"] = project_shader::kLbInterpreterSetting;
+            interpreter["type"] = godot::Variant::STRING;
+            interpreter["hint"] = godot::PROPERTY_HINT_FILE;
+            interpreter["hint_string"] = "*.json";
+            settings->add_property_info(interpreter);
         }
         registerThreadSettings(); // #251
         material_parameters::initialize(); // #300
