@@ -338,7 +338,7 @@ void AddLiberaFluidPlaneRasterPass(FRDGBuilder& graph,
     parameters->Shader.LiberaFluid2DSurfaceGrid = settings.Grid; parameters->Shader.LiberaFluid2DSurfacePhysicalDomain = settings.Domain;
     parameters->Shader.LiberaFluid2DSurfaceInitialDepth = settings.InitialDepth; parameters->Shader.LiberaFluid2DSurfaceHeightScale = settings.HeightScale;
     parameters->Shader.LiberaFluid2DSurfaceIgnition = settings.IgnitionTemperature;
-    parameters->Shader.LiberaFluid2DSurfaceCameraPosition = settings.Camera;
+    parameters->Shader.LiberaFluid2DSurfaceCamera = settings.Camera;
     const auto triangles = static_cast<uint32>(settings.Cells.X * settings.Cells.Y * 2);
     auto shaderMap = GetGlobalShaderMap(featureLevel);
     TShaderMapRef<FLiberaFluidPlaneVS> vertexShader(shaderMap);

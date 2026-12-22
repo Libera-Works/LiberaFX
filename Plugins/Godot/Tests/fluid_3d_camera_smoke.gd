@@ -6,8 +6,8 @@ extends "res://fluid_2d_gpu_smoke.gd"
 #     orthographic camera stands on its line of sight.
 # Stage Fluid3DSmoke.lfxp (ParticleSamplesTests, LIBERAFX_AUTHORING_SAMPLE_FIXTURES) next to this script.
 
-const VIEW := 1.6 # metres seen in the height
-const CENTRE := Vector3(0.5, 0.5, 0.5) # of the sample's box
+var view_height := 1.6 # metres seen
+var centre := Vector3(0.5, 0.5, 0.5) # of the sample's box
 const FAR := 1000.0 # smoke hangs under the box's ceiling: from 150 m its edge is still half a pixel off
 
 var viewport: SubViewport
@@ -26,16 +26,16 @@ func shot(name: String) -> Image:
 
 
 func look(direction: Vector3, distance: float, orthographic: bool) -> void:
-	camera.position = CENTRE - direction * distance
-	camera.look_at(CENTRE, Vector3.UP)
-	camera.near = 0.05
-	camera.far = distance + 10.0
+	camera.position = centre - direction * distance
+	camera.look_at(centre, Vector3.UP)
+	camera.near = maxf(0.05, distance - view_height * 6.0)
+	camera.far = distance + view_height * 6.0
 	if orthographic:
 		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-		camera.size = VIEW
+		camera.size = view_height
 	else:
 		camera.projection = Camera3D.PROJECTION_PERSPECTIVE
-		camera.fov = rad_to_deg(2.0 * atan(VIEW / 2.0 / distance))
+		camera.fov = rad_to_deg(2.0 * atan(view_height / 2.0 / distance))
 
 
 # x the mean difference over all pixels, y the largest one.

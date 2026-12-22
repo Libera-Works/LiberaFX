@@ -37,8 +37,10 @@ void vertex() {
 void fragment() {
     vec2 uv = vec2(UV.x, 1.0 - UV.y);
     vec3 light_direction = normalize((VIEW_MATRIX * vec4(0.3, 0.8, 0.5, 0.0)).xyz);
+    // Toward the viewer. Godot's VIEW points at the camera's position, also when an orthographic camera's rays are parallel.
+    vec3 view = PROJECTION_MATRIX[3][3] == 0.0 ? VIEW : vec3(0.0, 0.0, 1.0);
     vec4 shaded = LiberaFluid2DShade(texture(fluid_texture, uv), texture(fluid_fields, uv), uint(model_id),
-        ignition_temperature, normalize(NORMAL), VIEW, light_direction);
+        ignition_temperature, normalize(NORMAL), view, light_direction);
     ALBEDO = shaded.rgb;
     ALPHA = shaded.a;
 }

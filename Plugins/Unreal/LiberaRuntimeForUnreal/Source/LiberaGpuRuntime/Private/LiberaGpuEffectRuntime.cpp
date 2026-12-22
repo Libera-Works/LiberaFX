@@ -172,7 +172,9 @@ public:
             surface.Domain = FVector2f(State->FluidSettings.domainWidth, State->FluidSettings.domainHeight);
             surface.InitialDepth = State->FluidSettings.initialWaterDepth; surface.HeightScale = State->FluidSizeScale;
             surface.IgnitionTemperature = State->FluidSettings.ignitionTemperature;
-            surface.Camera = FVector3f(view.ViewMatrices.GetViewOrigin() + view.ViewMatrices.GetPreViewTranslation());
+            surface.Camera = view.IsPerspectiveProjection()
+                ? FVector4f(FVector3f(view.ViewMatrices.GetViewOrigin() + view.ViewMatrices.GetPreViewTranslation()), 1)
+                : FVector4f(-FVector3f(view.ViewMatrices.GetViewToWorld().GetUnitAxis(EAxis::Z)), 0);
             surface.Fields = State->FluidFieldOutput ? graph.RegisterExternalTexture(State->FluidFieldOutput.GetReference()) : nullptr;
             AddLiberaFluidPlaneRasterPass(graph, parameters, output.ViewRect,
                 view.GetFeatureLevel(), *State->ProfileName, &surface);

@@ -229,7 +229,7 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaFluidSurfaceShaderParameters, )
     SHADER_PARAMETER(FMatrix44f, LiberaFluid2DSurfaceViewProjection)
     SHADER_PARAMETER(FMatrix44f, LiberaFluid2DSurfaceModelToWorld)
     SHADER_PARAMETER(FVector3f, LiberaFluid2DSurfacePreViewTranslation)
-    SHADER_PARAMETER(FVector3f, LiberaFluid2DSurfaceCameraPosition)
+    SHADER_PARAMETER(FVector4f, LiberaFluid2DSurfaceCamera)
     SHADER_PARAMETER(FVector2f, LiberaFluid2DSurfaceDomainSize)
     SHADER_PARAMETER(FUintVector2, LiberaFluid2DSurfaceSurfaceCells)
     SHADER_PARAMETER(FVector2f, LiberaFluid2DSurfaceGrid)
@@ -529,7 +529,8 @@ struct FLiberaFluidSurfaceParameters
     float InitialDepth = .25f;
     float HeightScale = 1;
     float IgnitionTemperature = .5f;
-    FVector3f Camera = FVector3f(0, 0, 200);
+    // The camera position in translated world (w 1, perspective) or the direction toward the viewer (w 0, orthographic).
+    FVector4f Camera = FVector4f(0, 0, 200, 1);
     FRDGTextureRef Fields = nullptr;
 };
 

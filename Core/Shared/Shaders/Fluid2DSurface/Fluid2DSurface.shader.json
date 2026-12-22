@@ -17,7 +17,8 @@
     { "name": "ViewProjection", "type": "float4x4" },
     { "name": "ModelToWorld", "type": "float4x4" },
     { "name": "PreViewTranslation", "type": "float3" },
-    { "name": "CameraPosition", "type": "float3" },
+    // w 1: xyz the camera position in translated world (perspective). w 0: xyz the direction toward the viewer (orthographic).
+    { "name": "Camera", "type": "float4" },
     // Plane size in host units, cells of the drawn grid, simulation cells and domain metres.
     { "name": "DomainSize", "type": "float2" },
     { "name": "SurfaceCells", "type": "uint2" },

@@ -2726,10 +2726,12 @@
           "Libera.GPU.Fluid2D.GeneratedFieldConsumers",
           "Libera.GPU.Fluid2D.ModelsAndSceneFramebuffer",
           "Libera.GPU.Fluid2D.VorticityConfinement",
+          "Libera.Runtime.SceneColour",
           "Libera.Runtime.Spawnable.Fluid2DCompilerFixtures",
           "Libera.Runtime.Spawnable.FluidWind"
         ],
         "godot": [
+          "fluid_2d_camera_smoke",
           "fluid_2d_draw_consumers_smoke",
           "fluid_2d_field_consumers_smoke",
           "fluid_2d_generated_smoke",
@@ -2780,6 +2782,7 @@
         "Core/include/liberafx/engine/Fields/LbFluid3D.h",
         "Editor/Views/Gpu/GpuWorkspaceView.Fluid3D.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuFluid3D.*",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSceneColourTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaFluid3D*",
         "Plugins/Godot/src/Fields/LiberaFluid3D*", "Plugins/Godot/src/Fields/LiberaFxGodotFluid3D*",
         "Core/Source/Gpu/LbGpuPayloadFluid.cpp",
@@ -2802,7 +2805,7 @@
       "tests": {
         "dotnet": ["--fluid-3d", "--world-fields"],
         "ctest": ["liberafx_fluid3d_contract_tests", "liberafx_fluid3d_contract_fixture_tests"],
-        "unreal": ["Libera.Runtime.Spawnable.Fluid3DSamples", "Libera.Runtime.Spawnable.Fluid3DLargeWorldField"],
+        "unreal": ["Libera.Runtime.SceneColour", "Libera.Runtime.Spawnable.Fluid3DSamples", "Libera.Runtime.Spawnable.Fluid3DLargeWorldField"],
         "godot": ["fluid_3d_camera_smoke", "fluid_3d_samples_smoke", "fluid_3d_world_field_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFluid3DVerification.Run"]
       },

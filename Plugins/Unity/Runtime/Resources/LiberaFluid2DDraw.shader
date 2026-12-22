@@ -150,7 +150,8 @@ Shader "Libera/Fluid 2D"
                 // The look is the shader SDK module fluid-2d-shading (Unity is Y up).
                 float4 dye = tex2D(_MainTex, i.uv);
                 float4 field = tex2D(_LiberaFluidFields, i.uv);
-                float3 view = normalize(_WorldSpaceCameraPos.xyz - i.world);
+                // Toward the viewer: an orthographic camera's rays are parallel.
+                float3 view = normalize(unity_OrthoParams.w > .5 ? UNITY_MATRIX_V[2].xyz : _WorldSpaceCameraPos.xyz - i.world);
                 return half4(LiberaFluid2DShade(dye, field, (uint)(_LiberaFluidModel + .5), _LiberaFluidIgnition,
                     normalize(i.normal), view, normalize(float3(.3, .8, .5))));
             }

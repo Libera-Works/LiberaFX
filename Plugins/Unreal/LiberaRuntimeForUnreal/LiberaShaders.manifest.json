@@ -55,8 +55,8 @@
           "slot": -1
         },
         {
-          "name": "CameraPosition",
-          "engineName": "LiberaFluid2DSurfaceCameraPosition",
+          "name": "Camera",
+          "engineName": "LiberaFluid2DSurfaceCamera",
           "slot": -1
         },
         {

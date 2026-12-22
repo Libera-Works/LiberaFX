@@ -28,6 +28,40 @@ namespace LiberaFx.Unity.Editor
             foreach (var value in values) sum += value[lane];
             return sum;
         }
+        // The water under an orthographic camera is the water a perspective camera very far away sees (Fresnel, highlight).
+        private static string VerifyOrthographic(Camera camera, RenderTexture target, Texture2D capture)
+        {
+            const float View = 5;
+            var direction = new Vector3(.3f, -.3f, .9f).normalized;
+            Color[] Picture(bool orthographic, string name)
+            {
+                var distance = orthographic ? 10f : 10000f;
+                camera.orthographic = orthographic;
+                camera.orthographicSize = View / 2;
+                camera.fieldOfView = 2 * Mathf.Atan(View / 2 / distance) * Mathf.Rad2Deg;
+                camera.nearClipPlane = .05f;
+                camera.farClipPlane = distance + 50;
+                camera.transform.position = -direction * distance;
+                camera.transform.LookAt(Vector3.zero);
+                camera.Render();
+                RenderTexture.active = target;
+                capture.ReadPixels(new Rect(0, 0, 320, 240), 0, 0);
+                capture.Apply();
+                RenderTexture.active = null;
+                LiberaTestCapture.Save(capture, name);
+                return capture.GetPixels();
+            }
+            var wanted = Picture(false, "water-perspective-far");
+            var shown = Picture(true, "water-orthographic");
+            double sum = 0;
+            for (var i = 0; i < wanted.Length; i++)
+                sum += Math.Max(Math.Abs(wanted[i].r - shown[i].r), Math.Max(Math.Abs(wanted[i].g - shown[i].g), Math.Abs(wanted[i].b - shown[i].b)));
+            var mean = sum / wanted.Length;
+            Require(wanted[wanted.Length / 2 + 160].b > .1f, "The water is in the picture.");
+            Require(mean < .004, $"An orthographic camera draws the water as a camera far away does: mean difference {mean:F4}.");
+            return $"water, orthographic against far perspective: mean difference {mean:F4}";
+        }
+
         public static void Run() => LiberaVerification.End(Verify());
         internal static int Verify()
         {
@@ -134,6 +168,7 @@ namespace LiberaFx.Unity.Editor
                         foreach (var color in capture.GetPixels()) if (Math.Max(color.r, Math.Max(color.g, color.b)) > .005) colored++;
                         if (mode != "cold-fuel" && mode != "force-masked-empty") Require(colored > 10, mode + " dedicated renderer produced no visible pixels.");
                         File.WriteAllBytes(Path.Combine(output, "fluid-model-" + mode + ".png"), capture.EncodeToPNG());
+                        if (mode == "shallow-water-source") report.AppendLine(VerifyOrthographic(camera, target, capture));
                         report.AppendLine(mode + ": initialMass=" + initialMass + ", mass=" + mass + ", colored=" + colored);
                         fluid.Reset();
                         Require(Math.Abs(Sum(Read(fluid, 2, count), lane) - initialMass) < .0001, "Model reset did not restore initial state.");

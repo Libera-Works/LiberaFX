@@ -8,7 +8,7 @@ SamplerState LiberaFluid2DSurfaceLinear;
 float4x4 LiberaFluid2DSurfaceViewProjection;
 float4x4 LiberaFluid2DSurfaceModelToWorld;
 float3 LiberaFluid2DSurfacePreViewTranslation;
-float3 LiberaFluid2DSurfaceCameraPosition;
+float4 LiberaFluid2DSurfaceCamera;
 float2 LiberaFluid2DSurfaceDomainSize;
 uint2 LiberaFluid2DSurfaceSurfaceCells;
 float2 LiberaFluid2DSurfaceGrid;
@@ -66,7 +66,7 @@ float4 SurfacePixelMain(SurfaceVaryings varyings)
 {
     float4 dye = LiberaFluid2DSurfaceDye.SampleLevel(LiberaFluid2DSurfaceLinear,varyings.uv,0);
     float4 field = LiberaFluid2DSurfaceFields.SampleLevel(LiberaFluid2DSurfaceLinear,varyings.uv,0);
-    float3 view = normalize(LiberaFluid2DSurfaceCameraPosition - varyings.world);
+    float3 view = normalize(LiberaFluid2DSurfaceCamera.xyz - varyings.world * LiberaFluid2DSurfaceCamera.w);
     // Unreal is Z up.
     return LiberaFluid2DShade(dye, field, LiberaFluid2DSurfaceModel, LiberaFluid2DSurfaceIgnition, normalize(varyings.normal), view, normalize(float3(0.3, 0.5, 0.8)));
 }
