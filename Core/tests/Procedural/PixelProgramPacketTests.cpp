@@ -23,6 +23,7 @@ static_assert(static_cast<int>(PixelOperation::PixelSize) == 1024 && static_cast
     static_cast<int>(PixelOperation::Noise) == 1035 && static_cast<int>(PixelOperation::ColorRamp) == 1039 &&
     static_cast<int>(PixelOperation::Curve) == 1040 && static_cast<int>(PixelOperation::OutputChannels) == 1045 &&
     static_cast<int>(PixelOperation::End) == 1053);
+static_assert(static_cast<int>(FusedPixelOperation::MultiplyAdd) == 1000 && static_cast<int>(FusedPixelOperation::PowerPositive) == 1006 && kPixelSaturate == 256);
 static_assert(static_cast<int>(OldPixelNoise::Value) == 2009 && static_cast<int>(OldPixelNoise::Curl) == 2015);
 
 auto fixtureBytes() -> std::vector<std::uint8_t>
@@ -81,6 +82,9 @@ void testBrokenPackets()
     };
     auto out = Definition{};
     LIBERAFX_CHECK(decode(start().packet(), out) == LIBERA_OK);
+    auto limited = start();
+    limited.steps[2][1] += static_cast<float>(kPixelSaturate); // the ramp
+    LIBERAFX_CHECK(decode(limited.packet(), out) == LIBERA_OK);
     const auto nan = std::numeric_limits<float>::quiet_NaN();
     const Broken cases[] = {
         {"magic", [](auto& p) { p.header.magic ^= 1; }},
@@ -100,6 +104,10 @@ void testBrokenPackets()
         {"half an operation", [](auto& p) { p.steps[0][0] = 1030.5f; }},
         {"operation nan", [nan](auto& p) { p.steps[0][0] = nan; }},
         {"destination", [](auto& p) { p.steps[0][1] = 4; }},
+        {"destination with saturate", [](auto& p) { p.steps[0][1] = 4 + 256; }},
+        {"destination with an unknown bit", [](auto& p) { p.steps[0][1] = 1 + 512; }},
+        {"fused operation without its third input", [](auto& p) { p.steps[0][0] = 1000; }},
+        {"fused operation that does not exist", [](auto& p) { p.steps[0][0] = 1007; }},
         {"register not written yet", [](auto& p) { p.steps[0][2] = 2; }},
         {"register out of range", [](auto& p) { p.steps[0][2] = 40; }},
         {"constant row out of range", [](auto& p) { p.steps[0][3] = -100; }},

@@ -12,7 +12,7 @@
 // An input of 0 or more is a register; -1 - n is constant row n; kPixelNoInput stands where the operation has no such
 // input. table is the first constant row of the operation's own table, or 0. Registers hold four floats. Register 0
 // holds the pixel's UV (u, v, 0, 1) at the start and may be written like any other. The steps run in order. A result that is
-// not finite becomes 0, and every result is limited to +-65504. The program's result is the header's output, read like an
+// not finite becomes 0, and every result is limited to +-65504, or to 0..1 if the destination has kPixelSaturate added. The program's result is the header's output, read like an
 // input, so it may be a constant row.
 //
 // Wired values: the package lists only the inputs that have a wire, each with "row" (a constant row) and "lanes" (four
@@ -30,6 +30,8 @@ inline constexpr std::int32_t kPixelNoInput = 8388607;
 // Above this many the compiler computes a value again. A texture bake may have kPixelBakeRegisters.
 inline constexpr std::uint32_t kPixelRegisters = 32;
 inline constexpr std::uint32_t kPixelBakeRegisters = 128;
+// Added to the destination of a step whose result is limited to 0..1: the same as a Saturate step after it.
+inline constexpr std::uint32_t kPixelSaturate = 256;
 // A guard against broken files only, far above real use: 1 MiB of rows.
 inline constexpr std::uint32_t kPixelMaximumRows = 65536;
 // PixelInterpreter.lsl has the same number: with more, a shader returns 0 and runs no step.
@@ -81,6 +83,21 @@ enum class PixelOperation : std::uint32_t
     DepthFade,          // b (metres)
     CameraFade,         // b (start, length) in metres
     End                 // not an operation: the first free number
+};
+
+// Two to four operations of the shared table in one step, on all four lanes. The compiler puts them together
+// (PixelProgramFusing.cs). L limits a running result to +-65504 as the result of a separate step is, so one step gives the same
+// bits as the separate steps. The inputs under an L are registers or constants within +-65504.
+enum class FusedPixelOperation : std::uint32_t
+{
+    MultiplyAdd = 1000, // L(a * b) + c
+    MultiplyDifference, // a * L(b - c)
+    Product3,           // L(a * b) * c
+    Product4,           // L(L(a * b) * c) * d
+    Sum,                // L(L(a + b) + c) + d; d may be missing
+    Maximum,            // the largest of a, b, c and d; for three values c stands twice
+    PowerPositive,      // Pow of max(a, 0.000001) and b
+    End
 };
 
 // Temporary: the noises from before the Noise card, as 2000 + their old kind, with their old formulas. Stage D converts

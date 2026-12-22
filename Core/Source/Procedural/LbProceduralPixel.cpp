@@ -113,6 +113,8 @@ struct Rule final
 };
 constexpr std::uint8_t kLbA = 1, kLbB = 2, kLbC = 4, kLbD = 8, kLbAB = 3, kLbABC = 7, kLbABCD = 15;
 constexpr auto number(Op operation) -> std::uint32_t { return static_cast<std::uint32_t>(operation); }
+using Fused = procedural::FusedPixelOperation;
+constexpr auto number(Fused operation) -> std::uint32_t { return static_cast<std::uint32_t>(operation); }
 constexpr Rule kLbRules[] = {
     // The shared operation table (Editor/Assets/Vm/Operations.json).
     {3, kLbAB, 0, 0, false, false}, {4, kLbAB, 0, 0, false, false}, {5, kLbAB, 0, 0, false, false}, {6, kLbAB, 0, 0, false, false},
@@ -122,6 +124,11 @@ constexpr Rule kLbRules[] = {
     {26, kLbAB, 0, 0, false, false}, {27, kLbA, 0, 0, false, false}, {28, kLbA, 0, 0, false, false}, {29, kLbA, 0, 0, false, false},
     {30, kLbABC, 0, 0, false, false}, {31, kLbABC, 0, 0, false, false}, {36, kLbA, 0, 0, false, false},
     {42, kLbAB, 0, 0, false, false}, {43, kLbAB, 0, 0, false, false},
+    // Several of them in one step.
+    {number(Fused::MultiplyAdd), kLbABC, 0, 0, false, false}, {number(Fused::MultiplyDifference), kLbABC, 0, 0, false, false},
+    {number(Fused::Product3), kLbABC, 0, 0, false, false}, {number(Fused::Product4), kLbABCD, 0, 0, false, false},
+    {number(Fused::Sum), kLbABC, kLbD, 0, false, false}, {number(Fused::Maximum), kLbABCD, 0, 0, false, false},
+    {number(Fused::PowerPositive), kLbAB, 0, 0, false, false},
     // The image operations.
     {number(Op::PixelSize), 0, 0, 0, false, false}, {number(Op::Time), 0, 0, 0, false, false},
     {number(Op::TransformUv), kLbABC, 0, 0, false, false}, {number(Op::MoveUv), kLbABCD, 0, 1, false, false},
@@ -161,6 +168,7 @@ auto readStep(const float* row, Step& step) -> bool
         if (!whole(row[n], n >= 2 && n < 6 ? -kLbLargest : 0.0f, kLbLargest)) return false;
     step.operation = static_cast<std::uint32_t>(row[0]);
     step.destination = static_cast<std::uint32_t>(row[1]);
+    if (step.destination >= procedural::kPixelSaturate) step.destination -= procedural::kPixelSaturate;
     for (auto n = 0; n < 4; ++n) step.inputs[n] = static_cast<std::int32_t>(row[2 + n]);
     step.table = static_cast<std::uint32_t>(row[6]);
     step.variant = static_cast<std::uint32_t>(row[7]);
