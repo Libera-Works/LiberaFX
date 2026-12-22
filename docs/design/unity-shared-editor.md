@@ -1,13 +1,14 @@
 # Unity verifications that share an editor
 
-Most Unity verifications are short, and each one started its own editor: about 6 s for a check of 1 to 3 s. The ones that only need Edit mode now
+Most Unity verifications are short, and each one started its own editor: about 6 s for a check of 1 to 3 s. Most of them now
 share an editor, up to 8 at a time. This note says what that may hide, and how it does not.
 
 ## Which ones
 
 An entry of `Plugins/Unity/Editor/Tests/verifications.json` with `"group": true`. It must
 
-- do all its work inside its method. Play mode, `EditorApplication.update`, `delayCall` and `SessionState` need the editor's loop or a new domain.
+- do all its work inside its method, or be marked `"loop": true` as well. Play mode, `EditorApplication.update`, `delayCall` and `SessionState` need the
+  editor's loop or a new domain.
 - end with `LiberaVerification.End(code)` as its last act, never with `EditorApplication.Exit`. Started alone, `End` is that exit. In a group it writes the
   code down, and the first code counts. An entry with `"quit": true` ends by returning.
 - not be `freshProject`, `after`, `driver` or `timed`.
@@ -27,6 +28,16 @@ was 0)") and is put back. So a verification that plays in fixed steps through `T
 - Each member has its own result, its own time limit, its own images, its part of the editor's log (`logs/<Class.Method>.log`) and the text files it wrote.
 - The whole log is `logs/_group-<n>.log`, the order `logs/_group-<n>.order.json`.
 - The order and the groups change with every run. The output prints them with the seed: `--group-seed N` gives them again.
+
+## Members that need the loop
+
+An entry with `"loop": true` goes on after its method has returned, and is over when it calls `LiberaVerification.End`. The group then leaves Play mode, waits
+a few ticks for what the member still had in `delayCall`, looks at the settings and starts the next one. A callback of the member that is still in
+`EditorApplication.update` makes the member red and is taken out: it would go on during the others. One that never ends reaches its time limit. With `"quit": true` the return of the method is the end.
+
+Entering Play mode loads the scripts anew. So the group keeps its place and the values from before the member in `SessionState`, and goes on after the reload. The
+reload also clears every static of the package and the tests. That is why these members have groups of their own: between Edit mode members it would hide what
+they leave behind. What they can still leave to each other is native state, assets, files, environment variables and settings of the editor.
 
 ## A red group
 

@@ -294,7 +294,7 @@ class Runner:
         log, begin = self.logs / f'_group-{number}.log', time.monotonic()
         order, report = self.logs / f'_group-{number}.order.json', self.logs / f'_group-{number}.jsonl'
         unity_groups.write_order(order, report, [
-            {'method': method, 'quit': bool(self.entries[method].get('quit')), 'logs': str(self.logs / f'{one.short}.'), 'folders': [str(one.project), str(one.artifacts)],
+            {'method': method, 'quit': bool(self.entries[method].get('quit')), 'loop': bool(self.entries[method].get('loop')), 'logs': str(self.logs / f'{one.short}.'), 'folders': [str(one.project), str(one.artifacts)],
              'variables': [{'name': name, 'value': value or ''} for name, value in one.variables.items()]} for method, one in ready.items()])
         watch = unity_groups.Watch(report, {method: one.seconds for method, one in ready.items()}, time.monotonic)
         ended = self.run_unity(self.project, log, unity_groups.METHOD, 0, bool(self.entries[methods[0]].get('draws')), False,

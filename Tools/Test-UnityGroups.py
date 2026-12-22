@@ -190,16 +190,18 @@ def cut_off_report(folder: Path) -> None:
 
 
 def grouping(folder: Path) -> None:
-    entries = {f'N{number}': {'group': True, 'draws': number % 3 != 0} for number in range(40)} | {
+    entries = {f'N{number}': {'group': True, 'draws': number % 3 != 0, 'loop': number % 4 == 0} for number in range(40)} | {
         'no': {}, 'fresh': {'group': True, 'freshProject': True}, 'next': {'group': True, 'after': 'N1'}, 'timed': {'group': True, 'timed': True}}
     groups = unity_groups.make_groups(list(entries), entries, 7)
     check(sorted(method for group in groups for method in group) == sorted(f'N{number}' for number in range(40)), f'Every member once: {groups}')
-    check(all(1 < len(group) <= unity_groups.SIZE and len({entries[method]['draws'] for method in group}) == 1 for group in groups), f'Small groups with the same arguments: {groups}')
+    check(all(1 < len(group) <= unity_groups.SIZE and len({(entries[method]['draws'], entries[method]['loop']) for method in group}) == 1
+              for group in groups), f'Small groups with the same arguments, Play mode apart: {groups}')
     check(unity_groups.make_groups(['N1'], entries, 7) == [], 'One alone is no group')
 
 
 def sources(folder: Path) -> None:
-    """A member must end through LiberaVerification.End and must not need the editor's loop: Exit would end the whole group."""
+    """A member must end through LiberaVerification.End and must not need the editor's loop unless its entry says so: Exit would end the
+    whole group, and the group would go on during Play mode."""
     entries = json.loads(MANIFEST.read_text(encoding='utf-8'))['verifications']
     texts = collections.defaultdict(str)
     for file in MANIFEST.parent.rglob('*.cs'):
@@ -210,9 +212,11 @@ def sources(folder: Path) -> None:
     check(len(members) > 40, f'Only {len(members)} verifications share an editor')
     for method in members:
         text = texts[method.split('.')[-2]]
-        found = re.findall(r'EditorApplication\.Exit|EnterPlaymode|isPlaying\s*=[^=]|EditorApplication\.update|EditorApplication\.delayCall|SessionState', text)
+        found = re.findall(r'EditorApplication\.Exit\(|enterPlayModeOptionsEnabled\s*=\s*true', text)
+        if not entries[method].get('loop'):
+            found += re.findall(r'EnterPlaymode|isPlaying\s*=[^=]|EditorApplication\.update|EditorApplication\.delayCall|SessionState', text)
         check(unity_groups.can_share(entries[method]), f'{method} is marked "group", but another mark of it forbids that')
-        check(text and not found, f'{method} is marked "group" but uses {sorted(set(found))}')
+        check(text and not found, f'{method} is marked "group" but uses {sorted(set(found))} (see "loop" in docs/design/unity-shared-editor.md)')
 
 
 def main() -> int:

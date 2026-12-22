@@ -2,6 +2,7 @@
 did, and what a failure in the shared editor means. run-unity-verifications.py runs them; the editor side is
 Plugins/Unity/Editor/Tests/LiberaVerification.cs."""
 import dataclasses
+import itertools
 import json
 import os
 import random
@@ -40,10 +41,11 @@ class Outcome:
 
 def make_groups(methods: list[str], entries: dict[str, dict], seed: int) -> list[list[str]]:
     """The members in a new order for every seed, so that a state one of them leaves meets another one each time. Those that draw have
-    other editor arguments than those that do not. Groups of one are no groups."""
+    other editor arguments than those that do not. Those that go through Play mode or the editor's loop stay apart: Play mode loads the
+    scripts anew, which would clear what the others leave in statics. Groups of one are no groups."""
     order, groups = random.Random(seed), []
-    for draws in (True, False):
-        members = sorted(method for method in methods if can_share(entries[method]) and bool(entries[method].get('draws')) == draws)
+    for kind in itertools.product((True, False), (False, True)):
+        members = sorted(method for method in methods if can_share(entries[method]) and tuple(bool(entries[method].get(key)) for key in ('draws', 'loop')) == kind)
         order.shuffle(members)
         count = -(-len(members) // SIZE)
         groups += [members[number::count] for number in range(count)]
