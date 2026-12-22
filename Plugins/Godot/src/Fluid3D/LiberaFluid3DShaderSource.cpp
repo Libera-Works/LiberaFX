@@ -293,9 +293,9 @@ float LiberaMathTan(float x)
     if (!LiberaMathFinite(x)) return LiberaMathNaN();
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
-    float s = LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    float c = LiberaMathKernelCos(reduced.x);
+R"LFX(    float s = LiberaMathKernelSin(reduced.x);
+    float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
@@ -578,10 +578,10 @@ void LiberaWorldFieldCurlCorner(uint h, vec3 f, ivec3 o, float weight, vec3 weig
     n.yzw += weight * g + v * weightDerivatives;
 }
 // #270: LiberaWorldFieldNoiseDerivative for three seeds in one lattice walk, each seed's sums in their own order.
-void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
-{
 )LFX"
-R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+R"LFX(void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
+{
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
     n2 = n0;
     if (!LiberaWorldFieldNoiseDomain(p)) return;
@@ -832,9 +832,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float a = (p[axis] - radius - origin[axis]) / cell;
             float b = (p[axis] + radius - origin[axis]) / cell;
             if (b < 0.0 || a > float(dims[axis])) overlaps = false;
-            lo[axis] = uint(clamp(floor(a), 0.0, float(dims[axis]) - 1.0));
 )LFX"
-R"LFX(            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0));
+R"LFX(            lo[axis] = uint(clamp(floor(a), 0.0, float(dims[axis]) - 1.0));
+            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0));
         }
         float best = 3.402823e38;
         uint nearest = 0u;
@@ -1078,9 +1078,9 @@ R"LFX(            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0))
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
-            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
 )LFX"
-R"LFX(            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
+R"LFX(            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
             {
                 any = true;
                 chosen = measure;
@@ -1329,10 +1329,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         if (e == 0u)
         {
             if (composite) target = LiberaWorldFieldWord(d + 6u);
-        }
-        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
 )LFX"
-R"LFX(        if (weightStep && target == 0xffffffffu)
+R"LFX(        }
+        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        if (weightStep && target == 0xffffffffu)
         {
             t = LiberaWorldFieldFloat(stepWord + 3u);
             continue;
@@ -1624,9 +1624,9 @@ vec3 LiberaFluid3DWorldForce(ivec3 cell)
 vec3 LiberaFluid3DCurl0(ivec3 cell)
 {
     vec3 h = LiberaFluid3DCellSize();
-    vec3 xp = LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0));
 )LFX"
-R"LFX(    vec3 xn = LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0));
+R"LFX(    vec3 xp = LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0));
+    vec3 xn = LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0));
     vec3 yp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0));
     vec3 yn = LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0));
     vec3 zp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1));
@@ -1894,9 +1894,9 @@ void FieldGridMain(uvec3 id)
     _Write0[uint(c.x + coarse.x * (c.y + coarse.y * c.z))]=finite ? mean : vec4(0.0, 0.0, 0.0, 0.0);
 }
 
-// Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
 )LFX"
-R"LFX(// effect-space centre (Cell units, ±512 cells around the effect origin).
+R"LFX(// Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
+// effect-space centre (Cell units, ±512 cells around the effect origin).
 void CollectMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -2232,9 +2232,9 @@ float LiberaMathTan(float x)
     if (!LiberaMathFinite(x)) return LiberaMathNaN();
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
-    float s = LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    float c = LiberaMathKernelCos(reduced.x);
+R"LFX(    float s = LiberaMathKernelSin(reduced.x);
+    float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
@@ -2517,10 +2517,10 @@ void LiberaWorldFieldCurlCorner(uint h, vec3 f, ivec3 o, float weight, vec3 weig
     n.yzw += weight * g + v * weightDerivatives;
 }
 // #270: LiberaWorldFieldNoiseDerivative for three seeds in one lattice walk, each seed's sums in their own order.
-void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
-{
 )LFX"
-R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+R"LFX(void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
+{
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
     n2 = n0;
     if (!LiberaWorldFieldNoiseDomain(p)) return;
@@ -2771,9 +2771,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float a = (p[axis] - radius - origin[axis]) / cell;
             float b = (p[axis] + radius - origin[axis]) / cell;
             if (b < 0.0 || a > float(dims[axis])) overlaps = false;
-            lo[axis] = uint(clamp(floor(a), 0.0, float(dims[axis]) - 1.0));
 )LFX"
-R"LFX(            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0));
+R"LFX(            lo[axis] = uint(clamp(floor(a), 0.0, float(dims[axis]) - 1.0));
+            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0));
         }
         float best = 3.402823e38;
         uint nearest = 0u;
@@ -3017,9 +3017,9 @@ R"LFX(            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0))
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
-            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
 )LFX"
-R"LFX(            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
+R"LFX(            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
             {
                 any = true;
                 chosen = measure;
@@ -3268,10 +3268,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         if (e == 0u)
         {
             if (composite) target = LiberaWorldFieldWord(d + 6u);
-        }
-        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
 )LFX"
-R"LFX(        if (weightStep && target == 0xffffffffu)
+R"LFX(        }
+        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        if (weightStep && target == 0xffffffffu)
         {
             t = LiberaWorldFieldFloat(stepWord + 3u);
             continue;
@@ -3563,9 +3563,9 @@ vec3 LiberaFluid3DWorldForce(ivec3 cell)
 vec3 LiberaFluid3DCurl0(ivec3 cell)
 {
     vec3 h = LiberaFluid3DCellSize();
-    vec3 xp = LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0));
 )LFX"
-R"LFX(    vec3 xn = LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0));
+R"LFX(    vec3 xp = LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0));
+    vec3 xn = LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0));
     vec3 yp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0));
     vec3 yn = LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0));
     vec3 zp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1));
@@ -3833,9 +3833,9 @@ void FieldGridMain(uvec3 id)
     _Write0[uint(c.x + coarse.x * (c.y + coarse.y * c.z))]=finite ? mean : vec4(0.0, 0.0, 0.0, 0.0);
 }
 
-// Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
 )LFX"
-R"LFX(// effect-space centre (Cell units, ±512 cells around the effect origin).
+R"LFX(// Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
+// effect-space centre (Cell units, ±512 cells around the effect origin).
 void CollectMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -4171,9 +4171,9 @@ float LiberaMathTan(float x)
     if (!LiberaMathFinite(x)) return LiberaMathNaN();
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
-    float s = LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    float c = LiberaMathKernelCos(reduced.x);
+R"LFX(    float s = LiberaMathKernelSin(reduced.x);
+    float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
@@ -4456,10 +4456,10 @@ void LiberaWorldFieldCurlCorner(uint h, vec3 f, ivec3 o, float weight, vec3 weig
     n.yzw += weight * g + v * weightDerivatives;
 }
 // #270: LiberaWorldFieldNoiseDerivative for three seeds in one lattice walk, each seed's sums in their own order.
-void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
-{
 )LFX"
-R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+R"LFX(void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
+{
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
     n2 = n0;
     if (!LiberaWorldFieldNoiseDomain(p)) return;
@@ -4710,9 +4710,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float a = (p[axis] - radius - origin[axis]) / cell;
             float b = (p[axis] + radius - origin[axis]) / cell;
             if (b < 0.0 || a > float(dims[axis])) overlaps = false;
-            lo[axis] = uint(clamp(floor(a), 0.0, float(dims[axis]) - 1.0));
 )LFX"
-R"LFX(            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0));
+R"LFX(            lo[axis] = uint(clamp(floor(a), 0.0, float(dims[axis]) - 1.0));
+            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0));
         }
         float best = 3.402823e38;
         uint nearest = 0u;
@@ -4956,9 +4956,9 @@ R"LFX(            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0))
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
-            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
 )LFX"
-R"LFX(            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
+R"LFX(            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
             {
                 any = true;
                 chosen = measure;
@@ -5207,10 +5207,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         if (e == 0u)
         {
             if (composite) target = LiberaWorldFieldWord(d + 6u);
-        }
-        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
 )LFX"
-R"LFX(        if (weightStep && target == 0xffffffffu)
+R"LFX(        }
+        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        if (weightStep && target == 0xffffffffu)
         {
             t = LiberaWorldFieldFloat(stepWord + 3u);
             continue;
@@ -5502,9 +5502,9 @@ vec3 LiberaFluid3DWorldForce(ivec3 cell)
 vec3 LiberaFluid3DCurl0(ivec3 cell)
 {
     vec3 h = LiberaFluid3DCellSize();
-    vec3 xp = LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0));
 )LFX"
-R"LFX(    vec3 xn = LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0));
+R"LFX(    vec3 xp = LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0));
+    vec3 xn = LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0));
     vec3 yp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0));
     vec3 yn = LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0));
     vec3 zp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1));
@@ -5772,9 +5772,9 @@ void FieldGridMain(uvec3 id)
     _Write0[uint(c.x + coarse.x * (c.y + coarse.y * c.z))]=finite ? mean : vec4(0.0, 0.0, 0.0, 0.0);
 }
 
-// Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
 )LFX"
-R"LFX(// effect-space centre (Cell units, ±512 cells around the effect origin).
+R"LFX(// Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
+// effect-space centre (Cell units, ±512 cells around the effect origin).
 void CollectMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -6110,9 +6110,9 @@ float LiberaMathTan(float x)
     if (!LiberaMathFinite(x)) return LiberaMathNaN();
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
-    float s = LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    float c = LiberaMathKernelCos(reduced.x);
+R"LFX(    float s = LiberaMathKernelSin(reduced.x);
+    float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
@@ -6395,10 +6395,10 @@ void LiberaWorldFieldCurlCorner(uint h, vec3 f, ivec3 o, float weight, vec3 weig
     n.yzw += weight * g + v * weightDerivatives;
 }
 // #270: LiberaWorldFieldNoiseDerivative for three seeds in one lattice walk, each seed's sums in their own order.
-void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
-{
 )LFX"
-R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+R"LFX(void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
+{
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
     n2 = n0;
     if (!LiberaWorldFieldNoiseDomain(p)) return;
@@ -6649,9 +6649,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float a = (p[axis] - radius - origin[axis]) / cell;
             float b = (p[axis] + radius - origin[axis]) / cell;
             if (b < 0.0 || a > float(dims[axis])) overlaps = false;
-            lo[axis] = uint(clamp(floor(a), 0.0, float(dims[axis]) - 1.0));
 )LFX"
-R"LFX(            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0));
+R"LFX(            lo[axis] = uint(clamp(floor(a), 0.0, float(dims[axis]) - 1.0));
+            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0));
         }
         float best = 3.402823e38;
         uint nearest = 0u;
@@ -6895,9 +6895,9 @@ R"LFX(            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0))
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
-            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
 )LFX"
-R"LFX(            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
+R"LFX(            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
             {
                 any = true;
                 chosen = measure;
@@ -7146,10 +7146,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         if (e == 0u)
         {
             if (composite) target = LiberaWorldFieldWord(d + 6u);
-        }
-        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
 )LFX"
-R"LFX(        if (weightStep && target == 0xffffffffu)
+R"LFX(        }
+        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        if (weightStep && target == 0xffffffffu)
         {
             t = LiberaWorldFieldFloat(stepWord + 3u);
             continue;
@@ -7441,9 +7441,9 @@ vec3 LiberaFluid3DWorldForce(ivec3 cell)
 vec3 LiberaFluid3DCurl0(ivec3 cell)
 {
     vec3 h = LiberaFluid3DCellSize();
-    vec3 xp = LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0));
 )LFX"
-R"LFX(    vec3 xn = LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0));
+R"LFX(    vec3 xp = LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0));
+    vec3 xn = LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0));
     vec3 yp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0));
     vec3 yn = LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0));
     vec3 zp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1));
@@ -7711,9 +7711,9 @@ void FieldGridMain(uvec3 id)
     _Write0[uint(c.x + coarse.x * (c.y + coarse.y * c.z))]=finite ? mean : vec4(0.0, 0.0, 0.0, 0.0);
 }
 
-// Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
 )LFX"
-R"LFX(// effect-space centre (Cell units, ±512 cells around the effect origin).
+R"LFX(// Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
+// effect-space centre (Cell units, ±512 cells around the effect origin).
 void CollectMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -8049,9 +8049,9 @@ float LiberaMathTan(float x)
     if (!LiberaMathFinite(x)) return LiberaMathNaN();
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
-    float s = LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    float c = LiberaMathKernelCos(reduced.x);
+R"LFX(    float s = LiberaMathKernelSin(reduced.x);
+    float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
@@ -8334,10 +8334,10 @@ void LiberaWorldFieldCurlCorner(uint h, vec3 f, ivec3 o, float weight, vec3 weig
     n.yzw += weight * g + v * weightDerivatives;
 }
 // #270: LiberaWorldFieldNoiseDerivative for three seeds in one lattice walk, each seed's sums in their own order.
-void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
-{
 )LFX"
-R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+R"LFX(void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
+{
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
     n2 = n0;
     if (!LiberaWorldFieldNoiseDomain(p)) return;
@@ -8588,9 +8588,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float a = (p[axis] - radius - origin[axis]) / cell;
             float b = (p[axis] + radius - origin[axis]) / cell;
             if (b < 0.0 || a > float(dims[axis])) overlaps = false;
-            lo[axis] = uint(clamp(floor(a), 0.0, float(dims[axis]) - 1.0));
 )LFX"
-R"LFX(            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0));
+R"LFX(            lo[axis] = uint(clamp(floor(a), 0.0, float(dims[axis]) - 1.0));
+            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0));
         }
         float best = 3.402823e38;
         uint nearest = 0u;
@@ -8834,9 +8834,9 @@ R"LFX(            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0))
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
-            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
 )LFX"
-R"LFX(            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
+R"LFX(            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
             {
                 any = true;
                 chosen = measure;
@@ -9085,10 +9085,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         if (e == 0u)
         {
             if (composite) target = LiberaWorldFieldWord(d + 6u);
-        }
-        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
 )LFX"
-R"LFX(        if (weightStep && target == 0xffffffffu)
+R"LFX(        }
+        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        if (weightStep && target == 0xffffffffu)
         {
             t = LiberaWorldFieldFloat(stepWord + 3u);
             continue;
@@ -9380,9 +9380,9 @@ vec3 LiberaFluid3DWorldForce(ivec3 cell)
 vec3 LiberaFluid3DCurl0(ivec3 cell)
 {
     vec3 h = LiberaFluid3DCellSize();
-    vec3 xp = LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0));
 )LFX"
-R"LFX(    vec3 xn = LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0));
+R"LFX(    vec3 xp = LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0));
+    vec3 xn = LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0));
     vec3 yp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0));
     vec3 yn = LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0));
     vec3 zp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1));
@@ -9650,9 +9650,9 @@ void FieldGridMain(uvec3 id)
     _Write0[uint(c.x + coarse.x * (c.y + coarse.y * c.z))]=finite ? mean : vec4(0.0, 0.0, 0.0, 0.0);
 }
 
-// Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
 )LFX"
-R"LFX(// effect-space centre (Cell units, ±512 cells around the effect origin).
+R"LFX(// Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
+// effect-space centre (Cell units, ±512 cells around the effect origin).
 void CollectMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -9988,9 +9988,9 @@ float LiberaMathTan(float x)
     if (!LiberaMathFinite(x)) return LiberaMathNaN();
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
-    float s = LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    float c = LiberaMathKernelCos(reduced.x);
+R"LFX(    float s = LiberaMathKernelSin(reduced.x);
+    float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
@@ -10273,10 +10273,10 @@ void LiberaWorldFieldCurlCorner(uint h, vec3 f, ivec3 o, float weight, vec3 weig
     n.yzw += weight * g + v * weightDerivatives;
 }
 // #270: LiberaWorldFieldNoiseDerivative for three seeds in one lattice walk, each seed's sums in their own order.
-void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
-{
 )LFX"
-R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+R"LFX(void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
+{
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
     n2 = n0;
     if (!LiberaWorldFieldNoiseDomain(p)) return;
@@ -10527,9 +10527,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float a = (p[axis] - radius - origin[axis]) / cell;
             float b = (p[axis] + radius - origin[axis]) / cell;
             if (b < 0.0 || a > float(dims[axis])) overlaps = false;
-            lo[axis] = uint(clamp(floor(a), 0.0, float(dims[axis]) - 1.0));
 )LFX"
-R"LFX(            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0));
+R"LFX(            lo[axis] = uint(clamp(floor(a), 0.0, float(dims[axis]) - 1.0));
+            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0));
         }
         float best = 3.402823e38;
         uint nearest = 0u;
@@ -10773,9 +10773,9 @@ R"LFX(            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0))
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
-            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
 )LFX"
-R"LFX(            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
+R"LFX(            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
             {
                 any = true;
                 chosen = measure;
@@ -11024,10 +11024,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         if (e == 0u)
         {
             if (composite) target = LiberaWorldFieldWord(d + 6u);
-        }
-        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
 )LFX"
-R"LFX(        if (weightStep && target == 0xffffffffu)
+R"LFX(        }
+        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        if (weightStep && target == 0xffffffffu)
         {
             t = LiberaWorldFieldFloat(stepWord + 3u);
             continue;
@@ -11319,9 +11319,9 @@ vec3 LiberaFluid3DWorldForce(ivec3 cell)
 vec3 LiberaFluid3DCurl0(ivec3 cell)
 {
     vec3 h = LiberaFluid3DCellSize();
-    vec3 xp = LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0));
 )LFX"
-R"LFX(    vec3 xn = LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0));
+R"LFX(    vec3 xp = LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0));
+    vec3 xn = LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0));
     vec3 yp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0));
     vec3 yn = LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0));
     vec3 zp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1));
@@ -11589,9 +11589,9 @@ void FieldGridMain(uvec3 id)
     _Write0[uint(c.x + coarse.x * (c.y + coarse.y * c.z))]=finite ? mean : vec4(0.0, 0.0, 0.0, 0.0);
 }
 
-// Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
 )LFX"
-R"LFX(// effect-space centre (Cell units, ±512 cells around the effect origin).
+R"LFX(// Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
+// effect-space centre (Cell units, ±512 cells around the effect origin).
 void CollectMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -11927,9 +11927,9 @@ float LiberaMathTan(float x)
     if (!LiberaMathFinite(x)) return LiberaMathNaN();
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
-    float s = LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    float c = LiberaMathKernelCos(reduced.x);
+R"LFX(    float s = LiberaMathKernelSin(reduced.x);
+    float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
@@ -12212,10 +12212,10 @@ void LiberaWorldFieldCurlCorner(uint h, vec3 f, ivec3 o, float weight, vec3 weig
     n.yzw += weight * g + v * weightDerivatives;
 }
 // #270: LiberaWorldFieldNoiseDerivative for three seeds in one lattice walk, each seed's sums in their own order.
-void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
-{
 )LFX"
-R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+R"LFX(void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
+{
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
     n2 = n0;
     if (!LiberaWorldFieldNoiseDomain(p)) return;
@@ -12466,9 +12466,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float a = (p[axis] - radius - origin[axis]) / cell;
             float b = (p[axis] + radius - origin[axis]) / cell;
             if (b < 0.0 || a > float(dims[axis])) overlaps = false;
-            lo[axis] = uint(clamp(floor(a), 0.0, float(dims[axis]) - 1.0));
 )LFX"
-R"LFX(            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0));
+R"LFX(            lo[axis] = uint(clamp(floor(a), 0.0, float(dims[axis]) - 1.0));
+            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0));
         }
         float best = 3.402823e38;
         uint nearest = 0u;
@@ -12712,9 +12712,9 @@ R"LFX(            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0))
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
-            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
 )LFX"
-R"LFX(            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
+R"LFX(            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
             {
                 any = true;
                 chosen = measure;
@@ -12963,10 +12963,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         if (e == 0u)
         {
             if (composite) target = LiberaWorldFieldWord(d + 6u);
-        }
-        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
 )LFX"
-R"LFX(        if (weightStep && target == 0xffffffffu)
+R"LFX(        }
+        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        if (weightStep && target == 0xffffffffu)
         {
             t = LiberaWorldFieldFloat(stepWord + 3u);
             continue;
@@ -13258,9 +13258,9 @@ vec3 LiberaFluid3DWorldForce(ivec3 cell)
 vec3 LiberaFluid3DCurl0(ivec3 cell)
 {
     vec3 h = LiberaFluid3DCellSize();
-    vec3 xp = LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0));
 )LFX"
-R"LFX(    vec3 xn = LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0));
+R"LFX(    vec3 xp = LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0));
+    vec3 xn = LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0));
     vec3 yp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0));
     vec3 yn = LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0));
     vec3 zp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1));
@@ -13528,9 +13528,9 @@ void FieldGridMain(uvec3 id)
     _Write0[uint(c.x + coarse.x * (c.y + coarse.y * c.z))]=finite ? mean : vec4(0.0, 0.0, 0.0, 0.0);
 }
 
-// Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
 )LFX"
-R"LFX(// effect-space centre (Cell units, ±512 cells around the effect origin).
+R"LFX(// Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
+// effect-space centre (Cell units, ±512 cells around the effect origin).
 void CollectMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -13866,9 +13866,9 @@ float LiberaMathTan(float x)
     if (!LiberaMathFinite(x)) return LiberaMathNaN();
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
-    float s = LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    float c = LiberaMathKernelCos(reduced.x);
+R"LFX(    float s = LiberaMathKernelSin(reduced.x);
+    float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
@@ -14151,10 +14151,10 @@ void LiberaWorldFieldCurlCorner(uint h, vec3 f, ivec3 o, float weight, vec3 weig
     n.yzw += weight * g + v * weightDerivatives;
 }
 // #270: LiberaWorldFieldNoiseDerivative for three seeds in one lattice walk, each seed's sums in their own order.
-void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
-{
 )LFX"
-R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+R"LFX(void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
+{
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
     n2 = n0;
     if (!LiberaWorldFieldNoiseDomain(p)) return;
@@ -14405,9 +14405,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float a = (p[axis] - radius - origin[axis]) / cell;
             float b = (p[axis] + radius - origin[axis]) / cell;
             if (b < 0.0 || a > float(dims[axis])) overlaps = false;
-            lo[axis] = uint(clamp(floor(a), 0.0, float(dims[axis]) - 1.0));
 )LFX"
-R"LFX(            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0));
+R"LFX(            lo[axis] = uint(clamp(floor(a), 0.0, float(dims[axis]) - 1.0));
+            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0));
         }
         float best = 3.402823e38;
         uint nearest = 0u;
@@ -14651,9 +14651,9 @@ R"LFX(            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0))
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
-            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
 )LFX"
-R"LFX(            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
+R"LFX(            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
             {
                 any = true;
                 chosen = measure;
@@ -14902,10 +14902,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         if (e == 0u)
         {
             if (composite) target = LiberaWorldFieldWord(d + 6u);
-        }
-        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
 )LFX"
-R"LFX(        if (weightStep && target == 0xffffffffu)
+R"LFX(        }
+        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        if (weightStep && target == 0xffffffffu)
         {
             t = LiberaWorldFieldFloat(stepWord + 3u);
             continue;
@@ -15197,9 +15197,9 @@ vec3 LiberaFluid3DWorldForce(ivec3 cell)
 vec3 LiberaFluid3DCurl0(ivec3 cell)
 {
     vec3 h = LiberaFluid3DCellSize();
-    vec3 xp = LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0));
 )LFX"
-R"LFX(    vec3 xn = LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0));
+R"LFX(    vec3 xp = LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0));
+    vec3 xn = LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0));
     vec3 yp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0));
     vec3 yn = LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0));
     vec3 zp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1));
@@ -15467,9 +15467,9 @@ void FieldGridMain(uvec3 id)
     _Write0[uint(c.x + coarse.x * (c.y + coarse.y * c.z))]=finite ? mean : vec4(0.0, 0.0, 0.0, 0.0);
 }
 
-// Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
 )LFX"
-R"LFX(// effect-space centre (Cell units, ±512 cells around the effect origin).
+R"LFX(// Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
+// effect-space centre (Cell units, ±512 cells around the effect origin).
 void CollectMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -15805,9 +15805,9 @@ float LiberaMathTan(float x)
     if (!LiberaMathFinite(x)) return LiberaMathNaN();
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
-    float s = LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    float c = LiberaMathKernelCos(reduced.x);
+R"LFX(    float s = LiberaMathKernelSin(reduced.x);
+    float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
@@ -16090,10 +16090,10 @@ void LiberaWorldFieldCurlCorner(uint h, vec3 f, ivec3 o, float weight, vec3 weig
     n.yzw += weight * g + v * weightDerivatives;
 }
 // #270: LiberaWorldFieldNoiseDerivative for three seeds in one lattice walk, each seed's sums in their own order.
-void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
-{
 )LFX"
-R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+R"LFX(void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
+{
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
     n2 = n0;
     if (!LiberaWorldFieldNoiseDomain(p)) return;
@@ -16344,9 +16344,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float a = (p[axis] - radius - origin[axis]) / cell;
             float b = (p[axis] + radius - origin[axis]) / cell;
             if (b < 0.0 || a > float(dims[axis])) overlaps = false;
-            lo[axis] = uint(clamp(floor(a), 0.0, float(dims[axis]) - 1.0));
 )LFX"
-R"LFX(            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0));
+R"LFX(            lo[axis] = uint(clamp(floor(a), 0.0, float(dims[axis]) - 1.0));
+            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0));
         }
         float best = 3.402823e38;
         uint nearest = 0u;
@@ -16590,9 +16590,9 @@ R"LFX(            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0))
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
-            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
 )LFX"
-R"LFX(            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
+R"LFX(            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
             {
                 any = true;
                 chosen = measure;
@@ -16841,10 +16841,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         if (e == 0u)
         {
             if (composite) target = LiberaWorldFieldWord(d + 6u);
-        }
-        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
 )LFX"
-R"LFX(        if (weightStep && target == 0xffffffffu)
+R"LFX(        }
+        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        if (weightStep && target == 0xffffffffu)
         {
             t = LiberaWorldFieldFloat(stepWord + 3u);
             continue;
@@ -17136,9 +17136,9 @@ vec3 LiberaFluid3DWorldForce(ivec3 cell)
 vec3 LiberaFluid3DCurl0(ivec3 cell)
 {
     vec3 h = LiberaFluid3DCellSize();
-    vec3 xp = LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0));
 )LFX"
-R"LFX(    vec3 xn = LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0));
+R"LFX(    vec3 xp = LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0));
+    vec3 xn = LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0));
     vec3 yp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0));
     vec3 yn = LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0));
     vec3 zp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1));
@@ -17406,9 +17406,9 @@ void FieldGridMain(uvec3 id)
     _Write0[uint(c.x + coarse.x * (c.y + coarse.y * c.z))]=finite ? mean : vec4(0.0, 0.0, 0.0, 0.0);
 }
 
-// Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
 )LFX"
-R"LFX(// effect-space centre (Cell units, ±512 cells around the effect origin).
+R"LFX(// Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
+// effect-space centre (Cell units, ±512 cells around the effect origin).
 void CollectMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -17744,9 +17744,9 @@ float LiberaMathTan(float x)
     if (!LiberaMathFinite(x)) return LiberaMathNaN();
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
-    float s = LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    float c = LiberaMathKernelCos(reduced.x);
+R"LFX(    float s = LiberaMathKernelSin(reduced.x);
+    float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
@@ -18029,10 +18029,10 @@ void LiberaWorldFieldCurlCorner(uint h, vec3 f, ivec3 o, float weight, vec3 weig
     n.yzw += weight * g + v * weightDerivatives;
 }
 // #270: LiberaWorldFieldNoiseDerivative for three seeds in one lattice walk, each seed's sums in their own order.
-void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
-{
 )LFX"
-R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+R"LFX(void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
+{
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
     n2 = n0;
     if (!LiberaWorldFieldNoiseDomain(p)) return;
@@ -18283,9 +18283,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float a = (p[axis] - radius - origin[axis]) / cell;
             float b = (p[axis] + radius - origin[axis]) / cell;
             if (b < 0.0 || a > float(dims[axis])) overlaps = false;
-            lo[axis] = uint(clamp(floor(a), 0.0, float(dims[axis]) - 1.0));
 )LFX"
-R"LFX(            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0));
+R"LFX(            lo[axis] = uint(clamp(floor(a), 0.0, float(dims[axis]) - 1.0));
+            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0));
         }
         float best = 3.402823e38;
         uint nearest = 0u;
@@ -18529,9 +18529,9 @@ R"LFX(            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0))
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
-            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
 )LFX"
-R"LFX(            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
+R"LFX(            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
             {
                 any = true;
                 chosen = measure;
@@ -18780,10 +18780,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         if (e == 0u)
         {
             if (composite) target = LiberaWorldFieldWord(d + 6u);
-        }
-        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
 )LFX"
-R"LFX(        if (weightStep && target == 0xffffffffu)
+R"LFX(        }
+        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        if (weightStep && target == 0xffffffffu)
         {
             t = LiberaWorldFieldFloat(stepWord + 3u);
             continue;
@@ -19075,9 +19075,9 @@ vec3 LiberaFluid3DWorldForce(ivec3 cell)
 vec3 LiberaFluid3DCurl0(ivec3 cell)
 {
     vec3 h = LiberaFluid3DCellSize();
-    vec3 xp = LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0));
 )LFX"
-R"LFX(    vec3 xn = LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0));
+R"LFX(    vec3 xp = LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0));
+    vec3 xn = LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0));
     vec3 yp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0));
     vec3 yn = LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0));
     vec3 zp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1));
@@ -19345,9 +19345,9 @@ void FieldGridMain(uvec3 id)
     _Write0[uint(c.x + coarse.x * (c.y + coarse.y * c.z))]=finite ? mean : vec4(0.0, 0.0, 0.0, 0.0);
 }
 
-// Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
 )LFX"
-R"LFX(// effect-space centre (Cell units, ±512 cells around the effect origin).
+R"LFX(// Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
+// effect-space centre (Cell units, ±512 cells around the effect origin).
 void CollectMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -19683,9 +19683,9 @@ float LiberaMathTan(float x)
     if (!LiberaMathFinite(x)) return LiberaMathNaN();
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
-    float s = LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    float c = LiberaMathKernelCos(reduced.x);
+R"LFX(    float s = LiberaMathKernelSin(reduced.x);
+    float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
@@ -19968,10 +19968,10 @@ void LiberaWorldFieldCurlCorner(uint h, vec3 f, ivec3 o, float weight, vec3 weig
     n.yzw += weight * g + v * weightDerivatives;
 }
 // #270: LiberaWorldFieldNoiseDerivative for three seeds in one lattice walk, each seed's sums in their own order.
-void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
-{
 )LFX"
-R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+R"LFX(void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
+{
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
     n2 = n0;
     if (!LiberaWorldFieldNoiseDomain(p)) return;
@@ -20222,9 +20222,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float a = (p[axis] - radius - origin[axis]) / cell;
             float b = (p[axis] + radius - origin[axis]) / cell;
             if (b < 0.0 || a > float(dims[axis])) overlaps = false;
-            lo[axis] = uint(clamp(floor(a), 0.0, float(dims[axis]) - 1.0));
 )LFX"
-R"LFX(            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0));
+R"LFX(            lo[axis] = uint(clamp(floor(a), 0.0, float(dims[axis]) - 1.0));
+            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0));
         }
         float best = 3.402823e38;
         uint nearest = 0u;
@@ -20468,9 +20468,9 @@ R"LFX(            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0))
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
-            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
 )LFX"
-R"LFX(            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
+R"LFX(            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
             {
                 any = true;
                 chosen = measure;
@@ -20719,10 +20719,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         if (e == 0u)
         {
             if (composite) target = LiberaWorldFieldWord(d + 6u);
-        }
-        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
 )LFX"
-R"LFX(        if (weightStep && target == 0xffffffffu)
+R"LFX(        }
+        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        if (weightStep && target == 0xffffffffu)
         {
             t = LiberaWorldFieldFloat(stepWord + 3u);
             continue;
@@ -21014,9 +21014,9 @@ vec3 LiberaFluid3DWorldForce(ivec3 cell)
 vec3 LiberaFluid3DCurl0(ivec3 cell)
 {
     vec3 h = LiberaFluid3DCellSize();
-    vec3 xp = LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0));
 )LFX"
-R"LFX(    vec3 xn = LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0));
+R"LFX(    vec3 xp = LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0));
+    vec3 xn = LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0));
     vec3 yp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0));
     vec3 yn = LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0));
     vec3 zp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1));
@@ -21284,9 +21284,9 @@ void FieldGridMain(uvec3 id)
     _Write0[uint(c.x + coarse.x * (c.y + coarse.y * c.z))]=finite ? mean : vec4(0.0, 0.0, 0.0, 0.0);
 }
 
-// Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
 )LFX"
-R"LFX(// effect-space centre (Cell units, ±512 cells around the effect origin).
+R"LFX(// Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
+// effect-space centre (Cell units, ±512 cells around the effect origin).
 void CollectMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -21622,9 +21622,9 @@ float LiberaMathTan(float x)
     if (!LiberaMathFinite(x)) return LiberaMathNaN();
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
-    float s = LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    float c = LiberaMathKernelCos(reduced.x);
+R"LFX(    float s = LiberaMathKernelSin(reduced.x);
+    float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
@@ -21907,10 +21907,10 @@ void LiberaWorldFieldCurlCorner(uint h, vec3 f, ivec3 o, float weight, vec3 weig
     n.yzw += weight * g + v * weightDerivatives;
 }
 // #270: LiberaWorldFieldNoiseDerivative for three seeds in one lattice walk, each seed's sums in their own order.
-void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
-{
 )LFX"
-R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+R"LFX(void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
+{
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
     n2 = n0;
     if (!LiberaWorldFieldNoiseDomain(p)) return;
@@ -22161,9 +22161,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float a = (p[axis] - radius - origin[axis]) / cell;
             float b = (p[axis] + radius - origin[axis]) / cell;
             if (b < 0.0 || a > float(dims[axis])) overlaps = false;
-            lo[axis] = uint(clamp(floor(a), 0.0, float(dims[axis]) - 1.0));
 )LFX"
-R"LFX(            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0));
+R"LFX(            lo[axis] = uint(clamp(floor(a), 0.0, float(dims[axis]) - 1.0));
+            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0));
         }
         float best = 3.402823e38;
         uint nearest = 0u;
@@ -22407,9 +22407,9 @@ R"LFX(            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0))
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
-            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
 )LFX"
-R"LFX(            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
+R"LFX(            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
             {
                 any = true;
                 chosen = measure;
@@ -22658,10 +22658,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         if (e == 0u)
         {
             if (composite) target = LiberaWorldFieldWord(d + 6u);
-        }
-        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
 )LFX"
-R"LFX(        if (weightStep && target == 0xffffffffu)
+R"LFX(        }
+        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        if (weightStep && target == 0xffffffffu)
         {
             t = LiberaWorldFieldFloat(stepWord + 3u);
             continue;
@@ -22953,9 +22953,9 @@ vec3 LiberaFluid3DWorldForce(ivec3 cell)
 vec3 LiberaFluid3DCurl0(ivec3 cell)
 {
     vec3 h = LiberaFluid3DCellSize();
-    vec3 xp = LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0));
 )LFX"
-R"LFX(    vec3 xn = LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0));
+R"LFX(    vec3 xp = LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0));
+    vec3 xn = LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0));
     vec3 yp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0));
     vec3 yn = LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0));
     vec3 zp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1));
@@ -23223,9 +23223,9 @@ void FieldGridMain(uvec3 id)
     _Write0[uint(c.x + coarse.x * (c.y + coarse.y * c.z))]=finite ? mean : vec4(0.0, 0.0, 0.0, 0.0);
 }
 
-// Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
 )LFX"
-R"LFX(// effect-space centre (Cell units, ±512 cells around the effect origin).
+R"LFX(// Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
+// effect-space centre (Cell units, ±512 cells around the effect origin).
 void CollectMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);

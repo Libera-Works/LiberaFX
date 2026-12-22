@@ -301,9 +301,9 @@ float LiberaMathSin(float x)
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelSin(reduced.x);
     if (q == 1u) return LiberaMathKernelCos(reduced.x);
-    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    return -LiberaMathKernelCos(reduced.x);
+R"LFX(    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
+    return -LiberaMathKernelCos(reduced.x);
 }
 float LiberaMathCos(float x)
 {
@@ -561,10 +561,10 @@ float pcell(vec2 p, uint seed, bool edge)
 }
 float psmooth(float lo,float hi,float value)
 {
-    float t=hi==lo?(value>=hi?1.0:0.0):saturate((value-lo)/(hi-lo)); return t*t*(3.0-2.0*t);
-}
 )LFX"
-R"LFX(float pfractal(vec2 uv,PixelOperation op,bool ridged)
+R"LFX(    float t=hi==lo?(value>=hi?1.0:0.0):saturate((value-lo)/(hi-lo)); return t*t*(3.0-2.0*t);
+}
+float pfractal(vec2 uv,PixelOperation op,bool ridged)
 {
     float result=0.0; float weight=1.0; float total=0.0;
     for(uint i=0u;i<min(uint(op.q.x),8u);++i)
@@ -821,9 +821,9 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
 #define LIBERA_IMPORT_SURFACE
 // What a Procedural Material's Blend does with a pixel's opacity (docs/design/opaque-masked.md), one rule for every engine.
 // surface: procedural_adapter::surfaceValue (LbProceduralAdapter.h): -2 Alpha or Additive, -1 Opaque, else a masked
-// material's cutoff. Portable Libera shader source: see docs/design/shader-sdk.md.
 )LFX"
-R"LFX(// Whether a masked material leaves the pixel out: it draws where the opacity is the cutoff or more.
+R"LFX(// material's cutoff. Portable Libera shader source: see docs/design/shader-sdk.md.
+// Whether a masked material leaves the pixel out: it draws where the opacity is the cutoff or more.
 bool LiberaSurfaceCut(float opacity, float surface) { return surface >= 0.0 && !(opacity >= surface); }
 // What is blended: an opaque material, and what a masked one keeps, covers all of the pixel.
 float LiberaSurfaceOpacity(float opacity, float surface) { return surface > -1.5 ? 1.0 : opacity; }
@@ -1249,9 +1249,9 @@ float LiberaMathSin(float x)
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelSin(reduced.x);
     if (q == 1u) return LiberaMathKernelCos(reduced.x);
-    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    return -LiberaMathKernelCos(reduced.x);
+R"LFX(    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
+    return -LiberaMathKernelCos(reduced.x);
 }
 float LiberaMathCos(float x)
 {
@@ -1509,10 +1509,10 @@ float pcell(vec2 p, uint seed, bool edge)
 }
 float psmooth(float lo,float hi,float value)
 {
-    float t=hi==lo?(value>=hi?1.0:0.0):saturate((value-lo)/(hi-lo)); return t*t*(3.0-2.0*t);
-}
 )LFX"
-R"LFX(float pfractal(vec2 uv,PixelOperation op,bool ridged)
+R"LFX(    float t=hi==lo?(value>=hi?1.0:0.0):saturate((value-lo)/(hi-lo)); return t*t*(3.0-2.0*t);
+}
+float pfractal(vec2 uv,PixelOperation op,bool ridged)
 {
     float result=0.0; float weight=1.0; float total=0.0;
     for(uint i=0u;i<min(uint(op.q.x),8u);++i)
@@ -1769,9 +1769,9 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
 #define LIBERA_IMPORT_SURFACE
 // What a Procedural Material's Blend does with a pixel's opacity (docs/design/opaque-masked.md), one rule for every engine.
 // surface: procedural_adapter::surfaceValue (LbProceduralAdapter.h): -2 Alpha or Additive, -1 Opaque, else a masked
-// material's cutoff. Portable Libera shader source: see docs/design/shader-sdk.md.
 )LFX"
-R"LFX(// Whether a masked material leaves the pixel out: it draws where the opacity is the cutoff or more.
+R"LFX(// material's cutoff. Portable Libera shader source: see docs/design/shader-sdk.md.
+// Whether a masked material leaves the pixel out: it draws where the opacity is the cutoff or more.
 bool LiberaSurfaceCut(float opacity, float surface) { return surface >= 0.0 && !(opacity >= surface); }
 // What is blended: an opaque material, and what a masked one keeps, covers all of the pixel.
 float LiberaSurfaceOpacity(float opacity, float surface) { return surface > -1.5 ? 1.0 : opacity; }

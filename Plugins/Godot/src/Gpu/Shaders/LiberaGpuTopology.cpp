@@ -765,9 +765,9 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
     if (!(excess > 0.0)) return meta;
     for (uint guard = 0u; guard < points && meta.y > 0u; ++guard)
     {
-        uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
 )LFX"
-R"LFX(        bool committed = meta.y > 1u;
+R"LFX(        uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
+        bool committed = meta.y > 1u;
         bool head = (meta.w & 1u) != 0u;
         if (!committed && !head) break;
         vec4 a = _History[index];
@@ -1070,11 +1070,11 @@ void BuildMain(uvec3 id)
     }
     uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
-    if (rule == 1u)
+)LFX"
+R"LFX(    if (rule == 1u)
     {
         meta = _Meta[slot];
-)LFX"
-R"LFX(        count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
+        count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
     }
     else if (rule == 2u)
     {
@@ -2086,9 +2086,9 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
     if (!(excess > 0.0)) return meta;
     for (uint guard = 0u; guard < points && meta.y > 0u; ++guard)
     {
-        uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
 )LFX"
-R"LFX(        bool committed = meta.y > 1u;
+R"LFX(        uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
+        bool committed = meta.y > 1u;
         bool head = (meta.w & 1u) != 0u;
         if (!committed && !head) break;
         vec4 a = _History[index];
@@ -2391,11 +2391,11 @@ void BuildMain(uvec3 id)
     }
     uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
-    if (rule == 1u)
+)LFX"
+R"LFX(    if (rule == 1u)
     {
         meta = _Meta[slot];
-)LFX"
-R"LFX(        count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
+        count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
     }
     else if (rule == 2u)
     {
@@ -3407,9 +3407,9 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
     if (!(excess > 0.0)) return meta;
     for (uint guard = 0u; guard < points && meta.y > 0u; ++guard)
     {
-        uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
 )LFX"
-R"LFX(        bool committed = meta.y > 1u;
+R"LFX(        uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
+        bool committed = meta.y > 1u;
         bool head = (meta.w & 1u) != 0u;
         if (!committed && !head) break;
         vec4 a = _History[index];
@@ -3712,11 +3712,11 @@ void BuildMain(uvec3 id)
     }
     uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
-    if (rule == 1u)
+)LFX"
+R"LFX(    if (rule == 1u)
     {
         meta = _Meta[slot];
-)LFX"
-R"LFX(        count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
+        count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
     }
     else if (rule == 2u)
     {
@@ -4728,9 +4728,9 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
     if (!(excess > 0.0)) return meta;
     for (uint guard = 0u; guard < points && meta.y > 0u; ++guard)
     {
-        uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
 )LFX"
-R"LFX(        bool committed = meta.y > 1u;
+R"LFX(        uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
+        bool committed = meta.y > 1u;
         bool head = (meta.w & 1u) != 0u;
         if (!committed && !head) break;
         vec4 a = _History[index];
@@ -5033,11 +5033,11 @@ void BuildMain(uvec3 id)
     }
     uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
-    if (rule == 1u)
+)LFX"
+R"LFX(    if (rule == 1u)
     {
         meta = _Meta[slot];
-)LFX"
-R"LFX(        count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
+        count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
     }
     else if (rule == 2u)
     {
@@ -6049,9 +6049,9 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
     if (!(excess > 0.0)) return meta;
     for (uint guard = 0u; guard < points && meta.y > 0u; ++guard)
     {
-        uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
 )LFX"
-R"LFX(        bool committed = meta.y > 1u;
+R"LFX(        uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
+        bool committed = meta.y > 1u;
         bool head = (meta.w & 1u) != 0u;
         if (!committed && !head) break;
         vec4 a = _History[index];
@@ -6354,11 +6354,11 @@ void BuildMain(uvec3 id)
     }
     uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
-    if (rule == 1u)
+)LFX"
+R"LFX(    if (rule == 1u)
     {
         meta = _Meta[slot];
-)LFX"
-R"LFX(        count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
+        count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
     }
     else if (rule == 2u)
     {
@@ -7370,9 +7370,9 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
     if (!(excess > 0.0)) return meta;
     for (uint guard = 0u; guard < points && meta.y > 0u; ++guard)
     {
-        uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
 )LFX"
-R"LFX(        bool committed = meta.y > 1u;
+R"LFX(        uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
+        bool committed = meta.y > 1u;
         bool head = (meta.w & 1u) != 0u;
         if (!committed && !head) break;
         vec4 a = _History[index];
@@ -7675,11 +7675,11 @@ void BuildMain(uvec3 id)
     }
     uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
-    if (rule == 1u)
+)LFX"
+R"LFX(    if (rule == 1u)
     {
         meta = _Meta[slot];
-)LFX"
-R"LFX(        count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
+        count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
     }
     else if (rule == 2u)
     {

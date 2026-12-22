@@ -274,10 +274,10 @@ vec2 LiberaMathReduce(float x)
     float q = n - 4.0 * floor(n * 0.25);
     return vec2(r, q);
 }
-float LiberaMathKernelSin(float r)
-{
 )LFX"
-R"LFX(    float z = r * r;
+R"LFX(float LiberaMathKernelSin(float r)
+{
+    float z = r * r;
     return r + (r * z) * (-1.666665454e-01 + z * (8.332156058e-03 + z * -1.951463236e-04));
 }
 float LiberaMathKernelCos(float r)
@@ -514,9 +514,9 @@ vec4 LiberaGpuDiv(vec4 a, vec4 b) { return vec4(LiberaGpuDiv(a.x, b.x), LiberaGp
 vec2 LiberaGpuNormalize(vec2 a)
 {
     if (!LiberaGpuIsFinite(a)) return vec2(0.0, 0.0);
-    float m = max(abs(a.x), abs(a.y));
 )LFX"
-R"LFX(    if (!(m > 0.0)) return vec2(0.0, 0.0);
+R"LFX(    float m = max(abs(a.x), abs(a.y));
+    if (!(m > 0.0)) return vec2(0.0, 0.0);
     vec2 s = a / m;
     return s * inversesqrt(dot(s, s));
 }
@@ -727,9 +727,9 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     }
     return clamp(value / weight, 0.0, 1.0);
 }
-// #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 )LFX"
-R"LFX(// LiberaGpuLatticeGradient word), the same expressions in the same order.
+R"LFX(// #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
+// LiberaGpuLatticeGradient word), the same expressions in the same order.
 void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
@@ -931,9 +931,9 @@ uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
 void LiberaParticleSetCustom0(inout LiberaParticle p, float value) { p.sizeRotation.w = value; }
-float LiberaParticleGetCustom1(LiberaParticle p) { return asfloat(p.seedAlive.z); }
 )LFX"
-R"LFX(void LiberaParticleSetCustom1(inout LiberaParticle p, float value) { p.seedAlive.z = asuint(value); }
+R"LFX(float LiberaParticleGetCustom1(LiberaParticle p) { return asfloat(p.seedAlive.z); }
+void LiberaParticleSetCustom1(inout LiberaParticle p, float value) { p.seedAlive.z = asuint(value); }
 float LiberaParticleGetCustom2(LiberaParticle p) { return asfloat(p.seedAlive.w); }
 void LiberaParticleSetCustom2(inout LiberaParticle p, float value) { p.seedAlive.w = asuint(value); }
 // All bytes zero: no particle.
@@ -1189,11 +1189,11 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec4 y = LiberaGpuFloatInput(b, first.w, type);
             vec4 z = vec4(0.0, 0.0, 0.0, 0.0);
             if (op == 9u) z = LiberaGpuFloatInput(c, second.x, type);
-            vec4 r;
+)LFX"
+R"LFX(            vec4 r;
             if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
-)LFX"
-R"LFX(            else if (op == 5u) r = x * y;
+            else if (op == 5u) r = x * y;
             else if (op == 6u) r = LiberaGpuDiv(x, y);
             else if (op == 9u) r = min(max(x, y), z);
             else if (op == 10u) r = min(x, y);
@@ -1473,11 +1473,11 @@ void EvaluateMain(uvec3 id)
 }
 
 // The rank a live slot links to, or -1 (none, out of range without wrapping, or itself).
-int LiberaCustomLink(uint slot)
+)LFX"
+R"LFX(int LiberaCustomLink(uint slot)
 {
     float link = _Outputs[slot * pc.OutputStride + pc.Layout.x];
-)LFX"
-R"LFX(    if (!LiberaGpuIsFinite(link) || abs(link) > 16777216.0) return -1;
+    if (!LiberaGpuIsFinite(link) || abs(link) > 16777216.0) return -1;
     int count = int(LiberaCustomCount());
     if (count <= 0) return -1;
     int target = int(round(link));
@@ -1813,10 +1813,10 @@ vec2 LiberaMathReduce(float x)
     float q = n - 4.0 * floor(n * 0.25);
     return vec2(r, q);
 }
-float LiberaMathKernelSin(float r)
-{
 )LFX"
-R"LFX(    float z = r * r;
+R"LFX(float LiberaMathKernelSin(float r)
+{
+    float z = r * r;
     return r + (r * z) * (-1.666665454e-01 + z * (8.332156058e-03 + z * -1.951463236e-04));
 }
 float LiberaMathKernelCos(float r)
@@ -2053,9 +2053,9 @@ vec4 LiberaGpuDiv(vec4 a, vec4 b) { return vec4(LiberaGpuDiv(a.x, b.x), LiberaGp
 vec2 LiberaGpuNormalize(vec2 a)
 {
     if (!LiberaGpuIsFinite(a)) return vec2(0.0, 0.0);
-    float m = max(abs(a.x), abs(a.y));
 )LFX"
-R"LFX(    if (!(m > 0.0)) return vec2(0.0, 0.0);
+R"LFX(    float m = max(abs(a.x), abs(a.y));
+    if (!(m > 0.0)) return vec2(0.0, 0.0);
     vec2 s = a / m;
     return s * inversesqrt(dot(s, s));
 }
@@ -2266,9 +2266,9 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     }
     return clamp(value / weight, 0.0, 1.0);
 }
-// #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 )LFX"
-R"LFX(// LiberaGpuLatticeGradient word), the same expressions in the same order.
+R"LFX(// #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
+// LiberaGpuLatticeGradient word), the same expressions in the same order.
 void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
@@ -2470,9 +2470,9 @@ uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
 void LiberaParticleSetCustom0(inout LiberaParticle p, float value) { p.sizeRotation.w = value; }
-float LiberaParticleGetCustom1(LiberaParticle p) { return asfloat(p.seedAlive.z); }
 )LFX"
-R"LFX(void LiberaParticleSetCustom1(inout LiberaParticle p, float value) { p.seedAlive.z = asuint(value); }
+R"LFX(float LiberaParticleGetCustom1(LiberaParticle p) { return asfloat(p.seedAlive.z); }
+void LiberaParticleSetCustom1(inout LiberaParticle p, float value) { p.seedAlive.z = asuint(value); }
 float LiberaParticleGetCustom2(LiberaParticle p) { return asfloat(p.seedAlive.w); }
 void LiberaParticleSetCustom2(inout LiberaParticle p, float value) { p.seedAlive.w = asuint(value); }
 // All bytes zero: no particle.
@@ -2728,11 +2728,11 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec4 y = LiberaGpuFloatInput(b, first.w, type);
             vec4 z = vec4(0.0, 0.0, 0.0, 0.0);
             if (op == 9u) z = LiberaGpuFloatInput(c, second.x, type);
-            vec4 r;
+)LFX"
+R"LFX(            vec4 r;
             if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
-)LFX"
-R"LFX(            else if (op == 5u) r = x * y;
+            else if (op == 5u) r = x * y;
             else if (op == 6u) r = LiberaGpuDiv(x, y);
             else if (op == 9u) r = min(max(x, y), z);
             else if (op == 10u) r = min(x, y);
@@ -3012,11 +3012,11 @@ void EvaluateMain(uvec3 id)
 }
 
 // The rank a live slot links to, or -1 (none, out of range without wrapping, or itself).
-int LiberaCustomLink(uint slot)
+)LFX"
+R"LFX(int LiberaCustomLink(uint slot)
 {
     float link = _Outputs[slot * pc.OutputStride + pc.Layout.x];
-)LFX"
-R"LFX(    if (!LiberaGpuIsFinite(link) || abs(link) > 16777216.0) return -1;
+    if (!LiberaGpuIsFinite(link) || abs(link) > 16777216.0) return -1;
     int count = int(LiberaCustomCount());
     if (count <= 0) return -1;
     int target = int(round(link));
@@ -3352,10 +3352,10 @@ vec2 LiberaMathReduce(float x)
     float q = n - 4.0 * floor(n * 0.25);
     return vec2(r, q);
 }
-float LiberaMathKernelSin(float r)
-{
 )LFX"
-R"LFX(    float z = r * r;
+R"LFX(float LiberaMathKernelSin(float r)
+{
+    float z = r * r;
     return r + (r * z) * (-1.666665454e-01 + z * (8.332156058e-03 + z * -1.951463236e-04));
 }
 float LiberaMathKernelCos(float r)
@@ -3592,9 +3592,9 @@ vec4 LiberaGpuDiv(vec4 a, vec4 b) { return vec4(LiberaGpuDiv(a.x, b.x), LiberaGp
 vec2 LiberaGpuNormalize(vec2 a)
 {
     if (!LiberaGpuIsFinite(a)) return vec2(0.0, 0.0);
-    float m = max(abs(a.x), abs(a.y));
 )LFX"
-R"LFX(    if (!(m > 0.0)) return vec2(0.0, 0.0);
+R"LFX(    float m = max(abs(a.x), abs(a.y));
+    if (!(m > 0.0)) return vec2(0.0, 0.0);
     vec2 s = a / m;
     return s * inversesqrt(dot(s, s));
 }
@@ -3805,9 +3805,9 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     }
     return clamp(value / weight, 0.0, 1.0);
 }
-// #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 )LFX"
-R"LFX(// LiberaGpuLatticeGradient word), the same expressions in the same order.
+R"LFX(// #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
+// LiberaGpuLatticeGradient word), the same expressions in the same order.
 void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
@@ -4009,9 +4009,9 @@ uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
 void LiberaParticleSetCustom0(inout LiberaParticle p, float value) { p.sizeRotation.w = value; }
-float LiberaParticleGetCustom1(LiberaParticle p) { return asfloat(p.seedAlive.z); }
 )LFX"
-R"LFX(void LiberaParticleSetCustom1(inout LiberaParticle p, float value) { p.seedAlive.z = asuint(value); }
+R"LFX(float LiberaParticleGetCustom1(LiberaParticle p) { return asfloat(p.seedAlive.z); }
+void LiberaParticleSetCustom1(inout LiberaParticle p, float value) { p.seedAlive.z = asuint(value); }
 float LiberaParticleGetCustom2(LiberaParticle p) { return asfloat(p.seedAlive.w); }
 void LiberaParticleSetCustom2(inout LiberaParticle p, float value) { p.seedAlive.w = asuint(value); }
 // All bytes zero: no particle.
@@ -4267,11 +4267,11 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec4 y = LiberaGpuFloatInput(b, first.w, type);
             vec4 z = vec4(0.0, 0.0, 0.0, 0.0);
             if (op == 9u) z = LiberaGpuFloatInput(c, second.x, type);
-            vec4 r;
+)LFX"
+R"LFX(            vec4 r;
             if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
-)LFX"
-R"LFX(            else if (op == 5u) r = x * y;
+            else if (op == 5u) r = x * y;
             else if (op == 6u) r = LiberaGpuDiv(x, y);
             else if (op == 9u) r = min(max(x, y), z);
             else if (op == 10u) r = min(x, y);
@@ -4551,11 +4551,11 @@ void EvaluateMain(uvec3 id)
 }
 
 // The rank a live slot links to, or -1 (none, out of range without wrapping, or itself).
-int LiberaCustomLink(uint slot)
+)LFX"
+R"LFX(int LiberaCustomLink(uint slot)
 {
     float link = _Outputs[slot * pc.OutputStride + pc.Layout.x];
-)LFX"
-R"LFX(    if (!LiberaGpuIsFinite(link) || abs(link) > 16777216.0) return -1;
+    if (!LiberaGpuIsFinite(link) || abs(link) > 16777216.0) return -1;
     int count = int(LiberaCustomCount());
     if (count <= 0) return -1;
     int target = int(round(link));

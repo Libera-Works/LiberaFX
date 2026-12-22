@@ -290,9 +290,9 @@ float LiberaMathTan(float x)
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
-vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 )LFX"
-R"LFX(float LiberaMathExpKernel(float x)
+R"LFX(vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
+float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
@@ -580,10 +580,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
-    uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
 )LFX"
-R"LFX(    uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+    uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
+    uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
     for (int corner = 0; corner < 8; corner++)
     {
@@ -836,10 +836,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-                uint c = (z * dims.y + y) * dims.x + x;
-                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
 )LFX"
-R"LFX(                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
+R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
+                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
                 {
                     visited += 1u;
                     if (visited > 4096u) { overBudget = true; break; }
@@ -1085,10 +1085,10 @@ R"LFX(                for (uint member = LiberaWorldFieldWord(cellStart + c); me
     }
     else if (kind == 6u)
     {
-        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
-        float strength = LiberaWorldFieldFloat(d + 19u);
 )LFX"
-R"LFX(        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+R"LFX(        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
         vec3 r = p - origin;
         if (shape == 0u)
         {
@@ -1332,11 +1332,11 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
     }
 
-    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
-)LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -1604,14 +1604,14 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             }
             result = info.w * force / max(weight, 0.000001);
         }
-        values[node] = result;
+)LFX"
+R"LFX(        values[node] = result;
         if (animation.w > 0.5) total += result;
     }
     return total;
 }
 
-)LFX"
-R"LFX(// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
+// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
 // and returned in domain axes (m/s^2). Collect Libera Fields includes the lingering wind.
 vec2 LiberaFluidWorldForce(ivec2 cell)
 {
@@ -1875,10 +1875,10 @@ void ShallowWaterMain(uvec3 id)
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * pc.Force.xy * source;
-    q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
-    q.yz += q.x * pc.Grid.z * LiberaFluidWorldForce(cell);
 )LFX"
-R"LFX(    q.yz *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
+R"LFX(    q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
+    q.yz += q.x * pc.Grid.z * LiberaFluidWorldForce(cell);
+    q.yz *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
     if (q.x <= 0.000001) q.yz = vec2(0, 0);
     else q.yz = q.x * LiberaFluidBoundWaterSpeed(q.yz / q.x);
     _Write0[index]=vec4(q, guarded);
@@ -2274,9 +2274,9 @@ float LiberaMathTan(float x)
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
-vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 )LFX"
-R"LFX(float LiberaMathExpKernel(float x)
+R"LFX(vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
+float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
@@ -2564,10 +2564,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
-    uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
 )LFX"
-R"LFX(    uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+    uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
+    uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
     for (int corner = 0; corner < 8; corner++)
     {
@@ -2820,10 +2820,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-                uint c = (z * dims.y + y) * dims.x + x;
-                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
 )LFX"
-R"LFX(                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
+R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
+                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
                 {
                     visited += 1u;
                     if (visited > 4096u) { overBudget = true; break; }
@@ -3069,10 +3069,10 @@ R"LFX(                for (uint member = LiberaWorldFieldWord(cellStart + c); me
     }
     else if (kind == 6u)
     {
-        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
-        float strength = LiberaWorldFieldFloat(d + 19u);
 )LFX"
-R"LFX(        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+R"LFX(        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
         vec3 r = p - origin;
         if (shape == 0u)
         {
@@ -3316,11 +3316,11 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
     }
 
-    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
-)LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -3588,14 +3588,14 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             }
             result = info.w * force / max(weight, 0.000001);
         }
-        values[node] = result;
+)LFX"
+R"LFX(        values[node] = result;
         if (animation.w > 0.5) total += result;
     }
     return total;
 }
 
-)LFX"
-R"LFX(// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
+// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
 // and returned in domain axes (m/s^2). Collect Libera Fields includes the lingering wind.
 vec2 LiberaFluidWorldForce(ivec2 cell)
 {
@@ -3859,10 +3859,10 @@ void ShallowWaterMain(uvec3 id)
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * pc.Force.xy * source;
-    q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
-    q.yz += q.x * pc.Grid.z * LiberaFluidWorldForce(cell);
 )LFX"
-R"LFX(    q.yz *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
+R"LFX(    q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
+    q.yz += q.x * pc.Grid.z * LiberaFluidWorldForce(cell);
+    q.yz *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
     if (q.x <= 0.000001) q.yz = vec2(0, 0);
     else q.yz = q.x * LiberaFluidBoundWaterSpeed(q.yz / q.x);
     _Write0[index]=vec4(q, guarded);
@@ -4258,9 +4258,9 @@ float LiberaMathTan(float x)
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
-vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 )LFX"
-R"LFX(float LiberaMathExpKernel(float x)
+R"LFX(vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
+float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
@@ -4548,10 +4548,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
-    uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
 )LFX"
-R"LFX(    uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+    uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
+    uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
     for (int corner = 0; corner < 8; corner++)
     {
@@ -4804,10 +4804,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-                uint c = (z * dims.y + y) * dims.x + x;
-                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
 )LFX"
-R"LFX(                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
+R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
+                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
                 {
                     visited += 1u;
                     if (visited > 4096u) { overBudget = true; break; }
@@ -5053,10 +5053,10 @@ R"LFX(                for (uint member = LiberaWorldFieldWord(cellStart + c); me
     }
     else if (kind == 6u)
     {
-        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
-        float strength = LiberaWorldFieldFloat(d + 19u);
 )LFX"
-R"LFX(        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+R"LFX(        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
         vec3 r = p - origin;
         if (shape == 0u)
         {
@@ -5300,11 +5300,11 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
     }
 
-    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
-)LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -5572,14 +5572,14 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             }
             result = info.w * force / max(weight, 0.000001);
         }
-        values[node] = result;
+)LFX"
+R"LFX(        values[node] = result;
         if (animation.w > 0.5) total += result;
     }
     return total;
 }
 
-)LFX"
-R"LFX(// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
+// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
 // and returned in domain axes (m/s^2). Collect Libera Fields includes the lingering wind.
 vec2 LiberaFluidWorldForce(ivec2 cell)
 {
@@ -5843,10 +5843,10 @@ void ShallowWaterMain(uvec3 id)
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * pc.Force.xy * source;
-    q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
-    q.yz += q.x * pc.Grid.z * LiberaFluidWorldForce(cell);
 )LFX"
-R"LFX(    q.yz *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
+R"LFX(    q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
+    q.yz += q.x * pc.Grid.z * LiberaFluidWorldForce(cell);
+    q.yz *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
     if (q.x <= 0.000001) q.yz = vec2(0, 0);
     else q.yz = q.x * LiberaFluidBoundWaterSpeed(q.yz / q.x);
     _Write0[index]=vec4(q, guarded);
@@ -6242,9 +6242,9 @@ float LiberaMathTan(float x)
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
-vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 )LFX"
-R"LFX(float LiberaMathExpKernel(float x)
+R"LFX(vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
+float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
@@ -6532,10 +6532,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
-    uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
 )LFX"
-R"LFX(    uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+    uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
+    uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
     for (int corner = 0; corner < 8; corner++)
     {
@@ -6788,10 +6788,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-                uint c = (z * dims.y + y) * dims.x + x;
-                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
 )LFX"
-R"LFX(                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
+R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
+                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
                 {
                     visited += 1u;
                     if (visited > 4096u) { overBudget = true; break; }
@@ -7037,10 +7037,10 @@ R"LFX(                for (uint member = LiberaWorldFieldWord(cellStart + c); me
     }
     else if (kind == 6u)
     {
-        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
-        float strength = LiberaWorldFieldFloat(d + 19u);
 )LFX"
-R"LFX(        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+R"LFX(        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
         vec3 r = p - origin;
         if (shape == 0u)
         {
@@ -7284,11 +7284,11 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
     }
 
-    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
-)LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -7556,14 +7556,14 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             }
             result = info.w * force / max(weight, 0.000001);
         }
-        values[node] = result;
+)LFX"
+R"LFX(        values[node] = result;
         if (animation.w > 0.5) total += result;
     }
     return total;
 }
 
-)LFX"
-R"LFX(// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
+// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
 // and returned in domain axes (m/s^2). Collect Libera Fields includes the lingering wind.
 vec2 LiberaFluidWorldForce(ivec2 cell)
 {
@@ -7827,10 +7827,10 @@ void ShallowWaterMain(uvec3 id)
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * pc.Force.xy * source;
-    q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
-    q.yz += q.x * pc.Grid.z * LiberaFluidWorldForce(cell);
 )LFX"
-R"LFX(    q.yz *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
+R"LFX(    q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
+    q.yz += q.x * pc.Grid.z * LiberaFluidWorldForce(cell);
+    q.yz *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
     if (q.x <= 0.000001) q.yz = vec2(0, 0);
     else q.yz = q.x * LiberaFluidBoundWaterSpeed(q.yz / q.x);
     _Write0[index]=vec4(q, guarded);
@@ -8226,9 +8226,9 @@ float LiberaMathTan(float x)
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
-vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 )LFX"
-R"LFX(float LiberaMathExpKernel(float x)
+R"LFX(vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
+float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
@@ -8516,10 +8516,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
-    uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
 )LFX"
-R"LFX(    uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+    uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
+    uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
     for (int corner = 0; corner < 8; corner++)
     {
@@ -8772,10 +8772,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-                uint c = (z * dims.y + y) * dims.x + x;
-                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
 )LFX"
-R"LFX(                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
+R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
+                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
                 {
                     visited += 1u;
                     if (visited > 4096u) { overBudget = true; break; }
@@ -9021,10 +9021,10 @@ R"LFX(                for (uint member = LiberaWorldFieldWord(cellStart + c); me
     }
     else if (kind == 6u)
     {
-        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
-        float strength = LiberaWorldFieldFloat(d + 19u);
 )LFX"
-R"LFX(        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+R"LFX(        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
         vec3 r = p - origin;
         if (shape == 0u)
         {
@@ -9268,11 +9268,11 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
     }
 
-    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
-)LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -9540,14 +9540,14 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             }
             result = info.w * force / max(weight, 0.000001);
         }
-        values[node] = result;
+)LFX"
+R"LFX(        values[node] = result;
         if (animation.w > 0.5) total += result;
     }
     return total;
 }
 
-)LFX"
-R"LFX(// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
+// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
 // and returned in domain axes (m/s^2). Collect Libera Fields includes the lingering wind.
 vec2 LiberaFluidWorldForce(ivec2 cell)
 {
@@ -9811,10 +9811,10 @@ void ShallowWaterMain(uvec3 id)
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * pc.Force.xy * source;
-    q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
-    q.yz += q.x * pc.Grid.z * LiberaFluidWorldForce(cell);
 )LFX"
-R"LFX(    q.yz *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
+R"LFX(    q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
+    q.yz += q.x * pc.Grid.z * LiberaFluidWorldForce(cell);
+    q.yz *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
     if (q.x <= 0.000001) q.yz = vec2(0, 0);
     else q.yz = q.x * LiberaFluidBoundWaterSpeed(q.yz / q.x);
     _Write0[index]=vec4(q, guarded);
@@ -10210,9 +10210,9 @@ float LiberaMathTan(float x)
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
-vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 )LFX"
-R"LFX(float LiberaMathExpKernel(float x)
+R"LFX(vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
+float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
@@ -10500,10 +10500,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
-    uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
 )LFX"
-R"LFX(    uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+    uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
+    uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
     for (int corner = 0; corner < 8; corner++)
     {
@@ -10756,10 +10756,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-                uint c = (z * dims.y + y) * dims.x + x;
-                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
 )LFX"
-R"LFX(                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
+R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
+                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
                 {
                     visited += 1u;
                     if (visited > 4096u) { overBudget = true; break; }
@@ -11005,10 +11005,10 @@ R"LFX(                for (uint member = LiberaWorldFieldWord(cellStart + c); me
     }
     else if (kind == 6u)
     {
-        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
-        float strength = LiberaWorldFieldFloat(d + 19u);
 )LFX"
-R"LFX(        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+R"LFX(        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
         vec3 r = p - origin;
         if (shape == 0u)
         {
@@ -11252,11 +11252,11 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
     }
 
-    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
-)LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -11524,14 +11524,14 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             }
             result = info.w * force / max(weight, 0.000001);
         }
-        values[node] = result;
+)LFX"
+R"LFX(        values[node] = result;
         if (animation.w > 0.5) total += result;
     }
     return total;
 }
 
-)LFX"
-R"LFX(// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
+// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
 // and returned in domain axes (m/s^2). Collect Libera Fields includes the lingering wind.
 vec2 LiberaFluidWorldForce(ivec2 cell)
 {
@@ -11795,10 +11795,10 @@ void ShallowWaterMain(uvec3 id)
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * pc.Force.xy * source;
-    q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
-    q.yz += q.x * pc.Grid.z * LiberaFluidWorldForce(cell);
 )LFX"
-R"LFX(    q.yz *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
+R"LFX(    q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
+    q.yz += q.x * pc.Grid.z * LiberaFluidWorldForce(cell);
+    q.yz *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
     if (q.x <= 0.000001) q.yz = vec2(0, 0);
     else q.yz = q.x * LiberaFluidBoundWaterSpeed(q.yz / q.x);
     _Write0[index]=vec4(q, guarded);
@@ -12194,9 +12194,9 @@ float LiberaMathTan(float x)
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
-vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 )LFX"
-R"LFX(float LiberaMathExpKernel(float x)
+R"LFX(vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
+float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
@@ -12484,10 +12484,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
-    uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
 )LFX"
-R"LFX(    uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+    uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
+    uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
     for (int corner = 0; corner < 8; corner++)
     {
@@ -12740,10 +12740,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-                uint c = (z * dims.y + y) * dims.x + x;
-                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
 )LFX"
-R"LFX(                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
+R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
+                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
                 {
                     visited += 1u;
                     if (visited > 4096u) { overBudget = true; break; }
@@ -12989,10 +12989,10 @@ R"LFX(                for (uint member = LiberaWorldFieldWord(cellStart + c); me
     }
     else if (kind == 6u)
     {
-        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
-        float strength = LiberaWorldFieldFloat(d + 19u);
 )LFX"
-R"LFX(        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+R"LFX(        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
         vec3 r = p - origin;
         if (shape == 0u)
         {
@@ -13236,11 +13236,11 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
     }
 
-    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
-)LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -13508,14 +13508,14 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             }
             result = info.w * force / max(weight, 0.000001);
         }
-        values[node] = result;
+)LFX"
+R"LFX(        values[node] = result;
         if (animation.w > 0.5) total += result;
     }
     return total;
 }
 
-)LFX"
-R"LFX(// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
+// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
 // and returned in domain axes (m/s^2). Collect Libera Fields includes the lingering wind.
 vec2 LiberaFluidWorldForce(ivec2 cell)
 {
@@ -13779,10 +13779,10 @@ void ShallowWaterMain(uvec3 id)
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * pc.Force.xy * source;
-    q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
-    q.yz += q.x * pc.Grid.z * LiberaFluidWorldForce(cell);
 )LFX"
-R"LFX(    q.yz *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
+R"LFX(    q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
+    q.yz += q.x * pc.Grid.z * LiberaFluidWorldForce(cell);
+    q.yz *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
     if (q.x <= 0.000001) q.yz = vec2(0, 0);
     else q.yz = q.x * LiberaFluidBoundWaterSpeed(q.yz / q.x);
     _Write0[index]=vec4(q, guarded);
@@ -14178,9 +14178,9 @@ float LiberaMathTan(float x)
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
-vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 )LFX"
-R"LFX(float LiberaMathExpKernel(float x)
+R"LFX(vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
+float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
@@ -14468,10 +14468,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
-    uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
 )LFX"
-R"LFX(    uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+    uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
+    uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
     for (int corner = 0; corner < 8; corner++)
     {
@@ -14724,10 +14724,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-                uint c = (z * dims.y + y) * dims.x + x;
-                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
 )LFX"
-R"LFX(                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
+R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
+                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
                 {
                     visited += 1u;
                     if (visited > 4096u) { overBudget = true; break; }
@@ -14973,10 +14973,10 @@ R"LFX(                for (uint member = LiberaWorldFieldWord(cellStart + c); me
     }
     else if (kind == 6u)
     {
-        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
-        float strength = LiberaWorldFieldFloat(d + 19u);
 )LFX"
-R"LFX(        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+R"LFX(        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
         vec3 r = p - origin;
         if (shape == 0u)
         {
@@ -15220,11 +15220,11 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
     }
 
-    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
-)LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -15492,14 +15492,14 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             }
             result = info.w * force / max(weight, 0.000001);
         }
-        values[node] = result;
+)LFX"
+R"LFX(        values[node] = result;
         if (animation.w > 0.5) total += result;
     }
     return total;
 }
 
-)LFX"
-R"LFX(// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
+// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
 // and returned in domain axes (m/s^2). Collect Libera Fields includes the lingering wind.
 vec2 LiberaFluidWorldForce(ivec2 cell)
 {
@@ -15763,10 +15763,10 @@ void ShallowWaterMain(uvec3 id)
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * pc.Force.xy * source;
-    q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
-    q.yz += q.x * pc.Grid.z * LiberaFluidWorldForce(cell);
 )LFX"
-R"LFX(    q.yz *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
+R"LFX(    q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
+    q.yz += q.x * pc.Grid.z * LiberaFluidWorldForce(cell);
+    q.yz *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
     if (q.x <= 0.000001) q.yz = vec2(0, 0);
     else q.yz = q.x * LiberaFluidBoundWaterSpeed(q.yz / q.x);
     _Write0[index]=vec4(q, guarded);
@@ -16162,9 +16162,9 @@ float LiberaMathTan(float x)
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
-vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 )LFX"
-R"LFX(float LiberaMathExpKernel(float x)
+R"LFX(vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
+float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
@@ -16452,10 +16452,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
-    uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
 )LFX"
-R"LFX(    uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+    uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
+    uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
     for (int corner = 0; corner < 8; corner++)
     {
@@ -16708,10 +16708,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-                uint c = (z * dims.y + y) * dims.x + x;
-                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
 )LFX"
-R"LFX(                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
+R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
+                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
                 {
                     visited += 1u;
                     if (visited > 4096u) { overBudget = true; break; }
@@ -16957,10 +16957,10 @@ R"LFX(                for (uint member = LiberaWorldFieldWord(cellStart + c); me
     }
     else if (kind == 6u)
     {
-        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
-        float strength = LiberaWorldFieldFloat(d + 19u);
 )LFX"
-R"LFX(        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+R"LFX(        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
         vec3 r = p - origin;
         if (shape == 0u)
         {
@@ -17204,11 +17204,11 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
     }
 
-    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
-)LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -17476,14 +17476,14 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             }
             result = info.w * force / max(weight, 0.000001);
         }
-        values[node] = result;
+)LFX"
+R"LFX(        values[node] = result;
         if (animation.w > 0.5) total += result;
     }
     return total;
 }
 
-)LFX"
-R"LFX(// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
+// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
 // and returned in domain axes (m/s^2). Collect Libera Fields includes the lingering wind.
 vec2 LiberaFluidWorldForce(ivec2 cell)
 {
@@ -17747,10 +17747,10 @@ void ShallowWaterMain(uvec3 id)
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * pc.Force.xy * source;
-    q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
-    q.yz += q.x * pc.Grid.z * LiberaFluidWorldForce(cell);
 )LFX"
-R"LFX(    q.yz *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
+R"LFX(    q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
+    q.yz += q.x * pc.Grid.z * LiberaFluidWorldForce(cell);
+    q.yz *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
     if (q.x <= 0.000001) q.yz = vec2(0, 0);
     else q.yz = q.x * LiberaFluidBoundWaterSpeed(q.yz / q.x);
     _Write0[index]=vec4(q, guarded);
@@ -18146,9 +18146,9 @@ float LiberaMathTan(float x)
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
-vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 )LFX"
-R"LFX(float LiberaMathExpKernel(float x)
+R"LFX(vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
+float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
@@ -18436,10 +18436,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
-    uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
 )LFX"
-R"LFX(    uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+    uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
+    uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
     for (int corner = 0; corner < 8; corner++)
     {
@@ -18692,10 +18692,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-                uint c = (z * dims.y + y) * dims.x + x;
-                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
 )LFX"
-R"LFX(                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
+R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
+                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
                 {
                     visited += 1u;
                     if (visited > 4096u) { overBudget = true; break; }
@@ -18941,10 +18941,10 @@ R"LFX(                for (uint member = LiberaWorldFieldWord(cellStart + c); me
     }
     else if (kind == 6u)
     {
-        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
-        float strength = LiberaWorldFieldFloat(d + 19u);
 )LFX"
-R"LFX(        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+R"LFX(        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
         vec3 r = p - origin;
         if (shape == 0u)
         {
@@ -19188,11 +19188,11 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
     }
 
-    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
-)LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -19460,14 +19460,14 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             }
             result = info.w * force / max(weight, 0.000001);
         }
-        values[node] = result;
+)LFX"
+R"LFX(        values[node] = result;
         if (animation.w > 0.5) total += result;
     }
     return total;
 }
 
-)LFX"
-R"LFX(// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
+// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
 // and returned in domain axes (m/s^2). Collect Libera Fields includes the lingering wind.
 vec2 LiberaFluidWorldForce(ivec2 cell)
 {
@@ -19731,10 +19731,10 @@ void ShallowWaterMain(uvec3 id)
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * pc.Force.xy * source;
-    q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
-    q.yz += q.x * pc.Grid.z * LiberaFluidWorldForce(cell);
 )LFX"
-R"LFX(    q.yz *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
+R"LFX(    q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
+    q.yz += q.x * pc.Grid.z * LiberaFluidWorldForce(cell);
+    q.yz *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
     if (q.x <= 0.000001) q.yz = vec2(0, 0);
     else q.yz = q.x * LiberaFluidBoundWaterSpeed(q.yz / q.x);
     _Write0[index]=vec4(q, guarded);
@@ -20130,9 +20130,9 @@ float LiberaMathTan(float x)
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
-vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 )LFX"
-R"LFX(float LiberaMathExpKernel(float x)
+R"LFX(vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
+float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
@@ -20420,10 +20420,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
-    uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
 )LFX"
-R"LFX(    uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+    uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
+    uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
     for (int corner = 0; corner < 8; corner++)
     {
@@ -20676,10 +20676,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-                uint c = (z * dims.y + y) * dims.x + x;
-                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
 )LFX"
-R"LFX(                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
+R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
+                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
                 {
                     visited += 1u;
                     if (visited > 4096u) { overBudget = true; break; }
@@ -20925,10 +20925,10 @@ R"LFX(                for (uint member = LiberaWorldFieldWord(cellStart + c); me
     }
     else if (kind == 6u)
     {
-        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
-        float strength = LiberaWorldFieldFloat(d + 19u);
 )LFX"
-R"LFX(        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+R"LFX(        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
         vec3 r = p - origin;
         if (shape == 0u)
         {
@@ -21172,11 +21172,11 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
     }
 
-    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
-)LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -21444,14 +21444,14 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             }
             result = info.w * force / max(weight, 0.000001);
         }
-        values[node] = result;
+)LFX"
+R"LFX(        values[node] = result;
         if (animation.w > 0.5) total += result;
     }
     return total;
 }
 
-)LFX"
-R"LFX(// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
+// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
 // and returned in domain axes (m/s^2). Collect Libera Fields includes the lingering wind.
 vec2 LiberaFluidWorldForce(ivec2 cell)
 {
@@ -21715,10 +21715,10 @@ void ShallowWaterMain(uvec3 id)
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * pc.Force.xy * source;
-    q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
-    q.yz += q.x * pc.Grid.z * LiberaFluidWorldForce(cell);
 )LFX"
-R"LFX(    q.yz *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
+R"LFX(    q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
+    q.yz += q.x * pc.Grid.z * LiberaFluidWorldForce(cell);
+    q.yz *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
     if (q.x <= 0.000001) q.yz = vec2(0, 0);
     else q.yz = q.x * LiberaFluidBoundWaterSpeed(q.yz / q.x);
     _Write0[index]=vec4(q, guarded);
@@ -22114,9 +22114,9 @@ float LiberaMathTan(float x)
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
-vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 )LFX"
-R"LFX(float LiberaMathExpKernel(float x)
+R"LFX(vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
+float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
@@ -22404,10 +22404,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
-    uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
 )LFX"
-R"LFX(    uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+    uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
+    uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
     for (int corner = 0; corner < 8; corner++)
     {
@@ -22660,10 +22660,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-                uint c = (z * dims.y + y) * dims.x + x;
-                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
 )LFX"
-R"LFX(                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
+R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
+                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
                 {
                     visited += 1u;
                     if (visited > 4096u) { overBudget = true; break; }
@@ -22909,10 +22909,10 @@ R"LFX(                for (uint member = LiberaWorldFieldWord(cellStart + c); me
     }
     else if (kind == 6u)
     {
-        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
-        float strength = LiberaWorldFieldFloat(d + 19u);
 )LFX"
-R"LFX(        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+R"LFX(        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
         vec3 r = p - origin;
         if (shape == 0u)
         {
@@ -23156,11 +23156,11 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
     }
 
-    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
-)LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -23428,14 +23428,14 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             }
             result = info.w * force / max(weight, 0.000001);
         }
-        values[node] = result;
+)LFX"
+R"LFX(        values[node] = result;
         if (animation.w > 0.5) total += result;
     }
     return total;
 }
 
-)LFX"
-R"LFX(// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
+// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
 // and returned in domain axes (m/s^2). Collect Libera Fields includes the lingering wind.
 vec2 LiberaFluidWorldForce(ivec2 cell)
 {
@@ -23699,10 +23699,10 @@ void ShallowWaterMain(uvec3 id)
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * pc.Force.xy * source;
-    q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
-    q.yz += q.x * pc.Grid.z * LiberaFluidWorldForce(cell);
 )LFX"
-R"LFX(    q.yz *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
+R"LFX(    q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
+    q.yz += q.x * pc.Grid.z * LiberaFluidWorldForce(cell);
+    q.yz *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
     if (q.x <= 0.000001) q.yz = vec2(0, 0);
     else q.yz = q.x * LiberaFluidBoundWaterSpeed(q.yz / q.x);
     _Write0[index]=vec4(q, guarded);
@@ -24098,9 +24098,9 @@ float LiberaMathTan(float x)
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
-vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 )LFX"
-R"LFX(float LiberaMathExpKernel(float x)
+R"LFX(vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
+float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
@@ -24388,10 +24388,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
-    uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
 )LFX"
-R"LFX(    uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+    uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
+    uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
     for (int corner = 0; corner < 8; corner++)
     {
@@ -24644,10 +24644,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-                uint c = (z * dims.y + y) * dims.x + x;
-                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
 )LFX"
-R"LFX(                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
+R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
+                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
                 {
                     visited += 1u;
                     if (visited > 4096u) { overBudget = true; break; }
@@ -24893,10 +24893,10 @@ R"LFX(                for (uint member = LiberaWorldFieldWord(cellStart + c); me
     }
     else if (kind == 6u)
     {
-        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
-        float strength = LiberaWorldFieldFloat(d + 19u);
 )LFX"
-R"LFX(        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+R"LFX(        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
         vec3 r = p - origin;
         if (shape == 0u)
         {
@@ -25140,11 +25140,11 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
     }
 
-    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
-)LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -25412,14 +25412,14 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             }
             result = info.w * force / max(weight, 0.000001);
         }
-        values[node] = result;
+)LFX"
+R"LFX(        values[node] = result;
         if (animation.w > 0.5) total += result;
     }
     return total;
 }
 
-)LFX"
-R"LFX(// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
+// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
 // and returned in domain axes (m/s^2). Collect Libera Fields includes the lingering wind.
 vec2 LiberaFluidWorldForce(ivec2 cell)
 {
@@ -25683,10 +25683,10 @@ void ShallowWaterMain(uvec3 id)
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * pc.Force.xy * source;
-    q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
-    q.yz += q.x * pc.Grid.z * LiberaFluidWorldForce(cell);
 )LFX"
-R"LFX(    q.yz *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
+R"LFX(    q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
+    q.yz += q.x * pc.Grid.z * LiberaFluidWorldForce(cell);
+    q.yz *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
     if (q.x <= 0.000001) q.yz = vec2(0, 0);
     else q.yz = q.x * LiberaFluidBoundWaterSpeed(q.yz / q.x);
     _Write0[index]=vec4(q, guarded);
@@ -26082,9 +26082,9 @@ float LiberaMathTan(float x)
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
-vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 )LFX"
-R"LFX(float LiberaMathExpKernel(float x)
+R"LFX(vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
+float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
@@ -26372,10 +26372,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
-    uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
 )LFX"
-R"LFX(    uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+    uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
+    uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
     for (int corner = 0; corner < 8; corner++)
     {
@@ -26628,10 +26628,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-                uint c = (z * dims.y + y) * dims.x + x;
-                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
 )LFX"
-R"LFX(                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
+R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
+                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
                 {
                     visited += 1u;
                     if (visited > 4096u) { overBudget = true; break; }
@@ -26877,10 +26877,10 @@ R"LFX(                for (uint member = LiberaWorldFieldWord(cellStart + c); me
     }
     else if (kind == 6u)
     {
-        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
-        float strength = LiberaWorldFieldFloat(d + 19u);
 )LFX"
-R"LFX(        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+R"LFX(        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
         vec3 r = p - origin;
         if (shape == 0u)
         {
@@ -27124,11 +27124,11 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
     }
 
-    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
-)LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -27396,14 +27396,14 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             }
             result = info.w * force / max(weight, 0.000001);
         }
-        values[node] = result;
+)LFX"
+R"LFX(        values[node] = result;
         if (animation.w > 0.5) total += result;
     }
     return total;
 }
 
-)LFX"
-R"LFX(// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
+// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
 // and returned in domain axes (m/s^2). Collect Libera Fields includes the lingering wind.
 vec2 LiberaFluidWorldForce(ivec2 cell)
 {
@@ -27667,10 +27667,10 @@ void ShallowWaterMain(uvec3 id)
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * pc.Force.xy * source;
-    q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
-    q.yz += q.x * pc.Grid.z * LiberaFluidWorldForce(cell);
 )LFX"
-R"LFX(    q.yz *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
+R"LFX(    q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
+    q.yz += q.x * pc.Grid.z * LiberaFluidWorldForce(cell);
+    q.yz *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
     if (q.x <= 0.000001) q.yz = vec2(0, 0);
     else q.yz = q.x * LiberaFluidBoundWaterSpeed(q.yz / q.x);
     _Write0[index]=vec4(q, guarded);

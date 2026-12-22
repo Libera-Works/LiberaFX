@@ -1204,9 +1204,9 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
         else
         {
             vec4 x = asfloat(a);
-            vec4 y = asfloat(b);
 )LFX"
-R"LFX(            vec4 z = asfloat(c);
+R"LFX(            vec4 y = asfloat(b);
+            vec4 z = asfloat(c);
             if (op == 24u || op == 26u || op == 30u || op == 31u || op == 48u || op == 75u || op == 76u)
             {
                 x = LiberaGpuFloatInput(a, first.z, type);

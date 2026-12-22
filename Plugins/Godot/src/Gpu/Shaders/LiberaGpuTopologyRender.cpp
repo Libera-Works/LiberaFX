@@ -1193,9 +1193,9 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             else if (op == 25u) r = LiberaGpuSign(value);
             else r = LiberaGpuMod(value, asint(b.x));
             result = uvec4(asuint(r), 0u, 0u, 0u);
-        }
 )LFX"
-R"LFX(        else if (type == 2u)
+R"LFX(        }
+        else if (type == 2u)
         {
             uint r = 0u;
             if (op == 19u) r = LiberaGpuAbs(a.x);
@@ -2945,9 +2945,9 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             else if (op == 25u) r = LiberaGpuSign(value);
             else r = LiberaGpuMod(value, asint(b.x));
             result = uvec4(asuint(r), 0u, 0u, 0u);
-        }
 )LFX"
-R"LFX(        else if (type == 2u)
+R"LFX(        }
+        else if (type == 2u)
         {
             uint r = 0u;
             if (op == 19u) r = LiberaGpuAbs(a.x);
