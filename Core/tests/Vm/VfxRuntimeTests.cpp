@@ -1105,6 +1105,59 @@ void verifyGeneratedBreak(const std::vector<std::uint8_t>& bytes)
     LIBERAFX_CHECK(width == 2 && values[0] == 4 && values[1] == 4);
 }
 
+// #281: a reader keeps where a value lies. The place holds for every instance of the program, follows a parameter written
+// later, and is looked up again for an instance of another program; an error leaves it as it was.
+void verifyValueSource(const std::vector<std::uint8_t>& bytes)
+{
+    using liberafx::Result;
+    struct One final
+    {
+        alignas(16) std::array<double, 128> work{};
+        std::vector<double> defaults;
+        liberafx::Instance instance;
+    };
+    auto first = liberafx::Program{}, second = liberafx::Program{};
+    LIBERAFX_CHECK(liberafx::Program::load(bytes.data(), bytes.size(), first) == Result::Ok);
+    LIBERAFX_CHECK(liberafx::Program::load(bytes.data(), bytes.size(), second) == Result::Ok);
+    auto ones = std::array<One, 3>{};
+    auto queue = Queue{};
+    const auto vectorId = runtime_test_fixture::nodeIdAt(bytes, 0), multiplyId = runtime_test_fixture::nodeIdAt(bytes, 5);
+    auto source = liberafx::ValueSource{};
+    double values[4]{}, expected[4]{};
+    auto width = std::uint8_t{}, expectedWidth = std::uint8_t{};
+    for (auto index = std::size_t{}; index < ones.size(); ++index)
+    {
+        auto& one = ones[index];
+        one.defaults.resize(first.parameterValueCount());
+        LIBERAFX_CHECK(one.instance.initialize(index == 2 ? second : first, one.work.data(), one.work.size(),
+                                               one.defaults.data(), one.defaults.size()) == Result::Ok);
+        LIBERAFX_CHECK(one.instance.valueComponents(multiplyId, 0, source, values, width) == Result::NotReady);
+        LIBERAFX_CHECK(one.instance.setParameter(vectorId, 0, 0, 3.0 + static_cast<double>(index)) == Result::Ok);
+        LIBERAFX_CHECK(one.instance.updateAsync(0, enqueue, &queue) == Result::Ok);
+        run(queue);
+    }
+    for (const auto index : {0, 1, 2, 0})
+    {
+        const auto& instance = ones[static_cast<std::size_t>(index)].instance;
+        const auto same = source.programGeneration;
+        if (index == 2) source.operand = 0xffffffu; // another program: nothing of the old place may be used
+        LIBERAFX_CHECK(instance.valueComponents(multiplyId, 0, source, values, width) == Result::Ok);
+        LIBERAFX_CHECK((source.programGeneration == same) == (index == 1));
+        LIBERAFX_CHECK(instance.valueComponents(multiplyId, expected, expectedWidth) == Result::Ok);
+        LIBERAFX_CHECK(width == expectedWidth && std::equal(values, values + 4, expected));
+        LIBERAFX_CHECK(values[0] == (3.0 + index) * (3.0 + index));
+    }
+    LIBERAFX_CHECK(ones[0].instance.setParameter(vectorId, 0, 0, 7) == Result::Ok);
+    LIBERAFX_CHECK(ones[0].instance.updateAsync(0, enqueue, &queue) == Result::Ok);
+    run(queue);
+    LIBERAFX_CHECK(ones[0].instance.valueComponents(multiplyId, 0, source, values, width) == Result::Ok && values[0] == 49);
+    auto missing = liberafx::ValueSource{};
+    const std::uint8_t unknown[16] = {0xfe, 0xfe};
+    LIBERAFX_CHECK(ones[0].instance.valueComponents(unknown, 0, missing, values, width) == Result::NodeNotFound);
+    LIBERAFX_CHECK(ones[0].instance.valueComponents(multiplyId, 200, missing, values, width) == Result::InvalidValueType);
+    LIBERAFX_CHECK(missing.programGeneration == 0);
+}
+
 void verifyGeneratedCurve(const std::vector<std::uint8_t>& bytes)
 {
     auto program = liberafx::Program{};
@@ -1141,6 +1194,7 @@ auto main(int argc, char** argv) -> int
     verify(bytes);
     verifyCurveBytecode();
     verifyTyped(typedFixture());
+    verifyValueSource(typedFixture());
     verifyCustom();
     verifyCustomSignal();
     verifySignalFanout();

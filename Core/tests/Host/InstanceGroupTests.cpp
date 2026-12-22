@@ -224,6 +224,98 @@ void small(const Hits& hits)
             std::string("Two hits did not report a small group: ") + cpuGroupFallbackName(statistics.instanceGroups.fallback));
 }
 
+// #281: a template keeps where its live inputs come from. Every live hit still has the root's values of the frame while they
+// change, also in a second host of a changed package (as Live edit makes one) beside the first. A game's override of the
+// same input stays until a value of the root changes, as before.
+void liveInputs(const Hits& hits)
+{
+    auto package = hits.package;
+    const auto group = [&](SpawnablePackage& from) -> std::vector<SpawnablePackageCapture>& {
+        for (auto& item : from.templates)
+            if (item.containerId == hits.group && item.liveInputs && item.liveInputs->size() > 2) return *item.liveInputs;
+        throw std::runtime_error("ElementHits has no live inputs.");
+    };
+    // The first input follows the position of the last hit, which every Signal changes.
+    auto count = std::size_t{};
+    require(!package.templates.empty() && package.templates.front().capturedInputs, "ElementHits captures nothing.");
+    const auto probe = [&](const Id& node) {
+        auto host = std::unique_ptr<SpawnableHost>{};
+        check(SpawnableHost::create(hits.package, {}, host));
+        check(host->advance(0, 0));
+        const double at[3] = {5, 0, 6};
+        check(host->fireGameSignal("HitFire", at, 3));
+        double value[4]{};
+        auto width = std::uint8_t{};
+        return host->rootValue(node.data(), value, width) == Result::Ok && width == 3 && value[0] == 5 && value[2] == 6;
+    };
+    for (const auto& item : package.templates)
+        for (const auto* inputs : {&item.capturedInputs, &item.liveInputs})
+            for (const auto& input : inputs->value_or(std::vector<SpawnablePackageCapture>{}))
+                if (count == 0 && probe(input.sourceNodeId))
+                {
+                    group(package).front().sourceNodeId = input.sourceNodeId;
+                    group(package).front().sourceComponent = 0;
+                    ++count;
+                }
+    require(count == 1, "ElementHits has no Signal with a position.");
+    group(package).front().width = 3;
+    auto changed = package; // other places and other lanes
+    group(changed).erase(group(changed).begin() + 1);
+    std::swap(group(changed).front(), group(changed).back());
+    auto wide = package;
+    group(wide).front().width = 4;
+
+    const SpawnablePackage* const packages[] = {&package, &changed};
+    auto hosts = std::array<std::unique_ptr<SpawnableHost>, 2>{};
+    auto live = std::array<std::vector<GeneratorInstanceId>, 2>{};
+    for (auto which = 0u; which < 2; ++which) check(SpawnableHost::create(*packages[which], {}, hosts[which]));
+    const auto held = group(package)[2].targetNodeId; // the input that both have and the game overrides
+    auto compared = std::size_t{}, moves = std::size_t{};
+    auto last = 0.0;
+    for (auto frame = 0; frame < 14; ++frame)
+        for (auto which = std::size_t{}; which < hosts.size(); ++which)
+        {
+            auto& host = *hosts[which];
+            const auto still = frame == 8 || frame == 9;
+            const double at[3] = {hitPosition(frame, 0, 0), 0, hitPosition(frame, 0, 2)};
+            if (frame > 0 && !still) check(host.fireGameSignal("HitFire", at, 3));
+            if (frame == 8) check(host.setNodeParameter(hits.group.data(), held.data(), 0, 0, false, 0, 77));
+            check(host.advance(frame / 60.0, frame == 0 ? 0 : 1 / 60.0));
+            for (auto event = SpawnableHostEvent{}; host.popEvent(event);)
+                if (event.kind == SpawnableHostEventKind::Spawn && std::equal(hits.group.begin(), hits.group.end(), event.containerId))
+                    live[which].push_back(event.instanceId);
+            for (const auto id : live[which])
+                for (const auto& input : *std::find_if(packages[which]->templates.begin(), packages[which]->templates.end(),
+                                                      [&](const auto& item) { return item.containerId == hits.group; })->liveInputs)
+                {
+                    double expected[4]{}, actual[4]{};
+                    auto width = std::uint8_t{}, actualWidth = std::uint8_t{};
+                    check(host.rootValue(input.sourceNodeId.data(), expected, width));
+                    check(host.childValue(hits.group.data(), id, input.targetNodeId.data(), actual, actualWidth));
+                    if (still && input.targetNodeId == held) expected[0] = 77;
+                    require(std::equal(actual, actual + input.width, expected),
+                            "A hit does not have the root's value in frame " + std::to_string(frame) + ": " +
+                                std::to_string(actual[0]) + " for " + std::to_string(expected[0]) + ".");
+                    if (input.width == 3 && which == 0 && id == live[0].front())
+                    {
+                        if (actual[0] != last) ++moves;
+                        last = actual[0];
+                    }
+                    ++compared;
+                }
+        }
+    require(live[0].size() == 11 && live[1].size() == 11 && compared > 400 && moves == 11,
+            "The live inputs were not compared while the root changed: " + std::to_string(live[0].size()) + " hits, " +
+                std::to_string(moves) + " moves.");
+
+    // An input wider than its source is refused when the first hit starts.
+    auto refused = std::unique_ptr<SpawnableHost>{};
+    check(SpawnableHost::create(wide, {}, refused));
+    check(refused->advance(0, 0));
+    const double at[3] = {1, 0, 1};
+    require(refused->fireGameSignal("HitFire", at, 3) == Result::InvalidBinary, "A live input wider than its source was not refused.");
+}
+
 constexpr auto kWarmupFrames = 30, kFrames = 150;
 template <typename Step>
 auto millisecondsPerFrame(Step step) -> double
@@ -411,6 +503,7 @@ int main(int argc, char** argv)
         identity(hits, fixed, "Launcher, fixed step 30 Hz", false);
         identity(hits, hits.package, "Launcher, time scale changing every frame", true);
         small(hits);
+        liveInputs(hits);
         std::cout << "Instance group checks passed.\n";
         return 0;
     }
