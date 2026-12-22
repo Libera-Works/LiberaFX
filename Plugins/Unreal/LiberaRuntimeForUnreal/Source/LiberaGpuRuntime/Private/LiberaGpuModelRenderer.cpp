@@ -78,7 +78,9 @@ class FLiberaGpuModelSceneWriterCS : public FGlobalShader
     SHADER_USE_PARAMETER_STRUCT(FLiberaGpuModelSceneWriterCS, FGlobalShader);
     // #300: only a draw with material parameters runs the variant that writes them.
     class FParametersDim : SHADER_PERMUTATION_BOOL("LIBERA_PARAMETERS");
-    using FPermutationDomain = TShaderPermutationDomain<FParametersDim>;
+    // #340: only a sprite whose Procedural Material reads its particle's attributes.
+    class FWordsDim : SHADER_PERMUTATION_BOOL("LIBERA_WORDS");
+    using FPermutationDomain = TShaderPermutationDomain<FParametersDim, FWordsDim>;
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
         SHADER_PARAMETER(uint32, LiberaPrimitiveId)
         SHADER_PARAMETER(uint32, LiberaInstanceCount)
@@ -93,6 +95,12 @@ class FLiberaGpuModelSceneWriterCS : public FGlobalShader
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaParameters)
         SHADER_PARAMETER(uint32, LiberaParameterVectors)
         SHADER_PARAMETER(uint32, LiberaFirstParameterVector)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaWordParticles)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaWordCustom)
+        SHADER_PARAMETER(uint32, LiberaWordParticleBase)
+        SHADER_PARAMETER(uint32, LiberaWordStride)
+        SHADER_PARAMETER(uint32, LiberaFirstWordVector)
+        SHADER_PARAMETER(uint32, LiberaWordVectors)
         // #144 stage 5: the instance origin O as a double-float (high + low); the instance rows are relative to it.
         SHADER_PARAMETER(FVector3f, LiberaOriginHigh)
         SHADER_PARAMETER(FVector3f, LiberaOriginLow)
@@ -187,7 +195,7 @@ void LiberaGpuInstanceRows(const FLiberaGpuRenderView& render, bool sprite, FVec
 
 void AddLiberaGpuInstanceSceneWrite(FRDGBuilder& graph, const FGPUSceneWriteDelegateParams& params, FRDGBufferRef instances,
     FRDGBufferRef extra, int32 instanceCount, const FVector& hostOrigin, FRDGBufferRef drawnSlots, FRDGBufferRef parameters,
-    const FLiberaGpuFlowStep& step)
+    const FLiberaGpuFlowStep& step, const FLiberaGpuInstanceWords& words)
 {
     auto write = graph.AllocParameters<FLiberaGpuModelSceneWriterCS::FParameters>();
     write->LiberaPrimitiveId = params.PersistentPrimitiveId;
@@ -197,8 +205,12 @@ void AddLiberaGpuInstanceSceneWrite(FRDGBuilder& graph, const FGPUSceneWriteDele
     write->LiberaInstances = graph.CreateSRV(instances);
     write->LiberaExtra = graph.CreateSRV(extra ? extra : instances);
     write->LiberaExtraVectors = extra ? 4u : 0u;
-    write->LiberaDrawnSlots = graph.CreateSRV(drawnSlots ? drawnSlots : CreateStructuredBuffer(graph,
-        TEXT("LiberaGpu.NoDrawnSlots"), sizeof(uint32), 1, &kLbNoDrawnSlot, sizeof(kLbNoDrawnSlot)));
+    const auto hasWords = words.Vectors > 0 && words.Slots && words.Particles;
+    const auto noSlots = [&graph]
+    {
+        return CreateStructuredBuffer(graph, TEXT("LiberaGpu.NoDrawnSlots"), sizeof(uint32), 1, &kLbNoDrawnSlot, sizeof(kLbNoDrawnSlot));
+    };
+    write->LiberaDrawnSlots = graph.CreateSRV(drawnSlots ? drawnSlots : hasWords ? words.Slots : noSlots());
     write->LiberaSlotVector = drawnSlots ? 1u : 0u;
     if (parameters)
     {
@@ -206,7 +218,17 @@ void AddLiberaGpuInstanceSceneWrite(FRDGBuilder& graph, const FGPUSceneWriteDele
         write->LiberaParameterVectors = uint32(step.ParameterOffsets.Num());
         write->LiberaFirstParameterVector = uint32(step.ParameterFirstChannel) / 4u;
     }
+    if (hasWords)
+    {
+        write->LiberaWordParticles = words.Particles;
+        write->LiberaWordCustom = words.Custom ? words.Custom : graph.CreateSRV(noSlots());
+        write->LiberaWordParticleBase = words.ParticleBase;
+        write->LiberaWordStride = words.Custom ? words.Stride : 0u;
+        write->LiberaFirstWordVector = uint32(words.FirstVector);
+        write->LiberaWordVectors = uint32(words.Vectors);
+    }
     FLiberaGpuModelSceneWriterCS::FPermutationDomain permutation;
+    permutation.Set<FLiberaGpuModelSceneWriterCS::FWordsDim>(hasWords);
     permutation.Set<FLiberaGpuModelSceneWriterCS::FParametersDim>(parameters != nullptr);
     const auto origin = FDFVector3(hostOrigin);
     write->LiberaOriginHigh = origin.High;
@@ -276,6 +298,7 @@ struct FLiberaGpuInstanceWork
     FVector4d CameraProjection = FVector4d(0, 0, 0, 0);
     float Time = 0;
     int32 Instances = 0; // of the primitive: every slot and sprite part
+    int32 WordFirstVector = 0, WordVectors = 0; // #340
 };
 
 // The instance buffers of one write; Instances is null when there is nothing to draw.
@@ -284,6 +307,7 @@ struct FLiberaGpuBuiltInstances
     TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe> State;
     const FLiberaGpuFlowStep* Step = nullptr;
     FRDGBufferRef Instances = nullptr, Extra = nullptr, Parameters = nullptr;
+    FLiberaGpuInstanceWords Words;
     int32 Count = 0;
 };
 
@@ -335,7 +359,16 @@ FLiberaGpuBuiltInstances BuildLiberaGpuInstances(FRDGBuilder& graph, const FLibe
     if (sprite)
     {
         built.Extra = AddLiberaGpuSpriteInstancesBuild(graph, state->SpriteBuffer(graph, *step), *step, particles, outputs, count,
-            parts, rows, built.Instances, order, sorted, false, nullptr, particleBase, stages);
+            parts, rows, built.Instances, order, sorted, false, work.WordVectors > 0 ? &built.Words.Slots : nullptr, particleBase, stages);
+        if (built.Words.Slots)
+        {
+            built.Words.Particles = particles;
+            built.Words.Custom = customData;
+            built.Words.ParticleBase = particleBase;
+            built.Words.Stride = state->CustomFloatStride;
+            built.Words.FirstVector = work.WordFirstVector;
+            built.Words.Vectors = work.WordVectors;
+        }
     }
     else
     {
@@ -344,7 +377,7 @@ FLiberaGpuBuiltInstances BuildLiberaGpuInstances(FRDGBuilder& graph, const FLibe
     }
     built.Parameters = AddLiberaGpuInstanceParameters(graph, *step, outputs, count, parts, false, order, sorted, stages); // #300
     if (stages)
-        for (auto* buffer : {built.Instances, built.Extra, built.Parameters}) stages->AddResult(buffer);
+        for (auto* buffer : {built.Instances, built.Extra, built.Parameters, built.Words.Slots}) stages->AddResult(buffer);
     return built;
 }
 
@@ -378,7 +411,7 @@ FLiberaGpuBuiltInstances TakeLiberaGpuInstances(FRDGBuilder& graph,
 
 bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimitiveSceneDesc* primitive,
     const FString& flowId, const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection,
-    float time)
+    float time, int32 wordFirstVector, int32 wordVectors)
 {
     check(IsInGameThread());
     if (!State || !scene || !primitive || !primitive->GetSceneProxy() || !bIsPlaying ||
@@ -393,6 +426,8 @@ bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimi
     work->CameraProjection = cameraProjection;
     work->Time = time;
     work->Instances = GetStepInstanceCount(flowId);
+    work->WordFirstVector = wordFirstVector;
+    work->WordVectors = wordVectors;
     ENQUEUE_RENDER_COMMAND(LiberaGpuPendingInstances)(
         [pending = TWeakPtr<FLiberaGpuInstanceWork, ESPMode::ThreadSafe>(work)](FRHICommandListImmediate&)
     {
@@ -410,7 +445,7 @@ bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimi
         const auto built = TakeLiberaGpuInstances(graph, work);
         if (built.Instances)
             AddLiberaGpuInstanceSceneWrite(graph, params, built.Instances, built.Extra, built.Count, built.State->HostOrigin, nullptr,
-                built.Parameters, *built.Step);
+                built.Parameters, *built.Step, built.Words);
         else // #335: a write without particles shows nothing, instead of the instances of an earlier frame.
             AddLiberaGpuInstanceSceneHide(graph, params, work->Instances);
     }));

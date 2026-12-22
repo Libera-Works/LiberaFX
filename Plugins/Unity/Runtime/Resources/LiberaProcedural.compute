@@ -495,6 +495,12 @@ struct ParticleMaterialValues
     // The draw's LOD transition in this view (quality-lod.md 8.2.9), as engines store it: 1 - fade, 1 - progress,
     // direction. Zero (nothing set) reads fully shown.
     float4 lodFade;
+#ifdef LIBERA_INSTANCE_WORDS
+    // Unreal's GPU sprites (#340): where the instance's custom data holds its particle's attribute words, in groups of
+    // four floats, and how many words. No words: the attributes come from custom0 to custom3 and the extra texture.
+    uint wordOffset;
+    uint wordCount;
+#endif
 };
 float ParticleCustomDecodeBits(uint bits, uint kind)
 {

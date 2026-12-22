@@ -38,10 +38,15 @@ This uses the same instance kernel, the same engine paths and the same material 
 | 18 | particle lifetime in seconds | sprite |
 | 19 | particle random 0..1 (the seed procedural materials read) | sprite |
 | 20 | particle index (a procedural material's particle data row; Unreal and Unity, Godot uses the instance id) | sprite with a procedural material |
-| 21-31 | reserved for the system | — |
+| 20+ | raw words of the particle's attributes: Custom 0 to 2, then the named ones | Unreal, a GPU sprite whose Procedural Material reads them (#340) |
+| 21-31 | otherwise reserved for the system | — |
 | 32+ | user channels (the existing particle material links) | user |
 
 - Only the channels a renderer uses are allocated: 4 for a model, 20 for a sprite (a sprite without a flipbook writes a full-texture rect, blend 0, phase 0).
+- **Attribute words (Unreal GPU sprites, #340).** Unreal materials cannot read the particle buffers, so the scene write copies
+  the words into the instance, only up to the last one the material reads (`LiberaProcedural::AttributeWords`) and only for a
+  material that reads any. The pixel loads them from the instance itself, as the 16 interpolated floats Unreal allows are
+  used up. Unity and Godot read the particle buffers in the pixel.
 - Cell **rects**, not cell indexes and a grid. Sprite editor cells are arbitrary rectangles, so the material needs no cell table and no rows or columns parameters.
 - **Time values (13-17)** let a user material drive the engine's own flipbook instead of Libera's rects, for example Unreal's `Flipbook` material function (Animation Phase = channel 15, rows and columns as material parameters) for a uniform grid sheet, or any custom time-based effect.
 - **Blend:** 0 when the timeline steps between frames. The fractional frame position when frame blending is on (for slow motion), so the material can crossfade two cells.

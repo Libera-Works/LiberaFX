@@ -554,20 +554,26 @@ struct ParticleMaterialValues
     // The draw's LOD transition in this view (quality-lod.md 8.2.9), as engines store it: 1 - fade, 1 - progress,
     // direction. Zero (nothing set) reads fully shown.
     vec4 lodFade;
+#ifdef LIBERA_INSTANCE_WORDS
+    // Unreal's GPU sprites (#340): where the instance's custom data holds its particle's attribute words, in groups of
+    // four floats, and how many words. No words: the attributes come from custom0 to custom3 and the extra texture.
+    uint wordOffset;
+    uint wordCount;
+#endif
 };
 float ParticleCustomDecodeBits(uint bits, uint kind)
 {
     if(kind==1u) return float(asint(bits));
     if(kind==2u) return float(bits);
-    if(kind==3u) return bits!=0u?1.0:0.0;
+)LFX"
+R"LFX(    if(kind==3u) return bits!=0u?1.0:0.0;
     return asfloat(bits);
 }
 float ParticleCustomDecode(float raw, uint kind) { return ParticleCustomDecodeBits(asuint(raw),kind); }
 float ParticleMaterialBuiltinCustom(ParticleMaterialValues particle, uint channel)
 {
     if(channel>=16u) return 0.0;
-)LFX"
-R"LFX(    vec4 lanes=channel<4u?particle.custom0:channel<8u?particle.custom1:channel<12u?particle.custom2:particle.custom3;
+    vec4 lanes=channel<4u?particle.custom0:channel<8u?particle.custom1:channel<12u?particle.custom2:particle.custom3;
     return lanes[channel%4u];
 }
 #ifndef LIBERA_PARTICLE_CUSTOM_READ
@@ -803,7 +809,8 @@ void GenerateMain(uvec3 id)
     particle.standard=vec4(0,0,0,0); particle.color=particle.standard; particle.custom0=particle.standard;
     particle.custom1=particle.standard; particle.custom2=particle.standard; particle.custom3=particle.standard;
     particle.spriteCurrent=particle.standard; particle.spriteNext=particle.standard; particle.spriteTime=particle.standard;
-    // A texture bake sees no scene: depth and camera are far, so Depth Fade and Camera Fade are 1.
+)LFX"
+R"LFX(    // A texture bake sees no scene: depth and camera are far, so Depth Fade and Camera Fade are 1.
     particle.view=vec4(65504.0,65504.0,0,0);
     particle.lodFade=vec4(0,0,0,0);
     imageStore(_Output,ivec2(id.xy),EvaluatePixel((vec2(id.xy)+.5)/float(pc.Resolution),particle));

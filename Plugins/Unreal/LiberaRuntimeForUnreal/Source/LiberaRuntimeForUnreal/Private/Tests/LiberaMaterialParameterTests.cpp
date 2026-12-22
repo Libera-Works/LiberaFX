@@ -340,8 +340,6 @@ void CheckPixels(FAutomationTestBase& test, const FShown& shown, EShow show, dou
             // (normalized age, random, Custom 0): the random value is its particle's own, so any from 0 to 1 is accepted here.
             expected = FVector((effect.Y - shown.HostToEffect.TransformPosition(place).Y) / 4, FMath::Clamp(value.Y, 0.0, 1.0), 0.5);
             tolerance = FVector(half / 4 + 0.03, 0.001, 0.004);
-            // Custom values do not reach GPU sprites in Unreal (docs/site/engine-differences.md): not checked there.
-            if (FString(name).StartsWith(TEXT("gpu-sprite"))) tolerance.Z = 1;
             break;
         case EShow::Heat: expected = FVector(0.25, 0.5, 0.75); break;
         case EShow::Time:
@@ -611,7 +609,14 @@ bool FLiberaParticleValuesPixelTest::RunTest(const FString&)
         const auto name = FString(renderer) + TEXT(", particle values");
         if (Show(*this, FPaths::Combine(directory, FString(TEXT("values-")) + renderer + TEXT(".lfxp")), unused.Get(), *name, shown))
             CheckPixels(*this, shown, EShow::ParticleValues, 0.5, *name);
+        // #340: a GPU sprite's instances hold its particle's attributes only for a material that reads them: here up to the second
+        // word of Look, after Custom 0 to 2, so two float4 more than a sprite's 20.
+        if (FString(renderer) == TEXT("gpu-sprite"))
+            TestEqual(*(name + TEXT(": custom data floats")), shown.CustomDataFloats, 28);
     }
+    auto plain = FShown{};
+    if (Show(*this, FPaths::Combine(directory, TEXT("color-gpu-sprite.lfxp")), unused.Get(), TEXT("gpu-sprite, no attribute read"), plain))
+        TestEqual(TEXT("A GPU sprite whose material reads no attribute keeps its custom data"), plain.CustomDataFloats, 20);
     return !HasAnyErrors();
 }
 

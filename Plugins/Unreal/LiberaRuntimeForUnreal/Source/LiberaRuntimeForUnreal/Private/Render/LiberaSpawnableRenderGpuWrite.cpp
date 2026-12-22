@@ -70,7 +70,7 @@ bool FLiberaSpawnableRenderState::FImpl::CreateGpuFadeVariant(FInstance& instanc
     out.Model->Placement = placement;
     const auto created = model.bSprite
         ? out.Model->CreateForCompute(Owner, mesh, overrides, runtime->GetStepInstanceCount(model.FlowId),
-            LiberaInstanceParameters::ExtraFloats(model.Sprite.Parameters, LiberaSpriteMaterials::kLbSystemChannels))
+            model.SpriteFloats())
         : out.Model->CreateForCompute(Owner, mesh, overrides, runtime->GetParticleCapacity(),
             LiberaInstanceParameters::ExtraFloats(model.Sprite.Parameters, 0));
     return created || Fail(TEXT("Could not register a GPU primitive for a LOD Fade group."));
@@ -299,7 +299,7 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                 build(0, primitive, [&]
                 {
                     runtime->WriteModelInstances(primitive->GetScene(), primitive->GetSceneDesc(),
-                        model.FlowId, inverseView, origin, projection, time);
+                        model.FlowId, inverseView, origin, projection, time, model.WordChannel / 4, model.WordVectors);
                 });
                 if (variants)
                     for (auto group = 0; group < variants->Num(); ++group)
@@ -307,7 +307,7 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                             build(group + 1, extra, [&]
                             {
                                 runtime->WriteModelInstances(extra->GetScene(), extra->GetSceneDesc(), model.FlowId, inverseView,
-                                    origin, projection, time);
+                                    origin, projection, time, model.WordChannel / 4, model.WordVectors);
                             });
             }
         }

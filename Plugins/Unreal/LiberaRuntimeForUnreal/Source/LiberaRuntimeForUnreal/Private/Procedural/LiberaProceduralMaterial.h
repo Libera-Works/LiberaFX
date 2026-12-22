@@ -14,6 +14,8 @@ UMaterialInterface* Resolve(liberafx::procedural_adapter::Blend blend, bool doub
 // random and index come from the instance custom data (0-3, 16, 18, 19, 20); the custom attribute blocks
 // from the ParticleValues texture when ParticleValuesEnabled is 1 (CPU particles with material links). A model's custom
 // attribute blocks are zero when it is 2, and channels 4-15 when it is 3 (#337, LiberaInstanceParameters::ModelValues).
+// #340: from 20 on it is the custom data channel where a GPU sprite's instance holds its particle's attribute words, which the
+// pixel reads from the instance itself: the interpolators are all taken.
 // Sprites are double-sided in every engine; models follow their material (#342).
 UMaterialInterface* ResolveSprite(liberafx::procedural_adapter::Blend blend, FString& error, bool doubleSided = true);
 }

@@ -503,6 +503,12 @@ struct ParticleMaterialValues
     // The draw's LOD transition in this view (quality-lod.md 8.2.9), as engines store it: 1 - fade, 1 - progress,
     // direction. Zero (nothing set) reads fully shown.
     float4 lodFade;
+#ifdef LIBERA_INSTANCE_WORDS
+    // Unreal's GPU sprites (#340): where the instance's custom data holds its particle's attribute words, in groups of
+    // four floats, and how many words. No words: the attributes come from custom0 to custom3 and the extra texture.
+    uint wordOffset;
+    uint wordCount;
+#endif
 };
 float ParticleCustomDecodeBits(uint bits, uint kind)
 {
@@ -527,6 +533,16 @@ float ParticleMaterialCustom(ParticleMaterialValues particle, uint channel, uint
     uint raw=PixelCustomData[uint(particle.index)*PixelCustomStride+channel];
     return ParticleCustomDecodeBits(raw,kind);
 #else
+#ifdef LIBERA_INSTANCE_WORDS
+    if(particle.wordCount!=0u)
+    {
+#if VF_USE_PRIMITIVE_SCENE_DATA && !SHADER_USES_PRIMITIVE_UBO
+        if(channel<particle.wordCount)
+            return ParticleCustomDecode(LoadInstancePayloadDataElement(particle.wordOffset+channel/4u)[channel%4u],kind);
+#endif
+        return 0.0;
+    }
+#endif
     if(channel<16u) return ParticleMaterialBuiltinCustom(particle,channel);
     channel-=16u;
     if(channel>=context.extraCount || context.extraWidth==0u) return 0.0;

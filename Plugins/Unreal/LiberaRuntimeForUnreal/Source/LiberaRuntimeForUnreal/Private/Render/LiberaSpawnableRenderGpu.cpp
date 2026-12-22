@@ -219,6 +219,13 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuRenderer(const liberafx::gpu_pay
             return false;
         entry.Sprite.TargetSlot = entry.Sprite.bCustomMaterial ? FName{} : targetSlot;
         entry.Sprite.TargetBlend = targetBlend;
+        if (const auto words = LiberaProcedural::AttributeWords(definition.Procedural, entry.Sprite.ProceduralMaterial); words > 0)
+        {
+            entry.WordChannel = entry.SpriteFloats() + 4;
+            entry.WordVectors = FMath::DivideAndRoundUp(words, 4);
+            if (entry.SpriteFloats() > FLiberaNativeInstancedMeshPrimitive::kLbMaxExtraFloats)
+                return Fail(TEXT("A GPU sprite's Procedural Material reads an attribute too far back in its particle; use fewer named attributes."));
+        }
         break;
     default:
         // #181: a Procedural Model of the scope, drawn with its Procedural Material or white (Core checked the pair).
@@ -723,12 +730,13 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
             // The sprite quad: colour plus the system channels 4-19 per instance.
             auto* material = MakeSpriteMaterial(model.Sprite);
             if (!material) return Fail(TEXT("Could not create a GPU sprite material."));
+            if (model.WordVectors > 0) material->SetScalarParameterValue(TEXT("ParticleValuesEnabled"), float(model.WordChannel)); // #340
             auto overrides = TArray<TObjectPtr<UMaterialInterface>>{material};
             auto primitive = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
             primitive->Placement = InstancePlacement(model.Placement, instance);
             if (!primitive->CreateForCompute(Owner, model.Sprite.Mesh.Get(), overrides,
                     runtime->GetStepInstanceCount(model.FlowId),
-                    LiberaInstanceParameters::ExtraFloats(model.Sprite.Parameters, LiberaSpriteMaterials::kLbSystemChannels)))
+                    model.SpriteFloats()))
                 return Fail(TEXT("Could not register a GPU sprite primitive."));
             instance.GpuModels.Add(MoveTemp(primitive));
             instance.GpuModelMaterials.Add({TStrongObjectPtr<UMaterialInterface>(material)});

@@ -131,14 +131,15 @@ UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool dou
         textureInput(TEXT("Texture2"), TEXT("PixelTexture2")); textureInput(TEXT("Texture3"), TEXT("PixelTexture3"));
         textureInput(TEXT("ExtraValues"), TEXT("ParticleExtraValues"));
         UMaterialExpression* instanceColor = nullptr; // the colour of a sprite's instance or of a ribbon's strip
-        // LiberaRibbonMaterial.ush: the shared program mixes the Custom values past 16 of a segment's two points.
-        const auto ribbonDefine = [ribbon](UMaterialExpressionCustom* node)
+        // LiberaRibbonMaterial.ush: the shared program mixes the Custom values past 16 of a segment's two points. A sprite's reads
+        // the attribute words of its instance (#340).
+        const auto programDefine = [ribbon, sprite](UMaterialExpressionCustom* node)
         {
-            if (!ribbon) return;
-            auto define = FCustomDefine{}; define.DefineName = TEXT("LIBERA_RIBBON_MATERIAL"); define.DefineValue = TEXT("1");
+            if (!ribbon && !sprite) return;
+            auto define = FCustomDefine{}; define.DefineName = ribbon ? TEXT("LIBERA_RIBBON_MATERIAL") : TEXT("LIBERA_INSTANCE_WORDS"); define.DefineValue = TEXT("1");
             node->AdditionalDefines.Add(define);
         };
-        ribbonDefine(evaluator);
+        programDefine(evaluator);
         if (sprite)
         {
             // Instance custom data is readable in the vertex shader only (outside Nanite): interpolate it.
@@ -251,16 +252,18 @@ UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool dou
         if (sprite)
         {
             evaluator->Code += TEXT("particle.color=InstanceColor;particle.standard=ParticleMaterialStandard(InstanceMisc.x,InstanceMisc.y,InstanceMisc.z);");
+            evaluator->Code += TEXT("particle.wordOffset=0;particle.wordCount=0;\n#if VF_USE_PRIMITIVE_SCENE_DATA && USES_PER_INSTANCE_CUSTOM_DATA && !SHADER_USES_PRIMITIVE_UBO\n"
+                "if(ValuesEnabled>3.5&&Parameters.CustomDataCount>(uint)ValuesEnabled){particle.wordOffset=Parameters.CustomDataOffset+(uint)ValuesEnabled/4u;particle.wordCount=Parameters.CustomDataCount-(uint)ValuesEnabled;}\n#endif\n");
             // #300: a negative PixelTime says that each particle carries its effect's local time (its values' unused colour).
             evaluator->Code += TEXT("if(LocalTime<0.0)context.time=ParticleValues.Load(int3((particle.index%256u)*6u+1u,particle.index/256u,0)).x;");
             // #337: a model has no sprite cell; with custom lanes (3) they are in the channels of the cells (ModelParticleValues.cs).
             for (const auto* field : {TEXT("Current"), TEXT("Next"), TEXT("Time")})
-                evaluator->Code += FString::Printf(TEXT("particle.sprite%s=ValuesEnabled>1.5?float4(0,0,0,0):Sprite%s;"), field, field);
+                evaluator->Code += FString::Printf(TEXT("particle.sprite%s=ValuesEnabled>1.5&&ValuesEnabled<3.5?float4(0,0,0,0):Sprite%s;"), field, field);
             for (auto block = 2; block < 6; ++block)
             {
                 const TCHAR* fields[] = {TEXT(""), TEXT(""), TEXT("custom0"), TEXT("custom1"), TEXT("custom2"), TEXT("custom3")};
                 const TCHAR* lanes[] = {TEXT(""), TEXT(""), TEXT("SpriteCurrent"), TEXT("SpriteNext"), TEXT("SpriteTime"), TEXT("float4(0,0,0,0)")};
-                evaluator->Code += FString::Printf(TEXT("particle.%s=ValuesEnabled>2.5?%s:ValuesEnabled>1.5?float4(0,0,0,0):ValuesEnabled>0.5?ParticleValues.Load(int3((particle.index%%256u)*6u+%du,particle.index/256u,0)):float4(0,0,0,0);"), fields[block], lanes[block], block);
+                evaluator->Code += FString::Printf(TEXT("particle.%s=ValuesEnabled>3.5?float4(0,0,0,0):ValuesEnabled>2.5?%s:ValuesEnabled>1.5?float4(0,0,0,0):ValuesEnabled>0.5?ParticleValues.Load(int3((particle.index%%256u)*6u+%du,particle.index/256u,0)):float4(0,0,0,0);"), fields[block], lanes[block], block);
             }
         }
         for (auto block = 0; block < 6 && !sprite && !ribbon; ++block)
@@ -309,7 +312,7 @@ UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool dou
             // The material's clip value is fixed in the asset; the cutoff is a parameter, so the mask is 0 or 1.
             auto* cut = NewObject<UMaterialExpressionCustom>(material);
             cut->Inputs.Reset(); cut->OutputType = CMOT_Float1;
-            ribbonDefine(cut);
+            programDefine(cut);
             cut->IncludeFilePaths.Add(TEXT("/LiberaGpu/Private/LiberaPixelMaterial.ush"));
             cut->Code = TEXT("return LiberaSurfaceCut(saturate(Opacity),Cutoff)?0.0:1.0;");
             auto* cutoff = NewObject<UMaterialExpressionScalarParameter>(material);

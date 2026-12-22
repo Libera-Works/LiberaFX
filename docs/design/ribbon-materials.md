@@ -125,7 +125,8 @@ camera (#285). There the material runs in the **strip shader's** pixels (`topolo
 - Pixel access: Unity reads the buffer; Godot reads the texture its publish step copies the points into (the rows are copied
   with them as further points, so the shared kernel does not change); Unreal materials
   can only read textures, so one small kernel copies the rows into a float texture in the table's layout.
-- Custom values 0 to 2 are what a GPU particle holds. Named attributes wait for the same work on Unreal GPU sprites (#340).
+- Custom values 0 to 2 are what the rows of a GPU ribbon hold. They do not carry named attributes; a GPU sprite's instances do
+  ([sprite-materials.md](sprite-materials.md)).
 
 ## 5. What changes in the look
 
@@ -142,19 +143,8 @@ camera (#285). There the material runs in the **strip shader's** pixels (`topolo
 - No sample or module in the repository has a material on a ribbon (42 ribbon cards in 187 files, 2026-12-20), so none changes. The
   GPU ribbon of GpuGlowTrails passes its material input on to the particle, where nothing is wired.
 
-How sprites and models take these three from their Procedural Material today, read in the code:
-
-| | Unity | Godot | Unreal |
-|---|---|---|---|
-| Blend, CPU sprite | material | material | **the card's Blend** |
-| Blend, GPU sprite | material | material | **always alpha** |
-| Blend, CPU model | material | material | material |
-| Blend, GPU model | material | material | **always alpha** (#340) |
-| Double-sided, sprites | always | always | always |
-| Double-sided, models | material | material | **always** |
-| Emission | material | material | material |
-
-Ribbons follow the material in every cell. The bold cells are gaps of sprites and models on Unreal, not a model to copy.
+Sprites and models take blend and emission from their Procedural Material too, in every engine (#342, #343; Unreal had fixed
+blends before). Sprites are always double-sided; models follow the material.
 
 ## 6. What comes for free
 

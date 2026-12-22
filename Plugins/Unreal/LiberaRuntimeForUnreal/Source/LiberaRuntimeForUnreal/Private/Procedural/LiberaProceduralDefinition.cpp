@@ -39,4 +39,20 @@ FSurface Surface(const TSharedPtr<FLiberaProceduralDefinition>& definition, cons
     if (found == definition->Resources.end()) return {};
     return {found->second.Native.blend, found->second.Native.doubleSided};
 }
+int32 AttributeWords(const TSharedPtr<FLiberaProceduralDefinition>& definition, const FString& materialId)
+{
+    if (!definition) return 0;
+    const auto found = definition->Resources.find(materialId);
+    if (found == definition->Resources.end()) return 0;
+    auto words = 0;
+    for (const auto& operation : found->second.Native.operations)
+    {
+        // The operation as the pixel reads it (PixelInterpreter.lsl): values[2] components, values[3] 1 = linked, and each
+        // one's channel from values[4] on, the attributes from 8 on.
+        if (operation.kind != LIBERA_PIXEL_PARTICLE_PARAM || operation.values[3] != 1.0f) continue;
+        for (auto lane = 0; lane < FMath::Clamp(int32(operation.values[2]), 1, 4); ++lane)
+            words = FMath::Max(words, int32(operation.values[4 + lane]) - 7);
+    }
+    return words;
+}
 }

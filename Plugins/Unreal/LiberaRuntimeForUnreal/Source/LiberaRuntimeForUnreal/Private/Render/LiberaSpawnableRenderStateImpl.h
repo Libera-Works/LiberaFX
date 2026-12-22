@@ -20,6 +20,7 @@
 #include "LiberaMaterialValues.h"
 #include "LiberaDrawPlacement.h"
 #include "LiberaInstanceParameters.h"
+#include "LiberaSpriteMaterials.h"
 #include "LiberaMaterialParameterList.h"
 #include "LiberaLodViews.h"
 #include "LiberaDrawViews.h"
@@ -465,6 +466,14 @@ struct FDefinition
         // #130 / #133: the renderer binding's draw order and bounds.
         FLiberaDrawPlacement Placement;
         uint32 ViewDependent = 0; // #285: draw::ViewDependence bits
+        // #340: the float4 of attribute words each instance of a sprite holds, from WordChannel on: only what its Procedural
+        // Material reads.
+        int32 WordChannel = 0, WordVectors = 0;
+        int32 SpriteFloats() const // custom data after the colour
+        {
+            const auto floats = LiberaInstanceParameters::ExtraFloats(Sprite.Parameters, LiberaSpriteMaterials::kLbSystemChannels);
+            return WordVectors > 0 ? WordChannel - 4 + WordVectors * 4 : floats;
+        }
     };
     TArray<FGpuModel> GpuModels;
     uint64 GpuBytes = 0;

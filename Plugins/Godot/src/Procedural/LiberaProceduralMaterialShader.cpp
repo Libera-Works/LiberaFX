@@ -595,6 +595,12 @@ struct ParticleMaterialValues
     // The draw's LOD transition in this view (quality-lod.md 8.2.9), as engines store it: 1 - fade, 1 - progress,
     // direction. Zero (nothing set) reads fully shown.
     vec4 lodFade;
+#ifdef LIBERA_INSTANCE_WORDS
+    // Unreal's GPU sprites (#340): where the instance's custom data holds its particle's attribute words, in groups of
+    // four floats, and how many words. No words: the attributes come from custom0 to custom3 and the extra texture.
+    uint wordOffset;
+    uint wordCount;
+#endif
 };
 float ParticleCustomDecodeBits(uint bits, uint kind)
 {
@@ -812,7 +818,8 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
         {
             v=EvalBasicPixelOp(op,regs[0],regs[min(op.inputA,i)],regs[min(op.inputB,i)],particle);
         }
-        // Half-float storage has a finite range, even when intermediate arithmetic overflows.
+)LFX"
+R"LFX(        // Half-float storage has a finite range, even when intermediate arithmetic overflows.
         regs[i+1u]=pfinite(v)?clamp(v,vec4(-65504.0),vec4(65504.0)):vec4(0,0,0,0);
     }
     return regs[min(min(uint(pixel_output),uint(pixel_count)),32u)];
@@ -820,8 +827,7 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
 #endif
 
 #ifndef LIBERA_IMPORT_SURFACE
-)LFX"
-R"LFX(#define LIBERA_IMPORT_SURFACE
+#define LIBERA_IMPORT_SURFACE
 // What a Procedural Material's Blend does with a pixel's opacity (docs/design/opaque-masked.md), one rule for every engine.
 // surface: procedural_adapter::surfaceValue (LbProceduralAdapter.h): -2 Alpha or Additive, -1 Opaque, else a masked
 // material's cutoff. Portable Libera shader source: see docs/design/shader-sdk.md.

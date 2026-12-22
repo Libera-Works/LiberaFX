@@ -254,9 +254,11 @@ public:
     /// colour, then the system channels 4-19): its Render Graph is
     /// evaluated for this camera (host world; cameraProjection in Unreal units, LiberaCameraProjection.h) and every
     /// particle slot becomes one instance; dead slots are hidden. Call once per frame on the game thread, after the
-    /// frame's simulation.
+    /// frame's simulation. #340: wordVectors float4 of a sprite's custom data from the vector wordFirstVector on get its
+    /// particle's attribute words (Custom0 to Custom2, then the named attributes).
     bool WriteModelInstances(FSceneInterface* scene, FPrimitiveSceneDesc* primitive, const FString& flowId,
-        const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection, float time);
+        const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection, float time,
+        int32 wordFirstVector = 0, int32 wordVectors = 0);
     /// #112 render targets: a sprite step under a Render Texture target draws into its slot instead of the GPU Scene.
     /// The source builds its instances per view on the render thread (the Render Graph for that view's camera,
     /// LiberaGpuSpriteInstances.usf); null while the program is not playing. Call on the game thread.

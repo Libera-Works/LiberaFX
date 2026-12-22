@@ -7,6 +7,16 @@ float ParticleMaterialCustom(ParticleMaterialValues particle, uint channel, uint
     uint raw=PixelCustomData[uint(particle.index)*PixelCustomStride+channel];
     return ParticleCustomDecodeBits(raw,kind);
 #else
+#ifdef LIBERA_INSTANCE_WORDS
+    if(particle.wordCount!=0u)
+    {
+#if VF_USE_PRIMITIVE_SCENE_DATA && !SHADER_USES_PRIMITIVE_UBO
+        if(channel<particle.wordCount)
+            return ParticleCustomDecode(LoadInstancePayloadDataElement(particle.wordOffset+channel/4u)[channel%4u],kind);
+#endif
+        return 0.0;
+    }
+#endif
     if(channel<16u) return ParticleMaterialBuiltinCustom(particle,channel);
     channel-=16u;
     if(channel>=context.extraCount || context.extraWidth==0u) return 0.0;

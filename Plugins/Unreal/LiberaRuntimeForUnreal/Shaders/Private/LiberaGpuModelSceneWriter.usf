@@ -21,6 +21,28 @@ uint LiberaExtraVectors;
 // texture) is the slot the instance draws. Ignored when LiberaSlotVector is 0.
 StructuredBuffer<uint> LiberaDrawnSlots;
 uint LiberaSlotVector;
+#if LIBERA_WORDS
+// #340: the attribute words of the instance's particle that its Procedural Material reads: Custom0 to Custom2, then the named
+// attributes, raw, LiberaWordVectors float4 from the custom data vector LiberaFirstWordVector on.
+#include "/LiberaGpu/Private/LiberaGpuLayout.generated.ush"
+StructuredBuffer<LiberaParticle> LiberaWordParticles;
+StructuredBuffer<uint> LiberaWordCustom;
+uint LiberaWordParticleBase;
+uint LiberaWordStride;
+uint LiberaFirstWordVector;
+uint LiberaWordVectors;
+
+float LiberaWord(uint Slot, uint Lane)
+{
+    if (Lane < 3u)
+    {
+        const LiberaParticle Particle = LiberaWordParticles[LiberaWordParticleBase + Slot];
+        return Lane == 0u ? LiberaParticleGetCustom0(Particle) : Lane == 1u ? LiberaParticleGetCustom1(Particle) : LiberaParticleGetCustom2(Particle);
+    }
+    Lane -= 3u;
+    return Lane < LiberaWordStride ? asfloat(LiberaWordCustom[(LiberaWordParticleBase + Slot) * LiberaWordStride + Lane]) : 0.0f;
+}
+#endif
 #if LIBERA_PARAMETERS
 // #300: material parameters, LiberaParameterVectors float4 per instance, the custom data vectors from
 // LiberaFirstParameterVector on. The vectors before them that nothing else fills hold LIBERA FX's own defaults, as a
@@ -96,6 +118,15 @@ void WriteInstances(const uint3 GroupId : SV_GroupID, const uint GroupIndex : SV
         {
             WriteInstanceCustomData(PayloadOffsets, LiberaFirstParameterVector + Block,
                 LiberaParameters[LocalInstanceId * LiberaParameterVectors + Block]);
+        }
+#endif
+#if LIBERA_WORDS
+        for (uint Words = 0u; Words < LiberaWordVectors && (LiberaFirstWordVector + Words + 1u) * 4u <= LiberaCustomDataCount; ++Words)
+        {
+            const uint Slot = LiberaDrawnSlots[LocalInstanceId];
+            const uint Lane = Words * 4u;
+            WriteInstanceCustomData(PayloadOffsets, LiberaFirstWordVector + Words,
+                float4(LiberaWord(Slot, Lane), LiberaWord(Slot, Lane + 1u), LiberaWord(Slot, Lane + 2u), LiberaWord(Slot, Lane + 3u)));
         }
 #endif
         if (LiberaSlotVector != 0u && 24u <= LiberaCustomDataCount)
