@@ -926,6 +926,9 @@ void ULiberaSpawnableComponent::DrainEvents(bool withGameIo)
     {
         if (HostGeneration != generation) return;
         if (bForceTerminated) return;
+        // A handler forced this instance: that takes back what it has sent, as in Core's own queue.
+        const auto* cancelled = CancelledBatchScopes.Find(gameIoEvent.ContainerId);
+        if (cancelled && cancelled->Contains(gameIoEvent.InstanceId)) continue;
         if (gameIoEvent.Kind == ELiberaGameIoEventKind::OutputSignal) OnSignal.Broadcast(gameIoEvent);
         else OnPropertyChanged.Broadcast(gameIoEvent);
     }
