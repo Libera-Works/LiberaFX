@@ -11,7 +11,12 @@ internal static class Trace
     public static string? Do => AppContext.GetData(Mistake) as string ?? Environment.GetEnvironmentVariable("LIBERAFX_TEST_PACK");
 
     [ModuleInitializer]
-    internal static void Ran() => AppContext.SetData(Runs, (AppContext.GetData(Runs) as int? ?? 0) + 1);
+    internal static void Ran()
+    {
+        AppContext.SetData(Runs, (AppContext.GetData(Runs) as int? ?? 0) + 1);
+        // For a test that starts another process.
+        if (Environment.GetEnvironmentVariable("LIBERAFX_TEST_PACK_RAN") is { Length: > 0 } file) File.WriteAllText(file, "ran");
+    }
 }
 
 public sealed class StudioNodes : IGpuNodePack

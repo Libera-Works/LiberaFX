@@ -94,11 +94,13 @@ internal static class ProjectSettingsTests
         File.WriteAllBytes(effect, saved.ToArray());
         var nodes = Path.Combine(root, "nodes");
         var pack = Path.Combine(Directory.CreateDirectory(Path.Combine(nodes, "fx")).FullName, "liberafx-node-pack.json");
+        var ran = Path.Combine(root, "ran.txt"); // the test DLL writes it when its code runs
         void Says(string[] options, params string[] parts)
         {
             var start = new System.Diagnostics.ProcessStartInfo(TestEnvironment.ConverterExecutable())
                 { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true };
             start.Environment["LIBERAFX_TEST_PACK"] = "pulse"; // the test DLL then makes the operator Pulse
+            start.Environment["LIBERAFX_TEST_PACK_RAN"] = ran;
             foreach (var argument in (string[])["convert", effect, output, .. options]) start.ArgumentList.Add(argument);
             using var process = System.Diagnostics.Process.Start(start)!;
             var reading = process.StandardError.ReadToEndAsync();
@@ -149,7 +151,10 @@ internal static class ProjectSettingsTests
         string Trust() => "--trust-pack studio.nodes.fx=" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(dll)));
         var allowed = Trust();
         Says(project, "is not trusted", allowed);
+        Require(!File.Exists(ran), "no code of the DLL has run");
         Says([.. project, .. allowed.Split(' ')]);
+        Require(File.Exists(ran), "the allowed DLL has run");
+        File.Delete(ran);
         foreach (var package in Packages()) File.Delete(package);
         File.AppendAllText(dll, " ");
         Says([.. project, .. allowed.Split(' ')], "is not the file that was allowed", Trust().Split('=')[1]);
@@ -158,9 +163,10 @@ internal static class ProjectSettingsTests
         // What a user allowed in the editor does not count here: the same command must give the same result for everyone.
         if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT"))) return; // never touch the user's own list
         var trust = new LiberaFx.Services.Extensions.NodePackTrustStore();
-        trust.Set("studio.nodes.fx", Trust().Split('=')[1]);
+        trust.Set("studio.nodes.fx", Trust().Split('=')[1], true);
         try { Says(project, "is not trusted"); }
-        finally { trust.Set("studio.nodes.fx", null); }
+        finally { trust.Set("studio.nodes.fx", Trust().Split('=')[1], false); }
+        Require(!File.Exists(ran), "a refused command has run nothing");
         Pack("Other");
         Says(["--nodes", nodes, "--project", path], "is not an operator of pack 'studio.nodes.fx' 1.2.0");
         File.WriteAllText(pack, "{}");

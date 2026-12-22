@@ -76,6 +76,7 @@ internal static class ProjectShaderTests
 
             Fingerprint(root, first.Source);
             UnityFiles(root);
+            WithDll(root);
             ProjectNodePacks.Use([Path.Combine(root, "first")], "studio");
             var own = Kernel(Compile(project: true));
             var builtIn = own.GetProperty("operatorPacks")[0].GetRawText();
@@ -185,6 +186,28 @@ internal static class ProjectShaderTests
         Require(Read(Path.Combine(output, "LiberaProjectInterpreter.json")).GetProperty("table").GetString() != table, "Another function gives the kernel another name");
         var none = Directory.CreateDirectory(Path.Combine(root, "none")).Name;
         Require(Write(none).Split("no longer needed").Length == 3 && Directory.GetFiles(output).Length == 2, "Files that nobody needs are named, not deleted");
+    }
+
+    // #325: the project's shader is made from the text files alone. A pack with a DLL that nobody allowed still gives its shader operators, and nothing of the DLL runs.
+    private static void WithDll(string root)
+    {
+        string folder = Path.Combine(root, "dll"), output = Path.Combine(root, "dll-shader"), ran = Path.Combine(root, "ran.txt"), settings = Path.Combine(root, "dll.lfxsettings");
+        Pack(folder, Curve, Operators().Replace("\"version\": \"1.0.0\",", "\"version\": \"1.0.0\", \"assembly\": \"StudioTestNodes.dll\",")
+            .Replace("\"operators\": [", """ "operators": [{ "id": "Pulse", "typePolicy": "FloatUnary", "handler": true, "inputs": [{ "id": "x", "type": "Float" }] },"""));
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "TestPack", "StudioTestNodes.dll"), Path.Combine(folder, "fx", "StudioTestNodes.dll"));
+        File.WriteAllText(settings, """{ "version": 1, "owner": "studio" }""");
+        var start = new ProcessStartInfo(TestEnvironment.ConverterExecutable(),
+            ["shaders", "--root", GodotPackagePreviewTests.FindRepositoryRoot(), "--project", settings, "--nodes", folder, "--outdir", output]) { RedirectStandardError = true, RedirectStandardOutput = true };
+        start.Environment["LIBERAFX_TEST_PACK"] = "pulse";
+        start.Environment["LIBERAFX_TEST_PACK_RAN"] = ran;
+        using var converter = Process.Start(start)!;
+        var printed = converter.StandardOutput.ReadToEndAsync();
+        var error = converter.StandardError.ReadToEnd();
+        converter.WaitForExit();
+        Require(converter.ExitCode == 0, "shaders --project with a DLL: " + printed.Result + error);
+        Require(!File.Exists(ran), "No code of the DLL has run");
+        using var file = JsonDocument.Parse(File.ReadAllText(Path.Combine(output, "libera-interpreter.json")));
+        Require(file.RootElement.GetProperty("packs")[0].GetProperty("operators").EnumerateArray().Single().GetProperty("id").GetString() == "Step", "The shader operator is there, and only it");
     }
 
     /// <summary>

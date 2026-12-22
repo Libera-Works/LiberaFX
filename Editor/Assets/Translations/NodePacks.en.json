@@ -10,10 +10,11 @@
   "NodePacks.Settings.Refused": "This pack cannot be used",
   "NodePacks.Dll.Allow": "Allow {0} to run on this computer",
   "NodePacks.Dll.Waiting": "Until you allow it, these nodes are not offered and do not convert: {0}",
-  "NodePacks.Dll.Changed": "The file has changed since you allowed it, so it does not run any more.",
+  "NodePacks.Dll.Changed": "You allowed another version of this DLL, not this one: the file has changed, or it comes from another project.",
   "NodePacks.Dll.Error": "The DLL cannot be used: {0}",
   "NodePacks.Dll.Title": "Allow a program of this project?",
-  "NodePacks.Dll.Question": "This DLL is a program. It runs with your permissions, without a sandbox, as soon as the editor lists its nodes or converts an effect that uses them. Allow it only when you know who made it. The permission is for this computer and for the file as it is now: after any change to it you are asked again. It never comes with a project.",
+  "NodePacks.Dll.Question": "This DLL is a program. It runs with your permissions, without a sandbox, as soon as the editor lists its nodes or converts an effect that uses them. Allow it only when you know who made it. The permission is for this computer and for the file as it is now: any other version is asked for separately. It never comes with a project.",
   "NodePacks.Dll.Confirm": "Allow this file",
-  "NodePacks.Dll.Cancel": "Do not allow"
+  "NodePacks.Dll.Cancel": "Do not allow",
+  "NodePacks.Dll.TakeBack": "Untick it to take back the permission for this version. Other versions of the DLL that you allowed keep theirs."
 }

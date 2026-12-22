@@ -57,7 +57,7 @@ internal static class Converter
             string? resourceMap = null, bindingSnapshot = null, targetEngine = null, targetProject = null;
             string? projectSettings = null;
             var nodeFolders = new List<string>();
-            var trusted = new Dictionary<string, string>(StringComparer.Ordinal);
+            var trusted = new HashSet<(string Pack, string Hash)>();
             var libraries = new List<GroupAssetLibrary>();
             for (var index = 3; index < args.Length; index++)
             {
@@ -85,7 +85,7 @@ internal static class Converter
                         projectSettings = Path.GetFullPath(args[++index]); break;
                     case "--trust-pack" when index + 1 < args.Length:
                         // The content, not only the name: a script goes on with the DLL it was written for, and stops with any other.
-                        if (args[++index].Split('=') is not [{ Length: > 0 } pack, var hash] || !NodePackAssembly.IsHash(hash.ToLowerInvariant()) || !trusted.TryAdd(pack, hash.ToLowerInvariant()))
+                        if (args[++index].Split('=') is not [{ Length: > 0 } pack, var hash] || !NodePackAssembly.IsHash(hash.ToLowerInvariant()) || trusted.Any(item => item.Pack == pack) || !trusted.Add((pack, hash.ToLowerInvariant())))
                             throw new InvalidDataException($"--trust-pack needs <pack id>=<SHA-256 of its DLL>, once for each pack, not '{args[index]}'.");
                         break;
                     default: Usage(Console.Error); return 2;

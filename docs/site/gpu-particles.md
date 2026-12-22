@@ -379,7 +379,7 @@ public sealed class StudioNodes : IGpuNodePack
 **A DLL is a program that runs with your permissions**, so LIBERA FX never starts one by itself. Tick **Allow … to run on this computer** under **Settings > Project > Node Packs**, and confirm the question that shows the file. Until then the nodes that need it are not offered and do not convert; the formula nodes of the same pack work.
 
 - The permission is yours, on this computer. It is never saved in a project, so a project from somebody else cannot bring it along.
-- It is for the file as it is now. After any change, also after your own build, you are asked again. When the old DLL has already run, start the editor again to use the new one.
+- It is for the file as it is now. After any change, also after your own build, you are asked again. Versions you allowed before keep their permission, so two projects can use two versions of a pack. Untick the box to take back the permission for the version that is shown. When the old DLL has already run, start the editor again to use the new one.
 - On the command line, name the pack and the SHA-256 of its DLL: `--trust-pack studio.nodes.fx=<sha256>`. Without it no DLL runs. The message of an effect that needs one shows the exact text. A permission given in the editor does not count there.
 
 A node made by a DLL cannot be used in a formula, and it has inputs only, no settings of its own.

@@ -14,6 +14,8 @@ namespace LiberaFx.Views.Windows;
 public partial class SettingsWindow
 {
     private NodeDefinitionCatalog? _nodePacksCatalog;
+    // The last answer about a DLL that could not be saved; the page is built again at any time, so the card asks for it.
+    private (string Pack, string Message)? _nodePackDllFailure;
 
     // The page follows the folder: a pack that is added, repaired or removed shows at once.
     private void ObserveNodePacks(NodeDefinitionCatalog? catalog)
@@ -83,12 +85,17 @@ public partial class SettingsWindow
             allow.Tag = pack;
             rows.Children.Add(allow);
             var error = this.FindResource("EffectErrorBrush") as IBrush ?? Brushes.Red;
+            if (_nodePackDllFailure is { } failure && failure.Pack == pack.Id) Label(failure.Message, error);
             if (!trusted)
             {
-                if ((DataContext as MainViewModel)?.NodeDefinitions.Trust.Read().ContainsKey(pack.Id) == true) Label(text.Get("NodePacks.Dll.Changed"), error);
+                if ((DataContext as MainViewModel)?.NodeDefinitions.Trust.Read().Any(item => item.Pack == pack.Id) == true) Label(text.Get("NodePacks.Dll.Changed"), error);
                 Label(text.Get("NodePacks.Dll.Waiting", string.Join(", ", pack.Operators.Where(item => item.Handler).Select(item => item.Descriptor.DisplayName))));
             }
-            else if (ProjectNodePacks.DllError(pack.Id) is { } problem) Label(text.Get("NodePacks.Dll.Error", problem), error);
+            else
+            {
+                if (ProjectNodePacks.DllError(pack.Id) is { } problem) Label(text.Get("NodePacks.Dll.Error", problem), error);
+                Label(text.Get("NodePacks.Dll.TakeBack"));
+            }
         }
         var card = new Border { Padding = new Avalonia.Thickness(8), Child = rows };
         card.Classes.Add("editor-card");
@@ -109,10 +116,18 @@ public partial class SettingsWindow
         await RunSettingsActionAsync(async () =>
         {
             if (DataContext is not MainViewModel model || sender is not CheckBox { Tag: NodePackFile { Assembly: { } dll } pack } box) return;
+            _nodePackDllFailure = null;
             var allowed = box.IsChecked == true;
             box.IsChecked = !allowed; // until it is saved
             if (allowed && !await AskNodePackDllAsync(pack, dll) || !ReferenceEquals(DataContext, model)) return;
-            model.NodeDefinitions.Trust.Set(pack.Id, allowed ? dll.Hash : null);
+            try { model.NodeDefinitions.Trust.Set(pack.Id, dll.Hash, allowed); }
+            catch (Exception problem) when (problem is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                // Not saved, so nothing has changed; the page says why.
+                _nodePackDllFailure = (pack.Id, HandlerFailure.Report(this, problem, "Node packs"));
+                ShowNodePacks(model.TeamProfiles.Active);
+                return;
+            }
             model.NodeDefinitions.Refresh();
         }, "Node packs");
 

@@ -89,6 +89,7 @@ internal static class NodePackTests
             model.DisposeStorageFiles();
             ProjectNodePacks.Use([], null);
         }
+        TrustStore(root);
         Console.WriteLine("A changed node pack reaches the open preview.");
     }
 
@@ -170,6 +171,43 @@ internal static class NodePackTests
         finally { page.Close(); }
     }
 
+    // The list of allowed DLLs: several contents of one pack, and nothing is lost when the file cannot be read or two editors save.
+    private static void TrustStore(string root)
+    {
+        var path = Path.Combine(root, "trust", "node-pack-dlls.json");
+        string a = new('a', 64), b = new('b', 64);
+        const string id = "studio.nodes.fx";
+        LiberaFx.Services.Extensions.NodePackTrustStore store = new(path), other = new(path);
+        bool Has(params (string, string)[] expected) => store.Read().SetEquals(expected);
+        Require(Has(), "Nothing is allowed at first");
+        store.Set(id, a, true);
+        other.Set(id, b, true);
+        store.Set("studio.nodes.sky", a, true);
+        Require(Has((id, a), (id, b), ("studio.nodes.sky", a)), "Allowing one content keeps the others");
+        store.Set(id, a, false);
+        Require(Has((id, b), ("studio.nodes.sky", a)), "Taking one back keeps the others");
+        var kept = File.ReadAllText(path);
+        bool Stops()
+        {
+            try { store.Set(id, a, true); return false; }
+            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException) { return true; }
+        }
+        // Linux does not lock files; there the wrong contents below are the test.
+        if (OperatingSystem.IsWindows())
+        {
+            using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None)) Require(Stops() && Has(), "A file that cannot be read now allows nothing, and is not written");
+            Require(File.ReadAllText(path) == kept, "The list is as before");
+        }
+        foreach (var wrong in new[] { "", "{", "[]", "{ \"schemaVersion\": 2, \"packs\": {} }", $"{{ \"schemaVersion\": 1, \"packs\": {{ \"{id}\": [\"x\"] }} }}", $"{{ \"schemaVersion\": 1, \"packs\": {{ \"{id}\": null }} }}" })
+        {
+            File.WriteAllText(path, wrong);
+            Require(Stops() && Has() && File.ReadAllText(path) == wrong, "Not a list, so nothing is allowed and nothing written over: " + wrong);
+        }
+        File.WriteAllText(path, kept);
+        Parallel.For(0, 40, index => { try { new LiberaFx.Services.Extensions.NodePackTrustStore(path).Set(id, index.ToString("x64"), true); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { } });
+        Require(store.Read().Contains((id, b)) && Directory.GetFiles(Path.GetDirectoryName(path)!).Length == 1, "Saving at the same time leaves a whole list and no other file");
+    }
+
     // #325: the DLL of a pack runs only after a yes to a question that shows the file, and no longer when the file changes.
     private static void DllPage(MainViewModel model, LiberaFx.ViewModels.Panels.GpuWorkspaceViewModel vm, string folder, string settings, string? captureDirectory)
     {
@@ -207,6 +245,7 @@ internal static class NodePackTests
                 bitmap.Render(window);
                 bitmap.Save(Path.Combine(Directory.CreateDirectory(captureDirectory).FullName, name + ".png"), PngBitmapEncoderOptions.Default);
             }
+            string? questionPicture = null;
             // Ticks the box and answers the question.
             void Answer(string button)
             {
@@ -218,7 +257,7 @@ internal static class NodePackTests
                 var text = string.Join(" ", question.GetVisualDescendants().OfType<TextBlock>().Select(item => item.Text));
                 Require(text.Contains(Found()!.Assembly!.Hash) && text.Contains(dll) && text.Contains(id), "The question shows what is allowed: " + text);
                 Require(Allow()!.IsChecked == false && Runs() == 0, "Nothing is allowed while it is open");
-                Capture(question, "node-pack-dll-question");
+                if (questionPicture is not null) Capture(question, questionPicture);
                 question.GetVisualDescendants().OfType<Button>().Single(item => item.Name == button).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 WaitFor(() => page.OwnedWindows.Count == 0);
                 Dispatcher.UIThread.RunJobs();
@@ -227,12 +266,40 @@ internal static class NodePackTests
             WaitFor(() => Allow() is not null);
             Require(Allow() is { IsChecked: false } && !Offered() && Shown().Contains("Code Pulse"), "A new DLL is not allowed, and the page says what waits for it: " + Shown());
             Require(!Mcp().GetProperty("allowed").GetBoolean() && Runs() == 0, "MCP sees it and cannot allow it");
-            Capture(page, "settings-node-pack-dll");
+            foreach (var language in captureDirectory is null ? [] : new[] { "en", "ja" })
+            {
+                model.Localization.SelectedLanguage = model.Localization.Languages.Single(item => item.Id.StartsWith(language));
+                page.Close();
+                page = new SettingsWindow { DataContext = model };
+                page.Show();
+                page.FindControl<TabControl>("SettingsTabs")!.SelectedItem = page.FindControl<TabItem>("NodePacksTab");
+                Dispatcher.UIThread.RunJobs();
+                Capture(page, "settings-node-pack-dll-" + language);
+                questionPicture = "node-pack-dll-question-" + language;
+                Answer("NodePackDllCancel");
+            }
+            questionPicture = null;
+            // The list of permissions is damaged: the yes is not saved, and the page says so.
+            var list = Path.Combine(AppDataDirectory.Root, "LiberaFx", "node-pack-dlls.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(list)!);
+            var before = File.Exists(list) ? File.ReadAllText(list) : null;
+            File.WriteAllText(list, "{");
+            try
+            {
+                Answer("NodePackDllAllow");
+                WaitFor(() => Shown().Contains("node-pack-dlls.json"));
+                Require(Allow() is { IsChecked: false } && !Offered() && Runs() == 0 && File.ReadAllText(list) == "{" && Shown().Contains("node-pack-dlls.json"), "A yes that cannot be saved allows nothing, and the page says it: " + Shown());
+            }
+            finally
+            {
+                if (before is null) File.Delete(list);
+                else File.WriteAllText(list, before);
+            }
             Answer("NodePackDllCancel");
             Require(Allow() is { IsChecked: false } && !Offered() && Runs() == 0, "A no changes nothing");
             Answer("NodePackDllAllow");
             Require(Allow() is { IsChecked: true } && Offered() && Runs() == 1 && Mcp().GetProperty("allowed").GetBoolean(), "A yes takes effect at once: " + Shown());
-            Require(!File.ReadAllText(settings).Contains("code", StringComparison.OrdinalIgnoreCase) && model.NodeDefinitions.Trust.Read().Keys.SequenceEqual([id]), "The permission is the user's, and not in the project");
+            Require(!File.ReadAllText(settings).Contains("code", StringComparison.OrdinalIgnoreCase) && model.NodeDefinitions.Trust.Read().Single().Pack == id, "The permission is the user's, and not in the project");
             vm.Add(vm.Palette.Single(item => item.FullName == id + "/Pulse").Op, GpuType.Float);
             Require(vm.TryCompile(out _), "The node of the DLL is converted: " + vm.Status);
 
@@ -241,7 +308,9 @@ internal static class NodePackTests
             WaitFor(() => Allow()?.IsChecked == false);
             Require(!Offered() && !vm.TryCompile(out _) && vm.Diagnostics.Any(item => item.Message.Contains("not trusted")), "Another content is not allowed: " + string.Join(" ", vm.Diagnostics));
             Require(Shown().Contains(model.Localization.Get("NodePacks.Dll.Changed")), "The page says why: " + Shown());
-            // The first content again is the one that was allowed; then the user takes the permission back.
+            // Allowed too, as for another project with that version: the first one keeps its permission. Then the user takes back the one that is shown.
+            var second = Found()!.Assembly!.Hash;
+            model.NodeDefinitions.Trust.Set(id, second, true);
             File.Copy(Path.Combine(AppContext.BaseDirectory, "TestPack", "StudioTestNodes.dll"), dll, true);
             WaitFor(() => Allow()?.IsChecked == true);
             Require(Offered(), "The allowed content is still allowed");
@@ -249,7 +318,9 @@ internal static class NodePackTests
             used.IsChecked = false;
             used.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             WaitFor(() => Allow()?.IsChecked == false);
-            Require(!Offered() && model.NodeDefinitions.Trust.Read().Count == 0 && page.OwnedWindows.Count == 0, "Taken back without a question");
+            Require(!Offered() && model.NodeDefinitions.Trust.Read().SetEquals([(id, second)]) && page.OwnedWindows.Count == 0, "Taken back without a question, and only the one that is shown");
+            Require(Shown().Contains(model.Localization.Get("NodePacks.Dll.Changed")), "Another version is still allowed, and the page says so: " + Shown());
+            model.NodeDefinitions.Trust.Set(id, second, false);
         }
         finally
         {

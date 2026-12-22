@@ -442,17 +442,25 @@ Ports, types and names stay in the JSON, so the editor can show an operator with
 
 | | Rule | Why |
 |---|---|---|
-| What is trusted | the SHA-256 of the DLL, together with the pack's id | a name, a path or a version can be given to another file |
+| What is trusted | the SHA-256 of the DLL, together with the pack's id. Several contents of one pack can be allowed | a name, a path or a version can be given to another file. Two projects can use two versions of a pack, and must not take each other's permission away |
 | One file | the DLL may refer to .NET and `LiberaFx.Nodes.Abstractions` only; read from its metadata, before anybody is asked | otherwise the hash would not cover all the code |
 | What is run | the bytes that were hashed, from memory, not the file a second time | the file could be exchanged in between |
-| Changed content | the permission does not fit any more, at once. The DLL is noticed like every other file of the pack | also after the user's own build; there is no "always trust this folder" |
+| Changed content | the permission does not fit it, at once. The DLL is noticed like every other file of the pack | also after the user's own build; there is no "always trust this folder" |
 | Where the editor keeps it | `LiberaFx/node-pack-dlls.json` in the user's application data | **never in the project**: a project from elsewhere could bring its own permission |
 | Who can give it | the question on the page **Node Packs**, which shows id, file and hash. MCP shows the state and cannot change it | an assistant or a script must not answer for the user |
+| Taking it back | unticking removes the content that is shown, and the page says so | another project may still use the other one |
+| A list that cannot be read | allows nothing, and a new permission is refused instead of written over it | the others would be lost |
 | Command line | `--trust-pack <pack id>=<sha256>`. It does not read what the editor saved, and a DLL with another hash stops the command | the same command gives the same result for everybody; a build script names what it has checked |
 
 This replaces `packs.lock.json` of shared-contracts §8.2: a lock file in the repository would have let a project trust itself.
 
-The JSON and the shader files need no permission. A pack whose DLL may not run still gives its formula operators; the others are marked in the graph like
+A content that was allowed once stays allowed until it is taken back, so an older build of a pack runs again without a question.
+
+`LIBERAFX_DATA_ROOT` moves the application data, and this list with it; the tests need that. It is no way around the permission: whoever can set the environment
+of the editor can already start programs as this user.
+
+The JSON and the shader files need no permission. The command `shaders --project` reads only these: it never runs a DLL, takes no `--trust-pack`, and writes the
+shader operators of a pack whose DLL is not allowed. A pack whose DLL may not run still gives its formula operators; the others are marked in the graph like
 those of a missing pack, and the message says what to do.
 
 **One content in a process.** Code that has run cannot be taken back, so a DLL that is rebuilt after it ran needs a restart, as decided for editor extensions. Before

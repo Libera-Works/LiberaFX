@@ -27,7 +27,7 @@ internal static partial class Program
             return NodePackFile.Read(file, "studio");
         }
         void Use(NodePackFile pack, string? hash) =>
-            ProjectNodePacks.Use([Path.Combine(root, pack.Id.Split('.')[^1])], "studio", null, hash is null ? null : new Dictionary<string, string> { [pack.Id] = hash });
+            ProjectNodePacks.Use([Path.Combine(root, pack.Id.Split('.')[^1])], "studio", null, hash is null ? null : new HashSet<(string, string)> { (pack.Id, hash) });
         static GpuOp Own(NodePackFile pack, string name) { Check(GpuOperatorNames.TryRead($"{pack.Id}/{name}", out var op, out var problem), problem); return op; }
         static GpuNode N(string id, GpuOp op, params string[] inputs) => new() { Id = id, Op = op, Type = GpuType.Float, Inputs = [.. inputs] };
         static GpuProgram Effect(NodePackFile pack) => WithWrite(One(C("x", GpuType.Float, 0.25), N("ripple", Own(pack, "Ripple"), "x", "")), "Rotation", "ripple");
@@ -61,15 +61,23 @@ internal static partial class Program
                 Check(Problem(formula) == "", "The formula of the pack needs no trust: " + Problem(formula));
             }
             // Trust in another pack of the same content is not trust in this one.
-            ProjectNodePacks.Use([Path.Combine(root, "main")], "studio", null, new Dictionary<string, string> { ["studio.nodes.other"] = dll.Hash });
+            ProjectNodePacks.Use([Path.Combine(root, "main")], "studio", null, new HashSet<(string, string)> { ("studio.nodes.other", dll.Hash) });
             Check(!ProjectNodePacks.IsTrusted(pack) && Problem(effect).Contains("not trusted"), "Trust is for one pack");
+            // The project's shader is made from the text files alone (command "shaders"): it needs no permission and runs nothing.
+            var shaders = Directory.CreateDirectory(Path.Combine(root, "mixed", "pack", "shaders")).FullName;
+            File.WriteAllText(Path.Combine(shaders, "wobble.lsl"), "float StudioWobble(float x)\n{\n    return x * 2.0;\n}\n");
+            var mixed = Pack("mixed", [.. operators, new { id = "Wobble", typePolicy = "FloatUnary", lsl = "StudioWobble", inputs = new object[] { new { id = "x", type = "Float" } } }]);
+            Use(mixed, null);
+            Check(ProjectNodePacks.Interpreter().Single().Operators.Single().Operator.Id == "Wobble", "The shader operator of a pack with a DLL that may not run");
+            var wobble = Problem(WithWrite(One(C("x", GpuType.Float, 0.25), N("wobble", Own(mixed, "Wobble"), "x")), "Rotation", "wobble"));
+            Check(wobble == "", "An effect with that operator is converted: " + wobble);
             // Trusted but switched off: not run either.
-            ProjectNodePacks.Use([Path.Combine(root, "main")], "studio", [pack.Id], new Dictionary<string, string> { [pack.Id] = dll.Hash });
+            ProjectNodePacks.Use([Path.Combine(root, "main")], "studio", [pack.Id], new HashSet<(string, string)> { (pack.Id, dll.Hash) });
             Check(Problem(effect).Contains("switched off") && ProjectNodePacks.DllError(pack.Id) is null, "Switched off: " + Problem(effect));
             Check(Runs() == 0, $"No code of the DLL has run without permission, not {Runs()} times");
 
             // Trusted: it runs once, and gives the nodes one would wire by hand.
-            Check(ProjectNodePacks.Use([Path.Combine(root, "main")], "studio", null, new Dictionary<string, string> { [pack.Id] = dll.Hash }), "Permission is a change: what was made before is old");
+            Check(ProjectNodePacks.Use([Path.Combine(root, "main")], "studio", null, new HashSet<(string, string)> { (pack.Id, dll.Hash) }), "Permission is a change: what was made before is old");
             Check(Runs() == 0, "Nothing runs before an operator is asked about");
             Check(Problem(effect) == "", Problem(effect));
             Check(Runs() == 1 && ProjectNodePacks.Usable.Count() == 4, "The code runs once");

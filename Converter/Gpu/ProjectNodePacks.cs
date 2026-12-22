@@ -14,7 +14,7 @@ internal sealed record UsableOperator(NodePackOperator Operator, IReadOnlyDictio
 /// </summary>
 public static class ProjectNodePacks
 {
-    private sealed record State(IReadOnlyCollection<string> Off, IReadOnlyDictionary<string, string> Trusted, Lazy<IReadOnlyList<FoundNodePack>> Found)
+    private sealed record State(IReadOnlyCollection<string> Off, IReadOnlySet<(string Pack, string Hash)> Trusted, Lazy<IReadOnlyList<FoundNodePack>> Found)
     {
         // The only place that runs the DLL of a pack.
         public Lazy<IReadOnlyDictionary<string, (NodePackCode? Code, string? Error)>> Codes => field ??= new(() =>
@@ -26,10 +26,10 @@ public static class ProjectNodePacks
             return pack.Operators.Where(item => !item.Handler || code is not null).Select(item => new UsableOperator(item, operators, item.Handler ? code : null));
         }).ToDictionary(item => item.Operator.Descriptor.Op));
         public IEnumerable<NodePackFile> Used => Found.Value.Select(item => item.Pack).OfType<NodePackFile>().Where(pack => !Off.Contains(pack.Id));
-        public bool Trusts(NodePackFile pack) => pack.Assembly is { } dll && Trusted.GetValueOrDefault(pack.Id) == dll.Hash;
+        public bool Trusts(NodePackFile pack) => pack.Assembly is { } dll && Trusted.Contains((pack.Id, dll.Hash));
         public string? DllError(string pack) => Codes.Value.GetValueOrDefault(pack).Error;
     }
-    private static State _state = new([], new Dictionary<string, string>(), new([]));
+    private static State _state = new([], new HashSet<(string, string)>(), new([]));
 
     /// <summary>The packs found, in the order of their paths.</summary>
     public static IReadOnlyList<FoundNodePack> Found => Volatile.Read(ref _state).Found.Value;
@@ -37,13 +37,13 @@ public static class ProjectNodePacks
     /// <summary>Takes the packs as they are on disk now, so a changed operator reaches every effect at its next conversion (U4).</summary>
     /// <param name="folders">The node folders. Only their direct sub-folders are searched.</param>
     /// <param name="off">The ids of the packs the project does not use.</param>
-    /// <param name="trusted">#325: by pack id, the SHA-256 of the one DLL content that the user allows to run. Null: no DLL runs.</param>
+    /// <param name="trusted">#325: the DLLs that the user allows to run, each a pack id with the SHA-256 of a content. Null: no DLL runs.</param>
     /// <returns>Whether something that was read before is different now: results made with it are old.</returns>
-    public static bool Use(IEnumerable<string> folders, string? owner, IReadOnlyCollection<string>? off = null, IReadOnlyDictionary<string, string>? trusted = null)
+    public static bool Use(IEnumerable<string> folders, string? owner, IReadOnlyCollection<string>? off = null, IReadOnlySet<(string Pack, string Hash)>? trusted = null)
     {
         var list = folders.ToArray();
         var before = Volatile.Read(ref _state);
-        var now = new State(off ?? [], trusted ?? new Dictionary<string, string>(), new(() => Read(list, owner)));
+        var now = new State(off ?? [], trusted ?? new HashSet<(string, string)>(), new(() => Read(list, owner)));
         Volatile.Write(ref _state, now);
         // Not read before: nothing was made with the packs, and they are still not read.
         return before.Found.IsValueCreated && !Contents(before).SequenceEqual(Contents(now));
