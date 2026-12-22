@@ -33,7 +33,7 @@ def default_settings(root: Path) -> dict:
     return {
         'collectMinutes': 15,          # how long a collected run waits for more requests, from the oldest one
         'maxBetween': 3,               # try and measure requests in a row before a collected run that is due
-        'retest': 'all',               # after a request was taken out: 'all', or 'affected' = only what the removal touches
+        'retest': 'affected',          # a pass on an earlier candidate counts while nothing that the test covers changed; or 'all'
         'keepRuns': 20,                # runs whose logs and captures are kept
         'branchPattern': 'batch/*',    # the only branches the runner may move
         'stepTimeoutMinutes': 360,     # one Select-Tests call, lock waits included
@@ -307,9 +307,12 @@ def format_result(result: dict) -> str:
         for note in notes:
             lines.append(f"  {note['test']}: {note['text']}")
             details(note)
+    if kept := listed(result.get('kept')):
+        lines.append(f'\nNot run again, {len(kept)} name(s) that passed on an earlier candidate:')
+        lines.extend(f"  {entry['test']}{' without ' + ', '.join(entry['but']) if entry['but'] else ''}: passed on {entry['commit'][:9]}, run {entry['run']}" for entry in kept)
     if excerpt := listed(result.get('excerpt')):
         lines += ['', *(f'  | {line}' for line in excerpt)]
-    for name, title in (('retest', '\nRetest after removing a request'), ('tests', 'Tests'), ('logs', 'Logs'), ('captures', 'Captures'),
+    for name, title in (('retest', '\nRetest'), ('tests', 'Tests'), ('logs', 'Logs'), ('captures', 'Captures'),
                         ('rebase', 'Work stacked on this commit')):
         if result.get(name):
             lines.append(f'{title}: {result[name]}')

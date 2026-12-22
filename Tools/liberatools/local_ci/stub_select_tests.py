@@ -2,6 +2,7 @@
 no engines. Every features/<name>.txt is a feature with one test, godot:<name> (dotnet:--<name> for a name starting with "net");
 its text decides what the test does:
   BROKEN fails    FLAKY fails the first time only    SUITE fails without naming the test    SLEEP <s> takes that long
+  everything.txt selects every godot test at once (godot:*), and a file under files/ that no rule knows, both kinds.
   LINGER <s> the run goes on that long after the last suite has ended
   CLASH fails when another feature says CLASH too    NORESULT ends without a result file    LOCK the engine lock was busy
 --check: every file under files/ must be named in owned.txt, and none may be a .ps1; CRASH in owned.txt breaks the check itself and CRASHONCE does so once.
@@ -52,6 +53,9 @@ def check() -> int:
 def select(base: str, head: str, answer: Path) -> int:
     tests, why = {}, []
     for path in git('diff', '--name-only', f'{base}...{head}'):
+        if path == 'everything.txt' or path.startswith('files/'):
+            for kind in ('godot', 'dotnet') if path.startswith('files/') else ('godot',):
+                tests.setdefault(kind, []).append('*')
         if not (feature := re.fullmatch(r'features/(.+)\.txt', path)):
             continue
         kind, name = ('dotnet', f'--{feature[1]}') if feature[1].startswith('net') else ('godot', feature[1])
@@ -138,6 +142,10 @@ def run(options: argparse.Namespace) -> int:
     else:
         for suite, kind in (('dotnet-smoke', 'dotnet:'), ('godot', 'godot:')):
             mine = [name for name in names if name.startswith(kind)]
+            if f'{kind}*' in mine:
+                there = sorted(file.stem for file in (REPOSITORY / 'features').glob('*.txt'))
+                mine = [f'godot:{name}' for name in there if not name.startswith('net')] if suite == 'godot' else \
+                    [f'dotnet:--{name}' for name in there if name.startswith('net')]
             if mine and not suites.run(suite, mine):
                 break   # the real one stops at the first suite that fails, too
         known = json.loads(text_of(REPOSITORY / 'Tools/test-impact.json'))['suites']
@@ -152,7 +160,7 @@ def run(options: argparse.Namespace) -> int:
 parser = argparse.ArgumentParser()
 for flag in ('--check', '--no-uncommitted', '--run', '--include-engines'):
     parser.add_argument(flag, action='store_true')
-for option in ('--base', '--head', '--tests', '--unity-project', '--unreal-project'):
+for option in ('--base', '--head', '--tests', '--unity-project', '--unreal-project', '--features-path'):
     parser.add_argument(option)
 for option in ('--selection-json', '--work-root', '--godot-build-dir'):
     parser.add_argument(option, type=Path)

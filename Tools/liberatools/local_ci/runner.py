@@ -12,7 +12,7 @@ import traceback
 from pathlib import Path
 
 from .. import processes, quiet
-from . import build, git, isolate, landing, store, tests
+from . import build, git, isolate, kept, landing, store, tests
 from .git import Candidate, Tip
 from .isolate import RunFolder
 from .store import CannotRun, Ci
@@ -38,7 +38,6 @@ class Outcome:
     """Every test has a verdict. causes: the failed items that a request brought; without any the candidate is green."""
     causes: list[Item]
     notes: list[dict]
-    passed: list[str]
     log: Path
 
 
@@ -47,11 +46,10 @@ def _note(test: str, verdict: str, text: str, evidence: list[dict], excerpt: lis
 
 
 def _test_candidate(ci: Ci, candidate: Candidate, wanted: list[str], folder: RunFolder, base_text: str) -> Outcome:
-    todo, passed, notes, step = wanted, [], [], folder.path
+    todo, notes, step = wanted, [], folder.path
     while todo:
         step = folder.step('candidate')
         run = tests.run_tests(ci, candidate.commit, todo, step, f'candidate of {candidate.names}')
-        passed += run.passed
         if not run.failed:
             break
         # Already noted and failing again: it stands before the tests that still wait for their turn (fixtures, a build), so
@@ -73,20 +71,13 @@ def _test_candidate(ci: Ci, candidate: Candidate, wanted: list[str], folder: Run
         notes += [_note(item.key, item.verdict, older if item.verdict == 'older' else flaky, item.evidence, item.excerpt) for item in noted]
         if taken_back:   # the caller sees it too, and tests what is left as a new candidate
             ci.log('  A request was taken back: the search ends, the others are tested without it')
-            return Outcome([], notes, passed, step)
+            return Outcome([], notes, step)
         if caused := [item for item in run.failed if item.verdict == 'request']:
-            return Outcome(caused, notes, passed, step)
+            return Outcome(caused, notes, step)
         # Nobody's fault. The candidate still needs the tests that had no turn.
         known = {test for item in noted for test in item.tests}
         todo = [test for test in run.not_run if test not in known]
-    return Outcome([], notes, passed, step)
-
-
-def _retest(wanted: list[str], passed: list[str], touched: list[str]) -> list[str]:
-    """With retest = affected: the tests that did not pass yet, and those the removed requests select."""
-    def within(test: str, names: list[str]) -> bool:
-        return test in names or tests.every(test) in names
-    return [test for test in wanted if not within(test, passed) or within(test, touched)]
+    return Outcome([], notes, step)
 
 
 def _land_run(ci: Ci, requests: list[dict]) -> None:
@@ -117,8 +108,6 @@ class _LandRun:
     def __init__(self, ci: Ci, branch: str, folder: RunFolder):
         self.ci, self.branch, self.folder = ci, branch, folder
         self.removed = False                # a request was taken out after tests had run
-        self.passed: list[str] = []         # retest = affected: what still counts from before that, ...
-        self.touched: list[str] = []        # ... except what the removed requests select
         self.earlier: list[dict] = []       # notes of the runs before
 
     def work(self, active: list[dict]) -> None:
@@ -136,35 +125,33 @@ class _LandRun:
             gaps = isolate.find_gaps(ci, candidate, self.folder.step('ownership'), tip.text) if new else []
             if refused := [gap for gap in gaps if gap.request]:
                 self._refuse(tip, refused)
-                self.passed = []   # what passed before, passed with these requests in
                 active = self._still_testing(active)
                 continue
             build.set_worktree(ci, candidate.commit)
             selected = tests.select(ci, tip.commit, candidate.commit)['tests'] if new else []
-            wanted = tests.joined(selected + [test for request in active for test in store.listed(request['tests'])])
-            affected = ci.config.retest == 'affected'
-            todo = _retest(wanted, self.passed, self.touched) if self.removed and affected else wanted
+            named = [test for request in active for test in store.listed(request['tests'])]
+            wanted = tests.joined(selected + named)
+            todo, left = kept.sort_out(ci, candidate.commit, wanted, named) if ci.config.retest == 'affected' else (wanted, [])
+            if left:
+                ci.log(f'  {len(left)} test name(s) kept from earlier candidates, {len(todo)} to run')
             outcome = _test_candidate(ci, candidate, todo, self.folder, tip.text)
             # Moved, or an earlier green candidate was taken apart: this one stands on something that will not land.
             if git.tip(ci, self.branch).commit != tip.commit:
                 raise CannotRun(f'{self.branch} moved during the run', later=True)
 
-            common = self._common(tip, wanted, outcome)
+            common = self._common(tip, wanted, left, outcome)
             check = [_note('Select-Tests --check', 'older', f'not from any request: {tip.text} has the same gap', gap.evidence, gap.excerpt) for gap in gaps]
             notes = outcome.notes + check
             notes += [note for note in self.earlier if note['test'] not in {own['test'] for own in notes}]
             if outcome.causes:
                 out = [candidate.steps[index - 1] for index in sorted({item.high for item in outcome.causes})]
-                if affected:
-                    self.passed = [test for test in self.passed if test not in todo] + outcome.passed
-                    self.touched = [test for step in out for test in tests.select(ci, step.before, step.commit)['tests']]
                 for step in out:
                     self._take_out(step.request['id'], [item for item in outcome.causes if candidate.steps[item.high - 1] is step], common)
                 self.removed, self.earlier = True, notes
                 active = self._still_testing(active)
             elif any(ci.taken_back(request['id']) for request in active):
                 # Withdrawn while its candidate was tested: what is left was never tested without it.
-                self.removed, self.passed, self.earlier = True, [], notes
+                self.removed, self.earlier = True, notes
             else:
                 landing.complete(ci, candidate, self.branch, self.folder.name, notes, common)
                 return
@@ -180,13 +167,16 @@ class _LandRun:
             else:
                 store.set_state(self.ci, name, 'waiting', f'together with a request before it: {conflict.why}; tried again after that one')
 
-    def _common(self, tip: Tip, wanted: list[str], outcome: Outcome) -> dict:
+    def _common(self, tip: Tip, wanted: list[str], left: list[kept.Kept], outcome: Outcome) -> dict:
         """What the results of all requests of this run say."""
         common = {'run': self.folder.name, 'base': tip.text, 'logs': str(self.folder.path),
-                  'tests': f"{len(wanted)} name(s), see {outcome.log / 'tests.txt'}" if wanted else 'none: no suite covers these files'}
-        if self.removed:
-            common['retest'] = 'all - the whole selection of the remaining requests ran again' if self.ci.config.retest == 'all' else \
-                'affected - tests that had passed and that the removed change does not select did not run again'
+                  'tests': f"{len(wanted)} name(s)" + (f", see {outcome.log / 'tests.txt'}" if (outcome.log / 'tests.txt').is_file() else ', none of them new here')
+                  if wanted else 'none: no suite covers these files'}
+        if left:
+            common['retest'] = 'affected - a pass on an earlier candidate counts where nothing between the two commits selects the test'
+            common['kept'] = [dataclasses.asdict(entry) for entry in left]
+        elif self.removed:
+            common['retest'] = f'{self.ci.config.retest} - the whole selection of the remaining requests ran again'
         if (outcome.log / 'captures').is_dir():
             common['captures'] = str(outcome.log / 'captures')
         return common

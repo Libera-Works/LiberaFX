@@ -23,177 +23,9 @@ from types import SimpleNamespace
 from liberatools import engine_run, files, paths, processes, test_selection
 from liberatools.local_ci import store
 from liberatools.local_ci import tests as ci_tests
+from liberatools.local_ci.stub_world import BATCH, GODOT_SOURCE, SMOKES, World, check, wait_until
 
 TOOLS = Path(__file__).resolve().parent
-BATCH = 'batch/1'
-SMOKES = 'Plugins/Godot/Tests/smokes.json'
-GODOT_SOURCE = 'Plugins/Godot/src/extension.cpp'
-
-
-def check(condition, what: str) -> None:
-    if not condition:
-        raise AssertionError(f'expected: {what}')
-
-
-# unreal-ship needs an engine, but no test of that kind has to be selected with it.
-SUITES = {'docs-links': {}, 'unity-compile': {}, 'unreal-ship': {'engine': 'Unreal'}, 'unreal-5.8': {'engine': 'Unreal58'},
-          'unreal-ship-clean': {'engine': 'Unreal58'}, 'unity-7': {'engine': 'Unity7'}}
-
-
-class World:
-    """A repository with features a..e and net1, and the branch batch/1 checked out in its own worktree (as the coordinator's is)."""
-
-    def __init__(self, folder: Path, tools: Path):
-        self.folder, self.tools = folder, tools
-        self.repo, self.root, self.batch = folder / 'repo', folder / 'ci', folder / 'batch'
-        self.variables = {'LIBERAFX_CI_ROOT': None, 'GIT_DIR': None, 'GIT_WORK_TREE': None, 'GIT_INDEX_FILE': None,
-                          'LIBERAFX_LOCK_DIR': str(folder / 'locks'), 'LIBERAFX_LOCK_WAIT_LOG': None,
-                          'LIBERAFX_MEASURE_PROGRAMS': 'none', 'LIBERAFX_MEASURE_SAMPLE_SECONDS': '0.1'}
-        self.runners: list[subprocess.Popen] = []
-        self.repo.mkdir(parents=True)
-        self.root.mkdir()
-        self.git('init', '-q', '-b', 'main')
-        for setting in (('user.name', 'Test'), ('user.email', 'test@example.invalid'), ('core.autocrlf', 'false'), ('gc.auto', '0')):
-            self.git('config', *setting)
-        start = {SMOKES: '{ "smokes": {\n  "a": {},\n  "b": {},\n  "c": {},\n  "d": {},\n  "e": {}\n} }\n', GODOT_SOURCE: '// version 1\n',
-                 'Tests/Program.cs': '"--net1"\n', 'Tools/test-impact.json': json.dumps({'suites': SUITES}), 'shared.txt': 'one\ntwo\nthree\n',
-                 'Tools/Select-Tests.py': (tools / 'liberatools/local_ci/stub_select_tests.py').read_text(encoding='utf-8'),
-                 **{f'features/{name}.txt': 'fine\n' for name in ('a', 'b', 'c', 'd', 'e', 'net1')}}
-        self.write(self.repo, start)
-        self.git('add', '-A')
-        self.git('commit', '-q', '-m', 'start')
-        self.git('branch', BATCH)
-        self.git('worktree', 'add', '-q', str(self.batch), BATCH)
-        self.config()
-
-    # --- The repository ---------------------------------------------------------------------------------------------
-    def git(self, *arguments: str, at: Path | None = None) -> str:
-        done = subprocess.run(['git', '-C', str(at or self.repo), *arguments], capture_output=True, text=True, encoding='utf-8',
-                              env=engine_run.environment(self.variables))
-        check(done.returncode == 0, f'git {arguments} works: {done.stderr}')
-        return done.stdout.strip()
-
-    @staticmethod
-    def write(folder: Path, texts: dict[str, str]) -> None:
-        for path, text in texts.items():
-            (folder / path).parent.mkdir(parents=True, exist_ok=True)
-            (folder / path).write_text(text, encoding='utf-8', newline='\n')
-
-    def change(self, name: str, texts: dict[str, str], start: str = BATCH) -> str:
-        """A commit on its own branch."""
-        self.git('checkout', '-q', '-B', name, start)
-        self.write(self.repo, texts)
-        self.git('add', '-A')
-        self.git('commit', '-q', '-m', f'change {name}')
-        return self.git('rev-parse', 'HEAD')
-
-    def move_batch(self, texts: dict[str, str]) -> str:
-        """A commit by hand in the batch worktree."""
-        self.write(self.batch, texts)
-        self.git('add', '-A', at=self.batch)
-        self.git('commit', '-q', '-m', 'moved by hand', at=self.batch)
-        return self.head()
-
-    def head(self) -> str:
-        return self.git('rev-parse', BATCH)
-
-    def in_batch(self, path: str) -> str:
-        return self.git('show', f'{BATCH}:{path}')
-
-    # --- The CI ------------------------------------------------------------------------------------------------------
-    def command(self, *arguments: str, tools: Path | None = None) -> list[str]:
-        place = ['--root', str(self.root), '--repo', str(self.repo)]
-        return [sys.executable, str((tools or self.tools) / 'LocalCi.py'), arguments[0], *place, *arguments[1:]]
-
-    def ci(self, *arguments: str) -> SimpleNamespace:
-        """A command as an agent runs it: in its own process."""
-        done = subprocess.run(self.command(*arguments), capture_output=True, text=True, encoding='utf-8', errors='replace',
-                              env=engine_run.environment(self.variables, {'PYTHONIOENCODING': 'utf-8'}))
-        return SimpleNamespace(code=done.returncode, text=done.stdout + done.stderr)
-
-    def good(self, *arguments: str) -> str:
-        done = self.ci(*arguments)
-        check(done.code == 0, f'{arguments} ends with 0: {done.text}')
-        return done.text
-
-    def submit(self, name: str, *tests: str) -> str:
-        text = self.good('submit', '--commit', name, '--batch', BATCH, '--by', name, *(['--tests', ','.join(tests)] if tests else []))
-        return re.search(r'Request (\d+)', text)[1]
-
-    def try_run(self, name: str, test: str) -> str:
-        return re.search(r'Try run (\d+)', self.good('try', '--commit', name, '--tests', test))[1]
-
-    def review(self, *names: str) -> None:
-        for name in names:
-            self.good('review', '--id', name)
-
-    def run_once(self) -> str:
-        return self.good('run', '--once')
-
-    def start_runner(self, tools: Path | None = None) -> subprocess.Popen:
-        log = open(self.folder / f'runner-{len(self.runners)}.log', 'wb')
-        with log:
-            self.runners.append(subprocess.Popen(self.command('run', tools=tools), stdout=log, stderr=log, stdin=subprocess.DEVNULL,
-                                                 env=engine_run.environment(self.variables), **processes.hidden_window()))
-        return self.runners[-1]
-
-    def stop_runner(self, runner: subprocess.Popen) -> None:
-        self.ci('stop', '--now')
-        runner.wait(30)
-
-    def config(self, **values) -> None:
-        self.write(self.root, {'config.json': json.dumps({'pollSeconds': 0.3, **values})})
-
-    def json(self, path: str) -> dict:
-        """A reader can get in the way of the CI's renaming, and the other way round."""
-        for _ in range(100):
-            try:
-                return json.loads((self.root / path).read_text(encoding='utf-8'))
-            except PermissionError:
-                time.sleep(0.02)
-        raise AssertionError(f'{path} stays locked')
-
-    def state(self, name: str) -> str:
-        return self.json(f'requests/{name}/state.json')['state']
-
-    def detail(self, name: str) -> str:
-        return self.json(f'requests/{name}/state.json')['detail']
-
-    def result(self, name: str) -> dict:
-        return self.json(f'requests/{name}/result.json')
-
-    def is_state(self, **wanted: str) -> None:
-        """is_state(green=a) or is_state(green=(a, b))."""
-        for state, names in wanted.items():
-            for name in [names] if isinstance(names, str) else names:
-                check(self.state(name) == state, f'request {name} is {state}, it is {self.state(name)} ({self.detail(name)})')
-
-    def calls(self) -> list[str]:
-        """One "<commit> <tests>" for each run of tests."""
-        log = self.root / 'work/calls.log'
-        return log.read_text(encoding='utf-8').splitlines() if log.is_file() else []
-
-    def close(self) -> None:
-        for runner in self.runners:
-            if runner.poll() is None:
-                processes.stop_tree(runner.pid)
-                runner.wait(20)
-        if (self.root / 'runner.json').is_file():
-            runner = self.json('runner.json')
-            for process in filter(None, (runner, runner['child'])):
-                # Only one that a scenario left behind; its id may belong to somebody else by now.
-                started = processes.started_at(process['pid'])
-                if started and started.astimezone().isoformat()[:19] == process['started'][:19] or started and started.isoformat()[:19] == process['started'][:19]:
-                    processes.stop_tree(process['pid'])
-
-
-def wait_until(condition: Callable[[], bool], what: str, seconds: float = 60) -> None:
-    deadline = time.monotonic() + seconds
-    while not condition():
-        check(time.monotonic() < deadline, f'in {seconds} s: {what}')
-        time.sleep(0.15)
-
-
 BETTER = 'better\n'
 
 
@@ -263,6 +95,7 @@ def change_that_needs_no_test(world: World) -> None:
 
 
 def one_of_three_is_bad(world: World) -> None:
+    world.config(retest='all')
     world.change('one', {'features/a.txt': BETTER})
     world.change('two', {'features/b.txt': 'BROKEN\n'})
     world.change('three', {'features/c.txt': BETTER})
@@ -288,7 +121,7 @@ def one_of_three_is_bad(world: World) -> None:
 
 
 def rejected_during_the_search(world: World) -> None:
-    world.config(collectMinutes=0)
+    world.config(collectMinutes=0, retest='all')
     world.change('one', {'features/a.txt': BETTER})
     world.change('two', {'features/b.txt': 'BROKEN SLEEP 4\n'})
     world.change('three', {'features/c.txt': 'FLAKY\n'})
@@ -326,7 +159,7 @@ def a_failure_shows_while_the_run_goes_on(world: World) -> None:
 
 def two_rejected_and_a_restart(world: World) -> None:
     """The coordinator knows the reasons already: nothing more is searched, the rest is tested again without them."""
-    world.config(collectMinutes=0)
+    world.config(collectMinutes=0, retest='all')
     world.change('one', {'features/a.txt': BETTER})
     world.change('two', {'features/b.txt': 'BROKEN SLEEP 6\n'})
     world.change('three', {'features/c.txt': 'BROKEN\n'})
@@ -359,7 +192,7 @@ def a_file_in_no_feature(world: World) -> None:
     a, b, c, d, e = map(world.submit, ('one', 'two', 'three', 'four', 'above'))
     world.run_once()
     world.is_state(green=(a, c), failed=(b, d), blocked=e)
-    check(len(world.calls()) == 1 and world.calls()[0].endswith(' godot:a,godot:c'), f'the two are refused before any test runs: {world.calls()}')
+    check(len(world.calls()) == 1 and world.calls()[0].endswith(' godot:*,dotnet:*'), f'the two are refused before any test runs: {world.calls()}')
     failure = world.result(b)['failures'][0]
     check(failure['test'] == 'Select-Tests --check' and failure['excerpt'][-1].endswith('files/y'), f"the file is named: {failure['excerpt']}")
     check(f'with request(s) {a}, there with request {b} added' in failure['proof'], f"the proof: {failure['proof']}")
@@ -405,8 +238,8 @@ def the_check_breaks(world: World) -> None:
 
 
 def a_gap_that_shows_late(world: World) -> None:
-    # The request that lists x fails a test and is taken out; only then is x in no feature. What had passed runs again.
-    world.config(retest='affected')
+    # The request that lists x fails a test and is taken out; only then is x in no feature. x goes too, and a file that no rule
+    # knows makes everything run again.
     world.change('one', {'features/a.txt': BETTER})
     world.change('two', {'features/b.txt': BETTER, 'files/x': 'x'})
     world.change('three', {'features/c.txt': 'BROKEN\n', 'owned.txt': 'files/x\n'})
@@ -417,7 +250,6 @@ def a_gap_that_shows_late(world: World) -> None:
 
 
 def retest_affected_only(world: World) -> None:
-    world.config(retest='affected')
     world.change('one', {'features/net1.txt': BETTER, 'features/a.txt': BETTER})
     world.change('two', {'features/b.txt': 'BROKEN\n'})
     a, b = world.submit('one'), world.submit('two')
@@ -425,6 +257,135 @@ def retest_affected_only(world: World) -> None:
     world.is_state(green=a, failed=b)
     check(world.result(a)['retest'].startswith('affected'), 'the result names the retest')
     check(sum('dotnet:--net1' in call for call in world.calls()) == 1, f'what the removal does not touch ran once: {world.calls()}')
+
+
+def names_of(call: str) -> set[str]:
+    return set(call.split()[1].split(','))
+
+
+def a_red_one(world: World) -> tuple[str, str]:
+    """A run that selects every godot test, with b broken by the second request, which goes out."""
+    world.change('one', {'everything.txt': BETTER, 'features/net1.txt': BETTER})
+    world.change('two', {'features/b.txt': 'BROKEN\n'})
+    a, b = world.submit('one'), world.submit('two')
+    world.run_once()
+    world.is_state(green=a, failed=b)
+    return a, b
+
+
+def a_repair_after_a_stop(world: World) -> None:
+    # Everything ran, b failed, and the runner is stopped before it knows why. The repair comes as a request of its own.
+    world.config(collectMinutes=0)
+    world.change('one', {'everything.txt': BETTER, 'features/net1.txt': BETTER, 'features/b.txt': 'BROKEN SLEEP 2\n', 'features/d.txt': 'FLAKY\n'})
+    a, runner = world.submit('one'), world.start_runner()
+    wait_until(lambda: any('-rerun' in path.name for path in world.root.glob('runs/*/*')), 'the rerun starts')
+    world.stop_runner(runner)
+    tested = world.calls()[0].split()[0]
+    world.change('two', {'features/b.txt': 'fine again\n', 'features/c.txt': BETTER}, 'one')
+    b = world.submit('two', 'godot:e')
+    before = len(world.calls())
+    world.run_once()
+    world.is_state(green=(a, b))
+    # b and d failed (d only once, and the repair does not touch it), the repair touches c, and e was asked for by name.
+    check([names_of(call) for call in world.calls()[before:]] == [{'godot:b', 'godot:c', 'godot:d', 'godot:e'}], f'only these run: {world.calls()[before:]}')
+    kept = {entry['test']: entry for entry in world.result(a)['kept']}
+    check(set(kept) == {'godot:*', 'dotnet:--net1'}, f'the rest is kept: {kept}')
+    check(all(entry['commit'] == tested and entry['run'].endswith('/02-candidate') for entry in kept.values()), f'with the run and the commit: {kept}')
+    check(set(kept['godot:*']['but']) == {'godot:b', 'godot:c', 'godot:d', 'godot:e'}, f'and what it leaves out: {kept}')
+    check(f'passed on {tested[:9]}' in (world.root / f'requests/{a}/result.txt').read_text(encoding='utf-8'), 'the text says it')
+    world.review(a, b)
+    world.run_once()
+    world.is_state(landed=(a, b))
+    check('2 test name(s) were kept' in world.result(a)['headline'], f"the landing counts them: {world.result(a)['headline']}")
+
+
+def a_chain_of_repairs(world: World) -> None:
+    # c passes, is changed and changed back: it is compared with the commit on which it ran last, not with the first one.
+    world.config(collectMinutes=0)
+    world.change('one', {'features/a.txt': BETTER, 'features/c.txt': 'first\n'})
+    world.change('bad', {'features/b.txt': 'BROKEN\n'})
+    a, bad = world.submit('one'), world.submit('bad')
+    world.run_once()
+    world.is_state(green=a, failed=bad)
+    world.good('reject', '--id', a, '--note', 'c has to change')
+    world.change('second', {'features/a.txt': BETTER, 'features/c.txt': 'second\n'})
+    b, before = world.submit('second'), len(world.calls())
+    world.run_once()
+    world.is_state(green=b)
+    check([names_of(call) for call in world.calls()[before:]] == [{'godot:c'}], f'a is kept, c runs: {world.calls()[before:]}')
+    world.good('reject', '--id', b, '--note', 'c was better before')
+    c, before = world.submit('one'), len(world.calls())
+    world.run_once()
+    world.is_state(green=c)
+    check([names_of(call) for call in world.calls()[before:]] == [{'godot:c'}], f'c ran last as "second": {world.calls()[before:]}')
+
+
+def a_stopped_run(world: World) -> None:
+    # The .NET suite had ended; the godot one had not, so nothing of it counts.
+    world.config(collectMinutes=0)
+    world.change('one', {'features/net1.txt': BETTER, 'features/a.txt': 'SLEEP 5\n'})
+    a, runner = world.submit('one'), world.start_runner()
+    wait_until(lambda: (world.root / 'work/progress.jsonl').exists(), 'the first suite ends')
+    world.stop_runner(runner)
+    world.is_state(waiting=a)
+    before = len(world.calls())
+    world.run_once()
+    world.is_state(green=a)
+    check([names_of(call) for call in world.calls()[before:]] == [{'godot:a'}], f'only what had not ended runs: {world.calls()[before:]}')
+    check([entry['test'] for entry in world.result(a)['kept']] == ['dotnet:--net1'], 'the ended suite is kept')
+
+
+def nothing_is_kept_in_doubt(world: World) -> None:
+    a, _ = a_red_one(world)
+
+    def again(name: str, texts: dict[str, str], start: str = 'one') -> set[str]:
+        nonlocal a
+        world.good('reject', '--id', a, '--note', 'again')
+        world.change(name, texts, start)
+        world.git('commit', '-q', '--amend', '-m', name)
+        a, before = world.submit(name), len(world.calls())
+        world.run_once()
+        world.is_state(green=a)
+        return set().union(*map(names_of, world.calls()[before:]))
+    everything = {'godot:*', 'dotnet:--net1'}
+    check(again('same', {'note.txt': 'no test reads this'}) == set(), 'without a doubt all of it is kept')
+    check(again('unknown', {'files/x': 'x', 'owned.txt': 'files/x\n'}) >= {'godot:*', 'dotnet:*'}, 'a file that no rule knows runs everything')
+    check(again('tools', {'Tools/liberatools/files.py': '# changed'}) == everything, 'so does a change of the test tools')
+    world.git('checkout', '-q', 'one')
+    check(again('build', {'Core/CMakeLists.txt': '# changed'}) == everything, 'and one of the build')
+    world.variables['LIBERAFX_LOCAL_TEST_PATHS'] = str(world.folder / 'engines.json')
+    world.write(world.folder, {'engines.json': '{"GodotExe": "another"}'})
+    check(again('engine', {'note.txt': 'the engine is another one'}) == everything, 'and another engine')
+    check(again('engine2', {'note.txt': 'the same engine again'}, 'engine') == set(), 'which is then known')
+    for file in world.root.glob('runs/*/*/results.json'):
+        text = json.loads(file.read_text(encoding='utf-8'))
+        file.write_text(json.dumps({**text, 'started': '2026-01-01T00:00:00+00:00'}), encoding='utf-8')
+    check(again('old', {'note.txt': 'a day later'}, 'engine') == everything, 'and a run from another day')
+    world.config(retest='all')
+    check(again('all', {'note.txt': 'all'}, 'engine') == everything, 'and retest: all')
+
+
+def another_batch_head(world: World) -> None:
+    # Red, and then somebody moves the batch: what differs below the candidate selects tests like any change.
+    world.change('one', {'features/a.txt': BETTER, 'features/c.txt': BETTER})
+    a = world.submit('one')
+    world.run_once()
+    world.is_state(green=a)
+    world.move_batch({'features/a.txt.note': 'x', 'features/d.txt': 'moved\n'})
+    before = len(world.calls())
+    world.run_once()
+    world.is_state(green=a)
+    check(world.calls()[before:] == [], f'd is not wanted by the request, a and c did not change: {world.calls()[before:]}')
+    world.change('two', {'everything.txt': 'x'})
+    b, before = world.submit('two'), len(world.calls())
+    world.run_once()
+    world.is_state(green=(a, b))
+    check([names_of(call) for call in world.calls()[before:]] == [{'godot:*'}], 'all of the kind never ran')
+    world.move_batch({'features/e.txt': 'moved\n'})
+    before = len(world.calls())
+    world.run_once()
+    world.is_state(green=(a, b))
+    check([names_of(call) for call in world.calls()[before:]] == [{'godot:e'}], f'what the new head changes runs: {world.calls()[before:]}')
 
 
 def two_bad_ones_two_suites(world: World) -> None:
@@ -585,6 +546,7 @@ def half_done_run_starts_again(world: World) -> None:
 
 
 def batch_moved_meanwhile(world: World) -> None:
+    world.config(retest='all')
     world.change('one', {'features/a.txt': BETTER})
     a = world.submit('one')
     world.run_once()
@@ -610,6 +572,7 @@ def batch_moved_meanwhile(world: World) -> None:
 
 
 def taken_back_after_green(world: World) -> None:
+    world.config(retest='all')
     world.change('one', {'features/a.txt': BETTER})
     world.change('two', {'features/b.txt': BETTER})
     a, b = world.submit('one'), world.submit('two')
@@ -627,6 +590,7 @@ def taken_back_after_green(world: World) -> None:
 
 
 def handed_in_again_after_green(world: World) -> None:
+    world.config(retest='all')
     # One with a wrong list of tests, one with a wrong line. The runner has not taken the green candidate apart yet.
     world.change('one', {'features/a.txt': BETTER})
     world.change('two', {'features/b.txt': BETTER})
@@ -954,7 +918,7 @@ def the_scripts_change(world: World) -> None:
 
 SCENARIOS = {function.__name__.replace('_', ' '): function for function in (
     conflict_at_submit, conflict_of_stacked_work, green_lands_after_review, change_that_needs_no_test, one_of_three_is_bad, rejected_during_the_search, two_rejected_and_a_restart, a_failure_shows_while_the_run_goes_on, a_file_in_no_feature, the_check_breaks,
-    a_gap_that_shows_late, retest_affected_only, two_bad_ones_two_suites, clash_and_new_test, older_failure, broken_before_every_test,
+    a_gap_that_shows_late, retest_affected_only, a_repair_after_a_stop, a_chain_of_repairs, a_stopped_run, nothing_is_kept_in_doubt, another_batch_head, two_bad_ones_two_suites, clash_and_new_test, older_failure, broken_before_every_test,
     an_engine_suite_without_tests, pre_release_suites_are_refused, logs_of_the_compile_suites, unreal_run_to_its_end, intermittent_failure, intermittent_beside_a_bad_one, crash_in_the_middle, half_done_run_starts_again,
     batch_moved_meanwhile, taken_back_after_green, handed_in_again_after_green, stacked_work, collecting_and_try_runs, no_runner_held_timing, withdrawn_while_it_waits_for_a_lock, a_timing_waits_for_landings,
     generated_page, generated_page_beside_a_conflict, generator_that_fails,
@@ -979,7 +943,7 @@ MUTATIONS = [
     ('isolate', "item.verdict = 'older' if item.key in before else 'request'", "item.verdict = 'request'", older_failure, 'the batch head is not compared'),
     ('isolate', "'request' if item.key in again else 'intermittent'", "'request'", intermittent_failure, 'the unchanged rerun is ignored'),
     ('isolate', "if any(ci.taken_back(own.request['id']) for own in candidate.steps):", "if False:", rejected_during_the_search, 'the search goes on for a rejected request'),
-    ('runner', "return Outcome([], notes, passed, step)\n        if caused", "return Outcome([], [], passed, step)\n        if caused", rejected_during_the_search, 'what the ended search found is lost'),
+    ('runner', "return Outcome([], notes, step)\n        if caused", "return Outcome([], [], step)\n        if caused", rejected_during_the_search, 'what the ended search found is lost'),
     ('isolate', "if other.key in fails:", "if other.key not in fails:", clash_and_new_test, 'the search goes the wrong way'),
     ('isolate', "if git.test_exists(ci, commit, test) or", "if True or", clash_and_new_test, 'a test that is not there yet is run'),
     ('isolate', "if _BROKEN in last.gaps:", "if False:", the_check_breaks, 'a hiccup of the check blames a request'),
@@ -988,7 +952,15 @@ MUTATIONS = [
     ('isolate', "mine = [gap for gap in still_open if gap not in before.gaps]", "mine = still_open", a_file_in_no_feature, 'the last request is blamed for every gap'),
     ('isolate', "gap.endswith(test_selection.SYSTEM_SCRIPT_NOTE)", "False", a_file_in_no_feature, 'a script is called a file in no feature'),
     ('runner', "gap.excerpt) for gap in gaps]", "gap.excerpt) for gap in []]", a_file_in_no_feature, 'a gap of the batch is kept quiet'),
-    ('runner', "self.passed = []   # what", "# what", a_gap_that_shows_late, 'tests that passed with a refused request count'),
+    ('kept', "needed += [test for test in step.open if not known(test)]", "pass", a_repair_after_a_stop, 'a test that failed counts as passed'),
+    ('kept', "if any(map(_JUDGES.fullmatch, changed)):", "if False:", nothing_is_kept_in_doubt, 'a change of the build or the test tools keeps passes'),
+    ('kept', " or not _same_settings(ci, path, started)", "", nothing_is_kept_in_doubt, 'a pass of another engine counts'),
+    ('kept', "time.time() - started > MAX_AGE", "False", nothing_is_kept_in_doubt, 'an old pass counts'),
+    ('kept', "needed, settled, kept = list(named)", "needed, settled, kept = list([])", a_repair_after_a_stop, 'a test that was asked for does not run'),
+    ('kept', "reverse=True):\n        try", "reverse=False):\n        try", a_chain_of_repairs, 'the oldest pass counts, not the last run'),
+    ('kept', "needed += [hit for hit in hits if", "needed += [hit for hit in [] if", another_batch_head, 'what changed is lost behind the pass of its kind'),
+    ('kept', "head = git.rewritten(ci, after, git.line(ci, 'rev-parse', f'{after}^{{tree}}'), before)", "head = after", a_chain_of_repairs, 'what only the older candidate has is overlooked'),
+    ('tests', "store.write_json(step / 'results.json', {**progress.results(commit), 'untrusted': untrusted})", "pass", a_stopped_run, 'a stopped run leaves nothing'),
     ('runner', "'waiting', 'the runner stopped in the middle; tested again from the start'", "'green'", half_done_run_starts_again, 'a half-done run counts as passed'),
     ('runner', "self.removed, self.earlier = True, notes", "self.removed = True", intermittent_beside_a_bad_one, 'an intermittent failure is forgotten'),
     ('runner', "held.enter_context(store.open_alone(ci.root / 'runner.lock'))", "pass", collecting_and_try_runs, 'two runners work at once'),

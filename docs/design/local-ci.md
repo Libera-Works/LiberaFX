@@ -40,7 +40,7 @@ requests/<id>/state.json    where it is now
 requests/<id>/reviewed.json, rejected.json, cancel    written by the commands
 requests/<id>/result.json, result.txt                 for the agent
 candidates/<run>.json       a green candidate: commit, base, requests, notes
-runs/<run>/<step>/          select.log, results.json, logs/, captures/, and what the suites wrote: godot/, unity/, unreal/, unreal-ship/, unity-compile/
+runs/<run>/<step>/          select.log, results.json, settings.json, logs/, captures/, and what the suites wrote: godot/, unity/, unreal/, unreal-ship/, unity-compile/
 runner.json, runner.lock    the runner and what it is doing
 wt, work, godot, unity, ue  the CI's worktree and its one warm build per engine
 stamps/<engine>.json        which sources the built binaries came from
@@ -106,9 +106,32 @@ A test that does not exist yet on a prefix counts as "does not fail there".
 A request that is rejected or cancelled during the search ends it before its next step: that request goes out and the rest starts again as a new
 candidate. Intermittent and older failures found until then stay in the notes.
 
-The cause and everything stacked on it are taken out, and the whole selection of the remaining requests runs again (`retest: all`, confirmed by the user 2026-12-19). A
-test is never skipped because an earlier run passed. `retest: affected` in `config.json` is narrower and off: it repeats only the tests the
-removed change selects, the failed ones and those that had not run. The result says which of the two was used.
+The cause and everything stacked on it are taken out, and the rest is tested as a new candidate. What runs then says the next section.
+
+## A pass on an earlier candidate
+
+Inside a batch a test does not run again only because the candidate is a new one (`retest: affected`, 2026-12-22). Until then every run
+repeated the whole selection (`retest: all`, 2026-12-19). The reason for the change: a batch now has a line of its own, and its whole
+selection runs once more before it goes to `main`, so a full repeat after every small repair only costs time.
+
+The runner reads what earlier runs left in `runs/` (`Tools/liberatools/local_ci/kept.py`). It does not matter whether the earlier run was
+red, was stopped, or is the present one before a request was taken out. A test is kept when all of this holds:
+
+- its newest result on a whole candidate is a pass. A failure counts as one, also an intermittent one, and so does a test that did not run;
+- Select-Tests does not select it for the difference between the two commits: the one on which it really ran, and the new candidate. The
+  whole trees are compared, so a removed request and a moved batch head are part of the difference. After a chain of repairs the comparison
+  is still with the commit on which the test ran;
+- no request names it with `--tests`;
+- the engine paths, the engine programs, the `LIBERAFX_*` variables and the CI's folders are the same (`settings.json` in the step), and
+  the result is younger than a day.
+
+In any doubt everything runs: the earlier commit is unknown, a file that no rule knows, or a difference that touches the build files, the CI
+or the test tools. Of a stopped run only the suites that had ended count, and those of an engine only when its build belongs to the commit.
+Of a runner that was killed nothing counts.
+
+The result lists each kept name with the run and the commit on which it passed, and the headline of the landing counts them. `every test
+of a kind` is one name; the result says which of them ran again. The full run at the end of a batch does not go through this queue and
+keeps nothing.
 
 **Intermittent and older failures are never hidden.** They blame nobody. The note names the batch head and every run it was compared with,
 each with its commit and log, so accepting it is a decision on evidence. The candidate becomes green *with notes*, and then lands only after
@@ -245,7 +268,7 @@ own engine copies today.
 |---|---|---|
 | Land a candidate when only some of its requests are reviewed? | No, as a whole | Land the reviewed first part, which was not tested by itself |
 | A green candidate with an intermittent or older failure? | Waits for `review --accept-notes` | Land and only report |
-| After taking a request out, repeat everything? | Yes (`retest: all`) | Only what the removal affects (`retest: affected` in `config.json`) |
+| Repeat everything on every new candidate? | No, only what changed since the test passed (`retest: affected`, 2026-12-22) | `retest: all` in `config.json` |
 | When does `wait` end? | At green | `--until landed` |
 | Who keeps the runner alive? | `start` by the coordinator; a hidden process of its own | A Windows task at logon |
 

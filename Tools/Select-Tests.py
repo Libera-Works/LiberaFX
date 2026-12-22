@@ -67,7 +67,6 @@ ENGINES = ('Unreal', 'Unreal58', 'Godot', 'Unity', 'Unity7', 'None')
 OTHER_VERSIONS = {'Unreal': 'Unreal58', 'Unity': 'Unity7'}
 MACHINE_OPTIONS = ('unreal_engine_root', 'unreal_project', 'unreal58_engine_root', 'unreal58_project', 'godot_exe', 'godot_build_dir',
                    'unity_exe', 'unity_project', 'unity7_exe', 'unity7_project')
-ENGINE_ROOTS = {'unreal_engine_root': 'C:/Program Files/Epic Games/UE_5.9', 'unreal58_engine_root': 'C:/Program Files/Epic Games/UE_5.8'}
 # The options a child run of one parallel suite gets a value of its own for, or must not have.
 NOT_FOR_CHILDREN = ('run', 'include_engines', 'only_suite', 'skip_setup', 'fixtures', 'work_root', 'fresh_work_root', 'show_commands',
                     'serial_engines', 'engines', 'check')
@@ -116,7 +115,7 @@ def add_machine_defaults(options: argparse.Namespace) -> None:
                 os.environ.setdefault('GODOT_CPP_DIR', value)
             elif hasattr(options, name) and not getattr(options, name):
                 setattr(options, name, value)
-    for name, value in ENGINE_ROOTS.items():
+    for name, value in paths.ENGINE_ROOTS.items():
         setattr(options, name, getattr(options, name) or value)
 
 

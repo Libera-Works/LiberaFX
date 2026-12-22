@@ -14,7 +14,7 @@ from pathlib import Path
 from .. import engine_lock, engine_run, processes, test_skips, ue_automation_log
 from ..suite_run import PROGRESS
 from ..test_names import KIND_SUITES
-from . import build, git, landing, store
+from . import build, git, kept, landing, store
 from .store import CannotRun, Ci
 
 # Servers that every build of this user shares. Stopping them would break the builds of other agents.
@@ -124,7 +124,8 @@ class Progress:
     the next run would overwrite them."""
 
     def __init__(self, ci: Ci, step: Path, since: float):
-        self.ci, self.step, self.since, self.seen = ci, step, since, 0
+        self.ci, self.step, self.since = ci, step, since
+        self.rows, self.started = [], store.now()
         self.file = ci.work / PROGRESS
         self.file.unlink(missing_ok=True)
 
@@ -132,7 +133,7 @@ class Progress:
         if not self.file.is_file():
             return
         lines = [line for line in self.file.read_text(encoding='utf-8').splitlines(keepends=True) if line.endswith('\n')]
-        for row in map(json.loads, lines[self.seen:]):
+        for row in map(json.loads, lines[len(self.rows):]):
             if row['Status'] == 'FAIL':
                 names = row['Failed']
                 what = ', '.join(names[:8]) + (f' and {len(names) - 8} more' if len(names) > 8 else '') or row['Detail']
@@ -140,7 +141,12 @@ class Progress:
                 _copy_logs(self.ci, self.step, self.since)
             else:
                 self.ci.suite_ended(f"{'passed' if row['Status'] == 'PASS' else 'skipped'} [{row['Suite']}]" + (f" after {row['Seconds']:.0f}s" if row['Seconds'] else ''))
-        self.seen = len(lines)
+            self.rows.append(row)
+
+    def results(self, commit: str) -> dict:
+        """As Select-Tests writes them at its end, for the suites that have ended."""
+        return {'started': self.started, 'commit': commit, 'suites': self.rows,
+                'failedTests': {row['Suite']: row['Failed'] for row in self.rows if row['Failed']}}
 
 
 def stop_program(pid: int) -> None:
@@ -160,12 +166,12 @@ def tail(*logs: Path | str, count: int = 5) -> list[str]:
     return [line.rstrip() for log in map(Path, logs) if log.is_file() for line in test_skips.read_log(log) if line.strip()][-count:]
 
 
-def select(ci: Ci, base: str, head: str) -> dict:
+def select(ci: Ci, base: str, head: str, *more: str) -> dict:
     """What Select-Tests picks for <base>..<head>: 'tests' as names, 'why' (for the guess). Read with the rules that are in the
     CI's worktree now."""
     answer, log = ci.root / 'tmp' / f'selection-{os.getpid()}.json', ci.root / 'tmp' / f'selection-{os.getpid()}.log'
     answer.unlink(missing_ok=True)
-    code = run_program(ci, [*_selector(ci), '--base', base, '--head', head, '--no-uncommitted', '--selection-json', str(answer)], log)
+    code = run_program(ci, [*_selector(ci), '--base', base, '--head', head, '--no-uncommitted', '--selection-json', str(answer), *more], log)
     data = store.read_json(answer)
     if code or not data:
         raise CannotRun(f'Select-Tests could not select the tests of {git.short(base)}..{git.short(head)} (exit {code}): '
@@ -194,6 +200,7 @@ def run_tests(ci: Ci, commit: str, tests: list[str], step: Path, what: str, buil
     if 'unreal' in engines:
         build.connect_unreal(ci)
     store.write_text(step / 'tests.txt', '\n'.join(tests))
+    kept.write_settings(ci, step)
     command = [*_selector(ci), '--run', '--tests', f"@{step / 'tests.txt'}", '--work-root', str(ci.work)]
     places = {'godot': ['--godot-build-dir', ci.config.godotBuildDir], 'unity': ['--unity-project', ci.config.unityProject],
               'unreal': ['--unreal-project', ci.config.unrealProject]}
@@ -209,15 +216,23 @@ def run_tests(ci: Ci, commit: str, tests: list[str], step: Path, what: str, buil
     progress = Progress(ci, step, started)
     try:
         code = run_program(ci, command, log, {'LIBERAFX_KEEP_ENGINES': '1'}, progress.look)
-    finally:
+    except CannotRun:
         progress.look()
         _copy_logs(ci, step, started)
+        # Stopped: the suites that had ended still count for a later candidate (kept.py), those of an engine only with a build
+        # that belongs to the commit.
+        ended = {row['Suite'] for row in progress.rows}
+        untrusted = [engine for engine in engines if engine in ended and build.untrusted(ci, engine, commit, started)]
+        store.write_json(step / 'results.json', {**progress.results(commit), 'untrusted': untrusted})
+        raise
+    progress.look()
+    _copy_logs(ci, step, started)
 
     data = store.read_json(results)
     if not data or data['commit'] != commit:
         raise CannotRun(f'Select-Tests wrote no result for this commit (exit {code}): ' + ' / '.join(tail(log, f'{log}.err')))
     store.write_json(step / 'results.json', data)
-    result, complete = _read_results(data, commit, tests, step)
+    result, complete = read_results(data, commit, tests, step)
     if not result.failed:
         if code:
             raise CannotRun(f'Select-Tests ended with {code} but no suite failed; see {step}')
@@ -232,6 +247,7 @@ def run_tests(ci: Ci, commit: str, tests: list[str], step: Path, what: str, buil
                 stale[engine] = why
     if stale:
         text = '; '.join(f'{engine}: {why}' for engine, why in stale.items())
+        store.write_json(step / 'results.json', {**data, 'untrusted': list(stale)})
         if built_anew:
             raise CannotRun(f'the build does not belong to the commit, also after building from nothing: {text}')
         ci.log(f'Stale build, the run does not count ({text}). Building from nothing.')
@@ -244,11 +260,12 @@ def run_tests(ci: Ci, commit: str, tests: list[str], step: Path, what: str, buil
     return result
 
 
-def _read_results(data: dict, commit: str, tests: list[str], step: Path) -> tuple[Result, set[str]]:
+def read_results(data: dict, commit: str, tests: list[str], step: Path) -> tuple[Result, set[str]]:
     """The result, and the suites whose every test ran: those that passed, and those whose failed tests are known."""
     items: list[Item] = []
-    complete = {row['Suite'] for row in data['suites'] if row['Status'] == 'PASS'}
-    for row in data['suites']:
+    rows = [row for row in data['suites'] if row['Suite'] not in data.get('untrusted', ())]
+    complete = {row['Suite'] for row in rows if row['Status'] == 'PASS'}
+    for row in rows:
         suite = row['Suite']
         if row['Status'] != 'FAIL' or row['Detail'].startswith('cancelled:'):
             continue
@@ -263,7 +280,7 @@ def _read_results(data: dict, commit: str, tests: list[str], step: Path) -> tupl
         else:
             mine = [test for test in tests if suite in suites_of(test)]
             items.append(Item(f'suite:{suite}', suite, mine or [f'suite:{suite}'], [row['Detail'], *_excerpt(step, suite)]))
-    there = {row['Suite'] for row in data['suites']}
+    there = {row['Suite'] for row in rows}
     failed = {item.key for item in items}
     result = Result(commit, step, items, [], [])
     for test in tests:

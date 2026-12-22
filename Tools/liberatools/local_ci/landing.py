@@ -72,11 +72,16 @@ def land(ci: Ci) -> None:
             more = {**{name: value for name, value in old.items() if name not in _OWN_FIELDS}, 'landed': entry['landsAs']}
             if entry['landsAs'] != entry['commit']:
                 more['rebase'] = f"git rebase --onto {entry['landsAs']} {entry['commit']}"
-            store.close_request(ci, entry['id'], 'landed', f"in {branch} as {git.short(entry['landsAs'])}", more)
+            store.close_request(ci, entry['id'], 'landed', f"in {branch} as {git.short(entry['landsAs'])}" + _kept(candidate), more)
         _close(ci, candidate, 'landed')
     if ci.runner is not None and messages != ci.runner['landing']:
         ci.runner['landing'] = messages
         ci.activity()
+
+
+def _kept(candidate: dict) -> str:
+    count = len(store.listed(candidate['common'].get('kept')))
+    return f'; {count} test name(s) were kept from earlier candidates, see the result' if count else ''
 
 
 def _take_apart(ci: Ci, candidate: dict, why: str) -> None:
