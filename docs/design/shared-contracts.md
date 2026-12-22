@@ -703,6 +703,11 @@ Small work, low risk.
 
 Unity goes first: its risk can be measured in one step, and nothing in it can stop the editor.
 
+**Unreal: the include must exist in every project.** `/LiberaProject` is mapped only when the project has the folder `LiberaFx/Shaders`
+(`LiberaMapProjectShaders`), and an include that is not found stops the global shaders. So the operators need a second virtual folder that is always
+mapped when the module starts: to the project's folder when the converter has written the file, otherwise to one in the plugin with empty functions.
+The first time a project writes its shaders, the editor must be restarted; later changes are found by recompiling the global shaders.
+
 **fxc in Unity: 160 to 300 s for each change of a function.** It is the time of the whole interpreter: the shipped one, without any project function, takes as long. Proposal, in this order:
 
 1. **Write only what changed.** The converter leaves a file alone when its text is the same, so Unity imports nothing. The text depends on the
@@ -780,7 +785,7 @@ that use this operator; a batch export does it.
 | C. Compare the version | simple to explain | relies on authors who raise it; U4 says no comparison |
 
 **To build:** converter (`NodePackShader.Table`, the packs of a compiled kernel, the interpreter file), Core (`setProjectOperators`, `resolveOperators`),
-tests on both sides with one shared example of the hashed text, and fixtures for the two refusals in Godot. The rest of the trial stays as it is.
+the packet check in `validateKernelPacket`, which must build the same hash from the operators it finds in the packet, tests on both sides with one shared example of the hashed text, and fixtures for the two refusals in Godot. The rest of the trial stays as it is.
 
 ## 9. Stages
 
