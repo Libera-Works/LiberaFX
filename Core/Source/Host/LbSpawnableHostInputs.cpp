@@ -45,12 +45,7 @@ auto SpawnableHost::setNodeParameter(const std::uint8_t containerId[16],
 auto SpawnableHost::setNodeParameters(const host::ParameterDeltaUpdate *updates,
                                       std::size_t count) -> Result
 {
-  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
-  if (!reservation.acquired)
-  {
-    return Result::Busy;
-  }
-  if (impl_->operationActive || impl_->strictTopologyMutationBlocked())
+  if (impl_->operationActive)
   {
     return Result::Busy;
   }
@@ -369,11 +364,7 @@ auto SpawnableHost::setNodeParameters(const host::ParameterDeltaUpdate *updates,
 }
 
 auto SpawnableHost::setTimeScale(double ratio) -> Result {
-  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
-  if (!reservation.acquired) {
-    return Result::Busy;
-  }
-  if (impl_->operationActive || impl_->strictTopologyMutationBlocked()) {
+  if (impl_->operationActive) {
     return Result::Busy;
   }
   if (!std::isfinite(ratio) || ratio < 0 || ratio > 1000000) return Result::InvalidArgument;
@@ -381,8 +372,7 @@ auto SpawnableHost::setTimeScale(double ratio) -> Result {
   return Result::Ok;
 }
 auto SpawnableHost::setValuedSignalFiringsPerFrame(std::uint32_t limit) noexcept -> Result {
-  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
-  if (!reservation.acquired || impl_->operationActive) return Result::Busy;
+  if (impl_->operationActive) return Result::Busy;
   if (!limit || limit > kLbMaxValuedSignalFiringsPerFrame) return Result::InvalidArgument;
   impl_->options.valuedSignalFiringsPerFrame = limit;
   return Result::Ok;
@@ -391,8 +381,7 @@ auto SpawnableHost::valuedSignalFiringsPerFrame() const noexcept -> std::uint32_
   return impl_->options.valuedSignalFiringsPerFrame;
 }
 auto SpawnableHost::setSeed(std::uint32_t seed) -> Result {
-  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
-  if (!reservation.acquired || impl_->operationActive) return Result::Busy;
+  if (impl_->operationActive) return Result::Busy;
   impl_->rootSeed = seed;
   if (impl_->cpuParticles) impl_->cpuParticles->setInstanceSeed(impl_->rootInstanceSeed());
   return Result::Ok;
@@ -416,10 +405,6 @@ auto SpawnableHost::fixedStepInfo() const noexcept -> FixedStepInfo {
 }
 
 auto SpawnableHost::dispatchSignal(const std::uint8_t nodeId[16]) -> Result {
-  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
-  if (!reservation.acquired) {
-    return Result::Busy;
-  }
   return dispatchSignalImpl(nodeId);
 }
 
@@ -428,11 +413,7 @@ auto SpawnableHost::dispatchSignalImpl(const std::uint8_t nodeId[16]) -> Result 
   if (host.operationActive) {
     return Result::Busy;
   }
-  if (host.topologyCaptureBlocksExecution()) {
-    return Result::Busy;
-  }
   auto operation = OwnerOperation(host.operationActive);
-  host.invalidateTopologyEpoch();
   if (!nodeId || !isNonzero(nodeId)) {
     return Result::InvalidArgument;
   }
@@ -481,19 +462,11 @@ auto SpawnableHost::fireGameSignal(const char *name) -> Result {
 
 auto SpawnableHost::fireGameSignal(const char *name, const double *values,
                                    std::size_t width) -> Result {
-  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
-  if (!reservation.acquired) {
-    return Result::Busy;
-  }
   return fireGameSignalImpl(name, values, width);
 }
 
 auto SpawnableHost::fireGameSpatialSignal(const char *name, SpatialValueKind kind,
                                           const double *values, std::size_t width) -> Result {
-  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
-  if (!reservation.acquired) {
-    return Result::Busy;
-  }
   if (!values || width == 0 || width > 16) return Result::InvalidValueType;
   auto converted = std::array<double, 16>{};
   const auto result = convertCoordinates(impl_->coordinateBasis, kind, false, values, width, converted.data());
@@ -506,11 +479,7 @@ auto SpawnableHost::fireGameSignalImpl(const char *name, const double *values,
   if (host.operationActive) {
     return Result::Busy;
   }
-  if (host.topologyCaptureBlocksExecution()) {
-    return Result::Busy;
-  }
   auto operation = OwnerOperation(host.operationActive);
-  host.invalidateTopologyEpoch();
   if (!host.gameIo) {
     return Result::NotReady;
   }
@@ -558,18 +527,11 @@ auto SpawnableHost::fireGameSignalImpl(const char *name, const double *values,
 
 auto SpawnableHost::setGameProperty(const char *name, const double *values,
                                     std::size_t width) -> Result {
-  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
-  if (!reservation.acquired) {
-    return Result::Busy;
-  }
   return setGamePropertyImpl(name, values, width);
 }
 
 auto SpawnableHost::setGamePropertyImpl(const char *name, const double *values,
                                         std::size_t width) -> Result {
-  if (impl_->strictTopologyMutationBlocked()) {
-    return Result::Busy;
-  }
   if (impl_->rootScope.forced) return Result::NotReady;
   return impl_->gameIo ? impl_->gameIo->setProperty(name, values, width)
                        : Result::NotReady;
@@ -579,11 +541,7 @@ auto SpawnableHost::setInstanceProperty(const SpawnableDebugTarget &target,
                                         const char *name, const double *values,
                                         std::size_t width) -> Result {
   auto &host = *impl_;
-  auto reservation = Impl::DirectReservation{host.executionReservation, host.options.cpuTopologyRequireCoordinator};
-  if (!reservation.acquired) {
-    return Result::Busy;
-  }
-  if (host.operationActive || host.strictTopologyMutationBlocked()) {
+  if (host.operationActive) {
     return Result::Busy;
   }
   if (!target.hostGeneration || target.hostGeneration != host.debugGeneration ||
@@ -622,10 +580,6 @@ auto SpawnableHost::setInstanceProperty(const SpawnableDebugTarget &target,
 auto SpawnableHost::instanceProperty(const SpawnableDebugTarget &target,
                                      const char *name, double values[16],
                                      std::uint8_t &width) -> Result {
-  const auto outputStatus = impl_->topologyOutputStatus();
-  if (outputStatus != Result::Ok) {
-    return outputStatus;
-  }
   if (impl_->operationActive) {
     return Result::Busy;
   }
@@ -682,11 +636,7 @@ struct SignalValueOverride {
 auto SpawnableHost::fireInstanceSignal(const SpawnableDebugTarget &target,
                                        const char *name, const double *values,
                                        std::size_t width, int spatialKind) -> Result {
-  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
-  if (!reservation.acquired) {
-    return Result::Busy;
-  }
-  if (impl_->operationActive || impl_->strictTopologyMutationBlocked()) {
+  if (impl_->operationActive) {
     return Result::Busy;
   }
   if (!target.hostGeneration ||
@@ -778,13 +728,6 @@ auto SpawnableHost::instancePortName(const std::uint8_t containerId[16],
 
 auto SpawnableHost::setOwnerMatrix(const double *values, std::size_t width)
     -> Result {
-  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
-  if (!reservation.acquired) {
-    return Result::Busy;
-  }
-  if (impl_->strictTopologyMutationBlocked()) {
-    return Result::Busy;
-  }
   // #144 stage 5: a 3x4 (width 12) or a 4x4 whose row 3 is (0, 0, 0, 1), absolute host coordinates in double.
   if (!values || (width != 12 && width != 16)) return Result::InvalidValueType;
   auto lanes = std::array<double, 16>{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
@@ -808,8 +751,7 @@ auto SpawnableHost::setOwnerMatrix(const double *values, std::size_t width)
 }
 
 auto SpawnableHost::setOrigin(const double hostPosition[3]) -> Result {
-  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
-  if (!reservation.acquired || impl_->operationActive) return Result::Busy;
+  if (impl_->operationActive) return Result::Busy;
   if (!hostPosition) return Result::InvalidArgument;
   if (impl_->originFixed) return Result::Busy;
   // Only an effect that reads Owner Matrix has its unconnected placements tied to the world identity.
@@ -840,8 +782,6 @@ auto SpawnableHost::originFixed() const noexcept -> bool {
 auto SpawnableHost::instanceMatrix(const std::uint8_t containerId[16], GeneratorInstanceId instanceId,
                                    double effectOut[16]) const -> Result {
   if (!containerId || !effectOut) return Result::InvalidArgument;
-  const auto outputStatus = impl_->topologyOutputStatus();
-  if (outputStatus != Result::Ok) return outputStatus;
   auto state = impl_->findTemplate(containerId);
   if (!state || !impl_->findInstance(*state, instanceId)) return Result::InvalidHandle;
   const auto first = state->data->instanceMatrixInput;

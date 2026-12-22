@@ -780,16 +780,6 @@
       "draws": true,
       "timeoutSeconds": 900
     },
-    "LiberaFx.Unity.Editor.LiberaFxTopologyInteropVerification.Run": {
-      "group": true,
-      "env": {
-        "LIBERAFX_ROOT_CPU_FIXTURE": "{fixtures}/cpu/cpu-particles.lfxp",
-        "LIBERAFX_SCOPED_CPU_FIXTURE": "{fixtures}/hier-extra/nested-cpu-only-retention.lfxp"
-      },
-      "draws": false,
-      "timeoutSeconds": 600,
-      "$comment": "The scoped package is the CPU-only retention fixture: child template 40000000-...-0005 with CPU system 40000000-...-0008 (Tests/SpawnableHierarchyTests.cs), the identities VerifyChild reads."
-    },
     "LiberaFx.Unity.Editor.LiberaFxUnifiedImportVerification.RunBatch": {
       "group": true,
       "env": {

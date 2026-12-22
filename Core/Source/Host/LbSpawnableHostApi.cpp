@@ -109,8 +109,6 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame) const {
 auto SpawnableHost::setFluidFieldSource(std::uint32_t source, const char *const *tags, std::size_t tagCount,
                                         const double *domainToEffect, const double *boxMin, const double *boxSize,
                                         const std::uint32_t *dims, const float *cells) -> Result {
-  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
-  if (!reservation.acquired) return Result::Busy;
   auto &host = *impl_;
   if (host.operationActive) return Result::Busy;
   auto found = std::find_if(host.fluidFieldSources.begin(), host.fluidFieldSources.end(),
@@ -153,8 +151,6 @@ bool SpawnableHost::fluidFieldSourceCollected(std::uint32_t source) const noexce
 
 auto SpawnableHost::setGpuFieldSource(std::uint32_t source, const char *const *tags, std::size_t tagCount,
                                       const double *points, const std::uint64_t *ids, std::size_t count) -> Result {
-  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
-  if (!reservation.acquired) return Result::Busy;
   auto &host = *impl_;
   if (host.operationActive) return Result::Busy;
   if ((tagCount && !tags) || (count && (!points || !ids)) || tagCount > 64 || count > (1u << 20)) return Result::InvalidArgument;
@@ -188,8 +184,6 @@ auto SpawnableHost::setGpuFieldSource(std::uint32_t source, const char *const *t
 }
 
 auto SpawnableHost::setGpuFieldSourceDrawMatrix(std::uint32_t source, const double *values) -> Result {
-  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
-  if (!reservation.acquired) return Result::Busy;
   auto &host = *impl_;
   if (host.operationActive) return Result::Busy;
   auto matrix = std::array<double, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
@@ -247,10 +241,6 @@ void SpawnableHost::bindWorldFields(world_field::Frame *frame) {
 }
 
 auto SpawnableHost::setCoordinateBasis(const CoordinateBasis& basis) -> Result {
-  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
-  if (!reservation.acquired) {
-    return Result::Busy;
-  }
   if (impl_->operationActive || impl_->started) return Result::Busy;
   if (!validCoordinateBasis(basis)) return Result::InvalidArgument;
   impl_->coordinateBasis = basis;
@@ -261,13 +251,6 @@ auto SpawnableHost::hostQuality() const noexcept -> HostQualitySnapshot { return
 auto SpawnableHost::topologyBackend() const noexcept -> TopologyBackend { return impl_->options.topologyBackend; }
 auto SpawnableHost::setGameSpatialProperty(const char* name, SpatialValueKind kind,
     const double* values, std::size_t width) -> Result {
-  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
-  if (!reservation.acquired) {
-    return Result::Busy;
-  }
-  if (impl_->strictTopologyMutationBlocked()) {
-    return Result::Busy;
-  }
   auto converted = std::array<double, 16>{};
   const auto result = convertCoordinates(impl_->coordinateBasis, kind, false, values, width, converted.data());
   return result == Result::Ok ? setGamePropertyImpl(name, converted.data(), width) : result;
@@ -286,21 +269,12 @@ auto SpawnableHost::stopImpl() -> Result {
     return Result::Busy;
   }
   auto operation = OwnerOperation(host.operationActive);
-  if (host.topologyContinuation) {
-    host.topologyContinuation->cancel();
-  }
-  host.invalidateTopologyEpoch();
-  host.clearTopologyCapture();
-  host.clearTopologyCoordinators();
   if (host.rootScope.stopped) {
     return Result::NotReady;
   }
   if (host.started && !host.rootScope.finished) {
     const auto result = host.lifecycle->stop();
     if (result != Result::Ok) {
-      if (host.options.cpuTopologyJournal) {
-        host.failure = result;
-      }
       return result;
     }
   }
@@ -326,10 +300,6 @@ auto SpawnableHost::stopImpl() -> Result {
 
 auto SpawnableHost::notifyEndRequest(const SpawnableScope &scope,
                                      const std::uint8_t nodeId[16]) -> Result {
-  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
-  if (!reservation.acquired) {
-    return Result::Busy;
-  }
   return notifyEndRequestImpl(scope, nodeId);
 }
 
@@ -346,11 +316,7 @@ auto SpawnableHost::notifyEndRequestImpl(const SpawnableScope &scope,
   if (scope.kind == SpawnableScopeKind::Effect) {
     return dispatchSignalImpl(nodeId);
   }
-  if (host.topologyCaptureBlocksExecution()) {
-    return Result::Busy;
-  }
   auto operation = OwnerOperation(host.operationActive);
-  host.invalidateTopologyEpoch();
   if (!host.started || host.rootScope.ended()) {
     return Result::NotReady;
   }
@@ -406,32 +372,11 @@ auto SpawnableHost::forceTerminateImpl(const SpawnableScope &scope) -> Result {
     return Result::Busy;
   }
   auto operation = OwnerOperation(host.operationActive);
-  host.invalidateTopologyEpoch();
-  if (host.topologyCaptureToken) {
-    if (scope.kind != SpawnableScopeKind::Effect && host.failure == Result::Ok) {
-      // The unacknowledged batch may belong to a different surviving scope.
-      host.failure = Result::NotReady;
-    }
-    host.clearTopologyCapture();
-  }
   try {
-    auto result = host.forceTerminate(scope);
-    host.reclaimRetiredTopologyCoordinators();
-    if (result != Result::Ok && host.options.cpuTopologyJournal) {
-      host.failure = result;
-    }
-    return result;
+    return host.forceTerminate(scope);
   } catch (const std::bad_alloc &) {
-    host.reclaimRetiredTopologyCoordinators();
-    if (host.options.cpuTopologyJournal) {
-      host.failure = Result::InsufficientWork;
-    }
     return Result::InsufficientWork;
   } catch (...) {
-    host.reclaimRetiredTopologyCoordinators();
-    if (host.options.cpuTopologyJournal) {
-      host.failure = Result::NotReady;
-    }
     return Result::NotReady;
   }
 }
@@ -439,91 +384,6 @@ auto SpawnableHost::forceTerminateImpl(const SpawnableScope &scope) -> Result {
 auto SpawnableHost::debugGeneration() const noexcept -> std::uint64_t {
   return impl_->debugGeneration;
 }
-auto SpawnableHost::cpuTopologyStreams(SpawnableCpuTopologyStream *output,
-    std::size_t capacity, std::size_t &written, std::size_t &required) const noexcept -> Result {
-  written = 0;
-  required = 0;
-  if (&written == &required || (capacity && !output)) {
-    return Result::InvalidArgument;
-  }
-  const auto &host = *impl_;
-  if (host.operationActive) {
-    return Result::Busy;
-  }
-  if (host.failure != Result::Ok) {
-    return host.failure;
-  }
-  if (host.topologyCaptureToken) {
-    return Result::Busy;
-  }
-  if (!host.options.cpuTopologyJournal || !host.options.cpuTopologyRequireCoordinator || host.pendingPump) {
-    return Result::NotReady;
-  }
-  if (host.rootScope.stopped || host.rootScope.forced) {
-    return Result::Ok;
-  }
-  auto countWorld = [&](const CpuParticleWorld *world) -> Result {
-    if (!world) {
-      return Result::Ok;
-    }
-    const auto status = world->lifecycleJournalsStatus();
-    if (status != Result::Ok) {
-      return status;
-    }
-    const auto count = world->systemCount();
-    if (count > (std::numeric_limits<std::size_t>::max)() - required) {
-      return Result::ArithmeticOverflow;
-    }
-    required += count;
-    return Result::Ok;
-  };
-  if (!host.rootScope.finished) {
-    const auto status = countWorld(host.cpuParticles.get());
-    if (status != Result::Ok) {
-      required = 0;
-      return status;
-    }
-  }
-  for (const auto &state : host.templates) {
-    for (const auto &instance : state->instances) {
-      const auto status = countWorld(instance.cpuParticles.get());
-      if (status != Result::Ok) {
-        required = 0;
-        return status;
-      }
-    }
-  }
-  if (capacity < required) {
-    return Result::InsufficientWork;
-  }
-  auto cursor = std::size_t{};
-  auto copyWorld = [&](const CpuParticleWorld *world, const SpawnableScope &scope) {
-    if (!world) {
-      return;
-    }
-    for (auto index = std::size_t{}; index < world->systemCount(); ++index) {
-      auto &stream = output[cursor++];
-      stream = {};
-      stream.target = {host.debugGeneration, scope};
-      (void)world->systemIdAt(index, stream.systemId);
-    }
-  };
-  if (!host.rootScope.finished) {
-    copyWorld(host.cpuParticles.get(), {});
-  }
-  for (const auto &state : host.templates) {
-    for (const auto &instance : state->instances) {
-      auto scope = SpawnableScope{};
-      scope.kind = SpawnableScopeKind::Instance;
-      std::copy_n(state->data->containerId.data(), 16, scope.containerId);
-      scope.instanceId = instance.id;
-      copyWorld(instance.cpuParticles.get(), scope);
-    }
-  }
-  written = cursor;
-  return Result::Ok;
-}
-
 auto SpawnableHost::debugTarget(const SpawnableScope &scope,
                                 SpawnableDebugTarget &out) noexcept -> Result {
   out = {};
@@ -547,13 +407,6 @@ auto SpawnableHost::debugTarget(const SpawnableScope &scope,
 auto SpawnableHost::setDebugHooks(const SpawnableDebugTarget &target,
                                   const ExecutionDebugHooks &hooks) noexcept
     -> Result {
-  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
-  if (!reservation.acquired) {
-    return Result::Busy;
-  }
-  if (impl_->strictTopologyMutationBlocked()) {
-    return Result::Busy;
-  }
   if (!target.hostGeneration ||
       target.hostGeneration != impl_->debugGeneration) {
     return Result::InvalidHandle;
@@ -587,10 +440,6 @@ auto SpawnableHost::rootValue(const std::uint8_t nodeId[16], double out[4],
   if (!nodeId || !out) {
     return Result::InvalidArgument;
   }
-  const auto outputStatus = impl_->topologyOutputStatus();
-  if (outputStatus != Result::Ok) {
-    return outputStatus;
-  }
   if (impl_->rootScope.forced) {
     return Result::NotReady;
   }
@@ -608,10 +457,6 @@ auto SpawnableHost::childValue(const std::uint8_t containerId[16],
                                std::uint8_t &width) const -> Result {
   if (!containerId || !nodeId || !out) {
     return Result::InvalidArgument;
-  }
-  const auto outputStatus = impl_->topologyOutputStatus();
-  if (outputStatus != Result::Ok) {
-    return outputStatus;
   }
   auto state = impl_->findTemplate(containerId);
   if (!state || !impl_->findInstance(*state, instanceId)) {
@@ -631,10 +476,6 @@ auto SpawnableHost::scopeEmissionEnd(const SpawnableScope &scope,
     return Result::InvalidArgument;
   }
   auto &host = *impl_;
-  const auto outputStatus = host.topologyOutputStatus();
-  if (outputStatus != Result::Ok) {
-    return outputStatus;
-  }
   if (host.failure != Result::Ok) {
     return host.failure;
   }
@@ -661,12 +502,6 @@ auto SpawnableHost::scopeEmissionEnd(const SpawnableScope &scope,
 
 auto SpawnableHost::popEvent(SpawnableHostEvent &out) noexcept -> bool {
   auto &host = *impl_;
-  // Strict host execution must not let a reentrant callback consume events
-  // belonging to an operation that has not completed yet.
-  if (host.options.cpuTopologyRequireCoordinator &&
-      (host.operationActive || host.failure != Result::Ok)) {
-    return false;
-  }
   if (!host.eventCount) {
     if (host.pendingForceEventHead >= host.pendingForceEvents.size()) {
       return false;
@@ -694,10 +529,6 @@ auto SpawnableHost::popEvent(SpawnableHostEvent &out) noexcept -> bool {
 }
 
 auto SpawnableHost::popGameIoEvent(NamedIoEvent &out) noexcept -> bool {
-  if (impl_->options.cpuTopologyRequireCoordinator &&
-      (impl_->operationActive || impl_->failure != Result::Ok)) {
-    return false;
-  }
   if (impl_->gameIo && impl_->gameIo->popEvent(out)) {
     return true;
   }
@@ -720,9 +551,6 @@ auto SpawnableHost::rootFinished() const noexcept -> bool {
 }
 
 auto SpawnableHost::hasCpuParticleEvents() const noexcept -> bool {
-  if (impl_->topologyOutputStatus() != Result::Ok) {
-    return false;
-  }
   if (impl_->cpuParticles && impl_->cpuParticles->pendingEventCount() != 0) {
     return true;
   }

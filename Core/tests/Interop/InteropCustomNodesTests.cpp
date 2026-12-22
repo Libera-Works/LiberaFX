@@ -66,10 +66,7 @@ int main(int argc, char** argv)
     auto options = LiberaSpawnableHostOptions{};
     options.structSize = sizeof(options);
     options.cpuParticleBatching = 0;
-    options.cpuTopologyRequireCoordinator = 1;
     auto host = LiberaSpawnableHostHandle{};
-    require(libera_spawnable_host_create_ex(bytes.data(), bytes.size(), &options, &host) == LIBERA_INVALID_ARGUMENT);
-    options.cpuTopologyRequireCoordinator = 0;
     options.topologyBackend = 2; // #88: only Parent (0) and ComputeOnly (1)
     require(libera_spawnable_host_create_ex(bytes.data(), bytes.size(), &options, &host) == LIBERA_INVALID_ARGUMENT);
     options.topologyBackend = LIBERA_TOPOLOGY_BACKEND_COMPUTE_ONLY;

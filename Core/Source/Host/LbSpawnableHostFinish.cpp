@@ -10,10 +10,6 @@ namespace liberafx {
 using namespace spawnable_host_detail;
 
 auto SpawnableHost::finish(double seconds) -> Result {
-  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
-  if (!reservation.acquired) {
-    return Result::Busy;
-  }
   return finishImpl(seconds);
 }
 
@@ -24,11 +20,10 @@ auto SpawnableHost::finishImpl(double seconds) -> Result {
   if (std::isnan(seconds)) {
     return Result::InvalidArgument;
   }
-  if (host.operationActive || host.topologyCaptureBlocksExecution()) {
+  if (host.operationActive) {
     return Result::Busy;
   }
   auto operation = OwnerOperation(host.operationActive);
-  host.invalidateTopologyEpoch();
   if (!host.started || host.rootScope.stopped) {
     return Result::NotReady;
   }

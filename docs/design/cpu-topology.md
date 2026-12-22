@@ -11,72 +11,20 @@ Who uses what (2026-12-22, #372):
 - `buildRibbon`, `buildPaths`, `resetSequential` and `updateSequential` are the CPU reference of the GPU verification
   (`LbGpuVerificationTopology.h`): the C calls `libera_gpu_verification_topology_prepare` and
   `libera_gpu_verification_ribbon_copy` that Unity uses, and the same class in the Unreal and Godot plugins.
-- The other builders and queries of `LbTopology.h`, the whole-system snapshot and the lifecycle journal
-  (`liberafx/Topology.h`) are called only by tests. What an effect draws comes from the Topology graph's own code
+- The other builders and queries of `LbTopology.h` are called only by tests. What an effect draws comes from the Topology graph's own code
   (`Core/Source/Renderer/Ribbon/LbRibbonTopology*.cpp` and the GpuTopology shaders).
 
-## Snapshot and identity
+## Identity
 
-`SpawnableHost::cpuTopologySnapshot` is an explicit, whole-system snapshot
-into caller-owned `topology::Node` storage. Supply a `SpawnableDebugTarget`
-with the current `debugGeneration()` and desired effect or instance scope at an
-owner/job boundary. `debugTarget()` can supply this while its stricter debugger
-lifecycle rules permit it; otherwise construct the target from those two public
-values. Snapshot access follows the existing CPU read scope rules.
-Use `cpuParticleCount` to size the buffer; insufficient capacity is an error,
-not truncation. No host memory is retained and no topology is built per frame.
-Nodes are sorted by NodeRef, with simulation-space position, group 0 and order
-equal to the CPU particle spawn ID (not the pool slot). Callers may change
-group/order in their copy before building. Zero capacity and a null pointer
-are accepted for an empty system. On error written is zero; output is
-unspecified.
+A host does not hand out topology nodes. Read the live particles with `SpawnableHost::cpuParticleRead`
+(C: `libera_spawnable_host_scoped_cpu_particle_read` in `Particles.h`); the particle ID is the spawn
+order within one system lifetime, not across systems, and restarts at 1 when a pool hands the host out again
+(`debugGeneration()` changes with it). A caller that builds a `Node` puts that generation in `NodeRef::scope`, the
+instance's container and ID in `owner` and `instance`, and the system's ID in `system`. GPU slot indices are not
+particle IDs.
 
-`SpawnableHost::debugGeneration()` supplies scope within one runtime
-module/process lifetime: creation and successful host-pool reset allocate a
-new value from `nextHostGeneration`, which reports overflow rather than
-wrapping. `SpawnableDebugTarget` also contains the effect/instance scope. For
-instance scopes, the API maps its container UUID and `GeneratorInstanceId` to
-`owner` and `instance`; the effect scope uses zero owner/instance. Generation
-is 1 within this host-owned world lifetime. Child CPU worlds can be recycled
-while the host generation stays unchanged; a new child instance ID separates
-them. A stale host generation or absent scope/system returns InvalidHandle.
-An existing world can be read before start, after finish, or while a child
-retires, just like `cpuParticleRead`; stop/force may clear root particles or
-remove child worlds. The snapshot does not invent a stopped-state failure.
-
-Standalone `CpuParticleWorld::topologySnapshot` accepts an identity prefix;
-the caller must guarantee a nonzero scope/generation and must change identity
-whenever particle IDs can restart. Pool reuse resets `nextId` to 1. Debug
-generations alone are not suitable for persisted or cross-process/module
-identity. Do not mix separately allocated scope domains without a collision-free
-host policy.
-
-The opt-in snapshot is also exposed by
-`libera_spawnable_host_cpu_topology_snapshot` and Unity
-`NativeSpawnableHostBase.CpuTopologySnapshot`. Both require the current host
-generation and separate caller-owned output and scratch. The C ABI uses
-8-byte-aligned raw scratch of at least 104 bytes per output-capacity entry;
-Unity pins a caller-owned `ulong[]` for the duration and checks alignment
-in native code. These are whole-system reads, not paginated 256-node batches.
-Capacity failure is explicit; failed reads return zero written and do not alter
-the output array. The ABI validates the host before constructing temporary
-nodes and constructs only the live count, under one registry/owner guard.
-Callers must also exclude direct concurrent native host access. Scratch still
-requires capacity-sized storage. See the C header and managed method for full contracts.
-The Unity binding needs a matching native plugin with the new entry point;
-an older plugin is not silently substituted with legacy particle reads.
-Unity's LiberaFxTopologyInteropVerification exercises it through the native
-plugin. This snapshot alone does not connect a renderer, GPU backend or authoring UI.
-
-With host journal capture enabled, pool reset invalidates the old host
-generation before resetting simulation state, including on failure. Without
-capture, the legacy reset path publishes a new generation only on success.
-A failed reset may have mutated state; pool release quarantines that host.
-Discard snapshots on every reset attempt/failure regardless of capture mode.
-
-CPU IDs provide spawn order only within one system lifetime, not across
-systems. GPU slot indices cannot serve as particle IDs: a separate stable
-generation/identity scheme is needed before GPU integration.
+The snapshot (`cpuTopologySnapshot`), the lifecycle journal with its coordinators and `liberafx/Topology.h` were
+removed in #372: no engine drew from them, and every host paid for them.
 
 ## Particle ribbons
 
@@ -84,106 +32,11 @@ Particle Trail and Chain ribbons are drawn by the Topology graph's Ribbon render
 through `libera_ribbon_topology_*` (see `Renderer.h`). The former private
 CPU Ribbon owner, playback, queue and consumer APIs were removed in #82 W3-2.
 
-## Sequential lifecycle producer and C++ host boundary
+## Sequential updates
 
-`updateSequential` requires the complete ordered birth/death history, including
-births and deaths between snapshots. Neither CPU particle snapshots nor the
-existing Property/Signal event queue provide that history. The standalone
-`CpuParticleWorld` now offers an opt-in bounded per-system lifecycle journal;
-see `LbCpuParticles.h` for its serialized ownership, capacity and failure
-contract. The C++ SpawnableHost opt-in capture boundary also has C ABI and
-explicit Unity managed bindings. Other engine adapters, renderers and MCP do
-not consume the journal. The independent legacy snapshot interop is not a journal.
-Do not feed snapshot differences to `updateSequential` as a complete stream.
-
-`SpawnableHostOptions::cpuTopologyJournal` enables bounded per-system capture
-before the first tick of root and child worlds. Prepared worlds retain their
-reservation across reuse. One coordinator per scope/system captures events
-and a matching snapshot with `captureCpuTopologyJournal`; short buffers do not
-drain. Only one capture may be outstanding per host; simulation is Busy until
-`commitCpuTopologyJournal` acknowledges the exact token. Keep the captured
-batch for sequential-update capacity retries. `abortCpuTopologyJournal`
-invalidates the entire host stream, requiring a new host lifetime.
-If failure is already latched, commit/abort discard the pending token and
-return that failure. While a capture is outstanding, force-terminating any
-child, even an unrelated one, cancels the token and permanently invalidates
-the whole host topology as NotReady.
-In journal-enabled hosts, a failed force request latches its result globally,
-including InvalidHandle for an unknown child container.
-Each scope/system may be captured only once per epoch; duplicate drains are
-rejected even after commit. A fixed-length per-host stream table is reserved
-using `cpuTopologyMaxStreamsPerEpoch`. Exceeding that distinct-stream budget
-returns InsufficientWork before consuming history, without failing other
-streams. Retry in a later epoch; meanwhile the journal can still overflow.
-
-The optional C++-only `cpuTopologyRequireCoordinator` mode additionally
-reserves `cpuTopologyMaxCoordinators` lifetime slots per host and enforces a
-single claimed bearer identity per live scope/system across epochs. An unused
-reservation can be abandoned and claimed again with a distinct identity;
-short-buffer and other preflight failures do not consume the journal. It
-requires the journal and rejects the legacy unowned transaction overloads.
-Wrong identities do not affect a valid pending capture; claim during any
-capture is Busy. A full table returns retryable InsufficientWork without
-changing history; serial exhaustion latches host-wide failure. Retired
-scope slots are reclaimed lazily; host generation changes before pool reset
-can reuse instance IDs, including if a subsequent reset step fails. A Busy,
-unsupported or generation-exhausted reset returns before mutation; callers
-must discard their state on every attempt. Once capture starts snapshot/drain,
-abandon latches NotReady for the whole host and cancels any outstanding
-capture, even after an empty capture or commit. Before capture starts, abandon
-only releases the reservation and does not disturb another pending capture.
-Unclaimed/released/retired tokens return InvalidHandle unless a host failure
-has already been latched. Stop/force clear pending capture identity and prune
-retired coordinator identities. An unannounced lost bearer is not
-detectable: its owner must abandon before dropping it. The strict registry
-is not connected to the C ABI or engine adapters; legacy journal mode still depends on callers to
-enforce lifetime uniqueness.
-For memory and transaction details see `docs/design/topology-paths.md` and
-`LbSpawnableHost.h`. This is not a renderer or authoring feature.
-
-Each consumer must call `validateCpuTopologyJournal` for the capture's epoch
-at a serialized owner/job boundary immediately before submission; Busy and
-all other non-Ok results prohibit old-geometry submission. Epoch invalidation
-is conservative, including operations on sibling scopes. In legacy journal
-mode natural retirement may discard unread history; strict coordinator mode
-holds natural retirement until committed events are drained.
-Stop, force and reset may discard unread history in either mode. Invalidate
-geometry rather than trying to drain an already retired scope.
-The C ABI uses versioned options and 8-byte-aligned caller-owned output and
-scratch, with 40 bytes per lifecycle event and 104 bytes per snapshot node.
-Unity uses `ulong[]` scratch, pins buffers only during the call, and exposes
-canonical UUID conversion via `NativeSignal.ToCanonicalBytes()`. A matching
-new native plugin is required; an older plugin is not silently substituted.
-No C ABI or managed sequential builder is provided, so a coordinator must
-implement or bridge that update before committing a capture. See
-`docs/design/topology-paths.md`, `liberafx/Topology.h` and `LbSpawnableHost.h` for full
-transaction, scope, failure and ownership rules. None of these APIs submit rendering.
-
-The standalone journal reserves world-owned bounded storage when enabled; it
-commits only after a successful whole-world `advance`, including warmup, and
-drains into caller storage. With capture disabled there is no journal
-allocation or event copying, but lifecycle sites still perform an enable check.
-Within an update phase, death order is unspecified and may differ between
-scalar and batch paths; phase/substep order, birth order, and each particle's
-birth-before-death relationship are preserved. Update deaths precede births
-in the following spawn phase. It does not consume Property/Signal queues.
-Overflow or a partially failed simulation operation
-must latch an explicit invalid-stream status, prevent further successful
-reads, and require a new lifetime/subscription; retrying a snapshot cannot
-recover missing transient events. Simulation state itself is not rolled back;
-do not treat a snapshot after a failed advance as a valid replacement history.
-Overflow returns InsufficientWork and stops future advances until reset; the
-same result can originate from simulation failure and does not identify which
-occurred. `clear()` changes the latched status to NotReady and also stops
-future advances; it can therefore replace the original failure reason.
-Host journal validation rejects pending-pump queue backpressure with NotReady;
-it must not be interpreted as a current snapshot. Host simulation failure or
-overflow invalidates every consumer. Implementation and focused tests have
-only been inspected statically, not compiled or executed. Before claiming
-engine or authoring support, verify scalar and batched execution,
-speculative fallback, same-step birth/death, warmup and multiple substeps,
-overflow and partial failures, QueueRejected retries, child retirement,
-stop/force, pool reset and isolation from Property/Signal delivery.
+`updateSequential` requires the complete ordered birth/death history, including births and deaths between two sets of
+nodes. Differences of particle reads and the Property/Signal event queue do not provide it. Within a step the deaths
+of the update come before the births of the spawn phase, and births are in ID order.
 
 Node and edge arrays form one immutable snapshot; the caller owns their storage
 and serializes mutation versus readers. Builders use caller-owned scratch and
@@ -272,11 +125,9 @@ slot = inputs[8].
   without 0x6A reject them as an unknown custom node. Direct 0x1A attr 0 use
   (Float found) is still accepted.
 
-### Particle Path Position (birth-order Break segments; UNRELEASED)
+### Particle Path Position (birth-order Break segments)
 
-Status: author node hidden (GraphNodeDefinition.ParticlePathPositionAvailable
-= false, generator INTERNAL_KINDS) and absent from public docs until the Break
-semantics pass independent review. The Spawn stage is rejected.
+The node is available in Update; the Spawn stage is rejected.
 
 Authoring intent: place particles along the segment they form in birth order,
 e.g. taper a spark trail or grade dust along its length, and walk to the
@@ -291,13 +142,13 @@ first 16 bytes: `CpuParticlePathBool` (op 0x6C, kind 0 found) or
 input (kind = inputs[0]); any other kind for that op, a fractional or
 non-finite kind is InvalidArgument with output 0.
 
-Contract (`PathIndex`, LbCpuParticlesInternal.h). Source of truth: the
-lifecycle journal fed through convertCpuTopologyEvents (group 0, order = spawn
-ID) into topology::updateSequential, i.e. Death Policy = Break:
+Contract (`PathIndex`, LbCpuParticlesInternal.h). Reference: the
+births and deaths in order (group 0, order = spawn ID) through
+topology::updateSequential, i.e. Death Policy = Break:
 - Birth: an edge tail -> new exists only if the previous Birth (the tail) is
   still alive; a dead tail (tombstone) makes the new particle a segment head.
 - Death: removes both incident edges; neighbors are NEVER reconnected.
-- Runtime model: noteBirth(slot, id) runs at exactly the three journal Birth
+- Runtime model: noteBirth(slot, id) runs at exactly the three Birth
   sites (tick spawn loop, spawnBatches replay and batch success), including a
   particle that dies in its birth step, and stores predecessor[slot] = the
   previous Birth's ID. Equivalence: IDs are never reused within a lifetime and
@@ -307,11 +158,8 @@ ID) into topology::updateSequential, i.e. Death Policy = Break:
   starts a segment wherever predecessor[slot] != ID of the previous element.
   Slot reuse is covered because identity is the spawn ID. resetForPoolReuse
   restarts IDs and therefore clears lineage. CpuParticleWorld::clear()
-  deactivates without journal deaths (the journal is invalidated); later
+  deactivates every slot; later
   births see a dead predecessor and start new segments.
-- Overflow: while a journal is enabled, an overflow/non-finite record fails
-  the next advance, so a successful owner and the path never diverge. Without
-  a journal the path still applies Break (noteBirth does not depend on it).
 - Capture happens at step start, after the Read By ID snapshot and Nearby
   index. A particle spawned during the step (or a slot reused with a new ID) is
   off the path until the next capture. Spawn could therefore only ever read

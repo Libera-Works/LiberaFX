@@ -32,8 +32,6 @@ struct PreparedPlaybackStats final {
 // Engine-world-owned, bounded loading cache. Compare the actual package bytes,
 // not a filename, asset address or collision-prone hash. Changed assets get a
 // new preparation; existing leases retain the matching old pool until returned.
-// Topology journal and coordinator options are part of host compatibility,
-// including their reserved capacities.
 class LIBERA_RUNTIME_CORE_API PreparedPlaybackCache final
 {
     struct Impl;

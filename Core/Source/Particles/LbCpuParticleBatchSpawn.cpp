@@ -43,11 +43,9 @@ auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySna
         const auto& sent = spawnEvents.published;
         for (; spawnSent < sentEnd && sent[spawnSent].slot == slot; ++spawnSent) publishBatched(sent[spawnSent]);
         for (; updateSent < sent.size() && sent[updateSent].slot == slot; ++updateSent) publishBatched(sent[updateSent]);
-        lifecycleJournal.record(CpuParticleLifecycleKind::Birth, particleData, slot);
         if (pathIndex) pathIndex->noteBirth(slot, particleData.id[slot]);
         if (particleData.life[slot] <= 0)
         {
-            lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
             recordEventPoint(kLbEventDeath, slot);
         }
         particleData.active[slot] = particleData.life[slot] > 0;

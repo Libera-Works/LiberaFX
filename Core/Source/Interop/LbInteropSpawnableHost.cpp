@@ -49,8 +49,7 @@ static auto createSpawnableHostWith(const uint8_t *bytes, uint64_t byteCount,
 static auto createSpawnableHost(
     const uint8_t *bytes, uint64_t byteCount, uint32_t maxActivePerTemplate,
     uint64_t memoryBudgetBytesPerTemplate, uint32_t eventCapacity,
-    uint32_t instructionBudget, const LiberaCpuTopologyJournalOptions* journal,
-    LiberaSpawnableHostHandle *outHost) -> LiberaResult {
+    uint32_t instructionBudget, LiberaSpawnableHostHandle *outHost) -> LiberaResult {
   if (memoryBudgetBytesPerTemplate > std::numeric_limits<std::size_t>::max())
     return LIBERA_INVALID_ARGUMENT;
   auto options = liberafx::SpawnableHostOptions{};
@@ -59,12 +58,6 @@ static auto createSpawnableHost(
       static_cast<std::size_t>(memoryBudgetBytesPerTemplate);
   options.eventCapacity = eventCapacity;
   options.instructionBudget = instructionBudget;
-  if (journal)
-  {
-    options.cpuTopologyJournal = true;
-    options.cpuTopologyJournalCapacityPerSystem = journal->eventCapacityPerSystem;
-    options.cpuTopologyMaxStreamsPerEpoch = journal->maxStreamsPerEpoch;
-  }
   return createSpawnableHostWith(bytes, byteCount, std::move(options), outHost);
 }
 
@@ -73,12 +66,8 @@ auto liberafx::interop_detail::toHostOptions(const LiberaSpawnableHostOptions *c
   options = {};
   if (configuration) {
     const auto &c = *configuration;
-    if (c.structSize < LIBERA_SPAWNABLE_HOST_OPTIONS_SIZE_V1 || c.topologyBackend > 1 ||
-        c.memoryBudgetBytesPerTemplate > std::numeric_limits<std::size_t>::max() ||
-        c.cpuTopologyJournalCapacityPerSystem > std::numeric_limits<std::size_t>::max() ||
-        c.cpuTopologyMaxStreamsPerEpoch > std::numeric_limits<std::size_t>::max() ||
-        c.cpuTopologyMaxCoordinators > std::numeric_limits<std::size_t>::max() ||
-        (c.cpuTopologyRequireCoordinator && !c.cpuTopologyJournal))
+    if (c.structSize != sizeof(c) || c.topologyBackend > 1 ||
+        c.memoryBudgetBytesPerTemplate > std::numeric_limits<std::size_t>::max())
       return LIBERA_INVALID_ARGUMENT;
     if (c.maxActivePerTemplate) options.maxActivePerTemplate = c.maxActivePerTemplate;
     if (c.memoryBudgetBytesPerTemplate)
@@ -86,26 +75,15 @@ auto liberafx::interop_detail::toHostOptions(const LiberaSpawnableHostOptions *c
     if (c.eventCapacity) options.eventCapacity = c.eventCapacity;
     if (c.instructionBudget) options.instructionBudget = c.instructionBudget;
     options.cpuParticleBatching = c.cpuParticleBatching != 0;
-    options.cpuTopologyJournal = c.cpuTopologyJournal != 0;
-    options.cpuTopologyJournalCapacityPerSystem = static_cast<std::size_t>(c.cpuTopologyJournalCapacityPerSystem);
-    if (c.cpuTopologyMaxStreamsPerEpoch)
-      options.cpuTopologyMaxStreamsPerEpoch = static_cast<std::size_t>(c.cpuTopologyMaxStreamsPerEpoch);
-    options.cpuTopologyRequireCoordinator = c.cpuTopologyRequireCoordinator != 0;
     options.topologyBackend = static_cast<liberafx::TopologyBackend>(c.topologyBackend);
-    if (c.cpuTopologyMaxCoordinators)
-      options.cpuTopologyMaxCoordinators = static_cast<std::size_t>(c.cpuTopologyMaxCoordinators);
-    if (c.structSize >= sizeof(LiberaSpawnableHostOptions)) {
-      const auto threads = toThreads(c.lanes, reinterpret_cast<LiberaParallelFor>(c.parallelFor), c.parallelForUser,
-                                     c.workerThreads, options.threads);
-      if (threads != LIBERA_OK) return threads;
-    }
+    const auto threads = toThreads(c.lanes, reinterpret_cast<LiberaParallelFor>(c.parallelFor), c.parallelForUser,
+                                   c.workerThreads, options.threads);
+    if (threads != LIBERA_OK) return threads;
   }
   return LIBERA_OK;
 }
 
-static_assert(offsetof(LiberaSpawnableHostOptions, lanes) == LIBERA_SPAWNABLE_HOST_OPTIONS_SIZE_V1,
-    "LiberaSpawnableHostOptions v1 layout is ABI");
-static_assert(sizeof(LiberaSpawnableHostOptions) == 96, "LiberaSpawnableHostOptions layout is ABI");
+static_assert(sizeof(LiberaSpawnableHostOptions) == 64, "LiberaSpawnableHostOptions layout is ABI");
 
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_create_ex(const uint8_t *bytes,
     uint64_t byteCount, const LiberaSpawnableHostOptions *configuration, LiberaSpawnableHostHandle *outHost) {
@@ -121,22 +99,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_create(
     uint64_t memoryBudgetBytesPerTemplate, uint32_t eventCapacity,
     uint32_t instructionBudget, LiberaSpawnableHostHandle *outHost) {
   return createSpawnableHost(bytes, byteCount, maxActivePerTemplate, memoryBudgetBytesPerTemplate,
-      eventCapacity, instructionBudget, nullptr, outHost);
-}
-
-LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_create_with_cpu_topology(
-    const uint8_t *bytes, uint64_t byteCount, uint32_t maxActivePerTemplate,
-    uint64_t memoryBudgetBytesPerTemplate, uint32_t eventCapacity,
-    uint32_t instructionBudget, const LiberaCpuTopologyJournalOptions *journal,
-    LiberaSpawnableHostHandle *outHost) {
-  if (outHost) {
-    *outHost = 0;
-  }
-  if (!journal || journal->version != 1 || journal->reserved != 0) {
-    return LIBERA_INVALID_ARGUMENT;
-  }
-  return createSpawnableHost(bytes, byteCount, maxActivePerTemplate, memoryBudgetBytesPerTemplate,
-      eventCapacity, instructionBudget, journal, outHost);
+      eventCapacity, instructionBudget, outHost);
 }
 
 LiberaResult LIBERA_INTEROP_CALL

@@ -123,7 +123,6 @@ target_sources(liberafx_runtime PRIVATE Source/Topology/LbTopology.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Topology/LbTopologyNeighbors.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Topology/LbTopologyPaths.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Topology/LbTopologySequential.cpp)
-target_sources(liberafx_runtime PRIVATE Source/Topology/LbCpuTopologyEvents.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Host/LbSpawnableHostReuse.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Host/LbSpawnableHostCpuGroups.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Host/LbSpawnableHostInstanceLoop.cpp Source/Host/LbGeneratorPoolFrame.cpp) # #276

@@ -12,8 +12,6 @@ using namespace spawnable_host_detail;
 
 auto SpawnableHost::setParticleFieldSource(std::uint32_t source, std::uint32_t field, const std::uint32_t *dims,
                                            const std::uint32_t *cells) -> Result {
-  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
-  if (!reservation.acquired) return Result::Busy;
   auto &host = *impl_;
   if (host.operationActive) return Result::Busy;
   auto found = std::find_if(host.particleFieldSources.begin(), host.particleFieldSources.end(),

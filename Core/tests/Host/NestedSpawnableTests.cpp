@@ -1,6 +1,5 @@
 #include "liberafx/engine/Particles/LbCpuParticles.h"
 #include "liberafx/engine/Package/LbFormatVersions.h"
-#include "../../Source/Topology/LbCpuTopologyEvents.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Host/LbPreparedPlayback.h"
 #include <algorithm>
@@ -161,24 +160,6 @@ auto childSpawn(const SpawnableHostEvent& event, const Id& container)
            std::memcmp(event.containerId, container.data(), 16) == 0;
 }
 
-struct JournalReentrant final {
-    SpawnableHost* host = nullptr;
-    SpawnableDebugTarget target{};
-    Id system{};
-    bool busy = false;
-};
-
-auto journalBeforeNode(void* context, const DebugNodeVisit&) noexcept -> Result
-{
-    auto& probe = *static_cast<JournalReentrant*>(context);
-    auto written = std::size_t{};
-    auto required = std::size_t{};
-    probe.busy = probe.host->validateCpuTopologyJournal(probe.target, probe.system.data(), 1) == Result::Busy &&
-        probe.host->cpuTopologyStreams(nullptr, 0, written, required) == Result::Busy &&
-        written == 0 && required == 0;
-    return probe.busy ? Result::Ok : Result::InvalidArgument;
-}
-
 void verifyCpuRetention(const std::string& path)
 {
     auto host = host::PlaybackHost{};
@@ -224,78 +205,21 @@ void verifyCpuRetention(const std::string& path)
     scope.kind = SpawnableScopeKind::Instance;
     std::copy(parentId.begin(), parentId.end(), scope.containerId);
     scope.instanceId = parentInstance;
-    auto target = SpawnableDebugTarget{};
-    require(host->debugTarget(scope, target) == Result::Ok, "Child debug target unavailable.");
-    auto childNodes = std::array<topology::Node, 3>{};
-    auto written = std::size_t{};
-    require(host->cpuTopologySnapshot(target, systemId.data(), childNodes.data(), childNodes.size(), written) == Result::Ok &&
-                written == 3, "Child topology snapshot unavailable.");
-    require(childNodes[0].ref.scope == target.hostGeneration &&
-                childNodes[0].ref.instance == parentInstance &&
-                std::memcmp(childNodes[0].ref.owner, parentId.data(), 16) == 0 &&
-                std::memcmp(childNodes[0].ref.system, systemId.data(), 16) == 0,
-            "Child topology identity lost its host, owner or system.");
-    static auto previousPrepared = topology::NodeRef{};
-    if (prepared)
+    auto forced = host::PlaybackHost{};
+    createHost(path, forced);
+    require(forced->advance(0, 0) == Result::Ok, "Could not start the force comparison.");
+    auto forcedScope = scope;
+    while (forced->popEvent(event))
     {
-        if (previousPrepared.scope != 0)
-        {
-            require(childNodes[0].ref.particle == previousPrepared.particle &&
-                        childNodes[0].ref.scope != previousPrepared.scope &&
-                        topology::compare(childNodes[0].ref, previousPrepared) != 0,
-                    "Reused child CPU world revived an old identity.");
-        }
-        previousPrepared = childNodes[0].ref;
+        if (childSpawn(event, parentId)) forcedScope.instanceId = event.instanceId;
     }
-    require(host->cpuTopologySnapshot(target, systemId.data(), childNodes.data(), 2, written) == Result::InsufficientWork &&
-                written == 0, "Child topology snapshot silently truncated.");
-    auto duplicatePackage = package;
-    duplicatePackage.cpuPrograms = parent.cpuPrograms;
-    duplicatePackage.autoDestroyWhenIdle = false;
-    auto descriptors = registry();
-    auto comparisonHost = std::unique_ptr<SpawnableHost>{};
-    // The template's system counts its emission on a node of the template graph (Emission lowering), which the
-    // root graph lacks: the root copy drops that source and emits the fixture's burst of three directly (first
-    // system: version, count, id, capacity, seed, queue, rate, burst, warmup, then the emission source id).
-    constexpr auto kLbBurstOffset = std::size_t{8 + 16 + 4 + 4 + 4 + 8};
-    constexpr auto kLbEmissionSourceOffset = kLbBurstOffset + 4 + 8;
-    require(duplicatePackage.cpuPrograms.size() > kLbEmissionSourceOffset + 16, "Parent CPU system is truncated.");
-    const auto burst = std::uint32_t{3};
-    std::memcpy(duplicatePackage.cpuPrograms.data() + kLbBurstOffset, &burst, sizeof(burst));
-    std::fill_n(duplicatePackage.cpuPrograms.begin() + kLbEmissionSourceOffset, 16, std::uint8_t{});
-    require(SpawnableHost::create(std::move(duplicatePackage), {}, descriptors.data(), descriptors.size(),
-                                  comparisonHost) == Result::Ok &&
-                comparisonHost->advance(0, 0) == Result::Ok, "Could not create root/child identity comparison.");
-    auto rootTarget = SpawnableDebugTarget{};
-    require(comparisonHost->debugTarget({}, rootTarget) == Result::Ok, "Root target unavailable.");
-    auto rootNodes = std::array<topology::Node, 3>{};
-    require(comparisonHost->cpuTopologySnapshot(rootTarget, systemId.data(), rootNodes.data(), rootNodes.size(), written) == Result::Ok &&
-                written == 3, "Root snapshot unavailable.");
-    auto comparisonEvent = SpawnableHostEvent{};
-    auto comparisonScope = SpawnableScope{};
-    comparisonScope.kind = SpawnableScopeKind::Instance;
-    std::copy(parentId.begin(), parentId.end(), comparisonScope.containerId);
-    while (comparisonHost->popEvent(comparisonEvent))
-    {
-        if (childSpawn(comparisonEvent, parentId))
-        {
-            comparisonScope.instanceId = comparisonEvent.instanceId;
-        }
-    }
-    auto comparisonTarget = SpawnableDebugTarget{};
-    require(comparisonHost->debugTarget(comparisonScope, comparisonTarget) == Result::Ok &&
-                comparisonHost->cpuTopologySnapshot(comparisonTarget, systemId.data(), childNodes.data(), childNodes.size(), written) == Result::Ok &&
-                written == 3, "Comparison child snapshot unavailable.");
-    require(rootNodes[0].ref.particle == childNodes[0].ref.particle &&
-                topology::compare(rootNodes[0].ref, childNodes[0].ref) != 0,
-            "Root and child with the same system and particle ID aliased.");
-    require(comparisonHost->forceTerminate(comparisonScope) == Result::Ok &&
-                comparisonHost->cpuTopologySnapshot(comparisonTarget, systemId.data(), childNodes.data(), childNodes.size(), written) == Result::InvalidHandle,
+    auto count = std::size_t{99};
+    require(countScope(*forced, parentId, forcedScope.instanceId, systemId) == 3 &&
+                forced->forceTerminate(forcedScope) == Result::Ok &&
+                forced->cpuParticleCount(forcedScope, systemId.data(), count) == Result::InvalidHandle,
             "Force-terminated child scope remained readable.");
     require(host->advance(1, 1) == Result::Ok,
             "Could not reach the parent's natural lifetime deadline.");
-    require(host->cpuTopologySnapshot(target, systemId.data(), childNodes.data(), childNodes.size(), written) == Result::Ok &&
-                written == 3, "Retiring child particle snapshot was not retained.");
     require(countScope(*host, parentId, parentInstance, systemId) == 3 &&
                 host->activeCount() == 2,
             "Natural parent expiry did not retain its descendant and CPU particles.");
@@ -307,7 +231,7 @@ void verifyCpuRetention(const std::string& path)
     const auto finalActive = host->activeCount();
     require(atTen == Result::Ok && finalActive == 0 && host->rootFinished(),
             "Parent was not retired after its nested child completed.");
-    require(host->cpuTopologySnapshot(target, systemId.data(), childNodes.data(), childNodes.size(), written) == Result::InvalidHandle,
+    require(host->cpuParticleCount(scope, systemId.data(), count) == Result::InvalidHandle,
             "Retired child scope remained readable.");
 }
 

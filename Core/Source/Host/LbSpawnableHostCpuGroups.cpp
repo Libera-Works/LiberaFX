@@ -83,7 +83,6 @@ auto SpawnableHost::Impl::runCpuStepNow(TemplateState &state, PendingCpuStep &st
     auto &pending = *static_cast<PendingCpuStep *>(context);
     return pending.world->advance(root, pending.time, pending.emitting, pending.quality, pending.frameDelta);
   }, &step);
-  if (result != Result::Ok && options.cpuTopologyJournal) failure = result;
   return result;
 }
 
@@ -223,7 +222,6 @@ auto SpawnableHost::Impl::runCpuGroup() -> Result {
           break;
         }
   }
-  if (result != Result::Ok && reason == CpuGroupFallback::None && options.cpuTopologyJournal) failure = result;
   restore();
   return result;
 }

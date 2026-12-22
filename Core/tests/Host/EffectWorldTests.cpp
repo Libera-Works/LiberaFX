@@ -54,40 +54,11 @@ void fixture(const char *path, Threads threads = {})
     ++incompatibleHost.maxActivePerTemplate;
     require(cache.acquireCompatible(bytes.data(), bytes.size(), incompatibleHost, compatible) == Result::NotReady,
             "Changed child capacity acquired an incompatible prepared host.");
-    auto topologyOptions = options;
-    topologyOptions.host.cpuTopologyJournal = true;
-    topologyOptions.host.cpuTopologyJournalCapacityPerSystem = 8;
-    topologyOptions.host.cpuTopologyMaxStreamsPerEpoch = 8;
-    topologyOptions.host.cpuTopologyRequireCoordinator = true;
-    topologyOptions.host.cpuTopologyMaxCoordinators = 8;
-    auto checkTopologyMismatch = [&](const SpawnableHostOptions& changedHost) {
-        auto changedOptions = options;
-        changedOptions.host = changedHost;
-        require(cache.acquire(bytes.data(), bytes.size(), changedOptions, compatible) == Result::NotReady,
-                "Changed topology options acquired an incompatible prepared host.");
-        require(cache.acquireCompatible(bytes.data(), bytes.size(), changedHost, compatible) == Result::NotReady,
-                "Changed topology options acquired an incompatible compatible host.");
-    };
-    auto changedHost = options.host;
-    changedHost.cpuTopologyJournal = true;
-    checkTopologyMismatch(changedHost);
-    changedHost = options.host;
-    ++changedHost.cpuTopologyJournalCapacityPerSystem;
-    checkTopologyMismatch(changedHost);
-    changedHost = options.host;
-    ++changedHost.cpuTopologyMaxStreamsPerEpoch;
-    checkTopologyMismatch(changedHost);
-    changedHost = options.host;
-    changedHost.cpuTopologyRequireCoordinator = true;
-    checkTopologyMismatch(changedHost);
-    changedHost = options.host;
-    ++changedHost.cpuTopologyMaxCoordinators;
-    checkTopologyMismatch(changedHost);
-    check(cache.prepare(bytes.data(), bytes.size(), topologyOptions));
-    check(cache.acquire(bytes.data(), bytes.size(), topologyOptions, compatible));
-    compatible.reset();
-    check(cache.acquireCompatible(bytes.data(), bytes.size(), topologyOptions.host, compatible));
-    compatible.reset();
+    auto otherBackend = options;
+    otherBackend.host.topologyBackend = TopologyBackend::ComputeOnly;
+    require(cache.acquire(bytes.data(), bytes.size(), otherBackend, compatible) == Result::NotReady &&
+                cache.acquireCompatible(bytes.data(), bytes.size(), otherBackend.host, compatible) == Result::NotReady,
+            "A changed topology backend acquired an incompatible prepared host.");
     auto changed = bytes;
     changed.back() ^= 1;
     require(cache.acquireCompatible(changed.data(), changed.size(), options.host, compatible) == Result::NotReady,

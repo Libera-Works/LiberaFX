@@ -14,7 +14,7 @@ struct CpuStep final {
   bool deliverSignals = false;
   bool advance = true;
   const HostQualitySnapshot *quality = nullptr; // the host's own, as it is when the particles advance
-  Result *journalFailure = nullptr;
+  Result *hostFailure = nullptr;
 };
 
 auto runCpuStep(void *context, Instance &instance) noexcept -> Result;

@@ -48,10 +48,7 @@ namespace LiberaFx.Unity
     {
         public uint structSize, maxActivePerTemplate;
         public ulong memoryBudgetBytesPerTemplate;
-        public uint eventCapacity, instructionBudget, cpuParticleBatching, cpuTopologyJournal;
-        public ulong cpuTopologyJournalCapacityPerSystem, cpuTopologyMaxStreamsPerEpoch;
-        public uint cpuTopologyRequireCoordinator, topologyBackend; // #88: 0 Parent, 1 ComputeOnly
-        public ulong cpuTopologyMaxCoordinators;
+        public uint eventCapacity, instructionBudget, cpuParticleBatching, topologyBackend; // #88: 0 Parent, 1 ComputeOnly
         // #251: the threads a host advancing on its own may use for large systems' lanes (LiberaFxWorkerThreads).
         public uint lanes, reserved;
         public ulong parallelFor, parallelForUser, workerThreads;
@@ -129,7 +126,7 @@ namespace LiberaFx.Unity
 #endif
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_pool_create_ex(byte* bytes, ulong count,
-            ref NativeHostPoolOptions options, CpuTopologyJournalOptions* journal, ref NativeThreads threads, out ulong pool);
+            ref NativeHostPoolOptions options, ref NativeThreads threads, out ulong pool);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_prepared_cache_set_threads(ulong cache, ref NativeThreads threads);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -217,23 +214,7 @@ namespace LiberaFx.Unity
             var native = NativeHostPoolOptions.From(options);
             var threads = NativeThreads.Workers(); // #259: preparation on Unity's workers
             fixed (byte* source = bytes)
-                result = PreparedNative.libera_spawnable_host_pool_create_ex(source, (ulong)bytes.Length, ref native, null,
-                    ref threads, out value);
-            if (result == NativeResult.Ok) pool = new NativePreparedHostPool(value);
-            return result;
-        }
-        public static NativeResult CreateWithCpuTopology(byte[] bytes, PreparedHostOptions options,
-            CpuTopologyJournalOptions journal, out NativePreparedHostPool pool)
-        {
-            pool = null;
-            if (bytes == null || bytes.Length == 0) return NativeResult.InvalidArgument;
-            NativeAbi.ValidateLayout();
-            NativeResult result;
-            ulong value;
-            var native = NativeHostPoolOptions.From(options);
-            var threads = NativeThreads.Workers();
-            fixed (byte* source = bytes)
-                result = PreparedNative.libera_spawnable_host_pool_create_ex(source, (ulong)bytes.Length, ref native, &journal,
+                result = PreparedNative.libera_spawnable_host_pool_create_ex(source, (ulong)bytes.Length, ref native,
                     ref threads, out value);
             if (result == NativeResult.Ok) pool = new NativePreparedHostPool(value);
             return result;
@@ -245,7 +226,7 @@ namespace LiberaFx.Unity
             var threads = NativeThreads.Workers();
             fixed (byte* source = bytes)
                 NativeInstance.Check(PreparedNative.libera_spawnable_host_pool_create_ex(source, (ulong)bytes.Length, ref native,
-                    null, ref threads, out handle));
+                    ref threads, out handle));
             returned = OnReturn;
         }
         public NativeResult Acquire(out NativeSpawnableHost host)

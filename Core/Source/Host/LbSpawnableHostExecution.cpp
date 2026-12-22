@@ -68,55 +68,6 @@ auto SpawnableHost::Impl::readCaptures(const std::vector<SpawnablePackageCapture
   return Result::Ok;
 }
 
-// Phase progress is local to the current call. A failed phase can have
-// consumed events and must not be replayed as a continuation.
-auto SpawnableHost::Impl::startRootBoundary(StartBoundaryPhase &phase) -> Result {
-  while (phase != StartBoundaryPhase::Done) {
-    auto result = Result::Ok;
-    auto next = StartBoundaryPhase::Done;
-    switch (phase) {
-    case StartBoundaryPhase::Pump:
-      result = pump(0);
-      next = StartBoundaryPhase::Dispatch;
-      break;
-    case StartBoundaryPhase::Dispatch:
-      result = dispatchScheduled(0);
-      next = StartBoundaryPhase::AutoEnd;
-      break;
-    case StartBoundaryPhase::AutoEnd: {
-      if (topologyContinuation) {
-        auto began = false;
-        result = endScopeIfIdle(rootRef(), 0, began);
-        next = began ? StartBoundaryPhase::AutoEndFinish : StartBoundaryPhase::Notify;
-      } else {
-        result = beginAutoEnd(0);
-        next = StartBoundaryPhase::Notify;
-      }
-      break;
-    }
-    case StartBoundaryPhase::AutoEndFinish:
-      result = finishIfQuiescent();
-      next = StartBoundaryPhase::Notify;
-      break;
-    case StartBoundaryPhase::Notify:
-      result = notifyOwnerDestroy(0);
-      next = StartBoundaryPhase::Finish;
-      break;
-    case StartBoundaryPhase::Finish:
-      result = finishIfQuiescent();
-      next = StartBoundaryPhase::Done;
-      break;
-    default:
-      return Result::InvalidArgument;
-    }
-    if (result != Result::Ok) {
-      return result;
-    }
-    phase = next;
-  }
-  return Result::Ok;
-}
-
 auto SpawnableHost::Impl::startRoot(double initialFrameDelta) -> Result {
   if (started) {
     return Result::Ok;
@@ -154,10 +105,11 @@ auto SpawnableHost::Impl::startRoot(double initialFrameDelta) -> Result {
   if (result != Result::Ok) {
     return result;
   }
-  auto localPhase = StartBoundaryPhase::Pump;
-  auto &phase = topologyContinuation ? topologyContinuation->scheduler().start : localPhase;
-  phase = StartBoundaryPhase::Pump;
-  return startRootBoundary(phase);
+  result = pump(0);
+  if (result == Result::Ok) {
+    result = dispatchScheduled(0);
+  }
+  return result == Result::Ok ? endBoundary(0) : result;
 }
 
 // What the root's graph reads of the host: seed, quality and time. An instance gets the same from its pool.
@@ -320,10 +272,6 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
                 catch (...) {}
             }
             if (result == Result::Ok) result = configureCpuStops(*instance->cpuParticles, state.data->containerId.data()); // #231
-            if (result == Result::Ok && options.cpuTopologyJournal)
-            {
-                result = instance->cpuParticles->enableAllLifecycleJournals(options.cpuTopologyJournalCapacityPerSystem);
-            }
         }
       if (result != Result::Ok) {
         state.instances.pop_back();

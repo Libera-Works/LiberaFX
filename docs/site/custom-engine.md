@@ -50,7 +50,6 @@ The C ABI covers the spawnable host, Game I/O, events, CPU particle readback, Po
 | `Particles.h` | CPU particle counts, reads, timings and events |
 | `PointSets.h` | Point Set inputs (meshes, skins, morphs, curves, points, textures), shared Point Sets and GPU Point Sets |
 | `Fields.h` | World Fields, external shapes and field queries, GPU, fluid and particle field sources, Fluid 2D / 3D plans, substeps, shader constants, the Fluid Field grid and the fluid grid pool |
-| `Topology.h` | the CPU topology journal (nodes, links and their lifecycle events) |
 | `Constraints.h` | the constraint data of a GPU program |
 | `Collision.h` | the scene depth CPU particles collide with |
 | `Renderer.h` | drawing: includes every part below (one file per renderer under `liberafx/renderer/`; a new renderer is a new file there) |

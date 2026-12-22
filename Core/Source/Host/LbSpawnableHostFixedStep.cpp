@@ -63,8 +63,6 @@ auto SpawnableHost::fixedStepValue(const SpawnableScope &scope, const std::uint8
     return Result::Ok;
   }
   // Not recorded: the value as the last step left it (never the #283 owner correction, which is for drawing).
-  const auto status = impl_->topologyOutputStatus();
-  if (status != Result::Ok) return status;
   if (root) return impl_->rootScope.forced ? Result::NotReady : impl_->readRoot(nodeId, out, width);
   auto state = impl_->findTemplate(scope.containerId);
   if (!state || !impl_->findInstance(*state, scope.instanceId)) return Result::InvalidHandle;

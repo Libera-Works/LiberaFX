@@ -64,9 +64,8 @@ namespace LiberaFx.Benchmarks
         struct HostOptions
         {
             public uint structSize, maxActivePerTemplate; public ulong memoryBudgetBytesPerTemplate;
-            public uint eventCapacity, instructionBudget, cpuParticleBatching, cpuTopologyJournal;
-            public ulong cpuTopologyJournalCapacityPerSystem, cpuTopologyMaxStreamsPerEpoch;
-            public uint cpuTopologyRequireCoordinator, topologyBackend; public ulong cpuTopologyMaxCoordinators;
+            public uint eventCapacity, instructionBudget, cpuParticleBatching, topologyBackend;
+            public uint lanes, reserved; public ulong parallelFor, parallelForUser, workerThreads;
         }
         [StructLayout(LayoutKind.Sequential, Pack = 8)]
         struct PoolOptions { public uint capacity, preparationWorkers, eventCapacity, instructionBudget, maxActivePerTemplate, reserved; public ulong memoryBudgetBytesPerTemplate; }

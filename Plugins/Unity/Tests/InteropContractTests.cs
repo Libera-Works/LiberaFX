@@ -31,7 +31,7 @@ namespace LiberaFx.Unity.Tests
         private static unsafe void VerifyPreparedWorld(string path)
         {
             Assert(System.Runtime.InteropServices.Marshal.SizeOf<SharedEffectFrame>() == 32 &&
-                System.Runtime.InteropServices.Marshal.SizeOf<SpawnableHostOptions>() == 96 && // LiberaSpawnableHostOptions
+                System.Runtime.InteropServices.Marshal.SizeOf<SpawnableHostOptions>() == 64 && // LiberaSpawnableHostOptions
                 System.Runtime.InteropServices.Marshal.SizeOf<NativeHostPoolOptions>() == 48 && // LiberaSpawnableHostPoolOptions
                 System.Runtime.InteropServices.Marshal.SizeOf<NativePreparedCacheStats>() == 96); // LiberaPreparedCacheStats
             var options = new PreparedHostOptions { capacity = 2, preparationWorkers = 2, eventCapacity = 128, instructionBudget = 10000 };

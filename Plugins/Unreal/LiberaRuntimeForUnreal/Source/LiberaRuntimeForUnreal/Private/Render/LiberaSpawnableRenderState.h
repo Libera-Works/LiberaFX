@@ -17,7 +17,7 @@ public:
     bool Prepare(const liberafx::SpawnablePackage& package);
     // Only after the schema19 CPU entries and full-package authority have
     // been validated. Scenes contain GPU bindings only; CPU draws belong to
-    // the CPU journal consumer, never a second generic renderer.
+    // the CPU particle renderer, never a second generic renderer.
     bool PrepareMixedGpu(const liberafx::SpawnablePackage& package);
     // One serialized mixed-effect boundary, after its ONLY Host advance
     // (or a reserved, time-nonadvancing scoped Force):
@@ -33,7 +33,7 @@ public:
     // Serialized Host boundary only (also while paused), before user event
     // callbacks. Retires only child scopes that the SAME Host generation
     // reports absent; finite emission end alone never retires live history.
-    // No Host advance, event consumption, CPU journal drain or GPU dispatch.
+    // No Host advance, event consumption or GPU dispatch.
     bool ReconcileGpuScopes();
     bool Spawn(FGuid container, int64 instance, double time, uint64 seed, int64 parentInstance = 0);
     void Stop(FGuid container, int64 instance);

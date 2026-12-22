@@ -12,7 +12,6 @@
 #include "liberafx/Particles.h"
 #include "liberafx/PointSets.h"
 #include "liberafx/Fields.h"
-#include "liberafx/Topology.h"
 #include "liberafx/Constraints.h"
 #include "liberafx/Collision.h"
 #include "liberafx/Renderer.h"

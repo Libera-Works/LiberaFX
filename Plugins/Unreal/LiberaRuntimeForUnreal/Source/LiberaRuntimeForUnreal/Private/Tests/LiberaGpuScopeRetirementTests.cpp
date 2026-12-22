@@ -30,7 +30,7 @@ bool FLiberaGpuScopeRetirementTest::RunTest(const FString&)
             return ELiberaRuntimeResult::InvalidHandle;
         }
         // Even an already elapsed deadline is not proof of scope release:
-        // CPU descendants/journals can still be draining.
+        // CPU descendants can still be draining.
         endTime = scope == sibling ? -1.0 : std::numeric_limits<double>::infinity();
         return ELiberaRuntimeResult::Ok;
     };

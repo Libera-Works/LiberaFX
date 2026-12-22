@@ -297,49 +297,6 @@ struct Outbound final {
     CpuParticleEvent event;
     Id target{};
 };
-struct LifecycleJournal final {
-    std::vector<CpuParticleLifecycleEvent> events;
-    std::size_t committed = 0, used = 0;
-    Result failure = Result::Ok;
-    bool enabled = false;
-
-    void record(CpuParticleLifecycleKind kind, const ParticleStorage& data, std::uint32_t slot) noexcept
-    {
-        if (!enabled || failure != Result::Ok)
-        {
-            return;
-        }
-        if (used == events.size())
-        {
-            failure = Result::InsufficientWork;
-            return;
-        }
-        auto event = CpuParticleLifecycleEvent{};
-        event.kind = kind;
-        event.particleId = data.id[slot];
-        if (kind == CpuParticleLifecycleKind::Birth)
-        {
-            for (auto axis = 0u; axis < 3; ++axis)
-            {
-                event.position[axis] = data.position[axis][slot];
-                if (!std::isfinite(event.position[axis]))
-                {
-                    failure = Result::NonFinite;
-                    return;
-                }
-            }
-        }
-        events[used++] = event;
-    }
-    void invalidate(Result reason) noexcept
-    {
-        if (enabled)
-        {
-            used = committed;
-            failure = reason;
-        }
-    }
-};
 // Nearby Particles query. All queries in one CPU step read the same immutable
 // start-of-step snapshot of active particles (slot order), never positions
 // written earlier in the step, so results do not depend on particle order.
@@ -393,11 +350,11 @@ struct NeighborIndex final {
 };
 // Particle Path Position: the birth-order Sequential path of one CPU Particle
 // system with the Break death policy, matching topology::updateSequential fed
-// by this system's lifecycle journal (group 0, order = spawn ID):
+// with every birth and death of the system (group 0, order = spawn ID):
 // - every Birth links the previous Birth (the tail) to the new particle only
 //   if that tail is still alive; otherwise the new particle starts a segment;
 // - a Death removes both incident links and never reconnects the neighbors.
-// noteBirth records the tail at exactly the journal Birth sites, including a
+// noteBirth records the tail at every birth, including a
 // particle that dies in its birth step. A link (predecessor -> particle) thus
 // exists iff the recorded predecessor is alive; because that predecessor is
 // the last Birth before the particle, it is then the immediately older live
@@ -816,7 +773,7 @@ struct System final {
     // #231: bit t = stopped at quality tier t (CpuParticleWorld::setQualityStops); qualityStopped: stopped last advance.
     std::uint8_t stoppedTiers = 0;
     bool qualityStopped = false;
-    // Stops the system for its tier (LbCpuParticles.cpp): its particles end (journalled as deaths), its spawn state
+    // Stops the system for its tier (LbCpuParticles.cpp): its particles end, its spawn state
     // and pending work restart, and its time and emission total follow the effect so it resumes without a catch-up.
     Result holdStopped(Instance& root, double time) noexcept;
     // #153: made only when the program reads them (initialize), so an ordinary system does not carry them.
@@ -943,7 +900,6 @@ struct System final {
     std::size_t pendingCount = 0, deliveryCount = 0;
     std::vector<CpuParticleEvent> events;
     std::size_t eventHead = 0, eventCount = 0;
-    LifecycleJournal lifecycleJournal;
     Result failure = Result::Ok;
 
     Result initialize(const CustomNodeDescriptor* registry, std::size_t registryCount, bool enableBatching = false);
@@ -998,10 +954,9 @@ struct System final {
     // particle's events before its death), as the interpreter does.
     void recordLane(UpdateLane& lane, std::uint32_t end) noexcept;
     void runUpdateLane(UpdateLane& lane, ParticleBatchPlan& plan, double time, const HostQualitySnapshot& quality) noexcept;
-    // Records a retired particle's death (lifecycle journal, Event Points, live count).
+    // Records a retired particle's death (Event Points, live count).
     void recordDeath(std::uint32_t slot) noexcept
     {
-        lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
         recordEventPoint(kLbEventDeath, slot);
         --live;
     }
@@ -1074,8 +1029,6 @@ namespace liberafx {
 struct CpuParticleWorld::Impl final {
     std::vector<std::unique_ptr<cpu_particle_detail::System>> systems;
     std::vector<CustomNodeDescriptor> signals;
-    bool lifecycleConfigurationOpen = true;
-    bool lifecycleJournalsEnabled = false;
     bool budgetStopped = false; // #233: every system stopped by the effect world's budget
     std::vector<world_field::Definition> worldFields;
     std::vector<world_field::Memory> fieldMemory; // one per definition once bound

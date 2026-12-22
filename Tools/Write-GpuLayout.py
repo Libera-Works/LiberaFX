@@ -65,7 +65,7 @@ ALLOWED: dict[str, tuple[int, str]] = {
     "Plugins/Godot/src/Gpu/LiberaFxGodotGpuCpuSprites.cpp": (2, "the size of a push constant block"),
     "Plugins/Unity/Runtime/Gpu/LiberaGpuVerificationHost.cs": (1, "the size of another struct"),
     "Plugins/Unity/Runtime/Interop/LiberaFxNativeDescriptions.cs": (1, "the size of another struct"),
-    "Plugins/Unity/Runtime/Interop/LiberaFxNativeTypes.cs": (3, "offsets in other structs"),
+    "Plugins/Unity/Runtime/Interop/LiberaFxNativeTypes.cs": (1, "offsets in other structs"),
     "Editor/Services/Gpu/GpuParticleEditorService.cs": (1, "the length of a name"),
     "Editor/Services/Preview/PreviewAssetStore.cs": (1, "a byte of the PNG signature"),
     # Not replaced yet.

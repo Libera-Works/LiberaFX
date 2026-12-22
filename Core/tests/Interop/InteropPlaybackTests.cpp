@@ -97,10 +97,10 @@ int main(int argc, char** argv)
         require(libera_worker_threads_create(1, &worker) == LIBERA_OK);
         threads.workerThreads = worker; // form B runs background jobs itself: no runInBackground with it
         threads.parallelFor = nullptr;
-        require(libera_spawnable_host_pool_create_ex(bytes.data(), bytes.size(), nullptr, nullptr, &threads, &pool) ==
+        require(libera_spawnable_host_pool_create_ex(bytes.data(), bytes.size(), nullptr, &threads, &pool) ==
             LIBERA_INVALID_ARGUMENT);
         threads.runInBackground = nullptr;
-        require(libera_spawnable_host_pool_create_ex(bytes.data(), bytes.size(), nullptr, nullptr, &threads, &pool) ==
+        require(libera_spawnable_host_pool_create_ex(bytes.data(), bytes.size(), nullptr, &threads, &pool) ==
             LIBERA_OK && pool);
         require(libera_spawnable_host_pool_release(pool) == LIBERA_OK);
         require(libera_worker_threads_stop(worker) == LIBERA_OK && libera_worker_threads_release(worker) == LIBERA_OK);

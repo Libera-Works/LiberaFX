@@ -27,10 +27,8 @@ auto runCpuStep(void *context, Instance &instance) noexcept -> Result {
     result = step.world->advance(instance, step.time, step.emitting,
                                  *step.quality, step.frameDelta);
   }
-  if (result != Result::Ok && step.journalFailure) {
-    // QueueRejected from CPU simulation is not the host event-ring
-    // backpressure case: the world may have invalidated its journal.
-    *step.journalFailure = result;
+  if (result != Result::Ok && step.hostFailure) {
+    *step.hostFailure = result; // also QueueRejected: here it is not the host's event queue being full
   }
   return result;
 }
@@ -45,7 +43,7 @@ auto SpawnableHost::Impl::cpuStep(const ScopeRef &scope, double at, double delta
   step.advance = false;
   step.quality = &quality;
   // An error of the root's particles always stays with the host; an instance's comes back through its pool.
-  step.journalFailure = !scope.state || options.cpuTopologyJournal ? &failure : nullptr;
+  step.hostFailure = scope.state ? nullptr : &failure;
   return step;
 }
 

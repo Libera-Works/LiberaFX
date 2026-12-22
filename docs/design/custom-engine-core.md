@@ -67,10 +67,10 @@ Public `SpawnableHost` methods compared with `libera_spawnable_host_*`:
 - Covered: quality (`set_quality`), parameter deltas (`apply_parameter_delta`), node parameters, Point Set freeze,
   CPU particle events (root and scoped), Game I/O events and port names (root and instance), world Field sample /
   grid / GPU data, worker safety and execution capabilities, execution debugging (`libera_spawnable_debug_*`),
-  effect worlds, pools, CPU topology journals.
+  effect worlds, pools.
 - Gap closed: pool creation could not set the per-host limits (above).
-- Not exposed on purpose: `simulationWorkEstimate` (used inside the effect world's scheduler), the coordinator and
-  journal internals behind `libera_spawnable_host_*_cpu_topology_*`, and the private `*Impl` methods.
+- Not exposed on purpose: `simulationWorkEstimate` (used inside the effect world's scheduler) and the private
+  `*Impl` methods.
 - Custom node registries reach the C ABI at build time (`LIBERAFX_PROJECT_NODE_SOURCES`) and, since gap 1, at run
   time through `libera_custom_nodes_register`.
 

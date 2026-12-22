@@ -22,27 +22,6 @@ auto SpawnableHost::Impl::initialize() -> Result {
       packageData.templates.size() > 4096) {
     return Result::InvalidArgument;
   }
-  if (options.cpuTopologyRequireCoordinator && !options.cpuTopologyJournal)
-  {
-    return Result::InvalidArgument;
-  }
-  if (options.cpuTopologyJournal)
-  {
-    if (options.cpuTopologyMaxStreamsPerEpoch > topologyStreams.max_size())
-    {
-      return Result::InvalidArgument;
-    }
-    topologyStreams.resize(options.cpuTopologyMaxStreamsPerEpoch);
-    if (options.cpuTopologyRequireCoordinator)
-    {
-      topologyContinuation = std::make_unique<topology::detail::CpuTopologyContinuation>();
-      if (options.cpuTopologyMaxCoordinators > topologyCoordinators.max_size())
-      {
-        return Result::InvalidArgument;
-      }
-      topologyCoordinators.resize(options.cpuTopologyMaxCoordinators);
-    }
-  }
   auto result = Result::Ok;
   templates.reserve(packageData.templates.size());
   for (const auto &data : packageData.templates) {
@@ -460,14 +439,6 @@ auto SpawnableHost::Impl::initialize() -> Result {
   }
   cpuParticles->setInstanceSeed(rootInstanceSeed()); // #213
   cpuParticles->usePointSetMeshes(&pointSetMeshes);
-  if (options.cpuTopologyJournal)
-  {
-    result = cpuParticles->enableAllLifecycleJournals(options.cpuTopologyJournalCapacityPerSystem);
-    if (result != Result::Ok)
-    {
-      return result;
-    }
-  }
   auto cpuSignalCount = std::size_t{};
   auto cpuSignals = cpuParticles->signalDescriptors(cpuSignalCount);
   if (cpuSignalCount != 0)

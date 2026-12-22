@@ -6,7 +6,6 @@
 #include "liberafx/Base.h"
 #include "liberafx/Math.h"
 #include "liberafx/Package.h"
-#include "liberafx/Topology.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -43,9 +42,6 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSpawnableHostPoolStats {
 LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_spawnable_host_pool_create(
     const uint8_t* bytes, uint64_t byteCount, const LiberaSpawnableHostPoolOptions* options,
     LiberaSpawnableHostPoolHandle* outPool);
-LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_spawnable_host_pool_create_with_cpu_topology(
-    const uint8_t* bytes, uint64_t byteCount, const LiberaSpawnableHostPoolOptions* options,
-    const LiberaCpuTopologyJournalOptions* journal, LiberaSpawnableHostPoolHandle* outPool);
 LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_spawnable_host_pool_acquire(
     LiberaSpawnableHostPoolHandle pool, LiberaSpawnableHostHandle* outHost);
 LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_spawnable_host_pool_stats(
@@ -288,15 +284,9 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSpawnableHostOptions {
     uint32_t eventCapacity;                /* 0 = 128 */
     uint32_t instructionBudget;            /* 0 = 10000 */
     uint32_t cpuParticleBatching;          /* 1 normally; 0 forces the interpreter (comparisons) */
-    uint32_t cpuTopologyJournal;
-    uint64_t cpuTopologyJournalCapacityPerSystem;
-    uint64_t cpuTopologyMaxStreamsPerEpoch;      /* 0 = 128 */
-    uint32_t cpuTopologyRequireCoordinator;      /* needs the journal */
-    uint32_t topologyBackend;                    /* #88 LIBERA_TOPOLOGY_BACKEND_*: 0 Parent, 1 ComputeOnly */
-    uint64_t cpuTopologyMaxCoordinators;         /* 0 = 128 */
-    /* #151 / #251, read when structSize covers them (a caller built before passes the smaller size: one thread).
-       The game's threads one CPU Particle system's Update may split over when the host is advanced on its own
-       (a host in an effect world uses the world's threads); see LiberaEffectWorldOptions (Playback.h).
+    uint32_t topologyBackend;              /* #88 LIBERA_TOPOLOGY_BACKEND_*: 0 Parent, 1 ComputeOnly */
+    /* #151 / #251: the game's threads one CPU Particle system's Update may split over when the host is advanced on its
+       own (a host in an effect world uses the world's threads); see LiberaEffectWorldOptions (Playback.h).
        Results are bit-identical for any value. */
     uint32_t lanes;            /* form A: 1 to 16 */
     uint32_t reserved;
@@ -304,8 +294,6 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSpawnableHostOptions {
     void* parallelForUser;
     uint64_t workerThreads;    /* form B: a LiberaWorkerThreadsHandle; 0 = none */
 } LiberaSpawnableHostOptions;
-/* structSize of a caller built before lanes. */
-#define LIBERA_SPAWNABLE_HOST_OPTIONS_SIZE_V1 64u
 
 /* An engine-world-owned loading cache keyed by the package bytes themselves (not a name or hash). Prepare a package
    once while loading; later acquires take a ready host from its pool without allocating. Changed bytes get a new
@@ -410,11 +398,10 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaThreads {
 /* #259: the threads pools of this cache prepared from now on use (NULL = none: everything on the owner thread). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_set_threads(LiberaPreparedCacheHandle cache,
     const LiberaThreads* threads);
-/* #259: libera_spawnable_host_pool_create (LiberaFX.h) with the game's threads (NULL = none) and an optional CPU
-   topology journal (NULL = none). */
+/* #259: libera_spawnable_host_pool_create (LiberaFX.h) with the game's threads (NULL = none). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_pool_create_ex(const uint8_t* bytes,
-    uint64_t byteCount, const LiberaSpawnableHostPoolOptions* options, const LiberaCpuTopologyJournalOptions* journal,
-    const LiberaThreads* threads, LiberaSpawnableHostPoolHandle* outPool);
+    uint64_t byteCount, const LiberaSpawnableHostPoolOptions* options, const LiberaThreads* threads,
+    LiberaSpawnableHostPoolHandle* outPool);
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaEffectWorldOptions {
     uint32_t structSize;

@@ -50,7 +50,6 @@ C ABI は、スポーナブルホスト、Game I/O、イベント、CPU パー�
 | `Particles.h` | CPU パーティクルの数、読み出し、時間、イベント |
 | `PointSets.h` | Point Set の入力（メッシュ、スキン、モーフ、カーブ、点、テクスチャ）、共有の Point Set、GPU の Point Set |
 | `Fields.h` | World Field、外部の形状と Field の問い合わせ、GPU・Fluid・パーティクルの Field のソース、Fluid 2D / 3D のパスの計画、サブステップ、シェーダーの定数、Fluid Field の格子、Fluid のグリッドプール |
-| `Topology.h` | CPU のトポロジーの記録（ノード、リンク、そのライフサイクルのイベント） |
 | `Constraints.h` | GPU プログラムのコンストレイントのデータ |
 | `Collision.h` | CPU パーティクルが衝突するシーンの深度 |
 | `Renderer.h` | 描画。下のすべてを含みます（レンダラーごとに `liberafx/renderer/` の下の 1 ファイル。新しいレンダラーはそこに 1 ファイル足します） |

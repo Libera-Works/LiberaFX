@@ -45,17 +45,6 @@ it is NOT a GPU-generated failure-path check. The new framebuffer assertions
 await execution and do not establish observed pixels. URP/HDRP variants,
 player/IL2CPP, device loss, shutdown/domain reload and other APIs are unverified.
 
-CPU topology interop (not renderer verification)
------------------------------------------------
-In a dedicated Unity project with matching Runtime, Editor and native plugin,
-set LIBERAFX_ROOT_CPU_FIXTURE and LIBERAFX_SCOPED_CPU_FIXTURE to absolute
-paths of compiler-produced root and scoped CPU fixture packages. Invoke
-LiberaFx.Unity.Editor.LiberaFxTopologyInteropVerification.Run with
--batchmode -nographics -executeMethod. The check covers snapshot and journal
-binding identity, capture/commit/abort, child retirement and pool reuse; it
-does not build sequential topology or render. The new journal cases have not
-been compiled or run. Do not use a normal user project or replace its plugin.
-
 Sprite editor particle animations and normal camera submission
 ------------------------------------------------------------
 Generate a new absolute fixture directory with the editor smoke runner's

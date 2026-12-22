@@ -474,7 +474,7 @@ in order) and the interpreter stay on the calling thread.
 - **Per-worker scratch.** Each lane has its own copy of the plan (`ParticleBatchPlan`, columns ≤ 512 KiB); the uniform
   columns are copied in once per step after `refreshBatchInputs`. `System::current` (read by the particle callbacks of
   Call steps) becomes per lane.
-- **Ordered side effects.** Deaths (lifecycle journal, Event Points, `live`) are not written by the chunks; each chunk
+- **Ordered side effects.** Deaths (Event Points, `live`) are not written by the chunks; each chunk
   collects its retired slots and the caller applies them after the join, in slot order. This order is the
   interpreter's (strict slot order), so the serial batch path uses the same deferral: the journal and Event Points
   are then identical for any thread count, the interpreter and the batch path. The Update stage has no other

@@ -271,12 +271,8 @@ auto SpawnableHost::Impl::beginAutoEnd(double at) -> Result {
 auto SpawnableHost::Impl::finishIfQuiescent() -> Result {
   // AutoEnd can request one inner finish, after setting rootScope.ending. An inner
   // finish cannot start auto-end again. Keep both call frames as values.
-  auto localFrames = std::array<FinishCursor, 2>{};
-  auto localDepth = std::size_t{};
-  auto &frames = topologyContinuation ? topologyContinuation->scheduler().finish : localFrames;
-  auto &depth = topologyContinuation ? topologyContinuation->scheduler().finishDepth : localDepth;
-  frames = {};
-  depth = 0;
+  auto frames = std::array<FinishCursor, 2>{};
+  auto depth = std::size_t{};
   for (;;) {
     auto nestedFinish = false;
     const auto result = finishIfQuiescent(frames[depth], nestedFinish);
@@ -360,7 +356,7 @@ auto SpawnableHost::Impl::finishIfQuiescent(FinishCursor &cursor, bool &nestedFi
         rootScope.endSent = true;
         cursor.phase = Phase::Pump;
       } else {
-        cursor.phase = Phase::CheckJournal;
+        cursor.phase = Phase::FinishLifecycle;
       }
       break;
     case Phase::Pump: {
@@ -393,7 +389,7 @@ auto SpawnableHost::Impl::finishIfQuiescent(FinishCursor &cursor, bool &nestedFi
         if (result != Result::Ok) {
           return result;
         }
-        cursor.phase = rootScope.forced ? Phase::Done : Phase::CheckJournal;
+        cursor.phase = rootScope.forced ? Phase::Done : Phase::FinishLifecycle;
         break;
       }
       cursor.phase = drainCount() != 0 || !scheduledRoutes.empty()
@@ -404,23 +400,9 @@ auto SpawnableHost::Impl::finishIfQuiescent(FinishCursor &cursor, bool &nestedFi
       if (result != Result::Ok) {
         return result;
       }
-      cursor.phase = std::isfinite(cursor.due) ? Phase::Done : Phase::CheckJournal;
+      cursor.phase = std::isfinite(cursor.due) ? Phase::Done : Phase::FinishLifecycle;
       break;
     }
-    case Phase::CheckJournal:
-      if (options.cpuTopologyRequireCoordinator && cpuParticles) {
-        auto pendingTopology = false;
-        const auto result = cpuParticles->lifecycleJournalsPending(pendingTopology);
-        if (result != Result::Ok) {
-          return result;
-        }
-        if (pendingTopology) {
-          cursor.phase = Phase::Done;
-          break;
-        }
-      }
-      cursor.phase = Phase::FinishLifecycle;
-      break;
     case Phase::FinishLifecycle: {
       const auto result = lifecycle->finish();
       if (result != Result::Ok) {
@@ -461,16 +443,6 @@ auto SpawnableHost::Impl::finishRetiredInstance(
        (instance.cpuParticles->drainCount() != 0 ||
         instance.cpuParticles->hasPendingRoutes()))) {
     return Result::Ok;
-  }
-  if (options.cpuTopologyRequireCoordinator && instance.cpuParticles) {
-    auto pendingTopology = false;
-    const auto status = instance.cpuParticles->lifecycleJournalsPending(pendingTopology);
-    if (status != Result::Ok) {
-      return status;
-    }
-    if (pendingTopology) {
-      return Result::Ok;
-    }
   }
   auto mutableInstance = findInstance(state, instance.id);
   if (!mutableInstance) {
@@ -673,9 +645,6 @@ auto SpawnableHost::Impl::forceTerminate(const SpawnableScope &scope)
   if (scope.kind == SpawnableScopeKind::Effect) {
     if (host.rootScope.forced) {
       return Result::Ok;
-    }
-    if (host.topologyContinuation) {
-      host.topologyContinuation->cancel();
     }
     // No asynchronous pool job can exist here: pools are private and all
     // evaluations complete inline inside guarded owner operations.

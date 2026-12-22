@@ -238,17 +238,16 @@ void fixture(const char* path,bool batching) {
         {
             auto count = std::size_t{};
             check(preparedHosts[i]->cpuParticleCount(id.data(), count));
-            auto nodes = std::vector<topology::Node>(count);
-            auto target = SpawnableDebugTarget{};
-            check(preparedHosts[i]->debugTarget({}, target));
+            auto particles = std::vector<CpuParticleSnapshot>(count);
             auto written = std::size_t{};
-            const auto beforeSnapshot = allocation_check::count.load();
+            const auto beforeRead = allocation_check::count.load();
             allocation_check::enabled = true;
-            const auto status = preparedHosts[i]->cpuTopologySnapshot(target, id.data(), nodes.data(), nodes.size(), written);
+            const auto status = preparedHosts[i]->cpuParticleRead({}, id.data(), 0, particles.data(), nullptr,
+                particles.size(), written);
             allocation_check::enabled = false;
-            check(status, "topology snapshot");
-            require(written == count && allocation_check::count.load() == beforeSnapshot,
-                "Topology snapshot allocated or changed its count.");
+            check(status, "particle read");
+            require(written == count && allocation_check::count.load() == beforeRead,
+                "A particle read allocated or changed its count.");
         }
     }
     for (const auto& lease:preparedLeases) check(pool->release(lease));

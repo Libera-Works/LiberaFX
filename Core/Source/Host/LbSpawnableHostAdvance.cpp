@@ -1,4 +1,4 @@
-// SpawnableHost frame advance (boundaries, frames, strict driver) and host quality.
+// SpawnableHost frame advance (boundaries, frames) and host quality.
 #include "../Particles/LbCpuParticleParallel.h"
 #include "LbSpawnableHostInternal.h"
 #include "LbPhaseTimers.h"
@@ -32,274 +32,76 @@ auto stepTotals() noexcept -> StepTotals& {
 namespace liberafx {
 using namespace spawnable_host_detail;
 
-// This cursor tracks phases that returned Ok, but an individual phase may
-// have partial effects on failure or recurse into finishIfQuiescent. It is
-// not a suspension point or permission to replay a non-Ok phase.
-auto SpawnableHost::Impl::advanceFrameBoundary(
-    double at, AdvanceBoundaryPhase &phase) -> Result {
-  while (phase != AdvanceBoundaryPhase::Done) {
-    auto result = Result::Ok;
-    auto next = AdvanceBoundaryPhase::Done;
-    phase_timers::Scope boundaryPhase{phase == AdvanceBoundaryPhase::Evaluate   ? phase_timers::Phase::FrameEvaluate
-                                      : phase == AdvanceBoundaryPhase::Dispatch ? phase_timers::Phase::FrameDispatch
-                                      : phase == AdvanceBoundaryPhase::Pump     ? phase_timers::Phase::FramePump
-                                                                                : phase_timers::Phase::FrameEnd};
-    switch (phase) {
-    case AdvanceBoundaryPhase::Evaluate:
-      result = advanceScope(rootRef(), at);
-      if (result == Result::Ok && !rootScope.forced) result = advanceInstances(at);
-      next = AdvanceBoundaryPhase::Dispatch;
-      break;
-    case AdvanceBoundaryPhase::Dispatch:
-      result = dispatchScheduled(at);
-      next = AdvanceBoundaryPhase::Pump;
-      break;
-    case AdvanceBoundaryPhase::Pump:
-      result = pump(at);
-      next = AdvanceBoundaryPhase::AutoEnd;
-      break;
-    case AdvanceBoundaryPhase::AutoEnd: {
-      if (topologyContinuation) {
-        auto began = false;
-        result = endScopeIfIdle(rootRef(), at, began);
-        next = began ? AdvanceBoundaryPhase::AutoEndFinish : AdvanceBoundaryPhase::Notify;
-      } else {
-        result = beginAutoEnd(at);
-        next = AdvanceBoundaryPhase::Notify;
-      }
-      break;
-    }
-    case AdvanceBoundaryPhase::AutoEndFinish:
-      result = finishIfQuiescent();
-      next = AdvanceBoundaryPhase::Notify;
-      break;
-    case AdvanceBoundaryPhase::Notify:
-      result = notifyOwnerDestroy(at);
-      next = AdvanceBoundaryPhase::Finish;
-      break;
-    case AdvanceBoundaryPhase::Finish:
-      result = finishIfQuiescent();
-      next = AdvanceBoundaryPhase::Done;
-      break;
-    default:
-      return Result::InvalidArgument;
-    }
-    if (result != Result::Ok) {
-      return result;
-    }
-    phase = next;
+// One boundary of a frame: evaluate up to it, then what the evaluation queued, the automatic end and the end itself.
+auto SpawnableHost::Impl::advanceFrameBoundary(double at) -> Result {
+  auto result = Result::Ok;
+  {
+    phase_timers::Scope evaluatePhase{phase_timers::Phase::FrameEvaluate};
+    result = advanceScope(rootRef(), at);
+    if (result == Result::Ok && !rootScope.forced) result = advanceInstances(at);
   }
-  return Result::Ok;
+  if (result == Result::Ok) {
+    phase_timers::Scope dispatchPhase{phase_timers::Phase::FrameDispatch};
+    result = dispatchScheduled(at);
+  }
+  if (result == Result::Ok) {
+    phase_timers::Scope pumpPhase{phase_timers::Phase::FramePump};
+    result = pump(at);
+  }
+  if (result != Result::Ok) {
+    return result;
+  }
+  phase_timers::Scope endPhase{phase_timers::Phase::FrameEnd};
+  return endBoundary(at);
+}
+
+// The end of every boundary: the automatic end, the Owner Destroy of what ended, and the end once nothing is left.
+auto SpawnableHost::Impl::endBoundary(double at) -> Result {
+  auto result = beginAutoEnd(at);
+  if (result == Result::Ok) {
+    result = notifyOwnerDestroy(at);
+  }
+  return result == Result::Ok ? finishIfQuiescent() : result;
 }
 
 // Runs only the post-start frame loop. The enclosing advance still owns the
 // operation guard, clock initialization, error handling and completion.
 auto SpawnableHost::Impl::advanceFrames(double at) -> Result {
   auto &host = *this;
-  if (!host.topologyContinuation) {
-    auto result = Result::Ok;
-    for (auto round = 0u; !host.rootScope.finished && round < 128; ++round) {
-      auto nextDue = std::numeric_limits<double>::infinity();
-      result = host.nextScheduledTime(nextDue);
-      if (result != Result::Ok) {
-        break;
-      }
-      auto childExpiry = std::numeric_limits<double>::infinity();
-      for (const auto &state : host.templates) {
-        for (const auto &instance : state->instances) {
-          if (!std::isfinite(instance.life)) {
-            continue;
-          }
-          const auto expiry = instance.lifeEnd();
-          if (expiry > host.rootScope.age && expiry <= at) {
-            childExpiry = std::min(childExpiry, expiry);
-          }
-        }
-      }
-      // #290: the frame is cut where the time given to Finish is over.
-      if (host.rootScope.deadline > host.rootScope.age) nextDue = std::min(nextDue, host.rootScope.deadline);
-      const auto next = std::min(at, std::min(nextDue, childExpiry));
-      if (next <= host.rootScope.age) {
-        break;
-      }
-      auto phase = AdvanceBoundaryPhase::Evaluate;
-      result = host.advanceFrameBoundary(next, phase);
-      if (result != Result::Ok || next >= at) {
-        break;
-      }
-      if (round == 127) {
-        result = Result::InstructionBudgetExceeded;
-      }
-    }
-    return result;
-  }
-  auto &cursor = host.topologyContinuation->scheduler().advance;
-  cursor = {};
-  cursor.target = at;
   auto result = Result::Ok;
-  using Phase = AdvanceFramesCursor::Phase;
-  while (cursor.phase != Phase::Done) {
-    switch (cursor.phase) {
-    case Phase::FindNext: {
-      if (host.rootScope.finished) {
-        cursor.phase = Phase::Done;
-        break;
-      }
-      auto nextDue = std::numeric_limits<double>::infinity();
-      result = host.nextScheduledTime(nextDue);
-      if (result != Result::Ok) {
-        return result;
-      }
-      auto childExpiry = std::numeric_limits<double>::infinity();
-      for (const auto &state : host.templates) {
-        for (const auto &instance : state->instances) {
-          if (!std::isfinite(instance.life)) {
-            continue;
-          }
-          const auto expiry = instance.lifeEnd();
-          if (expiry > host.rootScope.age && expiry <= cursor.target) {
-            childExpiry = std::min(childExpiry, expiry);
-          }
-        }
-      }
-      if (host.rootScope.deadline > host.rootScope.age) nextDue = std::min(nextDue, host.rootScope.deadline);
-      cursor.next = std::min(cursor.target, std::min(nextDue, childExpiry));
-      if (cursor.next <= host.rootScope.age) {
-        cursor.phase = Phase::Done;
-        break;
-      }
-      cursor.boundary = AdvanceBoundaryPhase::Evaluate;
-      cursor.phase = Phase::RunBoundary;
-      break;
-    }
-    case Phase::RunBoundary:
-      result = host.advanceFrameBoundary(cursor.next, cursor.boundary);
-      if (result != Result::Ok) {
-        return result;
-      }
-      cursor.phase = Phase::Complete;
-      break;
-    case Phase::Complete:
-      if (cursor.next >= cursor.target) {
-        cursor.phase = Phase::Done;
-        break;
-      }
-      if (cursor.round == 127) {
-        return Result::InstructionBudgetExceeded;
-      }
-      ++cursor.round;
-      cursor.phase = Phase::FindNext;
-      break;
-    default:
-      return Result::InvalidArgument;
-    }
-  }
-  return Result::Ok;
-}
-
-// Strict mode executes the same ordered operations as advance(), but keeps
-// the parent position in host-owned storage. This synchronous driver does not
-// yet suspend: only a complete phase returning Ok can move to the next one.
-auto SpawnableHost::Impl::advanceStrictDriver() -> Result {
-  auto &state = topologyContinuation->scheduler();
-  const auto at = state.clock.targetEffectTime;
-  const auto delta = state.clock.effectDelta;
-  while (state.parent != AdvanceParentPhase::Done) {
-    auto result = Result::Ok;
-    auto next = AdvanceParentPhase::Done;
-    switch (state.parent) {
-    case AdvanceParentPhase::PendingPump:
-      result = pump(rootScope.age);
-      next = AdvanceParentPhase::PendingDispatch;
-      break;
-    case AdvanceParentPhase::PendingDispatch:
-      result = dispatchScheduled(rootScope.age);
-      next = AdvanceParentPhase::PendingPumpAgain;
-      break;
-    case AdvanceParentPhase::PendingPumpAgain:
-      result = pump(rootScope.age);
-      next = AdvanceParentPhase::PendingAutoEnd;
-      break;
-    case AdvanceParentPhase::PendingAutoEnd: {
-      auto began = false;
-      result = endScopeIfIdle(rootRef(), rootScope.age, began);
-      next = began ? AdvanceParentPhase::PendingAutoEndFinish : AdvanceParentPhase::PendingNotify;
-      break;
-    }
-    case AdvanceParentPhase::PendingAutoEndFinish:
-      result = finishIfQuiescent();
-      next = AdvanceParentPhase::PendingNotify;
-      break;
-    case AdvanceParentPhase::PendingNotify:
-      result = notifyOwnerDestroy(rootScope.age);
-      next = AdvanceParentPhase::PendingFinish;
-      break;
-    case AdvanceParentPhase::PendingFinish:
-      result = finishIfQuiescent();
-      next = AdvanceParentPhase::StartRoot;
-      break;
-    case AdvanceParentPhase::StartRoot:
-      result = startRoot(delta);
-      next = AdvanceParentPhase::RefreshTime;
-      break;
-    case AdvanceParentPhase::RefreshTime:
-      if (!rootScope.finished && at == rootScope.age && realElapsed != state.clock.previousRealElapsed) {
-        result = rootInstance->setTimeContext(at, delta, realTimeAt(at), realTimeAt(at), realFrameDelta);
-        if (result == Result::Ok) {
-          result = rootInstance->refreshTimeContext();
-        }
-        if (result != Result::Ok) {
-          return result;
-        }
-        struct RealRefresh { double effect, delta, real, age, realDelta; };
-        for (auto &templateState : templates) {
-          for (auto &instance : templateState->instances) {
-            if (instance.ending) {
-              continue;
-            }
-            auto context = RealRefresh{at, delta, realElapsed,
-                std::max(0.0, ticks::elapsedSeconds(realElapsed, instance.realStart)), realFrameDelta};
-            result = templateState->pool->withInstance(
-                instance.id, [](void *pointer, Instance &value) noexcept -> Result {
-                  const auto &clock = *static_cast<RealRefresh *>(pointer);
-                  const auto status = value.setTimeContext(
-                      clock.effect, clock.delta, clock.real, clock.age, clock.realDelta);
-                  return status == Result::Ok ? value.refreshTimeContext() : status;
-                }, &context);
-            if (result != Result::Ok) {
-              return result;
-            }
-          }
-        }
-      }
-      next = AdvanceParentPhase::Frames;
-      break;
-    case AdvanceParentPhase::Frames:
-      result = advanceFrames(at);
-      if (result == Result::Ok) {
-        time = at;
-      }
-      next = AdvanceParentPhase::Done;
-      break;
-    default:
-      return Result::InvalidArgument;
-    }
+  for (auto round = 0u; !host.rootScope.finished && round < 128; ++round) {
+    auto nextDue = std::numeric_limits<double>::infinity();
+    result = host.nextScheduledTime(nextDue);
     if (result != Result::Ok) {
-      if (state.parent == AdvanceParentPhase::StartRoot ||
-          state.parent == AdvanceParentPhase::Frames) {
-        if (result == Result::QueueRejected) {
-          pendingPump = true;
-        } else {
-          failure = result;
-        }
-      } else if (result != Result::QueueRejected) {
-        failure = result;
-      }
-      return result;
+      break;
     }
-    state.parent = next;
+    auto childExpiry = std::numeric_limits<double>::infinity();
+    for (const auto &state : host.templates) {
+      for (const auto &instance : state->instances) {
+        if (!std::isfinite(instance.life)) {
+          continue;
+        }
+        const auto expiry = instance.lifeEnd();
+        if (expiry > host.rootScope.age && expiry <= at) {
+          childExpiry = std::min(childExpiry, expiry);
+        }
+      }
+    }
+    // #290: the frame is cut where the time given to Finish is over.
+    if (host.rootScope.deadline > host.rootScope.age) nextDue = std::min(nextDue, host.rootScope.deadline);
+    const auto next = std::min(at, std::min(nextDue, childExpiry));
+    if (next <= host.rootScope.age) {
+      break;
+    }
+    result = host.advanceFrameBoundary(next);
+    if (result != Result::Ok || next >= at) {
+      break;
+    }
+    if (round == 127) {
+      result = Result::InstructionBudgetExceeded;
+    }
   }
-  return Result::Ok;
+  return result;
 }
 
 auto SpawnableHost::advance(double at, double delta) -> Result {
@@ -430,9 +232,6 @@ auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -
   if (host.operationActive) {
     return Result::Busy;
   }
-  if (host.topologyCaptureBlocksExecution()) {
-    return Result::Busy;
-  }
   auto operation = OwnerOperation(host.operationActive);
   // #128: the CPU time of every advance (statistics: last, max, total).
   struct AdvanceTimer final {
@@ -472,14 +271,8 @@ auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -
       return Result::InsufficientWork;
     }
   }
-  host.invalidateTopologyEpoch();
-  auto localClock = topology::detail::CpuTopologyContinuation::SchedulerClock{};
-  auto &clock = host.topologyContinuation ? host.topologyContinuation->scheduler().clock : localClock;
-  clock.previousRealElapsed = host.realElapsed;
-  clock.requestedRealTime = at;
-  clock.requestedRealDelta = delta;
-  clock.timeScale = host.timeScale;
-  clock.initialRootAge = host.rootScope.age;
+  const auto previousRealElapsed = host.realElapsed;
+  const auto realDelta = delta;
   // Earlier means an earlier tick: the stored clock is on the grid, so a summed host time may sit just below it.
   if (!std::isfinite(at) || at < 0 || ticks::ticksFromSeconds(at) < host.realTicks || !std::isfinite(delta) || delta < 0)
     return Result::InvalidArgument;
@@ -488,15 +281,13 @@ auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -
   // exactly the real ticks; otherwise each frame adds round(real ticks x scale).
   const auto realAtTicks = std::max(ticks::ticksFromSeconds(at), host.realTicks);
   const auto scaleTicks = [&](std::uint64_t value) -> std::uint64_t {
-    return clock.timeScale == 1 ? value : ticks::ticksFromSeconds(ticks::secondsFromTicks(value) * clock.timeScale);
+    return host.timeScale == 1 ? value : ticks::ticksFromSeconds(ticks::secondsFromTicks(value) * host.timeScale);
   };
   const auto effectAtTicks = host.effectTicks + scaleTicks(realAtTicks - host.realTicks);
   const auto realAt = ticks::secondsFromTicks(realAtTicks);
   const auto scaledAt = ticks::secondsFromTicks(effectAtTicks);
-  const auto scaledDelta = ticks::secondsFromTicks(scaleTicks(ticks::ticksFromSeconds(clock.requestedRealDelta)));
+  const auto scaledDelta = ticks::secondsFromTicks(scaleTicks(ticks::ticksFromSeconds(realDelta)));
   if (!std::isfinite(scaledAt) || !std::isfinite(scaledDelta)) return Result::NonFinite;
-  clock.targetEffectTime = scaledAt;
-  clock.effectDelta = scaledDelta;
   at = scaledAt;
   if (!std::isfinite(at) || at < 0 || (host.time >= 0 && at < host.time) ||
       at < host.rootScope.age || !std::isfinite(delta) || delta < 0) {
@@ -518,15 +309,9 @@ auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -
     host.effectElapsed = scaledAt;
     host.realTicks = realAtTicks;
     host.effectTicks = effectAtTicks;
-    host.realFrameDelta = ticks::secondsFromTicks(ticks::ticksFromSeconds(clock.requestedRealDelta));
-    delta = clock.effectDelta;
+    host.realFrameDelta = ticks::secondsFromTicks(ticks::ticksFromSeconds(realDelta));
+    delta = scaledDelta;
     host.frameDelta = delta;
-    if (host.topologyContinuation) {
-      host.topologyContinuation->scheduler().parent = host.pendingPump
-          ? topology::detail::CpuTopologyContinuation::AdvanceParentPhase::PendingPump
-          : topology::detail::CpuTopologyContinuation::AdvanceParentPhase::StartRoot;
-      return host.advanceStrictDriver();
-    }
     auto result = Result::Ok;
     if (host.pendingPump) {
       result = host.pump(host.rootScope.age);
@@ -561,7 +346,7 @@ auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -
       }
       return result;
     }
-    if (!host.rootScope.finished && at == host.rootScope.age && host.realElapsed != clock.previousRealElapsed) {
+    if (!host.rootScope.finished && at == host.rootScope.age && host.realElapsed != previousRealElapsed) {
       result = host.rootInstance->setTimeContext(at, delta, host.realTimeAt(at), host.realTimeAt(at), host.realFrameDelta);
       if (result == Result::Ok) result = host.rootInstance->refreshTimeContext();
       if (result != Result::Ok) return result;
@@ -594,10 +379,6 @@ auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -
 
 auto SpawnableHost::setHostQuality(const HostQualitySnapshot &snapshot)
     -> Result {
-  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
-  if (!reservation.acquired) {
-    return Result::Busy;
-  }
   return setHostQualityImpl(snapshot);
 }
 
@@ -611,7 +392,7 @@ auto SpawnableHost::setHostQualityImpl(const HostQualitySnapshot &snapshot)
     fallback.source = HostQualitySource::PlatformPolicy;
     return setHostQualityImpl(fallback);
   }
-  if (impl_->operationActive || impl_->strictTopologyMutationBlocked()) {
+  if (impl_->operationActive) {
     return Result::Busy;
   }
   if (impl_->rootScope.forced || !impl_->rootInstance) {

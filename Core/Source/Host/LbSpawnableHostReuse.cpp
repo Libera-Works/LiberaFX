@@ -65,10 +65,6 @@ Result SpawnableHost::Impl::recycleCpuWorld(TemplateState &state, InstanceInfo &
         return Result::Ok;
     }
     auto result = instance.cpuParticles->resetForPoolReuse();
-    if (result == Result::Ok && options.cpuTopologyJournal)
-    {
-        result = instance.cpuParticles->enableAllLifecycleJournals(options.cpuTopologyJournalCapacityPerSystem);
-    }
     if (result != Result::Ok)
     {
         // A host that is not prepared releases the world with its instance instead (as before #257).
@@ -102,14 +98,6 @@ Result SpawnableHost::Impl::prepareIdleCpuWorlds(TemplateState &state, std::size
             }
             world->usePointSetMeshes(&pointSetMeshes);
             if (result = configureCpuStops(*world, state.data->containerId.data()); result != Result::Ok) return result; // #231
-            if (options.cpuTopologyJournal)
-            {
-                result = world->enableAllLifecycleJournals(options.cpuTopologyJournalCapacityPerSystem);
-                if (result != Result::Ok)
-                {
-                    return result;
-                }
-            }
             state.idleCpuWorlds.push_back(std::move(world));
             ++state.preparedCpuWorlds;
         }

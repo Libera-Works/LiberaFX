@@ -3,7 +3,6 @@
 #include "liberafx/engine/Package/LbFormatVersions.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Host/LbSpawnableHostPool.h"
-#include "../../Source/Topology/LbCpuTopologyEvents.h"
 #include "liberafx/engine/Live/LbPackagePreviewContract.h"
 #include "liberafx/engine/Host/LbBuiltinSignals.h"
 #include "liberafx/engine/Host/LbEffectLifecycle.h"
@@ -29,189 +28,11 @@ namespace {
 using liberafx::Result;
 using namespace scoped_package_fixture;
 
-void shortLivedChildJournal()
+void stopAndForceDuringCallbackAreBusy()
 {
     using namespace liberafx;
-    auto data = topologyChildPackage();
-    auto options = SpawnableHostOptions{};
-    options.cpuTopologyJournal = true;
-    options.cpuTopologyRequireCoordinator = true;
-    options.cpuTopologyJournalCapacityPerSystem = 16;
     auto host = std::unique_ptr<SpawnableHost>{};
-    LIBERAFX_CHECK(SpawnableHost::create(std::move(data), options, host) == Result::Ok);
-    // Both child and particle are born and finish inside this single call.
-    LIBERAFX_CHECK(host->advance(3, 3) == Result::Ok);
-    auto streams = std::array<SpawnableCpuTopologyStream, 4>{};
-    auto written = std::size_t{};
-    auto required = std::size_t{};
-    LIBERAFX_CHECK(host->cpuTopologyStreams(streams.data(), streams.size(), written, required) == Result::Ok &&
-        written == 1 && required == 1);
-    const auto stream = streams[0];
-    LIBERAFX_CHECK(stream.target.scope.kind == SpawnableScopeKind::Instance &&
-        std::memcmp(stream.target.scope.containerId, id(42).data(), 16) == 0 &&
-        stream.target.scope.instanceId != 0 && stream.systemId[0] == 1);
-    auto coordinator = CpuTopologyCoordinator{};
-    LIBERAFX_CHECK(host->claimCpuTopologyCoordinator(stream.target, stream.systemId, coordinator) == Result::Ok);
-    auto inspection = CpuTopologyJournalInspection{};
-    LIBERAFX_CHECK(host->inspectCpuTopologyJournal(stream.target, stream.systemId, coordinator, inspection) == Result::Ok &&
-        inspection.pendingEvents == 2 && inspection.liveNodes == 0);
-    auto events = std::array<CpuParticleLifecycleEvent, 4>{};
-    auto nodes = std::array<topology::Node, 4>{};
-    auto eventCount = std::size_t{};
-    auto nodeCount = std::size_t{};
-    auto epoch = std::uint64_t{};
-    auto token = std::uint64_t{};
-    LIBERAFX_CHECK(host->captureCpuTopologyJournal(stream.target, stream.systemId, coordinator, events.data(), 1,
-        eventCount, nodes.data(), nodes.size(), nodeCount, epoch, token) == Result::InsufficientWork &&
-        eventCount == 0 && nodeCount == 0 && epoch == 0 && token == 0);
-    LIBERAFX_CHECK(host->inspectCpuTopologyJournal(stream.target, stream.systemId, coordinator, inspection) == Result::Ok &&
-        inspection.pendingEvents == 2);
-    LIBERAFX_CHECK(host->captureCpuTopologyJournal(stream.target, stream.systemId, coordinator, events.data(), events.size(),
-        eventCount, nodes.data(), nodes.size(), nodeCount, epoch, token) == Result::Ok &&
-        eventCount == 2 && nodeCount == 0 && epoch != 0 && token != 0);
-    LIBERAFX_CHECK(events[0].kind == CpuParticleLifecycleKind::Birth &&
-        events[1].kind == CpuParticleLifecycleKind::Death &&
-        events[0].particleId != 0 && events[0].particleId == events[1].particleId);
-    LIBERAFX_CHECK(host->advance(4, 1) == Result::Busy &&
-        host->validateCpuTopologyJournal(stream.target, stream.systemId, coordinator, epoch) == Result::Busy);
-
-    auto domain = topology::NodeRef{};
-    domain.scope = stream.target.hostGeneration;
-    domain.generation = 1;
-    domain.instance = stream.target.scope.instanceId;
-    std::memcpy(domain.owner, stream.target.scope.containerId, 16);
-    std::memcpy(domain.system, stream.systemId, 16);
-    auto converted = std::array<topology::SequentialEvent, 4>{};
-    auto convertedCount = std::size_t{};
-    auto previous = topology::SequentialState{};
-    auto nextState = topology::SequentialState{};
-    auto topologyNodes = std::array<topology::Node, 4>{};
-    auto topologyEdges = std::array<topology::Edge, 4>{};
-    auto tails = std::array<topology::SequentialTail, 4>{};
-    LIBERAFX_CHECK(topology::convertCpuTopologyEvents(domain, events.data(), eventCount, converted.data(),
-        converted.size(), convertedCount) == Result::Ok && convertedCount == 2);
-    LIBERAFX_CHECK(topology::resetSequential(domain, 7, previous) == Result::Ok &&
-        topology::updateSequential(previous, converted.data(), convertedCount, nodes.data(), nodeCount,
-            {topologyNodes.data(), topologyNodes.size(), topologyEdges.data(), topologyEdges.size(),
-             tails.data(), tails.size()}, nextState) == Result::Ok &&
-        nextState.lastParticle == events[0].particleId &&
-        nextState.view.nodeCount == 0 && nextState.view.edgeCount == 0);
-    LIBERAFX_CHECK(host->commitCpuTopologyJournal(stream.target, stream.systemId, coordinator, token) == Result::Ok &&
-        host->commitCpuTopologyJournal(stream.target, stream.systemId, coordinator, token) == Result::InvalidHandle &&
-        host->validateCpuTopologyJournal(stream.target, stream.systemId, coordinator, epoch) == Result::Ok);
-    LIBERAFX_CHECK(host->advance(4, 1) == Result::Ok &&
-        host->validateCpuTopologyJournal(stream.target, stream.systemId, coordinator, epoch) == Result::InvalidHandle);
-    LIBERAFX_CHECK(host->cpuTopologyStreams(streams.data(), streams.size(), written, required) == Result::Ok &&
-        written == 0 && required == 0);
-    LIBERAFX_CHECK(host->abandonCpuTopologyCoordinator(stream.target, stream.systemId, coordinator) == Result::InvalidHandle);
-    LIBERAFX_CHECK(host->stop() == Result::Ok);
-}
-
-struct LiveChildCapture final {
-    liberafx::SpawnableCpuTopologyStream stream{};
-    liberafx::CpuTopologyCoordinator coordinator{};
-    std::array<liberafx::CpuParticleLifecycleEvent, 4> events{};
-    std::array<liberafx::topology::Node, 4> nodes{};
-    std::size_t eventCount = 0, nodeCount = 0;
-    std::uint64_t epoch = 0, token = 0;
-};
-
-auto captureLiveChild(liberafx::SpawnableHost& host) -> LiveChildCapture
-{
-    using namespace liberafx;
-    LIBERAFX_CHECK(host.advance(0, 0) == Result::Ok);
-    auto streams = std::array<SpawnableCpuTopologyStream, 4>{};
-    auto written = std::size_t{};
-    auto required = std::size_t{};
-    LIBERAFX_CHECK(host.cpuTopologyStreams(streams.data(), streams.size(), written, required) == Result::Ok &&
-        written == 1 && required == 1);
-    auto result = LiveChildCapture{};
-    result.stream = streams[0];
-    LIBERAFX_CHECK(result.stream.target.scope.kind == SpawnableScopeKind::Instance &&
-        result.stream.target.scope.instanceId != 0 && result.stream.systemId[0] == 1);
-    LIBERAFX_CHECK(host.claimCpuTopologyCoordinator(result.stream.target, result.stream.systemId, result.coordinator) ==
-        Result::Ok);
-    LIBERAFX_CHECK(host.captureCpuTopologyJournal(result.stream.target, result.stream.systemId, result.coordinator,
-        result.events.data(), result.events.size(), result.eventCount, result.nodes.data(), result.nodes.size(),
-        result.nodeCount, result.epoch, result.token) == Result::Ok &&
-        result.eventCount == 1 && result.nodeCount == 1 && result.token != 0 &&
-        result.events[0].kind == CpuParticleLifecycleKind::Birth &&
-        result.events[0].particleId == result.nodes[0].ref.particle &&
-        result.nodes[0].ref.instance == result.stream.target.scope.instanceId);
-    return result;
-}
-
-void strictCaptureInputExclusionAndEpochs()
-{
-    using namespace liberafx;
-    auto options = SpawnableHostOptions{};
-    options.cpuTopologyJournal = true;
-    options.cpuTopologyRequireCoordinator = true;
-    options.cpuTopologyJournalCapacityPerSystem = 16;
-    auto host = std::unique_ptr<SpawnableHost>{};
-    LIBERAFX_CHECK(SpawnableHost::create(topologyChildPackage(), options, host) == Result::Ok);
-    auto first = captureLiveChild(*host);
-    const auto clock = host->timeSnapshot();
-    LIBERAFX_CHECK(host->setTimeScale(2) == Result::Busy &&
-        host->timeSnapshot().timeScale == clock.timeScale &&
-        host->setHostQuality({}) == Result::Busy &&
-        host->setNodeParameters(nullptr, 0) == Result::Busy &&
-        host->setGameProperty(nullptr, nullptr, 0) == Result::Busy &&
-        host->setInstanceProperty(first.stream.target, nullptr, nullptr, 0) == Result::Busy &&
-        host->fireInstanceSignal(first.stream.target, nullptr) == Result::Busy &&
-        host->setOwnerMatrix(nullptr, 0) == Result::Busy &&
-        host->setGameSpatialProperty(nullptr, SpatialValueKind::Position, nullptr, 0) == Result::Busy &&
-        host->setDebugHooks(first.stream.target, {}) == Result::Busy &&
-        host->advance(1, 1) == Result::Busy);
-    // A wrong token must not unlock inputs or consume the real token.
-    LIBERAFX_CHECK(host->commitCpuTopologyJournal(first.stream.target, first.stream.systemId,
-        first.coordinator, first.token + 1) == Result::InvalidHandle &&
-        host->setTimeScale(2) == Result::Busy);
-    LIBERAFX_CHECK(host->commitCpuTopologyJournal(first.stream.target, first.stream.systemId,
-        first.coordinator, first.token) == Result::Ok);
-    LIBERAFX_CHECK(host->setNodeParameters(nullptr, 0) == Result::Ok);
-
-    auto events = std::array<CpuParticleLifecycleEvent, 4>{};
-    auto nodes = std::array<topology::Node, 4>{};
-    auto eventCount = std::size_t{};
-    auto nodeCount = std::size_t{};
-    auto epoch = std::uint64_t{};
-    auto token = std::uint64_t{};
-    // Same stream and epoch cannot be captured twice, even after commit.
-    LIBERAFX_CHECK(host->captureCpuTopologyJournal(first.stream.target, first.stream.systemId, first.coordinator,
-        events.data(), events.size(), eventCount, nodes.data(), nodes.size(), nodeCount, epoch, token) ==
-        Result::InvalidArgument && eventCount == 0 && nodeCount == 0 && epoch == 0 && token == 0);
-    LIBERAFX_CHECK(host->advance(1, 1) == Result::Ok &&
-        host->validateCpuTopologyJournal(first.stream.target, first.stream.systemId,
-            first.coordinator, first.epoch) == Result::NotReady);
-    LIBERAFX_CHECK(host->captureCpuTopologyJournal(first.stream.target, first.stream.systemId, first.coordinator,
-        events.data(), events.size(), eventCount, nodes.data(), nodes.size(), nodeCount, epoch, token) ==
-        Result::Ok && epoch != first.epoch && token != 0 && token != first.token);
-    LIBERAFX_CHECK(host->commitCpuTopologyJournal(first.stream.target, first.stream.systemId,
-        first.coordinator, first.token) == Result::InvalidHandle &&
-        host->setTimeScale(2) == Result::Busy);
-    // Stop explicitly cancels the outstanding capture and its claim.
-    LIBERAFX_CHECK(host->stop() == Result::Ok &&
-        host->commitCpuTopologyJournal(first.stream.target, first.stream.systemId,
-            first.coordinator, token) == Result::InvalidHandle);
-
-    host.reset();
-    LIBERAFX_CHECK(SpawnableHost::create(topologyChildPackage(), options, host) == Result::Ok);
-    auto forced = captureLiveChild(*host);
-    LIBERAFX_CHECK(host->forceTerminate({}) == Result::Ok &&
-        host->commitCpuTopologyJournal(forced.stream.target, forced.stream.systemId,
-            forced.coordinator, forced.token) == Result::InvalidHandle);
-}
-
-void strictWorkerInputExclusion()
-{
-    using namespace liberafx;
-    auto options = SpawnableHostOptions{};
-    options.cpuTopologyJournal = true;
-    options.cpuTopologyRequireCoordinator = true;
-    options.cpuTopologyJournalCapacityPerSystem = 16;
-    auto host = std::unique_ptr<SpawnableHost>{};
-    LIBERAFX_CHECK(SpawnableHost::create(topologyChildPackage(), options, host) == Result::Ok);
+    LIBERAFX_CHECK(SpawnableHost::create(topologyChildPackage(), {}, host) == Result::Ok);
     auto root = SpawnableDebugTarget{};
     LIBERAFX_CHECK(host->debugTarget({}, root) == Result::Ok);
     struct Probe final {
@@ -223,65 +44,21 @@ void strictWorkerInputExclusion()
     auto hook = [](void* context, const DebugNodeVisit&) noexcept -> Result {
         auto& value = *static_cast<Probe*>(context);
         ++value.calls;
-        auto written = std::size_t{};
-        auto required = std::size_t{};
         value.blocked = value.blocked &&
-            value.host->setTimeScale(2) == Result::Busy &&
-            value.host->setGameProperty(nullptr, nullptr, 0) == Result::Busy &&
-            value.host->setOwnerMatrix(nullptr, 0) == Result::Busy &&
             value.host->stop() == Result::Busy &&
-            value.host->forceTerminate({}) == Result::Busy &&
-            value.host->cpuTopologyStreams(nullptr, 0, written, required) == Result::Busy;
-        return Result::Ok;
-    };
-    LIBERAFX_CHECK(host->setDebugHooks(root, {&probe, hook}) == Result::Ok);
-    LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok && probe.calls != 0 && probe.blocked &&
-        host->timeSnapshot().timeScale == 1);
-    LIBERAFX_CHECK(host->setDebugHooks(root, {}) == Result::Ok && host->stop() == Result::Ok);
-}
-
-void strictWorkerEventExclusion()
-{
-    using namespace liberafx;
-    auto options = SpawnableHostOptions{};
-    options.cpuTopologyJournal = true;
-    options.cpuTopologyRequireCoordinator = true;
-    options.cpuTopologyJournalCapacityPerSystem = 16;
-    auto host = std::unique_ptr<SpawnableHost>{};
-    LIBERAFX_CHECK(SpawnableHost::create(topologyChildPackage(), options, host) == Result::Ok);
-    auto root = SpawnableDebugTarget{};
-    LIBERAFX_CHECK(host->debugTarget({}, root) == Result::Ok);
-    struct Probe final {
-        SpawnableHost* host = nullptr;
-        std::size_t calls = 0;
-        bool blocked = true;
-    };
-    auto probe = Probe{host.get()};
-    auto hook = [](void* context, const DebugNodeVisit&) noexcept -> Result {
-        auto& value = *static_cast<Probe*>(context);
-        ++value.calls;
-        auto event = SpawnableHostEvent{};
-        auto gameEvent = NamedIoEvent{};
-        value.blocked = value.blocked &&
-            !value.host->popEvent(event) && !value.host->popGameIoEvent(gameEvent);
+            value.host->forceTerminate({}) == Result::Busy;
         return Result::Ok;
     };
     LIBERAFX_CHECK(host->setDebugHooks(root, {&probe, hook}) == Result::Ok);
     LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok && probe.calls != 0 && probe.blocked);
-    auto event = SpawnableHostEvent{};
-    LIBERAFX_CHECK(host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn &&
-        event.time == 0);
     LIBERAFX_CHECK(host->setDebugHooks(root, {}) == Result::Ok && host->stop() == Result::Ok);
 }
 
-void nonStrictWorkerEventBehavior()
+void callbackReadsEarlierEvents()
 {
     using namespace liberafx;
-    auto options = SpawnableHostOptions{};
-    options.cpuTopologyJournal = true;
-    options.cpuTopologyJournalCapacityPerSystem = 16;
     auto host = std::unique_ptr<SpawnableHost>{};
-    LIBERAFX_CHECK(SpawnableHost::create(topologyChildPackage(true), options, host) == Result::Ok &&
+    LIBERAFX_CHECK(SpawnableHost::create(topologyChildPackage(true), {}, host) == Result::Ok &&
         host->advance(0, 0) == Result::Ok);
     auto root = SpawnableDebugTarget{};
     LIBERAFX_CHECK(host->debugTarget({}, root) == Result::Ok);
@@ -305,97 +82,6 @@ void nonStrictWorkerEventBehavior()
     LIBERAFX_CHECK(host->setDebugHooks(root, {}) == Result::Ok && host->stop() == Result::Ok);
 }
 
-void nonStrictCaptureKeepsInputBehavior()
-{
-    using namespace liberafx;
-    auto options = SpawnableHostOptions{};
-    options.cpuTopologyJournal = true;
-    options.cpuTopologyJournalCapacityPerSystem = 16;
-    auto host = std::unique_ptr<SpawnableHost>{};
-    LIBERAFX_CHECK(SpawnableHost::create(topologyChildPackage(), options, host) == Result::Ok &&
-        host->advance(0, 0) == Result::Ok);
-    auto spawn = SpawnableHostEvent{};
-    LIBERAFX_CHECK(host->popEvent(spawn) && spawn.kind == SpawnableHostEventKind::Spawn);
-    auto scope = SpawnableScope{};
-    scope.kind = SpawnableScopeKind::Instance;
-    std::memcpy(scope.containerId, id(42).data(), 16);
-    scope.instanceId = spawn.instanceId;
-    auto target = SpawnableDebugTarget{};
-    LIBERAFX_CHECK(host->debugTarget(scope, target) == Result::Ok);
-    auto system = std::array<std::uint8_t, 16>{};
-    system[0] = 1;
-    auto events = std::array<CpuParticleLifecycleEvent, 4>{};
-    auto nodes = std::array<topology::Node, 4>{};
-    auto eventCount = std::size_t{};
-    auto nodeCount = std::size_t{};
-    auto epoch = std::uint64_t{};
-    auto token = std::uint64_t{};
-    LIBERAFX_CHECK(host->captureCpuTopologyJournal(target, system.data(), events.data(), events.size(),
-        eventCount, nodes.data(), nodes.size(), nodeCount, epoch, token) == Result::Ok &&
-        host->setTimeScale(2) == Result::Ok && host->timeSnapshot().timeScale == 2 &&
-        host->commitCpuTopologyJournal(target, system.data(), token) == Result::Ok &&
-        host->stop() == Result::Ok);
-}
-
-void childForceAndPoolResetJournal()
-{
-    using namespace liberafx;
-    auto data = topologyChildPackage();
-    auto options = SpawnableHostOptions{};
-    options.cpuTopologyJournal = true;
-    options.cpuTopologyRequireCoordinator = true;
-    options.cpuTopologyJournalCapacityPerSystem = 16;
-    auto host = std::unique_ptr<SpawnableHost>{};
-    LIBERAFX_CHECK(SpawnableHost::create(data, options, host) == Result::Ok);
-    auto interrupted = captureLiveChild(*host);
-    LIBERAFX_CHECK(host->forceTerminate(interrupted.stream.target.scope) == Result::Ok &&
-        host->commitCpuTopologyJournal(interrupted.stream.target, interrupted.stream.systemId,
-            interrupted.coordinator, interrupted.token) == Result::NotReady &&
-        host->validateCpuTopologyJournal(interrupted.stream.target, interrupted.stream.systemId,
-            interrupted.coordinator, interrupted.epoch) == Result::NotReady &&
-        host->advance(1, 1) == Result::NotReady);
-    LIBERAFX_CHECK(host->stop() == Result::Ok);
-
-    host.reset();
-    LIBERAFX_CHECK(SpawnableHost::create(data, options, host) == Result::Ok);
-    auto committed = captureLiveChild(*host);
-    LIBERAFX_CHECK(host->commitCpuTopologyJournal(committed.stream.target, committed.stream.systemId,
-        committed.coordinator, committed.token) == Result::Ok);
-    LIBERAFX_CHECK(host->forceTerminate(committed.stream.target.scope) == Result::Ok &&
-        host->validateCpuTopologyJournal(committed.stream.target, committed.stream.systemId,
-            committed.coordinator, committed.epoch) == Result::InvalidHandle);
-    auto notice = SpawnableHostEvent{};
-    LIBERAFX_CHECK(host->popEvent(notice) && notice.kind == SpawnableHostEventKind::ForceTerminated &&
-        notice.instanceId == committed.stream.target.scope.instanceId);
-    LIBERAFX_CHECK(host->stop() == Result::Ok);
-
-    auto poolOptions = SpawnableHostPoolOptions{};
-    poolOptions.capacity = 1;
-    poolOptions.host = options;
-    auto pool = std::unique_ptr<SpawnableHostPool>{};
-    LIBERAFX_CHECK(SpawnableHostPool::create(data, poolOptions, pool) == Result::Ok);
-    auto lease = SpawnableHostLease{};
-    auto pooled = static_cast<SpawnableHost*>(nullptr);
-    LIBERAFX_CHECK(pool->acquire(lease, pooled) == Result::Ok);
-    auto stale = captureLiveChild(*pooled);
-    // Reset cancels even an outstanding token and invalidates the old lease.
-    LIBERAFX_CHECK(pool->release(lease) == Result::Ok &&
-        pool->lookup(lease, pooled) == Result::InvalidHandle && pooled == nullptr);
-    auto replacement = SpawnableHostLease{};
-    LIBERAFX_CHECK(pool->acquire(replacement, pooled) == Result::Ok &&
-        replacement.generation != lease.generation &&
-        pooled->validateCpuTopologyJournal(stale.stream.target, stale.stream.systemId,
-            stale.coordinator, stale.epoch) == Result::InvalidHandle &&
-        pooled->commitCpuTopologyJournal(stale.stream.target, stale.stream.systemId,
-            stale.coordinator, stale.token) == Result::InvalidHandle);
-    auto fresh = captureLiveChild(*pooled);
-    LIBERAFX_CHECK(fresh.stream.target.hostGeneration != stale.stream.target.hostGeneration &&
-        fresh.events[0].particleId == stale.events[0].particleId &&
-        pooled->commitCpuTopologyJournal(fresh.stream.target, fresh.stream.systemId,
-            fresh.coordinator, fresh.token) == Result::Ok &&
-        pool->release(replacement) == Result::Ok);
-}
-
 void ordinaryBoundaryKeepsEventOrder()
 {
     using namespace liberafx;
@@ -417,88 +103,34 @@ void ordinaryBoundaryKeepsEventOrder()
     LIBERAFX_CHECK(host->stop() == Result::Ok);
 }
 
-void schedulerCursorClockAndOrderWithoutJournals()
+void schedulerClockAndOrder()
 {
     using namespace liberafx;
-    // Both paths use the same authored route, but only strict mode uses the
-    // host-owned cursor storage. This does not exercise a topology barrier.
-    for (const auto strict : {false, true})
-    {
-        auto options = SpawnableHostOptions{};
-        options.cpuTopologyJournal = strict;
-        options.cpuTopologyRequireCoordinator = strict;
-        options.cpuTopologyJournalCapacityPerSystem = 16;
-        auto host = std::unique_ptr<SpawnableHost>{};
-        LIBERAFX_CHECK(SpawnableHost::create(package(true), options, host) == Result::Ok &&
-            host->setTimeScale(2) == Result::Ok && host->advance(0, 0) == Result::Ok);
-        auto event = SpawnableHostEvent{};
-        LIBERAFX_CHECK(host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn &&
-            event.time == 0);
-        const auto first = event.instanceId;
-        LIBERAFX_CHECK(host->advance(1, 1) == Result::Ok &&
-            host->popEvent(event) && event.kind == SpawnableHostEventKind::Destroy &&
-            event.instanceId == first && event.time == 2 &&
-            host->popEvent(event) && event.kind == SpawnableHostEventKind::Stop &&
-            event.instanceId == first && event.time == 2);
-        auto clock = host->timeSnapshot();
-        LIBERAFX_CHECK(clock.realTime == 1 && clock.effectTime == 2 &&
-            clock.realDelta == 1 && clock.effectDelta == 2 && clock.timeScale == 2);
-        LIBERAFX_CHECK(host->advance(1, 0) == Result::Ok && !host->popEvent(event));
-        clock = host->timeSnapshot();
-        LIBERAFX_CHECK(clock.realTime == 1 && clock.effectTime == 2 &&
-            clock.realDelta == 0 && clock.effectDelta == 0);
-        LIBERAFX_CHECK(host->advance(6, 5) == Result::Ok &&
-            host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn &&
-            event.instanceId != first && event.time == 12 && !host->popEvent(event));
-        clock = host->timeSnapshot();
-        LIBERAFX_CHECK(clock.realTime == 6 && clock.effectTime == 12 &&
-            clock.realDelta == 5 && clock.effectDelta == 10 && host->stop() == Result::Ok);
-    }
-}
-
-void strictPendingPumpMatchesOrdinary()
-{
-    using namespace liberafx;
-    struct Sample final {
-        Result result = Result::Ok;
-        bool available = false;
-        SpawnableHostEventKind kind{};
-        double time = 0;
-        std::size_t active = 0;
-    };
-    auto run = [](bool strict) {
-        auto options = SpawnableHostOptions{};
-        options.eventCapacity = 1;
-        options.cpuTopologyJournal = strict;
-        options.cpuTopologyRequireCoordinator = strict;
-        options.cpuTopologyJournalCapacityPerSystem = 16;
-        auto host = std::unique_ptr<SpawnableHost>{};
-        LIBERAFX_CHECK(SpawnableHost::create(package(true), options, host) == Result::Ok &&
-            host->advance(0, 0) == Result::Ok);
-        auto samples = std::array<Sample, 8>{};
-        for (auto index = std::size_t{}; index < samples.size(); ++index)
-        {
-            auto &sample = samples[index];
-            sample.result = host->advance(2, index == 0 ? 2 : 0);
-            auto event = SpawnableHostEvent{};
-            sample.available = host->popEvent(event);
-            sample.kind = event.kind;
-            sample.time = event.time;
-            sample.active = host->activeCount();
-        }
-        LIBERAFX_CHECK(samples[0].result == Result::QueueRejected);
-        return samples;
-    };
-    const auto ordinary = run(false);
-    const auto strict = run(true);
-    for (auto index = std::size_t{}; index < ordinary.size(); ++index)
-    {
-        LIBERAFX_CHECK(ordinary[index].result == strict[index].result &&
-            ordinary[index].available == strict[index].available &&
-            ordinary[index].kind == strict[index].kind &&
-            ordinary[index].time == strict[index].time &&
-            ordinary[index].active == strict[index].active);
-    }
+    auto host = std::unique_ptr<SpawnableHost>{};
+    LIBERAFX_CHECK(SpawnableHost::create(package(true), {}, host) == Result::Ok &&
+        host->setTimeScale(2) == Result::Ok && host->advance(0, 0) == Result::Ok);
+    auto event = SpawnableHostEvent{};
+    LIBERAFX_CHECK(host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn &&
+        event.time == 0);
+    const auto first = event.instanceId;
+    LIBERAFX_CHECK(host->advance(1, 1) == Result::Ok &&
+        host->popEvent(event) && event.kind == SpawnableHostEventKind::Destroy &&
+        event.instanceId == first && event.time == 2 &&
+        host->popEvent(event) && event.kind == SpawnableHostEventKind::Stop &&
+        event.instanceId == first && event.time == 2);
+    auto clock = host->timeSnapshot();
+    LIBERAFX_CHECK(clock.realTime == 1 && clock.effectTime == 2 &&
+        clock.realDelta == 1 && clock.effectDelta == 2 && clock.timeScale == 2);
+    LIBERAFX_CHECK(host->advance(1, 0) == Result::Ok && !host->popEvent(event));
+    clock = host->timeSnapshot();
+    LIBERAFX_CHECK(clock.realTime == 1 && clock.effectTime == 2 &&
+        clock.realDelta == 0 && clock.effectDelta == 0);
+    LIBERAFX_CHECK(host->advance(6, 5) == Result::Ok &&
+        host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn &&
+        event.instanceId != first && event.time == 12 && !host->popEvent(event));
+    clock = host->timeSnapshot();
+    LIBERAFX_CHECK(clock.realTime == 6 && clock.effectTime == 12 &&
+        clock.realDelta == 5 && clock.effectDelta == 10 && host->stop() == Result::Ok);
 }
 
 void ordinarySiblingRetirementOrder()
@@ -614,40 +246,33 @@ void rootDestroySpawnsOnceBeforeFinish()
     }
 }
 
-void strictAutoEndMatchesOrdinaryWithoutJournals()
+void autoEndKeepsEventOrder()
 {
     using namespace liberafx;
-    for (const auto strict : {false, true})
-    {
-        auto data = package();
-        data.autoDestroyWhenIdle = true;
-        data.onDestroyNodeId = id(42);
-        auto options = SpawnableHostOptions{};
-        options.cpuTopologyJournal = strict;
-        options.cpuTopologyRequireCoordinator = strict;
-        options.cpuTopologyJournalCapacityPerSystem = 16;
-        auto host = std::unique_ptr<SpawnableHost>{};
-        LIBERAFX_CHECK(SpawnableHost::create(std::move(data), options, host) == Result::Ok &&
-            host->advance(0, 0) == Result::Ok);
-        auto event = SpawnableHostEvent{};
-        LIBERAFX_CHECK(host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn);
-        const auto first = event.instanceId;
-        LIBERAFX_CHECK(host->advance(2, 2) == Result::Ok &&
-            host->popEvent(event) && event.kind == SpawnableHostEventKind::Destroy &&
-            event.instanceId == first && event.time == 2 &&
-            host->popEvent(event) && event.kind == SpawnableHostEventKind::Stop &&
-            event.instanceId == first && event.time == 2 &&
-            host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn &&
-            event.instanceId != first && event.time == 2);
-        const auto second = event.instanceId;
-        LIBERAFX_CHECK(host->advance(2, 0) == Result::Ok && !host->popEvent(event) &&
-            host->advance(4, 2) == Result::Ok &&
-            host->popEvent(event) && event.kind == SpawnableHostEventKind::Destroy &&
-            event.instanceId == second && event.time == 4 &&
-            host->popEvent(event) && event.kind == SpawnableHostEventKind::Stop &&
-            event.instanceId == second && event.time == 4 &&
-            !host->popEvent(event) && host->rootFinished() && host->stop() == Result::Ok);
-    }
+    auto data = package();
+    data.autoDestroyWhenIdle = true;
+    data.onDestroyNodeId = id(42);
+    auto host = std::unique_ptr<SpawnableHost>{};
+    LIBERAFX_CHECK(SpawnableHost::create(std::move(data), {}, host) == Result::Ok &&
+        host->advance(0, 0) == Result::Ok);
+    auto event = SpawnableHostEvent{};
+    LIBERAFX_CHECK(host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn);
+    const auto first = event.instanceId;
+    LIBERAFX_CHECK(host->advance(2, 2) == Result::Ok &&
+        host->popEvent(event) && event.kind == SpawnableHostEventKind::Destroy &&
+        event.instanceId == first && event.time == 2 &&
+        host->popEvent(event) && event.kind == SpawnableHostEventKind::Stop &&
+        event.instanceId == first && event.time == 2 &&
+        host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn &&
+        event.instanceId != first && event.time == 2);
+    const auto second = event.instanceId;
+    LIBERAFX_CHECK(host->advance(2, 0) == Result::Ok && !host->popEvent(event) &&
+        host->advance(4, 2) == Result::Ok &&
+        host->popEvent(event) && event.kind == SpawnableHostEventKind::Destroy &&
+        event.instanceId == second && event.time == 4 &&
+        host->popEvent(event) && event.kind == SpawnableHostEventKind::Stop &&
+        event.instanceId == second && event.time == 4 &&
+        !host->popEvent(event) && host->rootFinished() && host->stop() == Result::Ok);
 }
 
 auto target(liberafx::GeneratorInstanceId instance) -> liberafx::SpawnableScope
@@ -1254,21 +879,15 @@ int main()
     _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
 #endif
     std::setvbuf(stderr, nullptr, _IONBF, 0);
-    shortLivedChildJournal();
-    strictCaptureInputExclusionAndEpochs();
-    strictWorkerInputExclusion();
-    strictWorkerEventExclusion();
-    nonStrictWorkerEventBehavior();
-    nonStrictCaptureKeepsInputBehavior();
-    childForceAndPoolResetJournal();
+    stopAndForceDuringCallbackAreBusy();
+    callbackReadsEarlierEvents();
     ordinaryBoundaryKeepsEventOrder();
-    schedulerCursorClockAndOrderWithoutJournals();
-    strictPendingPumpMatchesOrdinary();
+    schedulerClockAndOrder();
     ordinarySiblingRetirementOrder();
     immediateDestroyRouteKeepsRetirementOrder();
     zeroDelayDestroyRouteUsesSameBoundary();
     rootDestroySpawnsOnceBeforeFinish();
-    strictAutoEndMatchesOrdinaryWithoutJournals();
+    autoEndKeepsEventOrder();
     atomicChildParameterUpdates();
     atomicChildCurveUpdates();
     scopedHost();
