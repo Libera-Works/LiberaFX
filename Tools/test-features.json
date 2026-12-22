@@ -2014,6 +2014,8 @@
         "Editor/Services/Samples/ParticleSamples.SharedChandelier.cs",
         "Editor/Assets/Samples/CpuSharedChandelier.lfxproj",
         "Tests/SharedChandelierFixtures.cs",
+        "Tests/SharedDirectionFixtures.cs",
+        "Editor/Views/Windows/SettingsWindow.SharedNames.cs",
         "Tests/DependencyCheckFixtures.cs",
         "Plugins/Unity/Runtime/Assets/LiberaFxEffectAsset.Dependencies.cs",
         "Plugins/Godot/src/Package/LiberaFxGodotPackageDependencies.cpp"
@@ -2026,6 +2028,9 @@
         "dotnet": [
           "--particle-samples",
           "--dependency-graph",
+          "--project-settings",
+          "--material-parameters-ui",
+          "--settings-fonts",
           "--shared-chandelier"
         ],
         "ctest": [

@@ -3161,7 +3161,7 @@ This reference covers 481 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsetreadattribute"></span>
 #### Read Point Attribute
 
-`PointSetReadAttribute` — Reads one of your own attributes of a Point Set at a Location, by name. Declare the attribute on a Point Attributes card (its Render Output's Point attributes, for example Size:Float), then type the same name here and pick its type. On a triangle the value is blended from the corners. A Point Set whose card does not declare the attribute reads 0.
+`PointSetReadAttribute` — Reads one of your own attributes of a Point Set at a Location, by name. Declare the attribute on a Point Attributes card (its Render Output's Point attributes, for example Size:Float), then type the same name here and pick its type. On a triangle the value is blended from the corners. A Point Set whose card does not declare the attribute reads 0. Of a shared name's attributes, Velocity, Rotation and Radius are converted from the game's axes and units, any other name arrives as sent; its Normal is on Read Point Attributes.
 
 - **Inputs:** Location `location`: `Location`
 - **Outputs:** Value `value`: `FloatX4`
@@ -4622,7 +4622,7 @@ This reference covers 481 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsetexternalpoints"></span>
 #### External Points
 
-`PointSetExternalPoints` — Any list of points the game sends, by slot: enemy positions, hits, waypoints. The game's Libera component gives the points (position, and optionally normal, UV and color) whenever they change. They have no triangles: pick Vertex in Point Set Sample. Until the game sends points the Point Set is empty. From Shared name: the points every publisher in the world gives under a registered shared name (for example SM_Chandelier_A/Candles; a group reads all its names), relative to this effect, with the name's attributes and Alive (1 while published, 0 for a moment after a point goes). One effect lights every chandelier. No publisher: the set is empty.
+`PointSetExternalPoints` — Any list of points the game sends, by slot: enemy positions, hits, waypoints. The game's Libera component gives the points (position, and optionally normal, UV and color) whenever they change. They have no triangles: pick Vertex in Point Set Sample. Until the game sends points the Point Set is empty. From Shared name: the points every publisher in the world gives under a registered shared name (for example SM_Chandelier_A/Candles; a group reads all its names), relative to this effect, with the name's attributes and Alive (1 while published, 0 for a moment after a point goes). Among them, Normal, Velocity, Rotation and Radius are converted from the game's axes and units, like the position; any other name arrives as sent. One effect lights every chandelier. No publisher: the set is empty.
 
 - **Inputs:** Implicit definition port: `Model`
 - **Outputs:** Points `points`: `Model`

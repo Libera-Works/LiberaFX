@@ -622,6 +622,10 @@ default file on this computer is used and nobody else sees its lists. Switch bac
 to **Default** to work without those extra catalogs. Switching profiles doesn't
 rewrite nodes or Group revisions already saved in an open graph.
 
+**Shared Names** lists the [shared names](point-sets.md#shared-points) of the
+project with the attributes of each, and adds new ones. The list is in the Project
+settings file.
+
 **Node Packs** lists the [GPU node packs](gpu-particles.md#own-gpu-nodes) in the
 project's node definitions directory. The nodes of a pack are offered, and effects
 that use them convert, while its checkbox is ticked.

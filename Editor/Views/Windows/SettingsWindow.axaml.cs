@@ -46,6 +46,7 @@ public partial class SettingsWindow : Window
         MaterialParametersProject.Text = text.Get("MaterialParameters.Settings.Project", project.Name);
         ShowMaterialParameterRows(project.Settings.EffectiveMaterialParameters);
         LoadGlobalGameIo(project);
+        LoadSharedNames(project);
         QualityLevelsProject.Text = text.Get("QualityLod.Settings.Project", project.Name);
         ShowNodePacks(project);
     }
@@ -268,6 +269,7 @@ public partial class SettingsWindow : Window
             LoadRenderTargets(model.TeamProfiles.Active);
             LoadMaterialParameters(model.TeamProfiles.Active);
             LoadGlobalGameIo(model.TeamProfiles.Active);
+            LoadSharedNames(model.TeamProfiles.Active);
             LoadNodePacks(model.TeamProfiles.Active);
             LoadQualityLevels(model.TeamProfiles.Active);
         }

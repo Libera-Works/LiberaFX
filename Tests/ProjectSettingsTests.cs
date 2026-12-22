@@ -233,8 +233,9 @@ internal static class ProjectSettingsTests
 
         var candles = new SharedPointName(Guid.NewGuid(), "SM_Chandelier_A/Candles", [new SharedPointAttribute("Heat")]);
         var torches = new SharedPointName(Guid.NewGuid(), "SM_Torch/Flames", [new SharedPointAttribute("Heat")]);
+        var arrows = new SharedPointName(Guid.NewGuid(), "Hero/Arrows", [new SharedPointAttribute("Normal", "Float3"), new SharedPointAttribute("Tint", "Float3")]); // #367
         var group = new SharedPointName(Guid.NewGuid(), "Castle/Fires", [new SharedPointAttribute("Heat")], [candles.Id, torches.Id]);
-        Require(alice.SaveSharedPointNames(alice.Active.Id, [candles, torches, group]), alice.Status);
+        Require(alice.SaveSharedPointNames(alice.Active.Id, [candles, torches, group, arrows]), alice.Status);
         Require(alice.SaveRenderTargets(alice.Active.Id, [.. RenderTargets.DefaultSlots, Glow]), alice.Status);
         Require(File.Exists(path) && alice.ProjectSettingsPath(alice.Active) == path && !File.Exists(Path.Combine(root, "alice", "groups", ProjectSettingsFile.FileName)),
             "the lists are written into the Project settings file, wherever it is.");
@@ -248,6 +249,7 @@ internal static class ProjectSettingsTests
         Require(RenderTargets.Current.Any(slot => slot.Name == "Glow") && SharedPointNames.Find(group.Id) is { } found &&
                 SharedPointNames.Expand(found).SequenceEqual(["SM_Chandelier_A/Candles", "SM_Torch/Flames"]),
             "the active project's lists drive the compiler's current lists.");
+        Require(SharedPointNames.Find(arrows.Id)!.Attributes.SequenceEqual(arrows.Attributes), "the file keeps the attributes, a Normal too.");
         // A third editor that points at the file later sees them at once, and keeps the path across restarts.
         var carol = new TeamProfilesService(Path.Combine(root, "carol", "team-profiles.json"));
         Require(carol.SetProjectSettingsFile(carol.Active.Id, path), carol.Status);
@@ -258,7 +260,7 @@ internal static class ProjectSettingsTests
 
         // Bob renames a name: the id stays, so Alice's readers keep it; his save keeps Alice's slots (read before write).
         var renamed = candles with { Name = "SM_Chandelier_B/Candles" };
-        Require(bob.SaveSharedPointNames(bob.Active.Id, [renamed, torches, group]), bob.Status);
+        Require(bob.SaveSharedPointNames(bob.Active.Id, [renamed, torches, group, arrows]), bob.Status);
         Require(alice.ReloadProjectSettings(), alice.Status);
         Same(alice.Active, bob.Active, "after Bob renames a name");
         Require(alice.Active.EffectiveSharedPointNames.Single(item => item.Id == candles.Id).Name == "SM_Chandelier_B/Candles" &&
@@ -271,7 +273,7 @@ internal static class ProjectSettingsTests
         Require(before.SequenceEqual(File.ReadAllBytes(path)), "saving unchanged lists rewrites the same bytes.");
         using var document = JsonDocument.Parse(before);
         Require(document.RootElement.GetProperty("version").GetInt32() == 1 &&
-                document.RootElement.GetProperty("sharedPointNames").GetArrayLength() == 3 &&
+                document.RootElement.GetProperty("sharedPointNames").GetArrayLength() == 4 &&
                 document.RootElement.GetProperty("renderTargetSlots").GetArrayLength() == 2, "the file holds version 1 and both lists.");
     }
 

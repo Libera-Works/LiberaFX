@@ -33,6 +33,29 @@ internal static class MaterialParameterUiTests
         Console.WriteLine("PASS material parameter lists of the editor");
     }
 
+    // #367: Settings ▸ Project ▸ Shared Names adds a name and says which attributes are converted.
+    private static void SharedNames(SettingsWindow settings, MainViewModel model, string? captureDirectory)
+    {
+        settings.FindControl<TabControl>("SettingsTabs")!.SelectedItem = settings.FindControl<TabItem>("SharedNamesTab");
+        void Add(string name, string attributes)
+        {
+            settings.FindControl<TextBox>("SharedNameName")!.Text = name;
+            settings.FindControl<TextBox>("SharedNameAttributes")!.Text = attributes;
+            settings.FindControl<Button>("AddSharedNameButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+        }
+        IReadOnlyList<SharedPointName> List() => model.TeamProfiles.Active.EffectiveSharedPointNames;
+        string? Told() => settings.FindControl<TextBlock>("SharedNameError")!.Text;
+        Add("Hero/Arrows", "Velocity:Float");
+        Require(List().Count == 0 && Told()!.Contains("'Velocity'"), "a converted name with another type is refused: " + Told());
+        Add("Hero/Arrows", "Velocity, Heat:Float");
+        Require(List() is [{ Name: "Hero/Arrows", Attributes: [{ Type: "Float3" }, _] }] && SharedPointNames.Current.Count == 1 && Told() == "", "the name is added, and the compiler has it: " + Told());
+        settings.UpdateLayout();
+        Require(settings.FindControl<StackPanel>("SharedNameRows")!.GetVisualDescendants().OfType<TextBlock>().Any(item => item.Text == "Velocity:Float3, Heat:Float"), "the row lists the attributes");
+        Require(settings.FindControl<TextBlock>("SharedNamesFixed")!.Text!.Contains("Velocity"), "the page says which names are converted");
+        Capture(settings, captureDirectory, "settings-shared-names");
+    }
+
     private static string[] Names(Control view) => view.GetVisualDescendants().OfType<SelectableTextBlock>().Select(item => item.Text ?? "").ToArray();
 
     private static void Inspector(string? captureDirectory) => MaterialParameterFixtures.With(MaterialParameterFixtures.Project, () =>
@@ -128,6 +151,7 @@ internal static class MaterialParameterUiTests
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
             Require(List() is { Parameters: [{ Name: "Glow", Retired: true }, { Name: "Heat", Retired: false }] }, "Retire keeps the entry: " + Told());
+            SharedNames(settings, model, captureDirectory);
         }
         finally
         {

@@ -3161,7 +3161,7 @@ title: 標準ノード図鑑
 <span id="node-pointsetreadattribute"></span>
 #### Read Point Attribute
 
-`PointSetReadAttribute` — Location にある Point Set の、自分で作ったアトリビュートを名前で読みます。Point Attributes カードでアトリビュートを宣言し（描画出力の「Point attributes」に、例えば Size:Float）、ここに同じ名前を入れて型を選びます。三角形の上では角の値を混ぜます。そのアトリビュートを宣言していない Point Set では 0 になります。
+`PointSetReadAttribute` — Location にある Point Set の、自分で作ったアトリビュートを名前で読みます。Point Attributes カードでアトリビュートを宣言し（描画出力の「Point attributes」に、例えば Size:Float）、ここに同じ名前を入れて型を選びます。三角形の上では角の値を混ぜます。そのアトリビュートを宣言していない Point Set では 0 になります。 共有名のアトリビュートでは、Velocity・Rotation・Radius がゲームの軸と単位から変換され、ほかの名前は送られたまま届きます。Normal は Read Point Attributes で読みます。
 
 - **入力:** Location `location`: `Location`
 - **出力:** 値 `value`: `FloatX4`
@@ -4622,7 +4622,7 @@ title: 標準ノード図鑑
 <span id="node-pointsetexternalpoints"></span>
 #### External Points
 
-`PointSetExternalPoints` — ゲームが送る任意の点のリストを、スロットで受け取ります（敵の位置、着弾点、経由地など）。ゲーム側の Libera コンポーネントが、変わるたびに点（位置と、必要なら法線・UV・色）を渡します。三角形はないので、Point Set Sample では頂点を選びます。届くまでは Point Set は空です。 受け取り元を「共有名」にすると、登録した共有名（例：SM_Chandelier_A/Candles。グループならそのすべての名前）で世界中の出し手が出した点を、このエフェクトから見た位置で受け取ります。名前の属性と Alive（出ている間は 1、消えた点はしばらく 0）も付きます。1 つのエフェクトですべてのシャンデリアを灯せます。出し手がいなければ空です。
+`PointSetExternalPoints` — ゲームが送る任意の点のリストを、スロットで受け取ります（敵の位置、着弾点、経由地など）。ゲーム側の Libera コンポーネントが、変わるたびに点（位置と、必要なら法線・UV・色）を渡します。三角形はないので、Point Set Sample では頂点を選びます。届くまでは Point Set は空です。 受け取り元を「共有名」にすると、登録した共有名（例：SM_Chandelier_A/Candles。グループならそのすべての名前）で世界中の出し手が出した点を、このエフェクトから見た位置で受け取ります。名前の属性と Alive（出ている間は 1、消えた点はしばらく 0）も付きます。そのうち Normal・Velocity・Rotation・Radius は、位置と同じようにゲームの軸と単位から変換され、ほかの名前は送られたまま届きます。1 つのエフェクトですべてのシャンデリアを灯せます。出し手がいなければ空です。
 
 - **入力:** 定義上の既定ピン: `Model`
 - **出力:** 点 `points`: `Model`

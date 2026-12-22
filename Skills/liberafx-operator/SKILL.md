@@ -512,7 +512,12 @@ For groups and runtime mapping use `libera_graph_describe_group`,
 - Shared Point Sets (#201): External Points with `source` = `shared` reads the
   points every publisher gives under a registered shared name (asset-rooted,
   `SM_Chandelier_A/Candles`; a group lists several), relative to the effect,
-  with the name's attributes and `Alive` as user columns. The card stores the
+  with the name's attributes and `Alive` as user columns. The attributes named
+  `Normal`, `Velocity` (Float3), `Rotation` (Float4 quaternion) and `Radius`
+  (Float) are converted from the game's axes and units, like the position; any
+  other name arrives as sent. Read Normal with Read Point Attributes, the rest
+  with Read Point Attribute. Export the effects that read the name again after a
+  change. The card stores the
   registry id (`shared`) and the name it last saw (`sharedName`). Manage the
   registry with `libera_shared_point_names` (`list` / `set` / `remove`; remove
   needs `confirm=true` while effects read the name). For the same effect at many

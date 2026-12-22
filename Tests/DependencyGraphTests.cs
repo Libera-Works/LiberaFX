@@ -243,6 +243,12 @@ internal static class DependencyGraphTests
         var added = JsonDocument.Parse(Pump(SharedPointMcpTools.Names(main, "set", name: "SM_Chandelier_A/Candles", attributes: "Flame:Float"))).RootElement;
         var id = added.GetProperty("saved").GetProperty("id").GetGuid();
         Require(SharedPointNames.Find(id)?.Attributes.Single().Name == "Flame", "The registry holds the new name for the compiler.");
+        // #367: a name LIBERA FX converts brings its type, and is refused with another.
+        var flying = JsonDocument.Parse(Pump(SharedPointMcpTools.Names(main, "set", name: "Hero/Arrows", attributes: "Velocity"))).RootElement.GetProperty("saved");
+        Require(flying.GetProperty("attributes").GetString() == "Velocity:Float3", "Velocity is a Float3.");
+        try { Pump(SharedPointMcpTools.Names(main, "set", id: flying.GetProperty("id").GetString(), attributes: "Velocity:Float")); throw new InvalidOperationException("A Float is no velocity."); }
+        catch (ModelContextProtocol.McpException ex) { Require(ex.Message.Contains("'Velocity'") && ex.Message.Contains("another name"), ex.Message); }
+        Pump(SharedPointMcpTools.Names(main, "remove", id: flying.GetProperty("id").GetString()));
         Require(graph.EnterLayer(GraphLayer.Attribute), "The Attribute Graph opens.");
         var reader = graph.CreateNode(new GraphNodeKind(PointSetTable.ExternalPointsKind));
         graph.SetParameter(reader, "source", JsonSerializer.SerializeToElement("shared"));
