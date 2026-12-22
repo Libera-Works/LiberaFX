@@ -902,8 +902,6 @@
         "Plugins/Unity/Runtime/Components/LiberaFxEffect.cs",
         "Plugins/Unity/Runtime/Components/LiberaFxEffect.Actions.cs",
         "Plugins/Unity/Runtime/Components/LiberaFxEffect.Control.cs",
-        "Plugins/Unity/Runtime/Components/LiberaFxEffect.GameIo.cs",
-        "Plugins/Unity/Runtime/Components/LiberaFxEffect.State.cs",
         "Plugins/Unity/Runtime/Components/LiberaFxEffect.Events.cs",
         "Plugins/Unity/Runtime/Components/LiberaFxEffect.Camera.cs",
         "Plugins/Unity/Runtime/Host/LiberaFxSharedSimulation.cs",
@@ -2308,18 +2306,23 @@
         "Plugins/Godot/src/Player/LiberaFxGodotPlayerState.cpp",
         "Plugins/Godot/src/Player/LiberaFxGodotGameIoEvent.h",
         "Plugins/Godot/doc_classes/**",
-        "Plugins/Godot/Tests/game_api_smoke.gd"
+        "Plugins/Godot/Tests/game_api_smoke.gd",
+        "Plugins/Unity/Runtime/Components/LiberaFxEffect.GameIo.cs",
+        "Plugins/Unity/Runtime/Components/LiberaFxEffect.State.cs",
+        "Plugins/Unity/Editor/Tests/Host/LiberaGameApiVerification.cs"
       ],
       "dependsOn": ["runtime-host", "game-io", "fixed-step-engines"],
       "tests": {
         "ctest": ["liberafx_interop_game_api_tests"],
         "unreal": ["Libera.Runtime.GameApi"],
-        "godot": ["game_api_smoke"]
+        "godot": ["game_api_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaGameApiVerification.Run"]
       },
       "smoke": {
         "ctest": ["liberafx_interop_game_api_tests"],
         "unreal": ["Libera.Runtime.GameApi"],
-        "godot": ["game_api_smoke"]
+        "godot": ["game_api_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaGameApiVerification.Run"]
       }
     },
     {

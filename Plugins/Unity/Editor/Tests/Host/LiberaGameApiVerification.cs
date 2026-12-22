@@ -1,0 +1,352 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using UnityEditor;
+using UnityEngine;
+
+namespace LiberaFx.Unity.Editor
+{
+    /// <summary>
+    /// #290 (docs/design/game-api.md §3 and the scenario of §4, the rows of stage A2): the LiberaFxEffect component's states,
+    /// play / play again / pause / resume / restart / finish / stop, Signals and properties by name, calls from another
+    /// thread, a package that cannot play and one that waits for a library. The same table as Unreal's Libera.Runtime.GameApi
+    /// and Godot's game_api_smoke. Fixtures: RootGameIo.lfxp (Input Property "position", Input Signal "trigger" -> Output
+    /// Signal "finished", Output Property "tint"), finish-cpu-rockets.lfxp and finish-launch.lfxp (Tests/FinishFixtures.cs),
+    /// and gpu-point-set-library-soft.lfxp (one soft library slot, GPU particles). Set LIBERAFX_UNITY_GAME_API_FIXTURE (the
+    /// file), LIBERAFX_UNITY_FINISH_FIXTURES and LIBERAFX_UNITY_POINT_SET_FIXTURES (directories).
+    /// Run LiberaFx.Unity.Editor.LiberaGameApiVerification.Run in a dedicated project (no -quit); it exits the Editor.
+    /// </summary>
+    [InitializeOnLoad]
+    public static class LiberaGameApiVerification
+    {
+        const string Key = "LiberaGameApiVerification.Active";
+        const string LibraryFolder = "Assets/LiberaGameApiLibraries";
+        const double Step = 1d / 60;
+        static string finishFixtures, pointSetFixtures;
+        static byte[] gameIo;
+        static LiberaFxEffect effect;
+        static readonly List<LiberaFxGameIoEvent> signals = new List<LiberaFxGameIoEvent>();
+        static readonly List<string> errors = new List<string>();
+        static IEnumerator<object> script;
+        static int lastFrame;
+        static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "game-api-verification.txt");
+
+        static LiberaGameApiVerification() => EditorApplication.playModeStateChanged += Changed;
+
+        public static void Run()
+        {
+            File.WriteAllText(ResultPath, "STARTED\n");
+            SessionState.SetBool(Key, true);
+            EditorSettings.enterPlayModeOptionsEnabled = false;
+            EditorApplication.delayCall += () => EditorApplication.isPlaying = true;
+        }
+
+        static void Changed(PlayModeStateChange state)
+        {
+            if (!SessionState.GetBool(Key, false) || state != PlayModeStateChange.EnteredPlayMode) return;
+            try
+            {
+                gameIo = File.ReadAllBytes(Fixture("LIBERAFX_UNITY_GAME_API_FIXTURE"));
+                finishFixtures = Fixture("LIBERAFX_UNITY_FINISH_FIXTURES");
+                pointSetFixtures = Fixture("LIBERAFX_UNITY_POINT_SET_FIXTURES");
+                Time.captureFramerate = 60; // every frame advances the effect by exactly 1/60 s
+                script = Script();
+                lastFrame = Time.frameCount;
+                EditorApplication.update += Next;
+            }
+            catch (Exception error) { End(error); }
+        }
+
+        static string Fixture(string variable)
+        {
+            var path = Environment.GetEnvironmentVariable(variable);
+            Require(!string.IsNullOrEmpty(path) && (File.Exists(path) || Directory.Exists(path)), "Set " + variable + ".");
+            return path;
+        }
+
+        // One step of the script per frame; each yield lets one frame of 1/60 s pass.
+        static void Next()
+        {
+            try
+            {
+                if (Time.frameCount == lastFrame) return;
+                lastFrame = Time.frameCount;
+                if (script.MoveNext()) return;
+                EditorApplication.update -= Next;
+                File.WriteAllText(ResultPath, "PASS: Unity game API: states, play, pause, restart, finish, stop, names, threads and loading\n");
+                End(null);
+            }
+            catch (Exception error) { EditorApplication.update -= Next; End(error); }
+        }
+
+        static IEnumerator<object> Script()
+        {
+            for (var frame = 0; frame < 2; ++frame) yield return null; // until frames have the length set above
+            foreach (var part in new[] { PlayAndPause(), Names(), Stops(), Threads(), Finishes(), Fails(), WaitsForLibrary() })
+                while (part.MoveNext()) yield return null;
+        }
+
+        static IEnumerator<object> PlayAndPause()
+        {
+            Place(gameIo);
+            Is(LiberaFxEffectState.Idle, "Before Play");
+            Require(!effect.IsPlaying && effect.EffectTime == 0, "Nothing plays before Play.");
+            Require(Ok(effect.Stop()) && Ok(effect.Finish()), "Stop and Finish of an idle effect do nothing.");
+            Is(LiberaFxEffectState.Idle, "After them");
+            Require(Ok(effect.Pause()) && !effect.IsPaused, "An idle effect cannot be paused.");
+            Require(effect.SendSignal("trigger") == NativeResult.NotReady, "An idle effect takes no Signal.");
+            Require(!effect.TryGetProperty("position", out double[] _), "An idle effect has no values.");
+            Play();
+            for (var frame = 0; frame < 3; ++frame) yield return null;
+            var time = effect.EffectTime;
+            Require(Math.Abs(time - 3 * Step) < 1e-5, "The effect time in seconds: " + time);
+            Require(Ok(effect.Play()) && effect.EffectTime == time, "Play on a playing effect does nothing.");
+            Require(Ok(effect.Pause()) && Ok(effect.Pause()), "Pause, twice.");
+            for (var frame = 0; frame < 2; ++frame) yield return null;
+            Is(LiberaFxEffectState.Playing, "Paused is not a state");
+            Require(effect.IsPaused && effect.IsPlaying && effect.EffectTime == time, "The time stands still in a pause.");
+            Require(Ok(effect.Play()) && !effect.IsPaused && effect.EffectTime == time, "Play goes on when paused.");
+            yield return null;
+            Require(Math.Abs(effect.EffectTime - time - Step) < 1e-5, "It goes on from there: " + effect.EffectTime);
+            Require(Ok(effect.Pause()) && Ok(effect.Resume()) && !effect.IsPaused, "Resume ends the pause.");
+            time = effect.EffectTime;
+            effect.TimeScale = 2;
+            yield return null;
+            Require(Math.Abs(effect.EffectTime - time - 2 * Step) < 1e-5, "Twice as fast: " + (effect.EffectTime - time));
+            Require(Ok(effect.Restart()) && effect.EffectTime == 0, "Restart plays from 0.");
+            Is(LiberaFxEffectState.Playing, "Restart");
+        }
+
+        static IEnumerator<object> Names()
+        {
+            Place(gameIo);
+            Play();
+            yield return null;
+            Require(effect.GetGameIoPorts().Select(port => port.Name).OrderBy(name => name, StringComparer.Ordinal)
+                .SequenceEqual(new[] { "finished", "position", "tint", "trigger" }), "The Signals and properties of the package.");
+            Require(effect.TryGetProperty("position", out double[] before) && before.Length == 3, "Read an Input Property.");
+            Require(effect.TryGetProperty("tint", out Color _), "Read an Output Property.");
+            Require(Ok(effect.SetProperty("position", new Vector3(1, 2, 3))), "Set a position: " + effect.LastError);
+            yield return null;
+            Require(effect.TryGetProperty("position", out Vector3 position) && Vector3.Distance(position, new Vector3(1, 2, 3)) < 1e-4f,
+                "Read it back: " + position);
+            Require(Ok(effect.ClearProperty("position")), "Clear it: " + effect.LastError);
+            yield return null;
+            Require(effect.TryGetProperty("position", out double[] cleared) && cleared.SequenceEqual(before), "Cleared: the package's value again.");
+            Require(!effect.TryGetProperty("position", out float _) && !effect.TryGetProperty("no such", out double[] _),
+                "A property has its width and its name.");
+            Require(!Ok(effect.SetProperty("no such", 1f)) && !Ok(effect.SetProperty("position", 1f)) && !Ok(effect.ClearProperty("no such")) &&
+                !Ok(effect.SendSignal("no such")) && effect.IsPlaying, "An unknown name or a wrong value is refused, and the effect goes on.");
+            signals.Clear();
+            Require(Ok(effect.SendSignal("trigger")) && signals.Count == 0, "The answer to a Signal does not come inside the call.");
+            yield return null;
+            Require(signals.Count == 1 && signals[0].Name == "finished" && signals[0].InstanceId == 0, "It comes with the next frame.");
+        }
+
+        static IEnumerator<object> Stops()
+        {
+            Place(gameIo);
+            Play();
+            yield return null;
+            Require(Ok(effect.Stop()) && !effect.IsPlaying && effect.EffectTime == 0, "Stop ends it in the call.");
+            Is(LiberaFxEffectState.Idle, "Stop");
+            Require(Ok(effect.Stop()), "Stop again.");
+            Play();
+            Require(Ok(effect.Stop("no such")), "Stop with a Signal that the effect does not have.");
+            Is(LiberaFxEffectState.Idle, "It is a Stop");
+            Play();
+            signals.Clear();
+            Require(Ok(effect.SendSignal("trigger")) && Ok(effect.Stop()), "Stop after a Signal.");
+            yield return null;
+            Require(signals.Count == 0, "Stop drops what the game has not got yet.");
+            Play();
+            Require(Ok(effect.Stop("trigger")) && effect.IsPlaying, "Stop with a Signal leaves the end to the effect.");
+            yield return null;
+            Require(signals.Count == 1, "The effect got it.");
+        }
+
+        static IEnumerator<object> Threads()
+        {
+            Place(gameIo);
+            Play();
+            yield return null;
+            var results = new List<NativeResult>();
+            var told = new List<string>();
+            Application.LogCallback log = (message, _, type) => { if (type == LogType.Warning) lock (told) told.Add(message); };
+            Application.logMessageReceivedThreaded += log;
+            Exception failure = null;
+            var time = effect.EffectTime;
+            var called = effect;
+            var thread = new Thread(() =>
+            {
+                try
+                {
+                    for (var repeat = 0; repeat < 2; ++repeat)
+                        results.AddRange(new[] { called.Play(), called.Restart(), called.Pause(), called.Resume(), called.Finish(), called.Stop(),
+                            called.SendSignal("trigger"), called.SetProperty("position", new double[] { 1, 2, 3 }) });
+                }
+                catch (Exception error) { failure = error; }
+            });
+            thread.Start();
+            thread.Join();
+            Application.logMessageReceivedThreaded -= log;
+            Require(failure == null, "A call from another thread throws: " + failure);
+            Require(results.Count == 16 && results.All(result => result == NativeResult.Busy), "Calls from another thread are Busy: " + string.Join(", ", results));
+            foreach (var call in new[] { "Restart", "Pause", "Finish", "Stop", "SendSignal" })
+                Require(told.Count(message => message.Contains(": " + call + " was called from another thread")) == 1, call + " says so once.");
+            Require(effect.IsPlaying && !effect.IsPaused && effect.EffectTime == time, "They do nothing.");
+        }
+
+        static IEnumerator<object> Finishes()
+        {
+            Place(File.ReadAllBytes(Path.Combine(finishFixtures, "finish-cpu-rockets.lfxp")));
+            Play();
+            for (var frame = 0; frame < 6; ++frame) yield return null;
+            Require(Ok(effect.Finish()) && effect.IsPlaying, "Finish: " + effect.LastError);
+            Is(LiberaFxEffectState.Ending, "Finish while particles live");
+            var frames = 0;
+            for (; effect.IsPlaying && frames < 600; ++frames) yield return null;
+            Require(frames > 1, "It waits for them.");
+            Is(LiberaFxEffectState.Finished, "Once they are gone");
+            Require(effect.EffectTime > 6 * Step, "The last time can be read: " + effect.EffectTime);
+            Require(Ok(effect.Finish()) && Ok(effect.Pause()) && !effect.IsPaused, "Finish and Pause of a finished effect do nothing.");
+            Is(LiberaFxEffectState.Finished, "After them");
+            Play();
+            Require(effect.EffectTime == 0, "A finished effect plays from 0.");
+            for (var frame = 0; frame < 6; ++frame) yield return null;
+            Require(Ok(effect.Finish(0)), "Finish now: " + effect.LastError);
+            yield return null;
+            Is(LiberaFxEffectState.Finished, "With the next frame");
+
+            // A Signal of the game ends this one: the Output Signal of its end comes although nothing advances after it.
+            Place(File.ReadAllBytes(Path.Combine(finishFixtures, "finish-launch.lfxp")));
+            Play();
+            for (var frame = 0; frame < 60; ++frame) yield return null;
+            Require(Ok(effect.SendSignal("hit")) && effect.IsPlaying, "The effect takes the Signal: " + effect.LastError);
+            for (frames = 0; effect.State != LiberaFxEffectState.Finished && frames < 120; ++frames) yield return null;
+            Is(LiberaFxEffectState.Finished, "After the explosion");
+            yield return null;
+            Require(signals.Count == 1 && signals[0].Name == "finished", "Its last Output Signal arrives.");
+
+            // The handler of a frame's Signal sends another one and ends the effect in the same frame.
+            Place(gameIo);
+            Play();
+            yield return null;
+            effect.SignalReceived += SendOnce;
+            Require(Ok(effect.SendSignal("trigger")) && signals.Count == 0, "Ask for the first answer.");
+            yield return null;
+            yield return null;
+            Is(LiberaFxEffectState.Finished, "Ended inside a handler");
+            Require(signals.Count == 2, "What a handler caused in the last frame comes in the next one: " + signals.Count);
+        }
+
+        static void SendOnce(LiberaFxGameIoEvent item)
+        {
+            effect.SignalReceived -= SendOnce;
+            Require(Ok(effect.SendSignal("trigger")) && Ok(effect.Finish(0)), "Calls from inside a handler: " + effect.LastError);
+        }
+
+        static IEnumerator<object> Fails()
+        {
+            Place(null);
+            Require(!Ok(effect.Play()) && !string.IsNullOrEmpty(effect.LastError) && errors.Count == 1, "Without a package Play says why.");
+            Is(LiberaFxEffectState.Failed, "Without a package");
+            Require(effect.GetGameIoPorts().Count == 0, "It has no Signals and properties.");
+            effect.Package = Asset(gameIo.Take(gameIo.Length / 2).ToArray());
+            Require(!Ok(effect.Play()) && errors.Count == 2 && errors[1] == effect.LastError, "A broken package: the Error event has the message.");
+            Is(LiberaFxEffectState.Failed, "A broken package");
+            Require(Ok(effect.Stop()), "Stop of a failed effect.");
+            Is(LiberaFxEffectState.Idle, "After it");
+            effect.Package = Asset(gameIo);
+            Play();
+            yield return null;
+            Require(errors.Count == 2 && string.IsNullOrEmpty(effect.LastError), "Another package plays: " + effect.LastError);
+        }
+
+        static IEnumerator<object> WaitsForLibrary()
+        {
+            var bytes = File.ReadAllBytes(Path.Combine(pointSetFixtures, "gpu-point-set-library-soft.lfxp"));
+            bytes[28] = 0; // root GPU particles need a manually ended root, as in LiberaPointSetGpuVerification
+            Place(bytes);
+            var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+            Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding
+                { nodeId = File.ReadAllText(Path.Combine(pointSetFixtures, "gpu-point-set.node.txt")).Trim(), spawnRate = 1, sizeScale = 1 } });
+            Set(effect, "engineBindings", bindings);
+            Require(Ok(effect.Play()) && !effect.IsPlaying && errors.Count == 0, "Play waits: " + effect.LastError);
+            Is(LiberaFxEffectState.Loading, "While the library is not bound");
+            Require(effect.LastError.Contains("'Shapes' ("), "LastError names the library: " + effect.LastError);
+            Require(effect.SendSignal("any") == NativeResult.NotReady, "A Signal while loading is not kept.");
+            Require(Ok(effect.Stop()), "Stop cancels the wait.");
+            Is(LiberaFxEffectState.Idle, "After it");
+            yield return null;
+            Is(LiberaFxEffectState.Idle, "It stays stopped");
+            Require(Ok(effect.Play()), "Wait again.");
+            for (var frame = 0; frame < 2; ++frame) yield return null;
+            Is(LiberaFxEffectState.Loading, "Still waiting");
+            AssetDatabase.DeleteAsset(LibraryFolder);
+            Directory.CreateDirectory(LibraryFolder);
+            const string file = "gpu-point-set-library-small.lfxpts";
+            File.Copy(Path.Combine(pointSetFixtures, file), LibraryFolder + "/" + file);
+            AssetDatabase.ImportAsset(LibraryFolder + "/" + file, ImportAssetOptions.ForceSynchronousImport);
+            var library = AssetDatabase.LoadAssetAtPath<LiberaFxLibraryAsset>(LibraryFolder + "/" + file);
+            Require(library && library.IsRegistered, "The library asset registers its content.");
+            effect.Package.SetSoftLibraries(new[] { new LazyLoadReference<LiberaFxLibraryAsset>(library) });
+            for (var frame = 0; frame < 2; ++frame) yield return null;
+            Require(effect.IsPlaying, "It starts once the library is bound: " + effect.State + " " + effect.LastError);
+            Require(Ok(effect.Stop()), "Stop: " + effect.LastError);
+        }
+
+        static LiberaFxEffectAsset Asset(byte[] bytes)
+        {
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
+            asset.SetPackageBytes(bytes);
+            return asset;
+        }
+
+        static void Place(byte[] bytes)
+        {
+            if (effect) UnityEngine.Object.DestroyImmediate(effect.gameObject);
+            signals.Clear();
+            errors.Clear();
+            var owner = new GameObject("Game API effect");
+            owner.SetActive(false);
+            effect = owner.AddComponent<LiberaFxEffect>();
+            Set(effect, "playOnEnable", false);
+            Set(effect, "useSharedSimulation", false); // every frame is done when the script goes on
+            effect.Package = bytes == null ? null : Asset(bytes);
+            effect.SignalReceived += signals.Add;
+            effect.Error += (_, message) => errors.Add(message);
+            owner.SetActive(true);
+        }
+
+        static void Play()
+        {
+            Require(Ok(effect.Play()), "Play: " + effect.LastError);
+            Is(LiberaFxEffectState.Playing, "Play");
+        }
+
+        static bool Ok(NativeResult result) => result == NativeResult.Ok;
+
+        static void Is(LiberaFxEffectState expected, string when) =>
+            Require(effect.State == expected, when + ": the state is " + effect.State + ", not " + expected + ". " + effect.LastError);
+
+        static void Set(object target, string name, object value) =>
+            target.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance).SetValue(target, value);
+
+        static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+
+        static void End(Exception error)
+        {
+            Time.captureFramerate = 0;
+            SessionState.EraseBool(Key);
+            AssetDatabase.DeleteAsset(LibraryFolder);
+            if (error != null) File.WriteAllText(ResultPath, "FAIL: " + error + "\n");
+            EditorApplication.isPlaying = false;
+            EditorApplication.delayCall += () => EditorApplication.Exit(error == null ? 0 : 1);
+        }
+    }
+}

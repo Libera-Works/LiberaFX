@@ -375,8 +375,12 @@ namespace LiberaFx.Unity
             // #141: warm what the next Play will create (the transferred package while the editor sent one), with its soft
             // library slots bound (#244).
             var played = LiberaFxAssetOverride.PlayedPackage(package.PackageBytes);
-            if (LiberaFxPackage.ReadInfo(played).SoftLibraryCount != 0 && (played = package.BindSoftLibraries(played, out _)) == null)
-                return NativeResult.NotReady;
+            try
+            {
+                if (LiberaFxPackage.ReadInfo(played).SoftLibraryCount != 0 && (played = package.BindSoftLibraries(played, out _)) == null)
+                    return NativeResult.NotReady;
+            }
+            catch (InvalidOperationException) { return NativeResult.InvalidBinary; } // Play says why
             UseRuntimeProfile();
             return LiberaFxSharedSimulation.Prewarm(played, PreparedOptions);
         }
@@ -663,7 +667,9 @@ namespace LiberaFx.Unity
             // #215/#244: soft Point Set library slots: the package is played bound to the asset's Soft Libraries (lazy entries
             // are loaded here; a loaded library asset registers itself). An unbound slot is named and the effect waits
             // (Loading); a library that does not fit is a failure.
-            var slots = LiberaFxPackage.ReadInfo(packageBytes).SoftLibraryCount;
+            uint slots;
+            try { slots = LiberaFxPackage.ReadInfo(packageBytes).SoftLibraryCount; }
+            catch (InvalidOperationException error) { return FailStart(NativeResult.InvalidBinary, package.name + ": " + error.Message); }
             if (slots != 0)
             {
                 var bound = package.BindSoftLibraries(packageBytes, out var problem, out var unbound);
