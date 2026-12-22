@@ -177,13 +177,19 @@ internal static class SampleRegeneration
 
     private static void Save(string path, GraphSnapshot snapshot)
     {
+        File.WriteAllBytes(path, Bytes(snapshot));
+        Console.WriteLine("Saved " + path);
+    }
+
+    /// <summary>The project file of a sample made in code.</summary>
+    internal static byte[] Bytes(GraphSnapshot snapshot)
+    {
         snapshot = SnapshotLayout.ArrangeAll(snapshot);
         GraphValidator.Validate(snapshot);
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         graph.InitializeFromSnapshot(snapshot);
         using var stream = new MemoryStream();
         new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
-        File.WriteAllBytes(path, stream.ToArray());
-        Console.WriteLine("Saved " + path);
+        return stream.ToArray();
     }
 }

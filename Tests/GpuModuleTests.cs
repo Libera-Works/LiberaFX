@@ -4,6 +4,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Preview;
+using LiberaFx.Services.Project;
 using LiberaFx.Services.Samples;
 using LiberaFx.Converter.Gpu;
 
@@ -72,6 +73,11 @@ internal static class GpuModuleTests
     {
         var graph = ParticleSamples.Create(ParticleSamples.GpuStandardModules);
         GraphValidator.ValidateDocument(graph);
+        // The bundled file is what this code makes today; if not: --regenerate-samples Editor/Assets/Samples GpuStandardModules.
+        var bundled = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", ParticleSamples.GpuStandardModules + ".lfxproj"));
+        Require(GraphSnapshot.SameModule(Load(SampleRegeneration.Bytes(graph)), Load(bundled)),
+            "The bundled GpuStandardModules sample is as its generator makes it.");
+        static GraphSnapshot Load(byte[] file) => new ProjectFileService().LoadAsync(new MemoryStream(file)).GetAwaiter().GetResult().Graph;
         var package = SpawnableGroupPackage.Compile(graph);
         Require(package.CpuPrograms.Length > 0 && package.RootGpuPrograms.Length > 0, "The sample compiles its CPU and GPU rows.");
         var program = ParticleSamples.GpuModulesProgram();
