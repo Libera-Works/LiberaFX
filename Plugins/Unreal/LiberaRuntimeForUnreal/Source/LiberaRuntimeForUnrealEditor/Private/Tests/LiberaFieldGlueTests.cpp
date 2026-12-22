@@ -125,7 +125,7 @@ bool FLiberaFieldGlueTest::RunTest(const FString &)
         effect->AssetBindings.Add({TEXT("builtin:cpu-particle-alpha"), alphaMaterial});
         actor->AddInstanceComponent(effect);
         effect->RegisterComponent();
-        const auto prepared = effect->PrewarmEffect();
+        const auto prepared = effect->Prewarm();
         const auto played = prepared == ELiberaRuntimeResult::Ok ? effect->Play() : prepared;
         if (played != ELiberaRuntimeResult::Ok)
         {

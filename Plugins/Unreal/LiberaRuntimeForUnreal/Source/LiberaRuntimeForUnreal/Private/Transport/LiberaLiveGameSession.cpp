@@ -33,7 +33,7 @@ public:
         return IsValid(component.Get()) ? static_cast<liberafx::Result>(component->Finish(static_cast<float>(seconds)))
                                          : liberafx::Result::InvalidHandle;
     }
-    auto finished() const -> bool override { return !IsValid(component.Get()) || component->bRootFinished; }
+    auto finished() const -> bool override { return !IsValid(component.Get()) || component->GetState() == ELiberaEffectState::Finished; }
     auto renderCount() const -> uint32_t override
     {
         return IsValid(component.Get()) ? static_cast<uint32_t>(FMath::Max(0, component->GetRenderObjectCount())) : 0;
@@ -97,6 +97,8 @@ struct FLiberaLiveGameSession::FImpl final : liberafx::host::LiveGameEngine
         component->RegisterComponent();
         // Synchronous preflight and initial evaluation; the commit happens before the next frame is submitted.
         result = component->Play();
+        // Nothing may wait here: a library that is not bound or not loaded yet refuses the request, and LastError names it.
+        if (component->GetState() == ELiberaEffectState::Loading) result = ELiberaRuntimeResult::NotReady;
         if (result != ELiberaRuntimeResult::Ok)
         {
             error = TCHAR_TO_UTF8(*component->LastError);

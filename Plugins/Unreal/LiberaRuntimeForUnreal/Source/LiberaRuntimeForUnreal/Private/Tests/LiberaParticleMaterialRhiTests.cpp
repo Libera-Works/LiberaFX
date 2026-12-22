@@ -103,7 +103,7 @@ bool FLiberaParticleMaterialTestBase::PlayPackage(const FString& name, const FSt
     }
     if (gpuMaterial)
     {
-        AddInfo(FString::Printf(TEXT("GPU package time=%.3f playing=%d error=%s"), component->TimeSeconds, component->bIsPlaying, *component->LastError));
+        AddInfo(FString::Printf(TEXT("GPU package time=%.3f playing=%d error=%s"), component->GetEffectTime(), component->IsPlaying(), *component->LastError));
         TestEqual(TEXT("GPU package advance succeeds"), component->LastResult, ELiberaRuntimeResult::Ok);
         TArray<UObject*> objects;
         GetObjectsWithOuter(actor, objects, EGetObjectsFlags::IncludeNestedObjects);

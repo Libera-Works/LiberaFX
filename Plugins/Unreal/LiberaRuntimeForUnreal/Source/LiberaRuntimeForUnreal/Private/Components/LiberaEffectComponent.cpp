@@ -89,134 +89,139 @@ void ULiberaEffectComponent::OnComponentDestroyed(bool bDestroyingHierarchy)
     Super::OnComponentDestroyed(bDestroyingHierarchy);
 }
 
-auto ULiberaEffectComponent::Play(bool bRestart) -> ELiberaRuntimeResult
+auto ULiberaEffectComponent::GetState() const -> ELiberaEffectState
+{
+    if (bStartFailed) return ELiberaEffectState::Failed;
+    if (Package) return PackagePlayback ? PackagePlayback->GetState() : ELiberaEffectState::Idle;
+    return bGpuStarted ? ELiberaEffectState::Playing : ELiberaEffectState::Idle;
+}
+
+bool ULiberaEffectComponent::IsPlaying() const
+{
+    const auto state = GetState();
+    return state == ELiberaEffectState::Playing || state == ELiberaEffectState::Ending;
+}
+
+bool ULiberaEffectComponent::IsPaused() const
+{
+    return Package ? PackagePlayback && PackagePlayback->IsPaused() : bGpuPaused;
+}
+
+double ULiberaEffectComponent::GetEffectTime() const
+{
+    if (GetState() == ELiberaEffectState::Idle) return 0;
+    if (Package) return PackagePlayback ? PackagePlayback->TimeSeconds : 0;
+    return GpuPlayback ? GpuPlayback->GetSimulationTime() : 0;
+}
+
+auto ULiberaEffectComponent::Play() -> ELiberaRuntimeResult
 {
     check(IsInGameThread());
-    if (bStopping)
-    {
-        return LastResult = ELiberaRuntimeResult::Busy;
-    }
-    if (!IsRegistered())
-    {
-        return LastResult = ELiberaRuntimeResult::NotReady;
-    }
+    if (bStopping) return LastResult = ELiberaRuntimeResult::Busy;
+    if (!IsRegistered()) return LastResult = ELiberaRuntimeResult::NotReady;
+    // C++ may have assigned another effect without SetPackage: that one starts.
+    const auto same = Package ? !GpuEffect && PackagePlayback && PackagePlayback->Package == Package
+                              : GpuEffect && GpuPlayback && GpuPlayback->Effect == GpuEffect;
+    if (same && (IsPlaying() || GetState() == ELiberaEffectState::Loading)) return SetPaused(false);
+    return Start();
+}
+
+auto ULiberaEffectComponent::Restart() -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (bStopping) return LastResult = ELiberaRuntimeResult::Busy;
+    if (!IsRegistered()) return LastResult = ELiberaRuntimeResult::NotReady;
+    return Start();
+}
+
+auto ULiberaEffectComponent::Start() -> ELiberaRuntimeResult
+{
+    bStartFailed = false;
     if (Package && GpuEffect)
     {
         ReleaseGpuPlayback();
-        bIsPlaying = false;
         LastError = TEXT("Assign either an LFXP package or a standalone GPU effect, not both.");
+        bStartFailed = true;
         return LastResult = ELiberaRuntimeResult::InvalidArgument;
     }
-    if (GpuEffect)
-    {
-        if (PackagePlayback && PackagePlayback->Package)
-        {
-            ReleaseGpuPlayback();
-            bIsPlaying = false;
-            const auto requestedGpu = GpuEffect;
-            const auto requestedPackage = Package;
-            const auto playback = PackagePlayback;
-            auto result = playback->Stop();
-            if (PackagePlayback != playback || GpuEffect != requestedGpu || Package != requestedPackage || !IsValid(playback))
-            {
-                return LastResult;
-            }
-            if (result != ELiberaRuntimeResult::Ok)
-            {
-                return LastResult = result;
-            }
-            PackagePlayback->Package = nullptr;
-        }
-        auto result = EnsureGpuPlayback();
-        if (result != ELiberaRuntimeResult::Ok)
-        {
-            return LastResult = result;
-        }
-        if (bRestart)
-        {
-            GpuPlayback->Stop();
-        }
-        if (!GpuPlayback->Play())
-        {
-            LastError = GpuPlayback->LastError;
-            bIsPlaying = false;
-            SetComponentTickEnabled(false);
-            return LastResult = ELiberaRuntimeResult::UnsupportedBinary;
-        }
-        LastError.Reset();
-        bIsPlaying = true;
-        TimeSeconds = LastEvaluatedTimeSeconds = GpuPlayback->GetSimulationTime();
-        Activate();
-        SetComponentTickEnabled(true);
-        return LastResult = ELiberaRuntimeResult::Ok;
-    }
-    if (Package)
-    {
-        return PlayPackage(bRestart);
-    }
+    if (Package) return StartPackage();
+    if (GpuEffect) return StartGpuEffect();
     LastError = TEXT("Assign a compiled .lfxp package before playback.");
+    bStartFailed = true;
     return LastResult = ELiberaRuntimeResult::NotReady;
 }
 
-void ULiberaEffectComponent::Pause()
+auto ULiberaEffectComponent::StartGpuEffect() -> ELiberaRuntimeResult
 {
-    if (GpuEffect && GpuPlayback)
+    if (PackagePlayback && PackagePlayback->Package)
     {
-        GpuPlayback->Pause();
-        bIsPlaying = false;
-        TimeSeconds = LastEvaluatedTimeSeconds = GpuPlayback->GetSimulationTime();
+        ReleaseGpuPlayback();
+        const auto requestedGpu = GpuEffect;
+        const auto playback = PackagePlayback;
+        const auto result = playback->Stop();
+        if (PackagePlayback != playback || GpuEffect != requestedGpu || Package || !IsValid(playback)) return LastResult;
+        if (result != ELiberaRuntimeResult::Ok) return LastResult = result;
+        PackagePlayback->Package = nullptr;
+    }
+    const auto result = EnsureGpuPlayback();
+    if (result != ELiberaRuntimeResult::Ok)
+    {
+        bStartFailed = true;
+        return LastResult = result;
+    }
+    GpuPlayback->Stop();
+    bGpuPaused = false;
+    bGpuStarted = GpuPlayback->Play();
+    if (!bGpuStarted)
+    {
+        LastError = GpuPlayback->LastError;
+        bStartFailed = true;
         SetComponentTickEnabled(false);
-        return;
+        return LastResult = ELiberaRuntimeResult::UnsupportedBinary;
     }
-    if (PackagePlayback && Package)
-    {
-        PackagePlayback->Pause();
-        SyncPackageState();
-        return;
-    }
-    bIsPlaying = false;
-    SetComponentTickEnabled(false);
+    LastError.Reset();
+    Activate();
+    SetComponentTickEnabled(true);
+    return LastResult = ELiberaRuntimeResult::Ok;
 }
 
-void ULiberaEffectComponent::Stop()
+auto ULiberaEffectComponent::SetPaused(bool bPause) -> ELiberaRuntimeResult
 {
     check(IsInGameThread());
-    if (bStopping)
+    if (Package && PackagePlayback)
     {
-        LastResult = ELiberaRuntimeResult::Busy;
-        return;
-    }
-    TGuardValue<bool> stopping(bStopping, true);
-    if (PackagePlayback)
-    {
-        auto result = PackagePlayback->Stop();
+        const auto result = PackagePlayback->SetPaused(bPause);
         SyncPackageState();
-        if (result != ELiberaRuntimeResult::Ok)
-        {
-            LastResult = result;
-            return;
-        }
+        return LastResult = result;
     }
-    if (GpuPlayback)
+    if (bGpuStarted && GpuPlayback && bGpuPaused != bPause)
     {
-        GpuPlayback->Stop();
+        if (bPause) GpuPlayback->Pause();
+        else GpuPlayback->Play();
+        bGpuPaused = bPause;
+        SetComponentTickEnabled(!bPause);
     }
-    bIsPlaying = false;
-    TimeSeconds = 0;
-    LastEvaluatedTimeSeconds = 0;
-    bRootFinished = false;
-    LastResult = Package || GpuEffect ? ELiberaRuntimeResult::Ok : ELiberaRuntimeResult::NotReady;
-    SetComponentTickEnabled(false);
+    return LastResult = ELiberaRuntimeResult::Ok;
 }
 
-auto ULiberaEffectComponent::EvaluateAtTime(double evaluationTimeSeconds) -> ELiberaRuntimeResult
+auto ULiberaEffectComponent::Stop(const FString& SignalName) -> ELiberaRuntimeResult
 {
-    if (Package || GpuEffect)
+    check(IsInGameThread());
+    if (bStopping) return LastResult = ELiberaRuntimeResult::Busy;
+    TGuardValue<bool> stopping(bStopping, true);
+    bStartFailed = false;
+    if (PackagePlayback)
     {
-        return ReportPackageError(ELiberaRuntimeResult::UnsupportedBinary,
-            TEXT("Compiled packages are forward-only; use Play, Pause and Tick rather than seeking."));
+        const auto result = PackagePlayback->Stop(SignalName);
+        SyncPackageState();
+        if (result != ELiberaRuntimeResult::Ok) return LastResult = result;
+        if (Package && PackagePlayback && PackagePlayback->GetState() != ELiberaEffectState::Idle)
+            return LastResult = ELiberaRuntimeResult::Ok; // it got the Signal and ends itself
     }
-    return LastResult = ELiberaRuntimeResult::NotReady;
+    if (GpuPlayback) GpuPlayback->Stop();
+    bGpuStarted = bGpuPaused = false;
+    SetComponentTickEnabled(false);
+    return LastResult = ELiberaRuntimeResult::Ok;
 }
 
 void ULiberaEffectComponent::TickComponent(float deltaTime, ELevelTick tickType,
@@ -226,29 +231,24 @@ void ULiberaEffectComponent::TickComponent(float deltaTime, ELevelTick tickType,
     if (PackagePlayback && Package)
     {
         auto playback = PackagePlayback;
-        SyncPlayRate();
-        playback->EffectCameraOverride = EffectCameraOverride;
-        SyncOwnerDiscontinuitySettings();
+        SyncSettings();
         playback->UpdateOwnerPresentation();
         if (PackagePlayback != playback || !IsValid(playback))
         {
             return;
         }
         playback->TickComponent(deltaTime, tickType, nullptr);
-        if (PackagePlayback == playback)
-        {
-            SyncPackageState();
-            OnEvaluationCompleted.Broadcast(LastResult, LastEvaluatedTimeSeconds);
-        }
+        if (PackagePlayback == playback) SyncPackageState();
         return;
     }
     if (GpuEffect && GpuPlayback)
     {
         GpuPlayback->Tick(deltaTime);
-        bIsPlaying = GpuPlayback->bIsPlaying;
-        TimeSeconds = LastEvaluatedTimeSeconds = GpuPlayback->GetSimulationTime();
-        if (!bIsPlaying)
+        if (bGpuStarted && !bGpuPaused && !GpuPlayback->bIsPlaying)
         {
+            bGpuStarted = false; // it stops by itself only when it cannot go on
+            bStartFailed = true;
+            LastError = GpuPlayback->LastError;
             SetComponentTickEnabled(false);
         }
     }
@@ -260,7 +260,6 @@ void ULiberaEffectComponent::OnUnregister()
     ReleaseGpuPlayback();
     if (hadGpu)
     {
-        bIsPlaying = false;
         SetComponentTickEnabled(false);
     }
     Super::OnUnregister();
@@ -277,91 +276,3 @@ void ULiberaEffectComponent::PostEditChangeProperty(FPropertyChangedEvent& event
     Super::PostEditChangeProperty(event);
 }
 #endif
-
-bool ULiberaEffectComponent::ReadComponents(FGuid nodeId, double (&values)[4], uint8 width) const
-{
-    check(IsInGameThread());
-    if (!Package || width == 0 || width > 4)
-    {
-        return false;
-    }
-    auto value = FVector4{};
-    auto actualWidth = int32{};
-    if (ReadRootValue(nodeId, value, actualWidth) != ELiberaRuntimeResult::Ok || actualWidth != width)
-    {
-        return false;
-    }
-    for (auto lane = 0; lane < width; ++lane)
-    {
-        values[lane] = value[lane];
-    }
-    return true;
-}
-
-auto ULiberaEffectComponent::GetScalar(FGuid nodeId, double& value) const -> bool
-{
-    value = 0;
-    double values[4]{};
-    if (!ReadComponents(nodeId, values, 1))
-    {
-        return false;
-    }
-    value = values[0];
-    return true;
-}
-
-auto ULiberaEffectComponent::GetVector2(FGuid nodeId, FVector2D& value) const -> bool
-{
-    value = FVector2D::ZeroVector;
-    double values[4]{};
-    if (!ReadComponents(nodeId, values, 2))
-    {
-        return false;
-    }
-    value = FVector2D(values[0], values[1]);
-    return true;
-}
-
-auto ULiberaEffectComponent::GetVector3(FGuid nodeId, FVector& value) const -> bool
-{
-    value = FVector::ZeroVector;
-    double values[4]{};
-    if (!ReadComponents(nodeId, values, 3))
-    {
-        return false;
-    }
-    value = FVector(values[0], values[1], values[2]);
-    return true;
-}
-
-auto ULiberaEffectComponent::GetVector4(FGuid nodeId, FVector4& value) const -> bool
-{
-    value = FVector4(0, 0, 0, 0);
-    double values[4]{};
-    if (!ReadComponents(nodeId, values, 4))
-    {
-        return false;
-    }
-    value = FVector4(values[0], values[1], values[2], values[3]);
-    return true;
-}
-
-auto ULiberaEffectComponent::GetLinearColor(FGuid nodeId, FLinearColor& value) const -> bool
-{
-    value = FLinearColor::Transparent;
-    double values[4]{};
-    if (!ReadComponents(nodeId, values, 4))
-    {
-        return false;
-    }
-    for (auto component : values)
-    {
-        if (FMath::Abs(component) > TNumericLimits<float>::Max())
-        {
-            return false;
-        }
-    }
-    value = FLinearColor(static_cast<float>(values[0]), static_cast<float>(values[1]),
-        static_cast<float>(values[2]), static_cast<float>(values[3]));
-    return true;
-}

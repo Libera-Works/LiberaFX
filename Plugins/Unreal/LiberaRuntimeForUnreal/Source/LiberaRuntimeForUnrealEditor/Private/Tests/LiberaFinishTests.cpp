@@ -68,7 +68,7 @@ struct FScene
         Effect->Package = package;
         Effect->EffectCameraOverride = Camera;
         Listener = NewObject<ULiberaFinishTestListener>(Actor);
-        Effect->OnGameIoEvent.AddDynamic(Listener, &ULiberaFinishTestListener::Hear);
+        Effect->OnSignal.AddDynamic(Listener, &ULiberaFinishTestListener::Hear);
         Actor->AddInstanceComponent(Effect);
         Effect->RegisterComponent();
         return true;
@@ -199,7 +199,7 @@ static void ValuesAndFade(FScene& scene)
     const auto bright = scene.Brightness();
     test.TestEqual(TEXT("Finish"), scene.Effect->Finish(), ELiberaRuntimeResult::Ok);
     scene.Step(30);
-    test.TestTrue(TEXT("Finish waits for the GPU particles"), scene.Effect->bIsPlaying && !scene.Effect->bRootFinished);
+    test.TestTrue(TEXT("Finish waits for the GPU particles"), scene.Effect->bIsPlaying && scene.Effect->GetState() != ELiberaEffectState::Finished);
     scene.Particles(true, 0.5, 0.25, TEXT("0.5 s after Finish"));
     test.TestEqual(TEXT("A second Finish with a time"), scene.Effect->Finish(1), ELiberaRuntimeResult::Ok);
     scene.Step(12);
@@ -211,9 +211,9 @@ static void ValuesAndFade(FScene& scene)
         *middle.ToString(), *late.ToString()));
     test.TestTrue(TEXT("CPU and GPU sprites fade alike by Progress"), bright.GetMin() > 0.5 && middle.X < bright.X * 0.95 &&
         middle.Y < bright.Y * 0.95 && late.GetMax() < 0.2 && FMath::Abs(middle.X - middle.Y) < 0.05 && FMath::Abs(late.X - late.Y) < 0.05);
-    test.TestFalse(TEXT("The effect lives until the time runs out"), scene.Effect->bRootFinished);
+    test.TestFalse(TEXT("The effect lives until the time runs out"), scene.Effect->GetState() == ELiberaEffectState::Finished);
     scene.Step(3);
-    test.TestTrue(TEXT("The time runs out"), scene.Effect->bRootFinished);
+    test.TestTrue(TEXT("The time runs out"), scene.Effect->GetState() == ELiberaEffectState::Finished);
     scene.Heard({TEXT("ownerEnded"), TEXT("finished")}, TEXT("A time that runs out"));
     scene.Done();
 }
@@ -229,7 +229,7 @@ static void Forever(FScene& scene)
         scene.Step(5);
         test.TestEqual(TEXT("Finish"), scene.Effect->Finish(seconds), ELiberaRuntimeResult::Ok);
         auto frames = 0;
-        for (; !scene.Effect->bRootFinished && frames < 120; ++frames)
+        for (; scene.Effect->GetState() != ELiberaEffectState::Finished && frames < 120; ++frames)
         {
             if (frames == 15) scene.Particles(true, 0.25, 0.5, TEXT("Forever, with a time"), false);
             scene.Step();
@@ -252,7 +252,7 @@ static void Automatic(FScene& scene)
     auto& test = scene.Test;
     if (!scene.Play(TEXT("finish-auto"))) return;
     auto frames = 0;
-    for (; !scene.Effect->bRootFinished && frames < 120; ++frames)
+    for (; scene.Effect->GetState() != ELiberaEffectState::Finished && frames < 120; ++frames)
     {
         if (frames == 20)
         {
@@ -281,13 +281,13 @@ static void Rockets(FScene& scene)
         scene.Step(40);
         const auto after = scene.SparkBirths();
         test.TestTrue(*FString::Printf(TEXT("GPU rockets in the air at Finish do not burst: after step %d %d sparks were born, 40 steps later %d"),
-            at, before, after), before == after && (before == 0) == (at == 10) && before >= 0 && before < 192 && !scene.Effect->bRootFinished);
+            at, before, after), before == after && (before == 0) == (at == 10) && before >= 0 && before < 192 && scene.Effect->GetState() != ELiberaEffectState::Finished);
         scene.Done();
     }
     if (!scene.Play(TEXT("finish-gpu-rockets-auto"))) return;
     auto births = 0;
     auto frames = 0;
-    for (; !scene.Effect->bRootFinished && frames < 400; ++frames)
+    for (; scene.Effect->GetState() != ELiberaEffectState::Finished && frames < 400; ++frames)
     {
         if (frames == 60) births = scene.SparkBirths();
         scene.Step();
@@ -305,7 +305,7 @@ static void Rockets(FScene& scene)
         {
             scene.Step();
             auto now = uint32{};
-            if (!scene.Effect->bRootFinished && scene.Effect->ReadCpuParticleCount(scene.Ids[TEXT("finish-cpu-rockets.sparks")], now) == ELiberaRuntimeResult::Ok)
+            if (scene.Effect->GetState() != ELiberaEffectState::Finished && scene.Effect->ReadCpuParticleCount(scene.Ids[TEXT("finish-cpu-rockets.sparks")], now) == ELiberaRuntimeResult::Ok)
                 sparks = FMath::Max(sparks, now);
         }
         test.TestTrue(*FString::Printf(TEXT("CPU rockets burst, and not after Finish: Finish called %d, %u sparks"), finishing, sparks),
@@ -321,11 +321,11 @@ static void Launch(FScene& scene)
     auto& test = scene.Test;
     if (!scene.Play(TEXT("finish-launch"))) return;
     scene.Step(90);
-    test.TestTrue(TEXT("The flight goes on until the Signal"), scene.Effect->bIsPlaying && !scene.Effect->bRootFinished);
+    test.TestTrue(TEXT("The flight goes on until the Signal"), scene.Effect->bIsPlaying && scene.Effect->GetState() != ELiberaEffectState::Finished);
     scene.Heard({}, TEXT("The flight"));
-    test.TestEqual(TEXT("The effect takes the game's Signal"), scene.Effect->FireGameSignal(TEXT("hit")), ELiberaRuntimeResult::Ok);
+    test.TestEqual(TEXT("The effect takes the game's Signal"), scene.Effect->SendSignal(TEXT("hit")), ELiberaRuntimeResult::Ok);
     auto frames = 0;
-    for (; !scene.Effect->bRootFinished && frames < 120; ++frames) scene.Step();
+    for (; scene.Effect->GetState() != ELiberaEffectState::Finished && frames < 120; ++frames) scene.Step();
     test.TestTrue(*FString::Printf(TEXT("The explosion plays, then the effect ends (%d frames)"), frames), frames >= 29 && frames <= 32);
     scene.Heard({TEXT("finished")}, TEXT("The launched loop"));
     scene.Done();
@@ -338,7 +338,7 @@ static void FinishAndStop(FScene& scene)
     scene.Step(5);
     scene.Effect->Finish(0);
     scene.Step();
-    scene.Test.TestTrue(TEXT("Finish(0) finishes the effect"), scene.Effect->bRootFinished);
+    scene.Test.TestTrue(TEXT("Finish(0) finishes the effect"), scene.Effect->GetState() == ELiberaEffectState::Finished);
     scene.Heard({TEXT("ownerEnded"), TEXT("finished")}, TEXT("Finish(0)"));
     scene.Done();
     if (!scene.Play(TEXT("finish"))) return;

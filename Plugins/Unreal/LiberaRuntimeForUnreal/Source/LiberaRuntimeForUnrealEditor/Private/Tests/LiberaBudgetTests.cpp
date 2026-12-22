@@ -59,7 +59,7 @@ bool FLiberaBudgetTest::RunTest(const FString &)
         effect->Package = package;
         actor->AddInstanceComponent(effect);
         effect->RegisterComponent();
-        const auto prepared = effect->PrewarmEffect();
+        const auto prepared = effect->Prewarm();
         const auto played = prepared == ELiberaRuntimeResult::Ok ? effect->Play() : prepared;
         if (played != ELiberaRuntimeResult::Ok)
         {

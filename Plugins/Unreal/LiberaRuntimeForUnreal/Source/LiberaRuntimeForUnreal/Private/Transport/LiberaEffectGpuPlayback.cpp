@@ -77,6 +77,7 @@ void ULiberaEffectComponent::ReleaseGpuPlayback()
 {
     auto playback = GpuPlayback;
     GpuPlayback = nullptr;
+    bGpuStarted = bGpuPaused = false;
     if (playback)
     {
         playback->Stop();

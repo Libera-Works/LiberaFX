@@ -124,7 +124,7 @@ bool FLiberaGpuCollideSplashTest::RunTest(const FString &)
     effect->EffectCameraOverride = camera;
     actor->AddInstanceComponent(effect);
     effect->RegisterComponent();
-    const auto prepared = effect->PrewarmEffect();
+    const auto prepared = effect->Prewarm();
     const auto played = effect->Play();
     if (!TestEqual(TEXT("Prepare"), prepared, ELiberaRuntimeResult::Ok) || !TestEqual(TEXT("Play"), played, ELiberaRuntimeResult::Ok))
     {

@@ -5,7 +5,7 @@
 
 #include "LiberaGameTagsLibrary.generated.h"
 
-class ULiberaSpawnableComponent;
+class ULiberaEffectComponent;
 
 /** What a game-tag Stop did. */
 USTRUCT(BlueprintType)
@@ -57,7 +57,7 @@ public:
 
     /** The playing effects that match. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game Tags", meta = (WorldContext = "WorldContextObject", AutoCreateRefTerm = "Exclude"))
-    static TArray<ULiberaSpawnableComponent*> FindEffectsByGameTags(const UObject* WorldContextObject,
+    static TArray<ULiberaEffectComponent*> FindEffectsByGameTags(const UObject* WorldContextObject,
         const TArray<FString>& Tags, bool bMatchAll, const TArray<FString>& Exclude);
 
 private:

@@ -86,7 +86,7 @@ bool FLiberaSharedSimulationTest::RunTest(const FString &)
         effect->AssetBindings.Add({TEXT("builtin:cpu-particle-alpha"), alphaMaterial});
         actor->AddInstanceComponent(effect);
         effect->RegisterComponent();
-        const auto prepared = effect->PrewarmEffect();
+        const auto prepared = effect->Prewarm();
         const auto played = effect->Play();
         AddInfo(FString::Printf(TEXT("Shared effect %d prepare=%d play=%d detail=%s"), i, static_cast<int32>(prepared),
                                 static_cast<int32>(played), *effect->LastError));
@@ -119,10 +119,10 @@ bool FLiberaSharedSimulationTest::RunTest(const FString &)
     {
         effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
     }
-    effects[0]->Pause();
+    effects[0]->SetPaused(true);
     FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
     TestEqual(TEXT("Queued pause does not consume an unexecuted clock step"), effects[0]->RealTimeSeconds, pausedTime);
-    TestEqual(TEXT("Resume paused playback"), effects[0]->Play(false), ELiberaRuntimeResult::Ok);
+    TestEqual(TEXT("Resume paused playback"), effects[0]->Play(), ELiberaRuntimeResult::Ok);
     tick();
     for (auto *effect : effects)
     {

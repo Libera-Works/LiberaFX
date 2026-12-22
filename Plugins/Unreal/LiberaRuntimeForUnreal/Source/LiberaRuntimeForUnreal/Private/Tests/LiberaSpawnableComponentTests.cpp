@@ -65,7 +65,7 @@ bool FLiberaSpawnableComponentFixtureTest::RunTest(const FString&)
     component->RegisterComponent();
     TestEqual(TEXT("Missing material binding rejects playback"), component->Play(), ELiberaRuntimeResult::UnsupportedBinary);
     TestEqual(TEXT("Failed playback creates no renderer"), component->GetRenderObjectCount(), 0);
-    TestFalse(TEXT("Failed playback does not start the host"), component->bIsPlaying);
+    TestFalse(TEXT("Failed playback does not start the host"), component->IsPlaying());
 #if WITH_EDITOR
     auto material = NewObject<UMaterial>(component, NAME_None, RF_Transient);
     material->SetShadingModel(MSM_Unlit);
@@ -97,7 +97,7 @@ bool FLiberaSpawnableComponentFixtureTest::RunTest(const FString&)
         return done();
     };
     TestEqual(TEXT("Component starts the shared host"), component->Play(), ELiberaRuntimeResult::Ok);
-    TestTrue(TEXT("Root is initially playing"), component->bIsPlaying);
+    TestTrue(TEXT("Root is initially playing"), component->IsPlaying());
     TestEqual(TEXT("Launch owns one renderer"), component->GetRenderObjectCount(), 1);
     step(1);
     auto meshes = TArray<UStaticMeshComponent*>{};
@@ -119,10 +119,10 @@ bool FLiberaSpawnableComponentFixtureTest::RunTest(const FString&)
     auto burstIds = TSet<FGuid>{};
     for (const auto& draw : draws) burstIds.Add(draw.DrawId);
     TestEqual(TEXT("Each Burst model is its own Direct Draw card"), burstIds.Num(), 12);
-    TestTrue(TEXT("Root waits for spawned children after its deadline"), component->bIsPlaying);
+    TestTrue(TEXT("Root waits for spawned children after its deadline"), component->IsPlaying());
     TestTrue(TEXT("Root finishes after child lifecycle drains"),
-        tickUntil([&] { return component->bRootFinished; }, 0.05f, 60));
-    TestFalse(TEXT("Finished root stops ticking"), component->bIsPlaying);
+        tickUntil([&] { return component->GetState() == ELiberaEffectState::Finished; }, 0.05f, 60));
+    TestFalse(TEXT("Finished root stops ticking"), component->IsPlaying());
     TestEqual(TEXT("Natural completion releases all renderers"), component->GetRenderObjectCount(), 0);
     TestEqual(TEXT("Natural completion leaves no model drawn"), readDraws(), 0);
     TestEqual(TEXT("Restart creates a fresh renderer"), component->Play(), ELiberaRuntimeResult::Ok);
@@ -132,7 +132,7 @@ bool FLiberaSpawnableComponentFixtureTest::RunTest(const FString&)
     TestEqual(TEXT("Manual stop releases all renderers"), component->GetRenderObjectCount(), 0);
     TestEqual(TEXT("Paused presentation fixture starts"), component->Play(), ELiberaRuntimeResult::Ok);
     step(0.1f);
-    component->Pause();
+    component->SetPaused(true);
     readDraws();
     const auto pausedPosition = draws.IsEmpty() ? FVector::ZeroVector : draws[0].WorldTransform.GetLocation();
     actor->SetActorLocation(FVector(0, 0, 35));
@@ -492,11 +492,11 @@ bool FLiberaSpawnableGameIoRenderTest::RunTest(const FString&)
     auto draws = TArray<FLiberaNativeDrawInfo>{};
     component->GetNativeDraws(draws);
     TestEqual(TEXT("Root draws one model"), draws.Num(), 1);
-    TestEqual(TEXT("Named property input is accepted"), component->SetGameProperty(TEXT("position"), {10}), ELiberaRuntimeResult::Ok);
+    TestEqual(TEXT("Named property input is accepted"), component->SetPropertyValues(TEXT("position"), {10}), ELiberaRuntimeResult::Ok);
     step(0.1f);
-    TestEqual(TEXT("Named signal creates the first scope"), component->FireGameSignal(TEXT("spawn")), ELiberaRuntimeResult::Ok);
+    TestEqual(TEXT("Named signal creates the first scope"), component->SendSignal(TEXT("spawn")), ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("Root and first child's draw objects"), component->GetRenderObjectCount(), 3);
-    component->SetGameProperty(TEXT("position"), {20});
+    component->SetPropertyValues(TEXT("position"), {20});
     step(0.1f);
     component->GetNativeDraws(draws);
     TestEqual(TEXT("Root and first child draw three models"), draws.Num(), 3);
@@ -524,8 +524,8 @@ bool FLiberaSpawnableGameIoRenderTest::RunTest(const FString&)
     TestTrue(TEXT("Root and live Draws follow their updated properties"),
         countAt(rootDrawId, 20) == 1 && countAt(liveDrawId, 20) == 1);
     TestTrue(TEXT("Captured child Draw retains its earlier property"), countAt(captureDrawId, 10) == 1);
-    component->FireGameSignal(TEXT("spawn"));
-    component->SetGameProperty(TEXT("position"), {30});
+    component->SendSignal(TEXT("spawn"));
+    component->SetPropertyValues(TEXT("position"), {30});
     step(0.1f);
     component->GetNativeDraws(draws);
     TestEqual(TEXT("Two children and root own five renderers"), component->GetRenderObjectCount(), 5);
@@ -535,13 +535,13 @@ bool FLiberaSpawnableGameIoRenderTest::RunTest(const FString&)
         countAt(liveDrawId, 30) == 2 && countAt(rootDrawId, 30) == 1);
     TestEqual(TEXT("Natural end is explicitly requested"), component->Finish(), ELiberaRuntimeResult::Ok);
     step(2.1f);
-    TestTrue(TEXT("Root finishes after child scopes drain"), component->bRootFinished);
+    TestTrue(TEXT("Root finishes after child scopes drain"), component->GetState() == ELiberaEffectState::Finished);
     TestEqual(TEXT("Natural root end removes root and child rendering"), component->GetRenderObjectCount(), 0);
     component->Stop();
     TestEqual(TEXT("Force fixture restarts on the public whole-effect component"),
         component->Play(), ELiberaRuntimeResult::Ok);
-    TestEqual(TEXT("First force-test child"), component->FireGameSignal(TEXT("spawn")), ELiberaRuntimeResult::Ok);
-    TestEqual(TEXT("Second force-test child"), component->FireGameSignal(TEXT("spawn")), ELiberaRuntimeResult::Ok);
+    TestEqual(TEXT("First force-test child"), component->SendSignal(TEXT("spawn")), ELiberaRuntimeResult::Ok);
+    TestEqual(TEXT("Second force-test child"), component->SendSignal(TEXT("spawn")), ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("Force test has root and two child render scopes"), component->GetRenderObjectCount(), 5);
     auto templateId = FGuid{};
     FGuid::Parse(ids->GetStringField(TEXT("template")), templateId);
@@ -549,11 +549,11 @@ bool FLiberaSpawnableGameIoRenderTest::RunTest(const FString&)
     TestEqual(TEXT("Force retains root and sibling rendering"), component->GetRenderObjectCount(), 3);
     TestEqual(TEXT("Duplicate child force is idempotent"), component->ForceTerminateChild(templateId, 1), ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("Duplicate does not touch the sibling"), component->GetRenderObjectCount(), 3);
-    TestEqual(TEXT("Public whole-effect force"), component->ForceTerminate(), ELiberaRuntimeResult::Ok);
+    TestEqual(TEXT("Public whole-effect force"), component->Stop(), ELiberaRuntimeResult::Ok);
     TestTrue(TEXT("Force marks the public owner finished and not playing"),
-        component->bRootFinished && !component->bIsPlaying);
+        component->GetState() == ELiberaEffectState::Idle);
     TestEqual(TEXT("Whole-effect force releases root and every child"), component->GetRenderObjectCount(), 0);
-    TestEqual(TEXT("Whole-effect force duplicate"), component->ForceTerminate(), ELiberaRuntimeResult::Ok);
+    TestEqual(TEXT("Whole-effect force duplicate"), component->Stop(), ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("Public Play restarts after force"), component->Play(), ELiberaRuntimeResult::Ok);
     component->Stop();
     world->DestroyWorld(false);

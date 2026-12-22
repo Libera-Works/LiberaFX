@@ -202,7 +202,7 @@ void ULiberaSpawnableComponent::BeginPlay()
     Super::BeginPlay();
     if (bUsePreparedHosts && Package)
     {
-        PrewarmEffect();
+        Prewarm();
     }
     if (bAutoPlay) Play();
 }
@@ -236,32 +236,17 @@ void ULiberaSpawnableComponent::OnUnregister()
 void ULiberaSpawnableComponent::OnComponentDestroyed(bool bDestroyingHierarchy)
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    CancelPendingPlay();
+    bLoading = false;
+    if (SoftLibraryLoad) SoftLibraryLoad->CancelHandle(); // #290: a Play that waits for that load
     ReleaseHost();
     Super::OnComponentDestroyed(bDestroyingHierarchy);
 }
 
-auto ULiberaSpawnableComponent::Play(bool bRestart) -> ELiberaRuntimeResult
+auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
 {
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    check(IsInGameThread());
     const auto coordinates = liberafx::CoordinateBasis{{EffectAxes.X, EffectAxes.Y, EffectAxes.Z}, HostUnitsPerMetre};
     if (!liberafx::validCoordinateBasis(coordinates)) return Report(ELiberaRuntimeResult::InvalidArgument);
-    if (!IsRegistered()) return Report(ELiberaRuntimeResult::NotReady);
     if (!Package) return Report(ELiberaRuntimeResult::InvalidArgument);
-    if (bStopping) return Report(ELiberaRuntimeResult::Busy);
-    if (NativeHost && !bRestart)
-    {
-        if (bRootFinished) return Report(ELiberaRuntimeResult::NotReady);
-        bIsPlaying = true;
-        SetComponentTickEnabled(true);
-        return ELiberaRuntimeResult::Ok;
-    }
-    if (NativeHost)
-    {
-        auto stopResult = Stop();
-        if (stopResult != ELiberaRuntimeResult::Ok) return stopResult;
-    }
 
     auto package = liberafx::SpawnablePackage{};
     // #141: a new host plays the asset's transferred package if the editor sent one (development builds).
@@ -274,7 +259,8 @@ auto ULiberaSpawnableComponent::Play(bool bRestart) -> ELiberaRuntimeResult
     auto boundBytes = TArray<uint8>{};
     if (!package.softLibraries.empty())
     {
-        const auto bound = BindSoftLibraries(packageBytes, package, boundBytes, bRestart);
+        const auto bound = BindSoftLibraries(packageBytes, package, boundBytes);
+        if (bLoading) return LastResult = ELiberaRuntimeResult::Ok; // it starts by itself (FinishLoading)
         if (bound != ELiberaRuntimeResult::Ok) return Report(bound);
         packageBytes = boundBytes;
         package = liberafx::SpawnablePackage{};
@@ -319,7 +305,7 @@ auto ULiberaSpawnableComponent::Play(bool bRestart) -> ELiberaRuntimeResult
         if (result==liberafx::Result::Ok) { host.reset(ordinary.release()); }
     }
     if (result == liberafx::Result::Ok) result = host->setCoordinateBasis(coordinates);
-    if (result == liberafx::Result::Ok) result = host->setTimeScale(PlayRate);
+    if (result == liberafx::Result::Ok) result = host->setTimeScale(TimeScale);
     // #213: the instance seed, before the first advance (Seed is clamped in the editor; Blueprints use SetSeed).
     if (result == liberafx::Result::Ok) result = host->setSeed(static_cast<uint32>(FMath::Clamp<int64>(Seed, 0, 0xffffffffll)));
     if (result == liberafx::Result::Ok) result = ApplyInstanceOptions(*host); // #289
@@ -404,14 +390,6 @@ auto ULiberaSpawnableComponent::Play(bool bRestart) -> ELiberaRuntimeResult
     return LastResult;
 }
 
-void ULiberaSpawnableComponent::Pause()
-{
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    check(IsInGameThread());
-    bIsPlaying = false;
-    SetComponentTickEnabled(DebugJobPending());
-}
-
 void ULiberaSpawnableComponent::Deactivate()
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
@@ -422,7 +400,8 @@ auto ULiberaSpawnableComponent::Finish(float seconds) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
-    if (!NativeHost) return Report(ELiberaRuntimeResult::NotReady);
+    if (bLoading) return Stop(); // nothing has started that could finish
+    if (!NativeHost) return LastResult = ELiberaRuntimeResult::Ok;
 #if PLATFORM_WINDOWS
     if (DebugState) {
         if (EventDrainDepth) return ELiberaRuntimeResult::Busy;
@@ -441,34 +420,17 @@ auto ULiberaSpawnableComponent::Finish(float seconds) -> ELiberaRuntimeResult
     return Report(ToLiberaResult(result));
 }
 
-auto ULiberaSpawnableComponent::ForceTerminate() -> ELiberaRuntimeResult
-{
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    return ForceTerminateScope(FGuid{}, 0, true);
-}
-
 auto ULiberaSpawnableComponent::ForceTerminateChild(FGuid containerId, int64 instanceId) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!containerId.IsValid() || instanceId == 0) return Report(ELiberaRuntimeResult::InvalidArgument);
-    return ForceTerminateScope(containerId, instanceId, false);
-}
-
-auto ULiberaSpawnableComponent::ForceTerminateScope(FGuid containerId, int64 instanceId,
-    bool wholeEffect) -> ELiberaRuntimeResult
-{
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    check(IsInGameThread());
     if (!NativeHost) return Report(ELiberaRuntimeResult::NotReady);
     if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
     auto scope = liberafx::SpawnableScope{};
-    if (!wholeEffect)
-    {
-        scope.kind = liberafx::SpawnableScopeKind::Instance;
-        LiberaNodeIdBytes(containerId, scope.containerId);
-        scope.instanceId = static_cast<liberafx::GeneratorInstanceId>(instanceId);
-    }
+    scope.kind = liberafx::SpawnableScopeKind::Instance;
+    LiberaNodeIdBytes(containerId, scope.containerId);
+    scope.instanceId = static_cast<liberafx::GeneratorInstanceId>(instanceId);
     auto generation = HostGeneration;
     auto result = liberafx::Result::QueueRejected;
     for (auto attempt = 0; attempt < 16; ++attempt)
@@ -479,18 +441,8 @@ auto ULiberaSpawnableComponent::ForceTerminateScope(FGuid containerId, int64 ins
             // A reentrant drain may already have popped a retired target's
             // notice. Duplicate native force need not emit another event, but
             // its adapter snapshot must still be retired now.
-            if (wholeEffect)
-            {
-                bForceTerminated = bRootFinished = true;
-                bIsPlaying = false;
-                SetComponentTickEnabled(false);
-                RenderState.Reset();
-            }
-            else
-            {
-                CancelledBatchScopes.FindOrAdd(containerId).Add(instanceId);
-                if (RenderState) RenderState->Stop(containerId, instanceId);
-            }
+            CancelledBatchScopes.FindOrAdd(containerId).Add(instanceId);
+            if (RenderState) RenderState->Stop(containerId, instanceId);
         }
         if (HostGeneration != generation) return LastResult;
         DrainEvents(); // releases render/GPU state before broadcasting kind 5
@@ -550,48 +502,6 @@ auto ULiberaSpawnableComponent::NotifyEndRequestScope(FGuid containerId, int64 i
     return Report(ToLiberaResult(result));
 }
 
-auto ULiberaSpawnableComponent::Stop() -> ELiberaRuntimeResult
-{
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    check(IsInGameThread());
-    CancelPendingPlay();
-    if (!NativeHost)
-    {
-        bIsPlaying = false;
-        SetComponentTickEnabled(false);
-        return ELiberaRuntimeResult::Ok;
-    }
-    if (bStopping) return ELiberaRuntimeResult::Busy;
-    TGuardValue<bool> stopping(bStopping, true);
-    ReleaseDebugger();
-    if (bForceTerminated)
-    {
-        ReleaseHost();
-        bForceTerminated = bRootFinished = false;
-        TimeSeconds = 0;
-        RealTimeSeconds = 0;
-        return Report(ELiberaRuntimeResult::Ok);
-    }
-    auto* current = NativeHost.Get();
-    auto generation = HostGeneration;
-    auto result = liberafx::Result::QueueRejected;
-    for (auto attempt = 0; result == liberafx::Result::QueueRejected && attempt < 16; ++attempt)
-    {
-        result = current->stop();
-        DrainEvents();
-        if (HostGeneration != generation) return LastResult;
-    }
-    if (result != liberafx::Result::Ok) return Report(ToLiberaResult(result));
-    ReleaseHost();
-    bIsPlaying = false;
-    bRootFinished = false;
-    TimeSeconds = 0;
-    RealTimeSeconds = 0;
-    SetComponentTickEnabled(false);
-    LastResult = ELiberaRuntimeResult::Ok;
-    return LastResult;
-}
-
 void ULiberaSpawnableComponent::TickDebugger(float deltaTime)
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
@@ -631,10 +541,9 @@ void ULiberaSpawnableComponent::TickDebugger(float deltaTime)
     auto request = liberafx::host::SpawnableDebugJob::Request{};
     request.time = RealTimeSeconds + static_cast<double>(deltaTime);
     request.frameDelta = deltaTime;
-    if (!FMath::IsFinite(request.time) || !FMath::IsFinite(PlayRate) || PlayRate < 0)
+    if (!FMath::IsFinite(request.time) || !FMath::IsFinite(TimeScale) || TimeScale < 0)
     {
-        ReleaseHost();
-        Report(ELiberaRuntimeResult::InvalidArgument);
+        Fail(ELiberaRuntimeResult::InvalidArgument);
         return;
     }
     auto result = SkeletalPoseState
@@ -644,7 +553,7 @@ void ULiberaSpawnableComponent::TickDebugger(float deltaTime)
         result = PublishLiberaFrameInputs(*NativeHost, *this);
     }
     state->attempts = 0;
-    if (result == liberafx::Result::Ok) result = NativeHost->setTimeScale(PlayRate);
+    if (result == liberafx::Result::Ok) result = NativeHost->setTimeScale(TimeScale);
     if (result == liberafx::Result::Ok) result = state->Submit(request);
     if (result != liberafx::Result::Ok)
     {
@@ -662,11 +571,24 @@ void ULiberaSpawnableComponent::TickComponent(float deltaTime, ELevelTick tickTy
     Super::TickComponent(deltaTime, tickType, tickFunction);
     deltaTime = TimeSourceDelta(deltaTime); // #289
     if (DebugState) { TickDebugger(deltaTime); return; }
-    if (!bIsPlaying || !NativeHost) return;
-    if (!FMath::IsFinite(PlayRate) || PlayRate < 0)
+    if (bLoading)
     {
-        ReleaseHost();
-        Report(ELiberaRuntimeResult::InvalidArgument);
+        // #290: one of the libraries was not bound; the game may have bound it since.
+        if (!SoftLibraryLoad && Package && Package->SoftLibraries != UnboundLibraries) FinishLoading();
+        return;
+    }
+    if (!bIsPlaying || !NativeHost)
+    {
+        if (NativeHost && bRootFinished && bGameIoWaiting)
+        {
+            DrainEvents();
+            if (!bIsPlaying && !bLoading) SetComponentTickEnabled(false);
+        }
+        return;
+    }
+    if (!FMath::IsFinite(TimeScale) || TimeScale < 0)
+    {
+        Fail(ELiberaRuntimeResult::InvalidArgument);
         return;
     }
     auto* current = NativeHost.Get();
@@ -674,8 +596,7 @@ void ULiberaSpawnableComponent::TickComponent(float deltaTime, ELevelTick tickTy
     auto nextTime = RealTimeSeconds + static_cast<double>(deltaTime);
     if (!FMath::IsFinite(nextTime))
     {
-        ReleaseHost();
-        Report(ELiberaRuntimeResult::NonFinite);
+        Fail(ELiberaRuntimeResult::NonFinite);
         return;
     }
     if (bSourceInitialAdvancePending)
@@ -698,8 +619,7 @@ void ULiberaSpawnableComponent::TickComponent(float deltaTime, ELevelTick tickTy
         }
         if (result != liberafx::Result::Ok)
         {
-            ReleaseHost();
-            Report(ToLiberaResult(result));
+            Fail(ToLiberaResult(result));
             return;
         }
         bSourceInitialAdvancePending = false;
@@ -713,7 +633,7 @@ void ULiberaSpawnableComponent::TickComponent(float deltaTime, ELevelTick tickTy
     {
         result = PublishLiberaFrameInputs(*current, *this);
     }
-    if (result == liberafx::Result::Ok) result = current->setTimeScale(PlayRate);
+    if (result == liberafx::Result::Ok) result = current->setTimeScale(TimeScale);
     if (result == liberafx::Result::Ok && bUseSharedSimulation &&
         LiberaSharedEffects::Queue(*this,*current,generation,nextTime,deltaTime)) { return; }
     if (result == liberafx::Result::Ok)
@@ -788,11 +708,8 @@ void ULiberaSpawnableComponent::CompleteSharedFrame(liberafx::SpawnableHost* cur
     }
     if (result != liberafx::Result::Ok)
     {
-        if (result != liberafx::Result::QueueRejected)
-        {
-            ReleaseHost();
-        }
-        Report(ToLiberaResult(result));
+        if (result != liberafx::Result::QueueRejected) Fail(ToLiberaResult(result));
+        else Report(ToLiberaResult(result));
         return;
     }
     if (!RefreshRendering()) return;
@@ -805,7 +722,7 @@ void ULiberaSpawnableComponent::CompleteSharedFrame(liberafx::SpawnableHost* cur
     }
 }
 
-ELiberaRuntimeResult ULiberaSpawnableComponent::PrewarmEffect()
+ELiberaRuntimeResult ULiberaSpawnableComponent::Prewarm()
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     if (!IsInGameThread() || !Package) { return ELiberaRuntimeResult::NotReady; }
@@ -842,45 +759,48 @@ ELiberaRuntimeResult ULiberaSpawnableComponent::PrewarmEffect()
     return ToLiberaResult(LiberaSharedEffects::Prepare(GetWorld(),bytes.GetData(),bytes.Num(),options));
 }
 
-void ULiberaSpawnableComponent::CancelPendingPlay()
-{
-    if (SoftLibraryLoad) SoftLibraryLoad->CancelHandle(); // its completion, also one already due, does not run
-    SoftLibraryLoad.Reset();
-}
-
 ELiberaRuntimeResult ULiberaSpawnableComponent::BindSoftLibraries(TConstArrayView<uint8> bytes, const liberafx::SpawnablePackage& package,
-    TArray<uint8>& bound, bool bRestart)
+    TArray<uint8>& bound)
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     auto paths = TArray<FSoftObjectPath>{};
     auto error = FString{};
     const auto result = LiberaBindSoftLibraries(*Package, bytes, package, bound, paths, error);
-    if (result == ELiberaRuntimeResult::Ok || !paths.IsEmpty() && SoftLibraryLoad.IsValid() && SoftLibraryLoad->IsLoadingInProgress())
-        return result;
+    if (result == ELiberaRuntimeResult::Ok) return result;
     if (paths.IsEmpty())
     {
-        // Unbound (NotReady) or not fitting (InvalidArgument): the message names the library, its id and the output.
+        // Not bound (NotReady: the game may still do it) or not fitting (InvalidArgument: it never will). The message names
+        // the library, its id and the output.
         if (LastError != error) UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s"), *error);
         LastError = error;
+        bLoading = result == ELiberaRuntimeResult::NotReady;
+        UnboundLibraries = Package->SoftLibraries;
         return result;
     }
-    SoftLibraryLoad = UAssetManager::GetStreamableManager().RequestAsyncLoad(paths, FStreamableDelegate::CreateWeakLambda(this, [this, bRestart]()
+    bLoading = true;
+    LastError = TEXT("Loading the effect's soft Point Set libraries; it plays once they are loaded.");
+    SoftLibraryLoad = UAssetManager::GetStreamableManager().RequestAsyncLoad(paths, FStreamableDelegate::CreateWeakLambda(this, [this]()
     {
-        if (!Package) return;
+        if (!Package || !bLoading) return;
         for (const auto& library : Package->SoftLibraries)
         {
             if (auto* loaded = library.Get()) LoadedLibraries.AddUnique(loaded);
         }
-        (void)Play(bRestart);
+        FinishLoading();
     }));
-    LastError = TEXT("Loading the effect's soft Point Set libraries; it plays once they are loaded.");
     return ELiberaRuntimeResult::NotReady;
 }
 
 auto ULiberaSpawnableComponent::Report(ELiberaRuntimeResult result) -> ELiberaRuntimeResult
 {
     LastResult = result;
-    if (result != ELiberaRuntimeResult::Ok) OnRuntimeError.Broadcast(result);
+    if (result == ELiberaRuntimeResult::Ok) return result;
+    // #290: the event has a message. The message of an earlier error does not explain this one.
+    if (LastError.IsEmpty() || LastError == ReportedError)
+        LastError = FString::Printf(TEXT("%s: %s."), Package ? *Package->GetName() : TEXT("Libera Effect"),
+            *StaticEnum<ELiberaRuntimeResult>()->GetNameStringByValue(static_cast<int64>(result)));
+    ReportedError = LastError;
+    OnError.Broadcast(result, LastError);
     return result;
 }
 
@@ -890,20 +810,19 @@ bool ULiberaSpawnableComponent::RefreshRendering()
     if (RenderState && !RenderState->Update(TimeSeconds, NativeHost->rootFinished()))
     {
         const auto failure = RenderState->FailureResult();
-        ReleaseHost();
-        Report(failure);
+        Fail(failure);
         return false;
     }
     bRootFinished = NativeHost->rootFinished();
     if (bRootFinished)
     {
         bIsPlaying = false;
-        SetComponentTickEnabled(false);
+        SetComponentTickEnabled(NeedsIdleTick());
     }
     return true;
 }
 
-void ULiberaSpawnableComponent::DrainEvents()
+void ULiberaSpawnableComponent::DrainEvents(bool withGameIo)
 {
     if (!NativeHost || DebugJobPending()) return;
     ++EventDrainDepth;
@@ -930,7 +849,8 @@ void ULiberaSpawnableComponent::DrainEvents()
         hostEvents.Add(MoveTemp(hostEvent));
     }
     auto ioEvent = liberafx::NamedIoEvent{};
-    while (NativeHost->popGameIoEvent(ioEvent))
+    bGameIoWaiting = !withGameIo;
+    while (withGameIo && NativeHost->popGameIoEvent(ioEvent))
     {
         auto gameIoEvent = FLiberaGameIoEvent{};
         gameIoEvent.ContainerId = LiberaGuid(ioEvent.identity.containerId);
@@ -943,11 +863,11 @@ void ULiberaSpawnableComponent::DrainEvents()
         if (ioEvent.identity.instanceId != 0) {
             auto name = static_cast<const char*>(nullptr);
             if (NativeHost->instancePortName(ioEvent.identity.containerId, ioEvent.portIndex, name) == liberafx::Result::Ok)
-                gameIoEvent.PortName = UTF8_TO_TCHAR(name);
+                gameIoEvent.Name = UTF8_TO_TCHAR(name);
             else invalidPortIndex = true;
         }
         else if (ioEvent.portIndex < ports.size())
-            gameIoEvent.PortName = UTF8_TO_TCHAR(ports[ioEvent.portIndex].name.c_str());
+            gameIoEvent.Name = UTF8_TO_TCHAR(ports[ioEvent.portIndex].name.c_str());
         else
             invalidPortIndex = true;
         gameIoEvents.Add(MoveTemp(gameIoEvent));
@@ -983,8 +903,7 @@ void ULiberaSpawnableComponent::DrainEvents()
             if (!alreadyStopped && !RenderState->Spawn(hostEvent.ContainerId, hostEvent.InstanceId,
                 hostEvent.TimeSeconds, static_cast<uint64>(hostEvent.Seed), hostEvent.ParentInstanceId))
             {
-                ReleaseHost();
-                Report(ELiberaRuntimeResult::UnsupportedBinary);
+                Fail(ELiberaRuntimeResult::UnsupportedBinary);
                 return;
             }
         }
@@ -1002,7 +921,8 @@ void ULiberaSpawnableComponent::DrainEvents()
     {
         if (HostGeneration != generation) return;
         if (bForceTerminated) return;
-        OnGameIoEvent.Broadcast(gameIoEvent);
+        if (gameIoEvent.Kind == ELiberaGameIoEventKind::OutputSignal) OnSignal.Broadcast(gameIoEvent);
+        else OnPropertyChanged.Broadcast(gameIoEvent);
     }
     if (invalidPortIndex) Report(ELiberaRuntimeResult::InvalidBinary);
 }
@@ -1018,6 +938,7 @@ void ULiberaSpawnableComponent::ReleaseHost()
     PrimaryComponentTick.TickGroup = TG_PrePhysics;
     RenderState.Reset();
     NativeHost.Reset();
+    bPaused = bGameIoWaiting = false;
     LastSimulationBatchSize = 0;
     bIsPlaying = false;
     SetComponentTickEnabled(false);

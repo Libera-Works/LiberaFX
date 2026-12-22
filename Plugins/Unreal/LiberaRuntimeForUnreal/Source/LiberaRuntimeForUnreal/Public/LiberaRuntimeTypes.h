@@ -76,6 +76,24 @@ enum class ELiberaSpawnableHostEventKind : uint8
     ForceTerminated = 5
 };
 
+/** #290 what an effect does now; the same names and numbers in every engine (docs/design/game-api.md §2.2). Paused is not
+    a state: a paused effect is Playing or Ending. */
+UENUM(BlueprintType)
+enum class ELiberaEffectState : uint8
+{
+    /** Never played, or stopped. */
+    Idle = 0,
+    /** Play was called; something it needs is not there yet (LastError names it). It starts by itself. */
+    Loading = 1,
+    Playing = 2,
+    /** Emits nothing more; what is alive finishes. */
+    Ending = 3,
+    /** Ended by itself; its last values and statistics can still be read. */
+    Finished = 4,
+    /** Ended by an error; LastError says why. */
+    Failed = 5
+};
+
 UENUM(BlueprintType)
 enum class ELiberaGameIoEventKind : uint8
 {
@@ -129,7 +147,7 @@ struct FLiberaGameIoEvent
     int32 PortIndex = INDEX_NONE;
 
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
-    FString PortName;
+    FString Name;
 
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
     ELiberaGameIoEventKind Kind = ELiberaGameIoEventKind::InputProperty;
@@ -139,6 +157,26 @@ struct FLiberaGameIoEvent
 
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
     TArray<double> Values;
+};
+
+/** #290 one Game I/O port of an effect's package. */
+USTRUCT(BlueprintType)
+struct FLiberaGameIoPort
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
+    FString Name;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
+    ELiberaGameIoEventKind Kind = ELiberaGameIoEventKind::InputProperty;
+
+    /** How many numbers its value has: 1, 2, 3, 4 or 16; 0 for a Signal without a value. */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
+    int32 Width = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
+    bool bIsColor = false;
 };
 
 /** #128 one counter of an effect (drops, truncations, skips) and the limit that caused it. */
@@ -299,12 +337,10 @@ struct FLiberaEffectStatistics
     TArray<FLiberaGroupLimit> GroupLimits;
 };
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnLiberaEvaluationCompleted,
-    ELiberaRuntimeResult, Result, double, TimeSeconds);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLiberaSpawnableHostEvent,
     const FLiberaSpawnableHostEvent&, Event);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLiberaGameIoEvent,
     const FLiberaGameIoEvent&, Event);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLiberaSpawnableRuntimeError,
-    ELiberaRuntimeResult, Result);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnLiberaError,
+    ELiberaRuntimeResult, Result, const FString&, Message);
 // A hint to poll the experimental LFSA16 batch/loss slots; not event delivery.

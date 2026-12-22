@@ -106,7 +106,7 @@ static FRun Run(FAutomationTestBase& test, const TArray<FEffect>& effects, const
         effect->AssetBindings.Add({TEXT("builtin:cpu-particle-alpha"), alpha});
         actor->AddInstanceComponent(effect);
         effect->RegisterComponent();
-        if (!test.TestEqual(TEXT("Prepare"), effect->PrewarmEffect(), ELiberaRuntimeResult::Ok) ||
+        if (!test.TestEqual(TEXT("Prepare"), effect->Prewarm(), ELiberaRuntimeResult::Ok) ||
             !test.TestEqual(TEXT("Play"), effect->Play(), ELiberaRuntimeResult::Ok))
         {
             run.Ok = false;

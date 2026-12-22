@@ -113,7 +113,7 @@ struct FLbPoolScopeScene
             for (auto burst = 0; burst < 8 && child < to; ++burst, ++child)
                 for (auto* effect : Effects)
                     if (!test.TestEqual(*FString::Printf(TEXT("Fire child %d: %s"), child, *effect->LastError),
-                            effect->FireGameSignalAtLocation(TEXT("Child"), effect->GetOwner()->GetActorLocation() +
+                            effect->SendSignalLocation(TEXT("Child"), effect->GetOwner()->GetActorLocation() +
                                 FVector(child % 8 * 200.0, child / 8 * 200.0, 0)), ELiberaRuntimeResult::Ok))
                         return false;
             Frame();
@@ -495,7 +495,7 @@ bool FLiberaGpuPoolScopeHoldTest::RunTest(const FString&)
     while (FPlatformTime::Seconds() - start < 2.2 || frames < 120)
     {
         if (!TestEqual(TEXT("Play"), effect->Play(), ELiberaRuntimeResult::Ok)) return false;
-        effect->FireGameSignalAtLocation(TEXT("Child"), effect->GetOwner()->GetActorLocation());
+        effect->SendSignalLocation(TEXT("Child"), effect->GetOwner()->GetActorLocation());
         scene.Frame();
         LiberaTestFrame::End();
         effect->Stop();

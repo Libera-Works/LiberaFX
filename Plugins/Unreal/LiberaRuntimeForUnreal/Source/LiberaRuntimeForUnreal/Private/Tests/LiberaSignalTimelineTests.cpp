@@ -103,7 +103,7 @@ bool FLiberaSignalTimelineTest::RunTest(const FString&)
         TestEqual(TEXT("Canonical component starts timeline"), component->Play(), ELiberaRuntimeResult::Ok);
         // Game frames (1/60 s) past the last key at 1.125 s, as the other engines' timeline checks run.
         auto elapsed = 0.0;
-        while (elapsed < 1.25 && component->LastResult == ELiberaRuntimeResult::Ok && !component->bRootFinished)
+        while (elapsed < 1.25 && component->LastResult == ELiberaRuntimeResult::Ok && component->GetState() != ELiberaEffectState::Finished)
         {
             component->TickComponent(1.0f / 60.0f, LEVELTICK_All, nullptr);
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60.0f);
@@ -111,13 +111,13 @@ bool FLiberaSignalTimelineTest::RunTest(const FString&)
         }
         TestEqual(TEXT("Timeline component tick succeeds"), component->LastResult, ELiberaRuntimeResult::Ok);
         TestEqual(FString::Printf(TEXT("%s (after %.3f s)"), scoped ? TEXT("Scoped effect completes") :
-            TEXT("Manual root remains live"), elapsed), component->bRootFinished, scoped);
+            TEXT("Manual root remains live"), elapsed), component->GetState() == ELiberaEffectState::Finished, scoped);
         if (!scoped)
             TestEqual(TEXT("Canonical component retains named game input"),
-                component->FireGameSignal(TEXT("trigger")), ELiberaRuntimeResult::Ok);
+                component->SendSignal(TEXT("trigger")), ELiberaRuntimeResult::Ok);
         TestEqual(TEXT("Timeline can restart"), component->Play(), ELiberaRuntimeResult::Ok);
         component->Stop();
-        TestFalse(TEXT("Stop cancels playback"), component->bIsPlaying);
+        TestFalse(TEXT("Stop cancels playback"), component->IsPlaying());
         TestEqual(TEXT("Stop leaves no renderer"), component->GetRenderObjectCount(), 0);
         world->DestroyWorld(false);
     }

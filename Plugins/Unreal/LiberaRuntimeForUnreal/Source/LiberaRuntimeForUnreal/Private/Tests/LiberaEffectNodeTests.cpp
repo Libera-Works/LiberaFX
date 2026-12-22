@@ -72,7 +72,7 @@ bool FLiberaEffectNodeTest::RunTest(const FString&)
     for (auto frame = 0; frame < 6; ++frame) step();
 
     auto statistics = FLiberaEffectStatistics{};
-    TestTrue(TEXT("Effect statistics"), effect->GetEffectStatistics(statistics));
+    TestTrue(TEXT("Effect statistics"), effect->GetStatistics(statistics));
     TestTrue(TEXT("The instances run their particles"), statistics.CpuParticles > 0);
     TArray<FLiberaNativeDrawInfo> draws;
     effect->GetNativeDraws(draws);

@@ -2300,14 +2300,19 @@
       "paths": [
         "docs/design/game-api.md",
         "Core/tests/Interop/InteropGameApiTests.cpp",
-        "Core/tests/cmake/game-api.cmake"
+        "Core/tests/cmake/game-api.cmake",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEffectComponentGameIo.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaSpawnableComponentPlayback.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGameApiTests.cpp"
       ],
       "dependsOn": ["runtime-host", "game-io", "fixed-step-engines"],
       "tests": {
-        "ctest": ["liberafx_interop_game_api_tests"]
+        "ctest": ["liberafx_interop_game_api_tests"],
+        "unreal": ["Libera.Runtime.GameApi"]
       },
       "smoke": {
-        "ctest": ["liberafx_interop_game_api_tests"]
+        "ctest": ["liberafx_interop_game_api_tests"],
+        "unreal": ["Libera.Runtime.GameApi"]
       }
     },
     {

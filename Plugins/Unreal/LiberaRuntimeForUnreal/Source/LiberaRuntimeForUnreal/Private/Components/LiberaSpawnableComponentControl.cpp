@@ -30,7 +30,7 @@ auto ULiberaSpawnableComponent::DispatchSignal(FGuid nodeId) -> ELiberaRuntimeRe
     return Report(ToLiberaResult(result));
 }
 
-auto ULiberaSpawnableComponent::FireGameSignal(const FString& name) -> ELiberaRuntimeResult
+auto ULiberaSpawnableComponent::SendSignal(const FString& name) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
@@ -51,12 +51,12 @@ auto ULiberaSpawnableComponent::FireGameSignal(const FString& name) -> ELiberaRu
     }
 #endif
     auto result = NativeHost->fireGameSignal(utf8Name.Get());
-    DrainEvents();
+    DrainEvents(false); // #290: Output Signals come with the next completed advance
     if (generation != HostGeneration || !RefreshRendering()) return LastResult;
     return Report(ToLiberaResult(result));
 }
 
-auto ULiberaSpawnableComponent::SetGameProperty(const FString& name, const TArray<double>& values) -> ELiberaRuntimeResult
+auto ULiberaSpawnableComponent::SetPropertyValues(const FString& name, const TArray<double>& values) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
@@ -67,7 +67,7 @@ auto ULiberaSpawnableComponent::SetGameProperty(const FString& name, const TArra
     return Report(ToLiberaResult(NativeHost->setGameProperty(utf8Name.Get(), values.GetData(), values.Num())));
 }
 
-auto ULiberaSpawnableComponent::SetGameSpatialProperty(const FString& name, ELiberaSpatialValueKind kind,
+auto ULiberaSpawnableComponent::SetPropertySpatial(const FString& name, ELiberaSpatialValueKind kind,
     const TArray<double>& values) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
@@ -81,13 +81,13 @@ auto ULiberaSpawnableComponent::SetGameSpatialProperty(const FString& name, ELib
         static_cast<liberafx::SpatialValueKind>(kind), values.GetData(), static_cast<std::size_t>(width))));
 }
 
-auto ULiberaSpawnableComponent::SetGameLocationProperty(const FString& name, FVector location) -> ELiberaRuntimeResult
+auto ULiberaSpawnableComponent::SetPropertyLocation(const FString& name, FVector location) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    return SetGameSpatialProperty(name, ELiberaSpatialValueKind::Position, {location.X, location.Y, location.Z});
+    return SetPropertySpatial(name, ELiberaSpatialValueKind::Position, {location.X, location.Y, location.Z});
 }
 
-auto ULiberaSpawnableComponent::SetGameTransformProperty(const FString& name, const FTransform& transform)
+auto ULiberaSpawnableComponent::SetPropertyTransform(const FString& name, const FTransform& transform)
     -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
@@ -97,7 +97,7 @@ auto ULiberaSpawnableComponent::SetGameTransformProperty(const FString& name, co
     values.SetNumUninitialized(16);
     for (auto row = 0; row < 4; ++row)
         for (auto column = 0; column < 4; ++column) values[row * 4 + column] = matrix.M[column][row];
-    return SetGameSpatialProperty(name, ELiberaSpatialValueKind::Transform, values);
+    return SetPropertySpatial(name, ELiberaSpatialValueKind::Transform, values);
 }
 
 auto ULiberaSpawnableComponent::ConvertEffectToWorld(ELiberaSpatialValueKind kind, const TArray<double>& effectValues,
@@ -166,10 +166,10 @@ FVector ULiberaSpawnableComponent::EffectOrigin() const
     return FVector(effect[0], effect[1], effect[2]);
 }
 
-auto ULiberaSpawnableComponent::SetGameBoolProperty(const FString& name, bool value) -> ELiberaRuntimeResult
+auto ULiberaSpawnableComponent::SetPropertyBool(const FString& name, bool value) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    return SetGameProperty(name, TArray<double>{value ? 1.0 : 0.0});
+    return SetPropertyValues(name, TArray<double>{value ? 1.0 : 0.0});
 }
 
 auto ULiberaSpawnableComponent::SetOwnerMatrix(const TArray<double>& values) -> ELiberaRuntimeResult
@@ -207,7 +207,7 @@ auto ULiberaSpawnableComponent::SetTimeScale(double ratio) -> ELiberaRuntimeResu
         const auto result = NativeHost->setTimeScale(ratio);
         if (result != liberafx::Result::Ok) return Report(ToLiberaResult(result));
     }
-    PlayRate = ratio;
+    TimeScale = ratio;
     return Report(ELiberaRuntimeResult::Ok);
 }
 
@@ -354,7 +354,7 @@ auto ULiberaSpawnableComponent::FireInstanceSignal(int64 generation, FGuid conta
     auto utf8 = FTCHARToUTF8(*name);
     auto ownerGeneration = HostGeneration;
     auto result = NativeHost->fireInstanceSignal(target, utf8.Get());
-    DrainEvents();
+    DrainEvents(false); // #290: Output Signals come with the next completed advance
     if (ownerGeneration != HostGeneration || !RefreshRendering()) return LastResult;
     return Report(ToLiberaResult(result));
 }
@@ -559,7 +559,7 @@ auto ULiberaSpawnableComponent::ReadFixedStepValue(FGuid containerId, int64 inst
 }
 
 // #196 (docs/design/signal-values.md): signals that carry a value per firing.
-auto ULiberaSpawnableComponent::FireGameSignalValue(const FString& name, const TArray<double>& values, int32 kind)
+auto ULiberaSpawnableComponent::SendValuedSignal(const FString& name, const TArray<double>& values, int32 kind)
     -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
@@ -576,38 +576,38 @@ auto ULiberaSpawnableComponent::FireGameSignalValue(const FString& name, const T
     auto result = kind < 0 ? NativeHost->fireGameSignal(utf8Name.Get(), values.GetData(), width)
         : NativeHost->fireGameSpatialSignal(utf8Name.Get(), static_cast<liberafx::SpatialValueKind>(kind),
               values.GetData(), width);
-    DrainEvents();
+    DrainEvents(false); // #290: Output Signals come with the next completed advance
     if (generation != HostGeneration || !RefreshRendering()) return LastResult;
     return Report(ToLiberaResult(result));
 }
 
-auto ULiberaSpawnableComponent::FireGameSignalWithValues(const FString& name, const TArray<double>& values)
+auto ULiberaSpawnableComponent::SendSignalValues(const FString& name, const TArray<double>& values)
     -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    return FireGameSignalValue(name, values, -1);
+    return SendValuedSignal(name, values, -1);
 }
 
-auto ULiberaSpawnableComponent::FireGameSignalWithFloat(const FString& name, double value) -> ELiberaRuntimeResult
+auto ULiberaSpawnableComponent::SendSignalFloat(const FString& name, double value) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    return FireGameSignalValue(name, {value}, -1);
+    return SendValuedSignal(name, {value}, -1);
 }
 
-auto ULiberaSpawnableComponent::FireGameSignalWithColor(const FString& name, FLinearColor color) -> ELiberaRuntimeResult
+auto ULiberaSpawnableComponent::SendSignalColor(const FString& name, FLinearColor color) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    return FireGameSignalValue(name, {color.R, color.G, color.B, color.A}, -1);
+    return SendValuedSignal(name, {color.R, color.G, color.B, color.A}, -1);
 }
 
-auto ULiberaSpawnableComponent::FireGameSignalAtLocation(const FString& name, FVector location) -> ELiberaRuntimeResult
+auto ULiberaSpawnableComponent::SendSignalLocation(const FString& name, FVector location) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    return FireGameSignalValue(name, {location.X, location.Y, location.Z},
+    return SendValuedSignal(name, {location.X, location.Y, location.Z},
         static_cast<int32>(ELiberaSpatialValueKind::Position));
 }
 
-auto ULiberaSpawnableComponent::FireGameSignalWithTransform(const FString& name, const FTransform& transform)
+auto ULiberaSpawnableComponent::SendSignalTransform(const FString& name, const FTransform& transform)
     -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
@@ -617,14 +617,14 @@ auto ULiberaSpawnableComponent::FireGameSignalWithTransform(const FString& name,
     values.SetNumUninitialized(16);
     for (auto row = 0; row < 4; ++row)
         for (auto column = 0; column < 4; ++column) values[row * 4 + column] = matrix.M[column][row];
-    return FireGameSignalValue(name, values, static_cast<int32>(ELiberaSpatialValueKind::Transform));
+    return SendValuedSignal(name, values, static_cast<int32>(ELiberaSpatialValueKind::Transform));
 }
 
-auto ULiberaSpawnableComponent::FireGameSpatialSignal(const FString& name, ELiberaSpatialValueKind kind,
+auto ULiberaSpawnableComponent::SendSignalSpatial(const FString& name, ELiberaSpatialValueKind kind,
     const TArray<double>& values) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    return FireGameSignalValue(name, values, static_cast<int32>(kind));
+    return SendValuedSignal(name, values, static_cast<int32>(kind));
 }
 
 auto ULiberaSpawnableComponent::FireInstanceSignalValue(int64 generation, FGuid containerId, int64 instanceId,
@@ -648,7 +648,7 @@ auto ULiberaSpawnableComponent::FireInstanceSignalValue(int64 generation, FGuid 
     auto ownerGeneration = HostGeneration;
     auto result = NativeHost->fireInstanceSignal(target, utf8.Get(), values.GetData(),
         static_cast<std::size_t>(values.Num()), kind);
-    DrainEvents();
+    DrainEvents(false); // #290: Output Signals come with the next completed advance
     if (ownerGeneration != HostGeneration || !RefreshRendering()) return LastResult;
     return Report(ToLiberaResult(result));
 }

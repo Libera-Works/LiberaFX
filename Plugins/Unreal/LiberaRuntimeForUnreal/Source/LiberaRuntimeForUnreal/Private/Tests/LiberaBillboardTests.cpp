@@ -88,7 +88,7 @@ bool FLiberaBillboardWorldTest::RunTest(const FString&)
         auto time = frame->GetNumberField(TEXT("timeSeconds"));
         step(static_cast<float>(time - previous));
         previous = time;
-        TestFalse(TEXT("Billboards add no implicit lifetime"), component->bRootFinished);
+        TestFalse(TEXT("Billboards add no implicit lifetime"), component->GetState() == ELiberaEffectState::Finished);
         auto draws = TArray<FLiberaNativeDrawInfo>{};
         component->GetNativeDraws(draws);
         TestEqual(TEXT("Ordinary Groups and ordered Transform produce one native draw per authored draw"), draws.Num(),

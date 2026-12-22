@@ -86,7 +86,7 @@ bool FLiberaGpuTopologyTest::RunTest(const FString &)
         effect->EffectCameraOverride = camera;
         actor->AddInstanceComponent(effect);
         effect->RegisterComponent();
-        const auto prepared = effect->PrewarmEffect();
+        const auto prepared = effect->Prewarm();
         const auto played = effect->Play();
         AddInfo(FString::Printf(TEXT("%s prepare=%d play=%d detail=%s"), names[i], static_cast<int32>(prepared),
                                 static_cast<int32>(played), *effect->LastError));

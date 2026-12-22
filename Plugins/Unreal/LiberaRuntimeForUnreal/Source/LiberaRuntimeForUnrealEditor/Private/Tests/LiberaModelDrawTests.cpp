@@ -290,7 +290,7 @@ bool FLiberaModelDrawTest::RunTest(const FString& parameters)
         }
     }
     else if (!captureFrame(0)) return false;
-    component->ForceTerminate();
+    component->Stop();
     TestEqual(TEXT("Stopping releases model objects"), component->GetRenderObjectCount(), 0);
     if (saveDemo && !SaveModelDrawScene(*this, folder, name, bytes, materialAnimation, cube, material, viewLocation))
         return false;
@@ -308,7 +308,7 @@ bool FLiberaVerifySavedModelPlay::Update()
     {
         ++actors;
         auto component = it->EffectComponent;
-        test->TestTrue(TEXT("Saved public effect component auto-plays"), component->bAutoPlay && component->bIsPlaying);
+        test->TestTrue(TEXT("Saved public effect component auto-plays"), component->bAutoPlay && component->IsPlaying());
         test->TestEqual(TEXT("Saved embedded package evaluates"), component->LastResult, ELiberaRuntimeResult::Ok);
         test->TestEqual(TEXT("Saved map recreates the model"), component->GetRenderObjectCount(), 1);
         auto draws = TArray<FLiberaNativeDrawInfo>{};
@@ -321,7 +321,7 @@ bool FLiberaVerifySavedModelPlay::Update()
         if (test->TestNotNull(TEXT("Saved material instantiates"), dynamic))
         {
             auto materialAnimation = FParse::Param(FCommandLine::Get(), TEXT("LiberaModelDrawMaterialAnimation"));
-            auto value = static_cast<float>(0.5 + 0.5 * FMath::Cos(UE_DOUBLE_PI / 2 * component->LastEvaluatedTimeSeconds));
+            auto value = static_cast<float>(0.5 + 0.5 * FMath::Cos(UE_DOUBLE_PI / 2 * component->GetEffectTime()));
             auto expected = materialAnimation ? FLinearColor(value, value, 1, 1) : FLinearColor(0.15f, 0.65f, 1, 1);
             test->TestTrue(TEXT("Saved material retains compiled graph color and clock"),
                 dynamic->K2_GetVectorParameterValue(TEXT("Color")).Equals(expected, 0.001f));

@@ -112,7 +112,7 @@ bool FLiberaPackageDebuggerWorkerTest::RunTest(const FString&)
     auto draws = component->GetRenderObjectCount();
     auto start = FPlatformTime::Seconds();
     component->TickComponent(.016f, LEVELTICK_All, nullptr);
-    TestEqual(TEXT("Conflicting mutation reports Busy"), component->ForceTerminate(), ELiberaRuntimeResult::Busy);
+    TestEqual(TEXT("Conflicting mutation reports Busy"), component->ForceTerminateChild(id(0), firstChild), ELiberaRuntimeResult::Busy);
     TestEqual(TEXT("Paused snapshot stays visible"), component->GetRenderObjectCount(), draws);
     TestTrue(TEXT("Game-thread tick under one second while worker remains paused"),
         FPlatformTime::Seconds() - start < 1 && exchange(0) && frame[4] == 2);

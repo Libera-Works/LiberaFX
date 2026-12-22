@@ -819,10 +819,10 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
             FPlatformProcess::Sleep(.01f);
         }
         AddInfo(FString::Printf(TEXT("Procedural %s render objects=%d"), sample, component->GetRenderObjectCount()));
-        AddInfo(FString::Printf(TEXT("Procedural playing=%d error=%s"), component->bIsPlaying, *component->LastError));
+        AddInfo(FString::Printf(TEXT("Procedural playing=%d error=%s"), component->IsPlaying(), *component->LastError));
         // #285: the shipped procedural masters carry the instanced usage, so nothing they draw is reported undrawn.
         auto statistics = FLiberaEffectStatistics{};
-        component->GetEffectStatistics(statistics);
+        component->GetStatistics(statistics);
         TestTrue(FString::Printf(TEXT("%s reports nothing undrawn: %s"), sample, *FString::Join(statistics.NotDrawn, TEXT(" | "))),
             statistics.NotDrawn.IsEmpty());
         auto first = TArray<FColor>{};
@@ -872,7 +872,7 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
         };
         auto waiting = TArray<FColor>{}, drawn = TArray<FColor>{};
         TestTrue(*(FString(name) + TEXT(" draws nothing without points")), frames(waiting) && !HasAnyBrightPixels(waiting));
-        TestTrue(*(FString(name) + TEXT(" keeps playing")), component->bIsPlaying);
+        TestTrue(*(FString(name) + TEXT(" keeps playing")), component->IsPlaying());
         auto* spline = NewObject<USplineComponent>(actor);
         spline->SetupAttachment(root);
         spline->SetSplinePoints({FVector(-60, 0, 0), FVector(0, 0, 60), FVector(60, 0, 0)}, ESplineCoordinateSpace::Local);

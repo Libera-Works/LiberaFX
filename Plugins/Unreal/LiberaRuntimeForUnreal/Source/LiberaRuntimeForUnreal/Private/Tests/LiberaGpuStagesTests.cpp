@@ -94,7 +94,7 @@ bool FLiberaGpuStagesTest::RunTest(const FString&)
             // Half of them in one place, so that systems overlap and their draw order shows.
             for (auto child = 0; child < files[index].Children; ++child)
                 if (!TestEqual(*FString::Printf(TEXT("Fire %s: %s"), files[index].File, *effects[index]->LastError),
-                        effects[index]->FireGameSignalAtLocation(TEXT("Child"), FVector(child % 2 * (child % 10) * 40.0, child % 2 * (child / 10) * 40.0, 0)),
+                        effects[index]->SendSignalLocation(TEXT("Child"), FVector(child % 2 * (child % 10) * 40.0, child % 2 * (child / 10) * 40.0, 0)),
                         ELiberaRuntimeResult::Ok))
                     return false;
             return true;

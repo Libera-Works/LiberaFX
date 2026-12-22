@@ -243,7 +243,7 @@ FLiberaComponentRun MeasureLiberaComponent(const TArray<uint8>& bytes, int32 war
     auto logical = 0, opaque = 0, batches = 0, allocated = 0;
     effect->GetNativeRenderSubmissionStats(logical, run.Primitives, opaque, batches, run.Particles, allocated, run.SubmittedBytes);
     run.State = FString::Printf(TEXT("actor_begun_play=%d time=%.3f result=%d error=%s"), begun ? 1 : 0,
-        effect->LastEvaluatedTimeSeconds, int32(effect->LastResult), *effect->LastError);
+        effect->GetEffectTime(), int32(effect->LastResult), *effect->LastError);
     run.WorldWallMs = cost.WallMs - empty.WallMs;
     run.ProcessMs = cost.ProcessMs - empty.ProcessMs;
     run.Ok = true;

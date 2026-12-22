@@ -55,7 +55,7 @@ bool FLiberaEffectPlacementTest::RunTest(const FString&)
         TestTrue(TEXT("Matching asset slot is assigned without playback"),
             actor->EffectComponent->Package == Cast<ULiberaSpawnableAsset>(asset) &&
             actor->EffectComponent->GpuEffect == Cast<ULiberaGpuEffectAsset>(asset) &&
-            !actor->EffectComponent->bIsPlaying);
+            !actor->EffectComponent->IsPlaying());
         actor->Destroy();
     }
     world->DestroyWorld(false);

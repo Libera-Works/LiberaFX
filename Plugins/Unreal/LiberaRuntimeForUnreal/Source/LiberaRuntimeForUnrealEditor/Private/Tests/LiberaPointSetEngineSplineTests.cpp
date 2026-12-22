@@ -82,7 +82,7 @@ bool FLiberaPointSetEngineSplineTest::RunTest(const FString &)
     effect->EffectCameraOverride = camera;
     actor->AddInstanceComponent(effect);
     effect->RegisterComponent();
-    const auto prepared = effect->PrewarmEffect();
+    const auto prepared = effect->Prewarm();
     const auto played = effect->Play();
     AddInfo(FString::Printf(TEXT("prepare=%d play=%d %s"), static_cast<int32>(prepared), static_cast<int32>(played), *effect->LastError));
     if (!TestEqual(TEXT("Prepare"), prepared, ELiberaRuntimeResult::Ok) || !TestEqual(TEXT("Play"), played, ELiberaRuntimeResult::Ok))

@@ -143,7 +143,7 @@ bool FLiberaDirectModelTest::RunTest(const FString& parameters)
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1 / 30.0f);
         FlushRenderingCommands();
         if (!TestTrue(*FString::Printf(TEXT("The shrinking Direct Draws go on at %.2f s: %s"), frame / 30.0f, *component->LastError),
-                component->LastError.IsEmpty() && component->bIsPlaying)) return false;
+                component->LastError.IsEmpty() && component->IsPlaying())) return false;
         if (draws && ((frame == 2 && !shown(frame, true, true, true)) || (frame == 15 && !shown(frame, true, false, true)) ||
                 (frame == 75 && !shown(frame, false, false, false)))) return false;
     }

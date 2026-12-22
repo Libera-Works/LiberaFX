@@ -225,7 +225,7 @@ bool FLiberaGpuFarOriginPlacementTest::RunTest(const FString& parameters)
         actor->AddInstanceComponent(effect);
         effect->RegisterComponent();
         if (!TestEqual(*FString::Printf(TEXT("Prepare at %s: %s"), *location.ToString(), *effect->LastError),
-                effect->PrewarmEffect(), ELiberaRuntimeResult::Ok) ||
+                effect->Prewarm(), ELiberaRuntimeResult::Ok) ||
             !TestEqual(*FString::Printf(TEXT("Play at %s: %s"), *location.ToString(), *effect->LastError), effect->Play(),
                 ELiberaRuntimeResult::Ok))
             return false;

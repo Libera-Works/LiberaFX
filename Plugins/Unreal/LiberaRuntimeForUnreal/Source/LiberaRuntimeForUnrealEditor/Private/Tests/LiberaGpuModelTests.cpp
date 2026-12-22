@@ -247,8 +247,8 @@ bool FLiberaGpuModelDrivenMaterialTest::RunTest(const FString& parameters)
             component->LastResult, ELiberaRuntimeResult::Ok)) return false;
         auto value = FLinearColor{};
         if (!read(value)) return false;
-        const auto time = component->LastEvaluatedTimeSeconds;
-        AddInfo(FString::Printf(TEXT("Effect time %.3f (playback %.3f): Color %s"), time, component->TimeSeconds,
+        const auto time = component->GetEffectTime();
+        AddInfo(FString::Printf(TEXT("Effect time %.3f (playback %.3f): Color %s"), time, component->GetEffectTime(),
             *value.ToString()));
         TestFalse(TEXT("Color is driven, not the material default"), value.Equals(FLinearColor::White));
         TestTrue(TEXT("Color G/B/A come from the graph"), FMath::IsNearlyEqual(value.G, 0.25f, 1e-4f) &&

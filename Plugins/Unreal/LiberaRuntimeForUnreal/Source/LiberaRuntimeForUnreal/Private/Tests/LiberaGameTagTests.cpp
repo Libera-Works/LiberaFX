@@ -120,11 +120,6 @@ bool FLiberaGameTagTest::RunTest(const FString&)
     frames(5);
     TestTrue(TEXT("Show(Battle) shows and thaws the enemy"), !enemy->GetGameTagHost()->displayHidden() && timeOf(enemy) > mark);
 
-    const auto found = ULiberaGameTagsLibrary::FindEffectsByGameTags(world, battle, false, none);
-    TestTrue(TEXT("Find(Battle) returns the two Battle effects"), found.Num() == 2 && found.Contains(enemy) && found.Contains(listener));
-    TestEqual(TEXT("A child query tag does not match its parent"),
-        ULiberaGameTagsLibrary::FindEffectsByGameTags(world, {TEXT("Field.Boss")}, false, none).Num(), 0);
-
     auto stopped = ULiberaGameTagsLibrary::StopEffectsByGameTags(world, battle, TEXT("trigger"), false, none);
     TestTrue(*FString::Printf(TEXT("Stop(Battle, trigger): %d matched, %d signalled, %d killed"), stopped.Matched,
                  stopped.Signalled, stopped.Killed),
@@ -151,34 +146,36 @@ bool FLiberaGameTagTest::RunTest(const FString&)
     frames(6);
     TestTrue(TEXT("The owner's Custom Time Dilation scales the game delta"), FMath::IsNearlyEqual(timeOf(plain) - halfMark, 0.05, 1e-4));
 
-    // #290: the effect a query finds keeps the time scale the game gives it, also under the placed (outer) component,
-    // which has a Play Rate of its own: the latest change of either wins.
+    // #290: Find gives the game the component it placed, playing or paused, and that one's time scale holds.
     auto* outerActor = world->SpawnActor<AActor>();
     auto* outer = NewObject<ULiberaEffectComponent>(outerActor);
     outer->bAutoPlay = false;
     outer->bUseSharedSimulation = false;
     outer->Package = fountain;
+    outer->GameTags = {TEXT("Battle.Boss")};
     outerActor->SetRootComponent(outer);
     outer->RegisterComponent();
-    TestEqual(TEXT("The outer component plays"), outer->Play(), ELiberaRuntimeResult::Ok);
-    ULiberaSpawnableComponent* handle = nullptr;
-    for (auto* effect : ULiberaGameTagsLibrary::FindEffectsByGameTags(world, none, false, none))
-        if (effect->GetOwner() == outerActor) handle = effect;
-    if (!TestNotNull(TEXT("Find returns the outer component's effect"), handle)) return false;
+    TestEqual(TEXT("The placed component plays"), outer->Play(), ELiberaRuntimeResult::Ok);
+    const auto found = ULiberaGameTagsLibrary::FindEffectsByGameTags(world, battle, false, none);
+    if (!TestTrue(TEXT("Find(Battle) returns the placed component"), found.Num() == 1 && found[0] == outer)) return false;
+    TestEqual(TEXT("A child query tag does not match its parent"),
+        ULiberaGameTagsLibrary::FindEffectsByGameTags(world, {TEXT("Battle.Boss.Arm")}, false, none).Num(), 0);
     auto outerFrames = [&](int32 count)
     {
-        const auto before = timeOf(handle);
+        const auto before = outer->GetEffectTime();
         for (auto index = 0; index < count; ++index) outer->TickComponent(1.0f / 60, LEVELTICK_All, &outer->PrimaryComponentTick);
-        return timeOf(handle) - before;
+        return outer->GetEffectTime() - before;
     };
-    TestTrue(TEXT("It runs at its Play Rate of 1"), FMath::IsNearlyEqual(outerFrames(6), 0.1, 1e-4));
-    TestEqual(TEXT("Set the found effect's time scale"), handle->SetTimeScale(0.5), ELiberaRuntimeResult::Ok);
+    TestTrue(TEXT("It runs at a time scale of 1"), FMath::IsNearlyEqual(outerFrames(6), 0.1, 1e-4));
+    TestEqual(TEXT("Set the found effect's time scale"), found[0]->SetTimeScale(0.5), ELiberaRuntimeResult::Ok);
     const auto half = outerFrames(6);
-    TestTrue(*FString::Printf(TEXT("The found effect's time scale lasts (%f)"), half), FMath::IsNearlyEqual(half, 0.05, 1e-4));
-    outer->PlayRate = 2;
-    const auto twice = outerFrames(6);
-    TestTrue(*FString::Printf(TEXT("The outer component's Play Rate still applies (%f)"), twice), FMath::IsNearlyEqual(twice, 0.2, 1e-4));
+    TestTrue(*FString::Printf(TEXT("The time scale lasts (%f)"), half), FMath::IsNearlyEqual(half, 0.05, 1e-4));
+    outer->SetPaused(true);
+    TestTrue(TEXT("Find returns a paused effect"),
+        ULiberaGameTagsLibrary::FindEffectsByGameTags(world, battle, false, none).Contains(outer));
     outer->Stop();
+    TestEqual(TEXT("Find does not return a stopped effect"),
+        ULiberaGameTagsLibrary::FindEffectsByGameTags(world, battle, false, none).Num(), 0);
 
     // #290: an individually paused effect is a match like any other, and what an operation does to it shows although it
     // does not tick. It stays paused.
@@ -186,7 +183,7 @@ bool FLiberaGameTagTest::RunTest(const FString&)
     if (!paused) return false;
     const TArray<FString> cutscene{TEXT("Cutscene")};
     for (auto index = 0; index < 5; ++index) paused->TickComponent(1.0f / 60, LEVELTICK_All, &paused->PrimaryComponentTick);
-    paused->Pause();
+    paused->SetPaused(true);
     auto draws = [&](bool off)
     {
         auto primitives = TArray<FLiberaNativePrimitiveSortInfo>{};
@@ -201,8 +198,6 @@ bool FLiberaGameTagTest::RunTest(const FString&)
     TestTrue(TEXT("Hide hides a paused effect now"), paused->GetNativeHostForFields()->displayHidden() && draws(false) == 0);
     TestEqual(TEXT("Show matches a paused effect"), ULiberaGameTagsLibrary::ShowEffectsByGameTags(world, cutscene, false, none), 1);
     TestTrue(TEXT("Show draws a paused effect now"), !paused->GetNativeHostForFields()->displayHidden() && draws(false) > 0);
-    TestTrue(TEXT("Find returns a paused effect"),
-        ULiberaGameTagsLibrary::FindEffectsByGameTags(world, cutscene, false, none).Contains(paused));
     TestTrue(TEXT("It stays paused"), !paused->bIsPlaying && paused->TimeSeconds == pausedTime);
     stopped = ULiberaGameTagsLibrary::StopEffectsByGameTags(world, cutscene, FString(), false, none);
     TestTrue(TEXT("Stop stops a paused effect"), stopped.Matched == 1 && stopped.Killed == 1 && !paused->GetNativeHostForFields());

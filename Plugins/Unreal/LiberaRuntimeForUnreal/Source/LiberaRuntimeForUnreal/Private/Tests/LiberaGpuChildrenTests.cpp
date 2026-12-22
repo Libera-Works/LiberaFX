@@ -138,7 +138,7 @@ bool FLiberaGpuChildrenTest::RunTest(const FString&)
                 // At most 8 new instances a frame (the game's hits arrive over frames, too).
                 for (auto burst = 0; burst < 8 && children < count; ++burst, ++children)
                     if (!TestEqual(*FString::Printf(TEXT("Fire child %d: %s"), children, *effect->LastError),
-                            effect->FireGameSignalAtLocation(TEXT("Child"), FVector(children % 8 * 200.0, children / 8 * 200.0, 0)),
+                            effect->SendSignalLocation(TEXT("Child"), FVector(children % 8 * 200.0, children / 8 * 200.0, 0)),
                             ELiberaRuntimeResult::Ok))
                         return false;
                 tick(1);
@@ -293,7 +293,7 @@ bool FLiberaGpuChildrenBatchedTest::RunTest(const FString&)
         for (auto child = 0; child < 16;)
         {
             for (auto burst = 0; burst < 8; ++burst, ++child)
-                if (!TestEqual(TEXT("Fire Child"), effect->FireGameSignalAtLocation(TEXT("Child"),
+                if (!TestEqual(TEXT("Fire Child"), effect->SendSignalLocation(TEXT("Child"),
                         FVector(child % 8 * 200.0, child / 8 * 200.0, 0)), ELiberaRuntimeResult::Ok))
                     return false;
             tick(1);
@@ -411,7 +411,7 @@ bool FLiberaGpuChildrenReleaseTest::RunTest(const FString&)
         effect->RegisterComponent();
         if (!TestEqual(*FString::Printf(TEXT("Play: %s"), *effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok)) return false;
         for (auto child = 0; child < 4; ++child)
-            if (!TestEqual(TEXT("Fire Child"), effect->FireGameSignalAtLocation(TEXT("Child"),
+            if (!TestEqual(TEXT("Fire Child"), effect->SendSignalLocation(TEXT("Child"),
                     actor->GetActorLocation() + FVector(child * 200.0, 0, 0)), ELiberaRuntimeResult::Ok))
                 return false;
         effects.Add(effect);

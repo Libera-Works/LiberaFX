@@ -79,7 +79,7 @@ bool FLiberaAuthoredQualityTest::RunTest(const FString&)
     TestEqual(TEXT("Read Signal-derived pure value"),
         component->ReadRootValue(resultId, value, width), ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("Two FIFO Vector4 captures reach the component"), value.X, 2.0);
-    component->ForceTerminate();
+    component->Stop();
     return true;
 }
 
@@ -165,7 +165,7 @@ bool FLiberaAuthoredPhaseRenderTest::RunTest(const FString&)
             (phase == 1 ? FLinearColor::Green : FLinearColor::Blue);
         TestTrue(TEXT("Start red, Loop green, End blue reaches engine material"),
             dynamic->K2_GetVectorParameterValue(TEXT("Color")).Equals(expected));
-        TestTrue(TEXT("Phase completion never adds an implicit Life Time"), component->bIsPlaying);
+        TestTrue(TEXT("Phase completion never adds an implicit Life Time"), component->IsPlaying());
     };
     sample(0, 0);
     sample(1, 0);
@@ -174,7 +174,7 @@ bool FLiberaAuthoredPhaseRenderTest::RunTest(const FString&)
     sample(0.5f, 2);
     sample(95.5f, 2);
     TestEqual(TEXT("Explicit ForceEffect ends the retained instance"),
-        component->ForceTerminate(), ELiberaRuntimeResult::Ok);
+        component->Stop(), ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("Explicit force clears the rendered scope"), component->GetRenderObjectCount(), 0);
     return true;
 }

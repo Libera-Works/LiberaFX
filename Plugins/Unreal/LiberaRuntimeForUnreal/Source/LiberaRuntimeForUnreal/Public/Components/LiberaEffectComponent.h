@@ -67,29 +67,139 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Limits", meta = (ClampMin = "1", DisplayName = "Instruction Budget"))
     int32 PackageInstructionBudget = 10000;
 
-    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
-    bool bRootFinished = false;
-
+    /** Why the last call or the effect failed, or what a Loading effect waits for. */
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
     FString LastError;
 
+    /** #290 a Signal from the effect (an Output Signal; InstanceId is not 0 for one of a child instance). What
+        SendSignal causes arrives with the next completed advance, never inside the call. */
     UPROPERTY(BlueprintAssignable, Category = "Libera Runtime")
+    FOnLiberaGameIoEvent OnSignal;
+
+    /** #290 an Output Property has another value than in the advance before. */
+    UPROPERTY(BlueprintAssignable, Category = "Libera Runtime")
+    FOnLiberaGameIoEvent OnPropertyChanged;
+
+    UPROPERTY(BlueprintAssignable, Category = "Libera Runtime")
+    FOnLiberaError OnError;
+
+    /** C++ only: an instance was born or ended. */
+    UPROPERTY()
     FOnLiberaSpawnableHostEvent OnHostEvent;
-
-    UPROPERTY(BlueprintAssignable, Category = "Libera Runtime")
-    FOnLiberaGameIoEvent OnGameIoEvent;
-
-    UPROPERTY(BlueprintAssignable, Category = "Libera Runtime")
-    FOnLiberaSpawnableRuntimeError OnRuntimeError;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime")
     bool bAutoPlay = true;
 
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime", meta = (ClampMin = "0.0"))
-    double PlayRate = 1;
+    /** How fast effect time runs: 1 as the engine, 0 stands still. Change it with SetTimeScale. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Time", meta = (ClampMin = "0.0"))
+    double TimeScale = 1;
+
+    /** Advances the effect's time by ratio x the engine's from the next frame (0 to 1000000). */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Time")
+    ELiberaRuntimeResult SetTimeScale(double ratio);
+
+    /** #289 time source: advance by the world's real (undilated) delta instead of the game delta (Global Time
+        Dilation x the owner's Custom Time Dilation), also while the game is paused. Off, the effect stands still while
+        the game is paused (still drawn) unless Tick Even When Paused (Component Tick) is on. Applies from the next Play. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Time")
+    bool bUseRealTime = false;
+
+    /** #213: this placed effect's instance seed (0 to 4294967295): the same seed plays the same random values, CPU and
+        GPU particles alike. The effect's Fixed Seed, when it has one, wins. Change it with SetSeed. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime", meta = (ClampMin = "0", ClampMax = "4294967295"))
+    int64 Seed = 0;
+
+    /** #213: sets Seed (applies to the playing effect too; particles already born keep their Seeds). */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    ELiberaRuntimeResult SetSeed(int64 NewSeed);
+
+    /** #213: the instance seed in use: the effect's Fixed Seed, else Seed. */
+    UFUNCTION(BlueprintPure, Category = "Libera Runtime")
+    int64 GetInstanceSeed() const;
+
+    /** #289: this effect's game tags (the team's rules, e.g. Battle.Enemy), added to the asset's Game Tags when it
+        starts playing. The Libera Game Tags functions act on effects by these tags. Applies from the next Play. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Game Tags")
+    TArray<FString> GameTags;
+
+    /** #135: skip building render data of renderer cards the engine did not draw for 2 frames (the simulation keeps
+        running). Off = always build (debugging). */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Rendering")
+    bool bSkipUnseenDraws = true;
+
+    /** #88: where this effect's CPU particle topologies are built. Applies from the next Play. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Performance")
+    ELiberaTopologyBackendChoice TopologyBackend = ELiberaTopologyBackendChoice::ProjectDefault;
+
+    /** The backend the playing effect was created with (Parent when nothing plays). */
+    UFUNCTION(BlueprintPure, Category = "Libera Runtime|Performance")
+    ELiberaTopologyBackend GetTopologyBackendInUse() const;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Performance")
+    bool bUsePreparedHosts = true;
+
+    /** #153: instances Prewarm prepares. The pool grows in chunks of this size while every one is in use, up to the
+        profile's preparedHostPool (default 1024) and preparedPoolMemoryMiB. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Performance", meta = (ClampMin = "1", ClampMax = "1024"))
+    int32 PreparedHostCapacity = 16;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Performance", meta = (ClampMin = "1", ClampMax = "16"))
+    int32 PreparationWorkers = 4;
+
+    UFUNCTION(BlueprintPure, Category = "Libera Runtime|Performance")
+    bool UsesPreparedStorage() const;
+
+    /** Prepares PreparedHostCapacity instances of Package in this world, while the game loads. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Performance")
+    ELiberaRuntimeResult Prewarm();
+
+    /** Engine Mesh Point Sets (#103), baked from the bound Static Meshes whenever the effect plays in the editor (or
+        with Bake Point Set Meshes). Cooked builds read these when a mesh has no CPU access. */
+    UPROPERTY(VisibleAnywhere, AdvancedDisplay, Category = "Libera Runtime|Rendering")
+    TArray<FLiberaPointSetMeshBake> PointSetMeshBakes;
+
+    /** Engine Textures read by Point Texture nodes (#102), baked in the same way. Cooked builds read these. */
+    UPROPERTY(VisibleAnywhere, AdvancedDisplay, Category = "Libera Runtime|Rendering")
+    TArray<FLiberaPointSetTextureBake> PointSetTextureBakes;
+
+#if WITH_EDITOR
+    /** Plays the effect once to learn which Engine Meshes (#103) and Point Texture textures (#102) it needs, and bakes them. */
+    UFUNCTION(CallInEditor, Category = "Libera Runtime|Rendering")
+    void BakePointSetMeshes();
+#endif
+
+    /** Engine Spline Point Sets (#105): which Spline Components fill each slot. Splines are sent relative to this
+        component's owner and resent whenever they change, so moving splines work. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Point Sets")
+    TArray<FLiberaPointSetSplineSlot> SplineSlots;
+
+    /** External Points (#105): gives a slot the game's points (world positions; colors optional, one per point). */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Point Sets")
+    void SetPointSetPoints(const FString& Slot, const TArray<FVector>& Positions, const TArray<FLinearColor>& Colors);
+
+    /** #144 stage 5: the effect's origin O (world position, engine units) for the next start, instead of the owner's
+        position. Call it before Play; it applies to effects that read Owner Matrix (others keep O at the world origin)
+        and stays until ClearEffectOrigin. Inside the effect positions are relative to O. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Placement")
+    void SetEffectOrigin(FVector WorldPosition);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Placement")
+    void ClearEffectOrigin();
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Libera FX|Playback")
     TObjectPtr<UCameraComponent> EffectCameraOverride;
+
+    /** #94: the camera for the "Menu" view (for example a screen-locked orthographic camera that draws the menu). */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Camera Views")
+    TObjectPtr<UCameraComponent> MenuCamera;
+
+    /** #94: a view moving farther than this (metres) in one frame reports Cut (besides the player camera's own cuts). */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Camera Views", meta = (ClampMin = "0"))
+    double CameraCutDistance = 10;
+
+    /** #94: supplies the camera for a named view (None removes it). "Game" is the player's camera, "Menu" uses MenuCamera. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Camera Views")
+    void SetCameraView(const FString& View, UCameraComponent* Camera);
 
     /** #128 Owner Discontinuity: the owner's root got another attach parent or socket since the last frame -> Kind -1. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera|Owner Discontinuity")
@@ -113,21 +223,23 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Libera|Owner Discontinuity")
     void ReportOwnerJump(int32 Kind);
 
-    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
-    double TimeSeconds = 0;
+    /** #290 what the effect does now: Idle, Loading, Playing, Ending, Finished or Failed (LastError says why). */
+    UFUNCTION(BlueprintPure, Category = "Libera Runtime")
+    ELiberaEffectState GetState() const;
 
-    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
-    double LastEvaluatedTimeSeconds = 0;
+    /** #290 Playing or Ending, paused or not. */
+    UFUNCTION(BlueprintPure, Category = "Libera Runtime")
+    bool IsPlaying() const;
 
-    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
-    bool bIsPlaying = false;
+    UFUNCTION(BlueprintPure, Category = "Libera Runtime")
+    bool IsPaused() const;
+
+    /** #290 effect time in seconds: from 0 at Play, scaled by TimeScale. */
+    UFUNCTION(BlueprintPure, Category = "Libera Runtime")
+    double GetEffectTime() const;
 
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
     ELiberaRuntimeResult LastResult = ELiberaRuntimeResult::NotReady;
-
-    // Read values in this game-thread event, before the next asynchronous evaluation starts.
-    UPROPERTY(BlueprintAssignable, Category = "Libera Runtime")
-    FOnLiberaEvaluationCompleted OnEvaluationCompleted;
 
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
     ELiberaRuntimeResult SetPackage(ULiberaSpawnableAsset* newPackage);
@@ -142,66 +254,103 @@ public:
     ELiberaRuntimeResult Finish(float seconds = -1.0f);
 
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
-    ELiberaRuntimeResult ForceTerminate();
-
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
     ELiberaRuntimeResult ForceTerminateChild(FGuid containerId, int64 instanceId);
 
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Signals")
+    // C++ only: the live connection, tools and tests address nodes by id.
     ELiberaRuntimeResult NotifyEndRequest(FGuid userSignalNodeId);
 
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Signals")
     ELiberaRuntimeResult NotifyChildEndRequest(FGuid containerId, int64 instanceId, FGuid userSignalNodeId);
 
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Signals")
     ELiberaRuntimeResult DispatchNodeSignal(FGuid nodeId);
 
+    /** #290 sends an Input Signal that has no value to the effect; it runs now. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult FireGameSignal(const FString& name);
+    ELiberaRuntimeResult SendSignal(const FString& name);
 
     /** #196 fires an Input Signal that carries a value: 1, 2, 3, 4 or 16 values as they are (effect space, colours,
         numbers). Two firings in one frame each keep their own value. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult FireGameSignalWithValues(const FString& name, const TArray<double>& values);
+    ELiberaRuntimeResult SendSignalValues(const FString& name, const TArray<double>& values);
 
     /** #196 fires a Float signal. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult FireGameSignalWithFloat(const FString& name, double value);
+    ELiberaRuntimeResult SendSignalFloat(const FString& name, double value);
 
     /** #196 fires a Color signal. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult FireGameSignalWithColor(const FString& name, FLinearColor color);
+    ELiberaRuntimeResult SendSignalColor(const FString& name, FLinearColor color);
 
     /** #196 fires a Vector3 or World Position signal with a world location (cm): the effect reads metres, Y up. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult FireGameSignalAtLocation(const FString& name, FVector location);
+    ELiberaRuntimeResult SendSignalLocation(const FString& name, FVector location);
 
     /** #196 fires a Matrix signal with a transform, converted like the Owner Matrix. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult FireGameSignalWithTransform(const FString& name, const FTransform& transform);
+    ELiberaRuntimeResult SendSignalTransform(const FString& name, const FTransform& transform);
 
-    /** #196 fires a signal with a value in Unreal coordinates (cm, Z up), converted like SetGameSpatialProperty:
+    /** #196 fires a signal with a value in Unreal coordinates (cm, Z up), converted like SetPropertySpatial:
         3 values for Position, Vector and Direction; 16 (row-major) for Transform. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult FireGameSpatialSignal(const FString& name, ELiberaSpatialValueKind kind,
+    ELiberaRuntimeResult SendSignalSpatial(const FString& name, ELiberaSpatialValueKind kind,
         const TArray<double>& values);
 
+    /** Sets an Input Property from the next step on: 1, 2, 3, 4 or 16 values as they are (effect space, colours, numbers). */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult SetGameProperty(const FString& name, const TArray<double>& values);
+    ELiberaRuntimeResult SetPropertyValues(const FString& name, const TArray<double>& values);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult SetPropertyFloat(const FString& name, double value);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult SetPropertyBool(const FString& name, bool value);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult SetPropertyColor(const FString& name, FLinearColor color);
+
+    /** #290 reads a property by its name. An Input Property: the value that holds now, the game's or the effect's own. An
+        Output Property: that of the last completed step. NotReady when nothing plays, NodeNotFound without such a name,
+        InvalidValueType when it has another width than the type asked for. Values are in effect space. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult GetPropertyValues(const FString& name, TArray<double>& values) const;
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult GetPropertyFloat(const FString& name, double& value) const;
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult GetPropertyBool(const FString& name, bool& value) const;
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult GetPropertyColor(const FString& name, FLinearColor& color) const;
+
+    /** #290 a position as an Unreal world location (cm). */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult GetPropertyLocation(const FString& name, FVector& location) const;
+
+    /** #290 a matrix as an Unreal world transform. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult GetPropertyTransform(const FString& name, FTransform& transform) const;
+
+    /** #290 from the next step an Input Property has the effect's own value again, as if the game had never set it. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult ClearProperty(const FString& name);
+
+    /** #290 the Signals and Properties of Package, also when nothing plays. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    TArray<FLiberaGameIoPort> GetGameIoPorts() const;
 
     /** #162 a spatial Input Property in Unreal coordinates (cm, Z up), converted to the effect's metres and axes
         like the Owner Matrix. 3 values for Position, Vector and Direction; 16 (row-major) for Transform. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult SetGameSpatialProperty(const FString& name, ELiberaSpatialValueKind kind,
+    ELiberaRuntimeResult SetPropertySpatial(const FString& name, ELiberaSpatialValueKind kind,
         const TArray<double>& values);
 
     /** #162 a world location (cm) as a Position: the effect reads metres, Y up. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult SetGameLocationProperty(const FString& name, FVector location);
+    ELiberaRuntimeResult SetPropertyLocation(const FString& name, FVector location);
 
     /** #162 a transform as a Transform: converted like the Owner Matrix. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult SetGameTransformProperty(const FString& name, const FTransform& transform);
+    ELiberaRuntimeResult SetPropertyTransform(const FString& name, const FTransform& transform);
 
     /** #162 an Output Property's values (effect space: metres, Y up, relative to the effect's origin) in Unreal world
         coordinates (cm, Z up): Position and Transform get the origin back; Vector and Direction only turn (Vector
@@ -236,19 +385,19 @@ public:
     ELiberaRuntimeResult FireInstanceSignalWithValues(int64 generation, FGuid containerId, int64 instanceId,
         const FString& name, const TArray<double>& values);
 
-    /** #196 an Instance Input Signal with a value in Unreal coordinates, converted like FireGameSpatialSignal. */
+    /** #196 an Instance Input Signal with a value in Unreal coordinates, converted like SendSignalSpatial. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Instance Game I/O")
     ELiberaRuntimeResult FireInstanceSpatialSignal(int64 generation, FGuid containerId, int64 instanceId,
         const FString& name, ELiberaSpatialValueKind kind, const TArray<double>& values);
 
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    // C++ only: a node's value by its id.
     ELiberaRuntimeResult ReadRootValue(FGuid nodeId, FVector4& value, int32& componentCount) const;
     /** #263: adds this effect's counters to Counters (see ULiberaSpawnableComponent::ReadStatisticsCounters). */
     bool ReadStatisticsCounters(TMap<FString, uint64>& Counters, uint32& SignalValuesPerFrame) const;
     void ReadGroupLimits(TArray<FLiberaGroupLimit>& Groups) const; // #376
-    /** #285: this effect's limits and costs (see ULiberaSpawnableComponent::GetEffectStatistics), NotDrawn included. */
+    /** #285: this effect's limits and costs (see ULiberaSpawnableComponent::GetStatistics), NotDrawn included. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Performance")
-    bool GetEffectStatistics(FLiberaEffectStatistics& Statistics) const;
+    bool GetStatistics(FLiberaEffectStatistics& Statistics) const;
 
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|CPU Particles")
     ELiberaRuntimeResult PopCpuParticleEvent(FLiberaCpuParticleEvent& particleEvent, bool& hasEvent);
@@ -257,7 +406,6 @@ public:
     ELiberaRuntimeResult PopScopedCpuParticleEvent(FGuid containerId, int64 instanceId,
         FLiberaCpuParticleEvent& particleEvent, bool& hasEvent);
 
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
     ELiberaRuntimeResult ReadChildValue(FGuid containerId, int64 instanceId, FGuid nodeId,
         FVector4& value, int32& componentCount) const;
 
@@ -278,8 +426,14 @@ public:
     UFUNCTION(BlueprintPure, Category = "Libera Runtime|Rendering")
     int32 GetGpuInstanceCount() const;
 
+    /** #290 plays from 0; goes on when paused; does nothing when it plays already (Restart starts it again). Ok while
+        something it needs is not there yet: the state is Loading, and it starts by itself. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
-    ELiberaRuntimeResult Play(bool bRestart = true);
+    ELiberaRuntimeResult Play();
+
+    /** #290 stops the effect and plays it from 0. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    ELiberaRuntimeResult Restart();
 
     /** #209: adds a Libera Effect to AttachTo's actor, attached to AttachTo (at SocketName when given: a socket or a
         bone) at the relative Location and Rotation, and plays Package when bAutoPlay. Null without an actor. */
@@ -288,14 +442,14 @@ public:
         FName SocketName = NAME_None, FVector Location = FVector::ZeroVector, FRotator Rotation = FRotator::ZeroRotator,
         bool bAutoPlayEffect = true);
 
+    /** #290 effect time stands still, the effect is still drawn. Nothing happens when nothing plays. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
-    void Pause();
+    ELiberaRuntimeResult SetPaused(bool bPause);
 
+    /** #290 at once, without Owner Destroy or On Destroy: nothing is left, GPU buffers too. With the name of an Input
+        Signal the effect gets that Signal once and ends itself; an effect without such a Signal is stopped at once. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
-    void Stop();
-
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
-    ELiberaRuntimeResult EvaluateAtTime(double evaluationTimeSeconds);
+    ELiberaRuntimeResult Stop(const FString& SignalName = TEXT(""));
 
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Debugger")
     ELiberaRuntimeResult AttachExecutionDebugger(const FString& invitation);
@@ -321,21 +475,6 @@ public:
     ELiberaRuntimeResult SetNodeParameters(const liberafx::host::ParameterDeltaUpdate* updates,
         std::size_t updateCount);
 
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
-    bool GetScalar(FGuid nodeId, double& value) const;
-
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
-    bool GetVector2(FGuid nodeId, FVector2D& value) const;
-
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
-    bool GetVector3(FGuid nodeId, FVector& value) const;
-
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
-    bool GetVector4(FGuid nodeId, FVector4& value) const;
-
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
-    bool GetLinearColor(FGuid nodeId, FLinearColor& value) const;
-
     virtual void TickComponent(float deltaTime, ELevelTick tickType,
         FActorComponentTickFunction* tickFunction) override;
     virtual void BeginDestroy() override;
@@ -352,26 +491,30 @@ protected:
 
 private:
     bool bSuppressPreviewDebugDraw = false;
-    ELiberaRuntimeResult PlayPackage(bool bRestart);
+    ELiberaRuntimeResult Start();
+    ELiberaRuntimeResult StartPackage();
+    ELiberaRuntimeResult StartGpuEffect();
+    ULiberaSpawnableComponent* EnsurePackagePlayback();
     ELiberaRuntimeResult EnsureGpuPlayback();
-    ELiberaRuntimeResult ReportPackageError(ELiberaRuntimeResult result, const FString& message);
+    // The settings that may change while it plays.
+    void SyncSettings();
     void SyncPackageState();
     void ReleasePackagePlayback();
     void ReleaseGpuPlayback();
     UFUNCTION()
     void ForwardHostEvent(const FLiberaSpawnableHostEvent& event);
     UFUNCTION()
-    void ForwardGameIoEvent(const FLiberaGameIoEvent& event);
+    void ForwardSignal(const FLiberaGameIoEvent& event);
     UFUNCTION()
-    void ForwardRuntimeError(ELiberaRuntimeResult result);
+    void ForwardPropertyChanged(const FLiberaGameIoEvent& event);
+    UFUNCTION()
+    void ForwardError(ELiberaRuntimeResult result, const FString& message);
     UPROPERTY(Transient)
     TObjectPtr<ULiberaSpawnableComponent> PackagePlayback;
     UPROPERTY(Transient)
     TObjectPtr<ULiberaGpuEffectRuntime> GpuPlayback;
     bool bStopping = false;
-    bool ReadComponents(FGuid nodeId, double (&values)[4], uint8 width) const;
-    void SyncOwnerDiscontinuitySettings();
-    // #290: PlayRate and the package playback's own (which a game-tag query hands out): the latest change wins.
-    void SyncPlayRate();
-    double SyncedPlayRate = 1;
+    bool bStartFailed = false; // Play failed before the package playback took over
+    bool bGpuStarted = false; // the standalone GPU effect plays, paused or not
+    bool bGpuPaused = false;
 };

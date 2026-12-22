@@ -73,7 +73,7 @@ bool FLiberaReferenceEffectsTest::RunTest(const FString &)
         effect->EffectCameraOverride = camera;
         actor->AddInstanceComponent(effect);
         effect->RegisterComponent();
-        const auto prepared = effect->PrewarmEffect();
+        const auto prepared = effect->Prewarm();
         const auto played = prepared == ELiberaRuntimeResult::Ok ? effect->Play() : prepared;
         if (played != ELiberaRuntimeResult::Ok)
         {
@@ -92,7 +92,7 @@ bool FLiberaReferenceEffectsTest::RunTest(const FString &)
             LiberaTestFrame::End();
             advanced &= effect->LastResult == ELiberaRuntimeResult::Ok;
             FLiberaEffectStatistics statistics;
-            if (effect->GetEffectStatistics(statistics)) peak = FMath::Max(peak, statistics.CpuParticles);
+            if (effect->GetStatistics(statistics)) peak = FMath::Max(peak, statistics.CpuParticles);
             TArray<FLiberaNativePrimitiveSortInfo> primitives;
             effect->GetNativePrimitiveSortInfo(primitives);
             for (const auto &primitive : primitives) ribbons = FMath::Max(ribbons, primitive.Kind.Contains(TEXT("ribbon")) ? 1 : 0);

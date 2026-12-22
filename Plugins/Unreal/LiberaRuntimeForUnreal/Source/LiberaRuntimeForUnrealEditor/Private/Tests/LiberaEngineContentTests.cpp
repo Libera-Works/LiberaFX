@@ -277,7 +277,7 @@ bool FLiberaEngineContentSplineFollowTest::RunTest(const FString&)
 }
 // Game-side use from Blueprint: the Libera Effect component's game calls go through the Blueprint VM (UFunction +
 // ProcessEvent, as a Blueprint graph calls them), not C++. Every call a game needs to play, stop, pass values and fire
-// signals is BlueprintCallable, and Play, Fire Game Signal At Location (cm converted once) and Stop work through
+// signals is BlueprintCallable, and Play, Send Signal Location (cm converted once) and Stop work through
 // reflection with the #196 fixture (SignalValueGameIo.lfxp, -LiberaSignalValueFixture): one firing spawns one instance
 // whose value is the location in effect metres.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaEngineContentBlueprintCallsTest, "Libera.Runtime.EngineContent.BlueprintCalls",
@@ -286,10 +286,14 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaEngineContentBlueprintCallsTest, "Libera
 bool FLiberaEngineContentBlueprintCallsTest::RunTest(const FString&)
 {
     using namespace LiberaEngineContentTests_detail;
-    const TCHAR* calls[] = {TEXT("Play"), TEXT("Pause"), TEXT("Stop"), TEXT("Finish"), TEXT("SetPackage"),
-        TEXT("FireGameSignal"), TEXT("FireGameSignalWithFloat"), TEXT("FireGameSignalWithValues"), TEXT("FireGameSignalWithColor"),
-        TEXT("FireGameSignalAtLocation"), TEXT("FireGameSignalWithTransform"), TEXT("SetGameProperty"), TEXT("SetGameLocationProperty"),
-        TEXT("SetGameTransformProperty"), TEXT("GetInstanceTarget"), TEXT("SetInstanceProperty"), TEXT("FireInstanceSignal"),
+    const TCHAR* calls[] = {TEXT("Play"), TEXT("Restart"), TEXT("SetPaused"), TEXT("Stop"), TEXT("GetState"),
+        TEXT("IsPlaying"), TEXT("IsPaused"), TEXT("GetEffectTime"), TEXT("SetTimeScale"), TEXT("GetGameIoPorts"), TEXT("SetPropertyFloat"),
+        TEXT("SetPropertyBool"), TEXT("SetPropertyColor"), TEXT("GetPropertyValues"), TEXT("GetPropertyFloat"), TEXT("GetPropertyBool"),
+        TEXT("GetPropertyColor"), TEXT("GetPropertyLocation"), TEXT("GetPropertyTransform"), TEXT("ClearProperty"), TEXT("Prewarm"),
+        TEXT("Finish"), TEXT("SetPackage"),
+        TEXT("SendSignal"), TEXT("SendSignalFloat"), TEXT("SendSignalValues"), TEXT("SendSignalColor"),
+        TEXT("SendSignalLocation"), TEXT("SendSignalTransform"), TEXT("SetPropertyValues"), TEXT("SetPropertyLocation"),
+        TEXT("SetPropertyTransform"), TEXT("GetInstanceTarget"), TEXT("SetInstanceProperty"), TEXT("FireInstanceSignal"),
         TEXT("FireInstanceSignalWithValues"), TEXT("ReportOwnerJump"), TEXT("ConvertEffectToWorld")};
     for (const auto* name : calls)
     {
@@ -339,18 +343,15 @@ bool FLiberaEngineContentBlueprintCallsTest::RunTest(const FString&)
         return result;
     };
     const auto ok = static_cast<int32>(ELiberaRuntimeResult::Ok);
-    const auto played = call(TEXT("Play"), [](UFunction* function, uint8* parameters)
-    {
-        *CastField<FBoolProperty>(function->FindPropertyByName(TEXT("bRestart")))->ContainerPtrToValuePtr<bool>(parameters) = true;
-    });
+    const auto played = call(TEXT("Play"), [](UFunction*, uint8*) {});
     if (!TestEqual(TEXT("Play through Blueprint"), played, ok)) return false;
-    const auto fired = call(TEXT("FireGameSignalAtLocation"), [](UFunction* function, uint8* parameters)
+    const auto fired = call(TEXT("SendSignalLocation"), [](UFunction* function, uint8* parameters)
     {
         *function->FindPropertyByName(TEXT("name"))->ContainerPtrToValuePtr<FString>(parameters) = TEXT("hit");
         *function->FindPropertyByName(TEXT("location"))->ContainerPtrToValuePtr<FVector>(parameters) = FVector(100, 200, 300);
     });
-    TestEqual(TEXT("Fire Game Signal At Location through Blueprint"), fired, ok);
-    const auto plain = call(TEXT("FireGameSignal"), [](UFunction* function, uint8* parameters)
+    TestEqual(TEXT("Send Signal Location through Blueprint"), fired, ok);
+    const auto plain = call(TEXT("SendSignal"), [](UFunction* function, uint8* parameters)
     {
         *function->FindPropertyByName(TEXT("name"))->ContainerPtrToValuePtr<FString>(parameters) = TEXT("hit");
     });
@@ -380,7 +381,7 @@ bool FLiberaEngineContentBlueprintCallsTest::RunTest(const FString&)
     }
     call(TEXT("Stop"), [](UFunction*, uint8*) {});
     TestNotEqual(TEXT("Stop through Blueprint stops the effect: it takes no more signals"),
-        component->FireGameSignalWithFloat(TEXT("ping"), 1.5), ELiberaRuntimeResult::Ok);
+        component->SendSignalFloat(TEXT("ping"), 1.5), ELiberaRuntimeResult::Ok);
     return !HasAnyErrors();
 }
 #endif

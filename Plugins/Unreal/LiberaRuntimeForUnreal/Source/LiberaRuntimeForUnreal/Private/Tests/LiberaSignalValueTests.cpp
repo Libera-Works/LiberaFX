@@ -67,17 +67,17 @@ bool FLiberaSignalValueTest::RunTest(const FString&)
 
     // Two firings in one frame, each with its own world location in centimetres.
     TestEqual(TEXT("First hit fires at a location"),
-        component->FireGameSignalAtLocation(TEXT("hit"), FVector(100, 200, 300)), ELiberaRuntimeResult::Ok);
+        component->SendSignalLocation(TEXT("hit"), FVector(100, 200, 300)), ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("Second hit fires in the same frame"),
-        component->FireGameSignalAtLocation(TEXT("hit"), FVector(400, 500, 600)), ELiberaRuntimeResult::Ok);
+        component->SendSignalLocation(TEXT("hit"), FVector(400, 500, 600)), ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("A valued signal needs its value"),
-        component->FireGameSignal(TEXT("hit")), ELiberaRuntimeResult::InvalidValueType);
+        component->SendSignal(TEXT("hit")), ELiberaRuntimeResult::InvalidValueType);
     TestEqual(TEXT("A value needs the signal's width"),
-        component->FireGameSignalWithValues(TEXT("hit"), {1.0, 2.0}), ELiberaRuntimeResult::InvalidValueType);
+        component->SendSignalValues(TEXT("hit"), {1.0, 2.0}), ELiberaRuntimeResult::InvalidValueType);
     TestEqual(TEXT("A plain signal takes no value"),
-        component->FireGameSignalWithFloat(TEXT("plain"), 1.0), ELiberaRuntimeResult::InvalidValueType);
+        component->SendSignalFloat(TEXT("plain"), 1.0), ELiberaRuntimeResult::InvalidValueType);
     TestEqual(TEXT("A Float signal fires with a number"),
-        component->FireGameSignalWithFloat(TEXT("ping"), 1.5), ELiberaRuntimeResult::Ok);
+        component->SendSignalFloat(TEXT("ping"), 1.5), ELiberaRuntimeResult::Ok);
 
     component->TickComponent(1.0f / 60.0f, LEVELTICK_All, nullptr);
     FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60.0f);
@@ -114,7 +114,7 @@ bool FLiberaSignalValueTest::RunTest(const FString&)
     // carries the count and the limit (the editor shows them as a warning).
     auto rejected = 0;
     for (auto index = 0; index < 1000; ++index)
-        if (component->FireGameSignalWithFloat(TEXT("ping"), 1.0) != ELiberaRuntimeResult::Ok) ++rejected;
+        if (component->SendSignalFloat(TEXT("ping"), 1.0) != ELiberaRuntimeResult::Ok) ++rejected;
     auto statistics = FString{};
     TestTrue(TEXT("The statistics message is built"),
         LiberaBuildPreviewStatistics({component}, 7, statistics));

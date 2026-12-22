@@ -45,6 +45,7 @@ FIXTURES = {
     'LiberaInstanceGameIoFixture': 'gameio/InstanceGameIo.lfxp',
     'LiberaInstanceLimitFixture': 'gameio/InstanceLimit.lfxp',
     'LiberaSignalValueFixture': 'gameio/SignalValueGameIo.lfxp',
+    'LiberaRootGameIoFixture': 'gameio/RootGameIo.lfxp',
     'LiberaGpuModelFixture': 'gpu-model.lfxp',
     'LiberaGpuParticleSortFixture': 'gpu-particle-sort.json',
     'LiberaGpuProceduralModelFixture': 'gpu-procedural-model.lfxp',

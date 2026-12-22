@@ -131,7 +131,7 @@ static bool RunCpuModelRoute(FAutomationTestBase& test, const TArray<uint8>& byt
     if (drawn && !test.TestTrue(TEXT("Model draws"), !draws.IsEmpty())) return false;
     result.Route = draws.IsEmpty() ? FString(TEXT("not-drawn")) : draws[0].Route;
     auto statistics = FLiberaEffectStatistics{};
-    component->GetEffectStatistics(statistics);
+    component->GetStatistics(statistics);
     result.NotDrawn = statistics.NotDrawn;
     for (const auto& draw : draws) result.Transforms.Add(draw.WorldTransform);
     if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
@@ -180,7 +180,7 @@ static bool RunCpuModelRoute(FAutomationTestBase& test, const TArray<uint8>& byt
     result.bFlagged = material->GetUsageByFlag(MATUSAGE_InstancedStaticMeshes);
     GLog->Flush();
     result.SetLines = counter.Count;
-    component->ForceTerminate();
+    component->Stop();
     return true;
 }
 

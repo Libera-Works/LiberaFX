@@ -153,7 +153,7 @@ bool FLiberaInstanceGameIoFacadeTest::RunTest(const FString&)
     for (auto attempt = 0; targets.Num() < 2 && attempt < 4; ++attempt)
     {
         const auto rootSignalName = FString(UTF8_TO_TCHAR(rootSignal->name.c_str()));
-        if (component->FireGameSignal(rootSignalName) != ELiberaRuntimeResult::Ok)
+        if (component->SendSignal(rootSignalName) != ELiberaRuntimeResult::Ok)
         {
             component->Stop();
             world->DestroyWorld(false);

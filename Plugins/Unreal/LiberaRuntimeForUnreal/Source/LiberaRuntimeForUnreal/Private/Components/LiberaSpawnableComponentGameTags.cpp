@@ -2,6 +2,7 @@
 // ULiberaGameTagsLibrary. The library finds the playing components of the world whose instance matches a query and
 // applies one operation to each (SpawnableHost::applyGameTagOperation); a Stop that killed an instance releases the
 // component's host, render data and GPU buffers at once.
+#include "Components/LiberaEffectComponent.h"
 #include "Components/LiberaSpawnableComponent.h"
 #include "LiberaGameTagsLibrary.h"
 #include "Transport/LiberaSharedEffectWorld.h"
@@ -140,10 +141,17 @@ FLiberaGameTagStopResult ULiberaGameTagsLibrary::StopEffectsByGameTags(const UOb
     return result;
 }
 
-TArray<ULiberaSpawnableComponent*> ULiberaGameTagsLibrary::FindEffectsByGameTags(const UObject* WorldContextObject,
+TArray<ULiberaEffectComponent*> ULiberaGameTagsLibrary::FindEffectsByGameTags(const UObject* WorldContextObject,
     const TArray<FString>& Tags, bool bMatchAll, const TArray<FString>& Exclude)
 {
     auto* world = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::LogAndReturnNull) : nullptr;
     const auto query = LiberaGameTagsDetail::FQuery(Tags, bMatchAll, Exclude);
-    return LiberaGameTagsDetail::Matching(world, query.Native);
+    auto effects = TArray<ULiberaEffectComponent*>{};
+    for (auto* component : LiberaGameTagsDetail::Matching(world, query.Native))
+    {
+        // #290: the game gets the component it placed, never the package playback inside.
+        auto* placed = const_cast<USceneComponent*>(component->PlacementSource.Get());
+        if (auto* effect = Cast<ULiberaEffectComponent>(placed)) effects.Add(effect);
+    }
+    return effects;
 }

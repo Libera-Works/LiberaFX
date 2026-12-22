@@ -145,7 +145,7 @@ bool FLiberaSpawnableFluid3DSamplesTest::RunTest(const FString&)
             if (volumes.IsEmpty())
             {
                 AddError(FString::Printf(TEXT("%s lost its volume at frame %d: playing=%d rootFinished=%d gpu=%d result=%d error=%s"),
-                    name, frame, component->bIsPlaying, component->bRootFinished, component->GetGpuInstanceCount(),
+                    name, frame, component->IsPlaying(), component->GetState() == ELiberaEffectState::Finished, component->GetGpuInstanceCount(),
                     int32(component->LastResult), *component->LastError));
                 break;
             }
@@ -254,10 +254,10 @@ bool FLiberaSpawnableFluid3DSamplesTest::RunTest(const FString&)
 
         // Lifecycle: Pause holds the simulation, Stop releases it, Play restarts it.
         const auto time = volumes[0]->GetSimulationTime();
-        component->Pause();
+        component->SetPaused(true);
         step(0.25f);
         TestTrue(FString::Printf(TEXT("%s pause holds time"), name), FMath::IsNearlyEqual(volumes[0]->GetSimulationTime(), time));
-        TestEqual(FString::Printf(TEXT("%s resumes"), name), component->Play(false), ELiberaRuntimeResult::Ok);
+        TestEqual(FString::Printf(TEXT("%s resumes"), name), component->Play(), ELiberaRuntimeResult::Ok);
         component->Stop();
         TestEqual(FString::Printf(TEXT("%s Stop releases the volume"), name), component->GetGpuInstanceCount(), 0);
         TestEqual(FString::Printf(TEXT("%s restarts"), name), component->Play(), ELiberaRuntimeResult::Ok);

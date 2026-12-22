@@ -97,7 +97,8 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
         };
         if (soft)
         {
-            if (!TestEqual(TEXT("Waits for its soft library"), effect->Play(), ELiberaRuntimeResult::NotReady))
+            if (!TestEqual(TEXT("Waits for its soft library"), effect->Play(), ELiberaRuntimeResult::Ok) ||
+                !TestTrue(TEXT("It is Loading"), effect->GetState() == ELiberaEffectState::Loading))
             {
                 return false;
             }
@@ -116,7 +117,7 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
                 return false;
             }
         }
-        const auto prepared = effect->PrewarmEffect();
+        const auto prepared = effect->Prewarm();
         const auto played = effect->Play();
         if (!TestEqual(TEXT("Prepare"), prepared, ELiberaRuntimeResult::Ok) || !TestEqual(TEXT("Play"), played, ELiberaRuntimeResult::Ok))
         {

@@ -27,7 +27,7 @@
 
 // #210: a Blueprint graph saved as a .uasset, loaded back from disk, compiled and run. Libera.Runtime.EngineContent.
 // BlueprintCalls calls the Libera Effect component through the Blueprint VM (ProcessEvent); this one goes one step
-// further: an Actor Blueprint whose function FireHit(Effect) calls Fire Game Signal At Location ("hit", (100, 200, 300)
+// further: an Actor Blueprint whose function FireHit(Effect) calls Send Signal Location ("hit", (100, 200, 300)
 // cm) on its Effect input is built with the editor's graph API, compiled, saved under /Game/LiberaTests, unloaded,
 // loaded from the file (the editor compiles the loaded graph) and run on an actor of its class. With the #196 fixture
 // (SignalValueGameIo.lfxp, -LiberaSignalValueFixture) the firing spawns one instance whose value is (2, 3, 1) m.
@@ -49,7 +49,7 @@ bool FLiberaBlueprintAssetTest::RunTest(const FString&)
         !TestTrue(TEXT("Container identity parses"), FGuid::ParseExact(BytesToHex(containerBytes.GetData(), 16), EGuidFormats::Digits, containerId)))
         return false;
 
-    // Build the graph: FireHit(Effect) -> Effect.FireGameSignalAtLocation("hit", (100, 200, 300)).
+    // Build the graph: FireHit(Effect) -> Effect.SendSignalLocation("hit", (100, 200, 300)).
     const auto packageName = FString(TEXT("/Game/LiberaTests/BP_LiberaFireHit"));
     const auto filename = FPackageName::LongPackageNameToFilename(packageName, FPackageName::GetAssetPackageExtension());
     ON_SCOPE_EXIT { IFileManager::Get().Delete(*filename, false, true, true); };
@@ -69,7 +69,7 @@ bool FLiberaBlueprintAssetTest::RunTest(const FString&)
         effectType.PinSubCategoryObject = ULiberaEffectComponent::StaticClass();
         entry->CreateUserDefinedPin(TEXT("Effect"), effectType, EGPD_Output);
         auto* call = NewObject<UK2Node_CallFunction>(graph);
-        call->SetFromFunction(ULiberaEffectComponent::StaticClass()->FindFunctionByName(TEXT("FireGameSignalAtLocation")));
+        call->SetFromFunction(ULiberaEffectComponent::StaticClass()->FindFunctionByName(TEXT("SendSignalLocation")));
         graph->AddNode(call, false, false);
         call->CreateNewGuid();
         call->PostPlacedNewNode();
@@ -126,7 +126,7 @@ bool FLiberaBlueprintAssetTest::RunTest(const FString&)
     component->Package = asset;
     actor->AddInstanceComponent(component);
     component->RegisterComponent();
-    if (!TestEqual(TEXT("Play"), component->Play(true), ELiberaRuntimeResult::Ok)) return false;
+    if (!TestEqual(TEXT("Play"), component->Restart(), ELiberaRuntimeResult::Ok)) return false;
     TArray<uint8> parameters;
     parameters.SetNumZeroed(FMath::Max<int32>(function->ParmsSize, 1));
     for (TFieldIterator<FProperty> it(function); it && it->HasAnyPropertyFlags(CPF_Parm); ++it)

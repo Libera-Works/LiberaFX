@@ -454,7 +454,7 @@ bool ULiberaSpawnableComponent::SupplyPointSetTextures()
 void ULiberaSpawnableComponent::BakePointSetMeshes()
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    const auto playing = bIsPlaying;
-    if (Play(true) == ELiberaRuntimeResult::Ok && !playing) Stop();
+    const auto idle = GetState() == ELiberaEffectState::Idle;
+    if (Restart() == ELiberaRuntimeResult::Ok && idle) Stop();
 }
 #endif

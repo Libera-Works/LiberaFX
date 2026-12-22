@@ -221,7 +221,7 @@ bool SyncPreviewInstances(FLiberaEditorConnectionState& state, ULiberaSpawnableA
     if (recreate) DestroyPreviewCopies(state);
     auto* world = target->GetWorld();
     // Every instance starts again here (a program, or a new set of copies): the preview's world starts over too.
-    if (restartCopies || (recreate && wanted > 0 && target->TimeSeconds > 0)) LiberaSharedEffects::ResetSharedWorld(world);
+    if (restartCopies || (recreate && wanted > 0 && target->GetEffectTime() > 0)) LiberaSharedEffects::ResetSharedWorld(world);
     auto created = false;
     for (auto index = 0; index < wanted; ++index)
     {
@@ -255,15 +255,15 @@ bool SyncPreviewInstances(FLiberaEditorConnectionState& state, ULiberaSpawnableA
         copy->Stop();
         state.previewCopies.Add(copy);
         if (copy->SetPackage(package) != ELiberaRuntimeResult::Ok) return false;
-        copy->PlayRate = target->PlayRate;
-        if (copy->Play(true) != ELiberaRuntimeResult::Ok) return false;
+        copy->TimeScale = target->TimeScale;
+        if (copy->Restart() != ELiberaRuntimeResult::Ok) return false;
         // The new copy catches up to the preview time on the next evaluation, also while paused.
         state.pendingEvaluation = state.pendingEvaluation || state.sequence.hasProgram();
         created = true;
     }
-    if (created && target->Package == package && target->TimeSeconds > 0)
+    if (created && target->Package == package && target->GetEffectTime() > 0)
     {
-        if (target->Play(true) != ELiberaRuntimeResult::Ok) return false;
+        if (target->Restart() != ELiberaRuntimeResult::Ok) return false;
         state.previewClock = {};
     }
     return true;
@@ -277,7 +277,7 @@ void SendFeedback(FLiberaEditorConnectionState& state, int64 programSequence)
         return;
     }
     auto now = FPlatformTime::Seconds();
-    auto time = target->LastEvaluatedTimeSeconds;
+    auto time = target->GetEffectTime();
     if (now < state.nextFeedback && state.lastValueSequence == programSequence && state.lastValueTime == time)
     {
         return;
@@ -741,8 +741,10 @@ auto ULiberaEditorConnectionComponent::ApplyMessage(TConstArrayView<uint8> messa
             }
             if (result == ELiberaRuntimeResult::Ok)
             {
-                target->PlayRate = frame.playbackRate;
-                result = target->Play(true);
+                target->TimeScale = frame.playbackRate;
+                result = target->Restart();
+                // The editor is told at once what the effect waits for (LastError), instead of a preview that never moves.
+                if (target->GetState() == ELiberaEffectState::Loading) result = ELiberaRuntimeResult::NotReady;
             }
         }
         if (result != ELiberaRuntimeResult::Ok)
@@ -790,10 +792,10 @@ auto ULiberaEditorConnectionComponent::ApplyMessage(TConstArrayView<uint8> messa
     {
         if (state->rejectedSnapshot || state->awaitingSnapshot) return true;
         auto requestedPlaying = (frame.flags & 1u) != 0;
-        target->PlayRate = frame.playbackRate;
-        if (requestedPlaying && !target->bIsPlaying)
+        target->TimeScale = frame.playbackRate;
+        if (requestedPlaying && (!target->IsPlaying() || target->IsPaused()))
         {
-            auto result = target->Play(false);
+            auto result = target->Play();
             if (result != ELiberaRuntimeResult::Ok)
             {
                 LastResult = result;
@@ -807,8 +809,8 @@ auto ULiberaEditorConnectionComponent::ApplyMessage(TConstArrayView<uint8> messa
         {
             if (auto* copy = weak.Get())
             {
-                copy->PlayRate = frame.playbackRate;
-                if (requestedPlaying && !copy->bIsPlaying) copy->Play(false);
+                copy->TimeScale = frame.playbackRate;
+                if (requestedPlaying && (!copy->IsPlaying() || copy->IsPaused())) copy->Play();
             }
         }
         if (state->sequence.commit(frame) != wire::SequenceResult::Accept)
@@ -870,7 +872,7 @@ void ULiberaEditorConnectionComponent::TickComponent(float deltaTime, ELevelTick
         auto stepDelta = 1.0 / 60.0;
         auto stepCount = 0;
         liberafx::host::computePreviewTimeStep(state->previewClock, state->pendingTime,
-            target->TimeSeconds, bEditorPlaying, needsRestart, stepDelta, stepCount);
+            target->GetEffectTime(), bEditorPlaying, needsRestart, stepDelta, stepCount);
         auto result = ELiberaRuntimeResult::Ok;
         auto* world = target->GetWorld();
         // Frames the instances queued before this evaluation (a game world ticks the target too) go first.
@@ -878,10 +880,10 @@ void ULiberaEditorConnectionComponent::TickComponent(float deltaTime, ELevelTick
         if (needsRestart)
         {
             LiberaSharedEffects::ResetSharedWorld(world);
-            result = target->Play(true);
+            result = target->Restart();
             for (const auto& weak : state->previewCopies)
             {
-                if (auto* copy = weak.Get(); copy && result == ELiberaRuntimeResult::Ok) result = copy->Play(true);
+                if (auto* copy = weak.Get(); copy && result == ELiberaRuntimeResult::Ok) result = copy->Restart();
             }
         }
         // #179 every instance takes the same steps toward the preview time, all of a step in one shared world frame,
@@ -896,13 +898,13 @@ void ULiberaEditorConnectionComponent::TickComponent(float deltaTime, ELevelTick
             auto stepped = false;
             for (auto* instance : instances)
             {
-                if (instance->TimeSeconds + 1e-5 >= state->pendingTime || instance->bRootFinished) continue;
-                if (!instance->bIsPlaying)
+                if (instance->GetEffectTime() + 1e-5 >= state->pendingTime || instance->GetState() == ELiberaEffectState::Finished) continue;
+                if ((!instance->IsPlaying() || instance->IsPaused()))
                 {
-                    result = instance->Play(false);
+                    result = instance->Play();
                     if (result != ELiberaRuntimeResult::Ok) break;
                 }
-                const auto stepTime = FMath::Min(stepDelta, state->pendingTime - instance->TimeSeconds);
+                const auto stepTime = FMath::Min(stepDelta, state->pendingTime - instance->GetEffectTime());
                 instance->TickComponent(static_cast<float>(stepTime), LEVELTICK_All, &instance->PrimaryComponentTick);
                 stepped = true;
             }
@@ -928,15 +930,15 @@ void ULiberaEditorConnectionComponent::TickComponent(float deltaTime, ELevelTick
             OnPreviewUpdated.Broadcast(result, LastAppliedSequence);
             return;
         }
-        if (target->TimeSeconds + 1e-5 >= state->pendingTime || target->bRootFinished || stepCount == 0)
+        if (target->GetEffectTime() + 1e-5 >= state->pendingTime || target->GetState() == ELiberaEffectState::Finished || stepCount == 0)
         {
             state->pendingEvaluation = false;
-            if (!bEditorPlaying && target->bIsPlaying)
+            if (!bEditorPlaying && target->IsPlaying())
             {
-                target->Pause();
+                target->SetPaused(true);
                 for (const auto& weak : state->previewCopies)
                 {
-                    if (auto* copy = weak.Get(); copy && copy->bIsPlaying) copy->Pause();
+                    if (auto* copy = weak.Get()) copy->SetPaused(true);
                 }
             }
         }

@@ -121,14 +121,14 @@ bool FLiberaPreviewMotionInstancesTest::RunTest(const FString&)
         FMath::IsNearlyEqual((copy->GetOwner()->GetActorLocation() - base).Size(), unitsPerMetre * FMath::Sqrt(4.0 + 0.25 + 9.0), 1e-2));
     TestTrue(TEXT("The copy is turned a quarter"), FMath::IsNearlyEqual(copy->GetOwner()->GetActorQuat().GetAngle(), UE_HALF_PI, 1e-4));
     TestTrue(TEXT("The copies play the package at the preview time"),
-        copy->Package == effect->Package && FMath::IsNearlyEqual(copy->TimeSeconds, effect->TimeSeconds, 1e-5) &&
-        FMath::IsNearlyEqual(copy->TimeSeconds, 0.05, 1e-5));
+        copy->Package == effect->Package && FMath::IsNearlyEqual(copy->GetEffectTime(), effect->GetEffectTime(), 1e-5) &&
+        FMath::IsNearlyEqual(copy->GetEffectTime(), 0.05, 1e-5));
 
     TestTrue(TEXT("Playback is accepted"), connection->ApplyMessageForTest(Frame(2, 2, 1, 0.1, 0, {})));
     evaluate();
     TestTrue(TEXT("The copies follow the editor time"),
-        FMath::IsNearlyEqual(connection->PreviewInstanceForTest(2)->TimeSeconds, effect->TimeSeconds, 1e-5) &&
-        FMath::IsNearlyEqual(effect->TimeSeconds, 0.1, 1e-5));
+        FMath::IsNearlyEqual(connection->PreviewInstanceForTest(2)->GetEffectTime(), effect->GetEffectTime(), 1e-5) &&
+        FMath::IsNearlyEqual(effect->GetEffectTime(), 0.1, 1e-5));
 
     auto* removed = copy->GetOwner();
     TestTrue(TEXT("One matrix is accepted"), connection->ApplyMessageForTest(Motion(TConstArrayView<double>(moved, 16))));
@@ -216,7 +216,7 @@ bool FLiberaPreviewMotionWorldFieldsTest::RunTest(const FString&)
     const auto alone = wind(effect, batch);
     AddInfo(FString::Printf(TEXT("One instance: wind %f, shared frame of %d"), alone, batch));
     TestTrue(TEXT("One instance reads its own wind (3)"), FMath::IsNearlyEqual(alone, 3.0, 1e-5));
-    TestTrue(TEXT("The previewed effect plays at the preview time"), FMath::IsNearlyEqual(effect->TimeSeconds, 0.1, 1e-5));
+    TestTrue(TEXT("The previewed effect plays at the preview time"), FMath::IsNearlyEqual(effect->GetEffectTime(), 0.1, 1e-5));
 
     const double apart[32] = { 1, 0, 0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1,
                                1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
@@ -230,7 +230,7 @@ bool FLiberaPreviewMotionWorldFieldsTest::RunTest(const FString&)
     const auto second = wind(copy, copyBatch);
     AddInfo(FString::Printf(TEXT("Two instances: wind %f / %f, shared frames of %d / %d"), first, second, batch, copyBatch));
     TestTrue(TEXT("Both instances play at the preview time"),
-        FMath::IsNearlyEqual(effect->TimeSeconds, 0.1, 1e-5) && FMath::IsNearlyEqual(copy->TimeSeconds, 0.1, 1e-5));
+        FMath::IsNearlyEqual(effect->GetEffectTime(), 0.1, 1e-5) && FMath::IsNearlyEqual(copy->GetEffectTime(), 0.1, 1e-5));
     TestTrue(TEXT("The instances step in one shared frame"), batch == 2 && copyBatch == 2);
     TestTrue(TEXT("Each instance reads both winds (6)"), FMath::IsNearlyEqual(first, 6.0, 1e-5) && FMath::IsNearlyEqual(second, 6.0, 1e-5));
     connection->DisconnectFromEditor();

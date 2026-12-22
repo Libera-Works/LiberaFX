@@ -194,6 +194,7 @@ bool FLiberaPendingPlayCheck::Update()
     }
     if (++State->FramesAfter < 10) return false; // the stopped one's load would have completed in the same frames
     Test->TestFalse(TEXT("An effect stopped while loading does not play"), stopped->bIsPlaying);
+    Test->TestTrue(TEXT("It is Idle"), stopped->GetState() == ELiberaEffectState::Idle);
     Test->TestNull(TEXT("It has no instance"), stopped->GetNativeHostForFields());
     waiting->Stop();
     stopped->Stop();
@@ -260,7 +261,8 @@ bool FLiberaLibraryPendingStopTest::RunTest(const FString&)
         component->Package = effect;
         actor->AddInstanceComponent(component);
         component->RegisterComponent();
-        TestEqual(*FString::Printf(TEXT("Play waits for the library (%s)"), *component->LastError), component->Play(), ELiberaRuntimeResult::NotReady);
+        TestEqual(*FString::Printf(TEXT("Play waits for the library (%s)"), *component->LastError), component->Play(), ELiberaRuntimeResult::Ok);
+        TestTrue(TEXT("It is Loading"), component->GetState() == ELiberaEffectState::Loading);
         return component;
     };
     state->Stopped = spawn();

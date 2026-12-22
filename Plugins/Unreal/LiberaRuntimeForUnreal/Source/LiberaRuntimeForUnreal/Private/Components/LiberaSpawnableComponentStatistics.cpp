@@ -191,7 +191,7 @@ void ULiberaSpawnableComponent::ReadGroupLimits(TArray<FLiberaGroupLimit>& Group
     }
 }
 
-bool ULiberaSpawnableComponent::GetEffectStatistics(FLiberaEffectStatistics& Out) const
+bool ULiberaSpawnableComponent::GetStatistics(FLiberaEffectStatistics& Out) const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     Out = FLiberaEffectStatistics{};

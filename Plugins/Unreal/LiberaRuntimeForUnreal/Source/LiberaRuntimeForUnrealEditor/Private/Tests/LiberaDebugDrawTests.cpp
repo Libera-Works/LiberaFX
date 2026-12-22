@@ -149,13 +149,13 @@ bool FLiberaDebugLiveDisconnectTest::RunTest(const FString&)
     labels.Reset(); playback->GetOwner()->GetComponents(labels);
     TestEqual(TEXT("Forwarding actually destroys debug components"), labels.Num(), 0);
     TestTrue(TEXT("Normal playback instance/lifetime survives"),
-        session->Resolve(completion.instance) == playback && playback->bIsPlaying);
+        session->Resolve(completion.instance) == playback && playback->IsPlaying());
     session->SubmitCreate(bytes, TEXT("after disconnect"), request);
     session->Process();
     TestTrue(TEXT("Disconnected session still executes normal effects"),
         session->TakeCompletion(request, completion) == liberafx::Result::Ok && completion.result == liberafx::Result::Ok);
     auto* next = session->Resolve(completion.instance);
-    TestTrue(TEXT("Future scopes cannot resurrect disconnected debug"), next && next->bIsPlaying && next->GetRenderObjectCount() == 0);
+    TestTrue(TEXT("Future scopes cannot resurrect disconnected debug"), next && next->IsPlaying() && next->GetRenderObjectCount() == 0);
     return true;
 }
 
@@ -303,7 +303,7 @@ bool FLiberaDebugEngineAssetPreviewTest::RunTest(const FString&)
     playbackOwner->GetComponents(labels);
     TestTrue(TEXT("Disconnect destroys both actual world components"), meshes.IsEmpty() && labels.IsEmpty());
     TestTrue(TEXT("Disconnect preserves normal effect playback"),
-        session->Resolve(completion.instance) == playback && playback->bIsPlaying);
+        session->Resolve(completion.instance) == playback && playback->IsPlaying());
 
     if (!TestEqual(TEXT("Submit a new preview after disconnect"),
         session->SubmitCreate(previewBytes, TEXT("after disconnect"), request), liberafx::Result::Ok))
@@ -326,7 +326,7 @@ bool FLiberaDebugEngineAssetPreviewTest::RunTest(const FString&)
     if (nextPlayback) nextPlayback->GetOwner()->GetComponents(meshes);
     if (nextPlayback) nextPlayback->GetOwner()->GetComponents(labels);
     TestTrue(TEXT("Disconnected preview does not resurrect debug components"),
-        nextPlayback && nextPlayback->bIsPlaying && meshes.IsEmpty() && labels.IsEmpty());
+        nextPlayback && nextPlayback->IsPlaying() && meshes.IsEmpty() && labels.IsEmpty());
     session->ShutdownAndForceDestroy();
 
     auto* distributionOwner = world->SpawnActor<AActor>();

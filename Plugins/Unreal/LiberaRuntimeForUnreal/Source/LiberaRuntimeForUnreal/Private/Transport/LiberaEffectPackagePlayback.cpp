@@ -3,15 +3,6 @@
 #include "LiberaSpawnableAsset.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "GameFramework/Actor.h"
-#include "liberafx/engine/Math/LbCoordinateBasis.h"
-
-auto ULiberaEffectComponent::ReportPackageError(ELiberaRuntimeResult result, const FString& message) -> ELiberaRuntimeResult
-{
-    LastResult = result;
-    LastError = message;
-    OnRuntimeError.Broadcast(result);
-    return result;
-}
 
 auto ULiberaEffectComponent::SetPackage(ULiberaSpawnableAsset* newPackage) -> ELiberaRuntimeResult
 {
@@ -36,28 +27,34 @@ auto ULiberaEffectComponent::SetPackage(ULiberaSpawnableAsset* newPackage) -> EL
     return LastResult = newPackage ? ELiberaRuntimeResult::Ok : ELiberaRuntimeResult::NotReady;
 }
 
-auto ULiberaEffectComponent::PlayPackage(bool bRestart) -> ELiberaRuntimeResult
+ULiberaSpawnableComponent* ULiberaEffectComponent::EnsurePackagePlayback()
 {
-    if (!GetOwner()) return LastResult = ELiberaRuntimeResult::NotReady;
-    if (!PackagePlayback)
+    if (PackagePlayback || !GetOwner()) return PackagePlayback;
+    PackagePlayback = NewObject<ULiberaSpawnableComponent>(GetOwner(), NAME_None, RF_Transient);
+    PackagePlayback->bAutoPlay = false;
+    PackagePlayback->PlacementSource = this;
+    PackagePlayback->OnHostEvent.AddDynamic(this, &ULiberaEffectComponent::ForwardHostEvent);
+    PackagePlayback->OnSignal.AddDynamic(this, &ULiberaEffectComponent::ForwardSignal);
+    PackagePlayback->OnPropertyChanged.AddDynamic(this, &ULiberaEffectComponent::ForwardPropertyChanged);
+    PackagePlayback->OnError.AddDynamic(this, &ULiberaEffectComponent::ForwardError);
+    PackagePlayback->OnSharedFrameCompleted.AddWeakLambda(this, [this, playback = PackagePlayback.Get()]
     {
-        PackagePlayback = NewObject<ULiberaSpawnableComponent>(GetOwner(), NAME_None, RF_Transient);
-        PackagePlayback->bAutoPlay = false;
-        PackagePlayback->PlayRate = SyncedPlayRate = PlayRate;
-        PackagePlayback->OnHostEvent.AddDynamic(this, &ULiberaEffectComponent::ForwardHostEvent);
-        PackagePlayback->OnGameIoEvent.AddDynamic(this, &ULiberaEffectComponent::ForwardGameIoEvent);
-        PackagePlayback->OnRuntimeError.AddDynamic(this, &ULiberaEffectComponent::ForwardRuntimeError);
-        PackagePlayback->OnSharedFrameCompleted.AddWeakLambda(this, [this, playback = PackagePlayback.Get()]
-        {
-            if (PackagePlayback == playback) SyncPackageState();
-        });
-        GetOwner()->AddInstanceComponent(PackagePlayback);
-        PackagePlayback->RegisterComponent();
+        if (PackagePlayback == playback) SyncPackageState();
+    });
+    GetOwner()->AddInstanceComponent(PackagePlayback);
+    PackagePlayback->RegisterComponent();
+    return PackagePlayback;
+}
+
+auto ULiberaEffectComponent::StartPackage() -> ELiberaRuntimeResult
+{
+    auto* playback = EnsurePackagePlayback();
+    if (!playback)
+    {
+        bStartFailed = true;
+        return LastResult = ELiberaRuntimeResult::NotReady;
     }
-    auto playback = PackagePlayback;
-    auto restart = bRestart || playback->Package != Package;
     playback->Package = Package;
-    playback->PlacementSource = this;
     playback->EffectAxes = EffectAxes;
     playback->HostUnitsPerMetre = HostUnitsPerMetre;
     playback->bUseSharedSimulation = bUseSharedSimulation;
@@ -67,27 +64,38 @@ auto ULiberaEffectComponent::PlayPackage(bool bRestart) -> ELiberaRuntimeResult
     playback->MemoryBudgetBytesPerTemplate = MemoryBudgetBytesPerTemplate;
     playback->EventCapacity = EventCapacity;
     playback->InstructionBudget = PackageInstructionBudget;
-    SyncPlayRate();
-    playback->EffectCameraOverride = EffectCameraOverride;
-    SyncOwnerDiscontinuitySettings();
+    playback->Seed = Seed;
+    playback->GameTags = GameTags;
+    playback->bUseRealTime = bUseRealTime;
+    if (bUseRealTime) SetTickableWhenPaused(true); // this component ticks the playback, also through the game's pause
+    playback->TopologyBackend = TopologyBackend;
+    playback->bUsePreparedHosts = bUsePreparedHosts;
+    playback->PreparedHostCapacity = PreparedHostCapacity;
+    playback->PreparationWorkers = PreparationWorkers;
+    if (playback->PointSetMeshBakes.IsEmpty()) playback->PointSetMeshBakes = PointSetMeshBakes;
+    if (playback->PointSetTextureBakes.IsEmpty()) playback->PointSetTextureBakes = PointSetTextureBakes;
+    SyncSettings();
     if (bSuppressPreviewDebugDraw) playback->ClearPreviewDebugDraw();
-    auto result = playback->Play(restart);
+    const auto result = playback->Restart();
     if (PackagePlayback != playback) return LastResult;
+#if WITH_EDITOR
+    // Baked while it started; this component is the one that is saved.
+    PointSetMeshBakes = playback->PointSetMeshBakes;
+    PointSetTextureBakes = playback->PointSetTextureBakes;
+#endif
     SyncPackageState();
     return LastResult = result;
 }
 
-void ULiberaEffectComponent::SyncPlayRate()
+void ULiberaEffectComponent::SyncSettings()
 {
     if (!PackagePlayback) return;
-    if (PlayRate != SyncedPlayRate) PackagePlayback->PlayRate = PlayRate;
-    else PlayRate = PackagePlayback->PlayRate;
-    SyncedPlayRate = PlayRate;
-}
-
-void ULiberaEffectComponent::SyncOwnerDiscontinuitySettings()
-{
-    if (!PackagePlayback) return;
+    PackagePlayback->TimeScale = TimeScale;
+    PackagePlayback->EffectCameraOverride = EffectCameraOverride;
+    PackagePlayback->MenuCamera = MenuCamera;
+    PackagePlayback->CameraCutDistance = CameraCutDistance;
+    PackagePlayback->bSkipUnseenDraws = bSkipUnseenDraws;
+    if (!SplineSlots.IsEmpty() || !PackagePlayback->SplineSlots.IsEmpty()) PackagePlayback->SplineSlots = SplineSlots;
     PackagePlayback->bDetectReattach = bDetectReattach;
     PackagePlayback->TeleportDistance = TeleportDistance;
     PackagePlayback->bDetectCameraCut = bDetectCameraCut;
@@ -108,14 +116,11 @@ void ULiberaEffectComponent::ReportOwnerJump(int32 Kind)
 void ULiberaEffectComponent::SyncPackageState()
 {
     if (!PackagePlayback) return;
-    TimeSeconds = LastEvaluatedTimeSeconds = PackagePlayback->TimeSeconds;
-    bIsPlaying = PackagePlayback->bIsPlaying;
-    bRootFinished = PackagePlayback->bRootFinished;
     LastResult = PackagePlayback->LastResult;
     LastError = PackagePlayback->LastError;
     // The public component is the only tick owner, including after callbacks.
     PackagePlayback->SetComponentTickEnabled(false);
-    SetComponentTickEnabled(bIsPlaying || PackagePlayback->HasPendingDebugWork() ||
+    SetComponentTickEnabled(PackagePlayback->bIsPlaying || PackagePlayback->NeedsIdleTick() || PackagePlayback->HasPendingDebugWork() ||
         PackagePlayback->GetRenderObjectCount() > 0 || PackagePlayback->GetGpuInstanceCount() > 0);
 }
 
@@ -159,11 +164,11 @@ void ULiberaEffectComponent::ReleasePackagePlayback()
     if (playback)
     {
         playback->OnHostEvent.RemoveAll(this);
-        playback->OnGameIoEvent.RemoveAll(this);
-        playback->OnRuntimeError.RemoveAll(this);
+        playback->OnSignal.RemoveAll(this);
+        playback->OnPropertyChanged.RemoveAll(this);
+        playback->OnError.RemoveAll(this);
         playback->DestroyComponent();
     }
-    bIsPlaying = false;
     SetComponentTickEnabled(false);
 }
 
@@ -197,35 +202,30 @@ void ULiberaEffectComponent::ForwardHostEvent(const FLiberaSpawnableHostEvent& e
     OnHostEvent.Broadcast(event);
 }
 
-void ULiberaEffectComponent::ForwardGameIoEvent(const FLiberaGameIoEvent& event)
+void ULiberaEffectComponent::ForwardSignal(const FLiberaGameIoEvent& event)
 {
     SyncPackageState();
-    OnGameIoEvent.Broadcast(event);
+    OnSignal.Broadcast(event);
 }
 
-void ULiberaEffectComponent::ForwardRuntimeError(ELiberaRuntimeResult result)
+void ULiberaEffectComponent::ForwardPropertyChanged(const FLiberaGameIoEvent& event)
 {
     SyncPackageState();
-    OnRuntimeError.Broadcast(result);
+    OnPropertyChanged.Broadcast(event);
+}
+
+void ULiberaEffectComponent::ForwardError(ELiberaRuntimeResult result, const FString& message)
+{
+    SyncPackageState();
+    OnError.Broadcast(result, message);
 }
 
 auto ULiberaEffectComponent::Finish(float seconds) -> ELiberaRuntimeResult
 {
     check(IsInGameThread());
-    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
+    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::Ok; // nothing plays that could finish
     auto playback = PackagePlayback;
     auto result = playback->Finish(seconds);
-    if (PackagePlayback == playback) SyncPackageState();
-    return LastResult = result;
-}
-
-auto ULiberaEffectComponent::ForceTerminate() -> ELiberaRuntimeResult
-{
-    check(IsInGameThread());
-    if (!Package || !PackagePlayback)
-        return LastResult = ELiberaRuntimeResult::NotReady;
-    auto playback = PackagePlayback;
-    auto result = playback->ForceTerminate();
     if (PackagePlayback == playback) SyncPackageState();
     return LastResult = result;
 }
@@ -271,77 +271,14 @@ auto ULiberaEffectComponent::DispatchNodeSignal(FGuid nodeId) -> ELiberaRuntimeR
     return LastResult = result;
 }
 
-auto ULiberaEffectComponent::FireGameSignal(const FString& name) -> ELiberaRuntimeResult
+auto ULiberaEffectComponent::SendSignal(const FString& name) -> ELiberaRuntimeResult
 {
     check(IsInGameThread());
     if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
     auto playback = PackagePlayback;
-    auto result = playback->FireGameSignal(name);
+    auto result = playback->SendSignal(name);
     if (PackagePlayback == playback) SyncPackageState();
     return LastResult = result;
-}
-
-auto ULiberaEffectComponent::SetGameProperty(const FString& name, const TArray<double>& values) -> ELiberaRuntimeResult
-{
-    check(IsInGameThread());
-    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
-    return LastResult = PackagePlayback->SetGameProperty(name, values);
-}
-
-auto ULiberaEffectComponent::SetGameSpatialProperty(const FString& name, ELiberaSpatialValueKind kind,
-    const TArray<double>& values) -> ELiberaRuntimeResult
-{
-    check(IsInGameThread());
-    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
-    return LastResult = PackagePlayback->SetGameSpatialProperty(name, kind, values);
-}
-
-auto ULiberaEffectComponent::SetGameLocationProperty(const FString& name, FVector location) -> ELiberaRuntimeResult
-{
-    check(IsInGameThread());
-    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
-    return LastResult = PackagePlayback->SetGameLocationProperty(name, location);
-}
-
-auto ULiberaEffectComponent::SetGameTransformProperty(const FString& name, const FTransform& transform)
-    -> ELiberaRuntimeResult
-{
-    check(IsInGameThread());
-    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
-    return LastResult = PackagePlayback->SetGameTransformProperty(name, transform);
-}
-
-auto ULiberaEffectComponent::ConvertEffectToWorld(ELiberaSpatialValueKind kind, const TArray<double>& effectValues,
-    TArray<double>& worldValues) const -> ELiberaRuntimeResult
-{
-    if (PackagePlayback) return PackagePlayback->ConvertEffectToWorld(kind, effectValues, worldValues);
-    // Not playing yet: this component's basis, origin at the world origin.
-    worldValues.Reset();
-    const auto width = kind == ELiberaSpatialValueKind::Transform ? 16 : 3;
-    if (effectValues.Num() != width) return ELiberaRuntimeResult::InvalidArgument;
-    worldValues.SetNumZeroed(width);
-    if (liberafx::effectToWorld(liberafx::CoordinateBasis{{EffectAxes.X, EffectAxes.Y, EffectAxes.Z}, HostUnitsPerMetre},
-            static_cast<liberafx::SpatialValueKind>(kind), effectValues.GetData(), static_cast<std::size_t>(width), nullptr,
-            worldValues.GetData()) != liberafx::Result::Ok)
-    {
-        worldValues.Reset();
-        return ELiberaRuntimeResult::InvalidArgument;
-    }
-    return ELiberaRuntimeResult::Ok;
-}
-
-FVector ULiberaEffectComponent::EffectLocationToWorld(FVector effectLocation) const
-{
-    auto world = TArray<double>{};
-    return ConvertEffectToWorld(ELiberaSpatialValueKind::Position, {effectLocation.X, effectLocation.Y, effectLocation.Z},
-        world) == ELiberaRuntimeResult::Ok ? FVector(world[0], world[1], world[2]) : FVector(NAN, NAN, NAN);
-}
-
-auto ULiberaEffectComponent::SetOwnerMatrix(const TArray<double>& values) -> ELiberaRuntimeResult
-{
-    check(IsInGameThread());
-    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
-    return LastResult = PackagePlayback->SetOwnerMatrix(values);
 }
 
 auto ULiberaEffectComponent::GetInstanceTarget(FGuid containerId, int64 instanceId, int64& generation) -> ELiberaRuntimeResult
@@ -390,10 +327,10 @@ void ULiberaEffectComponent::ReadGroupLimits(TArray<FLiberaGroupLimit>& Groups) 
     if (Package && PackagePlayback) PackagePlayback->ReadGroupLimits(Groups);
 }
 
-bool ULiberaEffectComponent::GetEffectStatistics(FLiberaEffectStatistics& Statistics) const
+bool ULiberaEffectComponent::GetStatistics(FLiberaEffectStatistics& Statistics) const
 {
     Statistics = FLiberaEffectStatistics{};
-    return Package && PackagePlayback && PackagePlayback->GetEffectStatistics(Statistics);
+    return Package && PackagePlayback && PackagePlayback->GetStatistics(Statistics);
 }
 
 auto ULiberaEffectComponent::ReadRootValue(FGuid nodeId, FVector4& value, int32& componentCount) const -> ELiberaRuntimeResult
@@ -463,32 +400,3 @@ int32 ULiberaEffectComponent::GetGpuInstanceCount() const
     }
     return GpuEffect && GpuPlayback && GpuPlayback->HasRuntimeState() ? 1 : 0;
 }
-
-// #196: valued signals, forwarded to the package playback.
-#define LIBERA_FORWARD_SIGNAL(Call) \
-    check(IsInGameThread()); \
-    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady; \
-    auto playback = PackagePlayback; \
-    auto result = playback->Call; \
-    if (PackagePlayback == playback) SyncPackageState(); \
-    return LastResult = result
-
-auto ULiberaEffectComponent::FireGameSignalWithValues(const FString& name, const TArray<double>& values)
-    -> ELiberaRuntimeResult { LIBERA_FORWARD_SIGNAL(FireGameSignalWithValues(name, values)); }
-auto ULiberaEffectComponent::FireGameSignalWithFloat(const FString& name, double value)
-    -> ELiberaRuntimeResult { LIBERA_FORWARD_SIGNAL(FireGameSignalWithFloat(name, value)); }
-auto ULiberaEffectComponent::FireGameSignalWithColor(const FString& name, FLinearColor color)
-    -> ELiberaRuntimeResult { LIBERA_FORWARD_SIGNAL(FireGameSignalWithColor(name, color)); }
-auto ULiberaEffectComponent::FireGameSignalAtLocation(const FString& name, FVector location)
-    -> ELiberaRuntimeResult { LIBERA_FORWARD_SIGNAL(FireGameSignalAtLocation(name, location)); }
-auto ULiberaEffectComponent::FireGameSignalWithTransform(const FString& name, const FTransform& transform)
-    -> ELiberaRuntimeResult { LIBERA_FORWARD_SIGNAL(FireGameSignalWithTransform(name, transform)); }
-auto ULiberaEffectComponent::FireGameSpatialSignal(const FString& name, ELiberaSpatialValueKind kind,
-    const TArray<double>& values) -> ELiberaRuntimeResult { LIBERA_FORWARD_SIGNAL(FireGameSpatialSignal(name, kind, values)); }
-auto ULiberaEffectComponent::FireInstanceSignalWithValues(int64 generation, FGuid containerId, int64 instanceId,
-    const FString& name, const TArray<double>& values) -> ELiberaRuntimeResult
-{ LIBERA_FORWARD_SIGNAL(FireInstanceSignalWithValues(generation, containerId, instanceId, name, values)); }
-auto ULiberaEffectComponent::FireInstanceSpatialSignal(int64 generation, FGuid containerId, int64 instanceId,
-    const FString& name, ELiberaSpatialValueKind kind, const TArray<double>& values) -> ELiberaRuntimeResult
-{ LIBERA_FORWARD_SIGNAL(FireInstanceSpatialSignal(generation, containerId, instanceId, name, kind, values)); }
-#undef LIBERA_FORWARD_SIGNAL

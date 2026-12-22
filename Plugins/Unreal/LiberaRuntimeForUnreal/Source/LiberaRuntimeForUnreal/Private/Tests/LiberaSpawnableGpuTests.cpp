@@ -84,16 +84,16 @@ bool FLiberaSpawnableGpuFixtureTest::RunTest(const FString&)
         auto report = FString{};
         TestTrue(TEXT("Actual GPU dispatch and particle readback"), emitters[0]->VerifyGpuSmoke(report));
         AddInfo(report);
-        component->PlayRate = 0;
+        component->TimeScale = 0;
         AdvanceFrame(world, component, 1);
-        TestTrue(TEXT("PlayRate zero does not advance GPU time"), FMath::IsNearlyEqual(emitters[0]->GetSimulationTime(), 0.5));
-        component->PlayRate = 1;
-        component->Pause();
+        TestTrue(TEXT("TimeScale zero does not advance GPU time"), FMath::IsNearlyEqual(emitters[0]->GetSimulationTime(), 0.5));
+        component->TimeScale = 1;
+        component->SetPaused(true);
         AdvanceFrame(world, component, 0.25f);
         TestTrue(TEXT("Public Pause retains a frozen GPU scope"),
-            !component->bIsPlaying && component->GetGpuInstanceCount() == 1 &&
+            component->IsPaused() && component->GetGpuInstanceCount() == 1 &&
             FMath::IsNearlyEqual(emitters[0]->GetSimulationTime(), 0.5));
-        TestEqual(TEXT("Public Play resumes without recreating scopes"), component->Play(false), ELiberaRuntimeResult::Ok);
+        TestEqual(TEXT("Public Play resumes without recreating scopes"), component->Play(), ELiberaRuntimeResult::Ok);
     }
     auto start = FGuid{};
     FGuid::ParseExact(BytesToHex(metadata.onStartNodeId->data(), 16), EGuidFormats::Digits, start);
@@ -125,9 +125,9 @@ bool FLiberaSpawnableGpuFixtureTest::RunTest(const FString&)
             component->ForceTerminateChild(containerId, 1), ELiberaRuntimeResult::Ok);
         TestEqual(TEXT("Sibling still owns one GPU"), component->GetGpuInstanceCount(), 1);
     }
-    TestEqual(TEXT("Whole-effect GPU force"), component->ForceTerminate(), ELiberaRuntimeResult::Ok);
+    TestEqual(TEXT("Whole-effect GPU force"), component->Stop(), ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("No child GPU survives force"), component->GetGpuInstanceCount(), 0);
-    TestTrue(TEXT("Forced GPU root is finished"), component->bRootFinished && !component->bIsPlaying);
+    TestTrue(TEXT("Forced GPU root is finished"), component->GetState() == ELiberaEffectState::Idle);
     TestEqual(TEXT("Fresh GPU playback after force"), component->Play(), ELiberaRuntimeResult::Ok);
     component->DestroyComponent();
     emitters = FindGpuRuntimes(actor, false);
@@ -183,7 +183,7 @@ bool FLiberaSpawnableRootGpuFixtureTest::RunTest(const FString&)
     TestEqual(TEXT("Root auto-idle package loads"), package->SetPackageBytes(automatic), ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("Root GPU auto-idle plays"), component->Play(), ELiberaRuntimeResult::Ok);
     AdvanceFrame(world, component, 0.25f);
-    TestTrue(TEXT("The emitting root stays"), component->bIsPlaying && !component->bRootFinished);
+    TestTrue(TEXT("The emitting root stays"), component->IsPlaying() && component->GetState() != ELiberaEffectState::Finished);
     component->Stop();
     TestEqual(TEXT("No root GPU scope remains before the manual package"), component->GetGpuInstanceCount(), 0);
     TestEqual(TEXT("Manual root GPU package loads"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok);
@@ -200,16 +200,16 @@ bool FLiberaSpawnableRootGpuFixtureTest::RunTest(const FString&)
         AddInfo(report);
     }
     TestEqual(TEXT("Natural end retires root GPU"), component->Finish(0), ELiberaRuntimeResult::Ok);
-    TestTrue(TEXT("Manual root naturally finishes"), component->bRootFinished);
+    TestTrue(TEXT("Manual root naturally finishes"), component->GetState() == ELiberaEffectState::Finished);
     TestEqual(TEXT("No GPU scope survives root completion"), component->GetGpuInstanceCount(), 0);
     component->Stop();
     TestEqual(TEXT("Root GPU force fixture restarts"), component->Play(), ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("Root GPU exists before force"), component->GetGpuInstanceCount(), 1);
     TestEqual(TEXT("Whole-effect force immediately retires root GPU"),
-        component->ForceTerminate(), ELiberaRuntimeResult::Ok);
+        component->Stop(), ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("Root GPU no longer renders after force"), component->GetGpuInstanceCount(), 0);
-    TestTrue(TEXT("Root force disables playback"), component->bRootFinished && !component->bIsPlaying);
-    TestEqual(TEXT("Duplicate root GPU force succeeds"), component->ForceTerminate(), ELiberaRuntimeResult::Ok);
+    TestTrue(TEXT("Root force disables playback"), component->GetState() == ELiberaEffectState::Idle);
+    TestEqual(TEXT("Duplicate root GPU force succeeds"), component->Stop(), ELiberaRuntimeResult::Ok);
     component->Stop();
     if (TestNotNull(TEXT("The compiled root supplied a reusable GPU asset"), standaloneAsset))
     {
@@ -238,7 +238,7 @@ bool FLiberaSpawnableRootGpuFixtureTest::RunTest(const FString&)
                 bounds.Min.Equals(expected.Min, 1e-3) && bounds.Max.Equals(expected.Max, 1e-3));
             standalone[0]->LocalPreviewBounds = FBox(ForceInit);
         }
-        component->Pause();
+        component->SetPaused(true);
         TestEqual(TEXT("Standalone pause retains its active state"), component->GetGpuInstanceCount(), 1);
         component->Stop();
         TestEqual(TEXT("Standalone Stop no longer counts a cached but retired runtime"),
@@ -417,7 +417,7 @@ bool FLiberaSpawnableFluidFixtureTest::RunTest(const FString&)
             TestEqual(TEXT("Authored child lifetime retires only its nested fluid runtime"),
                 component->GetGpuInstanceCount(), 0);
             TestTrue(TEXT("AutoDestroyWhenIdle=false keeps the root alive after child expiry"),
-                component->bIsPlaying && !component->bRootFinished);
+                component->IsPlaying() && component->GetState() != ELiberaEffectState::Finished);
             step(0.03333334f);
             TestEqual(TEXT("Expired OnStart child is not respawned implicitly"),
                 component->GetGpuInstanceCount(), 0);
@@ -428,9 +428,9 @@ bool FLiberaSpawnableFluidFixtureTest::RunTest(const FString&)
             step(0.25f);
             TestTrue(TEXT("AutoDestroyWhenIdle=false retains a live root fluid after idle time"),
                 component->GetGpuInstanceCount() == runtimes.Num() &&
-                component->bIsPlaying && !component->bRootFinished);
+                component->IsPlaying() && component->GetState() != ELiberaEffectState::Finished);
             const auto timeBeforePause = fluidRuntimes[0]->GetSimulationTime();
-            component->Pause();
+            component->SetPaused(true);
             actor->SetActorLocation(FVector(250, -125, 50));
             step(0.25f);
             FlushRenderingCommands();
@@ -458,7 +458,7 @@ bool FLiberaSpawnableFluidFixtureTest::RunTest(const FString&)
             step(0);
             TestTrue(TEXT("Restoring owner visibility restores the fluid presentation"),
                 fluidRuntimes[0]->VerifyFluid2DPresentation(presentation, true));
-            TestEqual(TEXT("Root fluid resumes through public Play"), component->Play(false), ELiberaRuntimeResult::Ok);
+            TestEqual(TEXT("Root fluid resumes through public Play"), component->Play(), ELiberaRuntimeResult::Ok);
             if (FCString::Stricmp(name, TEXT("owner-matrix")) == 0)
             {
                 TestEqual(TEXT("Host can update the compiled OwnerMatrix input"),

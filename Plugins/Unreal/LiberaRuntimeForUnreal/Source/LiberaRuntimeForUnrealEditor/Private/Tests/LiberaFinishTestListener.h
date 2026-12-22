@@ -4,17 +4,31 @@
 #include "UObject/Object.h"
 #include "LiberaFinishTestListener.generated.h"
 
-// The game's side of Libera.Runtime.Finish: the names of the Output Signals it hears, in order.
+// The game's side of Libera.Runtime.Finish and Libera.Runtime.GameApi: what the effect tells it, in order.
 UCLASS(Hidden, Transient)
 class ULiberaFinishTestListener : public UObject
 {
     GENERATED_BODY()
 public:
-    TArray<FString> Heard;
+    TArray<FString> Heard; // the names of the Output Signals
+    TArray<FString> Changed; // the names of the Output Properties
+    TArray<FString> Errors;
 
     UFUNCTION()
     void Hear(const FLiberaGameIoEvent& Event)
     {
-        if (Event.InstanceId == 0) Heard.Add(Event.PortName);
+        if (Event.InstanceId == 0) Heard.Add(Event.Name);
+    }
+
+    UFUNCTION()
+    void HearProperty(const FLiberaGameIoEvent& Event)
+    {
+        if (Event.InstanceId == 0) Changed.Add(Event.Name);
+    }
+
+    UFUNCTION()
+    void HearError(ELiberaRuntimeResult Result, const FString& Message)
+    {
+        Errors.Add(Message);
     }
 };
