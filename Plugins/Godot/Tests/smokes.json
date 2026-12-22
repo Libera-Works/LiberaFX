@@ -4571,6 +4571,25 @@
       "timeoutSeconds": 300,
       "$comment": "The CPU way of the texture import, for the Compatibility renderer: every still texture of the bundled samples, drawn by the CPU and by the GPU, texel by texel."
     },
+    "library_bundle_move_smoke": {
+      "files": [
+        {
+          "from": "point-set/gpu-point-set-library-soft.lfxbundle",
+          "to": "gpu-point-set-library-soft.lfxbundle"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile"
+      ],
+      "window": false,
+      "env": {},
+      "args": [
+        "{artifacts}"
+      ],
+      "timeoutSeconds": 300,
+      "$comment": "#381 a .lfxbundle imported again by real editor passes in a project of its own, after its library moved, after .godot was deleted (a fresh clone), and after the bundle moved: one library, updated where it is, bound."
+    },
     "library_bundle_smoke": {
       "files": [
         {

@@ -68,6 +68,9 @@ namespace LiberaFx.Unity.Editor
                 // Reimport after the user moved the effect and the library: the recorded assets are updated where they are.
                 Require(LiberaFxBundlePostprocessor.Extracted.Of(Root + "/Effects/Fire.lfxbundle").libraries.Count == 1,
                     "The bundle records what it wrote.");
+                // #381: the record is in the bundle's .meta, which is committed, so a fresh clone (no Library folder) has it too.
+                Require(File.ReadAllText(Root + "/Effects/Fire.lfxbundle.meta").Contains(AssetDatabase.AssetPathToGUID(libraryPath)),
+                    "The record is in the bundle's .meta file.");
                 AssetDatabase.CreateFolder(Root, "Moved");
                 Require(string.IsNullOrEmpty(AssetDatabase.MoveAsset(Root + "/Effects/Fire.lfxp", Root + "/Moved/MyFire.lfxp")) &&
                     string.IsNullOrEmpty(AssetDatabase.MoveAsset(libraryPath, Root + "/Moved/MyShapes.lfxpts")), "Move the effect and the library.");
