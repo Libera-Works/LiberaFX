@@ -62,7 +62,7 @@ bool FLiberaInstanceLimitTest::RunTest(const FString&)
     const auto frame = [&](int32 shots)
     {
         for (auto shot = 0; shot < shots; ++shot)
-            TestEqual(TEXT("A shot over the limit is no error"), component->FireGameSignal(TEXT("fire")), ELiberaRuntimeResult::Ok);
+            TestEqual(TEXT("A shot over the limit is no error"), component->SendSignal(TEXT("fire")), ELiberaRuntimeResult::Ok);
         component->TickComponent(1.0f / 60.0f, LEVELTICK_All, nullptr);
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60.0f);
     };
@@ -193,7 +193,7 @@ bool FLiberaFullEventQueueTest::RunTest(const FString&)
             TestEqual(TEXT("The time moved by the whole frame") + name, component->RealTimeSeconds, before + double(kDelta), 1e-9);
             TestEqual(TEXT("So did the host's") + name, component->RenderHost()->timeSnapshot().realTime, before + double(kDelta), 1e-9);
             // Parameters set while paused advance by no time at all, and also read the events first.
-            component->Pause();
+            component->SetPaused(true);
             fire();
             TestEqual(TEXT("Parameters are taken with a full queue") + name, component->SetNodeParameters(nullptr, 0), ELiberaRuntimeResult::Ok);
             TestEqual(TEXT("Those shots spawned too") + name, alive(), 3 * kShots);
