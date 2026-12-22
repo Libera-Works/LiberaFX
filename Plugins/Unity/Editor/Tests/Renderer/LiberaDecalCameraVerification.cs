@@ -73,11 +73,11 @@ namespace LiberaFx.Unity.Editor
             var directory = Environment.GetEnvironmentVariable("LIBERAFX_DRAW_ORDER_FIXTURES");
             Require(Path.IsPathRooted(directory ?? "") && Directory.Exists(directory), "Supply LIBERAFX_DRAW_ORDER_FIXTURES.");
             var bytes = File.ReadAllBytes(Path.Combine(directory, file));
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(bytes);
             var owner = new GameObject(file);
             owner.SetActive(false);
-            var effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+            var effect = owner.AddComponent<LiberaFxEffect>();
             Require(effect.ConfigureForSession(asset, LiberaPerViewVerification.GpuBindings(bytes)) == NativeResult.Ok, file + ": " + effect.LastError);
             owner.SetActive(true);
             Require(effect.Play() == NativeResult.Ok, file + " does not play: " + effect.LastError);

@@ -153,7 +153,7 @@ func check_decals(left: SubViewport, right: SubViewport, world: World3D) -> void
 			left.render_target_update_mode = SubViewport.UPDATE_DISABLED if turn == 1 else SubViewport.UPDATE_ALWAYS
 			right.render_target_update_mode = SubViewport.UPDATE_ALWAYS if turn == 1 else SubViewport.UPDATE_DISABLED
 			for i in range(5):
-				player.advance(1.0 / 60.0)
+				player._advance(1.0 / 60.0)
 				await process_frame
 				await RenderingServer.frame_post_draw
 		if log.decals != before:
