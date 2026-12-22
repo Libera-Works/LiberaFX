@@ -106,11 +106,11 @@ public static class ConstraintTests
         Reject(EditSolver(Rope(), ("damping", "float", 1.5)), "Damping");
         Reject(EditSolver(Rope(), ("compliance", "float", -1d)), "Compliance");
         Reject(EditSolver(Rope(), ("breakStretch", "float", .5)), "Break Stretch");
-        // A project from before the Constraint graph says how to convert it.
+        // A project from before the Constraint graph says what to make again.
         var saved = EditStage(Rope(), "CpuParticleUpdate", stage => stage with { Nodes = [.. stage.Nodes,
             Node(CpuParticleCompilation.ConstraintSolverKind) with { PortType = "Signal", PortCategory = GraphPortCategory.Signal }] });
         try { GraphValidator.ValidateDocument(saved); Require(false, "A solver saved in Update is not read."); }
-        catch (InvalidDataException error) { Require(error.Message.Contains("Tools/Convert-Constraints.py", StringComparison.Ordinal), error.Message); }
+        catch (InvalidDataException error) { Require(error.Message.Contains("make the constraint again in the particle's Constraint graph", StringComparison.Ordinal), error.Message); }
         // Two solvers in one system.
         Reject(EditCards(Rope(), cards => cards with { Nodes = [.. cards.Nodes, Node(CpuParticleCompilation.ConstraintSolverKind)] }), "one Constraint Solver");
         // An empty Constraint graph is no Constraint.

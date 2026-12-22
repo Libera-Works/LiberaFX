@@ -327,7 +327,8 @@ It replaces the "node in the Signal chain" of choice 10.
   same bytes as with the solver in Update, and the engines did not change.
 - Point Sets keep Constrain Points and its shapes in the Attribute Graph, which flows from top to bottom already. GPU particles
   keep their Constraints section with Add shape.
-- `Tools/Convert-Constraints.py` moves the cards of saved projects. It refuses a card that Update's event does not reach.
+- Projects saved before this are refused, and the message says what to make again. The script that moved the cards is deleted
+  (2026-12-22, user: projects of a preview are not carried over).
 
 **Choice 9 - Radius and Friction.** Decided: (a). The Constraint card gets **Collide radius** (m, 0) and **Collide
 friction** (0 to 1, 0) once for all its shapes. Radius keeps a thick rope's surface out of the ball, not only its middle
@@ -403,8 +404,8 @@ writes 1 to a declared RestScale that the author does not write, as for InvMass;
   the GPU Constraints section become one list of shapes: in the Point Set's constraint suffix, in the suffix of the hidden
   set of a particle solver's first Stretch links, and in the GPU package. `pushOut` (CPU) and `GpuConstraint.lsl` use
   the contact of the Collide nodes; a point that is far from a ball or box is skipped before the contact. The CPU and
-  the GPU kernels agree within 0.1 mm on every shape (`liberafx_constraint_parity_tests`). The Collide Plane fields are gone:
-  `Tools/Convert-Constraints.py` moves them into a card. Tests `liberafx_constrained_points_tests`, `--constraints`,
+  the GPU kernels agree within 0.1 mm on every shape (`liberafx_constraint_parity_tests`). The Collide Plane fields are gone.
+  Tests `liberafx_constrained_points_tests`, `--constraints`,
   `--constrain-points`, `--gpu-constraints`, and `gpu-constraint-ball` in the engines.
 - 2026-12-20: the shared chain (§11.2). The shared point registry gives a set its `point_set::Chains`: the points that
   exist, chain after chain (name, publisher, the id's high half) in the publisher's order, and a key a point that no other
@@ -416,7 +417,7 @@ writes 1 to a declared RestScale that the author does not write, as for InvMass;
   moves, so the chains stay in the world. The Field is table suffix 3 (suffix 1, then the Field's row and strength);
   without one the bytes are unchanged. Sample `DirectSharedChains`; tests `liberafx_constrained_points_tests`,
   `--shared-chains`, and in the engines `Libera.Runtime.SharedChains`, `LiberaSharedChainsVerification` and `shared_chains_smoke` (three lamps, one moves, one goes).
-- 2026-12-20: the particle's Constraint graph (§12). Tests `--constraints`, `--node-availability`, `Test-ConvertConstraints.py`.
+- 2026-12-20: the particle's Constraint graph (§12). Tests `--constraints`, `--node-availability`.
 - 2026-12-20: Broken links on the GPU (§11.1). Solve writes a link it breaks, once, from the end with the lower spawn id,
   into the system's Events buffer, which then holds ten copies a particle: the two of the particle events, then eight links.
   The GPU Event Points kernels publish them (events 4, region kind 2 with `PointA` and `PointB`), so GPU readers, CPU readers

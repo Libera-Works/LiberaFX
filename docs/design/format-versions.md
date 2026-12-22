@@ -85,8 +85,8 @@ All of these follow the same rule.
 - **Topology settings** name their feature with `kind`; the version does not encode it.
 - **Render configuration** carries `renderView` per scope (absent = `Game`; #127).
 - **Constraint Shapes (#193)** are cards of their own (`CpuParticleConstraintShape`, `PointSetConstraintShape`) or entries of a
-  GPU particle's `constraints.shapes`. The older `collidePlane`, `planeNormal` and `planeOffset` are gone; a project that has
-  them is converted with `python Tools/Convert-Constraints.py <project or folder>`. The Constraint Solver and the shapes of
-  a CPU particle sit in the particle's `ParticleConstraintLayer` container, not in Update; the same script moves them. The
+  GPU particle's `constraints.shapes`. The older `collidePlane`, `planeNormal` and `planeOffset` are gone, without a
+  reader or converter. The Constraint Solver and the shapes of
+  a CPU particle sit in the particle's `ParticleConstraintLayer` container, not in Update. The
   compiled package format did not change.
 - **Reserved `properties` section (#127 step 8).** The GPU executable payload and the render configuration may later gain a top-level `properties` member: inputs from external Properties to GPU Spawn / Update. Its shape is not fixed before RC. Today no package writes it, and every reader looks members up by name, so a package that carries it stays readable by these readers; adding it later does not change the version.

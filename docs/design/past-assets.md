@@ -67,7 +67,7 @@ projects would no longer have opened. Only the `op` values changed (1,848 of the
 `expected.json` stayed, and the recorded summaries still match.
 
 **Procedural textures and materials as graphs (2026-12-20, #114).** The 18 frozen projects with an edited
-Procedural Texture or Material were converted once with `python Tools/Convert-ProceduralGraphs.py Tests/PastAssets`. A
+Procedural Texture or Material were converted once with a script (deleted 2026-12-22, like the other conversion scripts named here). A
 list of stages became a graph of image nodes, and no reader for the list is kept. Nothing else in the files changed,
 `asset.json` and `expected.json` stayed, and the recorded summaries still match.
 
@@ -86,14 +86,14 @@ additive Procedural Material, with three more renderer input nodes and four wire
 changed (node and connection counts, one procedural resource); its `expected.json` was written by `--past-assets-update`.
 
 **A particle's Constraint graph (2026-12-20, #193).** CpuConstraintRope and CpuConstraintCloth were converted once with
-`python Tools/Convert-Constraints.py`. The Constraint Solver left the Update stage for the particle's own Constraint graph, and
+a script. The Constraint Solver left the Update stage for the particle's own Constraint graph, and
 no reader for the older place is kept. `asset.json` stayed. In `expected.json` only the counts of nodes (one more: the
 container) and connections (one fewer: the Signal wire) changed, and the uncompared package size and hash, which were out of
 date. Every recorded particle count and position stayed, and the compiled packages have the same bytes as before the move.
 
 **One Noise card (2026-12-22, #357).** The user allowed this one conversion. The 14 frozen projects with a Fractal were converted with
-`python Tools/Convert-ProceduralGraphs.py Tests/PastAssets`, and got the Seed and Scale of the samples (procedural-textures-2.md, section 3). Their pictures change;
-what `--past-assets` compares did not, so only the package size and hash in `expected.json` are new. The script is deleted now.
+a script, and got the Seed and Scale of the samples (procedural-textures-2.md, section 3). Their pictures change;
+what `--past-assets` compares did not, so only the package size and hash in `expected.json` are new.
 HitMarkFire and HitMarkCritical, frozen the same day, were frozen again from the corrected samples: as converted, the ring of the
 critical mark was gone.
 

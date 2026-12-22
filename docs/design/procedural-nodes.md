@@ -305,17 +305,15 @@ How to measure (quiet machine, through the local CI's `measure`, always ms per f
 - Before the first official release, formats are rebuilt at version 1 with **no reader for the old form**.
 - Changes: the node's saved data (recipe to graph), the pixel part of packages, and the Point Attributes part that holds
   a texture program. Model data changes later, with #192.
-- A one-time script, `Tools/Convert-ProceduralGraphs.py`, rewrites `.lfxproj`, `.lfxgroup` and `.lfxmodule` files. It keeps
-  names, values and wires to pins, and it also converts the graphs in the file's edit history. It is run on the bundled samples and deleted at the release.
+- A one-time script rewrote `.lfxproj`, `.lfxgroup` and `.lfxmodule` files. It kept
+  names, values and wires to pins, and it also converted the graphs in the file's edit history. It was run on the bundled samples.
   (Deleted 2026-12-22: the user decided that nothing saved with a preview version is carried over.)
-- As built in stage 1: node ids are unique in a document, so the script and every copy give image nodes new ids (a hash
+- As built in stage 1: node ids are unique in a document, so every copy gives image nodes new ids (a hash
   of the owner's id and the old one). A Particle Param also has a hidden `link` value, the id that renderer links name it
   by. It stays the same in a copy of the material, so a particle wired to the copy keeps its links. From stage 2 on,
   copying a Particle Param **inside one** graph gives the copy its own link.
-- The script works as a single downloaded file: its table of image nodes is written by
-  `python Tools/Test-ConvertProceduralGraphs.py --write-table`, and the same test fails when the table is out of date.
-- **What a project must do:** run the script once, open, export again. Old packages do not load.
-- The editor says "saved by an older preview, run the script" instead of a JSON error.
+- **What a project must do:** make the old parts again, export again. Old packages do not load.
+- The editor says "saved by an older preview" and what to make again, instead of a JSON error.
 - Frozen past assets are never edited without the user's word: P4.
 
 ## 6. Stages
