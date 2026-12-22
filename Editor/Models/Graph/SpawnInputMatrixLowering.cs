@@ -19,6 +19,10 @@ public static class SpawnInputMatrixLowering
     public const string OutputKindName = "SpawnOutputMatrix";
     private const string BindingEnum = "enum:c06d13eb-4717-411e-ae92-92ea8ee57b65";
 
+    /// <summary>#369: a pin that stands for a Game I/O card keeps all four rows, as the card does at the root. A Spawn Input
+    /// (Matrix) placed by hand is a 3x4: its last row is 0 0 0 1.</summary>
+    internal static NodeParameterSnapshot FullMark { get; } = new("gameIoMatrix", "bool", JsonSerializer.SerializeToElement(true));
+
     public static bool IsNode(GraphNodeKind kind) => kind.Value == KindName;
     public static bool IsOutputNode(GraphNodeKind kind) => kind.Value == OutputKindName;
 
@@ -54,7 +58,9 @@ public static class SpawnInputMatrixLowering
                 if (!IsNode(input.Kind)) { inner.Add(input); continue; }
                 var binding = input.Parameters?.FirstOrDefault(item => item.Id == "bindingMode")?.Value
                     ?? JsonSerializer.SerializeToElement(0);
-                var compose = Create("MatrixCompose", Derived(input.Id, "compose"), input.Name, input.X, input.Y);
+                var compose = Create("MatrixCompose", Derived(input.Id, "compose"), input.Name, input.X, input.Y,
+                    input.Parameters?.Any(item => item.Id == FullMark.Id) == true
+                        ? [new NodeParameterSnapshot("type", GraphMatrixTypes.TypeEnum, JsonSerializer.SerializeToElement(GraphMatrixTypes.TypeValue(GraphMatrixTypes.Matrix4x4)))] : []);
                 var outer = edges.SingleOrDefault(edge => edge.TargetNodeId == group.Id &&
                     edge.TargetPortId == SpawnableGroupSchema.PortId(input.Id));
                 GraphNodeSnapshot? split = null;

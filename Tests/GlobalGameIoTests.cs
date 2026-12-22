@@ -260,7 +260,7 @@ internal static class GlobalGameIoTests
             Nodes = graph.Nodes.Select(node => new LiberaFx.Models.Project.LiberaFxProjectNode(node.Id, node.Name, node.Kind.ToString(), node.X, node.Y,
                 node.Curve, node.ChildGraph, node.Parameters, node.GroupAsset, node.IsPolymorphic, node.GroupOverrides)).ToList(),
             Connections = graph.Connections.Select(edge => new LiberaFx.Models.Project.LiberaFxProjectConnection(edge.SourceNodeId, edge.TargetNodeId, edge.TargetPortId, edge.SourcePortId)).ToList(),
-            AssetId = graph.AssetId,
+            AssetId = graph.AssetId, AutoDestroyWhenIdle = graph.AutoDestroyWhenIdle,
             History = new(state, state, Guid.NewGuid(), 1, [new(state, null, null, Path.GetFileName(path), "Main", false, graph)])
         };
         File.WriteAllText(path, JsonSerializer.Serialize(document, new JsonSerializerOptions { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } }));

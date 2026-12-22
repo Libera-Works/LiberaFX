@@ -449,7 +449,7 @@ internal static class InnerGameIoFixtures
         var (group, heat, _) = Build(Voice(parts) with { Live = true });
         var (start, power) = (Node("OnStart"), Card("InputProperty", "Power", 0));
         var path = Path.Combine(folder, name + ".lfxproj");
-        GlobalGameIoTests.WriteProject(path, new([start, power, group], [new(start.Id, group.Id, "spawn", "then"), new(power.Id, group.Id, heat, "value")]));
+        GlobalGameIoTests.WriteProject(path, new([start, power, group], [new(start.Id, group.Id, "spawn", "then"), new(power.Id, group.Id, heat, "value")]) { AutoDestroyWhenIdle = false }); // it waits for the game
         return EffectNodeAssets.Load(path);
     }
 

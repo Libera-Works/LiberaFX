@@ -85,6 +85,7 @@ public static class InnerGameIoLowering
             type ??= definition.PortType;
             var parameters = new List<NodeParameterSnapshot>();
             if (spawnable && !output && type != "Signal") parameters.Add(new("bindingMode", BindingEnum, JsonSerializer.SerializeToElement(1)));
+            if (spawnable && !output && type == "Matrix") parameters.Add(SpawnInputMatrixLowering.FullMark);
             if (spawnable && output && GameIoSchema.SignalValueType(GraphNodeDefinition.Find(card.Kind)!, card.Parameters) is not null)
                 parameters.Add(PairMark(card.Id));
             var signalValue = port == "value" && (card.Kind.Value is "InputSignal" or "OutputSignal");

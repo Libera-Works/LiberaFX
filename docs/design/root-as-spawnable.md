@@ -210,6 +210,9 @@ without such cards is not touched, so its package stays the same byte for byte.
 - **Out of an instance, recommended:** each firing gives one event with the value of the instance that fired. This is
   what a sound with a strength inside an Effect node needs. It needs Core for the same reason as 8.1.
 
+- **A Matrix keeps all four rows** in a group, as at the root. A Spawn Input (Matrix) placed by hand, and so the Matrix
+  pin of an Effect node, is a 3x4 whose last row is 0 0 0 1; pins that stand for a card in a group are marked.
+
 ### 8.3 Names
 
 - **Recommended:** within one file a name is **one entry for the game**, wherever its cards sit. Cards with the same
