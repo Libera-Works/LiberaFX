@@ -87,6 +87,7 @@ public static class GameIoCompilationTests
         VerifyWorldPosition();
         WritePlacesFixture(Environment.GetEnvironmentVariable("LIBERAFX_INSTANCE_GAMEIO_FIXTURES"));
         SignalPropertyTests.WriteBindingFixture(Environment.GetEnvironmentVariable("LIBERAFX_INSTANCE_GAMEIO_FIXTURES"));
+        GlobalGameIoTests.WriteEngineFixture(Environment.GetEnvironmentVariable("LIBERAFX_INSTANCE_GAMEIO_FIXTURES"));
         VerifyOwnerMatrixAnywhere();
         VerifySpawnInputMatrixNested();
         VerifyInstancePorts();

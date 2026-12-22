@@ -38,6 +38,7 @@ internal static class GlobalGameIoTests
             Command(root);
             Compiles(Path.Combine(root, "code"));
             WriteFixtures(Path.Combine(root, "fixtures"));
+            WriteEngineFixture(Path.Combine(root, "fixtures"));
         }
         finally
         {
@@ -376,6 +377,49 @@ internal static class GlobalGameIoTests
         }
         Small("SmallGlobal.lfxp", Global("InputProperty", list[0]));
         Small("SmallOwn.lfxp", Node("InputProperty", Text("name", "Wind"), Type(2)));
+        WriteEngineFixture(folder);
+    }
+
+    /// <summary>GlobalSignals.lfxp and its list, GlobalSignals.lfxsettings, for the engines' tests of the global object: 120 steps a second.
+    /// Each global Input Property is shown as an Output Property "...Now". "Tick" comes in the first two steps, and "Age" is another
+    /// number in each. "Hit" with a number -> "Boom" with it, "Lightning" -> the effect's own "Struck", its own "Go" and its end -> "Done".</summary>
+    public static void WriteEngineFixture(string? folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder)) return;
+        static Guid Id(int first) => Guid.Parse($"{first:x2}b2c3d4-e5f6-4789-8abc-def012345678");
+        GlobalGameIoEntry[] list =
+        [
+            new(Id(0x11), "Wind", GlobalGameIo.InputProperty, "Vector3", GlobalGameIo.Value(2, [1, 2, 3])),
+            new(Id(0x12), "Place", GlobalGameIo.InputProperty, "WorldPosition"), new(Id(0x13), "Tint", GlobalGameIo.InputProperty, "Color"),
+            new(Id(0x14), "Frame", GlobalGameIo.InputProperty, "Matrix"), new(Id(0x15), "Level", GlobalGameIo.InputProperty, "Float", GlobalGameIo.Value(0, [0.5])),
+            new(Id(0x16), "On", GlobalGameIo.InputProperty, "Bool"),
+            new(Id(0x21), "Lightning", GlobalGameIo.InputSignal), new(Id(0x22), "Hit", GlobalGameIo.InputSignal, "Float"),
+            new(Id(0x31), "Boom", GlobalGameIo.OutputSignal, "Float"), new(Id(0x32), "Tick", GlobalGameIo.OutputSignal), new(Id(0x33), "Done", GlobalGameIo.OutputSignal)
+        ];
+        var before = GlobalGameIo.Current;
+        GlobalGameIo.Current = list;
+        try
+        {
+            GraphNodeSnapshot Card(string kind, string name) => Global(kind, list.Single(item => item.Name == name));
+            var values = list[..6].Select(item => (In: Global("InputProperty", item), Out: Node("OutputProperty", Text("name", item.Name + "Now"), Type(item.TypeIndex!.Value)))).ToArray();
+            var (start, both, age, shown) = (Node("OnStart"), Node("Sequence"), Node("EffectAge"), Node("OutputProperty", Text("name", "Age"), Type(0)));
+            var waits = new[] { 1, 2 }.Select(steps => Node("Delay", new NodeParameterSnapshot("seconds", "float", JsonSerializer.SerializeToElement(steps / 120.0)))).ToArray();
+            var ticks = waits.Select(_ => Card("OutputSignal", "Tick")).ToArray();
+            var (hit, boom, strike, struck) = (Card("InputSignal", "Hit"), Card("OutputSignal", "Boom"), Card("InputSignal", "Lightning"), Node("OutputSignal", Text("name", "Struck")));
+            var (go, went, destroy, gone) = (Node("InputSignal", Text("name", "Go")), Card("OutputSignal", "Done"), Node("OnDestroy"), Card("OutputSignal", "Done"));
+            var graph = new GraphSnapshot([.. values.SelectMany(item => new[] { item.In, item.Out }), start, both, age, shown, .. waits, .. ticks, hit, boom, strike, struck, go, went, destroy, gone],
+            [
+                .. values.Select(item => new GraphConnectionSnapshot(item.In.Id, item.Out.Id, "value", "value")), new(start.Id, both.Id, "signal", "then"), new(age.Id, shown.Id, "value", "value"),
+                .. waits.Select((wait, index) => new GraphConnectionSnapshot(both.Id, wait.Id, "signal", SequenceSchema.OutputId(index))),
+                .. waits.Select((wait, index) => new GraphConnectionSnapshot(wait.Id, ticks[index].Id, "signal", "then")),
+                new(hit.Id, boom.Id, "signal", "then"), new(hit.Id, boom.Id, "value", "value"), new(strike.Id, struck.Id, "signal", "then"),
+                new(go.Id, went.Id, "signal", "then"), new(destroy.Id, gone.Id, "signal", "then")
+            ]) { FixedStepRate = 120, AutoDestroyWhenIdle = false };
+            Directory.CreateDirectory(folder);
+            ProjectSettingsFile.Save(Path.Combine(folder, "GlobalSignals.lfxsettings"), ProjectSettings.Empty with { GlobalGameIo = list });
+            File.WriteAllBytes(Path.Combine(folder, "GlobalSignals.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+        }
+        finally { GlobalGameIo.Current = before; }
     }
 
     private static void Command(string root)
@@ -435,7 +479,7 @@ internal static class GlobalGameIoTests
             GlobalGameIoFiles.WriteOutputs(project, settings).Count == 0, "the editor writes to the project's folder, once");
     }
 
-    // The engines' side comes with G3; until then the declarations the files need stand in for it.
+    // The declarations stand in for the plugins; each engine's own test compiles or runs its file with the plugin.
     private static void Compiles(string root)
     {
         var list = GlobalGameIo.TypeNames.SelectMany((type, index) => new GlobalGameIoEntry[]
@@ -445,44 +489,43 @@ internal static class GlobalGameIoTests
             new(Guid.NewGuid(), "Out" + type, GlobalGameIo.OutputSignal, index == GlobalGameIo.BoolType ? null : type)
         }).Append(new(Guid.NewGuid(), "Color", GlobalGameIo.InputProperty, "Color")).ToArray();
         GlobalGameIo.Validate(list);
-        Directory.CreateDirectory(Path.Combine(root, "liberafx"));
+        Directory.CreateDirectory(root);
         foreach (var plugin in GlobalGameIoFiles.Plugins) GlobalGameIoFiles.Write(list, plugin, root, verify: false);
-        File.WriteAllText(Path.Combine(root, "liberafx", "LiberaFX.h"), """
-            #pragma once
-            #include <stdint.h>
-            typedef int LiberaResult; typedef struct LiberaGlobals_T* LiberaGlobalGameIo;
-            #define LIBERA_SIGNAL_VALUE_NUMERIC 2u
-            #ifdef __cplusplus
-            extern "C" {
-            #endif
-            LiberaResult libera_global_io_set_property(LiberaGlobalGameIo globals, const uint8_t id[16], uint32_t kind, const double* values, uint32_t width);
-            LiberaResult libera_global_io_fire_signal(LiberaGlobalGameIo globals, const uint8_t id[16], uint32_t kind, const double* values, uint32_t width);
-            #ifdef __cplusplus
-            }
-            #endif
-            """);
-        File.WriteAllText(Path.Combine(root, "LiberaGlobals.h"), """
+        File.WriteAllText(Path.Combine(root, "LiberaGlobalGameIo.h"), """
             #pragma once
             #include <stdint.h>
             struct FGuid { constexpr FGuid(uint32_t, uint32_t, uint32_t, uint32_t) {} };
             struct FLiberaGlobalId { FGuid Id; };
-            struct FVector {}; struct FVector2D {}; struct FVector4 {}; struct FLinearColor {}; struct FMatrix {}; struct UObject {};
-            enum class ELiberaRuntimeResult { Success };
+            #include <initializer_list>
+            struct FVector2D { double X, Y; }; struct FVector { double X, Y, Z; }; struct FVector4 { double X, Y, Z, W; };
+            struct FLinearColor {}; struct FTransform {}; struct UObject {};
+            template<class T> struct TArray { TArray(std::initializer_list<T>) {} };
+            enum class ELiberaRuntimeResult { Ok, NotReady };
             struct ULiberaGlobals
             {
-                template<class... T> static ELiberaRuntimeResult SetProperty(const UObject*, const FLiberaGlobalId&, const T&...) { return {}; }
-                template<class... T> static ELiberaRuntimeResult FireSignal(const UObject*, const FLiberaGlobalId&, const T&...) { return {}; }
-                static ELiberaRuntimeResult SetPosition(const UObject*, const FLiberaGlobalId&, const FVector&) { return {}; }
-                static ELiberaRuntimeResult FireSignalAt(const UObject*, const FLiberaGlobalId&, const FVector&) { return {}; }
+                static ULiberaGlobals* Get(const UObject*) { return nullptr; }
+                ELiberaRuntimeResult SendSignal(FLiberaGlobalId) { return {}; }
+                ELiberaRuntimeResult SetPropertyFloat(FLiberaGlobalId, double) { return {}; }
+                ELiberaRuntimeResult SetPropertyBool(FLiberaGlobalId, bool) { return {}; }
+                ELiberaRuntimeResult SetPropertyColor(FLiberaGlobalId, FLinearColor) { return {}; }
+                ELiberaRuntimeResult SetPropertyLocation(FLiberaGlobalId, FVector) { return {}; }
+                ELiberaRuntimeResult SetPropertyTransform(FLiberaGlobalId, const FTransform&) { return {}; }
+                ELiberaRuntimeResult SetPropertyValues(FLiberaGlobalId, const TArray<double>&) { return {}; }
+                ELiberaRuntimeResult SendSignalFloat(FLiberaGlobalId, double) { return {}; }
+                ELiberaRuntimeResult SendSignalColor(FLiberaGlobalId, FLinearColor) { return {}; }
+                ELiberaRuntimeResult SendSignalLocation(FLiberaGlobalId, FVector) { return {}; }
+                ELiberaRuntimeResult SendSignalTransform(FLiberaGlobalId, const FTransform&) { return {}; }
+                ELiberaRuntimeResult SendSignalValues(FLiberaGlobalId, const TArray<double>&) { return {}; }
             };
             """);
-        File.WriteAllText(Path.Combine(root, "a.cpp"), "#include \"LiberaGlobals.generated.h\"\n#include \"libera_globals.h\"\nauto Use(const UObject* World) { LiberaGlobals::SetInFloat(World, 1.0); (void)LiberaGlobals::Outputs::OutFloat; return LiberaGlobals::SetInWorldPosition(World, FVector()); }\n");
-        File.WriteAllText(Path.Combine(root, "b.c"), "#include \"libera_globals.h\"\nLiberaResult use(LiberaGlobalGameIo g) { LiberaGlobalFire_FiredBool(g); return LiberaGlobalSet_InFloat(g, 1.0); }\n");
+        File.WriteAllText(Path.Combine(root, "a.cpp"), "#include \"LiberaGlobals.generated.h\"\n#include \"libera_globals.h\"\nauto Use(const UObject* World) { LiberaGlobals::SetInFloat(World, 1.0); (void)LiberaGlobals::Outputs::OutFloat; return LiberaGlobals::SetInWorldPosition(World, FVector{}); }\n");
+        File.WriteAllText(Path.Combine(root, "b.c"), "#include \"libera_globals.h\"\nLiberaResult use(LiberaGlobalIoHandle g) { LiberaGlobalFire_FiredBool(g); return LiberaGlobalSet_InFloat(g, 1.0); }\n");
+        var sdk = Path.Combine(GodotPackagePreviewTests.FindRepositoryRoot(), "Core", "include"); // the C ABI itself, not a stand-in
         if (Find("g++", "clang++") is { } cpp && Find("gcc", "clang") is { } c)
         {
-            var (code, text) = Start(cpp, root, "-std=c++17", "-Wall", "-Werror", "-Wno-unused-function", "-Wno-unused-const-variable", "-Wno-unused-variable", "-fsyntax-only", "-I.", "a.cpp");
+            var (code, text) = Start(cpp, root, "-std=c++17", "-Wall", "-Werror", "-Wno-unused-function", "-Wno-unused-const-variable", "-Wno-unused-variable", "-fsyntax-only", "-I.", "-I" + sdk, "a.cpp");
             Require(code == 0, "the C++ files compile: " + text);
-            (code, text) = Start(c, root, "-std=c99", "-Wall", "-Werror", "-Wno-unused-function", "-Wno-unused-const-variable", "-Wno-unused-variable", "-fsyntax-only", "-I.", "b.c");
+            (code, text) = Start(c, root, "-std=c99", "-Wall", "-Werror", "-Wno-unused-function", "-Wno-unused-const-variable", "-Wno-unused-variable", "-fsyntax-only", "-I.", "-I" + sdk, "b.c");
             Require(code == 0, "the C file compiles: " + text);
         }
         else TestEnvironment.Skip("cpp-compiler", "no g++/gcc or clang on PATH: the generated C and C++ files were not compiled");
@@ -495,7 +538,7 @@ internal static class GlobalGameIoTests
             <TreatWarningsAsErrors>true</TreatWarningsAsErrors><GenerateDocumentationFile>true</GenerateDocumentationFile><NoWarn>CS1591</NoWarn></PropertyGroup></Project>
             """);
         File.WriteAllText(Path.Combine(project, "Stubs.cs"), """
-            namespace UnityEngine { public struct Vector2 { } public struct Vector3 { } public struct Vector4 { } public struct Color { } public struct Matrix4x4 { } }
+            namespace UnityEngine { public struct Vector2 { public float x, y; } public struct Vector3 { public float x, y, z; } public struct Vector4 { public float x, y, z, w; } public struct Color { } public struct Matrix4x4 { } }
             namespace LiberaFx.Unity
             {
                 using UnityEngine;
@@ -503,16 +546,36 @@ internal static class GlobalGameIoTests
                 public readonly struct LiberaFxGlobalId { public LiberaFxGlobalId(string id) { System.Guid.Parse(id); } }
                 public static class LiberaFxGlobals
                 {
-                    public static NativeResult SetProperty<T>(LiberaFxGlobalId id, T value) where T : struct => default;
-                    public static NativeResult SetPosition(LiberaFxGlobalId id, Vector3 value) => default;
-                    public static NativeResult FireSignal(LiberaFxGlobalId id) => default;
-                    public static NativeResult FireSignal<T>(LiberaFxGlobalId id, T value) where T : struct => default;
-                    public static NativeResult FireSignalAt(LiberaFxGlobalId id, Vector3 value) => default;
+                    public static NativeResult SendSignal(LiberaFxGlobalId id) => default;
+                    public static NativeResult SetProperty(LiberaFxGlobalId id, float value) => default;
+                    public static NativeResult SetProperty(LiberaFxGlobalId id, bool value) => default;
+                    public static NativeResult SetProperty(LiberaFxGlobalId id, Color value) => default;
+                    public static NativeResult SetProperty(LiberaFxGlobalId id, Vector3 value) => default;
+                    public static NativeResult SetProperty(LiberaFxGlobalId id, Matrix4x4 value) => default;
+                    public static NativeResult SetProperty(LiberaFxGlobalId id, double[] value) => default;
+                    public static NativeResult SendSignal(LiberaFxGlobalId id, float value) => default;
+                    public static NativeResult SendSignal(LiberaFxGlobalId id, Color value) => default;
+                    public static NativeResult SendSignal(LiberaFxGlobalId id, Vector3 value) => default;
+                    public static NativeResult SendSignal(LiberaFxGlobalId id, Matrix4x4 value) => default;
+                    public static NativeResult SendSignal(LiberaFxGlobalId id, double[] value) => default;
                 }
             }
             """);
         var (result, output) = Start("dotnet", project, "build", "-nologo", "-nodeReuse:false", "-m:2");
         Require(result == 0, "the C# file compiles: " + output);
+        // Which call each type of value takes.
+        string Line(string plugin, string start) => GlobalGameIoFiles.Generate(list, plugin).Single().Text.Split('\n').SkipWhile(line => !line.Contains(start)).Skip(plugin switch { "unity" => 0, "godot" => 1, "c" => 2, _ => 3 }).First();
+        Require(Line("unreal", "SetInVector3(").Contains("SetPropertyValues(InVector3, {Value.X, Value.Y, Value.Z})") && Line("unreal", "SetInWorldPosition(").Contains("SetPropertyLocation(InWorldPosition, Value)") &&
+            Line("unreal", "SendFiredMatrix(").Contains("SendSignalTransform(FiredMatrix, Value)") && Line("unreal", "SendFiredBool(").Contains("SendSignal(FiredBool)") &&
+            Line("unity", "SetInVector3(").Contains("SetProperty(InVector3, new double[] { value.x, value.y, value.z })") && Line("unity", "SetInWorldPosition(").Contains("SetProperty(InWorldPosition, value)") &&
+            Line("godot", "func set_in_world_position(").Contains("LiberaFxGlobals.set_property(ID_InWorldPosition, value)") && Line("godot", "func send_fired_bool(").Contains("LiberaFxGlobals.send_signal(ID_FiredBool)") &&
+            Line("c", "LiberaGlobalSet_InWorldPosition(").Contains(", 0u, value, 3u)") && Line("c", "LiberaGlobalFire_FiredMatrix(").Contains(", 5u, value, 16u)"),
+            "a World Position and a Matrix are in the engine's world, other values are their numbers");
+        string Named(string name) => GlobalGameIoFiles.Generate([new(Guid.NewGuid(), name, GlobalGameIo.InputProperty, "Float")], "godot").Single().Text;
+        Require(Named("HDRColor").Contains("func set_hdr_color(") && Named("Wind_X2").Contains("func set_wind_x2(") && Named("Script").Contains("func set_script_("), "GDScript has snake_case functions, none with the name of an object's own");
+        GlobalGameIoEntry[] twins = [new(Guid.NewGuid(), "WindX", GlobalGameIo.InputProperty, "Float"), new(Guid.NewGuid(), "Wind_X", GlobalGameIo.InputProperty, "Float")];
+        Refuses("two names that are one in GDScript", "set_wind_x", () => GlobalGameIoFiles.Generate(twins, "godot"));
+        Require(GlobalGameIoFiles.Generate(twins, "unity").Count == 1, "and two in the other languages");
         // A name that is gone stops the build.
         File.WriteAllText(Path.Combine(project, "Use.cs"), "class Use { static void Run() => LiberaGlobals.SetRenamed(1); }");
         (result, output) = Start("dotnet", project, "build", "-nologo", "-nodeReuse:false", "-m:2");

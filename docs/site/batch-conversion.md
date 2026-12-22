@@ -199,8 +199,8 @@ each entry, and for each input a function with the type of its value.
 | `--verify` | Writes nothing; fails when the file is missing or out of date. |
 
 An input `WindDirection` gives `SetWindDirection`, a signal `Lightning` gives
-`FireLightning`; the outputs are under `Outputs`. In GDScript the ids start with
-`ID_`. After a rename the old name is gone, so C++ and C# code that still uses
+`SendLightning`; the outputs are under `Outputs`. In GDScript the functions are
+`set_wind_direction` and `send_lightning`, and the ids start with `ID_`. After a rename the old name is gone, so C++ and C# code that still uses
 it does not compile.
 
 > The plugins of this version do not have the functions that these files call

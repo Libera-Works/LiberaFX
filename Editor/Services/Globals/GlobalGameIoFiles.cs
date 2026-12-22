@@ -46,7 +46,7 @@ public static class GlobalGameIoFiles
         GlobalGameIo.Validate(list);
         // Sorted, so moving an entry in the list does not change the files.
         var entries = list.OrderBy(entry => entry.IsOutput).ThenBy(entry => entry.Name, StringComparer.Ordinal).ToArray();
-        RequireNames(entries);
+        RequireNames(entries, plugin == "godot" ? GodotFunction : Function);
         return plugin switch
         {
             "unreal" => [("LiberaGlobals.generated.h", Unreal(entries))],
@@ -57,14 +57,37 @@ public static class GlobalGameIoFiles
         };
     }
 
-    private static string Function(GlobalGameIoEntry entry) => (entry.IsSignal ? "Fire" : "Set") + entry.Name;
+    private static string Function(GlobalGameIoEntry entry) => (entry.IsSignal ? "Send" : "Set") + entry.Name;
+
+    // GDScript writes functions in snake_case. The ones that every object has already get a '_' at the end.
+    private static readonly HashSet<string> GodotObjectFunctions = ["set_script", "set_meta", "set_deferred", "set_indexed", "set_block_signals", "set_message_translation", "set_translation_domain"];
+
+    private static string GodotFunction(GlobalGameIoEntry entry)
+    {
+        var name = new StringBuilder(entry.IsSignal ? "send_" : "set_");
+        for (var index = 0; index < entry.Name.Length; index++)
+        {
+            var letter = entry.Name[index];
+            // Before a word: "WindSpeed" is wind_speed, "HDRColor" hdr_color.
+            if (index > 0 && char.IsUpper(letter) && entry.Name[index - 1] != '_' &&
+                (!char.IsUpper(entry.Name[index - 1]) || index + 1 < entry.Name.Length && char.IsLower(entry.Name[index + 1])))
+                name.Append('_');
+            name.Append(char.ToLowerInvariant(letter));
+        }
+        return GodotObjectFunctions.Contains(name.ToString()) ? name.Append('_').ToString() : name.ToString();
+    }
+
+    // What a value is to the engine (docs/design/game-api.md §3.3): a World Position is a place and a Matrix a transform in the
+    // engine's world, any other value is its numbers.
+    private static string Lanes(GlobalGameIoEntry entry, string names) =>
+        string.Join(", ", names.Take(GlobalGameIo.WidthOf(entry.TypeIndex!.Value)).Select(lane => (names == "XYZW" ? "Value." : "value.") + lane));
 
     // An input "Wind" gives Wind and SetWind; another input named SetWind would be the same name.
-    private static void RequireNames(IReadOnlyList<GlobalGameIoEntry> entries)
+    private static void RequireNames(IReadOnlyList<GlobalGameIoEntry> entries, Func<GlobalGameIoEntry, string> function)
     {
         var names = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var entry in entries.Where(entry => !entry.IsOutput))
-            foreach (var name in new[] { entry.Name, Function(entry) })
+            foreach (var name in new[] { entry.Name, function(entry) })
                 if (!names.TryAdd(name, entry.Name))
                     throw new InvalidDataException($"Globals '{names[name]}' and '{entry.Name}' both give the name '{name}' in the generated code. Rename one of them.");
     }
@@ -82,7 +105,7 @@ public static class GlobalGameIoFiles
         return text.ToString();
     }
 
-    // ULiberaGlobals and FLiberaGlobalId are the Unreal plugin's (LiberaGlobals.h).
+    // ULiberaGlobals and FLiberaGlobalId are the Unreal plugin's (LiberaGlobalGameIo.h: with LiberaGlobals.h its own generated header would have the name of this file).
     private static string Unreal(IReadOnlyList<GlobalGameIoEntry> entries) => Text(line =>
     {
         string Id(GlobalGameIoEntry entry)
@@ -93,19 +116,21 @@ public static class GlobalGameIoFiles
         line("// " + Marker);
         line("#pragma once");
         line("");
-        line("#include \"LiberaGlobals.h\"");
+        line("#include \"LiberaGlobalGameIo.h\"");
         line("");
         line("namespace LiberaGlobals");
         line("{");
         foreach (var entry in entries.Where(entry => !entry.IsOutput))
         {
-            var type = entry.TypeIndex switch { null => null, 0 => "double", 1 => "const FVector2D&", 3 => "const FVector4&", 4 => "const FLinearColor&", 5 => "const FMatrix&", 6 => "bool", _ => "const FVector&" };
-            var call = (entry.IsSignal ? "FireSignal" : "SetProperty", entry.TypeIndex == GlobalGameIo.WorldPositionType) switch { ("FireSignal", true) => "FireSignalAt", (_, true) => "SetPosition", var (name, _) => name };
+            var type = entry.TypeIndex switch { null => null, 0 => "double", 1 => "const FVector2D&", 3 => "const FVector4&", 4 => "const FLinearColor&", 5 => "const FTransform&", 6 => "bool", _ => "const FVector&" };
+            var call = (entry.IsSignal ? "SendSignal" : "SetProperty") + entry.TypeIndex switch { null => "", 0 => "Float", 4 => "Color", 5 => "Transform", 6 => "Bool", GlobalGameIo.WorldPositionType => "Location", _ => "Values" };
+            var value = entry.TypeIndex switch { null => "", 1 or 2 or 3 => $", {{{Lanes(entry, "XYZW")}}}", _ => ", Value" };
             line("// " + About(entry));
             line(Id(entry));
             line($"inline ELiberaRuntimeResult {Function(entry)}(const UObject* World{(type is null ? "" : $", {type} Value")})");
             line("{");
-            line($"    return ULiberaGlobals::{call}(World, {entry.Name}{(type is null ? "" : ", Value")});");
+            line("    auto* Globals = ULiberaGlobals::Get(World);");
+            line($"    return Globals ? Globals->{call}({entry.Name}{value}) : ELiberaRuntimeResult::NotReady;");
             line("}");
             line("");
         }
@@ -138,9 +163,9 @@ public static class GlobalGameIoFiles
         foreach (var entry in entries.Where(entry => !entry.IsOutput))
         {
             var type = entry.TypeIndex switch { null => null, 0 => "float", 1 => "Vector2", 3 => "Vector4", 4 => "Color", 5 => "Matrix4x4", 6 => "bool", _ => "Vector3" };
-            var call = (entry.IsSignal, entry.TypeIndex == GlobalGameIo.WorldPositionType) switch { (true, true) => "FireSignalAt", (true, _) => "FireSignal", (_, true) => "SetPosition", _ => "SetProperty" };
+            var value = entry.TypeIndex switch { null => "", 1 or 2 or 3 => $", new double[] {{ {Lanes(entry, "xyzw")} }}", _ => ", value" };
             Id(entry, "    ");
-            line($"    public static NativeResult {Function(entry)}({(type is null ? "" : type + " value")}) => LiberaFxGlobals.{call}({entry.Name}{(type is null ? "" : ", value")});");
+            line($"    public static NativeResult {Function(entry)}({(type is null ? "" : type + " value")}) => LiberaFxGlobals.{(entry.IsSignal ? "SendSignal" : "SetProperty")}({entry.Name}{value});");
             line("");
         }
         line("    /// <summary>What effects report to the game.</summary>");
@@ -161,11 +186,10 @@ public static class GlobalGameIoFiles
         foreach (var entry in entries.Where(entry => !entry.IsOutput))
         {
             var type = entry.TypeIndex switch { null => null, 0 => "float", 1 => "Vector2", 3 => "Vector4", 4 => "Color", 5 => "Projection", 6 => "bool", _ => "Vector3" };
-            var call = (entry.IsSignal, entry.TypeIndex == GlobalGameIo.WorldPositionType) switch { (true, true) => "fire_signal_at", (true, _) => "fire_signal", (_, true) => "set_position", _ => "set_property" };
             line("## " + About(entry));
             line($"const ID_{entry.Name} := &\"{entry.Id:D}\"");
-            line($"static func {Function(entry)}({(type is null ? "" : "value: " + type)}) -> int:");
-            line($"\treturn LiberaFxGlobals.{call}(ID_{entry.Name}{(type is null ? "" : ", value")})");
+            line($"static func {GodotFunction(entry)}({(type is null ? "" : "value: " + type)}) -> int:");
+            line($"\treturn LiberaFxGlobals.{(entry.IsSignal ? "send_signal" : "set_property")}(ID_{entry.Name}{(type is null ? "" : ", value")})");
             line("");
         }
         line("## What effects report to the game.");
@@ -188,7 +212,7 @@ public static class GlobalGameIoFiles
         line("");
         line("#include \"liberafx/LiberaFX.h\"");
         line("");
-        line("/* The ids in the byte order of the C ABI. A WorldPosition is in the game's coordinates (kind 0), any other value goes as it is. */");
+        line("/* The ids in the byte order of the C ABI. A WorldPosition (kind 0) and a Matrix (kind 5, row-major) are in the game's coordinates, any other value goes as it is. */");
         foreach (var entry in entries)
         {
             var width = entry.TypeIndex is { } type ? GlobalGameIo.WidthOf(type) : 0;
@@ -196,8 +220,8 @@ public static class GlobalGameIoFiles
             line($"/* {About(entry).Replace("*/", "* /", StringComparison.Ordinal).Replace("/*", "/ *", StringComparison.Ordinal)} */");
             line($"static const uint8_t {id}[16] = {{ {Bytes(entry.Id)} }};");
             if (entry.IsOutput) continue;
-            var kind = entry.TypeIndex == GlobalGameIo.WorldPositionType ? "0u" : "LIBERA_SIGNAL_VALUE_NUMERIC";
-            line($"static inline LiberaResult LiberaGlobal{(entry.IsSignal ? "Fire" : "Set")}_{entry.Name}(LiberaGlobalGameIo globals{(width == 0 ? "" : width == 1 ? ", double value" : $", const double value[{width}]")})");
+            var kind = entry.TypeIndex switch { GlobalGameIo.WorldPositionType => "0u", GlobalGameIo.MatrixType => "5u", _ => "LIBERA_SIGNAL_VALUE_NUMERIC" };
+            line($"static inline LiberaResult LiberaGlobal{(entry.IsSignal ? "Fire" : "Set")}_{entry.Name}(LiberaGlobalIoHandle globals{(width == 0 ? "" : width == 1 ? ", double value" : $", const double value[{width}]")})");
             line("{");
             line($"    return {(entry.IsSignal ? "libera_global_io_fire_signal" : "libera_global_io_set_property")}(globals, {id}, {kind}, {(width == 0 ? "0" : width == 1 ? "&value" : "value")}, {width}u);");
             line("}");

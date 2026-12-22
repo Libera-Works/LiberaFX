@@ -179,7 +179,7 @@ if ($LASTEXITCODE -ne 0) {
 | `--outdir <directory>` | 出力先のフォルダー。このフォルダーの外には何も書きません。 |
 | `--verify` | 何も書かず、ファイルが無いか古いときに失敗します。 |
 
-入力 `WindDirection` からは `SetWindDirection`、Signal の `Lightning` からは `FireLightning` ができます。出力は `Outputs` の下に入ります。
+入力 `WindDirection` からは `SetWindDirection`、Signal の `Lightning` からは `SendLightning` ができます。GDScript の関数は `set_wind_direction` と `send_lightning` です。出力は `Outputs` の下に入ります。
 GDScript の ID は `ID_` で始まります。名前を変えると古い名前はなくなるので、まだ使っている C++ と C# のコードはコンパイルできません。
 
 > このバージョンのプラグインには、これらのファイルが呼ぶ関数がまだありません。名前を決めるために使い、ゲームのビルドにはまだ入れないでください。
