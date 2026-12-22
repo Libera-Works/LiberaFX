@@ -4364,6 +4364,7 @@
         "Core/Source/Interop/LbInteropGlobalGameIo.cpp",
         "Core/tests/Host/GlobalGameIoTests.cpp",
         "Core/tests/Host/GlobalGameIoEndTests.cpp",
+        "Core/tests/Host/GlobalGameIoReentryTests.cpp",
         "Core/tests/Host/GlobalGameIoTestSupport.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealGlobalGameIo*.cpp"
       ],

@@ -355,6 +355,18 @@ internal static class GlobalGameIoTests
             File.WriteAllBytes(Path.Combine(folder, "Forced.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
                 new GraphSnapshot([.. nodes], [.. wires]) { AutoDestroyWhenIdle = false })));
         }
+        // Core/tests/Host/GlobalGameIoReentryTests.cpp: a custom node runs while the effect takes "Strike", and again a step later.
+        {
+            var examples = GraphNodeDefinition.LoadDirectory(CustomNodeCompilationTests.FindExampleDirectory(), out _);
+            var route = examples.Single(item => item.Runtime?.Execution == "signal").Kind.Value;
+            var (strike, both, wait) = (Global("InputSignal", list[1]), Node("Sequence"), Node("Delay", new NodeParameterSnapshot("seconds", "float", JsonSerializer.SerializeToElement(0.05))));
+            var (taken, later, struck) = (Node(route), Node(route), Node("OutputSignal", Text("name", "Struck")));
+            File.WriteAllBytes(Path.Combine(folder, "Called.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(new GraphSnapshot([strike, both, wait, taken, later, struck],
+            [
+                new(strike.Id, both.Id, "signal", "then"), new(both.Id, taken.Id, "enter", SequenceSchema.OutputId(0)), new(both.Id, wait.Id, "signal", SequenceSchema.OutputId(1)),
+                new(wait.Id, later.Id, "enter", "then"), new(taken.Id, struck.Id, "signal", "next")
+            ]) { AutoDestroyWhenIdle = false })));
+        }
         // For the benchmark: one value in an Output Property, of the effect or global.
         void Small(string name, GraphNodeSnapshot wind)
         {
