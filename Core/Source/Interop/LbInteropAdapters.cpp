@@ -331,6 +331,21 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_procedural_identity(
     return LIBERA_OK;
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_render_description_procedural_asset_name(
+    LiberaRenderDescriptionHandle description, uint32_t index, uint8_t* destination, uint64_t capacity,
+    uint64_t* outByteCount)
+{
+    const auto* resource = procedural(description, index);
+    if (!resource || !outByteCount) return LIBERA_INVALID_ARGUMENT;
+    return guardedAdapter([&]() -> LiberaResult {
+        const auto name = liberafx::draw::assetName(*resource);
+        *outByteCount = name.size();
+        if (!destination || capacity < name.size()) return LIBERA_INSUFFICIENT_WORK;
+        std::memcpy(destination, name.data(), name.size());
+        return LIBERA_OK;
+    });
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_procedural_adapter_create(LiberaRenderDescriptionHandle description,
     uint32_t index, LiberaProceduralAdapterHandle* outAdapter)
 {

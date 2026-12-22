@@ -318,6 +318,11 @@ struct RenderDescription final {
 LIBERA_RUNTIME_CORE_API auto findProcedural(const RenderDescription& description, const Id& nodeId)
     -> const ProceduralResource*;
 
+// #357: the name of the asset that an import makes from a resource: the name of its node, with "_" for each character that a
+// file system or an engine refuses, cut to 96 bytes; "Texture", "Material" or "Model" when it is empty. Two resources can have
+// the same one: an import adds a number, in the order of the package.
+LIBERA_RUNTIME_CORE_API auto assetName(const ProceduralResource& resource) -> std::string;
+
 struct DescribeError final {
     Result result = Result::Ok;
     std::string message; // what was wrong and where (a JSON path); empty on success

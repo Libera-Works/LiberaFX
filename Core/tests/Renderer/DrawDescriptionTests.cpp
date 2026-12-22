@@ -431,6 +431,30 @@ void proceduralResources()
         description.procedural[0].definition.inputs[0].connected);
     const auto& target = description.procedural[0].definition.pixelTargets[0];
     require(target.row == 0 && target.lanes[0] == 0 && target.lanes[1] == -1 && target.lanes[2] == -1 && target.lanes[3] == 1);
+    // #357: the name of the asset that an import makes. The name of a node is no part of what the texture shows.
+    const auto plain = std::string("\"kind\":\"ProceduralTexture\",");
+    const auto named = [&](const std::string& name) {
+        auto resource = pixelResource(texture, 1);
+        require(resource.find(plain) != std::string::npos);
+        resource.insert(resource.find(plain) + plain.size(), "\"name\":" + name + ",");
+        return proceduralConfig(resource);
+    };
+    const auto assetNamed = [&](const std::string& name) {
+        require(describe(named("\"" + name + "\""), description) == Result::Ok);
+        return assetName(description.procedural[0]);
+    };
+    require(describe(proceduralConfig(pixelResource(texture, 1)), description) == Result::Ok &&
+        assetName(description.procedural[0]) == "Texture");
+    const auto identity = description.procedural[0].identity;
+    require(assetNamed("Slash") == "Slash" && description.procedural[0].identity == identity);
+    require(assetNamed("") == "Texture" && assetNamed("  ") == "Texture");
+    require(assetNamed(" My flame/1:a.b? ") == "My_flame_1_a_b_" && assetNamed("a\\\\b") == "a_b" && assetNamed("a\\nb") == "a_b");
+    require(assetNamed("\xE7\x82\x8E") == "\xE7\x82\x8E"); // a name in another script stays
+    auto longName = std::string{};
+    for (auto n = 0; n < 50; ++n) longName += "\xE7\x82\x8E"; // three bytes each: 32 fit into 96
+    require(assetNamed(longName) == longName.substr(0, 96) && assetNamed("a" + longName) == ("a" + longName).substr(0, 94));
+    rejects(named("5"));
+
     // No proceduralResources: none, whatever the version says.
     require(describe(config(""), description) == Result::Ok && description.procedural.empty() &&
         description.proceduralBytes == 0);

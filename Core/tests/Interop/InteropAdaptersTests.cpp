@@ -113,6 +113,12 @@ void procedural(const char* path)
         require((bytes != 0) == (resource.constant != 0));
         std::printf("resource %u: kind %u, constant %u, %llu identity bytes\n", index, resource.kind,
             resource.constant, static_cast<unsigned long long>(bytes));
+        auto nameBytes = uint64_t{};
+        require(libera_render_description_procedural_asset_name(description, index, nullptr, 0, &nameBytes) == LIBERA_INSUFFICIENT_WORK);
+        auto name = std::string(static_cast<std::size_t>(nameBytes), ' ');
+        require(libera_render_description_procedural_asset_name(description, index, reinterpret_cast<uint8_t*>(name.data()), nameBytes,
+            &nameBytes) == LIBERA_OK && !name.empty() && name.find(' ') == std::string::npos);
+        std::printf("asset name: %s\n", name.c_str());
         auto adapter = LiberaProceduralAdapterHandle{};
         require(libera_procedural_adapter_create(description, index, &adapter) == LIBERA_OK);
         auto dirty = 0u;

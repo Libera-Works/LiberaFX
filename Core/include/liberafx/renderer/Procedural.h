@@ -247,6 +247,13 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_pr
     LiberaRenderDescriptionHandle description, uint32_t index, uint8_t* destination, uint64_t capacity,
     uint64_t* outByteCount);
 
+/* #357: the name for an asset that an import makes from the resource, UTF-8 without a terminator, never empty: the name of its
+   node with "_" for each character that a file system or an engine refuses, cut to 96 bytes. Two resources can have the same
+   one: add a number, in the order of the resources. Usual copy rule. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_procedural_asset_name(
+    LiberaRenderDescriptionHandle description, uint32_t index, uint8_t* destination, uint64_t capacity,
+    uint64_t* outByteCount);
+
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_adapter_create(
     LiberaRenderDescriptionHandle description, uint32_t index, LiberaProceduralAdapterHandle* outAdapter);
 LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_procedural_adapter_destroy(LiberaProceduralAdapterHandle adapter);

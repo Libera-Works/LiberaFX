@@ -96,7 +96,9 @@ internal static class ProceduralProgramBindings
             }
             var definition = Convert.ToBase64String(program?.Encode(kind, recipe) ?? ProceduralDefinitionWriter.EncodeModel(recipe, node, incoming));
             var pointSets = kind == "ProceduralModel" ? PointSets(recipe) : [];
-            result.Add(pointSets.Length == 0 ? new { nodeId = node.Id, kind, recipe, inputs, textures, definition }
+            // #357: an import names the asset of a texture or material after its node.
+            result.Add(pointSets.Length == 0 && kind == "ProceduralModel" ? new { nodeId = node.Id, kind, recipe, inputs, textures, definition }
+                : pointSets.Length == 0 ? new { nodeId = node.Id, kind, name = Short(node.Name), recipe, inputs, textures, definition }
                 : new { nodeId = node.Id, kind, name = Short(node.Name), recipe, inputs, textures, definition, pointSets });
         }
         return result.ToArray();
@@ -108,7 +110,7 @@ internal static class ProceduralProgramBindings
             ? (object)new { index = row.PointSetIndex, name = Short(row.PointSet!) }
             : throw new InvalidDataException($"'{row.Name}' reads the Point Set '{row.PointSet}', which this effect does not have."))];
 
-    // Names for messages.
+    // Names for messages and for the assets that an import makes.
     private static string Short(string name) => name.Length <= 200 ? name : name[..(char.IsHighSurrogate(name[199]) ? 199 : 200)];
 
     private static object[] ResourceInputs(GraphNodeSnapshot node, PixelProgram? program, ProceduralRecipe recipe,

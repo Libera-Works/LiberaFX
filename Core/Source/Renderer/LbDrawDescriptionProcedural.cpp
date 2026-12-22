@@ -8,6 +8,7 @@
 #include <cstring>
 #include <map>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace liberafx::draw {
@@ -145,11 +146,15 @@ auto inputs(Reader& reader, const json::Value& list, const std::string& where, p
 auto pointSets(Reader& reader, const json::Value& item, const std::string& where, procedural_adapter::Definition& definition) -> bool
 {
     const auto& list = item["pointSets"];
+    const auto& name = item["name"];
     if (!list.isNull())
     {
-        const auto& name = item["name"];
         if (definition.kind != 0 || !list.isArray() || list.size() == 0 || list.size() > geometry_plan::kLbMaxGeometryPointSets)
             return reader.fail(where + ".pointSets", "expected 1 to 8 Point Sets of a model");
+    }
+    // A model that reads Point Sets needs its name for messages; a texture or material has it for the asset of an import (#357).
+    if (!list.isNull() || !name.isNull())
+    {
         if (!name.isString() || name.string().size() > kLbMaxProceduralNameBytes)
             return reader.fail(where + ".name", "needs a name of at most 1024 bytes");
         definition.name = std::string(name.string());
@@ -285,6 +290,28 @@ auto detail::procedural(Reader& reader, const json::Value& root, RenderDescripti
             procedural_adapter::appendDependency(item.identity, out.procedural[found->second].identity);
         }
     return true;
+}
+
+auto assetName(const ProceduralResource& resource) -> std::string
+{
+    // What Windows, Unreal's object and package names, Unity or Godot refuse; a control character too.
+    constexpr auto kLbRefused = std::string_view{" \"'\\/<>:|?*,.;&!~@#(){}[]=^%$`+"};
+    constexpr auto kLbMaximumBytes = std::size_t{96};
+    auto text = std::string_view{resource.definition.name};
+    while (!text.empty() && static_cast<unsigned char>(text.front()) <= ' ') text.remove_prefix(1);
+    while (!text.empty() && static_cast<unsigned char>(text.back()) <= ' ') text.remove_suffix(1);
+    if (text.size() > kLbMaximumBytes)
+    {
+        auto size = kLbMaximumBytes; // never within a UTF-8 character
+        while (size > 0 && (static_cast<unsigned char>(text[size]) & 0xC0u) == 0x80u) --size;
+        text = text.substr(0, size);
+    }
+    if (text.empty())
+        return resource.kind == ProceduralKind::Model ? "Model" : resource.kind == ProceduralKind::Texture ? "Texture" : "Material";
+    auto out = std::string(text);
+    for (auto& letter : out)
+        if (static_cast<unsigned char>(letter) < ' ' || letter == 0x7F || kLbRefused.find(letter) != std::string_view::npos) letter = '_';
+    return out;
 }
 
 auto findProcedural(const RenderDescription& description, const Id& nodeId) -> const ProceduralResource*
