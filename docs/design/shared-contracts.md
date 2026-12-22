@@ -728,6 +728,8 @@ The first time a project writes its shaders, the editor must be restarted; later
    never compiles the first.
 3. **Check before the import.** The converter compiles the text with dxc and reports a mistake with file and line in seconds, before any
    engine sees it. A mistake then never costs an fxc run.
+   Found with #327: a mistake costs little in Unity either way. fxc stops at it after 0.1 s, with the pack's file and line. Only a function that compiles
+   costs the minutes. The check is therefore for Unreal, where a mistake would stop the editor.
 4. **Write the function as `graph` where possible.** A formula needs no shader at all and is the advice in the docs.
 
 What stays: a D3D11 project waits for fxc once for each change of a shader function, and every computer without a shared import cache does so once. Not
