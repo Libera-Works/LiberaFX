@@ -63,7 +63,7 @@ An Input Property keeps the latest state; an Input Signal says that something ha
 * **Input Signal**: every firing writes its value first, then runs **Then**. Whatever that firing starts reads its own value: wire **Value** into a **Spawn Input** of the Spawnable Group that **Then** spawns, and each spawned instance keeps the value it was spawned with. Math between them (Value × 2) sees the same value.
 * **Output Signal**: each event carries the value its **Value** pin has at that moment, in the event's `Values`.
 * Firings run in the order the game calls them, the same on every machine.
-* A valued signal must be fired with exactly its type's number of values (1, 2, 3, 4 or 16); a signal without a Value Type takes none. Anything else returns *InvalidValueType* and runs nothing. The value is not a property: *Set Game Property* with the signal's name returns *NodeNotFound*.
+* A valued signal must be fired with exactly its type's number of values (1, 2, 3, 4 or 16); a signal without a Value Type takes none. Anything else returns *InvalidValueType* and runs nothing. The value is not a property: setting a property with the signal's name returns *NodeNotFound*.
 * **World Position** works as for properties: the game sends an absolute position; inside the effect it is relative to the effect's origin.
 * **Instance Input Signal** and **Instance Output Signal** have the same Value Type and behave the same for one spawned instance.
 
