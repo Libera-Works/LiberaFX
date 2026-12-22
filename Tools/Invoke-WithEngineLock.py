@@ -7,8 +7,8 @@ Godot) one of that engine (Unity 2 slots, Unreal and Godot 1), a compile (Build.
   python Tools/Invoke-WithEngineLock.py --status     # who holds each engine's slots and the measuring lock now
 
 The command is an argument list, never a shell text. --then starts another command under the same lock when the one before
-ended with 0. The exit code is that of the last command that ran. --exclusive takes every slot. A compile under an engine's lock is
-refused, as the tests of that engine would wait for it; start the build and the run one after the other. --engine measure takes the
+ended with 0. The exit code is that of the last command that ran. Build.bat gets a log file of its own (Tools/liberatools/unreal_build.py).
+--exclusive takes every slot. A compile under an engine's lock is refused, as the tests of that engine would wait for it; start the build and the run one after the other. --engine measure takes the
 quiet-machine lock for timings: it waits until no other engine or build job runs and keeps new ones out while the command
 runs. If running jobs have not ended after LIBERAFX_MEASURE_DRAIN_MINUTES (default 5), it gives the lock back so queued
 jobs run, and tries again later. An engine, or a compiler at work, that asked for no lock is waited for as well, for
@@ -21,7 +21,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from liberatools import engine_lock, processes, quiet
+from liberatools import engine_lock, processes, quiet, unreal_build
 
 
 # The programs that only compile, and those of them that start Unreal's build tool.
@@ -55,7 +55,8 @@ def run(command: list[str]) -> int:
     if not program:
         print(f'There is no program {command[0]}.', file=sys.stderr)
         return 127
-    return subprocess.run([os.path.abspath(program), *command[1:]]).returncode
+    command = [os.path.abspath(program), *command[1:]]
+    return unreal_build.run(command) if Path(program).stem.lower() == 'build' else subprocess.run(command).returncode
 
 
 def main() -> int:

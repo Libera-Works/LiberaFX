@@ -75,6 +75,9 @@ def commands_and_failures(folder: Path) -> None:
         programs['build'] = 'print("x.cpp(3): error C2065: it is not declared"); raise SystemExit(6)'
         said = build()
         check('error C2065' in said and 'exit 6' in said and str(folder / 'logs/build.log') in said, f'A failed build says: {said}')
+        check(len(commands) == 2 and f"-Log={folder / 'logs/build-tool/Log.txt'}" in commands[-1], f'The build tool has no log of its own, or a failed build runs again: {commands[1:]}')
+        programs['build'] = 'print("Unhandled exception: IOException: in use\\n   at EpicGames.Core.Log.BackupLogFile(FileReference outputFile)"); raise SystemExit(6)'
+        check('exit 6' in build() and len(commands) == 3, f'A build whose log was in use runs {len(commands) - 1} times, not twice.')
         programs['build'] = 'print("[267 characters] G:/deep/x.obj"); raise SystemExit(6)' + chr(10) * 30
         check('[267 characters] G:/deep/x.obj' in build(), 'A path the build tool finds too long is not shown.')
         programs['stage'] = 'print("Sources are missing"); raise SystemExit(1)'

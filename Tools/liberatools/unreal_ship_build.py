@@ -18,7 +18,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import engine_lock, engine_run, files, paths, processes
+from . import engine_lock, engine_run, files, paths, processes, unreal_build
 from .packaging import PLUGIN, Engine, PackagingFailed, unreal_platform
 from .suite_run import folder_key
 
@@ -63,16 +63,19 @@ def bring_up_to_date(staged: Path, plugin: Path) -> int:
 
 
 def _run(command: list[str], log: Path, what: str) -> None:
-    with open(log, 'wb') as output:
-        process = engine_run.start(command, stdout=output, stderr=subprocess.STDOUT)
-        try:
-            ended = engine_run.wait(process, 0)
-        except BaseException:   # interrupted: the build ends before the caller frees the lock
-            processes.stop_tree(process.pid)
-            raise
+    def build() -> tuple[engine_run.Exit, str]:
+        with open(log, 'wb') as output:
+            process = engine_run.start(command, stdout=output, stderr=subprocess.STDOUT)
+            try:
+                ended = engine_run.wait(process, 0)
+            except BaseException:   # interrupted: the build ends before the caller frees the lock
+                processes.stop_tree(process.pid)
+                raise
+        return ended, log.read_text(encoding='utf-8', errors='replace')
+    ended, text = unreal_build.twice(build)
     if ended.passed:
         return
-    lines = log.read_text(encoding='utf-8', errors='replace').splitlines()
+    lines = text.splitlines()
     telling = list(dict.fromkeys(line.strip() for line in lines if _TELLING.search(line)))
     raise PackagingFailed('\n'.join([f'{what}: {ended.text()}. Log: {log}', *(telling[:20] or lines[-20:])]))
 
@@ -105,7 +108,7 @@ def build_warm(engine: Engine, place: Path, output: Path) -> None:
             targets = [f'-Target={name} {unreal_platform()} {configuration} -Project="{host}" -plugin="{plugin / (PLUGIN + ".uplugin")}" -nohotreload'
                        for name, configuration in TARGETS]
             started = time.monotonic()
-            _run([str(engine.build_tool), *targets, '-WaitMutex'], output / 'build.log', f'The shipped plugin does not build for Unreal {engine.version}')
+            _run(unreal_build.with_own_log([str(engine.build_tool), *targets, '-WaitMutex'], output / 'build-tool/Log.txt'), output / 'build.log', f'The shipped plugin does not build for Unreal {engine.version}')
             print(f'Built in {time.monotonic() - started:.0f}s, without the staging and the wait for the lock')
     finally:
         files.remove_tree(staging, ignore_errors=True)

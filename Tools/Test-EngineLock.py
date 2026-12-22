@@ -115,6 +115,22 @@ def systems() -> None:
     check(os.getpid() in processes.tree(os.getppid()), 'this process is below its parent')
 
 
+# Build.bat: writes down its -Log, and fails as the real one does while another build has the log (2026-12-23), or in another way.
+FAKE_BUILD = """
+import pathlib, sys
+kind, count = sys.argv[1], pathlib.Path(sys.argv[2])
+runs = count.read_text().splitlines() if count.exists() else []
+count.write_text('\\n'.join([*runs, str([word for word in sys.argv if word.startswith('-Log=')])]))
+print('building')
+if kind == 'busy-once' and runs: sys.exit(0)
+if kind == 'compile-error': print('a.cpp(3): error C2065'); sys.exit(6)
+print('Unhandled exception: IOException: The process cannot access the file because it is being used by another process.')
+print('   at System.IO.FileSystem.MoveFile(String sourceFullPath, String destFullPath, Boolean overwrite)')
+print('   at EpicGames.Core.' + ('FileReference.Move(FileReference a, FileReference b)' if kind == 'other-file' else 'Log.BackupLogFile(FileReference outputFile)'))
+sys.exit(6)
+"""
+
+
 def command(folder: Path) -> None:
     script = [sys.executable, str(TOOLS / 'Invoke-WithEngineLock.py')]
 
@@ -140,6 +156,16 @@ def command(folder: Path) -> None:
         batch.write_text('@echo off\r\necho got %1 %~2\r\nexit /b 5\r\n')
         result = invoke('--engine', 'compile', '--', batch.as_posix(), 'Editor', '-Project=G:/a b/c.uproject')
         check(result.returncode == 5 and 'got Editor -Project=G:/a b/c.uproject' in result.stdout, f'a batch file in a folder with spaces: {result}')
+        build = folder / 'build.py'
+        build.write_text(FAKE_BUILD, encoding='utf-8')
+        batch.write_text(f'@"{sys.executable}" "{build}" %*\r\n@exit /b %errorlevel%\r\n')
+        for kind, given, code, runs in (('busy-once', [], 0, 2), ('busy', [f'-Log={folder}/a b/Log.txt'], 6, 2), ('compile-error', [], 6, 1), ('other-file', [], 6, 1)):
+            count = folder / f'{kind}.txt'
+            done = invoke('--engine', 'compile', '--', batch.as_posix(), kind, str(count), *given)
+            logs = count.read_text().splitlines()
+            check(done.returncode == code and len(logs) == runs and ('a second attempt' in done.stdout) == (runs == 2), f'{kind}: {runs} run(s), exit {code}: {logs} {done}')
+            check(len(set(logs)) == 1 and (logs[0] == str(given) if given else logs[0].count('-Log=') == 1 and 'ubt-logs' in logs[0]), f'{kind}: the build has one log of its own: {logs}')
+            check(done.stdout.count('building\n') == runs, f'{kind}: all of its output is shown once: {done.stdout}')
         check("'unreal-build' taken" in result.stdout and "'compile' taken" in result.stdout, f'an Unreal build is known by its program: {result}')
     for engine, program in (('godot', 'cmake'), ('unreal', 'C:/UE_5.9/Engine/Build/BatchFiles/RunUAT.bat')):
         result = invoke('--engine', engine, '--', *python, '0', '--then', program, '--version')
