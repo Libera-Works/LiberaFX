@@ -261,6 +261,8 @@ def prove(folder: Path) -> int:
 
 
 def main() -> int:
+    # The final run before main sets this for its own fixtures (LIBERAFX_FIXTURE_CACHE=off); the cases here switch it themselves.
+    os.environ.pop('LIBERAFX_FIXTURE_CACHE', None)
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--prove', type=files.full_path, metavar='FOLDER')
     options = parser.parse_args()
