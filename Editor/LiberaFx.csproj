@@ -18,6 +18,9 @@
     <!-- The bundled extensions are projects of their own. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);Extensions\**</DefaultItemExcludes>
     <ApplicationIcon>Assets\Brand\LiberaFx.ico</ApplicationIcon>
+    <!-- #364: no counting code while the program runs. The first large graph opened in a session ran in that slower code, in a release
+         too (precompiled code is compiled again with counters when it is used often). Measure with Tools/Measure-GraphOpening.py. -->
+    <TieredPGO>false</TieredPGO>
   </PropertyGroup>
   <!-- #291: liberafx_native, built and copied beside the editor (shared with the command-line converter). -->
   <Import Project="..\Tools\Packaging\Native\LiberaFxNative.targets" />

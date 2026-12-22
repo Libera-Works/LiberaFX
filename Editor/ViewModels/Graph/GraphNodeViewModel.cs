@@ -246,6 +246,8 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public double CommentPictureHeight => CommentPictureWidth * .75;
     public double RenderedWidth => IsComment ? CommentWidth : IsReroute ? 24 : IsInlineExpanded ? InlineWidth : CalculatedNodeWidth;
 
+    /// <summary>No card is wider, except a comment and one that shows its graph.</summary>
+    internal const double MaxCardWidth = 620;
     private double CalculatedNodeWidth
     {
         get
@@ -293,7 +295,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
             var minWidth = Math.Max(
                 !HasConstantEditor && VisibleInputPortItems.Any(item => item.Parameter is not null) ? 280.0 : NodeWidth,
                 Math.Max(inlineWithOutputs, headerMinWidth));
-            return Math.Clamp(Math.Ceiling(Math.Max(needed, inlineWithOutputs)), minWidth, 620);
+            return Math.Clamp(Math.Ceiling(Math.Max(needed, inlineWithOutputs)), minWidth, MaxCardWidth);
         }
     }
 
@@ -369,10 +371,11 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     internal double RenderedHeight { get; set; } = 80;
     private Dictionary<string, Point> _inputAnchors = [];
     private Dictionary<string, Point> _outputAnchors = [];
-    internal Point InputAnchor(string? id) => _inputAnchors.GetValueOrDefault(id ?? "",
-        new Point(PortHorizontalOffset, PortCenterOffset + InputPortOffset(id)));
-    internal Point OutputAnchor(string? id) => _outputAnchors.GetValueOrDefault(id ?? "",
-        new Point(RenderedWidth - PortHorizontalOffset, PortCenterOffset + OutputPortOffset(id)));
+    // The place of a pin as its card has drawn it; reckoned only until then, because every wire asks at each drawing (#364).
+    internal Point InputAnchor(string? id) => _inputAnchors.TryGetValue(id ?? "", out var drawn) ? drawn
+        : new Point(PortHorizontalOffset, PortCenterOffset + InputPortOffset(id));
+    internal Point OutputAnchor(string? id) => _outputAnchors.TryGetValue(id ?? "", out var drawn) ? drawn
+        : new Point(RenderedWidth - PortHorizontalOffset, PortCenterOffset + OutputPortOffset(id));
     private double InputPortOffset(string? id)
     {
         var ports = VisibleInputPorts;

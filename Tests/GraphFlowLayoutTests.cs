@@ -65,6 +65,7 @@ internal static class GraphFlowLayoutTests
         VerifyColumns();
         VerifyFrames();
         VerifyCardSizes();
+        VerifyManyCardsStayCheap();
         VerifyBundledLayout();
         Console.WriteLine("Deterministic flow layout, scope/fixed guards, stale previews, plans, geometry and Undo/Redo passed.");
     }
@@ -114,6 +115,43 @@ internal static class GraphFlowLayoutTests
                 Require((new Point(graph.GetNode(card).X, graph.GetNode(card).Y) - before[card]) == (new Point(graph.GetNode(frame).X, graph.GetNode(frame).Y) - before[frame]),
                     "A card must keep its place in its frame.");
         }
+    }
+
+    // #364: every card that gets its size or moves asks for the size of the canvas, and every wire asks for its ends at each drawing. Neither
+    // may reckon the widths of all cards again: that was half of the time to open a large graph. Counted in memory, not in time.
+    private static void VerifyManyCardsStayCheap()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var nodes = Enumerable.Range(0, 60).Select(index => graph.CreateNode(GraphNodeKind.Add, index % 20 * 300, index / 20 * 200)).ToArray();
+        for (var index = 1; index < nodes.Length; index++)
+            Require(graph.TryConnectNodes(graph.GetNode(nodes[index - 1].Id), graph.GetNode(nodes[index].Id), out _, "a"), "The chain of cards cannot be wired.");
+        var view = new GraphEditorView { DataContext = graph };
+        var window = new Window { Width = 1600, Height = 900, Content = view };
+        window.Show();
+        try
+        {
+            Pump(window);
+            Pump(window);
+            static long Bytes(Action work)
+            {
+                work();
+                var before = GC.GetAllocatedBytesForCurrentThread();
+                work();
+                return GC.GetAllocatedBytesForCurrentThread() - before;
+            }
+            var widest = graph.Nodes.MaxBy(node => node.X)!;
+            var oneWidth = Bytes(() => _ = widest.RenderedWidth);
+            var canvas = Bytes(view.UpdateCanvasExtent);
+            var wires = Bytes(() => { foreach (var wire in graph.Connections) _ = (wire.StartPoint, wire.EndPoint); });
+            Require(oneWidth > 0 && canvas < 10 * oneWidth, $"The size of the canvas costs {canvas} bytes with {nodes.Length} cards, the width of one card {oneWidth}.");
+            Require(wires < 10 * oneWidth, $"The ends of {graph.Connections.Count} wires cost {wires} bytes, the width of one card {oneWidth}.");
+            // The card at the right edge still makes the canvas larger.
+            var before = view.GraphCanvas.Width;
+            graph.MoveNode(widest, widest.X + 9000, widest.Y);
+            Pump(window);
+            Require(view.GraphCanvas.Width >= before + 5000 && view.GraphCanvas.Width >= widest.DisplayX + widest.RenderedWidth + 200, "The canvas does not reach to the card at its edge.");
+        }
+        finally { window.Close(); }
     }
 
     // #358: a constant stands beside the node that uses it, in the order of the pins, and not at the left edge.
@@ -386,12 +424,14 @@ internal static class GraphFlowLayoutTests
     }
 
     /// <summary>How long the editor takes to open a graph inside a node: the first time, and again after leaving it.</summary>
-    public static void OpenTimes(string project, string path)
+    /// <param name="cardsBefore">Tries what it would bring to make one card of each kind in idle time beforehand.</param>
+    public static void OpenTimes(string project, string path, bool cardsBefore = false)
     {
         _ = new ThemeSettingsService();
         using var stream = new MemoryStream(File.ReadAllBytes(project));
         var whole = new ProjectFileService().LoadAsync(stream).GetAwaiter().GetResult().Graph;
         var names = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (cardsBefore) MakeCardsBefore(whole);
         for (var round = 0; round < 3; round++)
         {
             var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
@@ -405,6 +445,8 @@ internal static class GraphFlowLayoutTests
                 Pump(window);
                 for (var visit = 0; visit < 2; visit++)
                 {
+                    var (methods, compiling, bytes, collections) = Costs();
+                    var processor = Environment.CpuUsage.TotalTime;
                     var clock = System.Diagnostics.Stopwatch.StartNew();
                     graph.EnterGraph(graph.Nodes.Single(node => node.Name == names[^1]));
                     var model = clock.Elapsed.TotalMilliseconds;
@@ -419,7 +461,8 @@ internal static class GraphFlowLayoutTests
                     var all = clock.Elapsed.TotalMilliseconds;
                     var cards = view.GetVisualDescendants().OfType<GraphNodeView>().ToArray();
                     Console.WriteLine($"round {round} visit {visit}: {graph.Nodes.Count} nodes, {cards.Length} cards, {cards.Sum(card => card.GetVisualDescendants().Count())} controls; " +
-                        $"model {model:0}, shown {shown:0} ({outlines} outlines), jobs {jobs - model:0}, layout {layout - jobs:0}, after {all - layout:0}, all {all:0} ms");
+                        $"model {model:0}, shown {shown:0} ({outlines} outlines), jobs {jobs - model:0}, layout {layout - jobs:0}, after {all - layout:0}, all {all:0} ms; processor {(Environment.CpuUsage.TotalTime - processor).TotalMilliseconds:0} ms, " +
+                        $"compiled {Costs().Methods - methods} methods in {(Costs().Compiling - compiling).TotalMilliseconds:0} ms, allocated {(Costs().Bytes - bytes) / 1e6:0} MB, {Costs().Collections - collections} collections");
                     graph.NavigateToGraph(names.Length - 1);
                     Pump(window);
                 }
@@ -427,6 +470,27 @@ internal static class GraphFlowLayoutTests
             finally { window.Close(); }
         }
     }
+
+    private static void MakeCardsBefore(GraphSnapshot whole)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var before = Costs();
+        static IEnumerable<GraphNodeSnapshot> All(GraphSnapshot graph) =>
+            graph.Nodes.Concat(graph.Nodes.Where(node => node.ChildGraph is not null).SelectMany(node => All(node.ChildGraph!)));
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var window = new Window { Width = 1600, Height = 900, Content = new GraphEditorView { DataContext = graph } };
+        window.Show();
+        var made = 0;
+        foreach (var kind in All(whole).Select(node => node.Kind).Distinct())
+            if (graph.CanCreateNode(kind, out string? _)) { graph.CreateNode(kind, made % 8 * 300, made / 8 * 300); made++; Pump(window); }
+        window.Close();
+        var after = Costs();
+        Console.WriteLine($"cards beforehand: {made} kinds, {clock.Elapsed.TotalMilliseconds:0} ms; compiled {after.Methods - before.Methods} methods, allocated {(after.Bytes - before.Bytes) / 1e6:0} MB");
+    }
+
+    // What does not depend on how busy the machine is, or shows how much of a time is the compilation of code used for the first time.
+    private static (long Methods, TimeSpan Compiling, long Bytes, int Collections) Costs() => (System.Runtime.JitInfo.GetCompiledMethodCount(currentThread: true),
+        System.Runtime.JitInfo.GetCompilationTime(currentThread: true), GC.GetAllocatedBytesForCurrentThread(), GC.CollectionCount(0));
 
     private static void Pump(Window window)
     {

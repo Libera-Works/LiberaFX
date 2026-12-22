@@ -34,9 +34,9 @@ public sealed class GraphConnectionViewModel : ObservableObject
 
     public double EndY => Target.DisplayY + Target.InputAnchor(TargetPortId).Y;
 
-    public Point StartPoint => new(StartX, StartY);
+    public Point StartPoint => Source.OutputAnchor(SourcePortId) + new Point(Source.DisplayX, Source.DisplayY);
 
-    public Point EndPoint => new(EndX, EndY);
+    public Point EndPoint => Target.InputAnchor(TargetPortId) + new Point(Target.DisplayX, Target.DisplayY);
 
     public string Description
     {

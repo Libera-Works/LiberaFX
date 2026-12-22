@@ -130,6 +130,12 @@ internal static class Program
             GraphFlowLayoutTests.OpenTimes(openedProject, openedPath);
             return;
         }
+        if (args is ["--graph-open-times", var warmProject, var warmPath, "cards-before"])
+        {
+            InitializeIsolatedUi();
+            GraphFlowLayoutTests.OpenTimes(warmProject, warmPath, cardsBefore: true);
+            return;
+        }
         if (args is ["--card-sizes", var cardSizePart])
         {
             InitializeIsolatedUi();

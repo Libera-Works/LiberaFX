@@ -508,7 +508,7 @@
     },
     {
       "name": "Timing scripts (#315: checked with stand-ins, never measured here)",
-      "globs": ["Tools/Measure-VmBaseline.*", "Tools/Benchmarks/*.ps1", "Tools/Benchmarks/Measure-ParticleCommit.py", "Tools/Benchmarks/Run-UnityFountainComparison.py", "Tools/Test-Benchmarks.py"],
+      "globs": ["Tools/Measure-VmBaseline.*", "Tools/Measure-GraphOpening.py", "Tools/Benchmarks/*.ps1", "Tools/Benchmarks/Measure-ParticleCommit.py", "Tools/Benchmarks/Run-UnityFountainComparison.py", "Tools/Test-Benchmarks.py"],
       "suites": ["docs-links"]
     },
     {

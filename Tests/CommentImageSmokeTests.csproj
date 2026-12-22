@@ -5,6 +5,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- As the editor (LiberaFx.csproj). -->
+    <TieredPGO>false</TieredPGO>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Plugins\Unity\Runtime\Renderer\Sprite\LiberaFxParticleSpriteAnimation.cs" Link="Contracts\LiberaFxParticleSpriteAnimation.cs" />

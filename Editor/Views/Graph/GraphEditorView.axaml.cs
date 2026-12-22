@@ -69,7 +69,9 @@ public sealed class GraphNodeViewTemplate : IDataTemplate
             var middle = editor.ViewCenter;
             double Away(GraphNodeView view) => view.DataContext is GraphNodeViewModel node
                 ? Math.Pow(node.DisplayX + node.RenderedWidth / 2 - middle.X, 2) + Math.Pow(node.DisplayY - middle.Y, 2) : 0;
-            _outlines.Sort((a, b) => Away(b).CompareTo(Away(a))); // the nearest is the last, which is taken first
+            GraphNodeView[] nearestLast = [.. _outlines.OrderByDescending(Away)]; // the last is taken first
+            _outlines.Clear();
+            _outlines.AddRange(nearestLast);
         }
         var step = Stopwatch.GetTimestamp();
         while (_outlines.Count > 0 && Stopwatch.GetElapsedTime(step).TotalMilliseconds < PerStep)
@@ -413,8 +415,15 @@ public partial class GraphEditorView : UserControl
         var shiftX = Math.Max(0, Math.Ceiling((-minX - _graphOrigin.X + 200) / OriginStep) * OriginStep);
         var shiftY = Math.Max(0, Math.Ceiling((-minY - _graphOrigin.Y + 200) / OriginStep) * OriginStep);
         if (shiftX > 0 || shiftY > 0) ShiftOrigin(shiftX, shiftY);
-        GraphCanvas.Width = Math.Max(GraphCanvas.Width,
-            _graphOrigin.X + Math.Max(1600, _observedNodes.Select(n => n.DisplayX + n.RenderedWidth + 200).DefaultIfEmpty(1600).Max()));
+        // This runs for every card that moves or changes its size, and the width of a card is slow to reckon: only a card that
+        // can reach over the edge is asked (#364).
+        var width = Math.Max(GraphCanvas.Width, _graphOrigin.X + 1600);
+        foreach (var node in _observedNodes)
+        {
+            var left = _graphOrigin.X + node.DisplayX + 200;
+            if (node.IsComment || node.IsInlineExpanded || left + GraphNodeViewModel.MaxCardWidth > width) width = Math.Max(width, left + node.RenderedWidth);
+        }
+        GraphCanvas.Width = width;
         GraphCanvas.Height = Math.Max(GraphCanvas.Height,
             _graphOrigin.Y + Math.Max(1000, _observedNodes.Select(n => n.DisplayY + n.RenderedHeight + 200).DefaultIfEmpty(1000).Max()));
         UpdateZoomExtent();
