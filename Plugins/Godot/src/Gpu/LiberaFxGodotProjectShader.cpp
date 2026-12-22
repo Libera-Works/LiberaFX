@@ -1,7 +1,7 @@
 // #326: the project's own GPU particle interpreter (LiberaFxGodotProjectShader.h).
 #include "LiberaFxGodotProjectShader.h"
 #include "Shaders/LiberaGpuParticle.h"
-#include "liberafx/detail/LbJson.h"
+#include "liberafx/engine/Package/LbJson.h"
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
 
 #include <godot_cpp/classes/file_access.hpp>
