@@ -87,7 +87,7 @@ namespace LiberaFx.Unity.Editor
         static IEnumerator<object> Script()
         {
             for (var frame = 0; frame < 2; ++frame) yield return null; // until frames have the length set above
-            foreach (var part in new[] { PlayAndPause(), Names(), StartStep(), OverAtOnce(), ForcesAGroup(), Stops(), Threads(), Finishes(), Fails(), FailsWhilePlaying(), WaitsForPoses(), CountsLeftOut(), WaitsForLibrary() })
+            foreach (var part in new[] { PlayAndPause(), Names(), StartStep(), OverAtOnce(), PausesQueued(), ForcesAGroup(), Stops(), Threads(), Finishes(), Fails(), FailsWhilePlaying(), WaitsForPoses(), CountsLeftOut(), WaitsForLibrary() })
                 while (part.MoveNext()) yield return null;
         }
 
@@ -168,11 +168,12 @@ namespace LiberaFx.Unity.Editor
             Require(heard > 1 && effect.IsPlaying, "The new play tells its own start values, one frame later: " + heard);
         }
 
-        // It sends a Signal at time 0 and is over at once: Ending until the next frame has delivered the Signal, then Finished.
+        // It sends a Signal at time 0 and has nothing else to do. An idle effect lasts one step (root-as-spawnable.md): Playing
+        // until the next frame, which delivers the Signal and ends it. Ended by the game before that frame, it is Ending until then.
         static IEnumerator<object> OverAtOnce()
         {
             var package = File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(Fixture("LIBERAFX_UNITY_GAME_API_FIXTURE")), "StartSignalOver.lfxp"));
-            foreach (var shared in new[] { false, true })
+            foreach (var (shared, finish) in new[] { (false, false), (true, false), (false, true), (true, true) })
             {
                 Place(package);
                 Set(effect, "useSharedSimulation", shared);
@@ -180,15 +181,41 @@ namespace LiberaFx.Unity.Editor
                 var inside = LiberaFxEffectState.Idle;
                 effect.SignalReceived += _ => { ++heard; inside = effect.State; };
                 Require(Ok(effect.Play()), "Play: " + effect.LastError);
-                Is(LiberaFxEffectState.Ending, "Over at once, before the next frame");
-                Require(effect.IsPlaying && heard == 0, "No event inside Play: " + heard);
-                Require(Ok(effect.Play()), "Play again does nothing.");
+                if (finish) Require(Ok(effect.Finish(0)), "Finish before the first frame: " + effect.LastError);
+                var state = finish ? LiberaFxEffectState.Ending : LiberaFxEffectState.Playing;
+                Is(state, "Before the first frame");
+                Require(effect.IsPlaying && heard == 0, "No event inside the call: " + heard);
+                Require(Ok(effect.Play()), "Play again.");
+                Is(state, "It does nothing");
                 yield return null;
                 Require(heard == 1 && inside == LiberaFxEffectState.Ending, "The next frame delivers its Signal while it is Ending: " + heard + ", " + inside);
                 Is(LiberaFxEffectState.Finished, "Then");
                 for (var frame = 0; frame < 2; ++frame) yield return null;
                 Require(heard == 1, "Once: " + heard);
+                Require(Ok(effect.Finish(0)) && Ok(effect.Pause()), "Finish and Pause of a finished effect.");
+                Is(LiberaFxEffectState.Finished, "They do nothing");
             }
+        }
+
+        // Another script pauses the effect after its LateUpdate queued a frame for the shared simulation: that frame is dropped.
+        static IEnumerator<object> PausesQueued()
+        {
+            Place(gameIo);
+            Set(effect, "useSharedSimulation", true);
+            Play();
+            for (var frame = 0; frame < 2; ++frame) yield return null;
+            var time = effect.EffectTime;
+            const BindingFlags any = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static;
+            typeof(LiberaFxEffect).GetMethod("LateUpdate", any).Invoke(effect, null);
+            var world = typeof(LiberaFxEffect).Assembly.GetType(typeof(LiberaFxEffect).Namespace + ".LiberaFxSharedSimulation", true);
+            var queued = (int)world.GetField("count", any).GetValue(world.GetField("instance", any).GetValue(null));
+            Require(queued == 1 && effect.EffectTime == time, "The frame waits in the queue: " + queued + ", " + effect.EffectTime);
+            Require(Ok(effect.Pause()), "Pause meanwhile: " + effect.LastError);
+            yield return null;
+            Require(effect.IsPaused && effect.EffectTime == time, "The pause drops it: from " + time + " to " + effect.EffectTime);
+            Require(Ok(effect.Resume()), "Resume: " + effect.LastError);
+            yield return null;
+            Require(Math.Abs(effect.EffectTime - time - Step) < 1e-5, "It goes on from there: " + (effect.EffectTime - time));
         }
 
         // Two outer instances, each with one inside it, report on Ping. The handler of the first report forces the other outer

@@ -68,6 +68,11 @@ func run() -> void:
 	check(players[0].send_signal("HitFire", Vector3(1, 0, 0)) == 0, "a waiting launcher takes a hit")
 	for frame in 3:
 		await process_frame
-	var stats: Dictionary = players[0].get_render_stats()
-	check(int(stats.get("cpu_particles", 0)) > 0 or players[0].is_playing(), "the hit plays")
+	# Without a RenderingDevice (headless) sprites cannot be drawn: the hit then ends its launcher as Failed, and only that one.
+	if RenderingServer.get_rendering_device() == null:
+		var failed: int = ClassDB.class_get_integer_constant("LiberaFxEffect", "STATE_FAILED")
+		check(players[0].get_state() == failed and players[1].is_playing(), "a hit that cannot be drawn: Failed, the others wait on")
+	else:
+		var stats: Dictionary = players[0].get_render_stats()
+		check(int(stats.get("cpu_particles", 0)) > 0, "the hit plays")
 	quit(1 if failures > 0 else 0)

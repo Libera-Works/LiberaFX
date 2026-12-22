@@ -413,7 +413,7 @@ foreach (var effect in LiberaFxGameTags.Find(new[] { "Crowd" })) {
   effects advance (1.2) is seen this frame, after it next frame. The safe place is the ordinary update: an actor tick
   in `TG_PrePhysics`, `Update`, `_process`.
 - **Events** come on the main thread. Output Signals and changed Output Properties arrive **with the next completed
-  advance** in all engines, whatever caused them: `SendSignal`, `Finish`, an End request, `DispatchSignal`, and the start step of `Play` and `Restart`. No exception. An effect that is over before that, in its start step or by such a call, is Ending until that advance has delivered its last Signals, and then Finished. A handler is then never called from inside the game's own call, which removes
+  advance** in all engines, whatever caused them: `SendSignal`, `Finish`, an End request, `DispatchSignal`, and the start step of `Play` and `Restart`. No exception. An effect that is over before that, by such a call, is Ending until that advance has delivered its last Signals, and then Finished. One with nothing to do lasts one step (`root-as-spawnable.md`): it is Playing after `Play`, and that advance ends it. A handler is then never called from inside the game's own call, which removes
   a class of re-entrancy. Cost: an answer is up to a frame later.
 - **Calls from inside a handler** are allowed: Stop, Play, Restart, destroying the object, properties and Signals.
   An `action.*` script handler still refuses Signals (`Busy`), as today.

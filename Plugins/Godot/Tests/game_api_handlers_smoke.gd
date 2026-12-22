@@ -69,6 +69,7 @@ func start_signals() -> void:
 	effect.free()
 
 	over_at_once()
+	await pauses_queued()
 
 	effect = effect_of("ManyStartSignals")
 	heard.clear()
@@ -90,9 +91,12 @@ func start_signals() -> void:
 	effect.free()
 
 
-# An effect that sends at time 0 and is over with it: Ending until its Signal has been given out, then Finished.
+# An effect that sends at time 0 and has nothing else to do. An idle effect lasts one step (root-as-spawnable.md): Playing until
+# the next frame, which gives out the Signal and ends it. Ended by the game before that frame, it is Ending until then.
 func over_at_once() -> void:
-	for together: bool in [false, true]:
+	for way: Array in [[false, false], [true, false], [false, true], [true, true]]:
+		var together: bool = way[0]
+		var finish: bool = way[1]
 		var effect: Variant = effect_of("StartSignalOver")
 		var states: Array[int] = []
 		effect.signal_received.connect(func(event: RefCounted) -> void:
@@ -100,13 +104,36 @@ func over_at_once() -> void:
 			states.append(effect.get_state()))
 		var ending: int = ClassDB.class_get_integer_constant("LiberaFxEffect", "STATE_ENDING")
 		var finished: int = ClassDB.class_get_integer_constant("LiberaFxEffect", "STATE_FINISHED")
-		check(play(effect) and states.is_empty() and effect.get_state() == ending, "over inside play: %d" % effect.get_state())
+		var before: int = ending if finish else ClassDB.class_get_integer_constant("LiberaFxEffect", "STATE_PLAYING")
+		check(play(effect) and (not finish or effect.finish(0.0) == 0), "play, and the end before the first frame: %s" % finish)
+		check(states.is_empty() and effect.get_state() == before, "before the first frame: %d" % effect.get_state())
+		check(effect.play() == 0 and effect.get_state() == before, "play again does nothing")
+		effect.set_process(false)
 		if together:
 			check(effect._advance_together([], STEP) == 0, "a shared advance")
 		else:
 			step(effect)
 		check(states == [ending] and effect.get_state() == finished and not effect.is_playing(),
 			"the Signal once, still Ending, then Finished (shared: %s): %s, %d" % [together, states, effect.get_state()])
+		check(effect.finish(0.0) == 0 and effect.get_state() == finished, "finish of a finished effect does nothing")
+		effect.free()
+
+
+# Another node pauses the effect after its _process queued a frame for the shared world: that frame is dropped.
+func pauses_queued() -> void:
+	for pause: bool in [false, true]:
+		var effect: Variant = effect_of("RootGameIo")
+		if not play(effect):
+			return
+		step(effect)
+		var time: float = effect.get_effect_time()
+		await process_frame
+		effect.notification(Node.NOTIFICATION_PROCESS)
+		check(effect.get_effect_time() == time, "the frame waits in the queue")
+		effect.paused = pause
+		await process_frame
+		await process_frame
+		check((effect.get_effect_time() == time) == pause, "paused %s: from %f to %f" % [pause, time, effect.get_effect_time()])
 		effect.free()
 
 

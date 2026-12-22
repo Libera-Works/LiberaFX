@@ -170,6 +170,7 @@ func stops() -> void:
 		check(effect.stop("trigger") == 0 and effect.is_playing(), "stop with a Signal leaves the end to the effect")
 		step(effect, 1)
 		check(signals.size() == 1, "the effect heard it")
+		check(effect.stop() == 0, "game tags count from the next play")
 	effect.game_tags = PackedStringArray(["GameApi"])
 	if play(effect):
 		signals.clear()

@@ -132,26 +132,32 @@ static void StartStep(FGameScene& scene, ULiberaSpawnableAsset* asset)
     scene.Check(changed.Num() == 2 && effect->IsPlaying(), TEXT("The new play tells its own, one step later"));
 }
 
-// It sends a Signal at time 0 and is over at once: Ending until the next frame has delivered the Signal, then Finished.
+// It sends a Signal at time 0 and has nothing else to do. An idle effect lasts one step (root-as-spawnable.md): Playing until
+// the next frame, which delivers the Signal and ends it. Ended by the game before that frame, it is Ending until then.
 static void OverAtOnce(FGameScene& scene, ULiberaSpawnableAsset* asset)
 {
-    for (const auto shared : {false, true})
+    for (auto way = 0; way < 4; ++way)
     {
+        const auto shared = (way & 1) != 0, finish = (way & 2) != 0;
         scene.Place(asset);
         auto* effect = scene.Effect;
         effect->bUseSharedSimulation = shared;
+        const auto state = finish ? ELiberaEffectState::Ending : ELiberaEffectState::Playing;
         auto& heard = scene.Listener->Heard;
         auto inside = ELiberaEffectState::Idle;
         scene.Listener->OnAnySignal = [&](const FLiberaGameIoEvent&) { inside = effect->GetState(); };
         if (scene.Play())
         {
-            scene.Check(effect->GetState() == ELiberaEffectState::Ending && effect->IsPlaying() && heard.IsEmpty(), TEXT("Over at once: Ending, no event inside Play"));
-            scene.Check(effect->Play() == kLbOk && effect->GetState() == ELiberaEffectState::Ending, TEXT("Play again does nothing"));
+            if (finish) scene.Check(effect->Finish(0) == kLbOk, TEXT("Finish before the first frame"));
+            scene.Check(effect->GetState() == state && effect->IsPlaying() && heard.IsEmpty(), TEXT("Before the first frame: no event inside the call"));
+            scene.Check(effect->Play() == kLbOk && effect->GetState() == state, TEXT("Play again does nothing"));
             scene.Step();
             scene.Check(heard == TArray<FString>{TEXT("born")} && inside == ELiberaEffectState::Ending && effect->GetState() == ELiberaEffectState::Finished,
                 TEXT("The next frame delivers its Signal, then it is Finished"));
             scene.Step(2);
             scene.Check(heard.Num() == 1 && effect->GetState() == ELiberaEffectState::Finished, TEXT("Once"));
+            scene.Check(effect->Finish(0) == kLbOk && effect->SetPaused(true) == kLbOk && effect->GetState() == ELiberaEffectState::Finished,
+                TEXT("Finish and Pause of a finished effect do nothing"));
         }
         scene.Listener->OnAnySignal = nullptr;
     }
