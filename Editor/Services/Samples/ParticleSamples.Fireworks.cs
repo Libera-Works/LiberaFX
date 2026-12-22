@@ -368,7 +368,7 @@ public static partial class ParticleSamples
     };
 
     // A Spawn or Update card of a firework's system: the standard modules, plus the parts that have no module yet.
-    private sealed class FireStage
+    private sealed partial class FireStage
     {
         public readonly Builder G = new();
         private readonly Guid _output;

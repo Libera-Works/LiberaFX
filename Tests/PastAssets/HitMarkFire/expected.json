@@ -1,0 +1,229 @@
+{
+  "asset": "HitMarkFire",
+  "load": {
+    "problems": [],
+    "nodes": 834,
+    "connections": 887,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 7,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 7,
+      "proceduralResources": 5,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 223107,
+    "packageSha256": "7e6d8d8d1cbc0835d499b8634dfd0c876aa1255e9af8882b17209ff879ed6d6f"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Black smoke",
+            "count": 6,
+            "min": [
+              -1.4934,
+              -0.6968,
+              -0.9812
+            ],
+            "max": [
+              1.0637,
+              0.7775,
+              1.2141
+            ],
+            "mean": [
+              0.0242,
+              -0.0235,
+              0.0337
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Core",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Embers",
+            "count": 10,
+            "min": [
+              -1.6103,
+              -1.8041,
+              -0.9024
+            ],
+            "max": [
+              1.1314,
+              1.2329,
+              1.1119
+            ],
+            "mean": [
+              0.2339,
+              -0.1151,
+              0.0955
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Fast streaks",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Fire ball",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Flames",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Glow ball",
+            "count": 0
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": true,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Black smoke",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Core",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Embers",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Fast streaks",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Fire ball",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Flames",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Glow ball",
+            "count": 0
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": true,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Black smoke",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Core",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Embers",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Fast streaks",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Fire ball",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Flames",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Glow ball",
+            "count": 0
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": true,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Black smoke",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Core",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Embers",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Fast streaks",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Fire ball",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Flames",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Glow ball",
+            "count": 0
+          }
+        ]
+      }
+    ]
+  }
+}

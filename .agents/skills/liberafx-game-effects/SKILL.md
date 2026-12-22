@@ -15,7 +15,7 @@ Interpret references to FF, Dragon Quest or similar games as a brief about rhyth
 
 Useful compositions:
 
-- Blunt hit: a short bright contact flash, outward sparks and a quick decay; keep the contact point readable.
+- Blunt hit: see the skill `liberafx-hit-marks` (layers, times, colours, kinds, what to check).
 - Slash: a directional arc/ribbon, a narrow bright edge and a shorter spark tail. Orient the arc to the attack plane.
 - Fire spell: upward motion, warm core and orange decay; add smoke separately if the brief needs it.
 - Dark spell: violet/blue rim, inward or orbiting motion, short high-contrast release.

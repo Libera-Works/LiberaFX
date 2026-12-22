@@ -51,6 +51,7 @@ internal static class CardSize
         var outputPins = new Dictionary<string, double>();
         for (var i = 0; i < outputs.Length; i++) outputPins[outputs[i].Id] = top + i * Row;
         var (minWidth, extra) = Special(node.Kind.Value);
+        if (node.Kind.Value.StartsWith("Image", StringComparison.Ordinal) && node.Name != definition.Name) extra += 18; // a renamed image node also shows what it is
         var height = Math.Max(y, top + Math.Max(1, outputs.Length) * Row) + Header - 58 + (constant ? 50 : 0) + extra;
 
         static double Names(IEnumerable<string> names) => names.Select(name => name.Length * 7.5 + 32).DefaultIfEmpty(0).Max();

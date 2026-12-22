@@ -1,0 +1,154 @@
+{
+  "asset": "HitMarkBasic",
+  "load": {
+    "problems": [],
+    "nodes": 405,
+    "connections": 421,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 4,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 4,
+      "proceduralResources": 4,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 131416,
+    "packageSha256": "10b77f6db03305c0ab692bc37403c821b5a7fc921b8b8c1160d41ed8bdf8c23d"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Core",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Glow ball",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 1,
+            "min": [
+              -0.1317,
+              -1.8745,
+              -0.4742
+            ],
+            "max": [
+              -0.1317,
+              -1.8745,
+              -0.4742
+            ],
+            "mean": [
+              -0.1317,
+              -1.8745,
+              -0.4742
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Spikes",
+            "count": 0
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": true,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Core",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Glow ball",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Spikes",
+            "count": 0
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": true,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Core",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Glow ball",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Spikes",
+            "count": 0
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": true,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Core",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Glow ball",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Spikes",
+            "count": 0
+          }
+        ]
+      }
+    ]
+  }
+}

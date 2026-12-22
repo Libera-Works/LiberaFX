@@ -5296,6 +5296,25 @@
       }
     },
     {
+      "id": "hit-marks",
+      "title": "Hit Marks",
+      "group": "authoring",
+      "summary": "Hit marks as a game has them (#354): a plain hit, fire and a critical hit, all on one clock, checked in pictures.",
+      "paths": [
+        "Editor/Services/Samples/ParticleSamples.HitMarks.cs",
+        "Editor/Assets/Samples/HitMark*.lfxproj",
+        "Plugins/Godot/Tests/hit_marks_smoke.gd"
+      ],
+      "dependsOn": ["cpu-particles", "live-preview"],
+      "tests": {
+        "dotnet": ["--particle-samples"],
+        "godot": ["hit_marks_smoke"]
+      },
+      "smoke": {
+        "godot": ["hit_marks_smoke"]
+      }
+    },
+    {
       "id": "reference-effects",
       "title": "Reference Effects",
       "group": "authoring",
