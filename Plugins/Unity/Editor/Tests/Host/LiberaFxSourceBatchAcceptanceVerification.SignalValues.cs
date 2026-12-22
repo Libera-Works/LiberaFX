@@ -37,38 +37,39 @@ namespace LiberaFx.Unity.Editor
 
             var owner = new GameObject("Signal value acceptance owner");
             owner.SetActive(false);
-            var package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-            LiberaFxSpawnableComponent component = null;
+            LiberaFxEffect component = null;
             var hostEvents = new List<SpawnableHostEvent>();
-            var ioEvents = new List<GameIoEvent>();
+            var ioEvents = new List<LiberaFxGameIoEvent>();
             try
             {
                 package.SetPackageBytes(File.ReadAllBytes(fixture));
-                component = owner.AddComponent<LiberaFxSpawnableComponent>();
+                component = owner.AddComponent<LiberaFxEffect>();
                 Require(component.ConfigureForSession(package, bindings) == NativeResult.Ok,
                     "Could not configure the signal value package.");
                 component.HostEventReceived += hostEvents.Add;
-                component.GameIoEventReceived += ioEvents.Add;
+                component.SignalReceived += ioEvents.Add;
+                component.PropertyChanged += ioEvents.Add;
                 owner.SetActive(true);
                 Require(component.Play() == NativeResult.Ok, "Signal value package failed to play: " + component.LastError);
 
                 // Two firings in one frame, each at its own Unity world position (Unity axes = effect axes, metres).
-                Require(component.FireGameSignalAt("hit", new Vector3(1, 2, 3)) == NativeResult.Ok &&
-                    component.FireGameSignalAt("hit", new Vector3(4, 5, 6)) == NativeResult.Ok,
+                Require(component.SendSignal("hit", new Vector3(1, 2, 3)) == NativeResult.Ok &&
+                    component.SendSignal("hit", new Vector3(4, 5, 6)) == NativeResult.Ok,
                     "Two valued hits in one frame were rejected.");
                 var spawned = hostEvents.Where(item => item.Kind == 1 && item.ContainerId.SequenceEqual(container))
                     .Select(item => item.InstanceId).ToArray();
                 Require(spawned.Length == 2, "Each valued hit must spawn one instance.");
-                Require(component.FireGameSignal("hit") == NativeResult.InvalidValueType &&
-                    component.FireGameSignal("hit", new double[] { 1, 2 }) == NativeResult.InvalidValueType &&
-                    component.FireGameSignal("plain", 1f) == NativeResult.InvalidValueType,
+                Require(component.SendSignal("hit") == NativeResult.InvalidValueType &&
+                    component.SendSignal("hit", new double[] { 1, 2 }) == NativeResult.InvalidValueType &&
+                    component.SendSignal("plain", 1f) == NativeResult.InvalidValueType,
                     "A valued signal must take exactly its value and a plain one none.");
 
                 ioEvents.Clear();
-                Require(component.FireGameSignal("ping", 1.5f) == NativeResult.Ok &&
-                    component.FireGameSignal("ping", 2.5f) == NativeResult.Ok, "Valued pings were rejected.");
-                var pongs = ioEvents.Where(item => item.PortName == "pong").ToArray();
+                Require(component.SendSignal("ping", 1.5f) == NativeResult.Ok &&
+                    component.SendSignal("ping", 2.5f) == NativeResult.Ok, "Valued pings were rejected.");
+                var pongs = ioEvents.Where(item => item.Name == "pong").ToArray();
                 Require(pongs.Length == 2 && pongs[0].Width == 1 && pongs[0].Values[0] == 1.5 &&
                     pongs[1].Values[0] == 2.5, "pong must carry each firing's value in order.");
 
@@ -80,14 +81,14 @@ namespace LiberaFx.Unity.Editor
                     ioEvents.Clear();
                     Require(component.FireInstanceSignal(generation, container, spawned[index], "report") == NativeResult.Ok,
                         "Instance report was rejected.");
-                    var where = ioEvents.Where(item => item.PortName == "where").ToArray();
+                    var where = ioEvents.Where(item => item.Name == "where").ToArray();
                     Require(where.Length == 1 && where[0].Width == 3 && where[0].InstanceId == spawned[index] &&
                         where[0].Values.Take(3).SequenceEqual(expected[index]),
                         "Each instance must keep its own firing's position.");
                     ioEvents.Clear();
                     Require(component.FireInstanceSignal(generation, container, spawned[index], "kick",
                         new double[] { 7 + index }) == NativeResult.Ok, "Instance kick with a value was rejected.");
-                    var kicked = ioEvents.Where(item => item.PortName == "kicked").ToArray();
+                    var kicked = ioEvents.Where(item => item.Name == "kicked").ToArray();
                     Require(kicked.Length == 1 && kicked[0].Values[0] == 7 + index,
                         "An Instance Output Signal must carry its own firing's value.");
                 }
@@ -100,7 +101,7 @@ namespace LiberaFx.Unity.Editor
                     "Before any drop the statistics message has no signalValueRejects and the default limit of 256: " + before);
                 var rejected = 0;
                 for (var index = 0; index < 1000; ++index)
-                    if (component.FireGameSignal("ping", 1f) != NativeResult.Ok) ++rejected;
+                    if (component.SendSignal("ping", 1f) != NativeResult.Ok) ++rejected;
                 var statistics = LiberaFxPreviewStatistics.Build(new[] { component }, 7);
                 Require(rejected > 0 && statistics != null && (statistics.Contains("\"signalValueRejects\":" + rejected + ",") ||
                     statistics.Contains("\"signalValueRejects\":" + rejected + "}")),

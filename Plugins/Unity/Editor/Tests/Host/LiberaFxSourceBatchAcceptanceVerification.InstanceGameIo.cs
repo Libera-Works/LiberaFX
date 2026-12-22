@@ -102,26 +102,27 @@ namespace LiberaFx.Unity.Editor
 
             var owner = new GameObject("Instance Game I/O acceptance owner");
             owner.SetActive(false);
-            var package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-            LiberaFxSpawnableComponent component = null;
+            LiberaFxEffect component = null;
             var hostEvents = new List<SpawnableHostEvent>();
-            var ioEvents = new List<GameIoEvent>();
+            var ioEvents = new List<LiberaFxGameIoEvent>();
             var resultPath = Path.Combine(ProjectRoot, resultFile);
             try
             {
                 package.SetPackageBytes(File.ReadAllBytes(fixture));
-                component = owner.AddComponent<LiberaFxSpawnableComponent>();
+                component = owner.AddComponent<LiberaFxEffect>();
                 Require(component.ConfigureForSession(package, bindings) == NativeResult.Ok,
                     "Could not configure the compiler-produced instance Game I/O package.");
                 component.HostEventReceived += hostEvents.Add;
-                component.GameIoEventReceived += ioEvents.Add;
+                component.SignalReceived += ioEvents.Add;
+                component.PropertyChanged += ioEvents.Add;
                 owner.SetActive(true);
                 Require(component.Play() == NativeResult.Ok,
                     "Instance Game I/O package failed to play: " + component.LastError);
 
                 for (var index = 0; index < 2; ++index)
-                    Require(component.FireGameSignal("spawn") == NativeResult.Ok,
+                    Require(component.SendSignal("spawn") == NativeResult.Ok,
                         "Could not fire root InputSignal 'spawn'.");
                 var spawned = hostEvents.Where(item => item.Kind == 1 &&
                     item.ContainerId.SequenceEqual(container)).ToArray();
@@ -170,9 +171,9 @@ namespace LiberaFx.Unity.Editor
                 }
                 else
                 {
-                    var lateUpdate = typeof(LiberaFxSpawnableComponent).GetMethod("LateUpdate",
+                    var lateUpdate = typeof(LiberaFxEffect).GetMethod("LateUpdate",
                         BindingFlags.Instance | BindingFlags.NonPublic);
-                    var elapsed = typeof(LiberaFxSpawnableComponent).GetField("realElapsed",
+                    var elapsed = typeof(LiberaFxEffect).GetField("realElapsed",
                         BindingFlags.Instance | BindingFlags.NonPublic);
                     Require(lateUpdate != null && elapsed != null,
                         "Could not locate the component's Unity frame-advance hook.");
@@ -193,10 +194,10 @@ namespace LiberaFx.Unity.Editor
                 Require(component.FireInstanceSignal(firstGeneration, container,
                     spawned[0].InstanceId, "ping") == NativeResult.Ok,
                     "The targeted InstanceInputSignal 'ping' was rejected.");
-                var pong = ioEvents.Where(item => item.PortName == "pong").ToArray();
+                var pong = ioEvents.Where(item => item.Name == "pong").ToArray();
                 Require(pong.Length == 1 && pong[0].ContainerId.SequenceEqual(container) &&
                     pong[0].InstanceId == spawned[0].InstanceId && pong[0].Width == 0 &&
-                    ioEvents.All(item => item.PortName != "pong" || item.InstanceId != spawned[1].InstanceId),
+                    ioEvents.All(item => item.Name != "pong" || item.InstanceId != spawned[1].InstanceId),
                     "Targeted ping did not produce exactly one isolated sibling InstanceOutputSignal 'pong'.");
                 Require(component.GetInstanceTarget(container, spawned[1].InstanceId,
                     out var liveSiblingGeneration) == NativeResult.Ok &&

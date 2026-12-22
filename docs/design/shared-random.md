@@ -54,7 +54,7 @@ vary, two instances with the same instance seed are identical, and CPU = GPU for
 - Core works the seed out (`SpawnableHost::instanceSeed()`, `libera_spawnable_host_instance_seed`) and publishes each
   spawned instance's seed in the Spawn event's `seed`; engines give that 32-bit value to the instance's GPU programs as
   `EmitterSeed`, and the root's to the root programs. No engine hashes its own seed any more.
-- Engine API: Unity `LiberaFxSpawnableComponent.Seed` (serialized) and `InstanceSeed`; Unreal
+- Engine API: Unity `LiberaFxEffect.Seed` (serialized) and `InstanceSeed`; Unreal
   `ULiberaEffectComponent::Seed` (property), `SetSeed`, `GetInstanceSeed`; Godot `LiberaEffectPlayer.seed`
   (`set_seed`, `get_seed`, `get_instance_seed`). Set it before play: particles already born keep their Seeds.
 - Fixed Seed: an effect-root setting (editor: Effect inspector **Fixed Seed** card; MCP `libera_fixed_seed`), saved in

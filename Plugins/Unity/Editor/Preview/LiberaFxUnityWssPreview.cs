@@ -17,19 +17,19 @@ namespace LiberaFx.Unity
         private GameObject root;
         // Place at (#239, as Godot's): the world origin or a GameObject the root follows while it moves.
         private Transform follow;
-        private LiberaFxSpawnableAsset package;
+        private LiberaFxEffectAsset package;
         private LiberaFxUnityBindingAsset bindings;
-        private LiberaFxSpawnableComponent effect;
+        private LiberaFxEffect effect;
         // #179 the editor's preview motion: one owner matrix per instance (row-major, column vectors, effect space =
         // Unity space). Instance 0 is `effect`; Random scatter adds copies of the same package, each its own instance.
-        private readonly System.Collections.Generic.List<LiberaFxSpawnableComponent> copies =
-            new System.Collections.Generic.List<LiberaFxSpawnableComponent>();
+        private readonly System.Collections.Generic.List<LiberaFxEffect> copies =
+            new System.Collections.Generic.List<LiberaFxEffect>();
         private Matrix4x4[] instanceMatrices = { Matrix4x4.identity };
         private readonly LiberaFxPreviewClient client = new LiberaFxPreviewClient();
         // #179 the instances step together in one effect world, so they write and read World Fields together.
         private readonly LiberaFxPreviewWorld world = new LiberaFxPreviewWorld();
-        private readonly System.Collections.Generic.List<LiberaFxSpawnableComponent> stepping =
-            new System.Collections.Generic.List<LiberaFxSpawnableComponent>();
+        private readonly System.Collections.Generic.List<LiberaFxEffect> stepping =
+            new System.Collections.Generic.List<LiberaFxEffect>();
         private double time;
         private double targetTime;
         // #109/#145: the editor's tier preview, -1 = the project's mapping. Only this preview's effect uses it, and the
@@ -41,10 +41,10 @@ namespace LiberaFx.Unity
 
         internal GameObject PreviewObject => effect ? effect.gameObject : null;
         internal int InstanceCount => effect ? 1 + copies.Count : 0;
-        internal LiberaFxSpawnableComponent Instance(int index) => index == 0 ? effect : copies[index - 1];
+        internal LiberaFxEffect Instance(int index) => index == 0 ? effect : copies[index - 1];
         /// <summary>#263: the "statistics" message for the effect and its copies, or null when nothing plays.</summary>
         internal string StatisticsMessage(ulong programSequence) => LiberaFxPreviewStatistics.Build(Instances(), programSequence);
-        internal bool IsSeeking => effect && !effect.IsRootFinished && effect.ElapsedTime + 1e-6 < targetTime;
+        internal bool IsSeeking => effect && effect.State != LiberaFxEffectState.Finished && effect.EffectTime + 1e-6 < targetTime;
         internal double TargetTime => targetTime;
         internal int QualityTier => qualityTier;
 
@@ -130,7 +130,7 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("Unity preview requires a finite non-negative playback time.");
             }
             // The preview clock: the editor went back in time, so the host restarts before stepping toward it.
-            if (client.NeedsRestart(target, effect ? effect.ElapsedTime : 0, message.playing) &&
+            if (client.NeedsRestart(target, effect ? effect.EffectTime : 0, message.playing) &&
                 message.kind != NativePreview.FrameProgram)
             {
                 Restart();
@@ -228,7 +228,7 @@ namespace LiberaFx.Unity
             }
             Clear();
             bindings = LiberaFxUnityResourceIdentityAdapter.CreatePreviewBindings(Encoding.UTF8.GetString(payload, 8, size));
-            package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             package.hideFlags = HideFlags.HideAndDontSave;
             package.SetPackageBytes(payload.AsSpan(8 + size).ToArray());
             Restart();
@@ -270,7 +270,7 @@ namespace LiberaFx.Unity
                     throw new InvalidOperationException("Could not advance Unity preview: " + (failed ? failed.LastError : result.ToString()));
                 }
             }
-            time = effect.ElapsedTime;
+            time = effect.EffectTime;
         }
 
         private void Restart()
@@ -283,7 +283,7 @@ namespace LiberaFx.Unity
             time = 0;
         }
 
-        private LiberaFxSpawnableComponent CreateInstance(int index)
+        private LiberaFxEffect CreateInstance(int index)
         {
             if (!root)
             {
@@ -294,7 +294,7 @@ namespace LiberaFx.Unity
             owner.transform.SetParent(root.transform, false);
             owner.SetActive(false);
             Place(owner.transform, instanceMatrices[index]);
-            var instance = owner.AddComponent<LiberaFxSpawnableComponent>();
+            var instance = owner.AddComponent<LiberaFxEffect>();
             instance.EffectCameraOverride = SceneCamera?.Invoke();
             instance.PreviewQualityTier = qualityTier;
             if (instance.ConfigureForSession(package, bindings, true) != NativeResult.Ok)
@@ -302,14 +302,14 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("Could not configure Unity preview.");
             }
             owner.SetActive(true);
-            if (instance.Play() != NativeResult.Ok)
+            if (instance.Play() != NativeResult.Ok || instance.WaitsForLibraries)
             {
                 throw new InvalidOperationException("Could not play Unity preview: " + instance.LastError);
             }
             return instance;
         }
 
-        private System.Collections.Generic.IEnumerable<LiberaFxSpawnableComponent> Instances()
+        private System.Collections.Generic.IEnumerable<LiberaFxEffect> Instances()
         {
             if (effect) yield return effect;
             foreach (var copy in copies)

@@ -19,7 +19,7 @@ namespace LiberaFx.Unity.Editor
     {
         const string Key = "LiberaTopologyComputeVerification.Active";
         static readonly string[] Names = { "trail", "chain", "spatial", "shortest-path", "propagation", "sequential", "merged", "chain-placed" };
-        static LiberaFxSpawnableComponent[,] effects;
+        static LiberaFxEffect[,] effects;
         static int startFrame, compared;
         static long[] most;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "topology-compute-verification.txt");
@@ -51,18 +51,18 @@ namespace LiberaFx.Unity.Editor
                 {
                     Ribbon("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture", material)
                 });
-                effects = new LiberaFxSpawnableComponent[Names.Length, 2];
+                effects = new LiberaFxEffect[Names.Length, 2];
                 most = new long[Names.Length];
                 for (var i = 0; i < Names.Length; ++i)
                 {
                     var bytes = File.ReadAllBytes(Path.Combine(directory, Names[i] + ".lfxp"));
                     for (var backend = 0; backend < 2; ++backend)
                     {
-                        var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                        var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                         asset.SetPackageBytes(bytes);
                         var owner = new GameObject(Names[i] + (backend == 0 ? " Parent" : " ComputeOnly"));
                         owner.SetActive(false);
-                        var effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                        var effect = owner.AddComponent<LiberaFxEffect>();
                         Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure " + Names[i] + ": " + effect.LastError);
                         effect.TopologyBackend = backend == 0 ? LiberaFxTopologyBackendChoice.Parent : LiberaFxTopologyBackendChoice.ComputeOnly;
                         owner.SetActive(true);
@@ -95,7 +95,7 @@ namespace LiberaFx.Unity.Editor
                     Require(parent.computeUpdates == 0, Names[i] + ": Parent ran on compute");
                     Require(compute.cpuUpdates == 0 && compute.fallback == 0,
                         $"{Names[i]}: ComputeOnly ran {compute.cpuUpdates} updates on the CPU ({NativeTopologyCompute.FallbackName(compute.fallback)})");
-                    Require(effects[i, 0].ElapsedTime == effects[i, 1].ElapsedTime, Names[i] + ": the pair advanced together");
+                    Require(effects[i, 0].EffectTime == effects[i, 1].EffectTime, Names[i] + ": the pair advanced together");
                     Require(cpu.Count == gpu.Count, $"{Names[i]} frame {Time.frameCount - startFrame}: {cpu.Count} CPU floats, {gpu.Count} compute");
                     for (var k = 0; k < cpu.Count; ++k)
                         Require(Math.Abs(cpu[k] - gpu[k]) <= 1e-3f * Math.Max(1f, Math.Abs(cpu[k])),
@@ -103,7 +103,7 @@ namespace LiberaFx.Unity.Editor
                     most[i] = Math.Max(most[i], cpu.Count);
                 }
                 ++compared;
-                if (Time.frameCount < startFrame + 120 || effects[0, 0].ElapsedTime < 2.0) return;
+                if (Time.frameCount < startFrame + 120 || effects[0, 0].EffectTime < 2.0) return;
                 EditorApplication.update -= Check;
                 var report = "";
                 for (var i = 0; i < Names.Length; ++i)

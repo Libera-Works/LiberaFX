@@ -43,7 +43,7 @@ namespace LiberaFx.Unity.Editor
         private static RenderTexture target;
         private static string report = "";
         private static int step, frame, baseMaterials;
-        private static Func<int, LiberaFxSpawnableComponent> start;
+        private static Func<int, LiberaFxEffect> start;
         private static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "material-parameter-verification.txt");
         private static string Fixtures => Environment.GetEnvironmentVariable("LIBERAFX_MATERIAL_PARAMETER_FIXTURES");
 
@@ -265,7 +265,7 @@ ENDCG } } }
             var bindings = Bindings("metaball", Cube(false), null);
             ((LiberaFxUnityMaterialBinding[])typeof(LiberaFxUnityBindingAsset).GetField("materials", BindingFlags.NonPublic | BindingFlags.Instance)
                 .GetValue(bindings))[0].assetIdentity = "/Game/LiberaTests/M_MetaballSurface";
-            var lines = Play("metaball", bindings, Vector3.zero).GetEffectStatistics().Unmerged;
+            var lines = Play("metaball", bindings, Vector3.zero).Statistics.Unmerged;
             Check(lines.Any(line => line.Contains("Metaball Renderer") && line.Contains("cannot pass material parameters")),
                 "a metaball's statistics say it cannot pass parameters: " + string.Join("; ", lines));
             Clear();
@@ -308,19 +308,19 @@ ENDCG } } }
             return bindings;
         }
 
-        private static (LiberaFxSpawnableComponent component, NativeResult result) Configure(string package, LiberaFxUnityBindingAsset bindings, Vector3 place = default)
+        private static (LiberaFxEffect component, NativeResult result) Configure(string package, LiberaFxUnityBindingAsset bindings, Vector3 place = default)
         {
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             owned.Add(asset);
             asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(Fixtures, package + ".lfxp")));
             var owner = new GameObject(package);
             owner.transform.position = place;
             owner.SetActive(false);
-            var component = owner.AddComponent<LiberaFxSpawnableComponent>();
+            var component = owner.AddComponent<LiberaFxEffect>();
             return (component, component.ConfigureForSession(asset, bindings));
         }
 
-        private static LiberaFxSpawnableComponent Play(string package, LiberaFxUnityBindingAsset bindings, Vector3 place)
+        private static LiberaFxEffect Play(string package, LiberaFxUnityBindingAsset bindings, Vector3 place)
         {
             var (component, result) = Configure(package, bindings, place);
             effects.Add(component.gameObject);
@@ -405,7 +405,7 @@ ENDCG } } }
 
         private static void Verify(Case item)
         {
-            var components = effects.Select(owner => owner.GetComponent<LiberaFxSpawnableComponent>()).Where(component => component).ToArray();
+            var components = effects.Select(owner => owner.GetComponent<LiberaFxEffect>()).Where(component => component).ToArray();
             foreach (var component in components) Check(string.IsNullOrEmpty(component.LastError), item.name + ": " + component.LastError);
             if (item.surface != Surface.None)
             {
@@ -449,7 +449,7 @@ ENDCG } } }
                 {
                     var renderer = component.RootRenderScopeForDiagnostics.CpuRenderersForDiagnostics.Single().Model;
                     Check(renderer.Route == item.route, item.name + ": route " + renderer.Route + " (" + renderer.CpuReason + ")");
-                    var told = component.GetEffectStatistics().Unmerged.Any(line => line.Contains("UV channel 6"));
+                    var told = component.Statistics.Unmerged.Any(line => line.Contains("UV channel 6"));
                     Check(told == item.secondUv, item.name + ": the statistics " + (told ? "say" : "do not say") + " why it draws one by one");
                 }
             if (item.pick != null)

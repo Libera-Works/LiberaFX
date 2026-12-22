@@ -262,7 +262,7 @@ so the same `.lfxp` looks the same size everywhere:
   properties, Field shapes, queries and physics events, Point Sets from engine
   meshes, Skeletal Pose Source bones, procedural meshes, and spatial
   Input Properties set with **Set Property Spatial** (Unreal),
-  `SetGameSpatialProperty` (Unity) or `set_game_spatial_property` (Godot).
+  `SetPropertySpatial` (Unity) or `set_game_spatial_property` (Godot).
   **Set Property Values** (Unreal; the call without a kind in the others) passes numbers through unchanged: use it for
   values that are not positions or directions.
 * **Sprite size:** a sprite's size is metres from its Render Graph times the
@@ -301,7 +301,7 @@ so the same `.lfxp` looks the same size everywhere:
   to it. An engine of your own declares its space the same way
   ([Integrate into your own engine](custom-engine.md#engine-definition)).
 * **A game with its own space** (a Z-up game, other units) changes the basis
-  where the effect plays: Unity `LiberaFxSpawnableComponent.CoordinateBasis`
+  where the effect plays: Unity `LiberaFxEffect.CoordinateBasis`
   (Inspector or script, from the next Play), Unreal **Effect Axes** and
   **Host Units Per Metre** on Libera Effect / Libera Spawnable (Details or
   Blueprint), Godot `set_coordinate_basis()` on the player before it plays.

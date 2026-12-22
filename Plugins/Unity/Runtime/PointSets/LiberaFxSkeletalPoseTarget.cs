@@ -242,7 +242,7 @@ namespace LiberaFx.Unity
             return true;
         }
 
-        internal NativeResult Publish(LiberaFxSpawnableComponent owner,
+        internal NativeResult Publish(LiberaFxEffect owner,
             NativeInstance.NativeSpawnableHostBase host)
         {
             var valid = LiberaFxSkeletalPoseTarget.TryCapture(Binding, owner, Lease, out var snapshot);
@@ -354,7 +354,7 @@ namespace LiberaFx.Unity
         }
 
         internal static bool TryCapture(LiberaFxSkeletalPoseBinding binding,
-            LiberaFxSpawnableComponent owner, LiberaFxSkeletalPoseLease lease,
+            LiberaFxEffect owner, LiberaFxSkeletalPoseLease lease,
             out LiberaFxSkeletalPoseSnapshot snapshot)
         {
             RequireMainThread();

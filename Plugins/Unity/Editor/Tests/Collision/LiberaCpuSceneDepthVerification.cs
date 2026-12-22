@@ -21,7 +21,7 @@ namespace LiberaFx.Unity.Editor
     {
         const string Key = "LiberaCpuSceneDepthVerification.Active";
         const string CaptureKey = "LiberaCpuSceneDepthVerification.Capture";
-        static LiberaFxSpawnableComponent effect;
+        static LiberaFxEffect effect;
         static byte[] nodeId;
         static float startTime;
         static bool capture;
@@ -77,11 +77,11 @@ namespace LiberaFx.Unity.Editor
                     LiberaFxSharedSimulation.SetSceneDepthForTest(Enumerable.Repeat(10f, size * size).ToArray(), size, size,
                         new double[] { 1, 0, 0, 0, 0, 0, -1, 10, 0, 1, 0, 0, 0, 0, 0, 1 }, 0.5, 0.5); // about 127 degrees: +-20 m
                 }
-                var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(bytes);
                 var owner = new GameObject("Sparks");
                 owner.SetActive(false);
-                effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                effect = owner.AddComponent<LiberaFxEffect>();
                 Require(effect.ConfigureForSession(asset, ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>()) == NativeResult.Ok,
                     "Configure: " + effect.LastError);
                 owner.SetActive(true);

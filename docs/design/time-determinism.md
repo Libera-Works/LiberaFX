@@ -80,7 +80,7 @@ Built 2026-12-14.
     (`EmitterResources::drawParticles`), in `PackageGpuRenderer::advance`; Unity: `LiberaGpuParticleRuntime.Blend.cs`
     (`DrawParticles`), driven by `LiberaFxRenderScope.BlendFixed`. Effects without a fixed step allocate nothing.
   - *Engine switch.* Unreal `ULiberaEffectComponent::SetRenderInterpolation`, `ULiberaSpawnableComponent::ReadRenderBlend` (C++), Unity
-    `LiberaFxSpawnableComponent.RenderInterpolation` (null = the runtime default) / `RenderBlend`, Godot
+    `LiberaFxEffect.RenderInterpolation` (null = the runtime default) / `RenderBlend`, Godot
     `LiberaEffectPlayer.set_render_interpolation` / `get_render_interpolation` / `get_render_blend`.
   - *Attached effects (#283).* A draw whose Draw Matrix is the owner's matrix times a matrix that does not depend on
     the owner (Owner Matrix itself, or through Reroute, Matrix Multiply's Parent and Transform's Parent, the other
@@ -128,7 +128,7 @@ Built 2026-12-14.
   (draws the last step). Every step has the same delta at every frame rate (Godot: the step length; Unreal: step end
   minus the previous step end, the same values at every rate). Unreal: `LiberaSpawnableRenderFixedStep.cpp`
   (`FLiberaScopedGpuDispatch::Steps`); Godot: `Player::advanceGpu` (`EmitterFrame::inputStep`); Unity:
-  `LiberaFxRenderScope.StepFixed` and `LiberaFxSpawnableComponent.FixedStep.cs`. Godot's game player and execution
+  `LiberaFxRenderScope.StepFixed` and `LiberaFxEffect.FixedStep.cs`. Godot's game player and execution
   debugger share `PackageGpuRenderer::advanceFrame`. Not changed: no GPU shader or particle layout.
 - **Tests.** `--fixed-step`: settings, package block, CpuFountain at 60 Hz bit-identical at 30/60/144 fps over 2 s
   (and different without the fixed step), a 1 s hitch runs 4 steps. `--fixed-step-gpu`: the recorded per-step
@@ -155,7 +155,7 @@ spawn place in the Play frame and frame N shows N engine deltas of motion.
   frames (past-assets.md). The other candidate, "the first Advance after Play spawns", would make the burst's first
   visible position already moved by one frame and would make the first frame's delta differ between engines that
   have one (Godot's first `_process`) and those that do not.
-- **Engines.** Unreal (`ULiberaSpawnableComponent::Play`) and Unity (`LiberaFxSpawnableComponent.Play`) already ran
+- **Engines.** Unreal (`ULiberaSpawnableComponent::Play`) and Unity (`LiberaFxEffect.Play`) already ran
   the start step, and their GPU paths spawn a pending burst on a zero-delta dispatch (Unreal
   `LiberaGpuFrameBoundary::NeedsSimulation`, Unity `LiberaFxRenderScope.Initialize`). Godot did not:
   `LiberaEffectPlayer::play_package` only armed playback and the GPU renderer skipped every zero-delta frame, so the

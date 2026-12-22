@@ -19,7 +19,7 @@ namespace LiberaFx.Unity.Editor
     public static class LiberaSceneDepthVerification
     {
         const string Key = "LiberaSceneDepthVerification.Active";
-        static LiberaFxSpawnableComponent effect;
+        static LiberaFxEffect effect;
         static float startTime;
         static bool capture;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "scene-depth-verification.txt");
@@ -58,11 +58,11 @@ namespace LiberaFx.Unity.Editor
                 var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
                 var field = typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
                 field.SetValue(bindings, new[] { new LiberaFxUnityGpuProgramBinding { nodeId = node, spawnRate = 1, sizeScale = 1 } });
-                var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(bytes);
                 var owner = new GameObject("Falling");
                 owner.SetActive(false);
-                effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                effect = owner.AddComponent<LiberaFxEffect>();
                 Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + effect.LastError);
                 owner.SetActive(true);
                 Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);

@@ -23,7 +23,7 @@ namespace LiberaFx.Unity.Editor
         static string[][] lines;
         static string directory, report;
         static Material red;
-        static LiberaFxSpawnableComponent effect;
+        static LiberaFxEffect effect;
         static int current, startFrame;
         static Camera camera;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "gpu-ribbon-material-verification.txt");
@@ -76,11 +76,11 @@ namespace LiberaFx.Unity.Editor
             Set(bindings, "renderAssets", Array.Empty<LiberaFxUnityRenderAssetBinding>());
             Set(bindings, "materials", new[] { new LiberaFxUnityMaterialBinding { assetIdentity = "/Game/LiberaTests/M_RibbonSurface",
                 material = red, tintPropertyName = "_Color" } });
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, name + ".lfxp")));
             var owner = new GameObject(name);
             owner.SetActive(false);
-            effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+            effect = owner.AddComponent<LiberaFxEffect>();
             Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure " + name + ": " + effect.LastError);
             owner.SetActive(true);
             Require(effect.Play() == NativeResult.Ok, "Play " + name + ": " + effect.LastError);
@@ -89,7 +89,7 @@ namespace LiberaFx.Unity.Editor
 
         static void Check()
         {
-            if (Time.frameCount < startFrame + 30 || effect.ElapsedTime < 0.5) return;
+            if (Time.frameCount < startFrame + 30 || effect.EffectTime < 0.5) return;
             try
             {
                 var name = lines[current][0];

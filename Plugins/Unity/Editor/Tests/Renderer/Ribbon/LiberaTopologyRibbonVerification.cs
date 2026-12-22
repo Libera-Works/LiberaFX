@@ -27,7 +27,7 @@ namespace LiberaFx.Unity.Editor
             "point-set-topology-plain", "point-set-topology",
             // #183: a Point Set joined by Point Order (closed) and drawn by four Direct Ribbons, no particles.
             "point-set-rings" };
-        static LiberaFxSpawnableComponent[] effects;
+        static LiberaFxEffect[] effects;
         static int startFrame;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "topology-ribbon-verification.txt");
 
@@ -57,14 +57,14 @@ namespace LiberaFx.Unity.Editor
                 {
                     Ribbon("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture", material)
                 });
-                effects = new LiberaFxSpawnableComponent[Names.Length];
+                effects = new LiberaFxEffect[Names.Length];
                 for (var i = 0; i < Names.Length; ++i)
                 {
-                    var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                    var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                     asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, Names[i] + ".lfxp")));
                     var owner = new GameObject(Names[i]);
                     owner.SetActive(false);
-                    effects[i] = owner.AddComponent<LiberaFxSpawnableComponent>();
+                    effects[i] = owner.AddComponent<LiberaFxEffect>();
                     Require(effects[i].ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure " + Names[i] + ": " + effects[i].LastError);
                     owner.SetActive(true);
                     Require(effects[i].Play() == NativeResult.Ok, "Play " + Names[i] + ": " + effects[i].LastError);
@@ -78,7 +78,7 @@ namespace LiberaFx.Unity.Editor
         static void Check()
         {
             // Effect time as on Unreal and Godot (120 steps of 1/60 s); batchmode frames can be short.
-            if (Time.frameCount < startFrame + 120 || Array.Exists(effects, effect => effect.ElapsedTime < 2.5)) return;
+            if (Time.frameCount < startFrame + 120 || Array.Exists(effects, effect => effect.EffectTime < 2.5)) return;
             EditorApplication.update -= Check;
             try
             {
@@ -88,7 +88,7 @@ namespace LiberaFx.Unity.Editor
                 {
                     Require(string.IsNullOrEmpty(effects[i].LastError), Names[i] + " has no error: " + effects[i].LastError);
                     uploaded[i] = effects[i].RenderStatistics.uploadedVertices;
-                    report += $"{Names[i]}: t={effects[i].ElapsedTime:F2} uploadedVertices={uploaded[i]} uploads={effects[i].RenderStatistics.geometryUploads}\n";
+                    report += $"{Names[i]}: t={effects[i].EffectTime:F2} uploadedVertices={uploaded[i]} uploads={effects[i].RenderStatistics.geometryUploads}\n";
                 }
                 Require(uploaded[0] > 0 && uploaded[3] > 0, "The particles draw: " + report);
                 Require(uploaded[1] > uploaded[0], "The Trail ribbon draws geometry: " + report);
@@ -101,7 +101,7 @@ namespace LiberaFx.Unity.Editor
                 Require(uploaded[12] > uploaded[11], "The Point Set topology draws geometry: " + report);
                 Require(uploaded[13] > 0, "The Point Set rings draw without a particle system: " + report);
                 // #194: Direct Draws only at the root, End automatically when idle on: the effect has no end of its own.
-                Require(!effects[13].IsRootFinished, "The Point Set rings are still playing (a Direct Draw-only effect stays until stopped): " + report);
+                Require(effects[13].State != LiberaFxEffectState.Finished, "The Point Set rings are still playing (a Direct Draw-only effect stays until stopped): " + report);
                 File.WriteAllText(ResultPath, report + "PASS: Unity draws particle and Field topologies with Ribbon renderer\n");
                 Finish(null);
             }

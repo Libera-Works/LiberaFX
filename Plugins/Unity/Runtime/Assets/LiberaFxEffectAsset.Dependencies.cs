@@ -7,7 +7,7 @@ namespace LiberaFx.Unity
     // #217 (dependency-graph.md §7): the hard dependencies of the package's dependency table. A Unity export names
     // each engine resource by its identity (GUID:local id, or a project path); the import resolves them into this
     // asset's bindings, which are Unity's own hard references, so a build carries them. Nothing is loaded here.
-    public sealed partial class LiberaFxSpawnableAsset
+    public sealed partial class LiberaFxEffectAsset
     {
         /// <summary>
         /// The unresolved hard dependencies, one line each: an engine resource of the table that neither an import

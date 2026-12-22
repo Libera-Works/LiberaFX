@@ -69,9 +69,9 @@ An Input Property keeps the latest state; an Input Signal says that something ha
 
 ```csharp
 // Unity: two impacts in one frame, each with its own world position (converted to metres, Y up)
-fx.FireGameSignalAt("Impact", hitA.point);
-fx.FireGameSignalAt("Impact", hitB.point);
-fx.FireGameSignal("Charge", 0.8f);                       // a Float signal, as it is
+fx.SendSignal("Impact", hitA.point);
+fx.SendSignal("Impact", hitB.point);
+fx.SendSignal("Charge", 0.8f);                           // a Float signal, as it is
 ```
 
 ```gdscript
@@ -91,26 +91,26 @@ In Unreal, use **Send Signal Location** (cm, converted once), **Send Signal Floa
 
 ## 3. Call it from the engine
 
-| | Unity (`LiberaFxSpawnableComponent`) | Unreal (`ULiberaEffectComponent`) | Godot (`LiberaEffectPlayer`) |
+| | Unity (`LiberaFxEffect`) | Unreal (`ULiberaEffectComponent`) | Godot (`LiberaEffectPlayer`) |
 | --- | --- | --- | --- |
-| Fire an Input Signal | `FireGameSignal("Impact")` | **Send Signal** (Blueprint category *Libera Runtime \| Game I/O*) | `fire_game_signal("Impact")` |
-| Fire a signal with a value, as it is | `FireGameSignal(name, double[])`, `FireGameSignal(name, float)`, `FireGameSignal(name, Color)` | **Send Signal Values / Float / Color** | `fire_game_signal_value(name, PackedFloat64Array)` |
-| Fire a signal with a position, direction or transform in engine coordinates | `FireGameSignalAt(name, worldPosition)`, `FireGameSpatialSignal(name, kind, values)` | **Send Signal Location**, **Send Signal Transform**, **Send Signal Spatial** | `fire_game_signal_at(name, position)`, `fire_game_spatial_signal(name, kind, values)` |
-| Set an Input Property | `SetGameProperty("Charge", new double[] { 0.8 })`, or `SetGameProperty(name, bool)` | **Set Property Float**, **Set Property Bool**, **Set Property Color**, or **Set Property Values** with an array of doubles | `set_game_property("Charge", PackedFloat64Array([0.8]))`, `set_game_bool_property(name, value)` |
-| Set a position, direction or transform in engine coordinates ([converted to metres, Y up](engine-differences.md#units)) | `SetGameSpatialProperty(name, SpatialValueKind.Position, values)` | **Set Property Spatial**, **Set Property Location**, **Set Property Transform** | `set_game_spatial_property(name, kind, values)` |
-| Receive outputs | `GameIoEventReceived` event (`GameIoEvent`: `PortName`, `Values`, `ContainerId`, `InstanceId`) | **On Signal** and **On Property Changed** (`Name`, `Values`, `Container Id`, `Instance Id`) | `game_io_event(event)` signal (dictionary: `name`, `kind_name`, `values`, `container_id`, `instance_id`) |
+| Fire an Input Signal | `SendSignal("Impact")` | **Send Signal** (Blueprint category *Libera Runtime \| Game I/O*) | `fire_game_signal("Impact")` |
+| Fire a signal with a value, as it is | `SendSignal(name, double[])`, `SendSignal(name, float)`, `SendSignal(name, Color)` | **Send Signal Values / Float / Color** | `fire_game_signal_value(name, PackedFloat64Array)` |
+| Fire a signal with a position, direction or transform in engine coordinates | `SendSignal(name, Vector3 worldPosition)`, `SendSignal(name, Matrix4x4)`, `SendSignalSpatial(name, kind, values)` | **Send Signal Location**, **Send Signal Transform**, **Send Signal Spatial** | `fire_game_signal_at(name, position)`, `fire_game_spatial_signal(name, kind, values)` |
+| Set an Input Property | `SetProperty("Charge", 0.8f)`, also with `bool`, `Color` or `double[]`; `ClearProperty(name)` goes back to the package's value | **Set Property Float**, **Set Property Bool**, **Set Property Color**, or **Set Property Values** with an array of doubles | `set_game_property("Charge", PackedFloat64Array([0.8]))`, `set_game_bool_property(name, value)` |
+| Set a position, direction or transform in engine coordinates ([converted to metres, Y up](engine-differences.md#units)) | `SetProperty(name, Vector3 worldPosition)`, `SetProperty(name, Matrix4x4)`, `SetPropertySpatial(name, kind, values)` | **Set Property Spatial**, **Set Property Location**, **Set Property Transform** | `set_game_spatial_property(name, kind, values)` |
+| Receive outputs | `SignalReceived` and `PropertyChanged` events (`LiberaFxGameIoEvent`: `Name`, `Values`, `ContainerId`, `InstanceId`); `TryGetProperty(name, out …)` reads a property at any time | **On Signal** and **On Property Changed** (`Name`, `Values`, `Container Id`, `Instance Id`) | `game_io_event(event)` signal (dictionary: `name`, `kind_name`, `values`, `container_id`, `instance_id`) |
 | Turn an output position, direction or transform into engine coordinates | `ConvertEffectToWorld(kind, values, out world)`, `EffectPositionToWorld(position)` | **Convert Effect To World** (kind, values), **Effect Location To World** | `convert_coordinates(values, kind, true)`, then add `get_effect_origin()` to a position |
-| List the ports | — | — | `get_game_io_ports()` |
+| List the ports | `GetGameIoPorts()` | — | `get_game_io_ports()` |
 
 ```csharp
 // Unity
-var fx = GetComponent<LiberaFxSpawnableComponent>();
-fx.GameIoEventReceived += e =>
+var fx = GetComponent<LiberaFxEffect>();
+fx.SignalReceived += e =>
 {
-    if (e.PortName == "ImpactStarted") Debug.Log("Impact started");
+    if (e.Name == "ImpactStarted") Debug.Log("Impact started");
 };
-fx.SetGameProperty("Charge", new double[] { 0.8 });
-fx.FireGameSignal("Impact");
+fx.SetProperty("Charge", 0.8f);
+fx.SendSignal("Impact");
 ```
 
 ```gdscript
@@ -184,7 +184,7 @@ keep their values until the next one.
 
 Who reports a jump:
 
-| | Unity (`LiberaFxSpawnableComponent`) | Unreal (`ULiberaEffectComponent`) | Godot (`LiberaEffectPlayer`) |
+| | Unity (`LiberaFxEffect`) | Unreal (`ULiberaEffectComponent`) | Godot (`LiberaEffectPlayer`) |
 | --- | --- | --- | --- |
 | The game, with both transforms | `ReportOwnerDiscontinuity(previous, next, kind)` | **Report Owner Discontinuity** | `report_owner_discontinuity(previous, next, kind)` |
 | The game, from where the owner was and is | `ReportOwnerJump(kind)` | **Report Owner Jump** | `report_owner_jump(kind)` |

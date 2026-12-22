@@ -18,7 +18,7 @@ namespace LiberaFx.Unity.Editor
         private static readonly List<int> eventFrames = new List<int>();
         private static readonly List<string> proof = new List<string>();
         private static GameObject target;
-        private static LiberaFxSpawnableComponent component;
+        private static LiberaFxEffect component;
         private static LiberaFxUnityBindingAsset bindingsAsset;
         private static Material sharedMaterial;
         private static Mesh sphereMesh;
@@ -48,7 +48,7 @@ namespace LiberaFx.Unity.Editor
                 SessionState.SetBool(ReloadOptionsKey, EditorSettings.enterPlayModeOptionsEnabled);
                 SessionState.SetBool(SessionKey, true);
                 AssetDatabase.ImportAsset(AssetPath, ImportAssetOptions.ForceSynchronousImport);
-                var asset = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(AssetPath);
+                var asset = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(AssetPath);
                 Require(asset && asset.PackageBytes.SequenceEqual(File.ReadAllBytes(fixture)),
                     "LFXP importer did not preserve the complete binary.");
                 EditorSettings.enterPlayModeOptionsEnabled = false;
@@ -66,22 +66,23 @@ namespace LiberaFx.Unity.Editor
                 Debug.Log("LIBERA-SKIP {argument:LIBERAFX_UNITY_SCRIPT_ACTION_FIXTURE} the script action part needs the ScriptAction fixture");
                 return;
             }
-            var package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             var actionTarget = new GameObject("LIBERA FX script action verification");
             try
             {
                 package.SetPackageBytes(File.ReadAllBytes(fixture));
                 actionTarget.SetActive(false);
-                var player = actionTarget.AddComponent<LiberaFxSpawnableComponent>();
+                var player = actionTarget.AddComponent<LiberaFxEffect>();
                 Require(player.ConfigureForSession(package, null, true) == NativeResult.Ok,
                     "Could not configure script action fixture.");
                 var mainThread = System.Threading.Thread.CurrentThread.ManagedThreadId;
                 var calls = 0;
-                var received = new List<GameIoEvent>();
-                player.GameIoEventReceived += received.Add;
+                var received = new List<LiberaFxGameIoEvent>();
+                player.SignalReceived += received.Add;
+                player.PropertyChanged += received.Add;
                 Require(player.BindScriptAction("action.sample", item =>
                 {
-                    if (item.PortName == "action.sample" &&
+                    if (item.Name == "action.sample" &&
                         System.Threading.Thread.CurrentThread.ManagedThreadId == mainThread)
                     {
                         ++calls;
@@ -89,29 +90,29 @@ namespace LiberaFx.Unity.Editor
                     return new[] { 42d };
                 }, "reply"), "Could not bind action before playback.");
                 bool Observed(double value) => received.Any(item =>
-                    item.PortName == "observed" && item.Width == 1 &&
+                    item.Name == "observed" && item.Width == 1 &&
                     Math.Abs(item.Values[0] - value) < 1e-5);
 
                 actionTarget.SetActive(true);
                 Require(player.Play() == NativeResult.Ok &&
-                    player.FireGameSignal("trigger") == NativeResult.Ok && calls == 1 &&
-                    received.Any(item => item.PortName == "action.sample") && !Observed(42),
+                    player.SendSignal("trigger") == NativeResult.Ok && calls == 1 &&
+                    received.Any(item => item.Name == "action.sample") && !Observed(42),
                     "Action did not run on the main thread, skipped ordinary listeners, or wrote during evaluation.");
                 var advance = player.AdvancePreview(0.01);
                 Require(advance == NativeResult.Ok && Observed(42),
                     $"Action result did not reach the next evaluation ({advance}): " +
                     string.Join("; ", received.Select(item =>
-                        $"{item.PortName}=[{string.Join(", ", item.Values.Take(item.Width))}]")));
+                        $"{item.Name}=[{string.Join(", ", item.Values.Take(item.Width))}]")));
 
                 var replacement = NativeResult.NotReady;
                 Require(player.UnbindScriptAction("action.sample") &&
                     player.BindScriptAction("action.sample", _ =>
                     {
-                        replacement = player.Play();
+                        replacement = player.Restart();
                         return new[] { 999d };
                     }, "reply"), "Could not replace action binding.");
                 received.Clear();
-                Require(player.FireGameSignal("trigger") == NativeResult.Ok &&
+                Require(player.SendSignal("trigger") == NativeResult.Ok &&
                     replacement == NativeResult.Ok && Observed(0),
                     "Action failed to replace playback with a fresh package.");
                 Require(player.AdvancePreview(0.01) == NativeResult.Ok && !Observed(999),
@@ -150,14 +151,14 @@ namespace LiberaFx.Unity.Editor
                 Time.timeScale = 1;
                 target = new GameObject("LIBERA FX Spawnable Play Mode verification");
                 target.SetActive(false);
-                component = target.AddComponent<LiberaFxSpawnableComponent>();
+                component = target.AddComponent<LiberaFxEffect>();
                 Require(component.GetTemplateCount(out _) == NativeResult.NotReady &&
                     component.GetRootPayload(SpawnableTemplatePayloadKind.RenderConfiguration, out _) == NativeResult.NotReady,
                     "An inactive component exposed template metadata without a host.");
                 var settings = new SerializedObject(component);
-                settings.FindProperty("effect").objectReferenceValue =
-                    AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(AssetPath);
-                settings.FindProperty("playRate").floatValue = 0.5f;
+                settings.FindProperty("package").objectReferenceValue =
+                    AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(AssetPath);
+                settings.FindProperty("timeScale").floatValue = 0.5f;
                 settings.ApplyModifiedPropertiesWithoutUndo();
                 component.HostEventReceived += item =>
                 {
@@ -192,7 +193,7 @@ namespace LiberaFx.Unity.Editor
                 VerifyRejectedPreflight("does not exist on Material binding 'builtin:unlit-color'");
                 proof.Add("Missing Unity shader-property target rejected before native OnStart: PASS");
                 SetMaterialPropertyMappings("Color", "_Color");
-                component.RuntimeError += error => throw new InvalidOperationException("Runtime error: " + error);
+                component.Error += (error, message) => throw new InvalidOperationException("Runtime error: " + error + ": " + message);
                 Application.logMessageReceived += OnLog;
                 target.SetActive(true);
                 startUnityTime = Time.timeAsDouble;
@@ -232,24 +233,24 @@ namespace LiberaFx.Unity.Editor
                 switch (phase)
                 {
                     case 0:
-                        Require(Math.Abs(component.ElapsedTime - (Time.timeAsDouble - startUnityTime) * 0.5) <= 0.25,
+                        Require(Math.Abs(component.EffectTime - (Time.timeAsDouble - startUnityTime) * 0.5) <= 0.25,
                             "Effect time did not advance at half Unity's game-time rate.");
-                        if (component.ElapsedTime >= 2 && component.ElapsedTime < 3.5)
+                        if (component.EffectTime >= 2 && component.EffectTime < 3.5)
                         {
-                            Require(!component.IsRootFinished, "Root finished before its child drained.");
+                            Require(component.State != LiberaFxEffectState.Finished, "Root finished before its child drained.");
                             waitedForChildren = true;
                         }
-                        if (!component.IsRootFinished) return;
+                        if (component.State != LiberaFxEffectState.Finished) return;
                         Require(waitedForChildren, "Did not observe root waiting for its child.");
                         VerifyAutomaticEnd();
                         Require(component.RenderStatistics.activeSubmissions == 0,
                             "Natural scope completion left a visible renderer behind.");
                         proof.Add("Automatic Update, half-rate playback, child draining and exactly-once natural Destroy: PASS");
-                        stoppedAt = component.ElapsedTime;
+                        stoppedAt = component.EffectTime;
                         Next(1, 3);
                         break;
                     case 1:
-                        Require(events.Count == 6 && component.ElapsedTime == stoppedAt,
+                        Require(events.Count == 6 && component.EffectTime == stoppedAt,
                             "Finished root continued updating or emitted duplicate events.");
                         Require(component.Stop() == NativeResult.Ok && events.Count == 6,
                             "Stop after natural completion emitted extra events.");
@@ -257,13 +258,13 @@ namespace LiberaFx.Unity.Editor
                             out _) == NativeResult.NotReady, "Stopped component retained its root payload host.");
                         ClearEvents();
                         Time.captureDeltaTime = 5;
-                        SetPlayRate(1);
+                        SetTimeScale(1);
                         Require(component.Play() == NativeResult.Ok,
                             "Could not restart completed effect for the skipped-frame regression.");
                         Next(8, 1);
                         break;
                     case 8:
-                        Require(component.IsRootFinished && component.LastError == null &&
+                        Require(component.State == LiberaFxEffectState.Finished && component.LastError == null &&
                             component.ActiveRenderScopeCount == 0 &&
                             component.RenderStatistics.activeSubmissions == 0,
                             "A large frame crossing a finite lifetime left stale render scopes or failed playback.");
@@ -279,22 +280,22 @@ namespace LiberaFx.Unity.Editor
                         Next(2, 4);
                         break;
                     case 2:
-                        Require(component.ElapsedTime == 0 && events.Count == 1,
+                        Require(component.EffectTime == 0 && events.Count == 1,
                             "Unity timeScale zero did not pause lifecycle time.");
-                        SetPlayRate(0);
+                        SetTimeScale(0);
                         Time.timeScale = 1;
                         Next(3, 4);
                         break;
                     case 3:
-                        Require(component.ElapsedTime == 0 && events.Count == 1,
-                            "PlayRate zero did not pause lifecycle time.");
-                        proof.Add("Unity timeScale zero and PlayRate zero pause/resume: PASS");
-                        SetPlayRate(1);
+                        Require(component.EffectTime == 0 && events.Count == 1,
+                            "Time Scale zero did not pause lifecycle time.");
+                        proof.Add("Unity timeScale zero and the effect's Time Scale zero pause/resume: PASS");
+                        SetTimeScale(1);
                         Next(4, 1);
                         break;
                     case 4:
-                        if (component.ElapsedTime == 0) return;
-                        Require(component.ElapsedTime < 2 && !component.IsRootFinished,
+                        if (component.EffectTime == 0) return;
+                        Require(component.EffectTime < 2 && component.State != LiberaFxEffectState.Finished,
                             "Did not resume before the natural deadline.");
                         Require(component.Stop() == NativeResult.Ok, "Manual Stop failed.");
                         Require(component.GetTemplateCount(out _) == NativeResult.NotReady,
@@ -302,40 +303,40 @@ namespace LiberaFx.Unity.Editor
                         VerifyInterrupted();
                         Require(component.RenderStatistics.activeSubmissions == 0,
                             "Manual Stop left a visible renderer behind.");
-                        Require(component.FireGameSignal("unused") == NativeResult.NotReady,
+                        Require(component.SendSignal("unused") == NativeResult.NotReady,
                             "Manual Stop retained the native host.");
                         proof.Add("Manual Stop releases host without natural Destroy: PASS");
                         ClearEvents();
                         Require(component.Play() == NativeResult.Ok, "Restart after Stop failed.");
                         component.enabled = false;
                         VerifyInterrupted();
-                        stoppedAt = component.ElapsedTime;
+                        stoppedAt = component.EffectTime;
                         Next(5, 3);
                         break;
                     case 5:
-                        Require(events.Count == 2 && component.ElapsedTime == stoppedAt,
+                        Require(events.Count == 2 && component.EffectTime == stoppedAt,
                             "Disabled component kept updating.");
                         ClearEvents();
                         component.enabled = true;
-                        Require(events.Count == 1 && events[0].Kind == 1 && component.ElapsedTime == 0,
+                        Require(events.Count == 1 && events[0].Kind == 1 && component.EffectTime == 0,
                             "Automatic OnEnable did not restart from zero.");
                         proof.Add("Automatic OnDisable cleanup and OnEnable restart: PASS");
                         Next(6, 1);
                         break;
                     case 6:
-                        Require(component.Play() == NativeResult.Ok, "Explicit restart failed.");
+                        Require(component.Restart() == NativeResult.Ok, "Explicit restart failed.");
                         Require(events.Count == 3 && events[1].Kind == 2 && events[2].Kind == 1 &&
-                            events[2].Time == 0 && component.ElapsedTime == 0,
+                            events[2].Time == 0 && component.EffectTime == 0,
                             "Restart did not interrupt the old instance and spawn a new one at zero.");
-                        Require(component.Play(false) == NativeResult.Ok && events.Count == 3,
-                            "Play without restart duplicated OnStart.");
+                        Require(component.Play() == NativeResult.Ok && events.Count == 3,
+                            "Play on a playing effect started it again.");
                         UnityEngine.Object.Destroy(target);
                         Next(7, 3);
                         break;
                     case 7:
                         Require(target == null && events.Count == 4 && events[3].Kind == 2 &&
                             !events.Any(item => item.Kind == 3), "Destroy did not clean up without natural Destroy.");
-                        proof.Add("Explicit restart, non-restarting Play and actual object destruction: PASS");
+                        proof.Add("Restart, Play that leaves a playing effect alone and actual object destruction: PASS");
                         Finish(null);
                         break;
                 }
@@ -384,9 +385,9 @@ namespace LiberaFx.Unity.Editor
             {
                 4u, spawn.ContainerId, instanceId, 0.125, 0xABCDEFUL, signalNodeId, 0UL
             });
-            var host = typeof(LiberaFxSpawnableComponent)
+            var host = typeof(LiberaFxEffect)
                 .GetField("host", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(component);
-            var batchHandler = typeof(LiberaFxSpawnableComponent).GetMethod(
+            var batchHandler = typeof(LiberaFxEffect).GetMethod(
                 "ProcessHostEventBatch", BindingFlags.Instance | BindingFlags.NonPublic);
             Require(host != null && batchHandler != null,
                 "Could not access the event batch pipeline for the Signal regression.");
@@ -427,10 +428,10 @@ namespace LiberaFx.Unity.Editor
             eventFrames.Clear();
         }
 
-        private static void SetPlayRate(float value)
+        private static void SetTimeScale(float value)
         {
             var settings = new SerializedObject(component);
-            settings.FindProperty("playRate").floatValue = value;
+            settings.FindProperty("timeScale").floatValue = value;
             settings.ApplyModifiedPropertiesWithoutUndo();
         }
 

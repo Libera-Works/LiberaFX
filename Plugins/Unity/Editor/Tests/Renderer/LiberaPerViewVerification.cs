@@ -198,7 +198,7 @@ namespace LiberaFx.Unity.Editor
         }
 
         // The pixels that are not background after some frames in which both cameras render.
-        static (int left, int right) Look(LiberaFxSpawnableComponent component, Camera left, Camera right, ref double time, int frames)
+        static (int left, int right) Look(LiberaFxEffect component, Camera left, Camera right, ref double time, int frames)
         {
             (int left, int right) seen = default;
             for (var frame = 0; frame < frames; ++frame)
@@ -253,13 +253,13 @@ namespace LiberaFx.Unity.Editor
             return bindings;
         }
 
-        static LiberaFxSpawnableComponent Play(string name, byte[] package, LiberaFxUnityBindingAsset bindings)
+        static LiberaFxEffect Play(string name, byte[] package, LiberaFxUnityBindingAsset bindings)
         {
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(package);
             var gameObject = new GameObject(name);
             gameObject.SetActive(false);
-            var component = gameObject.AddComponent<LiberaFxSpawnableComponent>();
+            var component = gameObject.AddComponent<LiberaFxEffect>();
             Require(component.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, name + ": configuration failed: " + component.LastError);
             gameObject.SetActive(true);
             Require(component.Play() == NativeResult.Ok, name + " does not play: " + component.LastError);

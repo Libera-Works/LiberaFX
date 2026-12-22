@@ -179,8 +179,9 @@ NotifyEndRequest and NotifyChildEndRequest. SpawnableHostEvent.Kind remains
 uint for compatibility, with an additional typed EventKind property and
 SpawnableHostEventKind.ForceTerminated=5.
 
-Unity LiberaFxSpawnableComponent and Unreal ULiberaSpawnableComponent (the existing
-public whole-effect owner) expose those same four operations. UE forwards to
+Unity LiberaFxEffect and Unreal ULiberaSpawnableComponent (the existing
+public whole-effect owner) have those same four operations. In Unity only
+`ForceTerminateChild` is public since #290: for the game, ending a whole effect is `Stop()`. UE forwards to
 its existing internal Spawnable playback component; authors do not need to
 add another component. The scoped instance argument in Blueprint preserves
 opaque 64-bit event ID bits, including a signed representation. The old pure

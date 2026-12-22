@@ -5,8 +5,8 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    // Game-facing control: Finish, termination, signals, properties, owner matrix, instance targets, values and payloads.
-    public sealed partial class LiberaFxSpawnableComponent
+    // Game-facing control: Finish, termination, owner matrix, instance targets, values and payloads.
+    public sealed partial class LiberaFxEffect
     {
         /// <summary>
         /// The soft end: emission stops, Owner Destroy reaches the live instances, and once everything has ended On
@@ -17,8 +17,10 @@ namespace LiberaFx.Unity
         /// <summary>Finish that ends at the latest <paramref name="seconds"/> of effect time from now; 0 = now, negative = no limit.</summary>
         public NativeResult Finish(float seconds)
         {
+            if (WrongThread(nameof(Finish))) return NativeResult.Busy;
             var current = host;
-            if (current == null) return NativeResult.NotReady;
+            if (current == null) return waitingForLibraries ? Stop() : NativeResult.Ok; // nothing to end
+            if (rootFinished || effectForced) return NativeResult.Ok;
             if (debugging) return SubmitDebug(3, time: seconds);
             var result = current.Finish(seconds);
             DrainEvents(current);
@@ -26,9 +28,9 @@ namespace LiberaFx.Unity
                 result == NativeResult.Ok ? result : Report(result, "Finish failed: " + result + ".");
         }
 
-        // Whole effect, including root GPU and all generated children. This
-        // component is the public owner; no extra author-added component needed.
-        public NativeResult ForceTerminate() => ForceTerminateScope(null, 0);
+        // Tests of Core's force termination of a whole effect; for the game it is Stop. What takes node ids below is for the
+        // editor's live connection and the tests (docs/design/game-api.md §3.6).
+        internal NativeResult ForceTerminate() => ForceTerminateScope(null, 0);
 
         public NativeResult ForceTerminateChild(byte[] containerId, ulong instanceId)
         {
@@ -71,7 +73,7 @@ namespace LiberaFx.Unity
         }
 
         // nodeGuid names user logic, not a fixed End mode or natural Destroy.
-        public NativeResult NotifyEndRequest(string nodeGuid)
+        internal NativeResult NotifyEndRequest(string nodeGuid)
         {
             var current = host;
             if (current == null) return NativeResult.NotReady;
@@ -83,7 +85,7 @@ namespace LiberaFx.Unity
                 Report(result, "End request notification failed: " + result + ".");
         }
 
-        public NativeResult NotifyChildEndRequest(byte[] containerId, ulong instanceId, string nodeGuid)
+        internal NativeResult NotifyChildEndRequest(byte[] containerId, ulong instanceId, string nodeGuid)
         {
             var current = host;
             if (current == null) return NativeResult.NotReady;
@@ -95,7 +97,7 @@ namespace LiberaFx.Unity
                 Report(result, "Child End request notification failed: " + result + ".");
         }
 
-        public NativeResult DispatchSignal(string nodeGuid)
+        internal NativeResult DispatchSignal(string nodeGuid)
         {
             var current = host;
             if (current == null) return NativeResult.NotReady;
@@ -106,7 +108,7 @@ namespace LiberaFx.Unity
                 result == NativeResult.Ok ? result : Report(result, "Signal dispatch failed: " + result + ".");
         }
 
-        public NativeResult SetNodeParameter(string containerGuid, string nodeGuid,
+        internal NativeResult SetNodeParameter(string containerGuid, string nodeGuid,
             uint inputSlot, uint component, bool isInt32, int intValue, double floatValue)
         {
             var current = host;
@@ -114,79 +116,11 @@ namespace LiberaFx.Unity
             return current.SetNodeParameter(containerGuid, nodeGuid, inputSlot, component, isInt32, intValue, floatValue);
         }
 
-        public NativeResult ApplyParameterDelta(byte[] jsonUtf8)
+        internal NativeResult ApplyParameterDelta(byte[] jsonUtf8)
         {
             var current = host;
             if (current == null) return NativeResult.NotReady;
             return current.ApplyParameterDelta(jsonUtf8);
-        }
-
-        public NativeResult FireGameSignal(string name)
-        {
-            if (scriptActionDepth != 0)
-            {
-                return NativeResult.Busy;
-            }
-            var current = host;
-            if (current == null) return NativeResult.NotReady;
-            if (debugging) return SubmitDebug(2, name: name);
-            var result = current.FireGameSignal(name);
-            DrainEvents(current);
-            return host != current ? NativeResult.Ok :
-                result == NativeResult.Ok ? result : Report(result, "Game signal failed: " + result + ".");
-        }
-
-        /// <summary>#196 fires an Input Signal that carries a value: 1, 2, 3, 4 or 16 values as they are (effect
-        /// space, colours, scalars). Two firings in one frame each keep their own value.</summary>
-        public NativeResult FireGameSignal(string name, double[] values) => FireGameSignalValue(name, values, null);
-
-        public NativeResult FireGameSignal(string name, float value) => FireGameSignal(name, new double[] { value });
-
-        public NativeResult FireGameSignal(string name, Color color) =>
-            FireGameSignal(name, new double[] { color.r, color.g, color.b, color.a });
-
-        /// <summary>#196 fires a Vector3 or World Position signal with a Unity world position, converted once with the
-        /// effect's coordinate basis.</summary>
-        public NativeResult FireGameSignalAt(string name, Vector3 worldPosition) =>
-            FireGameSpatialSignal(name, SpatialValueKind.Position,
-                new double[] { worldPosition.x, worldPosition.y, worldPosition.z });
-
-        /// <summary>#196 fires a signal with a spatial value in Unity coordinates (3 values for Position, Vector and
-        /// Direction; 16 row-major for Transform), converted like SetGameSpatialProperty.</summary>
-        public NativeResult FireGameSpatialSignal(string name, SpatialValueKind kind, double[] values) =>
-            FireGameSignalValue(name, values, kind);
-
-        private NativeResult FireGameSignalValue(string name, double[] values, SpatialValueKind? kind)
-        {
-            if (scriptActionDepth != 0) return NativeResult.Busy;
-            var current = host;
-            if (current == null) return NativeResult.NotReady;
-            if (debugging) return NativeResult.Busy;
-            var result = current.FireGameSignal(name, values, kind);
-            DrainEvents(current);
-            return host != current ? NativeResult.Ok :
-                result == NativeResult.Ok ? result : Report(result, "Game signal failed: " + result + ".");
-        }
-
-        public NativeResult SetGameProperty(string name, bool value) =>
-            SetGameProperty(name, new double[] { value ? 1 : 0 });
-
-        public NativeResult SetGameProperty(string name, double[] values)
-        {
-            var current = host;
-            if (current == null) return NativeResult.NotReady;
-            var result = current.SetGameProperty(name, values);
-            return result == NativeResult.Ok ? result : Report(result, "Game property update failed: " + result + ".");
-        }
-
-        /// <summary>#162 a spatial Input Property in Unity coordinates, converted with the effect's coordinate basis
-        /// (like the Owner Matrix). 3 values for Position, Vector and Direction; 16 (row-major) for Transform.</summary>
-        public NativeResult SetGameSpatialProperty(string name, SpatialValueKind kind, double[] values)
-        {
-            var current = host;
-            if (current == null) return NativeResult.NotReady;
-            var result = current.SetGameSpatialProperty(name, kind, values);
-            return result == NativeResult.Ok ? result : Report(result, "Game property update failed: " + result + ".");
         }
 
         // #162 the other way: a value the effect hands out (Output Property values, root values) is effect space
@@ -333,7 +267,7 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>#196 an Instance Input Signal with a value; kind null keeps the values as they are, otherwise they
-        /// are Unity coordinates converted like FireGameSpatialSignal.</summary>
+        /// are Unity coordinates converted like SendSignalSpatial.</summary>
         public NativeResult FireInstanceSignal(ulong generation, byte[] container, ulong instance, string name,
             double[] values, SpatialValueKind? kind = null)
         {
@@ -362,13 +296,13 @@ namespace LiberaFx.Unity
             return current.PopCpuParticleEvent(containerId, instanceId, out particleEvent, out hasEvent);
         }
 
-        public NativeResult ReadRootValue(string nodeGuid, out NativeValue value)
+        internal NativeResult ReadRootValue(string nodeGuid, out NativeValue value)
         {
             if (host == null) { value = default; return NativeResult.NotReady; }
             return host.ReadRootValue(nodeGuid, out value);
         }
 
-        public NativeResult ReadChildValue(byte[] containerId, ulong instanceId,
+        internal NativeResult ReadChildValue(byte[] containerId, ulong instanceId,
             string nodeGuid, out NativeValue value)
         {
             if (host == null) { value = default; return NativeResult.NotReady; }

@@ -21,7 +21,7 @@ namespace LiberaFx.Unity.Editor
     {
         const string Key = "LiberaGpuEventSpawnVerification.Active";
         const int Rockets = 8, PerEvent = 24, Frames = 90;
-        static LiberaFxSpawnableComponent effect;
+        static LiberaFxEffect effect;
         static string rocketsId, sparksId;
         static int startFrame;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "gpu-event-spawn-verification.txt");
@@ -62,11 +62,11 @@ namespace LiberaFx.Unity.Editor
                 });
                 var bytes = File.ReadAllBytes(Path.Combine(directory, "gpu-fireworks.lfxp"));
                 bytes[28] = 0; // Root GPU particles need a manually ended root, as on Unreal.
-                var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(bytes);
                 var owner = new GameObject("GPU fireworks");
                 owner.SetActive(false);
-                effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                effect = owner.AddComponent<LiberaFxEffect>();
                 Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + effect.LastError);
                 owner.SetActive(true);
                 Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);

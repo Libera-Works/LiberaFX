@@ -187,24 +187,24 @@ namespace LiberaFx.Unity
         }
     }
 
-    public sealed class GameIoEvent
+    public sealed class LiberaFxGameIoEvent
     {
         public byte[] ContainerId { get; }
         public ulong InstanceId { get; }
         public uint PortIndex { get; }
-        public string PortName { get; }
+        public string Name { get; }
         public byte Kind { get; }
         public byte Width { get; }
         public bool IsColor { get; }
         public double[] Values { get; }
 
-        internal GameIoEvent(byte[] containerId, ulong instanceId, uint portIndex,
+        internal LiberaFxGameIoEvent(byte[] containerId, ulong instanceId, uint portIndex,
             byte kind, byte width, bool isColor, double[] values, string portName = null)
         {
             ContainerId = containerId;
             InstanceId = instanceId;
             PortIndex = portIndex;
-            PortName = portName;
+            Name = portName;
             Kind = kind;
             Width = width;
             IsColor = isColor;

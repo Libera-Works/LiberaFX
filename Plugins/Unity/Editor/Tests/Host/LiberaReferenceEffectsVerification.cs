@@ -22,7 +22,7 @@ namespace LiberaFx.Unity.Editor
         const string Key = "LiberaReferenceEffectsVerification.Active";
         static string[] packages;
         static int index = -1;
-        static LiberaFxSpawnableComponent effect;
+        static LiberaFxEffect effect;
         static bool looping;
         static ulong peak;
         static string error;
@@ -67,12 +67,12 @@ namespace LiberaFx.Unity.Editor
             looping = bytes[28] == 0;
             peak = 0;
             error = null;
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(bytes);
             var owner = new GameObject(Path.GetFileNameWithoutExtension(packages[index]));
             owner.SetActive(false);
-            effect = owner.AddComponent<LiberaFxSpawnableComponent>();
-            effect.RuntimeError += result => error ??= $"{result}: {effect.LastError}";
+            effect = owner.AddComponent<LiberaFxEffect>();
+            effect.Error += (result, message) => error ??= $"{result}: {message}";
             Require(effect.ConfigureForSession(asset, ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>()) == NativeResult.Ok,
                 owner.name + " configure: " + effect.LastError);
             owner.SetActive(true);
@@ -86,12 +86,12 @@ namespace LiberaFx.Unity.Editor
             try
             {
                 var name = effect.gameObject.name;
-                peak = Math.Max(peak, effect.GetEffectStatistics()?.CpuParticles ?? 0);
+                peak = Math.Max(peak, effect.Statistics?.CpuParticles ?? 0);
                 Require(error == null, name + " reports no runtime error: " + error);
                 if (Time.time - started < 1f) return;
-                report += $"{name}: peak CPU particles {peak}, looping {looping}, finished {effect.IsRootFinished}\n";
+                report += $"{name}: peak CPU particles {peak}, looping {looping}, finished {effect.State == LiberaFxEffectState.Finished}\n";
                 Require(peak > 0, name + " makes CPU particles in its first second.\n" + report);
-                Require(!looping || !effect.IsRootFinished, name + " (looping) is still playing after 1 s.\n" + report);
+                Require(!looping || effect.State != LiberaFxEffectState.Finished, name + " (looping) is still playing after 1 s.\n" + report);
                 Next();
                 if (index < packages.Length) return;
                 EditorApplication.update -= Check;

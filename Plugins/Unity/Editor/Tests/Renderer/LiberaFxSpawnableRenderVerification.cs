@@ -14,9 +14,9 @@ namespace LiberaFx.Unity.Editor
         private const string ReloadOptionsKey = "LiberaFxSpawnableRenderVerification.ReloadOptions";
         private const string AssetPath = "Assets/LiberaFxSpawnableRenderCheck.lfxp";
         private static readonly List<SpawnableHostEvent> hostEvents = new List<SpawnableHostEvent>();
-        private static readonly List<GameIoEvent> gameIoEvents = new List<GameIoEvent>();
+        private static readonly List<LiberaFxGameIoEvent> gameIoEvents = new List<LiberaFxGameIoEvent>();
         private static GameObject target;
-        private static LiberaFxSpawnableComponent component;
+        private static LiberaFxEffect component;
         private static LiberaFxUnityBindingAsset bindingsAsset;
         private static Material sharedMaterial;
         private static Mesh cubeMesh;
@@ -55,7 +55,7 @@ namespace LiberaFx.Unity.Editor
                 SessionState.SetBool(ReloadOptionsKey, EditorSettings.enterPlayModeOptionsEnabled);
                 SessionState.SetBool(SessionKey, true);
                 AssetDatabase.ImportAsset(AssetPath, ImportAssetOptions.ForceSynchronousImport);
-                var asset = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(AssetPath);
+                var asset = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(AssetPath);
                 Require(asset && asset.PackageBytes.SequenceEqual(File.ReadAllBytes(fixture)),
                     "LFXP importer did not preserve the complete binary.");
                 EditorSettings.enterPlayModeOptionsEnabled = false;
@@ -87,20 +87,21 @@ namespace LiberaFx.Unity.Editor
                 Time.timeScale = 1;
                 target = new GameObject("LIBERA FX root and Spawnable rendering verification");
                 target.SetActive(false);
-                component = target.AddComponent<LiberaFxSpawnableComponent>();
+                component = target.AddComponent<LiberaFxEffect>();
                 var settings = new SerializedObject(component);
-                settings.FindProperty("effect").objectReferenceValue =
-                    AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(AssetPath);
+                settings.FindProperty("package").objectReferenceValue =
+                    AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(AssetPath);
                 settings.FindProperty("engineBindings").objectReferenceValue = CreateBindings();
-                settings.FindProperty("playRate").floatValue = 1;
+                settings.FindProperty("timeScale").floatValue = 1;
                 settings.ApplyModifiedPropertiesWithoutUndo();
                 component.HostEventReceived += hostEvents.Add;
-                component.GameIoEventReceived += gameIoEvents.Add;
-                component.RuntimeError += result =>
-                    throw new InvalidOperationException("Spawnable runtime reported " + result + ".");
+                component.SignalReceived += gameIoEvents.Add;
+                component.PropertyChanged += gameIoEvents.Add;
+                component.Error += (result, message) =>
+                    throw new InvalidOperationException("Spawnable runtime reported " + result + ": " + message);
                 Application.logMessageReceived += OnLog;
                 target.SetActive(true);
-                Require(component.SetGameProperty("position", new[] { 10d }) == NativeResult.Ok,
+                Require(component.SetProperty("position", new[] { 10d }) == NativeResult.Ok,
                     "Could not set root Game Property 'position'.");
                 deadline = EditorApplication.timeSinceStartup + 60;
                 EditorApplication.update += Tick;
@@ -139,10 +140,10 @@ namespace LiberaFx.Unity.Editor
                         {
                             return;
                         }
-                        Require(gameIoEvents.Any(item => item.PortName == "echo" &&
+                        Require(gameIoEvents.Any(item => item.Name == "echo" &&
                             item.Values.Length > 0 && Near(item.Values[0], 10)),
                             "Root named Output Property 'echo' did not expose its port name and value.");
-                        Require(component.FireGameSignal("spawn") == NativeResult.Ok,
+                        Require(component.SendSignal("spawn") == NativeResult.Ok,
                             "Could not fire root Game Signal 'spawn'.");
                         Next(1, 1);
                         break;
@@ -158,7 +159,7 @@ namespace LiberaFx.Unity.Editor
                         Require(Near(MatrixPosition(captureDrawId, firstInstanceId).x, 10) &&
                             Near(MatrixPosition(liveDrawId, firstInstanceId).x, 10),
                             "Captured and live draw values did not begin at the first Game Property value.");
-                        Require(component.SetGameProperty("position", new[] { 20d }) == NativeResult.Ok,
+                        Require(component.SetProperty("position", new[] { 20d }) == NativeResult.Ok,
                             "Could not update root Game Property 'position'.");
                         Next(2, 1);
                         break;
@@ -174,10 +175,10 @@ namespace LiberaFx.Unity.Editor
                         }
                         Require(Near(MatrixPosition(captureDrawId, liveInstanceId).x, 10),
                             "Captured Spawn Input changed after the root property update.");
-                        Require(gameIoEvents.Any(item => item.PortName == "echo" &&
+                        Require(gameIoEvents.Any(item => item.Name == "echo" &&
                             item.Values.Length > 0 && Near(item.Values[0], 20)),
                             "Updated root Output Property event was not visible with its named port.");
-                        Require(component.FireGameSignal("spawn") == NativeResult.Ok,
+                        Require(component.SendSignal("spawn") == NativeResult.Ok,
                             "Could not fire the second root Game Signal.");
                         Next(3, 1);
                         break;

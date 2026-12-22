@@ -22,7 +22,7 @@ namespace LiberaFx.Unity.Editor
         private static readonly List<string> proof = new List<string>();
         private static GameObject target;
         private static Camera testCamera;
-        private static LiberaFxSpawnableComponent component;
+        private static LiberaFxEffect component;
         private static LiberaFxUnityBindingAsset bindingsAsset;
         private static Material cpuMaterial, gpuMaterial;
         private static Mesh cubeMesh;
@@ -33,7 +33,7 @@ namespace LiberaFx.Unity.Editor
         private static string finiteGpuNodeId, rootGpuNodeId;
         private static int phase, afterFrame, errors;
         private static double deadline, phaseStart;
-        private static bool releasedFinitePlayRate, requestedFinish;
+        private static bool releasedFiniteTimeScale, requestedFinish;
 
         static LiberaFxSpawnableGpuIntegrationVerification()
         {
@@ -75,8 +75,8 @@ namespace LiberaFx.Unity.Editor
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 foreach (var path in new[] { ScopePackagePath, RootPackagePath })
                     AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
-                Require(AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(ScopePackagePath) &&
-                    AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(RootPackagePath),
+                Require(AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(ScopePackagePath) &&
+                    AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(RootPackagePath),
                     "Unity did not import all GPU Spawnable packages.");
                 WriteResult("STARTED\n");
                 EditorSettings.enterPlayModeOptionsEnabled = false;
@@ -112,7 +112,7 @@ namespace LiberaFx.Unity.Editor
                 hostEvents.Clear();
                 errors = 0;
                 phase = 0;
-                releasedFinitePlayRate = requestedFinish = false;
+                releasedFiniteTimeScale = requestedFinish = false;
                 zeroDeltaRuntime = rootGpuRuntimeAtEnd = null;
                 zeroDeltaBaseline = null;
                 Time.captureDeltaTime = 0.1f;
@@ -127,14 +127,14 @@ namespace LiberaFx.Unity.Editor
 
                 target = new GameObject("LIBERA FX scoped GPU verification");
                 target.SetActive(false);
-                component = target.AddComponent<LiberaFxSpawnableComponent>();
+                component = target.AddComponent<LiberaFxEffect>();
                 var settings = new SerializedObject(component);
-                settings.FindProperty("effect").objectReferenceValue =
-                    AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(ScopePackagePath);
+                settings.FindProperty("package").objectReferenceValue =
+                    AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(ScopePackagePath);
                 settings.FindProperty("engineBindings").objectReferenceValue = bindingsAsset;
                 // Keep the finite Spawnable alive until the verification update has
                 // observed and inspected its newly created native-owned scope.
-                settings.FindProperty("playRate").floatValue = 0;
+                settings.FindProperty("timeScale").floatValue = 0;
                 settings.ApplyModifiedPropertiesWithoutUndo();
                 component.HostEventReceived += item =>
                 {
@@ -149,7 +149,7 @@ namespace LiberaFx.Unity.Editor
                     zeroDeltaDispatchCount = zeroDeltaRuntime.DispatchCount;
                     zeroDeltaDrawCount = zeroDeltaRuntime.DrawCount;
                 };
-                component.RuntimeError += result => ++errors;
+                component.Error += (_, _) => ++errors;
                 Application.logMessageReceived += OnLog;
                 target.SetActive(true);
                 deadline = EditorApplication.timeSinceStartup + 45;
@@ -179,24 +179,24 @@ namespace LiberaFx.Unity.Editor
                             component.GetTemplateCount(out var count);
                             throw new InvalidOperationException("Finite GPU Spawnable produced no active GPU runtime. " +
                                 "hostEvents=" + string.Join(",", hostEvents.Select(item => item.Kind.ToString())) +
-                                ", templateCount=" + count + ", rootFinished=" + component.IsRootFinished +
+                                ", templateCount=" + count + ", state=" + component.State +
                                 ", scopes=" + component.ActiveRenderScopeCount + ", LastError=" + component.LastError);
                         }
                         if (runtimes.Length == 0) return;
                         Require(hostEvents.Any(item => item.Kind == 1),
                             "Finite GPU fixture did not create its GPU Spawnable from OnStart.");
                         var runtime = runtimes[0];
-                        if (!releasedFinitePlayRate)
+                        if (!releasedFiniteTimeScale)
                         {
                             Require(zeroDeltaRuntime != null && zeroDeltaBaseline != null &&
-                                component.ElapsedTime == 0 && ReferenceEquals(runtime, zeroDeltaRuntime) &&
+                                component.EffectTime == 0 && ReferenceEquals(runtime, zeroDeltaRuntime) &&
                                 runtime.DispatchCount == zeroDeltaDispatchCount &&
                                 runtime.DrawCount >= zeroDeltaDrawCount && ReadFrame(runtime) == zeroDeltaFrame &&
                                 ReadbackEquals(runtime, zeroDeltaBaseline),
-                                "PlayRate=0 dispatched GPU work, advanced its frame counter, or mutated its particle buffer.");
-                            proof.Add("PASS: PlayRate=0 left compute dispatch, frame counter and particle buffer untouched; camera draws may retain the paused output.");
-                            SetPlayRate(1);
-                            releasedFinitePlayRate = true;
+                                "TimeScale=0 dispatched GPU work, advanced its frame counter, or mutated its particle buffer.");
+                            proof.Add("PASS: TimeScale=0 left compute dispatch, frame counter and particle buffer untouched; camera draws may retain the paused output.");
+                            SetTimeScale(1);
+                            releasedFiniteTimeScale = true;
                             Next(0);
                             return;
                         }
@@ -223,7 +223,7 @@ namespace LiberaFx.Unity.Editor
                         if (runtimes.Length == 0 || !runtimes[0].RuntimeExecuted ||
                             runtimes[0].DispatchCount == 0 || runtimes[0].DrawCount == 0) return;
                         VerifyGpuReadback(runtimes[0]);
-                        Require(!component.IsRootFinished,
+                        Require(component.State != LiberaFxEffectState.Finished,
                             "Root GPU completed before an explicit natural end request.");
                         rootGpuRuntimeAtEnd = runtimes[0];
                         rootGpuDispatchCountBeforeEnd = rootGpuRuntimeAtEnd.DispatchCount;
@@ -234,7 +234,7 @@ namespace LiberaFx.Unity.Editor
                         break;
                     }
                     case 2:
-                        if (!component.IsRootFinished) return;
+                        if (component.State != LiberaFxEffectState.Finished) return;
                         Require(requestedFinish && component.ActiveRenderScopeCount == 0 &&
                             ActiveGpuRuntimes().Length == 0 && !ReferenceEquals(rootGpuRuntimeAtEnd, null) &&
                             rootGpuRuntimeAtEnd.DispatchCount == rootGpuDispatchCountBeforeEnd,
@@ -348,15 +348,15 @@ namespace LiberaFx.Unity.Editor
         private static void SetEffect(string path)
         {
             var settings = new SerializedObject(component);
-            settings.FindProperty("effect").objectReferenceValue =
-                AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(path);
+            settings.FindProperty("package").objectReferenceValue =
+                AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(path);
             settings.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static void SetPlayRate(float value)
+        private static void SetTimeScale(float value)
         {
             var settings = new SerializedObject(component);
-            settings.FindProperty("playRate").floatValue = value;
+            settings.FindProperty("timeScale").floatValue = value;
             settings.ApplyModifiedPropertiesWithoutUndo();
         }
 

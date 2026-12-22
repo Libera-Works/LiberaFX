@@ -20,7 +20,7 @@ namespace LiberaFx.Unity.Editor
         public static void RunBatch()
         {
             var resultPath = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "scoped-force-result.txt");
-            LiberaFxSpawnableAsset package = null;
+            LiberaFxEffectAsset package = null;
             LiberaFxUnityBindingAsset bindings = null;
             Material material = null;
             GameObject primitive = null;
@@ -30,7 +30,7 @@ namespace LiberaFx.Unity.Editor
                 Require(!string.IsNullOrEmpty(directory) && Path.IsPathRooted(directory),
                     "Supply an absolute compiler-produced adapter fixture directory.");
                 var ids = JsonUtility.FromJson<FixtureIds>(File.ReadAllText(Path.Combine(directory, "GameIo.identities.json")));
-                package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 package.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, "GameIo.lfxp")));
                 var shader = Shader.Find("Standard");
                 Require(shader && shader.isSupported, "The isolated project requires a supported Standard shader.");
@@ -76,7 +76,7 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
-        public static void Run(LiberaFxSpawnableAsset package, LiberaFxUnityBindingAsset bindings,
+        public static void Run(LiberaFxEffectAsset package, LiberaFxUnityBindingAsset bindings,
             string rootSpawnSignalGuid, bool requireGpu)
         {
             if (!package || !Guid.TryParse(rootSpawnSignalGuid, out _))
@@ -85,12 +85,12 @@ namespace LiberaFx.Unity.Editor
             owner.SetActive(false);
             try
             {
-                var component = owner.AddComponent<LiberaFxSpawnableComponent>();
+                var component = owner.AddComponent<LiberaFxEffect>();
                 var serialized = new SerializedObject(component);
-                serialized.FindProperty("effect").objectReferenceValue = package;
+                serialized.FindProperty("package").objectReferenceValue = package;
                 serialized.FindProperty("engineBindings").objectReferenceValue = bindings;
                 serialized.FindProperty("playOnEnable").boolValue = false;
-                serialized.FindProperty("playRate").floatValue = 0;
+                serialized.FindProperty("timeScale").floatValue = 0;
                 serialized.ApplyModifiedPropertiesWithoutUndo();
                 var events = new List<SpawnableHostEvent>();
                 component.HostEventReceived += events.Add;
@@ -131,7 +131,7 @@ namespace LiberaFx.Unity.Editor
                     events.Count == 1, "Duplicate force replayed a notification.");
                 events.Clear();
                 Require(component.ForceTerminate() == NativeResult.Ok && component.IsForceTerminated &&
-                    component.IsRootFinished && component.ActiveRenderScopeCount == 0,
+                    component.State == LiberaFxEffectState.Finished && component.ActiveRenderScopeCount == 0,
                     "Whole-effect force retained root/child render scopes.");
                 Require(events.Count == 1 && events[0].EventKind == SpawnableHostEventKind.ForceTerminated &&
                     events[0].InstanceId == 0 && events[0].ContainerId.All(value => value == 0),

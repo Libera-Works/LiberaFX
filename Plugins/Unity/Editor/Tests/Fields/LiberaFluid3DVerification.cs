@@ -27,7 +27,7 @@ namespace LiberaFx.Unity.Editor
             new[] { 913.629, 913.629, 0 }, new[] { 2999.060, 2999.060, 0 }, new[] { 78300.007, 0, 78300.007 },
             new[] { 913.629, 913.629, 0 }, new[] { 586.421, 586.421, 0 }
         };
-        static LiberaFxSpawnableComponent[] effects;
+        static LiberaFxEffect[] effects;
         static double[] initialWater;
         static string report = "";
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "fluid-3d-verification.txt");
@@ -51,12 +51,12 @@ namespace LiberaFx.Unity.Editor
                 Time.captureDeltaTime = 1f / 30f;
                 var directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_FLUID_SAMPLES");
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_FLUID_SAMPLES.");
-                effects = new LiberaFxSpawnableComponent[Names.Length];
+                effects = new LiberaFxEffect[Names.Length];
                 initialWater = new double[Names.Length];
                 for (var i = 0; i < Names.Length; ++i)
                 {
                     var bytes = File.ReadAllBytes(Path.Combine(directory, Names[i] + ".lfxp"));
-                    var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                    var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                     asset.SetPackageBytes(bytes);
                     // GPU particles beside the volume need a Unity GPU binding (the manifest's particle programs).
                     var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
@@ -73,7 +73,7 @@ namespace LiberaFx.Unity.Editor
                     // at the world origin), so the World Field sample plays at the origin and the others beside it.
                     owner.transform.position = Names[i] == "Fluid3DWorldField" ? Vector3.zero : new Vector3((i + 1) * 50, 0, 0);
                     owner.SetActive(false);
-                    effects[i] = owner.AddComponent<LiberaFxSpawnableComponent>();
+                    effects[i] = owner.AddComponent<LiberaFxEffect>();
                     Require(effects[i].ConfigureForSession(asset, bindings) == NativeResult.Ok,
                         "Configure " + Names[i] + ": " + effects[i].LastError);
                     owner.SetActive(true);

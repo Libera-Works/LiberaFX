@@ -44,7 +44,7 @@ FX, open the Runtime debugger area of the Debug panel (Window → Debug), select
 breakpoint, then start a local debugger. Copy the temporary invitation:
 
 * Unity: there is no Inspector control. In Play mode, call
-  LiberaFxSpawnableComponent.GetDebuggerGeneration, then AttachExecutionDebugger
+  LiberaFxEffect.GetDebuggerGeneration, then AttachExecutionDebugger
   (generation, container, instance, invitation) on the main thread; a null
   container and instance 0 attach to the root.
 * Unreal: in the PIE instance select its LiberaEffectComponent, paste the
@@ -69,7 +69,7 @@ Package workflow
 ----------------
 Select “Match a compiled Spawnable package” before starting the editor session.
 Use the unchanged package compiled from the active graph, and attach to a
-playing Unity LiberaFxSpawnableComponent or Unreal LiberaSpawnableComponent.
+playing Unity LiberaFxEffect or Unreal LiberaSpawnableComponent.
 Choose the root by leaving the child fields unset, or copy the container UUID
 and instance ID from this playback's Spawn event. Unity callers pass
 GetDebuggerGeneration() to AttachExecutionDebugger; Blueprint/C++ users

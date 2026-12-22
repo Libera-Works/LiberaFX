@@ -25,7 +25,7 @@ namespace LiberaFx.Unity.Editor
             ("quality-lod-fade-gpu.lfxp", 0)
         };
         static readonly List<Object> owned = new();
-        static readonly List<LiberaFxSpawnableComponent> effects = new();
+        static readonly List<LiberaFxEffect> effects = new();
         static Mesh cube;
         static Material modelMaterial;
 
@@ -80,7 +80,7 @@ namespace LiberaFx.Unity.Editor
             void Fire(int index)
             {
                 for (var child = 0; child < Files[index].children; ++child)
-                    Require(effects[index].FireGameSignalAt("Child", new Vector3(child % 2 * (child % 10) * 0.4f, 0, child % 2 * (child / 10) * 0.4f)) ==
+                    Require(effects[index].SendSignal("Child", new Vector3(child % 2 * (child % 10) * 0.4f, 0, child % 2 * (child / 10) * 0.4f)) ==
                         NativeResult.Ok, "Fire Child: " + effects[index].LastError);
             }
             for (var index = 0; index < Files.Length; ++index) Fire(index);
@@ -205,7 +205,7 @@ namespace LiberaFx.Unity.Editor
         static void Add(string path, Vector3 position)
         {
             var bytes = File.ReadAllBytes(path);
-            var asset = Own(ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>());
+            var asset = Own(ScriptableObject.CreateInstance<LiberaFxEffectAsset>());
             asset.SetPackageBytes(bytes);
             var bindings = Own(ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>());
             var programs = System.Text.RegularExpressions.Regex.Matches(System.Text.Encoding.UTF8.GetString(bytes),
@@ -227,7 +227,7 @@ namespace LiberaFx.Unity.Editor
             var owner = Own(new GameObject(Path.GetFileNameWithoutExtension(path)));
             owner.transform.position = position;
             owner.SetActive(false);
-            var effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+            var effect = owner.AddComponent<LiberaFxEffect>();
             Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, $"Configure {path}: {effect.LastError}");
             var settings = new SerializedObject(effect);
             settings.FindProperty("m_MaxActivePerTemplate").intValue = 64;
@@ -239,8 +239,8 @@ namespace LiberaFx.Unity.Editor
         }
 
         // Edit Mode runs no OnDestroy of a MonoBehaviour that is not ExecuteAlways: release the effect as a game does.
-        static void Release(LiberaFxSpawnableComponent effect) =>
-            typeof(LiberaFxSpawnableComponent).GetMethod("OnDestroy", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(effect, null);
+        static void Release(LiberaFxEffect effect) =>
+            typeof(LiberaFxEffect).GetMethod("OnDestroy", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(effect, null);
 
         static T Own<T>(T item) where T : Object
         {

@@ -45,7 +45,7 @@ LIBERA FX なしで再生 → 一括変換・ゲームビルド**の順に進め
 | 「コンテンツ」からエンジンリソースを一覧検索 | 対応（`/Game/`・`/Engine/`） | 対応（`Assets/`・`Packages/`） | 対応（`res://`） |
 | Resource Identity 経由の厳密なリソース・プロパティ照会 | 対応 | 対応 | 対応 |
 | デスクトップからのプレビュー | **LIBERA FX Preview** ウィンドウ（**Connect to Libera**） | **LIBERA FX Preview** ウィンドウ（**Connect to LIBERA FX**、描画は既定でオン） | Godot エディターの 3D ビューポート（下部パネル **LIBERA FX** の **Connect to LIBERA FX**）、または実行中シーンでのスクリプト接続 |
-| ゲーム内での通常再生 | `.lfxp` を `ULiberaSpawnableAsset` としてインポートし、**Libera Effect** のアクターかコンポーネントで再生 | `.lfxp` を `LiberaFxSpawnableAsset` としてインポートし、`LiberaFxSpawnableComponent` を追加 | `.lfxp` を `LiberaFxPackage` としてインポートし、`LiberaFxEffect` ノードを追加 |
+| ゲーム内での通常再生 | `.lfxp` を `ULiberaSpawnableAsset` としてインポートし、**Libera Effect** のアクターかコンポーネントで再生 | `.lfxp` を `LiberaFxEffectAsset` としてインポートし、`LiberaFxEffect` を追加 | `.lfxp` を `LiberaFxPackage` としてインポートし、`LiberaFxEffect` ノードを追加 |
 
 <span id="engine-resources"></span>
 
@@ -254,7 +254,7 @@ Scene ビューのプレビューへ送られます。
 ### 5. エンジン用アセットを作成しゲームで再生
 
 **ファイル → VFX を書き出す...** でパッケージを書き出し、`Name.unity.lfxp` を使います。
-Unity の `Assets` 以下へ置くと `LiberaFxSpawnableAsset` としてインポートされます。
+Unity の `Assets` 以下へ置くと `LiberaFxEffectAsset` としてインポートされます。
 新しいパッケージを `.bytes` に改名しないでください。インポーターは `Assets/`・`Packages/` の
 パスや Unity の GUID の参照を解決します。インポート設定の **Resource Overrides**・**Material Overrides**
 でほかの参照を置き換えたり追加したりできます。
@@ -266,9 +266,9 @@ Unity の `Assets` 以下へ置くと `LiberaFxSpawnableAsset` としてイン�
 割り当てアセットの値はインポーターの値より優先されます。GPU パーティクルにはノードごとの
 GPU プログラムの割り当ても必要です。[GPU ガイド](gpu-particles.md)を参照してください。
 
-GameObject に `LiberaFxSpawnableComponent` を追加し、**Effect**（使う場合は **Engine Bindings** も）を指定します。
+GameObject に `LiberaFxEffect` を追加し、**Package**（使う場合は **Engine Bindings** も）を指定します。
 **Play On Enable** を有効にして Play Mode、またはコードから `Play()` を呼びます。
-`LastError` と `GameIoEventReceived` で失敗やグラフ通知を確認できます。
+`LastError` と `SignalReceived` で失敗やグラフ通知を確認できます。
 
 ### 6. 更新と配布
 

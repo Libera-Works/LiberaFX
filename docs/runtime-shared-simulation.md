@@ -118,10 +118,10 @@ remain stable so retirement/reuse preserves observable order and particle IDs.
 
 ## Unity
 
-`LiberaFxSpawnableComponent` exposes `usePreparedHosts`, `preparedHostCapacity`,
+`LiberaFxEffect` exposes `usePreparedHosts`, `preparedHostCapacity`,
 `preparationWorkers` and `useSharedSimulation` in its inspector. Assigned scene
 effects are prepared in `Awake`, once per package content/options combination.
-For dynamically configured effects, call `PrewarmEffect()` during loading.
+For dynamically configured effects, call `Prewarm()` during loading.
 Unprepared and unsupported packages use ordinary host creation. A pool starts
 with 16 hosts and grows in chunks up to the profile's `preparedHostPool`
 (default 1024) within `preparedPoolMemoryMiB` (#153); past those it reports

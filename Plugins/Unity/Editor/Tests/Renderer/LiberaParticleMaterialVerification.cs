@@ -88,7 +88,7 @@ namespace LiberaFx.Unity.Editor
             LiberaFxUnityBindingAsset bindings = null;
             try
             {
-                var package = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>("Assets/ParticleMaterialFixtures/" + name + ".lfxp");
+                var package = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>("Assets/ParticleMaterialFixtures/" + name + ".lfxp");
                 if (gpu)
                 {
                     bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
@@ -103,7 +103,7 @@ namespace LiberaFx.Unity.Editor
                 }
                 owner = new GameObject(name); owner.SetActive(false);
                 SceneManager.MoveGameObjectToScene(owner, scene);
-                var player = owner.AddComponent<LiberaFxSpawnableComponent>();
+                var player = owner.AddComponent<LiberaFxEffect>();
                 if (player.ConfigureForSession(package, bindings, true) != NativeResult.Ok) throw new Exception(name + ": configure failed: " + player.LastError);
                 owner.SetActive(true);
                 if (player.Play() != NativeResult.Ok || player.AdvancePreview(.1) != NativeResult.Ok) throw new Exception(player.LastError);

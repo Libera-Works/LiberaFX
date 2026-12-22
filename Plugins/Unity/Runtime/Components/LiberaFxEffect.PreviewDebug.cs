@@ -1,6 +1,6 @@
 namespace LiberaFx.Unity
 {
-    public sealed partial class LiberaFxSpawnableComponent
+    public sealed partial class LiberaFxEffect
     {
         private bool suppressPreviewDebugDraw;
         // Owner thread only. No native Stop/Force/Signal/parameter command.

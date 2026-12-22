@@ -38,7 +38,7 @@ public static class LiberaFxParticleSpriteCameraVerification
         "gpu-composition",
         "gpu-disabled"
     };
-    static LiberaFxSpawnableComponent effect;
+    static LiberaFxEffect effect;
     static Camera camera;
     static RenderTexture target;
     static Texture2D atlas;
@@ -141,11 +141,11 @@ public static class LiberaFxParticleSpriteCameraVerification
             Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = p.nodeId, spawnRate = 1, sizeScale = name == "gpu-disabled" ? 2 : 1 } });
         }
 
-        var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+        var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
         asset.SetPackageBytes(File.ReadAllBytes(Root + name + ".lfxp"));
         var owner = new GameObject(name);
         owner.SetActive(false);
-        effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+        effect = owner.AddComponent<LiberaFxEffect>();
         effect.SkipUnseenDraws = false; // many steps between two pictures: the last one must be drawn
         Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, "Configure " + name);
         owner.SetActive(true);

@@ -17,7 +17,7 @@ namespace LiberaFx.Unity.Editor
     public static class LiberaBudgetVerification
     {
         const string Key = "LiberaBudgetVerification.Active";
-        static LiberaFxSpawnableComponent[] effects;
+        static LiberaFxEffect[] effects;
         static int startFrame, stage;
         static bool[] limited;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "budget-verification.txt");
@@ -46,15 +46,15 @@ namespace LiberaFx.Unity.Editor
                     camera.transform.position = new Vector3(x, 0, -5);
                 }
                 Require(LiberaFxRuntimeProfile.SetText("[limits]\nbudgetEffects = 1\n", out var error), "Profile: " + error);
-                effects = new LiberaFxSpawnableComponent[2];
+                effects = new LiberaFxEffect[2];
                 for (var i = 0; i < 2; ++i)
                 {
-                    var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                    var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                     asset.SetPackageBytes(bytes);
                     var owner = new GameObject("Budget effect " + i);
                     owner.transform.position = new Vector3(i * 30, 0, 0);
                     owner.SetActive(false);
-                    effects[i] = owner.AddComponent<LiberaFxSpawnableComponent>();
+                    effects[i] = owner.AddComponent<LiberaFxEffect>();
                     Require(effects[i].ConfigureForSession(asset, ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>()) == NativeResult.Ok,
                         "Configure: " + effects[i].LastError);
                     owner.SetActive(true);

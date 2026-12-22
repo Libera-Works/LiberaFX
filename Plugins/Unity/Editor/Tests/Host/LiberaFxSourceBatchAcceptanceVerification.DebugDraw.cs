@@ -112,10 +112,10 @@ namespace LiberaFx.Unity.Editor
             var previousTarget = RenderTexture.active;
             LiberaFxUnityBindingAsset debugBindings = null;
             LiberaFxUnityBindingAsset modelBindings = null;
-            LiberaFxSpawnableAsset previewAsset = null;
-            LiberaFxSpawnableAsset textAsset = null;
-            LiberaFxSpawnableAsset distributionAsset = null;
-            LiberaFxSpawnableAsset modelAsset = null;
+            LiberaFxEffectAsset previewAsset = null;
+            LiberaFxEffectAsset textAsset = null;
+            LiberaFxEffectAsset distributionAsset = null;
+            LiberaFxEffectAsset modelAsset = null;
             GameObject previewOwner = null;
             GameObject textOwner = null;
             GameObject distributionOwner = null;
@@ -165,13 +165,13 @@ namespace LiberaFx.Unity.Editor
                     ", viewport=" + camera.WorldToViewportPoint(previewModel.transform.position) +
                     ", graphics=" + SystemInfo.graphicsDeviceType + "/" + SystemInfo.graphicsDeviceName + ".");
 
-                var elapsed = preview.ElapsedTime;
+                var elapsed = preview.EffectTime;
                 var scopes = preview.ActiveRenderScopeCount;
                 preview.ClearPreviewDebugDraw();
-                Require(Labels(scene).Length == 1 && !previewModel.activeInHierarchy && preview.ElapsedTime == elapsed &&
-                    preview.ActiveRenderScopeCount == scopes && !preview.IsRootFinished,
+                Require(Labels(scene).Length == 1 && !previewModel.activeInHierarchy && preview.EffectTime == elapsed &&
+                    preview.ActiveRenderScopeCount == scopes && preview.State != LiberaFxEffectState.Finished,
                     "Clearing one instance affected the other instance or retained a preview draw.");
-                Require(preview.Play() == NativeResult.Ok && Labels(scene).Length == 1 &&
+                Require(preview.Restart() == NativeResult.Ok && Labels(scene).Length == 1 &&
                     DebugModels(scene).Length == 0,
                     "Local restart resurrected preview-only draws after disconnect.");
                 Require(preview.Stop() == NativeResult.Ok && preview.ActiveRenderScopeCount == 0,
@@ -191,9 +191,9 @@ namespace LiberaFx.Unity.Editor
                 var ordinary = Start(modelAsset, modelBindings, "ordinary authored model", scene, out modelOwner);
                 var ordinaryRenderer = ordinary.InspectDrawNodes().Single();
                 var ordinaryScopeCount = ordinary.ActiveRenderScopeCount;
-                var ordinaryElapsed = ordinary.ElapsedTime;
+                var ordinaryElapsed = ordinary.EffectTime;
                 ordinary.ClearPreviewDebugDraw();
-                Require(ordinary.ElapsedTime == ordinaryElapsed &&
+                Require(ordinary.EffectTime == ordinaryElapsed &&
                     ordinary.ActiveRenderScopeCount == ordinaryScopeCount &&
                     ordinary.InspectDrawNodes().Single() == ordinaryRenderer,
                     "Disconnect-style debug clear stopped or replaced ordinary ModelDraw playback.");

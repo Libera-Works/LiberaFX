@@ -20,7 +20,7 @@ namespace LiberaFx.Unity.Editor
     {
         const string Key = "LiberaGpuTopologyVerification.Active";
         static string[] names;
-        static LiberaFxSpawnableComponent[] effects;
+        static LiberaFxEffect[] effects;
         static int startFrame;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "gpu-topology-verification.txt");
 
@@ -47,7 +47,7 @@ namespace LiberaFx.Unity.Editor
                 camera.transform.position = new Vector3(0, 1, -10);
                 camera.tag = "MainCamera";
                 names = lines.Select(parts => parts[0]).ToArray();
-                effects = new LiberaFxSpawnableComponent[lines.Length];
+                effects = new LiberaFxEffect[lines.Length];
                 for (var i = 0; i < lines.Length; ++i)
                 {
                     var bytes = File.ReadAllBytes(Path.Combine(directory, names[i] + ".lfxp"));
@@ -55,11 +55,11 @@ namespace LiberaFx.Unity.Editor
                     Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = lines[i][1],
                         spawnRate = 1, sizeScale = 1 } });
                     Set(bindings, "renderAssets", Array.Empty<LiberaFxUnityRenderAssetBinding>());
-                    var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                    var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                     asset.SetPackageBytes(bytes);
                     var owner = new GameObject(names[i]);
                     owner.SetActive(false);
-                    effects[i] = owner.AddComponent<LiberaFxSpawnableComponent>();
+                    effects[i] = owner.AddComponent<LiberaFxEffect>();
                     Require(effects[i].ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure " + names[i] + ": " + effects[i].LastError);
                     owner.SetActive(true);
                     Require(effects[i].Play() == NativeResult.Ok, "Play " + names[i] + ": " + effects[i].LastError);
@@ -72,7 +72,7 @@ namespace LiberaFx.Unity.Editor
 
         static void Check()
         {
-            if (Time.frameCount < startFrame + 30 || Array.Exists(effects, effect => effect.ElapsedTime < 0.5)) return;
+            if (Time.frameCount < startFrame + 30 || Array.Exists(effects, effect => effect.EffectTime < 0.5)) return;
             EditorApplication.update -= Check;
             try
             {

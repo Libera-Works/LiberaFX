@@ -20,7 +20,7 @@ namespace LiberaFx.Unity.Editor
     {
         const string Key = "LiberaPointSetGpuVerification.Active";
         // The plain fixture, then gpu-point-set-weighted.lfxp (Point Set Weight: only the upper half emits).
-        static LiberaFxSpawnableComponent effect, weightedEffect, curveEffect, attributesEffect, libraryEffect, softLibraryEffect, swappedEffect;
+        static LiberaFxEffect effect, weightedEffect, curveEffect, attributesEffect, libraryEffect, softLibraryEffect, swappedEffect;
         static LiberaFxLibraryAsset softLibrary;
         static float startTime;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "point-set-gpu-verification.txt");
@@ -63,26 +63,27 @@ namespace LiberaFx.Unity.Editor
                     Require(imported != null && imported.IsRegistered, "The library asset registers its content: " + file);
                     return imported;
                 }
-                LiberaFxSpawnableComponent Spawn(string file, string soft = null)
+                LiberaFxEffect Spawn(string file, string soft = null)
                 {
                     var bytes = File.ReadAllBytes(Path.Combine(directory, file));
                     bytes[28] = 0; // Root GPU particles need a manually ended root, as on Unreal.
-                    var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                    var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                     asset.SetPackageBytes(bytes);
                     var owner = new GameObject("Sphere surface " + file);
                     owner.SetActive(false);
-                    var spawned = owner.AddComponent<LiberaFxSpawnableComponent>();
+                    var spawned = owner.AddComponent<LiberaFxEffect>();
                     Require(spawned.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + spawned.LastError);
                     owner.SetActive(true);
                     if (soft != null)
                     {
-                        // #215/#244: the effect waits for its unbound slot (named), then plays bound to the library asset.
-                        Require(spawned.Play() == NativeResult.NotReady && spawned.LastError.Contains("'Shapes' ("),
+                        // #215/#244/#290: the effect waits for its unbound slot (Loading, named), then plays bound to the library asset.
+                        Require(spawned.Play() == NativeResult.Ok && spawned.State == LiberaFxEffectState.Loading &&
+                            !spawned.IsPlaying && spawned.LastError.Contains("'Shapes' ("),
                             "Waits for its soft library: " + spawned.LastError);
                         softLibrary = ImportLibrary(soft);
                         asset.SetSoftLibraries(new[] { new LazyLoadReference<LiberaFxLibraryAsset>(softLibrary) });
                     }
-                    Require(spawned.Play() == NativeResult.Ok, "Play: " + spawned.LastError);
+                    Require(spawned.Play() == NativeResult.Ok && spawned.IsPlaying, "Play: " + spawned.State + " " + spawned.LastError);
                     return spawned;
                 }
                 effect = Spawn("gpu-point-set.lfxp");
@@ -116,7 +117,7 @@ namespace LiberaFx.Unity.Editor
             catch (Exception error) { Finish(error); }
         }
 
-        static string Verify(LiberaFxSpawnableComponent effect, bool weighted, float scale = 1)
+        static string Verify(LiberaFxEffect effect, bool weighted, float scale = 1)
         {
             {
                 var gpu = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>();
@@ -147,7 +148,7 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
-        static string VerifyCurve(LiberaFxSpawnableComponent effect)
+        static string VerifyCurve(LiberaFxEffect effect)
         {
             var gpu = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>();
             Require(gpu.Length == 1, "The curve effect runs one GPU Particle.");
@@ -187,7 +188,7 @@ namespace LiberaFx.Unity.Editor
             return report;
         }
 
-        static string VerifyAttributes(LiberaFxSpawnableComponent effect)
+        static string VerifyAttributes(LiberaFxEffect effect)
         {
             var gpu = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>();
             Require(gpu.Length == 1, "The Point Attributes effect runs one GPU Particle.");

@@ -165,7 +165,7 @@ engine loads it with the effect; nothing to do in the engines. No soft option.
   and their built-in columns only: user columns, Sort and Weight stay the effect's.
 - **No search, no "beside the effect".** An engine never looks for libraries by id or folder. Each engine keeps the
   binding on the effect asset: Unreal `ULiberaSpawnableAsset::SoftLibraries[i]` (`SetSoftLibrary` checks the fit),
-  Unity the `.lfxp` importer's Soft Libraries (each bound path is a `DependsOnSourceAsset`; `LiberaFxSpawnableAsset`
+  Unity the `.lfxp` importer's Soft Libraries (each bound path is a `DependsOnSourceAsset`; `LiberaFxEffectAsset`
   holds `LazyLoadReference`s), Godot `LiberaFxPackage.soft_libraries` (the `.lfxp` import options
   `soft_libraries/slot_i`; the library resources are the package's dependencies, so `ResourceLoader.get_dependencies`
   lists them and they load with it).

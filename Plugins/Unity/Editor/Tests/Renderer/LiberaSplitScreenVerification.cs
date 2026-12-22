@@ -71,12 +71,12 @@ namespace LiberaFx.Unity.Editor
         {
             var root = Environment.GetEnvironmentVariable("LIBERAFX_SPLIT_SCREEN_FIXTURES");
             Require(Path.IsPathRooted(root ?? "") && Directory.Exists(root), "Set LIBERAFX_SPLIT_SCREEN_FIXTURES.");
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(root, "comparison", "engine-fountain-sim-1k.lfxp")));
             var owner = new GameObject("Split screen effect");
             owner.transform.position = position;
             owner.SetActive(false);
-            var effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+            var effect = owner.AddComponent<LiberaFxEffect>();
             Require(effect.ConfigureForSession(asset, null) == NativeResult.Ok, "Configure: " + effect.LastError);
             owner.SetActive(true);
             Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);

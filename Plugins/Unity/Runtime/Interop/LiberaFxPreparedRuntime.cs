@@ -22,7 +22,7 @@ namespace LiberaFx.Unity
         public ulong memoryBudgetBytesPerTemplate; // 0 = Core's own limit
     }
     // liberafx/LiberaFX.h LiberaSpawnableHostPoolOptions (#153). NativePreparedHostPool keeps its fixed size
-    // (maximumCapacity = capacity); the prepared cache behind LiberaFxSpawnableComponent grows.
+    // (maximumCapacity = capacity); the prepared cache behind LiberaFxEffect grows.
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal struct NativeHostPoolOptions
     {

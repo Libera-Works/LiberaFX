@@ -17,7 +17,7 @@ namespace LiberaFx.Unity
         private readonly Dictionary<string, Dictionary<string, string>> materialPropertyMappings;
         private readonly Dictionary<string, LiberaFxUnityGpuProgramBinding> gpuPrograms;
 
-        public LiberaFxUnityBindingLookup(LiberaFxUnityBindingAsset source, LiberaFxSpawnableAsset packageAsset = null)
+        public LiberaFxUnityBindingLookup(LiberaFxUnityBindingAsset source, LiberaFxEffectAsset packageAsset = null)
         {
             renderAssets = new Dictionary<string, LiberaFxUnityRenderAssetBinding>(StringComparer.Ordinal);
             materials = new Dictionary<string, LiberaFxUnityMaterialBinding>(StringComparer.Ordinal);

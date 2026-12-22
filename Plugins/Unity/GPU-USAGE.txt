@@ -52,7 +52,7 @@ Stop removes the draw and retires queued GPU resources. Delta is capped at
 maximumStep * maximumSubsteps; excess is discarded. Zero delta does not inject
 or advance. SourceEnabled disables both density and velocity injection.
 
-LiberaFxSpawnableComponent.TryGetFluidOutput(nodeGuid, instanceId, out texture)
+LiberaFxEffect.TryGetFluidOutput(nodeGuid, instanceId, out texture)
 exposes the native RenderTexture for the live root (instanceId 0) or child
 scope. It is borrowed and becomes invalid when the scope stops; do not destroy
 or retain it. TryGetFluidStats reports the latest substep count and discarded

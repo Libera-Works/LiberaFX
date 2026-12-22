@@ -58,10 +58,10 @@ namespace LiberaFx.Unity.Editor
                 image = new Texture2D(320, 240, TextureFormat.RGBA32, false);
                 foreach (var name in Samples)
                 {
-                    var package = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>("Assets/ProceduralFixtures/" + name + ".lfxp");
+                    var package = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>("Assets/ProceduralFixtures/" + name + ".lfxp");
                     Require(package, "Package importer did not produce a compiled asset.");
                     owner = new GameObject("Procedural " + name) { layer = 8 }; owner.SetActive(false);
-                    var player = owner.AddComponent<LiberaFxSpawnableComponent>();
+                    var player = owner.AddComponent<LiberaFxEffect>();
                     Require(player.ConfigureForSession(package, null, true) == NativeResult.Ok, "Configure failed.");
                     owner.SetActive(true);
                     Require(player.Play() == NativeResult.Ok, "Play: " + player.LastError);
@@ -114,10 +114,10 @@ namespace LiberaFx.Unity.Editor
         private static async Task HasCoreVertices(GameObject owner, string name, string fixture, Camera camera, RenderTexture target, Texture2D image, string output)
         {
             var wanted = Numbers(fixture + ".vertices.txt").Select(at => new Vector3(at[0], at[1], at[2])).ToArray();
-            var package = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>("Assets/ProceduralFixtures/" + name + ".lfxp");
+            var package = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>("Assets/ProceduralFixtures/" + name + ".lfxp");
             Require(package, "Package importer did not produce a compiled asset.");
             owner.SetActive(false);
-            var player = owner.AddComponent<LiberaFxSpawnableComponent>();
+            var player = owner.AddComponent<LiberaFxEffect>();
             Require(player.ConfigureForSession(package, LiberaPerViewVerification.GpuBindings(package.PackageBytes), true) == NativeResult.Ok, "Configure failed.");
             owner.SetActive(true);
             Require(player.Play() == NativeResult.Ok, "Play: " + player.LastError);
@@ -165,10 +165,10 @@ namespace LiberaFx.Unity.Editor
             Application.logMessageReceived += Count;
             try
             {
-                var package = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>("Assets/ProceduralFixtures/" + name + ".lfxp");
+                var package = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>("Assets/ProceduralFixtures/" + name + ".lfxp");
                 Require(package, "Package importer did not produce a compiled asset.");
                 owner.SetActive(false);
-                var player = owner.AddComponent<LiberaFxSpawnableComponent>();
+                var player = owner.AddComponent<LiberaFxEffect>();
                 Require(player.ConfigureForSession(package, LiberaPerViewVerification.GpuBindings(package.PackageBytes), true) == NativeResult.Ok, "Configure failed.");
                 owner.SetActive(true);
                 Require(player.Play() == NativeResult.Ok, "Play: " + player.LastError);

@@ -92,14 +92,14 @@ namespace LiberaFx.Unity.Editor
             return camera;
         }
 
-        static LiberaFxSpawnableComponent Play(string name, byte[] package, Vector3 ownerPosition)
+        static LiberaFxEffect Play(string name, byte[] package, Vector3 ownerPosition)
         {
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(package);
             var gameObject = new GameObject(name);
             gameObject.transform.position = ownerPosition;
             gameObject.SetActive(false);
-            var component = gameObject.AddComponent<LiberaFxSpawnableComponent>();
+            var component = gameObject.AddComponent<LiberaFxEffect>();
             Require(component.ConfigureForSession(asset, null, true) == NativeResult.Ok, name + ": configuration failed: " + component.LastError);
             gameObject.SetActive(true);
             Require(component.Play() == NativeResult.Ok, name + " does not play: " + component.LastError);

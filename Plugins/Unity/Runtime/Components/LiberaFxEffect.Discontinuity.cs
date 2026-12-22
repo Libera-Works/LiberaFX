@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    public sealed partial class LiberaFxSpawnableComponent
+    public sealed partial class LiberaFxEffect
     {
         // Owner Discontinuity (#128, docs/design/camera-views.md). An effect with an Owner Discontinuity node declares
         // four reserved Game I/O inputs: the pulse (1 on the frame a jump is published), its kind, and the owner

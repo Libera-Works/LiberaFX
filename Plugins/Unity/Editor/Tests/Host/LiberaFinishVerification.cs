@@ -29,7 +29,7 @@ namespace LiberaFx.Unity.Editor
         const int Image = 128;
         static string directory, cpuSystem, report = "";
         static Dictionary<string, string> ids;
-        static LiberaFxSpawnableComponent effect;
+        static LiberaFxEffect effect;
         static readonly List<string> heard = new List<string>();
         static RenderTexture target;
         static IEnumerator script;
@@ -86,7 +86,7 @@ namespace LiberaFx.Unity.Editor
             catch (Exception error) { EditorApplication.update -= Next; End(error); }
         }
 
-        static int Steps => (int)Math.Round(effect.ElapsedTime * 60);
+        static int Steps => (int)Math.Round(effect.EffectTime * 60);
 
         static IEnumerator Script()
         {
@@ -98,7 +98,7 @@ namespace LiberaFx.Unity.Editor
             var bright = Brightness();
             Require(effect.Finish() == NativeResult.Ok, "Finish: " + effect.LastError);
             while (Steps < 60) yield return null;
-            Require(!effect.IsRootFinished, "Finish waits for the GPU particles.");
+            Require(effect.State != LiberaFxEffectState.Finished, "Finish waits for the GPU particles.");
             Particles(true, 0.5f, 0.25f, "0.5 s after Finish");
             Require(effect.Finish(1f) == NativeResult.Ok, "A second Finish with a time: " + effect.LastError);
             while (Steps < 72) yield return null;
@@ -110,9 +110,9 @@ namespace LiberaFx.Unity.Editor
             Require(bright.x > 0.5f && bright.y > 0.5f && middle.x < bright.x * 0.95f && middle.y < bright.y * 0.95f &&
                 late.x < 0.35f && late.y < 0.35f && Mathf.Abs(middle.x - middle.y) < 0.05f && Mathf.Abs(late.x - late.y) < 0.05f,
                 "CPU and GPU sprites fade alike by Progress.");
-            Require(!effect.IsRootFinished, "The effect lives until the time runs out.");
+            Require(effect.State != LiberaFxEffectState.Finished, "The effect lives until the time runs out.");
             for (var frame = 0; frame < 4; ++frame) yield return null;
-            Require(effect.IsRootFinished, "The time runs out.");
+            Require(effect.State == LiberaFxEffectState.Finished, "The time runs out.");
             Heard("A time that runs out", "ownerEnded", "finished");
             Done();
 
@@ -123,7 +123,7 @@ namespace LiberaFx.Unity.Editor
                 while (Steps < 5) yield return null;
                 Require(effect.Finish(seconds) == NativeResult.Ok, "Finish: " + effect.LastError);
                 var frames = 0;
-                for (; !effect.IsRootFinished && frames < 120; ++frames)
+                for (; effect.State != LiberaFxEffectState.Finished && frames < 120; ++frames)
                 {
                     if (frames == 15) Particles(true, 0.25f, 0.5f, "forever, with a time", false);
                     yield return null;
@@ -144,7 +144,7 @@ namespace LiberaFx.Unity.Editor
             Play("finish-auto");
             var read = false;
             var count = 0;
-            for (; !effect.IsRootFinished && count < 120; ++count)
+            for (; effect.State != LiberaFxEffectState.Finished && count < 120; ++count)
             {
                 if (count == 20)
                 {
@@ -170,14 +170,14 @@ namespace LiberaFx.Unity.Editor
                 while (Steps < at + 40) yield return null;
                 var after = SparkBirths();
                 report += $"GPU sparks born up to Finish after step {at}: {before}, 40 steps later {after}\n";
-                Require(before == after && (before == 0) == (at == 10) && before < 192 && !effect.IsRootFinished,
+                Require(before == after && (before == 0) == (at == 10) && before < 192 && effect.State != LiberaFxEffectState.Finished,
                     "GPU rockets in the air at Finish do not burst: " + report);
                 Done();
             }
             Play("finish-gpu-rockets-auto");
             var births = 0u;
             var ending = 0;
-            for (; !effect.IsRootFinished && ending < 400; ++ending)
+            for (; effect.State != LiberaFxEffectState.Finished && ending < 400; ++ending)
             {
                 if (ending == 60) births = SparkBirths();
                 yield return null;
@@ -194,7 +194,7 @@ namespace LiberaFx.Unity.Editor
                 for (var frame = 0; frame < 20; ++frame)
                 {
                     yield return null;
-                    if (!effect.IsRootFinished && effect.InspectCpuParticleCount(new NativeSignal(ids["finish-cpu-rockets.sparks"]).Id, out var now) == NativeResult.Ok)
+                    if (effect.State != LiberaFxEffectState.Finished && effect.InspectCpuParticleCount(new NativeSignal(ids["finish-cpu-rockets.sparks"]).Id, out var now) == NativeResult.Ok)
                         sparks = Math.Max(sparks, now);
                 }
                 report += $"CPU sparks, Finish called {finishing}: {sparks}\n";
@@ -205,11 +205,11 @@ namespace LiberaFx.Unity.Editor
             // End automatically when idle: the launch's own end starts the flight, the game's Signal ends that, and the
             // effect is over with the explosion. It neither ends nor refuses the Signal before.
             Play("finish-launch");
-            while (Steps < 90 && !effect.IsRootFinished) yield return null;
-            Require(!effect.IsRootFinished && heard.Count == 0, "The flight goes on until the Signal.");
-            Require(effect.FireGameSignal("hit") == NativeResult.Ok, "The effect takes the game's Signal: " + effect.LastError);
+            while (Steps < 90 && effect.State != LiberaFxEffectState.Finished) yield return null;
+            Require(effect.State != LiberaFxEffectState.Finished && heard.Count == 0, "The flight goes on until the Signal.");
+            Require(effect.SendSignal("hit") == NativeResult.Ok, "The effect takes the game's Signal: " + effect.LastError);
             var explosion = 0;
-            for (; !effect.IsRootFinished && explosion < 120; ++explosion) yield return null;
+            for (; effect.State != LiberaFxEffectState.Finished && explosion < 120; ++explosion) yield return null;
             report += $"The effect ends {explosion} frames after the Signal\n";
             Require(explosion >= 29 && explosion <= 33, "The explosion plays, then the effect ends: " + report);
             Heard("the launched loop", "finished");
@@ -220,7 +220,7 @@ namespace LiberaFx.Unity.Editor
             while (Steps < 5) yield return null;
             effect.Finish(0f);
             yield return null;
-            Require(effect.IsRootFinished, "Finish(0) finishes the effect.");
+            Require(effect.State == LiberaFxEffectState.Finished, "Finish(0) finishes the effect.");
             Heard("Finish(0)", "ownerEnded", "finished");
             Done();
             Play("finish");
@@ -248,12 +248,12 @@ namespace LiberaFx.Unity.Editor
             var systems = name.StartsWith("finish-cpu") || name == "finish-launch" ? new string[0] : name.Contains("rockets") ? new[] { ".rockets", ".sparks" } : new[] { ".gpu" };
             Set(bindings, "gpuPrograms", systems.Select(system => new LiberaFxUnityGpuProgramBinding
                 { nodeId = ids[name + system], spawnRate = name == "finish" ? 30 : 0, sizeScale = 1 }).ToArray());
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(bytes);
             var owner = new GameObject(name);
             owner.SetActive(false);
-            effect = owner.AddComponent<LiberaFxSpawnableComponent>();
-            effect.GameIoEventReceived += item => { if (item.InstanceId == 0) heard.Add(item.PortName); };
+            effect = owner.AddComponent<LiberaFxEffect>();
+            effect.SignalReceived += item => { if (item.InstanceId == 0) heard.Add(item.Name); };
             Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + effect.LastError);
             owner.SetActive(true);
         }

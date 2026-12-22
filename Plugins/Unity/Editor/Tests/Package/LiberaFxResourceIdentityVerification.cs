@@ -603,13 +603,13 @@ namespace LiberaFx.Unity.Editor
         }
 
         private static bool HasMesh(GameObject owner, Mesh mesh) =>
-            owner && owner.GetComponent<LiberaFxSpawnableComponent>().InspectDrawNodes()
+            owner && owner.GetComponent<LiberaFxEffect>().InspectDrawNodes()
                 .SelectMany(node => node.Submissions).Any(draw => draw.enabled && draw.ModelMesh == mesh);
 
         private static bool PreviewTime(LiberaFxUnityResourceIdentityConnection connection, double time)
         {
             var owner = connection.PreviewObject;
-            return owner && Math.Abs(owner.GetComponent<LiberaFxSpawnableComponent>().ElapsedTime - time) < 1e-8;
+            return owner && Math.Abs(owner.GetComponent<LiberaFxEffect>().EffectTime - time) < 1e-8;
         }
 
         private static async Task WaitForPreview(LiberaFxUnityResourceIdentityConnection connection,
@@ -625,13 +625,13 @@ namespace LiberaFx.Unity.Editor
 
         private static void VerifyMappedPackage(string path, LiberaFxUnityBindingAsset bindings, Mesh mesh, Material material)
         {
-            var package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             var owner = new GameObject("LIBERA FX WSS mapped package");
             owner.SetActive(false);
             try
             {
                 package.SetPackageBytes(File.ReadAllBytes(path));
-                var effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                var effect = owner.AddComponent<LiberaFxEffect>();
                 Require(effect.ConfigureForSession(package, bindings) == NativeResult.Ok,
                     "Could not configure the actual mapped Unity package.");
                 owner.SetActive(true);
@@ -655,7 +655,7 @@ namespace LiberaFx.Unity.Editor
             var target = new UnityEngine.RenderTexture(128, 128, 24, RenderTextureFormat.ARGB32);
             var pixels = new Texture2D(128, 128, TextureFormat.RGBA32, false);
             var previous = UnityEngine.RenderTexture.active;
-            var renderer = owner.GetComponent<LiberaFxSpawnableComponent>()
+            var renderer = owner.GetComponent<LiberaFxEffect>()
                 .InspectDrawNodes().Single().Submissions.Single();
             var previousLayer = renderer.layer;
             try
@@ -772,7 +772,7 @@ namespace LiberaFx.Unity.Editor
             var lookupType = typeof(LiberaFxUnityBindingAsset).Assembly
                 .GetType("LiberaFx.Unity.LiberaFxUnityBindingLookup", throwOnError: true);
             var constructor = lookupType.GetConstructor(InstanceFields, null,
-                new[] { typeof(LiberaFxUnityBindingAsset), typeof(LiberaFxSpawnableAsset) }, null);
+                new[] { typeof(LiberaFxUnityBindingAsset), typeof(LiberaFxEffectAsset) }, null);
             Require(constructor != null, "Runtime binding lookup constructor was not found.");
             var lookup = constructor.Invoke(new object[] { bindingsAsset, null });
 

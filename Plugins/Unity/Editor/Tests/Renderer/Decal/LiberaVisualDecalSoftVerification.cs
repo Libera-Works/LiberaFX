@@ -31,7 +31,7 @@ namespace LiberaFx.Unity.Editor
     {
         const string Key = "LiberaVisualDecalSoftVerification.Active";
         const int Width = 1152, Height = 648;
-        static LiberaFxSpawnableComponent effect;
+        static LiberaFxEffect effect;
         static RenderPipelineAsset previousPipeline;
         static int startFrame;
         static string report = "";
@@ -67,11 +67,11 @@ namespace LiberaFx.Unity.Editor
                 Require(urp != null, "URP with a Decal renderer feature: " + report);
                 LiberaVisualScene.UsePipeline(urp);
                 LiberaVisualScene.GroundAndSun();
-                var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, "visual-check.lfxp")));
                 var owner = new GameObject("Visual check");
                 owner.SetActive(false);
-                effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                effect = owner.AddComponent<LiberaFxEffect>();
                 // #226 the sort row's GPU Particles: one program binding each (visual-check.nodes.txt, "Gpu <id>").
                 var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
                 typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)

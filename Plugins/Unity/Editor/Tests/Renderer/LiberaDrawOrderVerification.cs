@@ -50,7 +50,7 @@ namespace LiberaFx.Unity.Editor
             public Vector3 owner;
             public int global;
             public GameObject gameObject;
-            public LiberaFxSpawnableComponent component;
+            public LiberaFxEffect component;
         }
 
         static readonly List<string> failures = new List<string>();
@@ -217,12 +217,12 @@ namespace LiberaFx.Unity.Editor
             cameraObject.transform.LookAt(target);
             foreach (var copy in copies)
             {
-                var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(packages[copy.package]);
                 copy.gameObject = new GameObject("Draw order " + copy.name);
                 copy.gameObject.transform.position = copy.owner;
                 copy.gameObject.SetActive(false);
-                copy.component = copy.gameObject.AddComponent<LiberaFxSpawnableComponent>();
+                copy.component = copy.gameObject.AddComponent<LiberaFxEffect>();
                 // Manual preview time: each advance publishes the Owner Matrix (the fixtures place their sprites by it).
                 Require(copy.component.ConfigureForSession(asset, null, true) == NativeResult.Ok, copy.name + ": configuration failed.");
                 copy.gameObject.SetActive(true);

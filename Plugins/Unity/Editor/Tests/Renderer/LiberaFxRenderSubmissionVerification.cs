@@ -509,10 +509,10 @@ namespace LiberaFx.Unity.Editor
             camera.targetTexture = target;
             var pixels = new Texture2D(64, 64, TextureFormat.RGBA32, false);
             var previous = RenderTexture.active;
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             var material = new Material(Shader.Find("Hidden/LiberaFx/Verification/VertexColor"));
-            var player = owner.AddComponent<LiberaFxSpawnableComponent>();
+            var player = owner.AddComponent<LiberaFxEffect>();
             try
             {
                 if (ribbon)
@@ -609,9 +609,9 @@ namespace LiberaFx.Unity.Editor
                 "Set LIBERAFX_UNITY_CPU_FIXTURE to the compiler-produced cpu-particles.lfxp.");
             var owner = new GameObject("LIBERA FX object-free CPU particle verification");
             owner.SetActive(false);
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-            var player = owner.AddComponent<LiberaFxSpawnableComponent>();
+            var player = owner.AddComponent<LiberaFxEffect>();
             try
             {
                 asset.SetPackageBytes(System.IO.File.ReadAllBytes(path));

@@ -24,7 +24,7 @@ namespace LiberaFx.Unity.Editor
     public static class LiberaMetaballVerification
     {
         const string Key = "LiberaMetaballVerification.Active";
-        static LiberaFxSpawnableComponent effect;
+        static LiberaFxEffect effect;
         static Camera camera;
         static int startFrame;
         static int phase;
@@ -74,11 +74,11 @@ namespace LiberaFx.Unity.Editor
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             if (gpuProgram != null)
                 Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = gpuProgram, spawnRate = 100, sizeScale = 1 } });
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(File.ReadAllBytes(path));
             var owner = new GameObject(gpuProgram == null ? "CPU metaball" : "GPU metaball");
             owner.SetActive(false);
-            effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+            effect = owner.AddComponent<LiberaFxEffect>();
             Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + effect.LastError);
             owner.SetActive(true);
             Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
@@ -88,7 +88,7 @@ namespace LiberaFx.Unity.Editor
 
         static void Check()
         {
-            if (Time.frameCount < startFrame + 30 || effect.ElapsedTime < 0.5) return;
+            if (Time.frameCount < startFrame + 30 || effect.EffectTime < 0.5) return;
             EditorApplication.update -= Check;
             try
             {

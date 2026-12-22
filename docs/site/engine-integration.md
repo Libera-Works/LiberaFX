@@ -177,16 +177,30 @@ can be distinguished from an effect that never runs.
 
 ### Unity
 
-Put the `.lfxp` under `Assets/`; the importer creates a `LiberaFxSpawnableAsset`
+Put the `.lfxp` under `Assets/`; the importer creates a `LiberaFxEffectAsset`
 and resolves the Unity assets the package names by `Assets/` or `Packages/`
 path or by GUID. Its import settings have **Resource Overrides** and
-**Material Overrides** for other keys. Add a `LiberaFxSpawnableComponent` and
-assign the asset to **Effect**. Assign a binding asset
+**Material Overrides** for other keys. Add a `LiberaFxEffect` and
+assign the asset to **Package**. Assign a binding asset
 (**Assets → Create → LiberaFx → Unity Bindings**) to **Engine Bindings** when
 the package needs keys the importer cannot resolve, and for GPU particles,
 which need a GPU binding per node. Enable **Play On Enable** and enter Play
 Mode, or call `Play()` explicitly. Inspect `LastError` on failure and use
-`GameIoEventReceived` to observe authored outputs.
+`SignalReceived` and `PropertyChanged` to observe authored outputs.
+
+`LiberaFxEffect` is the one component a game uses:
+
+| Call | What it does |
+| --- | --- |
+| `Play()` | Starts from 0. Goes on when the effect is paused, and leaves an effect alone that already plays. |
+| `Restart()` | Starts again from 0, also while it plays. |
+| `Pause()`, `Resume()` | Hold and continue the effect's time. |
+| `Finish()`, `Finish(seconds)`, `Stop()` | End it; see [Finish and Stop](signals-and-lifecycle.md#finish). |
+| `Stop("Hit")` | Sends the Signal and lets the graph end the effect; see [Ending an effect with a Signal](signals-and-lifecycle.md#end-with-a-signal). |
+
+`State` is `Idle`, `Loading` (a soft library is not bound yet: `LastError` names
+it, and the effect starts once it is bound), `Playing`, `Ending`, `Finished` or
+`Failed` (`LastError` says why; the `Error` event reports it).
 
 Set the project's colour space to Linear (**Project Settings → Player → Other
 Settings → Color Space**). LIBERA FX works in linear colour, and its colours
@@ -325,7 +339,7 @@ origin yourself, call `SetEffectOrigin` (Unreal, Unity) or `set_effect_origin`
   - A resource named only by its display name is reported too. It has no asset for this engine: bind it in the editor and export the effect for this engine again.
   - Embedded effects are inside the package, so they are always there.
   - Unreal logs the table when an asset loads or receives new bytes (`LogLiberaDependencies`) and warns about each problem. `ULiberaSpawnableAsset::CheckDependencies(Problems)` (Blueprint too) returns them.
-  - Unity logs the table and warns at import; a development player does both when the asset loads. A player checks the bindings the import resolved, which are Unity's own references. `LiberaFxPackage.ReadDependencies(bytes)` returns the table and `LiberaFxSpawnableAsset.CheckDependencies()` the problems.
+  - Unity logs the table and warns at import; a development player does both when the asset loads. A player checks the bindings the import resolved, which are Unity's own references. `LiberaFxPackage.ReadDependencies(bytes)` returns the table and `LiberaFxEffectAsset.CheckDependencies()` the problems.
   - Godot prints the table and warns the first time a package plays. `LiberaEffectPlayer.check_package_dependencies(bytes)` (static) returns the problems.
   - Nothing is loaded to check a dependency: loading stays the engine's.
 - **Order across effects:** every effect reads the shared world as it was at the start of the frame, so the order in which effects advance never changes what they read. A publish between two frames reaches every reader at the next frame.
@@ -371,7 +385,7 @@ drawn far to near; particles with a Sort Mode are sorted together. Today this co
 
 | Engine | Prepare during loading | Configure before preparation |
 | --- | --- | --- |
-| Unity | Assigned scene effects prepare in `Awake`; call `PrewarmEffect()` for dynamically assigned assets. | `usePreparedHosts`, `preparedHostCapacity`, `preparationWorkers`, `useSharedSimulation` on the Spawnable component. |
+| Unity | Assigned scene effects prepare in `Awake`; call `Prewarm()` for dynamically assigned assets. | `usePreparedHosts`, `preparedHostCapacity`, `preparationWorkers`, `useSharedSimulation` on the Spawnable component. |
 | Unreal | Call `Prewarm` on the Libera Effect component while the game loads. Without it, playback memory is created when an effect plays. | **Use Prepared Hosts**, **Prepared Host Capacity**, **Preparation Workers** and **Use Shared Simulation** under `Libera Runtime\|Performance`. |
 | Godot | Call `prewarm_package(bytes, capacity, workers)` on an in-tree player. | Reserve the needed concurrent playback count before `play_package`. Normal processing shares simulation; explicit `advance(delta)` stays immediate. It also makes the compute shaders of GPU particles and of CPU sprites and models, which every player then shares; without it the first `play_package` makes them and the game waits. |
 
@@ -554,7 +568,7 @@ how to keep the tools and SDK in sync.
 
 Each playing effect reports its CPU time, CPU particles, memory and the counters
 of dropped, truncated and skipped work, each with the limit behind it: Unreal
-`Get Statistics` and `stat LiberaFX`, Unity `GetEffectStatistics()` and
+`Get Statistics` and `stat LiberaFX`, Unity `Statistics` and
 **Window → LIBERA FX → Statistics**, Godot `get_effect_statistics()` and
 `liberafx_statistics_overlay.gd`. A custom host uses the C ABI in
 `liberafx/Statistics.h`. See [Limits and costs](limits-and-costs.md).

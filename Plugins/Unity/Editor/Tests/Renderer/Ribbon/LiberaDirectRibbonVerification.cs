@@ -40,13 +40,13 @@ namespace LiberaFx.Unity.Editor
             defaults.arraySize = 1;
             defaults.GetArrayElementAtIndex(0).objectReferenceValue = new Material(shader);
             serialized.ApplyModifiedPropertiesWithoutUndo();
-            var package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             package.SetPackageBytes(File.ReadAllBytes(path));
             var owner = new GameObject("Direct Draw ribbon");
             owner.SetActive(false);
-            var component = owner.AddComponent<LiberaFxSpawnableComponent>();
+            var component = owner.AddComponent<LiberaFxEffect>();
             serialized = new SerializedObject(component);
-            serialized.FindProperty("effect").objectReferenceValue = package;
+            serialized.FindProperty("package").objectReferenceValue = package;
             serialized.FindProperty("engineBindings").objectReferenceValue = bindings;
             serialized.ApplyModifiedPropertiesWithoutUndo();
             owner.SetActive(true);

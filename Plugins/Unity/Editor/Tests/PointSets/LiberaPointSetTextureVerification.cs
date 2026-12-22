@@ -27,7 +27,7 @@ namespace LiberaFx.Unity.Editor
         static string directory;
         static int stage;
         static float stageStart;
-        static LiberaFxSpawnableComponent effect;
+        static LiberaFxEffect effect;
         static string report = "";
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "point-set-texture-verification.txt");
 
@@ -77,11 +77,11 @@ namespace LiberaFx.Unity.Editor
                 typeof(LiberaFxUnityBindingAsset).GetField("renderAssets", flags)
                     .SetValue(bindings, new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = Identity, texture = texture } });
             }
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(bytes);
             var owner = new GameObject(name);
             owner.SetActive(false);
-            effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+            effect = owner.AddComponent<LiberaFxEffect>();
             Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure " + name + ": " + effect.LastError);
             owner.SetActive(true);
             Require(effect.Play() == NativeResult.Ok, "Play " + name + ": " + effect.LastError);

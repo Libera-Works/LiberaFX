@@ -66,14 +66,14 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
-        private static LiberaFxSpawnableComponent Start(LiberaFxSpawnableAsset package,
+        private static LiberaFxEffect Start(LiberaFxEffectAsset package,
             LiberaFxUnityBindingAsset bindings, string name,
             UnityEngine.SceneManagement.Scene scene, out GameObject owner)
         {
             owner = new GameObject(name);
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(owner, scene);
             owner.SetActive(false);
-            var component = owner.AddComponent<LiberaFxSpawnableComponent>();
+            var component = owner.AddComponent<LiberaFxEffect>();
             Require(component.ConfigureForSession(package, bindings) == NativeResult.Ok,
                 "Could not configure " + name + ".");
             owner.SetActive(true);
@@ -100,12 +100,12 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
-        private static Dictionary<string, GameIoEvent> ReadFrame(List<GameIoEvent> events) =>
-            events.Where(item => !string.IsNullOrEmpty(item.PortName))
-                .GroupBy(item => item.PortName, StringComparer.Ordinal)
+        private static Dictionary<string, LiberaFxGameIoEvent> ReadFrame(List<LiberaFxGameIoEvent> events) =>
+            events.Where(item => !string.IsNullOrEmpty(item.Name))
+                .GroupBy(item => item.Name, StringComparer.Ordinal)
                 .ToDictionary(group => group.Key, group => group.Last(), StringComparer.Ordinal);
 
-        private static void VerifyMatrix(Dictionary<string, GameIoEvent> frame, string name, Matrix4x4 expected)
+        private static void VerifyMatrix(Dictionary<string, LiberaFxGameIoEvent> frame, string name, Matrix4x4 expected)
         {
             Require(frame.TryGetValue(name, out var output),
                 "The compiler package did not emit Output Property '" + name + "'.");
@@ -121,7 +121,7 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
-        private static void VerifyValidity(Dictionary<string, GameIoEvent> frame, string name, bool expected)
+        private static void VerifyValidity(Dictionary<string, LiberaFxGameIoEvent> frame, string name, bool expected)
         {
             Require(frame.TryGetValue(name, out var output) && output.Width >= 1 &&
                 output.Values != null && output.Values.Length >= 1,
@@ -131,9 +131,9 @@ namespace LiberaFx.Unity.Editor
                 " but expected " + (expected ? 1 : 0) + ".");
         }
 
-        private static LiberaFxSpawnableAsset CreatePackage(string path)
+        private static LiberaFxEffectAsset CreatePackage(string path)
         {
-            var package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             package.SetPackageBytes(File.ReadAllBytes(path));
             return package;
         }

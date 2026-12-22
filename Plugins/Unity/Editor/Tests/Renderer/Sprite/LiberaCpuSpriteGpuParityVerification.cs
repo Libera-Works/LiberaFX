@@ -65,7 +65,7 @@ namespace LiberaFx.Unity.Editor
         {
             var name = Path.GetFileNameWithoutExtension(path);
             Require(File.Exists(path), "Missing fixture " + path);
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(File.ReadAllBytes(path));
             // The composition's sprite material reads the test atlas (its cells must match the image's size).
             var atlas = new Texture2D(2, 2);
@@ -78,7 +78,7 @@ namespace LiberaFx.Unity.Editor
             try
             {
                 gameObject.SetActive(false);
-                var component = gameObject.AddComponent<LiberaFxSpawnableComponent>();
+                var component = gameObject.AddComponent<LiberaFxEffect>();
                 Require(component.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, name + ": configuration failed.");
                 gameObject.SetActive(true);
                 LiberaFxCpuSpriteGpu.Enabled = true;

@@ -20,7 +20,7 @@ namespace LiberaFx.Unity.Editor
     {
         const string Key = "LiberaMovingHomeVerification.Active";
         static readonly Vector3 Birth = new Vector3(0, 1, 0);
-        static LiberaFxSpawnableComponent effect;
+        static LiberaFxEffect effect;
         static string calmSystem, pushedSystem;
         static double deadline;
         static bool checkedPush;
@@ -60,11 +60,11 @@ namespace LiberaFx.Unity.Editor
                     new LiberaFxUnityGpuProgramBinding { nodeId = ids["gpu-calm"], spawnRate = 0, sizeScale = 1 },
                     new LiberaFxUnityGpuProgramBinding { nodeId = ids["gpu-pushed"], spawnRate = 0, sizeScale = 1 }
                 });
-                var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(bytes);
                 var owner = new GameObject("Moving Home");
                 owner.SetActive(false);
-                effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                effect = owner.AddComponent<LiberaFxEffect>();
                 Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + effect.LastError);
                 owner.SetActive(true);
                 Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);

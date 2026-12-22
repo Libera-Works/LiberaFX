@@ -15,9 +15,9 @@ namespace LiberaFx.Unity.Editor
         private const string RootAsset = "Assets/LiberaFxTimelineCheck.lfxp";
         private const string ScopedAsset = "Assets/LiberaFxScopedTimelineCheck.lfxp";
         private static readonly List<SpawnableHostEvent> events = new List<SpawnableHostEvent>();
-        private static readonly List<GameIoEvent> outputs = new List<GameIoEvent>();
+        private static readonly List<LiberaFxGameIoEvent> outputs = new List<LiberaFxGameIoEvent>();
         private static readonly List<GameObject> objects = new List<GameObject>();
-        private static LiberaFxSpawnableComponent root, scoped;
+        private static LiberaFxEffect root, scoped;
         private static double deadline;
         private static int phase, stoppedEvents, stoppedFrame, errors;
         private static string ResultPath => Path.Combine(
@@ -55,7 +55,7 @@ namespace LiberaFx.Unity.Editor
             var bytes = File.ReadAllBytes(Path.Combine(directory, file));
             File.WriteAllBytes(Path.Combine(Application.dataPath, Path.GetFileName(assetPath)), bytes);
             AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceSynchronousImport);
-            var asset = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(assetPath);
+            var asset = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(assetPath);
             Require(asset && asset.PackageBytes.SequenceEqual(bytes), "Importer changed compiler-produced package bytes.");
         }
 
@@ -79,7 +79,8 @@ namespace LiberaFx.Unity.Editor
                 Application.logMessageReceived += OnLog;
                 root = Create(RootAsset);
                 scoped = Create(ScopedAsset);
-                root.GameIoEventReceived += outputs.Add;
+                root.SignalReceived += outputs.Add;
+                root.PropertyChanged += outputs.Add;
                 scoped.HostEventReceived += events.Add;
                 foreach (var target in objects) target.SetActive(true);
                 Require(outputs.Count == 0, "A preview-only time-zero key leaked into runtime export.");
@@ -90,15 +91,15 @@ namespace LiberaFx.Unity.Editor
             catch (Exception error) { Finish(error); }
         }
 
-        private static LiberaFxSpawnableComponent Create(string assetPath)
+        private static LiberaFxEffect Create(string assetPath)
         {
             var target = new GameObject("LIBERA FX Signal timeline verification");
             objects.Add(target);
             target.SetActive(false);
-            var component = target.AddComponent<LiberaFxSpawnableComponent>();
+            var component = target.AddComponent<LiberaFxEffect>();
             var settings = new SerializedObject(component);
-            settings.FindProperty("effect").objectReferenceValue =
-                AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(assetPath);
+            settings.FindProperty("package").objectReferenceValue =
+                AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(assetPath);
             settings.ApplyModifiedPropertiesWithoutUndo();
             return component;
         }
@@ -112,8 +113,8 @@ namespace LiberaFx.Unity.Editor
                 Require(root.LastError == null && scoped.LastError == null, "Runtime component reported a failure.");
                 if (phase == 0)
                 {
-                    if (!scoped.IsRootFinished || root.ElapsedTime < 1.125) return;
-                    Require(outputs.Count == 1 && outputs[0].PortName == "echo" &&
+                    if (scoped.State != LiberaFxEffectState.Finished || root.EffectTime < 1.125) return;
+                    Require(outputs.Count == 1 && outputs[0].Name == "echo" &&
                         outputs[0].Kind == 3 && outputs[0].Width == 0 && outputs[0].InstanceId == 0 &&
                         outputs[0].ContainerId.All(value => value == 0),
                         "Runtime root key/name/scope or preview-key exclusion failed.");
@@ -131,7 +132,7 @@ namespace LiberaFx.Unity.Editor
                             spawn.ContainerId.SequenceEqual(signal.ContainerId) && signal.Time - spawn.Time == 0.25),
                             "Signal was not relative to its own instance birth.");
                     Require(scoped.ActiveRenderScopeCount == 0, "Completed effect retained scopes.");
-                    Require(root.FireGameSignal("trigger") == NativeResult.Ok && outputs.Count == 2,
+                    Require(root.SendSignal("trigger") == NativeResult.Ok && outputs.Count == 2,
                         "Timeline scheduling replaced the named game-input entry.");
                     events.Clear();
                     Require(scoped.Play() == NativeResult.Ok && events.Count(item => item.Kind == 1) == 1,

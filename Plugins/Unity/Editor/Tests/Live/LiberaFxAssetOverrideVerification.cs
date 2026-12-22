@@ -106,7 +106,7 @@ namespace LiberaFx.Unity.Editor
             Require(shader && shader.isSupported, "Verification requires the supported Unlit/Color shader.");
             var material = new Material(shader);
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(own);
             var effects = new System.Collections.Generic.List<GameObject>();
             var logs = new System.Collections.Generic.List<string>();
@@ -116,12 +116,12 @@ namespace LiberaFx.Unity.Editor
                 SetCube(bindings, primitive.GetComponent<MeshFilter>().sharedMesh, material);
 
                 // Game code: make an effect from the asset (unchanged by #141).
-                LiberaFxSpawnableComponent Spawn(string name)
+                LiberaFxEffect Spawn(string name)
                 {
                     var effect = new GameObject(name);
                     effect.SetActive(false);
                     effects.Add(effect);
-                    var component = effect.AddComponent<LiberaFxSpawnableComponent>();
+                    var component = effect.AddComponent<LiberaFxEffect>();
                     Require(component.ConfigureForSession(asset, bindings) == NativeResult.Ok, name + ": configure failed.");
                     var played = component.Play();
                     Require(played == NativeResult.Ok, name + " plays: " + played + " " + component.LastError);
@@ -129,7 +129,7 @@ namespace LiberaFx.Unity.Editor
                     Require(component.RenderStatistics.activeSubmissions == 1, name + ": no model draw submission.");
                     return component;
                 }
-                double X(LiberaFxSpawnableComponent component)
+                double X(LiberaFxEffect component)
                 {
                     Require(component.ReadRootValue(ids.position, out var value) == NativeResult.Ok, "Position output missing.");
                     return value.W; // the fixture's Draw Matrix translation: Live.before x = 1, Live.after x = 3
@@ -228,7 +228,7 @@ namespace LiberaFx.Unity.Editor
                 LiberaFxAssetOverride.libera_asset_override_revoke_all(out _);
                 foreach (var effect in effects)
                 {
-                    var component = effect ? effect.GetComponent<LiberaFxSpawnableComponent>() : null;
+                    var component = effect ? effect.GetComponent<LiberaFxEffect>() : null;
                     if (component) component.Stop();
                     Object.DestroyImmediate(effect);
                 }

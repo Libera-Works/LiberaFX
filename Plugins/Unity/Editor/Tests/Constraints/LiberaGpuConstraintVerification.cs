@@ -72,13 +72,13 @@ namespace LiberaFx.Unity.Editor
             field.SetValue(bindings, new[] { new LiberaFxUnityGpuProgramBinding { nodeId = node, spawnRate = 0, sizeScale = 1 } });
             var bytes = File.ReadAllBytes(Path.Combine(directory, name + ".lfxp"));
             bytes[28] = 0; // Root GPU particles need a manually ended root, as on Unreal.
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(bytes);
             var owner = new GameObject("GPU constraints " + name);
             try
             {
                 owner.SetActive(false);
-                var effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                var effect = owner.AddComponent<LiberaFxEffect>();
                 Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, name + " configure: " + effect.LastError);
                 owner.SetActive(true);
                 Require(effect.Play() == NativeResult.Ok, name + " play: " + effect.LastError);

@@ -22,7 +22,7 @@ namespace LiberaFx.Unity.Editor
     {
         const string Key = "LiberaGpuCollideSplashVerification.Active";
         const int Frames = 150;
-        static LiberaFxSpawnableComponent effect;
+        static LiberaFxEffect effect;
         static string dropsId, splashId;
         static int startFrame, lastFrame, hits;
         static float highest;
@@ -59,11 +59,11 @@ namespace LiberaFx.Unity.Editor
                 field.SetValue(bindings, new[] { new LiberaFxUnityGpuProgramBinding { nodeId = dropsId, spawnRate = 60, sizeScale = 1 } });
                 var bytes = File.ReadAllBytes(Path.Combine(directory, "gpu-collide-splash.lfxp"));
                 bytes[28] = 0; // Root GPU particles need a manually ended root, as on Unreal.
-                var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(bytes);
                 var owner = new GameObject("GPU Collide splash");
                 owner.SetActive(false);
-                effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                effect = owner.AddComponent<LiberaFxEffect>();
                 Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + effect.LastError);
                 owner.SetActive(true);
                 Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);

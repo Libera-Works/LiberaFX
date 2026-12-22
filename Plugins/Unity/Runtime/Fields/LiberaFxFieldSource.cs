@@ -29,7 +29,7 @@ namespace LiberaFx.Unity
         [Tooltip("Bones (or any transforms) to place one shape each, every frame. Empty: one shape at this transform.")]
         public List<Transform> bones = new List<Transform>();
         [Tooltip("Effects that do not see this source (for example the player's own aura).")]
-        public List<LiberaFxSpawnableComponent> ignoredEffects = new List<LiberaFxSpawnableComponent>();
+        public List<LiberaFxEffect> ignoredEffects = new List<LiberaFxEffect>();
         private readonly List<Vector3> lastPositions = new List<Vector3>();
         private readonly List<bool> hasLast = new List<bool>();
         private readonly ulong[] ignored = new ulong[64];

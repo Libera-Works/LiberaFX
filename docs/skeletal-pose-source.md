@@ -72,7 +72,7 @@ pose tick prerequisite and publishes unavailable until the following tick.
 SOURCE snapshot publication is supported only for the root of a compiled
 `SpawnableGroupPackage` played by the engine package adapters:
 
-* Unity `LiberaFxSpawnableComponent` acquires and publishes the Matrix and
+* Unity `LiberaFxEffect` acquires and publishes the Matrix and
   Valid inputs through `NativeSpawnableHost` in `LateUpdate` before the first
   and each subsequent native advance. Low-level `NativeSpawnableHost` alone
   does not resolve bones.

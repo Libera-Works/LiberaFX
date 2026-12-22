@@ -44,13 +44,13 @@ namespace LiberaFx.Unity.Editor
             defaults.GetArrayElementAtIndex(0).objectReferenceValue = material;
             // No tint property: a particle model's color is the _LiberaCustomData instance property.
             serialized.ApplyModifiedPropertiesWithoutUndo();
-            var package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             package.SetPackageBytes(File.ReadAllBytes(path));
             var owner = new GameObject("Direct Draw model");
             owner.SetActive(false);
-            var component = owner.AddComponent<LiberaFxSpawnableComponent>();
+            var component = owner.AddComponent<LiberaFxEffect>();
             serialized = new SerializedObject(component);
-            serialized.FindProperty("effect").objectReferenceValue = package;
+            serialized.FindProperty("package").objectReferenceValue = package;
             serialized.FindProperty("engineBindings").objectReferenceValue = bindings;
             serialized.ApplyModifiedPropertiesWithoutUndo();
             owner.SetActive(true);
@@ -101,11 +101,11 @@ namespace LiberaFx.Unity.Editor
         private static void VerifyShrink(LiberaFxUnityBindingAsset bindings, Camera camera, string path)
         {
             Require(File.Exists(path), "direct-shrink.lfxp is missing beside the model fixture.");
-            var package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             package.SetPackageBytes(File.ReadAllBytes(path));
             var owner = new GameObject("Shrinking Direct Draws");
             owner.SetActive(false);
-            var component = owner.AddComponent<LiberaFxSpawnableComponent>();
+            var component = owner.AddComponent<LiberaFxEffect>();
             Require(component.ConfigureForSession(package, bindings, true) == NativeResult.Ok, "The shrinking package is refused."); // true: AdvancePreview moves the time
             owner.SetActive(true);
             Require(component.Play() == NativeResult.Ok, "The shrinking Direct Draws failed to play: " + component.LastError);

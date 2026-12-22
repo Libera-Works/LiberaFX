@@ -149,7 +149,7 @@ namespace LiberaFx.Unity
                 var viewCamera = LiberaFxRenderViewFilter.CameraFor(renderView, null);
                 if (viewCamera) return viewCamera.transform.position;
             }
-            var effect = owner ? owner.GetComponentInParent<LiberaFxSpawnableComponent>(true) : null;
+            var effect = owner ? owner.GetComponentInParent<LiberaFxEffect>(true) : null;
             if (effect && effect.TryGetGameViewPosition(out var position)) return position;
             var camera = drawing ? drawing : Camera.main;
             return camera ? camera.transform.position : owner ? owner.position : Vector3.zero;

@@ -21,9 +21,9 @@ namespace LiberaFx.Unity.Editor
         const string Key = "LiberaEmitIdleVerification.Active";
         const int Warmup = 30, Frames = 120;
         static readonly int[] Counts = { 0, 100, 1000 };
-        static readonly List<LiberaFxSpawnableComponent> effects = new List<LiberaFxSpawnableComponent>();
+        static readonly List<LiberaFxEffect> effects = new List<LiberaFxEffect>();
         static readonly List<string> lines = new List<string>();
-        static LiberaFxSpawnableAsset asset;
+        static LiberaFxEffectAsset asset;
         static Recorder loop;
         static int stage, frame, hitFrames = -1;
         static double hitWorst;
@@ -48,7 +48,7 @@ namespace LiberaFx.Unity.Editor
                 Time.captureFramerate = 60;
                 var directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_EMIT_FIXTURES");
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_EMIT_FIXTURES.");
-                asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, "ElementHits.lfxp")));
                 loop = Recorder.Get("PlayerLoop");
                 loop.enabled = true;
@@ -97,10 +97,10 @@ namespace LiberaFx.Unity.Editor
                 }
                 EditorApplication.update -= Step;
                 var playing = 0;
-                foreach (var effect in effects) if (!effect.IsRootFinished && !effect.IsForceTerminated) ++playing;
+                foreach (var effect in effects) if (effect.State != LiberaFxEffectState.Finished && !effect.IsForceTerminated) ++playing;
                 Require(playing == effects.Count, $"Every launcher still waits ({playing} of {effects.Count} playing).");
                 foreach (var effect in effects)
-                    Require(effect.FireGameSignalAt("HitFire", effect.transform.position + Vector3.up) == NativeResult.Ok,
+                    Require(effect.SendSignal("HitFire", effect.transform.position + Vector3.up) == NativeResult.Ok,
                         "A waiting launcher takes a hit: " + effect.LastError);
                 EditorApplication.update += Step;
                 hitFrames = 0;
@@ -109,12 +109,12 @@ namespace LiberaFx.Unity.Editor
             catch (Exception error) { EditorApplication.update -= Step; Finish(error); }
         }
 
-        static LiberaFxSpawnableComponent Launch(int index)
+        static LiberaFxEffect Launch(int index)
         {
             var owner = new GameObject("Launcher " + index);
             owner.transform.position = new Vector3(index % 40, 0, index / 40);
             owner.SetActive(false);
-            var effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+            var effect = owner.AddComponent<LiberaFxEffect>();
             Require(effect.ConfigureForSession(asset, ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>()) == NativeResult.Ok,
                 "Configure: " + effect.LastError);
             owner.SetActive(true);

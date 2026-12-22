@@ -127,13 +127,13 @@ namespace LiberaFx.Unity.Editor
             return camera;
         }
 
-        static LiberaFxSpawnableComponent Play(string name, byte[] package)
+        static LiberaFxEffect Play(string name, byte[] package)
         {
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(package);
             var gameObject = new GameObject(name);
             gameObject.SetActive(false);
-            var component = gameObject.AddComponent<LiberaFxSpawnableComponent>();
+            var component = gameObject.AddComponent<LiberaFxEffect>();
             Require(component.ConfigureForSession(asset, null, true) == NativeResult.Ok, name + ": configuration failed.");
             gameObject.SetActive(true);
             Require(component.Play() == NativeResult.Ok, name + " does not play: " + component.LastError);
@@ -143,7 +143,7 @@ namespace LiberaFx.Unity.Editor
         }
 
         // The unit direction from the Near sprite (stack 0) to the Far one (stack 1), from their uploaded rows.
-        static Vector3 NearToFar(LiberaFxSpawnableComponent copy)
+        static Vector3 NearToFar(LiberaFxEffect copy)
         {
             var renderers = copy.RootRenderScopeForDiagnostics?.CpuRenderersForDiagnostics;
             Require(renderers != null && renderers.Count == 2, copy.name + ": expected two CPU sprite renderers.");

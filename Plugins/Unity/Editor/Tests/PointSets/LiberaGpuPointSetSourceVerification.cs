@@ -26,7 +26,7 @@ namespace LiberaFx.Unity.Editor
         // HandOffBudgetFrames / HandOffBudgetSeconds only stop a run whose readback never arrives.
         const int CheckFrames = 10, HandOffBudgetFrames = 240;
         const float HandOffBudgetSeconds = 20f;
-        static LiberaFxSpawnableComponent effect;
+        static LiberaFxEffect effect;
         static string swarmId, copyId, echoId;
         static int startFrame, firstHandOffFrame = -1;
         static float startTime;
@@ -69,11 +69,11 @@ namespace LiberaFx.Unity.Editor
                 });
                 var bytes = File.ReadAllBytes(Path.Combine(directory, "gpu-point-set-source.lfxp"));
                 bytes[28] = 0; // Root GPU particles need a manually ended root, as on Unreal.
-                var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(bytes);
                 var owner = new GameObject("GPU Point Set source");
                 owner.SetActive(false);
-                effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                effect = owner.AddComponent<LiberaFxEffect>();
                 Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + effect.LastError);
                 owner.SetActive(true);
                 Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);

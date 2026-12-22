@@ -67,9 +67,9 @@ namespace LiberaFx.Unity.Editor
             }
             Pose(0);
             holder.SetActive(false);
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(bytes);
-            var component = holder.AddComponent<LiberaFxSpawnableComponent>();
+            var component = holder.AddComponent<LiberaFxEffect>();
             Require(component.ConfigureForSession(asset, null, true) == NativeResult.Ok, "Configuration failed: " + component.LastError);
             holder.SetActive(true);
             Require(component.Play() == NativeResult.Ok, "attach.lfxp does not play: " + component.LastError);
@@ -125,7 +125,7 @@ namespace LiberaFx.Unity.Editor
     {
         const string Key = "LiberaEngineContentSplineFollowVerification.Active";
         const float Handle = 3 * 0.5522847f;
-        static LiberaFxSpawnableComponent effect;
+        static LiberaFxEffect effect;
         static byte[] systemId;
         static int particles, frames, firstFrame = -1;
         static float radius, shift;
@@ -173,9 +173,9 @@ namespace LiberaFx.Unity.Editor
                 spline.Add(new BezierKnot(new float3(-radius, 0, 0), new float3(0, 0, handle), new float3(0, 0, -handle), quaternion.identity), TangentMode.Broken);
                 spline.Add(new BezierKnot(new float3(0, 0, -radius), new float3(-handle, 0, 0), new float3(handle, 0, 0), quaternion.identity), TangentMode.Broken);
                 spline.Closed = true;
-                var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(bytes);
-                effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                effect = owner.AddComponent<LiberaFxEffect>();
                 Require(effect.ConfigureForSession(asset, ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>()) == NativeResult.Ok,
                     "Configure: " + effect.LastError);
                 owner.SetActive(true);

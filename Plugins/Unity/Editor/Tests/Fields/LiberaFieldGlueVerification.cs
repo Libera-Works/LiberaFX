@@ -20,7 +20,7 @@ namespace LiberaFx.Unity.Editor
     public static class LiberaFieldGlueVerification
     {
         const string Key = "LiberaFieldGlueVerification.Active";
-        static LiberaFxSpawnableComponent[] effects;
+        static LiberaFxEffect[] effects;
         static string pebbleSystem, spinnerSystem;
         static LiberaFxFieldSource hand;
         static LiberaFxFieldReceiver receiver;
@@ -54,7 +54,7 @@ namespace LiberaFx.Unity.Editor
                 var camera = new GameObject("Field glue camera").AddComponent<Camera>();
                 camera.transform.position = new Vector3(2, 0, -10);
                 camera.tag = "MainCamera";
-                effects = new LiberaFxSpawnableComponent[2];
+                effects = new LiberaFxEffect[2];
                 for (var i = 0; i < 2; ++i)
                 {
                     var parts = lines[i].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
@@ -65,12 +65,12 @@ namespace LiberaFx.Unity.Editor
                         bytes[28] = 0; // Root GPU particles (the Pebble's) need a manually ended root, as on Unreal.
                         Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = actor["gpu"], spawnRate = 1, sizeScale = 1 } });
                     }
-                    var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                    var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                     asset.SetPackageBytes(bytes);
                     var owner = new GameObject(parts[0]);
                     owner.transform.position = new Vector3(i == 0 ? 0 : 4, 0, 0);
                     owner.SetActive(false);
-                    effects[i] = owner.AddComponent<LiberaFxSpawnableComponent>();
+                    effects[i] = owner.AddComponent<LiberaFxEffect>();
                     Require(effects[i].ConfigureForSession(asset, bindings) == NativeResult.Ok,
                         "Configure " + parts[0] + ": " + effects[i].LastError);
                     owner.SetActive(true);

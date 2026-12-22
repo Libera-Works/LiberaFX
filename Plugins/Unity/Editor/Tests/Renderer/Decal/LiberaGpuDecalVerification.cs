@@ -29,7 +29,7 @@ namespace LiberaFx.Unity.Editor
         const string Key = "LiberaGpuDecalVerification.Active";
         const int Frames = 120;
         const double FirstRowsLimitSeconds = 60; // only stops a run whose readback never lands
-        static LiberaFxSpawnableComponent effect;
+        static LiberaFxEffect effect;
         static string decalsId;
         static int startFrame, lastFrame, firstRowsFrame;
         static double startRealtime;
@@ -79,11 +79,11 @@ namespace LiberaFx.Unity.Editor
                 field.SetValue(bindings, new[] { new LiberaFxUnityGpuProgramBinding { nodeId = decalsId, spawnRate = 0, sizeScale = 1 } });
                 var bytes = File.ReadAllBytes(Path.Combine(directory, "gpu-decal.lfxp"));
                 bytes[28] = 0; // Root GPU particles need a manually ended root, as on Unreal.
-                var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(bytes);
                 var owner = new GameObject("GPU decals");
                 owner.SetActive(false);
-                effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                effect = owner.AddComponent<LiberaFxEffect>();
                 Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + effect.LastError);
                 owner.SetActive(true);
                 Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
@@ -280,11 +280,11 @@ namespace LiberaFx.Unity.Editor
                 Require(LiberaFxDecalColors.Count == LiberaFxDecalColors.Limit && many.NearestColors == 300 - (LiberaFxDecalColors.Limit - before), // the sample's decals hold theirs
                     $"300 colours: {LiberaFxDecalColors.Count} materials, {many.NearestColors} decals in the nearest colour.");
                 Require(many.DecalMaterial(299) == many.DecalMaterial(239), "The nearest colour of (228, 168, 0) is (228, 132, 0).");
-                Require(effect.GetEffectStatistics().Unmerged.Any(line => line.Contains("decal colours")), "The statistics say so.");
+                Require(effect.Statistics.Unmerged.Any(line => line.Contains("decal colours")), "The statistics say so.");
                 // Room again: each gets its own colour without having changed it.
                 Lay(many, 7, colors.Skip(250).Take(20).Concat(colors.Skip(280)).ToArray());
                 Lay(many, 7, colors.Skip(250).Take(20).Concat(colors.Skip(280)).ToArray());
-                Require(many.NearestColors == 0 && !effect.GetEffectStatistics().Unmerged.Any(line => line.Contains("decal colours")), "With room again every decal has its colour.");
+                Require(many.NearestColors == 0 && !effect.Statistics.Unmerged.Any(line => line.Contains("decal colours")), "With room again every decal has its colour.");
 
                 // An Engine Material takes the colour, linear, in _LiberaDecalColor, and its copies follow the material.
                 shader = ShaderUtil.CreateShaderAsset(ColorShader, false);

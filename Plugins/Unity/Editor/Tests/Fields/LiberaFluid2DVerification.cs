@@ -242,13 +242,13 @@ namespace LiberaFx.Unity.Editor
                 File.Copy(fixture, assetPath);
                 imported = true;
                 AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceSynchronousImport);
-                var asset = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(assetPath);
+                var asset = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(assetPath);
                 Require(asset && asset.PackageBytes != null &&
                     Convert.ToBase64String(asset.PackageBytes) == Convert.ToBase64String(File.ReadAllBytes(fixture)),
                     "Unity importer did not preserve the compiler package.");
                 owner = new GameObject("Fluid package verification") { layer = 8 };
                 owner.SetActive(false);
-                var component = owner.AddComponent<LiberaFxSpawnableComponent>();
+                var component = owner.AddComponent<LiberaFxEffect>();
                 Require(component.ConfigureForSession(asset, null, true) == NativeResult.Ok, "Package setup failed.");
                 owner.SetActive(true);
                 Require(component.Play() == NativeResult.Ok, "Play failed: " + component.LastError);
@@ -458,10 +458,10 @@ namespace LiberaFx.Unity.Editor
                 }
                 File.Copy(Path.Combine(fixtureDir, "mixed.lfxp"), folder + "/Mixed.lfxp");
                 AssetDatabase.ImportAsset(folder + "/Mixed.lfxp", ImportAssetOptions.ForceSynchronousImport);
-                var package = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(folder + "/Mixed.lfxp");
+                var package = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(folder + "/Mixed.lfxp");
                 Require(package, "Could not import the mixed compiler package.");
                 owner.SetActive(false);
-                var player = owner.AddComponent<LiberaFxSpawnableComponent>();
+                var player = owner.AddComponent<LiberaFxEffect>();
                 Require(player.ConfigureForSession(package, bindings, true) == NativeResult.Ok,
                     "Could not configure mixed package.");
                 owner.SetActive(true);
@@ -512,11 +512,11 @@ namespace LiberaFx.Unity.Editor
                     !File.Exists(assetPath), "A fresh imported package and absolute verification paths are required.");
                 File.Copy(fixture, assetPath); created = true;
                 AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceSynchronousImport);
-                var asset = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(assetPath);
+                var asset = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(assetPath);
                 Require(asset, "Nested compiler package import failed.");
                 owner = new GameObject("Nested fluid package verification");
                 owner.SetActive(false);
-                var component = owner.AddComponent<LiberaFxSpawnableComponent>();
+                var component = owner.AddComponent<LiberaFxEffect>();
                 Require(component.ConfigureForSession(asset, null, true) == NativeResult.Ok, "Nested setup failed.");
                 ulong childId = 0;
                 component.HostEventReceived += item => { if (item.Kind == 1) childId = item.InstanceId; };
@@ -541,7 +541,7 @@ namespace LiberaFx.Unity.Editor
                 Require(naturalEnd && !component.TryGetFluidOutput(nodeId, childId, out _),
                     "Authored child lifetime did not naturally retire the fluid.");
                 childId = 0;
-                Require(component.Play() == NativeResult.Ok && childId != 0 &&
+                Require(component.Restart() == NativeResult.Ok && childId != 0 &&
                     component.TryGetFluidOutput(nodeId, childId, out _), "Nested restart did not spawn a new fluid.");
                 Require(component.Stop() == NativeResult.Ok && !component.TryGetFluidOutput(nodeId, childId, out _),
                     "Nested Stop did not release its fluid scope.");

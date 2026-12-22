@@ -38,11 +38,11 @@ namespace LiberaFx.Unity.Editor
             camera.farClipPlane = 100;
             cameraObject.transform.position = new Vector3(0, 0.3f, -10);
             cameraObject.transform.LookAt(Vector3.zero);
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(bytes);
             var owner = new GameObject("Visibility skip");
             owner.SetActive(false);
-            var component = owner.AddComponent<LiberaFxSpawnableComponent>();
+            var component = owner.AddComponent<LiberaFxEffect>();
             Require(component.ConfigureForSession(asset, null, true) == NativeResult.Ok, "configuration failed.");
             owner.SetActive(true);
             Require(component.Play() == NativeResult.Ok, "draw-order.lfxp does not play: " + component.LastError);

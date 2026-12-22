@@ -18,7 +18,7 @@ namespace LiberaFx.Unity.Editor
     public static class LiberaGameTagVerification
     {
         const string Key = "LiberaGameTagVerification.Active";
-        static LiberaFxSpawnableComponent enemy, field, plain, listener;
+        static LiberaFxEffect enemy, field, plain, listener;
         static int startFrame, stage;
         static double mark, fieldMark, plainMark;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "game-tag-verification.txt");
@@ -33,13 +33,13 @@ namespace LiberaFx.Unity.Editor
             EditorApplication.delayCall += () => EditorApplication.isPlaying = true;
         }
 
-        static LiberaFxSpawnableComponent Spawn(byte[] bytes, string name, params string[] tags)
+        static LiberaFxEffect Spawn(byte[] bytes, string name, params string[] tags)
         {
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(bytes);
             var owner = new GameObject(name);
             owner.SetActive(false);
-            var effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+            var effect = owner.AddComponent<LiberaFxEffect>();
             effect.GameTags = tags;
             Require(effect.ConfigureForSession(asset, ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>()) == NativeResult.Ok,
                 "Configure: " + effect.LastError);
@@ -89,36 +89,36 @@ namespace LiberaFx.Unity.Editor
                         "Nothing is hidden before any operation.");
                     Require(LiberaFxGameTags.Hide(new[] { "Battle" }, false, new[] { "Battle" }) == 0, "An excluded tag still matches.");
                     Require(LiberaFxGameTags.Hide(new[] { "Battle" }) == 2, "Hide(Battle) matches the two Battle effects.");
-                    mark = enemy.ElapsedTime;
+                    mark = enemy.EffectTime;
                     Next();
                     return;
                 case 1:
                     if (Wait(10)) return;
                     Require(LiberaFxGameTags.HiddenByGame(enemy.transform) && !LiberaFxGameTags.HiddenByGame(field.transform),
                         "Hide(Battle) hides the enemy only.");
-                    Require(enemy.ElapsedTime > mark, $"A hidden effect's time goes on ({mark} -> {enemy.ElapsedTime}).");
+                    Require(enemy.EffectTime > mark, $"A hidden effect's time goes on ({mark} -> {enemy.EffectTime}).");
                     Require(LiberaFxGameTags.HideAndFreeze(new[] { "Battle.Enemy" }) == 1, "HideAndFreeze(Battle.Enemy).");
                     Next();
                     return;
                 case 2:
                     if (Wait(2)) return;
-                    mark = enemy.ElapsedTime;
-                    fieldMark = field.ElapsedTime;
+                    mark = enemy.EffectTime;
+                    fieldMark = field.EffectTime;
                     Next();
                     return;
                 case 3:
                     if (Wait(10)) return;
-                    Require(Math.Abs(enemy.ElapsedTime - mark) < 1e-9, $"A frozen effect's time stands still ({mark} -> {enemy.ElapsedTime}).");
-                    Require(field.ElapsedTime > fieldMark, "Freezing Battle.Enemy leaves Field running.");
+                    Require(Math.Abs(enemy.EffectTime - mark) < 1e-9, $"A frozen effect's time stands still ({mark} -> {enemy.EffectTime}).");
+                    Require(field.EffectTime > fieldMark, "Freezing Battle.Enemy leaves Field running.");
                     Require(LiberaFxGameTags.Show(new[] { "Battle", "Field" }, true) == 0, "matchAll of Battle and Field matches nothing.");
                     Require(LiberaFxGameTags.Show(new[] { "Battle" }) == 2, "Show(Battle).");
-                    mark = enemy.ElapsedTime;
+                    mark = enemy.EffectTime;
                     Next();
                     return;
                 case 4:
                     if (Wait(10)) return;
                     Require(!LiberaFxGameTags.HiddenByGame(enemy.transform), "Show(Battle) shows the enemy.");
-                    Require(enemy.ElapsedTime > mark, "Show(Battle) thaws the enemy.");
+                    Require(enemy.EffectTime > mark, "Show(Battle) thaws the enemy.");
                     var found = LiberaFxGameTags.Find(new[] { "Battle" });
                     Require(found.Count == 2 && found.Contains(enemy) && found.Contains(listener), "Find(Battle) returns the two Battle effects.");
                     Require(LiberaFxGameTags.Find(new[] { "Field.Boss" }).Count == 0, "A child query tag does not match its parent.");
@@ -138,25 +138,25 @@ namespace LiberaFx.Unity.Editor
                     return;
                 case 5:
                     if (Wait(2)) return;
-                    fieldMark = field.ElapsedTime;
-                    plainMark = plain.ElapsedTime;
+                    fieldMark = field.EffectTime;
+                    plainMark = plain.EffectTime;
                     Next();
                     return;
                 case 6:
                     if (Wait(10)) return;
                     // The game's pause (timeScale 0; Update still runs): the ordinary effect stands still and is
                     // still drawn (playing, hidden by nobody); Use Unscaled Time keeps playing.
-                    Require(Math.Abs(plain.ElapsedTime - plainMark) < 1e-9, "timeScale 0 still advances an ordinary effect.");
+                    Require(Math.Abs(plain.EffectTime - plainMark) < 1e-9, "timeScale 0 still advances an ordinary effect.");
                     Require(plain.GameTagHost != null && !LiberaFxGameTags.HiddenByGame(plain.transform) &&
                             !LiberaFxSharedSimulation.HiddenByBudget(plain.transform), "A paused effect is still drawn.");
-                    Require(field.ElapsedTime > fieldMark, "Use Unscaled Time does not advance with timeScale 0.");
+                    Require(field.EffectTime > fieldMark, "Use Unscaled Time does not advance with timeScale 0.");
                     Time.timeScale = 1;
-                    plainMark = plain.ElapsedTime;
+                    plainMark = plain.EffectTime;
                     Next();
                     return;
                 case 7:
                     if (Wait(5)) return;
-                    Require(plain.ElapsedTime > plainMark, "After the pause the ordinary effect advances again.");
+                    Require(plain.EffectTime > plainMark, "After the pause the ordinary effect advances again.");
                     // #290: an individually paused effect matches too, and stays paused.
                     Require(field.Pause() == NativeResult.Ok, "Pause.");
                     Require(LiberaFxGameTags.Hide(new[] { "Field" }) == 1 && LiberaFxGameTags.HiddenByGame(field.transform),

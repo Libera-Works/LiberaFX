@@ -31,7 +31,7 @@ namespace LiberaFx.Unity.Editor
                     "The preview did not keep the tier sent before its program.");
                 Require(preview.Apply(Program(1, package), out var acknowledged, out var diagnostic) && acknowledged == 1,
                     "The preview did not play the program: " + diagnostic);
-                var effect = preview.PreviewObject.GetComponent<LiberaFxSpawnableComponent>();
+                var effect = preview.PreviewObject.GetComponent<LiberaFxEffect>();
                 Require(effect.PreviewQualityTier == 2, "The preview's effect did not take the tier.");
                 Require(Quality(effect, ids) == 1, "The first spawns did not run at the tier sent before the program (High).");
                 Require(NormalComponentQuality(package, ids) == 0,
@@ -54,15 +54,15 @@ namespace LiberaFx.Unity.Editor
                 var matrices = string.Join(",", moved.Concat(turned).Concat(moved).Select(lane => lane.ToString(System.Globalization.CultureInfo.InvariantCulture)));
                 Require(preview.Apply(Control("{\"type\":\"preview_motion\",\"matrices\":[" + matrices + "]}"), out _, out _) &&
                     preview.InstanceCount == 3, "Three preview matrices did not give three instances.");
-                Require(Enumerable.Range(0, 3).All(index => Math.Abs(preview.Instance(index).ElapsedTime - preview.Instance(0).ElapsedTime) < 1e-6) &&
-                    preview.Instance(1).ElapsedTime > 0.04, "The instances do not play at the preview time.");
+                Require(Enumerable.Range(0, 3).All(index => Math.Abs(preview.Instance(index).EffectTime - preview.Instance(0).EffectTime) < 1e-6) &&
+                    preview.Instance(1).EffectTime > 0.04, "The instances do not play at the preview time.");
                 var placed = preview.Instance(1).transform;
                 Require(Vector3.Distance(preview.Instance(0).transform.localPosition, new Vector3(-1, 0, 0)) < 1e-5 &&
                     Vector3.Distance(placed.localPosition, new Vector3(2, 0.5f, -3)) < 1e-5 &&
                     Vector3.Distance(placed.forward, Vector3.right) < 1e-5,
                     "Every instance did not get its own matrix (position and rotation).");
                 Require(preview.Apply(Playback(9, 8, 0.1), out _, out _) &&
-                    Enumerable.Range(0, 3).All(index => Math.Abs(preview.Instance(index).ElapsedTime - 0.1) < 1e-6),
+                    Enumerable.Range(0, 3).All(index => Math.Abs(preview.Instance(index).EffectTime - 0.1) < 1e-6),
                     "The instances did not follow the editor time.");
                 Require(preview.Apply(Control("{\"type\":\"preview_motion\",\"matrices\":[" +
                     string.Join(",", moved.Select(lane => lane.ToString(System.Globalization.CultureInfo.InvariantCulture))) + "]}"), out _, out _) &&
@@ -109,7 +109,7 @@ namespace LiberaFx.Unity.Editor
                 var second = WindY(preview.Instance(1), leaf);
                 Debug.Log("OBS WssPreview wind, two instances: " + first + " / " + second + ", shared frames of " +
                     preview.Instance(0).LastSimulationBatchSize + " / " + preview.Instance(1).LastSimulationBatchSize);
-                Require(Math.Abs(preview.Instance(0).ElapsedTime - 0.1) < 1e-6 && Math.Abs(preview.Instance(1).ElapsedTime - 0.1) < 1e-6,
+                Require(Math.Abs(preview.Instance(0).EffectTime - 0.1) < 1e-6 && Math.Abs(preview.Instance(1).EffectTime - 0.1) < 1e-6,
                     "The two instances do not play at the preview time.");
                 Require(preview.Instance(0).LastSimulationBatchSize == 2 && preview.Instance(1).LastSimulationBatchSize == 2,
                     "The two instances did not step in one shared frame.");
@@ -129,7 +129,7 @@ namespace LiberaFx.Unity.Editor
         }
 
         // The wind (force y) the Leaf particle 1 of an instance recorded in its colour (g).
-        private static double WindY(LiberaFxSpawnableComponent instance, byte[] leaf)
+        private static double WindY(LiberaFxEffect instance, byte[] leaf)
         {
             Require(instance.InspectCpuParticleCount(leaf, out var count) == NativeResult.Ok, "Read the Leaf particle count: " + instance.LastError);
             for (var index = 0u; index < count; ++index)
@@ -138,7 +138,7 @@ namespace LiberaFx.Unity.Editor
             throw new InvalidOperationException("Leaf particle 1 is not alive.");
         }
 
-        private static double Quality(LiberaFxSpawnableComponent component, QualityIds ids)
+        private static double Quality(LiberaFxEffect component, QualityIds ids)
         {
             Require(component.ReadRootValue(ids.quality, out var value) == NativeResult.Ok, component.LastError);
             return value.X;
@@ -151,12 +151,12 @@ namespace LiberaFx.Unity.Editor
             LiberaFxQuality.Tier = (int)HostQualityTier.Low;
             var owner = new GameObject("LIBERA FX normal component beside the preview");
             owner.SetActive(false);
-            var package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             try
             {
                 package.SetPackageBytes(bytes);
-                var component = owner.AddComponent<LiberaFxSpawnableComponent>();
+                var component = owner.AddComponent<LiberaFxEffect>();
                 Require(component.ConfigureForSession(package, bindings) == NativeResult.Ok, component.LastError);
                 owner.SetActive(true);
                 Require(component.Play() == NativeResult.Ok, component.LastError);

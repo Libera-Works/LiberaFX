@@ -14,19 +14,19 @@ namespace LiberaFx.Unity.Editor
             if (string.IsNullOrEmpty(fixture) || !Path.IsPathRooted(fixture) || !File.Exists(fixture))
                 throw new InvalidOperationException("Set LIBERAFX_DEBUG_DRAW_FIXTURE to isolated text-preview.lfxp.");
             var scene = UnityEditor.SceneManagement.EditorSceneManager.NewPreviewScene();
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             var owner = new GameObject("Isolated Debug Draw regression");
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(owner, scene);
             owner.SetActive(false);
-            var component = owner.AddComponent<LiberaFxSpawnableComponent>();
+            var component = owner.AddComponent<LiberaFxEffect>();
             var flags = BindingFlags.Instance | BindingFlags.NonPublic;
             TextMesh[] Labels() => Resources.FindObjectsOfTypeAll<TextMesh>().Where(label =>
                 label && label.gameObject.scene == scene && label.name.StartsWith("LIBERA FX Preview Debug ", StringComparison.Ordinal)).ToArray();
             try
             {
                 asset.SetPackageBytes(File.ReadAllBytes(fixture));
-                typeof(LiberaFxSpawnableComponent).GetField("effect", flags).SetValue(component, asset);
-                typeof(LiberaFxSpawnableComponent).GetField("playOnEnable", flags).SetValue(component, false);
+                typeof(LiberaFxEffect).GetField("package", flags).SetValue(component, asset);
+                typeof(LiberaFxEffect).GetField("playOnEnable", flags).SetValue(component, false);
                 owner.SetActive(true);
                 Require(component.Play() == NativeResult.Ok, component.LastError);
                 var labels = Labels();
@@ -39,7 +39,7 @@ namespace LiberaFx.Unity.Editor
                 // (1700, 2300, 3100) Unity units, and a text's size is metres (100 times the units).
                 var unitScale = labels[0].transform.localScale;
                 component.Stop();
-                var basisField = typeof(LiberaFxSpawnableComponent).GetField("coordinateBasis", flags);
+                var basisField = typeof(LiberaFxEffect).GetField("coordinateBasis", flags);
                 var centimetres = CoordinateBasis.Unity;
                 centimetres.unitsPerMetre = 100;
                 basisField.SetValue(component, centimetres);
@@ -54,12 +54,12 @@ namespace LiberaFx.Unity.Editor
                 component.Stop();
                 Require(Labels().Length == 0, "Stop retained debug text.");
                 Require(component.Play() == NativeResult.Ok && Labels().Length == 1, "Retransfer/restart accumulated draws.");
-                var elapsed = component.ElapsedTime;
+                var elapsed = component.EffectTime;
                 var scopes = component.ActiveRenderScopeCount;
                 component.ClearPreviewDebugDraw();
-                Require(Labels().Length == 0 && component.ElapsedTime == elapsed &&
+                Require(Labels().Length == 0 && component.EffectTime == elapsed &&
                     component.ActiveRenderScopeCount == scopes, "Debug-only clear stopped or reset ordinary playback.");
-                Require(component.Play() == NativeResult.Ok && Labels().Length == 0,
+                Require(component.Restart() == NativeResult.Ok && Labels().Length == 0,
                     "Local restart resurrected debug after disconnect without a new transfer.");
                 owner.SetActive(false);
                 Require(Labels().Length == 0, "Disable/disconnect owner cleanup retained debug text.");

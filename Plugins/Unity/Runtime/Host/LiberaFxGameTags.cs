@@ -10,7 +10,7 @@ namespace LiberaFx.Unity
     /// #289 (docs/design/instance-tags-and-time.md): game tags. They are the team's game rules, never the effect tags
     /// of World Fields: plain strings; a query tag "Battle" matches "Battle" and "Battle.Enemy". An effect's tags are
     /// its asset's Game Tags plus the component's Game Tags, given when it starts playing. These operations act on
-    /// every playing LiberaFxSpawnableComponent the query matches: Hide (it draws nothing; its simulation goes on),
+    /// every playing LiberaFxEffect the query matches: Hide (it draws nothing; its simulation goes on),
     /// HideAndFreeze (also no effect time passes), Show (undoes both), Stop (with an optional Signal name: an effect
     /// with an input Signal of that name gets it once and ends itself; any other, or an empty name, is stopped at once
     /// and its resources released) and Find. LIBERA FX makes no game judgment: the game picks the operation per tag.
@@ -43,15 +43,7 @@ namespace LiberaFx.Unity
                 {
                     ++result.matched;
                     var host = component.GameTagHost;
-                    uint outcome;
-                    NativeResult status;
-                    unsafe
-                    {
-                        fixed (byte* text = name)
-                            status = Native.libera_spawnable_host_apply_game_tag_operation(host.RuntimeHandle,
-                                (uint)Operation.Stop, text, out outcome);
-                    }
-                    if (status != NativeResult.Ok) continue;
+                    if (StopOne(host, name, out var outcome) != NativeResult.Ok) continue;
                     if (outcome == 1) ++result.signalled;
                     if (outcome == 0)
                     {
@@ -64,7 +56,7 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>Every playing component the query matches.</summary>
-        public static List<LiberaFxSpawnableComponent> Find(string[] tags, bool matchAll = false, string[] exclude = null)
+        public static List<LiberaFxEffect> Find(string[] tags, bool matchAll = false, string[] exclude = null)
         {
             using (var query = new Query(tags, matchAll, exclude))
                 return Matching(query);
@@ -72,20 +64,32 @@ namespace LiberaFx.Unity
 
         // ---- engine side ----
 
+        /// <summary>Stops one effect; name (UTF-8 with its zero, null = at once). outcome: 0 stopped at once, 1 got the Signal,
+        /// 2 had it already.</summary>
+        internal static unsafe NativeResult StopOne(NativeSpawnableHost host, byte[] name, out uint outcome)
+        {
+            fixed (byte* text = name)
+                return Native.libera_spawnable_host_apply_game_tag_operation(host.RuntimeHandle, (uint)Operation.Stop, text, out outcome);
+        }
+
+        /// <summary>The LIBERA_GAME_STATE_* flags of an effect, 0 while they cannot be read.</summary>
+        internal static uint GameState(NativeSpawnableHost host) =>
+            Native.libera_spawnable_host_game_state(host.RuntimeHandle, out var flags) == NativeResult.Ok ? flags : 0;
+
         private enum Operation : uint { Hide = 0, HideAndFreeze = 1, Show = 2, Stop = 3 }
 
-        private static readonly HashSet<LiberaFxSpawnableComponent> playing = new HashSet<LiberaFxSpawnableComponent>();
+        private static readonly HashSet<LiberaFxEffect> playing = new HashSet<LiberaFxEffect>();
         private static readonly HashSet<Transform> hiddenOwners = new HashSet<Transform>();
-        private static readonly List<LiberaFxSpawnableComponent> gone = new List<LiberaFxSpawnableComponent>();
+        private static readonly List<LiberaFxEffect> gone = new List<LiberaFxEffect>();
         private static int hiddenFrame = -1;
 
-        internal static void Register(LiberaFxSpawnableComponent component)
+        internal static void Register(LiberaFxEffect component)
         {
             playing.Add(component);
             hiddenFrame = -1;
         }
 
-        internal static void Forget(LiberaFxSpawnableComponent component)
+        internal static void Forget(LiberaFxEffect component)
         {
             playing.Remove(component);
             hiddenFrame = -1;
@@ -138,9 +142,9 @@ namespace LiberaFx.Unity
             return count;
         }
 
-        private static List<LiberaFxSpawnableComponent> Matching(Query query)
+        private static List<LiberaFxEffect> Matching(Query query)
         {
-            var found = new List<LiberaFxSpawnableComponent>();
+            var found = new List<LiberaFxEffect>();
             foreach (var component in playing)
             {
                 var host = component ? component.GameTagHost : null;

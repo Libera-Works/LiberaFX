@@ -6,7 +6,7 @@ namespace LiberaFx.Unity
     /// <summary>
     /// #215/#244 (docs/design/shared-libraries.md §5.3): a soft Point Set library (an imported .lfxpts file: one Point Set
     /// Output of a library). While the asset is loaded its content is registered with LIBERA FX. A spawnable asset binds one
-    /// per soft library slot (<see cref="LiberaFxSpawnableAsset.SoftLibraries"/>, lazy references, set in the .lfxp
+    /// per soft library slot (<see cref="LiberaFxEffectAsset.SoftLibraries"/>, lazy references, set in the .lfxp
     /// importer or by a .lfxbundle import); any library with the slot's output name and point kind fits. Play loads any
     /// that are not loaded yet, or the game loads them its own way first (Addressables, an AssetBundle, Resources.LoadAsync).
     /// </summary>

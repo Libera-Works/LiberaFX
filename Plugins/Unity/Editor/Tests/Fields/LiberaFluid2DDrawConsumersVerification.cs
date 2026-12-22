@@ -40,7 +40,7 @@ namespace LiberaFx.Unity.Editor
                 {
                     File.Copy(Path.Combine(fixtures, mode + ".lfxp"), folder + "/" + mode + ".lfxp");
                     AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-                    var package = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(folder + "/" + mode + ".lfxp");
+                    var package = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(folder + "/" + mode + ".lfxp");
                     Require(package, "Compiled package import failed.");
                     if (mode.StartsWith("generated-material", StringComparison.Ordinal))
                     {
@@ -74,7 +74,7 @@ namespace LiberaFx.Unity.Editor
                     }
                     owner = new GameObject("Ordinary generated draw owner") { layer = 8 };
                     owner.SetActive(false);
-                    var player = owner.AddComponent<LiberaFxSpawnableComponent>();
+                    var player = owner.AddComponent<LiberaFxEffect>();
                     Require(player.ConfigureForSession(package, bindings, true) == NativeResult.Ok, "Draw configuration failed.");
                     owner.SetActive(true);
                     Require(player.Play() == NativeResult.Ok, "Play failed: " + player.LastError);

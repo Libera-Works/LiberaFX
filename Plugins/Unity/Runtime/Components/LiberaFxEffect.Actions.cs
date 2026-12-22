@@ -5,16 +5,16 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    public sealed partial class LiberaFxSpawnableComponent
+    public sealed partial class LiberaFxEffect
     {
         private const byte OutputSignalKind = 3; // NamedIoKind.OutputSignal
         private static readonly UTF8Encoding ScriptPortEncoding = new UTF8Encoding(false, true);
-        private readonly Dictionary<string, (Func<GameIoEvent, double[]> Handler, string ResultProperty)> scriptActions =
-            new Dictionary<string, (Func<GameIoEvent, double[]>, string)>(StringComparer.Ordinal);
+        private readonly Dictionary<string, (Func<LiberaFxGameIoEvent, double[]> Handler, string ResultProperty)> scriptActions =
+            new Dictionary<string, (Func<LiberaFxGameIoEvent, double[]>, string)>(StringComparer.Ordinal);
         private int scriptActionDepth;
 
         /// <summary>Binds a root action signal to a main-thread handler on this component.</summary>
-        public bool BindScriptAction(string signalName, Func<GameIoEvent, double[]> handler, string resultProperty = null)
+        public bool BindScriptAction(string signalName, Func<LiberaFxGameIoEvent, double[]> handler, string resultProperty = null)
         {
             UnityInstanceSession.RequireMainThread();
             if (!IsScriptAction(signalName) || !IsScriptPortName(signalName) || handler == null ||
@@ -59,23 +59,23 @@ namespace LiberaFx.Unity
             }
         }
 
-        private void InvokeScriptAction(GameIoEvent item, NativeSpawnableHost current)
+        private void InvokeScriptAction(LiberaFxGameIoEvent item, NativeSpawnableHost current)
         {
             if (item.Kind != OutputSignalKind || !IsWholeEffect(item.ContainerId, item.InstanceId) ||
-                !IsScriptAction(item.PortName))
+                !IsScriptAction(item.Name))
             {
                 return;
             }
-            if (!scriptActions.TryGetValue(item.PortName, out var action))
+            if (!scriptActions.TryGetValue(item.Name, out var action))
             {
-                Debug.LogWarning("No LIBERA FX script action is bound to " + item.PortName + ".", this);
+                Debug.LogWarning("No LIBERA FX script action is bound to " + item.Name + ".", this);
                 return;
             }
             ++scriptActionDepth;
             try
             {
-                var request = new GameIoEvent((byte[])item.ContainerId.Clone(), item.InstanceId, item.PortIndex,
-                    item.Kind, item.Width, item.IsColor, (double[])item.Values.Clone(), item.PortName);
+                var request = new LiberaFxGameIoEvent((byte[])item.ContainerId.Clone(), item.InstanceId, item.PortIndex,
+                    item.Kind, item.Width, item.IsColor, (double[])item.Values.Clone(), item.Name);
                 var values = action.Handler(request);
                 if (host != current || effectForced || string.IsNullOrEmpty(action.ResultProperty))
                 {
@@ -84,7 +84,7 @@ namespace LiberaFx.Unity
                 var result = values == null ? NativeResult.InvalidArgument : current.SetGameProperty(action.ResultProperty, values);
                 if (result != NativeResult.Ok)
                 {
-                    Debug.LogWarning("LIBERA FX script action " + item.PortName +
+                    Debug.LogWarning("LIBERA FX script action " + item.Name +
                         " could not write " + action.ResultProperty + ": " + result, this);
                 }
             }

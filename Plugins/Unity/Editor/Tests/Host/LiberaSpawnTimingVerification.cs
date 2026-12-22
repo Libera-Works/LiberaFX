@@ -21,7 +21,7 @@ namespace LiberaFx.Unity.Editor
         const string Key = "LiberaSpawnTimingVerification.Active";
         const int Count = 8;
         const int Frames = 3;
-        static LiberaFxSpawnableComponent effect;
+        static LiberaFxEffect effect;
         static string cpuSystem;
         static int lastFrame, step;
         static string report = "";
@@ -56,11 +56,11 @@ namespace LiberaFx.Unity.Editor
                 bytes[28] = 0; // Root GPU particles need a manually ended root, as on Unreal.
                 var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
                 Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = ids["gpu"], spawnRate = 0, sizeScale = 1 } });
-                var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(bytes);
                 var owner = new GameObject("Spawn timing");
                 owner.SetActive(false);
-                effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                effect = owner.AddComponent<LiberaFxEffect>();
                 Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + effect.LastError);
                 owner.SetActive(true);
                 Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
@@ -79,9 +79,9 @@ namespace LiberaFx.Unity.Editor
             {
                 if (Time.frameCount == lastFrame) return;
                 lastFrame = Time.frameCount;
-                var steps = (int)Math.Round(effect.ElapsedTime * 60);
+                var steps = (int)Math.Round(effect.EffectTime * 60);
                 if (steps == step) return;
-                Require(steps == step + 1, $"The effect advances one 1/60 s step a frame (time {effect.ElapsedTime}).");
+                Require(steps == step + 1, $"The effect advances one 1/60 s step a frame (time {effect.EffectTime}).");
                 step = steps;
                 CheckState($"frame {step}");
                 if (step < Frames) return;
@@ -94,7 +94,7 @@ namespace LiberaFx.Unity.Editor
 
         static void CheckState(string when)
         {
-            var time = effect.ElapsedTime;
+            var time = effect.EffectTime;
             Require(Math.Abs(time - step / 60.0) < 1e-6, // Time.deltaTime is a float
                 $"{when}: effect time {time} is {step} steps of 1/60 s.");
             var expected = new Vector3((float)time, 1, 0);

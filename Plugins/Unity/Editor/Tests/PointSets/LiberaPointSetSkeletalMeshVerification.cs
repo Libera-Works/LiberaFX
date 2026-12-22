@@ -19,7 +19,7 @@ namespace LiberaFx.Unity.Editor
         const string Key = "LiberaPointSetSkeletalMeshVerification.Active";
         // gpu-skeletal-bones-unity.lfxp: a second cube whose +x half is skinned to "Hand_L", weighted by that bone group,
         // with a blend shape "Lift" (+3 y) at full weight: morphs move the points before skinning.
-        static LiberaFxSpawnableComponent effect, bonesEffect;
+        static LiberaFxEffect effect, bonesEffect;
         static float startTime;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "point-set-skeletal-mesh-verification.txt");
 
@@ -56,7 +56,7 @@ namespace LiberaFx.Unity.Editor
                 cube.bindposes = new[] { Matrix4x4.identity };
                 typeof(LiberaFxUnityBindingAsset).GetField("renderAssets", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
                     .SetValue(bindings, new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = "Assets/LiberaSkeletalTest.asset", mesh = cube } });
-                var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(bytes);
                 var owner = new GameObject("Skinned cube");
                 owner.SetActive(false);
@@ -66,7 +66,7 @@ namespace LiberaFx.Unity.Editor
                 var skinned = owner.AddComponent<SkinnedMeshRenderer>();
                 skinned.sharedMesh = cube;
                 skinned.bones = new[] { bone };
-                effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                effect = owner.AddComponent<LiberaFxEffect>();
                 Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + effect.LastError);
                 owner.SetActive(true);
                 Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
@@ -86,7 +86,7 @@ namespace LiberaFx.Unity.Editor
                     .SetValue(bonesBindings, new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = "Assets/LiberaSkeletalTest.asset", mesh = halves } });
                 var bonesBytes = File.ReadAllBytes(Path.Combine(directory, "gpu-skeletal-bones-unity.lfxp"));
                 bonesBytes[28] = 0;
-                var bonesAsset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var bonesAsset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 bonesAsset.SetPackageBytes(bonesBytes);
                 var bonesOwner = new GameObject("Two-bone cube");
                 bonesOwner.SetActive(false);
@@ -98,7 +98,7 @@ namespace LiberaFx.Unity.Editor
                 bonesRenderer.sharedMesh = halves;
                 bonesRenderer.bones = new[] { root, hand };
                 bonesRenderer.SetBlendShapeWeight(0, 100);
-                bonesEffect = bonesOwner.AddComponent<LiberaFxSpawnableComponent>();
+                bonesEffect = bonesOwner.AddComponent<LiberaFxEffect>();
                 Require(bonesEffect.ConfigureForSession(bonesAsset, bonesBindings) == NativeResult.Ok, "Configure bones: " + bonesEffect.LastError);
                 bonesOwner.SetActive(true);
                 Require(bonesEffect.Play() == NativeResult.Ok, "Play bones: " + bonesEffect.LastError);

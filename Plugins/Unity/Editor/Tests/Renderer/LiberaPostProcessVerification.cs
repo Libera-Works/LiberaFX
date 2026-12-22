@@ -23,7 +23,7 @@ namespace LiberaFx.Unity.Editor
     {
         const string Key = "LiberaPostProcessVerification.Active";
         const int Size = 128;
-        static LiberaFxSpawnableComponent effect;
+        static LiberaFxEffect effect;
         static Camera camera;
         static int startFrame;
         static string ProjectDirectory => Directory.GetParent(Application.dataPath).FullName;
@@ -65,13 +65,13 @@ namespace LiberaFx.Unity.Editor
                 camera.allowMSAA = false;
                 camera.tag = "MainCamera";
 
-                var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(File.ReadAllBytes(path));
                 var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
                 var owner = new GameObject("Post Process effect");
                 owner.transform.position = new Vector3(0, 0, 10);
                 owner.SetActive(false);
-                effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                effect = owner.AddComponent<LiberaFxEffect>();
                 Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + effect.LastError);
                 owner.SetActive(true);
                 Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
@@ -86,7 +86,7 @@ namespace LiberaFx.Unity.Editor
 
         static void Check()
         {
-            if (Time.frameCount < startFrame + 30 || effect.ElapsedTime < 0.5)
+            if (Time.frameCount < startFrame + 30 || effect.EffectTime < 0.5)
             {
                 return;
             }
@@ -98,7 +98,7 @@ namespace LiberaFx.Unity.Editor
                 var block = new float[LiberaFxPostProcess.Parameters];
                 Require(LiberaFxPostProcess.Merge(camera, block), "The Screens take part for the camera.");
                 report += "block exposure=" + block[0] + " vignette=" + block[6] + " flashR=" + block[8] +
-                    " blur centre=" + block[12] + "," + block[13] + " time=" + effect.ElapsedTime + "\n";
+                    " blur centre=" + block[12] + "," + block[13] + " time=" + effect.EffectTime + "\n";
                 Require(Mathf.Abs(block[0] - 0.5f) < 1e-3f, "Exposure 1 at weight .5 (" + block[0] + ").");
                 Require(Mathf.Abs(block[6] - 0.5f) < 1e-3f, "Override vignette .5 (" + block[6] + ").");
                 Require(block[8] > 0.1f, "Flash red follows time at weight .5 (" + block[8] + ").");

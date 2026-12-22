@@ -124,13 +124,13 @@ ENDCG } } }
                 var program = Regex.Match(System.Text.Encoding.UTF8.GetString(bytes), @"""programs"":\[\{""nodeId"":""([0-9a-f-]{36})""");
                 if (program.Success)
                     Set("gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = program.Groups[1].Value, spawnRate = 1, sizeScale = 1 } });
-                var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(bytes);
                 var owner = new GameObject(names[column]);
                 owner.transform.position = Place(column);
                 owner.SetActive(false);
                 effects.Add(owner);
-                var component = owner.AddComponent<LiberaFxSpawnableComponent>();
+                var component = owner.AddComponent<LiberaFxEffect>();
                 Require(component.ConfigureForSession(asset, bindings) == NativeResult.Ok, names[column] + ": configure: " + component.LastError);
                 owner.SetActive(true);
                 Require(component.Play() == NativeResult.Ok, names[column] + ": play: " + component.LastError);

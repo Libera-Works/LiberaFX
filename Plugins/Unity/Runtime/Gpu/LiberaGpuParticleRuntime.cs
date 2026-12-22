@@ -345,7 +345,7 @@ namespace LiberaFx.Unity
         }
 
         // Spawnable scopes own a separate buffer set and are stepped only by their
-        // LiberaFxSpawnableComponent. They never use Unity's global frame delta.
+        // LiberaFxEffect. They never use Unity's global frame delta.
         // material: a sprite's Engine Material (null: the built-in default sprite material). A Spawnable scope then sets the sprite's own material with ConfigureSprite.
         public void ConfigureForSpawnable(LiberaGpuProgram next, Material material, LiberaGpuTextureBinding[] bindings,
             uint seed, float rate, float sizeScale = 1)

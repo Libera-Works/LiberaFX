@@ -23,7 +23,7 @@ namespace LiberaFx.Unity.Editor
     {
         const int Effects = 16, Children = 4, Frames = 90;
         static string report = "";
-        static LiberaFxSpawnableAsset asset;
+        static LiberaFxEffectAsset asset;
         static LiberaFxUnityBindingAsset bindings;
         static GameObject current;
         static double started, idleStarted, destroyed;
@@ -114,7 +114,7 @@ namespace LiberaFx.Unity.Editor
         {
             LiberaGpuPool.Enabled = pooled;
             var owners = new List<GameObject>();
-            var effects = new List<LiberaFxSpawnableComponent>();
+            var effects = new List<LiberaFxEffect>();
             try
             {
                 for (var index = 0; index < effectCount; ++index)
@@ -123,7 +123,7 @@ namespace LiberaFx.Unity.Editor
                     owner.transform.position = new Vector3(index % 4 * 10, 0, index / 4 * 10);
                     owner.SetActive(false);
                     owners.Add(owner);
-                    var effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                    var effect = owner.AddComponent<LiberaFxEffect>();
                     Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, "Configure: " + effect.LastError);
                     effect.SkipUnseenDraws = false;
                     owner.SetActive(true);
@@ -146,7 +146,7 @@ namespace LiberaFx.Unity.Editor
                 for (var child = 0; child < Children; ++child)
                 {
                     foreach (var effect in effects)
-                        Require(effect.FireGameSignalAt("Child", effect.transform.position + new Vector3(child * 2, 0, 0)) == NativeResult.Ok,
+                        Require(effect.SendSignal("Child", effect.transform.position + new Vector3(child * 2, 0, 0)) == NativeResult.Ok,
                             "Fire Child: " + effect.LastError);
                     Frame();
                 }
@@ -295,7 +295,7 @@ namespace LiberaFx.Unity.Editor
         {
             LiberaGpuPool.Enabled = pooled;
             var owners = new List<GameObject>();
-            var effects = new List<LiberaFxSpawnableComponent>();
+            var effects = new List<LiberaFxEffect>();
             ComputeBuffer fence = null;
             try
             {
@@ -304,7 +304,7 @@ namespace LiberaFx.Unity.Editor
                     var owner = new GameObject("Pool timing " + index);
                     owner.SetActive(false);
                     owners.Add(owner);
-                    var effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                    var effect = owner.AddComponent<LiberaFxEffect>();
                     Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, "Configure: " + effect.LastError);
                     if (children > 32)
                     {
@@ -344,7 +344,7 @@ namespace LiberaFx.Unity.Editor
                 }
                 for (var child = 0; child < children; ++child)
                 {
-                    foreach (var effect in effects) effect.FireGameSignalAt("Child", effect.transform.position + new Vector3(child, 0, 0));
+                    foreach (var effect in effects) effect.SendSignal("Child", effect.transform.position + new Vector3(child, 0, 0));
                     Frame();
                 }
                 for (var frame = 0; frame < Math.Max(150, warmup); ++frame) Frame(); // past the 2 s particle life: the steady state
@@ -386,12 +386,12 @@ namespace LiberaFx.Unity.Editor
                     Destroy(current);
                     current = new GameObject("Pool hold");
                     current.SetActive(false);
-                    var effect = current.AddComponent<LiberaFxSpawnableComponent>();
+                    var effect = current.AddComponent<LiberaFxEffect>();
                     Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, "Configure: " + effect.LastError);
                     effect.SkipUnseenDraws = false;
                     current.SetActive(true);
                     Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
-                    Require(effect.FireGameSignalAt("Child", Vector3.zero) == NativeResult.Ok, "Fire Child: " + effect.LastError);
+                    Require(effect.SendSignal("Child", Vector3.zero) == NativeResult.Ok, "Fire Child: " + effect.LastError);
                     LiberaGpuPool.BeginScope();
                     try { Require(effect.AdvancePreview(1.0 / 60) == NativeResult.Ok, "Advance: " + effect.LastError); }
                     finally { LiberaGpuPool.EndScope(); }
@@ -453,7 +453,7 @@ namespace LiberaFx.Unity.Editor
         static void Load(string path)
         {
             var bytes = File.ReadAllBytes(path);
-            asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(bytes);
             bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             var programs = System.Text.RegularExpressions.Regex.Matches(System.Text.Encoding.UTF8.GetString(bytes),
@@ -469,8 +469,8 @@ namespace LiberaFx.Unity.Editor
         static void Destroy(GameObject owner)
         {
             if (!owner) return;
-            var effect = owner.GetComponent<LiberaFxSpawnableComponent>();
-            if (effect) typeof(LiberaFxSpawnableComponent).GetMethod("OnDestroy",
+            var effect = owner.GetComponent<LiberaFxEffect>();
+            if (effect) typeof(LiberaFxEffect).GetMethod("OnDestroy",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(effect, null);
             Object.DestroyImmediate(owner);
         }

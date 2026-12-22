@@ -22,7 +22,7 @@ namespace LiberaFx.Unity.Editor
     {
         const string Key = "LiberaPointSetEngineSplineVerification.Active";
         const float Handle = 3 * 0.5522847f;
-        static LiberaFxSpawnableComponent effect;
+        static LiberaFxEffect effect;
         static byte[] systemId;
         static int startFrame;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "point-set-engine-spline-verification.txt");
@@ -61,9 +61,9 @@ namespace LiberaFx.Unity.Editor
                 spline.Add(new BezierKnot(new float3(-3, 0, 0), new float3(0, 0, Handle), new float3(0, 0, -Handle), quaternion.identity), TangentMode.Broken);
                 spline.Add(new BezierKnot(new float3(0, 0, -3), new float3(-Handle, 0, 0), new float3(Handle, 0, 0), quaternion.identity), TangentMode.Broken);
                 spline.Closed = true;
-                var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(bytes);
-                effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                effect = owner.AddComponent<LiberaFxEffect>();
                 Require(effect.ConfigureForSession(asset, ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>()) == NativeResult.Ok,
                     "Configure: " + effect.LastError);
                 owner.SetActive(true);
@@ -114,7 +114,7 @@ namespace LiberaFx.Unity.Editor
         static string Slots()
         {
             const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
-            var type = typeof(LiberaFxSpawnableComponent);
+            var type = typeof(LiberaFxEffect);
             var slots = (string[])type.GetField("curveSlots", flags).GetValue(effect);
             var maxima = (uint[])type.GetField("curveSlotMaxima", flags).GetValue(effect);
             var sent = (System.Collections.IDictionary)type.GetField("sentSplineKnots", flags).GetValue(effect);

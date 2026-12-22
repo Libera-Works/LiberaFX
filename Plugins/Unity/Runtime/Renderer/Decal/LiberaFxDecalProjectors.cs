@@ -129,12 +129,12 @@ namespace LiberaFx.Unity
         internal int NearestColors { get; private set; }
 
         /// <summary>The statistics' lines of an effect whose decals are past the colour limit.</summary>
-        internal static void AddUnmerged(LiberaFxSpawnableComponent effect, List<string> lines)
+        internal static void AddUnmerged(LiberaFxEffect effect, List<string> lines)
         {
             foreach (var renderer in LiberaFxDecalColors.Renderers)
             {
                 if (renderer.NearestColors == 0 || !renderer.parent ||
-                    renderer.parent.GetComponentInParent<LiberaFxSpawnableComponent>(true) != effect) continue;
+                    renderer.parent.GetComponentInParent<LiberaFxEffect>(true) != effect) continue;
                 var line = renderer.SourceMaterial.name + ": more than " + LiberaFxDecalColors.Limit +
                     " decal colours at a time: the decals past them take the nearest colour in use";
                 if (!lines.Contains(line)) lines.Add(line);

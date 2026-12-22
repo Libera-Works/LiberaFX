@@ -86,17 +86,17 @@ namespace LiberaFx.Unity.Editor
             return Guid.ParseExact(BitConverter.ToString(bytes, offset, 16).Replace("-", ""), "N").ToString("D");
         }
 
-        private static void WithComponent(byte[] bytes, Action<GameObject, LiberaFxSpawnableComponent> action,
+        private static void WithComponent(byte[] bytes, Action<GameObject, LiberaFxEffect> action,
             LiberaFxUnityBindingAsset suppliedBindings = null)
         {
             var owner = new GameObject("LIBERA FX authored isolated verification");
             owner.SetActive(false);
-            var package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             var bindings = suppliedBindings ? suppliedBindings : ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             try
             {
                 package.SetPackageBytes(bytes);
-                var component = owner.AddComponent<LiberaFxSpawnableComponent>();
+                var component = owner.AddComponent<LiberaFxEffect>();
                 Check(component.ConfigureForSession(package, bindings));
                 owner.SetActive(true);
                 action(owner, component);
@@ -168,15 +168,15 @@ namespace LiberaFx.Unity.Editor
             WithComponent(File.ReadAllBytes(Path.Combine(directory, "PhasePreset.lfxp")), (owner, component) => {
                 Check(component.Play());
                 var flags = BindingFlags.Instance | BindingFlags.NonPublic;
-                var elapsed = typeof(LiberaFxSpawnableComponent).GetField("realElapsed", flags);
-                var update = typeof(LiberaFxSpawnableComponent).GetMethod("LateUpdate", flags);
+                var elapsed = typeof(LiberaFxEffect).GetField("realElapsed", flags);
+                var update = typeof(LiberaFxEffect).GetMethod("LateUpdate", flags);
                 void At(double time, double expected)
                 {
                     elapsed.SetValue(component, time - Time.deltaTime);
                     update.Invoke(component, null);
                     Check(component.ReadRootValue(phase, out var value));
-                    Require(value.X == expected && !component.IsRootFinished,
-                        $"Single-instance phase preset selected the wrong phase or destroyed implicitly: at {time} s phase {value.X} (expected {expected}), finished {component.IsRootFinished}.");
+                    Require(value.X == expected && component.State != LiberaFxEffectState.Finished,
+                        $"Single-instance phase preset selected the wrong phase or destroyed implicitly: at {time} s phase {value.X} (expected {expected}), finished {component.State == LiberaFxEffectState.Finished}.");
                 }
                 At(0, 0);
                 At(1, 0);
@@ -240,15 +240,15 @@ namespace LiberaFx.Unity.Editor
                     foreach (var transform in owner.GetComponentsInChildren<Transform>(true))
                         transform.gameObject.layer = 31;
                     var flags = BindingFlags.Instance | BindingFlags.NonPublic;
-                    var elapsed = typeof(LiberaFxSpawnableComponent).GetField("realElapsed", flags);
-                    var update = typeof(LiberaFxSpawnableComponent).GetMethod("LateUpdate", flags);
+                    var elapsed = typeof(LiberaFxEffect).GetField("realElapsed", flags);
+                    var update = typeof(LiberaFxEffect).GetMethod("LateUpdate", flags);
                     Sample(0, 0);
                     Sample(1, 0);
                     Sample(1.5, 1);
                     Sample(4, 1);
                     Sample(4.5, 2);
                     Sample(100, 2);
-                    Require(component.ActiveRenderScopeCount == 1 && !component.IsRootFinished,
+                    Require(component.ActiveRenderScopeCount == 1 && component.State != LiberaFxEffectState.Finished,
                         "Rendered phase group spawned extra instances or acquired an implicit lifetime.");
                     void Sample(double time, int phase)
                     {

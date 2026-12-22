@@ -4,11 +4,11 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    public sealed partial class LiberaFxSpawnableComponent
+    public sealed partial class LiberaFxEffect
     {
         // Limits and costs (#128, docs/design/limits-and-costs.md). Each advance runs under the "LiberaFX.Advance"
         // profiler marker. After it the component reports the render data builds skipped as not visible, warns once per
-        // counter with the limit behind it, and GetEffectStatistics() returns the host's numbers. GPU programs run on
+        // counter with the limit behind it, and Statistics returns the host's numbers. GPU programs run on
         // their LiberaGpuParticleRuntime (Capacity there); GPU time is not measured per effect (limit gpu-time-per-effect).
         private static readonly ProfilerMarker AdvanceMarker = new ProfilerMarker("LiberaFX.Advance");
         private ushort reportedDrops;
@@ -116,40 +116,43 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>#128 CPU time, particles, memory and every counter with the limit behind it; null when nothing plays.</summary>
-        public LiberaFxEffectStatistics GetEffectStatistics()
+        public LiberaFxEffectStatistics Statistics
         {
-            var current = host;
-            if (current == null || current.ReadStatistics(out var statistics) != NativeResult.Ok) return null;
-            var counters = new List<LiberaFxStatisticsCounter>((int)statistics.counterCount);
-            for (var index = 0u; index < statistics.counterCount && index < 16; ++index)
+            get
             {
-                ulong value;
-                unsafe { value = statistics.counters[index]; }
-                counters.Add(LiberaFxLimits.Counter(index, value));
+                var current = host;
+                if (current == null || current.ReadStatistics(out var statistics) != NativeResult.Ok) return null;
+                var counters = new List<LiberaFxStatisticsCounter>((int)statistics.counterCount);
+                for (var index = 0u; index < statistics.counterCount && index < 16; ++index)
+                {
+                    ulong value;
+                    unsafe { value = statistics.counters[index]; }
+                    counters.Add(LiberaFxLimits.Counter(index, value));
+                }
+                var apart = new List<string>(unmerged);
+                LiberaFxDecalProjectors.AddUnmerged(this, apart);
+                var groups = new List<LiberaFxGroupLimit>();
+                ReadGroupLimits(groups);
+                return new LiberaFxEffectStatistics
+                {
+                    AdvanceCount = statistics.advanceCount,
+                    CpuMsLast = statistics.advanceLastNs / 1e6,
+                    CpuMsMax = statistics.advanceMaxNs / 1e6,
+                    CpuMsAverage = statistics.advanceCount == 0 ? 0 : statistics.advanceTotalNs / 1e6 / statistics.advanceCount,
+                    ScheduleWeight = statistics.scheduleWeight,
+                    ScheduleMs = statistics.scheduleCostNs / 1e6,
+                    Systems = statistics.systems,
+                    CpuParticles = statistics.cpuParticles,
+                    CpuCapacity = statistics.cpuCapacity,
+                    CpuBytes = statistics.cpuBytes,
+                    Instances = statistics.instances,
+                    RenderBytes = statistics.renderBytes,
+                    Unmerged = apart,
+                    SharedMaterials = LiberaFxSharedMaterials.Count + LiberaFxDecalColors.Count,
+                    Counters = counters,
+                    GroupLimits = groups
+                };
             }
-            var apart = new List<string>(unmerged);
-            LiberaFxDecalProjectors.AddUnmerged(this, apart);
-            var groups = new List<LiberaFxGroupLimit>();
-            ReadGroupLimits(groups);
-            return new LiberaFxEffectStatistics
-            {
-                AdvanceCount = statistics.advanceCount,
-                CpuMsLast = statistics.advanceLastNs / 1e6,
-                CpuMsMax = statistics.advanceMaxNs / 1e6,
-                CpuMsAverage = statistics.advanceCount == 0 ? 0 : statistics.advanceTotalNs / 1e6 / statistics.advanceCount,
-                ScheduleWeight = statistics.scheduleWeight,
-                ScheduleMs = statistics.scheduleCostNs / 1e6,
-                Systems = statistics.systems,
-                CpuParticles = statistics.cpuParticles,
-                CpuCapacity = statistics.cpuCapacity,
-                CpuBytes = statistics.cpuBytes,
-                Instances = statistics.instances,
-                RenderBytes = statistics.renderBytes,
-                Unmerged = apart,
-                SharedMaterials = LiberaFxSharedMaterials.Count + LiberaFxDecalColors.Count,
-                Counters = counters,
-                GroupLimits = groups
-            };
         }
     }
 }

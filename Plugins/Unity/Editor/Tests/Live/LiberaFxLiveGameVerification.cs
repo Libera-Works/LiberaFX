@@ -195,7 +195,7 @@ namespace LiberaFx.Unity.Editor
                 }
                 Require(workerFailure == 0, "Worker destroy rejected.");
                 Require(Send("list", null, null).instances.Length == 1, "Live selection list leaked destroyed instances.");
-                var elapsed = replacement.ElapsedTime;
+                var elapsed = replacement.EffectTime;
                 var scopes = replacement.ActiveRenderScopeCount;
                 debugOwner = new string('a', 32);
                 Require(Send("debug-attach", null, null).result == "Ok", "Debug lease attach failed.");
@@ -206,7 +206,7 @@ namespace LiberaFx.Unity.Editor
                     Send("replace", created.target, after).result == "InvalidHandle", "Old window changed a new transfer.");
                 debugOwner = new string('b', 32);
                 Require(Send("debug-disconnect", null, null).result == "Ok", "Debug cleanup was not acknowledged.");
-                Require(session.ResolveComponent(live.Id) == replacement && replacement.ElapsedTime == elapsed &&
+                Require(session.ResolveComponent(live.Id) == replacement && replacement.EffectTime == elapsed &&
                     replacement.ActiveRenderScopeCount == scopes &&
                     replacement.RenderStatistics.activeSubmissions == 1,
                     "Debug disconnect stopped/reset normal playback or removed ordinary renderers.");

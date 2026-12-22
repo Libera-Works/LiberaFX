@@ -90,11 +90,11 @@ ENDCG } } }";
 
         // Plays path with meshes bound by identity (each drawn with material by default) and, when materialIdentity is
         // set, material bound to it with its Color parameter on _Color (the model-draw fixture's builtin:unlit-color).
-        static (LiberaFxSpawnableComponent component, GameObject owner, LiberaFxSpawnableAsset asset, LiberaFxUnityBindingAsset bindings)
+        static (LiberaFxEffect component, GameObject owner, LiberaFxEffectAsset asset, LiberaFxUnityBindingAsset bindings)
             Play(string path, Material material, string materialIdentity, params (string identity, Mesh mesh)[] meshes)
         {
             Require(File.Exists(path), "Missing fixture " + path);
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(File.ReadAllBytes(path));
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             var serialized = new SerializedObject(bindings);
@@ -125,7 +125,7 @@ ENDCG } } }";
             serialized.ApplyModifiedPropertiesWithoutUndo();
             var owner = new GameObject("CPU model GPU " + Path.GetFileNameWithoutExtension(path));
             owner.SetActive(false);
-            var component = owner.AddComponent<LiberaFxSpawnableComponent>();
+            var component = owner.AddComponent<LiberaFxEffect>();
             Require(component.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, path + ": configuration failed.");
             owner.SetActive(true);
             LiberaFxCpuSpriteGpu.Enabled = true;
@@ -133,7 +133,7 @@ ENDCG } } }";
             return (component, owner, asset, bindings);
         }
 
-        static void Release((LiberaFxSpawnableComponent component, GameObject owner, LiberaFxSpawnableAsset asset,
+        static void Release((LiberaFxEffect component, GameObject owner, LiberaFxEffectAsset asset,
             LiberaFxUnityBindingAsset bindings) played)
         {
             LiberaFxCpuSpriteGpu.Enabled = true;
@@ -143,7 +143,7 @@ ENDCG } } }";
             Object.DestroyImmediate(played.bindings);
         }
 
-        static List<LiberaFxCpuParticleRenderInstance> Models(LiberaFxSpawnableComponent component)
+        static List<LiberaFxCpuParticleRenderInstance> Models(LiberaFxEffect component)
         {
             var models = new List<LiberaFxCpuParticleRenderInstance>();
             foreach (var candidate in component.RootRenderScopeForDiagnostics?.CpuRenderersForDiagnostics ??

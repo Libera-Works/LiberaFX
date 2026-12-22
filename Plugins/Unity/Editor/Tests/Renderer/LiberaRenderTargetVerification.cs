@@ -37,7 +37,7 @@ namespace LiberaFx.Unity.Editor
             "direct-metaball-distortion", "gpu-metaball-distortion" };
         static readonly List<string> failures = new List<string>();
         static readonly List<GameObject> stripes = new List<GameObject>();
-        static LiberaFxSpawnableComponent effect;
+        static LiberaFxEffect effect;
         static Camera camera;
         static RenderTexture target;
         static string pipeline = "builtin";
@@ -172,11 +172,11 @@ namespace LiberaFx.Unity.Editor
             if (program.Success)
                 Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = program.Groups[1].Value, spawnRate = 1, sizeScale = 1 } });
             MeshBindings(name, bindings);
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(bytes);
             var owner = new GameObject(name);
             owner.SetActive(false);
-            effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+            effect = owner.AddComponent<LiberaFxEffect>();
             Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, name + ": configure (" + effect.LastError + ")");
             owner.SetActive(true);
             // Camera-facing ribbons take Camera.main when they start, which skips disabled cameras.
@@ -273,7 +273,7 @@ namespace LiberaFx.Unity.Editor
             if (name == "cpu-distortion" && SystemInfo.supportsComputeShaders && LiberaFxCpuSpriteGpu.Enabled)
             {
                 var onGpu = false;
-                foreach (var spawnable in effect.GetComponentsInChildren<LiberaFxSpawnableComponent>())
+                foreach (var spawnable in effect.GetComponentsInChildren<LiberaFxEffect>())
                     foreach (var renderer in spawnable.RootRenderScopeForDiagnostics?.CpuRenderersForDiagnostics ??
                                  (IReadOnlyList<LiberaFxCpuParticleRenderInstance>)Array.Empty<LiberaFxCpuParticleRenderInstance>())
                         onGpu |= renderer.DrawnOnGpu;

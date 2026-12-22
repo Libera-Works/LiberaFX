@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    // #128 limits and costs (docs/site/limits-and-costs.md): every playing LiberaFxSpawnableComponent with its CPU time,
+    // #128 limits and costs (docs/site/limits-and-costs.md): every playing LiberaFxEffect with its CPU time,
     // particles, memory and the counters that are not zero, each with the limit that caused it; the GPU particle
     // runtimes with their capacity; and the limit registry. Window > LIBERA FX > Statistics.
     internal sealed class LiberaFxStatisticsWindow : EditorWindow
@@ -42,9 +42,9 @@ namespace LiberaFx.Unity
         {
             if (!Application.isPlaying) return "Not playing.";
             var builder = new StringBuilder();
-            foreach (var component in Object.FindObjectsByType<LiberaFxSpawnableComponent>(FindObjectsSortMode.None))
+            foreach (var component in Object.FindObjectsByType<LiberaFxEffect>(FindObjectsSortMode.None))
             {
-                var stats = component.GetEffectStatistics();
+                var stats = component.Statistics;
                 if (stats == null) continue;
                 builder.AppendLine($"{component.name}: CPU {stats.CpuMsLast:0.000} ms (max {stats.CpuMsMax:0.000}), " +
                     $"particles {stats.CpuParticles}/{stats.CpuCapacity}, {stats.CpuBytes / 1024.0:0.0} KiB, {stats.Systems} systems");

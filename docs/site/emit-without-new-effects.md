@@ -26,7 +26,7 @@ A *launcher* is an effect that sits in the level, idle and cheap, and emits when
 2. **Turn End automatically when idle off.** Click empty space in the root Effect Graph; in the inspector's **Effect lifetime** card, clear **End automatically when idle**. Without this, the effect ends as soon as nothing is alive, and the next signal finds no effect. With it off, the effect stays even when all its particles and instances are gone, and keeps taking signals until the game calls **Stop** or **Finish**. The root page shows such an effect with the badge **Waits for signals (no auto end)** on its Effect card.
 3. **Add an Input Signal with a Value Type** for each thing that can happen, for example `HitFire` with Value Type **World Position** ([Signals with a value](game-io.md#signal-values)).
 4. **Put what one firing shows in a Spawnable Group.** Wire the signal's **Then** to the group's **Spawn**, and its **Value** to a **Spawn Input** of the group. Inside the group, use that Spawn Input where the particles start (for example as the emitter position). Every firing then starts its own instance with its own position, even several in one frame.
-5. **From the game, fire the signal** with the hit's position: Unity `FireGameSignalAt("HitFire", hit.point)`, Unreal **Send Signal Location**, Godot `fire_game_signal_at("HitFire", position)`.
+5. **From the game, fire the signal** with the hit's position: Unity `SendSignal("HitFire", hit.point)`, Unreal **Send Signal Location**, Godot `fire_game_signal_at("HitFire", position)`.
 
 The effect never ends by itself; remove it with **Stop** when its owner goes away.
 

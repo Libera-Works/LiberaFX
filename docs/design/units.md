@@ -104,7 +104,7 @@ size = Draw scale only, GPU ribbon width × units, padding and sort offset × un
   scope.
 * **Unreal Game I/O outputs** are effect space (metres, Y up, relative to O). `ConvertEffectToWorld` and
   `EffectLocationToWorld` on `ULiberaEffectComponent` give them in the Unreal world
-  (Unity: `LiberaFxSpawnableComponent.ConvertEffectToWorld` / `EffectPositionToWorld`);
+  (Unity: `LiberaFxEffect.ConvertEffectToWorld` / `EffectPositionToWorld`);
   Core `effectToWorld` (`LbCoordinateBasis.h`) converts once and adds O to positions and transforms.
 
 ## Tests
@@ -162,7 +162,7 @@ that turned its basis (a Z-up game on Godot), and the package stays the same; ca
 would make a second source that the game's own setting then has to override.
 
 **A game with its own space** changes the basis where the effect is played, in all three engines: Unity
-`LiberaFxSpawnableComponent.CoordinateBasis` (Inspector or script, from the next Play), Unreal `EffectAxes` and
+`LiberaFxEffect.CoordinateBasis` (Inspector or script, from the next Play), Unreal `EffectAxes` and
 `HostUnitsPerMetre` on Libera Effect / Libera Spawnable (Details or Blueprint), Godot
 `LiberaEffectPlayer.set_coordinate_basis()` before playing. A custom host calls `setCoordinateBasis` /
 `libera_spawnable_host_set_coordinate_basis` with the values of its definition.

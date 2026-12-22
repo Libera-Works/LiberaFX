@@ -30,7 +30,7 @@ namespace LiberaFx.Unity.Editor
                     var packagePath = folder + "/" + mode + ".lfxp";
                     File.Copy(Path.Combine(fixtures, mode + ".lfxp"), packagePath);
                     AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-                    var package = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(packagePath);
+                    var package = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(packagePath);
                     Require(package, "Generated field assets did not import.");
                     material = new Material(Shader.Find("Libera/Sprite")) { enableInstancing = true };
                     bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
@@ -44,7 +44,7 @@ namespace LiberaFx.Unity.Editor
                     serialized.ApplyModifiedPropertiesWithoutUndo();
                     owner = new GameObject("Generated raw field consumer");
                     owner.SetActive(false);
-                    var player = owner.AddComponent<LiberaFxSpawnableComponent>();
+                    var player = owner.AddComponent<LiberaFxEffect>();
                     Require(player.ConfigureForSession(package, bindings, true) == NativeResult.Ok, "Field scope configuration failed: " + player.LastError);
                     owner.SetActive(true);
                     Require(player.Play() == NativeResult.Ok, "Field scope Play failed: " + player.LastError);
@@ -100,7 +100,7 @@ namespace LiberaFx.Unity.Editor
             }
             return exit;
         }
-        private static void VerifySample(LiberaFxSpawnableComponent player, GameObject owner, string producer, bool mask)
+        private static void VerifySample(LiberaFxEffect player, GameObject owner, string producer, bool mask)
         {
             Require(player.TryGetFluidFieldOutput(producer, 0, out var output), "Raw field output unavailable.");
             var data = new Texture2D(output.width, output.height, TextureFormat.RGBAFloat, false, true);

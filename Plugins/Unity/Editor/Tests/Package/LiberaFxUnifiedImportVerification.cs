@@ -33,12 +33,12 @@ namespace LiberaFx.Unity.Editor
                 {
                     File.WriteAllBytes(path, bytes);
                     AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
-                    var imported = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(path);
+                    var imported = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(path);
                     Require(imported && imported.PackageBytes.SequenceEqual(bytes),
                         "Each .lfxp import must preserve the complete package in the existing asset type.");
                 }
 
-                var effect = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(canonicalPath);
+                var effect = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(canonicalPath);
                 Require(AssetDatabase.TryGetGUIDAndLocalFileIdentifier(effect, out string guid, out long localId),
                     "Imported package must have a stable asset identity.");
                 var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
@@ -54,7 +54,7 @@ namespace LiberaFx.Unity.Editor
                 serializedBindings.ApplyModifiedPropertiesWithoutUndo();
                 target = new GameObject("LIBERA FX import reference verification");
                 target.SetActive(false);
-                var component = target.AddComponent<LiberaFxSpawnableComponent>();
+                var component = target.AddComponent<LiberaFxEffect>();
                 Require(component.ConfigureForSession(effect, bindings) == NativeResult.Ok,
                     "Existing package component must accept the imported asset.");
                 var prefabPath = folder + "/References.prefab";
@@ -63,13 +63,13 @@ namespace LiberaFx.Unity.Editor
 
                 AssetDatabase.ImportAsset(canonicalPath,
                     ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
-                var reimported = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(canonicalPath);
+                var reimported = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(canonicalPath);
                 Require(reimported && reimported.PackageBytes.SequenceEqual(bytes) &&
                     AssetDatabase.TryGetGUIDAndLocalFileIdentifier(reimported, out string newGuid, out long newLocalId) &&
                     newGuid == guid && newLocalId == localId, "Reimport must preserve the package local ID and bytes.");
                 var saved = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
-                var savedComponent = new SerializedObject(saved.GetComponent<LiberaFxSpawnableComponent>());
-                Require(savedComponent.FindProperty("effect").objectReferenceValue == reimported &&
+                var savedComponent = new SerializedObject(saved.GetComponent<LiberaFxEffect>());
+                Require(savedComponent.FindProperty("package").objectReferenceValue == reimported &&
                     savedComponent.FindProperty("engineBindings").objectReferenceValue == bindings &&
                     bindings.RenderAssets[0].texture == texture,
                     "Package reimport must preserve prefab, binding asset and resource references.");

@@ -17,7 +17,7 @@ namespace LiberaFx.Unity
     internal static class LiberaFxPreviewStatistics
     {
         /// <summary>The message, or null when no effect plays.</summary>
-        internal static string Build(IEnumerable<LiberaFxSpawnableComponent> effects, ulong programSequence)
+        internal static string Build(IEnumerable<LiberaFxEffect> effects, ulong programSequence)
         {
             var counters = new Dictionary<string, ulong>();
             var groups = new List<LiberaFxGroupLimit>();

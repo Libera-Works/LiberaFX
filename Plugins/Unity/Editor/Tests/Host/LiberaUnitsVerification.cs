@@ -63,16 +63,16 @@ namespace LiberaFx.Unity.Editor
             view.farClipPlane = (float)(100 * units);
             var target = new RenderTexture(64, 48, 24);
             cameraObject.transform.position = new Vector3((float)camera[0], (float)camera[1], (float)camera[2]) * (float)units;
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(bytes);
             var gameObject = new GameObject("Units owner");
             gameObject.transform.position = new Vector3((float)(start * units), 0, 0);
             gameObject.transform.localScale = Vector3.one * (float)scale;
             gameObject.SetActive(false);
-            var component = gameObject.AddComponent<LiberaFxSpawnableComponent>();
+            var component = gameObject.AddComponent<LiberaFxEffect>();
             var basis = CoordinateBasis.Unity;
             basis.unitsPerMetre = units;
-            typeof(LiberaFxSpawnableComponent).GetField("coordinateBasis", BindingFlags.Instance | BindingFlags.NonPublic)!
+            typeof(LiberaFxEffect).GetField("coordinateBasis", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .SetValue(component, basis);
             try
             {

@@ -2,7 +2,7 @@ LiberaFx native Runtime -> Unity adapter
 =====================================
 
 Prepared/shared simulation: scene components prepare assigned effects in Awake
-when Use Prepared Hosts is enabled. Call PrewarmEffect during loading for dynamic
+when Use Prepared Hosts is enabled. Call Prewarm during loading for dynamic
 assets. Configure Prepared Host Capacity before preparation. A shared late-frame manager joins bounded simulation workers
 before publishing rendering. Manual preview/debug paths stay immediate.
 See source SDK docs/runtime-shared-simulation.md for eligibility and lifetimes.
@@ -143,7 +143,7 @@ shader compile without that fallback does not prove that Camera.Render drew.
    platform/CPU selection. Do not import a Windows DLL as a macOS plugin.
    Windows requires the matching Visual C++ Redistributable; do not deploy Debug.
    Restart the Editor after replacing a loaded native plugin.
-3. Import a compiler-produced `.lfxp` package created from an editable `.lfxproj` with the matching Converter. Add `LiberaFxSpawnableComponent`, assign the imported package and required Unity bindings, then enter Play Mode. Use a package with visible draw outputs to verify rendering; successful import alone proves only package validation.
+3. Import a compiler-produced `.lfxp` package created from an editable `.lfxproj` with the matching Converter. Add `LiberaFxEffect`, assign the imported package and required Unity bindings, then enter Play Mode. Use a package with visible draw outputs to verify rendering; successful import alone proves only package validation.
 Sprites (CPU, GPU and Direct Draw) are instances of a built-in unit quad drawn
 with their material; a renderer takes no texture directly. With no material
 connected the built-in default sprite shader (Resources/LiberaSprite.shader)
@@ -214,15 +214,15 @@ parsing and managed allocations. A positive budget is shared across all branches
 Branches execute in connection order, depth-first; an error or budget exhaustion
 stops the remaining branches without rolling back effects already performed.
 Check the returned NativeResult. Spawnable packages require a separate host
-adapter; use `NativeSpawnableHost` or `LiberaFxSpawnableComponent` for LFXP.
+adapter; use `NativeSpawnableHost` or `LiberaFxEffect` for LFXP.
 
 Spawnable package playback
 --------------------------
-The Unity `LiberaFxSpawnableImporter` imports `.lfxp` packages and validates them with the installed native runtime before creating an asset. The imported asset is a `LiberaFxSpawnableAsset`. Corrupt or unsupported package data, or a missing/incompatible native plugin, produces an import error rather than a placeholder asset.
+The Unity `LiberaFxSpawnableImporter` imports `.lfxp` packages and validates them with the installed native runtime before creating an asset. The imported asset is a `LiberaFxEffectAsset`. Corrupt or unsupported package data, or a missing/incompatible native plugin, produces an import error rather than a placeholder asset.
 
 The importer resolves package references that are `Assets/` or `Packages/`
 paths or Unity GUIDs; its Resource Overrides and Material Overrides import
-settings replace or add others. Add `LiberaFxSpawnableComponent` to an object
+settings replace or add others. Add `LiberaFxEffect` to an object
 and assign that asset to Effect. For other keys, and for GPU program bindings,
 assign a `LiberaFxUnityBindingAsset` created from Assets > Create > LiberaFx >
 Unity Bindings to Engine Bindings; it wins over the importer's values. It maps opaque
@@ -240,8 +240,8 @@ Focused importer verification (not executed as part of this format change): in a
 The component drives the shared native package host using Unity's scaled
 `Time.deltaTime`, exposes Spawn/Stop/Destroy/Signal and named game-I/O events
 to C# subscribers, and accepts game signals/properties through its API.
-`playRate` scales effect time; the Delta Time graph node receives Unity's frame
-delta unchanged. Setting playRate to zero or pausing Unity time holds lifecycle
+`TimeScale` scales effect time; the Delta Time graph node receives Unity's frame
+delta unchanged. Setting it to zero or pausing Unity time holds lifecycle
 time. Natural root completion follows `AutoDestroyWhenIdle`; explicit Stop
 retires instances without natural Destroy.
 
@@ -301,7 +301,7 @@ pipeline too, because `Graphics.DrawMesh` takes no bounds. Direct submission doe
 former `Renderer.sortingOrder` behavior for overlapping layers or global
 interleaving with external scene renderers. This is an intentional trade-off
 for eliminating per-layer Renderer components.
-The adapter exposes cumulative `LiberaFxSpawnableComponent.RenderStatistics`
+The adapter exposes cumulative `LiberaFxEffect.RenderStatistics`
 (active direct submissions, direct draw/instanced calls and dynamic vertex uploads);
 counts are observations, not performance claims.
 
@@ -341,13 +341,15 @@ root/per-instance scopes from an explicit Unity binding asset. The importer
 preserves LFXP bytes; host creation performs native package validation and
 reports errors rather than falling back.
 
-Playback uses Unity's scaled `Time.deltaTime`; `playRate` scales effect age,
+Playback uses Unity's scaled `Time.deltaTime`; `TimeScale` scales effect age,
 while the graph Delta Time input receives Unity's frame delta unchanged.
-Setting playRate to zero or pausing Unity time holds lifecycle and GPU scope
+Setting it to zero or pausing Unity time holds lifecycle and GPU scope
 time. Explicit Stop retires scopes without natural Destroy. Host callbacks and
 render updates run on Unity's main thread. Emitted game-I/O events include
-their port name. `SetGameProperty`, `FireGameSignal`, `DispatchSignal`,
-`SetOwnerMatrix` and `Finish` are available on the component.
+their port name. `SendSignal`, `SetProperty`, `TryGetProperty`, `ClearProperty`,
+`SetOwnerMatrix` and `Finish` are available on the component. `Play()` starts from 0,
+goes on when paused and leaves a playing effect alone; `Restart()` starts again.
+`State` says what the effect does: Idle, Loading, Playing, Ending, Finished, Failed.
 The component feeds a package's Owner Matrix every frame from its Transform.
 Nothing is placed at the owner implicitly: an unconnected Draw or Emitter
 Matrix is the world origin, so an effect follows its owner only through a
@@ -401,7 +403,7 @@ commands, fixtures and limits are recorded in `Editor\Tests\VALIDATION.txt`.
 Package-only runtime contract
 -----------------------------
 Unity playback uses complete compiled `.lfxp` / LFXP packages through
-`LiberaFxSpawnableComponent` or the package-backed `NativeSpawnableHost`. The
+`LiberaFxEffect` or the package-backed `NativeSpawnableHost`. The
 retired standalone `NativeProgram` / `NativeInstance` execution path is not a
 playback API. Only `.lfxp` packages are imported. Use the package's lifecycle,
 values, named game I/O, and parameter-delta APIs instead.
@@ -453,7 +455,7 @@ read on the main thread.
 The managed C ABI wrapper requires a native SDK/plugin that exports
 `libera_spawnable_host_cpu_particle_count`, `libera_spawnable_host_cpu_particle_at`,
 and `libera_spawnable_host_cpu_particle_pop_event` (80-byte snapshots, 88-byte
-events). On the main thread, call `LiberaFxSpawnableComponent.PopCpuParticleEvent`
+events). On the main thread, call `LiberaFxEffect.PopCpuParticleEvent`
 or the native managed host equivalent until `hasEvent` is false. Kind 1 is
 Property and kind 2 is Signal; read `Width` lanes from X/Y/Z/W. Rendering does
 not consume events. Drain each frame and before Stop/restart; queue capacity
@@ -511,7 +513,7 @@ transform, posed every frame; empty = one shape at this transform. A missing bon
 registers nothing. strength multiplies the readers' Strength; channels (Vector4)
 is read by effects as the World Field Channels output (GPU
 worldField("Name:channels", p)) from the nearest shape. ignoredEffects lists
-LiberaFxSpawnableComponents that do not see this source (resolved to the playing
+LiberaFxEffects that do not see this source (resolved to the playing
 instance every frame). Disabling the component removes its shapes. The third axis
 of every shape is the transform's up (Push Around turns around it).
 See docs/site/fields.md#actor-field-characters-that-push-effects.

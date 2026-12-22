@@ -4,7 +4,7 @@ using UnityEngine;
 namespace LiberaFx.Unity
 {
     [CreateAssetMenu(menuName = "LiberaFx/Spawnable Package", fileName = "SpawnableEffect")]
-    public sealed partial class LiberaFxSpawnableAsset : ScriptableObject
+    public sealed partial class LiberaFxEffectAsset : ScriptableObject
     {
         [SerializeField] private byte[] packageBytes;
         [SerializeField] private LiberaFxUnityRenderAssetBinding[] autoResolvedAssets = Array.Empty<LiberaFxUnityRenderAssetBinding>();
@@ -20,15 +20,20 @@ namespace LiberaFx.Unity
         /// <summary>#244: the package bytes with every soft library slot bound to its SoftLibraries entry (loading lazy entries
         /// that are not loaded). Null, with error naming the slot's library, id and output, when a slot is unbound or its
         /// library does not fit. A package without slots is returned as it is.</summary>
-        public byte[] BindSoftLibraries(byte[] bytes, out string error)
+        public byte[] BindSoftLibraries(byte[] bytes, out string error) => BindSoftLibraries(bytes, out error, out _);
+
+        /// <summary>The same; unbound says that a slot has no library yet, not that a library does not fit.</summary>
+        internal byte[] BindSoftLibraries(byte[] bytes, out string error, out bool unbound)
         {
             error = "";
+            unbound = false;
             var slots = LiberaFxPackage.ReadLibrarySlots(bytes);
             for (var index = 0; index < slots.Length; ++index)
             {
                 var library = index < softLibraries.Length && softLibraries[index].isSet ? softLibraries[index].asset : null;
                 if (library == null)
                 {
+                    unbound = true;
                     error = $"{name} reads the soft Point Set library {slots[index]}, which is not bound: set Soft Libraries {index} in the .lfxp import settings (or import the effect's .lfxbundle).";
                     return null;
                 }
@@ -37,6 +42,15 @@ namespace LiberaFx.Unity
             }
             return bytes;
         }
+        /// <summary>Whether the first count slots have a library (a lazy one is loaded here).</summary>
+        internal bool HasSoftLibraries(uint count)
+        {
+            if (softLibraries.Length < count) return false;
+            for (var index = 0; index < count; ++index)
+                if (!softLibraries[index].isSet || !softLibraries[index].asset) return false;
+            return true;
+        }
+
         public void SetSoftLibraries(LazyLoadReference<LiberaFxLibraryAsset>[] libraries) =>
             softLibraries = libraries ?? Array.Empty<LazyLoadReference<LiberaFxLibraryAsset>>();
 

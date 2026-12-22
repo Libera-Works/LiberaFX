@@ -28,13 +28,13 @@ namespace LiberaFx.Unity.Editor
             "OwnerBoneLocalValid", "OwnerComponentValid", "OwnerWorldValid",
             "RegisteredBoneLocalValid", "RegisteredComponentValid", "RegisteredWorldValid"
         };
-        private static readonly Dictionary<string, GameIoEvent> skeletalPlayFrame =
-            new Dictionary<string, GameIoEvent>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, LiberaFxGameIoEvent> skeletalPlayFrame =
+            new Dictionary<string, LiberaFxGameIoEvent>(StringComparer.Ordinal);
         private static readonly HashSet<string> skeletalPlayMatrixSeen =
             new HashSet<string>(StringComparer.Ordinal);
         private static Rig skeletalPlayOwnerRig;
         private static Rig skeletalPlayRegisteredRig;
-        private static LiberaFxSpawnableComponent skeletalPlayComponent;
+        private static LiberaFxEffect skeletalPlayComponent;
         private static Animation skeletalPlayOwnerAnimation;
         private static Animation skeletalPlayRegisteredAnimation;
         private static IDisposable skeletalPlayRegistration;
@@ -90,7 +90,7 @@ namespace LiberaFx.Unity.Editor
             skeletalPlayRegisteredRig = FindRig(registeredOwner);
             skeletalPlayOwnerAnimation = owner.GetComponent<Animation>();
             skeletalPlayRegisteredAnimation = registeredOwner.GetComponent<Animation>();
-            skeletalPlayComponent = owner.GetComponent<LiberaFxSpawnableComponent>();
+            skeletalPlayComponent = owner.GetComponent<LiberaFxEffect>();
             Require(skeletalPlayOwnerAnimation && skeletalPlayRegisteredAnimation && skeletalPlayComponent,
                 "The saved SOURCE scene lost its animation or effect components.");
 
@@ -115,7 +115,8 @@ namespace LiberaFx.Unity.Editor
             // #135: no camera renders this Play Mode scene until a marker capture, so the marker card would count as
             // unseen after 2 frames and keep its first transform; the bone-following check needs every frame built.
             skeletalPlayComponent.SkipUnseenDraws = false;
-            skeletalPlayComponent.GameIoEventReceived += SkeletalPlayGameIoEvent;
+            skeletalPlayComponent.SignalReceived += SkeletalPlayGameIoEvent;
+            skeletalPlayComponent.PropertyChanged += SkeletalPlayGameIoEvent;
             Application.logMessageReceived += SkeletalPlayLog;
             Require(skeletalPlayOwnerAnimation.Play() && skeletalPlayRegisteredAnimation.Play(),
                 "The saved procedural AnimationClip did not start on both rigs.");
@@ -140,7 +141,7 @@ namespace LiberaFx.Unity.Editor
             return new Rig(target, renderer, root, hand, renderer.sharedMesh);
         }
 
-        private static void SkeletalPlayGameIoEvent(GameIoEvent item)
+        private static void SkeletalPlayGameIoEvent(LiberaFxGameIoEvent item)
         {
             try
             {
@@ -153,22 +154,22 @@ namespace LiberaFx.Unity.Editor
                     skeletalPlayEventFrame = Time.frameCount;
                 }
 
-                if (SkeletalMatrixPorts.Contains(item.PortName, StringComparer.Ordinal))
+                if (SkeletalMatrixPorts.Contains(item.Name, StringComparer.Ordinal))
                 {
                     Require(item.Width == 16 && item.Values != null && item.Values.Length >= 16,
-                        "SOURCE Matrix output '" + item.PortName + "' did not contain 16 lanes.");
-                    skeletalPlayMatrixSeen.Add(item.PortName);
-                    if (ShouldVerifySkeletalMatrix(item.PortName))
+                        "SOURCE Matrix output '" + item.Name + "' did not contain 16 lanes.");
+                    skeletalPlayMatrixSeen.Add(item.Name);
+                    if (ShouldVerifySkeletalMatrix(item.Name))
                     {
-                        VerifyLiveSkeletalMatrix(item, ExpectedSkeletalMatrix(item.PortName));
-                        if (item.PortName == "OwnerWorld")
+                        VerifyLiveSkeletalMatrix(item, ExpectedSkeletalMatrix(item.Name));
+                        if (item.Name == "OwnerWorld")
                         {
                             var x = (float)item.Values[3];
                             skeletalOwnerWorldMin = Mathf.Min(skeletalOwnerWorldMin, x);
                             skeletalOwnerWorldMax = Mathf.Max(skeletalOwnerWorldMax, x);
                             skeletalPlayHasWorldSample = true;
                         }
-                        else if (item.PortName == "RegisteredWorld")
+                        else if (item.Name == "RegisteredWorld")
                         {
                             var x = (float)item.Values[3];
                             skeletalRegisteredWorldMin = Mathf.Min(skeletalRegisteredWorldMin, x);
@@ -179,12 +180,12 @@ namespace LiberaFx.Unity.Editor
                 }
                 else
                 {
-                    Require(SkeletalValidityPorts.Contains(item.PortName, StringComparer.Ordinal),
-                        "Unexpected SOURCE output port '" + item.PortName + "'.");
+                    Require(SkeletalValidityPorts.Contains(item.Name, StringComparer.Ordinal),
+                        "Unexpected SOURCE output port '" + item.Name + "'.");
                     Require(item.Width >= 1 && item.Values != null && item.Values.Length >= 1,
-                        "SOURCE validity output '" + item.PortName + "' did not contain a lane.");
+                        "SOURCE validity output '" + item.Name + "' did not contain a lane.");
                 }
-                skeletalPlayFrame[item.PortName] = item;
+                skeletalPlayFrame[item.Name] = item;
             }
             catch (Exception error)
             {
@@ -211,14 +212,14 @@ namespace LiberaFx.Unity.Editor
             return world;
         }
 
-        private static void VerifyLiveSkeletalMatrix(GameIoEvent item, Matrix4x4 expected)
+        private static void VerifyLiveSkeletalMatrix(LiberaFxGameIoEvent item, Matrix4x4 expected)
         {
             for (var row = 0; row < 4; ++row)
             for (var column = 0; column < 4; ++column)
             {
                 var lane = row * 4 + column;
                 Require(Math.Abs(item.Values[lane] - expected[row, column]) < 0.0005,
-                    "PlayMode OutputProperty '" + item.PortName + "' lane " + lane +
+                    "PlayMode OutputProperty '" + item.Name + "' lane " + lane +
                     " differed from the current animated Unity transform.");
             }
         }
@@ -446,14 +447,14 @@ namespace LiberaFx.Unity.Editor
                 registeredOwner.SetActive(false);
                 Require(!owner.activeInHierarchy && !registeredOwner.activeInHierarchy,
                     "SOURCE test targets must be inactive before adding or configuring components.");
-                var package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
                 var clip = new AnimationClip { name = "Isolated hand_r animation", legacy = true };
-                LiberaFxSpawnableComponent component = null;
+                LiberaFxEffect component = null;
                 IDisposable registration = null;
                 Rig ownerRig = null;
                 Rig registeredRig = null;
-                var events = new List<GameIoEvent>();
+                var events = new List<LiberaFxGameIoEvent>();
                 try
                 {
                     ownerRig = CreateRig(owner, "OwnerRig");
@@ -464,13 +465,14 @@ namespace LiberaFx.Unity.Editor
                     clip.SetCurve("Root/hand_r", typeof(Transform), "m_LocalPosition.x",
                         AnimationCurve.Linear(0, 0.25f, 1, 1.25f));
                     package.SetPackageBytes(File.ReadAllBytes(fixture));
-                    component = owner.AddComponent<LiberaFxSpawnableComponent>();
+                    component = owner.AddComponent<LiberaFxEffect>();
                     Require(component.ConfigureForSession(package, bindings) == NativeResult.Ok,
                         "Could not configure the skeletal SOURCE package.");
-                    var rate = typeof(LiberaFxSpawnableComponent).GetField("playRate",
+                    var rate = typeof(LiberaFxEffect).GetField("timeScale",
                         BindingFlags.Instance | BindingFlags.NonPublic);
                     rate.SetValue(component, 1f);
-                    component.GameIoEventReceived += events.Add;
+                    component.SignalReceived += events.Add;
+                    component.PropertyChanged += events.Add;
 
                     owner.transform.position = new Vector3(3, -2, 5);
                     owner.transform.rotation = Quaternion.Euler(12, 27, -8);
@@ -493,9 +495,9 @@ namespace LiberaFx.Unity.Editor
                     Require(component.Play() == NativeResult.Ok,
                         "The compiler SOURCE package failed to start: " + component.LastError);
 
-                    var lateUpdate = typeof(LiberaFxSpawnableComponent).GetMethod("LateUpdate",
+                    var lateUpdate = typeof(LiberaFxEffect).GetMethod("LateUpdate",
                         BindingFlags.Instance | BindingFlags.NonPublic);
-                    var elapsed = typeof(LiberaFxSpawnableComponent).GetField("realElapsed",
+                    var elapsed = typeof(LiberaFxEffect).GetField("realElapsed",
                         BindingFlags.Instance | BindingFlags.NonPublic);
                     Require(lateUpdate != null && elapsed != null, "Could not locate the component's SOURCE publication hook.");
 
@@ -629,7 +631,7 @@ namespace LiberaFx.Unity.Editor
                     target.enabled = true;
                 }
 
-                void VerifyRig(Dictionary<string, GameIoEvent> frame, string prefix, Rig rig)
+                void VerifyRig(Dictionary<string, LiberaFxGameIoEvent> frame, string prefix, Rig rig)
                 {
                     var world = rig.hand.localToWorldMatrix;
                     VerifyMatrix(frame, prefix + "BoneLocal", rig.hand.parent.worldToLocalMatrix * world);
@@ -637,7 +639,7 @@ namespace LiberaFx.Unity.Editor
                     VerifyMatrix(frame, prefix + "World", world);
                 }
 
-                static Vector3 Translation(GameIoEvent item) =>
+                static Vector3 Translation(LiberaFxGameIoEvent item) =>
                     new Vector3((float)item.Values[3], (float)item.Values[7], (float)item.Values[11]);
             }
 
@@ -687,7 +689,7 @@ namespace LiberaFx.Unity.Editor
                 AddAnimation(owner, clip);
                 AddAnimation(registeredOwner, clip);
 
-                var package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 package.name = "Compiler AnimatedSkeletalSpaces SOURCE package";
                 package.SetPackageBytes(File.ReadAllBytes(fixture));
                 AssetDatabase.CreateAsset(package, SkeletalPlayAssetFolder + "/SkeletalPackage.asset");
@@ -700,9 +702,9 @@ namespace LiberaFx.Unity.Editor
                 bindings.name = "SOURCE PlayMode bindings";
                 AssetDatabase.CreateAsset(bindings, SkeletalPlayAssetFolder + "/SkeletalBindings.asset");
 
-                var component = owner.AddComponent<LiberaFxSpawnableComponent>();
+                var component = owner.AddComponent<LiberaFxEffect>();
                 var serializedComponent = new SerializedObject(component);
-                serializedComponent.FindProperty("effect").objectReferenceValue = package;
+                serializedComponent.FindProperty("package").objectReferenceValue = package;
                 serializedComponent.FindProperty("engineBindings").objectReferenceValue = bindings;
                 serializedComponent.FindProperty("playOnEnable").boolValue = false;
                 serializedComponent.ApplyModifiedPropertiesWithoutUndo();

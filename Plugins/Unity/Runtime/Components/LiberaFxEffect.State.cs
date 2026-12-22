@@ -1,0 +1,159 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace LiberaFx.Unity
+{
+    /// <summary>What an effect does now (docs/design/game-api.md §2.2). The numbers are the same in every engine.</summary>
+    public enum LiberaFxEffectState
+    {
+        /// <summary>Never played, or stopped.</summary>
+        Idle = 0,
+        /// <summary>Play was called and something it needs is not there yet; <see cref="LiberaFxEffect.LastError"/> names a missing library.</summary>
+        Loading = 1,
+        Playing = 2,
+        /// <summary>Nothing new is emitted; what is alive finishes.</summary>
+        Ending = 3,
+        /// <summary>Ended by itself; its last values can still be read.</summary>
+        Finished = 4,
+        /// <summary>Ended by an error; <see cref="LiberaFxEffect.LastError"/> says why.</summary>
+        Failed = 5
+    }
+
+    // #290: what the game asks of an effect and what it answers: state, play, pause, stop. Doing what is already done is Ok.
+    public sealed partial class LiberaFxEffect
+    {
+        private const uint GameStateEnding = 16, GameStateFinished = 32; // LIBERA_GAME_STATE_*
+        private bool failed;
+        // Play was called, but a soft library the package declares is not bound yet (Loading without a host).
+        private bool waitingForLibraries;
+        private uint waitedSlots;
+        private LiberaFxEffectAsset waitedPackage;
+        private HashSet<string> toldCalls;
+
+        /// <summary>The effect to play. A change counts from the next start.</summary>
+        public LiberaFxEffectAsset Package { get => package; set => package = value; }
+
+        public LiberaFxEffectState State
+        {
+            get
+            {
+                var current = host;
+                if (current == null)
+                    return waitingForLibraries ? LiberaFxEffectState.Loading : failed ? LiberaFxEffectState.Failed : LiberaFxEffectState.Idle;
+                if (rootFinished || effectForced) return LiberaFxEffectState.Finished;
+                if (sourceInitialAdvancePending) return LiberaFxEffectState.Loading;
+                // Over in Core but not seen by a frame yet: still Ending, its last picture is up.
+                return (LiberaFxGameTags.GameState(current) & (GameStateEnding | GameStateFinished)) != 0
+                    ? LiberaFxEffectState.Ending : LiberaFxEffectState.Playing;
+            }
+        }
+
+        /// <summary>Playing or Ending, paused or not.</summary>
+        public bool IsPlaying => State is LiberaFxEffectState.Playing or LiberaFxEffectState.Ending;
+
+        public bool IsPaused => paused && host != null && !rootFinished && !effectForced;
+
+        /// <summary>Loading because of an unbound soft library, which only the game or the author can bind.</summary>
+        internal bool WaitsForLibraries => waitingForLibraries;
+
+        /// <summary>Plays from 0. A paused effect goes on; one that plays already is left alone (see <see cref="Restart"/>).</summary>
+        public NativeResult Play()
+        {
+            if (WrongThread(nameof(Play))) return NativeResult.Busy;
+            if (host != null && !rootFinished && !effectForced)
+            {
+                paused = false;
+                return NativeResult.Ok;
+            }
+            return Restart();
+        }
+
+        /// <summary>Stops what plays and plays from 0.</summary>
+        public NativeResult Restart()
+        {
+            if (WrongThread(nameof(Restart))) return NativeResult.Busy;
+            paused = false;
+            if (host != null)
+            {
+                var stopped = StopPlayback();
+                if (stopped != NativeResult.Ok) return stopped;
+                if (host != null)
+                    return Report(NativeResult.Busy, "A reentrant callback started another playback; refusing to replace it.");
+            }
+            failed = false;
+            waitingForLibraries = false;
+            return StartPlayback();
+        }
+
+        public NativeResult Pause()
+        {
+            if (WrongThread(nameof(Pause))) return NativeResult.Busy;
+            if (host != null && !rootFinished && !effectForced) paused = true;
+            return NativeResult.Ok;
+        }
+
+        public NativeResult Resume()
+        {
+            if (WrongThread(nameof(Resume))) return NativeResult.Busy;
+            paused = false;
+            return NativeResult.Ok;
+        }
+
+        /// <summary>Ends the effect in this call and releases everything it has, GPU buffers too.</summary>
+        public NativeResult Stop()
+        {
+            if (WrongThread(nameof(Stop))) return NativeResult.Busy;
+            failed = false;
+            waitingForLibraries = false;
+            return StopPlayback();
+        }
+
+        /// <summary>Sends the effect's Input Signal of this name once and lets the effect end itself. An effect without
+        /// such a Signal, or an empty name, stops at once.</summary>
+        public NativeResult Stop(string signal)
+        {
+            if (WrongThread(nameof(Stop))) return NativeResult.Busy;
+            var current = host;
+            if (string.IsNullOrEmpty(signal) || current == null || rootFinished || effectForced) return Stop();
+            var result = LiberaFxGameTags.StopOne(current, LiberaFxGameTags.Utf8(signal), out var outcome);
+            if (result != NativeResult.Ok) return Report(result, "Stop with the Signal '" + signal + "' failed: " + result + ".");
+            DrainEvents(current);
+            if (outcome == 0 && host == current) ReleasePlayback(current);
+            return NativeResult.Ok;
+        }
+
+        private NativeResult FailStart(NativeResult result, string message)
+        {
+            failed = true;
+            return Report(result, message);
+        }
+
+        private NativeResult WaitForLibraries(uint slots, string message)
+        {
+            waitingForLibraries = true;
+            waitedSlots = slots;
+            waitedPackage = package;
+            if (LastError != message) Debug.LogWarning("LiberaFx: " + message + " The effect starts once it is bound.", this);
+            LastError = message;
+            return NativeResult.Ok;
+        }
+
+        private void StartWhenLibrariesAreBound()
+        {
+            if (!waitingForLibraries || paused || package == waitedPackage && package && !package.HasSoftLibraries(waitedSlots)) return;
+            waitingForLibraries = false;
+            StartPlayback();
+        }
+
+        // From another thread a call does nothing and says so once per call name; Unity's objects are not touched.
+        private bool WrongThread(string call)
+        {
+            if (UnityInstanceSession.OnMainThread) return false;
+            lock (renderStatistics)
+                if (!(toldCalls ??= new HashSet<string>(StringComparer.Ordinal)).Add(call)) return true;
+            Debug.LogWarning("LiberaFx: " + call + " was called from another thread and did nothing. Call it on Unity's main thread.");
+            return true;
+        }
+    }
+}

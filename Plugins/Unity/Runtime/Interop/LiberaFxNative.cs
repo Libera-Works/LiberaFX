@@ -175,6 +175,32 @@ namespace LiberaFx.Unity
                         return Native.libera_spawnable_host_set_game_property(Alive, pointer, lanes, (uint)values.Length);
                 }
 
+                /// <summary>#290: a root property in effect space: an Input Property's value now, an Output Property's of the last step.</summary>
+                public NativeResult GetGameProperty(string name, out double[] values)
+                {
+                    values = null;
+                    if (name == null) return NativeResult.InvalidArgument;
+                    var bytes = System.Text.Encoding.UTF8.GetBytes(name + "\0");
+                    var lanes = stackalloc double[16];
+                    uint width;
+                    NativeResult result;
+                    fixed (byte* pointer = bytes)
+                        result = Native.libera_spawnable_host_get_game_property(Alive, pointer, lanes, out width);
+                    if (result != NativeResult.Ok) return result;
+                    values = new double[Math.Min(width, 16u)];
+                    for (var index = 0; index < values.Length; ++index) values[index] = lanes[index];
+                    return result;
+                }
+
+                /// <summary>#290: a root Input Property goes back to the package's value.</summary>
+                public NativeResult ClearGameProperty(string name)
+                {
+                    if (name == null) return NativeResult.InvalidArgument;
+                    var bytes = System.Text.Encoding.UTF8.GetBytes(name + "\0");
+                    fixed (byte* pointer = bytes)
+                        return Native.libera_spawnable_host_clear_game_property(Alive, pointer);
+                }
+
                 // #144 stage 5: the owner's world transform, a 3x4 (12 lanes) or a 4x4 (16; row 3 ignored), host
                 // coordinates in double. The first one before the start fixes the instance origin O.
                 public NativeResult SetOwnerMatrix(double[] values)
@@ -840,7 +866,7 @@ namespace LiberaFx.Unity
                     return NativeResult.Ok;
                 }
 
-                public NativeResult PopGameIoEvent(out GameIoEvent value)
+                public NativeResult PopGameIoEvent(out LiberaFxGameIoEvent value)
                 {
                     var result = Native.libera_spawnable_host_next_game_io_event(Alive, out var item, out var has);
                     if (result != NativeResult.Ok) { value = null; return result; }
@@ -865,7 +891,7 @@ namespace LiberaFx.Unity
                     double* valuesSource = item.Values;
                     fixed (double* destination = lanes)
                         Buffer.MemoryCopy(valuesSource, destination, 16 * sizeof(double), 16 * sizeof(double));
-                    value = new GameIoEvent(container, item.InstanceId, item.PortIndex,
+                    value = new LiberaFxGameIoEvent(container, item.InstanceId, item.PortIndex,
                         item.Kind, item.Width, item.IsColor != 0, lanes, portName);
                     return NativeResult.Ok;
                 }

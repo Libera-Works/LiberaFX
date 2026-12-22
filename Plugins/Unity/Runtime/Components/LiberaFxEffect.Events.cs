@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    public sealed partial class LiberaFxSpawnableComponent
+    public sealed partial class LiberaFxEffect
     {
         private void DrainEvents(NativeSpawnableHost current)
         {
@@ -213,6 +213,7 @@ namespace LiberaFx.Unity
             NativeInstance.NativeSpawnableHostBase candidate)
         {
             LastError = message;
+            failed = true;
             if (candidate != null)
             {
                 if (candidate == host && debugging)
@@ -236,7 +237,7 @@ namespace LiberaFx.Unity
             effectForced = false;
             elapsed = 0;
             Debug.LogError("LiberaFx playback failed: " + message, this);
-            InvokeRuntimeError(result);
+            InvokeError(result, message);
             return result;
         }
 
@@ -279,7 +280,7 @@ namespace LiberaFx.Unity
         {
             LastError = message;
             Debug.LogError("LiberaFx playback error: " + message, this);
-            InvokeRuntimeError(result);
+            InvokeError(result, message);
             return result;
         }
 
@@ -294,24 +295,24 @@ namespace LiberaFx.Unity
             }
         }
 
-        private void InvokeGameIoEvent(GameIoEvent item)
+        private void InvokeGameIoEvent(LiberaFxGameIoEvent item)
         {
-            var handlers = GameIoEventReceived;
+            var handlers = item.Kind == OutputSignalKind ? SignalReceived : PropertyChanged;
             if (handlers == null) return;
-            foreach (Action<GameIoEvent> handler in handlers.GetInvocationList())
+            foreach (Action<LiberaFxGameIoEvent> handler in handlers.GetInvocationList())
             {
                 try { handler(item); }
                 catch (Exception error) { Debug.LogException(error, this); }
             }
         }
 
-        private void InvokeRuntimeError(NativeResult result)
+        private void InvokeError(NativeResult result, string message)
         {
-            var handlers = RuntimeError;
+            var handlers = Error;
             if (handlers == null) return;
-            foreach (Action<NativeResult> handler in handlers.GetInvocationList())
+            foreach (Action<NativeResult, string> handler in handlers.GetInvocationList())
             {
-                try { handler(result); }
+                try { handler(result, message); }
                 catch (Exception error) { Debug.LogException(error, this); }
             }
         }

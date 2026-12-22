@@ -36,7 +36,7 @@ namespace LiberaFx.Unity.Editor
                 // Import the bundle the way a user drops it in: the postprocessor extracts and binds.
                 File.Copy(Path.Combine(directory, "gpu-point-set-library-soft.lfxbundle"), Root + "/Effects/Fire.lfxbundle");
                 AssetDatabase.ImportAsset(Root + "/Effects/Fire.lfxbundle", ImportAssetOptions.ForceSynchronousImport);
-                var fire = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(Root + "/Effects/Fire.lfxp");
+                var fire = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(Root + "/Effects/Fire.lfxp");
                 Require(fire != null, "The effect lands beside the bundle.");
                 var slots = LiberaFxPackage.ReadLibrarySlots(fire.PackageBytes);
                 Require(slots.Length == 1 && slots[0].ToString().StartsWith("'Shapes' (") && slots[0].Output == "Sphere", "One slot, named: " + slots[0]);
@@ -50,7 +50,7 @@ namespace LiberaFx.Unity.Editor
                 var stamp = File.GetLastWriteTimeUtc(libraryPath);
                 File.Copy(Path.Combine(directory, "gpu-point-set-library-soft.lfxbundle"), Root + "/Effects/Smoke.lfxbundle");
                 AssetDatabase.ImportAsset(Root + "/Effects/Smoke.lfxbundle", ImportAssetOptions.ForceSynchronousImport);
-                var smoke = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(Root + "/Effects/Smoke.lfxp");
+                var smoke = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(Root + "/Effects/Smoke.lfxp");
                 Require(smoke != null && smoke.SoftLibraries[0].asset == library && File.GetLastWriteTimeUtc(libraryPath) == stamp,
                     "The same library file is reused.");
                 // A newer revision updates it in place.
@@ -77,7 +77,7 @@ namespace LiberaFx.Unity.Editor
                 var copies = Copies();
                 AssetDatabase.ImportAsset(Root + "/Effects/Fire.lfxbundle", ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
                 Require(!File.Exists(Root + "/Effects/Fire.lfxp") && Copies() == copies, "A reimport writes no second copy.");
-                fire = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(Root + "/Moved/MyFire.lfxp");
+                fire = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(Root + "/Moved/MyFire.lfxp");
                 Require(fire != null && fire.SoftLibraries[0].asset == AssetDatabase.LoadAssetAtPath<LiberaFxLibraryAsset>(libraryPath),
                     "The moved effect stays bound to the moved library.");
                 BitConverter.GetBytes(revision + 2).CopyTo(bundle, at);
@@ -96,20 +96,20 @@ namespace LiberaFx.Unity.Editor
                 // A reimport makes a new importer object: fetch it for each change.
                 LiberaFxSpawnableImporter Importer() => (LiberaFxSpawnableImporter)AssetImporter.GetAtPath(Root + "/Effects/Smoke.lfxp");
                 Require(Importer().SetSoftLibrary(0, small, out error), "A library of the same output binds: " + error);
-                smoke = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(Root + "/Effects/Smoke.lfxp");
+                smoke = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(Root + "/Effects/Smoke.lfxp");
                 var swapped = smoke.BindSoftLibraries(smoke.PackageBytes, out error);
                 Require(swapped != null && LiberaFxPackage.ReadInfo(swapped).MissingLibraryCount == 0, "Swapped, it plays: " + error);
                 Require(!Importer().SetSoftLibrary(0, ring, out error) && error.Contains("a curve") && error.Contains("'Shapes' ("), "A curve is refused: " + error);
                 Require(!Importer().SetSoftLibrary(1, small, out _), "No slot 1.");
                 Require(Importer().SetSoftLibrary(0, null, out _), "Unbind.");
-                smoke = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(Root + "/Effects/Smoke.lfxp");
+                smoke = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(Root + "/Effects/Smoke.lfxp");
                 Require(smoke.BindSoftLibraries(smoke.PackageBytes, out error) == null && error.Contains("'Shapes' (") && error.Contains("not bound"),
                     "Unbound is named: " + error);
                 // Scale: many effects on one library asset.
                 var ready = 0;
                 for (var index = 0; index < 256; ++index)
                 {
-                    var each = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                    var each = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                     each.SetPackageBytes(fire.PackageBytes);
                     each.SetSoftLibraries(new[] { new LazyLoadReference<LiberaFxLibraryAsset>(library) });
                     var bound = each.BindSoftLibraries(each.PackageBytes, out _);
@@ -159,8 +159,8 @@ namespace LiberaFx.Unity.Editor
                         AssetDatabase.ImportAsset(name + "Bundle.lfxbundle", ImportAssetOptions.ForceSynchronousImport);
                         AssetDatabase.ImportAsset(name + "Plain.lfxp", ImportAssetOptions.ForceSynchronousImport);
                         seconds[run] = watch.Elapsed.TotalSeconds;
-                        Require(AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(name + "Bundle.lfxp") != null &&
-                            AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(name + "Plain.lfxp") != null, "Both imports give an effect.");
+                        Require(AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(name + "Bundle.lfxp") != null &&
+                            AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(name + "Plain.lfxp") != null, "Both imports give an effect.");
                     }
                     Array.Sort(seconds);
                     return seconds[seconds.Length / 2];

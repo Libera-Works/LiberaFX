@@ -50,7 +50,7 @@ namespace LiberaFx.Unity
         private const int UnseenFramesBeforeLog = 300;
 
         private static readonly List<LiberaFxRenderViews> tagged = new List<LiberaFxRenderViews>();
-        private static readonly List<LiberaFxSpawnableComponent> mappers = new List<LiberaFxSpawnableComponent>();
+        private static readonly List<LiberaFxEffect> mappers = new List<LiberaFxEffect>();
         // Per frame: the view names each camera draws (tags + mappings); null = untagged (Game only).
         private static readonly Dictionary<Camera, List<string>> names = new Dictionary<Camera, List<string>>();
         // The same lists as Core reads them (UTF-8 names separated by ','), and the UTF-8 of each scope view asked for.
@@ -88,7 +88,7 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>An effect whose camera mapping (SetCameraView, MenuCamera) may tag cameras.</summary>
-        internal static void RegisterMapper(LiberaFxSpawnableComponent effect, bool active)
+        internal static void RegisterMapper(LiberaFxEffect effect, bool active)
         {
             if (active) { if (!mappers.Contains(effect)) mappers.Add(effect); }
             else mappers.Remove(effect);

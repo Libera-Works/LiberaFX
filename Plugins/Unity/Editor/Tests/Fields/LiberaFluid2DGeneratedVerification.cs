@@ -42,7 +42,7 @@ namespace LiberaFx.Unity.Editor
                 var particle = manifest.programs[0];
                 File.Copy(Path.Combine(fixtures, "generated-output.lfxp"), folder + "/Effect.lfxp");
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-                var package = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(folder + "/Effect.lfxp");
+                var package = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(folder + "/Effect.lfxp");
                 Require(package, "Compiler assets failed to import.");
                 material = new Material(Shader.Find("Libera/Sprite")) { enableInstancing = true };
                 bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
@@ -56,7 +56,7 @@ namespace LiberaFx.Unity.Editor
                 serialized.ApplyModifiedPropertiesWithoutUndo();
                 owner = new GameObject("Generated texture verification") { layer = 8 };
                 owner.SetActive(false);
-                var player = owner.AddComponent<LiberaFxSpawnableComponent>();
+                var player = owner.AddComponent<LiberaFxEffect>();
                 Require(player.ConfigureForSession(package, bindings, true) == NativeResult.Ok, "Generated package configuration failed.");
                 owner.SetActive(true);
                 Require(player.Play() == NativeResult.Ok, "Generated package Play failed: " + player.LastError);

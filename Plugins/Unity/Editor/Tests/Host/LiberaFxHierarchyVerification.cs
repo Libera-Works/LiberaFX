@@ -30,11 +30,11 @@ namespace LiberaFx.Unity.Editor
                 File.Copy(fixture, assetPath);
                 imported = true;
                 AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceSynchronousImport);
-                var asset = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(assetPath);
+                var asset = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(assetPath);
                 Require(asset, "Nested CPU fixture import failed.");
                 owner = new GameObject("Nested CPU verification owner") { layer = 8 };
                 owner.SetActive(false);
-                var component = owner.AddComponent<LiberaFxSpawnableComponent>();
+                var component = owner.AddComponent<LiberaFxEffect>();
                 Require(component.ConfigureForSession(asset, null, true) == NativeResult.Ok,
                     "Nested CPU setup failed.");
                 // #135: the 30 preview ticks render nothing, so the falling child's card would count as unseen and

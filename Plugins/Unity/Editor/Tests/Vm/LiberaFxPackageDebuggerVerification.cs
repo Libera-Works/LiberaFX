@@ -35,12 +35,12 @@ namespace LiberaFx.Unity.Editor
             {
                 var owner = new GameObject("LIBERA FX isolated package debugger");
                 owner.SetActive(false);
-                var package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
                 try
                 {
                     package.SetPackageBytes(bytes);
-                    var component = owner.AddComponent<LiberaFxSpawnableComponent>();
+                    var component = owner.AddComponent<LiberaFxEffect>();
                     Check(component.ConfigureForSession(package, bindings));
                     owner.SetActive(true);
                     SpawnableHostEvent child = default;
@@ -69,7 +69,7 @@ namespace LiberaFx.Unity.Editor
 
                     var scopes = component.ActiveRenderScopeCount;
                     var clock = Stopwatch.StartNew();
-                    typeof(LiberaFxSpawnableComponent).GetMethod("LateUpdate", BindingFlags.Instance | BindingFlags.NonPublic)
+                    typeof(LiberaFxEffect).GetMethod("LateUpdate", BindingFlags.Instance | BindingFlags.NonPublic)
                         .Invoke(component, null);
                     Require(component.ActiveRenderScopeCount == scopes &&
                         component.ForceTerminate() == NativeResult.Busy, "Paused worker did not preserve owner state.");
@@ -77,7 +77,7 @@ namespace LiberaFx.Unity.Editor
                     Require(clock.Elapsed < TimeSpan.FromSeconds(1), "Owner tick or Busy check blocked.");
 
                     clock.Restart();
-                    typeof(LiberaFxSpawnableComponent).GetMethod("OnDestroy", BindingFlags.Instance | BindingFlags.NonPublic)
+                    typeof(LiberaFxEffect).GetMethod("OnDestroy", BindingFlags.Instance | BindingFlags.NonPublic)
                         .Invoke(component, null);
                     Object.DestroyImmediate(owner); // Keep the controller open until destruction returns.
                     Require(!owner && clock.Elapsed < TimeSpan.FromSeconds(2), "Destroy did not release/join the paused worker.");
@@ -112,7 +112,7 @@ namespace LiberaFx.Unity.Editor
             var owner = new GameObject("LIBERA FX isolated rendered root debugger");
             owner.SetActive(false);
             owner.layer = 31;
-            var package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             var cameraObject = new GameObject("LIBERA FX isolated debugger camera");
             var target = new RenderTexture(128, 128, 24, RenderTextureFormat.ARGB32);
@@ -157,13 +157,13 @@ namespace LiberaFx.Unity.Editor
                 Require(target.Create(), "Could not create the debugger camera render target.");
 
                 package.SetPackageBytes(bytes);
-                var component = owner.AddComponent<LiberaFxSpawnableComponent>();
+                var component = owner.AddComponent<LiberaFxEffect>();
                 Check(component.ConfigureForSession(package, bindings));
                 owner.SetActive(true);
                 Check(component.Play());
                 var flags = BindingFlags.Instance | BindingFlags.NonPublic;
-                var elapsed = typeof(LiberaFxSpawnableComponent).GetField("realElapsed", flags);
-                var update = typeof(LiberaFxSpawnableComponent).GetMethod("LateUpdate", flags);
+                var elapsed = typeof(LiberaFxEffect).GetField("realElapsed", flags);
+                var update = typeof(LiberaFxEffect).GetMethod("LateUpdate", flags);
                 elapsed.SetValue(component, -(double)Time.deltaTime);
                 update.Invoke(component, null);
 
@@ -223,7 +223,7 @@ namespace LiberaFx.Unity.Editor
                     clock.Restart();
                     // This verification is in Edit Mode, where a manually played
                     // non-ExecuteAlways MonoBehaviour has no automatic lifecycle.
-                    typeof(LiberaFxSpawnableComponent).GetMethod("OnDestroy", flags).Invoke(component, null);
+                    typeof(LiberaFxEffect).GetMethod("OnDestroy", flags).Invoke(component, null);
                     Object.DestroyImmediate(owner); // Keep the controller connected until teardown returns.
                     Require(!owner && !renderer.enabled && !renderer.mesh && clock.Elapsed < TimeSpan.FromSeconds(2),
                         $"Destroy did not release/join the paused root worker and remove its renderer: " +

@@ -132,7 +132,7 @@ Discontinuity rows 16-21 (22 rows, 352 bytes). Fluid 3D draws from half4 3D text
 
 | | Unreal | Unity | Godot |
 | --- | --- | --- | --- |
-| API | `GetStatistics` (Blueprint, `FLiberaEffectStatistics`) | `GetEffectStatistics()`, `LiberaFxLimits.All()` | `get_effect_statistics()` |
+| API | `GetStatistics` (Blueprint, `FLiberaEffectStatistics`) | `Statistics`, `LiberaFxLimits.All()` | `get_effect_statistics()` |
 | Tools | `stat LiberaFX`, `stat gpu` scopes | profiler marker `LiberaFX.Advance`, Window > LIBERA FX > Statistics | `liberafx_statistics_overlay.gd` |
 | Engine report | GPU slots and bytes, CPU instances, render bytes, visibility skips | visibility skips | GPU slots and bytes, fluid bytes, ribbon vertices, CPU instances, fluid drops, visibility skips |
 | Warnings | once per counter, with the limit | same | same |

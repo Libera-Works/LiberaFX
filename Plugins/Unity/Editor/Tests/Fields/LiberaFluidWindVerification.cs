@@ -16,7 +16,7 @@ namespace LiberaFx.Unity.Editor
     {
         const string Key = "LiberaFluidWindVerification.Active";
         static readonly string[] Names = { "FluidSmoke", "FluidWind" };
-        static LiberaFxSpawnableComponent[] effects;
+        static LiberaFxEffect[] effects;
         static int startFrame;
         static LiberaFxFieldReceiver receiver;
         static string report = "";
@@ -44,16 +44,16 @@ namespace LiberaFx.Unity.Editor
                 var camera = new GameObject("Fluid wind camera").AddComponent<Camera>();
                 camera.transform.position = new Vector3(0, 0, -10);
                 camera.tag = "MainCamera";
-                effects = new LiberaFxSpawnableComponent[Names.Length];
+                effects = new LiberaFxEffect[Names.Length];
                 for (var i = 0; i < Names.Length; ++i)
                 {
-                    var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                    var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                     asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, Names[i] + ".lfxp")));
                     // Far apart: Breeze (radius 4) must not reach the other smoke.
                     var owner = new GameObject(Names[i]);
                     owner.transform.position = new Vector3((1 - i) * 20, 0, 0);
                     owner.SetActive(false);
-                    effects[i] = owner.AddComponent<LiberaFxSpawnableComponent>();
+                    effects[i] = owner.AddComponent<LiberaFxEffect>();
                     Require(effects[i].ConfigureForSession(asset, ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>()) == NativeResult.Ok,
                         "Configure " + Names[i] + ": " + effects[i].LastError);
                     owner.SetActive(true);

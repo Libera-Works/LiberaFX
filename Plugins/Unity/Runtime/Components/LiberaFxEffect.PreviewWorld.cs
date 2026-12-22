@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace LiberaFx.Unity
 {
-    public sealed partial class LiberaFxSpawnableComponent
+    public sealed partial class LiberaFxEffect
     {
         // #179 one step of a manual preview instance inside a LiberaFxPreviewWorld frame. Shared: the instance publishes
         // its frame inputs and joins the world's frame (time, delta). Alone: it cannot share (a debugger is attached),
@@ -61,14 +61,14 @@ namespace LiberaFx.Unity
         private const int MaximumEffects = 64;
         private ulong world;
         private readonly SharedEffectFrame[] frames = new SharedEffectFrame[MaximumEffects];
-        private readonly LiberaFxSpawnableComponent[] shared = new LiberaFxSpawnableComponent[MaximumEffects];
+        private readonly LiberaFxEffect[] shared = new LiberaFxEffect[MaximumEffects];
         private readonly NativeSpawnableHost[] hosts = new NativeSpawnableHost[MaximumEffects];
-        private readonly List<LiberaFxSpawnableComponent> alone = new List<LiberaFxSpawnableComponent>();
+        private readonly List<LiberaFxEffect> alone = new List<LiberaFxEffect>();
         private readonly List<double> aloneTimes = new List<double>();
 
         /// <summary>Advances every instance that is behind <paramref name="target"/> by at most <paramref name="step"/>
         /// seconds, all in one world frame. False when nothing was behind.</summary>
-        internal bool Step(IReadOnlyList<LiberaFxSpawnableComponent> instances, double target, double step, out NativeResult result)
+        internal bool Step(IReadOnlyList<LiberaFxEffect> instances, double target, double step, out NativeResult result)
         {
             result = NativeResult.Ok;
             var count = 0;
@@ -76,16 +76,16 @@ namespace LiberaFx.Unity
             aloneTimes.Clear();
             foreach (var instance in instances)
             {
-                if (!instance || instance.IsRootFinished || instance.ElapsedTime >= target) continue;
-                var time = Math.Min(target, instance.ElapsedTime + step);
+                if (!instance || instance.State == LiberaFxEffectState.Finished || instance.EffectTime >= target) continue;
+                var time = Math.Min(target, instance.EffectTime + step);
                 switch (instance.BeginPreviewStep(time, out var delta, out var begun))
                 {
-                    case LiberaFxSpawnableComponent.PreviewStep.Shared when count < MaximumEffects:
+                    case LiberaFxEffect.PreviewStep.Shared when count < MaximumEffects:
                         shared[count] = instance;
                         hosts[count] = instance.PreviewHost;
                         frames[count++] = new SharedEffectFrame { host = instance.PreviewHost.RuntimeHandle, time = time, delta = delta };
                         break;
-                    case LiberaFxSpawnableComponent.PreviewStep.Done:
+                    case LiberaFxEffect.PreviewStep.Done:
                         if (begun != NativeResult.Ok) { result = begun; Clear(count); return true; }
                         break;
                     default:

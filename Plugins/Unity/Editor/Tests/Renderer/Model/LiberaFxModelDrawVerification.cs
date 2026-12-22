@@ -36,7 +36,7 @@ namespace LiberaFx.Unity.Editor
             var material = new Material(shader);
             var modelDefault = materialAnimation ? new Material(shader) { color = Color.red } : material;
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-            var package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             var primitive = GameObject.CreatePrimitive(PrimitiveType.Cube);
             primitive.SetActive(false);
             Object.DestroyImmediate(primitive.GetComponent<Collider>());
@@ -67,9 +67,9 @@ namespace LiberaFx.Unity.Editor
             package.SetPackageBytes(bytes);
             var owner = new GameObject("Compiled ModelDraw " + name);
             owner.SetActive(false);
-            var component = owner.AddComponent<LiberaFxSpawnableComponent>();
+            var component = owner.AddComponent<LiberaFxEffect>();
             serialized = new SerializedObject(component);
-            serialized.FindProperty("effect").objectReferenceValue = package;
+            serialized.FindProperty("package").objectReferenceValue = package;
             serialized.FindProperty("engineBindings").objectReferenceValue = bindings;
             serialized.FindProperty("playOnEnable").boolValue = true;
             serialized.ApplyModifiedPropertiesWithoutUndo();
@@ -161,10 +161,10 @@ namespace LiberaFx.Unity.Editor
             RequireIsolatedProject();
             var scene = EditorSceneManager.OpenScene(materialAnimation
                 ? "Assets/LiberaFxMaterialSample/MaterialPulse.unity" : "Assets/LiberaFxModelDrawSample/Cube.unity");
-            LiberaFxSpawnableComponent component = null;
+            LiberaFxEffect component = null;
             foreach (var root in scene.GetRootGameObjects())
             {
-                var candidate = root.GetComponent<LiberaFxSpawnableComponent>();
+                var candidate = root.GetComponent<LiberaFxEffect>();
                 if (!candidate) continue;
                 Require(!component, "The saved sample contains multiple effect components.");
                 component = candidate;
@@ -192,12 +192,12 @@ namespace LiberaFx.Unity.Editor
             Debug.Log("LIBERA FX saved ModelDraw scene reload verified.");
         }
 
-        private static void SampleAnimation(LiberaFxSpawnableComponent component, ILiberaFxDrawInspection draw,
+        private static void SampleAnimation(LiberaFxEffect component, ILiberaFxDrawInspection draw,
             Action<int> capture = null)
         {
             var flags = BindingFlags.Instance | BindingFlags.NonPublic;
-            var elapsed = typeof(LiberaFxSpawnableComponent).GetField("realElapsed", flags);
-            var update = typeof(LiberaFxSpawnableComponent).GetMethod("LateUpdate", flags);
+            var elapsed = typeof(LiberaFxEffect).GetField("realElapsed", flags);
+            var update = typeof(LiberaFxEffect).GetMethod("LateUpdate", flags);
             // #135: without a capture nothing renders between the samples, so the card would count as unseen and keep
             // its time-0 material values; the reloaded scene reads them with the skip off.
             component.SkipUnseenDraws = capture != null;
@@ -205,7 +205,7 @@ namespace LiberaFx.Unity.Editor
             {
                 elapsed.SetValue(component, time - (double)Time.deltaTime);
                 update.Invoke(component, null);
-                Require(string.IsNullOrEmpty(component.LastError) && Math.Abs(component.ElapsedTime - time) < 1e-8 &&
+                Require(string.IsNullOrEmpty(component.LastError) && Math.Abs(component.EffectTime - time) < 1e-8 &&
                     component.InspectDrawNodes().SingleOrDefault() == draw && draw.Submissions.Single().enabled,
                     "Forward animation must retain its model renderer: " + component.LastError);
                 var actual = draw.Submissions.Single().properties.GetColor("_Color");

@@ -9,7 +9,7 @@ namespace LiberaFx.Unity
     // need resolves through the binding asset's render assets, like a Model Draw's mesh. In the editor the mesh is
     // read (Read/Write is not needed there) and baked onto the binding asset; a player build reads the mesh when it
     // is readable and the bake otherwise. Mesh space; Core converts it with the coordinate basis.
-    public sealed partial class LiberaFxSpawnableComponent
+    public sealed partial class LiberaFxEffect
     {
         private const int PointSetFloatsPerVertex = 18;
 

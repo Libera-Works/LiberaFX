@@ -21,7 +21,7 @@ namespace LiberaFx.Unity.Editor
                     yield return new Case { name = (urp ? "URP, ribbon " : "Ribbon ") + package, package = package, shader = "Mesh", ribbon = true, urp = urp };
         }
 
-        private static void VerifyRibbon(Case item, LiberaFxSpawnableComponent[] components)
+        private static void VerifyRibbon(Case item, LiberaFxEffect[] components)
         {
             foreach (var component in components)
                 foreach (var resource in component.RootRenderScopeForDiagnostics.ProceduralResourcesForDiagnostics)

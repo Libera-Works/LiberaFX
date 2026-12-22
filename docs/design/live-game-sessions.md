@@ -15,7 +15,7 @@ restart validator, debug-draw transfer and the spool protocol are Core's. An
 engine only implements host::LiveGameEngine (create a playback from bytes, show
 it on commit) and host::LiveGamePlayback (natural end, finished, render count,
 clear debug draw):
-  - Unity LiberaFxLiveGameSession (C ABI) owns real LiberaFxSpawnableComponent GameObjects.
+  - Unity LiberaFxLiveGameSession (C ABI) owns real LiberaFxEffect GameObjects.
   - Unreal FLiberaLiveGameSession owns real ULiberaSpawnableComponents on dedicated game
     actors, attached to the supplied game owner when it has a scene root.
   - Godot LiberaLiveGameEndpoint owns LiberaEffectPlayer nodes under hidden Node3D holders.
@@ -229,7 +229,7 @@ Engine glue (development builds only; shipping builds skip it):
     res:// resources it names); a scene-root marker node with an on-screen line
     and a print on each change (src/Live/LiberaFxGodotAssetOverride.cpp).
   - Unity (C ABI): LiberaFxAssetOverride.PlayedPackage() in
-    LiberaFxSpawnableComponent.Play, PrewarmEffect and LiberaFxFluidPool.Prewarm.
+    LiberaFxEffect.Play, Prewarm and LiberaFxFluidPool.Prewarm.
     A transferred package may name engine assets the asset's import never
     resolved; Play adds them from the same resolver hasAsset uses. hasAsset
     (appended to the session's engine table) is LiberaFxAssetOverride.GameHasAsset:

@@ -16,8 +16,8 @@ namespace LiberaFx.Unity.Editor
     public static class LiberaFluidPoolVerification
     {
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "fluid-pool-verification.txt");
-        static LiberaFxSpawnableAsset volumeAsset, fluidAsset;
-        static LiberaFxSpawnableComponent volume, fluid;
+        static LiberaFxEffectAsset volumeAsset, fluidAsset;
+        static LiberaFxEffect volume, fluid;
         static string report = "";
         static int step;
         static double waitStart;
@@ -111,18 +111,18 @@ namespace LiberaFx.Unity.Editor
             catch (Exception error) { EditorApplication.update -= Update; Finish(error); }
         }
 
-        static LiberaFxSpawnableAsset Load(string path)
+        static LiberaFxEffectAsset Load(string path)
         {
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(File.ReadAllBytes(path));
             return asset;
         }
 
-        static LiberaFxSpawnableComponent Play(LiberaFxSpawnableAsset asset, string name)
+        static LiberaFxEffect Play(LiberaFxEffectAsset asset, string name)
         {
             var owner = new GameObject(name);
             owner.SetActive(false);
-            var component = owner.AddComponent<LiberaFxSpawnableComponent>();
+            var component = owner.AddComponent<LiberaFxEffect>();
             Require(component.ConfigureForSession(asset, null, true) == NativeResult.Ok, name + " setup: " + component.LastError);
             owner.SetActive(true);
             Require(component.Play() == NativeResult.Ok, name + " play: " + component.LastError);

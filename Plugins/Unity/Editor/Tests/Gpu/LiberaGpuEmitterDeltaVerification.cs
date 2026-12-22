@@ -21,7 +21,7 @@ namespace LiberaFx.Unity.Editor
     public static class LiberaGpuEmitterDeltaVerification
     {
         const string Key = "LiberaGpuEmitterDeltaVerification.Active";
-        static LiberaFxSpawnableComponent effect;
+        static LiberaFxEffect effect;
         static string cpuSystem;
         static int startFrame;
         static string report = "";
@@ -55,12 +55,12 @@ namespace LiberaFx.Unity.Editor
                 bytes[28] = 0; // Root GPU particles need a manually ended root, as on Unreal.
                 var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
                 Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = ids["gpu"], spawnRate = 0, sizeScale = 1 } });
-                var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(bytes);
                 var owner = new GameObject("Emitter delta");
                 owner.transform.position = new Vector3(1, 2, 3);
                 owner.SetActive(false);
-                effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                effect = owner.AddComponent<LiberaFxEffect>();
                 Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + effect.LastError);
                 owner.SetActive(true);
                 Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);

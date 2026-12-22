@@ -253,9 +253,9 @@ dotnet run --project Converter\Cli -- convert C:\Effects\input.lfxproj C:\Effect
 | Step | Unity | Unreal | Godot |
 | --- | --- | --- | --- |
 | Install | Add the local package and the matching `liberafx_native` plugin. | Copy-install with the script below into a blank C++ project, then build its Editor target. | Install the built GDExtension descriptor and matching library. |
-| Load | Copy `.lfxp` into Assets and assign the imported asset to `LiberaFxSpawnableComponent`. | Import `.lfxp` as `ULiberaSpawnableAsset`, then drag it into the level or assign it to **Package** of a **Libera Effect** component. | Copy `.lfxp` under `res://`, add `LiberaEffectPlayer`, and pass the file bytes to `play_package` after the node enters the tree. |
+| Load | Copy `.lfxp` into Assets and assign the imported asset to `LiberaFxEffect`. | Import `.lfxp` as `ULiberaSpawnableAsset`, then drag it into the level or assign it to **Package** of a **Libera Effect** component. | Copy `.lfxp` under `res://`, add `LiberaEffectPlayer`, and pass the file bytes to `play_package` after the node enters the tree. |
 | Start | Enter Play mode with Play On Enable set, or call `Play()`. Check `LastError` if startup is rejected. | Start Play In Editor with Auto Play set, or call `Play()` and check its result. | Check `play_package` returns `0` before issuing game I/O. |
-| Drive and observe | Use `SetGameProperty` / `FireGameSignal` and subscribe to `GameIoEventReceived`. | Use `SetPropertyValues` / `SendSignal` and bind `OnSignal`. | Use `set_game_property` / `fire_game_signal` and connect `game_io_event`. |
+| Drive and observe | Use `SetProperty` / `SendSignal` and subscribe to `SignalReceived` and `PropertyChanged`. | Use `SetPropertyValues` / `SendSignal` and bind `OnSignal`. | Use `set_game_property` / `fire_game_signal` and connect `game_io_event`. |
 | Retire | Call `Stop()` or disable the component. | Call `Stop()` or destroy the actor. | Call `stop()` or remove the player from the scene tree. |
 
 Use the exact published port name and lane count from the graph; an ordinary
@@ -362,13 +362,13 @@ called `action.sampleSpeed`. Add a float **Input Property** called `speed` and
 wire it into the graph that drives your standard Model Draw or Sprite nodes.
 Keep the effect alive through the next evaluation so it can consume the reply.
 
-In Unity, bind before calling `Play()` on a `LiberaFxSpawnableComponent`. Disable
+In Unity, bind before calling `Play()` on a `LiberaFxEffect`. Disable
 **Play On Enable** if your script controls when playback begins:
 
 ```csharp
 player.BindScriptAction("action.sampleSpeed", _ => new[] { 2.5d }, "speed");
 player.Play();
-player.FireGameSignal("sample");
+player.SendSignal("sample");
 ```
 
 In Godot, bind on a `LiberaEffectPlayer` that's in the scene tree before starting
@@ -433,7 +433,7 @@ is not interchangeable with an offline `.lfxp` effect package.
    sample's engine bindings. Verify the cube is visible before attaching.
    In LIBERA FX select the **Amplitude** (Multiply) node, toggle its breakpoint, enable
    **Match a compiled Spawnable package**, and start the local debugger.
-2. In Unity Play Mode, select the live `LiberaFxSpawnableComponent`, click
+2. In Unity Play Mode, select the live `LiberaFxEffect`, click
    **Select current playback**, leave both child fields blank, paste the
    invitation, and click **Attach package debugger**. In Unreal PIE, select
    the package host and attach the package-root debugger through the Spawnable

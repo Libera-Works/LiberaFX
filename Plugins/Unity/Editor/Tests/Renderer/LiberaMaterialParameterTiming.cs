@@ -100,7 +100,7 @@ namespace LiberaFx.Unity.Editor
             var program = Regex.Match(System.Text.Encoding.UTF8.GetString(bytes), @"""programs"":\[\{""nodeId"":""([0-9a-f-]{36})""");
             if (program.Success)
                 Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = program.Groups[1].Value, spawnRate = 1, sizeScale = 1 } });
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             owned.Add(asset);
             asset.SetPackageBytes(bytes);
             for (var index = 0; index < Effects; ++index)
@@ -109,7 +109,7 @@ namespace LiberaFx.Unity.Editor
                 owned.Add(owner);
                 owner.transform.position = new Vector3(index % 20 * .4f - 4, 0, index / 20);
                 owner.SetActive(false);
-                var effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                var effect = owner.AddComponent<LiberaFxEffect>();
                 if (effect.ConfigureForSession(asset, bindings) != NativeResult.Ok) throw new InvalidOperationException(package + ": " + effect.LastError);
                 owner.SetActive(true);
                 if (effect.Play() != NativeResult.Ok) throw new InvalidOperationException(package + ": " + effect.LastError);

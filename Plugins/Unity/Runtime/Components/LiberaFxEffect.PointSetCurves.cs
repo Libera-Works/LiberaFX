@@ -14,7 +14,7 @@ namespace LiberaFx.Unity
     // them with the Owner Matrix), 16 floats each: position, arrive and leave Bezier offsets (TangentIn / TangentOut
     // rotated by the knot), up, roll 0, scale 1. A spline is resent only when it changes; Core converts the axes.
     // External Points: SetPointSetPoints gives a slot any list of world positions.
-    public sealed partial class LiberaFxSpawnableComponent
+    public sealed partial class LiberaFxEffect
     {
         [Serializable]
         public sealed class PointSetSplineSlot

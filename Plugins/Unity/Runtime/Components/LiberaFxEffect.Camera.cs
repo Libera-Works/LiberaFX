@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    public sealed partial class LiberaFxSpawnableComponent
+    public sealed partial class LiberaFxEffect
     {
         // Named camera views (#94, docs/design/camera-views.md). Per view the package may declare the world
         // transform (16 lanes, row-major, columns Right, Up, Forward, Position), Valid, Projection (mode 0

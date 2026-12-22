@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace LiberaFx.Unity
 {
-    public sealed partial class LiberaFxSpawnableComponent
+    public sealed partial class LiberaFxEffect
     {
         // #147 (docs/design/time-determinism.md, "Fixed step"): a fixed-step effect's GPU programs run once per step of
         // the advance with the inputs Core recorded after that step (LiberaFxRenderScope.StepFixed). Every GPU input
@@ -19,7 +19,7 @@ namespace LiberaFx.Unity
             get => renderInterpolation;
             set
             {
-                UnityInstanceSession.RequireMainThread();
+                if (WrongThread(nameof(RenderInterpolation))) return;
                 if (host != null && value is bool on && host.SetRenderInterpolation(on) != NativeResult.Ok)
                     throw new InvalidOperationException("The render interpolation could not be changed.");
                 renderInterpolation = value;

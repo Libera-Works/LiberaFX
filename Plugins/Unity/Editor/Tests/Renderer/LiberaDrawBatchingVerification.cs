@@ -105,13 +105,13 @@ namespace LiberaFx.Unity.Editor
 
         static void Add(string root, string file, Vector3 position, float turn)
         {
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(root, file)));
             var owner = new GameObject("Draw batching " + Path.GetFileNameWithoutExtension(file));
             owner.transform.position = position;
             owner.transform.rotation = Quaternion.Euler(0, turn, 0);
             owner.SetActive(false);
-            var effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+            var effect = owner.AddComponent<LiberaFxEffect>();
             Require(effect.ConfigureForSession(asset, fixtureBindings) == NativeResult.Ok, file + ": configure: " + effect.LastError);
             owner.SetActive(true);
             Require(effect.Play() == NativeResult.Ok, file + ": play: " + effect.LastError);
@@ -227,7 +227,7 @@ namespace LiberaFx.Unity.Editor
             var root = Environment.GetEnvironmentVariable("LIBERAFX_DRAW_BATCHING_FIXTURES");
             Require(Path.IsPathRooted(root ?? "") && Directory.Exists(root), "Set LIBERAFX_DRAW_BATCHING_FIXTURES.");
             var (file, count) = timingCases[timingCase];
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(root, file)));
             var side = (int)Math.Ceiling(Math.Sqrt(count));
             for (var index = 0; index < count; ++index)
@@ -236,7 +236,7 @@ namespace LiberaFx.Unity.Editor
                 // A grid in front of the camera, 1.5 units apart (as draw_batching_timing_smoke.gd).
                 owner.transform.position = new Vector3((index % side - side / 2f) * 1.5f, 0, -(index / side) * 1.5f);
                 owner.SetActive(false);
-                var effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                var effect = owner.AddComponent<LiberaFxEffect>();
                 Require(effect.ConfigureForSession(asset, null) == NativeResult.Ok, file + ": configure: " + effect.LastError);
                 owner.SetActive(true);
                 Require(effect.Play() == NativeResult.Ok, file + ": play: " + effect.LastError);

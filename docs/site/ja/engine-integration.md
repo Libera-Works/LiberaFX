@@ -168,15 +168,28 @@ Windows の例は次のとおりです。
 
 ### Unity
 
-`.lfxp` を `Assets/` 以下に置くと、インポーターが `LiberaFxSpawnableAsset` を作り、
+`.lfxp` を `Assets/` 以下に置くと、インポーターが `LiberaFxEffectAsset` を作り、
 パッケージが `Assets/`・`Packages/` のパスや GUID で指す Unity のアセットを解決します。
 それ以外のキーは、インポート設定の **Resource Overrides**・**Material Overrides** で指定できます。
-`LiberaFxSpawnableComponent` を追加し、**Effect** にアセットを割り当てます。
+`LiberaFxEffect` を追加し、**Package** にアセットを割り当てます。
 インポーターが解決できないキーがあるときや、ノードごとの GPU 割り当てが必要な GPU パーティクルを
 使うときは、割り当てアセット（**Assets → Create → LiberaFx → Unity Bindings**）を
 **Engine Bindings** に指定します。**Play On Enable** を有効にして Play Mode に入るか、
 `Play()` を呼びます。開始に失敗した場合は `LastError` を確認し、出力は
-`GameIoEventReceived` で受け取ります。
+`SignalReceived` と `PropertyChanged` で受け取ります。
+
+ゲームから使うコンポーネントは `LiberaFxEffect` の 1 つです。
+
+| 呼び出し | 動き |
+| --- | --- |
+| `Play()` | 0 から始めます。一時停止中なら続きから動かし、すでに再生中なら何もしません。 |
+| `Restart()` | 再生中でも 0 からやり直します。 |
+| `Pause()`、`Resume()` | エフェクトの時間を止めて、また進めます。 |
+| `Finish()`、`Finish(秒数)`、`Stop()` | 終わらせます。[Finish と Stop](signals-and-lifecycle.md#finish) を参照してください。 |
+| `Stop("Hit")` | Signal を送り、終わり方はグラフに任せます。[Signal でエフェクトを終わらせる](signals-and-lifecycle.md#end-with-a-signal) を参照してください。 |
+
+`State` は `Idle`、`Loading`（ソフトライブラリがまだ結び付けられていない状態。`LastError` に名前が出て、
+結び付けると始まります）、`Playing`、`Ending`、`Finished`、`Failed`（理由は `LastError`。`Error` イベントでも届きます）のどれかです。
 
 プロジェクトのカラースペースはリニアにしてください（**Project Settings → Player → Other Settings → Color Space**）。
 LIBERA FX はリニアの色で計算し、ほかのエンジンと色がそろうのはリニアのプロジェクトだけです。
@@ -307,7 +320,7 @@ Unreal では、利用者が触る Libera Effect そのものをシーンコン�
   - 表示名でしか名指しされていないリソースも報告します。このエンジンのアセットがないので、エディターで結び付けてから、このエンジン向けに書き出し直してください。
   - 埋め込んだエフェクトはパッケージの中にあるので、いつもそろっています。
   - Unreal は、アセットを読み込んだときと新しいバイト列を受け取ったときに一覧をログに出し（`LogLiberaDependencies`）、問題ごとに警告します。`ULiberaSpawnableAsset::CheckDependencies(Problems)`（Blueprint からも）で問題の一覧を取れます。
-  - Unity はインポート時に一覧をログに出して警告します。開発用ビルドのプレイヤーは、アセットを読み込んだときに両方を行います。プレイヤーは、インポートが解決した結び付け（Unity 自身の参照）を確かめます。`LiberaFxPackage.ReadDependencies(bytes)` で一覧を、`LiberaFxSpawnableAsset.CheckDependencies()` で問題を取れます。
+  - Unity はインポート時に一覧をログに出して警告します。開発用ビルドのプレイヤーは、アセットを読み込んだときに両方を行います。プレイヤーは、インポートが解決した結び付け（Unity 自身の参照）を確かめます。`LiberaFxPackage.ReadDependencies(bytes)` で一覧を、`LiberaFxEffectAsset.CheckDependencies()` で問題を取れます。
   - Godot は、パッケージを最初に再生したときに一覧を出して警告します。`LiberaEffectPlayer.check_package_dependencies(bytes)`（static）で問題を取れます。
   - 依存を確かめるために何かを読み込むことはありません。読み込みはエンジンに任せます。
 - **エフェクトをまたぐ順番**：どのエフェクトも、フレームの始めの共有ワールドを読みます。エフェクトを進める順番で読む内容が変わることはなく、2 つのフレームの間に出した点は、次のフレームですべての読み手に届きます。
@@ -333,7 +346,7 @@ LIBERA FX が自分でスレッドを作ることはありません。
 
 | エンジン | ロード中の準備 | 準備前に設定する項目 |
 | --- | --- | --- |
-| Unity | シーンに設定済みのエフェクトは `Awake` で準備。動的に割り当てる場合は `PrewarmEffect()` を呼びます。 | Spawnable コンポーネントの `usePreparedHosts`、`preparedHostCapacity`、`preparationWorkers`、`useSharedSimulation`。 |
+| Unity | シーンに設定済みのエフェクトは `Awake` で準備。動的に割り当てる場合は `Prewarm()` を呼びます。 | Spawnable コンポーネントの `usePreparedHosts`、`preparedHostCapacity`、`preparationWorkers`、`useSharedSimulation`。 |
 | Unreal | ゲームの読み込み中に、Libera Effect コンポーネントの `Prewarm` を呼びます。呼ばない場合、再生に使うメモリは再生するときに作ります。 | `Libera Runtime\|Performance` の **Use Prepared Hosts**、**Prepared Host Capacity**、**Preparation Workers**、**Use Shared Simulation**。 |
 | Godot | シーンツリー内のプレイヤーで `prewarm_package(bytes, capacity, workers)` を呼びます。 | `play_package` より前に同時再生数を予約します。通常の処理は共有実行し、明示的な `advance(delta)` は即時実行します。GPU パーティクルと、CPU のスプライト・モデルが使う compute シェーダーもここで作り、すべてのプレイヤーで共有します。呼ばないと最初の `play_package` で作るため、その間ゲームが待ちます。 |
 
@@ -497,7 +510,7 @@ Unreal のこの経路はタスクとシーンへの反映の検証で、配布�
 
 ## エフェクトの統計
 
-再生中のエフェクトは、CPU 時間、CPU パーティクル、メモリ、落とした・切り詰めた・省いた処理のカウンターを、原因の制限と一緒に報告します。Unreal は `Get Statistics` と `stat LiberaFX`、Unity は `GetEffectStatistics()` と **Window → LIBERA FX → Statistics**、Godot は `get_effect_statistics()` と `liberafx_statistics_overlay.gd` です。独自ホストは `liberafx/Statistics.h` の C ABI を使います。[制限とコスト](limits-and-costs.md) を見てください。
+再生中のエフェクトは、CPU 時間、CPU パーティクル、メモリ、落とした・切り詰めた・省いた処理のカウンターを、原因の制限と一緒に報告します。Unreal は `Get Statistics` と `stat LiberaFX`、Unity は `Statistics` と **Window → LIBERA FX → Statistics**、Godot は `get_effect_statistics()` と `liberafx_statistics_overlay.gd` です。独自ホストは `liberafx/Statistics.h` の C ABI を使います。[制限とコスト](limits-and-costs.md) を見てください。
 
 同じテンプレートのエフェクトは、いくつ出してもマテリアル 1 つを共有します。共有できないレンダラーは、統計に理由付きで出ます（`Unmerged`、Godot は `unmerged`）。プロセス全体で共有しているマテリアルの数も出ます（`SharedMaterials`、Godot は `shared_materials`）。[まとめて描けないレンダラー](limits-and-costs.md#unmerged-draws) を見てください。
 

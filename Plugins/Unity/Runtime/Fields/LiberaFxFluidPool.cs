@@ -39,7 +39,7 @@ namespace LiberaFx.Unity
         /// per node, and loads and validates the fluid compute shaders. Returns the grid sets now ready for the
         /// package (fewer than asked when the capacity or idle limit stops it).
         /// </summary>
-        public static int Prewarm(LiberaFxSpawnableAsset package, int copies = 1)
+        public static int Prewarm(LiberaFxEffectAsset package, int copies = 1)
         {
             if (package == null) throw new ArgumentNullException(nameof(package));
             if (package.PackageBytes == null || package.PackageBytes.Length == 0) throw new ArgumentException("The package has no bytes.", nameof(package));

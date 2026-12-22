@@ -6,7 +6,7 @@ using UnityEngine;
 namespace LiberaFx.Unity
 {
     [DisallowMultipleComponent]
-    public sealed partial class LiberaFxSpawnableComponent : MonoBehaviour
+    public sealed partial class LiberaFxEffect : MonoBehaviour
     {
         private const uint SpawnEvent = 1;
         private const uint StopEvent = 2;
@@ -15,10 +15,10 @@ namespace LiberaFx.Unity
         private const uint ForceTerminatedEvent = 5;
         private const int MaximumTemplates = 512;
 
-        [SerializeField] private LiberaFxSpawnableAsset effect;
+        [SerializeField] private LiberaFxEffectAsset package;
         [SerializeField] private LiberaFxUnityBindingAsset engineBindings;
         [SerializeField] private bool playOnEnable = true;
-        [SerializeField, Min(0)] private float playRate = 1;
+        [SerializeField, Min(0)] private float timeScale = 1;
         // #213: this placed effect's instance seed: the same seed plays the same random values (CPU and GPU alike);
         // the effect's Fixed Seed, when it has one, wins.
         [SerializeField] private uint seed;
@@ -161,28 +161,31 @@ namespace LiberaFx.Unity
         private readonly HashSet<string> cancelledBatchScopes = new HashSet<string>(StringComparer.Ordinal);
 
         public event Action<SpawnableHostEvent> HostEventReceived;
-        public event Action<GameIoEvent> GameIoEventReceived;
-        public event Action<NativeResult> RuntimeError;
+        /// <summary>An Output Signal of the effect or of one of its instances.</summary>
+        public event Action<LiberaFxGameIoEvent> SignalReceived;
+        /// <summary>An Output Property changed.</summary>
+        public event Action<LiberaFxGameIoEvent> PropertyChanged;
+        /// <summary>The result and what it says (also <see cref="LastError"/>).</summary>
+        public event Action<NativeResult, string> Error;
 
-        public bool IsRootFinished => rootFinished;
-        public bool IsForceTerminated => effectForced;
-        public bool IsPaused => paused && host != null && !rootFinished && !effectForced;
+        /// <summary>Tests: a force termination ended the whole effect.</summary>
+        internal bool IsForceTerminated => effectForced;
         /// <summary>#141: this playback plays its asset's transferred package (development builds).</summary>
         public bool IsPlayingAssetOverride { get; private set; }
         private bool paused;
-        public double ElapsedTime => elapsed;
-        public double RealElapsedTime => realElapsed;
+        /// <summary>Seconds of effect time since the start (Time Scale applied).</summary>
+        public double EffectTime => elapsed;
         public double TimeScale
         {
-            get => playRate;
+            get => timeScale;
             set
             {
-                UnityInstanceSession.RequireMainThread();
+                if (WrongThread(nameof(TimeScale))) return;
                 if (double.IsNaN(value) || double.IsInfinity(value) || value < 0 || value > 1000000)
                     throw new ArgumentOutOfRangeException(nameof(value));
                 if (host != null && host.SetTimeScale(value) != NativeResult.Ok)
                     throw new InvalidOperationException("The effect time scale could not be changed.");
-                playRate = (float)value;
+                timeScale = (float)value;
             }
         }
         /// <summary>#213: this placed effect's instance seed (default 0). Set it before Play: particles already born
@@ -192,7 +195,7 @@ namespace LiberaFx.Unity
             get => seed;
             set
             {
-                UnityInstanceSession.RequireMainThread();
+                if (WrongThread(nameof(Seed))) return;
                 if (host != null && host.SetSeed(value) != NativeResult.Ok)
                     throw new InvalidOperationException("The effect seed could not be changed.");
                 seed = value;
@@ -322,15 +325,15 @@ namespace LiberaFx.Unity
         // Never mutate an asset shared by another playing component.
         private bool manualPreviewTime;
 
-        public NativeResult ConfigureForSession(LiberaFxSpawnableAsset package, LiberaFxUnityBindingAsset bindings)
+        public NativeResult ConfigureForSession(LiberaFxEffectAsset package, LiberaFxUnityBindingAsset bindings)
             => ConfigureForSession(package, bindings, false);
 
-        public NativeResult ConfigureForSession(LiberaFxSpawnableAsset package, LiberaFxUnityBindingAsset bindings,
+        public NativeResult ConfigureForSession(LiberaFxEffectAsset package, LiberaFxUnityBindingAsset bindings,
             bool useManualPreviewTime)
         {
-            UnityInstanceSession.RequireMainThread();
+            if (WrongThread(nameof(ConfigureForSession))) return NativeResult.Busy;
             if (host != null || gameObject.activeInHierarchy) return NativeResult.Busy;
-            effect = package;
+            this.package = package;
             engineBindings = bindings;
             playOnEnable = false;
             manualPreviewTime = useManualPreviewTime;
@@ -364,21 +367,21 @@ namespace LiberaFx.Unity
 
         // Call while loading, before actors start casting. Awake also prepares
         // assigned scene effects, once per shared asset/options combination.
-        public NativeResult PrewarmEffect()
+        public NativeResult Prewarm()
         {
-            UnityInstanceSession.RequireMainThread();
-            if (!Application.isPlaying || manualPreviewTime || !effect || effect.PackageBytes == null) return NativeResult.NotReady;
+            if (WrongThread(nameof(Prewarm))) return NativeResult.Busy;
+            if (!Application.isPlaying || manualPreviewTime || !package || package.PackageBytes == null) return NativeResult.NotReady;
             // #141: warm what the next Play will create (the transferred package while the editor sent one), with its soft
             // library slots bound (#244).
-            var played = LiberaFxAssetOverride.PlayedPackage(effect.PackageBytes);
-            if (LiberaFxPackage.ReadInfo(played).SoftLibraryCount != 0 && (played = effect.BindSoftLibraries(played, out _)) == null)
+            var played = LiberaFxAssetOverride.PlayedPackage(package.PackageBytes);
+            if (LiberaFxPackage.ReadInfo(played).SoftLibraryCount != 0 && (played = package.BindSoftLibraries(played, out _)) == null)
                 return NativeResult.NotReady;
             UseRuntimeProfile();
             return LiberaFxSharedSimulation.Prewarm(played, PreparedOptions);
         }
         private void Awake()
         {
-            if (usePreparedHosts && Application.isPlaying && effect) PrewarmEffect();
+            if (usePreparedHosts && Application.isPlaying && package) Prewarm();
         }
 
         // The default Unity Animator has completed its pose evaluation before
@@ -386,6 +389,7 @@ namespace LiberaFx.Unity
         private void LateUpdate()
         {
             var current = host;
+            if (current == null) StartWhenLibrariesAreBound();
             if (current == null || rootFinished || manualPreviewTime || paused) return;
             if (sourceInitialAdvancePending)
             {
@@ -422,10 +426,10 @@ namespace LiberaFx.Unity
             }
             if (debugging) { UpdateDebugger(current); return; }
             var frameDelta = (double)(useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime); // #289 time source
-            var rate = (double)playRate;
+            var rate = (double)timeScale;
             if (double.IsNaN(rate) || double.IsInfinity(rate) || rate < 0)
             {
-                FailPlayback(NativeResult.InvalidArgument, "Play Rate must be finite and nonnegative.", current);
+                FailPlayback(NativeResult.InvalidArgument, "Time Scale must be finite and nonnegative.", current);
                 enabled = false;
                 return;
             }
@@ -565,13 +569,13 @@ namespace LiberaFx.Unity
             }
             debugDelta = Time.deltaTime;
             debugTime = realElapsed + debugDelta;
-            if (playRate < 0 || double.IsNaN(debugTime) || double.IsInfinity(debugTime))
+            if (timeScale < 0 || double.IsNaN(debugTime) || double.IsInfinity(debugTime))
             {
                 FailPlayback(NativeResult.InvalidArgument, "Invalid debugger playback time.", current);
                 return;
             }
             if (!PublishFrameInputs(current)) return;
-            var status = current.SetTimeScale(playRate);
+            var status = current.SetTimeScale(timeScale);
             if (status == NativeResult.Ok) status = current.SetHostQuality(ReadHostQuality());
             if (status == NativeResult.Ok) status = current.SubmitDebugger(0, debugTime, debugDelta);
             if (status == NativeResult.Ok) { debugPending = debugAdvance = true; debugRetries = 0; }
@@ -640,52 +644,40 @@ namespace LiberaFx.Unity
             catch (InvalidOperationException) { return 0; } // the host reports the invalid package
         }
 
-        public NativeResult Play(bool restart = true)
+        // The start behind Play and Restart (LiberaFxEffect.State.cs): no host plays when it is called.
+        private NativeResult StartPlayback()
         {
-            if (!effect || effect.PackageBytes == null || effect.PackageBytes.Length == 0)
-                return Report(NativeResult.InvalidArgument, "Assign a nonempty LiberaFx Spawnable package.");
-            if (host != null && !restart)
-            {
-                if (effectForced) return NativeResult.NotReady;
-                paused = false;
-                return NativeResult.Ok;
-            }
-            paused = false;
-            if (host != null)
-            {
-                var stopResult = Stop();
-                if (stopResult != NativeResult.Ok) return stopResult;
-                if (host != null)
-                    return Report(NativeResult.Busy, "A reentrant callback started another playback; refusing to replace it.");
-            }
-
+            if (!package || package.PackageBytes == null || package.PackageBytes.Length == 0)
+                return FailStart(NativeResult.InvalidArgument, "Assign a nonempty LiberaFx package.");
             NativeSpawnableHost candidate = null;
             // #141: a new host plays the asset's transferred package if the editor sent one (development builds).
-            var packageBytes = LiberaFxAssetOverride.PlayedPackage(effect.PackageBytes, out var overridden);
+            var packageBytes = LiberaFxAssetOverride.PlayedPackage(package.PackageBytes, out var overridden);
             // #215/#244: soft Point Set library slots: the package is played bound to the asset's Soft Libraries (lazy entries
-            // are loaded here; a loaded library asset registers itself). An unbound or unfitting slot is named and the effect
-            // waits (NotReady).
-            if (LiberaFxPackage.ReadInfo(packageBytes).SoftLibraryCount != 0)
+            // are loaded here; a loaded library asset registers itself). An unbound slot is named and the effect waits
+            // (Loading); a library that does not fit is a failure.
+            var slots = LiberaFxPackage.ReadInfo(packageBytes).SoftLibraryCount;
+            if (slots != 0)
             {
-                var bound = effect.BindSoftLibraries(packageBytes, out var unbound);
-                if (bound == null) return Report(NativeResult.NotReady, unbound);
+                var bound = package.BindSoftLibraries(packageBytes, out var problem, out var unbound);
+                if (unbound) return WaitForLibraries(slots, problem);
+                if (bound == null) return FailStart(NativeResult.InvalidArgument, problem);
                 packageBytes = bound;
                 if (MissingLibraries(packageBytes) != 0)
-                    return Report(NativeResult.NotReady, effect.name + ": a bound soft Point Set library did not register.");
+                    return FailStart(NativeResult.NotReady, package.name + ": a bound soft Point Set library did not register.");
             }
             try
             {
                 UseRuntimeProfile();
                 var acquired = usePreparedHosts && Application.isPlaying && !manualPreviewTime
                     ? LiberaFxSharedSimulation.Acquire(packageBytes, PreparedOptions, out candidate) : NativeResult.NotReady;
-                if (acquired == NativeResult.InsufficientWork) return Report(acquired, "Prepared host pool is full; increase its loading-time capacity.");
+                if (acquired == NativeResult.InsufficientWork) return FailStart(acquired, "Prepared host pool is full; increase its loading-time capacity.");
                 if (acquired != NativeResult.Ok && acquired != NativeResult.NotReady && acquired != NativeResult.UnsupportedBinary)
-                    return Report(acquired, "Prepared host acquisition failed.");
+                    return FailStart(acquired, "Prepared host acquisition failed.");
                 var profileTier = LiberaFxRuntimeProfile.Tier(ReadHostQuality());
                 if (candidate == null) candidate = new NativeSpawnableHost(packageBytes,
                     MaxActiveInUse, MemoryBudgetInUse,
                     (uint)Math.Max(1, eventCapacity), instructionBudget, LiberaFxTopology.Resolve(topologyBackend));
-                var clockSetup = candidate.SetTimeScale(manualPreviewTime ? 1 : playRate);
+                var clockSetup = candidate.SetTimeScale(manualPreviewTime ? 1 : timeScale);
                 if (clockSetup != NativeResult.Ok) throw new InvalidOperationException("Invalid effect Time Scale: " + clockSetup);
                 // #257: the profile's signalValuesPerFrame (prepared hosts come without profile limits; 256 otherwise).
                 NativeInstance.Check(candidate.SetSignalValuesPerFrame((uint)Math.Clamp(LiberaFxRuntimeProfile.Limit(
@@ -780,23 +772,7 @@ namespace LiberaFx.Unity
             }
         }
 
-        public NativeResult Pause()
-        {
-            UnityInstanceSession.RequireMainThread();
-            if (host == null || rootFinished || effectForced) return NativeResult.NotReady;
-            paused = true;
-            return NativeResult.Ok;
-        }
-
-        public NativeResult Resume()
-        {
-            UnityInstanceSession.RequireMainThread();
-            if (host == null || rootFinished || effectForced) return NativeResult.NotReady;
-            paused = false;
-            return NativeResult.Ok;
-        }
-
-        public NativeResult Stop()
+        private NativeResult StopPlayback()
         {
             paused = false;
             var current = host;
@@ -836,7 +812,7 @@ namespace LiberaFx.Unity
         {
             // Core reads the package header (#139): Unity keeps no parser of its own.
             var packageInfo = LiberaFxPackage.ReadInfo(packageBytes);
-            var bindings = new LiberaFxUnityBindingLookup(engineBindings, effect);
+            var bindings = new LiberaFxUnityBindingLookup(engineBindings, package);
             // A transferred package may name engine assets the asset's import never resolved.
             if (overridden) LiberaFxAssetOverride.AddMissingBindings(bindings, packageBytes, engineBindings);
             var renderResult = candidate.GetRootPayload(
@@ -932,7 +908,8 @@ namespace LiberaFx.Unity
         private void OnDisable()
         {
             LiberaFxRenderViewFilter.RegisterMapper(this, false);
-            Stop();
+            waitingForLibraries = false;
+            StopPlayback(); // a failed effect stays Failed
         }
 
         private void OnDestroy()

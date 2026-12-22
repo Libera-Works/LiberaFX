@@ -41,7 +41,7 @@ namespace LiberaFx.Unity
         static readonly int SourceTempId = Shader.PropertyToID("_LiberaPostProcessSource");
         static readonly int OutputTempId = Shader.PropertyToID("_LiberaPostProcessOutput");
 
-        static readonly List<LiberaFxSpawnableComponent> effects = new List<LiberaFxSpawnableComponent>();
+        static readonly List<LiberaFxEffect> effects = new List<LiberaFxEffect>();
         static readonly List<NativePostProcessEntry> entries = new List<NativePostProcessEntry>();
         static NativePostProcessEntry[] mergeBuffer = new NativePostProcessEntry[64];
         static readonly double[] cameraLanes = new double[16];
@@ -58,7 +58,7 @@ namespace LiberaFx.Unity
         public static bool Enabled { get; set; } = true;
 
         // An effect whose package has Post Process Screens (called when its host's ports are read).
-        internal static void Register(LiberaFxSpawnableComponent effect)
+        internal static void Register(LiberaFxEffect effect)
         {
             if (!effects.Contains(effect))
             {

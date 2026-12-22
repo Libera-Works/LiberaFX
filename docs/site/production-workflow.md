@@ -45,7 +45,7 @@ The [installation reference](engine-integration.md) and
 | Browse an engine asset catalog in Content | Supported (`/Game/`, `/Engine/`) | Supported (`Assets/`, `Packages/`) | Supported (`res://`) |
 | Exact resource/property lookup through Resource Identity | Supported | Supported | Supported |
 | Desktop live preview | **LIBERA FX Preview** window (**Connect to Libera**) | **LIBERA FX Preview** window (**Connect to LIBERA FX**; rendering on by default) | The Godot editor's 3D viewport (**LIBERA FX** bottom panel, **Connect to LIBERA FX**), or a script connection in a running scene |
-| Create a playable effect for the game | Import `.lfxp` as `ULiberaSpawnableAsset`; place a **Libera Effect** actor or component | Import `.lfxp` as `LiberaFxSpawnableAsset`; add `LiberaFxSpawnableComponent` | Import `.lfxp` as `LiberaFxPackage`; add a `LiberaFxEffect` node |
+| Create a playable effect for the game | Import `.lfxp` as `ULiberaSpawnableAsset`; place a **Libera Effect** actor or component | Import `.lfxp` as `LiberaFxEffectAsset`; add `LiberaFxEffect` | Import `.lfxp` as `LiberaFxPackage`; add a `LiberaFxEffect` node |
 
 <span id="engine-resources"></span>
 
@@ -269,7 +269,7 @@ effect. For skeletal mesh input or full runtime behavior, use a Live Game connec
 ### 5. Create the engine asset and verify gameplay
 
 **File → Export VFX...** writes the packages. Copy `Name.unity.lfxp` under Unity's `Assets` and let
-the importer create a `LiberaFxSpawnableAsset`. Do not rename a new package to
+the importer create a `LiberaFxEffectAsset`. Do not rename a new package to
 `.bytes`. The importer resolves references that are `Assets/` or `Packages/`
 paths or Unity GUIDs; its **Resource Overrides** and **Material Overrides**
 import settings replace or add others.
@@ -281,9 +281,9 @@ shader property mappings where needed. These keys are opaque lookup keys, not
 guessed Unity asset paths, and the binding asset wins over the importer's
 values. GPU particles also need a GPU program binding per node; see the
 [GPU guide](gpu-particles.md).
-Attach `LiberaFxSpawnableComponent` to a GameObject and assign **Effect** (and
+Attach `LiberaFxEffect` to a GameObject and assign **Package** (and
 **Engine Bindings** when used). Enable **Play On Enable** and enter Play Mode, or call
-`Play()` yourself. Inspect `LastError` and `GameIoEventReceived`.
+`Play()` yourself. Inspect `LastError` and `SignalReceived`.
 
 ### 6. Iterate and prepare distribution
 

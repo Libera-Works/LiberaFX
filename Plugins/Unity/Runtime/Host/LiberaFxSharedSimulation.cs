@@ -17,7 +17,7 @@ namespace LiberaFx.Unity
             LiberaFxRuntimeProfile.MaxEffects, LiberaFxRuntimeProfile.Tier(default), (ulong)MaximumEffects));
         private struct Pending
         {
-            internal LiberaFxSpawnableComponent component;
+            internal LiberaFxEffect component;
             internal NativeSpawnableHost host;
             internal double time, delta;
         }
@@ -140,7 +140,7 @@ namespace LiberaFx.Unity
         }
         /// <summary>The basis the shared world converts Fields, queries and physics events with (tests).</summary>
         internal static CoordinateBasis WorldBasis => instance ? instance.basis : CoordinateBasis.Unity;
-        internal static bool Queue(LiberaFxSpawnableComponent component, NativeSpawnableHost host, double time, double delta)
+        internal static bool Queue(LiberaFxEffect component, NativeSpawnableHost host, double time, double delta)
         {
             var owner = Ensure();
             Adopt(host.CoordinateBasis);

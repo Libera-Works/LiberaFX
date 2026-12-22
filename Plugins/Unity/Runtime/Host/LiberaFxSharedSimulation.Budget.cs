@@ -15,8 +15,8 @@ namespace LiberaFx.Unity
         private ulong budgetProfile = ulong.MaxValue;
         private static readonly HashSet<Transform> budgetHidden = new HashSet<Transform>();
         // #261: the effects the shared world advanced while a profile was set (Core ranks them); empty without a profile.
-        private static readonly HashSet<LiberaFxSpawnableComponent> budgetMembers = new HashSet<LiberaFxSpawnableComponent>();
-        private static readonly List<LiberaFxSpawnableComponent> budgetGone = new List<LiberaFxSpawnableComponent>();
+        private static readonly HashSet<LiberaFxEffect> budgetMembers = new HashSet<LiberaFxEffect>();
+        private static readonly List<LiberaFxEffect> budgetGone = new List<LiberaFxEffect>();
         private static int budgetHiddenFrame = -1;
         private static Camera[] budgetCameras = new Camera[8];
         private static readonly double[] budgetViews = new double[BudgetMaximumViews * 3];

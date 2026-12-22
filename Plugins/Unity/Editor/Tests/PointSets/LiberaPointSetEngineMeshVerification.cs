@@ -19,7 +19,7 @@ namespace LiberaFx.Unity.Editor
     public static class LiberaPointSetEngineMeshVerification
     {
         const string Key = "LiberaPointSetEngineMeshVerification.Active";
-        static LiberaFxSpawnableComponent effect;
+        static LiberaFxEffect effect;
         static float startTime;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "point-set-engine-mesh-verification.txt");
 
@@ -52,11 +52,11 @@ namespace LiberaFx.Unity.Editor
                 var cube = UnityEngine.Object.Instantiate(Resources.GetBuiltinResource<Mesh>("Cube.fbx"));
                 typeof(LiberaFxUnityBindingAsset).GetField("renderAssets", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
                     .SetValue(bindings, new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = "/Engine/BasicShapes/Cube.Cube", mesh = cube } });
-                var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(bytes);
                 var owner = new GameObject("Cube surface");
                 owner.SetActive(false);
-                effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                effect = owner.AddComponent<LiberaFxEffect>();
                 Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + effect.LastError);
                 owner.SetActive(true);
                 Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
@@ -103,11 +103,11 @@ namespace LiberaFx.Unity.Editor
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             typeof(LiberaFxUnityBindingAsset).GetField("renderAssets", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
                 .SetValue(bindings, new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = "/Engine/BasicShapes/Cone.Cone", mesh = Cone() } });
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, "engine-mesh-tip.lfxp")));
             var owner = new GameObject("Cone tip");
             owner.SetActive(false);
-            var tip = owner.AddComponent<LiberaFxSpawnableComponent>();
+            var tip = owner.AddComponent<LiberaFxEffect>();
             Require(tip.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, "Configure the tip effect: " + tip.LastError);
             owner.SetActive(true);
             Require(tip.Play() == NativeResult.Ok, "Play the tip effect: " + tip.LastError);

@@ -215,7 +215,7 @@ namespace LiberaFx.Unity.Editor
             Object.DestroyImmediate(copy.gameObject);
         }
 
-        static (int off, ulong built) OffDraws(LiberaFxSpawnableComponent component)
+        static (int off, ulong built) OffDraws(LiberaFxEffect component)
         {
             int off = 0;
             ulong built = 0;
@@ -303,13 +303,13 @@ namespace LiberaFx.Unity.Editor
             return bindings;
         }
 
-        static LiberaFxSpawnableComponent Play(string name, byte[] package, LiberaFxUnityBindingAsset bindings = null)
+        static LiberaFxEffect Play(string name, byte[] package, LiberaFxUnityBindingAsset bindings = null)
         {
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(package);
             var gameObject = new GameObject(name);
             gameObject.SetActive(false);
-            var component = gameObject.AddComponent<LiberaFxSpawnableComponent>();
+            var component = gameObject.AddComponent<LiberaFxEffect>();
             Require(component.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, name + ": configuration failed: " + component.LastError);
             gameObject.SetActive(true);
             Require(component.Play() == NativeResult.Ok, name + " does not play: " + component.LastError);

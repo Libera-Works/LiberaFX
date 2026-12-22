@@ -45,7 +45,7 @@ namespace LiberaFx.Unity.Editor
             {
                 var bytes = File.ReadAllBytes(context.assetPath);
                 ValidateBytes(bytes);
-                var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.name = Path.GetFileNameWithoutExtension(context.assetPath);
                 asset.SetPackageBytes(bytes);
                 ResolvePackageBindings(bytes, context, out var resolvedAssets, out var resolvedMaterials);
@@ -149,9 +149,9 @@ namespace LiberaFx.Unity.Editor
         }
 
         // #203 stage C / #217 (dependency-graph.md §7): the dependency table at import, and the hard dependencies Unity
-        // cannot resolve: the table's engine resources (LiberaFxSpawnableAsset.CheckDependencies), then an engine asset a
+        // cannot resolve: the table's engine resources (LiberaFxEffectAsset.CheckDependencies), then an engine asset a
         // renderer names that is neither in the project nor replaced by an override.
-        private void ReportDependencies(LiberaFxSpawnableAsset asset, byte[] bytes, AssetImportContext context)
+        private void ReportDependencies(LiberaFxEffectAsset asset, byte[] bytes, AssetImportContext context)
         {
             var summary = LiberaFxPackage.DescribeDependencies(LiberaFxPackage.ReadDependencies(bytes));
             if (summary.Length > 0) Debug.Log($"LIBERA FX: {context.assetPath} {summary}");
@@ -164,8 +164,8 @@ namespace LiberaFx.Unity.Editor
                     LiberaFxEngineAssetIdentity.LoadInEditor(key, out _) != null ||
                     Array.Exists(resourceOverrides ?? Array.Empty<LiberaFxUnityRenderAssetBinding>(), b => b.assetIdentity == key && (b.mesh || b.texture)) ||
                     Array.Exists(materialOverrides ?? Array.Empty<LiberaFxUnityMaterialBinding>(), b => b.assetIdentity == key && b.material);
-                if (!Covered(identity) && reported.Add(LiberaFxSpawnableAsset.MissingText(context.assetPath, identity)))
-                    context.LogImportWarning("LIBERA FX: " + LiberaFxSpawnableAsset.MissingText(context.assetPath, identity));
+                if (!Covered(identity) && reported.Add(LiberaFxEffectAsset.MissingText(context.assetPath, identity)))
+                    context.LogImportWarning("LIBERA FX: " + LiberaFxEffectAsset.MissingText(context.assetPath, identity));
             }
         }
 
@@ -229,7 +229,7 @@ namespace LiberaFx.Unity.Editor
         // .lfxbundle import. Nothing is searched: an unbound slot is reported with the library's name, id and output, and
         // the effect waits (NotReady) until it is bound. A library that does not fit (another output name or point kind)
         // is refused with the reason.
-        private void BindSoftLibraries(LiberaFxSpawnableAsset asset, byte[] bytes, AssetImportContext context)
+        private void BindSoftLibraries(LiberaFxEffectAsset asset, byte[] bytes, AssetImportContext context)
         {
             var slots = LiberaFxPackage.ReadLibrarySlots(bytes);
             var bound = new LazyLoadReference<LiberaFxLibraryAsset>[slots.Length];

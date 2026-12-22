@@ -66,7 +66,7 @@ namespace LiberaFx.Unity.Editor
 
         static Result Play(byte[] bytes, string[][] groups, Dictionary<string, string> ids, bool interpolate)
         {
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(bytes);
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
@@ -77,7 +77,7 @@ namespace LiberaFx.Unity.Editor
                 owner.SetActive(false);
                 var place = OwnerAt(0);
                 owner.transform.SetPositionAndRotation(place.GetPosition(), place.rotation);
-                var effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                var effect = owner.AddComponent<LiberaFxEffect>();
                 Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, "Configure: " + effect.LastError);
                 effect.SkipUnseenDraws = false;
                 effect.RenderInterpolation = interpolate;

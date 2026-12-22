@@ -21,7 +21,7 @@ namespace LiberaFx.Unity.Editor
     {
         const string Key = "LiberaGpuModulesVerification.Active";
         const int Frames = 60;
-        static LiberaFxSpawnableComponent effect;
+        static LiberaFxEffect effect;
         static string cpuSystem;
         static float offset;
         static int startFrame;
@@ -58,11 +58,11 @@ namespace LiberaFx.Unity.Editor
                 bytes[28] = 0; // Root GPU particles need a manually ended root, as on Unreal.
                 var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
                 Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = ids["gpu"], spawnRate = 0, sizeScale = 1 } });
-                var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(bytes);
                 var owner = new GameObject("GPU modules");
                 owner.SetActive(false);
-                effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                effect = owner.AddComponent<LiberaFxEffect>();
                 Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + effect.LastError);
                 owner.SetActive(true);
                 Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);

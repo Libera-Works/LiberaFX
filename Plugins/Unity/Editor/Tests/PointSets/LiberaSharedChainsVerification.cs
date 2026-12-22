@@ -22,7 +22,7 @@ namespace LiberaFx.Unity.Editor
         const string Key = "LiberaSharedChainsVerification.Active";
         sealed class Lamp { public string name; public Vector3 hook; public GameObject owner; public float lowest; }
 
-        static LiberaFxSpawnableComponent effect;
+        static LiberaFxEffect effect;
         static readonly List<Lamp> lamps = new List<Lamp>();
         // The lamps with a particle at their hook, with particles of full size, and with particles of size 0.
         static readonly HashSet<string> hooks = new HashSet<string>(), present = new HashSet<string>(), gone = new HashSet<string>();
@@ -83,11 +83,11 @@ namespace LiberaFx.Unity.Editor
                     source.SetPointAttribute("InvMass", Enumerable.Range(0, points).Select(point => new Vector4(point == 0 ? 0 : 1, 0, 0, 0)));
                     source.sharedName = sharedName;
                 }
-                var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, "shared-chains.lfxp")));
                 var owner = new GameObject("Every lamp's chain");
                 owner.SetActive(false);
-                effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                effect = owner.AddComponent<LiberaFxEffect>();
                 Require(effect.ConfigureForSession(asset, ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>()) == NativeResult.Ok,
                     "Configure: " + effect.LastError);
                 owner.SetActive(true);

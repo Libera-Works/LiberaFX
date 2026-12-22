@@ -81,7 +81,7 @@ namespace LiberaFx.Unity.Tests
                 values.Length == 1 && values[0] == 17);
             Assert(host.FireInstanceSignal(generation, container, spawned.InstanceId, "ping") == NativeResult.Ok &&
                 host.PopGameIoEvent(out var signal) == NativeResult.Ok && signal != null &&
-                signal.InstanceId == spawned.InstanceId && signal.PortName == "pong");
+                signal.InstanceId == spawned.InstanceId && signal.Name == "pong");
             Assert(host.SetInstanceProperty(generation, container, spawned.InstanceId, "speed\0wrong", new[] { 5d }) ==
                 NativeResult.InvalidArgument);
         }
@@ -125,7 +125,7 @@ namespace LiberaFx.Unity.Tests
                 Assert(host.Advance(0, 0) == NativeResult.Ok);
                 var sawEcho = false;
                 while (host.PopGameIoEvent(out var gameIoEvent) == NativeResult.Ok && gameIoEvent != null)
-                    sawEcho |= gameIoEvent.PortIndex == 2 && gameIoEvent.PortName == "echo" &&
+                    sawEcho |= gameIoEvent.PortIndex == 2 && gameIoEvent.Name == "echo" &&
                         gameIoEvent.Values[0] == 2.0;
                 Assert(sawEcho);
             }

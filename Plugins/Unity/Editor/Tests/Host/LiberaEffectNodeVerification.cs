@@ -56,13 +56,13 @@ namespace LiberaFx.Unity.Editor
             const string assetPath = "Assets/LiberaEffectNodeVerification.lfxp";
             File.WriteAllBytes(assetPath, bytes);
             AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceSynchronousImport);
-            var asset = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(assetPath);
+            var asset = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(assetPath);
             Require(asset, "effect-node.lfxp did not import.");
             var owner = new GameObject("Effect node owner") { layer = 8 };
             owner.SetActive(false);
             try
             {
-                var component = owner.AddComponent<LiberaFxSpawnableComponent>();
+                var component = owner.AddComponent<LiberaFxEffect>();
                 Require(component.ConfigureForSession(asset, null, true) == NativeResult.Ok, "configuration failed.");
                 component.SkipUnseenDraws = false;
                 owner.SetActive(true);
@@ -78,7 +78,7 @@ namespace LiberaFx.Unity.Editor
                 var time = 0d;
                 for (var frame = 1; frame <= 6; ++frame)
                     Require(component.AdvancePreview(time = frame / 60d) == NativeResult.Ok, "advance failed: " + component.LastError);
-                var statistics = component.GetEffectStatistics();
+                var statistics = component.Statistics;
                 Debug.Log($"EFFECT NODE spawned {spawned.Count} ({string.Join(", ", spawned)}), CPU particles {statistics.CpuParticles}, " +
                     $"render scopes {component.ActiveRenderScopeCount}");
                 Require(spawned.Count == 2 && spawned.Select(key => key.Split('/')[0]).Distinct().Count() == 2,
@@ -91,11 +91,11 @@ namespace LiberaFx.Unity.Editor
                     File.WriteAllBytes(Path.Combine(output, "unity-effect-node.png"), pixels.EncodeToPNG());
                 Debug.Log($"EFFECT NODE pixels left {left}, right {right}");
                 Require(left > 0 && right > 0, "Each instance must draw on its own side.");
-                for (var frame = 7; frame <= 600 && !component.IsRootFinished; ++frame)
+                for (var frame = 7; frame <= 600 && component.State != LiberaFxEffectState.Finished; ++frame)
                     Require(component.AdvancePreview(time = frame / 60d) == NativeResult.Ok, "advance failed: " + component.LastError);
-                Debug.Log($"EFFECT NODE ended {ended.Count} by {time:0.00} s, root finished {component.IsRootFinished}");
+                Debug.Log($"EFFECT NODE ended {ended.Count} by {time:0.00} s, root finished {component.State == LiberaFxEffectState.Finished}");
                 Require(ended.Count == 2 && spawned.SetEquals(ended), "Both instances must end by themselves.");
-                Require(component.IsRootFinished, "The effect must end after its Effect nodes.");
+                Require(component.State == LiberaFxEffectState.Finished, "The effect must end after its Effect nodes.");
                 Require(component.ActiveRenderScopeCount == 0 && component.RenderStatistics.activeSubmissions == 0,
                     "The ended effect must release its draws.");
                 await NextFrame();

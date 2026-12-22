@@ -30,7 +30,7 @@ namespace LiberaFx.Unity.Editor
         const string Key = "LiberaGpuModelVerification.Active";
         const string DrivenKey = "LiberaGpuModelVerification.Driven";
         const string ProceduralKey = "LiberaGpuModelVerification.Procedural";
-        static LiberaFxSpawnableComponent effect;
+        static LiberaFxEffect effect;
         static Camera camera;
         static int startFrame;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "gpu-model-verification.txt");
@@ -89,11 +89,11 @@ namespace LiberaFx.Unity.Editor
                 if (!procedural)
                     Set(bindings, "renderAssets", new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = "/Engine/BasicShapes/Cube.Cube",
                         mesh = mesh, defaultMaterials = new[] { material } } });
-                var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(File.ReadAllBytes(path));
                 var owner = new GameObject("GPU model");
                 owner.SetActive(false);
-                effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                effect = owner.AddComponent<LiberaFxEffect>();
                 Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + effect.LastError);
                 owner.SetActive(true);
                 Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
@@ -105,7 +105,7 @@ namespace LiberaFx.Unity.Editor
 
         static void Check()
         {
-            if (Time.frameCount < startFrame + 30 || effect.ElapsedTime < 0.5) return;
+            if (Time.frameCount < startFrame + 30 || effect.EffectTime < 0.5) return;
             EditorApplication.update -= Check;
             try
             {
@@ -165,11 +165,11 @@ namespace LiberaFx.Unity.Editor
                 Set(bindings, "materials", new[] { new LiberaFxUnityMaterialBinding { assetIdentity = "builtin:unlit-color",
                     material = engineMaterial, tintPropertyName = "_Color",
                     parameterMappings = new[] { new LiberaFxUnityMaterialPropertyBinding { authoredName = "Color", unityPropertyName = "_Color" } } } });
-                var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(File.ReadAllBytes(path));
                 var owner = new GameObject("Driven GPU model");
                 owner.SetActive(false);
-                effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                effect = owner.AddComponent<LiberaFxEffect>();
                 Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + effect.LastError);
                 owner.SetActive(true);
                 Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
@@ -186,14 +186,14 @@ namespace LiberaFx.Unity.Editor
         // Two samples, at effect times 0.3+ and 0.7+ (no wrap between): the property follows frac(Time) each frame.
         static void CheckDriven()
         {
-            if (effect.ElapsedTime < (drivenSamples == 0 ? 0.3 : 0.7)) return;
+            if (effect.EffectTime < (drivenSamples == 0 ? 0.3 : 0.7)) return;
             try
             {
                 Require(string.IsNullOrEmpty(effect.LastError), "No error: " + effect.LastError);
                 var gpu = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>();
                 Require(gpu.Length == 1, "One GPU runtime.");
                 Require(gpu[0].DrivenModelInputCount == 1, "One driven model input (" + gpu[0].DrivenModelInputCount + ").");
-                var time = effect.ElapsedTime;
+                var time = effect.EffectTime;
                 var color = gpu[0].ReadModelVectorForDiagnostics(0, "_Color");
                 Require(color != new Vector4(1, 1, 1, 1) && color != Vector4.zero, "The driven Color is not a default: " + color);
                 Require(Math.Abs(color.y - 0.25f) < 1e-4 && Math.Abs(color.z - 0.5f) < 1e-4 && Math.Abs(color.w - 1) < 1e-4,

@@ -29,7 +29,7 @@ namespace LiberaFx.Unity.Editor
                 throw new InvalidOperationException("Set LIBERAFX_BILLBOARD_FIXTURE to an isolated moving-camera.lfxp.");
             var previewScene = UnityEditor.SceneManagement.EditorSceneManager.NewPreviewScene();
             var expected = JsonUtility.FromJson<Expected>(File.ReadAllText(Path.ChangeExtension(fixture, "expected.json")));
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             var primitive = GameObject.CreatePrimitive(PrimitiveType.Cube);
             var mesh = primitive.GetComponent<MeshFilter>().sharedMesh;
@@ -53,7 +53,7 @@ namespace LiberaFx.Unity.Editor
             camera.backgroundColor = Color.black;
             var target = new RenderTexture(640, 480, 24);
             var pixels = new Texture2D(640, 480, TextureFormat.RGB24, false);
-            var component = owner.AddComponent<LiberaFxSpawnableComponent>();
+            var component = owner.AddComponent<LiberaFxEffect>();
             var flags = BindingFlags.Instance | BindingFlags.NonPublic;
             var asyncCompilation = ShaderUtil.allowAsyncCompilation;
             try
@@ -76,20 +76,20 @@ namespace LiberaFx.Unity.Editor
                 tintNames.arraySize = 1;
                 tintNames.GetArrayElementAtIndex(0).stringValue = "_Color";
                 settings.ApplyModifiedPropertiesWithoutUndo();
-                typeof(LiberaFxSpawnableComponent).GetField("effect", flags).SetValue(component, asset);
-                typeof(LiberaFxSpawnableComponent).GetField("engineBindings", flags).SetValue(component, bindings);
-                typeof(LiberaFxSpawnableComponent).GetField("playOnEnable", flags).SetValue(component, false);
+                typeof(LiberaFxEffect).GetField("package", flags).SetValue(component, asset);
+                typeof(LiberaFxEffect).GetField("engineBindings", flags).SetValue(component, bindings);
+                typeof(LiberaFxEffect).GetField("playOnEnable", flags).SetValue(component, false);
                 // #135: a card no camera saw for 2 frames keeps its last render data, poses included. The pose-only
                 // run renders nothing, so it reads every frame's poses with the skip off; Run renders each frame.
                 component.SkipUnseenDraws = capturePixels;
                 owner.SetActive(true);
                 Require(component.Play() == NativeResult.Ok, "Package playback failed.");
-                var update = typeof(LiberaFxSpawnableComponent).GetMethod("LateUpdate", flags);
+                var update = typeof(LiberaFxEffect).GetMethod("LateUpdate", flags);
                 foreach (var frame in expected.frames)
                 {
                     if (frame.timeSeconds > 0)
                     {
-                        typeof(LiberaFxSpawnableComponent).GetField("realElapsed", flags)
+                        typeof(LiberaFxEffect).GetField("realElapsed", flags)
                             .SetValue(component, frame.timeSeconds - Time.deltaTime);
                         update.Invoke(component, null);
                     }
@@ -131,7 +131,7 @@ namespace LiberaFx.Unity.Editor
                     }
                     finally { RenderTexture.active = previous; }
                 }
-                Require(!component.IsRootFinished, "Billboards must not add an implicit lifetime.");
+                Require(component.State != LiberaFxEffectState.Finished, "Billboards must not add an implicit lifetime.");
                 File.WriteAllText(fixture + ".unity-result.txt",
                     capturePixels
                         ? "PASS: production package, actual meshes/pixels, world orientation, Tree Up, no double rotation, no implicit lifetime.\n"

@@ -20,7 +20,7 @@ namespace LiberaFx.Unity.Editor
     {
         const string Key = "LiberaFluidFieldVerification.Active";
         const double LimitSeconds = 60; // only stops a run whose readback never lands
-        static LiberaFxSpawnableComponent effect;
+        static LiberaFxEffect effect;
         static double startRealtime;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "fluid-field-verification.txt");
 
@@ -44,11 +44,11 @@ namespace LiberaFx.Unity.Editor
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_WORLD_FIELD_FIXTURES.");
                 var parts = File.ReadAllText(Path.Combine(directory, "fluid-field.txt")).Trim().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
                 Require(parts.Length == 3, "fluid-field.txt names the fixture.");
-                var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, parts[1])));
                 var owner = new GameObject("Fluid Field");
                 owner.SetActive(false);
-                effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                effect = owner.AddComponent<LiberaFxEffect>();
                 Require(effect.ConfigureForSession(asset, ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>()) == NativeResult.Ok,
                     "Configure: " + effect.LastError);
                 owner.SetActive(true);

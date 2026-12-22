@@ -18,7 +18,7 @@ namespace LiberaFx.Unity.Editor
     public static class LiberaWorldFieldVerification
     {
         const string Key = "LiberaWorldFieldVerification.Active";
-        static LiberaFxSpawnableComponent[] effects;
+        static LiberaFxEffect[] effects;
         static string[] systems;
         static int startFrame;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "world-field-verification.txt");
@@ -44,7 +44,7 @@ namespace LiberaFx.Unity.Editor
                 var gpuNodes = File.ReadAllLines(Path.Combine(directory, "world-field-gpu.txt"))
                     .Select(line => line.Split(' ')).ToDictionary(parts => parts[0], parts => parts[1]);
                 Require(lines.Length == 2, "Two World Field fixtures.");
-                effects = new LiberaFxSpawnableComponent[2];
+                effects = new LiberaFxEffect[2];
                 systems = new string[2];
                 var camera = new GameObject("World Field camera").AddComponent<Camera>();
                 camera.transform.position = new Vector3(1.5f, 0, -10);
@@ -60,12 +60,12 @@ namespace LiberaFx.Unity.Editor
                         Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = gpuNode,
                             spawnRate = 1, sizeScale = 1 } });
                     }
-                    var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                    var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                     asset.SetPackageBytes(bytes);
                     var owner = new GameObject(parts[0]);
                     owner.transform.position = new Vector3(3 * i, 0, 0);
                     owner.SetActive(false);
-                    effects[i] = owner.AddComponent<LiberaFxSpawnableComponent>();
+                    effects[i] = owner.AddComponent<LiberaFxEffect>();
                     Require(effects[i].ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure " + parts[0] + ": " + effects[i].LastError);
                     owner.SetActive(true);
                     Require(effects[i].Play() == NativeResult.Ok, "Play " + parts[0] + ": " + effects[i].LastError);
@@ -117,7 +117,7 @@ namespace LiberaFx.Unity.Editor
             catch (Exception error) { Finish(error); }
         }
 
-        static Vector4d Color(LiberaFxSpawnableComponent effect, string system, ulong id)
+        static Vector4d Color(LiberaFxEffect effect, string system, ulong id)
         {
             var nodeId = new NativeSignal(system).Id;
             Require(effect.InspectCpuParticleCount(nodeId, out var count) == NativeResult.Ok, "Read CPU particle count.");

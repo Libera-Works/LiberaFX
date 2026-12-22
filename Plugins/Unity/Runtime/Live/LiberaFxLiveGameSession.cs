@@ -34,8 +34,8 @@ namespace LiberaFx.Unity
         private sealed class Playback
         {
             public GameObject Owner;
-            public LiberaFxSpawnableAsset Asset;
-            public LiberaFxSpawnableComponent Component;
+            public LiberaFxEffectAsset Asset;
+            public LiberaFxEffect Component;
             public void Release()
             {
                 if (Component) Component.Stop();
@@ -185,7 +185,7 @@ namespace LiberaFx.Unity
             return result.ToArray();
         }
         // Owner-only diagnostic/test hook, never serialize this reference.
-        public LiberaFxSpawnableComponent ResolveComponent(SessionInstanceId id)
+        public LiberaFxEffect ResolveComponent(SessionInstanceId id)
         {
             RequireOwner();
             return Find(id)?.Component;
@@ -253,12 +253,13 @@ namespace LiberaFx.Unity
                 candidate.Owner.SetActive(false);
                 candidate.Owner.transform.SetParent(parent, false);
                 candidate.Owner.layer = parent.gameObject.layer; // live instances draw on the endpoint's layer
-                candidate.Asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                candidate.Asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 candidate.Asset.SetPackageBytes(bytes);
-                candidate.Component = candidate.Owner.AddComponent<LiberaFxSpawnableComponent>();
+                candidate.Component = candidate.Owner.AddComponent<LiberaFxEffect>();
                 if (!debugDraw) candidate.Component.ClearPreviewDebugDraw();
                 var result = candidate.Component.ConfigureForSession(candidate.Asset, bindings);
                 if (result == NativeResult.Ok) result = candidate.Component.Play();
+                if (candidate.Component.WaitsForLibraries) result = NativeResult.NotReady; // nobody binds it here
                 if (result != NativeResult.Ok)
                 {
                     error = candidate.Component.LastError;
@@ -313,7 +314,7 @@ namespace LiberaFx.Unity
         [AOT.MonoPInvokeCallback(typeof(PlaybackValue))]
         private static uint FinishedCallback(IntPtr user, ulong key)
         {
-            try { var playback = Get(user, key); return playback == null || !playback.Component || playback.Component.IsRootFinished ? 1u : 0u; }
+            try { var playback = Get(user, key); return playback == null || !playback.Component || playback.Component.State == LiberaFxEffectState.Finished ? 1u : 0u; }
             catch (Exception) { return 1u; }
         }
         [AOT.MonoPInvokeCallback(typeof(PlaybackValue))]

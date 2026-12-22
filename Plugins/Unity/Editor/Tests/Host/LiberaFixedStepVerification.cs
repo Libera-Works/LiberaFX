@@ -117,7 +117,7 @@ namespace LiberaFx.Unity.Editor
 
         static Result Play(byte[] bytes, Dictionary<string, string> ids, int fps, bool interpolate)
         {
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(bytes);
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
@@ -126,7 +126,7 @@ namespace LiberaFx.Unity.Editor
             try
             {
                 owner.SetActive(false);
-                var effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                var effect = owner.AddComponent<LiberaFxEffect>();
                 Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, "Configure: " + effect.LastError);
                 effect.SkipUnseenDraws = false;
                 effect.RenderInterpolation = interpolate; // #250
@@ -139,7 +139,7 @@ namespace LiberaFx.Unity.Editor
                     time += frame < fps ? (float)(1.0 / fps) : (float)(1.0 / 240);
                     Require(effect.AdvancePreview(time) == NativeResult.Ok, $"{fps} fps: advance failed: " + effect.LastError);
                 }
-                var result = new Result { Time = effect.ElapsedTime, Blend = effect.RenderBlend };
+                var result = new Result { Time = effect.EffectTime, Blend = effect.RenderBlend };
                 var gpu = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>();
                 Require(gpu.Length == 1, "The effect runs one GPU system.");
                 gpu[0].ReadRenderBlendForTest(out result.Previous, out result.Drawn);

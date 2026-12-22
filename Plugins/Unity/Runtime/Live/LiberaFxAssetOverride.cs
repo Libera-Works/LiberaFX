@@ -86,7 +86,7 @@ namespace LiberaFx.Unity
             if (string.IsNullOrEmpty(identity) || kind > MaterialKind) return null;
             var found = FromBindings(kind, identity, bindings);
             if (found) return found;
-            foreach (var asset in Resources.FindObjectsOfTypeAll<LiberaFxSpawnableAsset>())
+            foreach (var asset in Resources.FindObjectsOfTypeAll<LiberaFxEffectAsset>())
             {
                 found = kind == MaterialKind
                     ? FromMaterials(identity, asset.MaterialOverrides) ?? FromMaterials(identity, asset.AutoResolvedMaterials)

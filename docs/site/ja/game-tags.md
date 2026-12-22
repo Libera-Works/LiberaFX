@@ -28,7 +28,7 @@ title: ゲームタグと時間
 ## エフェクトにタグを付ける
 
 - **アセットに付ける：** エフェクトのルートを選び、**Game Tags** カードにカンマか改行で区切って入力します（例：`Battle.Enemy, Cutscene.Keep`）。タグは自由入力で、選ぶための一覧はありません。プロジェクトの wiki から名前をコピーしてください。ゲーム側ではタグが enum でも、文字列のハッシュでも、Gameplay Tag でもかまいません。
-- **再生を始めるときに付ける：** コンポーネントやノードでタグを足せます（Unity：`LiberaFxSpawnableComponent` の **Game Tags**、Unreal：Libera Spawnable コンポーネントの **Game Tags**、Godot：`LiberaEffectPlayer` の `game_tags`）。
+- **再生を始めるときに付ける：** コンポーネントやノードでタグを足せます（Unity：`LiberaFxEffect` の **Game Tags**、Unreal：Libera Spawnable コンポーネントの **Game Tags**、Godot：`LiberaEffectPlayer` の `game_tags`）。
 
 エフェクトのタグは両方を合わせたものです。最大 64 個、1 つ 1〜255 バイトで、重複は 1 つに数えます。ゲームが使わないタグは単に無視されます。
 

@@ -229,8 +229,8 @@ Additional disconnect-only source ownership:
 - `Services/LiveGameSpoolClient.cs`, `ViewModels/LiveGameWindowViewModel.cs`,
   `Editor/Assets/Translations/LiveGame.en.json` and `.ja.json`.
 - Unity Runtime: `LiveGameDebugLease.cs`,
-  `LiberaFxSpawnableComponent.PreviewDebug.cs`, the minimal partial declaration
-  and two scope creation arguments in `LiberaFxSpawnableComponent.cs`,
+  `LiberaFxEffect.PreviewDebug.cs`, the minimal partial declaration
+  and two scope creation arguments in `LiberaFxEffect.cs`,
   `LiberaFxRenderScope.cs`, `LiberaFxLiveGameSession.cs`,
   `LiberaFxLiveGameEndpoint.cs`; both named Unity verification sources above.
 - UE Runtime: `LiberaPreviewDebugCleanup.cpp`, additive public declarations/fields

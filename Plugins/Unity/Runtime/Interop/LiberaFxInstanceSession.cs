@@ -51,9 +51,11 @@ namespace LiberaFx.Unity
         [UnityEditor.InitializeOnLoadMethod]
         private static void MarkEditorThread() => mainThread = Thread.CurrentThread.ManagedThreadId;
 #endif
+        internal static bool OnMainThread => mainThread != 0 && Thread.CurrentThread.ManagedThreadId == mainThread;
+
         public static void RequireMainThread()
         {
-            if (mainThread == 0 || Thread.CurrentThread.ManagedThreadId != mainThread)
+            if (!OnMainThread)
                 throw new InvalidOperationException("LiberaFX Unity runtime operations require the initialized Unity main thread.");
         }
     }

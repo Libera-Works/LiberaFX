@@ -5,7 +5,7 @@ namespace LiberaFx.Unity
     // #112 Post Process (docs/design/post-process.md): this effect's Post Process Screens for one drawing camera.
     // The package lowers each Screen to Game I/O ports named __LFX_POST_PROCESS.<n>.*; an effect with such ports
     // registers with LiberaFxPostProcess, which merges every effect's entries once per camera.
-    public sealed partial class LiberaFxSpawnableComponent
+    public sealed partial class LiberaFxEffect
     {
         internal const string PostProcessPortPrefix = "__LFX_POST_PROCESS.";
         private bool postProcessPresent;

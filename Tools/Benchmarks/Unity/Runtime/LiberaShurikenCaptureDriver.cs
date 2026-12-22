@@ -31,8 +31,8 @@ namespace LiberaFx.Benchmarks
                 var effect = new GameObject("LIBERA FX fountain");
                 effect.SetActive(false);
                 effect.transform.position = new Vector3(1.5f, 0, 0);
-                var component = effect.AddComponent<LiberaFxSpawnableComponent>();
-                var package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var component = effect.AddComponent<LiberaFxEffect>();
+                var package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 package.SetPackageBytes(File.ReadAllBytes(Path.Combine(Fixtures, "engine-fountain-visual.lfxp")));
                 if (component.ConfigureForSession(package, null) != NativeResult.Ok) throw new InvalidOperationException("ConfigureForSession");
                 effect.SetActive(true);
