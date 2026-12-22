@@ -179,6 +179,9 @@ Named Game I/O is available for packages:
   handler) and signal_received on the main thread. The ids are in the generated
   libera_globals.gd. Project Settings > Libera Fx > Runtime > Globals List names
   the project.lfxsettings of the editor; the export plugin adds it to the game.
+  @export_custom(PROPERTY_HINT_NONE, "libera_global") var wind: StringName is a
+  list of the globals in the Inspector ("libera_global:input_property",
+  ":input_signal" or ":output_signal" for one kind).
 * Large worlds (#144 stage 5): the first Owner Matrix fixes the effect's
   origin O, and everything the effect computes is relative to it, so an
   effect a million metres out behaves as one at the world origin. The

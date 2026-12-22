@@ -4,19 +4,34 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    /// <summary>#290: which global input or output of the project it is. The generated LiberaGlobals.cs has them by name.</summary>
+    /// <summary>What a global of the project's list is (<see cref="LiberaFxGlobalAttribute"/>).</summary>
+    public enum LiberaFxGlobalKind { InputProperty, InputSignal, OutputSignal }
+
+    /// <summary>On a field of the type <see cref="LiberaFxGlobalId"/>: the Inspector offers the globals of this kind alone.</summary>
+    [AttributeUsage(AttributeTargets.Field)]
+    public sealed class LiberaFxGlobalAttribute : Attribute
+    {
+        public LiberaFxGlobalKind Kind { get; }
+        public LiberaFxGlobalAttribute(LiberaFxGlobalKind kind) => Kind = kind;
+    }
+
+    /// <summary>#290: which global input or output of the project it is. The generated LiberaGlobals.cs has them by name; in the
+    /// Inspector a field of this type is a list to choose from.</summary>
     [Serializable]
     public struct LiberaFxGlobalId : IEquatable<LiberaFxGlobalId>
     {
         [SerializeField] private string id;
-        // The same, big-endian; not there in a value that the Inspector made.
+        // The same, big-endian, and the text it was read from: Unity writes another id over a field without touching these.
         [NonSerialized] private ulong high, low;
+        [NonSerialized] private string parsed;
 
         public LiberaFxGlobalId(string guid)
         {
             id = guid;
             high = low = 0;
+            parsed = null;
             Parse(out high, out low);
+            parsed = guid;
         }
 
         public bool IsValid
@@ -30,9 +45,10 @@ namespace LiberaFx.Unity
 
         private void Parse(out ulong first, out ulong second)
         {
-            first = high;
-            second = low;
-            if ((first | second) != 0 || string.IsNullOrEmpty(id) || !Guid.TryParse(id, out var guid)) return;
+            var known = parsed != null && ReferenceEquals(parsed, id);
+            first = known ? high : 0;
+            second = known ? low : 0;
+            if (known || string.IsNullOrEmpty(id) || !Guid.TryParse(id, out var guid)) return;
             var digits = guid.ToString("N");
             first = ulong.Parse(digits.Substring(0, 16), System.Globalization.NumberStyles.HexNumber);
             second = ulong.Parse(digits.Substring(16), System.Globalization.NumberStyles.HexNumber);

@@ -5,6 +5,7 @@
 #include "LiberaAssetTypeActions.h"
 #include "LiberaEditorPreviewSession.h"
 #include "LiberaEditorAssetAdapter.h"
+#include "LiberaGlobalPicker.h"
 #include "LiberaSourceProjectDetails.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableAssetDetails.h"
@@ -44,6 +45,10 @@ public:
         auto& propertyEditor = FModuleManager::LoadModuleChecked<FPropertyEditorModule>("PropertyEditor");
         propertyEditor.RegisterCustomClassLayout("LiberaSpawnableAsset",
             FOnGetDetailCustomizationInstance::CreateStatic(&FLiberaSpawnableAssetDetails::MakeInstance));
+        propertyEditor.RegisterCustomPropertyTypeLayout("LiberaGlobalId", // #290
+            FOnGetPropertyTypeCustomizationInstance::CreateStatic(&FLiberaGlobalIdDetails::MakeInstance));
+        globalPins = MakeShared<FLiberaGlobalPinFactory>();
+        FEdGraphUtilities::RegisterVisualPinFactory(globalPins);
         propertyEditor.NotifyCustomizationModuleChanged();
         preDiagnosticReimport = FReimportManager::Instance()->OnPreReimport().AddRaw(
             this, &FLiberaRuntimeForUnrealEditorModule::OnPreDiagnosticReimport);
@@ -58,6 +63,7 @@ public:
         FReimportManager::Instance()->OnPreReimport().Remove(preDiagnosticReimport);
         FReimportManager::Instance()->OnPostReimport().Remove(postDiagnosticReimport);
         UToolMenus::UnregisterOwner(this);
+        FEdGraphUtilities::UnregisterVisualPinFactory(globalPins);
         preview.Stop();
         LiberaTextureAssets::Shutdown();
         FLiberaEditorAssetAdapter::Shutdown();
@@ -67,6 +73,7 @@ public:
         if (auto* propertyEditor = FModuleManager::GetModulePtr<FPropertyEditorModule>("PropertyEditor"))
         {
             propertyEditor->UnregisterCustomClassLayout("LiberaSpawnableAsset");
+            propertyEditor->UnregisterCustomPropertyTypeLayout("LiberaGlobalId");
             propertyEditor->NotifyCustomizationModuleChanged();
         }
     }
@@ -92,6 +99,7 @@ private:
         }
     }
     TArray<TSharedRef<IAssetTypeActions>> assetActions;
+    TSharedPtr<FLiberaGlobalPinFactory> globalPins;
     FLiberaEditorPreviewSession preview;
 };
 

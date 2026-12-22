@@ -12,6 +12,7 @@ const Libraries := preload("liberafx_library_import.gd")
 const TextureAssets := preload("liberafx_texture_assets.gd")
 const ImportRecordScript := preload("liberafx_import_record.gd")
 const ExportPluginScript := preload("liberafx_export_plugin.gd")
+const GlobalsInspectorScript := preload("liberafx_globals_inspector.gd")
 const LivePreviewScript := preload("liberafx_live_preview.gd")
 const SETTINGS_SECTION := "liberafx_preview"
 const PLACE_ORIGIN := 0
@@ -22,6 +23,8 @@ const TEST_ENV := "LIBERAFX_GODOT_TEST_EDITOR_PREVIEW"
 var _import_plugin: EditorImportPlugin
 var _bundle_import_plugin: EditorImportPlugin
 var _export_plugin: EditorExportPlugin
+var _globals_inspector: EditorInspectorPlugin
+var _globals_wait := 0.0
 var _dock: Control
 var _status_label: Label
 var _connect_btn: Button
@@ -61,6 +64,8 @@ func _enter_tree() -> void:
 	EditorInterface.get_file_system_dock().file_removed.connect(_on_picture_removed)
 	_export_plugin = ExportPluginScript.new() # #326
 	add_export_plugin(_export_plugin)
+	_globals_inspector = GlobalsInspectorScript.new() # #290
+	add_inspector_plugin(_globals_inspector)
 	_build_dock()
 	add_control_to_bottom_panel(_dock, "LIBERA FX")
 	set_process(true)
@@ -87,6 +92,9 @@ func _exit_tree() -> void:
 		remove_control_from_bottom_panel(_dock)
 		_dock.queue_free()
 		_dock = null
+	if _globals_inspector != null:
+		remove_inspector_plugin(_globals_inspector)
+		_globals_inspector = null
 	if _export_plugin != null:
 		remove_export_plugin(_export_plugin)
 		_export_plugin = null
@@ -257,7 +265,11 @@ func _join_discovery() -> void:
 	_discovery_thread = null
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_globals_wait += delta
+	if _globals_wait >= 1.0 and _globals_inspector != null and _globals_inspector.has_pickers():
+		_globals_wait = 0.0
+		_globals_inspector.refresh() # the LIBERA editor saves the list while this editor is open
 	if not _pictures.is_empty():
 		_quiet_frames = 0 if _importing or EditorInterface.get_resource_filesystem().is_scanning() else _quiet_frames + 1
 		if _quiet_frames > 10:

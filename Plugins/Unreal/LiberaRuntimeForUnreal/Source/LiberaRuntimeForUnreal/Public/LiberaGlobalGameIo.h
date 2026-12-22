@@ -48,57 +48,57 @@ public:
     // ---- Properties. A value holds for every effect, also for those that start later, until it is set again. NodeNotFound: the
     // project has no such Input Property. InvalidValueType: it has another type. ----
 
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Set Global Property Float"))
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Set Global Property Float", LiberaGlobalKind = "InputProperty"))
     ELiberaRuntimeResult SetPropertyFloat(FLiberaGlobalId Id, double Value);
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Set Global Property Bool"))
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Set Global Property Bool", LiberaGlobalKind = "InputProperty"))
     ELiberaRuntimeResult SetPropertyBool(FLiberaGlobalId Id, bool Value);
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Set Global Property Color"))
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Set Global Property Color", LiberaGlobalKind = "InputProperty"))
     ELiberaRuntimeResult SetPropertyColor(FLiberaGlobalId Id, FLinearColor Color);
     /** A place in Unreal's world (cm, Z up). */
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Set Global Property Location"))
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Set Global Property Location", LiberaGlobalKind = "InputProperty"))
     ELiberaRuntimeResult SetPropertyLocation(FLiberaGlobalId Id, FVector Location);
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Set Global Property Transform"))
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Set Global Property Transform", LiberaGlobalKind = "InputProperty"))
     ELiberaRuntimeResult SetPropertyTransform(FLiberaGlobalId Id, const FTransform& Transform);
     /** 3 numbers in Unreal's world for Position, Vector and Direction, 16 (row-major) for Transform. */
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Set Global Property Spatial"))
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Set Global Property Spatial", LiberaGlobalKind = "InputProperty"))
     ELiberaRuntimeResult SetPropertySpatial(FLiberaGlobalId Id, ELiberaSpatialValueKind Kind, const TArray<double>& Values);
     /** 1, 2, 3, 4 or 16 numbers as the effects have them. */
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Set Global Property Values"))
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Set Global Property Values", LiberaGlobalKind = "InputProperty"))
     ELiberaRuntimeResult SetPropertyValues(FLiberaGlobalId Id, const TArray<double>& Values);
 
     /** The value that holds: the last one set, or the initial one. */
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Get Global Property Float"))
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Get Global Property Float", LiberaGlobalKind = "InputProperty"))
     ELiberaRuntimeResult GetPropertyFloat(FLiberaGlobalId Id, double& Value);
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Get Global Property Bool"))
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Get Global Property Bool", LiberaGlobalKind = "InputProperty"))
     ELiberaRuntimeResult GetPropertyBool(FLiberaGlobalId Id, bool& Value);
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Get Global Property Color"))
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Get Global Property Color", LiberaGlobalKind = "InputProperty"))
     ELiberaRuntimeResult GetPropertyColor(FLiberaGlobalId Id, FLinearColor& Color);
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Get Global Property Location"))
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Get Global Property Location", LiberaGlobalKind = "InputProperty"))
     ELiberaRuntimeResult GetPropertyLocation(FLiberaGlobalId Id, FVector& Location);
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Get Global Property Transform"))
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Get Global Property Transform", LiberaGlobalKind = "InputProperty"))
     ELiberaRuntimeResult GetPropertyTransform(FLiberaGlobalId Id, FTransform& Transform);
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Get Global Property Values"))
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Get Global Property Values", LiberaGlobalKind = "InputProperty"))
     ELiberaRuntimeResult GetPropertyValues(FLiberaGlobalId Id, TArray<double>& Values);
 
     /** Back to the project's initial value. */
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Clear Global Property"))
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Clear Global Property", LiberaGlobalKind = "InputProperty"))
     ELiberaRuntimeResult ClearProperty(FLiberaGlobalId Id);
 
     // ---- Signals to every effect that listens, once, in the order of the calls. An effect that starts later does not hear it. ----
 
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Send Global Signal"))
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Send Global Signal", LiberaGlobalKind = "InputSignal"))
     ELiberaRuntimeResult SendSignal(FLiberaGlobalId Id);
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Send Global Signal Float"))
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Send Global Signal Float", LiberaGlobalKind = "InputSignal"))
     ELiberaRuntimeResult SendSignalFloat(FLiberaGlobalId Id, double Value);
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Send Global Signal Color"))
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Send Global Signal Color", LiberaGlobalKind = "InputSignal"))
     ELiberaRuntimeResult SendSignalColor(FLiberaGlobalId Id, FLinearColor Color);
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Send Global Signal Location"))
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Send Global Signal Location", LiberaGlobalKind = "InputSignal"))
     ELiberaRuntimeResult SendSignalLocation(FLiberaGlobalId Id, FVector Location);
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Send Global Signal Transform"))
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Send Global Signal Transform", LiberaGlobalKind = "InputSignal"))
     ELiberaRuntimeResult SendSignalTransform(FLiberaGlobalId Id, const FTransform& Transform);
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Send Global Signal Spatial"))
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Send Global Signal Spatial", LiberaGlobalKind = "InputSignal"))
     ELiberaRuntimeResult SendSignalSpatial(FLiberaGlobalId Id, ELiberaSpatialValueKind Kind, const TArray<double>& Values);
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Send Global Signal Values"))
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Send Global Signal Values", LiberaGlobalKind = "InputSignal"))
     ELiberaRuntimeResult SendSignalValues(FLiberaGlobalId Id, const TArray<double>& Values);
 
     // ---- Signals from the effects. Game thread. ----
@@ -110,10 +110,10 @@ public:
 
     /** Calls the handler for each global Signal with this id, before On Signal. Binding the same handler twice is Ok and binds it
         once. NodeNotFound: the project's list has no such Output Signal. */
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Bind Global Signal"))
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Bind Global Signal", LiberaGlobalKind = "OutputSignal"))
     ELiberaRuntimeResult BindSignal(FLiberaGlobalId Id, const FLiberaSignalHandler& Handler);
     /** Ends a binding from the next event on. NodeNotFound: this handler is not bound to the id. */
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Unbind Global Signal"))
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Unbind Global Signal", LiberaGlobalKind = "OutputSignal"))
     ELiberaRuntimeResult UnbindSignal(FLiberaGlobalId Id, const FLiberaSignalHandler& Handler);
 
     /** The project's list in place of the settings' file: the text of a project.lfxsettings. For a game that brings it another

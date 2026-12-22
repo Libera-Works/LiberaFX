@@ -15,7 +15,7 @@ public class LiberaRuntimeForUnrealEditor : ModuleRules
         PrivateDependencyModuleNames.AddRange(new[] {
             "Core", "CoreUObject", "Engine", "UnrealEd", "AssetRegistry", "AssetTools", "Json",
             "Slate", "SlateCore", "InputCore", "EditorStyle", "EditorFramework", "PropertyEditor",
-            "AdvancedPreviewScene", "BlueprintGraph", "ToolMenus", "ApplicationCore", "ContentBrowser", "DesktopPlatform", "RenderCore", "RHI",
+            "AdvancedPreviewScene", "BlueprintGraph", "GraphEditor", "ToolMenus", "ApplicationCore", "ContentBrowser", "DesktopPlatform", "RenderCore", "RHI",
             "DeveloperSettings", "LiberaRuntimeCore", "LiberaRuntimeForUnreal", "LiberaGpuRuntime", "MeshDescription", "StaticMeshDescription"
         });
         if (Target.Platform == UnrealTargetPlatform.Win64)

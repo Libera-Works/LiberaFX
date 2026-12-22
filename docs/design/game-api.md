@@ -1011,7 +1011,21 @@ the name; it comes from the generated file or from a picker.
 | --- | --- | --- |
 | 1 (built) | Event getters and `BindSignal` on the effect; one worker per engine | A2 and G2 in the batch |
 | 2 (built) | The global object, the list's file in the packed game, delivery, generated files | step 1 (event type, getters) |
-| 3 | Pickers for names and ids | step 2 |
+| 3 (built) | Pickers for global ids | step 2 |
+
+Step 3, the same in each engine: a drop-down with *None* and the globals in the order of the list, as `Wind (Input Property,
+Vector3)`. It writes the id and nothing else, and only when somebody chooses. An id that is not in the list is shown as `Not in the
+list: <id>`, without a list as `No list: <id>`; then the menu says where to set the list. A picker on the screen follows the file.
+Unreal has a property customization and a Blueprint pin, Unity a property drawer, Godot an inspector plugin.
+
+**Open** (built as recommended; a choice of the user):
+
+1. How does a field ask for one kind? Recommended: with a mark on the field (Unreal `LiberaGlobalKind`, Unity `[LiberaFxGlobal]`,
+   Godot the hint `libera_global:input_signal`); without it all kinds are offered. A type for each kind would be stricter, but would
+   triple the types of the API. A Blueprint variable cannot have the mark; the pins of the functions have it.
+2. Should the menu have a search field or folders? Recommended: not before a project has more globals than fit on a screen.
+3. Pickers for the names of an effect's own ports? Not built. Recommended: a step of its own, because a field with a name does not
+   know which effect it belongs to; the effect's own details can offer them first.
 
 No change of format. Step 1 added one call to the C ABI, `libera_spawnable_host_copy_output_signal_names`: only Core knows the
 Signals that instances send, and `BindSignal` refuses a wrong name with the names there are.

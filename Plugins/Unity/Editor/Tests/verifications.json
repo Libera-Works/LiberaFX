@@ -271,6 +271,12 @@
       "draws": true,
       "timeoutSeconds": 600
     },
+    "LiberaFx.Unity.Editor.LiberaGlobalPickerVerification.Run": {
+      "group": true,
+      "env": {},
+      "timeoutSeconds": 600,
+      "$comment": "#290 the Inspector's picker for global ids: choose, an unknown id is kept, the list changes while the editor is open."
+    },
     "LiberaFx.Unity.Editor.LiberaGlobalsVerification.Run": {
       "env": {
         "LIBERAFX_UNITY_GAME_API_FIXTURE": "{fixtures}/gameio/RootGameIo.lfxp"

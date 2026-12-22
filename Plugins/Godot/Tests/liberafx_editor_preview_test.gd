@@ -83,9 +83,10 @@ func _verify() -> void:
 				if absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b) > 0.06:
 					changed += 1
 	_checks["changed_pixels"] = changed
+	_checks["globals_picker"] = _plugin.get("_globals_inspector") is EditorInspectorPlugin # #290: globals_picker_smoke tests it
 	var drawn := changed >= 20
 	var ok: bool = _checks["internal_child_of_editor_viewport"] and _checks["outside_edited_scene"] \
-			and _checks["editor_camera"] and drawn
+			and _checks["editor_camera"] and _checks["globals_picker"] and drawn
 	if image != null:
 		image.save_png(_result_path.get_base_dir().path_join("editor-preview.png"))
 	if ok:

@@ -346,6 +346,16 @@ Add the generated file to the game's code, and tell the plugin where the list is
 
 Without the list each effect brings its own globals with it: a global has a value and can be set once an effect that uses it has started.
 
+To let a designer choose a global in the engine's editor, give your component a field for its id. It is a list of the project's globals with their names:
+
+| Engine | The field | One kind only |
+| --- | --- | --- |
+| Unreal | A property of the type *Libera Global Id*, in C++ or Blueprint. The **Id** pins of the Libera Globals functions are such lists too. | `meta = (LiberaGlobalKind = "InputProperty")` on a C++ property |
+| Unity | A serialized field of the type `LiberaFxGlobalId` | `[LiberaFxGlobal(LiberaFxGlobalKind.InputProperty)]` |
+| Godot | `@export_custom(PROPERTY_HINT_NONE, "libera_global") var wind: StringName`, with the LIBERA FX plugin enabled | `"libera_global:input_property"` |
+
+The other kinds are *InputSignal* and *OutputSignal* (`input_signal` and `output_signal` in Godot). The field stores the id, so you may rename a global in the LIBERA editor: the new name appears here when the list is saved. An id that the list no longer has shows as **Not in the list** and stays as it is until you choose another.
+
 ```csharp
 // Unity
 LiberaGlobals.SetWindDirection(Vector3.right);

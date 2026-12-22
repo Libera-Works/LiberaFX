@@ -336,6 +336,16 @@ GPU のプログラムも、CPU と同じく前のステップからの Emitter 
 
 一覧がなくても、エフェクトが自分のグローバルを持ってきます。その場合、グローバルの値を読んだり決めたりできるのは、それを使うエフェクトが一度始まってからです。
 
+エンジンのエディターでグローバルを選べるようにするには、自分のコンポーネントに ID のフィールドを作ります。プロジェクトのグローバルが名前で並ぶ一覧になります。
+
+| エンジン | フィールド | 種類を絞るとき |
+| --- | --- | --- |
+| Unreal | *Libera Global Id* 型のプロパティ（C++ でも Blueprint でも可）。Libera Globals の関数の **Id** ピンも同じ一覧です。 | C++ のプロパティに `meta = (LiberaGlobalKind = "InputProperty")` |
+| Unity | `LiberaFxGlobalId` 型の、シリアライズされるフィールド | `[LiberaFxGlobal(LiberaFxGlobalKind.InputProperty)]` |
+| Godot | `@export_custom(PROPERTY_HINT_NONE, "libera_global") var wind: StringName`（LIBERA FX プラグインを有効にしておきます） | `"libera_global:input_property"` |
+
+ほかの種類は *InputSignal* と *OutputSignal* です（Godot では `input_signal` と `output_signal`）。フィールドに保存されるのは ID なので、LIBERA のエディターで名前を変えてもかまいません。一覧を保存すると、ここにも新しい名前が出ます。一覧からなくなった ID は **Not in the list** と表示され、ほかのものを選ぶまでそのまま残ります。
+
 ```csharp
 // Unity
 LiberaGlobals.SetWindDirection(Vector3.right);

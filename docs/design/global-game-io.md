@@ -179,7 +179,7 @@ handle; it is 0 when the host was released before the event was received.
 ### The engines
 
 The calls are in `game-api.md` §9.2: `ULiberaGlobals` (a game instance subsystem), `LiberaFxGlobals` in Unity and Godot. The
-pickers for ids are its step 3.
+pickers for ids are its step 3 (built).
 
 - **The store** is made by the first use or by the first effect with a global (`uses_global_io`). In the editor and its
   previews there is none, and the effects play their packages' initial values.

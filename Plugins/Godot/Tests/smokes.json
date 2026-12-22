@@ -786,6 +786,30 @@
       "timeoutSeconds": 120,
       "testHooks": false
     },
+    "globals_picker_smoke": {
+      "$comment": "#290 the Inspector's picker for global ids: starts the Godot editor, headless, in a small project of its own.",
+      "files": [],
+      "repoFiles": [
+        {
+          "from": "Plugins/Godot/liberafx_globals_inspector.gd",
+          "to": "liberafx_globals_inspector.gd"
+        },
+        {
+          "from": "Plugins/Godot/Tests/globals_picker_editor.gd",
+          "to": "globals_picker_editor.gd"
+        }
+      ],
+      "extension": false,
+      "renderers": [
+        "mobile"
+      ],
+      "window": false,
+      "env": {},
+      "args": [
+        "{artifacts}"
+      ],
+      "timeoutSeconds": 180
+    },
     "globals_smoke": {
       "$comment": "#290 LiberaFxGlobals: every type, handlers, senders, frames without effects, threads.",
       "files": [

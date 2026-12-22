@@ -136,7 +136,9 @@ struct FLiberaSpawnableHostEvent
     int64 ParentInstanceId = 0;
 };
 
-/** #290: which global input or output of the project it is. The generated LiberaGlobals.generated.h has them by name. */
+/** #290: which global input or output of the project it is. The generated LiberaGlobals.generated.h has them by name; in the
+    editor a property or a Blueprint pin of this type is a list to choose from. meta = (LiberaGlobalKind = "InputProperty"),
+    "InputSignal" or "OutputSignal" on the property offers that kind alone. */
 USTRUCT(BlueprintType)
 struct FLiberaGlobalId
 {
