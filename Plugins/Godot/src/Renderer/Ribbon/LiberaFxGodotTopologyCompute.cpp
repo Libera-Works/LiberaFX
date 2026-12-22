@@ -47,11 +47,7 @@ public:
     ~TopologyComputeDevice()
     {
         if (!device) return;
-        for (auto kernel = 0; kernel < 5; ++kernel)
-        {
-            if (pipelines[kernel].is_valid()) device->free_rid(pipelines[kernel]);
-            if (shaders[kernel].is_valid()) device->free_rid(shaders[kernel]);
-        }
+        liberafx::godot_adapter::releaseSharedCompute(*device);
         memdelete(device);
     }
 
@@ -71,18 +67,12 @@ private:
             liberafx::gpu::shaders::kLbGpuTopologyBuild};
         for (auto kernel = 0; kernel < 5; ++kernel)
         {
-            auto source = Ref<RDShaderSource>{};
-            source.instantiate();
-            source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, sources[kernel]);
-            const auto spirv = liberafx::godot_adapter::cachedSpirv(*device, source);
-            if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
+            auto error = String{};
+            if (!liberafx::godot_adapter::sharedCompute(*device, sources[kernel], "LiberaTopologyCompute", shaders[kernel], pipelines[kernel], error))
             {
-                UtilityFunctions::push_warning("Libera topology compute: the gpu-topology kernels did not compile; topologies stay on the CPU.");
+                UtilityFunctions::push_warning("Libera topology compute: topologies stay on the CPU. ", error);
                 return false;
             }
-            shaders[kernel] = device->shader_create_from_spirv(spirv, "LiberaTopologyCompute");
-            pipelines[kernel] = shaders[kernel].is_valid() ? device->compute_pipeline_create(shaders[kernel]) : RID{};
-            if (!pipelines[kernel].is_valid()) return false;
         }
         return true;
     }

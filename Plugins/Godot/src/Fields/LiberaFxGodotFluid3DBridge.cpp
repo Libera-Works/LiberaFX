@@ -123,30 +123,13 @@ auto Bridge::initializeOnRenderThread(String& detail) -> Result
     if (!device_)
         return fail(detail, "Godot Fluid 3D requires a RenderingDevice renderer (Forward+ or Mobile); "
             "Compatibility and headless/null devices are unsupported");
+    // #311: shared by every fluid and freed by the cache only.
     for (auto kernel = 0u; kernel < kLbKernelCount; ++kernel)
-    {
-        auto code = Ref<RDShaderSource>{};
-        code.instantiate();
-        code->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, String::utf8(source(kernel)));
-        const auto spirv = liberafx::godot_adapter::cachedSpirv(*device_, code);
-        if (spirv.is_null()) return fail(detail, "Godot could not compile the Fluid 3D compute shader");
-        const auto compileError = spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE);
-        if (!compileError.is_empty()) return fail(detail, "Fluid 3D compute shader: " + compileError);
-        shaders_[kernel] = device_->shader_create_from_spirv(spirv, "LiberaFX Fluid 3D pass");
-        pipelines_[kernel] = shaders_[kernel].is_valid() ? device_->compute_pipeline_create(shaders_[kernel]) : RID{};
-        if (!pipelines_[kernel].is_valid()) return fail(detail, "Godot could not create a Fluid 3D compute pipeline");
-    }
-    {
-        auto code = Ref<RDShaderSource>{};
-        code.instantiate();
-        code->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, String::utf8(liberafx::gpu::shaders::kLbFluid3DVolumeTexture));
-        const auto spirv = liberafx::godot_adapter::cachedSpirv(*device_, code);
-        if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
-            return fail(detail, "Godot could not compile the Fluid 3D volume texture copy");
-        copyShader_ = device_->shader_create_from_spirv(spirv, "LiberaFX Fluid 3D volume texture copy");
-        copyPipeline_ = copyShader_.is_valid() ? device_->compute_pipeline_create(copyShader_) : RID{};
-        if (!copyPipeline_.is_valid()) return fail(detail, "Godot could not create the Fluid 3D volume texture copy pipeline");
-    }
+        if (!sharedCompute(*device_, source(kernel), "LiberaFX Fluid 3D pass", shaders_[kernel], pipelines_[kernel], detail))
+            return Result::NotReady;
+    if (!sharedCompute(*device_, liberafx::gpu::shaders::kLbFluid3DVolumeTexture, "LiberaFX Fluid 3D volume texture copy",
+            copyShader_, copyPipeline_, detail))
+        return Result::NotReady;
     auto zero = PackedByteArray{};
     if (!zeros(32, zero)) return fail(detail, "Could not allocate Fluid 3D stand-ins", Result::InsufficientWork);
     dummy_ = device_->storage_buffer_create(32, zero);
@@ -588,10 +571,9 @@ void Bridge::shutdown()
     auto self = shared_from_this();
     enqueue([self]() {
         if (!self->device_) return;
-        for (auto& pipeline : self->pipelines_) if (pipeline.is_valid()) { self->device_->free_rid(pipeline); pipeline = RID{}; }
-        for (auto& shader : self->shaders_) if (shader.is_valid()) { self->device_->free_rid(shader); shader = RID{}; }
-        for (auto* rid : {&self->copyPipeline_, &self->copyShader_})
-            if (rid->is_valid()) { self->device_->free_rid(*rid); *rid = RID{}; }
+        for (auto& pipeline : self->pipelines_) pipeline = RID{};
+        for (auto& shader : self->shaders_) shader = RID{};
+        self->copyPipeline_ = self->copyShader_ = RID{};
         for (auto* rid : {&self->dummy_, &self->dummyCells_, &self->dummyWorld_})
             if (rid->is_valid()) { self->device_->free_rid(*rid); *rid = RID{}; }
     });

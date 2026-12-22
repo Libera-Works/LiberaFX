@@ -325,7 +325,11 @@ same project translated everything again.
   a day. Files of another key are not deleted at once, because a PC may switch between two drivers or two games' versions.
 - Test projects have the setting off, so runs do not depend on each other; `compute_files_smoke` turns it on in a folder of
   its own.
-- Not covered: the programs made outside `sharedCompute` (fluids, post process, scene depth, topology, render targets).
+- The fluids, Post Process, Scene Depth, the copies of the render target layers and the compute topologies go through
+  `sharedCompute` too. None of them frees a program: only the cache does. The topologies' local device releases its own
+  before it is deleted. `shared_programs_smoke` ends one user of each kind while another goes on.
+- Not covered: the three programs with a vertex and a fragment stage (the drawn Fluid 3D volume, render target sprites, the
+  layer composite and its depth), which `sharedCompute` does not make.
 `LiberaFxProceduralCacheVerification.RunSharedShader` checks that later textures make no ComputeShader object and keep
 their own pixels, and the Slash, Shockwave and Beam captures are identical to before. Under the measuring lock, the frame
 in which 1000 ElementHits launchers take their first hit is 60 ms before and 59.5 ms after in the editor's play mode:

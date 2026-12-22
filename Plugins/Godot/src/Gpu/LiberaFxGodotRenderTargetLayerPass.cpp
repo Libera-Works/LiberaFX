@@ -123,19 +123,14 @@ auto compileRaster(RenderingDevice& rd, const char* fragment, const char* name) 
     return rd.shader_create_from_spirv(spirv, name);
 }
 
-auto compileCompute(RenderingDevice& rd, bool depth) -> RID
+// #311: shared by every layer and freed by the cache only.
+auto copyProgram(RenderingDevice& rd, bool depth, RID& shader, RID& pipeline) -> bool
 {
-    auto source = Ref<RDShaderSource>{};
-    source.instantiate();
-    source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, copyCompute(depth));
-    const auto spirv = liberafx::godot_adapter::cachedSpirv(rd, source);
-    const auto message = spirv.is_null() ? String("no SPIR-V") : spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE);
-    if (!message.is_empty())
-    {
-        UtilityFunctions::push_error("LiberaFX render target layer copy shader: ", message);
-        return RID{};
-    }
-    return rd.shader_create_from_spirv(spirv, depth ? "LiberaFX Layer Depth Copy" : "LiberaFX Layer Colour Copy");
+    auto error = String{};
+    if (sharedCompute(rd, copyCompute(depth).utf8().get_data(), depth ? "LiberaFX Layer Depth Copy" : "LiberaFX Layer Colour Copy", shader, pipeline, error))
+        return true;
+    UtilityFunctions::push_error("LiberaFX render target layer copy: ", error);
+    return false;
 }
 
 auto nearestSampler(RenderingDevice& rd) -> RID
@@ -287,7 +282,7 @@ LayerComposite::~LayerComposite()
     auto* rd = device();
     if (!rd) return;
     for (auto& [key, rid] : pipelines_) freeRid(*rd, rid);
-    for (auto* rid : {&copyPipeline_, &copyShader_, &compositeShader_, &sampler_, &depth_}) freeRid(*rd, *rid);
+    for (auto* rid : {&compositeShader_, &sampler_, &depth_}) freeRid(*rd, *rid);
 }
 
 auto LayerComposite::ensure(RenderingDevice& rd) -> bool
@@ -295,10 +290,9 @@ auto LayerComposite::ensure(RenderingDevice& rd) -> bool
     if (compositeShader_.is_valid()) return true;
     if (failed_) return false;
     compositeShader_ = compileRaster(rd, compositeFragment, "LiberaFX Layer Composite");
-    copyShader_ = compileCompute(rd, true);
-    copyPipeline_ = copyShader_.is_valid() ? rd.compute_pipeline_create(copyShader_) : RID{};
+    const auto copies = copyProgram(rd, true, copyShader_, copyPipeline_);
     sampler_ = nearestSampler(rd);
-    failed_ = !compositeShader_.is_valid() || !copyPipeline_.is_valid() || !sampler_.is_valid();
+    failed_ = !compositeShader_.is_valid() || !copies || !sampler_.is_valid();
     return !failed_;
 }
 
@@ -355,7 +349,9 @@ LiberaRenderTargetLayerEffect::~LiberaRenderTargetLayerEffect()
     auto* rd = render_targets::device();
     if (!rd) return;
     if (framebuffer_.is_valid() && rd->framebuffer_is_valid(framebuffer_)) rd->free_rid(framebuffer_);
-    for (auto* rid : {&pipeline_, &shader_, &sampler_, &texture_}) render_targets::freeRid(*rd, *rid);
+    if (!capture_) // a capture's program belongs to the shared cache
+        for (auto* rid : {&pipeline_, &shader_}) render_targets::freeRid(*rd, *rid);
+    for (auto* rid : {&sampler_, &texture_}) render_targets::freeRid(*rd, *rid);
 }
 
 void LiberaRenderTargetLayerEffect::configure(std::int32_t callback, std::uint64_t camera, const std::string& slot, bool capture)
@@ -370,9 +366,8 @@ auto LiberaRenderTargetLayerEffect::ensure(RenderingDevice& rd) -> bool
 {
     if (shader_.is_valid()) return true;
     if (failed_) return false;
-    shader_ = capture_ ? render_targets::compileCompute(rd, false)
-        : render_targets::compileRaster(rd, render_targets::depthFragment, "LiberaFX Layer Depth");
-    if (capture_ && shader_.is_valid()) pipeline_ = rd.compute_pipeline_create(shader_);
+    if (capture_) render_targets::copyProgram(rd, false, shader_, pipeline_);
+    else shader_ = render_targets::compileRaster(rd, render_targets::depthFragment, "LiberaFX Layer Depth");
     sampler_ = render_targets::nearestSampler(rd);
     failed_ = !shader_.is_valid() || !sampler_.is_valid() || (capture_ && !pipeline_.is_valid());
     return !failed_;

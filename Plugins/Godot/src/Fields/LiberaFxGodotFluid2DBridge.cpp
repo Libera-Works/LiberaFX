@@ -272,20 +272,7 @@ void FluidRenderBridge::shutdown()
         if (!device_) {
             return;
         }
-        for (auto index = std::size_t{}; index < kLbPassCount; ++index) {
-            if (pipelines_[index].is_valid()) {
-                device_->free_rid(pipelines_[index]);
-                pipelines_[index] = RID{};
-            }
-            if (shaders_[index].is_valid()) {
-                device_->free_rid(shaders_[index]);
-                shaders_[index] = RID{};
-            }
-        }
-        if (dummy_.is_valid()) {
-            device_->free_rid(dummy_);
-            dummy_ = RID{};
-        }
+        releasePipelineResources();
     });
     if (auto* server = RenderingServer::get_singleton()) {
         server->force_sync();
@@ -302,31 +289,9 @@ auto FluidRenderBridge::initializeOnRenderThread(String& detail) -> Result
         return Result::NotReady;
     }
     for (auto pass = std::size_t{}; pass < kLbPassCount; ++pass) {
-        auto source = Ref<RDShaderSource>{};
-        source.instantiate();
-        source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE,
-            String::utf8(fluid2DComputeSource(static_cast<Fluid2DPass>(pass))));
-        const auto spirv = liberafx::godot_adapter::cachedSpirv(*device_, source);
-        if (spirv.is_null()) {
-            detail = "Godot could not compile the trusted Fluid2D compute shader";
-            releasePipelineResources();
-            return Result::NotReady;
-        }
-        const auto compileError = spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE);
-        if (!compileError.is_empty()) {
-            detail = "Fluid2D compute shader: " + compileError;
-            releasePipelineResources();
-            return Result::NotReady;
-        }
-        shaders_[pass] = device_->shader_create_from_spirv(spirv, "LiberaFX Fluid2D pass");
-        if (!shaders_[pass].is_valid()) {
-            detail = "Godot could not create a Fluid2D compute shader";
-            releasePipelineResources();
-            return Result::NotReady;
-        }
-        pipelines_[pass] = device_->compute_pipeline_create(shaders_[pass]);
-        if (!pipelines_[pass].is_valid()) {
-            detail = "Godot could not create a Fluid2D compute pipeline";
+        // #311: shared by every fluid and freed by the cache only.
+        if (!sharedCompute(*device_, fluid2DComputeSource(static_cast<Fluid2DPass>(pass)), "LiberaFX Fluid2D pass",
+                shaders_[pass], pipelines_[pass], detail)) {
             releasePipelineResources();
             return Result::NotReady;
         }
@@ -798,14 +763,8 @@ void FluidRenderBridge::releasePipelineResources()
         return;
     }
     for (auto index = std::size_t{}; index < kLbPassCount; ++index) {
-        if (pipelines_[index].is_valid()) {
-            device_->free_rid(pipelines_[index]);
-            pipelines_[index] = RID{};
-        }
-        if (shaders_[index].is_valid()) {
-            device_->free_rid(shaders_[index]);
-            shaders_[index] = RID{};
-        }
+        pipelines_[index] = RID{};
+        shaders_[index] = RID{};
     }
     if (dummy_.is_valid()) {
         device_->free_rid(dummy_);

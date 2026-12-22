@@ -4,8 +4,6 @@
 #include "LiberaFxGodotRenderTargetPass.h"
 #include "Shaders/LiberaPostProcess.h"
 #include <godot_cpp/classes/rd_sampler_state.hpp>
-#include <godot_cpp/classes/rd_shader_source.hpp>
-#include <godot_cpp/classes/rd_shader_spirv.hpp>
 #include <godot_cpp/classes/rd_texture_format.hpp>
 #include <godot_cpp/classes/rd_texture_view.hpp>
 #include <godot_cpp/classes/rd_uniform.hpp>
@@ -72,8 +70,6 @@ LiberaPostProcessEffect::~LiberaPostProcessEffect()
     if (auto* rd = device()) {
         freeRid(*rd, source_);
         freeRid(*rd, distortion_);
-        freeRid(*rd, pipeline_);
-        freeRid(*rd, shader_);
         freeRid(*rd, sampler_);
     }
 }
@@ -87,18 +83,13 @@ bool LiberaPostProcessEffect::ensurePipeline()
     if (failed_ || !rd) {
         return false;
     }
-    auto source = Ref<RDShaderSource>{};
-    source.instantiate();
-    source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, liberafx::gpu::shaders::kLbPostProcess);
-    const auto spirv = liberafx::godot_adapter::cachedSpirv(*rd, source);
-    if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty()) {
+    // #311: shared by every camera's effect and freed by the cache only.
+    auto error = String{};
+    if (!liberafx::godot_adapter::sharedCompute(*rd, liberafx::gpu::shaders::kLbPostProcess, "LiberaFX Post Process", shader_, pipeline_, error)) {
         failed_ = true;
-        UtilityFunctions::push_error("Libera FX Post Process shader failed to compile: ",
-                                     spirv.is_null() ? String() : spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE));
+        UtilityFunctions::push_error("Libera FX Post Process: ", error);
         return false;
     }
-    shader_ = rd->shader_create_from_spirv(spirv, "LiberaFX Post Process");
-    pipeline_ = shader_.is_valid() ? rd->compute_pipeline_create(shader_) : RID{};
     auto samplerState = Ref<RDSamplerState>{};
     samplerState.instantiate();
     samplerState->set_min_filter(RenderingDevice::SAMPLER_FILTER_LINEAR);

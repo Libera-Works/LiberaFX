@@ -5,8 +5,6 @@
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/compositor.hpp>
 #include <godot_cpp/classes/rd_sampler_state.hpp>
-#include <godot_cpp/classes/rd_shader_source.hpp>
-#include <godot_cpp/classes/rd_shader_spirv.hpp>
 #include <godot_cpp/classes/rd_texture_format.hpp>
 #include <godot_cpp/classes/rd_texture_view.hpp>
 #include <godot_cpp/classes/rd_uniform.hpp>
@@ -168,8 +166,6 @@ LiberaSceneDepthEffect::LiberaSceneDepthEffect()
 LiberaSceneDepthEffect::~LiberaSceneDepthEffect()
 {
     if (auto* rd = device()) {
-        if (pipeline_.is_valid()) rd->free_rid(pipeline_);
-        if (shader_.is_valid()) rd->free_rid(shader_);
         if (sampler_.is_valid()) rd->free_rid(sampler_);
         // The small CPU copy is recreated by the next effect that records one.
         auto& copy = kLbCpuSceneDepthCopy();
@@ -188,17 +184,13 @@ void LiberaSceneDepthEffect::_render_callback(int32_t type, RenderData* data)
     auto* scene = data->get_render_scene_data();
     if (!buffers || !scene) return;
     if (!pipeline_.is_valid()) {
-        auto source = Ref<RDShaderSource>{};
-        source.instantiate();
-        source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, liberafx::gpu::shaders::kLbSceneDepth);
-        const auto spirv = liberafx::godot_adapter::cachedSpirv(*rd, source);
-        if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty()) return;
-        shader_ = rd->shader_create_from_spirv(spirv, "LiberaFX Scene Depth");
-        pipeline_ = shader_.is_valid() ? rd->compute_pipeline_create(shader_) : RID{};
+        // #311: shared by every camera's effect and freed by the cache only.
+        auto error = String{};
+        if (!liberafx::godot_adapter::sharedCompute(*rd, liberafx::gpu::shaders::kLbSceneDepth, "LiberaFX Scene Depth", shader_, pipeline_, error))
+            return;
         auto samplerState = Ref<RDSamplerState>{};
         samplerState.instantiate();
         sampler_ = rd->sampler_create(samplerState);
-        if (!pipeline_.is_valid()) return;
     }
     const auto size = buffers->get_internal_size();
     if (size.x <= 0 || size.y <= 0 || !ensureTexture(*rd, size.x, size.y)) return;
