@@ -150,6 +150,7 @@ public:
     // #101: hands `root` the scope's Point Set pick counts (Point Set Count in Emission graphs), after taking any engine
     // mesh the host has published. prepare and advance call it; hosts call it once before the first evaluation.
     Result publishPointSetCounts(Instance& root) noexcept;
+    auto hasPointSets() const noexcept -> bool;
     Result deliverSignals(Instance& root, double time, std::size_t budget) noexcept;
     Result advance(Instance& root, double time, bool emitting, const HostQualitySnapshot& quality,
         double frameDelta = 0) noexcept;

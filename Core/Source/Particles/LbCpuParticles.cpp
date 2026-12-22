@@ -524,6 +524,8 @@ auto CpuParticleWorld::systemIdAt(std::size_t index, std::uint8_t out[16]) const
     std::copy_n(impl_->systems[index]->id.data(), 16, out);
     return Result::Ok;
 }
+auto CpuParticleWorld::hasPointSets() const noexcept -> bool { return impl_->hasPointSets; }
+
 auto CpuParticleWorld::publishPointSetCounts(Instance& root) noexcept -> Result
 {
     if (!impl_->hasPointSets)

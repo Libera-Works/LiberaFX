@@ -383,6 +383,12 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
                         parentTag);
     }
     spawnCapturesPhase.stop();
+    if (result == Result::Ok && instance->cpuParticles && instance->cpuParticles->hasPointSets()) {
+      // #377: the Emission graphs read Point Set counts already at the start burst, as at the root (startRoot).
+      result = state.pool->withInstance(event.instanceId, [](void *world, Instance &graph) noexcept -> Result {
+        return static_cast<CpuParticleWorld *>(world)->publishPointSetCounts(graph);
+      }, instance->cpuParticles.get());
+    }
     if (result == Result::Ok) {
       auto ownerContext = OwnerTagOperation(currentOwnerTag, scopeTag);
       auto cpuContext =
