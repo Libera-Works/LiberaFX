@@ -311,6 +311,7 @@ struct ParticleGrid final
     bool *collected = nullptr; // set when a Particle Field definition took it in a bind
 };
 
+inline constexpr std::uint32_t kLbNoFieldRow = 0xFFFFFFFFu;
 // A published Field this frame, in world space. axes are unit vectors.
 struct Attractor final
 {
@@ -327,6 +328,8 @@ struct Attractor final
     double shell = 0; // 0 = the whole reach
     // The definition that published it: a Composite of the same effect reads its own Primitive Fields directly.
     const Definition *definition = nullptr;
+    // Its row in the effect's Field table, which every scope has: a group reads the one that the root published.
+    std::uint32_t row = kLbNoFieldRow;
     bool local = false; // a Local Field (#120): only its own consumer reads it
 };
 
@@ -660,9 +663,9 @@ class Frame final
     SourceSet &beginSource(std::uintptr_t instance, std::uintptr_t system, const std::vector<std::string> &tags,
                            bool *collected = nullptr);
     // A published Field at effect time `time`; nothing when its time shape is over.
-    // firstBurst: this is the frame a Burst with physics sends its one impulse.
+    // firstBurst: this is the frame a Burst with physics sends its one impulse. row: its row in the effect's Field table.
     void addAttractor(std::uintptr_t instance, const Definition &definition, const Matrix &world, double time = 0,
-                      bool firstBurst = false);
+                      bool firstBurst = false, std::uint32_t row = kLbNoFieldRow);
     // Keeps a pointer to tags: they must outlive this frame (EffectWorld passes its registered entries).
     void addExternal(const std::vector<std::string> &tags, const External &shape);
     // A tagged engine fluid (§7.1), already in world space.

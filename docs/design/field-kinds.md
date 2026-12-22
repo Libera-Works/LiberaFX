@@ -141,6 +141,7 @@ Local Field（エフェクトの中だけで読む Field）に、World Field と
 - `world_field::Definition::{local, localDepth, localId}`。`readLocalFields`（`LbCpuParticlePackage.cpp`）が Local Field 表を読み、行を検査する（Local の種類か、公開タグ・Physics・Linger が無いか、Composite が同じ側の行だけを使うか）。
 - **世界に出ない:** Local の Primitive は `Attractor::local` を持ち、Collect Libera Fields（タグ無しを拾う Match: none も含む）とエンジンの問い合わせ（Receiver）は見ない。読むのは自分の消費者の bind だけ（今までの Primitive の自己読み取りと同じ、定義のポインタで照合）。`publishesFields` も Local を数えない（エフェクトを生かし続けない）。Local の Primitive だけでは CPU ワールドを作らない（`NeedsWorld`）。
 - **時間:** Local の Primitive は持ち主のスコープの年齢で時間の形・Growth・Delay を数える。`SpawnableHost::captureWorldFields` が子インスタンスごとに、親インスタンスの鎖（子の `ownerTag` = 親の `scopeTag`）から［自分、親、…、Root］の年齢を作り、`CpuParticleWorld::captureWorldFields(…, scopeTimes)` に渡す。深さ `0xFF` の行は作らない。Procedural の流れる時間は World と同じくエフェクトの時間。
+- **World の Primitive はルートだけが公開する**（#382）。Field の表は全スコープの CPU ワールドが同じものを持つので、公開を全部に任せるとインスタンスの数だけ重なる。グループの中の直接の読み取りは、定義のポインタか表の行番号で照合する。グループを生かし続けることもない。
 - **場所:** World Field と同じ（エフェクトの空間で `offset`）。子スコープが親の Local Primitive を読むときも同じ位置。
 - 評価は World Field と同じ関数（`Frame::bind` / `sample`）。同じグラフを World に置いても Local に置いても、CPU の読み手が読む値はビット単位で同じ（`--local-field-kinds` で確認）。
 

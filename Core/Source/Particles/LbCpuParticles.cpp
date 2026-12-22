@@ -133,6 +133,9 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
     {
         const auto& field = impl_->worldFields[index];
         if (field.kind != world_field::Kind::PublishAttractor) continue;
+        // A World Primitive Field is the effect's: the root publishes it once, on the effect's time. The root always has the
+        // table when there is one (WorldFieldTable.NeedsWorld).
+        if (!field.local && scopeTimes) continue;
         // A Local Primitive Field (#120) lives on its owner scope's age; one this scope cannot read is not made.
         auto at = time;
         if (field.local && field.localDepth != 0)
@@ -143,7 +146,7 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
         const auto first = field.physics && field.timeShape == world_field::TimeShape::Burst && !impl_->burstSent[index] &&
             world_field::timeScale(field, at) > 0;
         if (first) impl_->burstSent[index] = 1;
-        frame.addAttractor(instance, field, world, at, first);
+        frame.addAttractor(instance, field, world, at, first, static_cast<std::uint32_t>(index));
     }
 }
 
@@ -469,7 +472,8 @@ auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes,
             impl->usesWorldFields |= system->usesWorldField || !system->tags.empty();
             impl->usesSceneDepth |= system->usesSceneDepth;
         }
-        impl->usesWorldFields |= !impl->worldFields.empty();
+        impl->usesWorldFields |= !impl->worldFields.empty() ||
+            std::any_of(impl->pointSets.sources.begin(), impl->pointSets.sources.end(), [](const auto& source) { return !source->tags.empty(); });
         for (const auto& field : impl->worldFields) impl->gpuFields |= field.gpu;
         impl->rebuildGpuData();
         out.reset(new CpuParticleWorld(std::move(impl)));

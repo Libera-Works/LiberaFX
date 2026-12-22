@@ -200,7 +200,8 @@ double reachAt(const Definition &definition, double time) noexcept
     return std::max(0.0, definition.radius + definition.growth * std::max(0.0, time - definition.delay));
 }
 
-void Frame::addAttractor(std::uintptr_t instance, const Definition &definition, const Matrix &world, double time, bool firstBurst)
+void Frame::addAttractor(std::uintptr_t instance, const Definition &definition, const Matrix &world, double time, bool firstBurst,
+                         std::uint32_t row)
 {
     const auto scale = timeScale(definition, time);
     const auto reach = reachAt(definition, time);
@@ -209,6 +210,7 @@ void Frame::addAttractor(std::uintptr_t instance, const Definition &definition, 
     auto attractor = Attractor{instance, &tagStore_.back(), {}, reach, definition.strength * scale};
     attractor.shell = definition.shell;
     attractor.definition = &definition;
+    attractor.row = row;
     attractor.local = definition.local;
     transformPoint(world, definition.offset.data(), attractor.position.data());
     attractor.shape = definition.publishShape;
@@ -498,7 +500,9 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
         {
             // Its own published shape, so a Composite (or a World Field node) can read it without tags.
             for (const auto &attractor : attractors_)
-                if (attractor.instance == instance && attractor.definition == &definition) binding.attractors.push_back(attractor);
+                if (attractor.instance == instance &&
+                    (attractor.definition == &definition || (!definition.local && !attractor.local && attractor.row == index)))
+                    binding.attractors.push_back(attractor);
         }
         else if (definition.kind == Kind::Composite)
         {

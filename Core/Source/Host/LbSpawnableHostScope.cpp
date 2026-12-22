@@ -180,7 +180,7 @@ auto SpawnableHost::Impl::endScopeIfIdle(const ScopeRef &scope, double at, bool 
     return Result::Ok;
   }
   if (scope.world && (scope.world->canEmit() || scope.world->holdsIdle() || scope.world->hasPendingRoutes() ||
-                      scope.world->publishesFields(at))) {
+                      (!state && scope.world->publishesFields(at)))) { // #382: the root publishes the effect's Fields
     return Result::Ok;
   }
   if (!state) {

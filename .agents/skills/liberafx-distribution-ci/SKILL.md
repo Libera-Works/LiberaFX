@@ -48,6 +48,8 @@ Fixes the next release must carry (Finish and Stop, #290 and #369; remove this l
 - **`Finish(seconds)` keeps its time.** When the time ran out while a group was over but its particles still lived, the effect stayed in an error (Busy) for good. It now ends: such a group leaves without its Destroy (natural), then On Destroy of the effect fires.
 - **Stop with a Signal name also stops an effect that has not started or has failed.** It returned an error and stopped nothing. Stop now runs no graph any more: Signals and spawns that were still waiting are dropped.
 - C++ hosts only: `GeneratorPool::dropAll` is new. No function of the C interface changed.
+- **A World Primitive Field has its own strength in an effect with Spawnable Groups** (#382, results change). It was published once more for each running group instance: twice as strong with one, three times with two, for other effects and the engine's physics too, and a Burst blew again when a group started. An effect that was tuned with the extra strength needs a higher Strength. An Effect node beside such a Field now ends when its effect is over. The fix is in Core, so it needs no new export; no bundled effect changes.
+- **A tagged Point Set is found by other effects without any other link to the World Field** (#383). An effect whose only link was the tag of a Point Set Output published nothing.
 
 Interfaces that are gone in the next release (#371, #372; remove this list once released):
 - C++ hosts: `InstanceSession` (`liberafx/engine/Host/LbInstanceSession.h`) with its session effects. Drive a `SpawnableHost` on the owner thread, or use `host::LiveGameSession` (`liberafx/engine/Live/LbLiveGame.h`), which now also declares `SessionId`, `InstanceId`, `RequestId` and `ReplacementPolicy`.
