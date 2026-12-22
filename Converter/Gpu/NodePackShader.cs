@@ -9,7 +9,7 @@ public sealed record NodePackShaderFile(string Name, string Path, string Text);
 
 /// <summary>An operator of the project's interpreter, with the number its instructions have there.</summary>
 public sealed record ProjectShaderOperator(uint Number, NodePackOperator Operator);
-public sealed record ProjectShaderPack(NodePackFile Pack, string Table, IReadOnlyList<ProjectShaderOperator> Operators);
+public sealed record ProjectShaderPack(NodePackFile Pack, IReadOnlyList<ProjectShaderOperator> Operators);
 
 /// <summary>
 /// #326, a trial (docs/design/shared-contracts.md 8.7): an operator whose <c>lsl</c> field names a function in the pack's <c>shaders</c>
@@ -82,18 +82,20 @@ public static partial class NodePackShader
         }
     }
 
+    /// <summary>How an operator is called, as Core writes it too (LbGpuPayloadOperators.cpp): <c>Step FloatBroadcast edge:Float value:Float</c>.</summary>
+    public static string Call(NodePackOperator item) =>
+        $"{item.Id} {item.Descriptor.Policy} {string.Join(' ', item.Descriptor.Inputs.Select(input => $"{input.Id}:{input.DefaultType}"))}";
+
     /// <summary>
-    /// The hash a package is compared with when it is loaded: the operators with their inputs, and the shader text. A changed function
-    /// therefore needs both the new interpreter in the game and the effects converted again, and never runs half of each.
+    /// The hash a package is compared with when it is loaded (docs/design/shared-contracts.md 8.8): FNV-1a over the calls of the operators
+    /// one packet uses, by operator id. The functions are not in it: a changed one reaches every effect that uses it.
     /// </summary>
-    internal static string Table(string pack, IReadOnlyList<NodePackOperator> operators, IReadOnlyList<NodePackShaderFile> files)
-    {
-        var text = new StringBuilder($"{pack}\ninstruction {CompiledRegisterKernel.InstructionStride}\nparticle {GpuParticleLayout.Stride}\n");
-        foreach (var (item, index) in Sorted(operators).Select((item, index) => (item, index)))
-            text.Append(index).Append(' ').Append(item.Id).Append(' ').Append(item.Descriptor.Policy).Append(' ').Append(item.Descriptor.MaxInputs).Append(' ').Append(item.Lsl).Append('\n');
-        foreach (var file in files) text.Append(file.Name).Append(' ').Append(GpuHash.Of(file.Text)).Append('\n');
-        return GpuHash.Of(text.ToString())[..8].ToLowerInvariant();
-    }
+    public static string Table(IEnumerable<NodePackOperator> used) =>
+        GpuOperatorNames.Fnv(string.Concat(used.OrderBy(item => item.Id, StringComparer.Ordinal).Select(item => Call(item) + "\n"))).ToString("x8");
+
+    /// <summary>The hash of the pack's shader files. An engine tells with it that the functions are not the ones of the export, and plays.</summary>
+    internal static string Source(IReadOnlyList<NodePackShaderFile> files) =>
+        GpuHash.Of(string.Concat(files.Select(file => $"{file.Name} {GpuHash.Of(file.Text)}\n")))[..8].ToLowerInvariant();
 
     private static IEnumerable<NodePackOperator> Sorted(IReadOnlyList<NodePackOperator> operators) =>
         operators.Where(item => item.Lsl is not null).OrderBy(item => item.Id, StringComparer.Ordinal);
@@ -102,8 +104,8 @@ public static partial class NodePackShader
     public static IReadOnlyList<ProjectShaderPack> Interpreter(IEnumerable<NodePackFile> packs)
     {
         var next = GpuBuiltInPack.Numbers;
-        return [.. packs.Where(pack => pack.ShaderTable is not null).OrderBy(pack => pack.Id, StringComparer.Ordinal)
-            .Select(pack => new ProjectShaderPack(pack, pack.ShaderTable!, [.. Sorted(pack.Operators).Select(item => new ProjectShaderOperator(next++, item))]))];
+        return [.. packs.Where(pack => pack.ShaderSource is not null).OrderBy(pack => pack.Id, StringComparer.Ordinal)
+            .Select(pack => new ProjectShaderPack(pack, [.. Sorted(pack.Operators).Select(item => new ProjectShaderOperator(next++, item))]))];
     }
 
     // Same length, so that places stay.

@@ -7,8 +7,16 @@ namespace LiberaFx.Converter.Gpu;
 
 /// <summary>One operator of a packet: the number its instructions carry and its full name.</summary>
 public sealed record GpuPacketOperator([property: JsonPropertyName("op")] uint Op, [property: JsonPropertyName("name")] string Name);
-/// <summary>A pack a packet uses and the hash (8 hex digits) of the instruction table it was compiled against.</summary>
-public sealed record GpuPacketPack([property: JsonPropertyName("id")] string Id, [property: JsonPropertyName("table")] string Table);
+/// <summary>
+/// A pack a packet uses and the hash (8 hex digits) an engine compares: the built-in pack's instruction table, or how the packet's operators
+/// of a project's pack are called (<see cref="NodePackShader.Table"/>). A project's pack also has its version and the hash of its shader
+/// files (#326): they are told, never a reason to refuse.
+/// </summary>
+public sealed record GpuPacketPack([property: JsonPropertyName("id")] string Id, [property: JsonPropertyName("table")] string Table)
+{
+    [JsonPropertyName("version"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Version { get; init; }
+    [JsonPropertyName("source"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Source { get; init; }
+}
 
 /// <summary>
 /// #294 (docs/design/shared-contracts.md 8.6): graphs and packages store a GPU operator by its full name
@@ -124,14 +132,10 @@ public static class GpuOperatorNames
     }
 
     /// <summary>The header hash of a packet that uses these packs: FNV-1a over "id=table" lines in ordinal order.</summary>
-    public static uint PacketHash(IEnumerable<GpuPacketPack> packs)
-    {
-        var hash = 2166136261u;
-        foreach (var pack in packs.OrderBy(pack => pack.Id, StringComparer.Ordinal))
-            foreach (var value in Encoding.UTF8.GetBytes($"{pack.Id}={pack.Table}\n"))
-                hash = unchecked((hash ^ value) * 16777619u);
-        return hash;
-    }
+    public static uint PacketHash(IEnumerable<GpuPacketPack> packs) =>
+        Fnv(string.Concat(packs.OrderBy(pack => pack.Id, StringComparer.Ordinal).Select(pack => $"{pack.Id}={pack.Table}\n")));
+    /// <summary>FNV-1a, 32 bits, over the UTF-8 text.</summary>
+    internal static uint Fnv(string text) => Encoding.UTF8.GetBytes(text).Aggregate(2166136261u, (hash, value) => unchecked((hash ^ value) * 16777619u));
 
     /// <summary>The packs of a packet without an operator of a project's shaders (#326).</summary>
     public static IReadOnlyList<GpuPacketPack> Packs { get; } = [new(GpuBuiltInPack.Id, GpuBuiltInPack.TableHash.ToString("x8"))];

@@ -67,7 +67,15 @@ internal static partial class ProjectShaderCommand
                 // The plugin's own text, as it is compiled into it: another plugin has other bindings or another packet layout.
                 shipped = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("\n" + Kernel(shipped)))),
                 files,
-                packs = packs.Select(pack => new { id = pack.Pack.Id, table = pack.Table, operators = pack.Operators.Select(item => new { op = item.Number, id = item.Operator.Id, inputs = item.Operator.Descriptor.MaxInputs }) }),
+                packs = packs.Select(pack => new
+                {
+                    id = pack.Pack.Id, version = pack.Pack.Version, source = pack.Pack.ShaderSource,
+                    operators = pack.Operators.Select(item => new
+                    {
+                        op = item.Number, id = item.Operator.Id, typePolicy = item.Operator.Descriptor.Policy.ToString(),
+                        inputs = item.Operator.Descriptor.Inputs.Select(input => new { id = input.Id, type = input.DefaultType.ToString() })
+                    })
+                }),
                 simulate = Lines(Kernel(own))
             }, new JsonSerializerOptions { WriteIndented = true }).Replace("\r\n", "\n") + "\n");
         }

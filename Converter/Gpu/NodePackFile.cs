@@ -18,9 +18,9 @@ public sealed record NodePackOperator(string Id, GpuOperationDescriptor Descript
 public sealed partial record NodePackFile(string Id, string Version, string File, IReadOnlyList<NodePackOperator> Operators)
 {
     public string Comment { get; init; } = "";
-    /// <summary>#326: the pack's shader files and the hash of its instruction table; null without an operator that has <c>lsl</c>.</summary>
+    /// <summary>#326: the pack's shader files and their hash; null without an operator that has <c>lsl</c>.</summary>
     public IReadOnlyList<NodePackShaderFile> Shaders { get; init; } = [];
-    public string? ShaderTable { get; init; }
+    public string? ShaderSource { get; init; }
     public const string FileName = "liberafx-node-pack.json";
     /// <summary>The hash of the file as it was read.</summary>
     public string ContentHash { get; init; } = "";
@@ -82,7 +82,7 @@ public sealed partial record NodePackFile(string Id, string Version, string File
             var bytes = System.IO.File.ReadAllBytes(path);
             using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { AllowDuplicateProperties = false });
             var pack = Parse(document.RootElement, path, owner);
-            return pack with { ContentHash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)) + pack.ShaderTable };
+            return pack with { ContentHash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)) + pack.ShaderSource };
         }
         catch (JsonException ex) { throw new InvalidDataException($"{path}: {ex.Message}", ex); }
     }
@@ -104,7 +104,7 @@ public sealed partial record NodePackFile(string Id, string Version, string File
         if (operators.All(item => item.Lsl is null)) return new(id!, version!, path, operators) { Comment = comment };
         var shaders = NodePackShader.Read(path);
         NodePackShader.Check(id!, path, operators, shaders);
-        return new(id!, version!, path, operators) { Comment = comment, Shaders = shaders, ShaderTable = NodePackShader.Table(id!, operators, shaders) };
+        return new(id!, version!, path, operators) { Comment = comment, Shaders = shaders, ShaderSource = NodePackShader.Source(shaders) };
     }
 
     private static NodePackOperator Operator(JsonElement item, string path, string pack)

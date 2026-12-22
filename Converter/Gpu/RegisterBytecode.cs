@@ -117,7 +117,7 @@ public sealed class CompiledRegisterKernel
         if (GpuOperatorNames.AnyFromPacks && ordered.Any(n => GpuOperatorNames.IsFromPack(n.Op)))
         {
             ProjectOperators = [.. ordered.Where(n => GpuOperatorNames.IsFromPack(n.Op)).Select(n => GpuOperatorNames.FullName(n.Op)).Distinct().Order(StringComparer.Ordinal)];
-            Packs = [.. Packs, .. ProjectOperators.Select(name => name[..name.IndexOf('/')]).Distinct().Select(pack => new GpuPacketPack(pack, ProjectNodePacks.ShaderTable(pack)))];
+            Packs = [.. Packs, .. ProjectOperators.GroupBy(name => name[..name.IndexOf('/')], name => name[(name.IndexOf('/') + 1)..]).Select(pack => ProjectNodePacks.PacketPack(pack.Key, pack))];
         }
         var projectKeys = ProjectOperators.Select((name, index) => (name, index)).ToDictionary(item => item.name, item => (uint)(GpuBuiltInPack.Numbers + item.index), StringComparer.Ordinal);
         GpuInstructionOpcode Opcode(GpuOp op) => (GpuInstructionOpcode)(projectKeys.Count > 0 && GpuOperatorNames.IsFromPack(op) ? projectKeys[GpuOperatorNames.FullName(op)] : (uint)op);

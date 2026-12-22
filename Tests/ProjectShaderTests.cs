@@ -50,26 +50,35 @@ internal static class ProjectShaderTests
             Refused("missing", Curve.Replace("StudioStep", "StudioOther"), Operators(), "operator 'Step'", "has the function 'StudioStep'");
             Refused("arguments", Curve.Replace("float edge1, ", ""), Operators(), "line 7", "float StudioStep(float edge0, float edge1, float value)");
             Refused("vector", Curve.Replace("float value", "float3 value"), Operators(), "expected");
-            Refused("both", Curve, Operators("\"graph\": \"value\","), "cannot be used together");
+            Refused("both", Curve, Operators(extra: "\"graph\": \"value\","), "cannot be used together");
             Refused("policy", Curve, Operators().Replace("FloatBroadcast", "ArithmeticBroadcast"), "FloatUnary and FloatBroadcast");
 
-            // The text is part of the hash: a package made with another text must not run.
-            string Table(string shader, string name)
+            // What the package says of the pack: the table is how its operators are called, the source is the text of the functions.
+            (string Version, string Table, string Source) Record(string name, string shader, string pack)
             {
                 var folder = Path.Combine(root, name);
-                Pack(folder, shader, Operators());
+                Pack(folder, shader, pack);
                 ProjectNodePacks.Use([folder], "studio");
-                return ProjectNodePacks.Interpreter().Single().Table;
+                var entry = Kernel(Compile(project: true)).GetProperty("operatorPacks").EnumerateArray().Single(item => item.GetProperty("id").GetString() == "studio.nodes.fx");
+                string Text(string field) => entry.GetProperty(field).GetString()!;
+                return (Text("version"), Text("table"), Text("source"));
             }
-            var table = Table(Curve, "first");
-            Require(Table(Curve.Replace("\n", "\r\n").Replace("\r\r", "\r"), "lines") == table, "Line ends do not change the hash");
-            Require(Table(Curve.Replace("3.0", "3.1"), "changed") != table, "A changed function changes the hash");
+            const string other = """{ "id": "Another", "typePolicy": "FloatUnary", "lsl": "StudioRamp", "inputs": [{ "id": "t", "type": "Float" }] }""";
+            var first = Record("first", Curve, Operators());
+            Require(first.Version == "1.0.0", "The package has the pack's version: " + first.Version);
+            Require(Record("lines", Curve.Replace("\r\n", "\n").Replace("\n", "\r\n"), Operators()) == first, "Line ends change nothing");
+            var changed = Record("changed", Curve.Replace("3.0", "3.1"), Operators("1.3.0"));
+            Require(changed.Version == "1.3.0" && changed.Table == first.Table && changed.Source != first.Source, "A changed function changes the source, not the table");
+            Require(Record("more", Curve, Operators().Replace("\"operators\": [", $"\"operators\": [{other},")) == first, "Another operator of the pack changes nothing");
+            foreach (var (from, to) in new[] { ("\"value\"", "\"amount\""), ("\"id\": \"edge0\", \"type\": \"Float\" }, { \"id\": \"edge1\"", "\"id\": \"edge1\", \"type\": \"Float\" }, { \"id\": \"edge0\"") })
+                Require(Operators().Contains(from) && Record("call", Curve, Operators().Replace(from, to)).Table != first.Table, "Another call changes the table: " + to);
+            SharedExample(Path.Combine(root, "example"));
 
-            Fingerprint(root, table);
+            Fingerprint(root, first.Source);
             ProjectNodePacks.Use([Path.Combine(root, "first")], "studio");
             var own = Kernel(Compile(project: true));
-            var packs = own.GetProperty("operatorPacks").EnumerateArray().Select(item => item.GetProperty("id").GetString() + "=" + item.GetProperty("table").GetString()).ToArray();
-            Require(packs.SequenceEqual(["libera.nodes.gpu=" + GpuOperatorNames.Packs[0].Table, "studio.nodes.fx=" + table]), "The packet names the pack and its table: " + string.Join(" ", packs));
+            var builtIn = own.GetProperty("operatorPacks")[0].GetRawText();
+            Require(builtIn == $$"""{"id":"libera.nodes.gpu","table":"{{GpuOperatorNames.Packs[0].Table}}"}""", "The built-in pack has its id and table only: " + builtIn);
             Require(own.GetProperty("operators").EnumerateArray().Any(item => item.GetProperty("op").GetUInt32() == 1024 && item.GetProperty("name").GetString() == "studio.nodes.fx/Step"), "The packet names the operator");
             // Only the simulation has the project's functions; another interpreter would give 0 without a word.
             Require(GpuOperatorNames.TryParse("studio.nodes.fx/Step", out var step, out _), "The operator is known");
@@ -86,11 +95,32 @@ internal static class ProjectShaderTests
             Require(Kernel(Compile(project: false)).GetRawText() == plain, "The project's pack does not change other effects");
         }
         finally { ProjectNodePacks.Use([], null); }
-        Console.WriteLine("Project shader operators: refusals, names and hash.");
+        Console.WriteLine("Project shader operators: refusals, names, and what a package says about the pack.");
+    }
+
+    // The hashed text, with the pack and the hash of Core's projectOperators() in GpuPayloadTests.cpp: the two sides must not drift apart.
+    private static void SharedExample(string folder)
+    {
+        const string table = "83b095d9";
+        string[] calls = ["Ramp FloatUnary t:Float", "Step FloatBroadcast edge:Float value:Float"];
+        Pack(folder, """
+            float StudioRamp(float t) { return t; }
+            float StudioStep(float edge, float value) { return value - edge; }
+            """, """
+            { "schemaVersion": 1, "id": "studio.nodes.fx", "version": "1.2.0", "operators": [
+              { "id": "Step", "typePolicy": "FloatBroadcast", "lsl": "StudioStep", "inputs": [{ "id": "edge", "type": "Float" }, { "id": "value", "type": "Float" }] },
+              { "id": "Ramp", "typePolicy": "FloatUnary", "lsl": "StudioRamp", "inputs": [{ "id": "t", "type": "Float" }] }] }
+            """);
+        ProjectNodePacks.Use([folder], "studio");
+        var operators = (ProjectNodePacks.Found.Single().Pack ?? throw new InvalidOperationException(ProjectNodePacks.Found.Single().Error)).Operators;
+        Require(operators.Select(NodePackShader.Call).Order(StringComparer.Ordinal).SequenceEqual(calls), "The calls: " + string.Join(" | ", operators.Select(NodePackShader.Call)));
+        Require(NodePackShader.Table(operators) == table, "The hash of the calls: " + NodePackShader.Table(operators));
+        var native = File.ReadAllText(Path.Combine(GodotPackagePreviewTests.FindRepositoryRoot(), "Core/tests/Gpu/GpuPayloadTests.cpp"));
+        foreach (var part in calls.Append("0x" + table)) Require(native.Contains(part, StringComparison.Ordinal), $"Core's test has not the same example: {part}");
     }
 
     // The plugin takes the file only when it was made from the very text that is compiled into it, whatever the line ends of the checkout.
-    private static void Fingerprint(string root, string table)
+    private static void Fingerprint(string root, string source)
     {
         var repository = GodotPackagePreviewTests.FindRepositoryRoot();
         string settings = Path.Combine(root, "project.lfxsettings"), output = Path.Combine(root, "shader");
@@ -102,26 +132,32 @@ internal static class ProjectShaderTests
         converter.WaitForExit();
         Require(converter.ExitCode == 0, "shaders --project: " + printed.Result + error);
         using var file = JsonDocument.Parse(File.ReadAllText(Path.Combine(output, "libera-interpreter.json")));
-        var source = File.ReadAllText(Path.Combine(repository, "Plugins/Godot/src/Gpu/Shaders/LiberaGpuParticle.cpp")).Replace("\r\n", "\n");
-        var start = source.IndexOf("kLbGpuParticleSimulate", StringComparison.Ordinal);
-        var embedded = string.Concat(Regex.Matches(source[start..source.IndexOf("const char*", start, StringComparison.Ordinal)], "R\"LFX\\((.*?)\\)LFX\"", RegexOptions.Singleline).Select(piece => piece.Groups[1].Value));
+        var plugin = File.ReadAllText(Path.Combine(repository, "Plugins/Godot/src/Gpu/Shaders/LiberaGpuParticle.cpp")).Replace("\r\n", "\n");
+        var start = plugin.IndexOf("kLbGpuParticleSimulate", StringComparison.Ordinal);
+        var embedded = string.Concat(Regex.Matches(plugin[start..plugin.IndexOf("const char*", start, StringComparison.Ordinal)], "R\"LFX\\((.*?)\\)LFX\"", RegexOptions.Singleline).Select(piece => piece.Groups[1].Value));
         Require(embedded.Length > 1000 && file.RootElement.GetProperty("shipped").GetString() == Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(embedded))),
             "The file names the plugin's own text");
         Require(file.RootElement.GetProperty("simulate").GetString()!.Contains("#line 1 1\n// The same curve", StringComparison.Ordinal), "A message of the compiler names the project's line");
-        Require(file.RootElement.GetProperty("packs")[0].GetProperty("table").GetString() == table, "The file has the same hash as a package");
+        var pack = file.RootElement.GetProperty("packs")[0];
+        Require(pack.GetProperty("version").GetString() == "1.0.0" && pack.GetProperty("source").GetString() == source, "The file has the version and the source of a package");
+        var step = pack.GetProperty("operators")[0];
+        Require(step.GetProperty("typePolicy").GetString() == "FloatBroadcast" && string.Join(' ', step.GetProperty("inputs").EnumerateArray()
+            .Select(input => $"{input.GetProperty("id").GetString()}:{input.GetProperty("type").GetString()}")) == "edge0:Float edge1:Float value:Float", "The file says how the operator is called");
     }
 
     /// <summary>
-    /// good/ and broken/ (a node pack each: regen-fixtures.py runs the converter over them), own.lfxp and broken.lfxp with the project's
-    /// operator, plain.lfxp without. In each, Color is the curve over (Age, 2 Age, Age / 2, 1) and Rotation the curve over Age.
+    /// good/, broken/ and changed/ (a node pack each: regen-fixtures.py runs the converter over them; changed/ is a later version whose function
+    /// gives 1 - the curve), own.lfxp and broken.lfxp with the project's operator, plain.lfxp without. In each, Color is the curve over (Age, 2 Age, Age / 2, 1) and Rotation the curve over Age.
     /// </summary>
     public static void WriteFixtures(string directory)
     {
-        foreach (var (name, shader) in new[] { ("good", Curve), ("broken", Curve.Replace("return t * t", "return missing * t")) })
+        foreach (var (name, shader, version) in new[] { ("good", Curve, "1.0.0"), ("broken", Curve.Replace("return t * t", "return missing * t"), "1.0.0"),
+            ("changed", Curve.Replace("return t * t * (3.0 - 2.0 * t)", "return 1.0 - t * t * (3.0 - 2.0 * t)"), "1.3.0") })
         {
             var folder = Path.Combine(directory, name);
-            Pack(folder, shader, Operators());
+            Pack(folder, shader, Operators(version));
             File.WriteAllText(Path.Combine(folder, "project.lfxsettings"), """{ "version": 1, "owner": "studio" }""");
+            if (name == "changed") continue;
             ProjectNodePacks.Use([folder], "studio");
             File.WriteAllBytes(Path.Combine(directory, name == "good" ? "own.lfxp" : "broken.lfxp"), SpawnableGroupPackageBinary.Serialize(Compile(project: true)));
         }
@@ -186,8 +222,8 @@ internal static class ProjectShaderTests
         return program with { Kernels = [spawn, update] };
     }
 
-    private static string Operators(string extra = "") => $$"""
-        { "schemaVersion": 1, "id": "studio.nodes.fx", "version": "1.0.0", "operators": [
+    private static string Operators(string version = "1.0.0", string extra = "") => $$"""
+        { "schemaVersion": 1, "id": "studio.nodes.fx", "version": "{{version}}", "operators": [
           { "id": "Step", "typePolicy": "FloatBroadcast", "lsl": "StudioStep", {{extra}} "inputs": [
             { "id": "edge0", "type": "Float" }, { "id": "edge1", "type": "Float" }, { "id": "value", "type": "Float" }] }] }
         """;

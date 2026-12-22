@@ -83,8 +83,12 @@ public static class ProjectNodePacks
         var state = Volatile.Read(ref _state);
         return NodePackShader.Interpreter(state.Found.Value.Select(item => item.Pack).OfType<NodePackFile>().Where(pack => !state.Off.Contains(pack.Id)));
     }
-    /// <summary>The hash of a used pack's instruction table.</summary>
-    internal static string ShaderTable(string pack) => Volatile.Read(ref _state).Found.Value.Select(item => item.Pack).First(item => item?.Id == pack)!.ShaderTable!;
+    /// <summary>What a packet says about a pack whose shader functions it uses.</summary>
+    internal static GpuPacketPack PacketPack(string pack, IEnumerable<string> operators)
+    {
+        var found = Volatile.Read(ref _state).Found.Value.Select(item => item.Pack).First(item => item?.Id == pack)!;
+        return new(pack, NodePackShader.Table(operators.Select(id => found.Operators.First(item => item.Id == id)))) { Version = found.Version, Source = found.ShaderSource };
+    }
 
     /// <summary>Why an operator of a pack that is not LIBERA FX's cannot be used.</summary>
     internal static string Problem(string name)
