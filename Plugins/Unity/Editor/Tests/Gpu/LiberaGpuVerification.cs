@@ -123,7 +123,10 @@ namespace LiberaFx.Unity.Editor
                     .GetField("resources", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(runtime);
                 var testBuffer = (ComputeBuffer)testOwner.GetType()
                     .GetField("particles", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(testOwner);
-                testBuffer.SetData(data);
+                // #278: the buffer belongs to the pool; another effect may have the first slot.
+                int testBase = (int)testOwner.GetType()
+                    .GetProperty("ParticleBase", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(testOwner);
+                testBuffer.SetData(data, 0, testBase, data.Length);
                 runtime.Step(0, 0, 0, Vector3.zero);
                 runtime.ReadbackForDiagnostics(data);
                 Require(!data[0].Alive && !data[1].Alive, "Nonfinite particles must be killed");
