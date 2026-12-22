@@ -1,20 +1,24 @@
 # The game API: controlling an effect from a component or node (#290)
 
-Status: design, 2026-12-18. Nothing in "Proposal" is built. Questions for the user are at the end.
+Status, 2026-12-22: **Finish** (§6) and the six defect fixes (§1.6) are built. Everything else under "Proposal" is not:
+the public names in the three engines are still those of §1. The table in §0.1 says it row by row.
+
+Parts of #290 with a note of their own: [global-game-io.md](global-game-io.md) (the global scope),
+[clips.md](clips.md) (#370) and [root-as-spawnable.md](root-as-spawnable.md) (#369).
 
 Builds on [instance-tags-and-time.md](instance-tags-and-time.md) (#289, built),
 [time-determinism.md](time-determinism.md) (#144, #147, #250), [quality-lod.md](quality-lod.md) (#146, #231, #233) and
 [engine-resources.md](engine-resources.md) (#97).
 
-How to read it: **[code]** = read in the code at `64ee66932`; **[assumed]** = not checked. Nothing was run for this
-document, so a defect marked [code] is a reading, to be confirmed by a failing test first. Everything under
+How to read it: **[code]** = read in the code at `64ee66932`; **[assumed]** = not checked. §0.1 was read again at
+`96509bdef` (2026-12-22). Nothing was run for the readings. Everything under
 "Proposal" is a proposal.
 
 Short paths used below:
 
 | Short | Path |
 | --- | --- |
-| `Host*` | `Core/Source/LbSpawnableHost*.cpp` |
+| `Host*` | `Core/Source/Host/LbSpawnableHost*.cpp` |
 | `LbInterop*.h` | `Core/include/liberafx/` |
 | UE `Spawnable*`, `Effect*` | `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/{Public,Private}/Components/Libera{Spawnable,Effect}Component*` |
 | Unity `Component*` | `Plugins/Unity/Runtime/Components/LiberaFxSpawnableComponent*.cs` |
@@ -30,6 +34,44 @@ Short paths used below:
 - Creation takes one options struct with `size` first. Core creates no threads.
 - One component per effect, made at load; fire with Signals, do not create components at fire time (#257).
 - Each engine speaks its own words; Core keeps the meaning.
+
+### 0.1 Every operation: what exists, what is missing
+
+**=** exists with the meaning of §2.3, perhaps under another name; **≠** exists and differs without a reason; **–** missing.
+"When" is the timing all engines get. "Now" and "next step" are explained in §2.3.
+
+| Operation | When | Unreal | Unity | Godot | C ABI |
+| --- | --- | --- | --- | --- | --- |
+| Play | now | ≠ `Play(true)` restarts | ≠ `Play(true)` restarts | ≠ `play(bytes, duration)`, `play_package` | = acquire, first advance |
+| Restart | now | ≠ an argument of Play | ≠ an argument of Play | ≠ is Play | = |
+| Pause / Resume | now | ≠ `Pause`, resume is `Play(false)` | = `Pause`, `Resume` | = `pause`, `resume` | = no frame |
+| Stop at once | now | = `Stop`, and ≠ `ForceTerminate` beside it | the same two | the same two | = |
+| Stop with a Signal, one effect | now | – (by tag only) | – (by tag only) | – (by tag only) | = `stop_with_signal` |
+| Finish, with or without a time | now | = `Finish` | = `Finish` | = `finish` | = `finish` |
+| Start late (*t* seconds ago) | now | – | – | – | – `advance_by` |
+| Spawn from code | now | ≠ attached only, no scale, never released | – | by hand | = acquire |
+| Prepare without playing | now | – | – | – | = |
+| When finished: nothing, hide, destroy | after Finished | – | – | – | caller |
+| Send a Signal, plain or valued | now | = five typed functions | = three typed | = `…_at`, no colour or transform form | = |
+| Set a property | next step | = all forms | ≠ position and transform only as raw numbers | ≠ the same | = |
+| Read / clear a property | now / next step | – (reads by node id) | – (the same) | – (the same) | – for the root |
+| Values before Play | first step | – `NotReady` | – `NotReady` | – `NotReady` | – `NotReady` |
+| One child instance: property, Signal | next step / now | = | = | ≠ no generation, no getter | = |
+| **Global** property, Signal, output | next advance | – | – | – | – |
+| Position in an Output Signal | with the event | – | – | – | – |
+| State as one enum | now | ≠ `bIsPlaying`, false in a pause | ≠ three bools | ≠ `is_playing`, true in a pause | = bits; no ending or finished bit |
+| Effect time | now | = | = | = | = |
+| Finished event with a reason | after the last Signal | – | – | – | poll |
+| Output Signals | after the advance | = `OnGameIoEvent` | = `GameIoEventReceived` | = `game_io_event` | = |
+| Error event | when it happens | = | = | ≠ return code and log only | result |
+| Time scale | next step | ≠ `PlayRate` and `SetTimeScale` | = | = | = |
+| Advance by hand | this frame's advance | – | – (previews only) | ≠ `advance`, outside the shared advance | ≠ drops time over the step limit |
+| Seed, interpolation | next Play / draw | = seed; ≠ interpolation in C++ only | = | = | = |
+| Quality: all, one effect | next step | = all; – one | = all; – one | = both | = |
+| Budget priority | next step | – | – | – | = |
+| Hide, freeze, one effect | now / next step | – (by tag only) | – (by tag only) | – (by tag only) | = |
+| By tag: hide, freeze, show, stop, find | as above | ≠ Find returns the inner object | = | = | = |
+| Wrong thread | – | ≠ stops a development build | ≠ throws or `Busy` | ≠ other codes | = `Busy` |
 
 ## 1. Inventory
 
@@ -131,35 +173,16 @@ property set before Play returns `NotReady`.
 | Error | `OnRuntimeError`, `LastError` | `RuntimeError`, `LastError`, log | return code; `get_gpu_error` | result |
 | Wrong thread | `check`: stops a development build | throws, or returns `Busy` | `InvalidArgument` or `NotReady` | `Busy` |
 
-### 1.6 Likely defects found while reading
+### 1.6 Defects found while reading (all fixed)
 
-They are independent of the new API. Stage 1 gives each a test that fails first, then the fix; the result is at the end
-of each item.
-
-1. **A misspelled Signal name ends the effect.** Without a value, an unknown name is not rejected up front:
-   `fireGameSignalImpl` goes on, gets `NodeNotFound` and stores it as the host's permanent failure, so the next advance
-   fails and the engine tears the effect down. With a value it is rejected harmlessly. The neighbouring comment says a
-   wrong name must not fail the effect. *Confirmed and fixed in Core*, with the same fault in `dispatchSignal` and the
-   instance form of `notifyEndRequest` (an unknown node id). Test: `liberafx_instance_game_io_tests`.
-2. **A full event queue during a Signal** is stored as a permanent failure the same way; during an advance the same
-   condition is recoverable. *Confirmed and fixed in Core* for signals and the natural end: the work stays pending and
-   the next advance finishes it once. Test: `liberafx_instance_game_io_tests`.
-3. **Unreal's outer component overwrites the time scale.** It copies its own `PlayRate` to the inner component every
-   tick, while `FindEffectsByGameTags` returns the *inner* component. "Find by tag, then set the time scale" lasts
-   until the next tick. *Confirmed and fixed in Unreal*: the latest change of either component wins. Unity and Godot
-   have one object. Test: `Libera.Runtime.GameTags`.
-4. **Unreal's tag operations miss individually paused effects**: `GetGameTagHost` returns nothing when `bIsPlaying`
-   is false. Unity and Godot include them. Unity also counts finished effects; the others do not.
-   *Confirmed and fixed in Unreal* (#289: an operation acts on the instances that match at the call); Hide and Show also
-   change a paused effect's picture at once. Unity and Godot were right. Unity's count of finished effects is unchanged.
-   Tests: `Libera.Runtime.GameTags`, `game_tags_smoke`, `LiberaGameTagVerification`.
-5. **Godot can fail silently**: the shared advance ignores the result of `complete_shared`, so an effect that fails
-   there neither reports nor stops. *Confirmed and fixed in Godot*: one error in the log, and that player stops processing.
-   Unity and Unreal already report it and release the effect. Test: `advance_failure_smoke`.
-6. **Unreal: Stop does not cancel a pending Play.** With soft Point Set libraries, Play starts a load and plays when it
-   completes; `Stop` returns early without cancelling that. Unity returns `NotReady` and does not retry, and neither
-   does Godot. *Confirmed and fixed in Unreal*: Stop, or destroying the component, cancels the load. Nothing can play
-   late in Unity and Godot, which do not retry. Test: `Libera.Runtime.LibraryPendingStop`.
+| Defect | Where | Test |
+| --- | --- | --- |
+| A misspelled Signal name ended the effect | Core | `liberafx_instance_game_io_tests` |
+| A full event queue during a Signal became a permanent failure | Core | the same |
+| The outer component overwrote a time scale set through a tag query | Unreal | `Libera.Runtime.GameTags` |
+| Tag operations missed individually paused effects | Unreal | `Libera.Runtime.GameTags`, `game_tags_smoke`, `LiberaGameTagVerification` |
+| An effect that failed in the shared advance neither reported nor stopped | Godot | `advance_failure_smoke` |
+| Stop did not cancel a Play that waited for a library | Unreal | `Libera.Runtime.LibraryPendingStop` |
 
 ### 1.7 Missing everywhere
 
@@ -210,7 +233,7 @@ the point in 1.2. C ABI names start with `libera_spawnable_host_` unless the fun
 | **Stop with a Signal**: the effect decides (#289) | `Stop(SignalName)` | `Stop(signal)` | `stop(signal)` | `stop_with_signal` | now |
 | **Finish**: stop emitting, let the rest end, at the latest after a time (§6) | `Finish(Seconds)` | `Finish(seconds)` | `finish(seconds)` | `finish` | now |
 | **Start late**: play as if started *t* seconds ago | `Play(StartTime)` | `Play(startTime)` | `play(start_time)` | `advance_by` (new) after the start step | now |
-| **Seek** to any time | not offered (question 3) | | | | |
+| **Seek** to any time | not offered (§5, answered 3) | | | | |
 
 - Play on something already playing does nothing, where today it restarts. Restart has its own name, so the bool
   argument goes, and a repeated Play from a state machine cannot cut an effect short.
@@ -257,7 +280,7 @@ the point in 1.2. C ABI names start with `libera_spawnable_host_` unless the fun
   the page shows both.
 - The same values work **before Play**: the component keeps them by name and applies them after creation and before
   the start step, so a burst at time 0 sees them. Core already accepts inputs there: the engines write the Owner Matrix
-  and the cameras at that point today [code]. Whether the values survive a restart is question 4.
+  and the cameras at that point today [code]. Whether the values survive a restart: yes, until cleared (§5, answered 4).
 - A Signal before Play is `NotReady`, never queued: it would fire at a moment nobody chose.
 - Child instances (`GetInstanceTarget` and the rest) keep their names and gain the missing Godot functions. They are
   for programmers and stay out of the designer's menu.
@@ -422,7 +445,7 @@ where Unreal and Unity raise it today for almost every result that is not `Ok`.
 
 - Initial values make "this torch is green" possible without a new package or a line of code; today it needs a script.
 - Cutscene tools play, finish, send Signals and key properties through the engines' generic tracks [assumed: not tried].
-  Scrubbing backwards is question 3. A dedicated track type per engine is a later issue.
+  Clips of our own for montages and cutscenes: [clips.md](clips.md).
 - An MCP tool may list a package's ports for the game programmer; it adds no runtime path.
 
 ## 3. Names that change or go
@@ -462,29 +485,75 @@ Other C ABI functions keep their names: they say what the native layer does, and
 
 ## 4. Stages
 
-Each stage ends with its tests green in Core and the three engines, and with its pages in both languages.
+Order: one rule in Core (R), then the API (A), then the clips (C). The global scope (G) runs beside them. Each stage lands
+on its own, with its tests green in Core and the engines it touches, and its pages in both languages.
 
-1. **Defects of 1.6**, each with a test that fails first. No new API.
-2. **Core and C ABI**: extended options, state bits, `get_game_property`, `clear_game_property`, scaled time that does
-   not depend on the split, all-steps and hold frames, `advance_by`, world delta.
-3. **One object per engine, states, play / finish / stop, names**: Unreal, then Godot, then Unity. This touches every
-   engine test and sample, so it goes in one batch with nothing else on those files.
-4. **Values before Play, initial values in the editors, Finished and Error events, when finished.**
-5. **Manual mode** with the measurement of 2.5 and the crowd example.
-6. **Documents and sample**: page "Control an effect from the game" (operation table, states, the table of 2.4), the
-   custom-engine page, and a scene in the plugin sample (#287): one effect with buttons for every operation, a cutscene
-   that hides by tag, a crowd advanced by hand.
+| | Stage | Files | Needs | Format / ABI |
+| --- | --- | --- | --- | --- |
+| **R0–R1** | Behaviour locked by a fixture; one scope record (`root-as-spawnable.md` §6) | `Core/Source/Host`, `Core/tests/Host` | – | – |
+| **R2** | One advance path, measured | the same | R1 | – |
+| **G1** | The project's list, card scope, register, folding, package block, `globals` command and generated files | `Editor/Models/Graph/GameIoSchema.cs`, `Editor/Services/Settings`, the Game I/O card, `Converter/Cpu`, `Converter/Cli` | – | **format** (flag 1024) |
+| **G2** | The Core store and its C ABI; the package reader; Position in every Output Signal | new `LbGlobalGameIo.cpp` and Unreal wrapper, `LbEffectWorld.cpp`, `LbNamedIo*.cpp`, `LbSpawnablePackage.cpp`, `GameIo.h` | R1, G1's format | **format, ABI** |
+| **A1** | Core and C ABI: longer options, state bits, get and clear a property, values before the first step, time that does not depend on the split, all-steps and hold frames, `advance_by`, world delta | `Core/Source/Host`, `Playback.h`, `GameIo.h` | R1 | **ABI** |
+| **A2** | One object per engine, states, play / finish / stop, names (§3) | each engine's `Components` or `Player`, its tests and samples | A1 | public names |
+| **A3** | Values before Play, initial values in the editors, Finished and Error events, when finished, spawn helpers, one-effect hide / freeze / quality / priority | the same | A2 | – |
+| **G3** | The engines' side of the global scope, pickers | new files per engine | G2, A2 | – |
+| **C1** | Unreal Notify and Notify State | `clips.md` §7 | A3 (Unreal) | – |
+| **C2–C4** | Unity Timeline; Sequencer; Godot | `clips.md` §7 | A3 of that engine | – |
+| **A4** | Manual mode: the measurement of 2.5 and the crowd example | engines, documents | A3 | – |
+| **R4** | One automatic end; Game I/O, Current Camera and On Destroy inside groups | Converter, Editor, Core | R2, G2, question D | package fields |
+| **S** | Page "Control an effect from the game", custom-engine page, the sample scene (#287) | `docs/site`, plugin samples | A3, G3, C1 | – |
+
+**In parallel**
+
+1. *First wave:* R0–R1 (one worker) and G1 (one worker): no shared file. #374 (missing sockets keep their place) is
+   independent of all of this and can go at any time.
+2. *Second wave:* A1 and G2 both follow R1. They share `GameIo.h`, `LbEffectWorld.cpp` and the interop files, so one
+   worker does A1 and hands over to G2, or G2 keeps to its new files until A1 is in. R2 changes the same Core functions as
+   A1: it goes before A1, or after G2, never beside them.
+3. *Third wave:* A2 and A3, one worker per engine, three side by side. Each renames across its engine's tests and samples,
+   so nothing else may touch that engine then.
+4. *Fourth wave:* G3 and C1–C4, one worker per engine.
+
+If time runs short, the cut is after A3 and C1: R2, R4, A4 and C2–C4 change no format and can follow the RC. **G1, G2, A1
+and A2 cannot**: they settle the format, the C ABI and the public names.
 
 **Tests.** One scenario, written once as a table (call, frame, expected state, time, events) and run in every engine:
 play, play again, pause, resume, restart, finish with particles alive, stop, stop with a Signal, play from the
 Finished handler, destroy from the Finished handler, set before Play with a burst at time 0, unknown names, wrong
 thread, loading then stop. The same table runs natively against the C ABI where the operation exists there. Engine
-names: `Libera.Runtime.GameApi`, `game_api_smoke`, `LiberaGameApiVerification`.
+names: `Libera.Runtime.GameApi`, `game_api_smoke`, `LiberaGameApiVerification`. The tests of R, G and C are in their notes.
 
 **Domain check** (`liberafx-new-feature`): no new graph node and no new domain. Core gains time and state meaning that
 each engine would otherwise repeat; engines keep objects, threads and spelling.
 
 ## 5. Questions for the user
+
+### Open (2026-12-22)
+
+- **A.** **How far does "global" reach?**
+  (a) One running game: values survive a level change, previews and each Play In Editor client have their own;
+  (b) one engine world: a level change starts from the initial values; (c) the whole process.
+  Recommended: **(a)**. Weather or a rating set once must not be lost with the level, and (c) mixes the preview with the game.
+- **B.** **Position in Output Signals** (`global-game-io.md` §7).
+  (a) An optional Position pin, and every event carries a position (unconnected: the place of the effect or instance);
+  (b) no pin: a sound uses a Matrix value and packs its strength into it.
+  Recommended: **(a)**. It changes the format, so it belongs before the RC.
+- **C.** **Values from Material Parameter Collections and global shader values.**
+  (a) No door; the documents show how to write one value to both; (b) a door that reads them every frame.
+  Recommended: **(a)**, and (b) as an issue after the release if someone needs it.
+- **D.** **An effect inside an Effect node ends as it does alone** (`root-as-spawnable.md` §4).
+  (a) Yes: the root's rule for both; the node's Destroy (natural) can move earlier (groups that only run on) or later (GPU
+  particles are waited for); (b) keep today's two rules.
+  Recommended: **(a)**, as stage R4, after the bit-equal stages.
+- **E.** **A sixth reason for clips: `Jumped`** (the animation went to another section and goes on).
+  (a) Its own reason; (b) `Unknown`.
+  Recommended: **(a)**. The engine shows it for certain, and a game rarely wants to treat it as a cancel.
+- **F.** **A global Signal while an effect is paused or frozen.**
+  (a) Not delivered; (b) kept and delivered when it goes on.
+  Recommended: **(a)**. A flash of lightning ten seconds late is wrong; states belong in properties.
+
+### Answered
 
 **Answered by the user on 2026-12-19:** 1 (a) `Finish`, 3 (a) no seek, 4 (a) kept until cleared. 2 (a) wait for the longest lifetime; particles that live forever need the time below or Stop. **Added the same day:** `Finish` takes an optional time in seconds from the caller, and CPU and GPU particles can read that Finish was called, for how long, and the progress over that time.
 

@@ -1,0 +1,181 @@
+# Clips: effects in animations and cutscenes (#370)
+
+Status: design, 2026-12-22. Nothing here is built. Engine facts were read in the source: Unreal 5.9 (the parts marked
+[5.8 too] also in 5.8), Unity's Timeline 1.8.13. [assumed] was not read, and [test] can only be settled by running it.
+
+## 1. What a clip is
+
+A clip is as simple as the engine's own effect notify. It calls the game API (`game-api.md`) and has no rules of its own.
+What a project wants beyond that, it writes in a subclass, which gets the component and the reason of the end.
+
+| | Settings | Does |
+| --- | --- | --- |
+| **Libera Effect** (Notify) | package, socket, attached, offset of place, rotation and scale | plays; the effect ends by itself |
+| **Libera Effect (Timed)** (Notify State) | the same, and **Remove at once at the end** (off) | plays at the start; at the end `Finish()`, or `Stop()` when checked |
+
+- Every end goes the same way, a cancel too. No settings for cancels, Signals or rates.
+- The component is released when the effect has finished (`WhenFinished` = Destroy, `game-api.md` §2.3). Today's
+  `SpawnEffectAttached` never removes it, so clips need that stage first.
+- A dedicated server spawns nothing. A socket that does not exist: nothing plays, one warning per animation and socket.
+- An effect that neither ends by itself nor has a known longest lifetime gets a warning in the notify's Details.
+
+## 2. For the project's subclass
+
+```cpp
+UCLASS(Blueprintable)
+class ULiberaTimedEffectNotifyState : public UAnimNotifyState
+{
+    // Before Play: set values here, and the burst at time 0 has them.
+    UFUNCTION(BlueprintNativeEvent) void OnEffectSpawned(ULiberaEffectComponent* Effect, const FLiberaClipBegin& Begin) const;
+    // At the end. The default calls Finish() or Stop(). Return true when the subclass has ended the effect itself.
+    UFUNCTION(BlueprintNativeEvent) bool OnEffectEnding(ULiberaEffectComponent* Effect, const FLiberaClipEnd& End) const;
+};
+```
+
+`FLiberaClipEnd`: `Reason`, `Animation`, `Montage` (if any), `Progress` (0 to 1 in the range, at the last evaluation),
+`bReplaced` and `ReplacedBy` (another montage of the same group that is playing now).
+
+**Reasons**, with the same names in every engine:
+
+| Reason | Means |
+| --- | --- |
+| `ReachedEnd` | the animation played to the end of the range |
+| `BlendingOut` | the animation ended in its normal way and faded out before the end of the range |
+| `Interrupted` | somebody stopped it: another montage took the group, or the game called stop |
+| `Jumped` | the animation goes on somewhere else (another section, a new position) |
+| `OwnerGone` | the mesh, its actor or its world is going away |
+| `Unknown` | the engine does not say. Never a guess |
+
+The example in the documents: a Blueprint subclass that sends `Cancelled` when `Reason` is `Interrupted`, and returns true.
+
+## 3. Unreal: what the engine gives
+
+`NotifyEnd` is one function for every case, and `FAnimNotifyEventReference` carries almost nothing about why. These are
+the facts behind the missing information:
+
+- **The engine has a "reached the end" flag** [5.8 too]: `UAnimNotifyLibrary::NotifyStateReachedEnd`. False means only "not
+  marked", not "cancelled". It can also be **true wrongly**: `AddContextData` appends to a list shared by all notifies
+  of the same tick record (`GatherTickRecordData` copies the shared pointer). When one state of a montage ends in a step,
+  the others of that step carry the mark too; if they are cut next, they read as finished. → compare
+  `GetCurrentAnimationTime()` with the range instead.
+- **`bInterrupted` is private** in `FAnimMontageInstance`, without a getter. It comes out only through the montage events.
+- **`OnMontageEnded` is too late**: `TriggerMontageEndedEvent` calls `NotifyEnd` first and broadcasts afterwards.
+- **`OnMontageBlendingOut(Montage, bInterrupted)` is early enough.** A stop from game code broadcasts at once; a stop
+  from inside the animation update is queued and still comes out before the next frame's notifies. It names the montage,
+  not the play, but at that moment `IsStopped()` of the instance with the notify's montage instance id tells which it was.
+- **An interrupted montage stops sending notifies at once** (`HandleEvents` returns), so `NotifyEnd` comes with the next
+  update, at the *start* of the blend-out. One that ends normally keeps sending them while it fades, so a range that
+  outlasts it ends when the weight falls to the notify's threshold or with the montage.
+- **A second stop during a normal blend-out** sets `bInterrupted` but raises no event.
+- `Montage_Stop` and `Montage_Play` on the same group both count as interrupted. The engine does not separate "the game
+  ended it on purpose" from "something else took over"; `bReplaced` does.
+- **Replaying the same montage** merges the old and the new range into one, without an end, unless the notify has
+  `NoMergeOnConcurrentPlay` [5.8 too]. The constructor sets it. Ends are sent before begins, so the old effect hears its end
+  before the new one starts.
+- **A looping section** whose range covers the whole section gives neither end nor begin at the seam: one effect runs
+  through. A shorter range ends and begins in each round.
+- **Rate 0** (hit-stop) keeps the state alive: `Advance` collects the active states when the delta is 0.
+- **Teardown** (`UninitializeAnimation`) stops all montages as interrupted, deletes them, and only then calls `NotifyEnd`.
+  So the owner is checked first, or every death would read as a cancel.
+- **The notify object is shared** by all characters that play the animation. What belongs to one play is kept outside it.
+- **Branching points** call `BranchingPointNotifyEnd` with the montage instance id and a correct end mark, but pass an
+  empty reference on to `NotifyEnd`. The class overrides the branching functions and keeps the payload.
+
+### How the reason is found
+
+A small `UWorldSubsystem` keeps one record per play (mesh, notify instance id): component, montage instance id, range. It
+listens to `OnMontageBlendingOut` of an animation instance while that has records. At the end, the first row that holds:
+
+| | Test | Reason |
+| --- | --- | --- |
+| 1 | the actor or the component is being destroyed or unregistered, or the world is being torn down | `OwnerGone` |
+| 2 | the last time in the range is at its end (at its start when playing backwards) | `ReachedEnd` |
+| 3 | the record heard "blending out, interrupted" | `Interrupted` |
+| 4 | the record heard "blending out, not interrupted", and the montage is over or its weight is at or below the notify's threshold | `BlendingOut` |
+| 5 | the montage instance is still active and its position is outside the range | `Jumped` |
+| 6 | not from a montage, and the reference says the player is no longer active (`IsActiveContext`) | `BlendingOut` |
+| 7 | anything else | `Unknown` |
+
+### What only a test can settle [test]
+
+1. Row 4: does the end come at the weight threshold or with the end of the montage, for blend-out times 0, 0.25 s and
+   longer than the range's rest?
+2. A second interruption during a normal blend-out: is it always `Unknown`, or does "still has weight, not at the end"
+   prove it? Until shown, it stays `Unknown`.
+3. A range that ends exactly at the end of the montage: the engine holds the position a little before it. Which tolerance
+   makes row 2 hold at 30, 60 and 120 frames per second?
+4. Row 1: which of the flags is set at `NotifyEnd` for a destroyed actor, a destroyed mesh, a level unload, the end of
+   Play In Editor, and a change of the animation class (which must not be `OwnerGone`)?
+5. Row 6 for state machine transitions, blend spaces and sync groups.
+6. A jump out of a range and back into it in one update.
+7. Animation budgeting, skipped updates (URO) and a mesh that is not rendered: does the end come late, or not at all?
+8. Networked characters with root motion montages (`bIsAutonomousTickPose`), where notifies may run several times a frame.
+
+**The test table**, for a queued notify and for a branching point: normal end, blend-out inside the range, stop by the
+game, another montage of the group, another group, section jump inside and out of the range, loop with a short and a
+full range, replay of the same montage, rate 0 and back, rate −1, owner destroyed. Two states in one montage, one ending
+as the other is cut (the wrong mark above). Each row checks reason, progress, number of begins and ends, and that no
+component is left.
+
+### Preview in the animation editor
+
+Playing works like any notify. While scrubbing, notifies do not follow the time [assumed]. Showing the right picture at a
+time needs replay from the start of the range, which is #76. It is a later step.
+
+### Starting in the middle
+
+A state entered in the middle (a jump into the range) plays from its start. A subclass that wants more reads the offset in
+`FLiberaClipBegin` and calls `Play(StartTime)`, which holds the limit.
+
+## 4. Unity
+
+**An Animation Event** calls a public method on the animated object, so `Play()`, `Finish()` and `SendSignal(string)` of
+`LiberaFxEffect` are enough when the component sits there. No new class.
+
+**Timeline**: `LiberaFxEffectTrack`, bound to a `LiberaFxEffect`, with `LiberaFxEffectClip`. It lives in its own assembly
+(`Plugins/Unity/Runtime/Timeline`), compiled only when `com.unity.timeline` is installed, like the URP one.
+
+- Settings: package (empty: the component's own) and **Remove at once at the end**.
+- `OnBehaviourPlay` plays. `OnBehaviourPause` also comes when the whole graph pauses; Timeline's own clips tell the two
+  apart by `info.effectivePlayState == PlayState.Paused`, and so does ours: a paused director pauses the effect.
+- Reasons: the clip's time at its duration → `ReachedEnd`; the director stopped or destroyed inside the clip →
+  `Interrupted`; time moved elsewhere → `Jumped`; the component gone → `OwnerGone`. Timeline has no blend-out of its own.
+  Whether a stopped director reaches `OnBehaviourPause` before `OnPlayableDestroy` is [test].
+- Scrubbing outside Play Mode: replay from the clip's start when time goes back, step by the difference when it goes on,
+  as Timeline's particle clip does, through the existing `AdvancePreview`.
+
+`StateMachineBehaviour` is left out: `OnStateExit` cannot see an interruption, and a project writes those five lines.
+
+## 5. Sequencer
+
+`ULiberaEffectTrack` with one section type, in `LiberaRuntimeForUnreal` (`MovieScene` as a dependency), on a possessed or
+spawned `ULiberaEffectComponent`; the shape of the engine's own effect track. Settings as in Unity. The start plays, the
+end finishes, a jump backwards restarts, a jump into the section uses `Play(StartTime)`. Reasons: `ReachedEnd`, `Jumped`,
+`Interrupted` (the player stopped), `OwnerGone`. Float, colour and vector properties are keyed through Sequencer's ordinary
+property tracks once the component has its initial values as properties [test].
+
+## 6. Godot
+
+`LiberaFxEffect` gets the property **`active`**: true plays, false finishes. An `AnimationPlayer` keys it on a value track,
+which gives a range with nothing new to learn. `play()`, `finish()` and `send_signal()` are there for a Call Method track.
+
+An animation that is cut never reaches the key that sets false, so `active` alone would leave the effect running. The node
+therefore has **`clip_player`** (a path to the `AnimationMixer`, empty by default): when that player stops or changes to
+another animation while the effect is active, the effect finishes. Reasons on the signal `clip_ended(reason, progress)`:
+`ReachedEnd` (the key came), `Interrupted` (the player stopped or changed), `OwnerGone`, else `Unknown`. Which signals the
+player sends for `stop()`, `play()` of another animation and a cross-fade is [test].
+
+## 7. Order and files
+
+Unreal's two notifies with the tests of §3 → Unity Timeline → Sequencer → Godot. The API stage of an engine must be in
+first; beyond that the four share no file and can run side by side.
+
+| Step | Files |
+| --- | --- |
+| Unreal notifies | `Public/Animation/LiberaAnimNotify*.h`, `Private/Animation/…`, `Private/Tests/LiberaClipTests.cpp` |
+| Timeline | `Plugins/Unity/Runtime/Timeline/`, `Plugins/Unity/Editor/Tests/Host/LiberaClipVerification.cs` |
+| Sequencer | `Public/MovieScene/LiberaEffectTrack.h`, … and `LiberaRuntimeForUnrealEditor` for the track editor |
+| Godot | `Plugins/Godot/src/Player/`, `Plugins/Godot/Tests/clip_smoke.gd` |
+
+No format or C ABI change. Documents: one page "Effects in animations and cutscenes" (EN and JA), with the example of §2.
+Samples (#287): a sword trail on a Timed notify and dust on a footstep notify.
