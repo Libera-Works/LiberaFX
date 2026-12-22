@@ -44,12 +44,12 @@ def prepare(options: argparse.Namespace) -> None:
     for name in VARIANTS[1:]:
         for engine in ('godot', 'unity'):
             benchmarks.run(f'shaders --project ({name}, {engine})', [options.converter, 'shaders', '--root', ROOT, '--project', made / name / 'project.lfxsettings',
-                '--nodes', made / name, '--engine', engine, '--outdir', work / f'{name}-{engine}'], work / f'{name}-{engine}.log')
+                '--nodes', made / name, '--engine', engine, '--outdir', work / f'{name}-{engine}' / ('Resources' if engine == 'unity' else '')], work / f'{name}-{engine}.log')
         own = json.loads((work / f'{name}-godot/libera-interpreter.json').read_text(encoding='utf-8'))
         if own['shipped'] != hashlib.sha256(shipped.encode()).hexdigest():
             raise engine_run.RunError(f'{SHIPPED} and the interpreter "{name}" are not of the same source.')
         (work / f'{name}.glsl').write_text(own['simulate'], encoding='utf-8', newline='\n')
-        (work / f'{name}.compute').write_bytes((work / f'{name}-unity/LiberaGpuParticle.compute').read_bytes())
+        (work / f'{name}.compute').write_bytes((work / f'{name}-unity/Resources/LiberaProjectGpuParticle.compute').read_bytes())
     project = work / 'compile-project'
     project.mkdir(exist_ok=True)
     (project / 'project.godot').write_text('config_version=5\n\n[application]\nconfig/name="project shader compile"\n', encoding='utf-8')

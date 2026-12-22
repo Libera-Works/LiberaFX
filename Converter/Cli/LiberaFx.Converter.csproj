@@ -272,6 +272,8 @@
     <None Include="..\..\Editor\Assets\Enums\*.json" Link="Assets\Enums\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\Editor\Assets\Polymorphism\*.json" Link="Assets\Polymorphism\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\Editor\Assets\Modules\*.json" Link="Assets\Modules\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- #327: the command "shaders" makes a project's interpreter from these; an installed converter has no checkout beside it. -->
+    <None Include="..\..\Core\Shared\Shaders\**\*.lsl;..\..\Core\Shared\Shaders\**\*.shader.json" Link="Shaders\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\Editor\Assets\Modules\*.lfxgroup" Link="Assets\Modules\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

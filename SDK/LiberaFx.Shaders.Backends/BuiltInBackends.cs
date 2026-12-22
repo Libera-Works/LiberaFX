@@ -19,6 +19,9 @@ public abstract class BuiltInShaderBackend : IShaderBackend
     public virtual string ManifestPath => ShaderSdk.ManifestFileName;
     public abstract ShaderOutput Emit(ShaderModule module, string profile, ShaderEmitContext context);
 
+    /// <summary>Where the shipped output of a module goes, relative to <see cref="PluginRoot"/>.</summary>
+    public string OutputPath(ShaderModule module, string profile) => OutputOf(module, profile, Id).Path;
+
     protected static ShaderProfileOutput OutputOf(ShaderModule module, string profile, string backend) =>
         module.Profiles[profile].Outputs.GetValueOrDefault(backend)
         ?? throw new InvalidDataException($"Shader module '{module.Id}' has no {backend} output for '{profile}'.");

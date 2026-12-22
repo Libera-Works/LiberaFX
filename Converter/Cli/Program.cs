@@ -248,7 +248,7 @@ internal static class Converter
         writer.WriteLine("Mapped .lfxrm: [--resource-map <file>] --binding-snapshot <file> --target-engine <engine> --target-project <guid>");
         writer.WriteLine("The project identity document is used unless an identical --resource-map is supplied. Snapshot assertions are not live verification.");
         writer.WriteLine("       LiberaFxConverter shaders [--verify] [--root <repository>] [--plugins <directory>]");
-        writer.WriteLine("       LiberaFxConverter shaders --project <project.lfxsettings> --nodes <directory> --outdir <directory> [--engine godot] (trial, #326)");
+        writer.WriteLine("       LiberaFxConverter shaders --project <project.lfxsettings> --nodes <directory> --outdir <directory> [--engine godot|unity] (#327)");
         writer.WriteLine("       LiberaFxConverter parameters --project <project.lfxsettings> --plugin unreal|unity|godot --outdir <directory> [--verify]");
         writer.WriteLine("Parameters: write the shader files of the project's material parameters; --verify writes nothing and exits with 1 when they are stale.");
         writer.WriteLine("       LiberaFxConverter globals --project <project.lfxsettings> --plugin unreal|unity|godot|c --outdir <directory> [--verify]");

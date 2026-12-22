@@ -89,6 +89,8 @@ public sealed record ShaderModule
     public int SchemaVersion { get; init; } = 1;
     public required string Id { get; init; }
     public int Version { get; init; } = 1;
+    /// <summary>The manifest gets the SHA-256 of each output: a project's own version of the shader is made from exactly one shipped text (#327).</summary>
+    public bool Fingerprint { get; init; }
     public required string Prefix { get; init; }
     public required string Source { get; init; }
     /// <summary>

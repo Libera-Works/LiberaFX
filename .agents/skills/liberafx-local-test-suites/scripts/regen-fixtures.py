@@ -191,8 +191,10 @@ def add_fixtures(steps: Steps, program: Path) -> None:
     built = [Step('converter: clock', [*converter[0], 'convert', str(tests / 'clock.lfxproj'), str(out / 'clock/clock.lfxp')])]
     for name in ('good', 'broken', 'changed'):   # #326: the interpreter with the shader function of the pack that the writer left there
         pack = out / 'project-shader' / name
-        built.append(Step(f'converter: project interpreter ({name})', [*converter[1], 'shaders', '--root', str(repo), '--project', str(pack / 'project.lfxsettings'),
-                                                                       '--nodes', str(pack), '--outdir', str(pack)]))
+        for engine, folder in (('godot', pack), ('unity', pack / 'unity/Resources')):
+            if (name, engine) != ('changed', 'unity'):  # #327: Unity's test edits the list instead, its compiler needs minutes for a shader
+                built.append(Step(f'converter: project interpreter ({name}, {engine})', [*converter[1], 'shaders', '--root', str(repo), '--engine', engine,
+                    '--project', str(pack / 'project.lfxsettings'), '--nodes', str(pack), '--outdir', str(folder)]))
     built += [Step('gpu-core export', [*gpu_tests[0], '--export', str(out / 'gpu-core')]),
               Step('gpu-fluid export', [*gpu_tests[1], '--export-fluid', str(out / 'gpu-fluid')])]
     follows = {'--project-shader-fixtures': built,

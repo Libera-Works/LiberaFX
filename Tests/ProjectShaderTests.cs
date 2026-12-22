@@ -75,6 +75,7 @@ internal static class ProjectShaderTests
             SharedExample(Path.Combine(root, "example"));
 
             Fingerprint(root, first.Source);
+            UnityFiles(root);
             ProjectNodePacks.Use([Path.Combine(root, "first")], "studio");
             var own = Kernel(Compile(project: true));
             var builtIn = own.GetProperty("operatorPacks")[0].GetRawText();
@@ -125,12 +126,7 @@ internal static class ProjectShaderTests
         var repository = GodotPackagePreviewTests.FindRepositoryRoot();
         string settings = Path.Combine(root, "project.lfxsettings"), output = Path.Combine(root, "shader");
         File.WriteAllText(settings, """{ "version": 1, "owner": "studio" }""");
-        using var converter = Process.Start(new ProcessStartInfo(TestEnvironment.ConverterExecutable(),
-            ["shaders", "--root", repository, "--project", settings, "--nodes", Path.Combine(root, "first"), "--outdir", output]) { RedirectStandardError = true, RedirectStandardOutput = true })!;
-        var printed = converter.StandardOutput.ReadToEndAsync();
-        var error = converter.StandardError.ReadToEnd();
-        converter.WaitForExit();
-        Require(converter.ExitCode == 0, "shaders --project: " + printed.Result + error);
+        RunConverter(0, "--root", repository, "--project", settings, "--nodes", Path.Combine(root, "first"), "--outdir", output);
         using var file = JsonDocument.Parse(File.ReadAllText(Path.Combine(output, "libera-interpreter.json")));
         var plugin = File.ReadAllText(Path.Combine(repository, "Plugins/Godot/src/Gpu/Shaders/LiberaGpuParticle.cpp")).Replace("\r\n", "\n");
         var start = plugin.IndexOf("kLbGpuParticleSimulate", StringComparison.Ordinal);
@@ -143,6 +139,52 @@ internal static class ProjectShaderTests
         var step = pack.GetProperty("operators")[0];
         Require(step.GetProperty("typePolicy").GetString() == "FloatBroadcast" && string.Join(' ', step.GetProperty("inputs").EnumerateArray()
             .Select(input => $"{input.GetProperty("id").GetString()}:{input.GetProperty("type").GetString()}")) == "edge0:Float edge1:Float value:Float", "The file says how the operator is called");
+    }
+
+    private static string RunConverter(int exitCode, params string[] arguments)
+    {
+        using var converter = Process.Start(new ProcessStartInfo(TestEnvironment.ConverterExecutable(), ["shaders", .. arguments]) { RedirectStandardError = true, RedirectStandardOutput = true })!;
+        var printed = converter.StandardOutput.ReadToEndAsync();
+        var error = converter.StandardError.ReadToEnd();
+        converter.WaitForExit();
+        Require(converter.ExitCode == exitCode, $"shaders --project ended with {converter.ExitCode}: {printed.Result}{error}");
+        return printed.Result + error;
+    }
+
+    // #327: Unity's files, written with the sources that the converter has beside it.
+    private static void UnityFiles(string root)
+    {
+        string settings = Path.Combine(root, "project.lfxsettings"), output = Path.Combine(root, "Assets", "Resources");
+        string Write(string pack, int exitCode = 0, string? to = null) =>
+            RunConverter(exitCode, "--project", settings, "--nodes", Path.Combine(root, pack), "--engine", "unity", "--outdir", to ?? output);
+        JsonElement Read(string path)
+        {
+            using var file = JsonDocument.Parse(File.ReadAllText(path));
+            return file.RootElement.Clone();
+        }
+        Require(Write("first", 1, Path.Combine(root, "Shaders")).Contains("named Resources", StringComparison.Ordinal), "Unity finds the files in a Resources folder only");
+        Write("first");
+        var package = Path.Combine(GodotPackagePreviewTests.FindRepositoryRoot(), "Plugins/Unity/Runtime/Resources");
+        var list = Read(Path.Combine(output, "LiberaProjectInterpreter.json"));
+        Require(Read(Path.Combine(package, "LiberaShaders.manifest.json")).GetProperty("shaders").EnumerateArray().Single(entry => entry.TryGetProperty("textHash", out _))
+            .GetProperty("textHash").GetString() == list.GetProperty("shipped").GetString(), "The list names the package's own shader");
+        var table = list.GetProperty("table").GetString()!;
+        var path = Path.Combine(output, "LiberaProjectGpuParticle.compute");
+        var text = File.ReadAllText(path);
+        foreach (var part in new[] { $"#pragma kernel LiberaTable_{table}\n", "\n#line 1 \"studio.nodes.fx/shaders/step.lsl\"\n// The same curve", "if (op == 1024u) return StudioStep(a, b, c);" })
+            Require(text.Contains(part, StringComparison.Ordinal), "The shader has not: " + part);
+        // Without what was added it is the shipped shader.
+        var rest = Regex.Replace(text, @"^#pragma kernel LiberaTable_\w+\n|\n\[numthreads\(1, 1, 1\)\] void LiberaTable_\w+\(\) \{\}\n$|\n// The project's node packs.*?return 0\.0;\n\}\n\n|    else if \(op >= 1024u\)\n    \{.*?\n    \}\n", "", RegexOptions.Singleline);
+        Require(rest == File.ReadAllText(Path.Combine(package, "LiberaGpuParticle.compute")).Replace("\r\n", "\n"), "It is the shipped shader and the project's functions");
+        var time = File.GetLastWriteTimeUtc(path);
+        Require(Write("first").Split("unchanged:").Length == 3 && File.GetLastWriteTimeUtc(path) == time, "A second run writes nothing");
+        Pack(Path.Combine(root, "newer"), Curve, Operators("1.0.1"));
+        var printed = Write("newer");
+        Require(printed.Split("unchanged:").Length == 2 && printed.Contains("wrote:", StringComparison.Ordinal), "A new version number alone writes the list only: " + printed);
+        Write("changed");
+        Require(Read(Path.Combine(output, "LiberaProjectInterpreter.json")).GetProperty("table").GetString() != table, "Another function gives the kernel another name");
+        var none = Directory.CreateDirectory(Path.Combine(root, "none")).Name;
+        Require(Write(none).Split("no longer needed").Length == 3 && Directory.GetFiles(output).Length == 2, "Files that nobody needs are named, not deleted");
     }
 
     /// <summary>

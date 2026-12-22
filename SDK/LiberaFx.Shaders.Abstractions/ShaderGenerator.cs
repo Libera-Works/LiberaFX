@@ -1,5 +1,7 @@
 using System.Reflection;
 using System.Runtime.Loader;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 
 namespace LiberaFx.Shaders;
@@ -103,6 +105,9 @@ public static class ShaderGenerator
         return result;
     }
 
+    /// <summary>SHA-256 of a generated text with LF line ends, in lower-case hex digits.</summary>
+    public static string TextHash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text.Replace("\r\n", "\n"))));
+
     /// <summary>One manifest per backend (keyed by its repository-relative path): what was generated and how engines bind it.</summary>
     public static IReadOnlyDictionary<string, string> Manifests(IReadOnlyList<GeneratedShader> shaders, ShaderEmitContext? context = null)
     {
@@ -119,6 +124,7 @@ public static class ShaderGenerator
                 moduleVersion = item.Module.Version,
                 profile = item.Profile,
                 path = item.Output.Path.Replace('\\', '/'),
+                textHash = item.Module.Fingerprint ? TextHash(item.Output.Content) : null,
                 // Only outputs with sources list them (Godot), so the other manifests stay as they were.
                 sources = item.Output.Sources.Count == 0 ? null : item.Output.Sources.Select(source => source.Path.Replace('\\', '/')),
                 bindings = item.Output.Bindings.Select(binding => new { name = binding.Name, engineName = binding.EngineName, slot = binding.Slot })

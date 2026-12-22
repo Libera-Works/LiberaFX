@@ -8,13 +8,20 @@ using LiberaFx.Shaders;
 using LiberaFx.Shaders.Backends;
 
 /// <summary>
-/// "shaders --project" (#326, a trial: docs/design/shared-contracts.md 8.7): the project's own GPU particle interpreter, which is the
-/// shipped one and the shader functions of the project's node packs. Godot reads the folder it writes; the files for Unity and
-/// Unreal are for measuring their compilers only.
+/// "shaders --project" (#326 and #327, docs/design/shared-contracts.md 8.7): the project's own GPU particle interpreter, which is the
+/// shipped one and the shader functions of the project's node packs. Godot reads one file; Unity a "Resources" folder with the compute
+/// shader and the list of operators. The file for Unreal is for measuring its compiler only.
 /// </summary>
 internal static partial class ProjectShaderCommand
 {
     public const string FileName = "libera-interpreter.json";
+    /// <summary>What Unity loads by name (LiberaFxProjectShaders.cs): the list of operators, and the shipped shader with "Project" in its name.</summary>
+    public const string UnityList = "LiberaProjectInterpreter.json";
+    public static string UnityName(string shipped) => "LiberaProject" + Path.GetFileName(shipped)["Libera".Length..];
+    // The simulation is the only place where an author can put such an operator. Four more modules have a copy of the interpreter
+    // (GpuRenderGraph, GpuRenderGraphBatch, GpuTopologyCustom, GpuTopologyRender): they join when a Render Graph can have one, not
+    // before, because Unity's compiler needs minutes for each.
+    private const string Module = "GpuParticle";
 
     public static int Run(IReadOnlyList<string> args)
     {
@@ -45,55 +52,97 @@ internal static partial class ProjectShaderCommand
         if (packs.Count == 0)
         {
             Console.WriteLine("No node pack of the project has a shader function; the shipped interpreter runs everything.");
+            // Not deleted: the folder is the project's.
+            string[] present = Directory.Exists(outdir) ? Directory.GetFiles(outdir) : [];
+            foreach (var old in present.Order(StringComparer.Ordinal))
+                if (Path.GetFileName(old) is var name && (name == FileName || name == UnityList || name.StartsWith("LiberaProject", StringComparison.Ordinal) && name.EndsWith(".compute", StringComparison.Ordinal)))
+                    Console.WriteLine($"no longer needed, delete it: {old}");
             return 0;
         }
-        root ??= ShaderCommand.FindRepositoryRoot(Environment.CurrentDirectory) ?? throw new DirectoryNotFoundException("Run inside the LiberaFX repository or pass --root.");
-        var shipped = ShaderModule.LoadAll(Path.Combine(root, ShaderCommand.ModulesFolder)).Single(module => module.Id == "gpu-particle");
-        var (own, files) = Compose(shipped, packs);
+        // The converter has the sources beside it, of its own version; --root takes a checkout's.
+        var folder = root is null ? Path.Combine(AppContext.BaseDirectory, "Shaders") : Path.Combine(root, ShaderCommand.ModulesFolder);
+        var shipped = ShaderModule.Load(Path.Combine(folder, Module, Module + ".shader.json"));
+        var files = new List<string>();
+        var functions = Functions(packs, files);
         Directory.CreateDirectory(outdir);
-        void Write(string name, string text)
-        {
-            File.WriteAllText(Path.Combine(outdir, name), text, new UTF8Encoding(false));
-            Console.WriteLine($"wrote: {Path.Combine(outdir, name)}");
-        }
-        if (engine == "godot")
-        {
-            var backend = new GodotShaderBackend();
-            string Kernel(ShaderModule module) => backend.Kernel(module, module.Kernels.Single(kernel => kernel.Name == "Simulate")).Text.Replace("\r\n", "\n");
-            // One file: its text and its table are always of the same version.
-            Write(FileName, JsonSerializer.Serialize(new
-            {
-                schemaVersion = 1,
-                // The plugin's own text, as it is compiled into it: another plugin has other bindings or another packet layout.
-                shipped = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("\n" + Kernel(shipped)))),
-                files,
-                packs = packs.Select(pack => new
-                {
-                    id = pack.Pack.Id, version = pack.Pack.Version, source = pack.Pack.ShaderSource,
-                    operators = pack.Operators.Select(item => new
-                    {
-                        op = item.Number, id = item.Operator.Id, typePolicy = item.Operator.Descriptor.Policy.ToString(),
-                        inputs = item.Operator.Descriptor.Inputs.Select(input => new { id = input.Id, type = input.DefaultType.ToString() })
-                    })
-                }),
-                simulate = Lines(Kernel(own))
-            }, new JsonSerializerOptions { WriteIndented = true }).Replace("\r\n", "\n") + "\n");
-        }
+        if (engine == "godot") WriteGodot(outdir, shipped, functions, files, packs);
+        else if (engine == "unity") WriteUnity(outdir, shipped, functions, files, packs);
         else
         {
-            var output = BuiltInShaderBackends.CreateRegistry().Get(engine).Emit(own, ShaderProfiles.Compute, ShaderEmitContext.Current);
-            Write(Path.GetFileName(output.Path), output.Content.Replace("\r\n", "\n"));
+            var output = BuiltInShaderBackends.CreateRegistry().Get(engine).Emit(Compose(shipped, functions), ShaderProfiles.Compute, ShaderEmitContext.Current);
+            Write(outdir, Path.GetFileName(output.Path), output.Content);
         }
         Console.WriteLine($"{packs.Sum(pack => pack.Operators.Count)} operator(s) of {packs.Count} node pack(s).");
         return 0;
     }
 
+    // A file with the same text is left alone, so an engine imports only what changed: a compiler may need minutes for one shader.
+    private static void Write(string outdir, string name, string text)
+    {
+        string path = Path.Combine(outdir, name), content = text.Replace("\r\n", "\n");
+        if (File.Exists(path) && File.ReadAllText(path).Replace("\r\n", "\n") == content)
+        {
+            Console.WriteLine($"unchanged: {path}");
+            return;
+        }
+        File.WriteAllText(path, content, new UTF8Encoding(false));
+        Console.WriteLine($"wrote: {path}");
+    }
+
+    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
+
+    // What Core needs to know of the packs (setProjectOperators), the same for every engine.
+    private static object[] List(IReadOnlyList<ProjectShaderPack> packs) => [.. packs.Select(pack => new
+    {
+        id = pack.Pack.Id, version = pack.Pack.Version, source = pack.Pack.ShaderSource,
+        operators = pack.Operators.Select(item => new
+        {
+            op = item.Number, id = item.Operator.Id, typePolicy = item.Operator.Descriptor.Policy.ToString(),
+            inputs = item.Operator.Descriptor.Inputs.Select(input => new { id = input.Id, type = input.DefaultType.ToString() })
+        })
+    })];
+
+    // One file: its text and its list are always of the same version.
+    private static void WriteGodot(string outdir, ShaderModule shipped, string functions, IReadOnlyList<string> files, IReadOnlyList<ProjectShaderPack> packs)
+    {
+        var backend = new GodotShaderBackend();
+        string Kernel(ShaderModule module) => backend.Kernel(module, module.Kernels.Single(kernel => kernel.Name == "Simulate")).Text.Replace("\r\n", "\n");
+        Write(outdir, FileName, JsonSerializer.Serialize(new
+        {
+            schemaVersion = 1,
+            // The plugin's own text, as it is compiled into it: another plugin has other bindings or another packet layout.
+            shipped = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("\n" + Kernel(shipped)))),
+            files,
+            packs = List(packs),
+            simulate = Lines(Kernel(Compose(shipped, functions)), index => index.ToString(), "0")
+        }, Indented) + "\n");
+    }
+
+    // Unity imports a compute shader as an asset of its own, so the list is a file beside it. "table" is the hash of the list, and the
+    // shader has a kernel of that name: files of two different runs (a half copied folder, a merge) are found when they are loaded.
+    private static void WriteUnity(string outdir, ShaderModule shipped, string functions, IReadOnlyList<string> files, IReadOnlyList<ProjectShaderPack> packs)
+    {
+        if (Path.GetFileName(outdir) != "Resources") throw new InvalidDataException($"{outdir}: Unity loads the files by name, so --outdir must be a folder named Resources under the project's Assets.");
+        var backend = new UnityShaderBackend();
+        string Emit(ShaderModule module) => backend.Emit(module, ShaderProfiles.Compute, ShaderEmitContext.Current).Content;
+        var fingerprint = ShaderGenerator.TextHash(Emit(shipped)); // as "textHash" in LiberaShaders.manifest.json of the Unity package
+        var list = List(packs);
+        // Without the packs' versions: a new number alone must not start the shader compiler.
+        var table = ShaderGenerator.TextHash(fingerprint + string.Concat(packs.Select(pack => $"{pack.Pack.Id} {pack.Pack.ShaderSource}\n" +
+            string.Concat(pack.Operators.Select(item => $"{item.Number} {NodePackShader.Call(item.Operator)}\n")))))[..8];
+        var name = UnityName(backend.OutputPath(shipped, ShaderProfiles.Compute));
+        var text = $"#pragma kernel LiberaTable_{table}\n" + Emit(Compose(shipped, functions)).Replace("\r\n", "\n") +
+            $"\n[numthreads(1, 1, 1)] void LiberaTable_{table}() {{}}\n";
+        Write(outdir, name, Lines(text, index => $"\"{files[index - 1]}\"", $"\"{name}\""));
+        Write(outdir, UnityList, JsonSerializer.Serialize(new { schemaVersion = 1, shipped = fingerprint, table, packs = list }, Indented) + "\n");
+    }
+
     // The shipped source has no place for this, so that the shipped shaders do not change; both places must be found once.
     private const string Before = "bool LiberaGpuPureOperation(uint op,", After = "    else return false;\n    return true;\n}\n";
 
-    private static (ShaderModule Module, IReadOnlyList<string> Files) Compose(ShaderModule shipped, IReadOnlyList<ProjectShaderPack> packs)
+    // The project's functions and the one that calls them by number. files: where each came from, for messages.
+    private static string Functions(IReadOnlyList<ProjectShaderPack> packs, List<string> files)
     {
-        var files = new List<string>();
         var functions = new StringBuilder("\n// The project's node packs (#326).\n");
         var names = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var pack in packs)
@@ -109,7 +158,11 @@ internal static partial class ProjectShaderCommand
         functions.Append("float LiberaGpuProjectScalar(uint op, float a, float b, float c, float d)\n{\n");
         foreach (var item in packs.SelectMany(pack => pack.Operators))
             functions.Append($"    if (op == {item.Number}u) return {item.Operator.Lsl}({string.Join(", ", new[] { "a", "b", "c", "d" }.Take(item.Operator.Descriptor.MaxInputs))});\n");
-        functions.Append("    return 0.0;\n}\n\n");
+        return functions.Append("    return 0.0;\n}\n\n").ToString();
+    }
+
+    private static ShaderModule Compose(ShaderModule shipped, string functions)
+    {
         const string branch = """
                 else if (op >= 1024u)
                 {
@@ -130,16 +183,17 @@ internal static partial class ProjectShaderCommand
         if (before < 0 || after < 0 || source.LastIndexOf(Before, StringComparison.Ordinal) != before)
             throw new InvalidDataException("The interpreter's source has changed: the place for a project's operators is not found.");
         source = source[..before] + functions + source[before..after] + branch.Replace("\r\n", "\n") + source[after..];
-        return (shipped with { SourceText = source }, files);
+        return shipped with { SourceText = source };
     }
 
-    // Each project file keeps its own line numbers in the compiler's messages ("ERROR: 2:14: ..." is line 14 of files[1]).
-    private static string Lines(string text)
+    // Each project file keeps its own line numbers in the compiler's messages. GLSL has numbers for files ("ERROR: 2:14: ..." is line 14
+    // of files[1]), HLSL has names.
+    private static string Lines(string text, Func<int, string> file, string own)
     {
         var lines = text.Split('\n');
         for (var index = 0; index < lines.Length; index++)
             if (Marker().Match(lines[index]) is { Success: true } marker)
-                lines[index] = marker.Groups[1].Value == "0" ? $"#line {index + 2} 0" : $"#line 1 {marker.Groups[1].Value}";
+                lines[index] = marker.Groups[1].Value == "0" ? $"#line {index + 2} {own}" : $"#line 1 {file(int.Parse(marker.Groups[1].Value))}";
         return string.Join('\n', lines);
     }
 
