@@ -1,330 +1,178 @@
-# Axes and units of the values a material reads (#375)
+# What a material and a game's points get: plain numbers and a few special ports (#375, #367)
 
-Status: **proposal**, 2026-12-22, changed the same day. §8 is built (Rotation and Length in the conversion helpers, the
-guide's lines). §11 answers "nobody should have to choose which value is converted" and **recommends another way than
-§2-§4 and §6**: the engine's side says it, once. §2-§4 and §6 stay as the description of the first way until the user has decided;
-nothing of them is built. #367 is the way into an effect (shared points), and §11.6 changes who says it there too.
+Status: **proposal**, 2026-12-22, after the user's direction: *a material is a world of UV and plain numbers, and LIBERA FX decides
+what they mean there; only a few special ports, such as a world position offset, are converted.* Built so far: the helpers and guide
+lines of §7. Everything here about the engines is read from the code; no picture was made for it.
 
-## 1. Today
+**The rule: the port decides, by its name.** Nobody chooses a kind for a value. A plain parameter is never converted, a special port
+always is.
 
-A value goes to a material as the graph computed it: X right, Y up, Z forward, metres, a position relative to the
-effect's origin O. Nothing on the way converts it:
+## 1. The material world
 
-- per particle, CPU: `MaterialParameters::write` (Core), `LiberaFxParameterRows` (Unity);
-- per particle, GPU: the shared shader `GpuInstanceParameters.lsl`;
-- animated Engine Material parameters (model, ribbon, metaball): each adapter sets the number it gets.
+A plain parameter (UV, colour, strength, time) has the same numbers in every engine. LIBERA FX guarantees for its own materials and
+textures:
 
-One effect at O = (10, 20, 30) m that passes six directions, the position (1, 2, 3) m and the length 0.25 m. *Should* is
-`libera_coordinate_convert` of the built library with each engine's basis; *gets* is read from the code.
-
-| Value | Every material gets | Unreal should get | Unity should get | Godot should get |
-|---|---|---|---|---|
-| right / left | (±1, 0, 0) | (0, ±1, 0) | (±1, 0, 0) | (±1, 0, 0) |
-| up / down | (0, ±1, 0) | (0, 0, ±1) | (0, ±1, 0) | (0, ±1, 0) |
-| front / back | (0, 0, ±1) | (±1, 0, 0) | (0, 0, ±1) | (0, 0, ∓1) |
-| position | (1, 2, 3) | (3300, 1100, 2200) | (11, 22, 33) | (11, 22, −33) |
-| length | 0.25 | 25 | 0.25 | 0.25 |
-
-In Unreal "right" is read as forward, "up" as right and "front" as up; no direction is right. In Godot front and back are
-swapped. In Unity only the position is wrong. The engine pictures come with the test (§9).
-
-## 2. A meaning per parameter
-
-The words of #367: **Value** (the default), **Position, Vector, Direction, Rotation, Length**. A parameter has one
-meaning for its four numbers.
-
-| Meaning | x, y, z | w |
-|---|---|---|
-| Value | as computed | as computed |
-| Position | axes, units, + O | as computed |
-| Vector | axes, units | as computed |
-| Direction | axes | as computed |
-| Rotation | axes and handedness | as computed |
-| Length | units | units |
-
-A length together with another kind of number needs two parameters. Value writes the same package bytes as today.
-
-**Where it is declared**
-
-- *Per particle*: a column **Kind** in the project's list (Settings ▸ Project ▸ Material Parameters, and MCP). The list's
-  existing "Meaning" is a free text and stays. The kind belongs to the name: every effect and every material agree on it.
-  Changing the kind of a used parameter changes what materials read, so the page says so.
-- *Animated*: a choice beside the parameter on the Engine Material or Engine Model node, kept by name and slot when the
-  material is read again. A scalar parameter offers Value and Length only, a texture none.
-
-**What the author sees**: the pin's tooltip and the Inspector name the kind and the result ("Direction: arrives along
-the engine world's axes").
-
-**Defaults**: an engine material's own default is already in the engine's numbers and is never converted; only a wired
-value is. A default in the project's list is in effect axes and metres and is converted, in the package and in the shader
-file `parameters` writes. A default Position is a point of the world: axes and units, without O. The shader file knows the
-engine's standard axes, not a project's own Effect Axes; `parameters` gets an option for those.
-
-**A forgotten meaning**: a hint, not an error, as in #367. The compiler walks back from a parameter without a meaning
-through simple math; when it reaches a source that is in space (Render Particle Position, Velocity, Tangent or
-Orientation, a view or matrix axis, the Owner Matrix) it names the parameter and the likely kind. Choosing Value ends the
-hint, so "not chosen" and "Value" are stored differently and act the same.
-
-## 3. Which space
-
-**The engine's world**: its axes, its units, O added to a Position. Not camera-relative: a value is computed once per
-frame, but a frame has many views (shadows, reflections, split screen).
-
-- *Turned or scaled effect*: as in #367, the owner's turn and scale are not added by the meaning. The author adds them
-  with the Owner Matrix or Draw Matrix. Render Particle Position and Velocity already have them; Orientation has not
-  (simulation space), so the hint says so for it.
-- *Moving effect*: O is fixed at the first update (`docs/site/large-worlds.md`), so a Position stays right.
-- *What to compare with*: Unreal Absolute World Position and PixelNormalWS. Unity world position and normal; in HDRP the
-  *Absolute World* position, because *World* is camera-relative there. Godot's `fragment()` has view space: turn a
-  direction with `VIEW_MATRIX`, or compare in `vertex()` with `MODEL_MATRIX`.
-
-**Large worlds.** O is added in double, but a material parameter is a float. One step of a world position is:
-
-| Distance from the engine's zero | Unreal (cm) | Unity, Godot (m) |
-|---|---|---|
-| 10 km | 0.06 cm | 0.1 cm |
-| 100 km | 1 cm | 0.8 cm |
-| 1,000 km | 8 cm | 6 cm |
-
-Unreal's own world position is more exact than that, so there the parameter is the limit. The way out needs no other
-kind: pass the **Vector** from the particle to the place and add it to the engine's own instance position in the material.
-Both are small or exact at any distance. The guide shows it as the usual way for large worlds.
-
-## 4. Where it is converted, and the cost
-
-One Core function turns four floats with a basis, O and a kind. It serves CPU particles and animated parameters. Unity's
-own loop and the adapters call it or use the same numbers; Core hands them out through one additive C ABI function.
-
-For GPU particles the shared shader gets a table of 5 vectors per kind (a 4×4 matrix and an offset; 25 vectors, 400
-bytes), so no engine has a shader of its own. The kind goes in unused high bits of the block's offset word.
-
-| | Cost |
+| | Rule |
 |---|---|
-| Parameter without a meaning, in a draw without any | none: the kernel used is today's |
-| Parameter with a meaning, GPU | per instance 16 multiply-adds, 4 additions and 5 constant reads |
-| Value parameter in a draw that has another with a meaning | one comparison per instance |
-| CPU particle or animated parameter | the same arithmetic once in Core, no allocation |
+| U, V | (0, 0) is the picture's top left; U grows to the right, V **down** |
+| A flow or offset of (0, 1) | adds to V: the sampling place goes down, so the picture moves up |
+| Rotation in UV (Transform UV) | a positive angle turns the sampling place clockwise as seen, the picture the other way |
+| Procedural Texture | the same texel at the same UV in every engine |
+| Normal Map | red to the right, green **down** (Flip Y = 0) |
+| Speed 1 | one UV unit a second, whatever the size of the plane |
 
-These are counted from the planned code, not measured. "None" needs two kernels, `Write` and `WriteTurned`, made from
-**one source** with a define; the draw chooses. Nobody maintains two.
+**Do the engines agree today?** The pixel program, its textures and the UVs of LIBERA's shapes and ribbons use the same numbers in all
+three. LIBERA's sprite pass in Unity turns V over before the program, because Unity's quad starts at the bottom. What does not agree:
 
-**Batches.** Several effects' CPU sprites may share one dispatch (`draw-batching.md`), and their origins differ: the batch
-moves only the sprite's own position output. A Position parameter there also needs its member's offset, which the batch
-already holds (`Segments`, `SegmentOf`). So `WriteTurned` has a batch variant that adds it, from the same source; an offset
-is at most 1 km, so it costs no precision. Other kinds need nothing. Which draws merge does not change. An opaque
-constant (an unwired Position) gets no offset.
+| Case | Unreal, Godot | Unity | Proposal |
+|---|---|---|---|
+| Engine Material on a **sprite** | V grows down | V grows **up**: a flow of (0, 1) runs the other way | stays: Unity's own textures need it. A line in the guide: use `1 - v` for LIBERA's flow |
+| Procedural Texture in an Engine Material on a sprite | upright | upside down | the same line |
+| Procedural Material on an imported **Engine Model** (CPU and Direct; the GPU renderer refuses the pair) | upright | upside down: the mesh's V grows up and the shader takes it as it is | a defect: turn V for engine meshes in Unity's shader |
+| Engine texture on a LIBERA shape | upright | upside down (the guide says it for Point Texture) | stays, a line in the guide |
+| Normal Map in an Engine Material | Unreal reads green down: right. Godot reads green up | reads green up | the texture stays the same; Unity's and Godot's material turns green over. A line in the guide |
 
-## 5. Particle Output events: raw
+The shared function `LiberaDistortionOffset` would read a normal map with green *up*, against LIBERA's own Normal Map. Nothing calls
+it that way today; it is made to agree when something does. The Unity cases need one picture each before the guide says them.
 
-Recommended: as computed, like Game I/O. An event says a width and four numbers but not what they mean; games that read
-events today convert them themselves and would be converted twice; and one rule ("what an effect hands to code is in
-effect space; a helper converts it") is easier to remember than two. Materials differ because a material cannot call a
-helper. The guide now says it at both places.
+## 2. The special ports
 
-## 6. Package and versions
+Two, both optional input pins on the **Render Output** of a Sprite or Model Renderer (CPU, GPU, Direct Draw), Float3:
 
-Additive, format versions stay 1: a parameter block and an animated input get an optional kind, written only when it is
-not Value. An old package has none and plays as before. Decide before the RC, because a kind added to a shipped
-parameter later changes what its materials read.
+| Port | Give it, in the effect | The material gets | For |
+|---|---|---|---|
+| **World Offset** | metres, X right, Y up, Z forward | the engine's world axes and units | moving vertices; the way from the particle to a place |
+| **World Direction** | the same axes, any length | the engine's world axes, same length | light, wind, a surface's normal |
 
-## 7. What changes for existing effects
+For (1, 2, 3): World Offset is (300, 100, 200) in Unreal, (1, 2, 3) in Unity, (1, 2, −3) in Godot. World Direction is (3, 1, 2) in Unreal
+and the same as World Offset in the other two.
 
-Nothing until someone chooses a kind. The samples that pass a direction or a place get one in the same change, and their
-materials lose the turning they do by hand, if any.
+Not in the list, and why:
 
-## 8. Built with this note
+- **World position** (a hit point): World Offset from the particle to the place, added to the particle's own position in the material. A
+  float cannot hold a far place exactly (1 cm steps at 100 km in Unreal), and batched effects have different origins; an offset
+  has neither problem.
+- **World length**: it is the length of a World Offset, or 100 times in an Unreal material.
+- **Rotation**: two directions, or the particle's own orientation, which the model already has.
 
-`SpatialValueKind` Rotation = 7 (4 numbers) and Length = 8 (1 to 4 numbers) in Core, the C ABI, Unreal, Unity and Godot:
-the convert helpers, Set Game Spatial Property and the spatial signals. 6 stays a draw's own transform and is refused
-from a game, as before. The guides (EN, JA) say what a material gets today and how to turn it by hand; those lines are
-replaced when kinds exist.
+As for every value, the effect's own turn and scale are not added; the author does that with the Owner Matrix or Draw Matrix.
+
+## 3. Engine Materials
+
+LIBERA FX never changes a user's material, so the material reads the port, with what exists already: two new names in LIBERA's own list,
+`libera.params/WorldOffset` and `libera.params/WorldDirection` (channels 24-27 and 28-31, unused today).
+
+| | Read it | Connect it |
+|---|---|---|
+| Unreal | **Libera Parameter** node, `libera.params/WorldOffset` | to **World Position Offset** |
+| Unity | sub graph **LiberaParameter**, or `LIBERA_PARAMETER(libera, WorldOffset, v.liberaRow)` | add to the world position in the vertex stage |
+| Godot | **Libera Parameter** node, or `LIBERA_PARAMETER(libera_WorldOffset)` | `VERTEX += inverse(mat3(MODEL_MATRIX)) * offset` in `vertex()` |
+
+**One vector per particle moves the whole particle**, which its Position does already. To bend a shape, the material multiplies the vector
+by its own weight per vertex (height, UV, noise). That is the use of the port, and the guide shows it so.
+
+- *Per particle or per draw*: the same pin. A constant or Effect Age wired in gives every particle the same value.
+- *Ribbon, Metaball, Decal*: no port. They have no values per particle; the reason is the one for material parameters.
+- *Animated Engine Material parameters*: plain. They are the engine material's own names.
+- *Conversion*: once in Core for CPU particles, once in the shared instance parameter shader for GPU particles, with the component's own
+  basis. So a game with its own Effect Axes is right too, and no material function has to know the engine's axes.
+- *Cost*: a draw without the ports is unchanged: same bytes, same shader. A port takes four floats per instance, counts as one of the
+  10 parameters of a renderer, and needs three multiplications and a reordering.
+
+**Bounds.** Vertices that leave the draw's box are culled too early.
+
+- *Auto* (CPU, Direct): the box grows by the longest World Offset of the frame. That holds while the material's weight is 1 or less.
+- *Fixed* (all GPU renderers): the author's box and padding must contain it; the pin's help says so.
+
+**Shadows.** Our draws cast none, except a Unity GPU Model with an Engine Material. That shader must apply the offset in its
+ShadowCaster pass as well; Shader Graph does it by itself.
+
+## 4. LIBERA's own materials
+
+A Procedural Material has **no** offset today: its program runs per pixel, and the vertex stages only place the shape.
+
+Adding one means a World Offset input on the **Result** card, evaluated per vertex:
+
+- the program's interpreter in the vertex stage of every engine: 24 Unreal master materials, each Unity shader pass (an extra copy of
+  the interpreter has cost us minutes of compile time before, #195), and Godot's shader;
+- a run of the program per vertex. A sprite has 4 vertices, so it only gains a skew; models and ribbons gain;
+- the same bounds rules, but the size is not known to the CPU, so Auto needs a stated maximum.
+
+Procedural Models already bend per vertex with **Wave, Noise, Twist, Bend** and others, the same for all particles. So: **not now**. It becomes
+an issue of its own when a look needs a different bend per particle without an Engine Material.
+
+## 5. A world vector through a plain parameter
+
+It arrives as computed. The guide has the table for turning it by hand (built, §7) and will name the two ports first. No hint and no
+warning in the editor: a colour made from a position is a good use.
+
+## 6. Points a game sends (#367)
+
+"The destination decides" works here only if the destination is a **name**, not the pin a value ends in. Between a read and a pin stands
+arithmetic, and one attribute may feed a velocity and a colour. Following it has the holes of §8.
+
+So the same idea as in the material: **a few attributes with a fixed name are always converted, all others are plain.**
+
+| Attribute | Type | Conversion |
+|---|---|---|
+| Position (exists) | — | axes, units, origin |
+| **Normal** (the name exists; shared points always say "up" today) | Float3 | axes |
+| **Velocity** | Float3 | axes and units |
+| **Rotation** | Float4 | a quaternion: axes and handedness |
+| **Radius** | Float | units |
+| any other name | any | none |
+
+- *Is it safe when one name feeds both?* Yes. The value is converted once, when it is read, and is in effect axes and metres
+  wherever it goes.
+- *The game* calls what it calls today: `SetPointAttribute("Velocity", …)` with its own axes and units. No C ABI change.
+- *The effect* reads them as pins of **Read Point Attributes**, beside Position and Color.
+- *Limit*: one of each per name. A second velocity is a plain attribute and is turned by the game with the convert helper.
+- *Shared Names* keeps the names, groups and attributes with their types. The **meaning column, its choices and the hint go**. A fixed
+  name fills in its own type.
+- *Other Point Sets*: Velocity is zero, Rotation is none and Radius is 0 until a source fills them. Custom attributes may no longer
+  use these three names.
+
+## 7. What stays and what goes
+
+| Commit | Stays | Goes |
+|---|---|---|
+| #367 15fd517c4 (Core converts at the read; package) | all of it but Position as a chosen meaning; the compiler writes the kind from the fixed name | that one case |
+| #367 4658a6396 (registry, Settings, MCP, hint) | the compiler and table part | the choice in Settings and MCP, the stored meaning, the hint |
+| #367 3c9535946 (engine checks, guides, Godot Quaternion) | checks and Quaternion, with the fixed names | the guide's paragraphs about choosing |
+| #367 46925cd46 (the hint inside GPU particles) | — | all |
+| #375 f565469c9 (Rotation and Length in the convert helpers, guide table) | all: a game's own code needs them, and §5 | — |
+| #375 conversion per kind (unfinished, never committed) | the axis and unit part, for the two ports | Position, Rotation, Length, the kind per parameter |
+
+Particle Output events stay as computed, with the helpers, as Game I/O.
+
+## 8. Considered and not taken
+
+- **A kind chosen per parameter.** A forgotten choice gives no error and looks wrong only in another engine, and an effect author cannot
+  be expected to know which value needs one.
+- **The converter works the kind out.** A prototype ran rules over the 102 samples and 13 modules and compared 1,680 pins of known kind:
+  78 % right, 7 % wrong, 8 % unknown, 7 % only typed constants. Position × number is a place in `CpuDroneShow` and a noise coordinate in
+  `ReferenceAura`. Normalize followed by × 2 turns a direction into a vector, so a small edit would change an Unreal look by 100 while
+  the author's preview stays right.
+- **The material says it** ("Read as" on the parameter node). Safe, but still a setting per value, and it leaves the conversion of
+  one effect to every material.
 
 ## 9. Test
 
-One package, played in all three engines through the existing material parameter fixtures: an owner that is moved,
-turned and scaled; six directions, a position, a vector, a rotation and a length; as per-particle parameters on CPU and
-GPU sprites and models, and as animated parameters on a model. Two of the effects are batched at different origins.
+One package in all three engines, in the existing material parameter fixtures: a turned, scaled and moved effect, two effects in one batch,
+CPU and GPU, sprite and model.
 
-- The material draws each value as a colour; the test compares it with the expected number of §1.
-- The scene has a marker object at each target. The test compares the direction from the particle to the marker, as the
-  engine sees it, with the value the material read. This needs no table of expected numbers, so a wrong table cannot hide.
-- A package without kinds has the same bytes as before and uses the old kernel.
+- A marker object stands 2 m from each particle. The material compares the way to it, as the engine sees it, with World Offset and World
+  Direction, and draws green or red. No table of expected numbers is needed.
+- A material that bends to the full World Offset at the edge of the view is not culled in Auto.
+- A package without ports has the same bytes as before.
+- UV: one arrow picture per row of §1, in Unity against Unreal.
+- Points: the shared directions check of #367, with the fixed names.
 
 ## 10. Questions for the user
 
-The three questions of the first way (where to choose an animated parameter's kind, one form of Position, events as
-computed) are replaced by §11.7.
-
-## 11. Nobody chooses: can the converter work the kind out?
-
-An effect author should not have to say which value is converted. A forgotten choice gives no error and looks wrong only in
-another engine. This section studies the converter finding the kind itself, and compares it with leaving the kind to the side that
-knows it: the material, or the game's call.
-
-### 11.1 Rules for values that leave
-
-Kinds: **P** position, **V** vector (axes and units), **D** direction, **Q** rotation, **L** length, **N** plain, **C** a
-constant (says nothing by itself), **?** not known.
-
-| Source | Kind |
-|---|---|
-| Position, Home, a Point Set's or a curve's position, a matrix's translation | P |
-| Velocity, acceleration, a Field's force | V |
-| Normal, tangent, facing axes, a point on the unit sphere | D |
-| A matrix's axes | D, but as long as the matrix's scale |
-| Orientation, quaternion nodes | Q |
-| Particle size, distance to the owner | L |
-| Color, age, life, time, random number, index, seed, UV, curve over life | N |
-| Typed number or vector | C |
-| Noise vector, Random Vector, particle Custom, Input of a card with nothing wired | ? |
-
-Operations of `Editor/Assets/Vm/Operations.json`, with the nodes built from them:
-
-| Operation | Result |
-|---|---|
-| Add | P+V = P; V+V = V; D+D, D+V = V; L+L = L; same kind + C = that kind; P+P, P+N = contradiction |
-| Subtract | P−P = V; P−V = P; P−C = **?** (another place, or an offset); else as Add |
-| Multiply, by N or C | V, L stay; D becomes **V**; P becomes **?** (a scaled place, or a noise coordinate) |
-| Multiply, others | D·L = V; N·N = N; the rest ? |
-| Divide | L/L = N; V/L = D; by N or C as Multiply |
-| Normalize; Length | V, D → D; V → L, D → N, P → distance from the origin (L) |
-| Dot; Cross | D·D = N, V·D = L, V·V = ? (metres squared); D×D = D, else ? |
-| Lerp, Min, Max, Clamp, Select | one kind on all sides stays; D with V = V; mixed = contradiction |
-| TransformPoint; TransformDirection | P; the kind of the input |
-| QuaternionRotateVector; the other Quaternion operations | the kind of the input; Q |
-| DecomposeTransform, MatrixAxes | position P, rotation Euler degrees = ?, scale N; axes D |
-| Matrix operations, Transform | a matrix, not one of these kinds |
-| Function, FastFunction, Convert, comparisons | N (a sine of metres is a plain number) |
-| Move, Reroute, Resize, Broadcast, card and group pins | the input's kind; four numbers from three keep it, two do not |
-| Break, Mask, one lane | "x of P": keeps its kind only when all three lanes come back in their order, else ? |
-| Compose from separate numbers | N if all are N, else ? |
-
-### 11.2 How well it does: numbers
-
-**Values that really go to a material: none.** The bundled samples, the modules and the past assets hold no Engine Material
-node, no renderer that passes a material parameter and no Particle Output node. So there is nothing to check the rules on
-directly.
-
-Instead a prototype ran the rules over every wire of the 102 samples and 13 modules (and the two test projects), and compared
-the result at each pin whose kind is fixed by what the pin is (position, velocity, axes, size, color, life). These pins
-stand for a material that wants such a value. The past assets are older copies of the same effects and give the same share.
-
-| Pin wants | Pins | Right | Wrong | Not known | Only a constant |
-|---|---|---|---|---|---|
-| position | 641 | 515 | 21 | 69 | 36 |
-| vector | 294 | 223 | 4 | 59 | 8 |
-| direction | 433 | 433 | 0 | 0 | 0 |
-| size | 312 | 135 | 98 | 12 | 67 |
-| **all in space** | **1,680** | **1,306 (78 %)** | **123 (7 %)** | **140 (8 %)** | **111 (7 %)** |
-| plain (color, life, amount) | 728 | 536 | 2 | 77 | 113 |
-
-- Many "not known" would close with a full source table (emitter shapes, card pins); the wrong ones and the constants would not.
-- Most directions are the drawing axes of the default Render Graph, so 433 of 433 says little about directions an author computes.
-- Not covered: the 40 kernels of the 20 GPU particles. Their operations are the same, their Custom attributes carry no kind.
-
-Every different wrong case of position and vector was read back through its graph (two or three nodes deep); the sizes were
-read by node only. One, a contradiction in `GpuStandardModules` (*Velocity over Life*), may be the prototype's own fault with
-card pins. The others are real, for example:
-
-| Example | Rules say | It is |
-|---|---|---|
-| 98 sizes: random number × curve | N | a length. A size built from typed numbers has no metre anywhere before the size pin |
-| `FieldExplosion`, *On the ground* + *Offset*: direction × (4, 0.6, 4) + (0, 0.3, 0) | V | a place; O is missing |
-| `DistortionTrailFade`, *Around the owner*: position + (sin × 2, 0, cos × 2) | contradiction | a place; the offset comes from plain numbers |
-| `CpuDroneShow`, *Place on the pad*: composed from row and column | N | a place |
-| `Fireworks`, *Launch velocity*: a typed vector turned by the emitter | D | a velocity: 100 times too small in Unreal |
-| `DirectRubberBand`, *× 1000 (ends)*: x of a position × 1000 | x of P | an on/off amount |
-
-And one operation gives two answers in two bundled samples: position × number is a place in `CpuDroneShow` (*Globe by row*)
-and a noise coordinate in `ReferenceAura` (*Position \* Frequency*). No rule can tell them apart.
-
-### 11.3 Where it cannot be known
-
-Split lanes, mixed kinds, typed vectors, Custom attributes, noise. The only safe result is **as computed**, because that is what
-every material gets today. The quiet line "sent as: direction" with an override under advanced settings is the right way to
-show it, and a contradiction can be a problem in the list. But two things remain:
-
-- The override is the choice we wanted to avoid. It would be needed for 15 % of the values above, and for the wrong ones
-  only by someone who already noticed.
-- "Not known, so as computed" is wrong in Unreal for every direction among them, and nothing says so there.
-
-### 11.4 When it is wrong and nobody notices
-
-- **A small edit flips the kind.** `normalize(v)` is a direction. Adding "× 2" to make a glow stronger makes it a vector, and
-  Unreal's material suddenly gets 200 instead of 2. In Unity and Godot nothing changes. The author changed a strength, and
-  the line "sent as" changed on another node.
-- **A material that turns the axes itself.** Every Unreal material that works today swizzles by hand. It would be turned
-  twice after an update, without an error.
-- **A colour made from a position.** (x / 8 + 0.5, y / 8, 0, 0.75) is what our own test effect sends. Split lanes make it
-  "not known", so it stays right. Written as position × 0.125 + 0.5 the rules see a scaled position, and a rule that calls that a
-  place would turn the colour.
-- **A distance used as an amount.** `distance × 0.1` for a fade is a length to the rules: ten times too large becomes a thousand
-  times too large in Unreal.
-- **Better rules later change old effects.** Any new rule changes what shipped materials receive on the next export.
-
-The author of the effect works in the editor's preview, where all of these look right.
-
-### 11.5 The other way: the material says it
-
-The person who writes the engine material decides what the number is used for, knows the engine, and sees the result at
-once in that engine. They need a tool, not a rule in the effect:
-
-- **Libera Parameter node** (it exists in all three engines and is needed to read a value per particle): a second choice,
-  **Read as**: *Value* (default), *Direction*, *Vector*, *Rotation*, *Length*. In text shaders `LIBERA_DIRECTION(v)`,
-  `LIBERA_VECTOR(v)`, `LIBERA_ROTATION(q)`, `LIBERA_LENGTH(v)` in the shipped include files.
-- **Animated Engine Material parameters** are the engine's own parameters, so there the same functions are a small node: an
-  Unreal material function, a Unity sub graph, a Godot Visual Shader node.
-
-| | The converter works it out | The material says it |
-|---|---|---|
-| Effect author | must read "sent as", override 15 % | nothing |
-| Material author | must know what arrives | picks once, per material |
-| A mistake shows | in another engine, later | in the engine where it is made, at once |
-| Existing materials | those that turn by hand break | unchanged |
-| A graph edit | can change the kind | cannot |
-| Color from a position | needs the right rule | right: nobody asks for a direction |
-| Cost | conversion for every particle that sends one | in the shader that uses it: reordering, one multiplication for units |
-| To build | rules on the CPU graph, GPU kernels and cards; package field; Core; two kernels; three adapters | three nodes, one include per engine, tests |
-
-Limits of the second way: each engine's material needs the choice once (they are separate assets anyway). A project with its
-own Effect Axes needs them in the file the `parameters` command writes; one component with other axes than the project is not
-covered. A world position still needs O: the guide's vector from the particle stays the way.
-
-### 11.6 Values a game sends (#367)
-
-What the calls know today:
-
-| Call | Knows |
-|---|---|
-| Points, `SetPointSetPoints` | positions and colours |
-| `FireGameSignalAt`, At Location; Set Game Location / Transform Property; a signal of type World Position | position, transform |
-| Color and Float signals | plain |
-| Spatial property and signals | the kind the programmer names |
-| `SetPointAttribute` | nothing: Unreal `FVector4`, Unity `Vector4`; only Godot accepts a `Quaternion` |
-
-An engine's type tells a colour, a rotation and a transform. It does not tell a location from a direction or a scale: all are
-`FVector`, `Vector3`. So the call must have a name, as the location calls do.
-
-The other source is the graph: what the attribute drives. It works backwards by the same rules and has the same holes, and one
-attribute may drive two pins of different kinds.
-
-In the bundled effects 6 things come from a game: 3 signals of type World Position and 3 sets of points. All 6 are
-decided by their type or call, none by a choice. The only attribute read is *Alive*, which LIBERA makes.
-
-Recommended: **the call says it**. `SetPointDirections`, `SetPointVectors`, `SetPointLocations`, `SetPointRotations`,
-`SetPointLengths`, with the engine's own types; `SetPointAttribute` stays for plain numbers. The kind travels with the published
-points, and Core's conversion of #367 stays as it is but takes the kind from the publisher. The choice in Settings ▸ Shared Names then goes.
-The graph is used for a warning only: when a plain attribute drives a position, a velocity or a direction, the *engine's* log
-says once which call to use, so the programmer reads it, not the designer.
-
-### 11.7 Recommendation, and what the user decides
-
-**The side that knows the engine says it, once: the material for values that leave, the game's call for values that come in.
-The effect author chooses nothing and sees nothing new.** The converter does not guess: it is right for about four of five
-values, and its mistakes appear in another engine than the one the author looks at.
-
-1. Values to materials: *Read as* on the Libera Parameter node and the functions (§11.5), instead of a kind in the effect?
-   Recommended: yes. The unfinished conversion per kind in Core and the shader is then dropped.
-2. Shared points: named calls instead of the meaning in Settings ▸ Shared Names (§11.6)? Recommended: yes. It changes the
-   accepted #367 before it lands.
-3. Particle Output events stay as computed, with the helpers (§5)? Recommended: yes.
+1. Two ports, **World Offset** and **World Direction**, for Engine Materials first; an offset in the Procedural Material later as its own
+   issue (§4)? Recommended: yes.
+2. Points: the fixed names **Normal, Velocity, Rotation, Radius** instead of a meaning in Shared Names (§6)? Recommended: yes, before #367 is
+   handed in.
+3. In Unity, a Procedural Material on an imported model is turned the right way up (§1). It changes how such effects look there.
+   Recommended: yes, after a picture confirms it.
