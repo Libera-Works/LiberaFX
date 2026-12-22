@@ -653,7 +653,7 @@
       "draws": true,
       "timeoutSeconds": 600,
       "quit": true,
-      "$comment": "VALIDATION.txt: a synthetic package whose root holds the XY red-to-green ribbon (CreateRibbonSmokeFixture.py output)."
+      "$comment": "A synthetic package whose root holds the XY red-to-green ribbon (CreateRibbonSmokeFixture.py output)."
     },
     "LiberaFx.Unity.Editor.LiberaFxResourceIdentityVerification.RunBatch": {
       "freshProject": true,
@@ -904,7 +904,7 @@
           "to": "Assets/LiberaFXGPUValidation/Fixtures/BlueEmitter.delivery.json"
         }
       ],
-      "$comment": "Optional LIBERA_GPU_SELECTED_VERIFICATION=1 needs D3D12. VALIDATION.txt: also needs Runtime/Resources/LiberaParticlePayloadCopy in the project (part of the staged runtime)."
+      "$comment": "Optional LIBERA_GPU_SELECTED_VERIFICATION=1 needs D3D12, and Runtime/Resources/LiberaParticlePayloadCopy in the project (part of the staged runtime)."
     },
     "LiberaFx.Unity.Editor.LiberaGpuCollideSplashVerification.Run": {
       "env": {

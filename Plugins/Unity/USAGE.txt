@@ -34,7 +34,7 @@ Sprite editor animations (updated sources)
     Local Windows/D3D11 Play Mode acceptance used Unity 7000.0.0a16, Built-In
     and an isolated SRP. Unity 7 alpha requires -enable-builtin-rp-fallback for
     Built-In RP shaders. URP/HDRP, IL2CPP and other platforms are not certified
-    by that check; see Editor/Tests/VALIDATION.txt.
+    by that check.
 Nested Spawnables and Core procedural mesh emitters support prepared/shared
 playback. Project native nodes declare independent reusable, workerSafe and
 parallelPreparation flags through ProjectNodeRegistry policies. Undeclared
@@ -393,14 +393,10 @@ the root graph; Spawnable metadata is per template. The component copies and
 preflights these payloads during Play setup. Use a native plugin exposing the
 matching package and game-I/O C ABI.
 
-Before the object-free renderer migration, a focused Unity 7000.0.0a16 project
-passed CPU root/per-instance renderer updates, named echo output, captured/live
-values across two instances, scope cleanup, and authored `Color` -> Unity
-`_Color` property mapping with preflight rejection cases. GPU Spawnable and
-fractional-spawning checks also passed on D3D11/AMD Radeon RX 6700 XT. These
-earlier tests are not player/IL2CPP,
-console or cross-platform validation. Current direct-draw/Spawnable checks,
-commands, fixtures and limits are recorded in `Editor\Tests\VALIDATION.txt`.
+The checks that run in a real Unity Editor are in the source repository, not in
+this package: `Plugins/Unity/Editor/Tests`. `verifications.json` there lists each
+one with its command, fixtures and environment variables. They are Editor checks
+(Edit Mode and Play Mode), not player/IL2CPP or console validation.
 
 Package-only runtime contract
 -----------------------------
@@ -431,8 +427,7 @@ invalid handles/binary/grid, atlas wrapping/quad generation and allocation hook.
 C11 header compile smoke passed with MSVC and Clang; DLL exports only the C bridge API.
 Real .NET forward P/Invoke into the DLL exercised the C#-generated sample,
 GUID bindings, default mutation, atlas/quad and 10,000 no-GC evaluate calls.
-Release targets are Unity 6.3 LTS and Unity 7.0; recorded Editor checks and
-their Unity versions are listed in Editor\Tests\VALIDATION.txt.
+Release targets are Unity 6.3 LTS and Unity 7.0.
 The LiberaFxEffect component's CPU and D3D11 GPU integration is verified separately
 as described above. Player builds/IL2CPP, consoles, non-Windows plugins and
 other graphics devices were not exercised. The explicit binding asset is

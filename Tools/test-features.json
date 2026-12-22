@@ -95,7 +95,6 @@
       "Plugins/Godot/liberafx_import_plugin.gd",
       "Plugins/Godot/liberafx_package.gd",
       "Plugins/Godot/liberafx_resource_adapter.gd",
-      "Plugins/Unity/Editor/Tests/VALIDATION.txt",
       "Plugins/Unity/Editor/Tests/verifications.json",
       "Plugins/Unity/Editor/Tests/LiberaShaderWarmup.cs",
       "Plugins/Unity/LiberaFx.Unity.StandaloneTools.asmdef",
