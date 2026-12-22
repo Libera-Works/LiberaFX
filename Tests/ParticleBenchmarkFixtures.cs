@@ -121,10 +121,10 @@ internal static class ParticleBenchmarkFixtures
                 File.WriteAllBytes(Path.Combine(directory, "CpuBatch-late-error.lfxp"),
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(MathVariant(graph, lateError: true), options: referenceOptions)));
                 // #151: Compare nodes whose Signals run for some particles of a block. The late error keeps long-lived ones.
-                foreach (var mode in new[] { "signals", "move", "late-error", "select" })
+                foreach (var mode in new[] { "signals", "move", "late-error", "select", "select-error" })
                     File.WriteAllBytes(Path.Combine(directory, "CpuCompare-" + mode + ".lfxp"),
                         SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
-                            CompareVariant(mode == "late-error" ? graph : shortLived, mode), options: referenceOptions)));
+                            CompareVariant(mode is "late-error" or "select-error" ? graph : shortLived, mode), options: referenceOptions)));
                 // #151: And, Or, Signal to Number and Quality Branch. The first two also from the default compile.
                 foreach (var mode in new[] { "gates", "numbers", "late-error" })
                 {
@@ -254,7 +254,9 @@ internal static class ParticleBenchmarkFixtures
     // stage entry reaches too, in both stages, and a Compare read as a number. "move": commands that can fail on their
     // result (Particle Move) and Set Life from a Compare. "late-error": a Compare that fired at age 0.5 would set a negative
     // Life at age 1; particle 40 divides by zero there, so the replay of its block must remember what fired.
-    // "select" (#359): particle 40 divides by zero behind an input of a Select that it does not choose; nothing fails.
+    // "select" (#359): every particle divides by zero behind inputs that it does not choose, beside the chosen one, in Selects
+    // of 16 inputs for a number, a vector and a matrix, one of Bools, and one inside another; nothing fails.
+    // "select-error": the same, and particle 40 chooses a wrong input.
     private static GraphSnapshot CompareVariant(GraphSnapshot graph, string mode)
     {
         var system = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
@@ -317,15 +319,52 @@ internal static class ParticleBenchmarkFixtures
                 var end = Compare(age, 5, 1, .6);
                 var life = Add("CpuParticleSetLife", ("value", "float", 0d)); Send(end, life);
             }
-            else if (mode == "select")
+            else if (mode is "select" or "select-error")
             {
-                var fromForty = Add("Subtract", ("b", "float", 40d)); Wire(id, fromForty, "a");
-                var distance = Add("Abs"); Wire(fromForty, distance, "a");
-                var division = Add("Divide", ("a", "float", 1d)); Wire(distance, division, "b");
-                var more = Add("Add", ("b", "float", .25)); Wire(division, more, "a");
-                var select = Add("Select", ("in0", "float", 3d)); Wire(distance, select, "index"); Wire(more, select, "in1");
-                var size = Add("ComposeVector2"); Wire(select, size, "x"); Wire(select, size, "y");
-                var setSize = Add("CpuParticleSetSize"); Wire(size, setSize, "value"); Then(last, setSize);
+                const int inputs = 16;
+                // Not the node Modulo: it keeps an Update on one thread.
+                GraphNodeSnapshot Rest(double divisor)
+                {
+                    var turns = Add("Floor", ("b", "float", divisor)); Wire(id, turns, "a");
+                    var rest = Add("Subtract"); Wire(id, rest, "a"); Wire(turns, rest, "b"); return rest;
+                }
+                var number = Rest(inputs);
+                GraphNodeSnapshot Select(int count = inputs) => Add("Select", ("inputCount", "int", count));
+                var (numbers, vectors, matrices, truths) = (Select(), Select(), Select(), Select());
+                foreach (var select in new[] { numbers, vectors, matrices, truths }) Wire(number, select, "index");
+                for (var input = 0; input < inputs; input++)
+                {
+                    // 1 / (|number - input| - 1): the inputs on both sides of the chosen one divide by zero.
+                    var from = Add("Subtract", ("b", "float", (double)input)); Wire(number, from, "a");
+                    var distance = Add("Abs"); Wire(from, distance, "a");
+                    var side = Add("Subtract", ("b", "float", 1d)); Wire(distance, side, "a");
+                    var division = Add("Divide", ("a", "float", 1d)); Wire(side, division, "b");
+                    var more = Add("Add", ("b", "float", 1.5 + input)); Wire(division, more, "a");
+                    Wire(more, numbers, $"in{input}");
+                    var vector = Add("ScalarToVector3"); Wire(more, vector, "a"); Wire(vector, vectors, $"in{input}");
+                    var transform = Add("Transform"); Wire(vector, transform, "scale"); Wire(transform, matrices, $"in{input}");
+                    // A Bool that is wrong where the division is: the division chooses it.
+                    var truth = Select(2); Wire(more, truth, "index");
+                    Wire(Add("Bool", ("value", "bool", input % 3 == 0)), truth, "in0"); Wire(Add("Bool", ("value", "bool", input % 2 == 0)), truth, "in1");
+                    Wire(truth, truths, $"in{input}");
+                }
+                // A Select in a Select of three inputs; the outer number is on the inner one for every third particle.
+                var third = Rest(3);
+                var outer = Select(3); Wire(third, outer, "index"); Wire(numbers, outer, "in1");
+                var flag = Add("BoolToFloat"); Wire(truths, flag, "a");
+                var width = Add("Add"); Wire(outer, width, "a"); Wire(flag, width, "b");
+                if (mode == "select-error")
+                {
+                    var fromForty = Add("Subtract", ("b", "float", 40d)); Wire(id, fromForty, "a");
+                    var wrong = Add("Divide", ("a", "float", 1d)); Wire(fromForty, wrong, "b");
+                    var last4 = Select(4); var away = Add("Abs"); Wire(fromForty, away, "a"); Wire(away, last4, "index"); Wire(wrong, last4, "in0");
+                    var total = Add("Add"); Wire(width, total, "a"); Wire(last4, total, "b"); width = total;
+                }
+                var point = Add("TransformPoint", ("point", "vector3", new double[] { 1, 2, 3 })); Wire(matrices, point, "matrix");
+                var both = Add("AddVector3"); Wire(point, both, "a"); Wire(vectors, both, "b");
+                var kick = Add("CpuParticleSetVelocity"); Wire(both, kick, "value"); Then(last, kick);
+                var size = Add("ComposeVector2"); Wire(width, size, "x"); Wire(width, size, "y");
+                var setSize = Add("CpuParticleSetSize"); Wire(size, setSize, "value"); Then(kick, setSize);
             }
             else
             {

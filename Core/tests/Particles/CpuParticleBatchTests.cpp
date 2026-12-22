@@ -23,6 +23,8 @@ void check(Result result)
 bool movingOwner = false;
 // --phases: the game signals "loop" and "end" enter the effect's phases; each phase has plans of its own.
 bool playPhases = false;
+// --batched (#359): no block may fail and run again on the interpreter, which would hide a wrong block path.
+bool onlyBatched = false;
 void moveOwner(SpawnableHost& host, int frame)
 {
     const auto angle = frame * 0.037;
@@ -199,6 +201,8 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
             automaticSystems[index].droppedSpawns == referenceSystems[index].droppedSpawns, "Batch changed the counted drops.");
     for (const auto& stats : automaticSystems) {
         const auto& update = stats.stages[1];
+        if (onlyBatched && update.interpretedRuns != 0)
+            throw std::runtime_error(std::string(path) + ": " + std::to_string(update.interpretedRuns) + " particles ran again on the interpreter");
         if (!anySelection && automaticBatching && expectBatch && update.fallback != CpuBatchFallback::Events) {
             if (update.fallback != CpuBatchFallback::None)
                 throw std::runtime_error(std::string(path) + ": the batched Update stage reported " +
@@ -367,6 +371,15 @@ int runAll(int argc, char** argv)
                 liberafx::cpu_particle_batch_tests::movingOwner = true;
                 liberafx::cpu_particle_batch_tests::compare(argv[index],true);
                 liberafx::cpu_particle_batch_tests::movingOwner = false;
+            } else if (mode == "--batched") {
+                if (++index >= argc-1) throw std::runtime_error("Supply the package.");
+                liberafx::cpu_particle_batch_tests::onlyBatched = true;
+                liberafx::cpu_particle_batch_tests::compare(argv[index],true);
+                liberafx::cpu_particle_batch_tests::onlyBatched = false;
+            } else if (mode == "--select-error") {
+                // #359: particle 40 chooses the input that divides by zero.
+                if (++index >= argc-1) throw std::runtime_error("Supply the Select error fixture.");
+                liberafx::cpu_particle_batch_tests::compare(argv[index],true,true,liberafx::Result::NonFinite,0);
             } else if (mode == "--phases") {
                 if (++index >= argc-1) throw std::runtime_error("Supply the package.");
                 liberafx::cpu_particle_batch_tests::playPhases = true;

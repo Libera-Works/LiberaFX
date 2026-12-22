@@ -54,7 +54,7 @@ One node for "if" and "switch": **Select** gives one of its inputs. The search f
   editor refuses another type while the wire is dragged. GPU kernels have no Matrix type, so no Matrix there.
 - **Out of range**: Stop at the last input (below 0: at the first), or Wrap.
 - An input that is not chosen cannot stop the effect. A division by zero behind it is ignored; behind the chosen input it
-  is the same error as without a Select.
+  stops the effect, with the error NonFinite.
 
 The result is the one of computing the chosen input only. The time is not: the CPU also computes the other inputs, since
 particles run in blocks whose members may choose differently, and nodes with a state behind an input keep running.
@@ -71,7 +71,8 @@ particles run in blocks whose members may choose differently, and nodes with a s
 - **Inputs that are not chosen**: the converter marks the instructions only a Select reads (`VfxProgram.ForSelect`), with
   bit 0 of the instruction's flags ([bytecode.md](bytecode.md)). When such an instruction fails with NonFinite or
   DivideByZero, or reads a value that did, the runtime writes NaN and goes on (`Instance::leaveForSelect`; the batch
-  kernel `table` does it per particle). Select reads all, but checks only the value it chooses. An instruction that
+  kernel `table` does it per particle). A Select, marked or not, checks only its number, its limit and the value it
+  chooses (`checkedInputs`): the first operations of a chain, and a Select in a Select, are marked themselves. An instruction that
   something else reads too, an output, a node a debugger watches and a node with a state are never marked.
 - `Tests/SelectNodeTests.cs` compares numbers in and out of range, both settings and every type on the CPU, and the same
   numbers in a lowered kernel, with the rule above.

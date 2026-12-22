@@ -119,6 +119,7 @@ internal static class SelectNodeTests
             foreach (var truth in new[] { false, true })
                 Require(Kernel($"@Rotation = choose({(truth ? "greaterthan(2.0, 1.0)" : "greaterthan(1.0, 2.0)")}, 5.0, 6.0);") == (truth ? 6 : 5), "A Bool chooses in a kernel.");
             VerifyNotChosen(library);
+            VerifyEveryPlace(library);
         }
         finally { NativeLibrary.Free(library); }
     }
@@ -149,6 +150,30 @@ internal static class SelectNodeTests
             }
     }
 
+    // The wrong number at each input in turn, with each input chosen, for a Select of 3 and of 16 inputs and a Select in a
+    // Select: the effect stops only when the wrong input is the chosen one. (More than two inputs are a chain of operations.)
+    private static void VerifyEveryPlace(IntPtr library)
+    {
+        foreach (var type in new[] { "Float", "FloatX3", "Bool", "Matrix" })
+            foreach (var count in new[] { 3, 16 })
+                for (var wrong = 0; wrong < count; wrong++)
+                    for (var chosen = 0; chosen < count; chosen++)
+                    {
+                        var want = type == "Bool" ? chosen % 2 : chosen + 2;
+                        var value = Evaluate(library, Renderer("CpuParticleModelDraw", type, count, chosen, false, wrong));
+                        Require(chosen == wrong ? double.IsNaN(value) : value == want, $"Select of {count} {type}, input {wrong} is 1 / 0, input {chosen} is chosen: {value}");
+                        if (count == 16) continue;
+                        // The same Select as input 1 of another one with three inputs.
+                        for (var outer = 0; outer < 3; outer++)
+                        {
+                            value = Evaluate(library, Renderer("CpuParticleModelDraw", type, count, chosen, false, wrong, outer));
+                            want = outer == 1 ? type == "Bool" ? chosen % 2 : chosen + 2 : 0;
+                            Require(outer == 1 && chosen == wrong ? double.IsNaN(value) : value == want,
+                                $"Select in Select ({type}), outer input {outer}, inner input {wrong} is 1 / 0 and {chosen} is chosen: {value}");
+                        }
+                    }
+    }
+
     private static (GraphSnapshot Graph, Guid Result) ModelDraw(string type, out GraphNodeDefinition definition)
     {
         definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == type);
@@ -157,8 +182,9 @@ internal static class SelectNodeTests
         return (graph with { Connections = graph.Connections.Where(edge => edge.TargetNodeId != result || edge.TargetPortId != "scale").ToArray() }, result);
     }
 
-    // The Render Graph of a model whose Scale is the chosen input.
-    private static GraphNodeSnapshot Renderer(string renderer, string type, int count, double chooser, bool wrap)
+    // The Render Graph of a model whose Scale is the chosen input. Input `wrong` comes from 1 / 0; with `outer`, the Select is
+    // input 1 of another one that chooses `outer` (its other inputs are 0, a Matrix 0 by its Scale).
+    private static GraphNodeSnapshot Renderer(string renderer, string type, int count, double chooser, bool wrap, int wrong = -1, int? outer = null)
     {
         var (graph, result) = ModelDraw(renderer, out var definition);
         List<GraphNodeSnapshot> nodes = [.. graph.Nodes];
@@ -171,10 +197,23 @@ internal static class SelectNodeTests
         var number = Add("Float", ("value", "float", chooser));
         var select = Add("Select", ("inputCount", "int", count), ("outOfRange", "enum:e9778c40-209b-4ce8-918d-35c000000120", wrap ? 1 : 0));
         edges.Add(new(number.Id, select.Id, "index"));
+        GraphNodeSnapshot Wrong()
+        {
+            var division = Add("Divide", ("b", "float", 0d));
+            edges.Add(new(Add("Float", ("value", "float", 1d)).Id, division.Id, "a"));
+            if (type == "Float") return division;
+            var use = type == "Bool" ? Add("Select") : Add("ScalarToVector3");
+            edges.Add(new(division.Id, use.Id, type == "Bool" ? "index" : "a"));
+            if (type == "Bool") edges.Add(new(Add("Bool", ("value", "bool", true)).Id, use.Id, "in0"));
+            if (type != "Matrix") return use;
+            var transform = Add("Transform");
+            edges.Add(new(use.Id, transform.Id, "scale"));
+            return transform;
+        }
         for (var input = 0; input < count; input++)
         {
             double value = input + 2;
-            var source = type switch
+            var source = input == wrong ? Wrong() : type switch
             {
                 "Float" => Add("Float", ("value", "float", value)),
                 "FloatX2" => Add("FloatX2", ("value", "vector2", new[] { value, value })),
@@ -185,7 +224,15 @@ internal static class SelectNodeTests
                 _ when definition.TypeName.StartsWith("Gpu", StringComparison.Ordinal) => Add("RenderView"), // a GPU Render Graph has no Transform
                 _ => Add("Transform", ("scale", "vector3", new[] { value, value, value }))
             };
-            edges.Add(new(source.Id, select.Id, $"in{input}", type != "Matrix" ? null : source.Kind.Value == "RenderView" ? "matrix" : "value"));
+            edges.Add(new(source.Id, select.Id, $"in{input}", type != "Matrix" ? source.Kind.Value == "Select" ? "value" : null : source.Kind.Value == "RenderView" ? "matrix" : "value"));
+        }
+        if (outer is { } outside)
+        {
+            var second = Add("Select", ("inputCount", "int", 3), ("index", "float", (double)outside));
+            edges.Add(new(select.Id, second.Id, "in1", "value"));
+            if (type == "Matrix")
+                foreach (var pin in new[] { "in0", "in2" }) edges.Add(new(Add("Transform", ("scale", "vector3", new[] { 0d, 0, 0 })).Id, second.Id, pin, "value"));
+            select = second;
         }
         string[] path = type switch
         {

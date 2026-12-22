@@ -2,6 +2,7 @@
 
 #include "liberafx/engine/Package/LbFormatVersions.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
+#include "liberafx/engine/Vm/LbVmOperations.generated.h"
 #include "../Math/LbVectorMath.h"
 
 #include <algorithm>
@@ -316,6 +317,14 @@ inline auto readInstruction(const std::uint8_t *code) noexcept -> InstructionHea
 // #359: only a Select reads this instruction's result, directly or through others with this bit. A result that is no finite
 // number (or a division by zero) then does not stop the evaluation: it stays as NaN, and stops it if a Select chooses it.
 constexpr auto kLbInstructionForSelect = std::uint8_t{1};
+
+// How many inputs of such an instruction must be finite numbers before it runs: all, but of a Select only the number and
+// the limit. Its two values may be wrong; it then checks the one it chooses, as every Select does.
+constexpr auto checkedInputs(std::uint16_t op, std::uint32_t inputCount) noexcept -> std::uint32_t
+{
+    constexpr auto first = static_cast<std::uint16_t>(vm::LbVmOp::SelectF1), last = static_cast<std::uint16_t>(vm::LbVmOp::SelectM44);
+    return op >= first && op <= last ? 2u : inputCount;
+}
 
 // #276: a node of Program::decoded_ (built by decodeNodes at load): the node map's code and guard, the kind, the
 // instruction's op and operand count, and where its operands start in the same buffer.

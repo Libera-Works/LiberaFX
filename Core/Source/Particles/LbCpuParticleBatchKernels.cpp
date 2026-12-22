@@ -195,7 +195,8 @@ auto readsFinite(const BatchWork& work, const BatchStep& step, std::size_t size)
 {
     const auto& plan = *work.plan;
     if (step.inputsFinite) return true;
-    for (auto input = 0u; input < step.inputCount; ++input)
+    const auto count = step.kind == cpu_particle_detail::BatchStepKind::Table ? checkedInputs(step.op, step.inputCount) : std::uint32_t{step.inputCount};
+    for (auto input = 0u; input < count; ++input)
     {
         const auto type = plan.inputTypes[step.firstInput + input];
         if (type != kLbTypeInt32 && !finiteWords(work.column(plan.inputs[step.firstInput + input]), vmTypeWords(type), size, work.width)) return false;
@@ -211,6 +212,7 @@ auto table(BatchWork& work, const BatchStep& step, std::size_t size) noexcept ->
     const auto& plan = *work.plan;
     // #359: particle by particle, NaN where the interpreter leaves one (Instance::leaveForSelect).
     const auto& info = vm::kLbVmOperations[step.op];
+    const auto checked = checkedInputs(step.op, info.inputCount);
     float gathered[vm::kLbVmMaxInputs][16];
     const float* in[vm::kLbVmMaxInputs]{};
     float result[32];
@@ -222,7 +224,7 @@ auto table(BatchWork& work, const BatchStep& step, std::size_t size) noexcept ->
             const auto words = vmTypeWords(static_cast<std::uint8_t>(info.inputs[input]));
             for (auto word = 0u; word < words; ++word) gathered[input][word] = work.column(plan.inputs[step.firstInput + input] + word)[p];
             in[input] = gathered[input];
-            good = good && (info.inputs[input] == vm::LbVmType::Int32 || finiteWords(in[input], words, 1, 1));
+            good = good && (input >= checked || info.inputs[input] == vm::LbVmType::Int32 || finiteWords(in[input], words, 1, 1));
         }
         good = good && vm::evaluateReference(static_cast<LbVmOp>(step.op), in, result);
         for (auto output = 0u; good && output < info.outputCount; ++output)

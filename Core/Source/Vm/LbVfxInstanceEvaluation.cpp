@@ -299,14 +299,14 @@ auto Instance::selectorValue(std::uint32_t nodeIndex) const noexcept -> std::int
     return wordToInt(*operandPointer(value.offset));
 }
 
-// #359: whether everything an instruction reads is a finite number; an instruction for a Select passes NaN on.
+// #359: whether what an instruction for a Select needs is a finite number; else it passes NaN on.
 auto Instance::readsFinite(std::uint32_t index, std::uint16_t op, std::uint8_t nodeKind, const std::uint32_t* operands) const noexcept -> bool
 {
     const auto kind = static_cast<NodeKind>(nodeKind);
     if (kind == NodeKind::Curve) return operands[1] == kLbNoInput || std::isfinite(*operandPointer(operands[1]));
     const auto* descriptor = kind == NodeKind::CustomParameter ? program_->bindings_[index].descriptor : nullptr;
     if (kind == NodeKind::CustomParameter && descriptor == nullptr) return true;
-    const auto count = descriptor != nullptr ? descriptor->inputCount : vm::kLbVmOperations[op].inputCount;
+    const auto count = descriptor != nullptr ? descriptor->inputCount : checkedInputs(op, vm::kLbVmOperations[op].inputCount);
     for (auto input = 0u; input < count; ++input)
     {
         const auto type = descriptor != nullptr ? descriptor->inputTypes[input] : static_cast<std::uint8_t>(vm::kLbVmOperations[op].inputs[input]);
