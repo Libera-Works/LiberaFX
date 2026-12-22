@@ -1,4 +1,5 @@
 #include "LiberaFxGodotFluid3DVolume.h"
+#include "../Gpu/LiberaFxGodotColourTarget.h"
 #include "../Gpu/LiberaFxGodotShaderCache.h"
 #include "LiberaFluid3DVolumeShader.h"
 #include <godot_cpp/classes/camera3d.hpp>
@@ -87,14 +88,7 @@ auto compile(RenderingDevice& rd) -> RID
     return rd.shader_create_from_spirv(spirv, "LiberaFX Fluid 3D volume");
 }
 
-// Mobile's 10 bit colour target holds half the light (Godot doubles it when it tone maps).
-auto storesHalfLight(RenderingDevice& rd, const RID& color) -> bool
-{
-    const auto format = rd.texture_get_format(color);
-    return format.is_valid() && format->get_format() == RenderingDevice::DATA_FORMAT_A2B10G10R10_UNORM_PACK32;
-}
-
-auto pipeline(RenderingDevice& rd, const RID& shader, std::int64_t format, bool halfLight) -> RID
+auto pipeline(RenderingDevice& rd, const RID& shader, std::int64_t format, float light) -> RID
 {
     auto raster = Ref<RDPipelineRasterizationState>{};
     raster.instantiate();
@@ -109,7 +103,7 @@ auto pipeline(RenderingDevice& rd, const RID& shader, std::int64_t format, bool 
     auto attachment = Ref<RDPipelineColorBlendStateAttachment>{};
     attachment.instantiate();
     attachment->set_enable_blend(true);
-    attachment->set_src_color_blend_factor(halfLight ? RenderingDevice::BLEND_FACTOR_CONSTANT_COLOR : RenderingDevice::BLEND_FACTOR_ONE);
+    attachment->set_src_color_blend_factor(RenderingDevice::BLEND_FACTOR_CONSTANT_COLOR);
     attachment->set_dst_color_blend_factor(RenderingDevice::BLEND_FACTOR_ONE_MINUS_SRC_ALPHA);
     attachment->set_color_blend_op(RenderingDevice::BLEND_OP_ADD);
     attachment->set_src_alpha_blend_factor(RenderingDevice::BLEND_FACTOR_ONE);
@@ -117,7 +111,7 @@ auto pipeline(RenderingDevice& rd, const RID& shader, std::int64_t format, bool 
     attachment->set_alpha_blend_op(RenderingDevice::BLEND_OP_ADD);
     auto blend = Ref<RDPipelineColorBlendState>{};
     blend.instantiate();
-    blend->set_blend_constant(Color(0.5f, 0.5f, 0.5f, 1));
+    blend->set_blend_constant(Color(light, light, light, 1));
     auto attachments = TypedArray<RDPipelineColorBlendStateAttachment>{};
     attachments.append(attachment);
     blend->set_attachments(attachments);
@@ -213,7 +207,7 @@ void LiberaFluid3DVolumeEffect::_render_callback(int32_t type, RenderData* data)
     }
     const auto format = rd->framebuffer_get_format(framebuffer_);
     auto& pipelineRid = pipelines_[format];
-    if (!pipelineRid.is_valid()) pipelineRid = pipeline(*rd, shader_, format, storesHalfLight(*rd, color));
+    if (!pipelineRid.is_valid()) pipelineRid = pipeline(*rd, shader_, format, colourTargetLight(*rd, color));
     if (!pipelineRid.is_valid()) return;
     if (!constants_.is_valid())
     {

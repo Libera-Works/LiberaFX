@@ -218,15 +218,17 @@ func layer(name: String, occluded: bool) -> bool:
 	var bytes := rd.texture_get_data(texture, 0)
 	var texels := 0
 	var negative := 0
+	var greenest := 0.0
 	for i in range(SIZE.x * SIZE.y):
 		var r := bytes.decode_half(i * 8)
 		var g := bytes.decode_half(i * 8 + 2)
 		if absf(r) + absf(g) > 0.001:
 			texels += 1
+		greenest = maxf(greenest, g)
 		if r < -0.1:
 			negative += 1
 	var gpu_draws: int = player.get_render_stats().get("cpu_sprite_gpu_draws", 0)
-	print("OBS ", label, ": slot texels ", texels, " negative ", negative, " tinted ", tinted, " gpu-built CPU sprites ", gpu_draws)
+	print("OBS ", label, ": slot texels ", texels, " negative ", negative, " greenest ", greenest, " tinted ", tinted, " gpu-built CPU sprites ", gpu_draws)
 	# #285 stage 1: the Engine Material sprite on the slot's layer is built on the GPU sprite chain too.
 	if name == "slot-engine-material" and not check(gpu_draws > 0, label + ": the sprite is built on the GPU (%d)" % gpu_draws):
 		finish(scene, player)
@@ -240,6 +242,9 @@ func layer(name: String, occluded: bool) -> bool:
 	if occluded:
 		return check(texels == 0, label + ": the scene in front hides the layer from the slot (%d texels)" % texels)
 	if not check(texels > 20, label + ": the renderer draws into the slot through its layer (%d texels)" % texels):
+		return false
+	# The Engine Material writes G = 0.5; the Mobile renderer's 10 bit colour buffer keeps half of what a material writes.
+	if name == "slot-engine-material" and not check(absf(greenest - 0.5) < 0.01, label + ": the slot holds the value the material writes (%f, not 0.5)" % greenest):
 		return false
 	# The Engine Material writes R = -0.25: signed values reach the slot (Forward+: the Mobile renderer's colour buffer
 	# keeps no negative values).

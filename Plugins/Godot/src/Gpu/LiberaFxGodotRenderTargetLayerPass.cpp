@@ -1,6 +1,7 @@
 // Render target layers in Godot (#132): depth and colour hand-over between the main view and its layer views, and the
 // layer composite into a slot. See LiberaFxGodotRenderTargetLayerPass.h.
 #include "LiberaFxGodotRenderTargetLayerPass.h"
+#include "LiberaFxGodotColourTarget.h"
 #include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotRenderTargetPass.h"
 
@@ -71,12 +72,13 @@ auto copyCompute(bool depth) -> String
     return String("#version 450\nlayout(local_size_x = 8, local_size_y = 8) in;\n"
         "layout(set = 0, binding = 0) uniform sampler2D source_texture;\n"
         "layout(set = 0, binding = 1, ") + (depth ? "r32f" : "rgba16f") + R"() uniform restrict writeonly image2D target_image;
+layout(push_constant, std430) uniform Params { vec4 scale; } params;
 void main()
 {
     ivec2 texel = ivec2(gl_GlobalInvocationID.xy);
     if (any(greaterThanEqual(texel, imageSize(target_image)))) return;
     vec4 value = texelFetch(source_texture, texel, 0);
-    imageStore(target_image, texel, )" + (depth ? "vec4(value.r)" : "value") + ");\n}\n";
+    imageStore(target_image, texel, )" + (depth ? "vec4(value.r)" : "value * params.scale") + ");\n}\n";
 }
 
 auto uniform(RenderingDevice::UniformType type, int binding, const RID& a, const RID& b = RID{}) -> Ref<RDUniform>
@@ -164,7 +166,7 @@ auto ensureTexture(RenderingDevice& rd, RID& texture, Vector2i& current, Vector2
 }
 
 void dispatchCopy(RenderingDevice& rd, const RID& shader, const RID& pipeline, const RID& sampler, const RID& from, const RID& to,
-    Vector2i size)
+    Vector2i size, float light = 1.0f)
 {
     auto bindings = TypedArray<RDUniform>{};
     bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 0, sampler, from));
@@ -174,6 +176,12 @@ void dispatchCopy(RenderingDevice& rd, const RID& shader, const RID& pipeline, c
     const auto list = rd.compute_list_begin();
     rd.compute_list_bind_compute_pipeline(list, pipeline);
     rd.compute_list_bind_uniform_set(list, set, 0);
+    // `light`: what the source stores for 1.0 of light (LiberaFxGodotColourTarget.h); alpha is stored whole.
+    const float scale[4] = {1.0f / light, 1.0f / light, 1.0f / light, 1.0f};
+    auto push = PackedByteArray{};
+    push.resize(16);
+    std::memcpy(push.ptrw(), scale, 16);
+    rd.compute_list_set_push_constant(list, push, 16);
     rd.compute_list_dispatch(list, std::uint32_t((size.x + 7) / 8), std::uint32_t((size.y + 7) / 8), 1);
     rd.compute_list_end();
     rd.free_rid(set);
@@ -392,7 +400,7 @@ void LiberaRenderTargetLayerEffect::_render_callback(int32_t type, RenderData* d
             return;
         }
         if (previous != texture_) render_targets::withdraw(previous);
-        render_targets::dispatchCopy(*rd, shader_, pipeline_, sampler_, color, texture_, size);
+        render_targets::dispatchCopy(*rd, shader_, pipeline_, sampler_, color, texture_, size, colourTargetLight(*rd, color));
         render_targets::publish(render_targets::Published{camera_, transform, texture_, size, slot_});
         return;
     }
