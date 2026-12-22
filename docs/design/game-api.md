@@ -568,7 +568,8 @@ Each returns the engine's result type; doing what is already done returns Ok.
   the first advance after the event was taken from the queue (G2), so an engine that takes it early could not answer the
   getters. The queue grows (#376), so a full one never stops a Signal half way through its graph. Event Capacity, 128 in all
   three engines, is the number of unread events from which an advance does nothing and asks the engine to read them first
-  (`QueueRejected`); the engine reads them and advances again in the same frame.
+  (`QueueRejected`); the engine reads them and advances again in the same frame. Three errors can still leave a Signal half
+  run: its instruction budget is used up, a custom node returns an error, or memory runs out.
 - **Without a package** Play returns `NotReady` and the state is Failed. With a broken one it returns the reader's result.
 - **`GetGameIoPorts`**: Unreal gives name, kind and width at any time. Godot gives them, and Unity only the names, while the
   effect plays: reading them before Play needs an addition to the C ABI for Unity. That is A3, with the initial values.
