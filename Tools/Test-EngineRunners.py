@@ -506,7 +506,8 @@ def fixture_second_attempt(root: Path) -> None:
     check(times('--gpu-model-fixture') == 2 and not (output / 'gpu-model.half.json').exists(), 'Fixtures: so is a file beside the output')
     check(times('--bounds-fixtures') == 2 and code == 1 and '--bounds-fixtures bounds (exit 3)' in text, f'Fixtures: a step that fails twice has failed: {text[-600:]}')
     check(times('clock.lfxproj') == 1 and '  - converter: clock (exit 1)' in text, 'Fixtures: no second attempt for a step that builds')
-    check(times('project-shader\\good') + times('project-shader/good') == 1 and 'interpreter (good) (exit 1)' in text, 'Fixtures: none for a step that writes beside its input')
+    good = [words for words in ran if re.search(r'shaders .*project-shader[\\/]good', words)]   # one for each engine
+    check(good and len(good) == len(set(good)) and re.search(r'interpreter \(good[^)]*\) \(exit 1\)', text), f'Fixtures: none for a step that writes beside its input: {good}')
     check('3 step(s) failed' in text, f'Fixtures: the failed steps: {text[-600:]}')
     # A timeout, with a writer that has 1 s.
     module = load('regen-fixtures')

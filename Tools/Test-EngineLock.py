@@ -151,7 +151,7 @@ def command(folder: Path) -> None:
 
 
 def main() -> int:
-    for variable in [name for name in os.environ if name.upper().startswith(('LIBERAFX_ENGINE_LOCK_', 'LIBERAFX_ENGINE_SLOTS', 'LIBERAFX_LOCK_', 'LIBERAFX_MEASURE_'))]:
+    for variable in [name for name in os.environ if name.upper().startswith(('LIBERAFX_ENGINE_LOCK_', 'LIBERAFX_ENGINE_SLOTS', 'LIBERAFX_LOCK_', 'LIBERAFX_MEASURE_', engine_lock.FIRST))]:
         del os.environ[variable]
     folder = Path(tempfile.mkdtemp(prefix='liberafx-lock-', dir=paths.scratch_root()))
     # Other people's engines are Test-QuietMachine.py's subject.

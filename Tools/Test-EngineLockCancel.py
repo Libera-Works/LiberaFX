@@ -36,6 +36,7 @@ def wait_for(condition, what: str) -> None:
 def main() -> int:
     folder = Path(tempfile.mkdtemp(prefix='liberafx-lock-cancel-', dir=paths.scratch_root()))
     os.environ['LIBERAFX_LOCK_DIR'] = str(folder)
+    os.environ.pop(engine_lock.FIRST, None)
     os.environ.pop('LIBERAFX_LOCK_WAIT_LOG', None)   # the test's waits are not the run's lock waits
     os.environ['LIBERAFX_ENGINE_SLOTS'] = 'unity=1,unreal=1,godot=1'   # one Unity slot, so the second Unity job waits (#269)
     os.environ['PYTHONPATH'] = str(Path(__file__).resolve().parent)
