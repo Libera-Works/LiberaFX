@@ -752,3 +752,7 @@ Without a fixed step the clock is equal and the particles are not (the negative 
   advances.
 - `libera_effect_world_advance` takes the world's own delta. Only that ages lingering Fields. The engines pass the largest
   delta of their frames, which is what the world took by itself before.
+
+**Cost** (instructions per effect in a shared world, against the commit before A1): 29 to 70 more for a frame, which is
+1.7 % for an effect that has ended (1,950) and at most 0.2 % for one that plays. A hold frame is about 500, against 20,000 to
+48,000 for a step of the fixtures measured. The measurement with 1,000 effects in an engine is stage A4.
