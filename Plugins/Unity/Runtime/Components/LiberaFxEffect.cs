@@ -416,7 +416,7 @@ namespace LiberaFx.Unity
                 for (var attempt = 0; attempt < 16; ++attempt)
                 {
                     startResult = current.Advance(0, 0);
-                    DrainEvents(current, startResult == NativeResult.Ok);
+                    DrainEvents(current, true); // also when rejected: a full queue is emptied for the next try
                     if (host != current || effectForced) return;
                     if (startResult != NativeResult.QueueRejected) break;
                 }
@@ -466,7 +466,7 @@ namespace LiberaFx.Unity
             LastSimulationBatchSize = batchSize;
             realElapsed = time;
             if (current.GetTimeSnapshot(out var clock) == NativeResult.Ok) elapsed = clock.effectTime;
-            DrainEvents(current, result == NativeResult.Ok);
+            DrainEvents(current, true);
             if (!SharedFrameIsCurrent(current)) return;
             if (result == NativeResult.QueueRejected) { AdvanceFrame(current, time, delta); return; }
             if (result != NativeResult.Ok) { FailPlayback(result, "Shared simulation failed: " + result, current); return; }
@@ -527,7 +527,7 @@ namespace LiberaFx.Unity
                 ReportStatistics(current); // #128
                 var clockResult = current.GetTimeSnapshot(out var clock);
                 if (clockResult == NativeResult.Ok) elapsed = clock.effectTime;
-                DrainEvents(current, result == NativeResult.Ok);
+                DrainEvents(current, true);
                 if (host != current || effectForced)
                 {
                     return result;
@@ -556,7 +556,7 @@ namespace LiberaFx.Unity
                 if (poll == NativeResult.Busy) return;
                 debugPending = false;
                 if (poll != NativeResult.Ok) result = poll;
-                DrainEvents(current, debugAdvance && result == NativeResult.Ok);
+                DrainEvents(current, debugAdvance);
                 if (host != current || !debugging || effectForced) return;
                 if (!debugAdvance)
                 {
@@ -604,7 +604,7 @@ namespace LiberaFx.Unity
                 if (host != current) return NativeResult.NotReady;
                 if (finished)
                 {
-                    rootFinished = true;
+                    rootFinished = lastGameIoWaits = true;
                     ReleaseAllScopes();
                     return NativeResult.Ok;
                 }
@@ -660,7 +660,7 @@ namespace LiberaFx.Unity
         private NativeResult StartPlayback()
         {
             if (!package || package.PackageBytes == null || package.PackageBytes.Length == 0)
-                return FailStart(NativeResult.InvalidArgument, "Assign a nonempty LiberaFx package.");
+                return FailStart(NativeResult.NotReady, "Assign a nonempty LiberaFx package.");
             NativeSpawnableHost candidate = null;
             // #141: a new host plays the asset's transferred package if the editor sent one (development builds).
             var packageBytes = LiberaFxAssetOverride.PlayedPackage(package.PackageBytes, out var overridden);
@@ -766,7 +766,7 @@ namespace LiberaFx.Unity
                         DrainEvents(current, true);
                         break;
                     }
-                    DrainEvents(current);
+                    DrainEvents(current, true);
                     if (host != current) return NativeResult.Busy;
                     if (effectForced) return NativeResult.Ok;
                     if (result != NativeResult.QueueRejected) break;

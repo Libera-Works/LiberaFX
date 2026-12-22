@@ -6,20 +6,19 @@ namespace LiberaFx.Unity
 {
     public sealed partial class LiberaFxEffect
     {
-        // #290: Output Signals and Output Properties reach the game with a completed advance, never inside one of the game's
-        // own calls. They wait here and not in Core's queue: a full queue there rejects a Signal in the middle of its graph.
-        private const int MaxWaitingGameIo = 8192;
-        private Queue<(long order, LiberaFxGameIoEvent item)> waitingGameIo = new Queue<(long, LiberaFxGameIoEvent)>();
-        private long gameIoOrder;
+        // FinishFrame sets it: what a handler caused in an effect's last frame has no further advance to come with.
+        private bool lastGameIoWaits;
 
-        /// <summary>Reads Core's events. completedAdvance: an advance has completed, so the game gets what waits.</summary>
-        private void DrainEvents(NativeSpawnableHost current, bool completedAdvance = false)
+        /// <summary>Reads Core's events. #290: Output Signals and changed Output Properties reach the game after an advance, never
+        /// inside one of the game's own calls. Until then they stay in Core's queue: an event's Output Properties can be read
+        /// only up to the first advance after it was popped.</summary>
+        private void DrainEvents(NativeSpawnableHost current, bool afterAdvance = false)
         {
             ++eventDrainDepth;
             try
             {
                 DrainEventBatch(current);
-                if (completedAdvance) DeliverGameIo(current);
+                if (afterAdvance) DeliverGameIo(current);
             }
             finally
             {
@@ -42,8 +41,13 @@ namespace LiberaFx.Unity
                 events.Add(item);
             }
             ProcessHostEventBatch(current, events);
-            if (host != current) return;
-            while (host == current && !effectForced && waitingGameIo.Count < MaxWaitingGameIo)
+        }
+
+        // The batch is complete before the first handler runs: what a handler causes comes after the next advance.
+        private void DeliverGameIo(NativeSpawnableHost current)
+        {
+            var batch = new List<LiberaFxGameIoEvent>();
+            while (host == current && !effectForced)
             {
                 var result = current.PopGameIoEvent(out var ioEvent);
                 if (result != NativeResult.Ok)
@@ -52,38 +56,24 @@ namespace LiberaFx.Unity
                     return;
                 }
                 if (ioEvent == null) break;
-                waitingGameIo.Enqueue((gameIoOrder++, ioEvent));
+                batch.Add(ioEvent);
             }
-        }
-
-        // What a handler causes gets a later number and comes with the next completed advance.
-        private void DeliverGameIo(NativeSpawnableHost current)
-        {
-            var end = gameIoOrder;
-            while (host == current && !effectForced && waitingGameIo.Count != 0 && waitingGameIo.Peek().order < end)
+            foreach (var item in batch)
             {
-                var item = waitingGameIo.Dequeue().item;
+                if (host != current || effectForced) return;
+                // A handler forced this instance: that takes back what it has sent, as in Core's own queue.
+                if (cancelledBatchScopes.Count != 0 && cancelledBatchScopes.Contains(ScopeKey(item.ContainerId, item.InstanceId))) continue;
                 InvokeScriptAction(item, current);
-                if (host != current || effectForced) break;
+                if (host != current || effectForced) return;
                 InvokeGameIoEvent(item);
             }
-            if (host == current && effectForced) waitingGameIo.Clear(); // as Core empties its own queue
         }
 
-        // A finished effect has no further advance: what its last Signals sent comes in the next frame.
         private void DeliverAfterFinish(NativeSpawnableHost current)
         {
-            if (waitingGameIo.Count != 0) DrainEvents(current, true);
-        }
-
-        // A force takes back what the instance has sent and the game has not got yet, as in Core.
-        private void ForgetGameIoOf(string scopeKey)
-        {
-            if (waitingGameIo.Count == 0) return;
-            var kept = new Queue<(long, LiberaFxGameIoEvent)>();
-            foreach (var entry in waitingGameIo)
-                if (ScopeKey(entry.item.ContainerId, entry.item.InstanceId) != scopeKey) kept.Enqueue(entry);
-            waitingGameIo = kept;
+            if (!lastGameIoWaits) return;
+            lastGameIoWaits = false;
+            DrainEvents(current, true);
         }
 
         private void ProcessHostEventBatch(NativeSpawnableHost current, List<SpawnableHostEvent> events)
@@ -190,11 +180,7 @@ namespace LiberaFx.Unity
             {
                 // Stop values may already be finalized; release without reading them.
                 // Destroy is a natural completion notification, not a synthetic Stop.
-                if (item.Kind == ForceTerminatedEvent)
-                {
-                    cancelledBatchScopes.Add(scopeKey);
-                    ForgetGameIoOf(scopeKey);
-                }
+                if (item.Kind == ForceTerminatedEvent) cancelledBatchScopes.Add(scopeKey);
                 ReleaseChildScope(scopeKey);
             }
             else throw new InvalidOperationException("Unknown native lifecycle event kind " + item.Kind + ".");
@@ -266,11 +252,7 @@ namespace LiberaFx.Unity
                     if (stop != NativeResult.QueueRejected) break;
                 }
             }
-            if (host == candidate)
-            {
-                host = null;
-                waitingGameIo.Clear();
-            }
+            if (host == candidate) host = null;
             ReleaseAllScopes();
             candidate?.Dispose();
             templateDefinitions.Clear();
@@ -290,7 +272,6 @@ namespace LiberaFx.Unity
             {
                 host = null;
                 debugging = debugPending = false;
-                waitingGameIo.Clear();
                 LiberaFxGameTags.Forget(this); // #289
             }
             ReleaseAllScopes();

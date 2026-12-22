@@ -253,7 +253,7 @@ namespace LiberaFx.Unity.Editor
         static IEnumerator<object> Fails()
         {
             Place(null);
-            Require(!Ok(effect.Play()) && !string.IsNullOrEmpty(effect.LastError) && errors.Count == 1, "Without a package Play says why.");
+            Require(effect.Play() == NativeResult.NotReady && !string.IsNullOrEmpty(effect.LastError) && errors.Count == 1, "Without a package Play says why.");
             Is(LiberaFxEffectState.Failed, "Without a package");
             Require(effect.GetGameIoPorts().Count == 0, "It has no Signals and properties.");
             effect.Package = Asset(gameIo.Take(gameIo.Length / 2).ToArray());
