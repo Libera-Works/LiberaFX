@@ -1,4 +1,5 @@
 #include "LiberaFxGodotLibrary.h"
+#include "../Procedural/LiberaFxGodotTextureAssets.h"
 
 #include "liberafx/engine/Package/LbLibraries.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
@@ -200,6 +201,7 @@ godot::Variant LiberaLibraryFormatLoader::_load(const godot::String& path, const
 void registerLibraryClasses()
 {
     godot::ClassDB::register_class<LiberaLibraryResource>();
+    registerTextureAssets(); // #357
     godot::ClassDB::register_internal_class<LiberaLibraryFormatLoader>();
     libraryLoader.instantiate();
     godot::ResourceLoader::get_singleton()->add_resource_format_loader(libraryLoader);

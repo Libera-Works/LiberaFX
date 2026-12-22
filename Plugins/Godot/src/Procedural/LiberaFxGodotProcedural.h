@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace liberafx::godot_adapter {
@@ -17,7 +18,9 @@ class ProceduralPackageRenderer final
 public:
     ProceduralPackageRenderer();
     ~ProceduralPackageRenderer();
-    auto prepare(const SpawnablePackage& package) -> Result;
+    // `textures` are the player's texture bindings: an asset can show a constant texture (LiberaFxGodotTextureAssets.h).
+    auto prepare(const SpawnablePackage& package,
+        const std::unordered_map<std::string, godot::Ref<godot::Texture2D>>& textures) -> Result;
     // `basis` is the player's coordinate basis: Procedural Models are converted into it, axes and units (#162).
     auto attach(godot::Node3D& owner, const CoordinateBasis& basis) -> Result;
     auto handleEvent(const SpawnableHostEvent& event) -> Result;

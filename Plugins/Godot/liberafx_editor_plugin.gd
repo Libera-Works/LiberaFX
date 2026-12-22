@@ -9,6 +9,8 @@ extends EditorPlugin
 const ImportPluginScript := preload("liberafx_import_plugin.gd")
 const BundleImportPluginScript := preload("liberafx_bundle_import_plugin.gd")
 const Libraries := preload("liberafx_library_import.gd")
+const TextureAssets := preload("liberafx_texture_assets.gd")
+const ImportRecordScript := preload("liberafx_import_record.gd")
 const ExportPluginScript := preload("liberafx_export_plugin.gd")
 const LivePreviewScript := preload("liberafx_live_preview.gd")
 const SETTINGS_SECTION := "liberafx_preview"
@@ -48,8 +50,11 @@ func _enter_tree() -> void:
 		ProjectSettings.set_setting(Libraries.LIBRARY_FOLDER_SETTING, "")
 	ProjectSettings.set_initial_value(Libraries.LIBRARY_FOLDER_SETTING, "")
 	ProjectSettings.add_property_info({"name": Libraries.LIBRARY_FOLDER_SETTING, "type": TYPE_STRING, "hint": PROPERTY_HINT_DIR})
+	TextureAssets.register_setting() # #357
 	_bundle_import_plugin = BundleImportPluginScript.new()
 	add_import_plugin(_bundle_import_plugin)
+	EditorInterface.get_resource_filesystem().resources_reimported.connect(_on_pictures_changed)
+	EditorInterface.get_file_system_dock().file_removed.connect(_on_picture_removed)
 	_export_plugin = ExportPluginScript.new() # #326
 	add_export_plugin(_export_plugin)
 	_build_dock()
@@ -64,6 +69,12 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
+	var files := EditorInterface.get_resource_filesystem()
+	if files != null and files.resources_reimported.is_connected(_on_pictures_changed):
+		files.resources_reimported.disconnect(_on_pictures_changed)
+	var file_dock := EditorInterface.get_file_system_dock()
+	if file_dock != null and file_dock.file_removed.is_connected(_on_picture_removed):
+		file_dock.file_removed.disconnect(_on_picture_removed)
 	set_process(false)
 	_join_discovery()
 	_disconnect_preview()
@@ -80,6 +91,38 @@ func _exit_tree() -> void:
 	if _bundle_import_plugin != null:
 		remove_import_plugin(_bundle_import_plugin)
 		_bundle_import_plugin = null
+
+
+# #357: the user edited or deleted a picture that an effect uses, or the effect that made it wrote another one: the effects
+# that use it are imported again, so that they show it, or their own when it is gone.
+func _on_pictures_changed(paths: PackedStringArray) -> void:
+	for path in paths:
+		if path.get_extension() == "exr":
+			_import_effects_of.call_deferred(path, false)
+
+
+func _on_picture_removed(path: String) -> void:
+	if path.get_extension() == "exr":
+		_import_effects_of.call_deferred(path, true)
+
+
+func _import_effects_of(picture: String, removed: bool) -> void:
+	var files := EditorInterface.get_resource_filesystem()
+	var outdated := PackedStringArray()
+	var folders: Array[EditorFileSystemDirectory] = [files.get_filesystem()]
+	while not folders.is_empty():
+		var folder: EditorFileSystemDirectory = folders.pop_back()
+		if folder == null:
+			continue
+		for index in folder.get_subdir_count():
+			folders.append(folder.get_subdir(index))
+		for index in folder.get_file_count():
+			var source := folder.get_file_path(index)
+			if source.get_extension() in ["lfxp", "lfxbundle"] and FileAccess.file_exists(ImportRecordScript.path_of(source)) \
+					and TextureAssets.is_outdated(source, picture, removed):
+				outdated.append(source)
+	if not outdated.is_empty():
+		files.reimport_files(outdated)
 
 
 func _setting(key: String, fallback: Variant) -> Variant:

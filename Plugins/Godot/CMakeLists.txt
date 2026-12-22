@@ -144,6 +144,7 @@ add_library(liberafx_godot SHARED
     src/Fields/LiberaFxGodotFluid3DVolume.cpp
     src/Procedural/LiberaFxGodotProcedural.cpp
     src/Procedural/LiberaFxGodotProceduralMesh.cpp
+    src/Procedural/LiberaFxGodotTextureAssets.cpp
     src/Procedural/LiberaFxGodotProceduralGpu.cpp)
 # Shader SDK outputs (#143): each generated header only declares its shader texts; the .cpp beside it holds them.
 # The converter lists those .cpp files under "sources" in the Godot shader manifest, so new modules build here too.

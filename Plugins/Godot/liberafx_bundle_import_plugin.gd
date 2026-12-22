@@ -7,6 +7,7 @@ extends EditorImportPlugin
 const PackageScript := preload("liberafx_package.gd")
 const ResourceAdapter := preload("liberafx_resource_adapter.gd")
 const Libraries := preload("liberafx_library_import.gd")
+const TextureAssets := preload("liberafx_texture_assets.gd")
 
 
 func _get_importer_name() -> String:
@@ -38,7 +39,7 @@ func _get_preset_name(_preset_index: int) -> String:
 
 
 func _get_import_order() -> int:
-	return 0
+	return 1 # #357: after the textures
 
 
 func _get_priority() -> float:
@@ -49,7 +50,9 @@ func _get_import_options(path: String, _preset_index: int) -> Array[Dictionary]:
 	if not Libraries.available() or not FileAccess.file_exists(path):
 		return []
 	var files: Array = ClassDB.class_call_static("LiberaLibraryResource", "read_bundle", FileAccess.get_file_as_bytes(path))
-	return [] if files.is_empty() else Libraries.slot_options(files[0]["bytes"])
+	if files.is_empty():
+		return []
+	return Libraries.slot_options(files[0]["bytes"]) + TextureAssets.options(path, files[0]["bytes"])
 
 
 func _get_option_visibility(_path: String, _option_name: StringName, _options: Dictionary) -> bool:
@@ -65,10 +68,19 @@ func _import(source_file: String, save_path: String, options: Dictionary,
 	if extracted.is_empty():
 		return ERR_INVALID_DATA
 	var bytes: PackedByteArray = extracted["package"]
+	var textures: Variant = TextureAssets.update(source_file, bytes, options, _import_picture)
+	if textures == null:
+		return ERR_FILE_CORRUPT
 	var pkg: Resource = PackageScript.new()
+	pkg.set("texture_assets", textures)
 	pkg.set("package_bytes", bytes)
 	pkg.set("source_file", source_file)
 	pkg.set("auto_resolved_resources", ResourceAdapter.resolve_package_resources(bytes))
 	pkg.set("soft_libraries", Libraries.bind(source_file, bytes, options, extracted["libraries"]))
 	pkg.set("bundle_libraries", extracted["uids"])
 	return ResourceSaver.save(pkg, "%s.%s" % [save_path, _get_save_extension()])
+
+
+# #357: a picture that this import wrote. A picture that was there keeps its import settings.
+func _import_picture(path: String, is_new: bool) -> Error:
+	return append_import_external_resource(path, TextureAssets.new_file_options() if is_new else {}, "texture" if is_new else "")

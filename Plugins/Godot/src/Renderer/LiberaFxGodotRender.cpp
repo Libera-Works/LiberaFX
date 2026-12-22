@@ -54,7 +54,7 @@ auto PackageRenderRenderer::create(const SpawnablePackage& package,
     auto candidate = std::unique_ptr<PackageRenderRenderer>(
         new PackageRenderRenderer(meshBindings, textureBindings));
     candidate->gpu_ = gpu;
-    const auto proceduralResult = candidate->procedural_->prepare(package);
+    const auto proceduralResult = candidate->procedural_->prepare(package, textureBindings);
     if (proceduralResult != Result::Ok)
     {
         return proceduralResult;

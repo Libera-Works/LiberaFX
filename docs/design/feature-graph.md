@@ -1856,11 +1856,13 @@ An .lfxp import makes the effect's textures as assets beside it: the table, reim
 
 - Depends on: `procedural-resources`, `engine-resources`, `spawnable-package`
 - Used by: nothing
-- Files: `Plugins/Unity/Runtime/Assets/LiberaFxEffectAsset.Textures.cs`, `Plugins/Unity/Editor/Importers/LiberaFxImportSettings.cs`, `Plugins/Unity/Editor/Importers/LiberaFxSpawnableImporter.Textures.cs`, `Plugins/Unity/Editor/Importers/LiberaFxTextureAssets.cs`, `Plugins/Unity/Editor/Tests/Package/LiberaFxTextureAssetVerification.cs`
+- Files: `Plugins/Unity/Runtime/Assets/LiberaFxEffectAsset.Textures.cs`, `Plugins/Unity/Editor/Importers/LiberaFxImportSettings.cs`, `Plugins/Unity/Editor/Importers/LiberaFxSpawnableImporter.Textures.cs`, `Plugins/Unity/Editor/Importers/LiberaFxTextureAssets.cs`, `Plugins/Unity/Editor/Tests/Package/LiberaFxTextureAssetVerification.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Assets/LiberaMadeTexture.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Assets/LiberaTextureAssets.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaTextureAssetTests.cpp`, `Plugins/Godot/liberafx_texture_assets.gd`, `Plugins/Godot/src/Procedural/LiberaFxGodotTextureAssets.*`, `Plugins/Godot/Tests/texture_assets_smoke.gd`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--procedural-resources` |
+| Engine | Unreal | `Libera.Editor.Spawnable.TextureAssets` (smoke) |
+| Engine | Godot | `texture_assets_smoke` (smoke) |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxTextureAssetVerification.Run` (smoke) |
 
 #### Limits and Costs (`limits-and-costs`)

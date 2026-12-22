@@ -205,29 +205,6 @@ a Skeletal Mesh is `Loading` until its first frame. A **Soft Libraries** entry
 whose asset is missing is `Failed`, not `Loading`; if the asset is in an
 AssetBundle, load the bundle before `Play`.
 
-#### The effect's textures as assets
-
-The import also makes the effect's **Procedural Textures** as image files beside the `.lfxp` (`Fire.lfxp` →
-`Fire_Flame.exr` for a texture node named *Flame*) and links them. Rename them, move them to another folder, or paint over them. Commit them
-together with the `.lfxp` and its `.meta`: the `.meta` says which file belongs to which texture.
-
-| What you do | What the next import does |
-| --- | --- |
-| Export the effect again with a changed texture | writes the new picture into the same file. Your import settings of the file stay |
-| Edit the file | keeps your picture and uses it. For the effect's new picture, delete the file and press **Make Again** |
-| Move or rename the file in Unity | finds it; nothing is made twice |
-| Delete the file | does not make it again. The effect plays with the picture inside it. The import settings of the `.lfxp` offer **Make Again** and **Forget** |
-| Put your own texture in **Texture Assets → Replacement**, in the import settings of the `.lfxp` | always uses yours |
-
-To have no files, choose *Inside the effect* in **Project Settings → LIBERA FX Import**. This decides about textures that have no file
-yet. **Textures And Materials** in the import settings of one `.lfxp` decides for all textures of that effect.
-
-These textures stay inside the effect, without a file:
-
-- A texture that changes with time, or that has a wired value.
-- The textures of an effect whose project was never saved. Save the project and export again.
-- The textures of an effect that is imported in batch mode, for example on a build machine, and that has no files yet.
-
 Set the project's colour space to Linear (**Project Settings → Player → Other
 Settings → Color Space**). LIBERA FX works in linear colour, and its colours
 match the other engines only in a Linear project; in a Gamma project Unity
@@ -292,6 +269,37 @@ a burst at time 0 is already born, as in Unreal and Unity.
 - Hiding the node or one of its parents hides the effect; the simulation goes on.
 - `signal_received` and `property_changed` carry what the effect sends
   ([Game I/O](game-io.md)). The editor's help (F1) lists the whole class.
+
+### The effect's textures as assets {#texture-assets}
+
+An import also makes the effect's **Procedural Textures** as ordinary textures beside the effect and links them: `Fire.lfxp` with a texture node
+named *Flame* gives `Fire_Flame` (an `.exr` file in Unity and Godot, a texture asset in Unreal). Rename them, move them to another folder, or
+edit them. An effect that is already in your project gets them at its next import. Unity imports every `.lfxp` again when you update the plugin.
+
+| What you do | What the next import does |
+| --- | --- |
+| Export the effect again with a changed texture | writes the new picture into the same texture. Your settings of the texture stay |
+| Edit the texture | keeps your picture and uses it. For the effect's new picture, delete the texture and choose **Make Again** |
+| Move or rename the texture in the engine | finds it; nothing is made twice |
+| Rename the node in LIBERA FX | keeps the texture and its name |
+| Delete the texture | does not make it again. The effect plays with the picture inside it, and the import warns until you choose **Make Again** or **Forget** |
+| Set your own texture as the replacement | always uses yours |
+
+| | Unity | Unreal | Godot |
+| --- | --- | --- | --- |
+| Commit together with the effect | the `.meta` of the `.lfxp` | the effect asset | `Fire.lfxp.assets.tres` |
+| Setting for the project | **Project Settings → LIBERA FX Import** | **Project Settings → Plugins → LIBERA FX Import** | **Project Settings → Libera Fx → Import → Keep Textures And Materials Inside** |
+| Choice for one effect | import settings of the `.lfxp`: **Textures And Materials** | details of the effect asset: **Textures And Materials** | Import dock: **Place** |
+| Replacement | import settings: **Texture Assets → Replacement** | details: **Texture Assets → Replacement** | Import dock: **Replace …** |
+| Make Again, Forget | buttons in the import settings | buttons in the details | Import dock: **Missing Files** = *Make again* or *Leave out* |
+
+The project's setting keeps new textures inside the effect; what was made stays linked. The choice for one effect decides for all its textures.
+
+These textures always stay inside the effect:
+
+- A texture that changes with time, or that has a wired value.
+- The textures of an effect whose project was never saved. Save the project and export again.
+- New textures of an effect that is imported without a window, for example on a build machine.
 
 ### Place the effect at its owner
 

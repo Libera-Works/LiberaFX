@@ -4,6 +4,7 @@
 #include "../Renderer/Sprite/LiberaFxGodotSprites.h"
 #include "LiberaFxGodotProceduralMesh.h"
 #include "LiberaFxGodotProceduralGpu.h"
+#include "LiberaFxGodotTextureAssets.h"
 #include <godot_cpp/classes/shader_material.hpp>
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
@@ -25,14 +26,24 @@ struct ResourceDefinition
     procedural_adapter::Definition native;
     procedural_adapter::Identity identity; // constant resources only, textures included
     std::array<std::string, 4> textures;
+    Ref<Texture2D> file; // #357: the asset that shows a constant texture, or null
 };
+using Bindings = std::unordered_map<std::string, Ref<Texture2D>>;
+static auto findFile(const draw::ProceduralResource& resource, const Bindings& bindings) -> Ref<Texture2D>
+{
+    if (resource.kind != draw::ProceduralKind::Texture || resource.identity.empty() || bindings.empty()) return {};
+    const auto key = textureAssetKey(resource.nodeId);
+    auto found = bindings.find(key);
+    if (found == bindings.end()) found = bindings.find(key + ":" + textureAssetContent(resource.identity));
+    return found == bindings.end() ? Ref<Texture2D>{} : found->second;
+}
 struct Definition
 {
     std::map<std::string, ResourceDefinition> resources;
     std::uint64_t bytes = 0;
 };
 // The procedural resources of a scope's render configuration, keyed by id text (sprites::idText).
-static auto prepare(const std::vector<std::uint8_t>& bytes, Definition& output) -> Result
+static auto prepare(const std::vector<std::uint8_t>& bytes, const Bindings& bindings, Definition& output) -> Result
 {
     if (bytes.empty())
     {
@@ -50,6 +61,7 @@ static auto prepare(const std::vector<std::uint8_t>& bytes, Definition& output) 
         auto item = ResourceDefinition{};
         item.native = resource.definition;
         item.identity = resource.identity;
+        item.file = findFile(resource, bindings);
         for (auto slot = 0u; slot < 4; ++slot)
         {
             if (resource.textures[slot]) item.textures[slot] = sprites::idText(*resource.textures[slot]);
@@ -73,6 +85,8 @@ struct Resource
     // The evaluated texture. A material's is made on the first request (resolveResourceTexture, or a texture that reads
     // it): a draw that runs the program in its pixels never needs it (#300).
     std::unique_ptr<ProceduralGpu> gpu;
+    Ref<Texture2D> file; // #357: the asset that shows the texture instead; then there is no gpu
+    auto texture() const -> Ref<Texture2D> { return file.is_valid() ? file : gpu ? Ref<Texture2D>(gpu->texture()) : Ref<Texture2D>{}; }
     std::uint64_t revision = 0;
     std::array<std::uint64_t, 4> dependencies{};
 };
@@ -103,14 +117,14 @@ static void makeProgram(Resource& resource)
 // The evaluated texture of resource, made now when nothing asked before.
 static auto ensureTexture(Resource& resource) -> bool
 {
-    if (resource.gpu) return true;
-    auto textures = std::array<Ref<Texture2DRD>, 4>{};
+    if (resource.gpu || resource.file.is_valid()) return true;
+    auto textures = std::array<Ref<Texture2D>, 4>{};
     for (auto i = 0u; i < 4; ++i)
     {
         auto* dependency = resource.retainedDependencies[i].get();
         if (!dependency) continue;
         if (!ensureTexture(*dependency)) return false;
-        textures[i] = dependency->gpu->texture();
+        textures[i] = dependency->texture();
     }
     auto gpu = std::make_unique<ProceduralGpu>(); auto error = String{};
     if (!gpu->initialize(resource.native->definition(), textures, error))
@@ -178,6 +192,18 @@ auto ProceduralPackageRenderer::Impl::create(const Definition& definition, const
                 const auto* units = reinterpret_cast<const std::uint8_t*>(&basis.unitsPerMetre);
                 key.insert(key.end(), units, units + sizeof(basis.unitsPerMetre));
             }
+            // #357: a texture that an asset shows, and a material that reads one, are shared only where the asset is the same.
+            const auto addFile = [&key](std::uint8_t slot, const Ref<Texture2D>& file)
+            {
+                if (key.empty() || file.is_null()) return;
+                const auto unique = static_cast<std::uint64_t>(file->get_instance_id());
+                const auto* id = reinterpret_cast<const std::uint8_t*>(&unique);
+                key.push_back(slot);
+                key.insert(key.end(), id, id + sizeof(unique));
+            };
+            addFile(0xFF, data.file);
+            for (auto slot = 0u; slot < 4; ++slot)
+                if (!data.textures[slot].empty()) addFile(static_cast<std::uint8_t>(slot), definition.resources.at(data.textures[slot]).file);
             if (auto shared = cache.find(key))
             {
                 scope->resources.emplace(id, std::move(shared));
@@ -186,6 +212,7 @@ auto ProceduralPackageRenderer::Impl::create(const Definition& definition, const
             auto retainedResource = std::make_shared<Resource>();
             auto& resource = *retainedResource;
             resource.key = key;
+            resource.file = data.file;
             resource.native = std::make_unique<procedural_adapter::Resource>(data.native);
             const auto result = resource.native->initialize();
             if (result != LIBERA_OK)
@@ -222,16 +249,16 @@ auto ProceduralPackageRenderer::Impl::create(const Definition& definition, const
 
 ProceduralPackageRenderer::ProceduralPackageRenderer() : impl_(std::make_unique<Impl>()) {}
 ProceduralPackageRenderer::~ProceduralPackageRenderer() = default;
-auto ProceduralPackageRenderer::prepare(const SpawnablePackage& package) -> Result
+auto ProceduralPackageRenderer::prepare(const SpawnablePackage& package, const Bindings& textures) -> Result
 {
-    auto result = procedural_godot::prepare(package.rootRenderConfiguration, impl_->rootDefinition);
+    auto result = procedural_godot::prepare(package.rootRenderConfiguration, textures, impl_->rootDefinition);
     if (result != Result::Ok)
     {
         return result;
     }
     for (const auto& item : package.templates)
     {
-        auto definition = Definition{}; result = procedural_godot::prepare(item.renderConfiguration, definition);
+        auto definition = Definition{}; result = procedural_godot::prepare(item.renderConfiguration, textures, definition);
         if (result != Result::Ok)
         {
             return result;
@@ -410,7 +437,7 @@ auto ProceduralPackageRenderer::bindMaterial(const std::uint8_t* container, std:
         for (auto slot = 0u; slot < 4; ++slot)
         {
             const auto texture = resource.retainedDependencies[slot] ?
-                godot::Ref<godot::Texture2D>(resource.retainedDependencies[slot]->gpu->texture()) : godot::Ref<godot::Texture2D>(impl_->white);
+                resource.retainedDependencies[slot]->texture() : godot::Ref<godot::Texture2D>(impl_->white);
             material->set_shader_parameter(godot::String("_Texture") + godot::String::num_uint64(slot), texture);
         }
         return true;
@@ -441,7 +468,7 @@ auto ProceduralPackageRenderer::resolveResourceTexture(const std::uint8_t* conta
         {
             return nullptr;
         }
-        outTexture = godot::Ref<godot::Texture2D>(found->second->gpu->texture());
+        outTexture = found->second->texture();
         const auto& def = found->second->native->definition();
         return outTexture.is_valid() ? &def : nullptr;
     }

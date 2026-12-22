@@ -188,7 +188,7 @@ void LiberaFxEffect::bindPackageResources()
         else materialBindings_.erase(identity);
     }
     packageBindings_.clear();
-    // The first one of an identity stays: set_*_binding, the maps on the node, the package's overrides, what its import found.
+    // The first one of an identity stays: set_*_binding, the maps on the node, the package's overrides, what its import found and made (#357).
     const auto bind = [this](const Dictionary& entries, std::optional<host::EngineAssetKind> only) {
         const auto keys = entries.keys();
         for (auto index = std::int64_t{}; index < keys.size(); ++index) {
@@ -203,7 +203,7 @@ void LiberaFxEffect::bindPackageResources()
         }
     };
     for (auto kind = 0u; kind < 3; ++kind) bind(bindingMaps_[kind], static_cast<host::EngineAssetKind>(kind));
-    for (const auto* name : {"resource_overrides", "auto_resolved_resources"})
+    for (const auto* name : {"resource_overrides", "auto_resolved_resources", "texture_assets"})
         if (const auto entries = package_->get(name); entries.get_type() == godot::Variant::DICTIONARY) bind(entries, std::nullopt);
 }
 

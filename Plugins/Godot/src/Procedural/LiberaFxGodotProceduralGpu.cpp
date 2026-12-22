@@ -94,7 +94,7 @@ struct ProceduralGpu::State
     RenderingDevice* device = nullptr;
     std::shared_ptr<procedural_gpu_detail::Shared> shared;
     RID buffer, image, uniformSet;
-    std::array<Ref<Texture2DRD>, 4> dependencies;
+    std::array<Ref<Texture2D>, 4> dependencies;
     std::uint32_t steps = 0, resolution = 0, bandLines = 0;
     std::int32_t result = 0;
     std::size_t rowFloats = 0;
@@ -141,7 +141,7 @@ ProceduralGpu::~ProceduralGpu()
     }
 }
 auto ProceduralGpu::initialize(const procedural_adapter::Definition& definition,
-    const std::array<Ref<Texture2DRD>, 4>& textures, String& error) -> bool
+    const std::array<Ref<Texture2D>, 4>& textures, String& error) -> bool
 {
     auto state = state_;
     state->steps = definition.pixel.stepCount;
@@ -183,7 +183,8 @@ auto ProceduralGpu::initialize(const procedural_adapter::Definition& definition,
         format->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
         format->set_width(state->resolution); format->set_height(state->resolution);
         format->set_format(RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT);
-        format->set_usage_bits(RenderingDevice::TEXTURE_USAGE_STORAGE_BIT | RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT);
+        format->set_usage_bits(RenderingDevice::TEXTURE_USAGE_STORAGE_BIT | RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT |
+            RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT); // #357: an import reads it back
         auto view = Ref<RDTextureView>{}; view.instantiate();
         state->image = device->texture_create(format, view);
         auto uniforms = TypedArray<RDUniform>{};
@@ -195,7 +196,11 @@ auto ProceduralGpu::initialize(const procedural_adapter::Definition& definition,
         {
             auto texture = Ref<RDUniform>{}; texture.instantiate(); texture->set_binding(i + 2);
             texture->set_uniform_type(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE); texture->add_id(state->shared->sampler);
-            texture->add_id(state->dependencies[i].is_valid() ? state->dependencies[i]->get_texture_rd_rid() : state->shared->white);
+            const auto baked = Ref<Texture2DRD>(state->dependencies[i]);
+            // #357: a dependency can be an asset, which has its RenderingDevice texture in the RenderingServer.
+            const auto source = baked.is_valid() ? baked->get_texture_rd_rid() :
+                state->dependencies[i].is_valid() ? server->texture_get_rd_texture(state->dependencies[i]->get_rid()) : RID{};
+            texture->add_id(source.is_valid() ? source : state->shared->white);
             uniforms.append(texture);
         }
         state->uniformSet = device->uniform_set_create(uniforms, state->shared->shader, 0);
