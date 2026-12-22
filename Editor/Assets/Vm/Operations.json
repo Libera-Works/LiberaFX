@@ -651,6 +651,22 @@
       {
         "op": 68,
         "id": "TransformDirection"
+      },
+      {
+        "op": 78,
+        "id": "And"
+      },
+      {
+        "op": 79,
+        "id": "Or"
+      },
+      {
+        "op": 80,
+        "id": "Xor"
+      },
+      {
+        "op": 81,
+        "id": "Not"
       }
     ]
   }

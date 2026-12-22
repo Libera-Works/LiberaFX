@@ -216,6 +216,7 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
         if (Kernel is not { } k) throw new InvalidOperationException("Open a kernel.");
         var components = type switch { GpuType.Float2 => 2, GpuType.Float3 => 3, GpuType.Float4 => 4, _ => 1 };
         var descriptors = GpuOperationRegistry.GetDefaultInputs(op, type);
+        if (GpuOperationRegistry.Find(op) is { Grows: true } growing) descriptors = descriptors.Take(growing.MinInputs).ToArray();
         if (op == GpuOp.Compose) descriptors = descriptors.Take(Math.Max(2, components)).ToArray();
         if (GpuOperationRegistry.TryInferType(op, descriptors.Select(d => d.DefaultType).ToArray(), out var inferred))
             type = inferred;

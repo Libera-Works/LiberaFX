@@ -1331,6 +1331,12 @@ reducing runtime work; a Spawnable Group changes runtime identity/lifetime.
   lifetime, texture quality, noise detail or fluid resolution is a quality
   tradeoff, not an equivalent rewrite. Do not make that tradeoff without
   authorization.
+- Combine conditions with **And**, **Or**, **Xor** (inputs `in0`, `in1`, …;
+  parameter `inputCount`, 2 to 16) and **Not** (`in0`), output `value`; all
+  Bool. Compare's `condition` is a Bool: a number input takes it through Bool
+  to Float (`BoolToFloat`, input `a`). GPU kernels have the same four as
+  operators (`and(a, b, …)`, `or`, `xor`, `not` in kernel text). Signals are not
+  Bools: join those with Signal AND / Signal OR.
 - When a value may drop on weaker hardware, prefer **Scalability**
   (`Scalability`, group Logic; parameters `low` `medium` `high` `ultra`
   `cinematic`) over lowering it for everyone: the value follows the quality

@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "typeId": "e9778c40-209b-4ce8-918d-35c000000104",
+  "namespace": "LiberaFx",
+  "kind": "Not",
+  "name": "Not",
+  "displayNameKey": "ValueLogic.Node.Not",
+  "descriptionKey": "ValueLogic.Description.Not",
+  "groupNameKey": "Editor.NodeGroup.Logic",
+  "group": "Logic",
+  "keywords": ["!", "invert", "false", "否定", "反転", "ではない"],
+  "portType": "Bool",
+  "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
+  "inputPorts": [{ "id": "in0", "name": "A" }],
+  "outputPorts": [{ "id": "value", "name": "Value" }],
+  "parameters": []
+}

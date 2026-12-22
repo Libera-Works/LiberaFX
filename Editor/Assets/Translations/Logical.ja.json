@@ -4,7 +4,7 @@
   "Logical.Node.SignalAnd": "Signal AND",
   "Logical.Node.SignalOr": "Signal OR",
   "Logical.Node.SignalToNumber": "Signalを数値化",
-  "Logical.Description.Compare": "2つのスカラー値を厳密に比較します。Conditionは数値の0/1、EventはModeに従って別途発火するSignalです。",
+  "Logical.Description.Compare": "2つのスカラー値を厳密に比較します。ConditionはTrueかFalse、EventはModeに従って別途発火するSignalです。",
   "Logical.Description.SignalAnd": "各入力から1回ずつイベントを受け取ります。同一更新では同じEffect更新中の両入力を要求し、両方まで蓄積では最初の到着を更新をまたいで保持します。1更新につき最大1回発火します。",
   "Logical.Description.SignalOr": "いずれかの入力でSignalを発火します。Effect更新ごとに最大1回です。Pulseはその更新だけ有効な数値0/1です。",
   "Logical.Description.SignalToNumber": "受信Signalを同一更新内のPulse、Resetまで保持するLatch、またはResetでクリアされる正確なイベントCounterに変換します。",

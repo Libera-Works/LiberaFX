@@ -55,11 +55,24 @@ In Afterimage Gate, **Ignite** (On Start) → **Split the cue** (Sequence) → o
 | **Signal OR** | Sends one Signal when A or B arrives, at most once per update. **Pulse** is 1 during that update. |
 | **Signal AND** | Sends one Signal when both A and B have arrived. **Same Update** needs both in the same update; **Accumulate Until Both** remembers the first until the second comes. **Reset** clears it. |
 | **Signal To Number** | Turns events into a number: **Pulse** (1 for one update), **Latch** (1 until Reset) or **Counter** (number of events until Reset). |
-| **Compare** | Compares two numbers. **Condition** is 0/1; **Event** fires when the comparison becomes true (**False to True**) or on every update while it is true (**True Each Update**). |
+| **Compare** | Compares two numbers. **Condition** is True or False; **Event** fires when the comparison becomes true (**False to True**) or on every update while it is true (**True Each Update**). |
 | **Capture Signal Value (Vector4)** | Remembers four numbers at the moment a Signal passes, so the work started by that Signal uses the value of that moment. |
 | **Quality Branch** | When a Signal arrives, sends it to **True** or **False** by comparing the game's quality level (Low … Cinematic) with **Quality tier**. See [Limits](#limits). |
 
-To pick a *value* instead of a path, use the **Enum Select** nodes or ordinary math (for example Lerp with a 0/1 Condition).
+To pick a *value* instead of a path, use the **Enum Select** nodes or ordinary math (for example Lerp, with Condition through **Bool to Float**).
+
+### Combine True and False
+
+**And**, **Or**, **Xor** and **Not** work on values that stay True or False, such as the **Condition** of Compare. **Signal AND** and **Signal OR** above work on events. **+** adds inputs; an input without a wire does not count.
+
+| Node | True when |
+| --- | --- |
+| **And** | every connected input is True. |
+| **Or** | at least one connected input is True. |
+| **Xor** | an odd number of connected inputs are True; with two, when they differ. |
+| **Not** | the input is False. |
+
+The same four nodes are in the kernels of a GPU Particle.
 
 ## Time
 

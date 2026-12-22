@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "typeId": "e9778c40-209b-4ce8-918d-35c000000105",
+  "namespace": "LiberaFx",
+  "kind": "LogicRuntimeBool",
+  "name": "Internal Bool of 0 or 1",
+  "group": "Logic Runtime",
+  "portType": "Bool",
+  "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
+  "inputPorts": [{ "id": "a", "name": "Value", "portType": "Float", "defaultValue": 0 }],
+  "parameters": [{ "id": "value", "name": "Value", "type": "float", "defaultValue": 0, "hidden": true }]
+}

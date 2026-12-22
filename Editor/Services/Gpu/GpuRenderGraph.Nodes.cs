@@ -100,7 +100,8 @@ public static partial class GpuRenderGraph
             }
             // A node that is one operator: "renderNodes" in Converter/Gpu.Nodes/operators.json. Below: the nodes that are more.
             foreach (var (name, op, ports) in GpuOperationRegistry.RenderNodes()) Add(Operator(op, ports), name);
-            Add(Constants, "Float", "FloatX2", "FloatX3", "FloatX4", "Color");
+            Add(Constants, "Float", "FloatX2", "FloatX3", "FloatX4", "Color", "Bool"); // #359: a Bool is the number 0 or 1 here
+            Add(t => t.Output(t.Input("a", GpuType.Float)), "BoolToFloat", "LogicRuntimeBool");
             Add(Constant(Math.PI), "PI");
             Add(Constant(2 * Math.PI), "TwoPI");
             Add(Scale(Math.PI / 180), "DegToRad");

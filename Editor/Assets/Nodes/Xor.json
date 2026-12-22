@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "typeId": "e9778c40-209b-4ce8-918d-35c000000103",
+  "namespace": "LiberaFx",
+  "kind": "Xor",
+  "name": "Xor",
+  "displayNameKey": "ValueLogic.Node.Xor",
+  "descriptionKey": "ValueLogic.Description.Xor",
+  "groupNameKey": "Editor.NodeGroup.Logic",
+  "group": "Logic",
+  "keywords": ["exclusive or", "different", "排他的論理和", "どちらか一方"],
+  "portType": "Bool",
+  "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
+  "outputPorts": [{ "id": "value", "name": "Value" }],
+  "dynamicPins": [
+    {
+      "parameterId": "inputCount",
+      "direction": "input",
+      "idPrefix": "in",
+      "nameTemplate": "{A}",
+      "portType": "Bool",
+      "portCategory": "Parameter",
+      "defaultCount": 2,
+      "minCount": 2,
+      "maxCount": 16
+    }
+  ],
+  "parameters": []
+}

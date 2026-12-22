@@ -1,0 +1,10 @@
+{
+  "ValueLogic.Node.And": "And",
+  "ValueLogic.Node.Or": "Or",
+  "ValueLogic.Node.Xor": "Xor",
+  "ValueLogic.Node.Not": "Not",
+  "ValueLogic.Description.And": "True when every connected input is True. Add inputs with +. An input without a wire does not count.",
+  "ValueLogic.Description.Or": "True when at least one connected input is True. Add inputs with +. An input without a wire does not count.",
+  "ValueLogic.Description.Xor": "True when an odd number of connected inputs are True; with two inputs, when they differ. Add inputs with +. An input without a wire does not count.",
+  "ValueLogic.Description.Not": "True when the input is False, and False when it is True. Without a wire the input is False."
+}

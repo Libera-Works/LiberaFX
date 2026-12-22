@@ -26,7 +26,7 @@ PLACE_NAMES = {
     "proceduralMaterial": ("Procedural Material", "Procedural Material"),
     "proceduralModel": ("Procedural Model", "Procedural Model"),
 }
-INTERNAL_PREFIXES = ("MatrixRuntime", "LifecycleRuntime", "GameIoRuntime", "TemporalPrevious",
+INTERNAL_PREFIXES = ("MatrixRuntime", "LifecycleRuntime", "LogicRuntime", "GameIoRuntime", "TemporalPrevious",
                      # What Point Set nodes lower to.
                      "CpuParticlePointSetRuntime", "CpuParticleLocationRuntime",
                      # What the Constraint Solver lowers to.
@@ -228,7 +228,7 @@ def ports(node, field, strings, japanese):
         template = group["nameTemplate"]
         end_label = "∞" if max_count is None else str(max_count - 1)
         count_limit = "∞" if max_count is None else str(max_count)
-        name_range = template.replace("{0}", f"0–{end_label}")
+        name_range = template.replace("{0}", f"0–{end_label}").replace("{A}", "A, B, …")
         id_range = f"{prefix}0..{end_label}"
         port_type = group.get("portType", node["portType"])
         if japanese:

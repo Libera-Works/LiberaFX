@@ -9,6 +9,7 @@
   "group": "Parameter nodes",
   "portType": "Bool",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
   "parameters": [
     { "id": "value", "name": "Value", "displayNameKey": "Editor.Parameter.Value", "type": "bool", "defaultValue": false }
   ]

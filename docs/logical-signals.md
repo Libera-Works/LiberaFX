@@ -12,14 +12,16 @@ there is no implicit tolerance or approximate-equality mode.
 
 Its named outputs are independent:
 
-- `Condition` is a numeric Float containing `0` or `1` for the current update.
+- `Condition` is a Bool: whether the comparison is true in the current update.
+  Combine it with And, Or, Xor and Not ([value-logic.md](design/value-logic.md)).
 - `Event` is a Signal. In `False to True` mode it emits when the condition
   changes from false to true. The previous condition begins false, so a first
   evaluation that is true emits. In `True Each Update` mode it emits once on
   every update for which the condition is true.
 
 For example, connect `Time` to `A`, set `B` to a threshold, and wire `Event` to
-an event-driven branch while wiring `Condition` to a numeric effect parameter.
+an event-driven branch while wiring `Condition` through `Bool to Float` to a
+numeric effect parameter.
 
 ## Signal AND and Signal OR
 

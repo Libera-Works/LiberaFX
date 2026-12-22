@@ -1832,6 +1832,11 @@ internal static class Program
             Console.WriteLine("Saved the SolarSystem sample with its project history.");
             return;
         }
+        if (args.Length == 1 && args[0] == "--value-logic")
+        {
+            ValueLogicTests.Run();
+            return;
+        }
         if (args.Length is 1 or 2 && args[0] == "--two-point-transform")
         {
             TwoPointTransformTests.Run(args.Length == 2 ? args[1] : null);

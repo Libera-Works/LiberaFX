@@ -24,6 +24,7 @@ public static class DynamicPinSchema
     public static string PinName(DynamicPinGroupDefinition group, int index) =>
         group.NameTemplate
             .Replace("{0}", index.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            .Replace("{A}", index < 26 ? ((char)('A' + index)).ToString() : (index + 1).ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
             .Replace("{1}", (index + 1).ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
 
     public static int Count(DynamicPinGroupDefinition group, IReadOnlyList<NodeParameterSnapshot>? parameters)

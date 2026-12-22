@@ -101,6 +101,14 @@ public enum GpuOp
     FLog = 74,
     FAtan2 = 75,
     FPow = 76,
+    /// <summary>#359: the same card as the CPU node And; the converter replaces it with Selects (GpuLogicLowering), as the other three.</summary>
+    And = 78,
+    /// <summary>#359: the CPU node Or.</summary>
+    Or = 79,
+    /// <summary>#359: the CPU node Xor.</summary>
+    Xor = 80,
+    /// <summary>#359: the CPU node Not.</summary>
+    Not = 81,
 }
 
 public static partial class GpuOperationRegistry
@@ -260,6 +268,14 @@ public static partial class GpuOperationRegistry
             [In("matrix", GpuType.Matrix, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), In("point", GpuType.Float3, 0)], [new("result", GpuType.Float3)]),
         Op(GpuOp.TransformDirection, "libera.nodes.gpu/TransformDirection", "Transform Direction", "transformDirection", 2, 2, TypePolicy.MatrixTransform,
             [In("matrix", GpuType.Matrix, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), In("direction", GpuType.Float3, 0)], [new("result", GpuType.Float3)]),
+        Op(GpuOp.And, "libera.nodes.gpu/And", "And", "and", 2, 16, TypePolicy.Logic,
+            [In("in0", GpuType.Bool, 1), In("in1", GpuType.Bool, 1), In("in2", GpuType.Bool, 1), In("in3", GpuType.Bool, 1), In("in4", GpuType.Bool, 1), In("in5", GpuType.Bool, 1), In("in6", GpuType.Bool, 1), In("in7", GpuType.Bool, 1), In("in8", GpuType.Bool, 1), In("in9", GpuType.Bool, 1), In("in10", GpuType.Bool, 1), In("in11", GpuType.Bool, 1), In("in12", GpuType.Bool, 1), In("in13", GpuType.Bool, 1), In("in14", GpuType.Bool, 1), In("in15", GpuType.Bool, 1)], [new("result", GpuType.Bool)], grows: true),
+        Op(GpuOp.Or, "libera.nodes.gpu/Or", "Or", "or", 2, 16, TypePolicy.Logic,
+            [In("in0", GpuType.Bool, 0), In("in1", GpuType.Bool, 0), In("in2", GpuType.Bool, 0), In("in3", GpuType.Bool, 0), In("in4", GpuType.Bool, 0), In("in5", GpuType.Bool, 0), In("in6", GpuType.Bool, 0), In("in7", GpuType.Bool, 0), In("in8", GpuType.Bool, 0), In("in9", GpuType.Bool, 0), In("in10", GpuType.Bool, 0), In("in11", GpuType.Bool, 0), In("in12", GpuType.Bool, 0), In("in13", GpuType.Bool, 0), In("in14", GpuType.Bool, 0), In("in15", GpuType.Bool, 0)], [new("result", GpuType.Bool)], grows: true),
+        Op(GpuOp.Xor, "libera.nodes.gpu/Xor", "Xor", "xor", 2, 16, TypePolicy.Logic,
+            [In("in0", GpuType.Bool, 0), In("in1", GpuType.Bool, 0), In("in2", GpuType.Bool, 0), In("in3", GpuType.Bool, 0), In("in4", GpuType.Bool, 0), In("in5", GpuType.Bool, 0), In("in6", GpuType.Bool, 0), In("in7", GpuType.Bool, 0), In("in8", GpuType.Bool, 0), In("in9", GpuType.Bool, 0), In("in10", GpuType.Bool, 0), In("in11", GpuType.Bool, 0), In("in12", GpuType.Bool, 0), In("in13", GpuType.Bool, 0), In("in14", GpuType.Bool, 0), In("in15", GpuType.Bool, 0)], [new("result", GpuType.Bool)], grows: true),
+        Op(GpuOp.Not, "libera.nodes.gpu/Not", "Not", "not", 1, 1, TypePolicy.Logic,
+            [In("in0", GpuType.Bool, 0)], [new("result", GpuType.Bool)]),
     ];
     private static GpuOutputDescriptor[] DecomposeTransformOutputs() => [new("position", GpuType.Float3), new("rotation", GpuType.Float3), new("scale", GpuType.Float3), new("valid", GpuType.Float), new("quaternion", GpuType.Float4)];
 

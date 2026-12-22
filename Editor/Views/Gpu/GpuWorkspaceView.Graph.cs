@@ -180,6 +180,7 @@ public partial class GpuWorkspaceView : UserControl
                 Grid.SetColumn(outputRow, 2);
                 portsGrid.Children.Add(outputRow);
                 panel.Children.Add(portsGrid);
+                if (GpuOperationRegistry.Find(n.Op) is { Grows: true } growing) panel.Children.Add(InputCountButtons(vm, k, n, growing));
 
                 if (n.Op == GpuOp.Constant && n.Type is GpuType.Float or GpuType.Bool)
                 {
@@ -331,7 +332,7 @@ public partial class GpuWorkspaceView : UserControl
             {
                 var target = modelsById[wire.Target.Model.Id];
                 var input = GpuOperationRegistry.GetDefaultInputs(target.Op, target.Type).ElementAtOrDefault(wire.Input);
-                return $"{NodeDisplayName(target)} / {InputDisplayName(input?.Id ?? "input")}";
+                return $"{NodeDisplayName(target)} / {GpuNodeCards.InputName(target.Op, wire.Input) ?? InputDisplayName(input?.Id ?? "input")}";
             }).Concat(writes[n.Id].Select(write =>
                 LocalizationService.Shared.Get("Gpu.OutputAttributeTarget", AttributeDisplayName(write.Attribute)))).ToArray();
             var outputText = OutputDisplayName(n);
@@ -354,7 +355,7 @@ public partial class GpuWorkspaceView : UserControl
                 var source = k.Nodes.FirstOrDefault(x => x.Id == n.Inputs.ElementAtOrDefault(i));
                 var defaults = GpuOperationRegistry.GetDefaultInputs(n.Op, n.Type);
                 var descriptor = defaults.ElementAtOrDefault(i);
-                visual.InputLabels[i].Text = InputDisplayName(descriptor?.Id ?? "input") + (GpuOperatorNames.IsMissing(n.Op) ? $" {i + 1}" : "");
+                visual.InputLabels[i].Text = (GpuNodeCards.InputName(n.Op, i) ?? InputDisplayName(descriptor?.Id ?? "input")) + (GpuOperatorNames.IsMissing(n.Op) ? $" {i + 1}" : "");
                 visual.Inputs[i].Foreground = TypeBrush(source?.Type ?? descriptor?.DefaultType ?? n.Type);
             }
         }
@@ -364,6 +365,30 @@ public partial class GpuWorkspaceView : UserControl
         UpdateStageOutputAnchors();
         Dispatcher.UIThread.Post(_viewport.Initialize);
         ScheduleFrame();
+    }
+    /// <summary>#359: "+" and "−" of an operator whose inputs the author adds, as on the cards of the other graphs.</summary>
+    private StackPanel InputCountButtons(LiberaFx.ViewModels.Panels.GpuWorkspaceViewModel vm, KernelGraph kernel, GpuNode node, GpuOperationDescriptor operation)
+    {
+        LiberaFx.Views.Controls.IconButton Create(string name, LiberaFx.Models.Appearance.EditorIcon icon, string help, bool enabled, Func<GpuNode> next)
+        {
+            var button = new LiberaFx.Views.Controls.IconButton { Name = name, Icon = icon, IsEnabled = enabled };
+            ToolTip.SetTip(button, LocalizationService.Shared.Get(help));
+            Avalonia.Automation.AutomationProperties.SetName(button, LocalizationService.Shared.Get(help));
+            button.Click += (_, _) => Run(() => vm.Edit(new() { Action = "update", KernelId = kernel.Id, Node = next() }));
+            return button;
+        }
+        var count = operation.PinCount(node.Inputs.Count);
+        return new StackPanel
+        {
+            Orientation = Avalonia.Layout.Orientation.Horizontal, Margin = new Thickness(8, 0, 8, 6), Spacing = 4,
+            Children =
+            {
+                Create("GpuAddInputButton", LiberaFx.Models.Appearance.EditorIcon.Add, "Editor.DynamicPins.AddInput", count < operation.MaxInputs,
+                    () => node with { Inputs = [.. node.Inputs, .. Enumerable.Repeat("", count + 1 - node.Inputs.Count)] }),
+                Create("GpuRemoveInputButton", LiberaFx.Models.Appearance.EditorIcon.Remove, "Editor.DynamicPins.RemoveInput", count > operation.MinInputs,
+                    () => node with { Inputs = node.Inputs.Take(count - 1).ToList(), InputDefaults = node.InputDefaults?.Take(count - 1).ToList() })
+            }
+        };
     }
     /// <summary>#320: marks a node whose operator no installed pack has, as GraphNodeView marks an unknown node (#117).</summary>
     private static Border MissingOperatorPanel(GpuOp op)
@@ -461,15 +486,15 @@ public partial class GpuWorkspaceView : UserControl
         _ => type.ToString()
     };
     private static string OperationDisplayName(GpuOp operation) => operation is GpuOp.GreaterThan or GpuOp.LessThan
-        ? LocalizationService.Shared.Get("Fluid.Operation." + operation) : GpuOperationRegistry.Describe(operation).DisplayName;
+        ? LocalizationService.Shared.Get("Fluid.Operation." + operation) : GpuNodeCards.Name(operation) ?? GpuOperationRegistry.Describe(operation).DisplayName;
     private static string OutputDisplayName(GpuNode node) => node.Op switch
     {
         GpuOp.ReadAttribute => AttributeDisplayName(node.Attribute),
         GpuOp.ReadUniform => UniformDisplayName(node.Uniform),
         _ => LocalizationService.Shared.Get("Gpu.Output")
     };
-    private static IBrush TypeBrush(GpuType type) => ThemeSettingsService.EditorBrush(
-        type == GpuType.Bool ? "GraphSignal" : "GraphParameter");
+    // A Bool is a value like the others, in the colour the other graphs give it; the Signal colour is for Signals (#359).
+    private static IBrush TypeBrush(GpuType type) => ThemeSettingsService.EditorBrush("GraphParameter");
     private void SelectVisualNode(string id, bool preserveGroup = false)
     {
         if (!preserveGroup || !_selectedNodes.Contains(id)) { _selectedNodes.Clear(); _selectedNodes.Add(id); }

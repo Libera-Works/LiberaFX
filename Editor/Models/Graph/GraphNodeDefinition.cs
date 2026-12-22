@@ -226,6 +226,11 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("4a94e882-39e8-4efb-92c7-180000000024")] = "EnterEnd",
         [Guid.Parse("e9778c40-209b-4ce8-918d-35c000000005")] = "LoopClock",
         [Guid.Parse("e9778c40-209b-4ce8-918d-35c000000006")] = "QualityBranch",
+        [Guid.Parse("e9778c40-209b-4ce8-918d-35c000000101")] = "And",
+        [Guid.Parse("e9778c40-209b-4ce8-918d-35c000000102")] = "Or",
+        [Guid.Parse("e9778c40-209b-4ce8-918d-35c000000103")] = "Xor",
+        [Guid.Parse("e9778c40-209b-4ce8-918d-35c000000104")] = "Not",
+        [Guid.Parse("e9778c40-209b-4ce8-918d-35c000000105")] = "LogicRuntimeBool",
         [Guid.Parse("6de117f0-f386-4cc6-a43d-920000000001")] = "ParticleEmission",
         [Guid.Parse("6de117f0-f386-4cc6-a43d-920000000003")] = "EmitterContext",
         [Guid.Parse("6de117f0-f386-4cc6-a43d-920000000004")] = "PreviousValue",
@@ -462,6 +467,7 @@ public sealed record GraphNodeDefinition(
         (TypeName.StartsWith("TemporalPrevious", StringComparison.Ordinal) ||
          TypeName.StartsWith("MatrixRuntime", StringComparison.Ordinal) ||
          TypeName.StartsWith("LifecycleRuntime", StringComparison.Ordinal) ||
+         TypeName.StartsWith("LogicRuntime", StringComparison.Ordinal) ||
          TypeName is "RuntimeEffectAge" or "RealEffectAge" or "RealInstanceAge" or "RealDeltaTime" ||
          TypeName is "FinishStateActive" or "FinishStateTime" or "FinishStateProgress" ||
          TypeName is "CpuParticleDeltaRow0" or "CpuParticleDeltaRow1" or "CpuParticleDeltaRow2" or "CpuParticleDeltaRow3" ||

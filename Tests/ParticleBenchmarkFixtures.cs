@@ -304,7 +304,8 @@ internal static class ParticleBenchmarkFixtures
                 Send(young, shared); Then(last, shared);
                 var number = Compare(id, 4, 0, 50);
                 var life = Add("CpuParticleLife");
-                var scaled = Add("Multiply", ("b", "float", .001)); Wire(number, scaled, "a", GraphLogicalSchema.ConditionOutput);
+                var flag = Add("BoolToFloat"); Wire(number, flag, "a", GraphLogicalSchema.ConditionOutput);
+                var scaled = Add("Multiply", ("b", "float", .001)); Wire(flag, scaled, "a");
                 var shorter = Add("Subtract"); Wire(life, shorter, "a"); Wire(scaled, shorter, "b");
                 var setLife = Add("CpuParticleSetLife"); Wire(shorter, setLife, "value"); Then(shared, setLife);
             }

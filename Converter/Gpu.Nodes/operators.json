@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "comment": "The GPU operators of the pack libera.nodes.gpu (#318, docs/design/shared-contracts.md 8.2): what a graph node of each has. Tools/Write-VmOperations.py writes Converter/Gpu/GpuOperators.generated.cs from it and checks it against Editor/Assets/Vm/Operations.json, which holds the numbers and the links to CPU operations. The order here is the order of the editor's palette. Left out = the default: displayName = the id, dslName = the id in lower case, minInputs and maxInputs = the number of inputs, an input's default = 0 (Matrix: identity; one number fills every component), renderGraph = false (a GPU Render Graph may not use it), outputs = one value whose type follows from the inputs by the typePolicy (TypePolicy in GpuOperationRegistry.cs).",
+  "comment": "The GPU operators of the pack libera.nodes.gpu (#318, docs/design/shared-contracts.md 8.2): what a graph node of each has. Tools/Write-VmOperations.py writes Converter/Gpu/GpuOperators.generated.cs from it and checks it against Editor/Assets/Vm/Operations.json, which holds the numbers and the links to CPU operations. The order here is the order of the editor's palette. Left out = the default: displayName = the id, dslName = the id in lower case, minInputs and maxInputs = the number of inputs, growsTo = the author adds inputs like the last one up to this many (minInputs = the inputs listed; the last id ends in its number), an input's default = 0 (Matrix: identity; one number fills every component), renderGraph = false (a GPU Render Graph may not use it), outputs = one value whose type follows from the inputs by the typePolicy (TypePolicy in GpuOperationRegistry.cs).",
   "operators": [
     { "id": "Constant", "typePolicy": "Literal", "renderGraph": true, "inputs": [] },
     { "id": "ReadAttribute", "typePolicy": "Attribute", "renderGraph": true, "inputs": [] },
@@ -319,6 +319,30 @@
       "inputs": [{ "id": "matrix", "type": "Matrix" }, { "id": "direction", "type": "Float3" }],
       "outputs": [{ "id": "result", "type": "Float3" }],
       "comment": "#182: rows * (v, 0), as on the CPU. Lowered like Transform Point."
+    },
+    {
+      "id": "And", "typePolicy": "Logic", "growsTo": 16,
+      "inputs": [{ "id": "in0", "type": "Bool", "default": 1 }, { "id": "in1", "type": "Bool", "default": 1 }],
+      "outputs": [{ "id": "result", "type": "Bool" }],
+      "comment": "#359: the same card as the CPU node And; the converter replaces it with Selects (GpuLogicLowering), as the other three."
+    },
+    {
+      "id": "Or", "typePolicy": "Logic", "growsTo": 16,
+      "inputs": [{ "id": "in0", "type": "Bool", "default": 0 }, { "id": "in1", "type": "Bool", "default": 0 }],
+      "outputs": [{ "id": "result", "type": "Bool" }],
+      "comment": "#359: the CPU node Or."
+    },
+    {
+      "id": "Xor", "typePolicy": "Logic", "growsTo": 16,
+      "inputs": [{ "id": "in0", "type": "Bool", "default": 0 }, { "id": "in1", "type": "Bool", "default": 0 }],
+      "outputs": [{ "id": "result", "type": "Bool" }],
+      "comment": "#359: the CPU node Xor."
+    },
+    {
+      "id": "Not", "typePolicy": "Logic",
+      "inputs": [{ "id": "in0", "type": "Bool", "default": 0 }],
+      "outputs": [{ "id": "result", "type": "Bool" }],
+      "comment": "#359: the CPU node Not."
     }
   ]
 }

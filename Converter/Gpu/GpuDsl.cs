@@ -222,8 +222,10 @@ public static class GpuDsl
                     }
                     else if (!Take(")"))
                     {
-                        // spring and arrive take five arguments; matrix (#182) takes its 16 numbers.
-                        do { args.Add(Expression()); if (args.Count > (name == "matrix" ? 16 : 5)) throw Error("Function arity limit exceeded.", Current.Span); } while (Take(","));
+                        // spring and arrive take five arguments; matrix (#182) takes its 16 numbers, a function that grows (#359) its most.
+                        var most = name == "matrix" ? 16 : GpuOperationRegistry.TryGetDslOperation(name, out var called) &&
+                            GpuOperationRegistry.Operations[called] is { Grows: true } growing ? growing.MaxInputs : 5;
+                        do { args.Add(Expression()); if (args.Count > most) throw Error("Function arity limit exceeded.", Current.Span); } while (Take(","));
                         Require(")");
                     }
                     left = new DslCall(name, args.AsReadOnly(), parameter, Through(first.Start, tokens[index - 1]));
@@ -319,7 +321,7 @@ public static class GpuDsl
             if (GpuOperationRegistry.TryGetDslOperation(c.Name, out var op) && op != GpuOp.FCurve && GpuOperationRegistry.Operations[op].Policy is
                 TypePolicy.ArithmeticBroadcast or TypePolicy.FloatBroadcast or TypePolicy.FloatUnary or TypePolicy.NumericUnary or TypePolicy.VectorUnary or
                 TypePolicy.Length or TypePolicy.Compose or TypePolicy.Select or TypePolicy.Random or TypePolicy.Dot or TypePolicy.Cross or TypePolicy.Distance or
-                TypePolicy.Remap or TypePolicy.GradientNoise or TypePolicy.FractalNoise or TypePolicy.ScalarComparison) return;
+                TypePolicy.Remap or TypePolicy.GradientNoise or TypePolicy.FractalNoise or TypePolicy.ScalarComparison or TypePolicy.Logic) return;
             if (NodePackFormula.IsFunction(c.Name))
                 throw Error($"A formula cannot use '{c.Name}': its value does not depend on its inputs alone. Add an input and wire the value to it.", c.Span, id);
             var near = GpuOperationRegistry.Operations.Values.Select(d => d.DslName).Concat(formula!.Pack.Keys)

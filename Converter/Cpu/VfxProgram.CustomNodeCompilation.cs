@@ -431,7 +431,7 @@ public sealed partial class VfxProgram
                     !signalInputs.Select(port => port.Id).SequenceEqual(expectedSignalInputIds) ||
                     parameterOutputs[0].Id != expectedParameterOutputId ||
                     !signalOutputs.Select(port => port.Id).SequenceEqual(expectedSignalOutputIds) ||
-                    definition.GetOutputPortType(parameterOutputs[0].Id) != (temporal ? definition.PortType : loopClock || signalCapture ? "FloatX4" : "Float") ||
+                    definition.GetOutputPortType(parameterOutputs[0].Id) != (temporal ? definition.PortType : loopClock || signalCapture ? "FloatX4" : GraphLogicalSchema.IsCompare(definition) ? "Bool" : "Float") ||
                     signalInputs.Any(port => definition.GetInputPortType(port.Id) != "Signal"))
                     throw new InvalidDataException($"Logical node '{node.Name}' has an unsupported port layout.");
 

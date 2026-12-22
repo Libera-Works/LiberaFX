@@ -266,7 +266,7 @@ public sealed partial class VfxProgram
         opcode = kind switch
         {
             "Float" or "SpawnInputFloat" => VfxOpcode.Scalar, "Time" => VfxOpcode.Time,
-            "Bool" or "SpawnInputBool" or "BoolToFloat" => VfxOpcode.Scalar,
+            "Bool" or "SpawnInputBool" or "BoolToFloat" or "LogicRuntimeBool" => VfxOpcode.Scalar,
             "Int32" => VfxOpcode.Int32,
             "Int32Add" => VfxOpcode.Int32Add, "Int32Subtract" => VfxOpcode.Int32Subtract,
             "Int32Multiply" => VfxOpcode.Int32Multiply, "Int32Divide" => VfxOpcode.Int32Divide,

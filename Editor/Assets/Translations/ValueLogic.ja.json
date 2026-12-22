@@ -1,0 +1,10 @@
+{
+  "ValueLogic.Node.And": "かつ（And）",
+  "ValueLogic.Node.Or": "または（Or）",
+  "ValueLogic.Node.Xor": "どちらか一方（Xor）",
+  "ValueLogic.Node.Not": "ではない（Not）",
+  "ValueLogic.Description.And": "つないだ入力がすべて True のとき True。入力は＋で増やせます。つないでいない入力は数えません。",
+  "ValueLogic.Description.Or": "つないだ入力のどれか 1 つでも True なら True。入力は＋で増やせます。つないでいない入力は数えません。",
+  "ValueLogic.Description.Xor": "True の入力が奇数個のとき True。2 入力なら、値がちがうとき True。入力は＋で増やせます。つないでいない入力は数えません。",
+  "ValueLogic.Description.Not": "入力が False なら True、True なら False。つながなければ入力は False です。"
+}

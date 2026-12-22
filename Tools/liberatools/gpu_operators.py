@@ -11,7 +11,7 @@ TYPES = {"Float": 1, "Int": 1, "UInt": 1, "Bool": 1, "Float2": 2, "Float3": 3, "
 IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9]*")
 INSTRUCTION_OPERANDS = 4  # a, b, c, d of an LGPK instruction
-OPERATOR_KEYS = {"id", "displayName", "dslName", "typePolicy", "inputs", "minInputs", "maxInputs", "outputs", "renderGraph", "renderNodes", "comment"}
+OPERATOR_KEYS = {"id", "displayName", "dslName", "typePolicy", "inputs", "minInputs", "maxInputs", "growsTo", "outputs", "renderGraph", "renderNodes", "comment"}
 INPUT_KEYS = {"id", "type", "default", "optional", "min", "max"}
 
 
@@ -88,6 +88,13 @@ def read_operator(entry) -> dict:
     require(is_identifier(entry.get("typePolicy")), f"{where}: no typePolicy")
     require("inputs" in entry, f"{where}: no inputs")
     inputs = read_list(entry, "inputs", read_input, where)
+    grows = entry.get("growsTo")
+    if grows is not None:
+        require("minInputs" not in entry and "maxInputs" not in entry, f"{where}: growsTo already says minInputs and maxInputs")
+        entry = {**entry, "minInputs": len(inputs)}
+        name = re.fullmatch(r"(.*?)(\d+)", inputs[-1]["id"]) if inputs else None
+        require(isinstance(grows, int) and grows > len(inputs) and name, f"{where}: growsTo needs more inputs than listed, and a last id with a number")
+        inputs += [{**inputs[-1], "id": f"{name[1]}{int(name[2]) + index}"} for index in range(1, grows - len(inputs) + 1)]
     low, high = entry.get("minInputs", len(inputs)), entry.get("maxInputs", len(inputs))
     require(isinstance(low, int) and isinstance(high, int) and 0 <= low <= high and high >= len(inputs),
             f"{where}: minInputs {low} and maxInputs {high} do not fit {len(inputs)} inputs")
@@ -98,7 +105,7 @@ def read_operator(entry) -> dict:
     require(render_graph or not entry.get("renderNodes"), f"{where}: renderNodes need renderGraph")
     return {"id": entry["id"], "displayName": entry.get("displayName", entry["id"]),
             "dslName": entry.get("dslName", entry["id"].lower()), "typePolicy": entry["typePolicy"], "inputs": inputs,
-            "minInputs": low, "maxInputs": high, "outputs": read_list(entry, "outputs", read_output, where),
+            "minInputs": low, "maxInputs": high, "grows": grows is not None, "outputs": read_list(entry, "outputs", read_output, where),
             "renderGraph": render_graph, "renderNodes": read_list(entry, "renderNodes", read_render_node, where),
             "comment": entry.get("comment", "")}
 
@@ -205,7 +212,7 @@ def render_csharp(gpu: dict, pack: dict, pack_id: str, definitions: dict[str, di
         lines.append(f'        Op(GpuOp.{item["id"]}, "{pack_id}/{item["id"]}", {text(item["displayName"])}, {text(item["dslName"])}, '
                      f'{item["minInputs"]}, {item["maxInputs"]}, TypePolicy.{item["typePolicy"]},')
         inputs = [render_input(entry) for entry in item["inputs"]]
-        lines.append(f'            [{", ".join(inputs)}], {outputs}),')
+        lines.append(f'            [{", ".join(inputs)}], {outputs}{", grows: true" if item["grows"] else ""}),')
     lines.append("    ];")
     for item in found:
         if len(item["outputs"]) > 1:

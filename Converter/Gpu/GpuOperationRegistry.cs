@@ -11,7 +11,9 @@ public enum TypePolicy
     // #182: Decompose Transform (Matrix, or its four Float4 rows once lowered) and Transform Point / Direction (Matrix, Float3).
     Decompose, MatrixTransform,
     // #175 Emit Event (one Float condition).
-    EmitEvent
+    EmitEvent,
+    // #359 And, Or, Xor, Not: Bool in, Bool out.
+    Logic
 }
 public sealed record GpuInputDescriptor(string Id, GpuType DefaultType, IReadOnlyList<double> DefaultValue,
     bool OptionalInDsl = false, double? Minimum = null, double? Maximum = null);
@@ -24,6 +26,10 @@ public sealed record GpuOperationDescriptor([property: System.Text.Json.Serializ
     public IReadOnlyList<GpuInputDescriptor> Inputs { get; init; } = [];
     /// <summary>Empty: one output, whose type <see cref="Policy"/> takes from the inputs or the node.</summary>
     [System.Text.Json.Serialization.JsonIgnore] public IReadOnlyList<GpuOutputDescriptor> Outputs { get; init; } = [];
+    /// <summary>#359: the author adds inputs ("+") from <see cref="MinInputs"/> to <see cref="MaxInputs"/>; <see cref="Inputs"/> lists the most.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool Grows { get; init; }
+    /// <summary>The input pins of a node with this many saved inputs.</summary>
+    public int PinCount(int saved) => Grows ? Math.Clamp(saved, MinInputs, MaxInputs) : Inputs.Count;
     /// <summary>The name graphs and packages store: <c>pack/operator</c>.</summary>
     [System.Text.Json.Serialization.JsonIgnore] public string FullName { get; init; } = "";
     /// <summary>The result type when no input decides it.</summary>
@@ -38,10 +44,10 @@ public sealed record GpuOperationDescriptor([property: System.Text.Json.Serializ
 public static partial class GpuOperationRegistry
 {
     private static GpuOperationDescriptor Op(GpuOp op, string fullName, string displayName, string dslName, int minInputs, int maxInputs,
-        TypePolicy policy, GpuInputDescriptor[] inputs, GpuOutputDescriptor[] outputs) => new(op, minInputs, maxInputs, policy)
+        TypePolicy policy, GpuInputDescriptor[] inputs, GpuOutputDescriptor[] outputs, bool grows = false) => new(op, minInputs, maxInputs, policy)
     {
         FullName = fullName, DisplayName = displayName, DslName = dslName,
-        Inputs = Array.AsReadOnly(inputs), Outputs = Array.AsReadOnly(outputs)
+        Inputs = Array.AsReadOnly(inputs), Outputs = Array.AsReadOnly(outputs), Grows = grows
     };
     private static GpuInputDescriptor In(string id, GpuType type, double value, bool optional = false, double? min = null, double? max = null)
     {
@@ -150,6 +156,7 @@ public static partial class GpuOperationRegistry
             TypePolicy.PointSetSample => inputs[0] == GpuType.Float,
             TypePolicy.PointSetRead => inputs[0] == GpuType.Float4 && result is GpuType.Float or GpuType.Float2 or GpuType.Float3 or GpuType.Float4,
             TypePolicy.PointSetCount or TypePolicy.Scalability => inputs.Count == 0,
+            TypePolicy.Logic => inputs.All(type => type == GpuType.Bool),
             TypePolicy.EmitEvent => inputs.Count == 1 && inputs[0] == GpuType.Float,
             TypePolicy.Spring => inputs.Count == 5 && inputs.Take(3).All(type => type == GpuType.Float3) &&
                 inputs.Skip(3).All(type => type == GpuType.Float),
