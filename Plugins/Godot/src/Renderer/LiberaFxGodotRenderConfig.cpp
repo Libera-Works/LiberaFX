@@ -228,7 +228,9 @@ auto PackageRenderRenderer::readCpuModel(const draw::Draw& described, const Mesh
     if (const auto read = readCpuCommon(described, draw); read != Result::Ok) return read;
     if (described.proceduralModel)
     {
-        // The procedural scope's mesh, coloured by its Procedural Material (or white).
+        // The procedural scope's mesh, coloured by its Procedural Material (or white). The converter refuses an Engine
+        // Material here; an effect exported before that must not turn white without a word.
+        if (described.model && !described.model->materials.empty()) return Result::UnsupportedBinary;
         draw.proceduralModel = sprites::idText(*described.proceduralModel);
         if (described.proceduralMaterial) draw.proceduralMaterial = sprites::idText(*described.proceduralMaterial);
         return Result::Ok;

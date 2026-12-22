@@ -486,6 +486,11 @@ internal static partial class MaterialParameterFixtures
         var pair = RendererGraph("cpu-model", color);
         Refused(MaterialParameterList.Current, pair with { Nodes = pair.Nodes.Select(node => node.Kind != Definition("ProceduralModel").Kind ? node
             : Node("EngineModel", Parameter("assetPath", "string", DirectDrawTests.Cube)) with { Id = node.Id }).ToArray() }, "an Engine Model takes an Engine Material");
+        // Nor an Engine Material on a Procedural Model: only Unity drew it, Godot drew white without a word.
+        var swapped = Node("EngineMaterial", Parameter("materialSchema", "string",
+            RenderNodeSchema.EncodeMaterials([new EngineMaterial(0, MaterialPath, "M_Parameters", [])])));
+        Refused(MaterialParameterList.Current, pair with { Nodes = pair.Nodes.Select(node => node.Kind != Definition("ProceduralMaterial").Kind ? node
+            : swapped with { Id = node.Id }).ToArray() }, "an Engine Material needs an Engine Model");
         // #225: a GPU renderer's link names an attribute; an older preview's number is refused with the script that converts it.
         foreach (var renderer in new[] { "gpu-model", "gpu-sprite" })
         {

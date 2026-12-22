@@ -147,6 +147,9 @@ public static partial class CpuParticleCompilation
                 // As a GPU Model Renderer: no engine draws the pair, and Unity would only ignore the material.
                 if (proceduralModel is null && material.Procedural is not null)
                     throw new InvalidDataException($"Model renderer '{draw.Name}': a Procedural Material colours a Procedural Model; an Engine Model takes an Engine Material.");
+                // The other pair: only Unity would draw it. Unreal refuses the effect when it loads, Godot would draw it white.
+                if (proceduralModel is not null && material.Engine is not null)
+                    throw new InvalidDataException($"Model renderer '{draw.Name}': a Procedural Model draws with a Procedural Material (or none); an Engine Material needs an Engine Model.");
                 object payload = proceduralModel is not null ? ParticleModelPayload.Procedural(draw.Id)
                     : modelSource is not null && GraphNodeDefinition.Find(modelSource.Kind)?.TypeName == "EngineModel"
                         ? ParticleModelPayload.Create(modelSource, resources,
