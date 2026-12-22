@@ -6,6 +6,7 @@
 #include "../TestCheck.h"
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "liberafx/engine/Host/LbEffectWorld.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -341,7 +342,7 @@ void runFixedNames()
         {
             const double place[3] = {11.0 + p, 22, 33};
             double aim[3], velocity[3], turned[3];
-            host(place, units, positions + p * 3);
+            std::copy_n(place, 3, positions + p * 3); // the effect world converts positions before the registry gets them
             host(effect[p], 1, aim);
             host(effect[p], 3 * units, velocity);
             rotate(turn, aim, turned); // the engine turns its own direction with its own quaternion
