@@ -750,7 +750,7 @@
       ],
       "dependsOn": ["spawnable-package", "graph-groups"],
       "tests": {
-        "dotnet": ["--effect-node", "--inner-on-destroy", "--inner-particle-signal"],
+        "dotnet": ["--effect-node", "--inner-on-destroy", "--inner-particle-signal", "--wait-for-signal"],
         "unreal": ["Libera.Runtime.EffectNode"],
         "godot": ["effect_node_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaEffectNodeVerification.Run"]

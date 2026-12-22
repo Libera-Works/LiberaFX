@@ -1,0 +1,160 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using LiberaFx.Converter.Cpu;
+using LiberaFx.Models.Graph;
+using LiberaFx.Models.Project;
+using LiberaFx.Services.Assets;
+using LiberaFx.Services.Preview;
+using LiberaFx.Tests;
+
+// #369: the switch "End automatically when idle" alone says whether an effect waits for a Signal of the game. Off: after 1 s
+// the effect is still there and the Signal does its work. On: it ends as soon as nothing is left to do. In both cases an
+// Effect node does what the effect does alone.
+internal static class WaitForSignalTests
+{
+    private const int FireStep = 60;
+
+    public static void Run(string library)
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "LiberaFx-wait-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        var wrong = new List<string>();
+        try
+        {
+            foreach (var (name, graph, before, after, on) in new[]
+            {
+                ("to the root, which starts a group", Root(), 0u, 3u, new Played(0, 0, 0, false)),
+                // It begins to end at once, and waits for the group, which has no Life Time.
+                ("to a running group, which starts a group", Group(), 0u, 3u, new Played(null, 0, 0, false)),
+                // A rate that the graph works out may become positive at any time: such particles are never idle.
+                ("to the burst of particles", Burst(), 0u, 3u, new Played(null, 0, 3, true)),
+                // Its particles live, so the Signal comes in time; then nothing is left.
+                ("to a CPU Particle Input Signal", Particles(), 3u, 0u, new Played(FireStep, 3, 0, true))
+            })
+            foreach (var idle in new[] { false, true })
+            {
+                var effect = graph with { AutoDestroyWhenIdle = idle, FixedSeed = 1 };
+                var path = Path.Combine(folder, "waits.lfxproj");
+                Write(path, effect);
+                var node = EffectNodeAssets.CreateNode(EffectNodeAssets.Load(path), null, null, 0, 0);
+                var (alone, inside) = (Play(effect, null, library), Play(Around(node), node.Id, library));
+                var title = $"{name}, switch {(idle ? "on" : "off")}";
+                Console.WriteLine($"{title}: alone {alone}; in an Effect node {inside}");
+                if (alone with { Taken = null } != inside) wrong.Add($"{title}: alone {alone}, in an Effect node {inside}");
+                if (!idle && alone != new Played(null, before, after, true)) wrong.Add($"{title}: it does not wait for the Signal: {alone}");
+                if (idle && alone != on) wrong.Add($"{title}: {alone} and not {on}");
+            }
+        }
+        finally { Directory.Delete(folder, true); }
+        if (wrong.Count != 0) throw new InvalidOperationException(string.Join("\n", wrong));
+        Console.WriteLine("Waiting for a Signal passed.");
+    }
+
+    // The step it ends in; the particles just before the Signal and three steps after it; whether the effect itself took the
+    // Signal (null in an Effect node, where the effect around takes it).
+    private sealed record Played(int? End, uint Before, uint After, bool? Taken)
+    {
+        public override string ToString() => $"{(End is { } step ? $"ends in step {step}" : "stays")}, particles {Before} -> {After}{(Taken == false ? ", refuses the Signal" : "")}";
+    }
+
+    private static Played Play(GraphSnapshot graph, Guid? node, string library)
+    {
+        using var session = new EditorNativeHostSession(SpawnableGroupPackage.Compile(graph), library);
+        var fire = graph.Nodes.Single(item => GraphNodeDefinition.Find(item.Kind)?.TypeName == "InputSignal").Id;
+        int? end = null;
+        var (before, after, taken) = (0u, 0u, false);
+        for (var step = 0; step <= 2 * FireStep; step++)
+        {
+            if (step == FireStep)
+            {
+                before = (uint)session.ReadStatistics().CpuParticles;
+                taken = session.RootVisible && session.TrySendSignal(fire) == 0; // an effect that is ending takes none
+            }
+            if (!session.RootVisible) break;
+            session.Advance(step / 60.0, step == 0 ? 0 : 1 / 60.0);
+            if (step == FireStep + 3) after = (uint)session.ReadStatistics().CpuParticles;
+            if (end is null && (node is { } id ? session.Events.Any(item => item.ContainerId == id && item.Kind == 3) : !session.RootVisible)) end = step;
+        }
+        return new(end, before, after, node is null ? taken : null);
+    }
+
+    private static GraphSnapshot Root()
+    {
+        var (go, group) = (Go(), Named("SpawnableGroup", "sparks") with { ChildGraph = new([System(3, false)], []) });
+        return new([go, group], [new(go.Id, group.Id, "spawn", "then")]);
+    }
+
+    private static GraphSnapshot Group()
+    {
+        var (go, start, hit) = (Go(), FinishFixtures.Node("OnStart"), Named("SpawnInputSignal", "Hit"));
+        var sparks = Named("SpawnableGroup", "sparks") with { ChildGraph = new([System(3, false)], []) };
+        var outer = Named("SpawnableGroup", "outer") with { ChildGraph = new([hit, sparks], [new(hit.Id, sparks.Id, "spawn", "then")]) };
+        return new([go, start, outer], [new(start.Id, outer.Id, "spawn", "then"), new(go.Id, outer.Id, SpawnableGroupSchema.PortId(hit.Id), "then")]);
+    }
+
+    private static GraphSnapshot Burst()
+    {
+        var (go, system) = (Go(), System(0, true));
+        return new([go, system], [new(go.Id, system.Id, ParticleEmission.PortId(ParticleEmission.DerivedId(system.Id, "burstSignal")), "then")]);
+    }
+
+    // The Signal sets the age of what lives past every life.
+    private static GraphSnapshot Particles()
+    {
+        var (go, system) = (Go(), System(3, false));
+        var (input, over) = (FinishFixtures.Node("CpuParticleInputSignal"), FinishFixtures.Node("CpuParticleSetAge", FinishFixtures.Parameter("value", "float", 1000d)));
+        var update = Stage(system, "CpuParticleUpdate");
+        system = With(system, update with { ChildGraph = new([.. update.ChildGraph!.Nodes, input, over], [.. update.ChildGraph.Connections, new(input.Id, over.Id, "signal")]) });
+        return new([go, system], [new(go.Id, system.Id, CpuParticleSchema.PortId(input.Id), "then")]);
+    }
+
+    // A CPU particle container with a life of 1.5 s: `burst` at its start, or 3 with a Signal.
+    private static GraphNodeSnapshot System(int burst, bool withSignal)
+    {
+        var system = FinishFixtures.Node("CpuParticle");
+        system = system with { ChildGraph = CpuParticleSchema.CreateChild(system.Kind) };
+        var emission = ParticleEmission.Stage(system.ChildGraph)?.Id;
+        system = system with
+        {
+            ChildGraph = system.ChildGraph with
+            {
+                Nodes = [.. system.ChildGraph.Nodes.Where(node => node.Id != emission), ParticleEmission.Create(system.Id, 0, burst, 3, withSignal)],
+                Connections = [.. system.ChildGraph.Connections.Where(edge => edge.SourceNodeId != emission && edge.TargetNodeId != emission)]
+            }
+        };
+        var draw = Stage(system, "CpuParticleSpriteDraw");
+        system = With(system, draw with { Parameters = [FinishFixtures.Parameter("assetPath", "string", "builtin:white")] });
+        var spawn = Stage(system, "CpuParticleSpawn");
+        var entry = spawn.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleStageEvent");
+        var life = FinishFixtures.Node("CpuParticleSetLife", FinishFixtures.Parameter("value", "float", 1.5));
+        return With(system, spawn with { ChildGraph = new([entry, life], [new(entry.Id, life.Id, "signal", "then")]) });
+    }
+
+    private static GraphNodeSnapshot Stage(GraphNodeSnapshot system, string name) => system.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == name);
+    private static GraphNodeSnapshot With(GraphNodeSnapshot system, GraphNodeSnapshot stage) =>
+        system with { ChildGraph = system.ChildGraph! with { Nodes = [.. system.ChildGraph.Nodes.Select(node => node.Id == stage.Id ? stage : node)] } };
+    private static GraphNodeSnapshot Named(string kind, string name) => FinishFixtures.Node(kind) with { Name = name };
+    private static GraphNodeSnapshot Go() => FinishFixtures.Node("InputSignal", FinishFixtures.Parameter("name", "string", "Go"));
+
+    // On Start starts the effect; the game's Signal goes into its pin.
+    private static GraphSnapshot Around(GraphNodeSnapshot effect)
+    {
+        var (start, go) = (FinishFixtures.Node("OnStart"), Go());
+        var pin = SpawnableGroupSchema.Effective(GraphNodeDefinition.Find(effect.Kind)!, effect.ChildGraph).InputPorts!.Single(port => port.Name == "Go").Id;
+        return new([start, go, effect], [new(start.Id, effect.Id, "spawn", "then"), new(go.Id, effect.Id, pin, "then")]) { AutoDestroyWhenIdle = false, FixedSeed = 1 };
+    }
+
+    private static void Write(string path, GraphSnapshot graph)
+    {
+        var state = Guid.NewGuid();
+        var document = new LiberaFxProjectDocument
+        {
+            Nodes = graph.Nodes.Select(node => new LiberaFxProjectNode(node.Id, node.Name, node.Kind.ToString(), node.X, node.Y,
+                node.Curve, node.ChildGraph, node.Parameters, node.GroupAsset, node.IsPolymorphic, node.GroupOverrides)).ToList(),
+            Connections = graph.Connections.Select(edge => new LiberaFxProjectConnection(edge.SourceNodeId, edge.TargetNodeId, edge.TargetPortId, edge.SourcePortId)).ToList(),
+            AssetId = graph.AssetId, AutoDestroyWhenIdle = graph.AutoDestroyWhenIdle, FixedSeed = graph.FixedSeed,
+            History = new(state, state, Guid.NewGuid(), 1, [new(state, null, null, Path.GetFileName(path), "Main", false, graph)])
+        };
+        File.WriteAllText(path, JsonSerializer.Serialize(document, new JsonSerializerOptions { Converters = { new JsonStringEnumConverter() } }));
+    }
+}

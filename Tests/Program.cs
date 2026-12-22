@@ -1316,6 +1316,12 @@ internal static class Program
             EffectNodeTests.WriteFixtures(effectNodeDirectory);
             return;
         }
+        if (args is ["--wait-for-signal"])
+        {
+            InitializeIsolatedUi();
+            WaitForSignalTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
+            return;
+        }
         if (args is ["--inner-particle-signal"])
         {
             InitializeIsolatedUi();
