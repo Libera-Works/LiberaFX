@@ -135,11 +135,16 @@ func while_loading() -> void:
 	effect.reparent(away, false)
 	await frames(3)
 	check(effect.get_state() == LOADING, "reparent: still Loading: %d" % effect.get_state())
+	effect.paused = true # what it plays is short: held at its start, its state does not depend on how soon it is looked at
 	package.soft_libraries = Libraries.bind("reparent.lfxbundle", bytes, {}, extracted["libraries"])
 	await frames(3)
-	check(effect.get_state() == PLAYING, "it starts under the new parent: %d %s" % [effect.get_state(), effect.get_gpu_error()])
+	check(effect.get_state() == PLAYING and effect.get_parent() == away and effect.get_effect_time() == 0.0,
+		"it starts under the new parent: %d %s" % [effect.get_state(), effect.get_gpu_error()])
+	effect.paused = false
+	await frames(1)
+	check(effect.get_effect_time() > 0.0, "and goes on: %f" % effect.get_effect_time())
 	effect.stop()
-	package.soft_libraries = []
+	package.soft_libraries = Array([], TYPE_OBJECT, "Resource", null)
 	check(effect.play() == 0 and effect.get_state() == LOADING, "Loading again: %d" % effect.get_state())
 	away.remove_child(effect)
 	await frames(2)
