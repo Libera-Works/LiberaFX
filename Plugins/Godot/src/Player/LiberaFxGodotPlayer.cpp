@@ -1,5 +1,6 @@
 // LiberaFxEffect playback: package play/advance/stop, the shared frame, time, camera and statistics.
 #include "LiberaFxGodotPlayer.h"
+#include "LiberaFxGodotGlobals.h"
 #include "LiberaFxGodotQuality.h"
 #include "LiberaFxGodotThreads.h"
 #include "LiberaFxGodotRenderViews.h"
@@ -206,6 +207,7 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
         deliveringHost_ = nullptr; // an event of the play before has nothing to read any more
         heldHost_.reset();
         playback_ = std::move(candidate);
+        if (auto* globals = LiberaFxGlobals::get_singleton()) globals->join(*this, *playback_->packageHost, shared_world()); // #290
         checkSignalBindings();
         pendingEvents_.clear(); // of the play it replaces
         state_ = STATE_PLAYING;
@@ -229,6 +231,13 @@ int LiberaFxEffect::runStartStep()
     inStartStep_ = true;
     const auto result = advance(0.0);
     inStartStep_ = false; // no handler ran: this object is still there
+    return result;
+}
+
+int LiberaFxEffect::advance_alone(double delta)
+{
+    const auto result = advance(delta);
+    if (result != code(Result::Busy)) LiberaFxGlobals::get_singleton()->deliver(); // this object may be gone
     return result;
 }
 
@@ -289,6 +298,7 @@ int LiberaFxEffect::advance_together(const godot::Array& others, double delta)
             const auto result = player ? player->advance(delta) : 0;
             if (result != 0) return result;
         }
+        LiberaFxGlobals::get_singleton()->deliver();
         return code(Result::Ok);
     }
     return world->advance_now(players, delta);
@@ -430,6 +440,7 @@ int LiberaFxEffect::complete_shared(uint64_t generation, double elapsed, Result 
             if (playback_ && playback_->packageHost->rootFinished()) {
                 // The last values, statistics and particle events stay readable without the render nodes and the GPU part.
                 auto finished = std::move(playback_->packageHost);
+                static_cast<void>(finished->handOverGlobalSignals()); // #290: what a handler made it send at the very end
                 release(STATE_FINISHED);
                 finishedHost_ = std::move(finished);
             }

@@ -71,13 +71,13 @@ void LiberaFxEffect::set_package(const Ref<godot::Resource>& package)
     packageChanged_ = true;
 }
 
-bool LiberaFxEffect::wrongThread(const char* call) const
+bool LiberaFxEffect::offMainThread(const char* call, std::set<std::string>& told)
 {
     if (Thread::is_main_thread()) return false;
     static auto lock = std::mutex{};
     {
         const auto guard = std::lock_guard{lock};
-        if (!toldCalls_.insert(call).second) return true;
+        if (!told.insert(call).second) return true;
     }
     godot::UtilityFunctions::push_warning("LIBERA FX: ", call,
         "() was called from another thread and did nothing. Call it on the main thread, for example with call_deferred.");

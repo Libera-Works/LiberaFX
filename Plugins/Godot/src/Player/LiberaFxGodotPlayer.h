@@ -101,6 +101,8 @@ class LiberaSharedEffectWorld final : public Node {
     GDCLASS(LiberaSharedEffectWorld, Node)
     struct Pending { uint64_t player = 0, generation = 0; double time = 0, delta = 0; uint64_t revision = 0; };
     std::unique_ptr<EffectWorld> world_;
+    std::shared_ptr<GlobalGameIo> globals_;
+    bool ensure_world();
     std::vector<Pending> pending_, ready_;
     std::vector<uint64_t> leftTree_;
     uint64_t processedFrame_ = UINT64_MAX; // the last process frame _process ran in
@@ -168,6 +170,8 @@ public:
     // #179: steps these players now, together, in one frame of this world (the editor preview's copies), so they
     // write and read World Fields together as game players do. Players queued by _process are left for _process.
     int advance_now(const std::vector<LiberaFxEffect*>& players, double delta);
+    // #290: the effects of this world read and send to this store from the next advance on.
+    bool use_globals(const std::shared_ptr<GlobalGameIo>& globals);
     void _process(double delta) override;
 };
 
@@ -185,6 +189,13 @@ class LiberaFxEffect final : public godot::Node3D {
     };
 
 public:
+    static String uuidString(const std::uint8_t* bytes);
+    static bool parse_node_id(const String& text, std::array<std::uint8_t, 16>& id);
+    static godot::Variant propertyVariant(std::array<double, 16> values, std::uint8_t width, bool isColor, bool isWorld,
+        const CoordinateBasis& basis);
+    // _advance: a step of its own, and then what it sent to the globals.
+    int advance_alone(double delta);
+
     // The same six in every engine, in this order. Paused is not a state: a paused effect is Playing or Ending.
     enum State { STATE_IDLE = 0, STATE_LOADING, STATE_PLAYING, STATE_ENDING, STATE_FINISHED, STATE_FAILED };
 
@@ -276,10 +287,11 @@ private:
     Dictionary popCpuParticleEvent(const SpawnableScope& scope);
 
     // Every call of the game belongs on the main thread. True: it does not come from there; one warning per call name.
-    bool wrongThread(const char* call) const;
+    bool wrongThread(const char* call) const { return offMainThread(call, toldCalls_); }
     mutable std::set<std::string> toldCalls_;
 
 public:
+    static bool offMainThread(const char* call, std::set<std::string>& told);
     std::int64_t get_playback_generation() const
     {
         return Thread::is_main_thread() ? static_cast<std::int64_t>(playbackGeneration_) : -1;
@@ -626,8 +638,6 @@ private:
                 [](const auto& item) { return !item.cpuPrograms.empty(); });
     }
 
-    static String uuidString(const std::uint8_t* bytes);
-
     static bool isScriptAction(const String& name)
     {
         return name.length() > 7 && name.begins_with("action.");
@@ -643,8 +653,6 @@ private:
     void checkSignalBindings() const;
     void beginEvent(const SpawnableHost& host, LiberaFxGameIoEvent& event, const NamedIoEvent& source);
     void endEvent(std::uint64_t delivery);
-    static godot::Variant propertyVariant(std::array<double, 16> values, std::uint8_t width, bool isColor, bool isWorld,
-        const CoordinateBasis& basis);
     static bool alive(std::uint64_t id) { return godot::ObjectDB::get_instance(id) != nullptr; }
 
     // What deliverGameIoEvents has taken from the host and not given out yet: only while it runs. Between advances the
@@ -653,8 +661,6 @@ private:
     std::deque<NamedIoEvent> pendingEvents_;
     bool inStartStep_ = false;
     int runStartStep();
-
-    static bool parse_node_id(const String& text, std::array<std::uint8_t, 16>& id);
 
     struct SignalBinding final {
         String name;

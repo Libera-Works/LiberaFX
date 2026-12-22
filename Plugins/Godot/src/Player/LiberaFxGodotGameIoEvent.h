@@ -1,4 +1,4 @@
-// The event object of LiberaFxEffect's signal_received and property_changed, and of bind_script_action's handlers
+// The event object of LiberaFxEffect's signal_received and property_changed, of bind_script_action's handlers and of LiberaFxGlobals
 // (#290, docs/design/game-api.md §3.4). What it holds is a copy: a game may keep
 // it; only get_property answers inside its handler alone.
 #pragma once
@@ -30,11 +30,19 @@ public:
         delivery_ = delivery;
         properties_ = properties;
     }
+    void setGlobal(std::uint64_t effect, std::uint64_t delivery, const godot::String& id)
+    {
+        effect_ = effect;
+        delivery_ = delivery;
+        globalId_ = id;
+    }
 
     // An Output Property as it was in the step that sent this Signal; null when there is none, and outside the handler.
     godot::Variant get_property(const godot::String& name) const;
 
     godot::String get_name() const { return data_.name; }
+    godot::Object* get_effect() const; // who sent it; null when it is gone
+    godot::String get_global_id() const { return globalId_; } // empty: a Signal or property of the effect alone
     std::int64_t get_kind() const { return data_.kind; }
     godot::String get_kind_name() const { return data_.kindName; }
     godot::PackedFloat64Array get_values() const { return data_.values; }
@@ -48,6 +56,7 @@ protected:
 
 private:
     Data data_;
+    godot::String globalId_;
     std::uint64_t effect_ = 0, delivery_ = 0;
     std::uint32_t properties_ = 0;
 };

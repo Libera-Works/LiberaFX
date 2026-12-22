@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="LiberaFxGlobals" inherits="Object" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The values and Signals that the running game shares with every effect in it.
+	</brief_description>
+	<description>
+		A singleton. The ids are the constants of the [code]libera_globals.gd[/code] that the LIBERA editor writes; it also has a function for each input. The project setting [code]libera_fx/runtime/globals_list[/code] names the editor's [code]project.lfxsettings[/code] with the names, types and initial values. The calls for values and for sending work from any thread; effects take what was set when their next frame begins. Results are Core result codes, 0 is Ok. In the editor no game runs, and the calls return 7 (NotReady).
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="bind_signal">
+			<return type="int" />
+			<param index="0" name="id" type="String" />
+			<param index="1" name="handler" type="Callable" />
+			<description>
+				Calls [param handler] with a [LiberaFxGameIoEvent] for each global Signal with this id, before [signal signal_received]. Binding the same handler twice counts once. Main thread. Returns 8 (NodeNotFound) when the project's list has no such Output Signal.
+			</description>
+		</method>
+		<method name="clear_property">
+			<return type="int" />
+			<param index="0" name="id" type="String" />
+			<description>
+				Back to the initial value.
+			</description>
+		</method>
+		<method name="get_property">
+			<return type="Variant" />
+			<param index="0" name="id" type="String" />
+			<description>
+				The value that holds: the last one set, or the initial one. [code]null[/code] when the project has no such Input Property.
+			</description>
+		</method>
+		<method name="send_signal">
+			<return type="int" />
+			<param index="0" name="id" type="String" />
+			<param index="1" name="value" type="Variant" default="null" />
+			<description>
+				Sends a Signal to every effect that plays now and listens to it. A [Vector3] for a World Position and a [Transform3D] are places in the Godot world.
+			</description>
+		</method>
+		<method name="send_signal_spatial">
+			<return type="int" />
+			<param index="0" name="id" type="String" />
+			<param index="1" name="kind" type="int" />
+			<param index="2" name="values" type="PackedFloat64Array" />
+			<description>
+				As [method send_signal], with numbers in the Godot world: 3 for a position (0), a vector (1) or a direction (2), 16 in rows for a transform (5).
+			</description>
+		</method>
+		<method name="set_list">
+			<return type="int" />
+			<param index="0" name="json" type="String" />
+			<description>
+				Takes the text of a [code]project.lfxsettings[/code] as the project's list, for a game that brings it another way than the project setting. Values that were set stay.
+			</description>
+		</method>
+		<method name="set_property">
+			<return type="int" />
+			<param index="0" name="id" type="String" />
+			<param index="1" name="value" type="Variant" />
+			<description>
+				Sets a value for every effect, also for those that start later, until it is set again. A [Vector3] for a World Position and a [Transform3D] are places in the Godot world; an array of numbers is taken as it is.
+			</description>
+		</method>
+		<method name="set_property_spatial">
+			<return type="int" />
+			<param index="0" name="id" type="String" />
+			<param index="1" name="kind" type="int" />
+			<param index="2" name="values" type="PackedFloat64Array" />
+			<description>
+				As [method set_property], with numbers in the Godot world; the kinds are those of [method send_signal_spatial].
+			</description>
+		</method>
+		<method name="unbind_signal">
+			<return type="int" />
+			<param index="0" name="id" type="String" />
+			<param index="1" name="handler" type="Callable" />
+			<description>
+				Ends a binding from the next event on. Returns 8 (NodeNotFound) when it is not bound.
+			</description>
+		</method>
+	</methods>
+	<signals>
+		<signal name="signal_received">
+			<param index="0" name="event" type="LiberaFxGameIoEvent" />
+			<description>
+				Every global Signal an effect sends, once in each frame, after the effects have had their own events. [method LiberaFxGameIoEvent.get_property] reads the Output Properties of the effect that sent it, also when that effect is gone.
+			</description>
+		</signal>
+	</signals>
+</class>

@@ -44,6 +44,7 @@ add_library(liberafx_godot SHARED
     src/Player/LiberaFxGodotPlayerState.cpp
     src/Player/LiberaFxGodotPlayerGameIo.cpp
     src/Player/LiberaFxGodotPlayerSignals.cpp
+    src/Player/LiberaFxGodotGlobals.cpp
     src/Player/LiberaFxGodotPlayerDiscontinuity.cpp
     src/Player/LiberaFxGodotPlayerStatistics.cpp
     src/Player/LiberaFxGodotPlayerBudget.cpp
@@ -252,7 +253,7 @@ endif()
 # The class documentation in the editor's help (F1). A release template has no use for it.
 if(NOT GODOTCPP_TARGET STREQUAL "template_release")
     find_package(Python3 3.4 REQUIRED) # godot-cpp finds it for its own folder only
-    target_doc_sources(liberafx_godot "${CMAKE_CURRENT_SOURCE_DIR}/doc_classes/LiberaFxEffect.xml;${CMAKE_CURRENT_SOURCE_DIR}/doc_classes/LiberaFxGameIoEvent.xml")
+    target_doc_sources(liberafx_godot "${CMAKE_CURRENT_SOURCE_DIR}/doc_classes/LiberaFxEffect.xml;${CMAKE_CURRENT_SOURCE_DIR}/doc_classes/LiberaFxGameIoEvent.xml;${CMAKE_CURRENT_SOURCE_DIR}/doc_classes/LiberaFxGlobals.xml")
 endif()
 option(LIBERAFX_GODOT_TEST_HOOKS "Compile isolated GPU verification hooks" OFF)
 if(LIBERAFX_GODOT_TEST_HOOKS)

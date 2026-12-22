@@ -680,6 +680,32 @@
       "timeoutSeconds": 120,
       "testHooks": false
     },
+    "globals_smoke": {
+      "$comment": "#290 LiberaFxGlobals: every type, handlers, senders, frames without effects, threads.",
+      "files": [
+        {
+          "from": "gameio/GlobalSignals.lfxp",
+          "to": "GlobalSignals.lfxp"
+        },
+        {
+          "from": "gameio/GlobalSignals.lfxsettings",
+          "to": "GlobalSignals.lfxsettings"
+        },
+        {
+          "from": "gameio/SignalBindings.lfxp",
+          "to": "SignalBindings.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 120,
+      "testHooks": false
+    },
     "game_api_signals_smoke": {
       "$comment": "#290 bind_signal: order, binding inside a handler, instances, and the Output Properties that come with a Signal.",
       "files": [

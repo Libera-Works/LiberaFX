@@ -185,7 +185,7 @@ public static class GlobalGameIoFiles
         line("");
         foreach (var entry in entries.Where(entry => !entry.IsOutput))
         {
-            var type = entry.TypeIndex switch { null => null, 0 => "float", 1 => "Vector2", 3 => "Vector4", 4 => "Color", 5 => "Projection", 6 => "bool", _ => "Vector3" };
+            var type = entry.TypeIndex switch { null => null, 0 => "float", 1 => "Vector2", 3 => "Vector4", 4 => "Color", 5 => "Transform3D", 6 => "bool", _ => "Vector3" };
             line("## " + About(entry));
             line($"const ID_{entry.Name} := &\"{entry.Id:D}\"");
             line($"static func {GodotFunction(entry)}({(type is null ? "" : "value: " + type)}) -> int:");

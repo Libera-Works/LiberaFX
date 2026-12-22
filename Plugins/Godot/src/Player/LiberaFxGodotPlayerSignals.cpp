@@ -2,6 +2,7 @@
 // 9.1).
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotGameIoEvent.h"
+#include "LiberaFxGodotGlobals.h"
 #include <algorithm>
 
 namespace liberafx::godot_adapter {
@@ -64,6 +65,7 @@ bool LiberaFxEffect::callSignalBindings(const String& name, const Ref<LiberaFxGa
 
 void LiberaFxEffect::beginEvent(const SpawnableHost& host, LiberaFxGameIoEvent& event, const NamedIoEvent& source)
 {
+    event.setSource(static_cast<std::uint64_t>(get_instance_id()), 0, 0);
     if (source.kind != NamedIoKind::OutputSignal) return;
     deliveringHost_ = &host;
     currentDelivery_ = ++lastDelivery_;
@@ -93,8 +95,18 @@ godot::Variant LiberaFxEffect::eventProperty(std::uint64_t delivery, std::uint32
 
 godot::Variant LiberaFxGameIoEvent::get_property(const String& name) const
 {
+    if (!globalId_.is_empty())
+    {
+        const auto* globals = LiberaFxGlobals::get_singleton();
+        return globals ? globals->eventProperty(delivery_, name) : godot::Variant{};
+    }
     const auto* effect = godot::Object::cast_to<LiberaFxEffect>(delivery_ ? godot::ObjectDB::get_instance(effect_) : nullptr);
     return effect ? effect->eventProperty(delivery_, properties_, name) : godot::Variant{};
+}
+
+godot::Object* LiberaFxGameIoEvent::get_effect() const
+{
+    return effect_ ? godot::ObjectDB::get_instance(effect_) : nullptr;
 }
 
 } // namespace liberafx::godot_adapter

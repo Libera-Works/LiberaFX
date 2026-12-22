@@ -4,7 +4,7 @@
 		A Signal or a changed property of an effect.
 	</brief_description>
 	<description>
-		What [signal LiberaFxEffect.signal_received] and [signal LiberaFxEffect.property_changed] carry. It is a copy, so you may keep it; only [method get_property] answers inside the handler alone.
+		What [signal LiberaFxEffect.signal_received], [signal LiberaFxEffect.property_changed] and [signal LiberaFxGlobals.signal_received] carry. It is a copy, so you may keep it; only [method get_property] answers inside the handler alone.
 	</description>
 	<tutorials>
 	</tutorials>
@@ -20,6 +20,12 @@
 	<members>
 		<member name="container_id" type="String" setter="" getter="get_container_id">
 			The Spawnable Group of the instance that sent it.
+		</member>
+		<member name="effect" type="LiberaFxEffect" setter="" getter="get_effect">
+			The effect that sent it; [code]null[/code] when it is gone.
+		</member>
+		<member name="global_id" type="String" setter="" getter="get_global_id">
+			Which global Signal it is; empty for an effect's own.
 		</member>
 		<member name="instance_id" type="String" setter="" getter="get_instance_id_text">
 			The number of that instance, or [code]"0"[/code] for the effect itself.

@@ -9,6 +9,7 @@
 #include "../Gpu/LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotGameIoEvent.h"
+#include "LiberaFxGodotGlobals.h"
 #include "LiberaFxGodotLibrary.h"
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
@@ -39,13 +40,24 @@ EffectWorldOptions LiberaSharedEffectWorld::worldOptions()
     return options;
 }
 
+bool LiberaSharedEffectWorld::ensure_world()
+{
+    if (world_) { return true; }
+    if (EffectWorld::create(worldOptions(), world_) != Result::Ok) { return false; }
+    return !globals_ || world_->setGlobalGameIo(globals_) == Result::Ok;
+}
+
+bool LiberaSharedEffectWorld::use_globals(const std::shared_ptr<GlobalGameIo>& globals)
+{
+    if (globals_ == globals) { return true; }
+    globals_ = globals;
+    return !world_ || world_->setGlobalGameIo(globals) == Result::Ok;
+}
+
 bool LiberaSharedEffectWorld::queue(LiberaFxEffect& player, uint64_t generation, double time, double delta)
 {
     if (pending_.size() == 1024) { return false; }
-    if (!world_) {
-        const auto result = EffectWorld::create(worldOptions(), world_);
-        if (result != Result::Ok) { return false; }
-    }
+    if (!ensure_world()) { return false; }
     // #256: once per pass, by the player's stamp (searching pending_ was O(n^2) with 1,000 players).
     if (player.shared_queued(this, queuePass_)) { return false; }
     player.mark_shared_queued(this, queuePass_);
@@ -89,6 +101,9 @@ void LiberaSharedEffectWorld::_process(double)
     if (pending_.empty()) {
         // #265: a batched draw that left (stopped, hidden) still changes its batch.
         if (cpu_sprite_batches::dirty(this)) cpu_sprite_batches::flush(this);
+        // #290: an effect that starts later does not hear what the game sent in this frame.
+        if (world_ && globals_) world_->skipGlobalSignals();
+        LiberaFxGlobals::get_singleton()->deliver(); // what effects sent that advanced on their own, or that are gone
         return;
     }
     pending_.swap(ready_);
@@ -154,11 +169,12 @@ void LiberaSharedEffectWorld::_process(double)
     (void)gpu_runtime_detail::endGpuWorldBatch();
     collect.reset();
     ready_.clear();
+    LiberaFxGlobals::get_singleton()->deliver();
 }
 
 int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaFxEffect*>& players, double delta)
 {
-    if (!world_ && EffectWorld::create(worldOptions(), world_) != Result::Ok) { return static_cast<int>(Result::NotReady); }
+    if (!ensure_world()) { return static_cast<int>(Result::NotReady); }
     struct Entry { uint64_t player = 0, generation = 0, revision = 0; double time = 0; std::size_t frame = SIZE_MAX; };
     auto entries = std::vector<Entry>{};
     auto frames = std::vector<EffectFrame>{};
@@ -210,6 +226,7 @@ int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaFxEffect*>& pla
         const auto result = player ? player->advance(delta) : 0;
         if (first == 0) first = result;
     }
+    LiberaFxGlobals::get_singleton()->deliver();
     return first;
 }
 
@@ -253,6 +270,7 @@ void initialize(godot::ModuleInitializationLevel level)
         godot::ClassDB::register_internal_class<LiberaSharedEffectWorld>();
         godot::ClassDB::register_class<LiberaFxGameIoEvent>(); // before the signals that carry it
         godot::ClassDB::register_class<LiberaFxEffect>();
+        LiberaFxGlobals::initialize(); // #290
         registerGameTagClasses(); // #289
         registerQualityClass();
         registerFieldNodes();
@@ -307,6 +325,7 @@ void uninitialize(godot::ModuleInitializationLevel level)
         fluid_pool::shutdown(); // idle fluid grids and the shared fluid pipelines (#123)
         releaseSharedCompute(); // #304: the compute programs every player shares, after everything that bound them
         unregisterLibraryLoader();
+        LiberaFxGlobals::uninitialize();
     }
 }
 

@@ -150,6 +150,8 @@ void LiberaFxGameIoEvent::_bind_methods()
     using godot::Variant;
     ClassDB::bind_method(godot::D_METHOD("get_property", "name"), &LiberaFxGameIoEvent::get_property);
     ClassDB::bind_method(godot::D_METHOD("get_name"), &LiberaFxGameIoEvent::get_name);
+    ClassDB::bind_method(godot::D_METHOD("get_effect"), &LiberaFxGameIoEvent::get_effect);
+    ClassDB::bind_method(godot::D_METHOD("get_global_id"), &LiberaFxGameIoEvent::get_global_id);
     ClassDB::bind_method(godot::D_METHOD("get_kind"), &LiberaFxGameIoEvent::get_kind);
     ClassDB::bind_method(godot::D_METHOD("get_kind_name"), &LiberaFxGameIoEvent::get_kind_name);
     ClassDB::bind_method(godot::D_METHOD("get_values"), &LiberaFxGameIoEvent::get_values);
@@ -159,6 +161,9 @@ void LiberaFxGameIoEvent::_bind_methods()
     // Object has a get_instance_id of its own: the getter has another name, the property the one of the event.
     ClassDB::bind_method(godot::D_METHOD("get_instance_id_text"), &LiberaFxGameIoEvent::get_instance_id_text);
     ADD_PROPERTY(PropertyInfo(Variant::STRING, "name"), "", "get_name");
+    ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "effect", godot::PROPERTY_HINT_NODE_TYPE, "LiberaFxEffect",
+        godot::PROPERTY_USAGE_NONE, "LiberaFxEffect"), "", "get_effect");
+    ADD_PROPERTY(PropertyInfo(Variant::STRING, "global_id"), "", "get_global_id");
     ADD_PROPERTY(PropertyInfo(Variant::INT, "kind"), "", "get_kind");
     ADD_PROPERTY(PropertyInfo(Variant::STRING, "kind_name"), "", "get_kind_name");
     ADD_PROPERTY(PropertyInfo(Variant::PACKED_FLOAT64_ARRAY, "values"), "", "get_values");
@@ -202,7 +207,7 @@ void LiberaFxEffect::_bind_methods()
     BIND_ENUM_CONSTANT(STATE_FAILED);
     // A leading underscore: for the previews, the editor's live connection and the tests; not in the documentation.
     godot::ClassDB::bind_method(godot::D_METHOD("_play_package", "package_bytes"), &LiberaFxEffect::play_package);
-    godot::ClassDB::bind_method(godot::D_METHOD("_advance", "delta"), &LiberaFxEffect::advance);
+    godot::ClassDB::bind_method(godot::D_METHOD("_advance", "delta"), &LiberaFxEffect::advance_alone);
     godot::ClassDB::bind_method(godot::D_METHOD("_advance_together", "others", "delta"), &LiberaFxEffect::advance_together);
     godot::ClassDB::bind_method(godot::D_METHOD("prewarm", "capacity", "workers"), &LiberaFxEffect::prewarm, DEFVAL(16), DEFVAL(4));
     godot::ClassDB::bind_method(godot::D_METHOD("stop", "signal"), &LiberaFxEffect::stop, DEFVAL(String()));

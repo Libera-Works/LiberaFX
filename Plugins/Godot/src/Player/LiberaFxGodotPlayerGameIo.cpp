@@ -1,6 +1,7 @@
 // LiberaFxEffect game IO: properties, signals, script actions, events and termination.
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotGameIoEvent.h"
+#include "LiberaFxGodotGameValue.h"
 #include <algorithm>
 #include <cstring>
 #include <initializer_list>
@@ -81,14 +82,7 @@ Array LiberaFxEffect::get_game_io_ports() const
     return ports;
 }
 
-// What a value of the game is: its numbers, and whether Godot gives it as a place or a transform in the world.
-struct GameValue final {
-    std::array<double, 16> lanes{};
-    std::size_t width = 0;
-    bool spatial = false;
-};
-
-static auto readGameValue(const godot::Variant& value, GameValue& out) -> bool
+bool readGameValue(const godot::Variant& value, GameValue& out)
 {
     const auto put = [&out](std::initializer_list<double> lanes) {
         std::copy(lanes.begin(), lanes.end(), out.lanes.begin());
