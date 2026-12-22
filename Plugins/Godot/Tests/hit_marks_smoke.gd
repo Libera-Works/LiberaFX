@@ -45,6 +45,9 @@ func run() -> void:
 				image.load_jpg_from_buffer(Marshalls.base64_to_raw(answer["images"][index]))
 				load("res://liberafx_test_capture.gd").save(image, "%s-%d-%02d" % [mark, instance_seed, index])
 				light.append(difference(image))
+				if mark == "HitMarkBasic" and index == MARKS[mark] and not check(middle(image) < 0.25,
+						"Only sparks are left of HitMarkBasic at 0.2 s, no glow in the middle: %.2f" % middle(image)):
+					return
 			print("OBS: ", mark, " seed ", instance_seed, " ", light)
 			if not check(maxf(light[1], light[2]) > 2 * light[MARKS[mark]] and light[1] > 0.02, mark + " is strongest before 0.1 s and its body ends in time"):
 				return
@@ -62,6 +65,19 @@ func difference(image: Image) -> float:
 			var pixel := image.get_pixel(x, y)
 			sum += maxf(absf(pixel.r - GREY), maxf(absf(pixel.g - GREY), absf(pixel.b - GREY)) ) if absf(pixel.r - GREY) > 0.03 or absf(pixel.b - GREY) > 0.03 else 0.0
 	return snappedf(sum * 4 / image.get_width() / image.get_height(), 0.0001)
+
+
+# The part of the middle that is not background, 0..1.
+func middle(image: Image) -> float:
+	var centre := image.get_size() / 2
+	var reach := image.get_width() / 8
+	var count := 0
+	for y in range(-reach, reach):
+		for x in range(-reach, reach):
+			var pixel := image.get_pixel(centre.x + x, centre.y + y)
+			if absf(pixel.r - GREY) > 0.03:
+				count += 1
+	return count / float(4 * reach * reach)
 
 
 func check(condition: bool, label: String) -> bool:

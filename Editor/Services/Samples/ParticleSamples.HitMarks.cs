@@ -19,7 +19,7 @@ public static partial class ParticleSamples
     {
         var root = new Builder();
         double[] white = [6, 5, 3.6, 1], orange = [3, .72, .08, 1], red = [1.3, .07, .02, 1];
-        HitGlow(root, .3, 5.2, [1, .1, .03, 1]);
+        HitGlow(root, .17, 5.2, [1, .1, .03, 1]);
         HitCore(root, .13, 1.9, white, orange);
         HitSpikes(root, 5, .24, 6.4, orange, red);
         HitSparks(root, "Sparks", 16, (12, 30), (.2, .55), .75, .2, [6, 2.6, .7, 1], red, FireMaterial(root, "Spark material", StreakFireMaterial), gravity: -5);
