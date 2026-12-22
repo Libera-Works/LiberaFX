@@ -247,7 +247,11 @@ int LiberaFxEffect::force_terminate_child(const String& containerId, std::int64_
     scope.instanceId = static_cast<GeneratorInstanceId>(instanceId);
     const auto result = playback_->packageHost->forceTerminate(scope);
     if (result == Result::Ok && eventDrainDepth_ > 0 && playback_->renderer) {
-        // Core says which instances went with this one; the renderer reads the same events and lets go of their nodes.
+        // This one always: Core has no event for an instance that has ended already.
+        auto& named = forcedInBatch_.emplace_back();
+        std::memcpy(named.containerId, id.data(), id.size());
+        named.instanceId = static_cast<std::uint64_t>(instanceId);
+        // Core says which instances went with it; the renderer reads the same events and lets go of their nodes.
         const auto read = playback_->renderer->drainEvents(*playback_->packageHost, playback_->gpu.get(), gpuError_, &forcedInBatch_);
         if (read != Result::Ok) {
             release(STATE_FAILED);
