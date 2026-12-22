@@ -212,6 +212,50 @@ Anchor of the new matrix × the inverse of the one of the previous matrix).
 A GPU program also reads the Emitter Delta Matrix (`emitterDeltaMatrix`), the
 change of the Emitter Matrix since the previous step, as on CPU.
 
+<a id="global-game-io"></a>
+## One input or output for all effects (Global Game I/O)
+
+Wind, the time of day, a lightning strike, the sound an effect wants: some
+values and events are the same for every effect. Set the **Scope** of an
+**Input Property**, **Input Signal** or **Output Signal** to **Global**, and
+the card uses an entry of the project's list instead of a name of its own.
+
+> **Not in games yet.** In this version the editor and the preview play global
+> inputs with their initial values, and the files for the game's code can be
+> written. An effect that uses a global cannot be exported: **Export VFX** and
+> the converter stop with a message that names it. Use the scope **Effect** for
+> what you ship today.
+
+1. Open **Settings ▸ Project ▸ Global Game I/O** and add an entry: a name, a
+   kind, a type and, for an Input Property, its initial value. A name is a
+   letter, then letters, digits or `_`, because it becomes a name in code.
+2. On the card, choose **Scope** Global. In the Inspector, pick the entry; the
+   card takes its type. The card shows which global it is.
+3. Or type a new name in the same field. The card is then marked **not
+   registered**: it works inside the effect, but the game cannot use it.
+   **Register in project** writes it into the list. When the list has a name
+   that is nearly the same, the card offers it first.
+
+Good to know:
+
+* The list is in the project's Project settings file, so the team shares it.
+  Effects refer to an entry by its id. After a rename no effect needs to be
+  saved again; only the generated code changes.
+* A global card belongs in the root Effect Graph, like every Game I/O node. In
+  an effect that another effect plays, it stays global and makes no pin on the
+  **Effect** node. An Output Signal with a value cannot be global there yet.
+* Any number of cards of one global count as one port. Only Output Signals with
+  a value need one each.
+* The list shows how many effects use an entry. The game's code may use an
+  entry that no effect does, so nothing is removed by itself.
+* Material Parameter Collections and global shader values of an engine are not
+  read. For a material, use [Engine Materials](engine-integration.md#engine-materials).
+
+The names become code: the converter's
+[`globals` command](batch-conversion.md#globals), or the editor itself when the
+page names a folder for your plugin, writes one id for each global and one typed
+function for each input.
+
 ## Limits
 
 * The editor cannot set Input Properties or target a spawned instance while previewing.

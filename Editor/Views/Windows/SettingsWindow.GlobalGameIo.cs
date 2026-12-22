@@ -60,6 +60,7 @@ public partial class SettingsWindow
                     GlobalGameIoFiles = [.. (settings.GlobalGameIoFiles ?? []).Where(output => output.Plugin != plugin).Concat(text.Length == 0 ? [] : [new GlobalGameIoOutput(plugin, text)])
                         .OrderBy(output => GlobalGameIoFiles.Plugins.ToList().IndexOf(output.Plugin))]
                 });
+            folder.PlaceholderText = null; // the label is beside it
             var row = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8 };
             row.Children.Add(new TextBlock { Text = AutomationProperties.GetName(folder), Width = 70, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Classes = { "editor-label" } });
             row.Children.Add(folder);
@@ -77,8 +78,8 @@ public partial class SettingsWindow
         };
         var name = LocalizationService.Shared.Get("Editor.Parameter.Name");
         var row = new WrapPanel { Tag = entry };
-        row.Children.Add(Field(name, entry.Name, 200, (settings, text) => Changed(settings, item => item with { Name = text })));
-        var type = new ComboBox { Width = 150 };
+        row.Children.Add(Field(name, entry.Name, 180, (settings, text) => Changed(settings, item => item with { Name = text })));
+        var type = new ComboBox { Width = 135 };
         AutomationProperties.SetName(type, LocalizationService.Shared.Get("Editor.Parameter.Type") + " " + entry.Name);
         FillGlobalTypes(type, entry.Kind, entry.Type);
         type.SelectionChanged += (_, _) =>
@@ -90,9 +91,9 @@ public partial class SettingsWindow
         };
         row.Children.Add(type);
         if (!entry.IsSignal)
-            row.Children.Add(Field(G("Settings.Initial"), GlobalGameIo.InitialText(entry), entry.TypeIndex == GlobalGameIo.MatrixType ? 300 : 130, (settings, text) => Changed(settings, item =>
+            row.Children.Add(Field(G("Settings.Initial"), GlobalGameIo.InitialText(entry), entry.TypeIndex == GlobalGameIo.MatrixType ? 300 : 120, (settings, text) => Changed(settings, item =>
                 item with { Initial = item.TypeIndex is { } index ? GlobalGameIo.ParseInitial(index, text) : null })));
-        row.Children.Add(Field(G("Settings.Note"), entry.Note ?? "", 240, (settings, text) => Changed(settings, item => item with { Note = text.Length == 0 ? null : text })));
+        row.Children.Add(Field(G("Settings.Note"), entry.Note ?? "", 200, (settings, text) => Changed(settings, item => item with { Note = text.Length == 0 ? null : text })));
         var uses = new TextBlock { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Classes = { "editor-label" } };
         if (entry.Id != Guid.Empty) _globalUses[entry.Id] = uses;
         row.Children.Add(uses);

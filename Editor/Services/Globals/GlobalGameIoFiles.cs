@@ -151,7 +151,7 @@ public static class GlobalGameIoFiles
         line("}");
     });
 
-    // LiberaFxGlobals is the Godot plugin's singleton.
+    // LiberaFxGlobals is the Godot plugin's singleton. ID_: GDScript refuses a constant with the name of an engine class ("Time", "Sky").
     private static string Godot(IReadOnlyList<GlobalGameIoEntry> entries) => Text(line =>
     {
         line("# " + Marker);
@@ -163,9 +163,9 @@ public static class GlobalGameIoFiles
             var type = entry.TypeIndex switch { null => null, 0 => "float", 1 => "Vector2", 3 => "Vector4", 4 => "Color", 5 => "Projection", 6 => "bool", _ => "Vector3" };
             var call = (entry.IsSignal, entry.TypeIndex == GlobalGameIo.WorldPositionType) switch { (true, true) => "fire_signal_at", (true, _) => "fire_signal", (_, true) => "set_position", _ => "set_property" };
             line("## " + About(entry));
-            line($"const {entry.Name} := &\"{entry.Id:D}\"");
+            line($"const ID_{entry.Name} := &\"{entry.Id:D}\"");
             line($"static func {Function(entry)}({(type is null ? "" : "value: " + type)}) -> int:");
-            line($"\treturn LiberaFxGlobals.{call}({entry.Name}{(type is null ? "" : ", value")})");
+            line($"\treturn LiberaFxGlobals.{call}(ID_{entry.Name}{(type is null ? "" : ", value")})");
             line("");
         }
         line("## What effects report to the game.");
@@ -174,7 +174,7 @@ public static class GlobalGameIoFiles
         foreach (var entry in entries.Where(entry => entry.IsOutput))
         {
             line("\t## " + About(entry));
-            line($"\tconst {entry.Name} := &\"{entry.Id:D}\"");
+            line($"\tconst ID_{entry.Name} := &\"{entry.Id:D}\"");
         }
     });
 

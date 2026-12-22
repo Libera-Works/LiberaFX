@@ -43,7 +43,9 @@ public sealed class GlobalGameIoCardView : UserControl
         };
         _list.SelectionChanged += (_, _) =>
         {
-            if (!_filling && _list.SelectedItem is ListBoxItem { Tag: GlobalGameIoEntry entry }) Do(() => _graph.UseGlobal(_node, entry));
+            // Posted: using an entry fills the list again, which a list cannot take inside its own selection change.
+            if (!_filling && _list.SelectedItem is ListBoxItem { Tag: GlobalGameIoEntry entry } && !IsUsed(entry))
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => Do(() => _graph.UseGlobal(_node, entry)));
         };
         _new.Click += (_, _) => Do(() => _graph.UseGlobalName(_node, _search.Text ?? ""));
         if (Application.Current?.TryFindResource("EffectErrorBrush", out var brush) == true) _error.Foreground = brush as Avalonia.Media.IBrush;
@@ -127,14 +129,13 @@ public sealed class GlobalGameIoCardView : UserControl
         _filling = true;
         try
         {
-            _list.Items.Clear();
-            var used = _node.GlobalCard?.Id ?? Guid.Empty;
-            foreach (var entry in entries)
+            _list.ItemsSource = entries.Select(entry =>
             {
-                var item = new ListBoxItem { Content = Describe(entry), Tag = entry, IsSelected = used != Guid.Empty && entry.Id == used };
+                var item = new ListBoxItem { Content = Describe(entry), Tag = entry };
                 if (entry.Note is { Length: > 0 }) ToolTip.SetTip(item, entry.Note);
-                _list.Items.Add(item);
-            }
+                return item;
+            }).ToArray();
+            _list.SelectedIndex = Array.FindIndex(entries, IsUsed);
         }
         finally { _filling = false; }
         _list.IsVisible = entries.Length > 0;
@@ -142,6 +143,8 @@ public sealed class GlobalGameIoCardView : UserControl
         _new.IsEnabled = GlobalGameIo.IsValidName(text);
         _new.Content = GlobalGameIo.IsValidName(text) ? T("UseName", text) : T("BadName");
     }
+
+    private bool IsUsed(GlobalGameIoEntry entry) => entry.Id != Guid.Empty && _node.GlobalCard?.Id == entry.Id;
 
     internal static string Describe(GlobalGameIoEntry entry) => entry.Name + "   " + TypeText(entry) +
         (entry.IsSignal ? "" : "   " + T("Initial", GlobalGameIo.InitialText(entry)));

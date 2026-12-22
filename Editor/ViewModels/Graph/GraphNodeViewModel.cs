@@ -641,6 +641,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public string? HeaderHelpToolTip => string.IsNullOrEmpty(HeaderHelp) ? null : HeaderHelp;
     internal void RefreshLocalizedText()
     {
+        RefreshGlobalGameIo();
         OnPropertyChanged(nameof(OriginalNodeName));
         if (CpuParticleSchema.IsContainer(BaseDefinition.Kind) ||
             BaseDefinition.Kind.Value is "EffectAge" or "InstanceAge" ||

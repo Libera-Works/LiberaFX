@@ -65,6 +65,17 @@ public sealed class GraphDocumentViewModel : Document, IDisposable
         UpdateTitle();
     }
 
+    /// <summary>#290: the project's list of globals changed. The effect follows it and has no change of its own by that.</summary>
+    public IReadOnlyList<string> RefreshGlobals()
+    {
+        if (Workspace.IsRegisteringGlobal) return []; // this effect's own edit comes next
+        var problems = Workspace.RefreshGlobals();
+        _savedSnapshot = GlobalGameIoLowering.Refresh(_savedSnapshot, out _);
+        UpdateDirtyState();
+        UpdateTitle();
+        return problems;
+    }
+
     private void RefreshLocalizedTitle()
     {
         if (FileKey is not null)

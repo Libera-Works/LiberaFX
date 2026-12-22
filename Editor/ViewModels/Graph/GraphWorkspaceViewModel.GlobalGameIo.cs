@@ -8,6 +8,8 @@ namespace LiberaFx.ViewModels.Graph;
 public sealed partial class GraphWorkspaceViewModel
 {
     private Func<GlobalGameIoEntry, GlobalGameIoEntry>? _registerGlobalGameIo;
+    private bool _registeringGlobal;
+    internal bool IsRegisteringGlobal => _document._registeringGlobal;
 
     /// <summary>Adds an entry to the project's list and returns it as saved. The main window sets it; it throws InvalidDataException with the reason.</summary>
     public Func<GlobalGameIoEntry, GlobalGameIoEntry>? RegisterGlobalGameIo
@@ -20,8 +22,14 @@ public sealed partial class GraphWorkspaceViewModel
     public void UseGlobal(GraphNodeViewModel node, GlobalGameIoEntry entry)
     {
         if (entry.Kind != GlobalGameIoCard.KindOf(node.BaseDefinition.Kind)) throw new InvalidDataException($"Global '{entry.Name}' is an {entry.Kind}; this card cannot use it.");
-        if (entry.Id == Guid.Empty) entry = Register(entry); // written by hand without an id: saving the list gives it one
+        if (entry.Id != Guid.Empty)
+        {
+            SetGlobal(node, GlobalGameIoCard.Use(node.Parameters, entry));
+            return;
+        }
+        entry = Register(entry); // written by hand without an id: saving the list gives it one
         SetGlobal(node, GlobalGameIoCard.Use(node.Parameters, entry));
+        RefreshGlobals();
     }
 
     /// <summary>The card uses a name: the entry of the list that has it, else a provisional one.</summary>
@@ -50,12 +58,19 @@ public sealed partial class GraphWorkspaceViewModel
                 other.Kind == card.Kind && other.Type == card.Type && other.Name.Equals(card.Name, StringComparison.OrdinalIgnoreCase))
             .Select(item => (IUndoableCommand)new SetNodeParametersCommand(item, item.Parameters, GlobalGameIoCard.Use(item.Parameters, entry), RegisterText)).ToArray();
         if (commands.Length > 0) ExecuteEdit(new CompositeUndoableCommand(RegisterText, commands));
+        RefreshGlobals(); // the cards in the effect's other graphs
     }
 
     private static string RegisterText => LocalizationService.Shared.Get("GlobalGameIo.Register");
 
-    private GlobalGameIoEntry Register(GlobalGameIoEntry entry) =>
-        (RegisterGlobalGameIo ?? throw new InvalidDataException(LocalizationService.Shared.Get("GlobalGameIo.NoProject")))(entry);
+    // The saved list reaches every open effect at once, which may build the cards again; this effect waits for its own edit.
+    private GlobalGameIoEntry Register(GlobalGameIoEntry entry)
+    {
+        var register = RegisterGlobalGameIo ?? throw new InvalidDataException(LocalizationService.Shared.Get("GlobalGameIo.NoProject"));
+        _document._registeringGlobal = true;
+        try { return register(entry); }
+        finally { _document._registeringGlobal = false; }
+    }
 
     // The value pin's wires go when the new type does not fit them, in the same undo step.
     private void SetGlobal(GraphNodeViewModel node, IReadOnlyList<NodeParameterSnapshot> parameters)

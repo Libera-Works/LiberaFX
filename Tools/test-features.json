@@ -176,6 +176,7 @@
     "RenderTarget": "render-targets",
     "QualityLod": "scalability",
     "MaterialParameters": "material-parameters",
+    "GlobalGameIo": "global-game-io",
     "NodePacks": "graph-model",
     "Resources": "engine-resources",
     "RevisionScopes": "project-files",
@@ -4220,6 +4221,33 @@
         "unreal": ["Libera.Runtime.PostProcess"],
         "godot": ["post_process_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaPostProcessVerification.Run"]
+      }
+    },
+    {
+      "id": "global-game-io",
+      "title": "Global Game I/O",
+      "group": "core",
+      "summary": "#290: the project's list of inputs and outputs all effects share, Game I/O cards with scope Global (picker, provisional names, Register in project), one port per id, the package block (header flag 1024) and the converter's globals command.",
+      "paths": [
+        "docs/design/global-game-io.md",
+        "Editor/Models/Graph/GlobalGameIo*.cs",
+        "Editor/Services/Globals/**",
+        "Editor/Services/GeneratedFiles.cs",
+        "Editor/Services/Mcp/GlobalGameIoMcpTools.cs",
+        "Editor/ViewModels/Graph/*.GlobalGameIo.cs",
+        "Editor/ViewModels/Main/MainViewModel.GlobalGameIo.cs",
+        "Editor/Views/Controls/GlobalGameIoCardView.cs",
+        "Editor/Views/Windows/SettingsWindow.GlobalGameIo.cs",
+        "Converter/Cli/GlobalsCommand.cs",
+        "Converter/Cpu/SpawnableGroupPackageBinary.Globals.cs",
+        "Tests/GlobalGameIo*.cs"
+      ],
+      "dependsOn": ["game-io", "project-settings"],
+      "tests": {
+        "dotnet": ["--global-game-io", "--global-game-io-ui", "--material-parameters", "--project-settings"]
+      },
+      "smoke": {
+        "dotnet": ["--global-game-io"]
       }
     },
     {

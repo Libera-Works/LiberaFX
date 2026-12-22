@@ -1,6 +1,12 @@
 # Global Game I/O (#290)
 
-Status: design, 2026-12-22. Nothing here is built. What the user decided is in `liberafx-design-decisions`
+Status: 2026-12-22. Stage G1 is built: the list, the cards, the package block and the `globals` command (§2, 3, 5, the C# part
+of 8). The Core store, its C ABI and the package reader (G2) and the engines (G3) are not. Until G2, Core refuses header flag
+1024, so an export of an effect with globals fails with a message (`RequireGlobalsReadable`) and previews get the package
+without the block: they play the initial values. G2 turns on `SpawnableGroupPackageBinary.CoreReadsGlobals`.
+
+Settled on 2026-12-22: values live while the game runs; the optional Position pin comes with G2 (§7); no door for an engine's
+own global values (§6); a global Signal does not reach paused or frozen effects (§1). What the user decided is in `liberafx-design-decisions`
 (`references/runtime.md`); this note says how. Read at 96509bdef.
 
 ## 1. The contract
@@ -40,6 +46,10 @@ It lives in `project.lfxsettings` beside the render target slots and shared name
 - An entry without `id` gets one when the tool next saves the file; until then it is refused with that hint on the
   command line. Two entries with one `id` are an error that names both.
 - The file stays version 1; a missing key is an empty list.
+- Words of C++, C# and GDScript are refused as names, and so are two inputs that give one name in the code (`Wind` with
+  `SetWind`).
+- `globalGameIoFiles`: `[{ "plugin": "unreal", "folder": "…" }]`, the folders the editor keeps the generated files in,
+  relative to the settings file.
 
 ### The card
 
@@ -56,19 +66,28 @@ It lives in `project.lfxsettings` beside the render target slots and shared name
 ### In the effect file
 
 Three node parameters: `scope` (absent = effect), `globalId`, and the last known `name`, `valueType` and initial value.
-With the list at hand the list wins; without it the effect still opens, plays and exports.
+With the list at hand the list wins; without it the effect still opens, plays and exports. An open effect follows a change of
+the list at once and does not count as changed by it. An entry whose type changed so that a card's wires no longer fit
+leaves the card as it was, with a line in the log; a compile is refused.
 
 ## 3. The package (format change)
 
 - The compiler folds all cards of one id in an effect into **one port**, so any number of cards costs one binding.
+  Input Signals that lead to several places go through a Sequence, in the order of the cards. **Output Signals with a value
+  stay apart**, since each has a value of its own: ports `<id>`, `<id>/2`, `<id>/3`, … So several entries may have one id.
 - The port's name in the program is reserved: `__LFX_GLOBAL_IN/<id>`, `__LFX_GLOBAL_OUT/<id>`. An effect-scoped name can
   never collide with it, and `set_game_property` by name cannot reach it.
 - Header flag `1024` (`kLbPackageHeaderGlobalGameIo`), after the root GPU lifetime: count, then per entry the port index,
   the 16-byte id, the last known name, the type and the initial value. A package without globals is byte-identical to
-  before; the format version stays 1.
-- **Inside an Effect node** a global card stays global: the conversion lifts it to the parent's root as a hidden port and
-  feeds the copy through a live Spawn Input, or a Signal Spawn Input. It makes no pin. The same lifting would serve cards
-  inside Spawnable Groups; the editor allows them there with stage R4 of `root-as-spawnable.md`.
+  before; the format version stays 1. Per entry, in ascending port order: `i32` port, 16 bytes id, string name, `u8` type
+  (0 to 7 as Property Value Type; 255 for a Signal without a value), `u8` flags (0; kept for the Position record of §7, and
+  a reader refuses a bit it does not know), `f64` × width initial value (Input Property only; a Matrix row by row, a World
+  Position absolute). The value of a valued Signal is the port after it. The layout is in
+  `Converter/Cpu/SpawnableGroupPackageBinary.Globals.cs`.
+- The initial value is also the program's own default, so a host without a store plays it.
+- A provisional name has an id made from its name, the same in every effect.
+- **Inside an Effect node, a Graph Group or a Spawnable Group** a global card stays global: the compile lifts it to the root of
+  the effect that is played and routes it in (`InnerGameIoLowering`, `root-as-spawnable.md` §8). It makes no pin.
 
 ## 4. The runtime
 
@@ -152,7 +171,10 @@ namespace Outputs { inline const FLiberaGlobalId PlaySound{...}; }              
 }
 ```
 
-C# and GDScript have the same names and one typed function per input. After a rename the old name no longer exists, so C++
+C# and GDScript have the same names and one typed function per input; the ids of GDScript begin with `ID_`, because it refuses
+a constant with the name of an engine class (`Time`, `Sky`). C has `LiberaGlobal_<Name>`, `LiberaGlobalSet_<Name>`,
+`LiberaGlobalFire_<Name>` and `LiberaGlobalOutput_<Name>`. A World Position goes through `SetPosition` / `FireSignalAt`, so the
+engine converts it; every other value goes as plain numbers. After a rename the old name no longer exists, so C++
 and C# do not compile until the game follows; GDScript fails when the script loads.
 
 ## 6. Values from an engine's own mechanism

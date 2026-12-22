@@ -137,6 +137,7 @@ public sealed partial class MainViewModel
                 SetFileStatus(warningKey, warningArgs);
                 return;
             }
+            foreach (var note in GlobalGameIoLowering.Notes(snapshot)) Log.Add("Export", note); // #290: names the game cannot use
             // #97: one package per target engine, Name.<engine>.lfxp, from the assets recorded for each engine.
             var baseName = EnginePackageExport.BaseName(document.FileName);
             var packages = EnginePackageExport.Compile(snapshot, baseName, ConnectedEngineProject);

@@ -185,6 +185,36 @@ Sprite and Model Renderers pass a value for each particle to these channels.
 [Material Parameters](material-parameters.md) shows how to name a parameter,
 pass it from an effect and read it in each engine.
 
+## Write the names of the globals for the game's code {#globals}
+
+A project's [Global Game I/O](game-io.md#global-game-io) is a list of names in
+the Project settings file. The `globals` command writes it as code: the id of
+each entry, and for each input a function with the type of its value.
+
+| Option | Meaning |
+|---|---|
+| `--project <file>` | The Project settings file. |
+| `--plugin unreal\|unity\|godot\|c` | What the file is for: `LiberaGlobals.generated.h`, `LiberaGlobals.cs`, `libera_globals.gd` or, for the C ABI, `libera_globals.h`. |
+| `--outdir <directory>` | Where the file goes. Nothing outside this directory is touched. |
+| `--verify` | Writes nothing; fails when the file is missing or out of date. |
+
+An input `WindDirection` gives `SetWindDirection`, a signal `Lightning` gives
+`FireLightning`; the outputs are under `Outputs`. In GDScript the ids start with
+`ID_`. After a rename the old name is gone, so C++ and C# code that still uses
+it does not compile.
+
+> The plugins of this version do not have the functions that these files call
+> yet. Use the command to agree on names; do not add the files to a game build.
+
+Exit codes are **0** when the file was written or is up to date, **1** when
+`--verify` finds an old file or the command fails, and **2** for wrong options.
+An entry without an `id`, for example one written by hand, is refused: save the
+list once in the editor, which gives it one. A file that is up to date is not
+written again.
+
+`convert` and `batch` stop at an effect that uses a global, because the runtime
+of this version cannot read it.
+
 ## Resource Identity manifest: not a playable asset
 
 Engine assets set per engine are exported by the normal `convert` and `batch`

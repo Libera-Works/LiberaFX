@@ -1,0 +1,406 @@
+using System.Diagnostics;
+using System.Text.Json;
+using LiberaFx.Converter.Cpu;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Assets;
+using LiberaFx.Services.Globals;
+using LiberaFx.Services.Settings;
+
+namespace LiberaFx.Tests;
+
+// #290 (docs/design/global-game-io.md §8, the C# part): the project's list, cards with scope Global, one port per id, Effect
+// nodes, the package block, the converter's command and that the files it writes compile.
+internal static class GlobalGameIoTests
+{
+    private static readonly Guid Wind = Guid.Parse("a1b2c3d4-e5f6-4789-8abc-def012345678");
+    private static readonly Guid Strike = Guid.Parse("b1b2c3d4-e5f6-4789-8abc-def012345678");
+    private static readonly Guid Sound = Guid.Parse("c1b2c3d4-e5f6-4789-8abc-def012345678");
+
+    private static GlobalGameIoEntry[] List() =>
+    [
+        new(Wind, "WindDirection", GlobalGameIo.InputProperty, "Vector3", GlobalGameIo.Value(2, [1, 2, 3]), "Where the wind blows"),
+        new(Strike, "Lightning", GlobalGameIo.InputSignal),
+        new(Sound, "PlaySound", GlobalGameIo.OutputSignal, "Float")
+    ];
+
+    public static void Run()
+    {
+        var root = Path.Combine(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")!, "globals-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(root);
+        try
+        {
+            Checks();
+            SettingsFile(root);
+            Cards();
+            Folding();
+            Package();
+            EffectNodes(root);
+            Command(root);
+            Compiles(Path.Combine(root, "code"));
+        }
+        finally
+        {
+            GlobalGameIo.ResetCurrent();
+            Directory.Delete(root, true);
+        }
+        Console.WriteLine("PASS Global Game I/O (list, cards, folding, Effect nodes, package, generated files)");
+    }
+
+    internal static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException("Global Game I/O: " + message);
+    }
+
+    private static void Refuses(string label, string part, Action action)
+    {
+        try { action(); }
+        catch (InvalidDataException ex)
+        {
+            Require(ex.Message.Contains(part, StringComparison.Ordinal), $"{label}: the message names '{part}': {ex.Message}");
+            return;
+        }
+        throw new InvalidOperationException("Global Game I/O: " + label + " must be refused.");
+    }
+
+    private static void Checks()
+    {
+        var list = List();
+        GlobalGameIo.Validate(list);
+        GlobalGameIo.Validate([.. list, new(Guid.NewGuid(), "WindDirection", GlobalGameIo.OutputSignal)]); // an input and an output may share a name
+        Refuses("a name used twice, ignoring case", "winddirection", () => GlobalGameIo.Validate([.. list, new(Guid.NewGuid(), "winddirection", GlobalGameIo.InputSignal)]));
+        try { GlobalGameIo.Validate([.. list, new(Wind, "Other", GlobalGameIo.InputSignal)]); throw new InvalidOperationException("A duplicate id must be refused."); }
+        catch (InvalidDataException ex) { Require(ex.Message.Contains("WindDirection") && ex.Message.Contains("Other"), "a duplicate id names both entries: " + ex.Message); }
+        foreach (var bad in new[] { "", "1a", "a b", "a-b", "class", "func", new string('a', 65), "Outputs" })
+            Refuses($"the name '{bad}'", "name of a global", () => GlobalGameIo.Validate([new(Guid.NewGuid(), bad, GlobalGameIo.InputSignal)]));
+        Refuses("an unknown kind", "outputProperty", () => GlobalGameIo.Validate([new(Guid.NewGuid(), "A", "outputProperty", "Float")]));
+        Refuses("an unknown type", "Quaternion", () => GlobalGameIo.Validate([new(Guid.NewGuid(), "A", GlobalGameIo.InputProperty, "Quaternion")]));
+        Refuses("an initial value of another width", "A", () => GlobalGameIo.Validate([new(Guid.NewGuid(), "A", GlobalGameIo.InputProperty, "Vector3", GlobalGameIo.Value(1, [1, 2]))]));
+        for (var type = 0; type < GlobalGameIo.TypeNames.Count; type++)
+        {
+            var lanes = Enumerable.Range(1, GlobalGameIo.WidthOf(type)).Select(lane => type == GlobalGameIo.BoolType ? 1 : lane * 0.25).ToArray();
+            var entry = new GlobalGameIoEntry(Guid.NewGuid(), "A", GlobalGameIo.InputProperty, GlobalGameIo.TypeNames[type], GlobalGameIo.Value(type, lanes));
+            Require(entry.InitialLanes().SequenceEqual(lanes) && (entry with { Initial = GlobalGameIo.ParseInitial(type, GlobalGameIo.InitialText(entry)) }).InitialLanes().SequenceEqual(lanes),
+                "the initial value survives as JSON and as text: " + entry.Type);
+        }
+        GlobalGameIo.Current = list;
+        Require(GlobalGameIo.Close("WindDirecton", GlobalGameIo.InputProperty) is [{ Name: "WindDirection" }] &&
+            GlobalGameIo.Close("Lightnin", GlobalGameIo.InputProperty).Count == 0, "close names are of the same kind");
+    }
+
+    private static void SettingsFile(string root)
+    {
+        var path = Path.Combine(root, "list.lfxsettings");
+        ProjectSettingsFile.Save(path, ProjectSettings.Empty);
+        Require(!File.ReadAllText(path).Contains("globalGameIo", StringComparison.Ordinal) && ProjectSettingsFile.Load(path).EffectiveGlobalGameIo.Count == 0,
+            "a project without globals has no key, and no key is an empty list");
+        ProjectSettingsFile.Save(path, ProjectSettings.Empty with { GlobalGameIo = List() });
+        var loaded = ProjectSettingsFile.Load(path).EffectiveGlobalGameIo;
+        Require(loaded.Count == 3 && loaded[0].InitialLanes().SequenceEqual([1, 2, 3]) && loaded[0].Note == "Where the wind blows" && loaded[2] is { Type: "Float", IsOutput: true },
+            "the list survives the file");
+        // Written by hand, without an id: the next save gives one, the command line refuses it.
+        File.WriteAllText(path, File.ReadAllText(path).Replace($"\"{Wind:D}\"", "\"\"", StringComparison.Ordinal).Replace("\"id\": \"\",", "", StringComparison.Ordinal));
+        var without = ProjectSettingsFile.Load(path).EffectiveGlobalGameIo;
+        Require(without.Single(entry => entry.Id == Guid.Empty).Name == "WindDirection", "an entry without an id loads");
+        Refuses("an entry without an id on the command line", "WindDirection", () => GlobalGameIo.RequireIds(without, path));
+        Require(GlobalGameIo.WithIds(without) is var named && named.All(entry => entry.Id != Guid.Empty) && named[1].Id == Strike, "a save gives the id");
+    }
+
+    private static NodeParameterSnapshot Text(string id, string value) => new(id, "string", JsonSerializer.SerializeToElement(value));
+
+    internal static GraphNodeSnapshot Node(string kind, params NodeParameterSnapshot[] parameters)
+    {
+        var definition = GraphNodeDefinition.All.Single(item => item.Kind.Value == kind);
+        return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory, Parameters: parameters.Length == 0 ? null : parameters);
+    }
+
+    internal static GraphNodeSnapshot Global(string kind, GlobalGameIoEntry entry)
+    {
+        var node = Node(kind);
+        return node with { Parameters = GlobalGameIoCard.Use(node.Parameters, entry) };
+    }
+
+    internal static GraphNodeSnapshot Named(string kind, string name, int type = 0)
+    {
+        var node = Node(kind, new NodeParameterSnapshot("valueType", "enum:1e309707-1fa0-4d38-aed9-42d00000000" + (kind == "InputProperty" ? "1" : "2"), JsonSerializer.SerializeToElement(type)));
+        return node with { Parameters = GlobalGameIoCard.UseName(node.Kind, node.Parameters, name) };
+    }
+
+    private static void Cards()
+    {
+        GlobalGameIo.Current = [];
+        var card = Named("InputProperty", "WindDirection", 2);
+        var graph = new GraphSnapshot([card], []);
+        Require(GlobalGameIoCard.Read(card) is { IsProvisional: true, Type: 2 } provisional && provisional.EffectiveId == GlobalGameIo.ProvisionalId(false, "winddirection"),
+            "a name that is not in the list is provisional, the same in every effect");
+        Require(GlobalGameIoLowering.Notes(graph) is [var note] && note.Contains("WindDirection"), "exporting it warns");
+        // Registered elsewhere: the effect finds it by its name and takes the id.
+        GlobalGameIo.Current = List();
+        var resolved = GlobalGameIoLowering.Refresh(graph, out var problems);
+        Require(problems.Count == 0 && GlobalGameIoCard.Read(resolved.Nodes[0]) is { Id: var id } read && id == Wind && read.Initial.SequenceEqual([1, 2, 3]) &&
+            GlobalGameIoLowering.Notes(graph).Count == 0, "a registered name is found when the effect is opened");
+        // Renamed in the list: the effect follows without being saved.
+        GlobalGameIo.Current = [List()[0] with { Name = "WindVelocity" }, .. List()[1..]];
+        Require(ReferenceEquals(GlobalGameIoLowering.Refresh(resolved, out _), resolved) is false && GlobalGameIoCard.Read(GlobalGameIoLowering.Refresh(resolved, out _).Nodes[0]) is { Name: "WindVelocity", Id: var same } && same == Wind,
+            "a rename reaches the effect through the id");
+        var before = SpawnableGroupPackage.Compile(resolved);
+        Require(before.GlobalGameIo.Single() is { Name: "WindVelocity" } renamed && renamed.Id == Wind, "and the package, though the file has the old name");
+        GlobalGameIo.Current = List();
+        Require(ReferenceEquals(GlobalGameIoLowering.Refresh(resolved, out _), resolved), "a card that is up to date is not touched");
+        // No list at all: what the card knows is enough.
+        GlobalGameIo.Current = [];
+        Require(SpawnableGroupPackage.Compile(resolved).GlobalGameIo.Single() is { Name: "WindDirection" } kept && kept.Id == Wind && kept.Initial.SequenceEqual([1, 2, 3]), "an effect compiles without the list");
+        Refuses("one provisional name with two types", "WindDirection", () => SpawnableGroupPackage.Compile(new GraphSnapshot([card, Named("InputProperty", "WindDirection", 0)], [])));
+        GlobalGameIo.Current = List();
+        Refuses("a name the list has with another type", "WindDirection", () => SpawnableGroupPackage.Compile(new GraphSnapshot([Named("InputProperty", "WindDirection", 0)], [])));
+        // The user's edits.
+        var kind = new GraphNodeKind("InputProperty");
+        var effect = Node("InputProperty", Text("name", "Wind Direction"), Text("scope", "Global"));
+        Require(GlobalGameIoCard.Read(kind, GlobalGameIoCard.Edited(kind, effect.Parameters!, "scope")) is { Name: "Wind_Direction", IsProvisional: true }, "scope Global keeps the name in a form a global can have");
+        Require(GlobalGameIoCard.Edited(kind, [.. Global("InputProperty", List()[0]).Parameters!.Where(item => item.Id != "scope"), Text("scope", "Effect")], "scope")
+            .All(item => item.Id is not ("globalId" or "globalInitial")), "scope Effect forgets the global");
+        Refuses("the type of a registered global", "project's list", () => GlobalGameIoCard.Edited(kind, Global("InputProperty", List()[0]).Parameters!, "valueType"));
+        Refuses("the reserved prefix as an effect's own name", "reserved for Global", () => SpawnableGroupPackage.Compile(new GraphSnapshot([Node("InputSignal", Text("name", "__LFX_GLOBAL_IN/x"))], [])));
+    }
+
+    private static GraphSnapshot Both()
+    {
+        // Two cards of each input, one valued output twice.
+        var (first, second, signal, again) = (Global("InputProperty", List()[0]), Global("InputProperty", List()[0]), Global("InputSignal", List()[1]), Global("InputSignal", List()[1]));
+        var (one, two) = (Node("OutputProperty", Text("name", "One"), Type(2)), Node("OutputProperty", Text("name", "Two"), Type(2)));
+        var (played, played2) = (Global("OutputSignal", List()[2]), Global("OutputSignal", List()[2]));
+        return new([first, one, second, two, signal, played, again, played2],
+            [new(first.Id, one.Id, "value", "value"), new(second.Id, two.Id, "value", "value"), new(signal.Id, played.Id, "signal", "then"), new(again.Id, played2.Id, "signal", "then")]);
+    }
+
+    private static NodeParameterSnapshot Type(int type) => new("valueType", "enum:1e309707-1fa0-4d38-aed9-42d000000001", JsonSerializer.SerializeToElement(type));
+
+    private static void Folding()
+    {
+        GlobalGameIo.Current = List();
+        var graph = Both();
+        GraphValidator.Validate(graph);
+        var package = SpawnableGroupPackage.Compile(graph);
+        string[] names = [.. package.GameIoPorts.Select(port => port.Name)];
+        Require(names.Count(name => name == $"__LFX_GLOBAL_IN/{Wind:D}") == 1 && names.Count(name => name == $"__LFX_GLOBAL_IN/{Strike:D}") == 1,
+            "all cards of one id are one port: " + string.Join(", ", names));
+        Require(package.GlobalGameIo.Count(item => item.Id == Sound) == 2 && package.GlobalGameIo.Where(item => item.Id == Sound).All(item => item.Type == 0),
+            "Output Signals with a value stay apart and share the id: " + string.Join(", ", package.GlobalGameIo));
+        var plain = List()[2] with { Type = null };
+        GlobalGameIo.Current = [.. List()[..2], plain];
+        var (left, right, start, both) = (Global("OutputSignal", plain), Global("OutputSignal", plain), Node("OnStart"), Node("Sequence"));
+        var merged = SpawnableGroupPackage.Compile(new GraphSnapshot([start, both, left, right], [new(start.Id, both.Id, "signal", "then"),
+            new(both.Id, left.Id, "signal", SequenceSchema.OutputId(0)), new(both.Id, right.Id, "signal", SequenceSchema.OutputId(1))]));
+        Require(merged.GlobalGameIo.Count == 1 && merged.GameIoPorts.Count == 1, "plain Output Signals are one port");
+    }
+
+    private static void Package()
+    {
+        GlobalGameIo.Current = List();
+        var package = SpawnableGroupPackage.Compile(Both());
+        Refuses("an export the runtime cannot play", "WindDirection", () => SpawnableGroupPackageBinary.RequireGlobalsReadable(package));
+        var plain = SpawnableGroupPackageBinary.Serialize(package, globals: false);
+        var bytes = SpawnableGroupPackageBinary.Serialize(package, globals: true);
+        Require((BitConverter.ToUInt32(bytes, 20) & 1024) != 0 && (BitConverter.ToUInt32(plain, 20) & 1024) == 0, "globals set header flag 1024");
+        var read = SpawnableGroupPackageBinary.Deserialize(bytes);
+        Require(read.GlobalGameIo.Count == package.GlobalGameIo.Count && read.GlobalGameIo.Zip(package.GlobalGameIo).All(pair =>
+                pair.First with { Initial = [] } == pair.Second with { Initial = [] } && pair.First.Initial.SequenceEqual(pair.Second.Initial)) &&
+            SpawnableGroupPackageBinary.Serialize(read, globals: true).AsSpan().SequenceEqual(bytes), "the block round-trips");
+        Require(read.GlobalGameIo.Single(item => item.Id == Wind).Initial.SequenceEqual([1, 2, 3]), "with the initial value");
+        // An effect without globals gives the same bytes whatever the project's list holds.
+        var sample = EffectNodeAssets.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "ReferenceHitImpact.lfxproj")).Root;
+        var with = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(sample), globals: true);
+        GlobalGameIo.ResetCurrent();
+        Require(with.AsSpan().SequenceEqual(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(sample), globals: false)), "a package without globals does not change by a byte");
+        foreach (var length in new[] { bytes.Length - 1, bytes.Length / 2 })
+            try { SpawnableGroupPackageBinary.Deserialize(bytes[..length]); throw new InvalidOperationException("A cut package must be refused."); }
+            catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException) { }
+    }
+
+    // A child's globals are the parent's: no pin on the node, one port in the package however many children use them.
+    private static void EffectNodes(string root)
+    {
+        GlobalGameIo.Current = List();
+        var plain = List()[2] with { Type = null };
+        GlobalGameIo.Current = [.. List()[..2], plain];
+        var (wind, strike, done) = (Global("InputProperty", List()[0]), Global("InputSignal", List()[1]), Global("OutputSignal", plain));
+        var heat = Node("OutputProperty", Text("name", "Heat"), Type(2));
+        var path = Path.Combine(root, "child.lfxproj");
+        WriteProject(path, new([wind, heat, strike, done], [new(wind.Id, heat.Id, "value", "value"), new(strike.Id, done.Id, "signal", "then")]));
+        var effect = EffectNodeAssets.Load(path);
+        var (start, both) = (Node("OnStart"), Node("Sequence"));
+        var (first, second) = (EffectNodeAssets.CreateNode(effect, null, null, 0, 0), EffectNodeAssets.CreateNode(effect, null, null, 0, 300));
+        var definition = SpawnableGroupSchema.Effective(GraphNodeDefinition.All.Single(item => item.Kind == first.Kind), first.ChildGraph);
+        string[] pins = [.. definition.InputPorts!.Select(port => port.Name), .. definition.OutputPorts!.Select(port => port.Name)];
+        Require(pins.Contains("Heat") && !pins.Any(pin => pin.Contains("Wind") || pin.Contains("Lightning") || pin.Contains("PlaySound") || pin.Contains("LFX_GLOBAL")),
+            "a global is no pin of the Effect node: " + string.Join(", ", pins));
+        var graph = new GraphSnapshot([start, both, first, second], [new(start.Id, both.Id, "signal", "then"),
+            new(both.Id, first.Id, "spawn", SequenceSchema.OutputId(0)), new(both.Id, second.Id, "spawn", SequenceSchema.OutputId(1))]);
+        var package = SpawnableGroupPackage.Compile(graph);
+        Require(package.GlobalGameIo.Select(item => item.Id).Order().SequenceEqual(new[] { Wind, Strike, Sound }.Order()),
+            "two children give the parent one port per global: " + string.Join(", ", package.GlobalGameIo.Select(item => item.Name)));
+        GlobalGameIo.Current = List();
+        var valued = Global("OutputSignal", List()[2]);
+        var other = Global("InputSignal", List()[1]);
+        WriteProject(path, new([other, valued], [new(other.Id, valued.Id, "signal", "then")]));
+        Refuses("a global Output Signal with a value inside an Effect node", "PlaySound", () => EffectNodeAssets.CreateNode(EffectNodeAssets.Load(path), null, null, 0, 0));
+        // Until R4, a card inside a Spawnable Group says what to do.
+        var group = Node("SpawnableGroup") with { ChildGraph = new GraphSnapshot([Global("InputProperty", List()[0])], []) };
+        Refuses("a global inside a Spawnable Group", "effect root", () => SpawnableGroupPackage.Compile(new GraphSnapshot([group], [])));
+    }
+
+    internal static void WriteProject(string path, GraphSnapshot graph)
+    {
+        var state = Guid.NewGuid();
+        var document = new LiberaFx.Models.Project.LiberaFxProjectDocument
+        {
+            Nodes = graph.Nodes.Select(node => new LiberaFx.Models.Project.LiberaFxProjectNode(node.Id, node.Name, node.Kind.ToString(), node.X, node.Y,
+                node.Curve, node.ChildGraph, node.Parameters, node.GroupAsset, node.IsPolymorphic, node.GroupOverrides)).ToList(),
+            Connections = graph.Connections.Select(edge => new LiberaFx.Models.Project.LiberaFxProjectConnection(edge.SourceNodeId, edge.TargetNodeId, edge.TargetPortId, edge.SourcePortId)).ToList(),
+            AssetId = graph.AssetId,
+            History = new(state, state, Guid.NewGuid(), 1, [new(state, null, null, Path.GetFileName(path), "Main", false, graph)])
+        };
+        File.WriteAllText(path, JsonSerializer.Serialize(document, new JsonSerializerOptions { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } }));
+    }
+
+    private static (int Code, string Text) Start(string program, string directory, params string[] arguments)
+    {
+        var start = new ProcessStartInfo(program) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true, WorkingDirectory = directory };
+        foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        using var process = Process.Start(start)!;
+        var error = process.StandardError.ReadToEndAsync();
+        var text = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        return (process.ExitCode, text + error.Result);
+    }
+
+    private static void Command(string root)
+    {
+        var converter = TestEnvironment.ConverterExecutable();
+        var settings = Path.Combine(root, "project.lfxsettings");
+        var output = Path.Combine(root, "generated");
+        ProjectSettingsFile.Save(settings, ProjectSettings.Empty with { GlobalGameIo = List() });
+        string Exits(int code, string label, params string[] arguments)
+        {
+            var (actual, text) = Start(converter, root, ["globals", .. arguments]);
+            Require(actual == code, $"{label}: exit code {actual}, expected {code}. {text}");
+            return text;
+        }
+        string[] Arguments(string plugin, params string[] more) => ["--project", settings, "--plugin", plugin, "--outdir", output, .. more];
+        Exits(1, "--verify without files", Arguments("unity", "--verify"));
+        Require(!Directory.Exists(output), "--verify writes nothing");
+        foreach (var plugin in GlobalGameIoFiles.Plugins)
+        {
+            Exits(0, "write " + plugin, Arguments(plugin));
+            var (name, text) = GlobalGameIoFiles.Generate(List(), plugin).Single();
+            Require(File.ReadAllText(Path.Combine(output, name)) == text && GlobalGameIoFiles.Generate(List().Reverse().ToArray(), plugin).Single().Text == text,
+                "the command and the editor write the same bytes, whatever the order of the list: " + plugin);
+            Exits(0, "--verify " + plugin, Arguments(plugin, "--verify"));
+        }
+        var file = Path.Combine(output, "LiberaGlobals.cs");
+        var old = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(file, old);
+        Exits(0, "nothing to do", Arguments("unity"));
+        Require(File.GetLastWriteTimeUtc(file) == old, "an unchanged file is not written again");
+        ProjectSettingsFile.Save(settings, ProjectSettings.Empty with { GlobalGameIo = [List()[0] with { Name = "WindVelocity" }, .. List()[1..]] });
+        Require(Exits(1, "--verify after a rename", Arguments("unity", "--verify")).Contains("LiberaGlobals.cs"), "a stale file is named");
+        Exits(0, "write after a rename", Arguments("unity"));
+        Require(!File.ReadAllText(file).Contains("WindDirection") && File.ReadAllText(file).Contains(Wind.ToString("D")), "the old name is gone, the id stays");
+        Exits(2, "no plugin", "--project", settings, "--outdir", output);
+        Exits(2, "an unknown plugin", Arguments("other"));
+        Exits(1, "a missing project", "--project", settings + "x", "--plugin", "c", "--outdir", output);
+        File.WriteAllText(settings, """{ "globalGameIo": [ { "name": "Wind", "kind": "inputProperty", "type": "Float" } ] }""");
+        Exits(1, "an entry without an id", Arguments("c"));
+        // The editor's side: the folders the project names, relative to the settings file.
+        var project = ProjectSettings.Empty with { GlobalGameIo = List(), GlobalGameIoFiles = [new("godot", "game/scripts")] };
+        ProjectSettingsFile.Save(settings, project);
+        Require(GlobalGameIoFiles.WriteOutputs(ProjectSettingsFile.Load(settings), settings).Count == 1 && File.Exists(Path.Combine(root, "game", "scripts", "libera_globals.gd")) &&
+            GlobalGameIoFiles.WriteOutputs(project, settings).Count == 0, "the editor writes to the project's folder, once");
+    }
+
+    // The engines' side comes with G3; until then the declarations the files need stand in for it.
+    private static void Compiles(string root)
+    {
+        var list = GlobalGameIo.TypeNames.SelectMany((type, index) => new GlobalGameIoEntry[]
+        {
+            new(Guid.NewGuid(), "In" + type, GlobalGameIo.InputProperty, type, null, "a note with */ and <b> and \\"),
+            new(Guid.NewGuid(), "Fired" + type, GlobalGameIo.InputSignal, index == GlobalGameIo.BoolType ? null : type),
+            new(Guid.NewGuid(), "Out" + type, GlobalGameIo.OutputSignal, index == GlobalGameIo.BoolType ? null : type)
+        }).Append(new(Guid.NewGuid(), "Color", GlobalGameIo.InputProperty, "Color")).ToArray();
+        GlobalGameIo.Validate(list);
+        Directory.CreateDirectory(Path.Combine(root, "liberafx"));
+        foreach (var plugin in GlobalGameIoFiles.Plugins) GlobalGameIoFiles.Write(list, plugin, root, verify: false);
+        File.WriteAllText(Path.Combine(root, "liberafx", "LiberaFX.h"), """
+            #pragma once
+            #include <stdint.h>
+            typedef int LiberaResult; typedef struct LiberaGlobals_T* LiberaGlobalGameIo;
+            #define LIBERA_SIGNAL_VALUE_NUMERIC 2u
+            #ifdef __cplusplus
+            extern "C" {
+            #endif
+            LiberaResult libera_global_io_set_property(LiberaGlobalGameIo globals, const uint8_t id[16], uint32_t kind, const double* values, uint32_t width);
+            LiberaResult libera_global_io_fire_signal(LiberaGlobalGameIo globals, const uint8_t id[16], uint32_t kind, const double* values, uint32_t width);
+            #ifdef __cplusplus
+            }
+            #endif
+            """);
+        File.WriteAllText(Path.Combine(root, "LiberaGlobals.h"), """
+            #pragma once
+            #include <stdint.h>
+            struct FGuid { constexpr FGuid(uint32_t, uint32_t, uint32_t, uint32_t) {} };
+            struct FLiberaGlobalId { FGuid Id; };
+            struct FVector {}; struct FVector2D {}; struct FVector4 {}; struct FLinearColor {}; struct FMatrix {}; struct UObject {};
+            enum class ELiberaRuntimeResult { Success };
+            struct ULiberaGlobals
+            {
+                template<class... T> static ELiberaRuntimeResult SetProperty(const UObject*, const FLiberaGlobalId&, const T&...) { return {}; }
+                template<class... T> static ELiberaRuntimeResult FireSignal(const UObject*, const FLiberaGlobalId&, const T&...) { return {}; }
+                static ELiberaRuntimeResult SetPosition(const UObject*, const FLiberaGlobalId&, const FVector&) { return {}; }
+                static ELiberaRuntimeResult FireSignalAt(const UObject*, const FLiberaGlobalId&, const FVector&) { return {}; }
+            };
+            """);
+        File.WriteAllText(Path.Combine(root, "a.cpp"), "#include \"LiberaGlobals.generated.h\"\n#include \"libera_globals.h\"\nauto Use(const UObject* World) { LiberaGlobals::SetInFloat(World, 1.0); (void)LiberaGlobals::Outputs::OutFloat; return LiberaGlobals::SetInWorldPosition(World, FVector()); }\n");
+        File.WriteAllText(Path.Combine(root, "b.c"), "#include \"libera_globals.h\"\nLiberaResult use(LiberaGlobalGameIo g) { LiberaGlobalFire_FiredBool(g); return LiberaGlobalSet_InFloat(g, 1.0); }\n");
+        if (Find("g++", "clang++") is { } cpp && Find("gcc", "clang") is { } c)
+        {
+            var (code, text) = Start(cpp, root, "-std=c++17", "-Wall", "-Werror", "-Wno-unused-function", "-Wno-unused-const-variable", "-Wno-unused-variable", "-fsyntax-only", "-I.", "a.cpp");
+            Require(code == 0, "the C++ files compile: " + text);
+            (code, text) = Start(c, root, "-std=c99", "-Wall", "-Werror", "-Wno-unused-function", "-Wno-unused-const-variable", "-Wno-unused-variable", "-fsyntax-only", "-I.", "b.c");
+            Require(code == 0, "the C file compiles: " + text);
+        }
+        else TestEnvironment.Skip("cpp-compiler", "no g++/gcc or clang on PATH: the generated C and C++ files were not compiled");
+
+        var project = Path.Combine(root, "cs");
+        Directory.CreateDirectory(project);
+        File.Move(Path.Combine(root, "LiberaGlobals.cs"), Path.Combine(project, "LiberaGlobals.cs"));
+        File.WriteAllText(Path.Combine(project, "Globals.csproj"), """
+            <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><LangVersion>9.0</LangVersion>
+            <TreatWarningsAsErrors>true</TreatWarningsAsErrors><GenerateDocumentationFile>true</GenerateDocumentationFile><NoWarn>CS1591</NoWarn></PropertyGroup></Project>
+            """);
+        File.WriteAllText(Path.Combine(project, "Stubs.cs"), """
+            namespace UnityEngine { public struct Vector2 { } public struct Vector3 { } public struct Vector4 { } public struct Color { } public struct Matrix4x4 { } }
+            namespace LiberaFx.Unity
+            {
+                using UnityEngine;
+                public enum NativeResult { Success }
+                public readonly struct LiberaFxGlobalId { public LiberaFxGlobalId(string id) { System.Guid.Parse(id); } }
+                public static class LiberaFxGlobals
+                {
+                    public static NativeResult SetProperty<T>(LiberaFxGlobalId id, T value) where T : struct => default;
+                    public static NativeResult SetPosition(LiberaFxGlobalId id, Vector3 value) => default;
+                    public static NativeResult FireSignal(LiberaFxGlobalId id) => default;
+                    public static NativeResult FireSignal<T>(LiberaFxGlobalId id, T value) where T : struct => default;
+                    public static NativeResult FireSignalAt(LiberaFxGlobalId id, Vector3 value) => default;
+                }
+            }
+            """);
+        var (result, output) = Start("dotnet", project, "build", "-nologo", "-nodeReuse:false", "-m:2");
+        Require(result == 0, "the C# file compiles: " + output);
+        // A name that is gone stops the build.
+        File.WriteAllText(Path.Combine(project, "Use.cs"), "class Use { static void Run() => LiberaGlobals.SetRenamed(1); }");
+        (result, output) = Start("dotnet", project, "build", "-nologo", "-nodeReuse:false", "-m:2");
+        Require(result != 0 && output.Contains("SetRenamed"), "code that uses a name that is gone does not compile");
+
+        static string? Find(params string[] names) => names.SelectMany(name => (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
+            .Where(directory => directory.Length > 0).Select(directory => Path.Combine(directory, OperatingSystem.IsWindows() ? name + ".exe" : name))).FirstOrDefault(File.Exists);
+    }
+}

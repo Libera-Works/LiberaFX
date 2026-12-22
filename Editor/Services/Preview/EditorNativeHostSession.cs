@@ -184,7 +184,8 @@ public sealed partial class EditorNativeHostSession : IDisposable
             if (_gameEvents.Count >= 100_000)
                 throw new InvalidDataException("Native preview Game I/O history exceeded its bounded limit; resync preview.");
             _gameEvents.Add(new(new Guid(item.Container, bigEndian: true), item.Instance,
-                _package.GameIoPorts[(int)item.Port].Name, item.Kind, item.Values[..item.Width]));
+                // #290: a global port is named by its id; people read the name.
+                _package.GlobalGameIo.FirstOrDefault(global => global.Port == (int)item.Port)?.Name ?? _package.GameIoPorts[(int)item.Port].Name, item.Kind, item.Values[..item.Width]));
         }
     }
 

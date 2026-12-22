@@ -120,7 +120,8 @@ public partial class MainViewModel
         var workspace = CreateWorkspace();
         // #290: names, types and initial values of global cards as the project's list has them now; a name that was
         // registered meanwhile has its id from here on, and the file keeps it at its next save.
-        workspace.InitializeFromSnapshot(GlobalGameIoLowering.Refresh(project.Graph, out var globalProblems));
+        var graph = GlobalGameIoLowering.Refresh(project.Graph, out var globalProblems);
+        workspace.InitializeFromSnapshot(graph);
         foreach (var problem in globalProblems) Log.Add("Project", $"{name}: {problem}");
         if (project.History is not null) workspace.History.LoadSnapshot(project.History);
         // #117: say what the project needs that is not installed here (it still opens).
@@ -142,7 +143,7 @@ public partial class MainViewModel
             Id = Guid.NewGuid().ToString("N"),
             CanClose = false
         };
-        document.MarkSaved(name, key, project.Graph, project.History);
+        document.MarkSaved(name, key, graph, project.History); // what the list changed is no edit of this effect
         Documents.Add(document);
         _dockFactory.DocumentsDock.AddDocument(document);
         ActivateDocument(document);

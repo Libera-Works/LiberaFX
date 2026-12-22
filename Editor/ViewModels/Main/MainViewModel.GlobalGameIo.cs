@@ -28,7 +28,7 @@ public partial class MainViewModel
         if (_shownGlobalGameIo is { } shown && shown.Select(Compared).SequenceEqual(list.Select(Compared))) return;
         _shownGlobalGameIo = list;
         foreach (var document in Documents)
-            foreach (var problem in document.Workspace.RefreshGlobals()) Log.Add("Project", $"{document.FileName}: {problem}");
+            foreach (var problem in document.RefreshGlobals()) Log.Add("Project", $"{document.FileName}: {problem}");
 
         static (Guid, string, string, string?, string) Compared(GlobalGameIoEntry entry) =>
             (entry.Id, entry.Name, entry.Kind, entry.Type, entry.Initial?.GetRawText() ?? "");

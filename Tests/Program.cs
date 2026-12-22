@@ -1824,6 +1824,16 @@ internal static class Program
             Console.WriteLine("Portable math, asset protocol and render sample authoring checks passed.");
             return;
         }
+        if (args is ["--global-game-io"])
+        {
+            LiberaFx.Tests.GlobalGameIoTests.Run();
+            return;
+        }
+        if (args is ["--global-game-io-ui"] or ["--global-game-io-ui", _])
+        {
+            LiberaFx.Tests.GlobalGameIoUiTests.Run(args.Length > 1 ? args[1] : null);
+            return;
+        }
         if (args is ["--material-parameters-ui"] or ["--material-parameters-ui", _])
         {
             LiberaFx.Tests.MaterialParameterUiTests.Run(args.Length > 1 ? args[1] : null);
