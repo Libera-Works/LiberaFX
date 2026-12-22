@@ -323,6 +323,59 @@ void worldPosition(const Fixtures& data)
             std::abs(seen[2] - canonical[2]) < 1e-3, "the effect has the same place");
 }
 
+// An engine gives the store its own axes at the first use, and the first effect may bring others: what the game set and sent
+// before stays at its place in the host's world.
+void anotherBasis(const Fixtures& data)
+{
+    constexpr auto kLbPosition = 0u, kLbTransform = 5u;
+    const auto wind = id(0x11), place = id(0x12), frame = id(0x14), land = id(0x23);
+    const auto unreal = LiberaCoordinateBasis{2, 3, 1, 100}, custom = LiberaCoordinateBasis{1, 3, -2, 10};
+    const double at[3] = {100, 200, 300};
+    const double transform[16] = {0, -1, 0, 10, 1, 0, 0, 20, 0, 0, 1, 30, 0, 0, 0, 1};
+    const auto near = [](const std::vector<double>& left, const double* right, std::size_t width) {
+        if (left.size() != width) return false;
+        for (auto index = std::size_t{}; index < width; ++index)
+            if (std::abs(left[index] - right[index]) > 1e-3) return false;
+        return true;
+    };
+    double place3[3]{}, place16[16]{}, old3[3]{};
+    require(libera_coordinate_convert(&custom, kLbPosition, 0, at, 3, place3) == LIBERA_OK &&
+            libera_coordinate_convert(&custom, kLbTransform, 0, transform, 16, place16) == LIBERA_OK &&
+            libera_coordinate_convert(&unreal, kLbPosition, 0, at, 3, old3) == LIBERA_OK, "convert");
+    require(std::abs(place3[0] - old3[0]) > 1, "the two bases differ here");
+
+    auto globals = Globals();
+    require(libera_global_io_set_coordinate_basis(globals.value, &unreal) == LIBERA_OK, "the engine's basis");
+    auto host = Host(data.engine);
+    auto world = World(0, globals.value);
+    {
+        auto other = Host(data.engine); // it brings the globals; the project's list is not here
+        other.use(globals);
+    }
+    require(libera_global_io_set_property(globals.value, place.data(), kLbPosition, at, 3) == LIBERA_OK &&
+            libera_global_io_set_property(globals.value, frame.data(), kLbTransform, transform, 16) == LIBERA_OK &&
+            globals.set(wind, {4, 5, 6}) == LIBERA_OK &&
+            libera_global_io_fire_signal(globals.value, land.data(), kLbPosition, at, 3) == LIBERA_OK &&
+            libera_global_io_fire_signal(globals.value, land.data(), kLbNumeric, at, 3) == LIBERA_OK, "set and fire");
+    require(libera_global_io_set_coordinate_basis(globals.value, &custom) == LIBERA_OK, "the effect's basis");
+    double back[16]{};
+    auto width = std::uint32_t{};
+    require(libera_global_io_get_property(globals.value, place.data(), kLbPosition, back, &width) == LIBERA_OK &&
+            near({back, back + width}, at, 3), "the game reads its place");
+    world.step({host.value});
+    const auto events = host.events();
+    require(near(last(events, "PlaceNow"), place3, 3) && near(last(events, "FrameNow"), place16, 16), "the effect has the place and the transform");
+    require(last(events, "WindNow") == vec(4, 5, 6), "numbers stay as they are");
+    auto landed = std::vector<std::vector<double>>{};
+    for (const auto& signal : globals.take())
+        if (signal.id[0] == 0x34) landed.push_back({signal.values, signal.values + signal.width});
+    require(landed.size() == 2 && near(landed[0], place3, 3) && near(landed[1], at, 3), "the Signals that waited, with a place and with numbers");
+    // As numbers now: another basis leaves it alone.
+    require(globals.set(place, {1, 2, 3}) == LIBERA_OK && libera_global_io_set_coordinate_basis(globals.value, &unreal) == LIBERA_OK, "numbers");
+    world.step({host.value});
+    require(last(host.events(), "PlaceNow") == vec(1, 2, 3), "not converted");
+}
+
 // 1, 2 and 8 threads: the same events in the same order, also with many effects.
 void lanes(const Fixtures& data)
 {
@@ -628,7 +681,7 @@ int main(int count, char** arguments)
         const std::pair<const char*, void (*)(const Fixtures&)> tests[] = {
             {"valueBeforeBirth", valueBeforeBirth}, {"listAndPackage", listAndPackage}, {"refusals", refusals},
             {"signals", signals}, {"manySignals", manySignals}, {"pausedAndFrozen", pausedAndFrozen}, {"held", held}, {"worldsAndStores", worldsAndStores},
-            {"alone", alone}, {"worldPosition", worldPosition}, {"positions", positions}, {"properties", properties}, {"propertyLimit", propertyLimit}, {"lanes", lanes}, {"growingEvents", growingEvents},
+            {"alone", alone}, {"worldPosition", worldPosition}, {"anotherBasis", anotherBasis}, {"positions", positions}, {"properties", properties}, {"propertyLimit", propertyLimit}, {"lanes", lanes}, {"growingEvents", growingEvents},
             {"endsByOwnSignal", [](const Fixtures& item) { endsItself(item, EndedBy::OwnSignal); }},
             {"endsAlone", [](const Fixtures& item) { endsItself(item, EndedBy::GlobalAlone); }},
             {"endsAtBirth", [](const Fixtures& item) { endsItself(item, EndedBy::GlobalAtBirth); }},

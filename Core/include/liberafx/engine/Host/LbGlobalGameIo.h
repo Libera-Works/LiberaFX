@@ -76,7 +76,8 @@ public:
     // The project's list: the text of project.lfxsettings ("globalGameIo"). Values the game has set stay, unless the
     // entry has another type now. Nothing changes when the text is not a valid list.
     Result loadList(const char* json, std::size_t byteCount) noexcept;
-    // The host axes and unit of the spatial calls; effect coordinates until it is set.
+    // The host axes and unit of the spatial calls; effect coordinates until it is set. Places that the game set or sent before,
+    // and no advance has taken as a Signal yet, are converted again: they stay where they are in the host's world.
     Result setCoordinateBasis(const CoordinateBasis& basis) noexcept;
     // For tools: the entry of a name (without regard to case), as the list has it.
     Result find(const char* name, GlobalKind kind, GlobalId& out) const noexcept;

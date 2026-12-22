@@ -8,6 +8,7 @@
 #include <atomic>
 #include <deque>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -32,12 +33,14 @@ struct Slot final {
     std::uint64_t revision = 0; // GlobalGameIo::Impl::revision when the value last changed
     std::string name;
     std::array<double, 16> initial{}, value{};
+    std::optional<SpatialValueKind> spatial; // `value` was converted from the host's coordinates
 };
 
 struct Fired final {
     std::uint32_t slot = 0;
     std::uint8_t type = kLbGlobalNoType, width = 0; // the slot's when the game fired it
     std::array<double, 16> values{};
+    std::optional<SpatialValueKind> spatial; // as Slot::spatial
 };
 
 // The Output Properties that came with the events of one advance (signal_properties::Store has the effect's own).

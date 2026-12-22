@@ -182,6 +182,7 @@ auto GlobalGameIo::Impl::set(const GlobalId& id, const SpatialValueKind* kind, c
     if (!slot) return Result::NodeNotFound;
     auto value = std::array<double, 16>{};
     if (const auto result = toEffect(*slot, kind, values, width, value); result != Result::Ok) return result;
+    slot->spatial = kind ? std::optional(*kind) : std::nullopt;
     if (slot->set && std::memcmp(value.data(), slot->value.data(), sizeof(value)) == 0) return Result::Ok;
     slot->set = true;
     slot->value = value;
@@ -216,7 +217,7 @@ auto GlobalGameIo::Impl::fire(const GlobalId& id, const SpatialValueKind* kind, 
     const auto lock = std::lock_guard<std::mutex>(mutex);
     auto* slot = find(id, GlobalKind::InputSignal);
     if (!slot) return Result::NodeNotFound;
-    auto fired = Fired{static_cast<std::uint32_t>(slot - slots.data()), slot->type, static_cast<std::uint8_t>(width), {}};
+    auto fired = Fired{static_cast<std::uint32_t>(slot - slots.data()), slot->type, static_cast<std::uint8_t>(width), {}, kind ? std::optional(*kind) : std::nullopt};
     if (const auto result = toEffect(*slot, kind, values, width, fired.values); result != Result::Ok) return result;
     try
     {
@@ -270,6 +271,7 @@ auto GlobalGameIo::loadList(const char* json, std::size_t byteCount) noexcept ->
             {
                 entry.set = slot.set;
                 entry.value = slot.value;
+                entry.spatial = slot.spatial;
             }
             else
                 ++impl_->layout;
@@ -288,6 +290,23 @@ auto GlobalGameIo::setCoordinateBasis(const CoordinateBasis& basis) noexcept -> 
 {
     if (!validCoordinateBasis(basis)) return Result::InvalidArgument;
     const auto lock = std::lock_guard<std::mutex>(impl_->mutex);
+    if (sameCoordinateBasis(impl_->basis, basis)) return Result::Ok;
+    // What the game gave in its own coordinates stays at its place there.
+    const auto again = [&](std::array<double, 16>& values, SpatialValueKind kind, std::size_t width) {
+        auto host = std::array<double, 16>{}, next = std::array<double, 16>{};
+        if (convertCoordinates(impl_->basis, kind, true, values.data(), width, host.data()) == Result::Ok &&
+            convertCoordinates(basis, kind, false, host.data(), width, next.data()) == Result::Ok)
+            values = next;
+    };
+    for (auto& slot : impl_->slots)
+    {
+        if (!slot.set || !slot.spatial) continue;
+        again(slot.value, *slot.spatial, slot.width);
+        impl_->changed(slot);
+    }
+    for (auto* reader : impl_->readers)
+        for (auto& signal : reader->inbox)
+            if (signal.spatial) again(signal.values, *signal.spatial, signal.width);
     impl_->basis = basis;
     return Result::Ok;
 }
@@ -362,6 +381,7 @@ auto GlobalGameIo::clearProperty(const GlobalId& id) noexcept -> Result
     if (!slot->set) return Result::Ok;
     slot->set = false;
     slot->value = {};
+    slot->spatial.reset();
     impl_->changed(*slot);
     return Result::Ok;
 }

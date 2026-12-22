@@ -55,7 +55,8 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_release(Lib
    package. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_load_list(
     LiberaGlobalIoHandle globals, const uint8_t* json, uint64_t byteCount);
-/* The axes and unit of the calls below with a spatial kind. */
+/* The axes and unit of the calls below with a spatial kind. Places that were set or fired before stay where they are in the
+   host's world: they are converted again, but for Signals that an advance has taken. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_set_coordinate_basis(
     LiberaGlobalIoHandle globals, const LiberaCoordinateBasis* basis);
 /* For tools: the id of a name of the list (LIBERA_GLOBAL_*; without regard to case). A game uses ids. */

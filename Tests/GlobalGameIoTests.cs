@@ -394,6 +394,7 @@ internal static class GlobalGameIoTests
             new(Id(0x14), "Frame", GlobalGameIo.InputProperty, "Matrix"), new(Id(0x15), "Level", GlobalGameIo.InputProperty, "Float", GlobalGameIo.Value(0, [0.5])),
             new(Id(0x16), "On", GlobalGameIo.InputProperty, "Bool"),
             new(Id(0x21), "Lightning", GlobalGameIo.InputSignal), new(Id(0x22), "Hit", GlobalGameIo.InputSignal, "Float"),
+            new(Id(0x23), "Land", GlobalGameIo.InputSignal, "WorldPosition"), new(Id(0x34), "Landed", GlobalGameIo.OutputSignal, "WorldPosition"),
             new(Id(0x31), "Boom", GlobalGameIo.OutputSignal, "Float"), new(Id(0x32), "Tick", GlobalGameIo.OutputSignal), new(Id(0x33), "Done", GlobalGameIo.OutputSignal)
         ];
         var before = GlobalGameIo.Current;
@@ -406,13 +407,15 @@ internal static class GlobalGameIoTests
             var waits = new[] { 1, 2 }.Select(steps => Node("Delay", new NodeParameterSnapshot("seconds", "float", JsonSerializer.SerializeToElement(steps / 120.0)))).ToArray();
             var ticks = waits.Select(_ => Card("OutputSignal", "Tick")).ToArray();
             var (hit, boom, strike, struck) = (Card("InputSignal", "Hit"), Card("OutputSignal", "Boom"), Card("InputSignal", "Lightning"), Node("OutputSignal", Text("name", "Struck")));
+            var (land, landed) = (Card("InputSignal", "Land"), Card("OutputSignal", "Landed"));
             var (go, went, destroy, gone) = (Node("InputSignal", Text("name", "Go")), Card("OutputSignal", "Done"), Node("OnDestroy"), Card("OutputSignal", "Done"));
-            var graph = new GraphSnapshot([.. values.SelectMany(item => new[] { item.In, item.Out }), start, both, age, shown, .. waits, .. ticks, hit, boom, strike, struck, go, went, destroy, gone],
+            var graph = new GraphSnapshot([.. values.SelectMany(item => new[] { item.In, item.Out }), start, both, age, shown, .. waits, .. ticks, hit, boom, strike, struck, land, landed, go, went, destroy, gone],
             [
                 .. values.Select(item => new GraphConnectionSnapshot(item.In.Id, item.Out.Id, "value", "value")), new(start.Id, both.Id, "signal", "then"), new(age.Id, shown.Id, "value", "value"),
                 .. waits.Select((wait, index) => new GraphConnectionSnapshot(both.Id, wait.Id, "signal", SequenceSchema.OutputId(index))),
                 .. waits.Select((wait, index) => new GraphConnectionSnapshot(wait.Id, ticks[index].Id, "signal", "then")),
                 new(hit.Id, boom.Id, "signal", "then"), new(hit.Id, boom.Id, "value", "value"), new(strike.Id, struck.Id, "signal", "then"),
+                new(land.Id, landed.Id, "signal", "then"), new(land.Id, landed.Id, "value", "value"),
                 new(go.Id, went.Id, "signal", "then"), new(destroy.Id, gone.Id, "signal", "then")
             ]) { FixedStepRate = 120, AutoDestroyWhenIdle = false };
             Directory.CreateDirectory(folder);
