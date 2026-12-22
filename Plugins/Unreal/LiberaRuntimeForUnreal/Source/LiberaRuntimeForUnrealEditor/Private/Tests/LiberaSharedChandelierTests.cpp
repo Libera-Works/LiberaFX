@@ -2,6 +2,9 @@
 #include "Components/LiberaPointSourceComponent.h"
 #include "LiberaTestSkip.h"
 #include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshSocket.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "LiberaSpawnableAsset.h"
@@ -132,6 +135,38 @@ bool FLiberaSharedChandelierTest::RunTest(const FString &)
     {
         AddError(FString::Printf(TEXT("Effect prepare=%d play=%d: %s"), static_cast<int32>(prepared), static_cast<int32>(played), *effect->LastError));
         return false;
+    }
+    // #374: of Left, NoSuchSocket and Right the second is missing: Right stays point 2, the missing one is warned about once.
+    {
+        auto *hero = world->SpawnActor<AActor>();
+        auto *mesh = NewObject<UStaticMesh>(GetTransientPackage(), NAME_None, RF_Transient);
+        for (const auto &[name, x] : {TPair<FName, double>(TEXT("Left"), -30), TPair<FName, double>(TEXT("Right"), 30)})
+        {
+            auto *socket = NewObject<UStaticMeshSocket>(mesh);
+            socket->SocketName = name;
+            socket->RelativeLocation = FVector(x, 0, 0);
+            mesh->AddSocket(socket);
+        }
+        auto *body = NewObject<UStaticMeshComponent>(hero);
+        body->SetStaticMesh(mesh);
+        hero->SetRootComponent(body);
+        body->RegisterComponent();
+        auto *hands = NewObject<ULiberaPointSourceComponent>(hero);
+        hands->SharedName = TEXT("Hero/Hands");
+        hands->Sockets = {TEXT("Left"), TEXT("NoSuchSocket"), TEXT("Right")};
+        hands->SetupAttachment(body);
+        hands->RegisterComponent();
+        AddExpectedMessage(TEXT("NoSuchSocket"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
+        TestTrue(TEXT("A source with a missing socket publishes"), hands->Publish() && hands->Publish());
+        const auto places = hands->GetPublishedPoints();
+        TestTrue(TEXT("The socket after the missing one keeps its number"),
+                 places.Num() == 3 && places[0].Equals(FVector(-30, 0, 0)) && places[2].Equals(FVector(30, 0, 0)));
+        FLiberaSharedPointStats handStats;
+        TestTrue(TEXT("Only the sockets that are there count as points"),
+                 ULiberaPointSourceComponent::GetSharedPointStats(world, TEXT("Hero/Hands"), handStats) && handStats.Publishers == 1 && handStats.Points == 2);
+        hands->SetPointAttribute(TEXT("Alive"), {FVector4(1, 0, 0, 0)});
+        TestFalse(TEXT("Alive stays reserved"), hands->Publish());
+        hero->Destroy();
     }
     TArray<ULiberaPointSourceComponent *> sources;
     TMap<FString, AActor *> actors;

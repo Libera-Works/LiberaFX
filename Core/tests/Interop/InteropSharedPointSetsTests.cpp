@@ -20,6 +20,15 @@ int main()
     stats.structSize = sizeof(stats);
     LIBERAFX_CHECK(libera_effect_world_shared_point_stats(handle, "SM_Chandelier_A/Candles", &stats) == LIBERA_OK);
     LIBERAFX_CHECK(stats.publishers == 1 && stats.points == 1 && stats.explicitSchema == 0);
+    // #374: Alive 0 keeps a point's place without the point.
+    const double two[] = {100, 200, 300, 0, 0, 0};
+    const std::uint64_t twoIds[] = {1, 2};
+    const char* withAlive[] = {"Strength", "Alive"};
+    const float twoValues[] = {1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0};
+    LIBERAFX_CHECK(libera_effect_world_set_shared_points(handle, 5, "SM_Chandelier_A/Candles", two, twoIds, 2, withAlive, 2,
+                                                         twoValues, &unreal) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_effect_world_shared_point_stats(handle, "SM_Chandelier_A/Candles", &stats) == LIBERA_OK);
+    LIBERAFX_CHECK(stats.publishers == 1 && stats.points == 1);
     const char* other[] = {"Size"};
     LIBERAFX_CHECK(libera_effect_world_set_shared_points(handle, 6, "SM_Chandelier_A/Candles", positions, ids, 1, other, 1, values,
                                                          &unreal) == LIBERA_INVALID_VALUE_TYPE);

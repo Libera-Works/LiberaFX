@@ -88,11 +88,15 @@ Result Registry::setPoints(std::uint64_t publisher, const std::string& nameText,
                            const std::uint64_t* ids, std::size_t count, const std::vector<std::string>& attributeNames,
                            const float* values)
 {
-    if (!validName(nameText.c_str()) || count > kLbMaxSharedPublisherPoints || attributeNames.size() > kLbMaxSharedAttributes ||
+    const auto aliveColumn = static_cast<std::size_t>(
+        std::find(attributeNames.begin(), attributeNames.end(), kLbSharedAliveAttribute) - attributeNames.begin());
+    const auto givesAlive = aliveColumn != attributeNames.size();
+    if (!validName(nameText.c_str()) || count > kLbMaxSharedPublisherPoints ||
+        attributeNames.size() > kLbMaxSharedAttributes + (givesAlive ? 1 : 0) ||
         (count && (!positions || !ids || (!attributeNames.empty() && !values))))
         return Result::InvalidArgument;
     for (auto i = std::size_t{}; i < attributeNames.size(); ++i)
-        if (attributeNames[i].empty() || attributeNames[i] == kLbSharedAliveAttribute ||
+        if (attributeNames[i].empty() ||
             std::find(attributeNames.begin(), attributeNames.begin() + i, attributeNames[i]) != attributeNames.begin() + i)
             return Result::InvalidArgument;
     if (count && (!finite(positions, count * 3) || (!attributeNames.empty() && !finite(values, count * attributeNames.size() * 4))))
@@ -122,9 +126,24 @@ Result Registry::setPoints(std::uint64_t publisher, const std::string& nameText,
     entry.positions.assign(positions, positions + count * 3);
     entry.attributeNames = attributeNames;
     if (!attributeNames.empty()) entry.publishedValues.assign(values, values + count * attributeNames.size() * 4);
+    if (givesAlive)
+    {
+        // Alive is no attribute of the schema: it says which points are there now.
+        const auto width = attributeNames.size();
+        entry.attributeNames.erase(entry.attributeNames.begin() + static_cast<std::ptrdiff_t>(aliveColumn));
+        entry.publishedValues.clear();
+        entry.absent.resize(count);
+        for (auto p = std::size_t{}; p < count; ++p)
+        {
+            const auto* lanes = values + p * width * 4;
+            entry.absent[p] = !(lanes[aliveColumn * 4] > 0);
+            entry.publishedValues.insert(entry.publishedValues.end(), lanes, lanes + aliveColumn * 4);
+            entry.publishedValues.insert(entry.publishedValues.end(), lanes + (aliveColumn + 1) * 4, lanes + width * 4);
+        }
+    }
     // Without a schema from the registry, the first publisher of the name fixes it.
     const auto others = name->publishers.size() - name->publishers.count(publisher);
-    if (!name->explicitSchema && others == 0) name->schema = attributeNames;
+    if (!name->explicitSchema && others == 0) name->schema = entry.attributeNames;
     const auto accepted = accept(*name, entry);
     name->publishers[publisher] = std::move(entry);
     ++name->revision;
@@ -245,13 +264,18 @@ Result Registry::update(View& view)
                 }
                 auto& slot = view.slots[index];
                 // A point that comes back within the grace is a new one at its place: a chain hangs afresh there.
-                if (slot.used && !slot.alive) slot.key = ++lastKey_;
-                slot.used = slot.alive = slot.seen = true;
+                // A point its publisher calls absent (#374) keeps its slot and its last position with Alive 0.
+                const auto present = publisher.present(p);
+                const auto known = slot.used;
+                if (present && known && !slot.alive) slot.key = ++lastKey_;
+                if (!present && slot.alive) slot.freeAt = tick_ + kLbSharedPointSlotGrace; // if it is taken back altogether
+                slot.used = slot.seen = true;
+                slot.alive = present;
                 slot.name = n;
                 slot.publisher = publisherId;
                 slot.id = publisher.ids[p];
                 slot.order = static_cast<std::uint32_t>(p);
-                std::copy_n(publisher.positions.data() + p * 3, 3, slot.position);
+                if (present || !known) std::copy_n(publisher.positions.data() + p * 3, 3, slot.position);
                 slot.values.assign(publisher.values.begin() + static_cast<std::ptrdiff_t>(p * width * 4),
                                    publisher.values.begin() + static_cast<std::ptrdiff_t>((p + 1) * width * 4));
             }
@@ -438,7 +462,7 @@ Result Registry::stats(const std::string& nameText, NameStats& out) const
             continue;
         }
         ++out.publishers;
-        out.points += publisher.ids.size();
+        for (auto p = std::size_t{}; p < publisher.ids.size(); ++p) out.points += publisher.present(p) ? 1 : 0;
     }
     out.droppedPoints = name.droppedPoints;
     out.missingAttributes = name.missingAttributes;

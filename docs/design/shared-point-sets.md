@@ -96,6 +96,9 @@ that follows point k (Point Set Count, Index = Particle ID) keeps following the 
 and go.
 
 - A new point takes the lowest free slot.
+- A publisher may send `Alive` with its attributes (it is not part of the schema): a point with 0 is absent but keeps its
+  slot for as long as it is published, at the last position it had, in no chain (#374). The Libera Point Sources send it for
+  a socket, bone, Transform or node of their list that is missing, so the points after it do not move up.
 - A point that disappears keeps its slot and its last position for `kLbSharedPointSlotGrace` advances (120) with
   `Alive` = 0, so the effect can let its flame die out naturally; then the slot is free again.
 - The reserved attribute `Alive` (lanes: 1 or 0, 0, 0, 0) is always available to readers.

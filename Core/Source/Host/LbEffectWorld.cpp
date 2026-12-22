@@ -668,7 +668,7 @@ Result EffectWorld::setSharedPoints(std::uint64_t publisher, const char *name, c
                                     const float *values, const CoordinateBasis &basis) noexcept
 {
     if (impl_->owner != std::this_thread::get_id() || impl_->active) return Result::Busy;
-    if (!name || !validCoordinateBasis(basis) || attributeCount > shared_points::kLbMaxSharedAttributes ||
+    if (!name || !validCoordinateBasis(basis) || attributeCount > shared_points::kLbMaxSharedAttributes + 1 || // + Alive
         (attributeCount && !attributeNames) || count > shared_points::kLbMaxSharedPublisherPoints)
         return Result::InvalidArgument;
     try

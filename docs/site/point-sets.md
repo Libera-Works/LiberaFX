@@ -358,7 +358,7 @@ Set **From** to **Shared name** to read points that many publishers give under o
 * its child objects, one point each,
 * a list your script sets in world space (Set World Points).
 
-Per-point attributes follow the same order. The component publishes every frame, so the points follow the object. It leaves the name when it is disabled or destroyed, or when its level unloads; its points then fade with Alive 0. You decide when the object loads; LIBERA FX never loads anything for a shared name. Every chandelier publishes under the same name, and each one is its own publisher. Try the sample **CpuSharedChandelier**: one effect lights the candles of every chandelier in the level. Function names for each engine are in the [SDK and runtime reference](engine-integration.md#shared-point-sources).
+Per-point attributes follow the same order. A socket, bone, transform or node in the list that is missing keeps its place with Alive 0, so the points after it keep their numbers; the engine logs one warning that names it. The component publishes every frame, so the points follow the object. It leaves the name when it is disabled or destroyed, or when its level unloads; its points then fade with Alive 0. You decide when the object loads; LIBERA FX never loads anything for a shared name. Every chandelier publishes under the same name, and each one is its own publisher. Try the sample **CpuSharedChandelier**: one effect lights the candles of every chandelier in the level. Function names for each engine are in the [SDK and runtime reference](engine-integration.md#shared-point-sources).
 
 ## Use engine meshes
 

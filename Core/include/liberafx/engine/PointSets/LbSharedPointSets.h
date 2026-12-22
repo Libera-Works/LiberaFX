@@ -37,7 +37,7 @@ struct Read final {
 // Diagnostics for one name, as of the last advance.
 struct NameStats final {
     std::size_t publishers = 0;         // accepted publishers
-    std::size_t points = 0;             // points of the accepted publishers
+    std::size_t points = 0;             // points of the accepted publishers, without the absent ones
     std::size_t rejectedPublishers = 0; // attribute names that do not match the name's schema
     std::size_t droppedPoints = 0;      // points past the slot limit of a read
     std::size_t missingAttributes = 0;  // attributes readers asked for that the name's schema lacks

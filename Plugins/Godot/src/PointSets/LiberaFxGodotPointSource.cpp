@@ -84,8 +84,16 @@ class LiberaPointSource final : public godot::Node3D {
     PackedVector3Array localPoints_, worldPoints_;
     PackedStringArray attributeNames_;
     std::vector<std::vector<godot::Vector4>> attributeValues_;
+    std::vector<String> warnedPoints_;
 
     uint64_t publisher() const { return 0x4c50000000000000ull ^ static_cast<uint64_t>(get_instance_id()); }
+
+    // The node of points[index], or null: an empty path, no such node, or not a Node3D.
+    godot::Node3D* point_node(int64_t index) const
+    {
+        const godot::NodePath path = points_[index];
+        return path.is_empty() ? nullptr : godot::Object::cast_to<godot::Node3D>(get_node_or_null(path));
+    }
 
 protected:
     static void _bind_methods()
@@ -160,9 +168,11 @@ public:
     PackedVector3Array get_published_points() const
     {
         auto out = PackedVector3Array{};
-        for (auto i = int64_t{}; i < points_.size(); ++i)
-            if (auto* node = godot::Object::cast_to<godot::Node3D>(get_node_or_null(points_[i]))) out.push_back(node->get_global_position());
         const auto transform = is_inside_tree() ? get_global_transform() : get_transform();
+        for (auto i = int64_t{}; i < points_.size(); ++i) { // a missing node's place is at this node (#374)
+            const auto* node = point_node(i);
+            out.push_back(node ? node->get_global_position() : transform.origin);
+        }
         for (auto i = int64_t{}; i < localPoints_.size(); ++i) out.push_back(transform.xform(localPoints_[i]));
         if (includeChildren_)
             for (auto i = 0; i < get_child_count(); ++i)
@@ -186,11 +196,29 @@ public:
         for (auto i = int64_t{}; i < points.size(); ++i) positions.insert(positions.end(), {points[i].x, points[i].y, points[i].z});
         auto names = std::vector<std::string>{};
         for (auto i = int64_t{}; i < attributeNames_.size(); ++i) names.emplace_back(attributeNames_[i].utf8().get_data());
+        if (std::find(names.begin(), names.end(), "Alive") != names.end()) return false; // reserved
+        // #374: a node that is missing keeps its place in the list with Alive 0, so the points after it do not move up.
+        auto alive = std::vector<float>(static_cast<std::size_t>(points.size()), 1.0f);
+        auto missing = false;
+        for (auto i = int64_t{}; i < points_.size(); ++i) {
+            if (point_node(i)) continue;
+            missing = true;
+            alive[static_cast<std::size_t>(i)] = 0;
+            const auto place = "points[" + String::num_int64(i) + "] ('" + String(godot::NodePath(points_[i])) + "')";
+            if (std::find(warnedPoints_.begin(), warnedPoints_.end(), place) != warnedPoints_.end()) continue;
+            warnedPoints_.push_back(place);
+            godot::UtilityFunctions::push_warning(String("LIBERA FX: ") + String(get_path()) + ": " + place +
+                " is not a Node3D in the tree. Its point keeps its place with Alive 0.");
+        }
+        const auto given = names.size();
+        if (missing) names.emplace_back("Alive");
         auto values = std::vector<float>(static_cast<std::size_t>(points.size()) * names.size() * 4);
-        for (auto column = std::size_t{}; column < names.size(); ++column)
+        for (auto column = std::size_t{}; column < given; ++column)
             for (auto point = std::size_t{}; point < static_cast<std::size_t>(points.size()) && point < attributeValues_[column].size(); ++point)
                 for (auto lane = 0; lane < 4; ++lane)
                     values[(point * names.size() + column) * 4 + lane] = static_cast<float>(attributeValues_[column][point][lane]);
+        if (missing)
+            for (auto point = std::size_t{}; point < alive.size(); ++point) values[(point * names.size() + given) * 4] = alive[point];
         const auto ok = shared->set_shared_points(publisher(), name, positions, names, values);
         published_ = ok && !points.is_empty();
         publishedName_ = name;

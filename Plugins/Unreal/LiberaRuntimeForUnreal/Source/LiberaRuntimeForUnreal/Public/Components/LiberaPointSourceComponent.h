@@ -74,7 +74,8 @@ public:
     bool bEnabled = true;
 
     // Sockets or bones of the component this source is attached to (for example the candle sockets of a chandelier
-    // mesh); one point each, at the socket. A missing socket publishes no point.
+    // mesh); one point each, at the socket. A missing one keeps its place in the list with Alive 0 (and is warned about
+    // once), so the points after it keep their numbers.
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera FX|Points")
     TArray<FName> Sockets;
 
@@ -112,7 +113,7 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Libera FX|Points")
     void Unpublish();
 
-    // The points this source publishes, in world space and its order.
+    // The points this source publishes, in world space and its order; a missing socket's place is at this component.
     UFUNCTION(BlueprintPure, Category = "Libera FX|Points")
     TArray<FVector> GetPublishedPoints() const;
 
@@ -136,4 +137,5 @@ protected:
 private:
     bool bPublished = false;
     FString PublishedName;
+    TSet<FName> WarnedSockets;
 };

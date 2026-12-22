@@ -34,9 +34,9 @@ void ULiberaPointSourceComponent::SetPointAttribute(const FString &Name, const T
 TArray<FVector> ULiberaPointSourceComponent::GetPublishedPoints() const
 {
     TArray<FVector> points;
-    if (auto *parent = GetAttachParent())
-        for (const auto &socket : Sockets)
-            if (parent->DoesSocketExist(socket)) points.Add(parent->GetSocketLocation(socket));
+    const auto *parent = GetAttachParent();
+    for (const auto &socket : Sockets)
+        points.Add(parent && parent->DoesSocketExist(socket) ? parent->GetSocketLocation(socket) : GetComponentLocation());
     const auto &transform = GetComponentTransform();
     for (const auto &local : LocalPoints) points.Add(transform.TransformPosition(local));
     if (bIncludeChildComponents)
@@ -57,6 +57,19 @@ bool ULiberaPointSourceComponent::Publish()
     }
     if (bPublished && PublishedName != SharedName) Unpublish(); // a renamed source leaves its old name
     const auto points = GetPublishedPoints();
+    // #374: a socket that is missing keeps its place in the list with Alive 0, so the points after it do not move up.
+    const auto *parent = GetAttachParent();
+    TSet<int32> missing;
+    for (auto index = 0; index < Sockets.Num(); ++index)
+    {
+        if (parent && parent->DoesSocketExist(Sockets[index])) continue;
+        missing.Add(index);
+        auto known = false;
+        WarnedSockets.Add(Sockets[index], &known);
+        if (!known)
+            UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s: socket or bone '%s' (Sockets[%d]) was not found on %s. Its point keeps its place with Alive 0."),
+                   *GetPathName(), *Sockets[index].ToString(), index, parent ? *parent->GetPathName() : TEXT("anything: the source is not attached"));
+    }
     TArray<uint64> ids;
     ids.SetNumUninitialized(points.Num());
     for (auto index = 0; index < points.Num(); ++index) ids[index] = static_cast<uint64>(index);
@@ -64,6 +77,9 @@ bool ULiberaPointSourceComponent::Publish()
     TArray<float> values;
     for (const auto &attribute : Attributes)
         if (!attribute.Name.IsEmpty()) names.Add(attribute.Name);
+    if (names.ContainsByPredicate([](const FString &name) { return name.Equals(TEXT("Alive"), ESearchCase::CaseSensitive); }))
+        return false; // reserved
+    if (!missing.IsEmpty()) names.Add(TEXT("Alive"));
     values.SetNumZeroed(points.Num() * names.Num() * 4);
     auto column = 0;
     for (const auto &attribute : Attributes)
@@ -74,6 +90,9 @@ bool ULiberaPointSourceComponent::Publish()
                 values[(index * names.Num() + column) * 4 + lane] = static_cast<float>(attribute.Values[index][lane]);
         ++column;
     }
+    if (!missing.IsEmpty())
+        for (auto index = 0; index < points.Num(); ++index)
+            values[(index * names.Num() + column) * 4] = missing.Contains(index) ? 0.0f : 1.0f;
     const auto ok = LiberaSharedEffects::SetSharedPoints(world, PublisherId(), SharedName, points, ids, names, values);
     bPublished = ok && points.Num() > 0;
     PublishedName = SharedName;

@@ -145,6 +145,34 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
+        // #374: of three Transforms the second is empty: the third stays point 2, the empty one is warned about once.
+        static void CheckMissingPoint()
+        {
+            var hero = new GameObject("Hero");
+            var left = new GameObject("Left").transform;
+            var right = new GameObject("Right").transform;
+            left.position = new Vector3(-.3f, 0, 0);
+            right.position = new Vector3(.3f, 0, 0);
+            var hands = hero.AddComponent<LiberaFxPointSource>();
+            hands.sharedName = "Hero/Hands";
+            hands.points = new List<Transform> { left, null, right };
+            var warnings = 0;
+            void OnLog(string text, string stack, LogType type) { if (type == LogType.Warning && text.Contains("points[1]")) ++warnings; }
+            Application.logMessageReceived += OnLog;
+            try { Require(hands.Publish() && hands.Publish(), "A source with an empty entry publishes."); }
+            finally { Application.logMessageReceived -= OnLog; }
+            Require(warnings == 1, $"The empty entry is warned about once ({warnings}).");
+            var places = hands.GetPublishedPoints();
+            Require(places.Count == 3 && places[0] == left.position && places[2] == right.position, "The Transform after the empty entry keeps its number.");
+            Require(LiberaFxPointSource.GetSharedPointStats("Hero/Hands", out var stats) && stats.publishers == 1 && stats.points == 2,
+                $"Only the Transforms that are there count as points ({stats.points}).");
+            hands.SetPointAttribute("Alive", new[] { Vector4.one });
+            Require(!hands.Publish(), "Alive stays reserved.");
+            UnityEngine.Object.DestroyImmediate(hero);
+            UnityEngine.Object.DestroyImmediate(left.gameObject);
+            UnityEngine.Object.DestroyImmediate(right.gameObject);
+        }
+
         static bool OnCandle(Flame flame, Vector3 candle) =>
             Mathf.Abs(flame.position.x - candle.x) < tolerance && Mathf.Abs(flame.position.z - candle.z) < tolerance &&
             flame.position.y > candle.y - tolerance && flame.position.y < candle.y + rise * life + .05f;
@@ -172,6 +200,7 @@ namespace LiberaFx.Unity.Editor
                     case 0 when frame >= 3:
                         var dangling = LiberaFxPointSource.GetUnpublishedSharedPointNames();
                         Require(dangling.Count == 1 && dangling[0] == sharedName, "An unpublished shared name the effect reads dangles: " + string.Join(", ", dangling));
+                        CheckMissingPoint();
                         Spawn();
                         startFrame = Time.frameCount;
                         step = 1;

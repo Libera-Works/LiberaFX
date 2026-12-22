@@ -33,7 +33,7 @@ namespace LiberaFx.Unity
     {
         [Tooltip("The shared name, rooted at the asset that owns the points (for example SM_Chandelier/Candles). Several sources may publish under one name.")]
         public string sharedName = "";
-        [Tooltip("Transforms to place one point each (for example the candle sockets of a chandelier), every frame.")]
+        [Tooltip("Transforms to place one point each (for example the candle sockets of a chandelier), every frame. An empty entry keeps its place in the list with Alive 0.")]
         public List<Transform> points = new List<Transform>();
         [Tooltip("Points relative to this transform (moved, turned and scaled with it).")]
         public List<Vector3> localPoints = new List<Vector3>();
@@ -46,6 +46,7 @@ namespace LiberaFx.Unity
         private readonly List<string> names = new List<string>();
         private bool published;
         private string publishedName;
+        private readonly HashSet<int> warnedPoints = new HashSet<int>();
 
         private static ulong nextId = 0x4c50000000000000ul;
         private ulong id;
@@ -67,11 +68,11 @@ namespace LiberaFx.Unity
             found.values = new List<Vector4>(values ?? Array.Empty<Vector4>());
         }
 
-        // The points this source publishes, in world space and its order.
+        // The points this source publishes, in world space and its order; an empty entry's place is at this transform.
         public List<Vector3> GetPublishedPoints()
         {
             var result = new List<Vector3>();
-            foreach (var point in points) if (point) result.Add(point.position);
+            foreach (var point in points) result.Add(point ? point.position : transform.position);
             foreach (var local in localPoints) result.Add(transform.TransformPoint(local));
             if (includeChildren) foreach (Transform child in transform) result.Add(child.position);
             result.AddRange(worldPoints);
@@ -92,6 +93,17 @@ namespace LiberaFx.Unity
             gathered.AddRange(GetPublishedPoints());
             names.Clear();
             foreach (var attribute in attributes) if (attribute != null && !string.IsNullOrEmpty(attribute.name)) names.Add(attribute.name);
+            if (names.Contains("Alive")) return false; // reserved
+            // #374: an empty (or destroyed) entry keeps its place in the list with Alive 0, so the points after it do not move up.
+            var missing = false;
+            for (var index = 0; index < points.Count; ++index)
+            {
+                if (points[index]) continue;
+                missing = true;
+                if (warnedPoints.Add(index))
+                    Debug.LogWarning($"LIBERA FX: {name}: Libera Point Source '{sharedName}' has no Transform at points[{index}] (empty or destroyed). Its point keeps its place with Alive 0.", this);
+            }
+            if (missing) names.Add("Alive");
             var values = new float[gathered.Count * names.Count * 4];
             var column = 0;
             foreach (var attribute in attributes)
@@ -101,6 +113,9 @@ namespace LiberaFx.Unity
                     for (var lane = 0; lane < 4; ++lane) values[(index * names.Count + column) * 4 + lane] = attribute.values[index][lane];
                 ++column;
             }
+            if (missing)
+                for (var index = 0; index < gathered.Count; ++index)
+                    values[(index * names.Count + column) * 4] = index >= points.Count || points[index] ? 1 : 0;
             var ok = LiberaFxSharedSimulation.SetSharedPoints(PublisherId, sharedName, gathered, names, values);
             published = ok && gathered.Count > 0;
             publishedName = sharedName;

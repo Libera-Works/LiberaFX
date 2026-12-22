@@ -154,8 +154,9 @@ class LIBERA_RUNTIME_CORE_API EffectWorld final
     std::size_t physicsEvents(FieldPhysicsEvent *out, std::size_t capacity, const CoordinateBasis &basis) const noexcept;
     // #201 Shared Point Sets (docs/design/shared-point-sets.md). Owner thread, between advances; the next advance hands
     // every effect that reads `name` the points of all its publishers. positions: count x 3 in host coordinates (basis);
-    // ids: one stable id a point (unique within the call); attributeNames: up to 15 names (never "Alive"), values:
-    // count x attributeCount x 4 floats. count 0 removes the publisher from the name. A publisher whose attribute names
+    // ids: one stable id a point (unique within the call); attributeNames: up to 15 names, values:
+    // count x attributeCount x 4 floats. The reserved name "Alive" may be added: a point whose value is 0 is absent now, but
+    // keeps its place (its last position, Alive 0), so the points after it do not move up (#374). count 0 removes the publisher from the name. A publisher whose attribute names
     // do not match the name's schema is kept but not merged (InvalidValueType; counted in sharedPointStats).
     Result setSharedPoints(std::uint64_t publisher, const char *name, const double *positions, const std::uint64_t *ids,
                            std::size_t count, const char *const *attributeNames, std::size_t attributeCount,

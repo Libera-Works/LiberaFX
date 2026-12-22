@@ -74,6 +74,8 @@ func run() -> void:
 	var dangling: PackedStringArray = probe.get_unpublished_shared_point_names()
 	if not check(dangling.size() == 1 and dangling[0] == shared_name, "An unpublished shared name the effect reads dangles: " + str(dangling)):
 		return
+	if not check_missing_point():
+		return
 	var nodes := {}
 	for chandelier_name in order:
 		var chandelier: Dictionary = chandeliers[chandelier_name]
@@ -145,6 +147,30 @@ func run() -> void:
 		return
 	print("Shared chandelier: one effect lights every chandelier's candles")
 	quit(0)
+
+
+# #374: of three nodes the second does not exist: the third stays point 2.
+func check_missing_point() -> bool:
+	var hands: Variant = ClassDB.instantiate("LiberaPointSource")
+	hands.shared_name = "Hero/Hands"
+	root.add_child(hands)
+	for entry in [["Left", -0.3], ["Right", 0.3]]:
+		var node := Node3D.new()
+		node.name = entry[0]
+		hands.add_child(node)
+		node.position = Vector3(entry[1], 0, 0)
+	var paths: Array[NodePath] = [^"Left", ^"NoSuchNode", ^"Right"]
+	hands.points = paths
+	var ok := check(hands.publish(), "A source with a missing node publishes")
+	var places: PackedVector3Array = hands.get_published_points()
+	ok = ok and check(places.size() == 3 and places[0].is_equal_approx(Vector3(-0.3, 0, 0)) and places[2].is_equal_approx(Vector3(0.3, 0, 0)),
+			"The node after the missing one keeps its number: " + str(places))
+	var stats: Dictionary = hands.get_shared_point_stats("Hero/Hands")
+	ok = ok and check(stats.get("publishers", 0) == 1 and stats.get("points", 0) == 2, "Only the nodes that are there count as points: " + str(stats))
+	hands.set_point_attribute("Alive", [1.0])
+	ok = ok and check(not hands.publish(), "Alive stays reserved")
+	hands.free()
+	return ok
 
 
 # At least `frames` frames and `seconds` seconds of 1/60 s frames (the runner's --fixed-fps 60).

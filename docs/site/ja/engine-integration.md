@@ -284,7 +284,7 @@ Unreal では、利用者が触る Libera Effect そのものをシーンコン�
   - **Unity** `LiberaFxPointSource`：`sharedName`、`points`（Transform）、`localPoints`、`includeChildren`、`attributes`。メソッドは `SetWorldPoints`、`SetPointAttribute`、`Publish`、`Unpublish`、`GetPublishedPoints` と、static の `GetSharedPointStats`、`GetUnpublishedSharedPointNames` です。
   - **Godot** の `LiberaPointSource` ノード：`shared_name`、`points`（NodePath）、`local_points`、`include_children`。メソッドは `set_world_points`、`set_point_attribute`、`publish`、`unpublish`、`get_published_points`、`get_shared_point_stats(name)`、`get_unpublished_shared_point_names()` です。
   - ソースはエンジンの単位と軸のまま毎フレーム出し、位置は Libera が 1 回だけ変換します。無効にしたり消したりすると名前から抜けます。1 つの名前に複数のソースがあれば、それぞれが別の出し手です。
-  - 独自エンジンは、`libera_effect_world_set_shared_points`、`libera_effect_world_remove_shared_point_publisher`、`libera_effect_world_set_shared_point_schema`、`libera_effect_world_shared_point_stats` を、所有スレッドで進める合間に呼びます。
+  - 独自エンジンは、`libera_effect_world_set_shared_points`、`libera_effect_world_remove_shared_point_publisher`、`libera_effect_world_set_shared_point_schema`、`libera_effect_world_shared_point_stats` を、所有スレッドで進める合間に呼びます。今はない点の場所を残すには、予約済みの属性 `Alive` をその点だけ 0（ほかは 1）で送ります。
 - **宙ぶらりんの読み取り**：エフェクトが読んでいるのに、誰も出していない共有名です。各エンジンは 1 秒に 2 回確かめ、1 秒続いた名前について警告を 1 回だけ出します。独自エンジンは `libera_effect_world_dangling_shared_reads` と `libera_effect_world_dangling_shared_read` で一覧を読みます。
 - **読み込み時の依存の一覧**：どのパッケージにも、埋め込んだエフェクト、必要なリソース、読む・出すチャンネルの一覧が入っています。`libera_package_read_info`（`dependencyCount`）と `libera_package_read_dependency` で読みます。
 - **ハードの依存**：各エンジンは一覧のハードの依存を確かめ、満たせないものごとに警告を出します。エンジン向けに書き出したパッケージは、各リソースをそのエンジンのアセット（オブジェクトパス、GUID:ローカル ID、`res://` パス）で名指しします。

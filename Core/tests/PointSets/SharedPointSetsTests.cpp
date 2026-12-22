@@ -115,6 +115,54 @@ void runSlots()
     LIBERAFX_CHECK(near(user(*set, 3, 1)[0], 0) && near(user(*set, 4, 1)[0], 0) && near(user(*set, 0, 1)[0], 1));
 }
 
+// #374: a point in the middle of a publisher's list that is not there (a socket the mesh lacks) keeps its place with
+// Alive 0, from the start and later, so the points after it never move up.
+void runAbsent()
+{
+    auto registry = Registry{};
+    const auto names = std::vector<std::string>{"Flame", kLbSharedAliveAttribute};
+    const double points[] = {1, 0, 0, 9, 9, 9, 3, 0, 0};
+    const std::uint64_t ids[] = {0, 1, 2};
+    const float missing[] = {0.1f, 0, 0, 0, 1, 0, 0, 0, 0.2f, 0, 0, 0, 0, 0, 0, 0, 0.3f, 0, 0, 0, 1, 0, 0, 0};
+    LIBERAFX_CHECK(registry.setPoints(1, "Hero/Hands", points, ids, 3, names, missing) == Result::Ok);
+    // The second publisher does not send Alive: it is not part of the schema.
+    const double other[] = {7, 0, 0};
+    const float otherValue[] = {0.7f, 0, 0, 0};
+    LIBERAFX_CHECK(registry.setPoints(2, "Hero/Hands", other, ids, 1, {"Flame"}, otherValue) == Result::Ok);
+    const auto read = Read{"key", {"Hero/Hands"}, {{"Flame", 0}, {kLbSharedAliveAttribute, 1}}};
+    const double origin[3] = {0, 0, 0};
+    auto current = std::shared_ptr<const point_set::PointSet>{};
+    auto set = advance(registry, read, origin, current);
+    // Far longer than the grace: the place is kept as long as it is published.
+    for (auto i = 0u; i < kLbSharedPointSlotGrace + 5; ++i)
+    {
+        LIBERAFX_CHECK(registry.setPoints(1, "Hero/Hands", points, ids, 3, names, missing) == Result::Ok);
+        set = advance(registry, read, origin, current);
+    }
+    LIBERAFX_CHECK(set->count(point_set::Domain::Point) == 4);
+    LIBERAFX_CHECK(near(position(*set, 0)[0], 1) && near(user(*set, 0, 1)[0], 1) && near(user(*set, 0, 0)[0], 0.1));
+    LIBERAFX_CHECK(near(position(*set, 1)[0], 9) && near(user(*set, 1, 1)[0], 0));
+    LIBERAFX_CHECK(near(position(*set, 2)[0], 3) && near(user(*set, 2, 1)[0], 1) && near(user(*set, 2, 0)[0], 0.3));
+    LIBERAFX_CHECK(near(position(*set, 3)[0], 7) && near(user(*set, 3, 1)[0], 1));
+    LIBERAFX_CHECK(set->chains() && set->chains()->points.size() == 3); // no chain hangs from a place without a point
+    auto stats = NameStats{};
+    LIBERAFX_CHECK(registry.stats("Hero/Hands", stats) == Result::Ok && stats.publishers == 2 && stats.points == 3);
+
+    // The socket appears, then goes again: the place stays, now with the last position the point had.
+    const float all[] = {0.1f, 0, 0, 0, 1, 0, 0, 0, 0.2f, 0, 0, 0, 1, 0, 0, 0, 0.3f, 0, 0, 0, 1, 0, 0, 0};
+    const double found[] = {1, 0, 0, 2, 0, 0, 3, 0, 0};
+    LIBERAFX_CHECK(registry.setPoints(1, "Hero/Hands", found, ids, 3, names, all) == Result::Ok);
+    set = advance(registry, read, origin, current);
+    LIBERAFX_CHECK(near(position(*set, 1)[0], 2) && near(user(*set, 1, 1)[0], 1));
+    LIBERAFX_CHECK(registry.setPoints(1, "Hero/Hands", points, ids, 3, names, missing) == Result::Ok);
+    set = advance(registry, read, origin, current);
+    LIBERAFX_CHECK(near(position(*set, 1)[0], 2) && near(user(*set, 1, 1)[0], 0) && near(position(*set, 2)[0], 3));
+    // The whole publisher goes in the next frame: this point still has its grace like the others.
+    LIBERAFX_CHECK(registry.removePublisher(1) == Result::Ok);
+    set = advance(registry, read, origin, current);
+    LIBERAFX_CHECK(near(position(*set, 1)[0], 2) && near(position(*set, 2)[0], 3) && near(position(*set, 3)[0], 7));
+}
+
 // Every effect gets the points relative to its own origin (#144), from the same absolute positions.
 void runOrigins()
 {
@@ -159,7 +207,7 @@ void runSchemas()
     // Invalid input never reaches the registry.
     LIBERAFX_CHECK(registry.setPoints(1, "/Bad", one, ids, 1, {}, nullptr) == Result::InvalidArgument);
     LIBERAFX_CHECK(registry.setPoints(1, "Bad//Name", one, ids, 1, {}, nullptr) == Result::InvalidArgument);
-    LIBERAFX_CHECK(registry.setPoints(1, "Castle/Torch", one, ids, 1, {kLbSharedAliveAttribute}, value) == Result::InvalidArgument);
+    LIBERAFX_CHECK(registry.setPoints(1, "Castle/Torch", one, ids, 1, {kLbSharedAliveAttribute, kLbSharedAliveAttribute}, value) == Result::InvalidArgument);
     const std::uint64_t twice[] = {4, 4};
     const double two[] = {0, 0, 0, 1, 1, 1};
     LIBERAFX_CHECK(registry.setPoints(1, "Castle/Torch", two, twice, 2, {}, nullptr) == Result::InvalidArgument);
@@ -279,6 +327,7 @@ using namespace shared_point_sets_tests_detail;
 int main()
 {
     runSlots();
+    runAbsent();
     runOrigins();
     runSchemas();
     runMissing();

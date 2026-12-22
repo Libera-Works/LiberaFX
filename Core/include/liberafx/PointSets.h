@@ -17,8 +17,9 @@ extern "C" {
 /* #201 Shared Point Sets (docs/design/shared-point-sets.md), on the world's owner thread between advances. The next
    advance hands every effect that reads `name` (asset-rooted, '/'-separated, at most 512 bytes) the points of all its
    publishers. positions: count x 3 doubles in the basis' host coordinates; ids: a stable id a point, unique within the
-   call; attributeNames: up to 15 names (never "Alive"); values: count x attributeCount x 4 floats. count 0 removes the
-   publisher from the name. LIBERA_INVALID_VALUE_TYPE: the attribute names do not match the name's schema; the
+   call; attributeNames: up to 15 names; values: count x attributeCount x 4 floats. The reserved name "Alive"
+   may be added to them: a point whose value is 0 is absent now, but keeps its place (its last position, Alive 0), so the
+   points after it do not move up. count 0 removes the publisher from the name. LIBERA_INVALID_VALUE_TYPE: the attribute names do not match the name's schema; the
    publisher is kept but not merged and counted in the stats. remove_publisher removes it from every name.
    set_schema fixes a name's attribute names (explicit 1) or hands them back to the first publisher (explicit 0). */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSharedPointStats {

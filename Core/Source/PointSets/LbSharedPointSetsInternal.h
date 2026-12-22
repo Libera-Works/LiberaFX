@@ -18,6 +18,7 @@ class Registry final {
   public:
     // Owner thread, between advances. positions: count x 3, effect axes and metres, absolute (already converted from
     // the host). values: count x attributeNames.size() x 4 floats. count 0 removes the publisher from the name.
+    // The reserved name Alive may be among the attributes: a point whose value is not above 0 is absent now (#374).
     Result setPoints(std::uint64_t publisher, const std::string& name, const double* positions, const std::uint64_t* ids,
                      std::size_t count, const std::vector<std::string>& attributeNames, const float* values);
     Result removePublisher(std::uint64_t publisher);
@@ -45,6 +46,8 @@ class Registry final {
         std::vector<float> values; // in the name's schema order, 4 floats an attribute
         std::vector<std::string> attributeNames; // as published
         std::vector<float> publishedValues;      // as published
+        std::vector<bool> absent;                // empty: every point is there
+        bool present(std::size_t point) const { return absent.empty() || !absent[point]; }
         bool rejected = false;
     };
     struct Name final {
