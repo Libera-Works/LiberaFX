@@ -9,6 +9,46 @@ namespace LiberaFx.Tests;
 
 internal static partial class WorldFieldTests
 {
+    /// <summary>#377: placed effects with a Local Derived Field. Every copy's nodes have ids of their own (hashed from the Effect
+    /// node's), so every Derived Field has its own number, at any depth. Two copies of one effect are refused for their Field's name
+    /// (effect-node.md, Limits), with that message; two effects with different names compile. A project file that has one id twice,
+    /// at any depth, is refused with a message when it is loaded.</summary>
+    private static void PlacedDerivedFields()
+    {
+        static EffectNodeAssets.LoadedEffect Trail(string name) => new(Path.GetFullPath(name + ".lfxproj"), Reader("Leaf",
+            WithLocal(new GraphSnapshot([], []), [], [Kind("WorldFieldDerived", name, ("system", "Leaf"), ("radius", .5))]), name,
+            ("inside", null), ("distance", null), ("along", null), ("count", null)), "1", []);
+        // Two parents of one effect each as one: the first one's Sequence starts the other's.
+        static GraphSnapshot Both(GraphSnapshot a, GraphSnapshot b)
+        {
+            Guid Id(GraphSnapshot graph, string kind) => graph.Nodes.Single(node => node.Kind.Value == kind).Id;
+            var start = Id(b, "OnStart");
+            return a with
+            {
+                Nodes = [.. a.Nodes, .. b.Nodes.Where(node => node.Id != start)],
+                Connections = [.. a.Connections, .. b.Connections.Select(edge => edge.SourceNodeId == start
+                    ? edge with { SourceNodeId = Id(a, "Sequence"), SourcePortId = "then_1" } : edge)]
+            };
+        }
+        var trail = Trail("Trail");
+        var two = EffectNodePlayTests.Parent(trail, [[0, 0, 0], [5, 0, 0]]);
+        var deep = EffectNodePlayTests.Parent(new(Path.GetFullPath("middle.lfxproj"), two, "1", []), [[0, 0, 0], [5, 0, 0]]);
+        foreach (var (what, graph, copies) in new[] { ("two copies", two, 2), ("two copies of an effect with two", deep, 4), ("one beside an effect with two", Both(EffectNodePlayTests.Parent(new(Path.GetFullPath("middle.lfxproj"), two, "1", [])), EffectNodePlayTests.Parent(trail)), 3) })
+        {
+            Require(WorldFieldTable.DerivedNumbers(graph).Values.Order().SequenceEqual(Enumerable.Range(0, copies)), $"Derived Fields, {what}: each has its own number.");
+            Expect(() => SpawnableGroupPackage.Compile(graph), "Two Field nodes are named 'Trail'");
+        }
+        // Nested once: only the innermost effect needs the owner's place.
+        Require(SpawnableGroupPackage.Compile(EffectNodePlayTests.Parent(new(Path.GetFullPath("middle.lfxproj"), EffectNodePlayTests.Parent(trail), "1", []))).Templates.Count > 1,
+            "An effect with a Derived Field compiles in an effect that is placed itself.");
+        var different = Both(EffectNodePlayTests.Parent(trail), EffectNodePlayTests.Parent(Trail("Wake")));
+        Require(WorldFieldTable.DerivedNumbers(different).Values.Order().SequenceEqual([0, 1]) && SpawnableGroupPackage.Compile(different).Templates.Count > 1,
+            "Two placed effects with Derived Fields of different names compile.");
+        var copy = two.Nodes.First(node => node.Kind == GraphNodeKind.SpawnableGroup);
+        var pasted = two with { Nodes = [.. two.Nodes, copy with { Id = Guid.NewGuid() }] }; // by hand: a new node around the same inner ids
+        Expect(() => GraphValidator.ValidateDocument(pasted), "invalid graph node");
+    }
+
     /// <summary>#377: another effect finds the tagged Point Set of a placed effect where the node's Matrix puts it.</summary>
     private static void PlacedPointSet()
     {
