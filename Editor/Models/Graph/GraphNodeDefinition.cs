@@ -239,6 +239,8 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("e9778c40-209b-4ce8-918d-35c00000010b")] = "LogicRuntimeSelectMatrix",
         [Guid.Parse("e9778c40-209b-4ce8-918d-35c000000110")] = "Select",
         [Guid.Parse("e9778c40-209b-4ce8-918d-35c000000130")] = "Variable",
+        [Guid.Parse("e9778c40-209b-4ce8-918d-35c000000133")] = "VariableRuntimeValue",
+        [Guid.Parse("e9778c40-209b-4ce8-918d-35c000000134")] = "VariableRuntimeSet",
         [Guid.Parse("e9778c40-209b-4ce8-918d-35c000000131")] = "ReadVariable",
         [Guid.Parse("e9778c40-209b-4ce8-918d-35c000000140")] = "PointSet",
         [Guid.Parse("e9778c40-209b-4ce8-918d-35c000000132")] = "SetVariable",
@@ -479,6 +481,7 @@ public sealed record GraphNodeDefinition(
          TypeName.StartsWith("MatrixRuntime", StringComparison.Ordinal) ||
          TypeName.StartsWith("LifecycleRuntime", StringComparison.Ordinal) ||
          TypeName.StartsWith("LogicRuntime", StringComparison.Ordinal) ||
+         TypeName.StartsWith("VariableRuntime", StringComparison.Ordinal) ||
          TypeName is "RuntimeEffectAge" or "RealEffectAge" or "RealInstanceAge" or "RealDeltaTime" ||
          TypeName is "FinishStateActive" or "FinishStateTime" or "FinishStateProgress" ||
          TypeName is "CpuParticleDeltaRow0" or "CpuParticleDeltaRow1" or "CpuParticleDeltaRow2" or "CpuParticleDeltaRow3" ||

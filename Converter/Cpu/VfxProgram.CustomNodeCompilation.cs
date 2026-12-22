@@ -225,7 +225,7 @@ public sealed partial class VfxProgram
                 effective[edge.SourceNodeId].GetOutputPortCategory(edge.SourcePortId) == GraphPortCategory.Parameter &&
                 definition.GetInputPortCategory(edge.TargetPortId) == GraphPortCategory.Parameter);
             if (dependsOnEventValue &&
-                (GraphLogicalSchema.IsLogical(definition) && !GraphLogicalSchema.IsSignalCapture(definition) && !GraphLogicalSchema.IsEmissionBurst(definition) && !TemporalValueSchema.IsRuntime(definition.Kind) ||
+                (GraphLogicalSchema.IsLogical(definition) && !GraphLogicalSchema.IsSignalCapture(definition) && !GraphLogicalSchema.IsEmissionBurst(definition) && !TemporalValueSchema.IsRuntime(definition.Kind) && !VariableSchema.IsRuntimeSet(definition.Kind) ||
                  definition.Runtime is { Execution: "parameter" } && !SupportsLateRefresh(definition)))
                 throw new InvalidDataException(
                     $"Node '{node.Name}' cannot consume a same-update Signal-derived value: " +
@@ -398,28 +398,30 @@ public sealed partial class VfxProgram
                 var qualityBranch = GraphLogicalSchema.IsQualityBranch(definition);
                 var signalCapture = GraphLogicalSchema.IsSignalCapture(definition);
                 var emissionBurst = GraphLogicalSchema.IsEmissionBurst(definition);
+                var variableValue = VariableSchema.IsRuntimeValue(definition.Kind);
+                var variableSet = VariableSchema.IsRuntimeSet(definition.Kind);
                 var temporal = TemporalValueSchema.IsRuntime(definition.Kind);
                 var temporalValue = temporal && !TemporalValueSchema.IsValid(definition.Kind);
-                var expectedNumericInputs = signalCapture || emissionBurst || temporalValue ? 1 : loopClock ? 4 : GraphLogicalSchema.IsCompare(definition) ? 2 : 0;
+                var expectedNumericInputs = variableSet ? 2 : signalCapture || emissionBurst || temporalValue || variableValue ? 1 : loopClock ? 4 : GraphLogicalSchema.IsCompare(definition) ? 2 : 0;
                 var expectedSignalInputs = GraphLogicalSchema.IsAnd(definition) ||
                     GraphLogicalSchema.IsOr(definition) ? 3 :
-                    qualityBranch || signalCapture || emissionBurst || temporal ? 1 :
+                    qualityBranch || signalCapture || emissionBurst || temporal || variableSet ? 1 :
                     GraphLogicalSchema.IsSignalToNumber(definition) || loopClock ? 2 : 0;
-                var expectedBranches = qualityBranch ? 2 : signalCapture || emissionBurst ? 1 : loopClock ? 3 : GraphLogicalSchema.IsCompare(definition) ||
+                var expectedBranches = qualityBranch ? 2 : signalCapture || emissionBurst || variableSet ? 1 : loopClock ? 3 : GraphLogicalSchema.IsCompare(definition) ||
                     GraphLogicalSchema.IsAnd(definition) || GraphLogicalSchema.IsOr(definition) ? 1 : 0;
-                var expectedNumericInputIds = signalCapture || emissionBurst || temporalValue ? new[] { "value" } : loopClock ? new[] { "time", "length", "count", "bounded" } :
+                var expectedNumericInputIds = variableSet ? new[] { "value", "variable" } : signalCapture || emissionBurst || temporalValue || variableValue ? new[] { "value" } : loopClock ? new[] { "time", "length", "count", "bounded" } :
                     GraphLogicalSchema.IsCompare(definition)
                     ? GraphLogicalSchema.CompareInputPortIds : Array.Empty<string>();
-                var expectedSignalInputIds = temporal ? new[] { "reset" } : qualityBranch || signalCapture || emissionBurst ? new[] { "signal" } :
+                var expectedSignalInputIds = temporal ? new[] { "reset" } : qualityBranch || signalCapture || emissionBurst || variableSet ? new[] { "signal" } :
                     loopClock ? new[] { "arm", "reset" } : GraphLogicalSchema.IsAnd(definition) ||
                     GraphLogicalSchema.IsOr(definition) ? GraphLogicalSchema.GateSignalInputPortIds :
                     GraphLogicalSchema.IsSignalToNumber(definition) || loopClock
                         ? GraphLogicalSchema.SignalToNumberInputPortIds : Array.Empty<string>();
                 var expectedParameterOutputId = GraphLogicalSchema.IsCompare(definition) || qualityBranch
-                    ? GraphLogicalSchema.ConditionOutput :
-                    GraphLogicalSchema.IsSignalToNumber(definition) || loopClock || signalCapture || emissionBurst || temporal
+                    ? GraphLogicalSchema.ConditionOutput : variableSet ? "done" :
+                    GraphLogicalSchema.IsSignalToNumber(definition) || loopClock || signalCapture || emissionBurst || temporal || variableValue
                         ? GraphLogicalSchema.ValueOutput : GraphLogicalSchema.PulseOutput;
-                var expectedSignalOutputIds = qualityBranch ? new[] { "whenTrue", "whenFalse" } :
+                var expectedSignalOutputIds = variableSet ? new[] { "then" } : qualityBranch ? new[] { "whenTrue", "whenFalse" } :
                     signalCapture || emissionBurst ? new[] { "signal" } : loopClock ? new[] { "boundary", "complete", "armedBoundary" } :
                     expectedBranches == 0 ? Array.Empty<string>() :
                     new[] { GraphLogicalSchema.IsCompare(definition)
@@ -431,7 +433,7 @@ public sealed partial class VfxProgram
                     !signalInputs.Select(port => port.Id).SequenceEqual(expectedSignalInputIds) ||
                     parameterOutputs[0].Id != expectedParameterOutputId ||
                     !signalOutputs.Select(port => port.Id).SequenceEqual(expectedSignalOutputIds) ||
-                    definition.GetOutputPortType(parameterOutputs[0].Id) != (temporal ? definition.PortType : loopClock || signalCapture ? "FloatX4" : GraphLogicalSchema.IsCompare(definition) ? "Bool" : "Float") ||
+                    definition.GetOutputPortType(parameterOutputs[0].Id) != (temporal ? definition.PortType : loopClock || signalCapture || variableValue ? "FloatX4" : GraphLogicalSchema.IsCompare(definition) ? "Bool" : "Float") ||
                     signalInputs.Any(port => definition.GetInputPortType(port.Id) != "Signal"))
                     throw new InvalidDataException($"Logical node '{node.Name}' has an unsupported port layout.");
 
@@ -439,7 +441,7 @@ public sealed partial class VfxProgram
                 for (var inputIndex = 0; inputIndex < inputPorts.Length; inputIndex++)
                 {
                     var port = inputPorts[inputIndex];
-                    var inputType = temporalValue ? definition.PortType : signalCapture ? "FloatX4" : "Float";
+                    var inputType = temporalValue ? definition.PortType : signalCapture || variableValue || variableSet ? "FloatX4" : "Float";
                     var inputWidth = Width(inputType);
                     if (definition.GetInputPortType(port.Id) != inputType)
                         throw new InvalidDataException($"Logical input '{port.Id}' must be {inputType}.");
@@ -495,7 +497,10 @@ public sealed partial class VfxProgram
                 }
 
                 var logicalOutputWidth = Width(definition.GetOutputPortType(parameterOutputs[0].Id)!);
-                var configuration = GraphLogicalSchema.Configuration(node, definition);
+                // A Set names the node that holds its variable.
+                var configuration = variableSet
+                    ? (uint)indices[incoming[node.Id].Single(edge => edge.TargetPortId == "variable").SourceNodeId]
+                    : GraphLogicalSchema.Configuration(node, definition);
                 logicalCode.Add(new(node.Id, definition.TypeId, 1, configuration,
                     logicalInputs.Length, signalInputs.Length, logicalOutputWidth, signalOutputs.Length));
                 customCode.Add(new(node.Id, (byte)VfxOpcode.LogicalEventSignal, logicalOutputWidth, false,

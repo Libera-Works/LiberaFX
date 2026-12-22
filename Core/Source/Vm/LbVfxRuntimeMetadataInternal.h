@@ -437,8 +437,12 @@ inline auto validLogicalConfiguration(const std::uint8_t *typeId,
            ((configuration >> 8u) & 0xffu) <= 4;
   }
   if (std::memcmp(typeId, kLbLogicalSignalCaptureTypeId.data(), 16) == 0 ||
+      std::memcmp(typeId, kLbLogicalVariableValueTypeId.data(), 16) == 0 ||
       std::memcmp(typeId, kLbLogicalEmissionBurstTypeId.data(), 16) == 0) {
     return configuration == 0;
+  }
+  if (std::memcmp(typeId, kLbLogicalVariableSetTypeId.data(), 16) == 0) {
+    return configuration < kLbMaxNodes; // Program::load checks which node it is
   }
   if (std::memcmp(typeId, kLbLogicalTemporal1TypeId.data(), 16) == 0 ||
       std::memcmp(typeId, kLbLogicalTemporal2TypeId.data(), 16) == 0 ||
@@ -538,6 +542,8 @@ inline auto validLogicalEventMetadata(
                     0 ||
                 std::memcmp(record + 4, kLbLogicalTemporal5TypeId.data(), 16) == 0 ||
                 std::memcmp(record + 4, kLbLogicalEmissionBurstTypeId.data(), 16) == 0 ||
+                std::memcmp(record + 4, kLbLogicalVariableValueTypeId.data(), 16) == 0 ||
+                std::memcmp(record + 4, kLbLogicalVariableSetTypeId.data(), 16) == 0 ||
                 std::memcmp(record + 4, kLbLogicalSignalCaptureTypeId.data(),
                             16) == 0
             ? 0

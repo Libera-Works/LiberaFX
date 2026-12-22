@@ -57,6 +57,14 @@ constexpr auto temporal5TypeId = std::array<std::uint8_t, 16>{
     0xe9, 0x77, 0x8c, 0x40, 0x20, 0x9b, 0x4c, 0xe8,
     0x91, 0x8d, 0x35, 0xc0, 0x00, 0x00, 0x00, 0x0d};
 
+constexpr auto variableValueTypeId = std::array<std::uint8_t, 16>{
+    0xe9, 0x77, 0x8c, 0x40, 0x20, 0x9b, 0x4c, 0xe8,
+    0x91, 0x8d, 0x35, 0xc0, 0x00, 0x00, 0x01, 0x33};
+
+constexpr auto variableSetTypeId = std::array<std::uint8_t, 16>{
+    0xe9, 0x77, 0x8c, 0x40, 0x20, 0x9b, 0x4c, 0xe8,
+    0x91, 0x8d, 0x35, 0xc0, 0x00, 0x00, 0x01, 0x34};
+
 constexpr auto compareAbiVersion = std::uint32_t{1};
 constexpr auto gateAbiVersion = std::uint32_t{1};
 constexpr auto signalToNumberAbiVersion = std::uint32_t{1};
@@ -157,6 +165,7 @@ auto onEmissionBurst(LogicalNodeInvocation& invocation) noexcept -> Result
 }
 
 #include "LbTemporalNodes.h"
+#include "LbVariableNodes.h"
 
 struct LoopValues final {
     LoopClock clock{};
@@ -467,7 +476,7 @@ auto makeDescriptor(const std::array<std::uint8_t, 16>& typeId, std::uint32_t ab
     return descriptor;
 }
 
-const auto descriptors = std::array<LogicalNodeDescriptor, 13>{
+const auto descriptors = std::array<LogicalNodeDescriptor, 15>{
     makeDescriptor(compareTypeId, compareAbiVersion, 2, {1, 1, 0, 0}, 2, 0, 1, 1,
         sizeof(CompareState), alignof(CompareState), updateCompare, nullptr, commitCompare),
     makeDescriptor(andTypeId, gateAbiVersion, 0, {}, 1, 3, 1, 1,
@@ -494,7 +503,12 @@ const auto descriptors = std::array<LogicalNodeDescriptor, 13>{
     makeDescriptor(temporal4TypeId, 1, 1, {4, 0, 0, 0}, 1, 1, 4, 0,
         sizeof(TemporalState), alignof(TemporalState), updateTemporal, resetTemporal, commitTemporal),
     makeDescriptor(temporal5TypeId, 1, 0, {0, 0, 0, 0}, 0, 1, 1, 0,
-        sizeof(TemporalState), alignof(TemporalState), updateTemporal, resetTemporal, commitTemporal)
+        sizeof(TemporalState), alignof(TemporalState), updateTemporal, resetTemporal, commitTemporal),
+    // The Set reads the variable's value too, so that it is evaluated after it.
+    makeDescriptor(variableValueTypeId, 1, 1, {4, 0, 0, 0}, 0, 0, 4, 0,
+        sizeof(VariableState), alignof(VariableState), updateVariable, nullptr, commitVariable),
+    makeDescriptor(variableSetTypeId, 1, 2, {4, 4, 0, 0}, 0, 1, 1, 1,
+        0, 16, updateVariableSet, onVariableSet)
 };
 
 } // namespace logical_nodes_detail

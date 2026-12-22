@@ -670,6 +670,13 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
         if (std::memcmp(type.typeId, record + 4, 16) != 0 || type.abiVersion != read32(record + 20) ||
             type.inputCount != record[28])
             return Result::InvalidBinary;
+        if (std::memcmp(type.typeId, kLbLogicalVariableSetTypeId.data(), 16) != 0) continue;
+        // #359 a Set writes into the state of a variable's value, and of nothing else.
+        const auto valueNode = read32(record + 24);
+        if (valueNode >= count || layoutNode(layout, valueNode).kind != NodeKind::Logical ||
+            std::memcmp(readType(data, types.offset, read32(data + code.offset + layoutNode(layout, valueNode).code + 8)).typeId,
+                        kLbLogicalVariableValueTypeId.data(), 16) != 0)
+            return Result::InvalidBinary;
     }
 
     // Work layout: values | constant copy | states | logical queue | payloads | branch clocks | event masks | dirty.

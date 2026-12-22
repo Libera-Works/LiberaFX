@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "typeId": "e9778c40-209b-4ce8-918d-35c000000134",
+  "namespace": "LiberaFx",
+  "kind": "VariableRuntimeSet",
+  "name": "VariableRuntimeSet",
+  "group": "Internal",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "places": {
+    "default": "usable",
+    "cpuRender": "unusable",
+    "customTopology": "unusable",
+    "pointAttributes": "unusable"
+  },
+  "inputPorts": [
+    {
+      "id": "value",
+      "name": "Value",
+      "portType": "FloatX4",
+      "category": "Parameter"
+    },
+    {
+      "id": "variable",
+      "name": "Variable",
+      "portType": "FloatX4",
+      "category": "Parameter"
+    },
+    {
+      "id": "signal",
+      "name": "Set",
+      "portType": "Signal",
+      "category": "Signal"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "done",
+      "name": "Done",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "then",
+      "name": "Then",
+      "portType": "Signal",
+      "category": "Signal"
+    }
+  ]
+}

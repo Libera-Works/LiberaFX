@@ -537,11 +537,11 @@ title: 標準ノード図鑑
 <span id="node-readvariable"></span>
 #### 変数を読む（Read Variable）
 
-`ReadVariable` — このグラフにある変数の値です。
+`ReadVariable` — このグラフにある変数の、ステップの始めの値です。同じステップで書いた値は、次のステップから読めます。
 
 - **入力:** なし
 - **出力:** Value `value`: `Float`
-- **使える場所:** CPU ステージ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **検索でも見つかる語:** `get variable`, `local variable`, `変数を読む`, `変数`, `読む`
 - **設定と既定値:**
   - 変数 `name` (`string`): `""`
@@ -577,11 +577,11 @@ title: 標準ノード図鑑
 <span id="node-setvariable"></span>
 #### 変数に書く（Set Variable）
 
-`SetVariable` — シグナルが来たとき、このグラフにある変数に新しい値を書きます。
+`SetVariable` — シグナルが来たとき、このグラフにある変数に新しい値を書きます。「変数を読む」には、次のステップから出ます。
 
 - **入力:** 書く `signal`: `Signal`, Value `value`: `Float`
 - **出力:** Then `then`: `Signal`
-- **使える場所:** CPU ステージ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **検索でも見つかる語:** `write variable`, `local variable`, `store`, `remember`, `変数に書く`, `変数`, `書く`, `覚える`
 - **設定と既定値:**
   - 変数 `name` (`string`): `""`
@@ -630,11 +630,11 @@ title: 標準ノード図鑑
 <span id="node-variable"></span>
 #### 変数（Variable）
 
-`Variable` — 粒が、ステップをまたいで覚えている値です。読み書きできるのは、このグラフの中だけです。ほかのステージ、描画、グループの中のグラフからは読めません。そこへ渡すときは、属性を使ってください。
+`Variable` — ステップをまたいで覚えている値です。Update ステージでは粒ごとに 1 つ、エフェクトグラフ・スポーナブルグループ・エミッションでは再生中のエフェクトごとに 1 つです。読み書きできるのは、このグラフの中だけです。ほかのステージ、描画、グループの中のグラフからは読めません。そこへ渡すときは、属性を使ってください。
 
 - **入力:** なし
 - **出力:** なし
-- **使える場所:** CPU ステージ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **検索でも見つかる語:** `local variable`, `declare`, `state`, `memory`, `remember`, `変数`, `宣言`, `覚える`, `記憶`
 - **設定と既定値:**
   - 名前 `name` (`string`): `"Variable"`

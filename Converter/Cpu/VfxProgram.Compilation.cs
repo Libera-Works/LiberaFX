@@ -73,6 +73,7 @@ public sealed partial class VfxProgram
     {
         // #270: the effect's F-Curve table defaults while its programs compile (a child scope keeps its root's).
         using var curveLut = CurveLutSettings.Use(graph.CurveLut ?? CurveLutSettings.Current);
+        graph = VariableLowering.Lower(graph); // done before for a package
         graph = CameraFollowLowering.Lower(EngineTextureWiring.Apply(InnerGameIoLowering.Lift(graph)));
         graph = RibbonRendererCompiler.BindDrawMatrices(DirectDrawSchema.Lower(OwnerMatrixLowering.Lower(graph)));
         ValidateForCompilation(graph);

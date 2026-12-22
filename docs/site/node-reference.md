@@ -537,11 +537,11 @@ This reference covers 479 built-in authoring definitions. Some typed variants ar
 <span id="node-readvariable"></span>
 #### Read Variable
 
-`ReadVariable` — The value of a variable of this graph.
+`ReadVariable` — The value that a variable of this graph had at the start of the step. A Set in the same step shows in the next one.
 
 - **Inputs:** None
 - **Outputs:** Value `value`: `Float`
-- **Usable in:** CPU stage
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Also found by:** `get variable`, `local variable`, `変数を読む`, `変数`, `読む`
 - **Settings and defaults:**
   - Variable `name` (`string`): `""`
@@ -577,11 +577,11 @@ This reference covers 479 built-in authoring definitions. Some typed variants ar
 <span id="node-setvariable"></span>
 #### Set Variable
 
-`SetVariable` — Gives a variable of this graph a new value when the signal arrives.
+`SetVariable` — Gives a variable of this graph a new value when the signal arrives. A Read Variable gives it from the next step on.
 
 - **Inputs:** Set `signal`: `Signal`, Value `value`: `Float`
 - **Outputs:** Then `then`: `Signal`
-- **Usable in:** CPU stage
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Also found by:** `write variable`, `local variable`, `store`, `remember`, `変数に書く`, `変数`, `書く`, `覚える`
 - **Settings and defaults:**
   - Variable `name` (`string`): `""`
@@ -630,11 +630,11 @@ This reference covers 479 built-in authoring definitions. Some typed variants ar
 <span id="node-variable"></span>
 #### Variable
 
-`Variable` — A value that a particle remembers from step to step. Only this graph can read and set it: not the other stage, not the renderer, not the graph of a group. To pass a value there, use an attribute.
+`Variable` — A value that is remembered from step to step: one for each particle in the Update stage, one for each running effect in the Effect Graph, a Spawnable Group or Emission. Only this graph can read and set it: not another stage, not the renderer, not the graph of a group. To pass a value there, use an attribute.
 
 - **Inputs:** None
 - **Outputs:** None
-- **Usable in:** CPU stage
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Also found by:** `local variable`, `declare`, `state`, `memory`, `remember`, `変数`, `宣言`, `覚える`, `記憶`
 - **Settings and defaults:**
   - Name `name` (`string`): `"Variable"`

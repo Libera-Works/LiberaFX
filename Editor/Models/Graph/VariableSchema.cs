@@ -18,6 +18,10 @@ public static class VariableSchema
     public static bool IsRead(GraphNodeKind kind) => kind.Value == ReadKind;
     public static bool IsSet(GraphNodeKind kind) => kind.Value == SetKind;
     public static bool IsUse(GraphNodeKind kind) => IsRead(kind) || IsSet(kind);
+    /// <summary>The logical nodes a variable outside a particle stage becomes (Converter/Cpu/VariableLowering.cs).</summary>
+    public static bool IsRuntimeValue(GraphNodeKind kind) => kind.Value == "VariableRuntimeValue";
+    public static bool IsRuntimeSet(GraphNodeKind kind) => kind.Value == "VariableRuntimeSet";
+    public static bool IsRuntime(GraphNodeKind kind) => IsRuntimeValue(kind) || IsRuntimeSet(kind);
     public static bool Is(GraphNodeKind kind) => IsDeclaration(kind) || IsUse(kind);
 
     public static string NameOf(IReadOnlyList<NodeParameterSnapshot>? parameters, GraphNodeKind kind) =>

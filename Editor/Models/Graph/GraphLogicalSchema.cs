@@ -60,7 +60,7 @@ public static class GraphLogicalSchema
     public static bool IsSignalCapture(GraphNodeKind kind) => kind.Value == "SignalCaptureVector4";
     public static bool IsLogical(GraphNodeKind kind) =>
         IsCompare(kind) || IsAnd(kind) || IsOr(kind) || IsSignalToNumber(kind) || IsLoopClock(kind) ||
-        IsQualityBranch(kind) || IsSignalCapture(kind) || IsEmissionBurst(kind) || TemporalValueSchema.IsRuntime(kind);
+        IsQualityBranch(kind) || IsSignalCapture(kind) || IsEmissionBurst(kind) || TemporalValueSchema.IsRuntime(kind) || VariableSchema.IsRuntime(kind);
 
     public static bool IsCompare(GraphNodeDefinition definition) => definition.TypeId == CompareTypeId;
     public static bool IsAnd(GraphNodeDefinition definition) => definition.TypeId == SignalAndTypeId;
@@ -71,7 +71,7 @@ public static class GraphLogicalSchema
     public static bool IsSignalCapture(GraphNodeDefinition definition) => definition.TypeId == SignalCaptureTypeId;
     public static bool IsLogical(GraphNodeDefinition definition) =>
         IsCompare(definition) || IsAnd(definition) || IsOr(definition) || IsSignalToNumber(definition) ||
-        IsLoopClock(definition) || IsQualityBranch(definition) || IsSignalCapture(definition) || IsEmissionBurst(definition) || TemporalValueSchema.IsRuntime(definition.Kind);
+        IsLoopClock(definition) || IsQualityBranch(definition) || IsSignalCapture(definition) || IsEmissionBurst(definition) || TemporalValueSchema.IsRuntime(definition.Kind) || VariableSchema.IsRuntime(definition.Kind);
 
     public static void ValidateNodeParameters(GraphNodeDefinition definition,
         IReadOnlyList<NodeParameterSnapshot>? nodeParameters)

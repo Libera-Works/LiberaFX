@@ -10,15 +10,19 @@ particle, and a group can have a variable of the same name.
 | Read Variable | Value | the value of a variable of this graph |
 | Set Variable | Set (Signal), Value, Then | a new value when the signal arrives |
 
-Now usable in the Update stage of CPU particles, one value per particle.
+Usable in the Update stage of CPU particles (one value per particle), and in the Effect Graph, a Spawnable Group and an
+Emission graph (one value per running effect or instance).
 
 ## Contract
 
 - Types: Float, Vector 2 to 4, Color, Bool. Read and Set take the type of the variable they name.
-- A new particle has the initial value. It is a constant; for a value that Spawn computes, use an attribute.
+- **Read Variable gives the value from the start of the step.** A Set changes what the next step reads, so every Read of a step
+  agrees, in whatever order the signals run; `a = b` and `b = a` swap. Of two Sets in one step the later one counts.
+- Spawn has no variables: it runs once, so there is no later step to remember for.
+- Before the first Set the value is the initial value. It is a constant; for a value that Spawn computes, use an attribute.
 - Names are unique in one graph. Reading or setting a variable of another graph (the other stage, the graph of a group or
   the graph around it) is an error that says to use an attribute. The error points at the card.
-- A variable takes 4 bytes per particle for each number (a Bool is one number), and only when something sets it and
+- In a particle a variable takes 4 bytes per particle for each number (a Bool is one number), and only when something sets it and
   something reads it. The Variable card says how much.
 - The game cannot see a variable.
 
@@ -34,5 +38,8 @@ Now usable in the Update stage of CPU particles, one value per particle.
   the Location's, the goals' and the render attributes', and before the Constraint Solver's. The cards become
   `CpuParticleCustomRead` and `CpuParticleCustomWrite`; initial values other than 0 are written first in Spawn. The package has
   no new field. A variable that nothing sets is a constant.
+- `Converter/Cpu/VariableLowering.cs`: outside particle stages a Variable becomes one logical node that holds the value for a
+  step, and each Set one that changes the next value (`Core/Source/Vm/LbVariableNodes.h`, type ids `...0133` and `...0134`).
+  Both carry a Vector 4. The Set's configuration is the number of the value's node; loading a program checks it.
 - `Tests/VariableTests.cs`: authoring, errors, memory, and every type before and after a Set over the C ABI. The fixture
   `CpuCompare-variables` compares the batch with the interpreter bit for bit.

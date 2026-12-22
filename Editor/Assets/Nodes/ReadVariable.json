@@ -18,7 +18,10 @@
   "portType": "Float",
   "portCategory": "Parameter",
   "places": {
-    "cpuStage": "usable"
+    "cpuStage": "usable",
+    "effect": "usable",
+    "spawnable": "usable",
+    "emission": "usable"
   },
   "inputPorts": [],
   "outputPorts": [

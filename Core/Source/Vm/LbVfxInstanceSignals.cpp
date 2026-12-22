@@ -646,7 +646,8 @@ auto Program::markPureDependents(bool *dirty, const Instance *running) const noe
       }
       if (depends && current.kind == NodeKind::Logical) {
         auto type = readType(bytes_, typesOffset_, operand(1));
-        if (std::memcmp(type.typeId, kLbLogicalSignalCaptureTypeId.data(), 16) != 0) {
+        if (std::memcmp(type.typeId, kLbLogicalSignalCaptureTypeId.data(), 16) != 0 &&
+            std::memcmp(type.typeId, kLbLogicalVariableSetTypeId.data(), 16) != 0) {
           return Result::UnsupportedBinary;
         }
         continue;

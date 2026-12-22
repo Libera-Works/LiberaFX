@@ -172,6 +172,11 @@ auto Instance::callLogical(std::uint32_t index, const std::uint32_t* operands, s
     invocation.time = time_;
     invocation.quality = mode == 1 ? &quality_ : nullptr;
     invocation.stepTime = evaluatedTimeContext_ ? effectTime_ : time_;
+    if (mode == 1 && std::memcmp(descriptor->typeId, kLbLogicalVariableSetTypeId.data(), 16) == 0)
+    {
+        invocation.targetState = reinterpret_cast<std::uint8_t*>(work_) + stateOffset(program_->bindings_, invocation.configuration);
+        invocation.targetStateBytes = program_->bindings_[invocation.configuration].logicalDescriptor->stateBytes;
+    }
     if (mode == 2)
     {
         descriptor->commit(invocation);

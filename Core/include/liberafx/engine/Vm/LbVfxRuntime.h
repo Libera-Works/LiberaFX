@@ -182,6 +182,9 @@ struct LogicalNodeInvocation final {
     bool captureSignalValue = false;
     // Host simulation time, independent of a particle's authored age.
     double stepTime = 0;
+    // #359 Set Variable: the state of the node that its configuration names.
+    void* targetState = nullptr;
+    std::size_t targetStateBytes = 0;
 };
 
 struct LogicalQueuedSignal final {

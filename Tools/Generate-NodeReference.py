@@ -26,7 +26,7 @@ PLACE_NAMES = {
     "proceduralMaterial": ("Procedural Material", "Procedural Material"),
     "proceduralModel": ("Procedural Model", "Procedural Model"),
 }
-INTERNAL_PREFIXES = ("MatrixRuntime", "LifecycleRuntime", "LogicRuntime", "GameIoRuntime", "TemporalPrevious",
+INTERNAL_PREFIXES = ("MatrixRuntime", "LifecycleRuntime", "LogicRuntime", "VariableRuntime", "GameIoRuntime", "TemporalPrevious",
                      # What Point Set nodes lower to.
                      "CpuParticlePointSetRuntime", "CpuParticleLocationRuntime", "CpuParticleEmitterRuntime",
                      # What the Constraint Solver lowers to.

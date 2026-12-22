@@ -18,7 +18,7 @@ using static ValueLogicTests;
 /// <summary>
 /// #359 variables (docs/design/variables.md): the cards of one graph stay together in the editor, a wrong name says what to do,
 /// memory is taken only for what is set and read, and a CPU particle starts with the initial value and keeps the one that was set.
-/// Which value a Read gives in the very step of a Set is not tested: it is not decided yet.
+/// A Read gives the value the variable had at the start of the step, in a particle stage and in the Effect Graph.
 /// </summary>
 internal static class VariableTests
 {
@@ -195,12 +195,13 @@ internal static class VariableTests
             }
             VerifySwap(library);
             Check(library, WithGroup(), [1, 10], [2, 20], "A group's variable of the same name");
+            VerifyEffect(library);
         }
         finally { NativeLibrary.Free(library); }
     }
 
     // One Set takes all its components together, also when they come from the variable itself: x and y change places in every step.
-    // Beside it a = b and b = a in one chain; which values they get follows from the moment of the Read, so it is not checked here.
+    // Beside it a = b and b = a in one chain do the same, because a Read gives the value from the start of the step.
     private static void VerifySwap(IntPtr library)
     {
         var graph = Particle((compare, output) =>
@@ -219,13 +220,86 @@ internal static class VariableTests
                  new(vector.Id, color.Id, "a", Port(vector)), new(color.Id, output.Id, "color", Port(color))]);
         });
         var before = (X: 0f, Y: 0f);
+        var pair = (A: 0f, B: 0f);
         Steps(library, graph, "A swap", 20, (frame, lane) =>
         {
             var now = (X: lane(0), Y: lane(1));
             Require(now is (1, 2) or (2, 1), $"A swap: step {frame} has {now}, so one component was written before the other was read.");
             Require(frame == 1 || now == (before.Y, before.X), $"A swap: step {frame} has {now} after {before}.");
             before = now;
+            var both = (A: lane(2), B: lane(3));
+            Require(both is (1, 2) or (2, 1) && (frame == 1 || both == (pair.B, pair.A)), $"a = b and b = a: step {frame} has {both} after {pair}.");
+            pair = both;
         });
+    }
+
+    /// <summary>
+    /// The same cards outside a particle stage: one value per effect. A Compare sets every type once; another fires in every step
+    /// and counts, so a Set that a Read of the same step could see would show. The graph is the Effect Graph itself, a group in it
+    /// and the Emission graph of a particle.
+    /// </summary>
+    private static void VerifyEffect(IntPtr library)
+    {
+        static GraphNodeSnapshot Compare(int mode) => Node("Compare", ("operation", "enum:" + GraphLogicalSchema.CompareOperatorTypeId.ToString("D"), 4),
+            ("mode", "enum:" + GraphLogicalSchema.CompareModeTypeId.ToString("D"), mode));
+        foreach (var (type, initial, set, first, then) in Cases)
+            foreach (var wired in new[] { false, true })
+            {
+                var (clock, limit, once, always) = (Node("EffectAge"), Node("Float", ("value", "float", SetAt)), Compare(0), Compare(1));
+                var (kept, write, read) = (Card("Variable", "kept", type, initial), Card("SetVariable", "kept", type, wired ? null : set), Card("ReadVariable", "kept", type));
+                var (count, countUp, countRead, next) = (Card("Variable", "count"), Card("SetVariable", "count"), Card("ReadVariable", "count"), Node("Add", ("b", "float", 1d)));
+                var nodes = new List<GraphNodeSnapshot> { clock, limit, once, always, kept, write, read, count, countUp, countRead, next };
+                var edges = new List<GraphConnectionSnapshot> { new(clock.Id, once.Id, "a", "value"), new(limit.Id, once.Id, "b"), new(clock.Id, always.Id, "a", "value"),
+                    new(once.Id, write.Id, "signal", "event"), new(always.Id, countUp.Id, "signal", "event"), new(countRead.Id, next.Id, "a", "value"), new(next.Id, countUp.Id, "value") };
+                if (wired) { var value = Node(type, ("value", VariableSchema.ParameterType(type), set)); nodes.Add(value); edges.Add(new(value.Id, write.Id, "value")); }
+                var (source, port) = (read, (string?)"value");
+                void Pass(string kind) { var node = Node(kind); nodes.Add(node); edges.Add(new(source.Id, node.Id, "a", port)); (source, port) = (node, GraphNodeDefinition.Find(node.Kind)!.OutputPorts?.FirstOrDefault()?.Id); }
+                if (type == "Bool") Pass("BoolToFloat");
+                if (type == "Color") Pass("ColorToVector4");
+                if (first.Length > 1) Pass("BreakVector" + first.Length);
+                var seen = first.Select((_, lane) => Node("Multiply", ("b", "float", 1d))).ToArray();
+                nodes.AddRange(seen);
+                edges.AddRange(seen.Select((node, lane) => new GraphConnectionSnapshot(source.Id, node.Id, "a", first.Length > 1 ? "xyzw"[lane].ToString() : port)));
+                var content = new GraphSnapshot([.. nodes], [.. edges]);
+                var emission = ParticleEmission.Migrate(ParticleGoalTests.Container());
+                GraphSnapshot Beside(params GraphNodeSnapshot[] more) => new([.. emission.Nodes, .. more], emission.Connections); // an effect without a particle ends at once
+                var graphs = new List<(string, GraphSnapshot)> { ("the Effect Graph", Beside(content.Nodes.ToArray()) with { Connections = [.. emission.Connections, .. edges] }) };
+                if (wired) graphs.AddRange([("a group", Beside(Node("GraphGroup") with { ChildGraph = content })),
+                    ("Emission", new([.. emission.Nodes.Select(node => !CpuParticleSchema.IsContainer(node.Kind) ? node : node with { ChildGraph = node.ChildGraph! with { Nodes =
+                        node.ChildGraph.Nodes.Select(stage => !ParticleEmission.IsStage(stage.Kind) ? stage : stage with { ChildGraph = stage.ChildGraph! with
+                        { Nodes = [.. stage.ChildGraph.Nodes, .. nodes], Connections = [.. stage.ChildGraph.Connections, .. edges] } }).ToArray() } })], emission.Connections))]);
+                foreach (var (place, graph) in graphs)
+                    EffectSteps(library, graph, $"{type} in {place}", [.. seen.Select(node => node.Id), next.Id], clock.Id, first, then);
+            }
+    }
+
+    [StructLayout(LayoutKind.Sequential)] private struct Value { public double X, Y, Z, W; public uint Count, Reserved; }
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int RootValue(ulong host, byte[] node, out Value value);
+
+    private static void EffectSteps(IntPtr library, GraphSnapshot graph, string label, Guid[] seen, Guid clock, double[] first, double[] then)
+    {
+        T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
+        var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
+        var (advance, value) = (Export<HostAdvance>("libera_spawnable_host_advance"), Export<RootValue>("libera_spawnable_host_root_value"));
+        Require(Export<HostCreate>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, 8, 4 << 20, 128, 10000, out var host) == 0, label + ": the package loads.");
+        try
+        {
+            double Read(Guid node) { Require(value(host, node.ToByteArray(true), out var result) == 0, label + ": the value can be read."); return result.X; }
+            var (reached, start) = (false, double.NaN);
+            for (var frame = 0; frame <= 60; frame++)
+            {
+                Require(advance(host, frame * Frame, frame == 0 ? 0 : Frame) == 0, $"{label}: step {frame} runs.");
+                var expected = reached ? then : first; // the step of the Set still has the old value
+                for (var lane = 0; lane < expected.Length; lane++)
+                    Require(Read(seen[lane]) == expected[lane], $"{label}: component {lane} in step {frame} is {Read(seen[lane])}, not {expected[lane]}.");
+                var number = Read(seen[^1]);
+                if (frame == 0) start = number;
+                Require(number == start + frame, $"{label}: the count in step {frame} is {number}, not {start + frame}.");
+                reached = Read(clock) >= SetAt;
+            }
+            Require(reached, label + ": the Compare fired.");
+        }
+        finally { Export<HostRelease>("libera_spawnable_host_release")(host); }
     }
 
     // The stage and a group in it each have a variable "kept"; both are set by the same Compare, one after the other.

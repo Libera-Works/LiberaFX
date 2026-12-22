@@ -985,6 +985,50 @@ void verifyTemporalSnapshots()
     }
 }
 
+// #359: a variable's value holds for a whole step; a Set changes the next one, and of two Sets the later one counts.
+void verifyVariables()
+{
+    auto id = signalToNumberId; id[14] = 1; id[15] = 0x33;
+    const auto& value = findDescriptor(id);
+    id[15] = 0x34;
+    const auto& set = findDescriptor(id);
+    alignas(16) auto state = std::array<std::byte, 256>{};
+    LIBERAFX_CHECK(value.stateBytes <= state.size() && set.stateBytes == 0);
+    auto initial = std::array<double, 4>{2, 3, 4, 5};
+    auto output = std::array<double, 4>{};
+    const auto widths = std::array<std::uint8_t, 2>{4, 4};
+    auto read = invocationFor(value, state.data(), state.size(), output.data(), noSlot, 0);
+    read.inputs = initial.data(); read.inputCount = 1; read.inputWidths = widths.data(); read.outputWidth = 4;
+    auto input = std::array<double, 8>{};
+    auto done = 1.0;
+    auto write = invocationFor(set, nullptr, 0, &done, 0, 1);
+    write.inputs = input.data(); write.inputCount = 2; write.inputWidths = widths.data();
+    write.targetState = state.data(); write.targetStateBytes = state.size();
+    const auto step = [&](double time) {
+        read.stepTime = time;
+        LIBERAFX_CHECK(value.update(read) == Result::Ok);
+        value.commit(read);
+        return output;
+    };
+    const auto fire = [&](double x) {
+        input = {x, x + 1, x + 2, x + 3};
+        LIBERAFX_CHECK(set.onSignal(write) == Result::Ok && write.emittedBranches == 1);
+    };
+    LIBERAFX_CHECK(step(0) == initial);
+    fire(7); fire(10);
+    LIBERAFX_CHECK(step(0) == initial);
+    read.stepTime = 1; // a step that is evaluated and thrown away changes nothing
+    LIBERAFX_CHECK(value.update(read) == Result::Ok && output[0] == 10);
+    LIBERAFX_CHECK(step(0) == initial);
+    LIBERAFX_CHECK((step(1) == std::array<double, 4>{10, 11, 12, 13}));
+    LIBERAFX_CHECK((step(2) == std::array<double, 4>{10, 11, 12, 13}));
+    input[2] = std::numeric_limits<double>::quiet_NaN();
+    LIBERAFX_CHECK(set.onSignal(write) == Result::NonFinite);
+    LIBERAFX_CHECK((step(3) == std::array<double, 4>{10, 11, 12, 13}));
+    write.targetState = nullptr;
+    LIBERAFX_CHECK(set.onSignal(write) == Result::InvalidArgument);
+}
+
 void verifyEmitterContext(const std::filesystem::path& directory)
 {
     for (const auto* name : {"CpuFountain", "GpuCurl100k"})
@@ -1114,6 +1158,7 @@ int main(int argc, char** argv)
     verifySignalToNumber();
     verifyEmissionBurst();
     verifyTemporalSnapshots();
+    verifyVariables();
     if (argc == 3 && std::string(argv[1]) == "--emission")
     {
         verifyEmissionPackages(std::filesystem::path(argv[2]));
