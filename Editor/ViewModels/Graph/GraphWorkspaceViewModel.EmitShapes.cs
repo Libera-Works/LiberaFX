@@ -1,0 +1,95 @@
+using LiberaFx.Converter.Cpu;
+using LiberaFx.Converter.Gpu;
+using LiberaFx.Models.Commands;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Gpu;
+using LiberaFx.Services.PointSets;
+using LiberaFx.Services.Settings;
+
+namespace LiberaFx.ViewModels.Graph;
+
+// Emit from Shape (#192): what a Spawn shows of a shape of the Attribute Graph, and the edits of that shape from there.
+public sealed partial class GraphWorkspaceViewModel
+{
+    /// <summary>A Point Set as an emitter sees it. The ability of a model is null until its faces are made (<see cref="PointSetCardStats.Changed"/>).</summary>
+    public EmitSource? EmitSourceOf(string name) => name.Trim() is { Length: > 0 } trimmed
+        ? EmitShapes.Find(_document.CreateSnapshot(), trimmed, model => PointSetCardStats.Get(model)?.Ability) : null;
+
+    /// <summary>The shape card of that name with its recipe, when the card shows it as one shape with modifiers.</summary>
+    public (GraphNodeSnapshot Card, ProceduralRecipe Recipe)? ShapeCardOf(string name)
+    {
+        if (name.Trim() is not { Length: > 0 } trimmed ||
+            GraphLayers.Find(_document.CreateSnapshot(), GraphLayer.Attribute)?.ChildGraph?.Nodes.FirstOrDefault(node => ShapeCards.Name(node) == trimmed) is not { } card) return null;
+        try { return ProceduralResourceSchema.ReadEffective(card) is { GeometryRows: null } recipe ? (card, recipe) : null; }
+        catch (InvalidDataException) { return null; } // an unfinished graph is edited where it is seen whole
+    }
+
+    /// <summary>How many nodes and GPU particles of the document name the Point Set.</summary>
+    public int PointSetUses(string name)
+    {
+        name = name.Trim();
+        int Count(GraphSnapshot graph) => graph.Nodes.Sum(node =>
+            (node.Parameters?.Any(value => value.Id is "pointSet" or "fitTo" && value.Value.ValueKind == System.Text.Json.JsonValueKind.String &&
+                value.Value.GetString()?.Trim() == name) == true ||
+             node.KindDomain == "GpuParticle" && GpuPointSets.Used(GpuParticleEditorService.ReadState(node).Program).Contains(name, StringComparer.Ordinal) ? 1 : 0) +
+            (node.ChildGraph is { } child ? Count(child) : 0));
+        return name.Length == 0 ? 0 : Count(_document.CreateSnapshot());
+    }
+
+    /// <summary>A new shape card, which <paramref name="use"/> gives to its reader. One undo step.</summary>
+    public string AddShapeFor(string shape, Func<GraphSnapshot, string, GraphSnapshot> use) =>
+        AddCardFor((name, x) => ShapeCards.Create(shape, name, x, 0), shape == "Disk" ? "Circle" : shape, use);
+
+    /// <summary>A copy of a shape card for one reader, so that its size no longer changes the others.</summary>
+    public string CopyShapeFor(string name, Func<GraphSnapshot, string, GraphSnapshot> use)
+    {
+        if (ShapeCardOf(name) is not { } source) throw new InvalidOperationException(LocalizationService.Shared.Get("PointSet.EmitNoCard", name));
+        return AddCardFor((free, x) =>
+        {
+            var card = ShapeCards.Create("Sphere", free, x, source.Card.Y);
+            var recipe = source.Recipe with { Modifiers = [.. source.Recipe.Modifiers.Select(modifier => modifier with { Id = Guid.NewGuid() })] };
+            return card with
+            {
+                ChildGraph = ProceduralGeometryGraph.FromRecipe(recipe, card.Id),
+                Parameters = [.. (source.Card.Parameters ?? []).Where(value => value.Id != ShapeCards.NameParameter), ShapeCards.NameValue(free)]
+            };
+        }, name.Trim(), use);
+    }
+
+    private string AddCardFor(Func<string, double, GraphNodeSnapshot> create, string wanted, Func<GraphSnapshot, string, GraphSnapshot> use)
+    {
+        var name = ShapeCards.FreeName(wanted, PointSetNames());
+        EditDocument($"Add shape {name}", before =>
+        {
+            var root = GraphLayers.Ensure(before, GraphLayer.Attribute, out var layer);
+            var graph = layer.ChildGraph ?? new([], []);
+            var card = create(name, graph.Nodes.Count == 0 ? 0 : graph.Nodes.Max(node => node.X) + 240);
+            return use(MapNode(root, layer.Id, node => node with { ChildGraph = graph with { Nodes = [.. graph.Nodes, card] } }), name);
+        });
+        return name;
+    }
+
+    /// <summary>Changes the recipe of a shape card from any graph of the document.</summary>
+    public void EditShapeCard(string name, Func<ProceduralRecipe, ProceduralRecipe> edit)
+    {
+        if (ShapeCardOf(name) is not { } source) throw new InvalidOperationException(LocalizationService.Shared.Get("PointSet.EmitNoCard", name));
+        var recipe = edit(source.Recipe);
+        try { ProceduralResourceSchema.Validate(recipe, "ProceduralModel"); }
+        catch (InvalidDataException error) { throw new InvalidOperationException(error.Message, error); }
+        EditDocument($"Edit shape {name}", before => MapNode(before, source.Card.Id, card => ProceduralGraph.WithRecipe(card, recipe)));
+    }
+
+    /// <summary>The document with parameters of one node set, for the edits above.</summary>
+    internal static GraphSnapshot WithParameters(GraphSnapshot root, Guid node, params NodeParameterSnapshot[] values) => MapNode(root, node, item => item with
+    {
+        Parameters = [.. (item.Parameters ?? []).Where(old => values.All(value => value.Id != old.Id)), .. values]
+    });
+
+    private void EditDocument(string description, Func<GraphSnapshot, GraphSnapshot> edit)
+    {
+        if (IsReadOnly) throw new InvalidOperationException("The graph is read-only.");
+        var before = _document.CreateSnapshot();
+        var after = edit(before);
+        if (!GraphSnapshot.ContentEquals(before, after)) ExecuteEdit(new ReplaceGraphSnapshotCommand(_document, before, after, description));
+    }
+}

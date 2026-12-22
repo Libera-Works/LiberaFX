@@ -92,6 +92,18 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     public NodeParameterEditorDefinition? Editor => _definition.Editor;
     public IReadOnlyList<NodeParameterChoice> StringChoices => IsGpuAttributeChoice ? GpuAttributeChoices() : IsTopologyChoice ? TopologyChoices() : IsFieldChoice ? FieldChoices() : IsPointSetChoice ? PointSetChoices() : IsEventSourceChoice ? EventSourceChoices() : (_definition.Editor?.Choices ?? [])
         .Select(choice => choice with { Name = LocalizationService.Shared.GetOrDefault(choice.DisplayNameKey, choice.Name) }).ToArray();
+    /// <summary>The Shape and the Pick of Emit from Shape (#192) have an editor of their own; null for every other parameter.</summary>
+    internal LiberaFx.Views.Graph.EmitShapeEditor? CreateEmitShapeEditor()
+    {
+        if (_exposed is not null || _node.Definition.TypeName != LiberaFx.Converter.Cpu.EmitShapes.NodeKind || Id is not ("pointSet" or "pick")) return null;
+        string Of(string id) => _node.GetParameterValue(_node.Definition.Parameters.First(value => value.Id == id)).GetString() ?? "";
+        void Set(string id, string value) => _graph.SetParameter(_node, id, JsonSerializer.SerializeToElement(value));
+        return new(_graph, new(() => (Of("pointSet"), Of("pick")), name => Set("pointSet", name), pick => Set("pick", pick),
+            (root, name, pick) => GraphWorkspaceViewModel.WithParameters(root, _node.Id, [new("pointSet", "string", JsonSerializer.SerializeToElement(name)),
+                .. pick is null ? Array.Empty<NodeParameterSnapshot>() : [new("pick", "string", JsonSerializer.SerializeToElement(pick))]]),
+            () => CanEditValue), shape: Id == "pointSet", pick: Id == "pick");
+    }
+
     public string StringChoice
     {
         get => Value.GetString() ?? "";
@@ -118,7 +130,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     }
 
     // A Point Set Sample / Point Set Info's Point Set: one of the Attribute Graph's Point Set Outputs.
-    private bool IsPointSetChoice => _exposed is null && _node.Definition.TypeName is "PointSetSample" or "PointSetInfo" or "PointSetCount" or "PointSetCurveSample" or "PointSetCurveFollow" or ProceduralGeometryGraph.CopyKind or ProceduralGeometryGraph.SweepKind && Id == "pointSet" ||
+    private bool IsPointSetChoice => _exposed is null && _node.Definition.TypeName is "PointSetSample" or "EmitFromShape" or "PointSetInfo" or "PointSetCount" or "PointSetCurveSample" or "PointSetCurveFollow" or ProceduralGeometryGraph.CopyKind or ProceduralGeometryGraph.SweepKind && Id == "pointSet" ||
         _exposed is null && _node.Definition.TypeName == "PointSetSample" && Id == "fitTo";
 
     // #225: Render Particle Custom of GPU particles names one of the GPU Particle's attributes.

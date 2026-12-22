@@ -44,6 +44,19 @@ public static class ShapeCards
             ? next with { SegmentsU = u, SegmentsV = v } : next;
     }
 
+    /// <summary>A Sphere and a Circle have a radius while they are round; everything else has a size on each axis.</summary>
+    public static bool IsRound(ProceduralRecipe recipe) => ProceduralResourceSchema.ShapeNames[recipe.Shape] switch
+    {
+        "Sphere" => recipe.Size[0] == recipe.Size[1] && recipe.Size[1] == recipe.Size[2],
+        "Disk" => recipe.Size[0] == recipe.Size[2],
+        _ => false
+    };
+
+    public static ProceduralRecipe WithRadius(ProceduralRecipe recipe, float radius) => recipe with
+    {
+        Size = [radius * 2, ProceduralResourceSchema.ShapeNames[recipe.Shape] == "Disk" ? recipe.Size[1] : radius * 2, radius * 2]
+    };
+
     /// <summary>The recipe of a new shape.</summary>
     public static ProceduralRecipe Recipe(string shape)
     {

@@ -1,4 +1,4 @@
-namespace LiberaFx.Services.PointSets;
+namespace LiberaFx.Converter.Cpu;
 
 /// <summary>
 /// What a shape can do (#192, docs/design/shape-attribute.md §2): the mark on its card. Open and Folded are both shown as

@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 473 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 474 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -52,7 +52,7 @@ This reference covers 473 built-in authoring definitions. Some typed variants ar
 - [Rendering and particles](#category-visuals)
   - [Rendering (10)](#family-14)
   - [Ribbon (2)](#family-group-ribbon)
-  - [Emitters (12)](#family-group-emitters)
+  - [Emitters (13)](#family-group-emitters)
   - [CPU Particles (64)](#family-group-cpu-particles)
   - [GPU (8)](#family-2)
 - [Authoring and preview](#category-tools)
@@ -3006,6 +3006,20 @@ This reference covers 473 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Center `center` (`vector3`): `[0, 0, 0]`
   - Radius `radius` (`float`): `1`
+
+<span id="node-emitfromshape"></span>
+#### Emit from Shape
+
+`EmitFromShape` — Gives each new particle a place on a shape of the Attribute Graph: on its points, its surface, its edge or inside it. Follow emitter moves and turns the place with the effect. Offset is added in the shape's own space.
+
+- **Inputs:** Offset `offset`: `FloatX3`
+- **Outputs:** Position `position`: `FloatX3`, Normal `normal`: `FloatX3`, Location `location`: `Location`
+- **Usable in:** CPU stage
+- **Settings and defaults:**
+  - Shape `pointSet` (`string`): `""`
+  - Pick `pick` (`string`): `"surface"`
+  - Offset `offset` (`vector3`): `[0, 0, 0]`
+  - Follow emitter `followEmitter` (`bool`): `true`
 
 <span id="node-emitterburst"></span>
 #### Emitter Burst

@@ -188,6 +188,14 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
         }
         return valid;
     }
+    /// <summary>The document with another shape at a Spawn step of this particle.</summary>
+    internal GraphSnapshot WithSpawnShape(GraphSnapshot root, string step, GpuSpawnShapeSettings shape)
+    {
+        var state = GpuParticleEditorService.ReadState(Graph.GetNode(ContainerId));
+        var program = state.Program with { Flow = state.Program.Flow.Select(flow => flow.Id == step ? flow with { SpawnShape = shape } : flow).ToList() };
+        return GraphWorkspaceViewModel.WithParameters(root, ContainerId, new NodeParameterSnapshot(GpuParticleEditorService.ParameterId, "gpuState",
+            JsonSerializer.SerializeToElement(state with { Program = program }, GpuParticleEditorService.Json)));
+    }
     public void Edit(GpuEdit first, params GpuEdit[] remaining)
     {
         GpuParticleEditorService.Apply(Graph, ContainerId, [first, .. remaining]);

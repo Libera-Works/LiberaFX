@@ -730,33 +730,22 @@ public partial class GpuWorkspaceView : UserControl
             Text = LocalizationService.Shared.Get("Gpu.EmitterShape"),
             FontWeight = FontWeight.SemiBold
         });
-        var shapeChoice = new ComboBox();
-        foreach (var kind in Enum.GetValues<GpuSpawnShapeKind>())
-            shapeChoice.Items.Add(new ComboBoxItem
-            {
-                Content = LocalizationService.Shared.Get("Gpu.EmitterShape." + kind),
-                Tag = kind
-            });
-        shapeChoice.SelectedItem = shapeChoice.Items
-            .OfType<ComboBoxItem>().Single(item => item.Tag is GpuSpawnShapeKind kind && kind == current.Kind);
-        Avalonia.Automation.AutomationProperties.SetName(
-            shapeChoice, LocalizationService.Shared.Get("Gpu.EmitterShape"));
-        shapeChoice.SelectionChanged += (_, _) =>
-        {
-            if (shapeChoice.SelectedItem is ComboBoxItem { Tag: GpuSpawnShapeKind kind } &&
-                kind != current.Kind)
-                Run(() => vm.Edit(new()
-                {
-                    Action = "flow-update",
-                    Flow = flow with { SpawnShape = current with { Kind = kind } }
-                }));
-        };
-        panel.Children.Add(shapeChoice);
+        void Set(GpuSpawnShapeSettings shape) => vm.Edit(new() { Action = "flow-update", Flow = flow with { SpawnShape = shape } });
+        // #192: one point, or a shape of the Attribute Graph. A program that still has a shape of its own shows it until it is changed.
+        IReadOnlyList<(string Name, bool Current, Action Choose)> Others() => [.. Enum.GetValues<GpuSpawnShapeKind>()
+            .Where(kind => kind == GpuSpawnShapeKind.Point || kind == current.Kind)
+            .Select(kind => (LocalizationService.Shared.Get("Gpu.EmitterShape." + kind), kind == current.Kind && current.PointSet is null,
+                (Action)(() => Set(kind == current.Kind ? current with { PointSet = null, Picked = null } : new() { Kind = kind }))))];
+        var target = new LiberaFx.Views.Graph.EmitShapeTarget(() => (current.PointSet ?? "", current.Pick),
+            name => Set(new() { PointSet = name, Picked = current.Pick }), pick => Set(new() { PointSet = current.PointSet, Picked = pick }),
+            (root, name, pick) => vm.WithSpawnShape(root, flow.Id, new() { PointSet = name, Picked = pick ?? current.Pick }), () => !vm.Graph.IsReadOnly, Others);
+        panel.Children.Add(new LiberaFx.Views.Graph.EmitShapeEditor(vm.Graph, target));
         panel.Children.Add(new TextBlock
         {
             Text = LocalizationService.Shared.Get("Gpu.EmitterShapeHelp"),
             TextWrapping = TextWrapping.Wrap
         });
+        if (current.PointSet is not null) return;
         if (current.Kind == GpuSpawnShapeKind.Box)
         {
             var halfExtents = current.HalfExtents;

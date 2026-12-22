@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.PointSets;
 using LiberaFx.Services.Settings;
@@ -46,6 +47,31 @@ public sealed partial class LayerFlowView
         ToolTip.SetTip(chip, LocalizationService.Shared.Get($"Layers.Ability.{Mark(ability)}.Tip"));
         AutomationProperties.SetAutomationId(chip, "ShapeAbility");
         return chip;
+    }
+
+    // What the points that leave a card can do: the mark of the source they come from.
+    private static ShapeAbility? AbilityAt(GraphSnapshot graph, Guid card)
+    {
+        try
+        {
+            // A card that takes no points is a source itself.
+            var self = graph.Nodes.FirstOrDefault(node => node.Id == card);
+            if (self is not null && GraphNodeDefinition.Find(self.Kind)?.InputPorts?.Any(port => port.Id == "model") == true) self = null;
+            return (self ?? PointSetTable.Source(graph, card)?.Source) is { } source ? EmitShapes.AbilityOf(source, model => PointSetCardStats.Get(model)?.Ability) : null;
+        }
+        catch (InvalidDataException) { return null; } // an unfinished chain has no mark
+    }
+
+    // The form of a wire says the same as the mark: thick for a solid, a line for a surface, dashes for lines, dots for points.
+    private static void MarkWire(Avalonia.Controls.Shapes.Path wire, ShapeAbility? ability)
+    {
+        if (ability is not { } known) return;
+        switch (Mark(known))
+        {
+            case "Solid": wire.StrokeThickness += 2; break;
+            case "Lines": wire.StrokeDashArray = [5, 3]; break;
+            case "Points": wire.StrokeDashArray = [.1, 2.5]; wire.StrokeLineCap = PenLineCap.Round; wire.StrokeThickness += 1; break;
+        }
     }
 
     private void AddShapeDetails(GraphWorkspaceViewModel graph, GraphNodeViewModel node, GraphNodeSnapshot model, StackPanel body)
@@ -149,17 +175,13 @@ public sealed partial class LayerFlowView
     {
         var text = LocalizationService.Shared;
         var size = recipe.Size;
-        var shape = ProceduralResourceSchema.ShapeNames[recipe.Shape];
-        var round = shape == "Sphere" && size[0] == size[1] && size[1] == size[2] || shape == "Disk" && size[0] == size[2];
+        var round = ShapeCards.IsRound(recipe);
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(round ? "Auto,*" : "Auto,*,*,*"), ColumnSpacing = 4 };
         grid.Children.Add(new TextBlock { Text = text.Get(round ? "Layers.Shape.Radius" : "Procedural.Size"), VerticalAlignment = VerticalAlignment.Center });
         if (round)
         {
-            var radius = Field(node, "Radius", Format(size[0] / 2), editable, value =>
-            {
-                var across = Number(value) * 2;
-                Save(graph, node, recipe with { Size = shape == "Disk" ? [across, size[1], across] : [across, across, across] });
-            }, text.Get("Layers.Shape.Radius"));
+            var radius = Field(node, "Radius", Format(size[0] / 2), editable,
+                value => Save(graph, node, ShapeCards.WithRadius(recipe, Number(value))), text.Get("Layers.Shape.Radius"));
             Grid.SetColumn(radius, 1);
             grid.Children.Add(radius);
         }

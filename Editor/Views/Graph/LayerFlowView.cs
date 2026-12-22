@@ -121,7 +121,7 @@ public sealed partial class LayerFlowView : UserControl
         DetachedFromVisualTree += (_, _) => { _attached = false; Observe(); };
     }
 
-    private static IBrush ThemeBrush(string key) =>
+    internal static IBrush ThemeBrush(string key) =>
         Application.Current?.TryGetResource(key, Application.Current.ActualThemeVariant, out var value) == true && value is IBrush brush
             ? brush : Brushes.Gray;
 
@@ -265,6 +265,7 @@ public sealed partial class LayerFlowView : UserControl
             var end = new Point(to.X + CardWidth / 2, to.Y);
             var selected = graph.SelectedConnections.Contains(edge);
             var wire = WirePath(start, end, selected ? ThemeBrush("EffectSelectionBorderBrush") : ThemeBrush("EffectMutedForegroundBrush"), selected ? 3 : 2);
+            if (snapshot is not null) MarkWire(wire, AbilityAt(snapshot, edge.Source.Id));
             var hit = WirePath(start, end, Brushes.Transparent, 20);
             var captured = edge;
             hit.PointerPressed += (_, e) =>
@@ -316,7 +317,15 @@ public sealed partial class LayerFlowView : UserControl
     {
         var selected = graph.SelectedNodes.Contains(node);
         var body = new StackPanel { Spacing = 4 };
-        body.Children.Add(new TextBlock { Text = node.DisplayName, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+        var heading = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 6 };
+        heading.Children.Add(new TextBlock { Text = node.DisplayName, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+        if (snapshot is not null && !IsShape(node) && AbilityAt(snapshot, node.Id) is { } mark)
+        {
+            var chip = AbilityChip(mark);
+            Grid.SetColumn(chip, 1);
+            heading.Children.Add(chip);
+        }
+        body.Children.Add(heading);
         // A Custom Topology or Point Attributes card owns a value graph: its card opens it.
         if (node.Definition.RenderGraph is not null)
         {
@@ -373,7 +382,12 @@ public sealed partial class LayerFlowView : UserControl
         if (node.Definition.InputPorts is { Count: > 0 })
             host.Children.Add(Handle(CardWidth / 2 - 6, -6, input: true, node, graph));
         if (HasOutput(node))
-            host.Children.Add(Handle(CardWidth / 2 - 6, HeightOf(node) - 6, input: false, node, graph));
+        {
+            var output = Handle(CardWidth / 2 - 6, HeightOf(node) - 6, input: false, node, graph);
+            if (snapshot is not null && AbilityAt(snapshot, node.Id) is { } ability)
+                ToolTip.SetTip(output, $"{AbilityText(ability)}: {LocalizationService.Shared.Get($"Layers.Ability.{Mark(ability)}.Tip")}\n{LocalizationService.Shared.Get("Layers.FlowOutput")}");
+            host.Children.Add(output);
+        }
         Canvas.SetLeft(host, point.X);
         Canvas.SetTop(host, point.Y);
         return host;

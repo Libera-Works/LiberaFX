@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "typeId": "7c7e1000-2521-4bdb-b8a0-2100000000a6",
+  "namespace": "LiberaFx",
+  "kind": "EmitFromShape",
+  "name": "Emit from Shape",
+  "displayNameKey": "PointSet.Node.EmitFromShape",
+  "descriptionKey": "PointSet.Help.EmitFromShape",
+  "group": "Emitters",
+  "groupNameKey": "Editor.NodeGroup.Emitters",
+  "portType": "FloatX3",
+  "portCategory": "Parameter",
+  "places": { "cpuStage": "usable" },
+  "inputPorts": [
+    { "id": "offset", "name": "Offset", "portType": "FloatX3", "category": "Parameter", "displayNameKey": "PointSet.EmitOffset" }
+  ],
+  "outputPorts": [
+    { "id": "position", "name": "Position", "portType": "FloatX3", "category": "Parameter", "displayNameKey": "PointSet.EmitPosition" },
+    { "id": "normal", "name": "Normal", "portType": "FloatX3", "category": "Parameter", "displayNameKey": "PointSet.EmitNormal" },
+    { "id": "location", "name": "Location", "portType": "Location", "category": "Parameter", "displayNameKey": "PointSet.Location" }
+  ],
+  "parameters": [
+    { "id": "pointSet", "name": "Shape", "displayNameKey": "PointSet.EmitShape", "type": "string", "defaultValue": "",
+      "editor": { "kind": "choices", "choices": [ { "value": "", "name": "(none)", "displayNameKey": "PointSet.None" } ] } },
+    { "id": "pick", "name": "Pick", "displayNameKey": "PointSet.Domain", "type": "string", "defaultValue": "surface",
+      "editor": { "kind": "choices", "choices": [
+        { "value": "points", "name": "Points", "displayNameKey": "PointSet.Pick.Points" },
+        { "value": "surface", "name": "Surface", "displayNameKey": "PointSet.Pick.Surface" },
+        { "value": "edge", "name": "Edge", "displayNameKey": "PointSet.Pick.Edge" },
+        { "value": "inside", "name": "Inside", "displayNameKey": "PointSet.Pick.Inside" }
+      ] } },
+    { "id": "offset", "name": "Offset", "displayNameKey": "PointSet.EmitOffset", "type": "vector3", "defaultValue": [0, 0, 0] },
+    { "id": "followEmitter", "name": "Follow emitter", "displayNameKey": "PointSet.EmitFollow", "type": "bool", "defaultValue": true }
+  ]
+}

@@ -675,6 +675,12 @@ internal static class Program
             LiberaFx.Tests.ShapeCardTests.Run(args.Length > 1 ? args[1] : null);
             return;
         }
+        if (args is ["--emit-shapes"] or ["--emit-shapes", _])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.EmitShapeTests.Run(args.Length > 1 ? args[1] : null);
+            return;
+        }
         if (args is ["--graph-layers"])
         {
             InitializeIsolatedUi();

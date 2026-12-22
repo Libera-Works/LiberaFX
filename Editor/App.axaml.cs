@@ -37,6 +37,8 @@ public partial class App : Application
         LocalizationService.Initialize(this);
         // The compiler reports type mismatches as data; the editor shows them in the user's language.
         GraphTypeDiagnostics.Presenter = GraphConversionPresentation.DescribeMismatches;
+        // #192: whether an emitter can use the inside of a shape is seen on its faces, which Core makes.
+        LiberaFx.Converter.Cpu.EmitShapes.Measure = LiberaFx.Services.PointSets.ShapeMeasure.Of;
         _serverSettings = new ServerSettingsService();
         _crashReports = new CrashReportLifecycle();
     }

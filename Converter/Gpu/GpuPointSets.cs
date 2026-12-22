@@ -55,9 +55,13 @@ public static class GpuPointSets
     public static IReadOnlyList<string> Used(GpuProgram program) =>
         program.Kernels.SelectMany(kernel => kernel.Nodes)
             .Where(node => node.Op is GpuOp.PointSetSample or GpuOp.PointSetCount && node.Resource is not null)
-            .Select(node => node.Resource!).Distinct(StringComparer.Ordinal).ToArray();
+            .Select(node => node.Resource!).Concat(Spawned(program)).Distinct(StringComparer.Ordinal).ToArray();
 
-    public static bool Reads(GpuProgram program) => program.Kernels.Any(kernel => kernel.Nodes.Any(node => IsPointSetOp(node.Op)));
+    // #192: the shape the Spawn step names, before the effect's compiler replaces it.
+    private static IEnumerable<string> Spawned(GpuProgram program) =>
+        program.Flow.Select(step => step?.SpawnShape?.PointSet?.Trim()).Where(name => name is { Length: > 0 }).Select(name => name!);
+
+    public static bool Reads(GpuProgram program) => Spawned(program).Any() || program.Kernels.Any(kernel => kernel.Nodes.Any(node => IsPointSetOp(node.Op)));
 
     internal static int Index(IReadOnlyList<string> table, string set)
     {

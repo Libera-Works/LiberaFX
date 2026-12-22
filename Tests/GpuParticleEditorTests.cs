@@ -534,13 +534,13 @@ internal static class GpuParticleEditorTests
         var emitterShapePicker = view.FindControl<StackPanel>("NodeInspector")!.GetLogicalDescendants()
             .OfType<ComboBox>().Single(combo =>
                 Avalonia.Automation.AutomationProperties.GetName(combo) ==
-                LocalizationService.Shared.Get("Gpu.EmitterShape"));
+                LocalizationService.Shared.Get("PointSet.EmitShape"));
         Check(new[] { "Spawn", "Update", "GPU Sprite Renderer" }.All(kind =>
                 flowLabels.Any(text => text.Contains(kind, StringComparison.Ordinal))),
             "The actual flow view presents every authored stage");
-        Check(emitterShapePicker.SelectedItem is ComboBoxItem { Content: "Point" } &&
-            emitterShapePicker.Items.OfType<ComboBoxItem>().Count() == 4,
-            "The Spawn card presents all initial-emission shapes, separately from RenderSprite");
+        Check(emitterShapePicker.SelectedItem as string == LocalizationService.Shared.Get("Gpu.EmitterShape.Point") &&
+            emitterShapePicker.Items.Count == 4,
+            "The Spawn card offers one point and three new shapes (#192), separately from RenderSprite");
         Check(!flowLabels.Contains(GpuFlowVisualization.Create(view.Workspace.State).Summary) &&
               !flowLabels.Contains(LocalizationService.Shared.Get("Gpu.ResourcesTargets")),
             "The GPU particle flow has no low-level resource list or source-validation summary");
@@ -573,6 +573,10 @@ internal static class GpuParticleEditorTests
         var shapeUiGraph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var shapeUiContainer = GpuParticleEditorService.Create(shapeUiGraph);
         var shapeUiView = new GpuWorkspaceView();
+        // A program from before #192 has a shape of its own; its size can be changed until another shape is chosen.
+        var oldShapeStep = GpuParticleEditorService.ReadProgram(shapeUiGraph.GetNode(shapeUiContainer.Id)).Flow.Single(flow => flow.Kind == FlowKind.Spawn);
+        GpuParticleEditorService.Apply(shapeUiGraph, shapeUiContainer.Id, [new() { Action = "flow-update",
+            Flow = oldShapeStep with { SpawnShape = new() { Kind = GpuSpawnShapeKind.Box } } }]);
         shapeUiView.Open(shapeUiGraph, shapeUiContainer.Id);
         var spawnFlowId = GpuParticleEditorService.ReadProgram(shapeUiGraph.GetNode(shapeUiContainer.Id)).Flow
             .Single(flow => flow.Kind == FlowKind.Spawn).Id;
@@ -582,14 +586,13 @@ internal static class GpuParticleEditorTests
         ComboBox ShapePicker() => shapeUiView.FindControl<StackPanel>("NodeInspector")!
             .GetLogicalDescendants().OfType<ComboBox>().Single(combo =>
                 Avalonia.Automation.AutomationProperties.GetName(combo) ==
-                LocalizationService.Shared.Get("Gpu.EmitterShape"));
-        ShapePicker().SelectedItem = ShapePicker().Items.OfType<ComboBoxItem>()
-            .Single(item => item.Tag is GpuSpawnShapeKind.Box);
+                LocalizationService.Shared.Get("PointSet.EmitShape"));
+        Check(ShapePicker().SelectedItem as string == LocalizationService.Shared.Get("Gpu.EmitterShape.Box"), "The old shape is shown");
         var boxInputs = shapeUiView.FindControl<StackPanel>("NodeInspector")!
             .GetLogicalDescendants().OfType<TextBox>().Where(input => new[] {
                 "Gpu.EmitterHalfExtentX", "Gpu.EmitterHalfExtentY", "Gpu.EmitterHalfExtentZ" }.Any(key =>
                 Avalonia.Automation.AutomationProperties.GetName(input) == LocalizationService.Shared.Get(key))).ToArray();
-        Check(boxInputs.Length == 3, "Selecting Box reveals all three half-extents: " + string.Join(", ",
+        Check(boxInputs.Length == 3, "An old Box shows all three half-extents: " + string.Join(", ",
             boxInputs.Select(input => Avalonia.Automation.AutomationProperties.GetName(input) + "=" + input.Text)));
         boxInputs[0].Text = "2";
         boxInputs[1].Text = "3";

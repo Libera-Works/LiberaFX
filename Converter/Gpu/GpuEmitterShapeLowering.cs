@@ -5,13 +5,14 @@ namespace LiberaFx.Converter.Gpu;
 /// operators Emitter Box, Sphere and Circle (a lowering handler).
 /// The authoring JSON remains intact; generated nodes exist only in the compiled snapshot.
 /// </summary>
-internal static class GpuEmitterShapeLowering
+public static class GpuEmitterShapeLowering
 {
     private const double Tau = Math.PI * 2;
 
     /// <summary>Moves the Spawn position into the Spawn step's shape, and into the emitter's frame when the program asks for it.</summary>
     public static GpuProgram LowerSpawnShape(GpuProgram program)
     {
+        program = LowerNamedShape(program); // a program that is looked at without its effect
         var spawn = program.Flow.SingleOrDefault(flow => flow.Kind == FlowKind.Spawn);
         if (spawn is null || !program.TransformEmitterShape && spawn.SpawnShape is not { Kind: not GpuSpawnShapeKind.Point }) return program;
         var shape = spawn.SpawnShape ?? new GpuSpawnShapeSettings();
@@ -45,6 +46,56 @@ internal static class GpuEmitterShapeLowering
         else
             writes.Add(new AttributeWrite(b.Id(), "Position", positioned));
 
+        var kernels = program.Kernels.ToList();
+        kernels[kernelIndex] = kernel with { Nodes = b.Nodes, Writes = writes };
+        return program with { Kernels = kernels };
+    }
+
+    /// <summary>
+    /// The Spawn step's named shape (#192) without its name. <paramref name="bare"/> ("Sphere", "Box" or "Disk", with its size)
+    /// is a formula: the step's own shape setting when it is round, otherwise the shape operators with a scale. Null reads the
+    /// Point Set. The place is added to the Position the kernel writes, as with a shape setting.
+    /// </summary>
+    public static GpuProgram LowerNamedShape(GpuProgram program, string? bare = null, float[]? size = null, bool standing = false)
+    {
+        var stepIndex = program.Flow.FindIndex(flow => flow.SpawnShape?.PointSet is { Length: > 0 });
+        if (stepIndex < 0) return program;
+        var step = program.Flow[stepIndex];
+        var shape = step.SpawnShape!;
+        GpuProgram With(GpuSpawnShapeSettings setting) =>
+            program with { Flow = program.Flow.Select((flow, index) => index == stepIndex ? flow with { SpawnShape = setting } : flow).ToList() };
+        var half = size?.Select(side => (double)(side / 2)).ToArray() ?? [];
+        if (bare == "Box") return With(new() { Kind = GpuSpawnShapeKind.Box, HalfExtents = [.. half] });
+        if (bare == "Sphere" && half[0] == half[1] && half[1] == half[2]) return With(new() { Kind = GpuSpawnShapeKind.Sphere, Radius = half[0] });
+        if (bare == "Disk" && standing && half[0] == half[2]) return With(new() { Kind = GpuSpawnShapeKind.Circle, Radius = half[0] });
+        program = With(new());
+        var kernelIndex = program.Kernels.FindIndex(kernel => kernel.Id == step.Kernel);
+        if (kernelIndex < 0) return program;
+        var kernel = program.Kernels[kernelIndex];
+        var b = new GpuKernelBuilder(kernel, "__gpuNamedShape_");
+        string offset;
+        if (bare is null)
+        {
+            var location = b.Add(new GpuNode
+            {
+                Id = b.Id(), Op = GpuOp.PointSetSample, Type = GpuType.Float4, Inputs = [b.Constant(-1)], Resource = shape.PointSet!.Trim(),
+                ComponentIndex = shape.Pick == "points" ? 0 : 1
+            });
+            offset = b.Add(new GpuNode { Id = b.Id(), Op = GpuOp.PointSetRead, Type = GpuType.Float3, Inputs = [location], ComponentIndex = 0 });
+        }
+        else
+        {
+            var place = b.Add(bare == "Sphere" ? GpuOp.EmitterSphere : GpuOp.EmitterCircle, GpuType.Float3, [b.Constant(1)]);
+            string Lane(int lane, int side) => b.Float(GpuOp.Mul, b.Component(place, lane), b.Constant(half[side]));
+            offset = bare == "Sphere" ? b.Vector(GpuOp.Compose, Lane(0, 0), Lane(1, 1), Lane(2, 2))
+                : standing ? b.Vector(GpuOp.Compose, Lane(0, 0), Lane(1, 2), b.Constant(0))
+                : b.Vector(GpuOp.Compose, Lane(0, 0), b.Constant(0), Lane(1, 2));
+        }
+        var writes = kernel.Writes.ToList();
+        var write = writes.FindIndex(item => item.Attribute == "Position");
+        var position = b.Vector(GpuOp.Add, write >= 0 ? writes[write].Value : b.Uniform("emitterPosition", GpuType.Float3), offset);
+        if (write >= 0) writes[write] = writes[write] with { Value = position };
+        else writes.Add(new AttributeWrite(b.Id(), "Position", position));
         var kernels = program.Kernels.ToList();
         kernels[kernelIndex] = kernel with { Nodes = b.Nodes, Writes = writes };
         return program with { Kernels = kernels };

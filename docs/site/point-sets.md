@@ -67,7 +67,7 @@ Right-click in the Attribute Graph and choose **Add Node ▸ Shape**: Sphere, Bo
 * **Shape, segments and size:** a sphere and a circle have a **Radius**; other shapes have a size on each axis. A sphere starts with 32 × 16 segments.
 * **+ Modifier:** adds a modifier such as Twist or Bend. Press a modifier to turn it off, delete it or change its values.
 * **Open as graph:** all settings of the shape. It is the same Procedural Model graph as before.
-* **The mark** says what the shape can do: **Solid** (closed, it has an inside), **Surface** (faces only), **Lines** or **Points**.
+* **The mark** says what the shape can do: **Solid** (closed, it has an inside), **Surface** (faces only), **Lines** or **Points**. The wires say the same: thick, thin, dashed or dotted.
 * **"Moves: CPU particles see it one frame later."** appears when a modifier moves the shape. GPU particles see it in the same frame.
 
 Use a **Point Set Output** when cards such as Point Attributes, Point Set Weight or Sort Points come after the shape.
@@ -90,6 +90,26 @@ The viewer opens for a Procedural Model, an Engine Mesh or a Skeletal Mesh (in i
 [![The particle Spawn stage: Point Set Sample into Read Point Attributes, then Transform Point and Spawn Output](images/editor/point-set-emitter-en.png)](images/editor/point-set-emitter-en.png)
 
 Play the preview: the particles leave the sphere's surface. Set **Pick** to **Vertex** to emit from the points themselves. **Index** (0 or more) picks that triangle or vertex instead of a random one; −1 picks at random. **Index mode** says what an index past the end does: **Wrap** starts again from 0, **Clamp** stays on the last one, and **Fit to another set** scales it by the two sets' counts (see [One particle per point](#one-particle-per-point)). The same **Random stream** gives a particle the same place in Spawn and Update.
+
+### Emit from Shape: one node for a simple emitter {#emit-from-shape}
+
+**Emit from Shape** does the three steps above in one node: it picks a place, reads its **Position** and **Normal**, and moves both with the emitter.
+
+[![Emit from Shape with a sphere, used from its inside](images/editor/emit-from-shape-en.png)](images/editor/emit-from-shape-en.png)
+
+* **Shape:** a Point Set of the Attribute Graph. **New: Sphere**, **New: Box** and **New: Circle** at the end of the list make the shape there and use it at once.
+* **Size:** changes the shape for everything that reads it. With more than one reader the node says how many there are, and **Make a copy** gives this emitter a shape of its own.
+* **Pick:** **Inside**, **Surface** (evenly by area), **Edge** (of a Circle, or along a line) or **Points**.
+* **Offset** moves the place in the shape's own space. **Follow emitter** moves and turns the place with the effect.
+* **Location** is for **Read Point Attributes** (UV0, Color and your own attributes). A place inside a shape, or on the edge of a circle, has none.
+
+What a shape cannot do stays in the list, grey, with the reason:
+
+[![A leaf: Inside and Edge are grey, and the reason stands below](images/editor/emit-from-shape-reason-en.png)](images/editor/emit-from-shape-reason-en.png)
+
+If you change a shape so that the pick in use no longer fits, the export stops with the same sentence.
+
+A GPU Particle has the same choice at its Spawn step: see [Choose the initial Spawn shape](gpu-particles.md#choose-the-initial-spawn-shape).
 
 ### Emit from part of the shape
 

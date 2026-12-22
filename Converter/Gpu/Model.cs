@@ -182,6 +182,17 @@ public sealed record GpuSpawnShapeSettings
     public GpuSpawnShapeKind Kind { get; init; } = GpuSpawnShapeKind.Point;
     public List<double> HalfExtents { get; init; } = [1, 1, 1];
     public double Radius { get; init; } = 1;
+    /// <summary>
+    /// #192: the shape of the Attribute Graph the particles come from, by name, in place of <see cref="Kind"/>. The effect's
+    /// compiler replaces it (EmitShapeLowering).
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PointSet { get; init; }
+    /// <summary>Where on <see cref="PointSet"/>: "points", "surface", "edge" or "inside".</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Picked { get; init; }
+    [JsonIgnore]
+    public string Pick => Picked ?? "surface";
 }
 public sealed record TextSpan(int Start, int Length);
 public sealed record GpuDiagnostic(string Code, string Message, string? KernelId = null, string? NodeId = null, string? PinId = null, TextSpan? Span = null);

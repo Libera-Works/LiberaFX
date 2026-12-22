@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 473 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 474 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -52,7 +52,7 @@ title: 標準ノード図鑑
 - [描画とパーティクル](#category-visuals)
   - [描画 (10)](#family-14)
   - [リボン (2)](#family-group-ribbon)
-  - [Emitter (12)](#family-group-emitters)
+  - [Emitter (13)](#family-group-emitters)
   - [CPU パーティクル (64)](#family-group-cpu-particles)
   - [GPU (8)](#family-2)
 - [オーサリングとプレビュー](#category-tools)
@@ -3006,6 +3006,20 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - Center `center` (`vector3`): `[0, 0, 0]`
   - Radius `radius` (`float`): `1`
+
+<span id="node-emitfromshape"></span>
+#### 形状から放出
+
+`EmitFromShape` — 新しいパーティクルごとに、Attribute Graph の形状の上の場所を出します。点・表面・縁・内側から選びます。「エミッターに従う」がオンなら、場所はエフェクトと一緒に動き、回ります。オフセットは形状自身の空間で足されます。
+
+- **入力:** オフセット `offset`: `FloatX3`
+- **出力:** 位置 `position`: `FloatX3`, 法線 `normal`: `FloatX3`, Location `location`: `Location`
+- **使える場所:** CPU ステージ
+- **設定と既定値:**
+  - 形状 `pointSet` (`string`): `""`
+  - 選び方 `pick` (`string`): `"surface"`
+  - オフセット `offset` (`vector3`): `[0, 0, 0]`
+  - エミッターに従う `followEmitter` (`bool`): `true`
 
 <span id="node-emitterburst"></span>
 #### バースト Emitter

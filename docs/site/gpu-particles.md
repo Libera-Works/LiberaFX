@@ -207,12 +207,13 @@ The cards show the order the stages run in, not a live trace.
 
 ### Choose the initial Spawn shape
 
-The **Spawn position shape** selector on the Spawn card sets where new particles
-start: **Point**, **Box (volume)**, **Sphere (uniform volume)** or **Circle (XY
-circumference)**. Box uses half-extents; Sphere and Circle use a radius. The
-shape adds a random offset to the Position written in Spawn, or to the emitter
-position if Spawn writes none. After changing the size, choose **Apply shape
-dimensions** on the Spawn card.
+The **Spawn position shape** of the Spawn card sets where new particles start:
+**Point**, or a shape of the Attribute Graph. **New: Sphere**, **New: Box** and
+**New: Circle** make one in one step. Then set its size and the **Pick**: Inside,
+Surface, Edge or Points. A pick that does not fit the shape is grey and says why;
+see [Emit from Shape](point-sets.md#emit-from-shape). The shape adds a random
+offset to the Position written in Spawn, or to the emitter position if Spawn
+writes none.
 
 Set **Particle capacity** at program level and apply the change with the
 checkmark. Capacity limits the particle storage; it is not an emission rate.

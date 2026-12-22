@@ -50,7 +50,7 @@ public partial class GpuWorkspaceView : UserControl
         return panel;
     }
 
-    private void InspectRenderFlow(string flow)
+    internal void InspectRenderFlow(string flow)
     {
         _selectedRenderFlow = flow; _selectedLocalFields = false; _selectedConstraints = false; _selectedRibbonId = null; _selection = null; BuildInspector(); BuildFlow();
     }

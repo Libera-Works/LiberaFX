@@ -174,6 +174,10 @@ public static class GpuParticleEditorService
 #endif
     public static GpuEditorState ReadState(GraphNodeSnapshot node) => IsGpu(node.Kind)
         ? ReadState(node.Parameters, node.Id, node.Kind) : throw new ArgumentException("Node is not a GPU Particle.");
+    internal static GraphNodeSnapshot WithState(GraphNodeSnapshot node, GpuEditorState state) => node with
+    {
+        Parameters = [.. (node.Parameters ?? []).Where(p => p.Id != ParameterId), new(ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, Json))]
+    };
     internal static GpuEditorState WithEmissionDefaults(GpuEditorState state, GraphSnapshot? child) =>
         ParticleEmission.TryStaticDefaults(child, out var rate, out var burst)
             ? state with { Program = state.Program with { SpawnRate = rate, InitialBurst = burst == 0 ? null : burst } } : state;
@@ -285,7 +289,8 @@ public static class GpuParticleEditorService
                 p.Attributes.Any(a => a is null || a.Id is not { Length: > 0 and <= 128 } || !Enum.IsDefined(a.Type)) ||
                 p.Flow.Any(f => f is null || f.Id is not { Length: > 0 and <= 128 } || !Enum.IsDefined(f.Kind) ||
                     f.Kernel is { Length: > 128 } || f.Resource is { Length: > 128 } ||
-                    f.SpawnShape is { } shape && (!Enum.IsDefined(shape.Kind) || shape.HalfExtents is null ||
+                    f.SpawnShape is { } shape && (!Enum.IsDefined(shape.Kind) || shape.PointSet is { Length: > 128 } ||
+                        shape.Picked is not null && !LiberaFx.Converter.Cpu.EmitShapes.Picks.Contains(shape.Picked) || shape.HalfExtents is null ||
                         shape.HalfExtents.Count != 3 || shape.HalfExtents.Any(value => !double.IsFinite(value)) ||
                         !double.IsFinite(shape.Radius))) ||
                 p.Resources.Any(r => r is null || r.Id is not { Length: > 0 and <= 128 } || !Enum.IsDefined(r.Kind) ||

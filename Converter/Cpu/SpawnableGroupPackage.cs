@@ -231,6 +231,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         graph = EngineTextureWiring.Apply(graph);
         // #215: library-reading External Points become the library's nodes (before their Engine Meshes are resolved).
         graph = Services.PointSets.PointSetLibrary.Lower(graph);
+        // #192: Emit from Shape becomes a Point Set read or a formula, before the Point Sets are collected.
+        graph = EmitShapeLowering.Lower(graph);
         if (resourceContext is not null) graph = PointSetMeshResolution.Apply(graph, resourceContext);
         // The World Field graph becomes a table every CPU particle world carries (world-layers.md W2);
         // the layers themselves are not part of the Effect runtime.

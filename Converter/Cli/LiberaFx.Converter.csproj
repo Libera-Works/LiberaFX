@@ -168,6 +168,9 @@
     <Compile Include="..\Cpu\PointSetConstraintCompilation.cs" Link="Services\PointSetConstraintCompilation.cs" />
     <Compile Include="..\Cpu\GeometryPointSetBinding.cs" Link="Services\GeometryPointSetBinding.cs" />
     <Compile Include="..\Cpu\PointSetCountBinding.cs" Link="Services\PointSetCountBinding.cs" />
+    <Compile Include="..\Cpu\EmitShapes.cs" Link="Services\EmitShapes.cs" />
+    <Compile Include="..\Cpu\EmitShapeLowering.cs" Link="Services\EmitShapeLowering.cs" />
+    <Compile Include="..\Cpu\ShapeAbilities.cs" Link="Services\ShapeAbilities.cs" />
     <Compile Include="..\Cpu\ProceduralSplineKnots.cs" Link="Services\ProceduralSplineKnots.cs" />
     <Compile Include="..\Cpu\CurveNodeLowering.cs" Link="Services\CurveNodeLowering.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GroupBoundarySchema.cs" Link="Models\GroupBoundarySchema.cs" />
