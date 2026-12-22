@@ -47,7 +47,12 @@ selects that descriptor. Only fixed request.json/response.json are exchanged.
 Commands contain compiled bytes, never a path for the engine to read. Responses
 include correlated sequence, failure, selected target, and current live list.
 Only one tool/one outstanding spool command is supported; requests must be
-published by atomic rename. Replayed sequences and other-session IDs fail.
+published by atomic rename. On Windows another program, such as a virus scanner, can
+have a new file open for a moment: the endpoint then takes the command in a later
+frame, once it can also delete it, and the clients read the answer again until
+their deadline. An answer that cannot replace the old one waits in the endpoint, for
+at most 10 seconds and not past the end of the session; until it is out, no new
+command is taken. Replayed sequences and other-session IDs fail.
 No transport identifier is a pointer. A session identity is NOT a credential.
 
 python Core/tools/Invoke-LiveGameSession.py --endpoint-directory <selected-absolute-directory>

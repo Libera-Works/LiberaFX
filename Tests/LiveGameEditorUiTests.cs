@@ -128,6 +128,11 @@ internal static class LiveGameEditorUiTests
             await Wait(() => !File.Exists(Path.Combine(game.Directory, "request.json")), "timeout request drained");
             Invoke(refresh);
             await Wait(() => !model.Busy && !model.RequiresRefresh, "timeout reconciliation");
+            // A virus scanner has the answer open for a moment: the editor reads it a little later.
+            game.HoldNextResponse = true;
+            Invoke(refresh);
+            await Wait(() => !model.Busy && !game.HoldNextResponse, "an answer that is held for a moment");
+            Require(!model.RequiresRefresh && model.Instances.Count == 2, "An answer that could not be read at once counted as lost: " + model.Status);
             var previousMutations = game.Mutations;
             includeDebugDraw.IsChecked = true;
             Invoke(apply);
@@ -201,7 +206,7 @@ internal static class LiveGameEditorUiTests
         private int mutations, rejections, destroyRequests, debugDisconnects;
         public string Directory { get; }
         public string Session { get; } = Guid.NewGuid().ToString("N");
-        public volatile bool PauseResponses, RejectNextReplacement;
+        public volatile bool PauseResponses, RejectNextReplacement, HoldNextResponse;
         public int Mutations => Volatile.Read(ref mutations);
         public int Rejections => Volatile.Read(ref rejections);
         public int DestroyRequests => Volatile.Read(ref destroyRequests);
@@ -240,7 +245,7 @@ internal static class LiveGameEditorUiTests
                             File.Delete(path);
                             break;
                         }
-                        catch (IOException) when (attempt < 200) { await Task.Delay(10, stop.Token); }
+                        catch (Exception refused) when (refused is IOException or UnauthorizedAccessException && attempt < 200) { await Task.Delay(10, stop.Token); }
                     }
                     using var command = JsonDocument.Parse(text);
                     var root = command.RootElement;
@@ -282,6 +287,8 @@ internal static class LiveGameEditorUiTests
                         [new(FirstTarget, "Contract-double instance A", false, 1), new(SecondTarget, "Contract-double instance B", false, 1)]);
                     var output = Path.Combine(Directory, "response.json");
                     await File.WriteAllTextAsync(output + ".tmp", JsonSerializer.Serialize(response, Json), stop.Token);
+                    // Another program that has the new response open: it can be renamed, but not read.
+                    using var held = HoldNextResponse ? new FileStream(output + ".tmp", FileMode.Open, FileAccess.Read, FileShare.Delete) : null;
                     // The editor may be reading the previous response: Windows refuses to replace a file that is
                     // open, even with delete sharing, so the double retries for a moment.
                     for (var attempt = 0; ; ++attempt)
@@ -296,6 +303,7 @@ internal static class LiveGameEditorUiTests
                             await Task.Delay(10, stop.Token);
                         }
                     }
+                    if (held is not null) { HoldNextResponse = false; await Task.Delay(300, stop.Token); }
                 }
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested) { }

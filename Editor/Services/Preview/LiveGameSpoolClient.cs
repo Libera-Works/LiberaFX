@@ -178,6 +178,9 @@ public sealed class LiveGameSpoolClient : IDisposable
                     try { response = await ReadAsync<LiveGameResponse>(responsePath, 1024 * 1024, token); }
                     catch (FileNotFoundException) { } // Endpoint atomically replaces its response.
                     catch (JsonException) { } // A writer may have been interrupted; finite deadline applies.
+                    // Windows refuses a new file while somebody else (a virus scanner) has it open: sharing or lock violation.
+                    catch (UnauthorizedAccessException) { }
+                    catch (IOException refused) when ((refused.HResult & 0xFFFF) is 32 or 33) { }
                     if (response is not null && response.Session == Endpoint.Session && response.Sequence == requestSequence)
                     {
                         ValidateResponse(response);

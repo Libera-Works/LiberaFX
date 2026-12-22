@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cstdio>
 #include <deque>
 #include <filesystem>
@@ -434,6 +435,8 @@ struct LiveGameEndpoint::Impl final {
     bool waiting = false;
     std::string waitingSequence;
     RequestId waitingRequest{};
+    std::string unsent; // an answer that could not be written, because somebody has the old one open
+    std::chrono::steady_clock::time_point unsentSince{};
     std::string debugOwner;
     bool debugOwnerRequired = false;
 
@@ -481,7 +484,20 @@ struct LiveGameEndpoint::Impl final {
         }
         text += "]}";
         lastError = std::string(error);
-        if (!publish("response.json", text)) lastError = "Could not publish the live-session response.";
+        if (publish("response.json", text)) return;
+        unsent = std::move(text);
+        unsentSince = std::chrono::steady_clock::now();
+    }
+
+    // Writes the waiting answer. False while it waits; one that is older than the editor's deadline is dropped.
+    auto sendWaiting() -> bool
+    {
+        if (!publish("response.json", unsent)) {
+            if (std::chrono::steady_clock::now() - unsentSince < std::chrono::seconds(10)) return false;
+            lastError = "Could not publish the live-session response.";
+        }
+        unsent.clear();
+        return true;
     }
 
     auto matchesOwner(std::string_view owner) const -> bool { return validToken(owner) && owner == debugOwner; }
@@ -702,6 +718,8 @@ void LiveGameEndpoint::pump(LiveGameEngine& engine)
                 ok && completion.result == Result::Ok ? liveGameTarget(completion.instance) : std::string{});
             state.waiting = false;
         }
+        // No new command before the last answer is out: an answer never belongs to another sequence.
+        if (!state.unsent.empty() && !state.sendWaiting()) return;
         auto error = std::error_code{};
         const auto path = state.directory / "request.json";
         const auto status = std::filesystem::symlink_status(path, error);
@@ -714,10 +732,13 @@ void LiveGameEndpoint::pump(LiveGameEngine& engine)
         }
         auto text = std::string{};
         {
+            // Windows refuses a new file while somebody else (a virus scanner) has it open. The command stays for the next frame.
             auto file = std::ifstream(path, std::ios::binary);
+            if (!file) return;
             text.assign(std::istreambuf_iterator<char>(file), {});
         }
-        std::filesystem::remove(path, error);
+        // Not taken away: not carried out yet, else the next frame would answer it again as a repeat.
+        if (!std::filesystem::remove(path, error)) return;
         auto command = json::Value{};
         if (!json::parse(text, command) || !command.isObject()) {
             state.reply({}, Result::InvalidArgument, "Malformed command.");
@@ -740,6 +761,7 @@ void LiveGameEndpoint::close()
     }
     state.session = nullptr;
     state.waiting = false;
+    state.unsent.clear();
 }
 
 auto LiveGameEndpoint::directory() const -> const std::string& { return impl_->directoryText; }
