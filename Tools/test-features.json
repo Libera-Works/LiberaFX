@@ -750,15 +750,18 @@
         "docs/design/effect-node.md",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaEffectNodeTests.cpp",
         "Plugins/Unity/Editor/Tests/Host/LiberaEffectNodeVerification.cs",
-        "Plugins/Godot/Tests/effect_node_smoke.gd"
+        "Plugins/Godot/Tests/effect_node_smoke.gd",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaScopeTests.cpp",
+        "Plugins/Unity/Editor/Tests/Renderer/LiberaScopeDrawsVerification.cs",
+        "Plugins/Godot/Tests/scope_draws_smoke.gd"
       ],
       "dependsOn": ["spawnable-package", "graph-groups"],
       "tests": {
         "dotnet": ["--effect-node", "--inner-on-destroy", "--inner-particle-signal", "--wait-for-signal"],
         "ctest": ["liberafx_scope_draws_tests", "liberafx_scope_life_tests"],
-        "unreal": ["Libera.Runtime.EffectNode"],
-        "godot": ["effect_node_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEffectNodeVerification.Run"]
+        "unreal": ["Libera.Runtime.EffectNode", "Libera.Runtime.ScopeDraws", "Libera.Runtime.ScopeLife"],
+        "godot": ["effect_node_smoke", "scope_draws_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaEffectNodeVerification.Run", "LiberaFx.Unity.Editor.LiberaScopeDrawsVerification.Run"]
       },
       "smoke": { "dotnet": ["--effect-node"] }
     },

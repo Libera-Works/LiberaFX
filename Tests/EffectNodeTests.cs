@@ -397,8 +397,10 @@ internal static class EffectNodeTests
         Require((BitConverter.ToUInt32(bytes, 20) & 8) != 0, "The fixture's two Effect nodes share one body.");
         File.WriteAllBytes(Path.Combine(directory, "effect-node.lfxp"), bytes);
         File.Delete(Path.Combine(directory, "shared.lfxproj"));
+        var draws = LiberaFx.Tests.ScopeDrawsFixture.Graph();
         File.WriteAllBytes(Path.Combine(directory, LiberaFx.Tests.ScopeDrawsFixture.File),
-            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(LiberaFx.Tests.ScopeDrawsFixture.Graph())));
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(draws)));
+        File.WriteAllLines(Path.Combine(directory, LiberaFx.Tests.ScopeDrawsFixture.Nodes), LiberaFx.Tests.ScopeDrawsFixture.GpuIds(draws).Select(id => $"Gpu {id:D}"));
         File.WriteAllBytes(Path.Combine(directory, LiberaFx.Tests.ScopeLifeFixture.File),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(LiberaFx.Tests.ScopeLifeFixture.Graph())));
         File.WriteAllText(Path.Combine(directory, LiberaFx.Tests.ScopeLifeFixture.Script), LiberaFx.Tests.ScopeLifeFixture.Text.ReplaceLineEndings("\n") + "\n");

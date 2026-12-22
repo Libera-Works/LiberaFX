@@ -15,14 +15,19 @@ namespace LiberaFx.Unity.Editor
     /// --effect-node-fixtures) spawns two Effect nodes of one sample effect at x = -1.5 and x = +1.5 from On Start; the
     /// package stores their template body once (header flag 8). Checks that both spawn as their own instances, draw on
     /// their own sides of the camera, and end by themselves (a Stop notice each), after which the effect ends and
-    /// releases its draws. Exits the Editor (0 = pass).
+    /// releases its draws. Then scope-life.lfxp (#369): the game hears the Signals of groups that begin and end in the steps
+    /// that scope-life.txt says. Exits the Editor (0 = pass).
     /// </summary>
     public static class LiberaEffectNodeVerification
     {
         public static async void Run()
         {
             Exception failure = null;
-            try { await Verify(); }
+            try
+            {
+                await Verify();
+                ScopeLife();
+            }
             catch (Exception error) { failure = error; }
             if (failure != null) Debug.LogError("Effect node FAILED: " + failure);
             else Debug.Log("PASS: Unity Effect node: shared body, two instances, drawing and natural end");
@@ -112,6 +117,44 @@ namespace LiberaFx.Unity.Editor
                 Object.DestroyImmediate(target);
                 Object.DestroyImmediate(pixels);
                 AssetDatabase.DeleteAsset(assetPath);
+            }
+        }
+
+        static void ScopeLife()
+        {
+            var directory = Environment.GetEnvironmentVariable("LIBERAFX_EFFECT_NODE_FIXTURES");
+            var script = File.ReadAllLines(Path.Combine(directory, "scope-life.txt")).Select(line => line.Trim().Split(' '))
+                .Where(words => words.Length == 3).Select(words => (Fire: words[0] == "fire", Step: int.Parse(words[1]), Name: words[2])).ToArray();
+            Require(script.Any(item => item.Fire) && script.Any(item => !item.Fire), "scope-life.txt is read.");
+            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, "scope-life.lfxp")));
+            var owner = new GameObject("Scope life");
+            owner.SetActive(false);
+            try
+            {
+                var component = owner.AddComponent<LiberaFxSpawnableComponent>();
+                Require(component.ConfigureForSession(asset, null, true) == NativeResult.Ok, "scope-life configuration failed.");
+                var heard = new List<string>();
+                component.GameIoEventReceived += item => { if (item.InstanceId == 0) heard.Add(item.PortName); };
+                owner.SetActive(true);
+                Require(component.Play() == NativeResult.Ok, "scope-life.lfxp does not play: " + component.LastError);
+                for (var step = 0; step <= 90; ++step)
+                {
+                    foreach (var item in script.Where(item => item.Fire && item.Step == step))
+                        Require(component.FireGameSignal(item.Name) == NativeResult.Ok, $"The game sends {item.Name}: {component.LastError}");
+                    Require(component.AdvancePreview(step / 60d) == NativeResult.Ok, $"Step {step} of scope-life: {component.LastError}");
+                    var expected = script.Where(item => !item.Fire && item.Step == step).Select(item => item.Name).OrderBy(name => name, StringComparer.Ordinal);
+                    Require(heard.OrderBy(name => name, StringComparer.Ordinal).SequenceEqual(expected),
+                        $"Step {step}: heard {string.Join(", ", heard)}, expected {string.Join(", ", expected)}.");
+                    heard.Clear();
+                }
+                Require(!component.IsRootFinished, "With End automatically when idle off the effect waits.");
+                Require(component.Stop() == NativeResult.Ok, "Stop failed.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+                Object.DestroyImmediate(asset);
             }
         }
 

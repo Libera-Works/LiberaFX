@@ -157,6 +157,14 @@
       "timeoutSeconds": 600,
       "$comment": "#180 Effect node: two Effect nodes sharing one template body spawn, draw on their own sides and end by themselves (Stop notices, root finished)."
     },
+    "LiberaFx.Unity.Editor.LiberaScopeDrawsVerification.Run": {
+      "env": {
+        "LIBERAFX_EFFECT_NODE_FIXTURES": "{fixtures}/effect-node"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "$comment": "#369: every CPU and GPU renderer inside a Spawnable Group and an Effect node, two instances at once, seen from above; Stop leaves nothing and a second play looks the same. Needs URP."
+    },
     "LiberaFx.Unity.Editor.LiberaVisibilitySkipVerification.Run": {
       "group": true,
       "env": {

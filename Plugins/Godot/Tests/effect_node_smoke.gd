@@ -4,6 +4,7 @@ extends SceneTree
 # x = -1.5 and x = +1.5 from On Start. They share one template body in the package (header flag 8). Each plays as its
 # own instance: both run the same CPU systems (two scopes each), both draw on their own side, and both end by themselves
 # (end when idle), after which the effect itself ends and its render state is released.
+# Then scope-life.lfxp (#369): the game hears the Signals of groups that begin and end in the steps that scope-life.txt says.
 
 
 func _initialize() -> void:
@@ -69,10 +70,47 @@ func run() -> void:
 	if not check(colored_pixels(image, 0, image.get_width()) == 0, "Nothing is drawn after the end"):
 		return
 	player.stop()
+	if not plays_scope_life(player):
+		return
+	player.stop()
 	viewport.queue_free()
 	await process_frame
 	print("PASS: Godot Effect node: shared body, two instances, drawing and natural end")
 	quit(0)
+
+
+func plays_scope_life(player: Variant) -> bool:
+	var folder := OS.get_environment("LIBERAFX_EFFECT_NODE_FIXTURE").get_base_dir()
+	var fire := {}
+	var hear := {}
+	for line in FileAccess.get_file_as_string(folder.path_join("scope-life.txt")).split("\n", false):
+		var words := line.split(" ")
+		var steps: Dictionary = fire if words[0] == "fire" else hear
+		steps.get_or_add(int(words[1]), []).append(words[2])
+	if not check(not fire.is_empty() and not hear.is_empty(), "scope-life.txt is read"):
+		return false
+	var heard := []
+	var listen := func(event: Dictionary) -> void:
+		if event["kind_name"] == "output_signal":
+			heard.append(event["name"])
+	player.connect("game_io_event", listen)
+	if not check(player.play_package(FileAccess.get_file_as_bytes(folder.path_join("scope-life.lfxp"))) == 0, "scope-life.lfxp plays"):
+		return false
+	player.set_process(false)
+	for step in range(91):
+		for signal_name in fire.get(step, []):
+			if not check(player.fire_game_signal(signal_name) == 0, "The game sends " + signal_name):
+				return false
+		if not check(player.advance(1.0 / 60.0 if step > 0 else 0.0) == 0, "Step %d of scope-life advances" % step):
+			return false
+		var expected: Array = hear.get(step, [])
+		expected.sort()
+		heard.sort()
+		if not check(heard == expected, "Step %d: heard %s, expected %s" % [step, heard, expected]):
+			return false
+		heard.clear()
+	player.disconnect("game_io_event", listen)
+	return check(player.is_playing(), "With End automatically when idle off the effect waits")
 
 
 func capture(viewport: SubViewport) -> Image:

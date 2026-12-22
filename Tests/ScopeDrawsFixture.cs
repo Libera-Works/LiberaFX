@@ -19,7 +19,7 @@ namespace LiberaFx.Tests;
 /// </summary>
 internal static class ScopeDrawsFixture
 {
-    public const string File = "scope-draws.lfxp", Signal = "place";
+    public const string File = "scope-draws.lfxp", Nodes = "scope-draws.nodes.txt", Signal = "place";
     public const double CellSize = 2;
     public static readonly string[] Rows = ["sprite", "model", "ribbon", "decal", "metaball", "effect"];
 
@@ -40,6 +40,10 @@ internal static class ScopeDrawsFixture
             new(at.Id, cells.Id, InstanceMatrixLowering.PortId, "value")
         ]) { AutoDestroyWhenIdle = false, FixedSeed = 1 };
     }
+
+    /// <summary>The GPU Particles in every scope (scope-draws.nodes.txt, "Gpu ID": Unity binds each by its node id).</summary>
+    public static IEnumerable<Guid> GpuIds(GraphSnapshot graph) => graph.Nodes.SelectMany(node =>
+        node.Kind.Value == "GpuParticle" ? [node.Id] : node.Kind == GraphNodeKind.SpawnableGroup ? GpuIds(node.ChildGraph!) : Enumerable.Empty<Guid>());
 
     private static GraphNodeSnapshot Cells()
     {
