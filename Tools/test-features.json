@@ -745,6 +745,8 @@
         "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Effect.cs",
         "Tests/EffectNodeTests.cs",
         "Tests/EffectNodeEndTests.cs", "Tests/InnerOnDestroyTests.cs", "Tests/InnerParticleSignalTests.cs",
+        "Tests/ScopeDrawsFixture.cs", "Tests/ScopeLifeFixture.cs", "Tests/ScopeFixtureTests.cs",
+        "Core/tests/Package/ScopeDrawsTests.cpp", "Core/tests/Package/ScopeLifeTests.cpp", "Core/tests/cmake/effect-node.cmake",
         "docs/design/effect-node.md",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaEffectNodeTests.cpp",
         "Plugins/Unity/Editor/Tests/Host/LiberaEffectNodeVerification.cs",
@@ -753,6 +755,7 @@
       "dependsOn": ["spawnable-package", "graph-groups"],
       "tests": {
         "dotnet": ["--effect-node", "--inner-on-destroy", "--inner-particle-signal", "--wait-for-signal"],
+        "ctest": ["liberafx_scope_draws_tests", "liberafx_scope_life_tests"],
         "unreal": ["Libera.Runtime.EffectNode"],
         "godot": ["effect_node_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaEffectNodeVerification.Run"]

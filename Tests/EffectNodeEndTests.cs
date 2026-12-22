@@ -11,9 +11,19 @@ internal static class EffectNodeEndTests
 {
     private const int Frames = 600;
 
+    // effect-node.md, Limits: the only reasons for which a bundled effect may be refused. Any other one is a fault.
+    private static readonly string[] Limits =
+    [
+        "; an Effect node cannot play an effect with Field, Topology or Attribute graphs yet.",
+        "'Current Camera' (Current Camera) is not usable in a Spawnable Group.",
+        "That is not supported inside a Spawnable Group or an Effect node yet; place the particle directly in the effect.",
+        "Post Process Screen must be at the top of the Effect Graph, not inside a group, particle system or spawned group."
+    ];
+
     public static void Run(string library)
     {
         var different = new List<string>();
+        var faults = new List<string>();
         var (ended, refused) = (0, 0);
         foreach (var path in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples"), "*.lfxproj").Order(StringComparer.Ordinal))
         {
@@ -23,7 +33,9 @@ internal static class EffectNodeEndTests
             try { inside = Inside(effect, library); }
             catch (Exception exception) when (exception is InvalidDataException or KeyNotFoundException)
             {
-                refused++; // effect-node.md, Limits
+                refused++;
+                if (exception is KeyNotFoundException || !Limits.Any(reason => exception.Message.Contains(reason, StringComparison.Ordinal)))
+                    faults.Add($"{Path.GetFileNameWithoutExtension(path)}: {exception.Message}");
                 if (Environment.GetEnvironmentVariable("LIBERAFX_EFFECT_NODE_REFUSED") is not null) Console.WriteLine($"{Path.GetFileNameWithoutExtension(path)}: {exception.Message}");
                 continue;
             }
@@ -32,6 +44,7 @@ internal static class EffectNodeEndTests
             if (alone != inside) different.Add($"{Path.GetFileNameWithoutExtension(path)}: alone {Step(alone)}, in an Effect node {Step(inside)}");
         }
         if (different.Count != 0) throw new InvalidOperationException($"Ends differ ({ended} end, {refused} cannot be placed):\n" + string.Join("\n", different));
+        if (faults.Count != 0) throw new InvalidOperationException("Refused for a reason that is no documented limit of an Effect node:\n" + string.Join("\n", faults));
         if (ended < 10) throw new InvalidOperationException($"Only {ended} effects ended: this checks nothing.");
         Console.WriteLine($"Effect node ends passed ({ended} effects end within {Frames} steps, {refused} cannot be placed).");
         static string Step(int? step) => step?.ToString() ?? "never";

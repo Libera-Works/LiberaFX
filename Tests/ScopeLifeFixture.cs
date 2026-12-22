@@ -1,0 +1,104 @@
+using LiberaFx.Converter.Cpu;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Assets;
+
+namespace LiberaFx.Tests;
+
+/// <summary>
+/// scope-life.lfxp and scope-life.txt (#369), written by --effect-node-fixtures: how groups begin and end, in one effect with
+/// "End automatically when idle" off. On Start spawns
+///   Outer   Life Time 0.5 s. In it, from its own On Start:
+///             Inner  Life Time 0.2 s; its On Destroy sends "innerGone" through Outer to the game
+///             Held   Life Time 0.6 s, longer than Outer; its Owner Destroy sends "heldEnded" the same way, and Outer waits for it
+///           The game's Signal "ask" goes through Outer into Inner, which answers "answered" the same way back.
+///   Played  an Effect node: a burst of 0.25 s with "End automatically when idle" on and On Destroy, "played"
+/// Outer's own On Destroy sends "outerGone", and its Destroy (natural) spawns After (0.1 s), "afterGone". Then nothing is left to do, and the effect waits. The game's Signal "again" after 1 s
+/// spawns Late (0.1 s), "lateGone".
+/// scope-life.txt is what the game does and hears, at 60 steps per second: "fire STEP NAME" and "hear STEP NAME" by step, the order
+/// within a step left open. .NET, the native test and the engine tests read the same file.
+/// </summary>
+internal static class ScopeLifeFixture
+{
+    public const string File = "scope-life.lfxp", Script = "scope-life.txt";
+
+    public const string Text = """
+        fire 6 ask
+        hear 6 answered
+        hear 12 innerGone
+        hear 16 played
+        hear 30 heldEnded
+        hear 36 outerGone
+        hear 42 afterGone
+        fire 60 again
+        hear 65 lateGone
+        """;
+
+    public static GraphSnapshot Graph()
+    {
+        var start = FinishFixtures.Node("OnStart");
+        var both = FinishFixtures.Node("Sequence");
+        var (ask, again) = (Input("ask"), Input("again"));
+        var outer = Outer();
+        var played = Played();
+        var (after, late) = (Short("After", "afterGone"), Short("Late", "lateGone"));
+        string[] heard = ["answered", "innerGone", "heldEnded", "outerGone"];
+        var outputs = heard.Select(FinishFixtures.Signal).ToArray();
+        var (afterGone, playedGone, lateGone) = (FinishFixtures.Signal("afterGone"), FinishFixtures.Signal("played"), FinishFixtures.Signal("lateGone"));
+        return new GraphSnapshot([start, both, ask, again, outer, played, after, late, .. outputs, afterGone, playedGone, lateGone],
+        [
+            new(start.Id, both.Id, "signal", "then"), new(both.Id, outer.Id, "spawn", "then_0"), new(both.Id, played.Id, "spawn", "then_1"),
+            new(ask.Id, outer.Id, InPin(outer, "ask"), "then"), new(again.Id, late.Id, "spawn", "then"),
+            .. heard.Select((name, index) => new GraphConnectionSnapshot(outer.Id, outputs[index].Id, "signal", OutPin(outer, name))),
+            new(outer.Id, after.Id, "spawn", "destroy"), new(after.Id, afterGone.Id, "signal", OutPin(after, "afterGone")), new(played.Id, playedGone.Id, "signal", OutPin(played, "finished")),
+            new(late.Id, lateGone.Id, "signal", OutPin(late, "lateGone"))
+        ]) { AutoDestroyWhenIdle = false, FixedSeed = 1 };
+    }
+
+    private static GraphNodeSnapshot Outer()
+    {
+        var start = FinishFixtures.Node("OnStart");
+        var both = FinishFixtures.Node("Sequence");
+        var ask = In("ask");
+        var (question, answer) = (In("ask"), Out("answered"));
+        var (ended, gone) = (FinishFixtures.Node("OnDestroy"), Out("innerGone"));
+        var inner = Group("Inner", [Life(0.2), question, answer, ended, gone],
+            [new(question.Id, answer.Id, "signal", "then"), new(ended.Id, gone.Id, "signal", "then")]);
+        var (owner, heldGone) = (FinishFixtures.Node("OwnerDestroy"), Out("heldEnded"));
+        var held = Group("Held", [Life(0.6), owner, heldGone], [new(owner.Id, heldGone.Id, "signal", "then")]);
+        var (over, outerGone) = (FinishFixtures.Node("OnDestroy"), Out("outerGone"));
+        var (answered, innerGone, heldEnded) = (Out("answered"), Out("innerGone"), Out("heldEnded"));
+        return Group("Outer", [Life(0.5), start, both, ask, inner, held, answered, innerGone, heldEnded, over, outerGone],
+        [
+            new(start.Id, both.Id, "signal", "then"), new(both.Id, inner.Id, "spawn", "then_0"), new(both.Id, held.Id, "spawn", "then_1"),
+            new(ask.Id, inner.Id, InPin(inner, "ask"), "then"),
+            new(inner.Id, answered.Id, "signal", OutPin(inner, "answered")), new(inner.Id, innerGone.Id, "signal", OutPin(inner, "innerGone")),
+            new(held.Id, heldEnded.Id, "signal", OutPin(held, "heldEnded")), new(over.Id, outerGone.Id, "signal", "then")
+        ]);
+    }
+
+    private static GraphNodeSnapshot Played()
+    {
+        var (destroy, finished) = (FinishFixtures.Node("OnDestroy"), FinishFixtures.Signal("finished"));
+        var effect = new GraphSnapshot([FinishFixtures.Cpu(0.25, 0), destroy, finished], [new(destroy.Id, finished.Id, "signal", "then")])
+            { AutoDestroyWhenIdle = true, FixedSeed = 1 };
+        return EffectNodeAssets.CreateNode(new EffectNodeAssets.LoadedEffect("burst.lfxproj", effect, "1", []), null, null, 0, 0);
+    }
+
+    // A group of 0.1 s whose On Destroy sends a Signal.
+    private static GraphNodeSnapshot Short(string name, string signal)
+    {
+        var (ended, gone) = (FinishFixtures.Node("OnDestroy"), Out(signal));
+        return Group(name, [Life(0.1), ended, gone], [new(ended.Id, gone.Id, "signal", "then")]);
+    }
+
+    private static GraphNodeSnapshot Group(string name, GraphNodeSnapshot[] nodes, GraphConnectionSnapshot[] edges) =>
+        FinishFixtures.Node("SpawnableGroup") with { Name = name, ChildGraph = new(nodes, edges) };
+    private static GraphNodeSnapshot Life(double seconds) => FinishFixtures.Node("LifeTime", FinishFixtures.Parameter("seconds", "float", seconds));
+    private static GraphNodeSnapshot Input(string name) => FinishFixtures.Node("InputSignal", FinishFixtures.Parameter("name", "string", name));
+    private static GraphNodeSnapshot In(string name) => FinishFixtures.Node("SpawnInputSignal") with { Name = name };
+    private static GraphNodeSnapshot Out(string name) => FinishFixtures.Node("SpawnOutputSignal") with { Name = name };
+    private static string InPin(GraphNodeSnapshot group, string name) =>
+        SpawnableGroupSchema.PortId(group.ChildGraph!.Nodes.Single(node => node.Kind.Value == "SpawnInputSignal" && node.Name == name).Id);
+    private static string OutPin(GraphNodeSnapshot group, string name) =>
+        SpawnableGroupSchema.OutputPortId(group.ChildGraph!.Nodes.Single(node => node.Kind.Value == "SpawnOutputSignal" && node.Name == name).Id);
+}

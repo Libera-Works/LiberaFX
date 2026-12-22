@@ -166,7 +166,11 @@ deep. Spawnable nesting stays limited to 12 levels.
 ## Limits
 
 - Not supported in the source effect:
-  - Field, Topology and Attribute graphs.
+  - Field, Topology and Attribute graphs;
+  - Current Camera;
+  - root Game I/O that has no Spawn I/O kind;
+  - a CPU particle with a Constraint Solver;
+  - Post Process Screen (it belongs to the effect that the game plays).
 - The parent needs the source file to preview and export. Edits to the file reach open parents when the file is
   saved or the parent's tab is shown again, and always at CLI compile time.
 - Effect nodes whose effect holds Effect nodes (or Spawnable Groups) of its own, or uses engine resources (bound

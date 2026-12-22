@@ -1358,6 +1358,12 @@ internal static class Program
             InstanceLimitTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
             return;
         }
+        if (args is ["--scope-fixtures"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.ScopeFixtureTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
+            return;
+        }
         if (args is ["--wait-for-signal"])
         {
             InitializeIsolatedUi();
@@ -1388,6 +1394,7 @@ internal static class Program
                 throw new ArgumentException("Set isolated LIBERAFX_DATA_ROOT for the Effect node regression.");
             AppBuilder.Configure<App>().UsePlatformDetect().SetupWithoutStarting();
             EffectNodeTests.Run();
+            LiberaFx.Tests.ScopeFixtureTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
             EffectNodeEndTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
             return;
         }
