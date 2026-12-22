@@ -15,13 +15,14 @@ internal static class InstanceLimitTests
         Multiplying(library);
         Waiting(library);
         Baking(library);
+        Names(library);
         Console.WriteLine("Instance limits passed.");
     }
 
     // 10 groups that each start 10 that each start 10: the last group would run 1000 instances.
     private static void Multiplying(string library)
     {
-        var inner = Group("inner", FinishFixtures.Node("LifeTime", FinishFixtures.Parameter("seconds", "float", 1d)));
+        var inner = Group("火花 inner", FinishFixtures.Node("LifeTime", FinishFixtures.Parameter("seconds", "float", 1d)));
         var middle = Ten("middle", inner);
         var outer = Ten("outer", middle);
         var root = Starts(outer);
@@ -31,6 +32,7 @@ internal static class InstanceLimitTests
             $"10 x 10 x 10 with a limit of {Limit}: {string.Join(", ", host.Spawned.Values)} instances.");
         Require(host.Counter(9) == 50 + 450 && host.Counter(10) == 0, $"Left out: {host.Counter(9)}, for memory {host.Counter(10)}.");
         Require(host.Report(memory: false) == (inner.Id, 450, Limit), $"The report names {host.Report(false)}.");
+        Require(host.Name(inner.Id) == "outer / middle / 火花 inner" && host.Name(outer.Id) == "outer", $"The names are {host.Name(inner.Id)}, {host.Name(outer.Id)}.");
         Require(host.Report(memory: true) is null, "Nothing was left out for memory.");
         Require(host.Finished, "The effect must end by itself: nothing waits for what was left out.");
     }
@@ -66,6 +68,39 @@ internal static class InstanceLimitTests
             Require(host.Spawned[hit.Id] + host.Counter(9) == 900,
                 $"600 Signals at once through a Delay {(inGroup ? "in a group" : "in the effect")}: {host.Spawned[hit.Id] - 300} instances, {host.Counter(9)} left out.");
         }
+    }
+
+    // #376: what a package stores of a name, and what the readers refuse.
+    private static void Names(string library)
+    {
+        var name = new string('\u706b', 100) + "\n"; // 300 bytes: cut after 85 whole characters
+        var group = Group(name, FinishFixtures.Node("LifeTime"));
+        var other = Group("other", FinishFixtures.Node("LifeTime"));
+        var package = SpawnableGroupPackage.Compile(new([group, other], []));
+        package = package with { Templates = [.. package.Templates.Select(template => template.ContainerId == other.Id ? template with { Name = "" } : template)] };
+        var bytes = SpawnableGroupPackageBinary.Serialize(package);
+        var read = SpawnableGroupPackageBinary.Deserialize(bytes);
+        Require(read.Templates.Single(template => template.ContainerId == group.Id).Name == name[..85], "A long name must be cut between two characters.");
+        using (var host = new Host(package, library, Limit))
+        {
+            Require(host.Name(group.Id) == name[..85], "Core read another name.");
+            Require(host.Name(other.Id) == other.Id.ToString(), $"A group without a name must give its id, not '{host.Name(other.Id)}'.");
+            Require(host.Name(Guid.NewGuid()) is null, "An unknown group has no name.");
+        }
+        var none = SpawnableGroupPackageBinary.Serialize(package with { Templates = [.. package.Templates.Select(template => template with { Name = "" })] });
+        Require(bytes.Length - none.Length == 1 + 255 + 1, $"The names take {bytes.Length - none.Length} bytes.");
+        var at = bytes.AsSpan().IndexOf(System.Text.Encoding.UTF8.GetBytes(name[..85]));
+        foreach (var broken in new byte[] { 0xff, 0x07 })
+        {
+            var copy = (byte[])bytes.Clone();
+            copy[at] = broken;
+            var refused = false;
+            try { SpawnableGroupPackageBinary.Deserialize(copy); }
+            catch (InvalidDataException) { refused = true; }
+            Require(refused, $"The converter read a name with the byte {broken:x2}.");
+            Require(Host.Loads(copy, library) is false, $"Core read a name with the byte {broken:x2}.");
+        }
+        Require(Host.Loads(bytes, library), "Core must read the whole package.");
     }
 
     // A bake reads no events; it goes on when more wait than the queue holds.
@@ -112,6 +147,31 @@ internal static class InstanceLimitTests
             var bytes = SpawnableGroupPackageBinary.Serialize(package);
             Check(Export<Create>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, limit, 0, 128, 10000, out _handle), "create");
             foreach (var template in package.Templates) Spawned[template.ContainerId] = 0;
+        }
+
+        public static bool Loads(byte[] bytes, string library)
+        {
+            var native = NativeLibrary.Load(library);
+            try
+            {
+                var create = Marshal.GetDelegateForFunctionPointer<Create>(NativeLibrary.GetExport(native, "libera_spawnable_host_create"));
+                if (create(bytes, (ulong)bytes.Length, 0, 0, 128, 10000, out var handle) != 0) return false;
+                Marshal.GetDelegateForFunctionPointer<Release>(NativeLibrary.GetExport(native, "libera_spawnable_host_release"))(handle);
+                return true;
+            }
+            finally { NativeLibrary.Free(native); }
+        }
+
+        public string? Name(Guid group)
+        {
+            var copy = Export<CopyName>("libera_spawnable_host_copy_group_name");
+            var id = group.ToByteArray(bigEndian: true);
+            var result = copy(_handle, id, null, 0, out var size);
+            if (result != 0) return null;
+            var text = new byte[size];
+            Require(copy(_handle, id, text, size - 1, out _) != 0, "A buffer that is too small must be refused.");
+            Check(copy(_handle, id, text, size, out _), "copy_group_name");
+            return System.Text.Encoding.UTF8.GetString(text);
         }
 
         public bool Finished
@@ -190,6 +250,7 @@ internal static class InstanceLimitTests
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Dispatch(ulong host, byte[] node);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Counters(ulong host, [Out] ulong[] values, uint capacity, out uint count);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReadReport(ulong host, uint memory, out Limits report);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CopyName(ulong host, byte[] group, byte[]? text, ulong capacity, out ulong size);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int NextEvent(ulong host, out Event item, out uint has);
     }
 }

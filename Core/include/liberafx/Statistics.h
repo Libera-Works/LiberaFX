@@ -197,6 +197,12 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaInstanceLimitReport {
 } LiberaInstanceLimitReport;
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_instance_limit_report(
     LiberaSpawnableHostHandle host, uint32_t memory, LiberaInstanceLimitReport* out);
+/* #376: the name of a Spawnable Group or Effect node for a message, UTF-8 without a closing 0, its owners before it
+   ("Rocket / Burst"); its id as text when the package has no name for it. destination 0: only the size.
+   LIBERA_INSUFFICIENT_WORK: capacity is too small. LIBERA_NODE_NOT_FOUND: no such group. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_group_name(
+    LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint8_t* destination, uint64_t capacity,
+    uint64_t* outByteCount);
 /* #271: the editor's CPU cost measurement of one host (docs/design/thread-provider.md has the threads; the sections
    are in Core/Source/Host/LbCostTiming.h). set_cost_timing(1) starts counting from zero, 0 (the default) stops: off, no
    clock is read. Owner thread, between advances. cost_timing copies the cumulative nanoseconds since it was turned on

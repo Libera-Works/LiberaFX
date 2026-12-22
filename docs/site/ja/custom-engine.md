@@ -125,7 +125,7 @@ host->advance(0.0, 0.0);                 // 最初のフレームで、ルート
 
 C ABI では `libera_spawnable_host_create(bytes, size, maxActivePerTemplate, memoryBudgetBytes, eventCapacity, instructionBudget, &host)` と `libera_spawnable_host_advance(host, time, delta)` です。
 
-メモリの上限は Spawnable のテンプレートごとです（既定 4 MiB）。この上限から、まずテンプレートのイベントキューを取り、残りをインスタンスの枠に使います。枠 1 つは数 KiB です（エフェクトの値と入力の分）。枠は必要になったときに今ある数と同じだけ増えます（1、2、4、8…）。そのため、使うメモリは再生中のインスタンスに必要な量の最大 2 倍になることがありますが、メモリの上限と `maxActivePerTemplate` は超えません。そのため `eventCapacity` を大きくすると、持てるインスタンスが減ります。8192 イベントなら 4 MiB のうち約 1.3 MiB を使います。1 フレームで始まる数と終わる数から決めてください。たとえば、3 つのテンプレートで毎フレーム 64 ヒットなら、テンプレートごとに始まりが約 22、終わりが約 22 なので、1024 で足ります。どちらの上限でも、超えた Spawn は作られずに数えられ、エフェクトは続きます。数は `libera_spawnable_host_counters`、いちばん多く作られなかったグループは `libera_spawnable_host_instance_limit_report` で読めます。
+メモリの上限は Spawnable のテンプレートごとです（既定 4 MiB）。この上限から、まずテンプレートのイベントキューを取り、残りをインスタンスの枠に使います。枠 1 つは数 KiB です（エフェクトの値と入力の分）。枠は必要になったときに今ある数と同じだけ増えます（1、2、4、8…）。そのため、使うメモリは再生中のインスタンスに必要な量の最大 2 倍になることがありますが、メモリの上限と `maxActivePerTemplate` は超えません。そのため `eventCapacity` を大きくすると、持てるインスタンスが減ります。8192 イベントなら 4 MiB のうち約 1.3 MiB を使います。1 フレームで始まる数と終わる数から決めてください。たとえば、3 つのテンプレートで毎フレーム 64 ヒットなら、テンプレートごとに始まりが約 22、終わりが約 22 なので、1024 で足ります。どちらの上限でも、超えた Spawn は作られずに数えられ、エフェクトは続きます。数は `libera_spawnable_host_counters`、いちばん多く作られなかったグループは `libera_spawnable_host_instance_limit_report`、その名前（持ち主も含めて "Rocket / Burst"）は `libera_spawnable_host_copy_group_name` で読めます。
 
 ### フレームの流れ
 

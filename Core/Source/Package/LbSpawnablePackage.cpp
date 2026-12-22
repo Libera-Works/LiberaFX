@@ -589,6 +589,22 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
                 }) || package.valueRoutes.empty())
                 return Result::InvalidBinary;
         }
+        if (headerFlags & kLbPackageHeaderGroupNames)
+        {
+            auto name = std::array<std::uint8_t, 255>{};
+            for (auto index = std::size_t{}; index < package.templates.size(); ++index)
+            {
+                auto length = std::uint8_t{};
+                if (!reader.readU8(length)) return Result::InvalidBinary;
+                for (auto at = std::size_t{}; at < length; ++at)
+                    if (!reader.readU8(name[at]) || name[at] < 0x20) return Result::InvalidBinary;
+                if (!spawnable_package_detail::validUtf8(name.data(), length)) return Result::InvalidBinary;
+                package.groupNames.push_back(length);
+                package.groupNames.insert(package.groupNames.end(), name.begin(), name.begin() + length);
+            }
+            if (package.groupNames.size() == package.templates.size()) return Result::InvalidBinary; // no name at all
+            package.groupNames.shrink_to_fit();
+        }
         // #141: the saved asset's identity closes the package when the header flag says so (never all zero).
         if (headerFlags & kLbPackageHeaderAssetId)
         {

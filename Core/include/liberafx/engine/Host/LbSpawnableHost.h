@@ -429,6 +429,9 @@ public:
     // #376: which Spawnable Group a GroupInstanceRejects (or, with `memory`, a GroupMemoryRejects) is about: the one that
     // left out the most. NotReady: none did. It searches, so call it when the counter leaves zero, not every frame.
     Result instanceLimitReport(bool memory, InstanceLimitReport& out) const;
+    // #376: the name of a Spawnable Group or Effect node for a message, its owners before it ("Rocket / Burst"); its id as
+    // text when the package has no name for it. NodeNotFound: no such group.
+    Result groupName(const std::uint8_t containerId[16], std::string& out) const;
     /// #257: only statistics' counters, without the per-system numbers (no allocation): what an engine checks every
     /// frame to warn about the first drop of each kind.
     Result counters(std::array<std::uint64_t, static_cast<std::size_t>(StatisticsCounter::Count)>& out) const noexcept;

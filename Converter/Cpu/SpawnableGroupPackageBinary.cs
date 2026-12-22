@@ -52,6 +52,8 @@ public static partial class SpawnableGroupPackageBinary
     /// preview or a bake gets a package without them, which plays with the initial values.
     /// </summary>
     public const bool CoreReadsGlobals = false;
+    // #376: per template its name (u8 length, UTF-8), last before the identity (8192, the value routes, comes before it).
+    private const uint HeaderGroupNames = 16384;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
     private static readonly byte[] EmptyGpuPrograms = "{\"version\":1,\"programs\":[]}"u8.ToArray();
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -95,7 +97,8 @@ public static partial class SpawnableGroupPackageBinary
             (globals && package.GlobalGameIo.Count > 0 ? HeaderGlobalGameIo : 0u) |
             (package.Templates.Any(template => TemplateLife(template) != 0) ? HeaderTemplateLife : 0u) |
             (package.ValueRoutes.Count == 0 ? 0u : HeaderValueRoutes) |
-            (package.RootLifeNodeId is null ? 0u : HeaderRootLife));
+            (package.RootLifeNodeId is null ? 0u : HeaderRootLife) |
+            (package.Templates.Any(template => template.Name.Length != 0) ? HeaderGroupNames : 0u));
         if (package.TargetEngine.Length > 64 || package.TargetEngine.Any(char.IsControl))
             throw new InvalidDataException("Invalid package target engine.");
         WriteString(writer, package.TargetEngine);
@@ -174,6 +177,13 @@ public static partial class SpawnableGroupPackageBinary
             }
         if (package.RootLifeNodeId is { } rootLife) WriteGuid(writer, rootLife);
         if (package.ValueRoutes.Count != 0) WriteValueRoutes(writer, package.ValueRoutes, package.Templates);
+        if (package.Templates.Any(template => template.Name.Length != 0))
+            foreach (var template in package.Templates)
+            {
+                var name = System.Text.Encoding.UTF8.GetBytes(StoredName(template.Name));
+                writer.Write((byte)name.Length);
+                writer.Write(name);
+            }
         if (package.AssetId != Guid.Empty) WriteGuid(writer, package.AssetId);
 
         writer.Flush();
@@ -194,6 +204,34 @@ public static partial class SpawnableGroupPackageBinary
         writer.Write(life.Known);
         writer.Write(life.FinishSeconds);
         writer.Write(life.FinishKnown);
+    }
+
+    /// <summary>#376: a group's name as a package stores it: at most 255 bytes of UTF-8, cut between two characters,
+    /// without control characters.</summary>
+    internal static string StoredName(string name)
+    {
+        var text = new System.Text.StringBuilder();
+        var bytes = 0;
+        foreach (var rune in name.Trim().EnumerateRunes()) // half a surrogate pair comes as U+FFFD
+        {
+            var kept = System.Text.Rune.IsControl(rune) ? new System.Text.Rune(' ') : rune;
+            if ((bytes += kept.Utf8SequenceLength) > byte.MaxValue) break;
+            text.Append(kept);
+        }
+        return text.ToString();
+    }
+
+    private static string ReadName(BinaryReader reader)
+    {
+        var length = reader.ReadByte();
+        var bytes = reader.ReadBytes(length);
+        if (bytes.Length != length) throw new EndOfStreamException();
+        try
+        {
+            var name = StrictUtf8.GetString(bytes);
+            return bytes.Any(value => value < 0x20) ? throw new InvalidDataException("Invalid Spawnable Group name.") : name;
+        }
+        catch (DecoderFallbackException ex) { throw new InvalidDataException("Invalid Spawnable Group name.", ex); }
     }
 
     private static PackageGpuLifetime ReadGpuLifetime(BinaryReader reader)
@@ -227,7 +265,7 @@ public static partial class SpawnableGroupPackageBinary
             throw new InvalidDataException("Spawnable binary package length mismatch.");
         var packageVersion = reader.ReadInt32();
         var headerFlags = reader.ReadUInt32();
-        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep | HeaderTemplateEndWhenIdle | HeaderTemplateBodies | HeaderDependencies | HeaderFixedSeed | HeaderLibraries | HeaderCostWeight | HeaderInstanceMatrix | HeaderRootGpuLifetime | HeaderGlobalGameIo | HeaderTemplateLife | HeaderRootLife | HeaderValueRoutes)) != 0)
+        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep | HeaderTemplateEndWhenIdle | HeaderTemplateBodies | HeaderDependencies | HeaderFixedSeed | HeaderLibraries | HeaderCostWeight | HeaderInstanceMatrix | HeaderRootGpuLifetime | HeaderGlobalGameIo | HeaderTemplateLife | HeaderRootLife | HeaderValueRoutes | HeaderGroupNames)) != 0)
             throw new InvalidDataException("Unsupported or malformed Spawnable package metadata.");
 
         var targetEngine = ReadString(reader);
@@ -347,6 +385,11 @@ public static partial class SpawnableGroupPackageBinary
         Guid? rootLifeNodeId = (headerFlags & HeaderRootLife) != 0 ? ReadGuid(reader) : null;
         if (rootLifeNodeId == Guid.Empty) throw new InvalidDataException("Invalid effect Life Time.");
         var valueRoutes = (headerFlags & HeaderValueRoutes) != 0 ? ReadValueRoutes(reader, templates) : [];
+        if ((headerFlags & HeaderGroupNames) != 0)
+        {
+            for (var index = 0; index < templates.Length; index++) templates[index] = templates[index] with { Name = ReadName(reader) };
+            if (templates.All(template => template.Name.Length == 0)) throw new InvalidDataException("Invalid Spawnable Group names.");
+        }
         var assetId = (headerFlags & HeaderAssetId) != 0 ? ReadGuid(reader) : Guid.Empty;
         if ((headerFlags & HeaderAssetId) != 0 && assetId == Guid.Empty)
             throw new InvalidDataException("Invalid package asset identity.");

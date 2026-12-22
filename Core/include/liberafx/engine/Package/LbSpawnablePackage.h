@@ -167,12 +167,15 @@ inline constexpr std::uint8_t kLbTemplateLifeOnDestroy = 2u;
 inline constexpr std::uint32_t kLbPackageHeaderRootLife = 4096u;
 // #369: header flag: a list of value routes (1 or more; SpawnablePackageValueRoute in its order) after the effect's Life Time.
 inline constexpr std::uint32_t kLbPackageHeaderValueRoutes = 8192u;
+// #376: header flag: per template its group's (or Effect node's) name for messages, u8 length and UTF-8 without control
+// characters, length 0 = none (not all of them), after the value routes.
+inline constexpr std::uint32_t kLbPackageHeaderGroupNames = 16384u;
 // Every header flag this build reads; a package with another one is refused.
 inline constexpr std::uint32_t kLbPackageHeaderKnown = kLbPackageHeaderAssetId | kLbPackageHeaderFixedStep |
     kLbPackageHeaderTemplateEndWhenIdle | kLbPackageHeaderTemplateBodies | kLbPackageHeaderDependencies |
     kLbPackageHeaderFixedSeed | kLbPackageHeaderLibraries | kLbPackageHeaderCostWeight | kLbPackageHeaderInstanceMatrix |
     kLbPackageHeaderRootGpuLifetime | kLbPackageHeaderTemplateLife | kLbPackageHeaderRootLife |
-    kLbPackageHeaderValueRoutes;
+    kLbPackageHeaderValueRoutes | kLbPackageHeaderGroupNames;
 inline constexpr std::uint8_t kLbPackageLibrarySpriteAnimation = 1u;
 // #215: a Point Set table source (table kind 13 + key); flag kLbPackageLibrarySoft: no payload, the engine registers
 // the library's .lfxpts file (libera_library_register).
@@ -258,6 +261,7 @@ struct SpawnablePackage final {
     std::optional<std::array<std::uint8_t, 16>> onDestroyNodeId;
     std::optional<std::array<std::uint8_t, 16>> rootLifeNodeId; // #369: the effect's own Life Time, in seconds
     std::vector<SpawnablePackageGameIoPort> gameIoPorts;
+    std::vector<std::uint8_t> groupNames; // #376: the block as stored, empty without one; read only for messages
     std::vector<std::uint8_t> parentBytecode;
     std::vector<std::uint8_t> rootRenderConfiguration;
     std::vector<std::uint8_t> rootGpuContainersJson;

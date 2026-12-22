@@ -32,6 +32,9 @@ public sealed record SpawnableTemplate(Guid ContainerId, Guid SignalTypeId, byte
 {
     public byte[] GpuPrograms { get; init; } = [];
     public Guid? ParentContainerId { get; init; }
+    /// <summary>#376: the name of the group or Effect node, for messages and statistics (header flag 16384).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public string Name { get; init; } = "";
     public byte[] CpuPrograms { get; init; } = [];
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool DynamicEmissionKeepAlive { get; init; }
@@ -425,6 +428,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                 {
                     GpuPrograms = CreateGpuPrograms(gpuChild, childBuild.RenderConfiguration, childResources, visibleToChildren),
                     ParentContainerId = ownerContainerId,
+                    Name = SpawnableGroupPackageBinary.StoredName(node.Name),
                     InstanceMatrixInput = InstanceMatrixInput(node, inputs),
                     CpuPrograms = childBuild.CpuPrograms,
                     GpuLifetime = gpuLifetime,

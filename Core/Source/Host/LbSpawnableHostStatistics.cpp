@@ -70,6 +70,44 @@ auto SpawnableHost::instanceLimitReport(bool memory, InstanceLimitReport& out) c
     return out.rejected ? Result::Ok : Result::NotReady;
 }
 
+auto SpawnableHost::groupName(const std::uint8_t containerId[16], std::string& out) const -> Result
+{
+    out.clear();
+    if (!containerId) return Result::InvalidArgument;
+    const auto& package = impl_->packageData;
+    const auto find = [&](const std::uint8_t* id) {
+        return std::find_if(package.templates.begin(), package.templates.end(),
+            [&](const auto& item) { return std::equal(item.containerId.begin(), item.containerId.end(), id); });
+    };
+    const auto ownName = [&](std::size_t index) {
+        auto at = std::size_t{};
+        if (package.groupNames.empty()) return std::string{};
+        for (auto item = std::size_t{}; item < index; ++item) at += 1u + package.groupNames[at];
+        return std::string(reinterpret_cast<const char*>(package.groupNames.data()) + at + 1, package.groupNames[at]);
+    };
+    auto group = find(containerId);
+    if (group == package.templates.end()) return Result::NodeNotFound;
+    out = ownName(static_cast<std::size_t>(group - package.templates.begin()));
+    if (out.empty())
+    {
+        constexpr auto digits = "0123456789abcdef";
+        for (auto index = 0; index < 16; ++index)
+        {
+            if (index == 4 || index == 6 || index == 8 || index == 10) out += '-';
+            out += digits[containerId[index] >> 4];
+            out += digits[containerId[index] & 15];
+        }
+    }
+    while (group->parentContainerId) // the package's reader refused rings
+    {
+        group = find(group->parentContainerId->data());
+        if (group == package.templates.end()) break;
+        if (const auto name = ownName(static_cast<std::size_t>(group - package.templates.begin())); !name.empty())
+            out = name + " / " + out;
+    }
+    return Result::Ok;
+}
+
 auto SpawnableHost::statistics(EffectStatistics& out, std::vector<SystemStatistics>* systems) const -> Result
 {
     out = {};

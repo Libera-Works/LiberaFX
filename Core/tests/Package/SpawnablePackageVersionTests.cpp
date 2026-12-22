@@ -155,6 +155,10 @@ int main()
     rootLife[rootLife.size() - 16] = 9;
     require(liberafx::loadSpawnablePackage(rootLife.data(), rootLife.size(), package) == liberafx::Result::Ok &&
         package.rootLifeNodeId && (*package.rootLifeNodeId)[0] == 9);
+    // #376: header flag 16384 needs a group with a name; this package has no groups.
+    auto namesOnly = bytes;
+    put(namesOnly.data() + 20, liberafx::kLbPackageHeaderGroupNames, 4);
+    require(liberafx::loadSpawnablePackage(namesOnly.data(), namesOnly.size(), package) == liberafx::Result::InvalidBinary);
     auto unknownFlag = bytes;
     put(unknownFlag.data() + 20, 16, 4);
     require(liberafx::loadSpawnablePackage(unknownFlag.data(), unknownFlag.size(), package) == liberafx::Result::InvalidBinary);

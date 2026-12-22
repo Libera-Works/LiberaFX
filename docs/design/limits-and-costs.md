@@ -52,6 +52,18 @@ enum in `LbStatistics.h` (static_assert against the generated count) and the C e
 - `addEngineCount(counter, n)`: only engine counters; runtime counters return InvalidArgument.
 - C ABI `liberafx/Statistics.h`: structs start with `structSize` and grow only at the end.
 
+## Names of the groups (#376)
+
+A package has one table of names, so that a message can say "Rocket / Burst" and not an id: header flag `16384`
+(`kLbPackageHeaderGroupNames`), per template one length byte and UTF-8, after the value routes and before the asset
+identity. A template stores its own name only; the owners come from `parentContainerId`. An Effect node is a template, so
+its name is in the chain. At most 255 bytes, cut between two characters; control characters become spaces. Both readers
+refuse broken UTF-8, control characters and a table without any name.
+
+`SpawnableHost::groupName(containerId, out)` and `libera_spawnable_host_copy_group_name` build the text when somebody asks.
+Without a name they give the id as text. The table is kept once per loaded package, never per host or instance, and no step
+reads it.
+
 ## What happens at each limit of a host (#376)
 
 An advance can not be repeated half way: a Signal that has run would run again. So no limit may make it fail in the
