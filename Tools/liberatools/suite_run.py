@@ -164,6 +164,7 @@ class SuiteRun:
         # possible. Taken out of the environment: the tests of this script, which a suite runs, are not meant.
         self.keep_engines = bool(os.environ.pop('LIBERAFX_KEEP_ENGINES', ''))
         self.kept = ''                  # which kept fixtures the running suite took instead of making them
+        self.second_attempts: list[str] = []   # the steps of regen-fixtures.py that failed once
 
     def will_run(self, suite: str) -> bool:
         return suite in self.selection.selected and suite not in self.skipped
@@ -231,6 +232,7 @@ class SuiteRun:
             raise
         finally:
             self.running.discard(process.pid)
+        self.second_attempts += [line for line in lines if line.startswith(fixture_cache.SECOND_ATTEMPT)]
         self.left_out += [f'{skip.test} {{{skip.condition}}}' for skip in test_skips.find_skips(lines, suite)]
         if code == 77:
             raise StepSkipped
@@ -313,7 +315,7 @@ class SuiteRun:
 
     def suite(self, suite: str) -> bool:
         definition, begin, started, self.left_out = self.suites[suite], time.monotonic(), time.time(), []
-        self.kept = ''
+        self.kept, self.second_attempts = '', []
         say(f"==> [{suite}] {definition['title']}", 'cyan')
         with self.waits(suite) as waited:
             try:
@@ -401,6 +403,8 @@ class SuiteRun:
         if inputs:
             say(f'    No kept fixtures fit, {cache.what_changed(inputs)}', 'grey')
         self.run_steps(suite)
+        if self.second_attempts:   # a later run would take them and say nothing about the failure
+            return say('    Not kept: a step passed only at the second attempt', 'yellow')
         # A file that changed meanwhile: nobody knows which of the two versions the fixtures are from.
         if inputs and (after := self.fixture_inputs(suite)):
             if after == inputs:

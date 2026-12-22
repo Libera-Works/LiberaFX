@@ -6,6 +6,8 @@ Environment: LIBERAFX_TEST_BIN (folder with the built CommentImageSmokeTests), L
 The folder is also the native ctest's LIBERAFX_RUNTIME_FIXTURE_ROOT. Each step's full output is kept in <output>/_logs.
 Several writers run at a time (LIBERAFX_FIXTURE_JOBS, else a quarter of the processors, at most 8), each with an empty data
 folder of its own, so no writer sees what another one left.
+A step that ends with an error runs once more, after what it wrote is deleted, and a pass then is told in a line of its own, never
+hidden. A timeout, a step that builds and one that writes beside its own input get no second attempt.
 Exits 1 and names every failed step when any generator or tool (the converter build included) fails."""
 import concurrent.futures
 import dataclasses
@@ -18,7 +20,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / 'Tools'))
-from liberatools import engine_run, files, paths, processes
+from liberatools import engine_run, files, fixture_cache, paths, processes
 
 # The fixture writers of the test program, in this order: [switch, output under the folder, more arguments].
 WRITERS = [
@@ -120,6 +122,7 @@ class Step:
     command: list[str]
     seconds: int = 0
     variables: dict[str, str] = dataclasses.field(default_factory=dict)
+    writes: Path | None = None   # all that it writes, for the second attempt; None: it gets none
     number: int = 0
 
 
@@ -149,9 +152,23 @@ class Steps:
             self.run_step(step)
 
     def run_step(self, step: Step) -> None:
-        """Runs one step, keeps its output in _logs, prints its last lines, records a failure."""
-        log = self.logs / f"{step.number:02}-{re.sub('[^A-Za-z0-9._-]', '_', step.label)[:60]}.log"
-        data, begin = self.data / f'{step.number:02}', time.monotonic()
+        """Runs one step and records a failure. A program that ended with an error gets one more attempt, without what it left behind."""
+        first, log = self.attempt(step)
+        if first.passed:
+            return
+        if step.writes and not first.why:
+            remove_output(step.writes)
+            second, _ = self.attempt(step, '-second')
+            if second.passed:
+                with self.printing:
+                    print(f'{fixture_cache.SECOND_ATTEMPT}{step.label} ({first.text()} at the first; log: {log})')
+                return
+        self.failed.append((step, f'{first.why} after {step.seconds}s' if first.why else first.text()))
+
+    def attempt(self, step: Step, name: str = '') -> tuple[engine_run.Exit, Path]:
+        """Runs a step in an empty data folder, keeps its output in _logs, prints its last lines."""
+        log = self.logs / f"{step.number:02}-{re.sub('[^A-Za-z0-9._-]', '_', step.label)[:60]}{name}.log"
+        data, begin = self.data / f'{step.number:02}{name}', time.monotonic()
         data.mkdir()
         with open(log, 'wb') as out:
             process = engine_run.start(step.command, stdout=out, stderr=subprocess.STDOUT, cwd=paths.REPOSITORY,
@@ -165,7 +182,16 @@ class Steps:
             if not ended.passed:
                 how = f'{ended.why} after {step.seconds}s' if ended.why else ended.text()
                 print(f'!! FAILED ({how}): {step.label} (log: {log})', file=sys.stderr)
-                self.failed.append((step, how))
+        return ended, log
+
+
+def remove_output(path: Path) -> None:
+    """A folder, or a file with those that a writer puts beside it under the same name."""
+    if path.is_dir():
+        files.remove_tree(path)
+    for file in path.parent.glob(f'{path.stem}.*'):
+        if file.is_file():
+            file.unlink()
 
 
 def writer(out: Path, program: Path, switch: str, *rest: str) -> Step:
@@ -174,7 +200,8 @@ def writer(out: Path, program: Path, switch: str, *rest: str) -> Step:
     if switch in FOLDER_VARIABLES:
         name, folder = FOLDER_VARIABLES[switch]
         variables[name] = str(out / folder)
-    return Step(' '.join([switch, *rest]), [str(program), switch, *arguments], 900, variables)
+    written = FOLDER_VARIABLES[switch][1] if switch in FOLDER_VARIABLES else rest[0].partition('/')[0]
+    return Step(' '.join([switch, *rest]), [str(program), switch, *arguments], 900, variables, out / written)
 
 
 def add_fixtures(steps: Steps, program: Path) -> None:
@@ -198,8 +225,9 @@ def add_fixtures(steps: Steps, program: Path) -> None:
     built += [Step('gpu-core export', [*gpu_tests[0], '--export', str(out / 'gpu-core')]),
               Step('gpu-fluid export', [*gpu_tests[1], '--export-fluid', str(out / 'gpu-fluid')])]
     follows = {'--project-shader-fixtures': built,
-               RIBBON_WRITER: [Step('ribbon fixture', [*ribbon, '--output-package', str(out / 'ribbon/ribbon.lfxp')]),
-                               Step('camera-failure-plane fixture', [*ribbon, '--output-package', str(out / 'ribbon/camera-failure-plane.lfxp'), '--camera-facing', '--include-model'])]}
+               RIBBON_WRITER: [Step('ribbon fixture', [*ribbon, '--output-package', str(out / 'ribbon/ribbon.lfxp')], writes=out / 'ribbon/ribbon.lfxp'),
+                               Step('camera-failure-plane fixture', [*ribbon, '--output-package', str(out / 'ribbon/camera-failure-plane.lfxp'), '--camera-facing', '--include-model'],
+                                    writes=out / 'ribbon/camera-failure-plane.lfxp')]}
     for entry in WRITERS:
         steps.add(writer(out, program, *entry), *follows.pop(entry[0], []))
     assert not follows, f'no writer {list(follows)}'

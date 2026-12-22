@@ -94,6 +94,13 @@ class World:
         return len((self.folder / 'made').read_text()) if (self.folder / 'made').exists() else 0
 
 
+def fixtures_of_a_second_attempt_are_not_kept(world: World) -> None:
+    code = f"{MAKE}; print({fixture_cache.SECOND_ATTEMPT + '--a a (exit 1)'!r})"
+    text, output, made = world.run(code)
+    check(made and text != 'FAILED' and 'Not kept: a step passed only at the second attempt' in output, f'the run says so: {output}')
+    check(world.run(code)[2], 'the next run makes them again, so that nobody takes them without the word about the failure')
+
+
 def a_changed_input_gives_new_fixtures(world: World, part: int) -> None:
     """One of PARTS parts: every changed file takes several runs."""
     first, output, made = world.run()
@@ -224,7 +231,7 @@ def this_repository(_: World) -> None:
     check([name for name, suite in commands['suites'].items() if suite.get('keep')] == ['fixtures-regen'], 'only the fixtures are kept')
 
 
-SCENARIOS = [*(functools.partial(a_changed_input_gives_new_fixtures, part=part) for part in range(PARTS)), damaged_and_half_made, everything_else_in_the_key, what_is_unknown_gives_no_key,
+SCENARIOS = [*(functools.partial(a_changed_input_gives_new_fixtures, part=part) for part in range(PARTS)), damaged_and_half_made, fixtures_of_a_second_attempt_are_not_kept, everything_else_in_the_key, what_is_unknown_gives_no_key,
              a_native_folder_of_other_sources, this_repository]
 
 

@@ -8,7 +8,7 @@ its text decides what the test does:
   MEMORY the editor was stopped because the memory of the machine was used up; OWNMEMORY: by itself
 --check: every file under files/ must be named in owned.txt, and none may be a .ps1; CRASH in owned.txt breaks the check itself and CRASHONCE does so once.
 The suite native-fixture-ctest is left out beside single ctests, as by the real one until batch 15, and docs-links once when stub-state/drop is there.
-BROKEN in prepare.txt: the fixtures, which run before every other suite, fail."""
+BROKEN in prepare.txt: the fixtures, which run before every other suite, fail. FLAKY: one of their steps passes only at its second attempt."""
 import argparse
 import json
 import os
@@ -149,6 +149,9 @@ def run(options: argparse.Namespace) -> int:
         print('==> [fixtures-regen] stub\nerror: no fixtures')
         suites.add('fixtures-regen', True)
     else:
+        if 'FLAKY' in text_of(REPOSITORY / 'prepare.txt'):
+            print('==> [fixtures-regen] stub\nPASSED ONLY AT THE SECOND ATTEMPT: --sparks sparks (exit 5 at the first; log: 07.log)')
+            suites.add('fixtures-regen', False)
         for suite, kind in (('dotnet-smoke', 'dotnet:'), ('native-ctest', 'ctest:'), ('godot', 'godot:')):
             mine = [name for name in names if name.startswith(kind)]
             if f'{kind}*' in mine:

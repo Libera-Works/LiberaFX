@@ -22,6 +22,8 @@ from . import files, processes
 
 KEPT = 12                      # 13 MB each
 MANIFEST = 'manifest.json'
+# How regen-fixtures.py starts the line about a step that failed and then passed. Such fixtures are not kept, and the local CI makes a note of it.
+SECOND_ATTEMPT = 'PASSED ONLY AT THE SECOND ATTEMPT: '
 
 # What no fixture is made from. Test-FixtureCache.py --prove makes the fixtures without these files and compares.
 NOT_READ = ('Plugins/', 'Tools/', '.agents/', '.github/', 'docs/design/', 'Core/tests/', 'Core/benchmarks/')

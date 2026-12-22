@@ -262,6 +262,16 @@ tests. The .NET test program is built for an engine suite only when a chosen tes
 
 A try run whose fixtures could not be built or made says `NOT TESTED` in its first line.
 
+**A step of the fixtures that ends with an error runs once more**, because one such failure means that nothing is tested. `regen-fixtures.py` does it, for
+every caller:
+
+- Only that step runs again, once, with an empty data folder, after everything that it wrote is deleted. A timeout, a step that builds and one that
+  writes beside its own input get no second attempt (`Step.writes`).
+- A pass at the second attempt is never hidden: the script prints a line `PASSED ONLY AT THE SECOND ATTEMPT`. The CI makes an *intermittent* note of
+  it, which needs `review --accept-notes` like that of a test, and the first line of a try run names the step. Such fixtures are not kept, so no later run
+  takes them without that word.
+- The output of both attempts is in the run's folder, under `fixtures`.
+
 ## Memory
 
 An engine that runs out of memory takes everything else on the machine down with it, and which test it hits is chance. Three things keep that

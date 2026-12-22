@@ -11,7 +11,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from .. import engine_lock, engine_run, memory_watch, processes, test_skips, ue_automation_log
+from .. import engine_lock, engine_run, fixture_cache, memory_watch, processes, test_skips, ue_automation_log
 from ..suite_run import PROGRESS
 from ..test_names import KIND_SUITES
 from . import build, git, kept, landing, store
@@ -46,6 +46,7 @@ class Result:
     failed: list[Item]
     passed: list[str]
     not_run: list[str]
+    second_attempts: list[str] = dataclasses.field(default_factory=list)   # fixture steps that failed once, and how
 
 
 def evidence(outcome: str, on: str, commit: str, log: Path | str = '') -> dict:
@@ -208,7 +209,8 @@ def run_tests(ci: Ci, commit: str, tests: list[str], step: Path, what: str) -> R
         return dataclasses.replace(first, not_run=[*first.not_run, _FIXTURE_CTEST])
     then = _run_tests(ci, commit, [_FIXTURE_CTEST], step.with_name(f'{step.name}-fixture-ctest'), what)
     # The log of the one that has something to tell.
-    return Result(commit, then.log if then.failed else first.log, then.failed, first.passed + then.passed, first.not_run + then.not_run)
+    return Result(commit, then.log if then.failed else first.log, then.failed, first.passed + then.passed, first.not_run + then.not_run,
+                  first.second_attempts + then.second_attempts)
 
 
 def _run_tests(ci: Ci, commit: str, tests: list[str], step: Path, what: str, built_anew: bool = False) -> Result:
@@ -278,6 +280,8 @@ def _run_tests(ci: Ci, commit: str, tests: list[str], step: Path, what: str, bui
     first = ', '.join(item.key for item in result.failed[:5])
     ci.log(f'  {len(result.passed)} passed, {len(result.failed)} failed' + (f': {first}' if first else '')
            + (f', {len(result.not_run)} not run' if result.not_run else ''))
+    for text in result.second_attempts:
+        ci.log(f'  A fixture step passed only at the second attempt: {text}')
     return result
 
 
@@ -306,7 +310,8 @@ def read_results(data: dict, commit: str, tests: list[str], step: Path) -> tuple
             items.append(Item(f'suite:{suite}', suite, mine or [f'suite:{suite}'], [row['Detail'], *_excerpt(step, suite)]))
     there = {row['Suite'] for row in rows}
     failed = {item.key for item in items}
-    result = Result(commit, step, items, [], [])
+    result = Result(commit, step, items, [], [], [line.removeprefix(fixture_cache.SECOND_ATTEMPT) for line in _lines_of(step, 'fixtures-regen')
+                                                  if line.startswith(fixture_cache.SECOND_ATTEMPT)])
     for test in tests:
         if test in failed:
             continue
@@ -364,7 +369,7 @@ def _copy_logs(ci: Ci, step: Path, since: float) -> None:
     if (progress := ci.work / PROGRESS).is_file():
         shutil.copy2(progress, step)
     for source, target in (('logs', 'logs'), ('dotnet-results', 'dotnet'), ('godot/logs', 'godot'), ('unity/logs', 'unity'), ('ue-out', 'unreal'),
-                           ('ue-ship', 'unreal-ship'), ('unity-compile', 'unity-compile')):
+                           ('ue-ship', 'unreal-ship'), ('unity-compile', 'unity-compile'), ('fixtures/_logs', 'fixtures')):
         folder = ci.work / source
         # unity-compile has a folder for each Unity version and build, with the compiler's command lines (.rsp).
         for file in folder.rglob('*') if source == 'unity-compile' else folder.iterdir() if folder.is_dir() else ():

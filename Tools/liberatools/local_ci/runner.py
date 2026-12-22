@@ -50,6 +50,11 @@ def _test_candidate(ci: Ci, candidate: Candidate, wanted: list[str], folder: Run
     while todo:
         step = folder.step('candidate')
         run = tests.run_tests(ci, candidate.commit, todo, step, f'candidate of {candidate.names}')
+        for text in run.second_attempts:
+            name = f"fixtures: {text.partition(' (')[0]}"
+            if name not in {note['test'] for note in notes}:
+                outcomes = [tests.evidence(outcome, f'the candidate, attempt {number}', run.commit, run.log) for number, outcome in ((1, 'fails'), (2, 'passes'))]
+                notes.append(_note(name, 'intermittent', 'intermittent: this step of the fixtures failed and passed at its second attempt', outcomes, [text]))
         if not run.failed:
             break
         # Already noted and failing again: it stands before the tests that still wait for their turn (fixtures, a build), so
@@ -219,7 +224,8 @@ def _try(ci: Ci, request: dict, folder: RunFolder) -> None:
         headline = f'NOT TESTED, the fixtures could not be built or made: {why}' if early else ', '.join(item.key for item in result.failed)
         store.close_request(ci, name, 'failed', headline, more)
     else:
-        store.close_request(ci, name, 'passed', ', '.join(wanted), more)
+        again = ''.join(f' - INTERMITTENT, a fixture step passed only at the second attempt: {text}' for text in result.second_attempts)
+        store.close_request(ci, name, 'passed', ', '.join(wanted) + again, more)
 
 
 def _measure(ci: Ci, request: dict, folder: RunFolder) -> None:

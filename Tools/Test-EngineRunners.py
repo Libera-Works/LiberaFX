@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 from unittest import mock
 
-from liberatools import engine_run, files, memory_watch, paths, processes, unity_project
+from liberatools import engine_run, files, fixture_cache, memory_watch, paths, processes, unity_project
 
 SCRIPTS = paths.REPOSITORY / '.agents/skills/liberafx-local-test-suites/scripts'
 TEST_PROGRAM = processes.program_name('CommentImageSmokeTests')
@@ -48,8 +48,15 @@ if captures and case.get('image'):
     (Path(captures) / 'a.png').write_text('x')
 for name, text in case.get('reports', {}).items():
     Path(words[words.index('-projectPath') + 1], name).write_text(text)
+first = not (mark := folder / f"once-{re.sub('[^a-z0-9]', '_', case.get('when', ''))}").exists()
+mark.touch()
+if case.get('leaves') and (first or not case.get('once')):
+    for name in case['leaves']:
+        file = Path(os.path.normpath(os.path.join(words[2], name)))
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text('half')
 time.sleep(case.get('sleep', 0))
-os._exit(case.get('exit', 0))
+os._exit(case.get('exit', 0) if first or not case.get('once') else 0)
 '''
 
 
@@ -476,6 +483,41 @@ def fixture_writers(root: Path) -> None:
         check(0 < begin(first) <= begin(second) - 5e8, f'Fixtures: {second} waits for {first}')
 
 
+def fixture_second_attempt(root: Path) -> None:
+    program, output = write(root / 'bin' / TEST_PROGRAM), root / 'out'
+    # What a failed program leaves lies in its folder, or beside its file under the same name.
+    bench = Bench(root / 'bench', 'regen-fixtures', [
+        {'when': '--fluid-2d-fixtures', 'exit': 9, 'once': True, 'leaves': ['deep/half.lfxp']},
+        {'when': '--gpu-model-fixture', 'exit': -1073741819, 'once': True, 'leaves': ['../gpu-model.half.json']},
+        {'when': '--bounds-fixtures', 'exit': 3, 'leaves': ['kept.txt']},
+        {'when': 'clock.lfxproj', 'exit': 1, 'once': True},
+        {'when': 'shaders .*good', 'exit': 1, 'once': True}])
+    code, text = bench.run(output, LIBERAFX_TEST_BIN=str(program.parent), LIBERAFX_DATA_ROOT=str(root / 'data'))
+    ran = [' '.join(call['words']) for call in bench.calls()]
+
+    def times(part: str) -> int:
+        return sum(part in words for words in ran)
+    told = [line for line in text.splitlines() if line.startswith(fixture_cache.SECOND_ATTEMPT)]
+    check(len(told) == 2 and any('--fluid-2d-fixtures f2d (exit 9 at the first; log: ' in line for line in told) and any('--gpu-model-fixture' in line for line in told),
+          f'Fixtures: a pass at the second attempt is told: {told}')
+    check(times('--fluid-2d-fixtures') == 2 and not (output / 'f2d').exists(), 'Fixtures: the folder of the failed attempt is gone before the second')
+    check(times('--gpu-model-fixture') == 2 and not (output / 'gpu-model.half.json').exists(), 'Fixtures: so is a file beside the output')
+    check(times('--bounds-fixtures') == 2 and code == 1 and '--bounds-fixtures bounds (exit 3)' in text, f'Fixtures: a step that fails twice has failed: {text[-600:]}')
+    check(times('clock.lfxproj') == 1 and '  - converter: clock (exit 1)' in text, 'Fixtures: no second attempt for a step that builds')
+    check(times('project-shader\\good') + times('project-shader/good') == 1 and 'interpreter (good) (exit 1)' in text, 'Fixtures: none for a step that writes beside its input')
+    check('3 step(s) failed' in text, f'Fixtures: the failed steps: {text[-600:]}')
+    # A timeout, with a writer that has 1 s.
+    module = load('regen-fixtures')
+    folder, data = root / 'slow', root / 'slow-data'
+    (folder / '_logs').mkdir(parents=True)
+    data.mkdir()
+    steps = module.Steps(folder, data)
+    steps.add(module.Step('slow', [sys.executable, '-c', 'import time; time.sleep(60)'], 1, writes=folder / 'slow'))
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        steps.run(1)
+    check(steps.failed == ['slow (timeout after 1s)'] and len(list((folder / '_logs').iterdir())) == 1, f'Fixtures: no second attempt after a timeout: {steps.failed}')
+
+
 def ribbon_fixture(root: Path) -> None:
     script = GODOT_TESTS / 'CreateRibbonSmokeFixture.py'
 
@@ -591,7 +633,7 @@ def waits_for_memory(root: Path) -> None:
 def main() -> int:
     root = Path(tempfile.mkdtemp(prefix='liberafx-runners-', dir=paths.scratch_root()))
     try:
-        for case in (memory_numbers, waits_for_memory, godot, unity, unity_shards, unity_staging, unreal, unreal_staging, dotnet, fixture_writers, ribbon_fixture, gpu_canonical):
+        for case in (memory_numbers, waits_for_memory, godot, unity, unity_shards, unity_staging, unreal, unreal_staging, dotnet, fixture_writers, fixture_second_attempt, ribbon_fixture, gpu_canonical):
             (root / case.__name__).mkdir()
             case(root / case.__name__)
     finally:
