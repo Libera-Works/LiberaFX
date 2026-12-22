@@ -49,6 +49,9 @@ func run() -> void:
 		await handlers()
 		await several_effects()
 		await frames_without_effects()
+		# What was sent in a frame is for every effect that plays in it: the next part begins in another frame.
+		await process_frame
+		await process_frame
 	threads()
 	if failures == 0:
 		print("PASS: Godot globals: one store of the game, its types, handlers, senders and threads")
