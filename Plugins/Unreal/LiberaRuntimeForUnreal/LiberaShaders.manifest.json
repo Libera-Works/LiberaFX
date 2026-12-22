@@ -1383,7 +1383,7 @@
     },
     {
       "module": "gpu-render-graph-batch",
-      "moduleVersion": 3,
+      "moduleVersion": 4,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuRenderGraphBatch.usf",
       "bindings": [

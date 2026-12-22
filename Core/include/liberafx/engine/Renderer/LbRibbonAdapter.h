@@ -213,7 +213,7 @@ class Geometry final {
     // starts / stripCount (#128): the strips the points form (null: one strip), for each point's Tangent.
     // flags (#186, may be null): each strip's LIBERA_RIBBON_STRIP_* (with the Loop already applied).
     auto evaluateRenderGraph(const Definition& definition, const Read& read, LiberaRibbonPoint* points,
-                             std::uint32_t count, const Camera& camera, const std::uint32_t* starts = nullptr,
+                             std::uint32_t count, double time, const Camera& camera, const std::uint32_t* starts = nullptr,
                              std::uint32_t stripCount = 1, const std::uint32_t* flags = nullptr) -> LiberaResult
     {
         const auto& program = *definition.renderGraph;
@@ -249,7 +249,8 @@ class Geometry final {
             if (result != LIBERA_OK) return result;
         }
         if (evaluator_->setContext(draw, 1.0) != Result::Ok || evaluator_->setView(view, camera.projection) != Result::Ok ||
-            evaluator_->setQuality(quality_) != Result::Ok)
+            evaluator_->setQuality(quality_) != Result::Ok ||
+            (program.readsTime() && evaluator_->setTime(time) != Result::Ok)) // the scope's seconds, as history takes
             return LIBERA_INVALID_ARGUMENT;
         // #149: Age is the distance along the strip from its newest (last) point and Life the strip's length, so
         // Normalized Age runs 0 (newest) .. 1 (oldest); a strip without length uses the point's place (life 1).
@@ -522,7 +523,7 @@ class Geometry final {
                 p.r = static_cast<float>(values[1]); p.g = static_cast<float>(values[2]);
                 p.b = static_cast<float>(values[3]); p.a = static_cast<float>(values[4]);
             }
-            result = evaluateRenderGraph(definition, read, stripPoints_.data(), pointCount, camera, starts, stripCount,
+            result = evaluateRenderGraph(definition, read, stripPoints_.data(), pointCount, time, camera, starts, stripCount,
                 stripFlags_.data());
             if (result != LIBERA_OK) return result;
             points = stripPoints_.data();
@@ -711,7 +712,7 @@ public:
         if (definition.renderGraph)
         {
             const std::uint32_t starts[1] = {0};
-            result = evaluateRenderGraph(definition, read, points_.data(), count, camera, starts, 1, &loopFlags);
+            result = evaluateRenderGraph(definition, read, points_.data(), count, time, camera, starts, 1, &loopFlags);
             if (result != LIBERA_OK) return result;
         }
         auto options = withCamera(definition.options, camera);

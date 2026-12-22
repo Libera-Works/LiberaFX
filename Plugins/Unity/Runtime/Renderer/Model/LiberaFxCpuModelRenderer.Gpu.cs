@@ -79,7 +79,7 @@ namespace LiberaFx.Unity
                 if (renderOutputs.Length < renderGraph.Stride) renderOutputs = new double[renderGraph.Stride];
                 renderGraph.SetContext(drawMatrix, definition.drawScale);
                 renderGraph.SetView(camera, effectToWorld);
-                renderGraph.SetHost(host);
+                renderGraph.SetHost(host, containerId, instanceId);
                 renderGraph.Evaluate(renderParticles, 1, renderCustom, customStride, renderOutputs);
                 var scale = Vector3At(scaleSlot);
                 firstLocal = new Matrix4x4(Vector3At(xSlot) * scale.x, Vector3At(ySlot) * scale.y, Vector3At(zSlot) * scale.z,
@@ -88,8 +88,8 @@ namespace LiberaFx.Unity
                 worldMatrix = effectToWorld * firstLocal * meshToEffect;
             }
             if (total > 0)
-                gpu.Draw(renderParticles, total, renderCustom, customStride, null, view, gpuProjection, drawMatrix,
-                    definition.drawScale, tier, host.FinishState.ShaderValues(), effectToWorld);
+                gpu.Draw(renderParticles, total, renderCustom, customStride, null, view, (float)renderGraph.TimeOf(host, containerId, instanceId),
+                    gpuProjection, drawMatrix, definition.drawScale, tier, host.FinishState.ShaderValues(), effectToWorld);
             // Bounds (bounds.md): Fixed and Camera boxes come from the package (the submission resolves them); Auto is this
             // frame's position box grown by how far the drawn models reach past it (measured a frame or two late); else the
             // scene-wide box.

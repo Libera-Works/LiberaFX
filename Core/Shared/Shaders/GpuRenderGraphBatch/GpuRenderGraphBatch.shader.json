@@ -1,13 +1,13 @@
 {
   // #265 (docs/design/draw-batching.md): the Render Graph of a draw batch, several effects' draws of one compiled
   // program in one dispatch. Each particle names its member (SegmentOf); the member's segment gives the globals that
-  // differ per effect (view and draw rows, Draw scale, quality tier) and its origin. After the graph the
+  // differ per effect (view and draw rows, Draw scale, quality tier, time) and its origin. After the graph the
   // position output moves by the member's origin offset (effect space), so every position is relative to the batch
   // origin and the sort and the sprite instances that follow run once for the whole batch with the batch's rows (the
   // coordinate basis is part of the batch key, so every member shares it).
   "schemaVersion": 1,
   "id": "gpu-render-graph-batch",
-  "version": 3,
+  "version": 4,
   "prefix": "LiberaGpuRenderBatch",
   "source": "GpuRenderGraphBatch.lsl",
   "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuRenderGraph/GpuRenderGraphEval.lsl" ],
@@ -19,7 +19,7 @@
     { "name": "Outputs", "kind": "rwBuffer", "type": "float" },
     // 10 float4 per member: 0-3 view rows, 4-7 draw rows (both in the member's effect space, relative to its own
     // origin), 8 (its origin minus the batch origin in effect space, Draw scale), 9 (quality tier + 1 as float
-    // bits, #290 Finish State: time + 1 while finishing else 0, progress; 0).
+    // bits, #290 Finish State: time + 1 while finishing else 0, progress; #368 the seconds its scope has run, 0 unless its graph reads Time).
     { "name": "Segments", "kind": "buffer", "type": "float4" },
     // The member of each particle (an index into Segments).
     { "name": "SegmentOf", "kind": "buffer", "type": "uint" }
@@ -27,7 +27,7 @@
   "constants": [
     { "name": "Capacity", "type": "uint" },
     { "name": "OutputStride", "type": "uint" },
-    { "name": "Time", "type": "float" },
+    { "name": "Time", "type": "float" }, // not read: each member's time is in its segment
     { "name": "ViewProjection", "type": "float4" },
     // The position output's offset in a row (moved by the member's origin offset).
     { "name": "PositionSlot", "type": "uint" }

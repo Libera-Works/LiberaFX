@@ -252,7 +252,13 @@ object (`base64`, `stride`, `outputs`) plus `customStride` and `cpuInputs`. Core
   packed by name after the built-ins). Per particle the engine writes, as float, what the CPU evaluator passes:
   Seed = SplitMix64 of the ID, the ID, Age / Life clamped to 0..1 (0 when Life is 0), the normalized Orientation
   (identity when zero), and the Particle Custom slots. No GPU Random, no plain division.
-- Time reads 0, as in the CPU evaluator, which updates at time 0.
+- Time is the seconds the drawn scope (the effect, or the Spawnable instance) has run at its last step, as for GPU
+  particles (#368): render uniform 1 here, `RenderGraphEvaluator::setTime` on the CPU path, a lane of the segment in a
+  batch. `RenderGraphProgram::readsTime()` says at load if a graph has a Time node; without one the engines ask the host
+  for nothing. The evaluator still updates its program at time 0 and only Time nodes see the seconds, so an F-Curve
+  without a Time wire stays at its value at 0 on both paths. A Point rule and the Custom Topology of CPU particles use
+  the same evaluator without a time: Time reads 0 there. A package compiled before #368 has the constant 0 in its GPU
+  program until it is exported again.
 - F-Curves read what the CPU VM reads. With the F-Curve table on (the default, #270, vm-speed.md "F-Curve tables")
   that is one CurveLut instruction on the same table, so the GPU gives the CPU's bits. With the table off, the keys
   evaluate exactly as the CPU VM (`evaluateCurve`: Constant, Linear or cubic Hermite per segment, the same boundary

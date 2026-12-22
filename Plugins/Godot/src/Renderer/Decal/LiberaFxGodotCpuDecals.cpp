@@ -146,6 +146,7 @@ auto PackageRenderRenderer::updateCpuDecals(SpawnableHost& host, const Spawnable
         result = renderable.renderEvaluator->setView(view.data(), projection.data());
         if (result == Result::Ok) result = renderable.renderEvaluator->setContext(context, 1);
         if (result == Result::Ok) result = renderable.renderEvaluator->setQuality(host.hostQuality());
+        if (result == Result::Ok) result = setRenderGraphTime(*renderable.renderEvaluator, host, scope);
         if (result != Result::Ok) return result;
     }
     if (renderable.decalKey == 0) renderable.decalKey = lod_views::nextDrawKey(); // one LOD key for all its decals

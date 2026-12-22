@@ -18,7 +18,8 @@ using LiberaFx.Services.Samples;
 //   engine-fountain-particle-color-1k.lfxp  #265: sim-1k whose Procedural Material's colour is a per-particle
 //                                    value (Spawn's random direction in Custom 0-2, linked to a material
 //                                    Parameter): a batch that loses its members' material values draws differently
-//   engine-fountain-time-1k.lfxp     #300: sim-1k whose Procedural Material's colour is half the effect's local time:
+//   engine-fountain-time-1k.lfxp     #300: sim-1k whose Procedural Material's colour is half the effect's local time and whose
+//                                    Render Graph sizes the sprites by Time (#368):
 //                                    effects of different ages share one draw and must each keep their own time
 //   engine-fountain-template.lfxp    #151 stage 0: the engine's Fountain template rebuilt at 10000/s
 //                                    (EngineComparisonTemplateFixture)
@@ -234,8 +235,27 @@ internal static class EngineComparisonFixtures
                 new() { Register = 4, Channel = 2 }, new() { Register = 1, Channel = 3 },
             ],
         };
-        return WithMaterial(graph, recipe);
+        return SizedByTime(WithMaterial(graph, recipe));
     }
+
+    // #368: the sprite's Render Graph makes every sprite 0.4 to 1 times its size in the first 1.2 seconds, by Time.
+    static GraphSnapshot SizedByTime(GraphSnapshot graph) => graph with { Nodes = graph.Nodes.Select(node =>
+    {
+        node = node with { ChildGraph = node.ChildGraph is { } nested ? SizedByTime(nested) : null };
+        if (node.Kind.Value != "CpuParticleSpriteDraw") return node;
+        var render = RenderGraphSchema.WithDefault(node).ChildGraph!;
+        var output = render.Nodes.Single(item => item.Kind.Value == RenderGraphSchema.OutputKind);
+        var particle = render.Connections.Single(edge => edge.TargetNodeId == output.Id && edge.TargetPortId == "size");
+        var (time, grow, clamp, both, size) = (Node("Time", "Seconds"), Node("Mad", "Growth", ("b", "float", .5), ("c", "float", .4)),
+            Node("Saturate", "At most its size"), Node("ScalarToVector2", "Both sides"), Node("MultiplyVector2", "Size"));
+        return node with { ChildGraph = render with
+        {
+            Nodes = [.. render.Nodes, time, grow, clamp, both, size],
+            Connections = [.. render.Connections.Where(edge => edge != particle), particle with { TargetNodeId = size.Id, TargetPortId = "a" },
+                new(time.Id, grow.Id, "a"), new(grow.Id, clamp.Id, "a", "value"), new(clamp.Id, both.Id, "a", "value"),
+                new(both.Id, size.Id, "b"), new(size.Id, output.Id, "size")],
+        } };
+    }).ToArray() };
 
     // Every colour channel = a noise of 4 x 4 cells that scrolls by one cell a second; alpha = the texture's.
     static GraphSnapshot WithScrollingNoise(GraphSnapshot graph)

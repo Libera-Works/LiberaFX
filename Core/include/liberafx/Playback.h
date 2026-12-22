@@ -213,6 +213,11 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_stop(
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_force_terminate(
     LiberaSpawnableHostHandle host, uint32_t scopeKind, const uint8_t containerId[16],
     LiberaGeneratorInstance instance);
+/* #368: the seconds a scope has run at the last step (the effect's, or a Spawnable instance's since it started): what
+   Time in its Render Graphs reads (libera_render_graph_set_time). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scope_age(
+    LiberaSpawnableHostHandle host, uint32_t scopeKind, const uint8_t containerId[16],
+    LiberaGeneratorInstance instance, double* outSeconds);
 /* Notification only: each call dispatches one arrival to userSignalNodeId.
    No Finish, fixed phase mode, Lifetime change, or implicit Destroy. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_notify_end_request(

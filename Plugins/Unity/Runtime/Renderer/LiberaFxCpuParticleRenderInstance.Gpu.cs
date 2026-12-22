@@ -41,7 +41,7 @@ namespace LiberaFx.Unity
             }
         }
 
-        private unsafe void UpdateOnGpu(NativeInstance.NativeSpawnableHostBase host, int total, int parts, bool procedural, int extraCount,
+        private unsafe void UpdateOnGpu(NativeInstance.NativeSpawnableHostBase host, float time, int total, int parts, bool procedural, int extraCount,
             Camera cam, Matrix4x4 effectToWorld, Matrix4x4 drawMatrix)
         {
             var program = definition.cpuSpriteGpu;
@@ -98,6 +98,7 @@ namespace LiberaFx.Unity
                 member.drawScale = definition.drawScale;
                 member.tier = tier;
                 member.finish = finish;
+                member.time = time;
                 member.camera = cam ? cam.transform.position : Vector3.zero;
                 member.viewGroup = viewGroup;
                 member.viewCamera = viewGroup >= 0 ? cam : null;
@@ -117,7 +118,7 @@ namespace LiberaFx.Unity
                 }
             }
             else LiberaFxCpuSpriteBatches.Leave(batchMember);
-            gpuSprites.Draw(renderParticles, total, renderCustom, customSlots, procedural ? randoms : null, view, gpuProjection,
+            gpuSprites.Draw(renderParticles, total, renderCustom, customSlots, procedural ? randoms : null, view, time, gpuProjection,
                 drawMatrix, definition.drawScale, tier, finish, effectToWorld);
             if (measure) gpuSprites.Measure(total, positions);
             drawnOnGpu = true;

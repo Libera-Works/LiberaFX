@@ -1426,7 +1426,7 @@
     },
     {
       "module": "gpu-render-graph-batch",
-      "moduleVersion": 3,
+      "moduleVersion": 4,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuRenderGraphBatch.h",
       "sources": [

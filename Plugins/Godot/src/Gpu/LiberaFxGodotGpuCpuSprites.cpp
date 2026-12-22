@@ -284,14 +284,15 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
         device->buffer_update(particles, 0, static_cast<std::uint32_t>(frame.particles.size()), frame.particles);
         if (!frame.custom.is_empty()) device->buffer_update(custom, 0, static_cast<std::uint32_t>(frame.custom.size()), frame.custom);
         if (frame.valueParts != 0) recordValues(frame); // #265 a batch of one
-        // The Render Graph (gpu-render-graph Parameters): the CPU evaluator's view, draw context, size scale and tier; its
-        // Time reads 0 as on the CPU.
+        // The Render Graph (gpu-render-graph Parameters): the CPU evaluator's view, draw context, size scale, tier and
+        // time.
         auto parameters = PackedByteArray{};
         parameters.resize(kLbRenderParameterBytes);
         parameters.fill(0);
         auto* data = parameters.ptrw();
         putWord(data, count);
         putWord(data + 4, program.stride);
+        putFloat(data + 8, frame.time);
         putFloat(data + 12, frame.sizeScale);
         for (auto index = 0u; index < frame.renderRows.size(); ++index) putFloat(data + 16 + index * 4, frame.renderRows[index]);
         putWord(data + 144, frame.qualityTier);

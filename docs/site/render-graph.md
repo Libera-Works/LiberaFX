@@ -347,7 +347,8 @@ through the engine's GPU sprite path: the editor also compiles its Render Graph 
 program, and each frame the engine uploads the live CPU particles and runs that program,
 the draw order and the sprite instances on the GPU. The rules stay the CPU's: **ID**,
 **Seed**, **Normalized Age**, **Orientation** and **Render Particle Custom** read the CPU
-values, **Time** reads 0, curves are evaluated exactly from their keys, and a composition's
+values, **Time** reads the seconds the effect (or the Spawnable instance the system is in)
+has run, on both paths, curves are evaluated exactly from their keys, and a composition's
 parts are drawn part by part. Only the precision changes: the CPU evaluates in double,
 the GPU in float, so positions and colours can differ in the last float digit.
 

@@ -15,7 +15,7 @@ void RenderMain(uint3 id)
     float4 state = LIBERA_LOAD(Segments, s + 9u);
     LiberaGpuRenderEvaluate(i, i, LIBERA_LOAD(Segments, s), LIBERA_LOAD(Segments, s + 1u), LIBERA_LOAD(Segments, s + 2u),
         LIBERA_LOAD(Segments, s + 3u), LIBERA_LOAD(Segments, s + 4u), LIBERA_LOAD(Segments, s + 5u), LIBERA_LOAD(Segments, s + 6u),
-        LIBERA_LOAD(Segments, s + 7u), offset.w, asuint(state.x), state.yz);
+        LIBERA_LOAD(Segments, s + 7u), offset.w, asuint(state.x), state.yz, state.w);
     LiberaParticle p = LIBERA_LOAD(Particles, i);
     if (!LiberaParticleGetAlive(p)) return;
     uint base = i * LIBERA_CONST(OutputStride) + LIBERA_CONST(PositionSlot);

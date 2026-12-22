@@ -170,7 +170,7 @@ namespace LiberaFx.Unity
                 if (renderOutputs.Length < total * renderGraph.Stride) renderOutputs = new double[checked(total * renderGraph.Stride)];
                 renderGraph.SetContext(drawMatrix, definition.drawScale);
                 renderGraph.SetView(LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView, Camera.main), effectToWorld); // #128
-                renderGraph.SetHost(host);
+                renderGraph.SetHost(host, containerId, instanceId);
                 renderGraph.Evaluate(renderParticles, total, renderCustom, customStride, renderOutputs);
             }
             // #168 the draw order: pooled submissions are filled (and submitted) rank by rank.

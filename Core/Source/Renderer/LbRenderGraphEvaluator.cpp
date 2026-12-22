@@ -118,6 +118,7 @@ struct RenderGraphEvaluator::Impl final {
     std::vector<ValueHandle> outputs;
     double draw[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     double drawScale = 1;
+    float time = 0; // what Time nodes give (setTime)
     // #151 fix 2a: the graph decoded into block steps (usable when batchFallback is None).
     render_graph_batch_detail::RenderGraphBatch batch;
     RenderGraphBatchFallback batchFallback = RenderGraphBatchFallback::None;
@@ -241,6 +242,14 @@ auto RenderGraphEvaluator::setFinishState(const EffectFinishState& state) noexce
     return impl_->instance.setHostQuality(quality);
 }
 
+auto RenderGraphEvaluator::setTime(double seconds) noexcept -> Result
+{
+    if (!std::isfinite(seconds) || !std::isfinite(static_cast<float>(seconds))) return Result::NonFinite;
+    impl_->time = static_cast<float>(seconds);
+    vfx_runtime_detail::InstanceAccess::setTimeNode(impl_->instance, seconds);
+    return Result::Ok;
+}
+
 auto RenderGraphEvaluator::Impl::evaluateParticle(const RenderParticle& particle, const double* customRow,
     double* target) noexcept -> Result
 {
@@ -296,7 +305,7 @@ auto RenderGraphEvaluator::Impl::evaluateBlocks(const RenderParticle* particles,
                     columns.column(batch.lanes[lane].column)[p] = static_cast<float>(values[batch.lanes[lane].component]);
             }
         }
-        if (!valid || render_graph_batch_detail::run(batch, instance, size) != Result::Ok) {
+        if (!valid || render_graph_batch_detail::run(batch, instance, time, size) != Result::Ok) {
             for (auto p = std::size_t{}; p < size; ++p) {
                 const auto index = first + p;
                 const auto status = evaluateParticle(particles[index], custom ? custom + index * customStride : nullptr,

@@ -112,6 +112,8 @@ struct InstanceAccess final {
     // #316: the phase this Instance's Current Phase and Phase Time read instead of its own. The pointer is kept until
     // the next initialize; null: its own phase.
     static void setOwnerPhase(Instance& instance, const OwnerPhase* phase) noexcept { instance.ownerPhase_ = phase; }
+    // #368: what Time nodes give at update time 0; nothing else reads it (an F-Curve without a Time wire stays at 0).
+    static void setTimeNode(Instance& instance, double seconds) noexcept { instance.timeNodeOffset_ = seconds; }
     // The instance's constant words (its defaults: parameters the host set, else the program's constants).
     static auto constants(const Instance& instance) noexcept -> const float* { return instance.constantBase(); }
     // True when nothing would make an update differ from running the plain program: no debug hooks, no curve

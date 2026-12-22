@@ -52,8 +52,8 @@ namespace LiberaFx.Unity.Editor
                 cameraObject.transform.LookAt(new Vector3(0, 1, 0));
                 // Frames to fill each effect (1/60 s each): the composition's particles live well under a second.
                 foreach (var (file, frames) in new[] { ("comparison/engine-fountain-sim-1k.lfxp", 91),
-                             ("particle-sprite/cpu-composition.lfxp", 18), ("direct-sprite.lfxp", 91), ("samples/CameraDustAhead.lfxp", 91) })
-                    Exercise(Path.Combine(root, file), frames, file.Contains("fountain"));
+                             ("comparison/engine-fountain-time-1k.lfxp", 31), ("particle-sprite/cpu-composition.lfxp", 18), ("direct-sprite.lfxp", 91), ("samples/CameraDustAhead.lfxp", 91) })
+                    Exercise(Path.Combine(root, file), frames, file.Contains("sim-1k"));
             }
             finally
             {

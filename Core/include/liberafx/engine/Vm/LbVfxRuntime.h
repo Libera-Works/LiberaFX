@@ -527,6 +527,9 @@ private:
     const CurveOverrideView* curveOverrides_ = nullptr;
     std::size_t curveOverrideCount_ = 0;
     double time_ = 0;
+    // #368: what a Time node adds to time_ (InstanceAccess::setTimeNode): a Render Graph updates at time 0, so only its
+    // Time nodes see the time of the effect it draws.
+    double timeNodeOffset_ = 0;
     double effectTime_ = 0, frameDelta_ = 0;
     double pendingEffectTime_ = 0, pendingFrameDelta_ = 0;
     double realEffectTime_ = 0, realInstanceAge_ = 0, realFrameDelta_ = 0;

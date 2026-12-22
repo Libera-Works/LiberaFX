@@ -106,7 +106,9 @@ bool FLiberaDirectModelTest::RunTest(const FString& parameters)
     view->ShowFlags.SetAntiAliasing(false);
     view->ShowFlags.SetFog(false);
     view->ShowFlags.SetAtmosphere(false);
-    const auto shown = [&](int32 frame, bool middle, bool side, bool flat)
+    // #368, Time in the Render Graph: grown and full are a sprite at (2, 1) that grows by 1 m a second to 1 m (0.15 and
+    // 0.35 m beside its middle); late is one at (2, 3) in a Spawnable that starts at 2.2 s and grows with its own time.
+    const auto shown = [&](int32 frame, bool middle, bool side, bool flat, bool grown, bool full, bool late)
     {
         const auto capture = [&]
         {
@@ -135,7 +137,11 @@ bool FLiberaDirectModelTest::RunTest(const FString& parameters)
         };
         return TestEqual(*FString::Printf(TEXT("The shrinking sprite at frame %d"), frame), lit(-4, 0), middle) &&
             TestEqual(*FString::Printf(TEXT("The shrinking sprite, 0.35 m beside its middle, at frame %d"), frame), lit(-3.65, 0), side) &&
-            TestEqual(*FString::Printf(TEXT("The flattening sprite at frame %d"), frame), lit(-4, 2), flat);
+            TestEqual(*FString::Printf(TEXT("The flattening sprite at frame %d"), frame), lit(-4, 2), flat) &&
+            TestEqual(*FString::Printf(TEXT("The growing sprite at frame %d"), frame), lit(2.15, 1), grown) &&
+            TestEqual(*FString::Printf(TEXT("The growing sprite, 0.35 m beside its middle, at frame %d"), frame), lit(2.35, 1), full) &&
+            TestEqual(*FString::Printf(TEXT("The late sprite at frame %d"), frame), lit(2.05, 3), late) &&
+            TestFalse(*FString::Printf(TEXT("The late sprite, 0.35 m beside its middle, at frame %d"), frame), lit(2.35, 3));
     };
     for (auto frame = 1; frame <= 75; ++frame)
     {
@@ -144,8 +150,9 @@ bool FLiberaDirectModelTest::RunTest(const FString& parameters)
         FlushRenderingCommands();
         if (!TestTrue(*FString::Printf(TEXT("The shrinking Direct Draws go on at %.2f s: %s"), frame / 30.0f, *component->LastError),
                 component->LastError.IsEmpty() && component->IsPlaying())) return false;
-        if (draws && ((frame == 2 && !shown(frame, true, true, true)) || (frame == 15 && !shown(frame, true, false, true)) ||
-                (frame == 75 && !shown(frame, false, false, false)))) return false;
+        if (draws && ((frame == 2 && !shown(frame, true, true, true, false, false, false)) ||
+                (frame == 15 && !shown(frame, true, false, true, true, false, false)) ||
+                (frame == 75 && !shown(frame, false, false, false, true, true, true)))) return false;
     }
     component->Stop();
     return true;

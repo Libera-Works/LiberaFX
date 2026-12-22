@@ -1,4 +1,5 @@
 #include "LbRenderGraphInternal.h"
+#include "../Vm/LbVfxProgramAccess.h"
 #include "liberafx/engine/Package/LbFormatVersions.h"
 #include <algorithm>
 #include <cstring>
@@ -76,6 +77,9 @@ auto RenderGraphProgram::load(const void* bytes, std::size_t size,
     auto status = Program::load(impl->bytes.data(), impl->bytes.size(), nullptr, 0,
         impl->bindings.data(), impl->bindings.size(), impl->program);
     if (status != Result::Ok) return status;
+    const auto view = vfx_runtime_detail::ProgramAccess::view(impl->program);
+    for (auto index = 0u; index < view.nodeCount && !impl->time; ++index)
+        impl->time = view.node(index).kind == vfx_runtime_detail::NodeKind::Time;
 
     const auto inputCount = reader.read<std::uint32_t>();
     if (!reader.ok || inputCount > kLbMaximumInputs) return Result::InvalidBinary;
@@ -173,4 +177,5 @@ auto RenderGraphProgram::readsParticleAttribute(RenderParticleAttribute attribut
     return (impl_->particleMask >> static_cast<unsigned>(attribute)) & 1u;
 }
 auto RenderGraphProgram::readsView() const noexcept -> bool { return impl_->view; }
+auto RenderGraphProgram::readsTime() const noexcept -> bool { return impl_->time; }
 }

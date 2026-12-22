@@ -318,7 +318,8 @@ CPU の Render Graph との違い:
 グラフが GPU で動くノードだけでできている **CPU Sprite Renderer** は、エンジンの GPU スプライトの経路で描かれます。
 エディタは Render Graph を GPU プログラムにもコンパイルし、エンジンは毎フレーム生きている CPU パーティクルをアップロードして、
 そのプログラム・描画順・スプライトのインスタンス作成を GPU で実行します。規則は CPU のままです。
-**ID**・**Seed**・**Normalized Age**・**Orientation**・**Render Particle Custom** は CPU の値を読み、**Time** は 0 を読み、
+**ID**・**Seed**・**Normalized Age**・**Orientation**・**Render Particle Custom** は CPU の値を読み、**Time** はどちらの経路でも
+エフェクト（システムが Spawnable の中にあるときは、その Spawnable インスタンス）が始まってからの秒数を読み、
 カーブはキーから正確に評価され、コンポジションのパーツはパーツごとに描かれます。変わるのは精度だけです。
 CPU は倍精度、GPU は単精度で評価するので、位置や色が単精度の最後の桁で違うことがあります。
 

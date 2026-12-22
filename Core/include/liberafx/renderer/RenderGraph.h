@@ -58,6 +58,12 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_graph_set_qual
    resets it. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_graph_set_finish_state(
     LiberaRenderGraphHandle graph, const double values[3]);
+/* #368: what Time nodes read: the seconds the drawn scope has run (libera_spawnable_host_scope_age). 0 until set. Only a
+   graph with a Time node needs the call: reads_time gives 1 for it, else 0. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_graph_reads_time(
+    LiberaRenderGraphHandle graph, uint32_t* outReadsTime);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_graph_set_time(
+    LiberaRenderGraphHandle graph, double seconds);
 /* custom holds customStride doubles per particle (customStride >= customSlotCount;
    NULL when 0); out holds count * stride doubles. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_graph_evaluate(

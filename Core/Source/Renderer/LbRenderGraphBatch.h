@@ -43,5 +43,6 @@ auto decode(const RenderGraphProgram::Impl& source, RenderGraphBatch& out) -> Re
 
 // Runs the value steps over the first `size` lanes; the input columns are filled. Any error: the caller replays the
 // block one particle at a time, which reports the interpreter's first error.
-auto run(RenderGraphBatch& batch, const Instance& instance, std::size_t size) noexcept -> Result;
+// time: what Time nodes give.
+auto run(RenderGraphBatch& batch, const Instance& instance, float time, std::size_t size) noexcept -> Result;
 } // namespace liberafx::render_graph_batch_detail

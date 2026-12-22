@@ -286,6 +286,8 @@ public:
     int32 HostQualityTier() const;
     // #290: what the effect's Finish State nodes read, as of the last advance (not finishing without a host).
     liberafx::EffectFinishState HostFinishState() const;
+    // #368: the seconds a scope has run at the last advance (an invalid container: the effect); 0 without one.
+    double HostScopeAge(const FGuid& containerId, int64 instanceId) const;
     // O in effect coordinates (metres, effect axes), for Core conversions that take an effect origin.
     FVector EffectOrigin() const;
     liberafx::CoordinateBasis EffectCoordinateBasis() const;

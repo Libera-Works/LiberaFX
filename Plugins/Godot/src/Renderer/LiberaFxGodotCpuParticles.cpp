@@ -662,8 +662,8 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
                     modelRows[component * 4 + axis] = static_cast<float>(effect[component]);
             }
         }
-        result = updateCpuSpriteOnGpu(host, draw, renderable, sourceCount, view.data(), projection, context, effectToInstance,
-            node, draw.model ? &modelRows : nullptr);
+        result = updateCpuSpriteOnGpu(host, scope, draw, renderable, sourceCount, view.data(), projection, context,
+            effectToInstance, node, draw.model ? &modelRows : nullptr);
         if (result != Result::Ok) return result;
         // #285 stage 1: under a Render Texture target the slot pass draws the GPU-written instances (a slot is not per
         // camera; a limited draw goes into it while any camera's band draws it).
@@ -681,6 +681,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
     }
     // #109: Scalability in the Render Graph follows the player's quality_tier_override (High when not set).
     if (result == Result::Ok) result = renderable.renderEvaluator->setQuality(host.hostQuality());
+    if (result == Result::Ok) result = setRenderGraphTime(*renderable.renderEvaluator, host, scope);
     if (result == Result::Ok) result = renderable.renderEvaluator->evaluate(renderable.renderParticles.data(), sourceCount,
         customStride ? renderable.renderCustom.data() : nullptr, customStride, renderable.renderOutputs.data());
     if (result != Result::Ok) return result;

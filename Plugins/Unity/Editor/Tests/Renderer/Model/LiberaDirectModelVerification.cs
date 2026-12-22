@@ -133,6 +133,10 @@ namespace LiberaFx.Unity.Editor
                     Require(Lit(-4, 0) == (frame < 75), "The shrinking sprite at frame " + frame);
                     Require(Lit(-3.65f, 0) == (frame < 15), "The shrinking sprite, 0.35 m beside its middle, at frame " + frame);
                     Require(Lit(-4, 2) == (frame < 75), "The flattening sprite at frame " + frame);
+                    // #368: Time in the Render Graph: a sprite that grows by 1 m a second to 1 m, and one in a Spawnable
+                    // that starts at 2.2 s and grows with its own time.
+                    Require(Lit(2.15f, 1) == (frame > 2) && Lit(2.35f, 1) == (frame == 75), "The growing sprite at frame " + frame);
+                    Require(Lit(2.05f, 3) == (frame == 75) && !Lit(2.35f, 3), "The sprite of the late Spawnable at frame " + frame);
                 }
             }
             finally

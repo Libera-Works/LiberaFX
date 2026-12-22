@@ -280,7 +280,8 @@ namespace LiberaFx.Unity
             if (gpuSprites == null || !LiberaFxCpuSpriteGpu.Enabled) LiberaFxCpuSpriteBatches.Leave(batchMember); // #265
             if (gpuSprites != null && LiberaFxCpuSpriteGpu.Enabled)
             {
-                UpdateOnGpu(host, total, parts, procedural, extraCount, cam, effectToWorld, drawMatrix);
+                UpdateOnGpu(host, (float)renderGraph.TimeOf(host, containerId, instanceId), total, parts, procedural, extraCount, cam,
+                    effectToWorld, drawMatrix);
                 return;
             }
             // #285: the Render Graph outputs and the instance arrays below exist only on the CPU path (no compute, a
@@ -288,7 +289,7 @@ namespace LiberaFx.Unity
             if (renderOutputs.Length < total * renderGraph.Stride) renderOutputs = new double[checked(total * renderGraph.Stride)];
             renderGraph.SetContext(drawMatrix, definition.drawScale);
             renderGraph.SetView(cam, effectToWorld);
-            renderGraph.SetHost(host);
+            renderGraph.SetHost(host, containerId, instanceId);
             renderGraph.Evaluate(renderParticles, total, renderCustom, customStride, renderOutputs);
             renderGraph.Sort(definition.sortMode, definition.sortMethod, definition.sortResolution, renderParticles, total, positionSlot, renderOutputs, ref drawOrder); // #168
             var stride = renderGraph.Stride;

@@ -27,6 +27,8 @@ namespace LiberaFx.Unity
                 Check(Native.libera_render_graph_info(handle, out var stride, out var count, out var custom), "info");
                 Stride = (int)stride;
                 CustomSlotCount = (int)custom;
+                Check(Native.libera_render_graph_reads_time(handle, out var readsTime), "time");
+                ReadsTime = readsTime != 0;
                 outputs = new (string, int, int)[count];
                 for (var index = 0u; index < count; ++index)
                 {
@@ -82,9 +84,15 @@ namespace LiberaFx.Unity
         // #109: the host quality Scalability / Quality Tier nodes read (a tier that is not Known reads High).
         public void SetQuality(HostQualitySnapshot quality) => Check(Native.libera_render_graph_set_quality(Handle,
             (byte)quality.Availability, (byte)quality.Tier, (byte)quality.Source, quality.FrameSerial), "quality");
-        // The quality and (#290) the Finish State of the effect this graph draws.
-        internal void SetHost(NativeInstance.NativeSpawnableHostBase host)
+        // A Time node is in the graph (#368); no other graph asks for the scope's time.
+        internal bool ReadsTime { get; }
+        internal double TimeOf(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId) =>
+            ReadsTime ? host.ScopeAge(containerId, instanceId) : 0;
+
+        // The quality, (#290) the Finish State of the effect and (#368) the time of the scope this graph draws.
+        internal void SetHost(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId)
         {
+            if (ReadsTime) Check(Native.libera_render_graph_set_time(Handle, host.ScopeAge(containerId, instanceId)), "time");
             SetQuality(host.HostQuality);
             var finish = host.FinishState;
             var values = stackalloc double[] { finish.Finishing ? 1 : 0, finish.Time, finish.Progress };

@@ -68,7 +68,7 @@ auto decodeNodes(const ProgramView& view, ColumnMap& map, ParticleBatchPlan& pla
             break;
         }
         case NodeKind::Time:
-            // The evaluator updates its instance at time 0: the node writes float(0) for every particle.
+            // One value for every particle: the evaluator's time (RenderGraphEvaluator::setTime).
             step.kind = BatchStepKind::Time;
             if (count < 1 || !map.define(operandWords[0], 1, step.output)) return Fallback::Columns;
             break;
@@ -256,7 +256,7 @@ auto call(BatchWork& work, const BatchStep& step, const Instance& instance, std:
     return Result::Ok;
 }
 
-auto run(RenderGraphBatch& batch, const Instance& instance, std::size_t size) noexcept -> Result
+auto run(RenderGraphBatch& batch, const Instance& instance, float time, std::size_t size) noexcept -> Result
 {
     const auto& plan = batch.plan;
     auto& work = batch.work;
@@ -269,7 +269,7 @@ auto run(RenderGraphBatch& batch, const Instance& instance, std::size_t size) no
         switch (step.kind)
         {
         case BatchStepKind::Table: status = cpu_particle_batch_kernels_detail::table(work, step, size); break;
-        case BatchStepKind::Time: std::fill_n(out, size, 0.0f); break;
+        case BatchStepKind::Time: std::fill_n(out, size, time); break;
         case BatchStepKind::Curve:
         {
             const auto* source = step.inputCount != 0 ? work.column(plan.inputs[step.firstInput]) : nullptr;

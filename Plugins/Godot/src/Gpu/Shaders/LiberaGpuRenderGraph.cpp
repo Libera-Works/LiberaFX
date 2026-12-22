@@ -1281,13 +1281,13 @@ uvec4 LiberaGpuRenderAttribute(LiberaParticle p, uint slot, uint particle, uint 
 }
 
 // #265: one particle of the Render Graph with the draw's own globals: the draw rows (render uniforms 17-20), Draw
-// scale, quality tier + 1 and the #290 Finish State. The view rows, time and
-// projection are the dispatch's; the view rows (render uniforms 13-16) are passed too, as a batch member's view is in its own
-// effect space. GpuRenderGraph passes its constants; GpuRenderGraphBatch passes each particle's
+// scale, quality tier + 1, the #290 Finish State and the scope's time (#368). The projection is the
+// dispatch's; the view rows (render uniforms 13-16) are passed too, as a batch member's view is in its own effect space.
+// GpuRenderGraph passes its constants; GpuRenderGraphBatch passes each particle's
 // segment (docs/design/draw-batching.md), so a draw evaluates the same either way.
 // i: the particle's row in Outputs and its register words; at: the particle in Particles and CustomData (#278: its
 // pool slot's ParticleBase + i for GpuRenderGraph, i for the batch's gathered particles).
-void LiberaGpuRenderEvaluate(uint i, uint at, vec4 view0, vec4 view1, vec4 view2, vec4 view3, vec4 draw0, vec4 draw1, vec4 draw2, vec4 draw3, float sizeScale, uint qualityTier, vec2 finish)
+void LiberaGpuRenderEvaluate(uint i, uint at, vec4 view0, vec4 view1, vec4 view2, vec4 view3, vec4 draw0, vec4 draw1, vec4 draw2, vec4 draw3, float sizeScale, uint qualityTier, vec2 finish, float time)
 {
     LiberaParticle p = _Particles[at];
     if (!LiberaParticleGetAlive(p))
@@ -1314,7 +1314,7 @@ void LiberaGpuRenderEvaluate(uint i, uint at, vec4 view0, vec4 view1, vec4 view2
         else if (op == 1u) result = LiberaGpuRenderAttribute(p, aux, at, type);
         else if (op == 2u)
         {
-            if (aux == 1u) result = asuint(vec4(pc.Time, 0.0, 0.0, 0.0));
+            if (aux == 1u) result = asuint(vec4(time, 0.0, 0.0, 0.0));
             else if (aux == 13u) result = asuint(view0);
             else if (aux == 14u) result = asuint(view1);
             else if (aux == 15u) result = asuint(view2);
@@ -1353,7 +1353,8 @@ void RenderMain(uvec3 id)
     if (i >= pc.Capacity) return;
     LiberaGpuRenderEvaluate(i, pc.ParticleBase + i, pc.Rows[0], pc.Rows[1], pc.Rows[2], pc.Rows[3],
         pc.Rows[4], pc.Rows[5], pc.Rows[6], pc.Rows[7],
-        pc.SizeScale, pc.QualityTier, vec2(pc.FinishTime, pc.FinishProgress));
+        pc.SizeScale, pc.QualityTier, vec2(pc.FinishTime, pc.FinishProgress),
+        pc.Time);
 }
 void main()
 {

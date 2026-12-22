@@ -81,7 +81,7 @@ namespace LiberaFx.Unity
                 }
                 renderGraph.SetContext(drawMatrix, 1f);
                 renderGraph.SetView(LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView, Camera.main), effectToWorld);
-                renderGraph.SetHost(host);
+                renderGraph.SetHost(host, containerId, instanceId);
                 renderGraph.Evaluate(renderParticles, total, renderCustom, customStride, renderOutputs);
                 var stride = renderGraph.Stride;
                 for (var index = 0; index < total; ++index)

@@ -517,6 +517,25 @@ auto SpawnableHost::scopeEmissionEnd(const SpawnableScope &scope,
   return Result::Ok;
 }
 
+auto SpawnableHost::scopeAge(const SpawnableScope &scope, double &seconds) const noexcept -> Result {
+  seconds = 0;
+  if (!validScope(scope)) {
+    return Result::InvalidArgument;
+  }
+  auto &host = *impl_;
+  if (scope.kind == SpawnableScopeKind::Effect) {
+    seconds = host.rootScope.age;
+    return Result::Ok;
+  }
+  const auto state = host.findTemplate(scope.containerId);
+  const auto instance = state ? host.findInstance(*state, scope.instanceId) : nullptr;
+  if (!instance) {
+    return Result::InvalidHandle;
+  }
+  seconds = std::max(0.0, ticks::elapsedSeconds(host.rootScope.age, instance->start));
+  return Result::Ok;
+}
+
 auto SpawnableHost::popEvent(SpawnableHostEvent &out) noexcept -> bool {
   auto &host = *impl_;
   if (host.eventCount) host.readSinceAsked = true;

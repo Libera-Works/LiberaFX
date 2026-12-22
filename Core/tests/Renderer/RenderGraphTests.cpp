@@ -239,6 +239,15 @@ void verifyRibbonNormal(const std::filesystem::path& folder)
             geometry.counts().vertices == 4, "The particle ribbon draws one segment.");
         return geometry.vertices()[0];
     };
+    // #368: a ribbon whose Size is Time is as wide as the seconds its scope has run.
+    definition.renderGraph = load(read(folder / "RibbonTime.lfrg"));
+    auto timed = Geometry(definition);
+    auto timedScope = HistoryScope{};
+    for (const auto seconds : {0.5, 2.0}) {
+        require(timed.update(definition, timedScope, Read{}, seconds, cameraAt(0, 5, 5), readLive) == LIBERA_OK &&
+            timed.counts().vertices == 4, "The ribbon with Time draws one segment.");
+        require(std::abs(std::abs(timed.vertices()[0].y) - seconds / 2) < 1e-6, "The ribbon is as wide as its scope's seconds.");
+    }
     const auto plain = side(false);
     require(std::abs(plain.z) < 1e-6 && std::abs(std::abs(plain.y) - 0.5) < 1e-6, "Without a Normal the sides follow Fixed up.");
     const auto twisted = side(true);
@@ -494,6 +503,36 @@ void verifyProjection(const std::filesystem::path& folder)
         "A rejected view leaves the last projection");
 }
 
+// #368: Size = (Time, an F-Curve without a Time wire, which stays at its first key). Blocks and one particle at a time
+// give the time the engine set, 0 before; another graph does not ask for it.
+void verifyTime(const std::filesystem::path& folder)
+{
+    require(!load(read(folder / "SpriteBillboard.lfrg"))->readsTime(), "The default sprite graph does not read Time.");
+    const auto program = load(read(folder / "SpriteTime.lfrg"));
+    require(program->readsTime(), "A graph with a Time node reads the time.");
+    const auto size = program->output(static_cast<std::size_t>(program->find("size")))->offset;
+    const auto particles = std::vector<RenderParticle>(40, particle());
+    for (const auto batching : {true, false}) {
+        auto evaluator = std::unique_ptr<RenderGraphEvaluator>{};
+        require(RenderGraphEvaluator::create(program, evaluator) == Result::Ok, "Evaluator creation failed.");
+        evaluator->setBatching(batching);
+        require(batching == (evaluator->batchFallback() == RenderGraphBatchFallback::None), "A graph with Time runs in blocks.");
+        const auto check = [&](double seconds) {
+            auto out = std::vector<double>(program->stride() * particles.size());
+            require(evaluator->evaluate(particles.data(), particles.size(), nullptr, 0, out.data()) == Result::Ok, "Evaluate failed.");
+            for (auto index = std::size_t{}; index < particles.size(); ++index)
+                requireVector(out.data() + index * program->stride() + size, {seconds, 0.25}, "Size = (Time, the curve's first key)");
+        };
+        check(0);
+        for (const auto seconds : {1.5, 0.25, 100.0}) {
+            require(evaluator->setTime(seconds) == Result::Ok, "setTime failed.");
+            check(seconds);
+        }
+        require(evaluator->setTime(NAN) == Result::NonFinite && evaluator->setTime(1e300) == Result::NonFinite, "A time that is no float is rejected.");
+        check(100);
+    }
+}
+
 void verifyHostProjection()
 {
     // Unreal (centimetres): a 500 cm high orthographic view with a 10 cm near is 5 m and 0.1 m in effect space;
@@ -587,8 +626,8 @@ void verifyBatchMatchesInterpreter(const std::filesystem::path& folder)
         const auto name = entry.path().filename().string();
         require(single->batchFallback() == RenderGraphBatchFallback::Disabled, name + ": setBatching(false) is reported.");
         for (auto* evaluator : {blocks.get(), single.get()})
-            require(evaluator->setView(view, perspective) == Result::Ok && evaluator->setContext(draw, 2) == Result::Ok,
-                name + ": context failed.");
+            require(evaluator->setView(view, perspective) == Result::Ok && evaluator->setContext(draw, 2) == Result::Ok &&
+                evaluator->setTime(2.5) == Result::Ok, name + ": context failed.");
         const auto slots = std::max<std::size_t>(program->customSlotCount(), 1);
         auto custom = std::vector<double>(slots * particles.size());
         for (auto index = 0u; index < custom.size(); ++index) custom[index] = 0.25 * static_cast<double>(index % 13);
@@ -645,6 +684,7 @@ auto main(int argc, char** argv) -> int
         verifyRibbonFacing(folder);
         verifyScalability(folder);
         verifyProjection(folder);
+        verifyTime(folder);
         verifyRejects(folder);
         verifyBatchMatchesInterpreter(folder);
     } catch (const std::exception& error) {

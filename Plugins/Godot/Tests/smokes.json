@@ -2258,6 +2258,10 @@
       "$comment": "#151 fix 2b: CPU sprites on the GPU sprite chain equal the CPU path (test hook _test_cpu_sprite_parity); #285 stage 2: CPU models too (_test_cpu_model_parity). #310: the GPU's reach equals Core's.",
       "files": [
         {
+          "from": "comparison/engine-fountain-time-1k.lfxp",
+          "to": "engine-fountain-time-1k.lfxp"
+        },
+        {
           "from": "spawnable/spawnable.model-mirrored-render.lfxp",
           "to": "model-mirrored-render.lfxp"
         },

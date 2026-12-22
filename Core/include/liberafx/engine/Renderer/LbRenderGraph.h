@@ -86,6 +86,8 @@ public:
     std::uint32_t customSlotCount() const noexcept;
     bool readsParticleAttribute(RenderParticleAttribute attribute) const noexcept;
     bool readsView() const noexcept;
+    // A Time node is in the graph: the engine gives the evaluator the time (setTime). Others need no time at all.
+    bool readsTime() const noexcept;
 
     struct Impl;
     const Impl& impl() const noexcept { return *impl_; }
@@ -133,6 +135,9 @@ public:
     // SpawnableHost::hostQuality carries the effect's Finish State too; a snapshot from elsewhere resets it.
     Result setQuality(const HostQualitySnapshot& snapshot) noexcept;
     Result setFinishState(const EffectFinishState& state) noexcept; // #290, after setQuality
+    // #368: what Time reads, as on GPU particles: the seconds the drawn scope (the effect or a Spawnable instance) has
+    // run (SpawnableHost::scopeAge). 0 until set. An engine calls it only where program().readsTime().
+    Result setTime(double seconds) noexcept;
     // Evaluates count particles. custom holds customStride doubles per particle
     // (customStride >= program().customSlotCount(); may be null when 0).
     // out receives count * program().stride() doubles in effect space.

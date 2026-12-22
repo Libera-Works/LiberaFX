@@ -140,9 +140,7 @@ public static partial class GpuRenderGraph
             Add(t => t.Output(t.Emit(GpuOp.Add, t.Emit(GpuOp.Mul, t.Input("a"), t.Input("b")), t.Input("c"))), "Mad");
 
             Add(CurveOfCpuParticle, "FloatFCurve");
-            // #151 2b: the CPU Render Graph evaluator updates at time 0; CPU particles on the GPU path read the same.
-            var time = Uniform("time", GpuType.Float);
-            Add(t => { if (t.Builder.IsCpuParticles) t.Output(t.Scalar(0)); else time(t); }, "Time");
+            Add(Uniform("time", GpuType.Float), "Time"); // #368: of the effect, for CPU particles too
             // #109: the same tier select as GPU programs, on the render-graph qualityTier uniform (slot 22).
             Add(NotInTopology(t => t.Output(t.Builder.Emit(GpuOp.Scalability, GpuType.Float,
                 value: new[] { "low", "medium", "high", "ultra", "cinematic" }.Select(tier => t.Default(tier, 1)[0]).ToArray()))), "Scalability");

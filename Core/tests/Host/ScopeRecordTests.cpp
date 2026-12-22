@@ -59,7 +59,7 @@ auto name(const std::uint8_t* bytes) -> std::string
     return out;
 }
 
-struct Live final { SpawnableScope scope{}; std::uint64_t seed = 0; };
+struct Live final { SpawnableScope scope{}; std::uint64_t seed = 0; double start = 0; };
 
 auto systemsOf(const std::vector<std::uint8_t>& programs) -> std::vector<Id>
 {
@@ -144,7 +144,7 @@ struct Player final {
                 static_cast<unsigned long long>(event.seed), name(event.signalNodeId).c_str(),
                 static_cast<unsigned long long>(event.parentInstanceId));
             if (event.kind == SpawnableHostEventKind::Spawn) {
-                auto item = Live{{SpawnableScopeKind::Instance, {}, event.instanceId}, event.seed};
+                auto item = Live{{SpawnableScopeKind::Instance, {}, event.instanceId}, event.seed, event.time};
                 std::copy_n(event.containerId, 16, item.scope.containerId);
                 live.push_back(item);
             }
@@ -157,7 +157,14 @@ struct Player final {
         auto kept = std::vector<Live>{};
         for (const auto& item : live) {
             const auto status = host.scopeEmissionEnd(item.scope, end);
-            if (status == Result::InvalidHandle) continue; // gone
+            auto age = 0.0, effect = 0.0; // #368: what Time in the scope's Render Graphs reads
+            const auto aged = host.scopeAge(item.scope, age);
+            if (status == Result::InvalidHandle) {
+                LIBERAFX_CHECK(aged == Result::InvalidHandle && age == 0);
+                continue; // gone
+            }
+            LIBERAFX_CHECK(aged == Result::Ok && host.scopeAge({}, effect) == Result::Ok &&
+                std::abs(age - std::max(0.0, effect - item.start)) < 1e-9);
             trace.add("  instance %s/%llu emits until %u %.17g\n", name(item.scope.containerId).c_str(),
                 static_cast<unsigned long long>(item.scope.instanceId), static_cast<unsigned>(status), end);
             if (const auto* group = container(item.scope.containerId)) {

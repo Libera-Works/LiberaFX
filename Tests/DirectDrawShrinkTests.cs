@@ -8,7 +8,7 @@ namespace LiberaFx.Tests;
 
 // A Direct Draw whose Draw Matrix becomes singular (scale 0: a thing that shrinks away; one axis 0: a flattened one)
 // goes on playing. Graph(): one Direct Draw per renderer and matrix; each scale falls from 1 to 0 in the first second
-// and stays there. Here: the host and the Render Graphs of every renderer in Core. The engines play the same effect
+// and stays there; two sprites that grow with Time show that a Render Graph's time runs (#368). Here: the host and the Render Graphs of every renderer in Core. The engines play the same effect
 // (direct-shrink.lfxp): Godot direct_shrink_smoke, Unreal and Unity beside their Direct Draw model checks.
 internal static class DirectDrawShrinkTests
 {
@@ -61,7 +61,37 @@ internal static class DirectDrawShrinkTests
                 }
             }
         }
+        // #368: Time in a Direct Draw's Render Graph is the seconds its scope has run. A sprite at (2, 1) that grows with it
+        // to 1 m, and one at (2, 3) in a Spawnable that starts at 2.2 s and grows with its own time.
+        GraphSnapshot Growing(double y)
+        {
+            var place = Node("Transform", ("position", "vector3", new double[] { 2, y, 0 }));
+            var draw = Node(DirectDrawSchema.KindName) with { Name = $"Growing {y}", ChildGraph = new([GrowingSprite()], []) };
+            return new([place, draw], [new(place.Id, draw.Id, "drawMatrix", GraphNodeDefinition.Find(place.Kind)!.OutputPorts?.FirstOrDefault()?.Id)]);
+        }
+        var growing = Growing(1);
+        nodes.AddRange(growing.Nodes);
+        edges.AddRange(growing.Connections);
+        var start = Add(Node("OnStart"));
+        var delay = Add(Node("Delay", ("seconds", "float", 2.2d)));
+        var late = Add(Node("SpawnableGroup") with { Name = "Late", ChildGraph = Growing(3) });
+        edges.Add(new(start.Id, delay.Id, "signal", "then"));
+        edges.Add(new(delay.Id, late.Id, "spawn", "then"));
         return new GraphSnapshot([.. nodes], [.. edges]) { AutoDestroyWhenIdle = false };
+    }
+
+    private static GraphNodeSnapshot GrowingSprite()
+    {
+        var sprite = RenderGraphSchema.WithDefault(Node("CpuParticleSpriteDraw"));
+        var graph = sprite.ChildGraph!;
+        var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        var (time, clamp, size) = (Node("Time"), Node("Saturate"), Node("ScalarToVector2"));
+        return sprite with { ChildGraph = graph with
+        {
+            Nodes = [.. graph.Nodes, time, clamp, size],
+            Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "size"),
+                new(time.Id, clamp.Id, "a"), new(clamp.Id, size.Id, "a", "value"), new(size.Id, output.Id, "size")]
+        } };
     }
 
     internal static void Run()

@@ -32,6 +32,7 @@ struct FLiberaGpuCpuSpriteFrame
     float SizeScale = 1; // the draw's Draw scale
     uint32 QualityTier = 0;
     FVector2f Finish = FVector2f::ZeroVector; // #290 FinishTime (seconds + 1 while finishing, else 0) and FinishProgress
+    float Time = 0; // #368: the seconds its scope has run, set only for a graph that reads Time
     // Procedural materials: write each instance's particle index as channel 20 (the primitive needs 24 custom floats).
     bool bParticleIndex = false;
     // Auto bounds from the CPU positions (cpu-particle-speed.md, "Bounds"): this frame's position box in host space

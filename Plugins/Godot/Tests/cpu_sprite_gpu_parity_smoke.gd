@@ -4,7 +4,7 @@ extends SceneTree
 # sprite chain. For each fixture the test hook draws the same live particles once on the CPU path and once on the GPU
 # path and compares every quad instance (axes, position, normal direction, color) and channels 4-19 within float
 # tolerance. Fixtures: the comparison fountain (Procedural Material), a CPU sprite composition (atlas flipbook, parts),
-# a Direct Draw sprite and the CameraDustAhead sample (its program reads Normalized Age from CustomData, attribute 12).
+# the fountain whose Render Graph reads Time (#368), a Direct Draw sprite and the CameraDustAhead sample (its program reads Normalized Age from CustomData, attribute 12).
 # #285 stage 2: a CPU Model Renderer (the Direct Draw model, a bound cube) takes the same chain with the model-instances
 # kernel (the MultiMesh route); its Transform3D and colour equal the CPU path's, and the statistics name the route.
 # #310: the reach the GPU reduces to one number for the Auto bounds equals Core's over the same instances, also when the
@@ -40,7 +40,7 @@ func run() -> void:
 	camera.look_at_from_position(Vector3(3, 2, 8), Vector3(0, 1, 0))
 	camera.make_current()
 	# Frames to fill each effect (1/60 s each): the composition's particles live well under a second.
-	for entry in [["engine-fountain-sim-1k", 91], ["cpu-composition", 18], ["direct-sprite", 91], ["CameraDustAhead", 91]]:
+	for entry in [["engine-fountain-sim-1k", 91], ["engine-fountain-time-1k", 31], ["cpu-composition", 18], ["direct-sprite", 91], ["CameraDustAhead", 91]]:
 		await exercise(entry[0], entry[1])
 	await exercise("direct-model", 31, true)
 	var mirrored: Dictionary = await exercise("model-mirrored-render", 5, true)

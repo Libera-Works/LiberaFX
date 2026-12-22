@@ -77,7 +77,7 @@ Open a card's Render Graph with **Edit Graph** on the card. **Render Particle â†
 
 Do not use **Normalized Age** or **Life** here: the item's life is practically endless, so Normalized Age stays at 0.
 
-A Render Graph has no inputs from the Effect Graph. To drive the item from graph values, animate its Draw Matrix (position, rotation, scale); inside the Render Graph use **Age** or **Time**.
+A Render Graph has no inputs from the Effect Graph. To drive the item from graph values, animate its Draw Matrix (position, rotation, scale); inside the Render Graph use **Age** or **Time**. Both are the seconds since the effect, or the Spawnable instance the Direct Draw is in, started.
 
 ## Settings and connections
 

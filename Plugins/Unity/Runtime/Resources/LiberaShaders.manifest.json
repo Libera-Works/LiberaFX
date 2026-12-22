@@ -1300,7 +1300,7 @@
     },
     {
       "module": "gpu-render-graph-batch",
-      "moduleVersion": 3,
+      "moduleVersion": 4,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuRenderGraphBatch.compute",
       "bindings": [

@@ -62,6 +62,12 @@ internal static class RenderGraphTests
             $"Render Particle Orientation is uploaded normalized from the CPU particle ({orientationReason}).");
         var (tangent, tangentReason) = LiberaFx.Services.Gpu.GpuRenderGraph.CompileCpuRenderer(ColorFrom("tangent", "Vector3ToVector4", "Vector4ToColor"));
         Require(tangent is null && tangentReason is { Length: > 0 }, "Render Particle Tangent keeps a CPU sprite on the CPU path.");
+        // #368: Time is the effect's on the GPU path too (render uniform 1), no constant 0.
+        var (timed, timedReason) = LiberaFx.Services.Gpu.GpuRenderGraph.CompileCpuRenderer(TimeRenderer("CpuParticleSpriteDraw"));
+        Require(timed is not null && LiberaFx.Converter.Gpu.GpuPacketReader.Instructions(Convert.FromBase64String(timed.Program.Base64)).Count(instruction =>
+                instruction.Opcode == LiberaFx.Converter.Gpu.GpuInstructionOpcode.ReadUniform &&
+                instruction.Aux == (uint)LiberaFx.Converter.Gpu.GpuUniformSlot.Time) == 1,
+            $"A CPU sprite's Render Graph reads Time from the render uniform ({timedReason}).");
         // #285 stage 2: a CPU Model Renderer's default graph (Orient Axes from the Orientation and the Draw Matrix)
         // compiles the same way, with the model's six output slots.
         var modelDefinition = Definition("CpuParticleModelDraw");
@@ -288,6 +294,9 @@ internal static class RenderGraphTests
             RenderGraphCompilation.Compile(ScalabilityTests.ScalableRenderer(Definition("CpuParticleSpriteDraw").Kind)).Binary);
         // #124: color = Render View Projection; the Core test sets perspective and orthographic views.
         File.WriteAllBytes(Path.Combine(directory, "SpriteProjection.lfrg"), RenderGraphCompilation.Compile(ProjectionRenderer()).Binary);
+        // #368: sizes that read Time; the Core test sets the time.
+        File.WriteAllBytes(Path.Combine(directory, "SpriteTime.lfrg"), RenderGraphCompilation.Compile(TimeRenderer("CpuParticleSpriteDraw")).Binary);
+        File.WriteAllBytes(Path.Combine(directory, "RibbonTime.lfrg"), RenderGraphCompilation.Compile(TimeRenderer(RibbonRendererSchema.CpuKindName)).Binary);
         // #127: Facing Velocity and Axis sprites and the default model (Draw Matrix x Orientation).
         File.WriteAllBytes(Path.Combine(directory, "SpriteVelocityFacing.lfrg"),
             RenderGraphCompilation.Compile(FacingRenderer(RenderGraphOrientationLowering.Velocity)).Binary);
@@ -306,6 +315,25 @@ internal static class RenderGraphTests
         var graph = Effect();
         File.WriteAllBytes(Path.Combine(directory, "CpuSpriteRenderGraph.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph))));
+    }
+
+    /// <summary>#368: Size = (Time, Time) for a ribbon, (Time, an F-Curve without a Time wire: 0.25 at its first key) for a sprite.</summary>
+    internal static GraphNodeSnapshot TimeRenderer(string rendererType)
+    {
+        var renderer = Definition(rendererType);
+        var graph = RenderGraphSchema.CreateDefault(renderer.Kind);
+        var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        var time = Node("Time");
+        var curve = Node("FloatFCurve") with { Curve = new FCurveSnapshot([new(Guid.NewGuid(), 0, .25, 0, 0, CurveInterpolation.Linear), new(Guid.NewGuid(), 1, 1, 0, 0, CurveInterpolation.Linear)]) };
+        var size = Node("ComposeVector2");
+        var sprite = rendererType == "CpuParticleSpriteDraw";
+        return new GraphNodeSnapshot(Guid.NewGuid(), renderer.Kind, renderer.Name, 0, 0, renderer.PortType, renderer.PortCategory,
+            ChildGraph: graph with
+            {
+                Nodes = [.. graph.Nodes, time, size, .. sprite ? new[] { curve } : []],
+                Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "size"),
+                    new(time.Id, size.Id, "x"), new((sprite ? curve : time).Id, size.Id, "y"), new(size.Id, output.Id, "size", "value")]
+            });
     }
 
     /// <summary>#124: a sprite whose colour is the Render View's Projection (mode, vertical size, aspect, near).</summary>

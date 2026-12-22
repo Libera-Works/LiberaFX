@@ -35,7 +35,7 @@ auto PackageRenderRenderer::cpuSpriteOnGpu(const CpuParticleDraw& draw, const Cp
     return server && server->get_rendering_device() != nullptr;
 }
 
-auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const CpuParticleDraw& draw,
+auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const SpawnableScope& scope, const CpuParticleDraw& draw,
     CpuParticleRenderInstance& renderable, std::size_t sourceCount, const double view[16],
     const std::array<double, 4>& projection, const double context[16], const godot::Transform3D& effectToInstance,
     godot::Node3D& node, const std::array<float, 12>* modelRows) -> Result
@@ -85,6 +85,13 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const CpuP
     const auto quality = host.hostQuality();
     frame->qualityTier = quality.availability == HostQualityAvailability::Known ? static_cast<std::uint32_t>(quality.tier) + 1u : 0u;
     frame->finish = {quality.finish.shaderTime(), quality.finish.shaderProgress()};
+    frame->time = 0; // the frame is a reused one
+    if (draw.renderGraph->readsTime()) // #368
+    {
+        auto age = 0.0;
+        if (const auto read = host.scopeAge(scope, age); read != Result::Ok) return read;
+        frame->time = static_cast<float>(age);
+    }
     for (auto row = 0; row < 3; ++row)
     {
         for (auto column = 0; column < 3; ++column)

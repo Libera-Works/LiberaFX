@@ -79,12 +79,18 @@
 
 // #109: Scalability / Quality Tier in a CPU Render Graph follow the live tier. Called on the game thread next to
 // setContext/setView; a tier that is not Known (or a failed read) reaches the graph as High.
+// Container and instance: the drawn scope (an invalid container is the effect).
 inline liberafx::Result SetLiberaRenderGraphQuality(liberafx::RenderGraphEvaluator& evaluator,
-    const liberafx::EffectFinishState& finish)
+    const ULiberaSpawnableComponent& owner, const FGuid& container, int64 instance)
 {
+    if (evaluator.program().readsTime()) // #368: the seconds the scope has run; nothing is asked for any other graph
+    {
+        const auto result = evaluator.setTime(owner.HostScopeAge(container, instance));
+        if (result != liberafx::Result::Ok) return result;
+    }
     auto snapshot = liberafx::HostQualitySnapshot{};
     ReadLiberaQualitySnapshot(GFrameCounter, snapshot);
-    snapshot.finish = finish; // #290 Finish State
+    snapshot.finish = owner.HostFinishState(); // #290 Finish State
     return evaluator.setQuality(snapshot);
 }
 

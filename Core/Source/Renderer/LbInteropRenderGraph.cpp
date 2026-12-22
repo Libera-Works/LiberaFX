@@ -91,6 +91,19 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_graph_set_finish_state(LiberaRend
     return toLiberaResult(graph->evaluator->setFinishState({values[0] != 0, values[1], values[2]}));
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_render_graph_reads_time(LiberaRenderGraphHandle graph, uint32_t* outReadsTime)
+{
+    if (!graph || !outReadsTime) return LIBERA_INVALID_ARGUMENT;
+    *outReadsTime = graph->program->readsTime() ? 1u : 0u;
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_render_graph_set_time(LiberaRenderGraphHandle graph, double seconds)
+{
+    if (!graph) return LIBERA_INVALID_ARGUMENT;
+    return toLiberaResult(graph->evaluator->setTime(seconds));
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_render_graph_evaluate(LiberaRenderGraphHandle graph, const LiberaRenderParticle* particles,
     uint64_t count, const double* custom, uint64_t customStride, double* out)
 {

@@ -373,6 +373,9 @@ public:
     // infinite: no limit. A later call can only bring the end nearer.
     Result finish(double seconds = kLbFinishWithoutTime);
     EffectFinishState finishState() const noexcept;
+    // #368: the seconds a scope has run at the last step: the effect's, or a Spawnable instance's since it started.
+    // What Time in its Render Graphs reads (RenderGraphEvaluator::setTime), as on GPU particles.
+    Result scopeAge(const SpawnableScope& scope, double& seconds) const noexcept;
     // At once, whatever plays: no Owner Destroy, no On Destroy, waiting work and Output Signals dropped, one Stop event
     // for each live instance (also when the event queue is full). Not a Finish of 0 seconds. NotReady once stopped.
     Result stop();

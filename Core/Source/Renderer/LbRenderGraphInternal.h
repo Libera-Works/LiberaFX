@@ -27,6 +27,7 @@ struct RenderGraphProgram::Impl final {
     std::uint32_t customSlots = 0;
     std::uint32_t particleMask = 0;
     bool view = false;
+    bool time = false; // a Time node
 };
 
 namespace render_graph_detail {

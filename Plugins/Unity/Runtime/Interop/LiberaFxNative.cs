@@ -92,6 +92,18 @@ namespace LiberaFx.Unity
                     }
                 }
 
+                /// <summary>#368: the seconds a scope has run at the last advance (containerId null: the effect), what Time in
+                /// its Render Graphs reads.</summary>
+                internal double ScopeAge(byte[] containerId, ulong instance)
+                {
+                    fixed (byte* container = containerId)
+                    {
+                        NativeInstance.Check(Native.libera_spawnable_host_scope_age(Alive, containerId == null ? 0u : 1u, container,
+                            containerId == null ? 0 : instance, out var seconds));
+                        return seconds;
+                    }
+                }
+
                 public NativeResult SetHostQuality(HostQualitySnapshot snapshot)
                 {
                     var result = Native.libera_spawnable_host_set_quality(Alive, (byte)snapshot.Availability,

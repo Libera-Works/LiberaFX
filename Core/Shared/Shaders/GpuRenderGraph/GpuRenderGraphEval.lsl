@@ -17,13 +17,13 @@ uint4 LiberaGpuRenderAttribute(LiberaParticle p, uint slot, uint particle, uint 
 }
 
 // #265: one particle of the Render Graph with the draw's own globals: the draw rows (render uniforms 17-20), Draw
-// scale, quality tier + 1 and the #290 Finish State. The view rows, time and
-// projection are the dispatch's; the view rows (render uniforms 13-16) are passed too, as a batch member's view is in its own
-// effect space. GpuRenderGraph passes its constants; GpuRenderGraphBatch passes each particle's
+// scale, quality tier + 1, the #290 Finish State and the scope's time (#368). The projection is the
+// dispatch's; the view rows (render uniforms 13-16) are passed too, as a batch member's view is in its own effect space.
+// GpuRenderGraph passes its constants; GpuRenderGraphBatch passes each particle's
 // segment (docs/design/draw-batching.md), so a draw evaluates the same either way.
 // i: the particle's row in Outputs and its register words; at: the particle in Particles and CustomData (#278: its
 // pool slot's ParticleBase + i for GpuRenderGraph, i for the batch's gathered particles).
-void LiberaGpuRenderEvaluate(uint i, uint at, float4 view0, float4 view1, float4 view2, float4 view3, float4 draw0, float4 draw1, float4 draw2, float4 draw3, float sizeScale, uint qualityTier, float2 finish)
+void LiberaGpuRenderEvaluate(uint i, uint at, float4 view0, float4 view1, float4 view2, float4 view3, float4 draw0, float4 draw1, float4 draw2, float4 draw3, float sizeScale, uint qualityTier, float2 finish, float time)
 {
     LiberaParticle p = LIBERA_LOAD(Particles, at);
     if (!LiberaParticleGetAlive(p))
@@ -50,7 +50,7 @@ void LiberaGpuRenderEvaluate(uint i, uint at, float4 view0, float4 view1, float4
         else if (op == 1u) result = LiberaGpuRenderAttribute(p, aux, at, type);
         else if (op == 2u)
         {
-            if (aux == 1u) result = asuint(float4(LIBERA_CONST(Time), 0.0, 0.0, 0.0));
+            if (aux == 1u) result = asuint(float4(time, 0.0, 0.0, 0.0));
             else if (aux == 13u) result = asuint(view0);
             else if (aux == 14u) result = asuint(view1);
             else if (aux == 15u) result = asuint(view2);

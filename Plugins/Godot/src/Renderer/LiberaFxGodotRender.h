@@ -47,6 +47,15 @@ class CpuSpriteGpu; // #151 fix 2b (Gpu/LiberaFxGodotGpuCpuSprites.h)
 class PackageGpuRenderer;
 class PackageRenderRenderer;
 
+// #368: the scope's seconds for a CPU Render Graph that reads Time; nothing is asked for any other graph.
+inline auto setRenderGraphTime(RenderGraphEvaluator& evaluator, const SpawnableHost& host, const SpawnableScope& scope) -> Result
+{
+    if (!evaluator.program().readsTime()) return Result::Ok;
+    auto age = 0.0;
+    const auto result = host.scopeAge(scope, age);
+    return result == Result::Ok ? evaluator.setTime(age) : result;
+}
+
 class LiberaRenderScopeNode final : public godot::Node3D {
     GDCLASS(LiberaRenderScopeNode, godot::Node3D)
 public:
@@ -407,7 +416,7 @@ private:
     // the GPU chain, and that draw from the particles read for it (view, projection and context as the CPU evaluator
     // gets them). modelRows: a model's host mesh axes in effect space (CpuSpriteGpuFrame::modelRows).
     static auto cpuSpriteOnGpu(const CpuParticleDraw& draw, const CpuParticleRenderInstance& renderable) -> bool;
-    auto updateCpuSpriteOnGpu(SpawnableHost& host, const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable,
+    auto updateCpuSpriteOnGpu(SpawnableHost& host, const SpawnableScope& scope, const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable,
         std::size_t sourceCount, const double view[16], const std::array<double, 4>& projection, const double context[16],
         const godot::Transform3D& effectToInstance, godot::Node3D& node, const std::array<float, 12>* modelRows = nullptr) -> Result;
     // #300: a CPU path draw's parameter values from this frame's Render Graph rows, into the shared texture.

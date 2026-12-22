@@ -4,6 +4,7 @@ extends SceneTree
 # first second, and one whose Y axis falls to 0. The Draw Matrix's scale sizes all of them: halfway the sprite is half as
 # wide; at the end the first model, sprite and metaball are gone, the flattened model is a flat square, the flattened
 # sprite has no height, and the flattened metaball keeps its size (the longest axis).
+# #368: two more sprites grow with Time in their Render Graph, each with the time of its own scope.
 # Fixture: CommentImageSmokeTests --direct-draw-fixture res://direct-shrink.lfxp shrink.
 
 const SIZE := Vector2i(400, 240)
@@ -54,10 +55,15 @@ func run() -> void:
 	player.set_process(false)
 	var at := func(x: float, y: float) -> Vector2i: return Vector2i(camera.unproject_position(Vector3(x, y, 0)))
 	# The scale is 1 - t. Sprites at x = -4, models at -2, metaballs (radius 0.25) at 0; shrinking at y = 0, flat at 2.
-	var expected := {2: [true, true, true, true, true, true, true], 15: [true, false, true, true, null, true, true],
-			75: [false, false, false, false, false, true, true]}
-	var names := ["sprite", "0.35 m beside its middle", "flat sprite", "model", "metaball", "flat model", "flat metaball"]
-	var points: Array[Vector2i] = [at.call(-4, 0), at.call(-3.65, 0), at.call(-4, 2), at.call(-2, 0), at.call(0, 0), at.call(-2, 2), at.call(0, 2)]
+	# #368: the sprites at x = 2 grow with Time in their Render Graph: 1 m a second up to 1 m at y = 1, and at y = 3 in a
+	# Spawnable that starts at 2.2 s and has its own time.
+	var expected := {2: [true, true, true, true, true, true, true, false, false, false, false],
+			15: [true, false, true, true, null, true, true, true, false, false, false],
+			75: [false, false, false, false, false, true, true, true, true, true, false]}
+	var names := ["sprite", "0.35 m beside its middle", "flat sprite", "model", "metaball", "flat model", "flat metaball", "growing sprite, 0.15 m beside its middle",
+			"growing sprite, 0.35 m beside its middle", "late sprite", "late sprite, 0.35 m beside its middle"]
+	var points: Array[Vector2i] = [at.call(-4, 0), at.call(-3.65, 0), at.call(-4, 2), at.call(-2, 0), at.call(0, 0), at.call(-2, 2), at.call(0, 2),
+			at.call(2.15, 1), at.call(2.35, 1), at.call(2.05, 3), at.call(2.35, 3)]
 	for frame in 76:
 		var result: int = player._advance(0.0 if frame == 0 else 1.0 / 30.0)
 		if not check(result == 0, "The effect goes on at %.2f s (result %d)" % [frame / 30.0, result]):
@@ -79,7 +85,7 @@ func run() -> void:
 				return
 	player.stop()
 	player.free()
-	print("PASS: the Draw Matrix sizes every Direct Draw renderer, down to scale 0, and the effect goes on")
+	print("PASS: the Draw Matrix sizes every Direct Draw renderer, down to scale 0, Time in a Render Graph runs, and the effect goes on")
 	quit(0)
 
 
