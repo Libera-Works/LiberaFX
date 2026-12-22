@@ -72,6 +72,28 @@ internal static class PastAssetTests
             : $"Past assets passed: {assets.Length} assets.");
     }
 
+    /// <summary>
+    /// What plays differently after a change of a project file: why it fails, the compared values that differ, and whether
+    /// every played value is the same without the tolerance.
+    /// </summary>
+    internal static List<(string? Failure, List<string> Played, bool Exact)> Differences(IReadOnlyList<(string Before, string After)> projects)
+    {
+        var folder = Path.Combine(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")!, "past-assets");
+        Directory.CreateDirectory(folder);
+        using var groups = new GroupAssetCatalog(new TeamProfilesService(Path.Combine(folder, "profiles.json")));
+        using var native = new Native();
+        var result = new List<(string?, List<string>, bool)>();
+        foreach (var (before, after) in projects)
+        {
+            var (old, changed) = (Summarize(before, groups, native), Summarize(after, groups, native));
+            var hard = HardFailures(changed);
+            if (hard.Count > 0) { result.Add((string.Join("; ", hard), [], false)); continue; }
+            JsonObject Play(JsonObject summary) => new() { ["play"] = summary["play"]!.DeepClone() };
+            result.Add((null, Diff(Play(old), Play(changed)), JsonNode.DeepEquals(old["play"], changed["play"])));
+        }
+        return result;
+    }
+
     /// <summary>Tests/PastAssets: the argument, LIBERAFX_PAST_ASSETS, the nearest one above the working folder,
     /// or (read only) the copy next to the test binary.</summary>
     private static string Resolve(string? folder, bool update)
