@@ -92,6 +92,20 @@ func run() -> void:
 	var statistics := str(preview.statistics_message(7))
 	check(rejected == 1000 - 100 and (statistics.contains('"signalValueRejects":%d,' % rejected)
 		or statistics.contains('"signalValueRejects":%d}' % rejected)), "statistics count the %d dropped firings: %s" % [rejected, statistics])
+	# #290: a handler forces the other instance; what that one has sent and not yet delivered goes with it.
+	if instances.size() == 2:
+		check(player._advance(1.0 / 60.0) == 0, "advance after the burst")
+		events.clear()
+		player.signal_received.connect(func(event: RefCounted) -> void:
+			if event.name == "where" and event.instance_id == str(instances[0]):
+				check(player.force_terminate_child(container, instances[1]) == 0, "a handler forces the other instance"))
+		check(player.fire_instance_signal(container, instances[0], "report") == 0
+			and player.fire_instance_signal(container, instances[1], "report") == 0
+			and player.send_signal("ping", PackedFloat64Array([3.0])) == 0, "both report again")
+		check(player._advance(1.0 / 60.0) == 0, "advance after the last reports")
+		var left := named("where")
+		check(left.size() == 1 and left[0].instance_id == str(instances[0]) and named("pong").size() == 1,
+			"the forced instance's report is dropped, the others arrive: %d, %d" % [left.size(), named("pong").size()])
 	player.queue_free()
 	if failures == 0:
 		print("PASS: signal values")

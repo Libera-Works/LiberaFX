@@ -1,9 +1,11 @@
 // LiberaFxEffect game IO: properties, signals, script actions, events and termination.
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotGameIoEvent.h"
+#include <algorithm>
+#include <cstring>
 #include <initializer_list>
 #include <optional>
-#include <utility>
+#include <vector>
 
 namespace liberafx::godot_adapter {
 
@@ -243,7 +245,14 @@ int LiberaFxEffect::force_terminate_child(const String& containerId, std::int64_
     scope.kind = SpawnableScopeKind::Instance;
     std::memcpy(scope.containerId, id.data(), id.size());
     scope.instanceId = static_cast<GeneratorInstanceId>(instanceId);
-    return code(playback_->packageHost->forceTerminate(scope));
+    const auto result = playback_->packageHost->forceTerminate(scope);
+    if (result == Result::Ok && eventDrainDepth_ > 0) {
+        auto forced = NamedIoIdentity{};
+        std::memcpy(forced.containerId, id.data(), id.size());
+        forced.instanceId = static_cast<std::uint64_t>(instanceId);
+        forcedInBatch_.push_back(forced);
+    }
+    return code(result);
 }
 
 int LiberaFxEffect::fire_instance_signal(const String& containerId, std::int64_t instanceId, const String& name)
@@ -386,12 +395,6 @@ void LiberaFxEffect::invokeScriptAction(const String& name, const Ref<LiberaFxGa
     }
 }
 
-void LiberaFxEffect::takeGameIoEvents()
-{
-    auto event = NamedIoEvent{};
-    while (playback_->packageHost->popGameIoEvent(event)) playback_->gameEvents.push_back(event);
-}
-
 void LiberaFxEffect::drainGameIoEvents()
 {
     if (!playback_ || !playback_->packageHost) {
@@ -400,10 +403,24 @@ void LiberaFxEffect::drainGameIoEvents()
     auto* activeHost = playback_->packageHost.get();
     auto generation = playbackGeneration_;
     // All of them first: what a handler causes comes with the next advance, never in this loop.
-    takeGameIoEvents();
-    const auto events = std::exchange(playback_->gameEvents, {});
+    auto events = std::vector<NamedIoEvent>{};
+    for (auto event = NamedIoEvent{}; activeHost->popGameIoEvent(event);) events.push_back(event);
+    if (events.empty()) return;
+    struct Depth final {
+        LiberaFxEffect& owner;
+        explicit Depth(LiberaFxEffect& effect) : owner(effect) { ++owner.eventDrainDepth_; }
+        ~Depth() { if (--owner.eventDrainDepth_ == 0) owner.forcedInBatch_.clear(); }
+    } depth{*this};
+    const auto forced = [this](const NamedIoIdentity& sender) {
+        return std::any_of(forcedInBatch_.begin(), forcedInBatch_.end(), [&sender](const NamedIoIdentity& item) {
+            return item.instanceId == sender.instanceId &&
+                std::memcmp(item.containerId, sender.containerId, sizeof(item.containerId)) == 0;
+        });
+    };
     const auto& ports = activeHost->package().gameIoPorts;
     for (const auto& event : events) {
+        // A handler forced this instance: that takes back what it has sent, as in Core's own queue.
+        if (forced(event.identity)) continue;
         auto portName = String{};
         auto scoped = event.identity.instanceId != 0;
         for (auto index = 0u; index < 16; ++index) {
