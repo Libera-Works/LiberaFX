@@ -112,6 +112,15 @@ Destroy, so the release notes name them.
 | **R3** | Decide the package: see below | – | – |
 | **R4** | One automatic end (§4) and the visible limits: Game I/O nodes, Current Camera and On Destroy inside groups and Effect nodes, each with its own test | Converter, Editor node rules, Core | package fields may be added |
 
+**R4 must also lift two refusals of Global Game I/O** (#290, `global-game-io.md` §3; decided 2026-12-22):
+
+- a global Output Signal **with a value** inside an Effect node (`EffectNodeAssets.ToTemplate`). A sound with a strength
+  inside an effect that another effect plays is an ordinary wish;
+- an Effect node with globals inside a Spawnable Group (`GlobalGameIoLowering.Lift`).
+
+`Tests/GlobalGameIoTests.cs` expects the first refusal today; R4 turns that into a test that the value arrives, and adds one
+for the second.
+
 R1 and R2 are one worker, one after the other: they touch the same functions. If R2 misses the cost limit it is not
 landed; R1 stands on its own, and the game API needs only R1.
 
