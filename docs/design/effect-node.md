@@ -185,7 +185,11 @@ deep. Spawnable nesting stays limited to 12 levels.
 - Not supported in the source effect:
   - Field graphs. Of a Local Field graph inside a system the names count for the whole parent, so an effect with one
     can be placed once in a parent, not twice;
-  - Post Process Screen (it belongs to the effect that the game plays).
+  - Post Process Screen: it changes the whole screen, so it belongs to the effect that the game plays (stays refused).
+- **A placed effect's Field stays where the effect was placed** (user, 2026-12-23, #377): for when Field graphs can be
+  placed (not built yet). It stands at the node's Matrix of the moment the instance started and does not follow a later
+  change of it. An effect played alone does the same: its Fields stay where the owner was at the start. If one is ever made
+  to follow, the other has to change too.
 - The parent needs the source file to preview and export. Edits to the file reach open parents when the file is
   saved or the parent's tab is shown again, and always at CLI compile time.
 - Effect nodes whose effect holds Effect nodes (or Spawnable Groups) of its own, or uses engine resources (bound
