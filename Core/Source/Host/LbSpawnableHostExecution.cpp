@@ -21,31 +21,6 @@ void pendingCpuWorldTouched() noexcept {
              "flushCpuStep)\n", stderr);
   std::abort();
 }
-
-auto runCpuStep(void *context, Instance &instance) noexcept -> Result {
-  auto &step = *static_cast<CpuStep *>(context);
-  if (!step.world) {
-    return Result::Ok;
-  }
-  auto result = Result::Ok;
-  if (step.prepare) {
-    result = step.world->prepare(instance);
-  }
-  if (result == Result::Ok && step.deliverSignals) {
-    result = step.world->deliverSignals(instance, step.time,
-                                         step.instructionBudget);
-  }
-  if (result == Result::Ok && step.advance) {
-    result = step.world->advance(instance, step.time, step.emitting,
-                                 step.quality, step.frameDelta);
-  }
-  if (result != Result::Ok && step.journalFailure) {
-    // QueueRejected from CPU simulation is not the host event-ring
-    // backpressure case: the world may have invalidated its journal.
-    *step.journalFailure = result;
-  }
-  return result;
-}
 } // namespace liberafx::spawnable_host_detail
 
 namespace liberafx {
@@ -111,7 +86,7 @@ auto SpawnableHost::Impl::startRootBoundary(StartBoundaryPhase &phase) -> Result
     case StartBoundaryPhase::AutoEnd: {
       if (topologyContinuation) {
         auto began = false;
-        result = tryBeginAutoEnd(0, began);
+        result = endScopeIfIdle(rootRef(), 0, began);
         next = began ? StartBoundaryPhase::AutoEndFinish : StartBoundaryPhase::Notify;
       } else {
         result = beginAutoEnd(0);
@@ -150,12 +125,7 @@ auto SpawnableHost::Impl::startRoot(double initialFrameDelta) -> Result {
   if (result != Result::Ok) {
     return result;
   }
-  rootInstance->setInstanceSeed(rootInstanceSeed()); // #213: Effect Graph and Emission Random nodes
-  result = rootInstance->setHostQuality(quality);
-  if (result != Result::Ok) {
-    return result;
-  }
-  result = rootInstance->setTimeContext(0, initialFrameDelta, realTimeAt(0), realTimeAt(0), realFrameDelta);
+  result = enterRoot(0, initialFrameDelta);
   if (result != Result::Ok) {
     return result;
   }
@@ -178,16 +148,25 @@ auto SpawnableHost::Impl::startRoot(double initialFrameDelta) -> Result {
   rootScope.ending = sample.expired;
   rootScope.emissionEnd = rootScope.deadline = rootScope.idleSince = std::numeric_limits<double>::infinity();
   rootScope.closeEmission(0);
-  result = cpuParticles->advance(*rootInstance, 0, !rootScope.ending, quality, initialFrameDelta);
-  if (result != Result::Ok)
-  {
-    failure = result;
+  auto step = cpuStep(rootRef(), 0, initialFrameDelta);
+  step.advance = true;
+  result = stepWorld(rootRef(), step);
+  if (result != Result::Ok) {
     return result;
   }
   auto localPhase = StartBoundaryPhase::Pump;
   auto &phase = topologyContinuation ? topologyContinuation->scheduler().start : localPhase;
   phase = StartBoundaryPhase::Pump;
   return startRootBoundary(phase);
+}
+
+// What the root's graph reads of the host: seed, quality and time. An instance gets the same from its pool.
+auto SpawnableHost::Impl::enterRoot(double at, double delta) -> Result {
+  rootInstance->setInstanceSeed(rootInstanceSeed()); // #213: Effect Graph and Emission Random nodes
+  const auto result = rootInstance->setHostQuality(quality);
+  return result == Result::Ok
+             ? rootInstance->setTimeContext(at, delta, realTimeAt(at), realTimeAt(at), realFrameDelta)
+             : result;
 }
 
 auto SpawnableHost::Impl::evaluateParent(double at) -> Result {
@@ -197,13 +176,8 @@ auto SpawnableHost::Impl::evaluateParent(double at) -> Result {
   if (at == rootScope.age) {
     return Result::Ok;
   }
-  rootInstance->setInstanceSeed(rootInstanceSeed()); // #213
   updateFinishState(at);
-  auto result = rootInstance->setHostQuality(quality);
-  if (result != Result::Ok) {
-    return result;
-  }
-  result = rootInstance->setTimeContext(at, frameDelta, realTimeAt(at), realTimeAt(at), realFrameDelta);
+  auto result = enterRoot(at, frameDelta);
   if (result != Result::Ok) {
     return result;
   }
@@ -220,86 +194,6 @@ auto SpawnableHost::Impl::evaluateParent(double at) -> Result {
     rootScope.age = sample.age;
     rootScope.ending = sample.expired;
     rootScope.closeEmission(rootScope.age);
-  }
-  return result;
-}
-
-auto SpawnableHost::Impl::evaluateFrame(double at) -> Result {
-  auto cpuResult = cpuParticles->prepare(*rootInstance);
-  if (cpuResult != Result::Ok)
-  {
-    failure = cpuResult;
-    return cpuResult;
-  }
-  auto result = evaluateParent(at);
-  if (result != Result::Ok) {
-    return result;
-  }
-  result = applyAuthoredForce();
-  if (result != Result::Ok || rootScope.forced) {
-    return result;
-  }
-  result = cpuParticles->deliverSignals(*rootInstance, at, options.instructionBudget);
-  if (result == Result::Ok)
-  {
-    result = cpuParticles->advance(*rootInstance, at, !rootScope.ending, quality, frameDelta);
-  }
-  if (result != Result::Ok)
-  {
-    failure = result;
-    return result;
-  }
-  return advanceInstances(at);
-}
-
-auto SpawnableHost::Impl::lifetimeless(const CpuParticleWorld *cpu, const std::array<std::uint8_t, 16> *container,
-                                       const std::vector<std::uint8_t> &gpuContainersJson) const -> bool {
-  if (!cpu || !cpu->lifetimeless()) {
-    return false;
-  }
-  // The compiler writes the scope's GPU containers as a JSON array; "[]" (or nothing) means none.
-  const auto gpu = std::count_if(gpuContainersJson.begin(), gpuContainersJson.end(), [](std::uint8_t byte) {
-    return byte != '[' && byte != ']' && byte != ' ' && byte != '\t' && byte != '\r' && byte != '\n';
-  });
-  if (gpu != 0) {
-    return false;
-  }
-  return std::none_of(templates.begin(), templates.end(), [container](const auto &state) {
-    const auto &parent = state->data->parentContainerId;
-    return container ? parent && *parent == *container : !parent;
-  });
-}
-
-// #180: an Effect node plays a whole effect as a template. Like the effect root with End automatically when idle, an
-// instance ends naturally once it cannot emit, holds no waiting Signals and owns no running child instances: its
-// remaining particles finish their lives while it retires, and Destroy (natural) fires on the node afterwards.
-auto SpawnableHost::Impl::endInstanceIfIdle(TemplateState &state, InstanceInfo &instance, double at) -> Result {
-  if (instance.ending || state.data->dynamicEmissionKeepAlive || std::isfinite(instance.life)) {
-    return Result::Ok;
-  }
-  if (lifetimeless(instance.cpuParticles.get(), &state.data->containerId, state.data->gpuContainersJson)) {
-    return Result::Ok;
-  }
-  if (instance.cpuParticles && (instance.cpuParticles->canEmit() || instance.cpuParticles->holdsIdle() ||
-      instance.cpuParticles->hasPendingRoutes() || instance.cpuParticles->publishesFields(at))) {
-    return Result::Ok;
-  }
-  for (const auto &child : templates) {
-    for (const auto &item : child->instances) {
-      if (item.ownerTag == instance.scopeTag && !item.ending) {
-        return Result::Ok;
-      }
-    }
-  }
-  auto due = double{};
-  auto hasSignal = false;
-  auto result = state.pool->nextDeferredSignal(instance.id, due, hasSignal);
-  if (result != Result::Ok || hasSignal) {
-    return result;
-  }
-  result = state.pool->endNow(instance.id, at);
-  if (result == Result::Ok) {
-    instance.life = std::max(0.0, ticks::elapsedSeconds(at, instance.start));
   }
   return result;
 }
@@ -536,11 +430,10 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
       auto ownerContext = OwnerTagOperation(currentOwnerTag, scopeTag);
       auto cpuContext =
           CpuWorldOperation(activeCpuParticles, instance->cpuParticles.get());
-      auto step = CpuStep{instance->cpuParticles.get(), event.startTime,
-                          frameDelta,
-                          options.instructionBudget, life > 0, true, true,
-                          true, quality, options.cpuTopologyJournal ? &failure : nullptr};
-      result = state.pool->withInstance(event.instanceId, runCpuStep, &step);
+      auto step = cpuStep(instanceRef(state, *instance), event.startTime, frameDelta);
+      step.emitting = life > 0;
+      step.prepare = step.deliverSignals = step.advance = true;
+      result = stepWorld(instanceRef(state, *instance), step);
       if (result != Result::Ok) {
         return result;
       }

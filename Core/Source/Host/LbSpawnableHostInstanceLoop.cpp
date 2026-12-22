@@ -1,11 +1,9 @@
 // The Spawnable instance loop of a frame (SpawnableHost::Impl::advanceInstances): every live instance, depth by depth and
-// template by template, is prepared, evaluated and pumped; its CPU world's advance is recorded and run with its
-// template's others (#264, LbSpawnableHostCpuGroups.cpp). #276: one pool call prepares an instance, and the pump after
-// it runs only when something could be waiting for it (pumpNeeded).
+// template by template, takes the step of a scope (advanceScope, LbSpawnableHostScope.cpp) and is pumped; its CPU
+// world's advance is recorded and run with its template's others (#264, LbSpawnableHostCpuGroups.cpp). #276: the pump
+// after it runs only when something could be waiting for it (pumpNeeded).
 #include "LbSpawnableHostInternal.h"
-#include "LbSpawnableHostCpuStep.h"
 #include "LbPhaseTimers.h"
-#include "LbTicks.h"
 
 #include <algorithm>
 
@@ -71,73 +69,12 @@ auto SpawnableHost::Impl::advanceInstanceLoop(double at) -> Result {
         }
         foundPending = true;
         instance->evaluatedPass = pass;
-        auto ownerContext = OwnerTagOperation(currentOwnerTag,
-                                              instance->scopeTag);
-        auto cpuContext =
-            CpuWorldOperation(activeCpuParticles, instance->cpuParticles.get());
-        if (instance->ending) {
-          if (instance->cpuParticles) {
-            auto step = CpuStep{instance->cpuParticles.get(), at, frameDelta,
-                                options.instructionBudget, false, true, true,
-                                false, quality, options.cpuTopologyJournal ? &failure : nullptr};
-            result = state.pool->withInstance(id, runCpuStep, &step);
-            if (result == Result::Ok) {
-              result = deferCpuStep(state, *instance, at, frameDelta, false, quality);
-            }
-            if (result != Result::Ok) {
-              return result;
-            }
-          }
-          continue;
-        }
-        phase_timers::Scope setupPhase{phase_timers::Phase::InstanceSetup};
-        // #276: quality, time context, live captures and the CPU world's prepare in one pool call, with the
-        // results and order of setHostQuality, setTimeContext, setLive and withInstance. The owner is read first;
-        // a read error is reported where setLive would have run.
-        auto frame = GeneratorPool::InstanceFrame{};
-        frame.quality = quality;
-        frame.effectTime = at;
-        frame.frameDelta = frameDelta;
-        frame.realEffectTime = realTimeAt(at);
-        frame.realInstanceAge = std::max(0.0, ticks::elapsedSeconds(realTimeAt(at), instance->realStart));
-        frame.realFrameDelta = realFrameDelta;
-        const auto &liveInputs = state.data->liveInputs;
-        if (liveInputs && !liveInputs->empty()) {
-          phase_timers::Scope capturesPhase{phase_timers::Phase::InstanceCaptures};
-          frame.live = true;
-          frame.liveResult = readCaptures(*liveInputs, instance->ownerTag);
-          frame.captures = captureScratch.data();
-          frame.captureCount = captureScratch.size();
-        }
-        auto prepareStep = CpuStep{instance->cpuParticles.get(), at, frameDelta,
-                            options.instructionBudget,
-                            at < instance->lifeEnd(),
-                            true, false, false, quality, options.cpuTopologyJournal ? &failure : nullptr};
-        if (instance->cpuParticles) {
-          frame.access = runCpuStep;
-          frame.context = &prepareStep;
-        }
-        result = state.pool->prepareInstance(id, frame);
-        setupPhase.stop();
-        if (result == Result::Ok && state.data->endWhenIdle) {
-          phase_timers::Scope idlePhase{phase_timers::Phase::InstanceIdle};
-          result = endInstanceIfIdle(state, *instance, at);
-        }
-        if (result == Result::Ok) {
-          phase_timers::Scope evaluatePhase{phase_timers::Phase::InstanceEvaluate};
-          result = state.pool->evaluate(id, at);
-        }
-        if (result == Result::Ok && instance->cpuParticles) {
-          auto step = CpuStep{instance->cpuParticles.get(), at, frameDelta,
-                              options.instructionBudget,
-                              at < instance->lifeEnd(),
-                              false, true, false, quality, options.cpuTopologyJournal ? &failure : nullptr};
-          phase_timers::Scope deliverPhase{phase_timers::Phase::InstanceCpuStep};
-          result = state.pool->withInstance(id, runCpuStep, &step);
-          if (result == Result::Ok) {
-            result = deferCpuStep(state, *instance, at, frameDelta, at < instance->lifeEnd(),
-                                  quality);
-          }
+        const auto frozen = instance->ending;
+        auto ownerContext = OwnerTagOperation(currentOwnerTag, instance->scopeTag);
+        auto cpuContext = CpuWorldOperation(activeCpuParticles, instance->cpuParticles.get());
+        result = advanceScope(instanceRef(state, *instance), at);
+        if (frozen && result == Result::Ok) {
+          continue; // nothing of it is new to the others
         }
         if (result == Result::Ok) {
           phase_timers::Scope pumpPhase{phase_timers::Phase::InstancePump};

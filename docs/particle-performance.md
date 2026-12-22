@@ -531,7 +531,7 @@ child template. A pool now:
 Hosts also stopped allocating rings they cannot use: a root-only package keeps
 4 events instead of `eventCapacity`, and child game-event rings exist only when
 a template has an output-signal Game IO port. Per-frame scratch vectors in
-`evaluateFrame` and owner-destroy notices are reused (`ScratchLease`), which
+the instance loop and owner-destroy notices are reused (`ScratchLease`), which
 removed 4 allocations per host per frame in hierarchical effects.
 
 `liberafx_small_effect_benchmarks <package> <instances> [frames] [cycles]

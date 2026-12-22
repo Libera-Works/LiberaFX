@@ -66,6 +66,8 @@ private:
     Result startInternal(Lifetime lifetime, const std::uint8_t* lifeNodeId,
                          const std::uint8_t* onStartNodeId,
                          std::size_t instructionBudget, LifetimeSample& out) noexcept;
+    Result checkPending(double elapsed) const noexcept;
+    Result step(double elapsed, bool& accepted) noexcept;
     Instance* instance_ = nullptr;
     NamedIo* io_ = nullptr;
     Lifetime lifetime_{};

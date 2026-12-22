@@ -261,65 +261,11 @@ auto SpawnableHost::Impl::notifyOwnerDestroy(double at) -> Result {
 
 auto SpawnableHost::Impl::beginAutoEnd(double at) -> Result {
   auto began = false;
-  const auto result = tryBeginAutoEnd(at, began);
+  const auto result = endScopeIfIdle(rootRef(), at, began);
   if (result != Result::Ok || !began) {
     return result;
   }
   return finishIfQuiescent();
-}
-
-auto SpawnableHost::Impl::tryBeginAutoEnd(double at, bool &began) -> Result {
-  began = false;
-  if (rootScope.ending || rootScope.finished || !packageData.autoDestroyWhenIdle ||
-      (templates.empty() && packageData.cpuPrograms.empty() && !packageData.rootGpuLifetimeKnown)) {
-    return Result::Ok;
-  }
-  // #290: the engine births a root GPU burst in the first frame that has a length.
-  if (packageData.rootGpuLifetimeKnown && !(at > 0)) {
-    return Result::Ok;
-  }
-  // #194: an effect whose root holds only lifetime-less things (Direct Draws) stays until stopped.
-  if (lifetimeless(cpuParticles.get(), nullptr, packageData.rootGpuContainersJson)) {
-    return Result::Ok;
-  }
-  if (cpuParticles && (cpuParticles->canEmit() || cpuParticles->holdsIdle() ||
-      cpuParticles->hasPendingRoutes() || cpuParticles->publishesFields(at)))
-  {
-    return Result::Ok;
-  }
-  // A connected rate may become positive later. Preserve the running scope
-  // until its authored lifetime or explicit termination, even while rate is 0.
-  if (packageData.dynamicEmissionKeepAlive) {
-    return Result::Ok;
-  }
-  rootScope.idleSince = std::min(rootScope.idleSince, at); // #290
-  if (std::any_of(templates.begin(), templates.end(), [](const auto &state) {
-        return state->data->dynamicEmissionKeepAlive &&
-               std::any_of(state->instances.begin(), state->instances.end(),
-                           [](const auto &instance) { return !instance.ending; });
-      })) {
-    return Result::Ok;
-  }
-  if (!scheduledRoutes.empty()) {
-    return Result::Ok;
-  }
-  auto due = double{};
-  auto result = nextDeferredTime(due);
-  if (result != Result::Ok || std::isfinite(due)) {
-    return result;
-  }
-  if (instanceLeadsOn()) { // #290
-    return Result::Ok;
-  }
-  result = beginFinish(at, std::numeric_limits<double>::infinity(), false);
-  if (result != Result::Ok) {
-    return result;
-  }
-  result = notifyOwnerDestroy(at);
-  if (result == Result::Ok) {
-    began = true;
-  }
-  return result;
 }
 
 auto SpawnableHost::Impl::finishIfQuiescent() -> Result {
@@ -370,7 +316,7 @@ auto SpawnableHost::Impl::finishIfQuiescent(FinishCursor &cursor, bool &nestedFi
     case Phase::AutoEnd: {
       auto began = false;
       if (!rootScope.ending) {
-        const auto result = tryBeginAutoEnd(rootScope.age, began);
+        const auto result = endScopeIfIdle(rootRef(), rootScope.age, began);
         if (result != Result::Ok) {
           return result;
         }

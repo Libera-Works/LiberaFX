@@ -46,7 +46,8 @@ auto SpawnableHost::Impl::advanceFrameBoundary(
                                                                                 : phase_timers::Phase::FrameEnd};
     switch (phase) {
     case AdvanceBoundaryPhase::Evaluate:
-      result = evaluateFrame(at);
+      result = advanceScope(rootRef(), at);
+      if (result == Result::Ok && !rootScope.forced) result = advanceInstances(at);
       next = AdvanceBoundaryPhase::Dispatch;
       break;
     case AdvanceBoundaryPhase::Dispatch:
@@ -60,7 +61,7 @@ auto SpawnableHost::Impl::advanceFrameBoundary(
     case AdvanceBoundaryPhase::AutoEnd: {
       if (topologyContinuation) {
         auto began = false;
-        result = tryBeginAutoEnd(at, began);
+        result = endScopeIfIdle(rootRef(), at, began);
         next = began ? AdvanceBoundaryPhase::AutoEndFinish : AdvanceBoundaryPhase::Notify;
       } else {
         result = beginAutoEnd(at);
@@ -221,7 +222,7 @@ auto SpawnableHost::Impl::advanceStrictDriver() -> Result {
       break;
     case AdvanceParentPhase::PendingAutoEnd: {
       auto began = false;
-      result = tryBeginAutoEnd(rootScope.age, began);
+      result = endScopeIfIdle(rootRef(), rootScope.age, began);
       next = began ? AdvanceParentPhase::PendingAutoEndFinish : AdvanceParentPhase::PendingNotify;
       break;
     }

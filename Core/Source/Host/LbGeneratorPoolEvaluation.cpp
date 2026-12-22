@@ -1,4 +1,5 @@
 #include "LbGeneratorPoolInternal.h"
+#include "LbGraphStep.h"
 #include "LbTicks.h"
 #include "LbPhaseTimers.h"
 
@@ -89,12 +90,8 @@ auto GeneratorPool::start(GeneratorInstanceId id) noexcept -> Result
     slot->signalTime = 0;
     slot->signalEffectTime = slot->start;
     lock.unlock();
-    status = slot->instance->updateAsync(0, inlineEnqueue, nullptr);
-    auto evaluated = status == Result::Ok;
-    if (status == Result::Ok)
-    {
-        status = slot->instance->result();
-    }
+    auto evaluated = false;
+    status = graph_step::update(*slot->instance, 0, evaluated);
     auto duration = std::array<double, 4>{};
     if (status == Result::Ok && impl_->lifecycle.hasLife)
     {
@@ -697,11 +694,8 @@ auto GeneratorPool::evaluate(GeneratorInstanceId id, double time) noexcept
     slot->signalTime = age;
     slot->signalEffectTime = ticks::add(slot->start, age);
     lock.unlock();
-    auto result = slot->instance->updateAsync(age, inlineEnqueue, nullptr);
-    if (result == Result::Ok)
-    {
-        result = slot->instance->result();
-    }
+    auto accepted = false;
+    auto result = graph_step::update(*slot->instance, age, accepted);
     if (result == Result::Ok)
     {
         phase_timers::Scope signalsPhase{phase_timers::Phase::EvaluateSignals};

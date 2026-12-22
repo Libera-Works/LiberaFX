@@ -656,7 +656,7 @@ the end (`docs/site/signals-and-lifecycle.md`).
 ### 6.6 When an effect ends by itself
 
 Settled (user): an effect waits until its end, then ends. With **End automatically when idle** on, the root begins to
-end at the first time at which all of these hold. Core decides it: `tryBeginAutoEnd` in `LbSpawnableHostScheduling.cpp`.
+end at the first time at which all of these hold. Core decides it: `endScopeIfIdle` in `LbSpawnableHostScope.cpp`.
 
 | Nothing is left | How it is known |
 | --- | --- |

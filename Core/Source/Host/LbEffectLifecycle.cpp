@@ -1,18 +1,10 @@
 #include "liberafx/engine/Host/LbEffectLifecycle.h"
 #include "liberafx/engine/Host/LbNamedIo.h"
+#include "LbGraphStep.h"
 #include <array>
 
 namespace liberafx
 {
-namespace effect_lifecycle_detail
-{
-static auto inlineJob(void *, Job job, void *context) noexcept -> bool
-{
-    job(context);
-    return true;
-}
-} // namespace
-
 EffectLifecycle::~EffectLifecycle()
 {
     if (ownsDeferredStorage_)
@@ -102,13 +94,13 @@ auto EffectLifecycle::startInternal(Lifetime lifetime, const std::uint8_t *lifeN
     }
     else
     {
-        result = instance_->updateAsync(0, effect_lifecycle_detail::inlineJob, nullptr);
-        if (result != Result::Ok)
+        auto accepted = false;
+        result = graph_step::update(*instance_, 0, accepted);
+        if (!accepted)
         {
             phase_ = Phase::Ready;
             return result;
         }
-        result = instance_->result();
         if (result != Result::Ok)
         {
             startFailure_ = result;
@@ -164,6 +156,38 @@ auto EffectLifecycle::startInternal(Lifetime lifetime, const std::uint8_t *lifeN
     return Result::Ok;
 }
 
+// Nothing that waits may be passed over: the host stops at its time first.
+auto EffectLifecycle::checkPending(double elapsed) const noexcept -> Result
+{
+    auto next = ScheduledEvent{};
+    if (scheduled_.peek(next) && elapsed > next.time)
+    {
+        return Result::NotReady;
+    }
+    auto time = double{};
+    auto hasSignal = false;
+    const auto result = instance_->nextDeferredSignal(time, hasSignal);
+    return result == Result::Ok && hasSignal && elapsed > time ? Result::NotReady : result;
+}
+
+// Evaluates the graph and runs the Signals it generated. A failure is latched.
+auto EffectLifecycle::step(double elapsed, bool &accepted) noexcept -> Result
+{
+    phase_ = Phase::Busy;
+    accepted = true;
+    auto result = io_ ? io_->update(elapsed) : graph_step::update(*instance_, elapsed, accepted);
+    if (!io_ && result == Result::Ok)
+    {
+        result = instance_->dispatchGeneratedSignals(instructionBudget_);
+    }
+    if (result != Result::Ok)
+    {
+        startFailure_ = result;
+        phase_ = Phase::Failed;
+    }
+    return result;
+}
+
 auto EffectLifecycle::advance(double elapsed, LifetimeSample &out) noexcept -> Result
 {
     if (phase_ == Phase::Busy)
@@ -180,50 +204,24 @@ auto EffectLifecycle::advance(double elapsed, LifetimeSample &out) noexcept -> R
     {
         return Result::InvalidArgument;
     }
-    auto next = ScheduledEvent{};
-    if (scheduled_.peek(next) && sample.age > next.time)
-    {
-        return Result::NotReady;
-    }
-    auto deferredTime = double{};
-    auto hasDeferred = false;
-    result = instance_->nextDeferredSignal(deferredTime, hasDeferred);
+    result = checkPending(sample.age);
     if (result != Result::Ok)
     {
         return result;
-    }
-    if (hasDeferred && sample.age > deferredTime)
-    {
-        return Result::NotReady;
     }
     if (elapsed == last_.age)
     {
         out = last_;
         return Result::Ok;
     }
-    phase_ = Phase::Busy;
-    if (io_)
+    auto accepted = false;
+    result = step(sample.age, accepted);
+    if (!accepted)
     {
-        result = io_->update(sample.age);
-    }
-    else
-    {
-        result = instance_->updateAsync(sample.age, effect_lifecycle_detail::inlineJob, nullptr);
-        if (result != Result::Ok)
-        {
-            phase_ = Phase::Running;
-            return result;
-        }
-        result = instance_->result();
-        if (result == Result::Ok)
-        {
-            result = instance_->dispatchGeneratedSignals(instructionBudget_);
-        }
+        phase_ = Phase::Running;
     }
     if (result != Result::Ok)
     {
-        startFailure_ = result;
-        phase_ = Phase::Failed;
         return result;
     }
     last_ = sample;
@@ -247,42 +245,20 @@ auto EffectLifecycle::drain(double elapsed) noexcept -> Result
     {
         return Result::InvalidArgument;
     }
-    auto next = ScheduledEvent{};
-    if (scheduled_.peek(next) && elapsed > next.time)
+    auto result = checkPending(elapsed);
+    if (result != Result::Ok)
     {
-        return Result::NotReady;
-    }
-    auto deferredTime = double{};
-    auto hasDeferred = false;
-    auto deferredResult = instance_->nextDeferredSignal(deferredTime, hasDeferred);
-    if (deferredResult != Result::Ok)
-    {
-        return deferredResult;
-    }
-    if (hasDeferred && elapsed > deferredTime)
-    {
-        return Result::NotReady;
+        return result;
     }
     if (elapsed == lastElapsed_)
     {
         phase_ = Phase::Draining;
         return Result::Ok;
     }
-    phase_ = Phase::Busy;
-    auto result = io_ ? io_->update(elapsed) :
-                       instance_->updateAsync(elapsed, effect_lifecycle_detail::inlineJob, nullptr);
-    if (!io_ && result == Result::Ok)
-    {
-        result = instance_->result();
-    }
-    if (!io_ && result == Result::Ok)
-    {
-        result = instance_->dispatchGeneratedSignals(instructionBudget_);
-    }
+    auto accepted = false;
+    result = step(elapsed, accepted);
     if (result != Result::Ok)
     {
-        startFailure_ = result;
-        phase_ = Phase::Failed;
         return result;
     }
     lastElapsed_ = elapsed;

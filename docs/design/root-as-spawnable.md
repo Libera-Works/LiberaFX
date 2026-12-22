@@ -1,7 +1,7 @@
 # One rule for life, end and signals: the root as a Spawnable inside (#369)
 
-Status, 2026-12-22: **R0 and R1 are built** (`Core/tests/Host/ScopeRecordTests.cpp`, `Core/Source/Host/LbScopeRecord.h`);
-R2 and R4 are not. §2 and §3 were read at 96509bdef, before R1, and name the fields as they were then; a statement without
+Status, 2026-12-22: **R0, R1 and R2 are built** (`Core/tests/Host/ScopeRecordTests.cpp`, `Core/Source/Host/LbScopeRecord.h`,
+`LbSpawnableHostScope.cpp`); R2's times (§5) are not measured yet, and R4 is not built. §2 and §3 were read at 96509bdef, before R1, and name the fields as they were then; a statement without
 a mark was read in the code, [assumed] was not. The author and the game never see any of this: no graph, file or menu changes.
 
 ## 1. Why
@@ -120,8 +120,14 @@ one rule in Core, not the one layout.
 
 **What R1 did.** `ScopeRecord` holds start, Life Time, owner, ending, end Signal sent, finished, stopped and forced. An
 instance's `InstanceInfo` is one; the root's `RootScopeRecord` adds its clock and the times of Finish and the automatic end.
-The two automatic ends are still two functions, so `waitsForChildren` and `waitsForGpu` come with R2, where one function
-reads them.
+
+**What R2 did.** `advanceScope` is one frame of any scope: its particles take what arrived, its graph is evaluated, its
+particles get the Signals and advance. A `ScopeRef` says where the graph and the particles are kept (the host, or a
+template's pool). `endScopeIfIdle` is the one automatic end; `waitsForChildren` and `waitsForGpu` on the record keep the
+differences of §3 until R4. `EffectLifecycle` and `GeneratorPool` evaluate through `LbGraphStep.h`. `EffectLifecycle` itself
+stays: it is public and in the C ABI, and it holds the root's queue. Still two on purpose: an instance's particles advance
+with those of its template (#264), the pump runs after each instance, and the graph of an instance that is over is frozen
+while the root's goes on. A root alone takes one direct call.
 
 **Found by R0, fixed after R1.** When the time given to Finish ran out while a group was over but its particles still
 lived, the host failed with `Busy` for good: `GeneratorPool::reset` refuses while an instance is expiring. The end now takes

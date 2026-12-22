@@ -1,6 +1,6 @@
 #pragma once
 // One step of a Spawnable instance's CPU particle world inside the host's instance loop (LbSpawnableHostExecution.cpp,
-// LbSpawnableHostInstanceLoop.cpp): what runCpuStep does with it under GeneratorPool::withInstance.
+// LbSpawnableHostScope.cpp): what runCpuStep does with it under GeneratorPool::withInstance.
 #include "LbSpawnableHostInternal.h"
 
 namespace liberafx::spawnable_host_detail {

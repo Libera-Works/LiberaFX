@@ -22,12 +22,6 @@ namespace liberafx
 {
 namespace generator_pool_detail
 {
-inline auto inlineEnqueue(void *, Job job, void *context) noexcept -> bool
-{
-    job(context);
-    return true;
-}
-
 struct Slot final
 {
     // #297: the instance's buffers, in the slot's SlotBlock.
@@ -181,7 +175,6 @@ inline Result applyParameters(Instance &instance, const GeneratorCapture *values
 }
 } // namespace generator_pool_detail
 
-using generator_pool_detail::inlineEnqueue;
 using generator_pool_detail::removeQueued;
 using generator_pool_detail::Slot;
 using generator_pool_detail::SlotBlock;

@@ -18,6 +18,9 @@ struct ScopeRecord {
   bool finished = false;
   bool stopped = false; // Stop or Force: no end Signal
   bool forced = false;
+  // Where the root's automatic end differs from an instance's until stage R4 of the design.
+  bool waitsForChildren = true; // for every group it owns that still runs; the root only for one that can lead on
+  bool waitsForGpu = false;     // for its GPU particles
 
   auto lifeEnd() const noexcept -> double { return ticks::add(start, life); }
   auto ended() const noexcept -> bool { return finished || stopped; }
@@ -29,6 +32,10 @@ struct ScopeRecord {
 
 // What only the root has: its own clock (instances are timed by it) and the times of Finish and the automatic end.
 struct RootScopeRecord final : ScopeRecord {
+  RootScopeRecord() noexcept {
+    waitsForChildren = false;
+    waitsForGpu = true;
+  }
   double age = 0;
   // Effect time at which the root stopped creating particles (Finish or the automatic end); +infinity while emitting.
   // Read by GPU adapters.

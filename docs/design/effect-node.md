@@ -60,7 +60,7 @@ keep the source effect's behaviour, an Effect node template carries `endWhenIdle
 
 - **Package:** header flag `4` (`kLbPackageHeaderTemplateEndWhenIdle`) adds one boolean per template after the
   fixed-step block. Packages without Effect nodes are byte-identical to before, and the format version stays 1.
-- **Core:** `SpawnableHost::Impl::endInstanceIfIdle` runs before each evaluate of such an instance. The instance
+- **Core:** `SpawnableHost::Impl::endScopeIfIdle` (the same function as the root's automatic end) runs before each evaluate of such an instance. The instance
   counts as idle when all of these hold:
   - it has no Life Time and no dynamic-emission keep-alive;
   - its CPU particles cannot emit, hold no idle state, have no pending routes and publish no fields;

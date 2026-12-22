@@ -63,6 +63,8 @@ struct OwnerOperation final {
   ~OwnerOperation() { busy = false; }
 };
 
+struct CpuStep; // LbSpawnableHostCpuStep.h
+
 struct OwnerTagOperation final {
   std::uint64_t &current;
   std::uint64_t previous;
@@ -1054,7 +1056,24 @@ struct SpawnableHost::Impl final {
   auto startRootBoundary(StartBoundaryPhase &phase) -> Result;
   auto startRoot(double initialFrameDelta) -> Result;
   auto evaluateParent(double at) -> Result;
-  auto evaluateFrame(double at) -> Result;
+  auto enterRoot(double at, double delta) -> Result;
+  // #369: one scope as a frame sees it: the effect's root (no template) or an instance. LbSpawnableHostScope.cpp.
+  struct ScopeRef final {
+    spawnable_host_detail::ScopeRecord &record;
+    CpuParticleWorld *world;
+    TemplateState *state = nullptr;
+    InstanceInfo *instance = nullptr;
+  };
+  auto rootRef() noexcept -> ScopeRef { return {rootScope, cpuParticles.get()}; }
+  static auto instanceRef(TemplateState &state, InstanceInfo &instance) noexcept -> ScopeRef {
+    return {instance, instance.cpuParticles.get(), &state, &instance};
+  }
+  auto advanceScope(const ScopeRef &scope, double at) -> Result;
+  auto cpuStep(const ScopeRef &scope, double at, double delta) noexcept -> spawnable_host_detail::CpuStep;
+  auto stepWorld(const ScopeRef &scope, spawnable_host_detail::CpuStep &step) noexcept -> Result;
+  auto enterInstance(const ScopeRef &scope, double at) -> Result;
+  // The one automatic end: a scope with End when idle begins to end once nothing in it can still emit or signal.
+  auto endScopeIfIdle(const ScopeRef &scope, double at, bool &began) -> Result;
   auto pump(double at) -> Result;
   auto processPoolEvent(TemplateState &state, const GeneratorEvent &event,
                         double at) -> Result;
@@ -1083,9 +1102,6 @@ struct SpawnableHost::Impl final {
   auto dropRemainingWork() -> Result;
   auto instanceLeadsOn() const noexcept -> bool;
   auto beginAutoEnd(double at) -> Result;
-  auto tryBeginAutoEnd(double at, bool &began) -> Result;
-  // #180: ends an Effect node instance (endWhenIdle template) once nothing in it can still emit or signal.
-  auto endInstanceIfIdle(TemplateState &state, InstanceInfo &instance, double at) -> Result;
   // #264: record the instance's CPU advance (run later with its template's others), run one now, run them all.
   auto deferCpuStep(TemplateState &state, InstanceInfo &instance, double at, double frameDelta, bool emitting,
                     const HostQualitySnapshot &stepQuality) -> Result;
