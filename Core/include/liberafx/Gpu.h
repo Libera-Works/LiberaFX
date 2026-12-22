@@ -4,7 +4,7 @@
 /* LIBERA FX C interface: GPU simulation: payloads, batches, particle layouts and pure operations. */
 
 #include "liberafx/Base.h"
-#include "liberafx/Renderer.h"
+#include "liberafx/renderer/Draw.h"
 
 #ifdef __cplusplus
 extern "C" {

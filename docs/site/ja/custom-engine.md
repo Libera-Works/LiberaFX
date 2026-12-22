@@ -53,7 +53,13 @@ C ABI は、スポーナブルホスト、Game I/O、イベント、CPU パー�
 | `Topology.h` | CPU のトポロジーの記録（ノード、リンク、そのライフサイクルのイベント） |
 | `Constraints.h` | GPU プログラムのコンストレイントのデータ |
 | `Collision.h` | CPU パーティクルが衝突するシーンの深度 |
-| `Renderer.h` | Render Graph、描画の記述、LOD と可視性、Render View の規則（名前、カメラの一覧、ステレオの中心、同じビューの判定）、パーティクルの並べ替え、スプライトとスプライトアニメーションのサンプル（`libera_particle_sprite_animation_*`）、CPU スプライトをエンジンの GPU スプライトの経路で描く関数（#151：`libera_render_description_draw_cpu_sprite_gpu`、`libera_cpu_sprite_gpu_pack`、Auto バウンズのヘルパー）、リボン（`libera_ribbon_*`。`libera_ribbon_adapter_*` は描画の記述とホストからリボンのジオメトリを作ります。描画の `viewDependent` が 0 でないときは、更新のあとに `libera_ribbon_adapter_build_view` で、2 台目からのカメラごとに帯を作り直します。15 台まで）、トポロジーに沿ったリボン（`libera_ribbon_topology_*`、`LiberaTopologyComputeExecutor`）、メタボール、プロシージャルのモデルとピクセル、変化しないリソースの識別子（`libera_render_description_procedural*`、`libera_procedural_adapter_*`）、ポストプロセスのエントリ |
+| `Renderer.h` | 描画。下のすべてを含みます（レンダラーごとに `liberafx/renderer/` の下の 1 ファイル。新しいレンダラーはそこに 1 ファイル足します） |
+| `renderer/RenderGraph.h` | Render Graph と、パーティクルの描く順（並べ替え） |
+| `renderer/Draw.h` | どのレンダラーにも共通のもの。描画の記述、LOD とレベル、可視性、Render View の規則（名前、カメラの一覧、ステレオの中心、同じビューの判定）、描画のバウンズ、ポストプロセスのエントリ |
+| `renderer/Sprite.h` | スプライト、スプライトアニメーションのサンプル（`libera_particle_sprite_animation_*`。マテリアルのフリップブックのチャンネルも含む）、CPU スプライトをエンジンの GPU スプライトの経路で描く関数（#151：`libera_render_description_draw_cpu_sprite_gpu`、`libera_cpu_sprite_gpu_pack`、Auto バウンズのヘルパー） |
+| `renderer/Procedural.h` | プロシージャルのモデルとピクセル、変化しないリソースの識別子（`libera_render_description_procedural*`、`libera_procedural_adapter_*`）、ジオメトリの計画、パーティクルのマテリアルの値 |
+| `renderer/Metaball.h` | メタボールのメッシュ |
+| `renderer/Ribbon.h` | リボン（`libera_ribbon_*`。`libera_ribbon_adapter_*` は描画の記述とホストからリボンのジオメトリを作ります。描画の `viewDependent` が 0 でないときは、更新のあとに `libera_ribbon_adapter_build_view` で、2 台目からのカメラごとに帯を作り直します。15 台まで）と、トポロジーに沿ったリボン（`libera_ribbon_topology_*`、`LiberaTopologyComputeExecutor`） |
 | `Gpu.h` | GPU のペイロード、バッチ、GPU パーティクルのレイアウト、GPU の純粋な演算 |
 | `Vm.h` | スポーナブルホストより下のプログラム、インスタンス、ジェネレーター。ツール向けの Core 自身の値として、番号で選んだ VM の演算 1 つ（`libera_vm_operation_info`、`libera_vm_evaluate`）と、状態を持たない組み込みノード（`libera_builtin_node_evaluate`） |
 | `Math.h` | 座標の基底（`libera_coordinate_convert`）、作ったままの F-Curve の指定した時刻での値（`libera_curve_sample`）と、重み付きの区間をパッケージと同じ形に分けたキー（`libera_curve_expand_weighted`）、共通の乱数の規則（`libera_random_*`）、決定性の確認（`libera_math_determinism_check`）。ビルドのテストで一度呼んでください。Core の CPU の結果は、fast-math も融合積和（FMA）も使わないときだけ全プラットフォームでビット単位で一致します。一致しないときは、コンパイラのフラグが `Core/CMakeLists.txt` と違っています |

@@ -68,16 +68,19 @@ liberafx_fixture_tests(
 )
 
 # #366: each public entry (liberafx/<Feature>.h, not the engine headers) compiles alone as C99, in its own translation
-# unit, so a custom engine may include only the entries it uses. Entries are found by name: a new one is checked too.
+# unit, so a custom engine may include only the entries it uses. Entries (and the renderer parts in liberafx/renderer/)
+# are found by name: a new one is checked too.
 enable_language(C)
-file(GLOB liberafx_public_entries CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/include/liberafx/*.h")
-list(FILTER liberafx_public_entries EXCLUDE REGEX "/Lb[^/]*\\.h$")
+file(GLOB liberafx_public_entries RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}/include/liberafx" CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/liberafx/*.h" "${CMAKE_CURRENT_SOURCE_DIR}/include/liberafx/renderer/*.h")
+list(FILTER liberafx_public_entries EXCLUDE REGEX "(^|/)Lb[^/]*\\.h$")
 set(liberafx_public_entry_sources)
 foreach(liberafx_entry IN LISTS liberafx_public_entries)
-    get_filename_component(liberafx_entry_name "${liberafx_entry}" NAME_WE)
+    string(REGEX REPLACE "\\.h$" "" liberafx_entry_path "${liberafx_entry}")
+    string(REPLACE "/" "_" liberafx_entry_name "${liberafx_entry_path}")
     set(liberafx_entry_source "${CMAKE_CURRENT_BINARY_DIR}/public-entries/${liberafx_entry_name}.c")
     file(CONFIGURE OUTPUT "${liberafx_entry_source}" CONTENT
-        "#include \"liberafx/${liberafx_entry_name}.h\"\nint liberafx_entry_${liberafx_entry_name}(void) { return 0; }\n")
+        "#include \"liberafx/${liberafx_entry_path}.h\"\nint liberafx_entry_${liberafx_entry_name}(void) { return 0; }\n")
     list(APPEND liberafx_public_entry_sources "${liberafx_entry_source}")
     string(APPEND liberafx_public_entry_calls "liberafx_entry_${liberafx_entry_name}() + ")
     string(APPEND liberafx_public_entry_declarations "int liberafx_entry_${liberafx_entry_name}(void);\n")

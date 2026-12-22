@@ -5,7 +5,7 @@
 
 #include "liberafx/Base.h"
 #include "liberafx/Math.h"
-#include "liberafx/Renderer.h"
+#include "liberafx/renderer/Procedural.h"
 #include "liberafx/Gpu.h"
 
 #ifdef __cplusplus
