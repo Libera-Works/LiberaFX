@@ -658,6 +658,7 @@ the end (`docs/site/signals-and-lifecycle.md`).
 
 Settled (user): an effect waits until its end, then ends. With **End automatically when idle** on, the root begins to
 end at the first time at which all of these hold. Core decides it: `endScopeIfIdle` in `LbSpawnableHostScope.cpp`.
+An effect played by an Effect node follows the same rule and ends at the same step (#369 R4).
 
 | Nothing is left | How it is known |
 | --- | --- |
@@ -665,7 +666,7 @@ end at the first time at which all of these hold. Core decides it: `endScopeIfId
 | of the root's CPU particles and the events their readers have not seen | `CpuParticleWorld::holdsIdle`: the events of one advance are read in the next, so the effect stays for that one |
 | waiting in the root | Delays, delayed routes, CPU signals, Fields that are still published |
 | to come from a running instance that emits without an end | its template's keep-alive flag |
-| to come from a running instance whose Destroy or Signal is wired | `instanceLeadsOn` |
+| to come from a running instance whose Destroy or Signal is wired | `childrenKeep` |
 
 Then Finish State starts, live instances hear Owner Destroy, and the effect waits for what §6.2 lists. From the moment it
 begins to end it refuses the game's Signals.
@@ -677,8 +678,8 @@ keep-alive flag. The CPU sees the last event and the child's own life. On the GP
 
 - GPU children without a known longest lifetime (a system that spawns itself, for example) still set the flag. The effect
   plays until it is stopped, as before, instead of being refused.
-- Only the root changed. In a Spawnable Group such an Emission still counts as one that may go on, because an instance does
-  not wait for its GPU particles. (An Effect node cannot hold an Attribute graph, so it has no Event Points.)
+- The root and an Effect node with *End automatically when idle* know it. In an ordinary Spawnable Group such an Emission still
+  counts as one that may go on, because the group does not wait for its GPU particles. (An Effect node cannot hold an Attribute graph, so it has no Event Points.)
 
 **Instances that lead on.** A launch whose natural Destroy starts the flight is the beginning of the effect, not its rest.
 The root therefore does not begin to end while an instance runs whose Destroy or output Signal is wired in its owner's
@@ -688,7 +689,7 @@ A group with an **Owner Destroy** is not waited for: it hears it as soon as the 
 lets the effect end early. Settled (user, 2026-12-19): it stays so, because waiting for it too would mean that its Owner
 Destroy is not heard any more when the effect ends by itself.
 
-Root GPU particles are counted from when the root itself had nothing to emit (`rootIdleSince`), so a long launch does not
+Root GPU particles are counted from when the root itself had nothing to emit (`idleSince`), so a long launch does not
 lengthen the end. Considered and not done: waiting for every instance. That would move Finish State and Owner Destroy for
 all effects that play one group.
 

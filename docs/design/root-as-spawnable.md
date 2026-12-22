@@ -2,7 +2,8 @@
 
 Status, 2026-12-22: **R0, R1 and R2 are built** (`Core/tests/Host/ScopeRecordTests.cpp`, `Core/Source/Host/LbScopeRecord.h`,
 `LbSpawnableHostScope.cpp`); R2 executes fewer instructions than the build before R1
-(2 effects of 16 frames: nested groups 0.950, Finish 0.994, CPU particles 0.998, Fireworks 0.973); R4 is not built. §2 and §3 were read at 96509bdef, before R1, and name the fields as they were then; a statement without
+(2 effects of 16 frames: nested groups 0.950, Finish 0.994, CPU particles 0.998, Fireworks 0.973). R3 is decided: the package keeps its shape.
+Of R4 the one automatic end is built (0.955, 0.998, 1.002, 0.981 of the build before R1); the visible limits are not. §2 and §3 were read at 96509bdef, before R1, and name the fields as they were then; a statement without
 a mark was read in the code, [assumed] was not. The author and the game never see any of this: no graph, file or menu changes.
 
 ## 1. Why
@@ -83,11 +84,14 @@ record (`waitsForChildren`, `waitsForGpu`), not as branches.
 | Who notices | Change |
 | --- | --- |
 | An Effect node whose source holds Spawnable Groups | it ends as the same effect does alone: groups that start nothing more hear Owner Destroy as soon as the rest is idle. Today the node waits for all of them, so it can end later than alone |
-| An Effect node whose source has GPU particles | its Destroy (natural) waits for their longest lifetime. Today it fires while they still show |
+| An Effect node whose source has GPU particles | its Destroy (natural) waits for their longest lifetime. Before, it fired while they still showed |
+| An Effect node whose source has GPU work without a known end (a fluid, a system that spawns itself) | it plays until its owner ends, as the effect alone plays until it is stopped. Before, the node ended after its first step and the fluid was gone |
+| An Effect node that is idle from its first moment | it lasts one step, as alone |
+| Anything that reads an Effect node after it has begun to end | the node's graph runs on until the node is over, as the root's does; its values and the live inputs of its groups no longer freeze. Signals no longer reach it |
 | An ordinary Spawnable Group | nothing: it has no *End when idle* |
 
-Both make "played inside" equal to "played alone", which is what an Effect node promises. They move the moment of a wired
-Destroy, so the release notes name them.
+All of them make "played inside" equal to "played alone", which is what an Effect node promises. They move the moment of a
+wired Destroy, so the release notes name them.
 
 ## 5. What must not move
 
@@ -119,7 +123,7 @@ globals inside a Spawnable Group. Both are gone from the converter; the value it
 R1 and R2 are one worker, one after the other: they touch the same functions. If R2 misses the cost limit it is not
 landed; R1 stands on its own, and the game API needs only R1.
 
-**R3, recommended: the package keeps its shape.** The loader can build template 0 from today's root fields. Rewriting them
+**R3, decided: the package keeps its shape and its format version.** The loader builds template 0 from today's root fields. Rewriting them
 as a template entry would change every sample and every reader in three engines for no new ability. #359 and #360 need the
 one rule in Core, not the one layout.
 
@@ -128,11 +132,22 @@ instance's `InstanceInfo` is one; the root's `RootScopeRecord` adds its clock an
 
 **What R2 did.** `advanceScope` is one frame of any scope: its particles take what arrived, its graph is evaluated, its
 particles get the Signals and advance. A `ScopeRef` says where the graph and the particles are kept (the host, or a
-template's pool). `endScopeIfIdle` is the one automatic end; `waitsForChildren` and `waitsForGpu` on the record keep the
-differences of §3 until R4. `EffectLifecycle` and `GeneratorPool` evaluate through `LbGraphStep.h`. `EffectLifecycle` itself
+template's pool). `endScopeIfIdle` is the one automatic end; until R4 two values on the record kept the differences of §3. `EffectLifecycle` and `GeneratorPool` evaluate through `LbGraphStep.h`. `EffectLifecycle` itself
 stays: it is public and in the C ABI, and it holds the root's queue. Still two on purpose: an instance's particles advance
 with those of its template (#264), the pump runs after each instance, and the graph of an instance that is over is frozen
 while the root's goes on. A root alone takes one direct call.
+
+**What R4 did for the automatic end.**
+
+- *When it is asked.* At the end of a step, for the instances with *End when idle*, the innermost first, then for the root;
+  again while something ended, because an owner may be idle now. A package without such a template skips the search.
+- *What keeps a scope.* `childrenKeep`: an instance inside it, at any depth, that emits without an end or whose Destroy or
+  output Signal is wired, and a delayed route inside it. All other instances hear Owner Destroy when it begins to end.
+- *Between the beginning and the end.* The record is `ending` and no longer hears Signals (`GeneratorPool::closeSignals`).
+  Its graph runs on. It is over when its particles, its waiting Signals and its groups are gone and the longest lifetime of its GPU
+  particles has passed since it emitted last. Then Destroy (natural) fires (`finishRetiredInstance`).
+- *The package.* Header flag 2048: per template one byte that says what follows; bit 1 is the GPU lifetime, the same four
+  values as the root's. Only templates of Effect nodes with *End when idle* have it, so other packages keep their bytes.
 
 **Found by R0, fixed after R1.** When the time given to Finish ran out while a group was over but its particles still
 lived, the host failed with `Busy` for good: `GeneratorPool::reset` refuses while an instance is expiring. The end now takes
@@ -142,7 +157,8 @@ lived, the host failed with `Busy` for good: `GeneratorPool::reset` refuses whil
 
 R0's records against R1 and R2, byte for byte. The existing `liberafx_finish_tests`, `NestedSpawnableTests`,
 `ScopedTerminationTests`, `EffectLifecycleTests`, `InstanceGameIoTests`, `FixedStepTests`, and the finish and effect-node
-tests of the three engines. For R4: every bundled effect played alone and through an Effect node ends at the same step.
+tests of the three engines. For the automatic end of R4:
+`--effect-node-ends` plays every bundled effect alone and through an Effect node with the same seed; both end at the same step.
 
 ## 8. Game I/O and Current Camera inside groups (R4, second half)
 

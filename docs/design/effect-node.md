@@ -54,26 +54,24 @@ stable across updates.
 there, it wires this effect's owner to the pin, so the child plays where the parent is. `WorldOriginLowering` skips
 that pin, so it never gets the world identity.
 
-### Ending when idle (the only runtime change)
+### Ending when idle
 
 A Spawnable instance with no Life Time lives until its owner ends. An effect root instead ends when it is idle. To
 keep the source effect's behaviour, an Effect node template carries `endWhenIdle`:
 
 - **Package:** header flag `4` (`kLbPackageHeaderTemplateEndWhenIdle`) adds one boolean per template after the
   fixed-step block. Packages without Effect nodes are byte-identical to before, and the format version stays 1.
-- **Core:** `SpawnableHost::Impl::endScopeIfIdle` (the same function as the root's automatic end) runs before each evaluate of such an instance. The instance
-  counts as idle when all of these hold:
-  - it has no Life Time and no dynamic-emission keep-alive;
-  - its CPU particles cannot emit, hold no idle state, have no pending routes and publish no fields;
-  - it owns no running child instances;
-  - it has no deferred Signal waiting;
-  - it is not lifetime-less (#194, `SpawnableHost::Impl::lifetimeless`, the same rule as the root's auto-end): an
-    instance whose particle programs are all Direct Draw items (or none), with no GPU particles and no Spawnable or
-    Effect node template of its own has nothing that ends by itself, so it never counts as idle and lasts until its owner ends it.
-
-  When idle, it calls `GeneratorPool::endNow`, which sets the slot's lifetime to its current age. The next evaluate
-  then expires it like a Life Time running out. Its particles finish while it retires, and Destroy (natural) fires
-  on the node.
+- **GPU lifetime:** header flag `2048` gives such a template the longest lifetime of its GPU particles
+  (`SpawnableTemplate.GpuLifetime`), the same values as the root's.
+- **Core:** `SpawnableHost::Impl::endScopeIfIdle` is the root's automatic end, used for the node too (#369,
+  `root-as-spawnable.md` §4, `game-api.md` §6.6). So an Effect node ends at the step at which the same effect ends alone:
+  - It begins to end once nothing in it can emit, no Delay or Signal waits in it, and no group inside it leads on (emits
+    without an end, or has its Destroy or output Signal wired). The other groups hear Owner Destroy then. Signals no longer
+    reach the node; its graph runs on.
+  - It is over when its particles and groups are gone and its GPU particles had their longest lifetime. Destroy (natural)
+    fires then.
+  - An effect that has nothing that ends by itself (only Direct Draw items, #194), or GPU work without a known end (a
+    fluid), plays until its owner ends.
 
 ## Data ownership and the compile flow
 

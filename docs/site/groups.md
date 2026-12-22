@@ -129,7 +129,7 @@ The node is named after the file. Connect a Signal to **Spawn**, as for a Spawna
 
 ### Its pins
 
-* **Spawn**, **Then (immediate)** and **Destroy (natural)** work as on a Spawnable Group. **Destroy (natural)** fires when the instance has ended by itself: the effect ends when it is idle (nothing left to emit, no particles, no waiting Delays), as it does when the game plays it, if its **End automatically when idle** is on.
+* **Spawn**, **Then (immediate)** and **Destroy (natural)** work as on a Spawnable Group. **Destroy (natural)** fires when the instance has ended by itself. If the other effect has **End automatically when idle** on, it ends at the same moment as when the game plays it: nothing is left to emit, no particles are left (GPU particles count with their longest lifetime), and no Delay waits. An effect that never ends by itself, such as a fluid, plays until this effect ends.
 * Each of the other effect's **Input Property** nodes becomes an input pin of the same type and name. It is read live, as the game would set it. **Input Signal** nodes become Signal inputs, sent to every running instance.
 * Each **Output Property** and **Output Signal** becomes an output pin.
 * **Matrix** places the effect. The other effect's **Owner Matrix** reads it. Left unconnected, the effect plays where this effect's owner is.
