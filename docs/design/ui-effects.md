@@ -175,6 +175,10 @@ rotation as the canvas (the inverse of the viewport's canvas transform), in the 
 - the points of `place_to_world` are positions in the level (`global_position`), not on the screen;
 - position and size of the place are not used: it is always the whole screen.
 
+**Tried in Godot 4.8 (Forward+):** a Camera2D jumped between four views (moved, zoomed 2x, zoomed 0.75x and turned by 0.35
+radians). The centre of a hit mark stayed within 0.04 level pixels of its point in the level. Not tried: the Compatibility
+renderer, and a camera with smoothing.
+
 The effects of one place lie in one layer between the sprites. Effects behind *and* in front of the actors need two
 places with two tags. Sorting an effect between two single actors by their Y position is not possible this way; that
 needs direct drawing (§5.1). A `CanvasLayer` with its own movement (parallax) needs a place in that layer.
@@ -306,8 +310,21 @@ colour with alpha 0, and smoke has colour with alpha. This works only if the eff
   sprites also write alpha, which darkens the background **[code]**. The fix is a separate blend for alpha.
 - **Unreal:** `SceneColor (HDR)` gives inverse opacity in alpha **[doc]**, so the widget's material must invert it.
 - **Godot:** a transparent SubViewport is reported to look dark with ordinary blending because its colour is
-  premultiplied (a forum answer, not the manual). `CanvasItemMaterial` has a premultiplied mode **[doc]**. How additive
-  3D materials write alpha must be tried.
+  premultiplied (a forum answer, not the manual). `CanvasItemMaterial` has a premultiplied mode **[doc]**. Tried in Godot
+  4.8 (Forward+) with a hit mark, smoke and fire over dark, grey and light, against the same effects in the 3D scene:
+
+  | How the texture is shown | Mean difference to the 3D scene (0 to 1): hit mark, smoke, fire |
+  |---|---|
+  | as an ordinary image | 0.081, 0.006, 0.014: light and glow are mostly lost |
+  | premultiplied | 0.090, 0.006, 0.009: light is too strong, smoke gets a light rim |
+  | premultiplied, additive sprites write alpha 0 | 0.094, 0.006, 0.011: light never darkens, but is still too strong |
+  | the same, added in linear light by a shader that reads the screen | 0.0004, 0.0001, 0.0001: the same picture |
+
+  The likely reason is the colour space: the 3D scene adds in linear light, the canvas adds the sRGB values. So the place
+  needs a shader that reads what is behind it, which costs a copy of the screen for each place. A project with HDR 2D may
+  not need it; that is not tried. **Open: the Compatibility renderer.** There the changed additive shader looks different in
+  the 3D scene (0.025), and the smoke and the trail of the trial cannot play, because procedural textures need Forward+ or
+  Mobile.
 
 **Bloom.** The game's bloom does not normally see the UI. Bloom inside the texture must also write alpha, or the glow is
 cut off. Recommendation: no bloom in the first step. Authors draw the glow as a soft additive sprite.
@@ -341,8 +358,8 @@ cut off. Recommendation: no bloom in the first step. Authors draw the glow as a 
 
 ### 5.5 Godot: CanvasItem and CanvasLayer
 
-- *Texture:* a SubViewport with `transparent_bg` and an orthographic Camera3D, shown by a `TextureRect` with a
-  premultiplied material. The properties exist **[doc]**. It shares the game's 3D world (no `own_world_3d`): an effect of
+- *Texture:* a SubViewport with `transparent_bg` and an orthographic Camera3D, shown by a `TextureRect` with
+  the shader of §5.2 that adds in linear light. The properties exist **[doc]**. It shares the game's 3D world (no `own_world_3d`): an effect of
   the game with the tag must be visible in it. The camera's cull mask has only the tag's layer, and its own Environment
   keeps the game's sky and fog out.
 - *Direct:* the RenderingServer can draw a mesh or a **2D** MultiMesh on a canvas item **[doc]**. Our draws are 3D
