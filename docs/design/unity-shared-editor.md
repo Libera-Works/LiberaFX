@@ -13,7 +13,8 @@ An entry of `Plugins/Unity/Editor/Tests/verifications.json` with `"group": true`
   code down, and the first code counts. An entry with `"quit": true` ends by returning.
 - not be `freshProject`, `after`, `driver` or `timed`.
 
-`Tools/Test-UnityGroups.py` (suite `docs-links`) checks this in the sources.
+`Tools/Test-UnityGroups.py` (suite `docs-links`) checks this in the sources. It also runs `LiberaVerification.cs` itself, without
+Unity: small stand-ins replace Unity's classes. Play mode is not part of that.
 
 ## One editor
 

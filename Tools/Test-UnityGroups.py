@@ -1,5 +1,6 @@
 """Checks how Unity verifications share an editor (Tools/liberatools/unity_groups.py and run-unity-verifications.py), without Unity: a
-stand-in plays the editor, with members that leave a state behind, crash, hang or do not end. And, in the sources, that every entry
+stand-in plays the editor, with members that leave a state behind, crash, hang or do not end. A second one runs the real
+LiberaVerification.cs, with only Unity's own classes replaced. And, in the sources, that every entry
 marked "group" in verifications.json may share an editor.
 
   python Tools/Test-UnityGroups.py"""
@@ -65,6 +66,109 @@ if method.endswith('RunGroup'):
 code = play(method, os.environ)[0]
 log.close(); os._exit(code)
 '''
+# Unity's classes as far as LiberaVerification.cs uses them, an editor that runs one method and then its loop, and members. No Play mode.
+UNITY_PROJECT = """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType>
+<UseAppHost>false</UseAppHost></PropertyGroup><ItemGroup><Compile Include="{source}" /></ItemGroup></Project>"""
+UNITY = r'''
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using System.Text.Json;
+using LiberaFx.Unity.Editor;
+using UnityEditor;
+using UnityEngine;
+
+namespace UnityEngine
+{
+    public enum LogType { Log }
+    public enum LogOption { NoStacktrace }
+    public static class Debug
+    {
+        public static StreamWriter Log;
+        public static void LogFormat(LogType type, LogOption option, object context, string format, params object[] values) => Log.WriteLine(format, values);
+        public static void LogException(Exception error) => Log.WriteLine("Exception: " + error.Message);
+        public static void LogWarning(string text) => Log.WriteLine(text);
+    }
+    public static class JsonUtility
+    {
+        static readonly JsonSerializerOptions Fields = new() { IncludeFields = true };
+        public static T FromJson<T>(string text) => JsonSerializer.Deserialize<T>(text, Fields);
+        public static string ToJson(object value) => JsonSerializer.Serialize(value, value.GetType(), Fields);
+    }
+    public static class Time { public static float captureDeltaTime, timeScale = 1, fixedDeltaTime = 0.02f, maximumDeltaTime = 0.3333f; }
+    public static class Application { public static int targetFrameRate = -1; }
+    public static class QualitySettings { public static int vSyncCount = 1; public static Rendering.RenderPipelineAsset renderPipeline; }
+}
+namespace UnityEngine.Rendering
+{
+    public class RenderPipelineAsset { public string name = ""; public static implicit operator bool(RenderPipelineAsset asset) => asset != null; }
+    public static class GraphicsSettings { public static RenderPipelineAsset defaultRenderPipeline; }
+}
+namespace UnityEditor
+{
+    public class InitializeOnLoadAttribute : Attribute { }
+    public static class SessionState
+    {
+        static readonly Dictionary<string, string> Values = new();
+        public static string GetString(string key, string otherwise) => Values.GetValueOrDefault(key, otherwise);
+        public static void SetString(string key, string value) => Values[key] = value;
+    }
+    public static class AssetDatabase
+    {
+        public static string GetAssetPath(object asset) => "";
+        public static T LoadAssetAtPath<T>(string path) where T : class => null;
+    }
+    public static class EditorApplication
+    {
+        public delegate void CallbackFunction();
+        public static CallbackFunction update;
+        public static bool isPlaying, isPlayingOrWillChangePlaymode, isCompiling, isUpdating;
+        public static double timeSinceStartup => Environment.TickCount64 / 1000.0;
+        public static void Exit(int code) { Debug.Log.Close(); Environment.Exit(code); }
+    }
+}
+namespace UnityEditor.SceneManagement
+{
+    public enum NewSceneSetup { EmptyScene }
+    public enum NewSceneMode { Single }
+    public static class EditorSceneManager { public static void NewScene(NewSceneSetup setup, NewSceneMode mode) { } }
+}
+namespace LiberaFx.Unity.Editor
+{
+    public static class LiberaFxQuality { public static int Tier; }
+    public static class LiberaFxCpuSpriteGpu { public static bool Enabled = true; }
+    public static class LiberaFxCpuSpriteBatches { public static bool Enabled = true; }
+}
+namespace N
+{
+    // Red when the one before it was not cleaned up.
+    static class Good { static void Run() => LiberaVerification.End(QualitySettings.vSyncCount == 1 && Time.timeScale == 1 ? 0 : 3); }
+    static class Throws { static void Run() => throw new InvalidOperationException("broken by itself"); }
+    static class Fails { static void Run() => LiberaVerification.End(4); }
+    static class Sets { static void Run() { QualitySettings.vSyncCount = 0; Time.timeScale = 0.5f; LiberaVerification.End(0); } }
+    static class FailsAndSets { static void Run() { QualitySettings.vSyncCount = 0; LiberaVerification.End(4); } }
+    static class Forgets { static void Run() { } }
+}
+static class Editor
+{
+    const BindingFlags Flags = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+    static void Main(string[] words)
+    {
+        string After(string word) => words[Array.IndexOf(words, word) + 1];
+        Debug.Log = new StreamWriter(After("-logFile")) { AutoFlush = true };
+        var name = After("-executeMethod");
+        var dot = name.LastIndexOf('.');
+        try
+        {
+            typeof(Editor).Assembly.GetType(name[..dot], true).GetMethod(name[(dot + 1)..], Flags).Invoke(null, null);
+        }
+        catch (TargetInvocationException error) { Debug.LogException(error.InnerException); EditorApplication.Exit(1); }
+        while (EditorApplication.update != null) { EditorApplication.update(); System.Threading.Thread.Sleep(1); }
+        EditorApplication.Exit(0);
+    }
+}
+'''
 
 
 def check(condition: object, message: str) -> None:
@@ -77,6 +181,7 @@ class Bench:
     machine."""
     def __init__(self, folder: Path, *names: str, **entries: dict):
         self.folder, self.output, self.starts = folder, folder / 'out', []
+        self.editor = [sys.executable, str(folder / 'editor.py')]
         for path, text in {'project/ProjectSettings/ProjectVersion.txt': 'm_EditorVersion: 6000.3.1f1\n', 'project/Assets/a.txt': 'a', 'editor.py': EDITOR, 'fixtures/a': 'a',
                            'repo/Plugins/Unity/Editor/Tests/verifications.json': json.dumps({'verifications': {
                                f'N.{name}.Run': {'group': True, 'draws': True, 'timeoutSeconds': 2 if name == 'Hangs' else 600, 'env': {'LIBERAFX_NAME': name}} | entries.get(name, {}) for name in names}})}.items():
@@ -92,7 +197,7 @@ class Bench:
 
         def start(command: list[str], **options) -> subprocess.Popen:
             self.starts.append(command[command.index('-executeMethod') + 1])
-            return real_start([sys.executable, str(self.folder / 'editor.py'), *command], **options)
+            return real_start([*self.editor, *command], **options)
         words = [str(RUNNER), '--unity-exe', self.folder / 'Unity', '--unity-project', self.folder / 'project', '--fixtures', self.folder / 'fixtures',
                  '--output', self.output, '--repo', self.folder / 'repo', '--no-warmup', *arguments]
         settings = {'LIBERAFX_LOCK_DIR': str(self.folder / 'locks'), 'LIBERAFX_TEST_TIMINGS': str(self.folder / 'timings'), 'LIBERAFX_REQUIRE_NO_SKIPS': '',
@@ -199,6 +304,42 @@ def cut_off_report(folder: Path) -> None:
             check(code == 1 and {name: row['Result'] for name, row in rows.items()} == {'A': 'PASS', 'B': 'PASS', bad: 'FAIL'}, f'{bad}: {rows}\n{text}')
 
 
+def real_code(folder: Path) -> None:
+    """LiberaVerification.cs itself. A member that fails by itself does not touch the next one, and a setting left changed in Edit mode is the
+    fault of the member that changed it: it is named, and put back for the next one."""
+    folder.mkdir(parents=True)
+    (folder / 'editor.csproj').write_text(UNITY_PROJECT.format(source=MANIFEST.parent / 'LiberaVerification.cs'), encoding='utf-8')
+    (folder / 'Editor.cs').write_text(UNITY, encoding='utf-8')
+    built = subprocess.run(['dotnet', 'build', '-nologo', '-nodeReuse:false', '-m:2', '-v:q', '-o', str(folder / 'bin')], cwd=folder, capture_output=True, text=True,
+                           encoding='utf-8', errors='replace')
+    if built.returncode:
+        check(False, f'LiberaVerification.cs does not compile with the stand-ins for Unity: {built.stdout}{built.stderr}')
+        return
+    left = 'left Time.timeScale at 0.5 (it was 1); left QualitySettings.vSyncCount at 0 (it was 1)'
+    for bad, alone, why in (('Throws', 'FAIL', ''), ('Fails', 'FAIL', ''), ('Sets', 'PASS', left), ('FailsAndSets', 'FAIL', ''),
+                            ('Forgets', 'PASS', 'returned without LiberaVerification.End')):
+        bench = Bench(folder / bad, bad, 'Good')
+        bench.editor = ['dotnet', str(folder / 'bin/editor.dll')]
+        code, rows, text = bench.run('--methods', f'N.{bad}.Run>N.Good.Run')
+        check(code == 0 and rows['Good']['Result'] == 'PASS' and
+              any(re.search(r'end N\.Good\.Run: 0 ?$', log.read_text(encoding='utf-8'), re.M) for log in bench.output.glob('logs/*.log')),
+              f'Good passes in the same editor after {bad}: {rows}\n{text}')
+        seen = set()
+        for seed in range(20):
+            code, rows, text = bench.run('--group-seed', str(seed))
+            order = re.search(r'Group 1, in one editor: (.*)', text)[1].split(', ')
+            if order[0] in seen:
+                continue
+            seen.add(order[0])
+            check(code == 1 and rows['Good']['Result'] == 'PASS' and rows[bad]['Result'] == 'FAIL' and why in rows[bad]['Detail']
+                  and ('green alone' in rows[bad]['Detail']) == (alone == 'PASS'), f'Order {order}: only {bad} is red: {rows}\n{text}')
+            if len(seen) == 2:
+                break
+        check(len(seen) == 2, f'{bad}: both orders were seen')
+        if bad == 'Throws':
+            check('Exception: broken by itself' in bench.log('Throws.Run.log'), 'The log has the exception of the member')
+
+
 def grouping(folder: Path) -> None:
     entries = {f'N{number}': {'group': True, 'draws': number % 3 != 0, 'loop': number % 4 == 0} for number in range(40)} | {
         'no': {}, 'fresh': {'group': True, 'freshProject': True}, 'next': {'group': True, 'after': 'N1'}, 'timed': {'group': True, 'timed': True}}
@@ -235,7 +376,7 @@ def sources(folder: Path) -> None:
 def main() -> int:
     root = Path(tempfile.mkdtemp(prefix='liberafx-groups-', dir=paths.scratch_root()))
     try:
-        for case in (green_group, covered, leaked_state, other_failures, cut_off_report, grouping, sources):
+        for case in (green_group, covered, leaked_state, other_failures, cut_off_report, real_code, grouping, sources):
             case(root / case.__name__)
     finally:
         files.remove_tree(root, ignore_errors=True)

@@ -552,7 +552,7 @@
     },
     {
       "name": "The check of the test suite runners (#315)",
-      "globs": ["Tools/Test-EngineRunners.py", "Tools/Test-UnityGroups.py", "Tools/liberatools/unity_groups.py", "Plugins/Unity/Editor/Tests/verifications.json", "Tools/liberatools/engine_run.py", ".agents/skills/liberafx-local-test-suites/scripts/*.py"],
+      "globs": ["Tools/Test-EngineRunners.py", "Tools/Test-UnityGroups.py", "Tools/liberatools/unity_groups.py", "Plugins/Unity/Editor/Tests/verifications.json", "Plugins/Unity/Editor/Tests/LiberaVerification.cs", "Tools/liberatools/engine_run.py", ".agents/skills/liberafx-local-test-suites/scripts/*.py"],
       "suites": ["docs-links"]
     },
     {
