@@ -87,9 +87,11 @@ public:
     // After draining and routing a natural Destroy event, retire the frozen
     // instance. Until then its values are readable but it cannot evaluate.
     Result finalize(GeneratorInstanceId id) noexcept;
-    // #180: ends a started instance naturally at `time` (effect clock), as if its Life Time ran out then: the next
-    // evaluate at or after `time` expires it and publishes Destroy. Used for templates that end when idle.
-    Result endNow(GeneratorInstanceId id, double time) noexcept;
+    // #180, #369: how an Effect node ends when idle, in two steps like the effect alone. closeSignals: it begins to end;
+    // Signals from its owner's graph no longer reach it, its own graph still runs. endNow: it is over, as if its Life Time
+    // had run out and its Destroy had been taken from the queue; finalize retires it. seed: what that Destroy would carry.
+    Result closeSignals(GeneratorInstanceId id) noexcept;
+    Result endNow(GeneratorInstanceId id, std::uint64_t &seed) noexcept;
     Result stop(GeneratorInstanceId id) noexcept;
     Result reset() noexcept;
     // #290: ends every instance at once, also one whose Destroy was published but which is not finalized yet, and

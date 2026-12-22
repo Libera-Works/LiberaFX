@@ -69,7 +69,8 @@ auto SpawnableHost::Impl::beginFinish(double at, double seconds, bool requested)
   if (first || newlyRequested) {
     // How long the root's own particles can still live: Progress runs over it when no time is given. Instances of
     // Spawnable Groups are not counted, and neither are GPU particles without a known longest lifetime.
-    const auto length = std::max(rootGpuEnd() - rootScope.finishStart,
+    const auto gpu = rootGpuLifetime();
+    const auto length = std::max(gpu ? gpuEnd(*gpu, rootScope.emittedUntil()) - rootScope.finishStart : 0.0,
         cpuParticles ? at - rootScope.finishStart + cpuParticles->longestRemainingLife() : 0.0);
     rootScope.finishLength = first ? length : std::min(rootScope.finishLength, length);
   }
@@ -110,34 +111,65 @@ auto SpawnableHost::Impl::publishFinishState(double at) -> Result {
   return result;
 }
 
-// When the last GPU particle at the root is gone, as far as that is known. An effect that ends by itself still has the
-// children of GPU events to come; after Finish none is born, so only the particles that live at the call count.
-auto SpawnableHost::Impl::rootGpuEnd() const noexcept -> double {
-  const auto all = std::min(rootScope.emissionEnd, rootScope.idleSince) + packageData.rootGpuLifetime;
+auto SpawnableHost::Impl::rootGpuLifetime() const noexcept -> GpuLifetime {
+  const auto &data = packageData;
+  return data.rootGpu ? GpuLifetime{{data.rootGpuLifetime, data.rootGpuLifetimeKnown, data.rootGpuFinishLifetime,
+                                     data.rootGpuFinishLifetimeKnown}}
+                      : std::nullopt;
+}
+
+// When the last GPU particle of a scope that emitted until emissionEnd is gone, as far as that is known. A scope that
+// ends by itself still has the children of GPU events to come; after Finish none is born, so only the particles that
+// live at the call count.
+auto SpawnableHost::Impl::gpuEnd(const SpawnablePackageGpuLifetime &life, double emissionEnd) const noexcept -> double {
+  const auto all = emissionEnd + life.seconds;
   if (!quality.finish.requested) {
     return all;
   }
-  const auto living = rootScope.finishRequestedAt + packageData.rootGpuFinishLifetime;
-  return packageData.rootGpuLifetimeKnown ? std::min(all, living) : living;
+  const auto living = std::max(rootScope.finishRequestedAt, emissionEnd) + life.finishSeconds;
+  return life.known ? std::min(all, living) : living;
 }
 
-// Whether a running Spawnable instance can still start something through its Destroy or a Signal (a launch whose end
-// starts the loop): the effect does not end by itself before that, and its root keeps taking the game's Signals. A group
-// with an Owner Destroy is not waited for: the effect's own end is what it listens to.
-auto SpawnableHost::Impl::instanceLeadsOn() const noexcept -> bool {
-  return std::any_of(templates.begin(), templates.end(), [](const auto &state) {
-    return state->leadsOn && !(state->data->lifecycle && state->data->lifecycle->ownerDestroyNodeId) &&
-           !state->instances.empty();
-  });
+// Whether the scope of this tag is owned by `scope`, directly or through others. The root owns every instance.
+auto SpawnableHost::Impl::isWithin(std::uint64_t scopeTag, const ScopeRecord &scope) noexcept -> bool {
+  while (scope.scopeTag && scopeTag != scope.scopeTag) {
+    auto state = static_cast<TemplateState *>(nullptr);
+    auto instance = static_cast<InstanceInfo *>(nullptr);
+    if (!scopeTag || !findScope(scopeTag, state, instance)) {
+      return false;
+    }
+    scopeTag = instance->ownerTag;
+  }
+  return true;
 }
 
-// GPU particles at the root, which the CPU cannot count: they are waited for as long as they can live. Without a known
-// bound only the time given to Finish keeps them.
-auto SpawnableHost::Impl::waitsForRootGpu() const noexcept -> bool {
-  if (packageData.rootGpu && !packageData.rootGpuFinishLifetimeKnown && std::isfinite(rootScope.deadline)) {
+// Whether a running instance inside the scope keeps it from ending by itself: one that emits without end, or one that
+// can still start something through its Destroy or a Signal (a launch whose end starts the loop; until then the scope
+// also takes Signals). A group with an Owner Destroy does not lead on: the scope's own end is what it listens to.
+auto SpawnableHost::Impl::childrenKeep(const ScopeRecord &scope) noexcept -> bool {
+  for (const auto &state : templates) {
+    const auto listens = state->data->lifecycle && state->data->lifecycle->ownerDestroyNodeId;
+    const auto leadsOn = state->leadsOn && !listens;
+    if (!leadsOn && !state->data->dynamicEmissionKeepAlive) {
+      continue;
+    }
+    for (const auto &item : state->instances) {
+      if ((leadsOn || !item.ending) && isWithin(item.ownerTag, scope)) {
+        return true;
+      }
+    }
+  }
+  return std::any_of(scheduledRoutes.begin(), scheduledRoutes.end(),
+                     [&](const auto &route) { return isWithin(route.ownerTag, scope); });
+}
+
+// GPU particles, which the CPU cannot count: they are waited for as long as they can live. Without a known bound only
+// the time given to Finish keeps them.
+auto SpawnableHost::Impl::waitsForGpu(const GpuLifetime &life, double emissionEnd) const noexcept -> bool {
+  if (life && !life->finishKnown && std::isfinite(rootScope.deadline)) {
     return rootScope.age < rootScope.deadline;
   }
-  return packageData.rootGpu && rootScope.age < rootGpuEnd();
+  return life && rootScope.age < gpuEnd(*life, emissionEnd);
 }
 
 // Ends every instance of every group in this call: a Stop event each, after what the event queue holds, and no Destroy.

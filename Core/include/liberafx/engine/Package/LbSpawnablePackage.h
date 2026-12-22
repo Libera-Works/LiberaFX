@@ -51,6 +51,16 @@ struct SpawnablePackageLifecycle final {
     std::optional<std::array<std::uint8_t, 16>> ownerDestroyNodeId;
 };
 
+// How long a scope's GPU particles, which the CPU cannot count, can outlive its emission: with the children of their
+// events still to come (seconds), and after Finish, when no child is born (finishSeconds). Not known: some of them may
+// live forever or a fluid runs there; the seconds cover the others.
+struct SpawnablePackageGpuLifetime final {
+    double seconds = 0;
+    bool known = false;
+    double finishSeconds = 0;
+    bool finishKnown = false;
+};
+
 struct SpawnablePackageTemplate final {
     std::array<std::uint8_t, 16> containerId{};
     std::array<std::uint8_t, 16> signalTypeId{};
@@ -64,6 +74,9 @@ struct SpawnablePackageTemplate final {
     // #180: an Effect node's template (a whole effect played inside another): an instance ends naturally once it is
     // idle, like an effect root with End automatically when idle.
     bool endWhenIdle = false;
+    // #369: an Effect node's GPU particles or fluids; its Destroy (natural) waits for them. Unset: none, or an ordinary
+    // Spawnable Group, which does not wait.
+    std::optional<SpawnablePackageGpuLifetime> gpuLifetime;
     // #262: the index in inputs of the Instance Matrix's row 0, kLbNoInstanceMatrix without one.
     std::uint16_t instanceMatrixInput = kLbNoInstanceMatrix;
     std::vector<SpawnablePackageInput> inputs;
@@ -131,6 +144,15 @@ inline constexpr std::uint32_t kLbPackageHeaderInstanceMatrix = 256u;
 // long the root's GPU particles can outlive emission, children of their events included, and whether that is known for
 // every root GPU program; then the same after Finish, when no child is born (docs/design/game-api.md §6).
 inline constexpr std::uint32_t kLbPackageHeaderRootGpuLifetime = 512u;
+// #369: header flag: per template one byte of kLbTemplateLife bits (not all zero), each followed by what its bits name,
+// after the root's GPU lifetime. GpuLifetime: f64, boolean, f64, boolean as for the root.
+inline constexpr std::uint32_t kLbPackageHeaderTemplateLife = 2048u;
+inline constexpr std::uint8_t kLbTemplateLifeGpuLifetime = 1u;
+// Every header flag this build reads; a package with another one is refused.
+inline constexpr std::uint32_t kLbPackageHeaderKnown = kLbPackageHeaderAssetId | kLbPackageHeaderFixedStep |
+    kLbPackageHeaderTemplateEndWhenIdle | kLbPackageHeaderTemplateBodies | kLbPackageHeaderDependencies |
+    kLbPackageHeaderFixedSeed | kLbPackageHeaderLibraries | kLbPackageHeaderCostWeight | kLbPackageHeaderInstanceMatrix |
+    kLbPackageHeaderRootGpuLifetime | kLbPackageHeaderTemplateLife;
 inline constexpr std::uint8_t kLbPackageLibrarySpriteAnimation = 1u;
 // #215: a Point Set table source (table kind 13 + key); flag kLbPackageLibrarySoft: no payload, the engine registers
 // the library's .lfxpts file (libera_library_register).

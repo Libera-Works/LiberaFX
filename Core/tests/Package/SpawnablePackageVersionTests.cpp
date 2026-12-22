@@ -99,6 +99,10 @@ int main()
     auto bodiesOnly = bytes;
     put(bodiesOnly.data() + 20, liberafx::kLbPackageHeaderTemplateBodies, 4);
     require(liberafx::loadSpawnablePackage(bodiesOnly.data(), bodiesOnly.size(), package) == liberafx::Result::InvalidBinary);
+    // #369: header flag 2048 needs at least one template that says something about its life.
+    auto lifeOnly = bytes;
+    put(lifeOnly.data() + 20, liberafx::kLbPackageHeaderTemplateLife, 4);
+    require(liberafx::loadSpawnablePackage(lifeOnly.data(), lifeOnly.size(), package) == liberafx::Result::InvalidBinary);
     auto unknownFlag = bytes;
     put(unknownFlag.data() + 20, 16, 4);
     require(liberafx::loadSpawnablePackage(unknownFlag.data(), unknownFlag.size(), package) == liberafx::Result::InvalidBinary);

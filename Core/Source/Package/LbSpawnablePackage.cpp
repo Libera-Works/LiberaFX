@@ -317,10 +317,7 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
     if (!reader.readU16(formatVersion) || !reader.readU16(encodedHeaderSize) ||
         !reader.readU64(totalLength) || !reader.readU32(packageVersion) ||
         !reader.readU32(headerFlags) || encodedHeaderSize != headerSize ||
-        totalLength != byteCount || (headerFlags & ~(kLbPackageHeaderAssetId | kLbPackageHeaderFixedStep | kLbPackageHeaderTemplateEndWhenIdle |
-            kLbPackageHeaderTemplateBodies | kLbPackageHeaderDependencies | kLbPackageHeaderFixedSeed |
-            kLbPackageHeaderLibraries | kLbPackageHeaderCostWeight | kLbPackageHeaderInstanceMatrix |
-            kLbPackageHeaderRootGpuLifetime)) != 0)
+        totalLength != byteCount || (headerFlags & ~kLbPackageHeaderKnown) != 0)
         return Result::InvalidBinary;
     if (formatVersion != formatVersions::kLbSpawnablePackageBinary || packageVersion != formatVersions::kLbSpawnablePackage)
         return Result::UnsupportedBinary;
@@ -530,15 +527,36 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
             }
         }
         // #290: how long the root's GPU particles can outlive emission.
+        const auto readLifetime = [&](double& seconds, bool& known) {
+            return reader.readF64(seconds) && std::isfinite(seconds) && seconds >= 0 && reader.readBoolean(known);
+        };
         if (headerFlags & kLbPackageHeaderRootGpuLifetime)
         {
-            const auto read = [&](double& seconds, bool& known) {
-                return reader.readF64(seconds) && std::isfinite(seconds) && seconds >= 0 && reader.readBoolean(known);
-            };
-            if (!read(package.rootGpuLifetime, package.rootGpuLifetimeKnown) ||
-                !read(package.rootGpuFinishLifetime, package.rootGpuFinishLifetimeKnown))
+            if (!readLifetime(package.rootGpuLifetime, package.rootGpuLifetimeKnown) ||
+                !readLifetime(package.rootGpuFinishLifetime, package.rootGpuFinishLifetimeKnown))
                 return Result::InvalidBinary;
             package.rootGpu = true;
+        }
+        // #369: what the life of a template's instances needs, present only with its header flag.
+        if (headerFlags & kLbPackageHeaderTemplateLife)
+        {
+            auto any = false;
+            for (auto& item : package.templates)
+            {
+                auto fields = std::uint8_t{};
+                if (!reader.readU8(fields) || (fields & ~kLbTemplateLifeGpuLifetime) != 0)
+                    return Result::InvalidBinary;
+                any = any || fields != 0;
+                if (fields & kLbTemplateLifeGpuLifetime)
+                {
+                    auto gpu = SpawnablePackageGpuLifetime{};
+                    if (!readLifetime(gpu.seconds, gpu.known) || !readLifetime(gpu.finishSeconds, gpu.finishKnown))
+                        return Result::InvalidBinary;
+                    item.gpuLifetime = gpu;
+                }
+            }
+            if (!any)
+                return Result::InvalidBinary;
         }
         // #141: the saved asset's identity closes the package when the header flag says so (never all zero).
         if (headerFlags & kLbPackageHeaderAssetId)

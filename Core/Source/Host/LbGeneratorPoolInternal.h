@@ -37,8 +37,7 @@ struct Slot final
     bool started = false;
     bool expiring = false;
     bool expired = false;
-    // #180: endNow set the lifetime to the instance's age, so the next evaluate expires it like a Life Time.
-    bool endRequested = false;
+    bool closed = false; // closeSignals
     bool destroyPublished = false;
     bool destroyDelivered = false;
     bool sampleReady = false;

@@ -302,11 +302,22 @@ auto SpawnableHost::Impl::finishIfQuiescent(FinishCursor &cursor, bool &nestedFi
   while (cursor.phase != Phase::Done) {
     switch (cursor.phase) {
     case Phase::Retire: {
-      const auto result = finishRetiredInstances(cursor.retirement);
+      auto result = finishRetiredInstances(cursor.retirement);
+      auto began = false;
+      if (result == Result::Ok) {
+        result = endIdleInstances(rootScope.age, began);
+      }
+      if (result == Result::Ok && began) {
+        result = notifyOwnerDestroy(rootScope.age);
+      }
       if (result != Result::Ok) {
         return result;
       }
-      cursor.phase = Phase::AutoEnd;
+      if (began && ++cursor.rounds == 128) {
+        return Result::InstructionBudgetExceeded;
+      }
+      cursor.retirement = {}; // what ended may be over already, and its Destroy may have ended another
+      cursor.phase = began ? Phase::Retire : Phase::AutoEnd;
       break;
     }
     case Phase::AutoEnd: {
@@ -334,7 +345,8 @@ auto SpawnableHost::Impl::finishIfQuiescent(FinishCursor &cursor, bool &nestedFi
         break;
       }
       cursor.phase = !rootScope.ending || rootScope.finished || drainCount() != 0 ||
-                             !scheduledRoutes.empty() || waitsForRootGpu() ||
+                             !scheduledRoutes.empty() ||
+                             waitsForGpu(rootGpuLifetime(), rootScope.emittedUntil()) ||
                              (cpuParticles && cpuParticles->hasPendingRoutes())
                          ? Phase::Done : Phase::ReadDue;
       break;
@@ -439,6 +451,7 @@ auto SpawnableHost::Impl::finishRetiredInstance(
       scheduledRoutes.begin(), scheduledRoutes.end(),
       [&](const auto &route) { return route.ownerTag == instance.scopeTag; });
   if (hasDescendants || hasContinuations ||
+      waitsForGpu(state.data->gpuLifetime, std::min(instance.idleSince, instance.lifeEnd())) ||
       (instance.cpuParticles &&
        (instance.cpuParticles->drainCount() != 0 ||
         instance.cpuParticles->hasPendingRoutes()))) {
@@ -451,6 +464,13 @@ auto SpawnableHost::Impl::finishRetiredInstance(
   auto result = preserveCpuEvents(state, *mutableInstance);
   if (result != Result::Ok) {
     return result;
+  }
+  if (!mutableInstance->frozen) {
+    result = state.pool->endNow(instance.id, mutableInstance->retirementSeed);
+    if (result != Result::Ok) {
+      return result;
+    }
+    mutableInstance->frozen = true;
   }
   if (!mutableInstance->endSent) {
     result = publishNaturalDestroy(state, *mutableInstance, rootScope.age,

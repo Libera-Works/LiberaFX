@@ -156,12 +156,8 @@ auto GeneratorPool::start(GeneratorInstanceId id) noexcept -> Result
     return Result::Ok;
 }
 
-auto GeneratorPool::endNow(GeneratorInstanceId id, double time) noexcept -> Result
+auto GeneratorPool::closeSignals(GeneratorInstanceId id) noexcept -> Result
 {
-    if (!std::isfinite(time))
-    {
-        return Result::InvalidArgument;
-    }
     auto lock = std::lock_guard<std::mutex>(impl_->mutex);
     if (impl_->executing)
     {
@@ -172,16 +168,28 @@ auto GeneratorPool::endNow(GeneratorInstanceId id, double time) noexcept -> Resu
     {
         return Result::InvalidHandle;
     }
-    if (!slot->started || slot->expiring || slot->expired || slot->endRequested)
+    slot->closed = true;
+    return Result::Ok;
+}
+
+auto GeneratorPool::endNow(GeneratorInstanceId id, std::uint64_t &seed) noexcept -> Result
+{
+    auto lock = std::lock_guard<std::mutex>(impl_->mutex);
+    if (impl_->executing)
     {
-        return Result::Ok;
+        return Result::Busy;
     }
-    const auto age = std::max(0.0, ticks::elapsedSeconds(time, slot->start));
-    if (Lifetime::finite(ticks::snapDuration(age), slot->lifetime) != Result::Ok)
+    auto slot = impl_->find(id);
+    if (!slot)
     {
-        return Result::InvalidArgument;
+        return Result::InvalidHandle;
     }
-    slot->endRequested = true;
+    if (!slot->started || slot->expiring)
+    {
+        return Result::NotReady;
+    }
+    slot->expired = slot->expiring = slot->destroyPublished = slot->destroyDelivered = true;
+    seed = slot->seed;
     return Result::Ok;
 }
 
@@ -484,7 +492,7 @@ auto GeneratorPool::dispatchSignalOwned(const std::uint8_t nodeId[16], double ti
     for (auto& slot : impl_->slots)
     {
         if (!slot->id || slot->ownerTag != ownerTag || !slot->started ||
-            !slot->sampleReady || slot->expiring || time < slot->start)
+            !slot->sampleReady || slot->expiring || slot->closed || time < slot->start)
         {
             continue;
         }
@@ -721,7 +729,7 @@ auto GeneratorPool::evaluate(GeneratorInstanceId id, double time) noexcept
         return result;
     }
     if (result == Result::Ok && impl_->lifecycleConfigured &&
-        (impl_->lifecycle.hasLife || slot->endRequested) && sample.expired)
+        impl_->lifecycle.hasLife && sample.expired)
     {
         slot->expired = true;
         if (!hasSignal)

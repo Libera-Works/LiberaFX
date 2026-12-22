@@ -278,11 +278,13 @@ struct SpawnableHost::Impl final {
     GeneratorInstanceId id = 0;
     GuardedCpuWorld cpuParticles;
     std::uint64_t retirementSeed = 0;
-    bool executionDebugAttached = false;
     double realStart = 0;
     // #264: the advance pass that last evaluated this instance (Impl::evaluationPass), so each pass evaluates an
     // instance once without searching the ones already done.
-    std::uint64_t evaluatedPass = 0;
+    std::uint32_t evaluatedPass = 0;
+    bool executionDebugAttached = false;
+    // Its Life Time is over: its graph no longer runs. An Effect node that ends when idle runs on until it is over.
+    bool frozen = false;
   };
   struct TemplateState final {
     const SpawnablePackageTemplate *data = nullptr;
@@ -321,6 +323,7 @@ struct SpawnableHost::Impl final {
     std::uint64_t qualitySkippedSpawns = 0;
     // #290: a Destroy or a Signal of its instances is wired in the owner's graph, so they can start something there.
     bool leadsOn = false;
+    bool ownsTemplates = false; // a Spawnable Group sits in its graph
   };
   // #231: a row set to Stop, read from the root render configuration ("simulationStops").
   struct QualityStop final {
@@ -449,7 +452,8 @@ struct SpawnableHost::Impl final {
   std::vector<OwnerNotice> ownerNotices;
   // #153: per-frame scratch of evaluateFrame and notifyOwnerDestroy (ScratchLease).
   spawnable_host_detail::ScratchVector<OwnerNotice> scratchPending;
-  std::uint64_t evaluationPass = 0; // #264: InstanceInfo::evaluatedPass
+  bool endsIdleInstances = false; // #180: a template is an Effect node's with End when idle
+  std::uint32_t evaluationPass = 0; // #264: InstanceInfo::evaluatedPass
   spawnable_host_detail::ScratchVector<std::uint64_t> scratchOwnerTags;
   spawnable_host_detail::ScratchVector<GeneratorInstanceId> scratchInstanceIds;
   // #264 (LbSpawnableHostCpuGroups.cpp): the CPU advances recorded in the instance loop, run together per template.
@@ -936,6 +940,7 @@ struct SpawnableHost::Impl final {
   auto enterInstance(const ScopeRef &scope, double at, spawnable_host_detail::CpuStep &step) -> Result;
   // The one automatic end: a scope with End when idle begins to end once nothing in it can still emit or signal.
   auto endScopeIfIdle(const ScopeRef &scope, double at, bool &began) -> Result;
+  auto endIdleInstances(double at, bool &began) -> Result;
   auto pump(double at) -> Result;
   auto processPoolEvent(TemplateState &state, const GeneratorEvent &event,
                         double at) -> Result;
@@ -956,11 +961,14 @@ struct SpawnableHost::Impl final {
   auto beginFinish(double at, double seconds, bool requested) -> Result;
   void updateFinishState(double at) noexcept;
   auto publishFinishState(double at) -> Result;
-  auto rootGpuEnd() const noexcept -> double;
-  auto waitsForRootGpu() const noexcept -> bool;
+  using GpuLifetime = std::optional<SpawnablePackageGpuLifetime>;
+  auto rootGpuLifetime() const noexcept -> GpuLifetime;
+  auto gpuEnd(const SpawnablePackageGpuLifetime &life, double emissionEnd) const noexcept -> double;
+  auto waitsForGpu(const GpuLifetime &life, double emissionEnd) const noexcept -> bool;
   auto dropRemainingWork() -> Result;
   void dropInstances(double at) noexcept;
-  auto instanceLeadsOn() const noexcept -> bool;
+  auto isWithin(std::uint64_t scopeTag, const spawnable_host_detail::ScopeRecord &scope) noexcept -> bool;
+  auto childrenKeep(const spawnable_host_detail::ScopeRecord &scope) noexcept -> bool;
   auto beginAutoEnd(double at) -> Result;
   // #264: record the instance's CPU advance (run later with its template's others), run one now, run them all.
   auto deferCpuStep(TemplateState &state, InstanceInfo &instance, double at, double frameDelta, bool emitting,

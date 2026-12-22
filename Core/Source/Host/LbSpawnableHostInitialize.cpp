@@ -51,6 +51,10 @@ auto SpawnableHost::Impl::initialize() -> Result {
       }
     }
     state->depth = static_cast<std::uint8_t>(depth);
+    endsIdleInstances = endsIdleInstances || state->data->endWhenIdle;
+    if (const auto &parent = state->data->parentContainerId) {
+      findTemplate(parent->data())->ownsTemplates = true;
+    }
   }
   for (const auto &route : packageData.destroyRoutes) {
     auto source = findTemplate(route.sourceContainerId.data());

@@ -101,13 +101,8 @@ auto SpawnableHost::Impl::advanceScope(const ScopeRef &scope, double at) -> Resu
       return result;
     }
     step.prepare = false;
-  } else if (!scope.record.ending) {
+  } else if (!scope.instance->frozen) {
     result = enterInstance(scope, at, step);
-    if (result == Result::Ok && scope.state->data->endWhenIdle) {
-      phase_timers::Scope idlePhase{phase_timers::Phase::InstanceIdle};
-      auto began = false;
-      result = endScopeIfIdle(scope, at, began);
-    }
     if (result == Result::Ok) {
       phase_timers::Scope evaluatePhase{phase_timers::Phase::InstanceEvaluate};
       result = scope.state->pool->evaluate(scope.instance->id, at);
@@ -166,7 +161,13 @@ auto SpawnableHost::Impl::endScopeIfIdle(const ScopeRef &scope, double at, bool 
     return Result::Ok;
   }
   // #290: the engine births a GPU burst in the first frame that has a length.
-  if (record.waitsForGpu && packageData.rootGpuLifetimeKnown && !(at > 0)) {
+  const auto gpu = state ? state->data->gpuLifetime : rootGpuLifetime();
+  // An Effect node lasts at least a step, so two that start each other do not go round for ever in one. With GPU
+  // particles only and no known lifetime nothing says when they are over: it stays, as at the root.
+  if (state && !state->ownsTemplates && (!(at > record.start) || (!scope.world && gpu && !gpu->known))) {
+    return Result::Ok;
+  }
+  if (gpu && gpu->known && !(at > record.start)) {
     return Result::Ok;
   }
   // A connected rate may become positive later: the scope runs on until its Life Time or an explicit end, even while
@@ -183,20 +184,8 @@ auto SpawnableHost::Impl::endScopeIfIdle(const ScopeRef &scope, double at, bool 
                       (!state && scope.world->publishesFields(at)))) { // #382: the root publishes the effect's Fields
     return Result::Ok;
   }
-  if (!state) {
-    rootScope.idleSince = std::min(rootScope.idleSince, at); // #290
-  }
-  for (const auto &child : templates) {
-    if (!record.waitsForChildren && !child->data->dynamicEmissionKeepAlive) {
-      continue;
-    }
-    for (const auto &item : child->instances) {
-      if (!item.ending && (!record.waitsForChildren || item.ownerTag == record.scopeTag)) {
-        return Result::Ok;
-      }
-    }
-  }
-  if (!record.waitsForChildren && (!scheduledRoutes.empty() || instanceLeadsOn())) { // #290
+  scope.record.idleSince = std::min(record.idleSince, at); // #290
+  if (childrenKeep(record)) {
     return Result::Ok;
   }
   auto due = std::numeric_limits<double>::infinity();
@@ -206,10 +195,9 @@ auto SpawnableHost::Impl::endScopeIfIdle(const ScopeRef &scope, double at, bool 
     return result;
   }
   if (state) {
-    result = state->pool->endNow(scope.instance->id, at);
-    if (result == Result::Ok) {
-      scope.record.life = std::max(0.0, ticks::elapsedSeconds(at, record.start));
-    }
+    scope.record.life = std::max(0.0, ticks::elapsedSeconds(at, record.start));
+    scope.record.ending = true;
+    result = state->pool->closeSignals(scope.instance->id);
   } else {
     result = beginFinish(at, std::numeric_limits<double>::infinity(), false);
     if (result == Result::Ok) {
@@ -218,5 +206,26 @@ auto SpawnableHost::Impl::endScopeIfIdle(const ScopeRef &scope, double at, bool 
   }
   began = result == Result::Ok;
   return result;
+}
+
+// The automatic end of every running Effect node, inner ones first, at the end of a step as for the root.
+auto SpawnableHost::Impl::endIdleInstances(double at, bool &began) -> Result {
+  began = false;
+  for (auto depth = std::uint8_t{12}; endsIdleInstances && depth > 0; --depth) {
+    for (const auto &state : templates) {
+      if (state->depth != depth || !state->data->endWhenIdle) {
+        continue;
+      }
+      for (auto &instance : state->instances) {
+        auto ended = false;
+        const auto result = endScopeIfIdle(instanceRef(*state, instance), at, ended);
+        began = began || ended;
+        if (result != Result::Ok) {
+          return result;
+        }
+      }
+    }
+  }
+  return Result::Ok;
 }
 } // namespace liberafx

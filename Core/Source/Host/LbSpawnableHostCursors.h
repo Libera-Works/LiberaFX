@@ -26,6 +26,7 @@ struct FinishCursor final {
     };
     Phase phase = Phase::Retire;
     RetirementCursor retirement{};
+    unsigned rounds = 0; // how often an ended instance let another one end
     double due = 0;
 };
 } // namespace liberafx::spawnable_host_detail

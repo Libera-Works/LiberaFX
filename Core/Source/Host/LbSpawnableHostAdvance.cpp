@@ -352,7 +352,7 @@ auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -
       if (result != Result::Ok) return result;
       struct RealRefresh { double effect, delta, real, age, realDelta; };
       for (auto& state : host.templates) for (auto& instance : state->instances) {
-        if (instance.ending) continue;
+        if (instance.frozen) continue;
         auto context = RealRefresh{at, delta, host.realElapsed, std::max(0.0, ticks::elapsedSeconds(host.realElapsed, instance.realStart)), host.realFrameDelta};
         result = state->pool->withInstance(instance.id, [](void* pointer, Instance& value) noexcept -> Result {
           const auto& clock = *static_cast<RealRefresh*>(pointer);

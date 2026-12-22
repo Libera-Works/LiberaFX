@@ -123,4 +123,28 @@ inline auto effectNode() -> SpawnablePackage
     data.cpuPrograms.clear();
     return data;
 }
+// The same with GPU particles of at most 2.5 s: its Destroy (natural) waits for them, and here for the inner group.
+inline auto effectNodeGpu() -> SpawnablePackage
+{
+    auto data = effectNode();
+    data.templates[1].bytecode = child(50, 79, 1).bytecode;
+    data.templates[1].cpuPrograms.clear();
+    data.templates[0].gpuLifetime = SpawnablePackageGpuLifetime{2.5, true, 1.25, true};
+    return data;
+}
+// An Effect node that holds a launch whose Destroy starts a second stage: it lasts until the second stage is over.
+inline auto effectNodeLaunch() -> SpawnablePackage
+{
+    auto data = effectNode();
+    data.templates[1] = child(50, 79, 2);
+    data.templates[1].parentContainerId = id(42);
+    data.templates.push_back(child(51, 80, 1));
+    data.templates[2].parentContainerId = id(42);
+    data.templates[0].bytecode = program({{1, 2}}, {{2, kLbSignalPassthroughTypeId}, {50, id(79)}, {51, id(80)}});
+    auto route = SpawnablePackageDestroyRoute{};
+    route.sourceContainerId = id(50);
+    route.targetContainerId = id(51);
+    data.destroyRoutes.push_back(route);
+    return data;
+}
 } // namespace scope_life_packages

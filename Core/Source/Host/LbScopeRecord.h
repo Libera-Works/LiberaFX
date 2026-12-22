@@ -18,9 +18,8 @@ struct ScopeRecord {
   bool finished = false;
   bool stopped = false; // Stop or Force: no end Signal
   bool forced = false;
-  // Where the root's automatic end differs from an instance's until stage R4 of the design.
-  bool waitsForChildren = true; // for every group it owns that still runs; the root only for one that can lead on
-  bool waitsForGpu = false;     // for its GPU particles
+  // #290: from when on it had nothing left to emit while it waited to end by itself; +infinity before.
+  double idleSince = std::numeric_limits<double>::infinity();
 
   auto lifeEnd() const noexcept -> double {
     return life == std::numeric_limits<double>::infinity() ? life : ticks::add(start, life);
@@ -35,16 +34,10 @@ struct ScopeRecord {
 
 // What only the root has: its own clock (instances are timed by it) and the times of Finish and the automatic end.
 struct RootScopeRecord final : ScopeRecord {
-  RootScopeRecord() noexcept {
-    waitsForChildren = false;
-    waitsForGpu = true;
-  }
   double age = 0;
   // Effect time at which the root stopped creating particles (Finish or the automatic end); +infinity while emitting.
   // Read by GPU adapters.
   double emissionEnd = std::numeric_limits<double>::infinity();
-  // #290: from when on the root itself had nothing left to emit while it waited to end by itself; +infinity before.
-  double idleSince = std::numeric_limits<double>::infinity();
   // #290: when Finish was called, the latest end it was given, and what Progress runs over (0: not known).
   double finishStart = 0;
   double finishRequestedAt = 0; // when the game called it; finishStart is earlier if the effect already ended by itself
@@ -54,6 +47,7 @@ struct RootScopeRecord final : ScopeRecord {
   void closeEmission(double at) noexcept {
     if (ending && !(emissionEnd <= at)) emissionEnd = at;
   }
+  auto emittedUntil() const noexcept -> double { return idleSince < emissionEnd ? idleSince : emissionEnd; }
   auto timeOver() const noexcept -> bool { return ending && age >= deadline; }
   auto emitsUntilNow() const noexcept -> double { return ended() ? closedAt(emissionEnd, age) : emissionEnd; }
 };

@@ -69,7 +69,7 @@ auto SpawnableHost::Impl::advanceInstanceLoop(double at) -> Result {
         }
         foundPending = true;
         instance->evaluatedPass = pass;
-        const auto frozen = instance->ending;
+        const auto frozen = instance->frozen;
         auto ownerContext = OwnerTagOperation(currentOwnerTag, instance->scopeTag);
         auto cpuContext = CpuWorldOperation(activeCpuParticles, instance->cpuParticles.get());
         result = advanceScope(instanceRef(state, *instance), at);

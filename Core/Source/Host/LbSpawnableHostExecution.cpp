@@ -406,14 +406,9 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
     }
     // The pool's Destroy is an internal deadline notification. Keep the
     // public render scope alive until its descendants and CPU world drain.
-    const auto ownsTemplates = std::any_of(
-        templates.begin(), templates.end(), [&](const auto &candidate) {
-          const auto &parent = candidate->data->parentContainerId;
-          return parent && *parent == state.data->containerId;
-        });
-    if (ownsTemplates || instance->cpuParticles ||
+    if (state.ownsTemplates || instance->cpuParticles || state.data->gpuLifetime ||
         state.pool->pendingSignalEventCount() != 0) {
-      instance->ending = true;
+      instance->ending = instance->frozen = true;
       instance->retirementSeed = event.seed;
       return evaluateParent(at);
     }
