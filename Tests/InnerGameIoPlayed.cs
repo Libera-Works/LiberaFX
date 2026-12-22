@@ -237,7 +237,6 @@ internal static class InnerGameIoPlayed
     private sealed class Reference(SpawnableGroupPackage package)
     {
         private readonly record struct Key(Guid Container, ulong Instance);
-        private const string ZeroRows = " 0 0 0 0 0 0 0 0 0 0 0 0"; // of a Matrix whose first row the instance sends itself
         private sealed class Running
         {
             public required Key Parent;
@@ -257,13 +256,12 @@ internal static class InnerGameIoPlayed
         public void Sent(IoEvent item, string name, string values, List<Sent> result)
         {
             var key = new Key(new Guid(item.Container, bigEndian: true), item.Instance);
-            if (item.Width == 4) values += ZeroRows;
             if (name == "ownSound") result.Add(new(Port(package, key.Container), false, values));
         }
 
         public IReadOnlyList<(byte[] Container, ulong Instance)> Instances => _running.Keys.Select(key => (key.Container.ToByteArray(bigEndian: true), key.Instance)).ToArray();
         public void Has(byte[] container, ulong instance, string values) =>
-            _running[new(new Guid(container, bigEndian: true), instance)].Value = values.Split(' ').Length == 4 ? values + ZeroRows : values;
+            _running[new(new Guid(container, bigEndian: true), instance)].Value = values;
 
         public void Settle(List<Sent> result)
         {

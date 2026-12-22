@@ -17,7 +17,7 @@ namespace LiberaFx.Tests;
 //   events <name> <values>; <values>; ...   exactly these events since the last check of it, in any order between instances
 //   own <name> <values>; ...                the same for the instances' outputs (instance id not 0) of that name
 //   inside <instance> <n>   n running instances have this parent instance id (the Spawn event's; 0 is the effect itself)
-// Names of the instances' own outputs begin with "own". They carry what the instance sends by the effect's card as well (for a Matrix its first row), so a
+// Names of the instances' own outputs begin with "own". They carry what the instance sends by the effect's card as well, so a
 // Core without part B can play the scripts too, and the value the game should get is worked out from them ("reference").
 internal static class InnerGameIoFixtures
 {
@@ -63,7 +63,7 @@ internal static class InnerGameIoFixtures
             step 1
             own ownHit
             """);
-        yield return Make("signal-in-types", "A", Root(Voice(Echo("Hit", 3), Turned())), """
+        yield return Make("signal-in-types", "A", Root(Voice(Echo("Hit", 3), Echo("Turn", 6))), """
             set Life 10
             step 1
             fire Go 1
@@ -72,7 +72,7 @@ internal static class InnerGameIoFixtures
             fire Turn 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16
             fire Hit 4 5 6
             own ownHit 1 2 3; 4 5 6
-            own ownTurn 4 8 12
+            own ownTurn 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16
             """);
         // No value goes up or down here: only the Signal has to reach the inner instances.
         yield return Make("signal-nested", "N", Root(Voice(Inner(OwnSound("Ping")))), """
@@ -209,14 +209,14 @@ internal static class InnerGameIoFixtures
             step 1
             fire Go 1 2 3 4
             step 2
-            value Heat 1 2 3 4 0 0 0 0 0 0 0 0 0 0 0 0
+            value Heat 1 2 3 4 0 0 0 0 0 0 0 0 0 0 0 1
             set Life 0.5
             step 1
             fire Go 5 6 7 8
             step 2
-            value Heat 5 6 7 8 0 0 0 0 0 0 0 0 0 0 0 0
+            value Heat 5 6 7 8 0 0 0 0 0 0 0 0 0 0 0 1
             step 40
-            value Heat 1 2 3 4 0 0 0 0 0 0 0 0 0 0 0 0
+            value Heat 1 2 3 4 0 0 0 0 0 0 0 0 0 0 0 1
             """);
         var child = Child(folder, "heat", Heat());
         var (first, second) = (Placed(child), Placed(child));
@@ -309,7 +309,7 @@ internal static class InnerGameIoFixtures
             fire Go 5 6 7 8
             step 2
             fire Ping
-            events Sound 1 2 3 4 0 0 0 0 0 0 0 0 0 0 0 0; 5 6 7 8 0 0 0 0 0 0 0 0 0 0 0 0
+            events Sound 1 2 3 4 0 0 0 0 0 0 0 0 0 0 0 1; 5 6 7 8 0 0 0 0 0 0 0 0 0 0 0 1
             """);
         var child = Child(folder, "sound", Sound("Ping"));
         var (first, second) = (Placed(child), Placed(child));
@@ -396,13 +396,6 @@ internal static class InnerGameIoFixtures
         return ([hit, own], [new(hit.Id, own.Id, "signal", "then"), new(hit.Id, own.Id, "value", "value")]);
     };
 
-    // An instance has no output for a Matrix: it sends the Translation (the fourth lane of rows 0 to 2).
-    private static Part Turned() => _ =>
-    {
-        var (turn, axes, own) = (Card("InputSignal", "Turn", 6), Node("MatrixAxes"), Card("InstanceOutputSignal", "ownTurn", 3));
-        return ([turn, axes, own], [new(turn.Id, own.Id, "signal", "then"), new(turn.Id, axes.Id, "matrix", "value"), new(axes.Id, own.Id, "value", "translation")]);
-    };
-
     private static Part Heat() => heat =>
     {
         var (own, card) = Out("OutputProperty", "Heat", 0);
@@ -425,16 +418,15 @@ internal static class InnerGameIoFixtures
         return ([signal, own], [new(signal.Id, own.Id, "signal", "then"), new(heat.Id, own.Id, "value")]);
     };
 
-    // A Matrix with the instance's Vector4 as its first row, as "Heat" or as the value of "Sound".
+    // An affine Matrix (last row 0 0 0 1) with the instance's Vector4 as its first row, as "Heat" or as the value of "Sound".
     private static Part Matrix(string kind) => heat =>
     {
         var signal = kind == "OutputSignal";
         var matrix = Node("MatrixCompose");
         var rows = Enumerable.Range(1, 3).Select(row => (Node: Node("FloatX4", ("value", new[] { 0.0, 0, 0, 0 })), Pin: "row" + row)).ToArray();
-        // The instance's own output sends the row alone.
-        var (own, card) = (Card("Instance" + kind, signal ? "ownSound" : "ownHeat", signal ? 4 : 3), Card(kind, signal ? "Sound" : "Heat", signal ? 6 : 5));
+        var (own, card) = Out(kind, signal ? "Sound" : "Heat", signal ? 6 : 5);
         var nodes = new List<GraphNodeSnapshot> { matrix, own, card };
-        var edges = new List<GraphConnectionSnapshot> { new(heat.Id, matrix.Id, "row0"), new(heat.Id, own.Id, "value"), new(matrix.Id, card.Id, "value", "value") };
+        var edges = new List<GraphConnectionSnapshot> { new(heat.Id, matrix.Id, "row0"), new(matrix.Id, own.Id, "value", "value"), new(matrix.Id, card.Id, "value", "value") };
         foreach (var (node, pin) in rows)
         {
             nodes.Add(node);

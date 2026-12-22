@@ -20,8 +20,10 @@ internal static class InnerGameIoTests
         SignalOutputs();
         Nested();
         EffectNodes();
+        InstanceMatrices();
         Places();
         PlaysInputs();
+        PlaysInstanceMatrices();
         Console.WriteLine("PASS Game I/O inside groups (ports, names, cameras, value routes, Effect nodes, played inputs)");
     }
 
@@ -189,6 +191,38 @@ internal static class InnerGameIoTests
         }
     }
 
+    // The instances' own nodes take and give a Matrix as well: its four rows are one port.
+    private static void InstanceMatrices()
+    {
+        var failed = new List<string>();
+        foreach (var (kind, type) in new[] { ("InstanceOutputProperty", 5), ("InstanceOutputSignal", 6), ("InstanceInputProperty", 5), ("InstanceInputSignal", 6) })
+        {
+            var (card, start) = (Node(kind, ("name", "Pose"), ("valueType", type)), Node("OnStart"));
+            GraphNodeSnapshot group;
+            if (kind.Contains("Output"))
+            {
+                var matrix = Node("MatrixCompose");
+                group = Group([matrix, card, start], [new(matrix.Id, card.Id, "value", "value"), .. type == 6 ? new[] { new GraphConnectionSnapshot(start.Id, card.Id, "signal", "then") } : []]);
+            }
+            else
+            {
+                var (axes, own) = (Node("MatrixAxes"), Node("InstanceOutputProperty", ("name", "at"), ("valueType", 2)));
+                group = Group([card, axes, own], new(card.Id, axes.Id, "matrix", "value"), new(axes.Id, own.Id, "value", "translation"));
+            }
+            try
+            {
+                foreach (var graph in new[] { Started(group), Started(Group([group])) })
+                {
+                    GraphValidator.Validate(graph);
+                    var package = Compile(graph);
+                    _ = SpawnableGroupPackageBinary.Deserialize(SpawnableGroupPackageBinary.Serialize(package));
+                }
+            }
+            catch (InvalidDataException ex) { failed.Add($"{kind}: {ex.Message}"); }
+        }
+        Require(failed.Count == 0, "a Matrix in an instance's own nodes: " + string.Join(" | ", failed));
+    }
+
     private static void Places()
     {
         var particle = Node("CpuParticle", []) is var made && made.ChildGraph is null ? made with { ChildGraph = new GraphSnapshot([Node("InputProperty", ("name", "Power"))], []) } : made;
@@ -219,6 +253,25 @@ internal static class InnerGameIoTests
         Require(events.Count(item => !item.InGroup) == 1, "its Output Signal is the effect's: " + string.Join(", ", events));
     }
 
+    // In by a property and by a Signal, out by a property and by a Signal: all 16 values, for one instance.
+    private static void PlaysInstanceMatrices()
+    {
+        var (set, get, hit, echo) = (Node("InstanceInputProperty", ("name", "Set"), ("valueType", 5)), Node("InstanceOutputProperty", ("name", "Get"), ("valueType", 5)),
+            Node("InstanceInputSignal", ("name", "Hit"), ("valueType", 6)), Node("InstanceOutputSignal", ("name", "Echo"), ("valueType", 6)));
+        var group = Group([set, get, hit, echo], new(set.Id, get.Id, "value", "value"), new(hit.Id, echo.Id, "signal", "then"), new(hit.Id, echo.Id, "value", "value"));
+        using var host = new Host(Compile(Started(group)));
+        host.Advance(1);
+        host.Events();
+        var (one, two) = (Enumerable.Range(1, 16).Select(value => (double)value).ToArray(), Enumerable.Range(21, 16).Select(value => (double)value).ToArray());
+        host.SetInstance(group.Id, 1, "Set", one);
+        host.FireInstance(group.Id, 1, "Hit", two);
+        host.Advance(2);
+        var sent = host.Events().Where(item => item.InGroup).ToArray();
+        Require(sent.Length == 1 && sent[0].Values.SequenceEqual(two), "an instance's Signals carry a Matrix: " + string.Join(" | ", sent.Select(item => string.Join(" ", item.Values))));
+        var read = host.GetInstance(group.Id, 1, "Get");
+        Require(read.SequenceEqual(one), "an instance's properties hold a Matrix: " + string.Join(" ", read));
+    }
+
     /// <summary>§8.2: the value of a Signal in a running instance, in the same call. Needs the refresh in Core.</summary>
     public static void SignalValues()
     {
@@ -231,7 +284,10 @@ internal static class InnerGameIoTests
         Console.WriteLine("PASS a Signal's value reaches a running instance in the same call");
     }
 
-    private sealed record Heard(bool InGroup, uint Port, double Value);
+    private sealed record Heard(bool InGroup, uint Port, double Value)
+    {
+        public double[] Values { get; init; } = [];
+    }
 
     private sealed class Host : IDisposable
     {
@@ -252,6 +308,29 @@ internal static class InnerGameIoTests
         public void Fire(string name) => Check(Export<FireSignal>("fire_game_signal")(_host, name), "fire " + name);
         public void Fire(string name, params double[] values) => Check(Export<FireValue>("fire_game_signal_value")(_host, name, uint.MaxValue, values, (uint)values.Length), "fire " + name);
 
+        private (byte[] Container, ulong Generation) Target(Guid container, ulong instance)
+        {
+            var id = container.ToByteArray(bigEndian: true);
+            Check(Export<InstanceTarget>("instance_target")(_host, id, instance, out var generation), "an instance's target");
+            return (id, generation);
+        }
+        public void SetInstance(Guid container, ulong instance, string name, double[] values)
+        {
+            var target = Target(container, instance);
+            Check(Export<SetInstanceProperty>("set_instance_property")(_host, target.Generation, target.Container, instance, name, values, (uint)values.Length), "set " + name);
+        }
+        public void FireInstance(Guid container, ulong instance, string name, double[] values)
+        {
+            var target = Target(container, instance);
+            Check(Export<FireInstanceValue>("fire_instance_signal_value")(_host, target.Generation, target.Container, instance, name, uint.MaxValue, values, (uint)values.Length), "fire " + name);
+        }
+        public double[] GetInstance(Guid container, ulong instance, string name)
+        {
+            var (target, values) = (Target(container, instance), new double[16]);
+            Check(Export<GetInstanceProperty>("get_instance_property")(_host, target.Generation, target.Container, instance, name, values, out var width), "get " + name);
+            return values[..(int)width];
+        }
+
         public IReadOnlyList<Heard> Events()
         {
             var result = new List<Heard>();
@@ -259,7 +338,7 @@ internal static class InnerGameIoTests
             {
                 Check(Export<NextEvent>("next_game_io_event")(_host, out var item, out var has), "next event");
                 if (has == 0) return result;
-                result.Add(new(item.Instance != 0, item.Port, item.Values[0]));
+                result.Add(new(item.Instance != 0, item.Port, item.Values[0]) { Values = item.Values[..item.Width] });
             }
         }
 
@@ -287,6 +366,10 @@ internal static class InnerGameIoTests
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetProperty(ulong host, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, double[] values, uint width);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int FireSignal(ulong host, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int FireValue(ulong host, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, uint kind, double[] values, uint width);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int InstanceTarget(ulong host, byte[] container, ulong instance, out ulong generation);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetInstanceProperty(ulong host, ulong generation, byte[] container, ulong instance, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, double[] values, uint width);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int FireInstanceValue(ulong host, ulong generation, byte[] container, ulong instance, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, uint kind, double[] values, uint width);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GetInstanceProperty(ulong host, ulong generation, byte[] container, ulong instance, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, [In, Out] double[] values, out uint width);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int NextEvent(ulong host, out GameEvent item, out uint has);
     }
 

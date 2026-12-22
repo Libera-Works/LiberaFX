@@ -29,6 +29,10 @@ public static class GraphMatrixLowering
         (node.Kind == GraphNodeKind.InputProperty || node.Kind == GraphNodeKind.OutputProperty) &&
         GameIoSchema.Effective(GraphNodeDefinition.All.Single(item => item.Kind == node.Kind),
             node.Parameters).PortType == "Matrix";
+    // An instance's own Game I/O exists only inside a Spawnable Group, and this lowering meets it only when it walks through the
+    // group from outside: the group's own program lowers it before (GameIoSchema.Lower). So its Matrix just has to pass here.
+    private static bool InstanceMatrix(GraphNodeSnapshot node, string? portType) =>
+        GameIoSchema.IsInstanceNode(node.Kind) && GraphMatrixTypes.IsMatrix(portType);
     private static bool SameMatrix(string? actual, string expected) =>
         expected == "Matrix" ? GraphMatrixTypes.IsMatrix(actual) : actual == expected;
 
@@ -83,7 +87,8 @@ public static class GraphMatrixLowering
                         outputs[(node.Id, null)] = [new(node.Id, null)];
                     else
                         foreach (var port in definition.OutputPorts)
-                            outputs[(node.Id, port.Id)] = [new(node.Id, port.Id)];
+                            outputs[(node.Id, port.Id)] = InstanceMatrix(node, port.PortType)
+                                ? Enumerable.Repeat(new GraphRuntimeOutput(node.Id, port.Id), 4).ToArray() : [new(node.Id, port.Id)];
                     // #369: a Spawnable Group inside another one can send its Signals to a Group Output around it.
                     if (node.Kind == GraphNodeKind.SpawnableGroup)
                         foreach (var item in node.ChildGraph?.Nodes.Where(item => SpawnableGroupSchema.IsSignalOutput(item.Kind) || SpawnableGroupSchema.IsOutput(item.Kind)) ?? [])
@@ -386,6 +391,7 @@ public static class GraphMatrixLowering
             {
                 if (IsMatrixNode(original[edge.TargetNodeId])) continue;
                 var source = outputs[(edge.SourceNodeId, edge.SourcePortId)];
+                if (source.Count == 4 && GameIoSchema.IsInstanceNode(original[edge.TargetNodeId].Kind)) continue; // InstanceMatrix
                 if (original[edge.TargetNodeId].Kind.Value is "DebugText" or "DebugModel" &&
                     edge.TargetPortId == "matrix")
                 {
