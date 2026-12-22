@@ -16,7 +16,7 @@ enum class Mapping : std::uint32_t {
     Shell,  // Solidify: two copies, then four points and two triangles a boundary edge
     Listed, // Keep: Mesh::points and Mesh::triangles
     Joined, // Merge: the inputs after one another
-    Source, // Shape and Sweep
+    Source, // Shape, Sweep and PointSet
 };
 
 // One thing to run. A step is one node, except Subdivide (one a level) and steps that do nothing (none).
@@ -32,6 +32,7 @@ struct Node {
     bool readsPivot = false, readsNormals = false;
     std::uint32_t pivotShape = 0; // the node the pivot comes from
     std::uint32_t points = 0;     // Copy to Points: at most so many
+    std::uint32_t columnBytes = 0; // a vertex: MeshColumns; 0: the mesh has none
     bool used = false;            // the result needs it
     bool keepsValues = false, keepsMesh = false; // kept after the plan is built
     auto changes() const -> bool { return changesPositions || changesFlips || changesPivot || changingGroups != 0; }
@@ -48,8 +49,22 @@ struct Layout {
 
 using Uv = model::Uv;
 
-// What does not change while playing. UV1 repeats UV0 and the colour is white in every shape, so neither has a column
-// until an operation writes one.
+using Rgba = std::array<float, 4>;
+template<typename T>
+using Shared = std::shared_ptr<const std::vector<T>>;
+
+// What the mesh of a Point Set has beside a shape's. Null: UV1 repeats UV0, white, normals made from the triangles, section 0,
+// no such user column.
+struct MeshColumns {
+    Shared<Uv> uv1;
+    Shared<Rgba> colors;
+    Shared<model::Vec3> normals; // zero for a vertex: made from the triangles. Dropped by the first step that moves a point
+    Shared<std::uint32_t> sections; // a triangle
+    std::vector<Shared<Rgba>> user;
+    auto any() const -> bool { return uv1 != nullptr; }
+};
+
+// What does not change while playing.
 struct Mesh {
     std::shared_ptr<const model::Topology> topology;
     std::shared_ptr<const std::vector<Uv>> uvs;
@@ -60,6 +75,7 @@ struct Mesh {
     std::vector<std::uint32_t> points, triangles; // Listed; Copy to Points: the first vertex of each place of input 1
     std::vector<model::SourceSample> samples;     // Shape
     std::shared_ptr<const point_set::PointSet> path; // Sweep
+    MeshColumns columns;
 };
 
 // What can change. Columns belong to the node that wrote them last; the others point at them.
@@ -75,6 +91,7 @@ struct Values {
 struct GivenPoints {
     std::vector<model::Vec3> positions, normals;
     std::shared_ptr<point_set::PointSet> curve; // of a Sweep, instead
+    std::shared_ptr<const point_set::PointSet> mesh; // of a PointSet step, instead
 };
 
 struct Buffers {
@@ -139,10 +156,24 @@ auto validParameters(const Step& step) -> bool;
 // The step takes points, or the curve of a Sweep, from outside: those that move, or those that do not.
 auto takesPoints(const Step& step, bool moving) -> bool;
 auto takesCurve(const Step& step, bool moving) -> bool;
+auto takesMesh(const Step& step) -> bool;
 // The step moves by itself as time goes on.
 auto readsTime(const Step& step) -> bool;
 
 auto buildMesh(const PlanData& plan, std::uint32_t node, const Step& step, Scratch& scratch, Mesh& mesh) -> Result;
+
+// The input triangle that output triangle t came from, for every mapping with one input.
+auto sourceTriangle(Mapping mapping, const model::Topology& input, const Mesh& mesh, std::uint32_t t) -> std::uint32_t;
+// The input point of output point i, twice; a point in the middle of an edge has the two ends.
+auto sourcePoints(Mapping mapping, std::uint32_t inputCount, const Mesh& mesh, std::uint32_t i) -> std::array<std::uint32_t, 2>;
+
+auto validMesh(const MeshRule& rule) -> bool;
+auto meshCounts(const MeshRule& rule) -> model::MeshCounts;
+auto buildPointSet(const MeshRule& rule, const point_set::PointSet& set, Mesh& mesh) -> Result;
+void runPointSet(const point_set::PointSet& set, std::vector<model::Vec3>& out);
+// The columns of a node from those of its inputs, whose meshes it has built already.
+void buildColumns(const PlanData& plan, const Node& node, const Step& step, Mesh& mesh);
+auto columnsBytes(const MeshColumns& columns) -> std::uint64_t;
 
 struct Run {
     const PlanData& plan;
@@ -158,7 +189,7 @@ struct Run {
 };
 auto runNode(const Run& run, std::uint32_t node, Buffers& own, Values& out, Changes& changed) -> Result;
 
-// The pivot of a Shape or Sweep step.
+// The pivot of a step without an input.
 auto sourcePivot(const Step& step, const Mesh& mesh, const model::Bounds& bounds, model::Vec3& pivot) -> Result;
 
 auto validSweep(const SweepRule& rule) -> bool;
@@ -170,7 +201,7 @@ auto sweepRepeats(const SweepRule& rule, const point_set::PointSet& path) -> dou
 void runSweep(const SweepRule& rule, const point_set::PointSet& path, std::vector<model::Vec3>& out);
 
 void allocateScratch(const Layout& layout, Scratch& scratch);
-void publishFixed(const Mesh& mesh, Published& out); // UVs and colour
+void publishFixed(const Mesh& mesh, Published& out); // UVs and colours
 using Repeats = std::array<double, kLbMaxGeometrySteps>; // by step
 void publish(const Layout& layout, const Mesh& mesh, const Values& values, const Repeats& repeats, bool indices, Scratch& scratch,
     Published& out);

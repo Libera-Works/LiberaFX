@@ -62,7 +62,7 @@ static auto readStep(Words& words, std::uint32_t index, Step& step) -> Problem
 {
     step = {};
     words.all(step.operation, step.inputCount);
-    if (!words.ok || step.operation > Operation::Sweep)
+    if (!words.ok || step.operation > Operation::PointSet)
     {
         return Problem::Packet;
     }
@@ -106,6 +106,11 @@ static auto readStep(Words& words, std::uint32_t index, Step& step) -> Problem
         auto& s = step.sweep;
         words.all(s.path, s.section, s.segments, s.sides, s.capped, s.tile, s.animated, s.slot, s.closed, s.moving, s.length, s.pathRadius, s.turns,
             s.sweepDegrees, s.tileLength, s.values, s.radiusCurve, s.twistCurve);
+    }
+    else if (step.operation == Operation::PointSet)
+    {
+        auto& m = step.mesh;
+        words.all(m.slot, m.points, m.triangles, m.columns, m.edges, m.boundary, m.places);
     }
     return !words.ok ? Problem::Packet : validParameters(step) ? Problem::None : Problem::Parameters;
 }

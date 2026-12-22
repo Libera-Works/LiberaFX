@@ -195,6 +195,11 @@ auto pyramids(const std::vector<std::array<std::uint32_t, 3>>& triangles, const 
     return result;
 }
 
+auto PointSet::section(std::uint32_t index) const noexcept -> std::uint32_t {
+    const auto& first = geometry_->sectionFirst;
+    return first.empty() ? 0 : static_cast<std::uint32_t>(std::upper_bound(first.begin(), first.end(), index) - first.begin()) - 1;
+}
+
 auto PointSet::weight(const Weighting& weighting) noexcept -> Result {
     if (weighting.attribute == kLbVolumeWeight) return weightByVolume();
     const auto& g = *geometry_;

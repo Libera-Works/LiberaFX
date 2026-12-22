@@ -54,7 +54,7 @@ static auto planBytes(const PlanData& plan) -> std::uint64_t
             const auto& t = *mesh.topology;
             bytes += (t.indices.size() + t.welds.size() + t.normalGroups.size()) * 4 +
                 vectorBytes(*mesh.uvs) + (mesh.repeats ? vectorBytes(*mesh.repeats) : 0) + vectorBytes(mesh.stage.edges) + vectorBytes(mesh.stage.edgeTriangles) +
-                vectorBytes(mesh.points) + vectorBytes(mesh.triangles) + mesh.samples.size() * sizeof(model::SourceSample);
+                columnsBytes(mesh.columns) + vectorBytes(mesh.points) + vectorBytes(mesh.triangles) + mesh.samples.size() * sizeof(model::SourceSample);
         }
     }
     return bytes;
@@ -64,7 +64,10 @@ static auto planBytes(const PlanData& plan) -> std::uint64_t
 struct PointSets {
     const Points* sets;
     std::uint32_t count;
-    static auto slotOf(const Step& step) -> std::uint32_t { return step.operation == Operation::Sweep ? step.sweep.slot : step.copies.slot; }
+    static auto slotOf(const Step& step) -> std::uint32_t
+    {
+        return step.operation == Operation::Sweep ? step.sweep.slot : takesMesh(step) ? step.mesh.slot : step.copies.slot;
+    }
     auto of(const Step& step) const -> const Points& { return sets[slotOf(step)]; }
 };
 
@@ -78,6 +81,17 @@ static auto checkPoints(const Step* steps, std::uint32_t count, bool moving, con
 {
     for (auto i = 0u; i < count; ++i)
     {
+        if (takesMesh(steps[i]) && !moving)
+        {
+            const auto* mesh = points.sets != nullptr && steps[i].mesh.slot < points.count ? points.of(steps[i]).mesh : nullptr;
+            if (mesh == nullptr || steps[i].mesh.points == 0 || mesh->lines() || mesh->curve() || mesh->animated() ||
+                mesh->count(point_set::Domain::Point) != steps[i].mesh.points ||
+                mesh->count(point_set::Domain::Primitive) != steps[i].mesh.triangles)
+            {
+                failure = {Problem::Points, i};
+                return Result::InvalidArgument;
+            }
+        }
         if (takesCurve(steps[i], moving))
         {
             const auto* curve = points.sets != nullptr && steps[i].sweep.slot < points.count ? points.of(steps[i]).curve : nullptr;
@@ -199,10 +213,14 @@ static auto build(const Step* steps, std::uint32_t count, const Limits& limits, 
         {
             plan->given[i].curve = std::make_shared<point_set::PointSet>(*points.of(step).curve);
         }
+        if (takesMesh(step))
+        {
+            plan->given[i].mesh = std::make_shared<const point_set::PointSet>(*points.of(step).mesh);
+        }
         const auto built = buildMesh(*plan, i, step, scratch, plan->meshes[i]);
         if (built != Result::Ok)
         {
-            failure = {Problem::Limit, node.step};
+            failure = {built == Result::InsufficientWork ? Problem::Limit : Problem::Points, node.step};
             return built;
         }
         auto changed = Changes{};
@@ -270,6 +288,10 @@ static auto holdsPoints(const PlanData& plan, const PointSets& points) -> bool
         const auto& node = plan.layout.nodes[i];
         const auto& step = plan.steps[node.step];
         if (node.used && takesPoints(step, false) && !samePoints(plan.given[i], points.of(step)))
+        {
+            return false;
+        }
+        if (node.used && takesMesh(step) && !plan.given[i].mesh->shares(*points.of(step).mesh))
         {
             return false;
         }
@@ -748,6 +770,23 @@ Group Instance::group(std::uint32_t number) const noexcept
         out.domain = onTriangles ? GroupDomain::Triangle : GroupDomain::Point;
     }
     return out;
+}
+
+static auto resultColumns(const InstanceData* data) -> const MeshColumns*
+{
+    return data != nullptr ? &data->plan->meshes[data->plan->layout.result].columns : nullptr;
+}
+
+const std::uint32_t* Instance::sections() const noexcept
+{
+    const auto* columns = resultColumns(data_.get());
+    return columns != nullptr && columns->sections ? columns->sections->data() : nullptr;
+}
+
+const float* Instance::userColumn(std::uint32_t column) const noexcept
+{
+    const auto* columns = resultColumns(data_.get());
+    return columns != nullptr && column < columns->user.size() && columns->user[column] ? columns->user[column]->data()->data() : nullptr;
 }
 
 Statistics Instance::statistics() const noexcept

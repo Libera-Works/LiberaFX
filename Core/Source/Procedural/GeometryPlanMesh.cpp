@@ -94,6 +94,39 @@ static auto keptTopology(const model::Topology& input, const std::uint8_t* selec
     return out;
 }
 
+auto sourceTriangle(Mapping mapping, const model::Topology& input, const Mesh& mesh, std::uint32_t t) -> std::uint32_t
+{
+    const auto inputCount = input.triangles();
+    switch (mapping)
+    {
+    case Mapping::Copies: return t % inputCount;
+    case Mapping::Split: return t / 4;
+    case Mapping::Shell: return t < inputCount * 2 ? t % inputCount : mesh.stage.edgeTriangles[(t - inputCount * 2) / 2];
+    case Mapping::Listed: return mesh.triangles[t];
+    default: return t;
+    }
+}
+
+auto sourcePoints(Mapping mapping, std::uint32_t inputCount, const Mesh& mesh, std::uint32_t i) -> std::array<std::uint32_t, 2>
+{
+    const auto& edges = mesh.stage.edges;
+    if (mapping == Mapping::Listed)
+    {
+        return {mesh.points[i], mesh.points[i]};
+    }
+    if (mapping == Mapping::Split && i >= inputCount)
+    {
+        return edges[i - inputCount];
+    }
+    if (mapping == Mapping::Shell && i >= inputCount * 2)
+    {
+        const auto corner = i - inputCount * 2;
+        const auto point = edges[corner / 4][corner % 4 < 2 ? 0 : 1];
+        return {point, point};
+    }
+    return {i % inputCount, i % inputCount};
+}
+
 static auto mappedUvs(Mapping mapping, const std::vector<Uv>& input, const Mesh& mesh) -> std::shared_ptr<const std::vector<Uv>>
 {
     const auto count = input.size();
@@ -120,6 +153,118 @@ static auto mappedUvs(Mapping mapping, const std::vector<Uv>& input, const Mesh&
         }
     }
     return std::make_shared<const std::vector<Uv>>(std::move(out));
+}
+
+// The value of each point, or the middle of two for a point between them.
+template<typename T, typename Middle>
+static auto mappedValues(Mapping mapping, const std::vector<T>& input, const Mesh& mesh, Middle middle) -> Shared<T>
+{
+    auto out = std::vector<T>(mesh.topology->vertexCount);
+    for (auto i = 0u; i < out.size(); ++i)
+    {
+        const auto from = sourcePoints(mapping, static_cast<std::uint32_t>(input.size()), mesh, i);
+        out[i] = from[0] == from[1] ? input[from[0]] : middle(input[from[0]], input[from[1]]);
+    }
+    return std::make_shared<const std::vector<T>>(std::move(out));
+}
+
+static auto middleColor(const Rgba& a, const Rgba& b) -> Rgba
+{
+    return {(a[0] + b[0]) * .5f, (a[1] + b[1]) * .5f, (a[2] + b[2]) * .5f, (a[3] + b[3]) * .5f};
+}
+
+static auto middleNormal(model::Vec3 a, model::Vec3 b) -> model::Vec3
+{
+    const auto known = model::dot(a, a) != 0 && model::dot(b, b) != 0;
+    return known ? model::normalized(a + b, {}) : model::Vec3{};
+}
+
+static void mapColumns(Mapping mapping, const Mesh& input, const Step& step, Mesh& mesh)
+{
+    const auto& from = input.columns;
+    auto& to = mesh.columns;
+    const auto moves = step.operation == Operation::CopyToPoints ||
+        (step.operation == Operation::Modifier && step.modifier.kind != LIBERA_MOD_SUBDIVIDE);
+    if (mapping == Mapping::Same)
+    {
+        to = from;
+        to.normals = moves ? nullptr : from.normals;
+        return;
+    }
+    to.uv1 = mappedUvs(mapping, *from.uv1, mesh);
+    to.colors = mappedValues(mapping, *from.colors, mesh, middleColor);
+    to.normals = moves || !from.normals ? nullptr : mappedValues(mapping, *from.normals, mesh, middleNormal);
+    for (const auto& column : from.user)
+    {
+        to.user.push_back(column ? mappedValues(mapping, *column, mesh, middleColor) : nullptr);
+    }
+    if (from.sections)
+    {
+        auto sections = std::vector<std::uint32_t>(mesh.topology->triangles());
+        for (auto t = 0u; t < sections.size(); ++t)
+        {
+            sections[t] = (*from.sections)[sourceTriangle(mapping, *input.topology, mesh, t)];
+        }
+        to.sections = std::make_shared<const std::vector<std::uint32_t>>(std::move(sections));
+    }
+}
+
+// One column of the inputs of a Merge after one another; an input without it counts as `missing`. Null when none has it.
+template<typename T, typename ColumnOf>
+static auto joinedValues(const PlanData& plan, const Node& node, bool onTriangles, T missing, ColumnOf columnOf) -> Shared<T>
+{
+    auto out = std::vector<T>{};
+    auto found = false;
+    for (auto i = 0u; i < node.inputCount; ++i)
+    {
+        const auto& input = plan.meshes[node.inputs[i]];
+        const Shared<T>* column = columnOf(input);
+        const auto count = onTriangles ? input.topology->triangles() : input.topology->vertexCount;
+        if (column != nullptr && *column)
+        {
+            out.insert(out.end(), (*column)->begin(), (*column)->end());
+            found = true;
+        }
+        else
+        {
+            out.insert(out.end(), count, missing);
+        }
+    }
+    return found ? std::make_shared<const std::vector<T>>(std::move(out)) : nullptr;
+}
+
+static void joinColumns(const PlanData& plan, const Node& node, Mesh& mesh)
+{
+    auto& to = mesh.columns;
+    to.uv1 = joinedValues(plan, node, false, Uv{}, [](const Mesh& input) { return input.columns.uv1 ? &input.columns.uv1 : &input.uvs; });
+    to.colors = joinedValues(plan, node, false, Rgba{1, 1, 1, 1}, [](const Mesh& input) { return &input.columns.colors; });
+    to.normals = joinedValues(plan, node, false, model::Vec3{}, [](const Mesh& input) { return &input.columns.normals; });
+    to.sections = joinedValues(plan, node, true, std::uint32_t{}, [](const Mesh& input) { return &input.columns.sections; });
+    for (auto i = 0u; i < node.inputCount; ++i)
+    {
+        to.user.resize(std::max(to.user.size(), plan.meshes[node.inputs[i]].columns.user.size()));
+    }
+    for (auto k = std::size_t{}; k < to.user.size(); ++k)
+    {
+        to.user[k] = joinedValues(plan, node, false, Rgba{}, [k](const Mesh& input)
+        {
+            return k < input.columns.user.size() ? &input.columns.user[k] : nullptr;
+        });
+    }
+}
+
+void buildColumns(const PlanData& plan, const Node& node, const Step& step, Mesh& mesh)
+{
+    if (node.columnBytes == 0 || node.mapping == Mapping::Source)
+    {
+        return;
+    }
+    if (node.mapping == Mapping::Joined)
+    {
+        joinColumns(plan, node, mesh);
+        return;
+    }
+    mapColumns(node.mapping, plan.meshes[node.inputs[0]], step, mesh);
 }
 
 // Mesh::repeats in the same way. The sides of a Shell have a texture of their own.
@@ -225,6 +370,10 @@ auto buildMesh(const PlanData& plan, std::uint32_t index, const Step& step, Scra
     {
         return buildSweep(step.sweep, plan.given[index], node.step, mesh);
     }
+    if (step.operation == Operation::PointSet)
+    {
+        return buildPointSet(step.mesh, *plan.given[index].mesh, mesh);
+    }
     if (node.mapping == Mapping::Source)
     {
         buildShape(step, mesh);
@@ -233,6 +382,7 @@ auto buildMesh(const PlanData& plan, std::uint32_t index, const Step& step, Scra
     if (node.mapping == Mapping::Joined)
     {
         buildMerge(plan, node, mesh);
+        buildColumns(plan, node, step, mesh);
         return Result::Ok;
     }
     const auto& input = plan.meshes[node.inputs[0]];
@@ -246,12 +396,14 @@ auto buildMesh(const PlanData& plan, std::uint32_t index, const Step& step, Scra
         mesh.topology = input.topology;
         mesh.uvs = input.uvs;
         mesh.repeats = input.repeats;
+        buildColumns(plan, node, step, mesh);
         return Result::Ok;
     }
     mesh.stage.edges.shrink_to_fit();
     mesh.stage.edgeTriangles.shrink_to_fit();
     mesh.uvs = mappedUvs(node.mapping, *input.uvs, mesh);
     mesh.repeats = input.repeats ? mappedRepeats(node.mapping, *input.repeats, mesh) : nullptr;
+    buildColumns(plan, node, step, mesh);
     return Result::Ok;
 }
 

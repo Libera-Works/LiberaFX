@@ -185,6 +185,13 @@ public:
     // #101 material sections: section k covers primitives [first[k], first[k + 1]) (the last runs to the end);
     // first[0] must be 0 and the starts must not decrease. names: one a section (may be empty). count 0 clears them.
     Result setSections(const std::uint32_t* first, std::uint32_t count, const std::vector<std::string>& names = {}) noexcept;
+    // The section of primitive `index` (0 without sections).
+    std::uint32_t section(std::uint32_t index) const noexcept;
+    // Both read the same at every point and primitive because they share their data; false says nothing.
+    bool shares(const PointSet& other) const noexcept
+    {
+        return geometry_ == other.geometry_ && colors_ == other.colors_ && user_ == other.user_;
+    }
     std::uint32_t sectionCount() const noexcept { return geometry_->sectionFirst.empty() ? 1u : static_cast<std::uint32_t>(geometry_->sectionFirst.size()); }
     // Morphs: morphCount blocks of 6 floats a point (position delta, normal delta; effect space). Clears the
     // weights to 0. setMorphWeights gives one weight a morph (usually each frame). A new mesh clears the morphs.

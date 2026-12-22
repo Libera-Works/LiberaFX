@@ -36,6 +36,7 @@ enum class Operation : std::uint32_t {
     Keep,     // keeps the triangles of `group`, and the points they use
     CopyToPoints, // one copy of input 0 at each point of input 1 or of a Point Set, by Step::copies
     Sweep,    // no input: a cross-section along a path, by Step::sweep
+    PointSet, // no input: the triangles of a Point Set, for example an imported model, by Step::mesh
 };
 
 enum class GroupDomain : std::uint32_t { Point, Triangle };
@@ -112,12 +113,25 @@ struct SweepRule {
     float radiusCurve[kLbSweepCurveSamples]{}, twistCurve[kLbSweepCurveSamples]{}; // times radius and twist
 };
 
-// Points from outside, three floats each. No normals: all point along +Y. Or the curve set of a Sweep, whose copies share it.
+// The mesh of a Point Set as it is at create: positions, normals, UV0, UV1, colours, user columns and the number of the
+// material section of each triangle. Its pivot is its origin. The normals are kept while no step moves a point; after that
+// they are made from the triangles, with a hard edge where vertices at one place had different normals.
+inline constexpr std::uint32_t kLbMaxGeometryColumns = 16;
+struct MeshRule {
+    std::uint32_t slot = 0; // which of the points handed over
+    // What describeMesh finds in the set. All 0: not known yet, as in a packet; create refuses that.
+    std::uint32_t points = 0, triangles = 0, columns = 0; // columns: one more than the last user column
+    std::uint32_t edges = 0, boundary = 0, places = 0;
+};
+
+// Points from outside, three floats each. No normals: all point along +Y. Or the curve set of a Sweep, or the set of a
+// PointSet step; copies share it.
 struct Points {
     const float* positions = nullptr;
     const float* normals = nullptr;
     std::uint32_t count = 0;
     const point_set::PointSet* curve = nullptr;
+    const point_set::PointSet* mesh = nullptr;
 };
 
 // The steps are in order: an input is the index of an earlier step, and the last step is the result. Steps the result
@@ -134,6 +148,7 @@ struct Step {
     GroupRule rule{};
     CopyRule copies{};
     SweepRule sweep{};
+    MeshRule mesh{};
 };
 static_assert(std::is_trivially_copyable<Step>::value, "steps are compared and copied as bytes");
 
@@ -148,7 +163,7 @@ enum class Problem : std::uint32_t {
     NotFinite,
     NotAnimated,       // evaluate: a value changed that its step does not mark as animated
     Packet,            // readPacket: not a packet of this version, cut off, or bytes left over
-    Points,            // the points of a Copy to Points are missing, not as many as it says, or not finite; the same for the curve of a Sweep
+    Points,            // the points of a Copy to Points are missing, not as many as it says, or not finite; the same for the curve of a Sweep and the mesh of a PointSet step
 };
 struct Failure {
     Problem problem = Problem::None;
@@ -165,6 +180,10 @@ struct Counts {
 struct Limits {
     std::uint32_t maxVertices = 0, maxTriangles = 0;
 };
+
+// Fills everything but the slot. InvalidArgument for a set without triangles (points, lines, a curve) and for one whose points
+// a skeleton or morphs move. A set over the limits gets counts that predict refuses.
+LIBERA_RUNTIME_CORE_API Result describeMesh(const point_set::PointSet& set, MeshRule& rule) noexcept;
 
 // Upper bounds of what create would build, without building it.
 LIBERA_RUNTIME_CORE_API Result predict(const Step* steps, std::uint32_t count, const Limits& limits, Counts& counts,
@@ -231,6 +250,10 @@ public:
     // Valid until the next evaluate that changes something. vertexRevision counts values, indexRevision the shape.
     LiberaProceduralModelView view() const noexcept;
     Group group(std::uint32_t number) const noexcept;
+    // For meshes of Point Sets; they do not change while playing. The section of each triangle of the view (null: all 0), and
+    // four floats a vertex of a user column (null: the result does not have it).
+    const std::uint32_t* sections() const noexcept;
+    const float* userColumn(std::uint32_t column) const noexcept;
     Statistics statistics() const noexcept;
 
 private:

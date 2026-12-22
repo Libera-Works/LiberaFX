@@ -35,7 +35,7 @@ struct PixelTarget
 // where its opacity is the cutoff (header[7], 0..1) or more, and nothing where it is less.
 enum class Blend : std::uint32_t { Alpha = 0, Additive = 1, Opaque = 2, Masked = 3 };
 constexpr auto writesDepth(Blend blend) -> bool { return blend >= Blend::Opaque; }
-// A Point Set whose points a model copies its geometry to, or whose curve it sweeps along: its index in the table of the scope, and its name for messages.
+// A Point Set whose points a model copies its geometry to, whose curve it sweeps along, or whose triangles it starts from: its index in the table of the scope, and its name for messages.
 struct PointSetInput
 {
     std::uint32_t index = 0;
@@ -369,8 +369,9 @@ private:
         for (auto slot = std::size_t{}; slot < sets; ++slot)
         {
             const auto& set = definition_.pointSets[slot];
-            if (!read || !read(set.index, given[slot]) ||
-                point_set::places(given[slot], positions[slot], normals[slot]) != Result::Ok || positions[slot].empty())
+            const auto mesh = readsMesh(slot);
+            if (!read || !read(set.index, given[slot]) || given[slot].count(point_set::Domain::Point) == 0 ||
+                (!mesh && (point_set::places(given[slot], positions[slot], normals[slot]) != Result::Ok || positions[slot].empty())))
             {
                 // Not at the first update: the sets of the scope may be made in the same frame.
                 if (waitingSince_ && time > *waitingSince_ && !told_)
@@ -382,7 +383,7 @@ private:
                 return false;
             }
             points[slot] = {positions[slot].data(), normals[slot].data(), static_cast<std::uint32_t>(positions[slot].size() / 3),
-                given[slot].curve() ? &given[slot] : nullptr};
+                given[slot].curve() ? &given[slot] : nullptr, mesh ? &given[slot] : nullptr};
         }
         auto moving = std::uint32_t{};
         for (auto& step : definition_.steps)
@@ -395,6 +396,19 @@ private:
             {
                 step.sweep.closed = given[step.sweep.slot].curveClosed() ? 1 : 0;
                 moving |= step.sweep.moving << step.sweep.slot;
+            }
+            else if (step.operation == geometry_plan::Operation::PointSet)
+            {
+                const auto slot = step.mesh.slot;
+                points[slot].count = given[slot].count(point_set::Domain::Point);
+                if (geometry_plan::describeMesh(given[slot], step.mesh) == Result::InvalidArgument)
+                {
+                    message_ = about("is not drawn: the Point Set '" + definition_.pointSets[slot].name + (given[slot].animated() ?
+                        "' is moved by a skeleton or by morphs. Draw the engine's model instead; an emitter can follow it." :
+                        "' has points but no triangles, and a model needs them."));
+                    state_ = State::Refused;
+                    return false;
+                }
             }
         }
         auto counts = geometry_plan::Counts{};
@@ -430,6 +444,13 @@ private:
                 " it has too many vertices or triangles, or takes too much memory." : " a point is too far away or not a number, or the Point Set of a Sweep is not a spline."));
         }
         return state_ == State::Built;
+    }
+    auto readsMesh(std::size_t slot) const -> bool
+    {
+        return std::any_of(definition_.steps.begin(), definition_.steps.end(), [=](const geometry_plan::Step& step)
+        {
+            return step.operation == geometry_plan::Operation::PointSet && step.mesh.slot == slot;
+        });
     }
     // The curves of now. The data is shared, so this takes no memory.
     void followCurves(const ReadPoints& read)

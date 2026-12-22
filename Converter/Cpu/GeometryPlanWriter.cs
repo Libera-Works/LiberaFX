@@ -4,7 +4,7 @@ using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Converter.Cpu;
 
-internal enum GeometryOperation : uint { Shape, Modifier, Merge, Group, Keep, CopyToPoints, Sweep }
+internal enum GeometryOperation : uint { Shape, Modifier, Merge, Group, Keep, CopyToPoints, Sweep, PointSet }
 
 /// <summary>How a Group step chooses its points or triangles; the numbers are those of GroupRule in LbGeometryPlan.h.</summary>
 internal sealed record GeometryGroupRule
@@ -76,6 +76,8 @@ internal sealed record GeometryStep(GeometryOperation Operation, params uint[] I
     public GeometryGroupRule? Rule { get; init; }
     public GeometryCopyRule? Copies { get; init; }
     public GeometrySweepRule? Sweep { get; init; }
+    /// <summary>PointSet: which of the Point Sets of the model has the triangles. Its counts are known when it is there.</summary>
+    public uint MeshSlot { get; init; }
 }
 
 /// <summary>
@@ -162,6 +164,10 @@ internal static class GeometryPlanWriter
             case GeometryOperation.Group: Write(writer, step.Rule!); break;
             case GeometryOperation.CopyToPoints: Write(writer, step.Copies!); break;
             case GeometryOperation.Sweep: Write(writer, step.Sweep!); break;
+            case GeometryOperation.PointSet:
+                writer.Write(step.MeshSlot);
+                for (var count = 0; count < 6; count++) writer.Write(0u); // points, triangles, columns, edges, boundary, places
+                break;
         }
     }
 

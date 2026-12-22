@@ -50,7 +50,9 @@ internal static class GeometryPlanWriterTests
             new(GeometryOperation.Sweep) { Sweep = new GeometrySweepRule { Path = 3, Slot = 5, Moving = true, Tile = true } },
             new(GeometryOperation.CopyToPoints, 5) { Copies = new GeometryCopyRule { Source = 1, Slot = 3, Count = 41, Moving = true,
                 Align = false, Animated = true, Seed = 78, Scale = [.8f, 1.6f], RotationFrom = [4.1f, 4.2f, 4.3f],
-                RotationTo = [5.1f, 5.2f, 5.3f] } }
+                RotationTo = [5.1f, 5.2f, 5.3f] } },
+            new(GeometryOperation.PointSet) { MeshSlot = 6 },
+            new(GeometryOperation.Merge, 8, 9)
         ];
     }
 

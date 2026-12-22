@@ -25,18 +25,29 @@ struct Columns {
     const model::Vec3* positions;
     const Uv* uvs;
     model::Vec3* normals;
+    const model::Vec3* kept; // MeshColumns::normals, or null
+    // The normal of vertex i: the one it came with, or else the one its triangles make.
+    auto normalOf(std::uint32_t i, model::Vec3 made) const -> model::Vec3
+    {
+        return kept != nullptr && model::dot(kept[i], kept[i]) != 0 ? kept[i] : made;
+    }
     auto positionOf(std::uint32_t i) const -> model::Vec3 { return positions[i]; }
     auto uOf(std::uint32_t i) const -> float { return uvs[i][0]; }
     auto vOf(std::uint32_t i) const -> float { return uvs[i][1]; }
-    void store(std::uint32_t i, model::Vec3 n, model::Vec3, float) { normals[i] = n; }
+    void store(std::uint32_t i, model::Vec3 n, model::Vec3, float) { normals[i] = normalOf(i, n); }
 };
+
+static auto columnsOf(const Mesh& mesh, const Values& values, model::Vec3* normals) -> Columns
+{
+    return {values.positions, mesh.uvs->data(), normals, mesh.columns.normals ? mesh.columns.normals->data() : nullptr};
+}
 
 // scratch.normals = the smooth normals of an input.
 static void smoothNormals(const Mesh& mesh, const Values& values, Scratch& scratch)
 {
     const auto* flips = values.flips;
     model::rebuildNormalsOf(*mesh.topology, scratch.sums, false,
-        Columns{values.positions, mesh.uvs->data(), scratch.normals.data()},
+        columnsOf(mesh, values, scratch.normals.data()),
         [=](std::size_t triangle) { return flips != nullptr && flips[triangle] != 0; });
 }
 
@@ -257,6 +268,11 @@ static void runPositions(const NodeRun& n, std::vector<model::Vec3>& out)
         runSweep(n.run.step.sweep, n.run.given->curve ? *n.run.given->curve : *n.mesh.path, out);
         return;
     }
+    if (n.run.step.operation == Operation::PointSet)
+    {
+        runPointSet(*n.run.given->mesh, out);
+        return;
+    }
     switch (n.node.mapping)
     {
     case Mapping::Source:
@@ -285,40 +301,14 @@ static void runPositions(const NodeRun& n, std::vector<model::Vec3>& out)
     }
 }
 
-// The input triangle that output triangle t came from, for every mapping with one input.
 static auto sourceTriangle(const NodeRun& n, std::uint32_t t) -> std::uint32_t
 {
-    const auto inputCount = triangleCount(n.input);
-    switch (n.node.mapping)
-    {
-    case Mapping::Copies: return t % inputCount;
-    case Mapping::Split: return t / 4;
-    case Mapping::Shell: return t < inputCount * 2 ? t % inputCount : n.mesh.stage.edgeTriangles[(t - inputCount * 2) / 2];
-    case Mapping::Listed: return n.mesh.triangles[t];
-    default: return t;
-    }
+    return sourceTriangle(n.node.mapping, *n.input.topology, n.mesh, t);
 }
 
-// The input point of output point i, twice; a point in the middle of an edge has the two ends.
 static auto sourcePoints(const NodeRun& n, std::uint32_t i) -> std::array<std::uint32_t, 2>
 {
-    const auto& edges = n.mesh.stage.edges;
-    const auto inputCount = n.input.topology->vertexCount;
-    if (n.node.mapping == Mapping::Listed)
-    {
-        return {n.mesh.points[i], n.mesh.points[i]};
-    }
-    if (n.node.mapping == Mapping::Split && i >= inputCount)
-    {
-        return edges[i - inputCount];
-    }
-    if (n.node.mapping == Mapping::Shell && i >= inputCount * 2)
-    {
-        const auto corner = i - inputCount * 2;
-        const auto point = edges[corner / 4][corner % 4 < 2 ? 0 : 1];
-        return {point, point};
-    }
-    return {i % inputCount, i % inputCount};
+    return sourcePoints(n.node.mapping, n.input.topology->vertexCount, n.mesh, i);
 }
 
 // Writes a column of 0 and 1 and says whether it differs from `before` (null: all 0; may be the same memory).
@@ -532,7 +522,7 @@ static void runGroups(const NodeRun& n, Buffers& own, Values& out, Changes& chan
 
 auto sourcePivot(const Step& step, const Mesh& mesh, const model::Bounds& bounds, model::Vec3& pivot) -> Result
 {
-    if (step.operation == Operation::Sweep)
+    if (step.operation != Operation::Shape)
     {
         pivot = {};
         return Result::Ok;
@@ -645,8 +635,12 @@ void publishFixed(const Mesh& mesh, Published& out)
         auto& vertex = out.vertices[i];
         vertex = {};
         std::copy_n((*mesh.uvs)[i].data(), 2, vertex.uv);
-        std::copy_n((*mesh.uvs)[i].data(), 2, vertex.uv2);
+        std::copy_n((mesh.columns.uv1 ? *mesh.columns.uv1 : *mesh.uvs)[i].data(), 2, vertex.uv2);
         std::fill_n(vertex.color, 4, 1.0f);
+        if (mesh.columns.colors)
+        {
+            std::copy_n((*mesh.columns.colors)[i].data(), 4, vertex.color);
+        }
     }
 }
 
@@ -659,7 +653,9 @@ struct VertexColumns {
     void store(std::uint32_t i, model::Vec3 n, model::Vec3 tangent, float sign)
     {
         model::setPosition(vertices[i], columns.positions[i]);
-        model::storeFrame(vertices[i], n, tangent, sign);
+        const auto normal = columns.normalOf(i, n);
+        model::storeFrame(vertices[i], normal, columns.kept == nullptr ? tangent :
+            model::normalized(tangent - normal * model::dot(normal, tangent), tangent), sign);
     }
 };
 
@@ -670,13 +666,15 @@ void publish(const Layout& layout, const Mesh& mesh, const Values& values, const
     const auto* flips = values.flips;
     const auto reversed = [=](std::size_t triangle) { return flips != nullptr && flips[triangle] != 0; };
     model::rebuildNormalsOf(topology, scratch.sums, layout.tangents,
-        VertexColumns{{values.positions, mesh.uvs->data(), nullptr}, out.vertices.data()}, reversed);
+        VertexColumns{columnsOf(mesh, values, nullptr), out.vertices.data()}, reversed);
     // The frames above are right with V from 0 to 1 too: a longer V does not turn them.
     for (auto i = std::size_t{}; mesh.repeats && i < out.vertices.size(); ++i)
     {
         const auto from = (*mesh.repeats)[i];
-        const auto v = static_cast<float>((*mesh.uvs)[i][1] * (from != 0 ? repeats[from - 1] : 1.0));
-        out.vertices[i].uv[1] = out.vertices[i].uv2[1] = v;
+        if (from != 0)
+        {
+            out.vertices[i].uv[1] = out.vertices[i].uv2[1] = static_cast<float>((*mesh.uvs)[i][1] * repeats[from - 1]);
+        }
     }
     for (auto triangle = std::size_t{}; indices && triangle < topology.triangles(); ++triangle)
     {
