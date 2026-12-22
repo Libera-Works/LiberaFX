@@ -54,6 +54,7 @@ flowchart LR
     editor_shell["Editor Shell and Settings"]
     project_files["Project Files and Revisions"]
     samples["Authoring Samples"]
+    sample_checks["Checks of Every Sample"]
     hit_marks["Hit Marks"]
     reference_effects["Reference Effects"]
   end
@@ -381,6 +382,7 @@ flowchart LR
   samples --> post_process
   samples --> render_targets
   samples --> point_sets
+  sample_checks --> samples
   hit_marks --> cpu_particles
   hit_marks --> live_preview
   reference_effects --> samples
@@ -801,12 +803,24 @@ Project documents, archives and dependencies, graph revision diff and file compa
 Built-in sample effects and templates authored in code and shipped as .lfxproj samples.
 
 - Depends on: `cpu-particles`, `gpu-particles`, `world-field`, `ribbon`, `constraints`, `splines-curves`, `metaball`, `post-process`, `render-targets`, `point-sets`
-- Used by: `emit-patterns`, `past-assets`, `reference-effects`
+- Used by: `emit-patterns`, `past-assets`, `reference-effects`, `sample-checks`
 - Files: `Editor/Services/Samples/ParticleSamples.cs`, `Editor/Services/Samples/ParticleSamples.RenderTargets.cs`, `Editor/Services/Samples/EffectSampleAuthoring.cs`, `Editor/Services/Samples/GameEffectTemplates.cs`, `Editor/Assets/Samples/**`, `Samples/**`, `Tests/ParticleSamplesTests.cs`, `Tests/SampleSpawnSourceTests.cs`, `Tests/EffectSampleAuthoringTests.cs`, `Tests/SampleRegeneration.cs`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--particle-samples` (smoke), `--sample-spawn-sources` (smoke), `--asset-render`, `--linked-standard-modules` |
+
+#### Checks of Every Sample (`sample-checks`)
+
+Every sample written in code compiles, can be pasted and keeps what it shows. The file of a sample also belongs to the feature that it shows.
+
+- Depends on: `samples`
+- Used by: nothing
+- Files: `Editor/Services/Samples/**`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| Logic | .NET | `--particle-samples` (smoke) |
 
 #### Hit Marks (`hit-marks`)
 
@@ -2139,6 +2153,8 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | dotnet | `--debugger-fixtures` | fixture writer |
 | dotnet | `--direct-draw-fixture` | fixture writer |
 | dotnet | `--fireworks-fixtures` | fixture writer |
+| dotnet | `--signal-timeline-fixtures` | fixture writer |
+| dotnet | `--particle-sample-fixtures` | fixture writer |
 | dotnet | `--render-target-fixtures` | fixture writer |
 | dotnet | `--shared-chandelier-fixtures` | fixture writer |
 | dotnet | `--shared-chains-fixtures` | fixture writer |

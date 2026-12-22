@@ -73,7 +73,7 @@ GPUを含むグラフは、このCPU用Converterでは書き出せません。
 
 ## エンジン上の回帰確認
 
-専用の隔離プロジェクトと、`--signal-timeline <絶対出力ディレクトリ>` で生成する
+専用の隔離プロジェクトと、`--signal-timeline-fixtures <絶対出力ディレクトリ>` で生成する
 合成データ `Timeline.lfxp`、`ScopedTimeline.lfxp` を使います。
 実ユーザーのプロジェクトや設定では実行しないでください。
 

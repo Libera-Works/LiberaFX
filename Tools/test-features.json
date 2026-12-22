@@ -5451,6 +5451,20 @@
       }
     },
     {
+      "id": "sample-checks",
+      "title": "Checks of Every Sample",
+      "group": "authoring",
+      "summary": "Every sample written in code compiles, can be pasted and keeps what it shows. The file of a sample also belongs to the feature that it shows.",
+      "paths": ["Editor/Services/Samples/**"],
+      "dependsOn": ["samples"],
+      "tests": {
+        "dotnet": ["--particle-samples"]
+      },
+      "smoke": {
+        "dotnet": ["--particle-samples"]
+      }
+    },
+    {
       "id": "hit-marks",
       "title": "Hit Marks",
       "group": "authoring",
@@ -5758,6 +5772,8 @@
     {"kind": "dotnet", "name": "--debugger-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--direct-draw-fixture", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--fireworks-fixtures", "reason": "fixture writer"},
+    {"kind": "dotnet", "name": "--signal-timeline-fixtures", "reason": "fixture writer"},
+    {"kind": "dotnet", "name": "--particle-sample-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--render-target-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--shared-chandelier-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--shared-chains-fixtures", "reason": "fixture writer"},

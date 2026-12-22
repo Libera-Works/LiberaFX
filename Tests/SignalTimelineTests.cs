@@ -17,30 +17,33 @@ using LiberaFx.Converter.Cpu;
 
 internal static class SignalTimelineTests
 {
-    public static void Run(string? output = null)
+    public static void Run()
     {
         VerifyAutomaticTracks();
         var library = PreviewNativeLibrary.ResolveLibraryPath();
         VerifyAuthoring();
         var root = RootGraph();
         VerifyExport(root, library);
-        var scoped = VerifyScopes(library);
+        VerifyScopes(library);
         VerifyGroupPersistence(root);
         VerifyOrdinaryGroup(library);
-        if (output is not null)
-        {
-            Directory.CreateDirectory(output);
-            File.WriteAllBytes(Path.Combine(output, "Timeline.lfxp"),
-                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(root)));
-            File.WriteAllBytes(Path.Combine(output, "ScopedTimeline.lfxp"),
-                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(scoped)));
-            var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
-            workspace.InitializeFromSnapshot(root);
-            using var project = new MemoryStream();
-            new ProjectFileService().SaveAsync(project, workspace).GetAwaiter().GetResult();
-            File.WriteAllBytes(Path.Combine(output, "Timeline.lfxproj"), project.ToArray());
-        }
         Console.WriteLine("Signal timeline editing/history/persistence and native scoped dispatch passed.");
+    }
+
+    /// <summary>--signal-timeline-fixtures: the graphs that Run checks, for the engine tests.</summary>
+    public static void WriteFixtures(string output)
+    {
+        var root = RootGraph();
+        Directory.CreateDirectory(output);
+        File.WriteAllBytes(Path.Combine(output, "Timeline.lfxp"),
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(root)));
+        File.WriteAllBytes(Path.Combine(output, "ScopedTimeline.lfxp"),
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ScopedGraph().Graph)));
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        workspace.InitializeFromSnapshot(root);
+        using var project = new MemoryStream();
+        new ProjectFileService().SaveAsync(project, workspace).GetAwaiter().GetResult();
+        File.WriteAllBytes(Path.Combine(output, "Timeline.lfxproj"), project.ToArray());
     }
 
     public static void VerifyAutomaticTracks()
@@ -200,7 +203,7 @@ internal static class SignalTimelineTests
         Require(JsonSerializer.Serialize(root) == before, "Signal lowering mutated source graph data.");
     }
 
-    private static GraphSnapshot VerifyScopes(string library)
+    private static (GraphSnapshot Graph, Guid Group, Guid Output) ScopedGraph()
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var source = graph.CreateNode(GraphNodeKind.Signal);
@@ -221,18 +224,22 @@ internal static class SignalTimelineTests
         source = graph.GetNode(source.Id);
         group = graph.GetNode(group.Id);
         Require(graph.TryConnectNodes(source, group, out _, "spawn"), "Could not connect scheduled spawns.");
-        var snapshot = graph.CreateSnapshot();
-        using var native = new EditorNativeHostSession(SpawnableGroupPackage.Compile(snapshot), library);
+        return (graph.CreateSnapshot(), group.Id, outputId);
+    }
+
+    private static void VerifyScopes(string library)
+    {
+        var (graph, group, output) = ScopedGraph();
+        using var native = new EditorNativeHostSession(SpawnableGroupPackage.Compile(graph), library);
         native.Advance(0);
         native.Advance(1);
         var signals = native.Events.Where(item => item.Kind == 4).ToArray();
-        Require(signals.Length == 2 && signals.All(item => item.ContainerId == group.Id &&
-            item.SignalNodeId == outputId && item.InstanceId != 0) &&
+        Require(signals.Length == 2 && signals.All(item => item.ContainerId == group &&
+            item.SignalNodeId == output && item.InstanceId != 0) &&
             signals[0].InstanceId != signals[1].InstanceId &&
             signals[0].Time == 0.25 && signals[1].Time == 0.75,
             "Timeline dispatch lost per-instance local clocks or scoped Signal output identity.");
         Require(native.ActiveCount == 0, "Scoped Signal fixture failed natural completion.");
-        return snapshot;
     }
 
     private static void VerifyGroupPersistence(GraphSnapshot graph)

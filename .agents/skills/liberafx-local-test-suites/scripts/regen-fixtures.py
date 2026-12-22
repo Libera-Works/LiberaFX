@@ -68,7 +68,7 @@ WRITERS = [
     ['--direct-draw-fixture', 'direct-ribbon.lfxp', 'ribbon'],
     ['--direct-draw-fixture', 'direct-shrink.lfxp', 'shrink'],
     ['--direct-draw-fixture', 'direct-sprite.lfxp', 'sprite'],
-    ['--particle-samples'],
+    ['--particle-sample-fixtures', 'samples'],
     ['--cpu-particles'],
     ['--preview-debug', 'preview'],
     ['--authored-quality', 'quality'],
@@ -84,7 +84,7 @@ WRITERS = [
     ['--unity-gpu-fixtures', 'unity-gpu'],
     ['--model-material-animation', 'model-material'],
     ['--billboard-groups', 'billboard'],
-    ['--signal-timeline', 'timeline'],
+    ['--signal-timeline-fixtures', 'timeline'],
     ['--fireworks-fixtures', 'fireworks'],
     ['--source-batch-contracts'],
     # Native ctest fixtures (Core/CMakeLists.txt).
@@ -98,7 +98,6 @@ WRITERS = [
 ]
 # Tests that write their fixtures only when a variable names the folder.
 FOLDER_VARIABLES = {
-    '--particle-samples': ('LIBERAFX_AUTHORING_SAMPLE_FIXTURES', 'samples'),
     '--cpu-particles': ('LIBERAFX_PARTICLE_MATERIAL_FIXTURES', 'pm'),
     '--game-io': ('LIBERAFX_INSTANCE_GAMEIO_FIXTURES', 'gameio'),
     '--source-batch-contracts': ('LIBERAFX_SKELETAL_FIXTURES', 'skeletal'),
@@ -113,7 +112,7 @@ _STACK_LINE = re.compile(r'^\s*at (System\.|Avalonia)')
 
 
 # The writers that take longest start first; the order changes only the time.
-SLOWEST = ('--particle-samples', '--render-graph', '--cpu-particles', '--particle-sprite', '--model-draw', '--signal-timeline')
+SLOWEST = ('--cpu-particles', '--render-graph', '--particle-sample-fixtures', '--particle-sprite', '--model-draw')
 
 
 @dataclasses.dataclass

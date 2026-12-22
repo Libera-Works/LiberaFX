@@ -194,6 +194,12 @@ internal static class Program
             PointSetCompilationTests.RunEventPoints();
             return;
         }
+        if (args is ["--particle-sample-fixtures", var sampleFixtures])
+        {
+            InitializeIsolatedUi();
+            ParticleSamplesTests.WriteFixtures(sampleFixtures);
+            return;
+        }
         if (args is ["--particle-samples"])
         {
             InitializeIsolatedUi();
@@ -1265,16 +1271,21 @@ internal static class Program
             TimelineTests.Run();
             return;
         }
-        if (args.Length is 1 or 2 && args[0] == "--signal-timeline")
+        if (args is ["--signal-timeline-fixtures", var timelineFixtures])
+        {
+            InitializeIsolatedUi();
+            SignalTimelineTests.WriteFixtures(timelineFixtures);
+            return;
+        }
+        if (args is ["--signal-timeline"])
         {
             var root = Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT");
-            if (string.IsNullOrEmpty(root) || !Path.IsPathFullyQualified(root) ||
-                args.Length == 2 && !Path.IsPathFullyQualified(args[1]))
-                throw new ArgumentException("Use isolated absolute data/fixture paths for Signal timeline verification.");
+            if (string.IsNullOrEmpty(root) || !Path.IsPathFullyQualified(root))
+                throw new ArgumentException("Use an isolated absolute data path for Signal timeline verification.");
             AppBuilder.Configure<App>().UsePlatformDetect().SetupWithoutStarting();
             TimelineTests.Run();
             PlaybackLoopTests.Run();
-            SignalTimelineTests.Run(args.Length == 2 ? args[1] : null);
+            SignalTimelineTests.Run();
             LiberaFx.Tests.ViewSmokeTests.VerifyTimelineViews();
             PreviewSignalSendTests.Run();
             return;

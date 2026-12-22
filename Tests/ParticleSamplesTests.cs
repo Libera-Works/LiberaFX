@@ -7,6 +7,18 @@ using LiberaFx.Converter.Gpu;
 
 internal static class ParticleSamplesTests
 {
+    /// <summary>--particle-sample-fixtures: every sample as a package, for the native and engine tests.</summary>
+    public static void WriteFixtures(string output)
+    {
+        Directory.CreateDirectory(output);
+        foreach (var name in ParticleSamples.Names)
+        {
+            Console.WriteLine("Writing particle sample: " + name);
+            File.WriteAllBytes(Path.Combine(output, name + ".lfxp"),
+                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.Create(name))));
+        }
+    }
+
     public static void Run()
     {
         foreach (var name in ParticleSamples.Names)
@@ -160,12 +172,6 @@ internal static class ParticleSamplesTests
                         source.GetProperty("tags")[0].GetString() != "Libera.Smoke" || source.GetProperty("cell").GetDouble() != .1)
                         throw new InvalidOperationException("Fluid3DWorldField must lower its World force to Pull and publish Libera.Smoke through readback.");
                 }
-            }
-            var path = Environment.GetEnvironmentVariable("LIBERAFX_AUTHORING_SAMPLE_FIXTURES");
-            if (!string.IsNullOrWhiteSpace(path))
-            {
-                Directory.CreateDirectory(path);
-                File.WriteAllBytes(Path.Combine(path, name + ".lfxp"), bytes);
             }
         }
         PointSetCompilationTests.Run();
