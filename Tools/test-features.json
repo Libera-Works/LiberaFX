@@ -1079,6 +1079,7 @@
         "Tests/SkeletalPoseSourceTests.cs",
         "Core/tests/Host/InstanceGameIoTests.cpp",
         "Core/tests/Host/InnerSignalTests.cpp",
+        "Core/tests/Host/LateSignalTests.cpp",
         "Core/Source/Host/LbSpawnableHostSignals.cpp",
         "Core/Source/Host/LbSpawnableHostValueRoutes.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostValueRoutes.cpp",
