@@ -214,7 +214,7 @@ internal static class PixelProgramCompilerTests
     /// </summary>
     internal static ProceduralRecipe TooLarge()
     {
-        List<ProceduralPixelOperation> operations = [ProceduralResourceSchema.CreatePixel(13, 0), ProceduralResourceSchema.CreatePixel((uint)PictureKind.Radial, 0)];
+        List<ProceduralPixelOperation> operations = [ProceduralResourceSchema.CreatePixel(ProceduralResourceSchema.NoiseKind, 0) with { Mode = NoiseCard.Fbm }, ProceduralResourceSchema.CreatePixel((uint)PictureKind.Radial, 0)];
         for (var level = 1; level <= 4; ++level)
         {
             var copied = level == 1 ? 1u : (uint)operations.Count;
