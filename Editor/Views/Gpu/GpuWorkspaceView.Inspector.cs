@@ -510,6 +510,7 @@ public partial class GpuWorkspaceView : UserControl
         collideOutputBox.SelectionChanged += (_, _) => CommitInspector();
         collideShapeBox.SelectionChanged += (_, _) => CommitInspector();
         decomposeOutputBox.SelectionChanged += (_, _) => CommitInspector();
+        chooseRangeBox.SelectionChanged += (_, _) => CommitInspector();
 
         AddWireAndRemoveButtons(vm, n);
     }
