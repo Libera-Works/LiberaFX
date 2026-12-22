@@ -469,7 +469,10 @@ VolumeVaryings VolumeVertexMain(uint vertexId)
 
 vec4 VolumePixelMain(VolumeVaryings varyings)
 {
+    // Camera.w 1: a camera position (perspective); 0: the direction toward the viewer (orthographic): the rays are parallel,
+    // so each starts outside the box, straight behind its own pixel.
     vec3 origin = pc.Camera.xyz;
+    if (pc.Camera.w < 0.5) origin = varyings.domain.xyz + normalize(origin) * (2.0 * length(pc.Domain.xyz));
     vec3 toPixel = varyings.domain.xyz - origin;
     float distanceToPixel = length(toPixel);
     if (distanceToPixel <= 0.0000001) ;
@@ -552,7 +555,8 @@ vec4 VolumePixelMain(VolumeVaryings varyings)
         accumulated += (1.0 - alpha) * stepAlpha * colour;
         alpha += (1.0 - alpha) * stepAlpha;
     }
-    if (alpha <= 0.0001 && max(max(accumulated.x, accumulated.y), accumulated.z) <= 0.0001) ;
+)LFX"
+R"LFX(    if (alpha <= 0.0001 && max(max(accumulated.x, accumulated.y), accumulated.z) <= 0.0001) ;
     return vec4(accumulated, saturate(alpha * (model == 2u ? 1.0 : pc.Color.a)));
 }
 layout(location=0) out vec4 libera_domain;
@@ -560,8 +564,7 @@ void main()
 {
     VolumeVaryings o=VolumeVertexMain(uint(gl_VertexIndex));
     gl_Position=o.position;
-)LFX"
-R"LFX(    libera_domain=o.domain;
+    libera_domain=o.domain;
 }
 )LFX"
 ;
@@ -1033,7 +1036,10 @@ VolumeVaryings VolumeVertexMain(uint vertexId)
 
 vec4 VolumePixelMain(VolumeVaryings varyings)
 {
+    // Camera.w 1: a camera position (perspective); 0: the direction toward the viewer (orthographic): the rays are parallel,
+    // so each starts outside the box, straight behind its own pixel.
     vec3 origin = pc.Camera.xyz;
+    if (pc.Camera.w < 0.5) origin = varyings.domain.xyz + normalize(origin) * (2.0 * length(pc.Domain.xyz));
     vec3 toPixel = varyings.domain.xyz - origin;
     float distanceToPixel = length(toPixel);
     if (distanceToPixel <= 0.0000001) discard;
@@ -1116,7 +1122,8 @@ vec4 VolumePixelMain(VolumeVaryings varyings)
         accumulated += (1.0 - alpha) * stepAlpha * colour;
         alpha += (1.0 - alpha) * stepAlpha;
     }
-    if (alpha <= 0.0001 && max(max(accumulated.x, accumulated.y), accumulated.z) <= 0.0001) discard;
+)LFX"
+R"LFX(    if (alpha <= 0.0001 && max(max(accumulated.x, accumulated.y), accumulated.z) <= 0.0001) discard;
     return vec4(accumulated, saturate(alpha * (model == 2u ? 1.0 : pc.Color.a)));
 }
 layout(location=0) in vec4 libera_domain;
@@ -1124,8 +1131,7 @@ layout(location=0) out vec4 libera_target;
 void main()
 {
     VolumeVaryings i;
-)LFX"
-R"LFX(    i.position=gl_FragCoord;
+    i.position=gl_FragCoord;
     i.domain=libera_domain;
     libera_target=VolumePixelMain(i);
 }

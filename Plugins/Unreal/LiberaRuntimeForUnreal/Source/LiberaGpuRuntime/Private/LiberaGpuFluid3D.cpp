@@ -201,7 +201,7 @@ void FLiberaFluid3DVolumeSource::Resolve(FRDGBuilder& graph, FRDGTextureRef& fie
 }
 
 void FLiberaGpuFluid3D::AddVolumePass(FRDGBuilder& graph, const FMatrix44f& translatedViewProjection, const FVector& preViewTranslation,
-    const FVector& origin, ERHIFeatureLevel::Type featureLevel, FRDGTextureRef target, FIntRect rect,
+    const FVector4d& camera, ERHIFeatureLevel::Type featureLevel, FRDGTextureRef target, FIntRect rect,
     const TCHAR* profileName) const
 {
     if (!bVisible || !VolumeSource.IsReady()) return;
@@ -212,13 +212,13 @@ void FLiberaGpuFluid3D::AddVolumePass(FRDGBuilder& graph, const FMatrix44f& tran
     parameters->LiberaFluid3DVolumeViewProjection = translatedViewProjection;
     const auto translation = FVector3f(preViewTranslation);
     parameters->LiberaFluid3DVolumePreViewTranslation = FVector4f(translation.X, translation.Y, translation.Z, 0);
-    // The camera in domain metres, in double precision (host positions can be far from the origin).
+    // The camera (or, w 0, the direction toward it) in domain metres, in double precision (host positions can be far from the origin).
     const auto hostToDomain = FMatrix44d(DomainToHost).Inverse();
-    double camera[3];
+    double local[3];
     for (auto row = 0; row < 3; ++row)
-        camera[row] = hostToDomain.M[row][0] * origin.X + hostToDomain.M[row][1] * origin.Y +
-            hostToDomain.M[row][2] * origin.Z + hostToDomain.M[row][3];
-    parameters->LiberaFluid3DVolumeCamera = FVector4f(float(camera[0]), float(camera[1]), float(camera[2]), 1);
+        local[row] = hostToDomain.M[row][0] * camera.X + hostToDomain.M[row][1] * camera.Y +
+            hostToDomain.M[row][2] * camera.Z + hostToDomain.M[row][3] * camera.W;
+    parameters->LiberaFluid3DVolumeCamera = FVector4f(float(local[0]), float(local[1]), float(local[2]), float(camera.W));
     // The textures' size: the simulation grid, or the asset's texels (cells of the same domain box).
     const auto cells = VolumeSource.Kind == FLiberaFluid3DVolumeSource::EKind::Asset
         ? FVector3f(VolumeSource.AssetFields->GetSizeXYZ()) : FVector3f(Settings.width, Settings.height, Settings.depth);

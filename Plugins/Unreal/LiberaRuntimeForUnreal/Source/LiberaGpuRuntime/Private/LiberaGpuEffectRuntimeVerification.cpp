@@ -569,9 +569,10 @@ bool ULiberaGpuEffectRuntime::ReadFluid2DForTest(TArray<FVector4f>& velocity, TA
     return true;
 }
 
-bool ULiberaGpuEffectRuntime::VerifyFluid3DFramebuffer(int32& coveredPixels, FString& report)
+bool ULiberaGpuEffectRuntime::VerifyFluid3DFramebuffer(int32& coveredPixels, float& orthographicDifference, FString& report)
 {
     coveredPixels = 0;
+    orthographicDifference = 1;
     if (!State || !State->Volume || GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
     {
         report = TEXT("No active Fluid 3D instance on a real SM5 GPU.");
@@ -580,7 +581,7 @@ bool ULiberaGpuEffectRuntime::VerifyFluid3DFramebuffer(int32& coveredPixels, FSt
     auto state = State;
     auto drawn = false;
     auto visible = false;
-    ENQUEUE_RENDER_COMMAND(LiberaGpuFluid3DTestFramebuffer)([state, &coveredPixels, &drawn, &visible](FRHICommandListImmediate& commandList)
+    ENQUEUE_RENDER_COMMAND(LiberaGpuFluid3DTestFramebuffer)([state, &coveredPixels, &orthographicDifference, &drawn, &visible](FRHICommandListImmediate& commandList)
     {
         const auto* volume = state->Volume.Get();
         if (!volume || !volume->HasPublished()) return;
@@ -606,9 +607,28 @@ bool ULiberaGpuEffectRuntime::VerifyFluid3DFramebuffer(int32& coveredPixels, FSt
         auto target = graph.CreateTexture(FRDGTextureDesc::Create2D(FIntPoint(128, 128), PF_R8G8B8A8,
             FClearValueBinding::Transparent, TexCreate_RenderTargetable | TexCreate_ShaderResource), TEXT("LiberaGpu.Fluid3DTestTarget"));
         AddClearRenderTargetPass(graph, target, FLinearColor::Transparent);
-        volume->AddVolumePass(graph, FMatrix44f(viewProjection), -eye, eye, GMaxRHIFeatureLevel, target,
+        volume->AddVolumePass(graph, FMatrix44f(viewProjection), -eye, FVector4d(eye, 1), GMaxRHIFeatureLevel, target,
             FIntRect(0, 0, 128, 128), TEXT("LiberaGpu.Fluid3DTest"));
         AddEnqueueCopyPass(graph, &readback, target);
+        // An orthographic camera's rays are parallel: its picture is that of a perspective camera very far away.
+        const auto toward = (eye - centre).GetSafeNormal();
+        const auto farAway = diagonal * 1000.0;
+        TUniquePtr<FRHIGPUTextureReadback> pictures[2];
+        for (auto index = 0; index < 2; ++index)
+        {
+            const auto orthographic = index == 1;
+            const auto from = centre + toward * (orthographic ? diagonal * 1.8 : farAway);
+            const auto look = FMatrix(FLookAtMatrix(FVector::ZeroVector, centre - from, FVector::UpVector));
+            const auto projection = orthographic
+                ? FMatrix(FReversedZOrthoMatrix(diagonal * 0.6, diagonal * 0.6, 1.0 / (diagonal * 10.0), 0.0))
+                : FMatrix(FReversedZPerspectiveMatrix(FMath::Atan(diagonal * 0.6 / farAway), 128.0, 128.0, diagonal * 0.05));
+            auto picture = graph.CreateTexture(target->Desc, TEXT("LiberaGpu.Fluid3DTestCamera"));
+            AddClearRenderTargetPass(graph, picture, FLinearColor::Transparent);
+            volume->AddVolumePass(graph, FMatrix44f(look * projection), -from, orthographic ? FVector4d(toward, 0) : FVector4d(from, 1),
+                GMaxRHIFeatureLevel, picture, FIntRect(0, 0, 128, 128), TEXT("LiberaGpu.Fluid3DTest"));
+            pictures[index] = MakeUnique<FRHIGPUTextureReadback>(TEXT("LiberaGpu.Fluid3DTestCamera"));
+            AddEnqueueCopyPass(graph, pictures[index].Get(), picture);
+        }
         graph.Execute();
         if (!WaitForLiberaGpuReadback(commandList, readback)) return;
         auto pitch = int32{};
@@ -623,10 +643,31 @@ bool ULiberaGpuEffectRuntime::VerifyFluid3DFramebuffer(int32& coveredPixels, FSt
                 }
         }
         readback.Unlock();
+        if (!WaitForLiberaGpuReadback(commandList, *pictures[0]) || !WaitForLiberaGpuReadback(commandList, *pictures[1])) return;
+        int32 pitches[2]{};
+        const uint8* images[2]{static_cast<const uint8*>(pictures[0]->Lock(pitches[0])), static_cast<const uint8*>(pictures[1]->Lock(pitches[1]))};
+        if (images[0] && images[1])
+        {
+            // The mean difference over the pixels that either camera covers.
+            auto sum = int64{};
+            auto either = 0;
+            for (auto y = 0; y < 128; ++y)
+                for (auto x = 0; x < 128; ++x)
+                {
+                    const auto* a = images[0] + (y * pitches[0] + x) * 4;
+                    const auto* b = images[1] + (y * pitches[1] + x) * 4;
+                    if (a[3] <= 2 && b[3] <= 2) continue;
+                    ++either;
+                    for (auto channel = 0; channel < 4; ++channel) sum += FMath::Abs(int32(a[channel]) - int32(b[channel]));
+                }
+            if (either > 0) orthographicDifference = float(double(sum) / (either * 4.0 * 255.0));
+        }
+        pictures[0]->Unlock();
+        pictures[1]->Unlock();
     });
     FlushRenderingCommands();
-    report = FString::Printf(TEXT("Fluid3D volume framebuffer: drawn=%d visible=%d covered pixels=%d of 16384"),
-        drawn, visible, coveredPixels);
+    report = FString::Printf(TEXT("Fluid3D volume framebuffer: drawn=%d visible=%d covered pixels=%d of 16384, orthographic against far perspective %.4f"),
+        drawn, visible, coveredPixels, orthographicDifference);
     return drawn && visible;
 }
 #endif

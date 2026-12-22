@@ -25,7 +25,8 @@
     { "name": "ViewProjection", "type": "float4x4" },
     // xyz host world to translated world.
     { "name": "PreViewTranslation", "type": "float4" },
-    // xyz camera position in domain metres.
+    // w 1: xyz the camera position in domain metres (perspective). w 0: xyz the direction toward the viewer along the
+    // domain axes, of any length (orthographic).
     { "name": "Camera", "type": "float4" },
     // xyz cells (the textures' size), w maximum march steps.
     { "name": "Grid", "type": "float4" },

@@ -151,7 +151,9 @@ namespace LiberaFx.Unity.Editor
                 Require(alive > 0 && moving > 0, (name == "Fluid3DParticles" ? "Particles move with the sampled volume velocity: "
                     : "Seekers accelerate towards the published smoke (Smoke:force): ") + report);
             }
-            if (name == "Fluid3DSmoke") Require(CountPixels(volume, index) > 0, "The Fluid 3D volume draws: " + report);
+            if (name != "Fluid3DSmoke") return;
+            Require(CountPixels(volume, index) > 0, "The Fluid 3D volume draws: " + report);
+            VerifyOrthographic(volume);
         }
 
         static (double density, double lift, double maxTemperature, double smoke, double water, double maxSpeed) Totals(LiberaFluid3DInstance volume)
@@ -209,6 +211,63 @@ namespace LiberaFx.Unity.Editor
             {
                 camera.targetTexture = null;
                 UnityEngine.Object.DestroyImmediate(camera.gameObject);
+                target.Release();
+                UnityEngine.Object.DestroyImmediate(target);
+            }
+        }
+
+        // An orthographic camera's rays are parallel: its picture is that of a perspective camera very far away.
+        static void VerifyOrthographic(LiberaFluid3DInstance volume)
+        {
+            var target = new RenderTexture(160, 120, 24) { name = "Fluid 3D orthographic" };
+            var camera = new GameObject("Fluid 3D orthographic camera").AddComponent<Camera>();
+            var image = new Texture2D(160, 120, TextureFormat.RGBAFloat, false);
+            try
+            {
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = Color.clear;
+                camera.targetTexture = target;
+                var s = volume.Settings;
+                var centre = volume.DomainToWorld.MultiplyPoint3x4(new Vector3(s.domainWidth, s.domainHeight, s.domainDepth) * .5f);
+                var size = volume.DomainToWorld.MultiplyVector(new Vector3(s.domainWidth, s.domainHeight, s.domainDepth)).magnitude;
+                var direction = new Vector3(.5f, -.4f, .75f).normalized;
+                Color[] Picture(bool orthographic, string name)
+                {
+                    var distance = size * (orthographic ? 1.5f : 1000);
+                    camera.orthographic = orthographic;
+                    camera.orthographicSize = size * .6f;
+                    camera.fieldOfView = 2 * Mathf.Atan(size * .6f / distance) * Mathf.Rad2Deg;
+                    camera.nearClipPlane = .05f;
+                    camera.farClipPlane = distance + size * 5;
+                    camera.transform.position = centre - direction * distance;
+                    camera.transform.LookAt(centre);
+                    camera.Render();
+                    RenderTexture.active = target;
+                    image.ReadPixels(new Rect(0, 0, 160, 120), 0, 0);
+                    image.Apply();
+                    RenderTexture.active = null;
+                    LiberaTestCapture.Save(image, name);
+                    return image.GetPixels();
+                }
+                var wanted = Picture(false, "perspective-far");
+                var shown = Picture(true, "orthographic");
+                double sum = 0;
+                var either = 0;
+                for (var i = 0; i < wanted.Length; i++)
+                {
+                    if (Math.Max(wanted[i].maxColorComponent, shown[i].maxColorComponent) <= .02f) continue;
+                    either++;
+                    sum += Math.Max(Math.Abs(wanted[i].r - shown[i].r), Math.Max(Math.Abs(wanted[i].g - shown[i].g), Math.Abs(wanted[i].b - shown[i].b)));
+                }
+                var mean = either == 0 ? 1 : sum / either;
+                report += $"Fluid3DSmoke orthographic against far perspective: mean difference {mean:F4} over {either} pixels\n";
+                Require(mean < .01, "An orthographic camera draws the Fluid 3D as a camera far away does: " + report);
+            }
+            finally
+            {
+                camera.targetTexture = null;
+                UnityEngine.Object.DestroyImmediate(camera.gameObject);
+                UnityEngine.Object.DestroyImmediate(image);
                 target.Release();
                 UnityEngine.Object.DestroyImmediate(target);
             }

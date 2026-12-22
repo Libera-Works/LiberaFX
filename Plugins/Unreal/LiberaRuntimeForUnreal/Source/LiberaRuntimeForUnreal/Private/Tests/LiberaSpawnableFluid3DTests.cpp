@@ -248,8 +248,12 @@ bool FLiberaSpawnableFluid3DSamplesTest::RunTest(const FString&)
         else TestEqual(FString::Printf(TEXT("%s without a Collect Libera Fluids never reads its grid back"), name),
             volumes[0]->GetFluidFieldDeliveries(), 0);
         auto covered = 0;
-        if (TestTrue(FString::Printf(TEXT("%s volume draws"), name), volumes[0]->VerifyFluid3DFramebuffer(covered, report)))
+        auto orthographic = 1.0f;
+        if (TestTrue(FString::Printf(TEXT("%s volume draws"), name), volumes[0]->VerifyFluid3DFramebuffer(covered, orthographic, report)))
+        {
             TestTrue(FString::Printf(TEXT("%s volume covers pixels"), name), covered > 0);
+            TestTrue(FString::Printf(TEXT("%s looks the same in an orthographic view as from far away"), name), orthographic < 0.01f);
+        }
         AddInfo(report);
 
         // Lifecycle: Pause holds the simulation, Stop releases it, Play restarts it.

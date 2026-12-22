@@ -241,13 +241,16 @@ namespace LiberaFx.Unity
             // World to clip as this camera renders (into a texture under SRP or a target texture).
             var intoTexture = camera.targetTexture != null || GraphicsSettings.currentRenderPipeline != null;
             var viewProjection = GL.GetGPUProjectionMatrix(camera.projectionMatrix, intoTexture) * camera.worldToCameraMatrix;
-            var local = domainToWorld.inverse.MultiplyPoint3x4(camera.transform.position);
+            // Perspective: the camera's position (w 1). Orthographic: the direction toward the viewer, -Forward (w 0).
+            Vector4 local = camera.orthographic ? domainToWorld.inverse.MultiplyVector(-camera.transform.forward)
+                : domainToWorld.inverse.MultiplyPoint3x4(camera.transform.position);
+            local.w = camera.orthographic ? 0 : 1;
             if (volumeSource == null || !volumeSource.Fields) return;
             volumeSource.Bind(properties);
             properties.SetMatrix(DomainToHostId, domainToWorld);
             properties.SetMatrix(ViewProjectionId, viewProjection);
             properties.SetVector(PreViewTranslationId, Vector4.zero);
-            properties.SetVector(CameraId, new Vector4(local.x, local.y, local.z, 1));
+            properties.SetVector(CameraId, local);
             properties.SetVector(GridId, new Vector4(volumeSource.Width, volumeSource.Height, volumeSource.Depth, settings.marchSteps));
             properties.SetVector(DomainId, new Vector4(settings.domainWidth, settings.domainHeight, settings.domainDepth, settings.absorption));
             properties.SetVector(ColorId, new Vector4(settings.colorR, settings.colorG, settings.colorB, settings.colorA));

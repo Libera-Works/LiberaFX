@@ -213,13 +213,16 @@ public:
         FIntRect rect, const TCHAR* profileName) const
     {
         AddVolumePass(graph, FMatrix44f(view.ViewMatrices.GetTranslatedWorldToClip()),
-            hostOrigin + view.ViewMatrices.GetPreViewTranslation(), view.ViewMatrices.GetViewOrigin() - hostOrigin,
+            hostOrigin + view.ViewMatrices.GetPreViewTranslation(),
+            view.IsPerspectiveProjection() ? FVector4d(view.ViewMatrices.GetViewOrigin() - hostOrigin, 1)
+                : FVector4d(-view.ViewMatrices.GetViewToWorld().GetUnitAxis(EAxis::Z), 0),
             view.GetFeatureLevel(), target, rect, profileName);
     }
 
     // translatedViewProjection takes host positions plus preViewTranslation (UE row-vector form).
+    // camera: the position relative to the instance origin (w 1, perspective) or the direction toward the viewer (w 0, orthographic).
     void AddVolumePass(FRDGBuilder& graph, const FMatrix44f& translatedViewProjection, const FVector& preViewTranslation,
-        const FVector& origin, ERHIFeatureLevel::Type featureLevel, FRDGTextureRef target, FIntRect rect,
+        const FVector4d& camera, ERHIFeatureLevel::Type featureLevel, FRDGTextureRef target, FIntRect rect,
         const TCHAR* profileName) const;
 };
 

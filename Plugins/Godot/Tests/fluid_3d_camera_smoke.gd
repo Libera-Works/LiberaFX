@@ -2,6 +2,8 @@ extends "res://fluid_2d_gpu_smoke.gd"
 
 # How a Fluid 3D is drawn (docs/design/fluid-3d.md §5), beyond that it covers pixels:
 #  1. Its colour is the one its settings say, in Mobile as in Forward+. Mobile's 10 bit target holds half the light.
+#  2. An orthographic camera's rays are parallel: the picture is that of a perspective camera very far away, wherever the
+#     orthographic camera stands on its line of sight.
 # Stage Fluid3DSmoke.lfxp (ParticleSamplesTests, LIBERAFX_AUTHORING_SAMPLE_FIXTURES) next to this script.
 
 const VIEW := 1.6 # metres seen in the height
@@ -70,6 +72,7 @@ func run() -> void:
 		if not check(player._advance(1.0 / 30.0) == 0, "The sample advances: " + player.get_gpu_error()):
 			return
 	var passed := await colour()
+	passed = await parallel_rays() and passed
 	if not check(passed, "a Fluid 3D is drawn as its settings and its camera say"):
 		return
 	print("PASS Fluid 3D camera and colour (Godot)")
@@ -105,3 +108,19 @@ func colour() -> bool:
 		printerr("FAIL: the smoke is %.2f times as bright as its settings say" % (measured / expected))
 		return false
 	return true
+
+
+func parallel_rays() -> bool:
+	var passed := true
+	for direction: Vector3 in [Vector3.FORWARD, Vector3(-0.5, -0.4, -0.75).normalized()]:
+		look(direction, FAR, false)
+		var wanted: Image = await shot("perspective-far")
+		for distance: float in [2.0, 40.0]:
+			look(direction, distance, true)
+			var shown: Image = await shot("orthographic-%d" % int(distance))
+			var off := difference(wanted, shown)
+			print("OBS: orthographic from %.0f m against perspective from %.0f m | mean %.4f largest %.4f" % [distance, FAR, off.x, off.y])
+			if off.x > 0.0005 or off.y > 0.1:
+				printerr("FAIL: an orthographic camera %.0f m away draws the fluid differently: mean %.4f, largest %.4f" % [distance, off.x, off.y])
+				passed = false
+	return passed

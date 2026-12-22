@@ -422,7 +422,10 @@ VolumeVaryings VolumeVertexMain(uint vertexId)
 
 float4 VolumePixelMain(VolumeVaryings varyings)
 {
+    // Camera.w 1: a camera position (perspective); 0: the direction toward the viewer (orthographic): the rays are parallel,
+    // so each starts outside the box, straight behind its own pixel.
     float3 origin = _Camera.xyz;
+    if (_Camera.w < 0.5) origin = varyings.domain.xyz + normalize(origin) * (2.0 * length(_Domain.xyz));
     float3 toPixel = varyings.domain.xyz - origin;
     float distanceToPixel = length(toPixel);
     if (distanceToPixel <= 0.0000001) discard;

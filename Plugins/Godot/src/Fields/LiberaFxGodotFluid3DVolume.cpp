@@ -267,7 +267,9 @@ void LiberaFluid3DVolumeEffect::_render_callback(int32_t type, RenderData* data)
             for (auto k = 0; k < 4; ++k) sum += float(projection.columns[k][row]) * viewColumns[column * 4 + k];
             viewProjection[column * 4 + row] = sum;
         }
-    const auto camera = scene->get_cam_transform().origin;
+    // Perspective: the camera's position (w 1). Orthographic: the direction toward the viewer, the camera's +Z (w 0).
+    const auto orthographic = projection.columns[2][3] == 0;
+    const auto camera = scene->get_cam_transform();
     const auto size = buffers->get_internal_size();
     for (const auto& volume : volumes)
     {
@@ -283,10 +285,11 @@ void LiberaFluid3DVolumeEffect::_render_callback(int32_t type, RenderData* data)
         transformColumns(domainToWorld, columns);
         putMatrix(bytes.ptrw(), columns);
         putMatrix(bytes.ptrw() + 64, viewProjection);
-        const auto local = domainToWorld.affine_inverse().xform(camera);
+        const auto worldToDomain = domainToWorld.affine_inverse();
+        const auto local = orthographic ? worldToDomain.basis.xform(camera.basis.get_column(2)) : worldToDomain.xform(camera.origin);
         const float vectors[7][4] = {
             {0, 0, 0, 0},
-            {float(local.x), float(local.y), float(local.z), 1},
+            {float(local.x), float(local.y), float(local.z), orthographic ? 0.0f : 1.0f},
             {float(source.width), float(source.height), float(source.depth), float(s.marchSteps)},
             {s.domainWidth, s.domainHeight, s.domainDepth, s.absorption},
             {s.colorR, s.colorG, s.colorB, s.colorA},
