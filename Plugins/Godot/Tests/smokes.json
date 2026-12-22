@@ -1528,6 +1528,29 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "fluid_3d_camera_smoke": {
+      "files": [
+        {
+          "from": "samples/Fluid3DSmoke.lfxp",
+          "to": "Fluid3DSmoke.lfxp"
+        }
+      ],
+      "repoFiles": [
+        {
+          "from": "Plugins/Godot/Tests/fluid_2d_gpu_smoke.gd",
+          "to": "fluid_2d_gpu_smoke.gd"
+        }
+      ],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
     "fluid_3d_samples_smoke": {
       "files": [
         {
