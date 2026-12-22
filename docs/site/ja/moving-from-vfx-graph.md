@@ -82,7 +82,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Angular velocity / Orient | ✓ あり | ロールは **Rotation Rate**（毎秒の度、± 乱数）か **Rotation over Life** 標準モジュール。メッシュは **Orientation**（クォータニオン）を書く。 |
 | Kill (AABox, Sphere) | ✓ あり | Update の **Kill in Sphere** / **Kill in Box** 標準モジュール（Invert で外側を消す）。 |
 | Collide with Plane / Sphere / AABox | ✓ あり | CPU の Update で **平面に衝突**・**球に衝突**・**箱に衝突**（Field なし）、GPU の Update で **Collide Shape**。跳ね返り、摩擦、球や箱の中に閉じ込める、当たったら消す・数える・そこから生むための **Hit** の出力（Emit Event → [Event Points](point-sets.md#event-points)）。[衝突](cpu-particles.md#平面球箱との衝突) を参照。 |
-| Collide with Depth Buffer / SDF | ↔ 別のやり方 | GPU パーティクル：Scene Depth の Field（カメラに映る物）か SDF の Field に **Collide**。CPU パーティクルはまだシーンの深度を読めない（#167）。平面・球・箱なら Field はいらない。 |
+| Collide with Depth Buffer / SDF | ↔ 別のやり方 | GPU パーティクル：Scene Depth の Field（カメラに映る物）か SDF の Field に **Collide**。CPU パーティクル：**シーンの深度に衝突**（Field なし。画面に映っている物だけで、深度は 1〜2 フレーム前のもの。[カメラに映る物との衝突](cpu-particles.md#collide-with-the-scene-depth) を参照）。平面・球・箱なら Field はいらない。 |
 | Flipbook Player | ✓ あり | スプライトのレンダラーに [Sprite Animation](sprite-animation.md)（自由なセル配置・フレームごとの時間・**フレームブレンド**）。 |
 | Custom attributes | ✓ あり | **パーティクルカスタム属性** / **パーティクルカスタム属性を設定**（CPU は 64 スロット、GPU は名前つき）。Render Graph では **描画パーティクルのカスタム属性** で読む。 |
 | Custom HLSL block | ✓ あり | [.lsl シェーダー](shader-language.md) を書く。全エンジン向けに変換される。 |
@@ -97,8 +97,8 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Output Particle Strip | ✓ あり | パーティクルのトレイルに沿う **CPU/GPU Ribbon Renderer**、またはリボン点履歴を描く **Direct Ribbon Renderer**。軌跡の長さを一定に保つ（**長さ（距離）** / **最大の長さ**）、テクスチャをワールドに固定する（UV モード **タイル (ワールド)**）、長さに沿って細く・薄くする（Render Graph の **Normalized Age**）ことができる。[リボンレンダラー](ribbon-renderer.md) を参照。 |
 | Output Particle Line・ビーム | ↔ 別のやり方 | 線は、速度の向きに伸ばしたパーティクル（Render Graph のプリセット **速さで伸ばす**）。ビームは、Procedural の **Cylinder** を **2 点の間の変換**で 2 点の間に置いて伸ばす **Direct Draw**。`ReferenceBeam.lfxproj` を参照。 |
 | Output Point / Line | ↔ 別のやり方 | 細い Size で **Particle Facing（速度の向き）** のスプライト。 |
-| Output Decal | ✓ あり | **CPU Decal Renderer**（パーティクルごとに 1 枚）または Direct Draw の **Direct Decal Renderer**。URP の Decal Projector で描く。[デカールのレンダラー](decal-renderer.md)を参照。GPU パーティクルの Decal カードはまだない。 |
-| Sort | ✓ あり | CPU の Sprite / Model Renderer の **パーティクルの並べ替え**：奥行き・距離・古い順・新しい順（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。GPU のレンダラーはまだ。レンダラー・エフェクトどうしの順番は [描画順](draw-order.md)。 |
+| Output Decal | ✓ あり | **CPU Decal Renderer**（パーティクルごとに 1 枚）または Direct Draw の **Direct Decal Renderer**。URP の Decal Projector で描く。[デカールのレンダラー](decal-renderer.md)を参照。GPU パーティクルには **GPU Decal Renderer** がある（デカールは数フレーム遅れてついていく）。 |
+| Sort | ✓ あり | CPU・GPU の Sprite / Model Renderer の **パーティクルの並べ替え**：奥行き・距離・古い順・新しい順（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。正確か、速い近似の[並べ替えの方法](cpu-particles.md#sort-method)を選べる。レンダラー・エフェクトどうしの順番は [描画順](draw-order.md)。 |
 | Soft Particle / Camera Fade | ✓ あり | [Procedural Material](procedural-resources.md#soft-particles) の **深度フェード**（ソフトパーティクル）と **カメラフェード** をアルファに掛ける。Engine Material でもできる。Material をつながないスプライトのレンダラーでは、**ソフト距離** と **カメラフェード** の設定で同じことができる。 |
 | Shader Graph outputs | ✓ あり | レンダラーの Material ピンに **エンジンマテリアル (Engine Material)** か **プロシージャルマテリアル**。色はインスタンスごとのデータとして届く。 |
 | Distortion output | ✓ あり | **Target** カードで **Distortion** などの Render Texture のスロットに描く（[Render Target](render-targets.md)）。 |
@@ -108,7 +108,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 
 | 機能 | 状態 | LIBERA FX では |
 |---|---|---|
-| GPU Events (Trigger on Die / Collide / Always) | ↔ 別のやり方 | パーティクルごと：CPU パーティクルでは Update の **Emit Event** でパーティクルに印を付け（死亡時・**Hit** 時・任意の条件）、[Event Points](point-sets.md#event-points) でその位置から生む。GPU パーティクルのイベントはまだない。エフェクトの部品ごと：**Destroy (natural)** で [Spawnable Group](groups.md) を生み、入力を受け渡す。 |
+| GPU Events (Trigger on Die / Collide / Always) | ↔ 別のやり方 | パーティクルごと：CPU・GPU パーティクルの Update の **Emit Event** でパーティクルに印を付け（死亡時・**Hit** 時・任意の条件）、[Event Points](point-sets.md#event-points) でその位置から生む。GPU パーティクルのイベントは、GPU パーティクルには 1 フレーム後、CPU パーティクルには 2〜3 フレーム後に届き、CPU では一部を取りこぼすことがある（[GPU のイベント](point-sets.md#gpu-event-points)）。エフェクトの部品ごと：**Destroy (natural)** で [Spawnable Group](groups.md) を生み、入力を受け渡す。 |
 | OnPlay / OnStop / custom events | ✓ あり | エフェクトへの入力：[ゲーム I/O](game-io.md) の **入力 Signal** を **Burst** などへ。 |
 | Exposed properties | ✓ あり | [ゲーム I/O](game-io.md) の入力、Spawnable Group の **Spawn Input**、エンジンが渡す **親の行列**。 |
 | Output Event (to scripts) | ↔ 別のやり方 | [ゲーム I/O](game-io.md) の出力とイベント。プログラマーは SDK で CPU パーティクルを読める。 |
@@ -120,10 +120,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 
 Effect Graph だけではまだ作れないものと、その課題です。近いものを作る方法は表の右の列にあります。
 
-* CPU パーティクルはまだシーンの深度と衝突できない（#167）。平面・球・箱は Field なしで、シーンの深度は GPU パーティクルの Scene Depth の Field で。
 * Effect Graph だけではできない。Scene Depth の Field でカメラに映る面の位置が取れる（「その先」参照）。
-* GPU の Sprite / Model レンダラーは、まだ粒を並べ替えない（#168）。CPU のレンダラーは並べ替えられる（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。
-* パーティクルごと：CPU パーティクルでは Update の **Emit Event** でパーティクルに印を付け（死亡時・**Hit** 時・任意の条件）、[Event Points](point-sets.md#event-points) でその位置から生む。GPU パーティクルのイベントはまだない。エフェクトの部品ごと：**Destroy (natural)** で [Spawnable Group](groups.md) を生み、入力を受け渡す。
 * Effect Graph だけではできない。Flow Map などの [World Field](fields.md) でパーティクルを動かす（「その先」参照）。
 
 ## 参考エフェクトを開く

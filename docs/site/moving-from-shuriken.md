@@ -76,9 +76,9 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Rotation over Lifetime / by Speed | ✓ Same idea | **Rotation Rate** (degrees per second, ± random) or **Rotation over Life** standard modules for the roll; write **Orientation** (quaternion) for meshes. |
 | External Forces | ✗ Missing | Not in the Effect Graph alone; wind and force zones across effects are [World Fields](fields.md) (see Beyond). |
 | Noise | ✓ Same idea | CPU particles: the **Noise Force** standard module (flowing curl noise), or the **Curl Noise**, **Turbulence**, **Fbm** and **Gradient Noise** nodes in Update. GPU particles: `curlnoise`, `turbulence`, `fbm` in the program, with the same values. |
-| Collision (Planes, World) | ✓ Same idea | **Collide Plane**, **Collide Sphere** and **Collide Box** in a CPU Update (no Field), **Collide Shape** in a GPU Update: bounce, friction, inside a sphere or box, and a **Hit** output to kill, count or spawn from hits (Emit Event → [Event Points](point-sets.md#event-points)). See [Collision](cpu-particles.md#collide-with-planes-spheres-and-boxes). |
+| Collision (Planes, World) | ✓ Same idea | **Collide Plane**, **Collide Sphere** and **Collide Box** in a CPU Update (no Field), **Collide Shape** in a GPU Update: bounce, friction, inside a sphere or box, and a **Hit** output to kill, count or spawn from hits (Emit Event → [Event Points](point-sets.md#event-points)). See [Collision](cpu-particles.md#collide-with-planes-spheres-and-boxes). With the level itself: **Collide Scene Depth** in a CPU Update (no Field; only what is on screen, with a depth one or two frames old), see [Collide with what the camera sees](cpu-particles.md#collide-with-the-scene-depth); GPU particles use **Collide** with a Scene Depth Field. |
 | Triggers | ✓ Same idea | **Kill in Sphere** / **Kill in Box** standard modules in Update (Invert to kill outside). |
-| Sub Emitters (Birth, Collision, Death) | ✓ Same idea | Per particle: in CPU particles, **Emit Event** in an Update marks a particle (on death, on a **Hit**, or on any condition) and [Event Points](point-sets.md#event-points) spawns from those positions; GPU particles have no events yet. Per effect part: a [Spawnable Group](groups.md) spawned on **Destroy (natural)** with captured inputs. |
+| Sub Emitters (Birth, Collision, Death) | ✓ Same idea | Per particle: **Emit Event** in the Update of a CPU or GPU particle marks a particle (on death, on a **Hit**, or on any condition) and [Event Points](point-sets.md#event-points) spawns from those positions. The events of GPU particles reach GPU particles one frame later, and CPU particles 2–3 frames later, where some can be missed ([GPU events](point-sets.md#gpu-event-points)). Per effect part: a [Spawnable Group](groups.md) spawned on **Destroy (natural)** with captured inputs. |
 | Texture Sheet Animation | ✓ Same idea | [Sprite Animation](sprite-animation.md) on the sprite renderer (any cell layout, frame times, **Frame blending**). |
 | Custom Data | ✓ Same idea | **Particle Custom Attribute** / **Set Particle Custom Attribute** (64 CPU slots; named GPU attributes); read in the Render Graph with **Render Particle Custom**. |
 
@@ -101,11 +101,8 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 
 What the Effect Graph alone cannot do yet, with the issue that tracks it. The right-hand column of the tables shows the closest way today.
 
-* CPU particles cannot collide with the scene depth yet (#167). Planes, spheres and boxes need no Field; GPU particles collide with the scene depth through a Scene Depth Field.
 * Not in the Effect Graph alone; wind and force zones across effects are [World Fields](fields.md) (see Beyond).
 * No light renderer yet (#150).
-* GPU Sprite / Model renderers do not sort their particles yet (#168); CPU renderers do ([Draw smoke back to front](cpu-particles.md#sort-particles)).
-* Per particle: in CPU particles, **Emit Event** in an Update marks a particle (on death, on a **Hit**, or on any condition) and [Event Points](point-sets.md#event-points) spawns from those positions; GPU particles have no events yet. Per effect part: a [Spawnable Group](groups.md) spawned on **Destroy (natural)** with captured inputs.
 
 ## Open the reference effects
 

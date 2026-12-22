@@ -78,7 +78,7 @@ Three habits change when you come to LIBERA FX:
 | Sprite Rotation Rate / Mesh Rotation | ✓ Same idea | **Rotation Rate** (degrees per second, ± random) or **Rotation over Life** standard modules for the roll; write **Orientation** (quaternion) for meshes. |
 | Limit velocity | ✓ Same idea | **Limit Velocity** standard module (Max Speed, Dampen). |
 | Kill Particles in Volume | ✓ Same idea | **Kill in Sphere** / **Kill in Box** standard modules in Update (Invert to kill outside). |
-| Collision | ✓ Same idea | **Collide Plane**, **Collide Sphere** and **Collide Box** in a CPU Update (no Field), **Collide Shape** in a GPU Update: bounce, friction, inside a sphere or box, and a **Hit** output to kill, count or spawn from hits (Emit Event → [Event Points](point-sets.md#event-points)). See [Collision](cpu-particles.md#collide-with-planes-spheres-and-boxes). |
+| Collision | ✓ Same idea | **Collide Plane**, **Collide Sphere** and **Collide Box** in a CPU Update (no Field), **Collide Shape** in a GPU Update: bounce, friction, inside a sphere or box, and a **Hit** output to kill, count or spawn from hits (Emit Event → [Event Points](point-sets.md#event-points)). See [Collision](cpu-particles.md#collide-with-planes-spheres-and-boxes). With the level itself: **Collide Scene Depth** in a CPU Update (no Field; only what is on screen, with a depth one or two frames old), see [Collide with what the camera sees](cpu-particles.md#collide-with-the-scene-depth); GPU particles use **Collide** with a Scene Depth Field. |
 | Sub UV Animation | ✓ Same idea | [Sprite Animation](sprite-animation.md) on the sprite renderer (any cell layout, frame times, **Frame blending**). |
 | Dynamic Material Parameters / custom attributes | ✓ Same idea | **Particle Custom Attribute** / **Set Particle Custom Attribute** (64 CPU slots; named GPU attributes); read in the Render Graph with **Render Particle Custom**. |
 | Simulation stages, Grid 2D / 3D | ✗ Missing | Not in the Effect Graph alone; [Fluid](fluid.md) and World Fields cover grid simulations (see Beyond). |
@@ -97,7 +97,7 @@ Three habits change when you come to LIBERA FX:
 | Light Renderer | ✗ Missing | No light renderer yet (#150). |
 | Decal Renderer | ✓ Same idea | **CPU Decal Renderer** (one decal per particle) or **Direct Decal Renderer** in a Direct Draw; see [Decal renderer](decal-renderer.md). GPU particles have a **GPU Decal Renderer** (its decals follow a few frames late). |
 | Component Renderer | ✗ Missing | No per-particle scene objects; call game code with Game I/O script actions. |
-| Sort mode (view depth, distance) | ✓ Same idea | **Sort particles** on the CPU Sprite / Model Renderer: view depth, distance, oldest or youngest first ([Draw smoke back to front](cpu-particles.md#sort-particles)). GPU renderers: not yet. Order between renderers and effects: [Draw order](draw-order.md). |
+| Sort mode (view depth, distance) | ✓ Same idea | **Sort particles** on the CPU and GPU Sprite / Model Renderer: view depth, distance, oldest or youngest first ([Draw smoke back to front](cpu-particles.md#sort-particles)). An exact or a faster approximate [Sort method](cpu-particles.md#sort-method). Order between renderers and effects: [Draw order](draw-order.md). |
 | Camera Offset | ✓ Same idea | **Camera Offset** standard module in the Render Graph. |
 | Materials, dynamic parameters | ✓ Same idea | **Engine Material** or **Procedural Material** on the renderer's Material pin; colour reaches it as per-instance data. |
 | Distortion / custom render targets | ✓ Same idea | **Target** cards: draw into a Render Texture slot such as **Distortion** ([Render Target](render-targets.md)). |
@@ -108,7 +108,7 @@ Three habits change when you come to LIBERA FX:
 
 | Feature | Status | In LIBERA FX |
 |---|---|---|
-| Event handlers (death, collision, location) | ✓ Same idea | Per particle: in CPU particles, **Emit Event** in an Update marks a particle (on death, on a **Hit**, or on any condition) and [Event Points](point-sets.md#event-points) spawns from those positions; GPU particles have no events yet. Per effect part: a [Spawnable Group](groups.md) spawned on **Destroy (natural)** with captured inputs. |
+| Event handlers (death, collision, location) | ✓ Same idea | Per particle: **Emit Event** in the Update of a CPU or GPU particle marks a particle (on death, on a **Hit**, or on any condition) and [Event Points](point-sets.md#event-points) spawns from those positions. The events of GPU particles reach GPU particles one frame later, and CPU particles 2–3 frames later, where some can be missed ([GPU events](point-sets.md#gpu-event-points)). Per effect part: a [Spawnable Group](groups.md) spawned on **Destroy (natural)** with captured inputs. |
 | Emitter / System State (loop, inactive, complete) | ✓ Same idea | [Signals and lifecycle](signals-and-lifecycle.md): **On Start**, **Delay**, Phases (Start, Loop, End), **End automatically when idle**, **On Destroy**. |
 | User Parameters | ✓ Same idea | [Game I/O](game-io.md) inputs, **Spawn Input** of a Spawnable Group, and the **Owner Matrix** fed by the engine. |
 | Export particle data / Data Channels | ↔ Different way | [Game I/O](game-io.md) outputs and events; programmers can read CPU particles through the SDK. |
@@ -119,13 +119,10 @@ Three habits change when you come to LIBERA FX:
 
 What the Effect Graph alone cannot do yet, with the issue that tracks it. The right-hand column of the tables shows the closest way today.
 
-* CPU particles cannot collide with the scene depth yet (#167). Planes, spheres and boxes need no Field; GPU particles collide with the scene depth through a Scene Depth Field.
 * No per-particle scene objects; call game code with Game I/O script actions.
 * Not in the Effect Graph alone; [Fluid](fluid.md) and World Fields cover grid simulations (see Beyond).
 * No light renderer yet (#150).
 * Not in the Effect Graph alone; neighbour queries are Topology and World Field features (see Beyond).
-* GPU Sprite / Model renderers do not sort their particles yet (#168); CPU renderers do ([Draw smoke back to front](cpu-particles.md#sort-particles)).
-* Per particle: in CPU particles, **Emit Event** in an Update marks a particle (on death, on a **Hit**, or on any condition) and [Event Points](point-sets.md#event-points) spawns from those positions; GPU particles have no events yet. Per effect part: a [Spawnable Group](groups.md) spawned on **Destroy (natural)** with captured inputs.
 
 ## Open the reference effects
 
