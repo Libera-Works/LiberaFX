@@ -50,4 +50,16 @@ LIBERA_RUNTIME_CORE_API double gateState(GateKind kind, const void* state) noexc
 // Only for kinds that keep state.
 LIBERA_RUNTIME_CORE_API void setGateState(GateKind kind, void* state, double value) noexcept;
 
+// #151: a node of Previous Value, for the CPU particle batch path. A particle stage evaluates it at most once per step, at a
+// later time each step, so all it needs of the last evaluation is that there was one and its input.
+struct TemporalSettings final {
+    std::uint8_t width = 0; // of the input; 0: Has previous
+    bool snapshot = false;  // gives the input itself, not the one before
+};
+LIBERA_RUNTIME_CORE_API bool temporalSettings(const LogicalNodeDescriptor* descriptor, std::uint32_t configuration,
+    TemporalSettings& out) noexcept;
+// The last input inside the node's VM state; false when there was none.
+LIBERA_RUNTIME_CORE_API bool temporalInput(const void* state, double out[4]) noexcept;
+LIBERA_RUNTIME_CORE_API void setTemporalInput(void* state, bool evaluated, const double input[4]) noexcept;
+
 }

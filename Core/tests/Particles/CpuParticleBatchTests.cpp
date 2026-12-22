@@ -21,6 +21,8 @@ void check(Result result)
 // --moving: the owner (and so the Emitter Matrix every Spawn graph reads) moves every frame. Bound inputs are per-step
 // constant columns of the batch plan; the batch must still give the interpreter's bits.
 bool movingOwner = false;
+// --phases: the game signals "loop" and "end" enter the effect's phases; each phase has plans of its own.
+bool playPhases = false;
 void moveOwner(SpawnableHost& host, int frame)
 {
     const auto angle = frame * 0.037;
@@ -119,6 +121,8 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
     auto time = 0.0;
     for (auto frame=0;frame<300;++frame) {
         // #151: an input Signal of the stage, twice in some steps: those run on the interpreter, between batched ones.
+        if (playPhases && (frame==95 || frame==200))
+            for (auto* host : {automatic.get(), reference.get()}) check(host->fireGameSignal(frame==95 ? "loop" : "end"));
         for (auto sent=0;receiving && sent<(frame%33==27 ? 2 : frame%11==5 ? 1 : 0);++sent)
             require(automatic->fireGameSignal("trigger")==reference->fireGameSignal("trigger"),"The hosts took the Signal differently.");
         if (frame==40 || frame==60 || frame==90) {
@@ -283,6 +287,11 @@ int runAll(int argc, char** argv)
                 liberafx::cpu_particle_batch_tests::movingOwner = true;
                 liberafx::cpu_particle_batch_tests::compare(argv[index],true);
                 liberafx::cpu_particle_batch_tests::movingOwner = false;
+            } else if (mode == "--phases") {
+                if (++index >= argc-1) throw std::runtime_error("Supply the package.");
+                liberafx::cpu_particle_batch_tests::playPhases = true;
+                liberafx::cpu_particle_batch_tests::compare(argv[index],true);
+                liberafx::cpu_particle_batch_tests::playPhases = false;
             } else if (mode == "--capacity") {
                 // #267: a batched system's memory check counts only what it allocates. A 1,000,000-capacity
                 // fountain whose Spawn and Update both batch keeps one shared VM per stage, so it starts; the

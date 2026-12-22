@@ -9,6 +9,7 @@
 #include "liberafx/engine/PointSets/LbPointSet.h"
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Host/LbStatistics.h"
+#include "../Host/LbTicks.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include "liberafx/engine/Procedural/LbProceduralAdapter.h"
 #include "LbCpuParticleBatchPlan.h"
@@ -95,8 +96,12 @@ struct ParticleStorage final {
     std::vector<std::uint8_t> active;
     // #151: the last condition of the batched Update's Compare nodes (ParticleBatchPlan::conditionNodes).
     std::vector<std::vector<std::uint8_t>> conditions;
-    // #151: what the batched Update's gates keep (ParticleBatchPlan::gates, gateState).
+    // #151: what the batched Update's gates keep (ParticleBatchPlan::gates, gateState). A node of Previous Value has
+    // 1 + width such columns: whether it was evaluated, its last input (ParticleBatchPlan::temporals).
     std::vector<std::vector<double>> logical;
+    // #151: the seconds each branch with a Branch Time node has run (ParticleBatchPlan::clocks).
+    static constexpr double kLbClockNotStarted = -1;
+    std::vector<std::vector<double>> clocks;
     std::size_t slots = 0;
     // May throw std::bad_alloc.
     void initialize(std::size_t slotCount, std::size_t customCount = 0)
@@ -118,6 +123,7 @@ struct ParticleStorage final {
         id.resize(slotCount); active.resize(slotCount);
         for (auto& condition : conditions) { condition.resize(slotCount); }
         for (auto& state : logical) { state.resize(slotCount); }
+        for (auto& clock : clocks) { clock.resize(slotCount, kLbClockNotStarted); }
         slots = slotCount;
     }
     void reset(std::uint32_t slot, std::uint64_t identity, double realTime) noexcept
@@ -129,6 +135,7 @@ struct ParticleStorage final {
         for (auto channel = std::size_t{}; channel < custom.size(); ++channel) { custom[channel][slot] = customDefaults[channel]; }
         for (auto& condition : conditions) { condition[slot] = 0; }
         for (auto& state : logical) { state[slot] = 0; }
+        for (auto& clock : clocks) { clock[slot] = kLbClockNotStarted; }
         id[slot] = identity; age[slot] = 0; life[slot] = 2;
         realStart[slot] = realTime; active[slot] = 0;
     }
@@ -153,6 +160,7 @@ struct ParticleStorage final {
         for (const auto& channel : custom) add(channel);
         for (const auto& condition : conditions) add(condition);
         for (const auto& state : logical) add(state);
+        for (const auto& clock : clocks) add(clock);
         add(age); add(life); add(realStart); add(id); add(active);
         return total;
     }
@@ -868,6 +876,18 @@ struct System final {
     BatchEvents spawnEvents;
     Stage stages[2];
     ParticleBatchPlan updateBatch, spawnBatch;
+    // #151: per stage, a plan for each phase of the owner, or none. The place of `planPhase` is empty: that plan is
+    // spawnBatch or updateBatch.
+    std::vector<ParticleBatchPlan> phasePlans[2];
+    std::int32_t planPhase[2] = {0, 0};
+    // Calls use(plan) for every plan of the system.
+    template <typename Use>
+    void eachPlan(Use&& use) const
+    {
+        for (const auto* plan : {&spawnBatch, &updateBatch}) use(*plan);
+        for (const auto& plans : phasePlans)
+            for (const auto& plan : plans) use(plan);
+    }
     Buffer sharedSpawnWork, sharedSpawnDefaults;
     std::unique_ptr<Instance> sharedSpawn;
     SignalHandle sharedSpawnEntry{};
@@ -935,7 +955,14 @@ struct System final {
     void buildBatch(std::uint32_t stageIndex);
     // Decodes the stage program into `plan`; the reason (and node index, or UINT32_MAX) when it needs the
     // interpreter (LbCpuParticleBatch.cpp).
-    CpuBatchFallback decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std::uint32_t& node);
+    // phase: the branches run as in that phase of the owner (Current Phase), or kLbAnyPhase: then they may not depend on it.
+    static constexpr std::int32_t kLbAnyPhase = -1;
+    CpuBatchFallback decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std::uint32_t& node,
+        std::int32_t phase = kLbAnyPhase);
+    // One plan per phase when Current Phase chooses a stage's branches (LbCpuParticleBatchBuild.cpp).
+    CpuBatchFallback decodePhases(std::uint32_t stageIndex, std::vector<ParticleBatchPlan>& plans, std::uint32_t& node);
+    // Makes the plans of the owner's phase the ones that run. Once per step, before its inputs are refreshed.
+    void selectPhasePlans() noexcept;
     // Records what this step of a stage ran on (statistics).
     void notePath(std::uint32_t stageIndex, CpuBatchFallback fallback) noexcept
     {
@@ -1008,6 +1035,13 @@ struct System final {
     // Keeps the output Properties of particles[first, first + size) in blockEvents, after their Signals.
     void keepOutputs(const ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t first, std::size_t size,
         BatchEvents& blockEvents) const noexcept;
+    // #151: a branch's clock after this step, from what it was (Instance::updateBranchClocks): 0 at the first evaluation.
+    auto branchClock(double before, bool runs) const noexcept -> double
+    {
+        return before < 0 ? 0.0 : runs && frameDelta > 0 ? ticks::add(before, frameDelta) : before;
+    }
+    // What the values of particles[first, first + size) leave for the next step: branch clocks, Previous Value's inputs.
+    void keepValues(const ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t first, std::size_t size) noexcept;
     // The output Signal (io kind 3) whose node this is, or null.
     const Io* signalOutput(const std::uint8_t nodeId[16]) const noexcept;
     Result collect(Instance& instance, std::uint32_t stage, double time) noexcept;

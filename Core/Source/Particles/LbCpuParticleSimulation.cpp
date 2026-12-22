@@ -111,10 +111,23 @@ auto System::run(std::uint32_t slot, std::uint32_t stageIndex, double time, cons
         if (gate.settings.keepsState())
             setGateState(gate.settings.kind, vfx_runtime_detail::InstanceAccess::state(instance, gate.node),
                 gate.state != kLbNoMask ? particleData.logical[gate.state][slot] : 0.0);
+    for (auto index = std::size_t{}; index < plan.clocks.size(); ++index)
+        vfx_runtime_detail::InstanceAccess::setBranchClock(instance, plan.clocks[index].guard,
+            stageIndex == 1 ? particleData.clocks[index][slot] : ParticleStorage::kLbClockNotStarted);
+    for (const auto& node : plan.temporals)
+    {
+        const auto kept = node.state != kLbNoMask;
+        auto input = std::array<double, 4>{};
+        for (auto word = 0u; kept && word < node.settings.width; ++word) input[word] = particleData.logical[node.state + 1 + word][slot];
+        setTemporalInput(vfx_runtime_detail::InstanceAccess::state(instance, node.node),
+            kept && particleData.logical[node.state][slot] != 0, input.data());
+    }
     if (result == Result::Ok)
     {
         result = instance.updateAsync(particleData.age[slot], enqueueInline, nullptr);
     }
+    for (auto index = std::size_t{}; index < plan.clocks.size() && stageIndex == 1; ++index)
+        particleData.clocks[index][slot] = vfx_runtime_detail::InstanceAccess::branchClock(instance, plan.clocks[index].guard);
     if (stageIndex == 1)
         for (auto index = std::size_t{}; index < conditionNodes.size(); ++index)
             particleData.conditions[index][slot] =
@@ -146,6 +159,14 @@ auto System::run(std::uint32_t slot, std::uint32_t stageIndex, double time, cons
         if (gate.state != kLbNoMask)
             particleData.logical[gate.state][slot] = gateState(gate.settings.kind,
                 vfx_runtime_detail::InstanceAccess::state(instance, gate.node));
+    for (const auto& node : plan.temporals)
+    {
+        if (node.state == kLbNoMask) continue;
+        auto input = std::array<double, 4>{};
+        const auto evaluated = temporalInput(vfx_runtime_detail::InstanceAccess::state(instance, node.node), input.data());
+        particleData.logical[node.state][slot] = evaluated ? 1 : 0;
+        for (auto word = 0u; word < node.settings.width; ++word) particleData.logical[node.state + 1 + word][slot] = input[word];
+    }
     if (result == Result::Ok)
     {
         result = collect(instance, stageIndex, time);
@@ -190,6 +211,7 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
     stepDelta = lastTime < 0 ? 0 : ticks::elapsedSeconds(time, lastTime);
     lastTime = time;
     ownerPhase = vfx_runtime_detail::InstanceAccess::phase(root);
+    selectPhasePlans();
     // #92: the Draw Matrix World Fields map this system with (identity when unconnected or unreadable).
     if (hasDrawRows)
     {

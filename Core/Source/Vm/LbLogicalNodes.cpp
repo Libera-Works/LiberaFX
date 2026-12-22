@@ -563,6 +563,29 @@ auto setGateState(GateKind kind, void* state, double value) noexcept -> void
     }
 }
 
+auto temporalSettings(const LogicalNodeDescriptor* descriptor, std::uint32_t configuration, TemporalSettings& out) noexcept -> bool
+{
+    if (descriptor == nullptr || descriptor->update != updateTemporal) return false;
+    out.width = descriptor->inputCount == 0 ? std::uint8_t{0} : descriptor->inputWidths[0];
+    out.snapshot = configuration == 1;
+    return configuration <= (out.width == 0 ? 0u : 1u);
+}
+
+auto temporalInput(const void* state, double out[4]) noexcept -> bool
+{
+    const auto& temporal = *static_cast<const TemporalState*>(state);
+    std::copy_n(temporal.current.data(), 4, out);
+    return temporal.initialized;
+}
+
+auto setTemporalInput(void* state, bool evaluated, const double input[4]) noexcept -> void
+{
+    auto& temporal = *static_cast<TemporalState*>(state);
+    temporal = {};
+    std::copy_n(input, 4, temporal.current.data());
+    temporal.initialized = evaluated;
+}
+
 auto logicalNodes(std::size_t& count) noexcept -> const LogicalNodeDescriptor*
 {
     count = descriptors.size();

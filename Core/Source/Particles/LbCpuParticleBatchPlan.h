@@ -36,7 +36,9 @@ enum class BatchStepKind : std::uint8_t {
     OwnerPhase,    // #316 the phase of the system's owner (op 0: Current Phase, 1: Phase Time)
     Compare,       // #151 a Compare node (op = its operation, aux = mask column or kLbNoMask, auxCount = condition + 1)
     Gate,          // #151 a gate's number and working columns from its stored state (aux = gate)
-    GateSignal     // #151 a Signal that reaches a gate (aux = gateSignals): the new number, the masks of what it sends
+    GateSignal,    // #151 a Signal that reaches a gate (aux = gateSignals): the new number, the masks of what it sends
+    BranchClock,   // #151 Branch Time (aux = clock)
+    Temporal       // #151 a node of Previous Value (aux = temporals)
 };
 
 // #270 (docs/design/vm-speed.md B): how often a step's result can change, from its inputs: a value made only from
@@ -108,6 +110,22 @@ struct BatchGateSignal final {
     std::uint32_t masks = 0;        // a column per branch: the particles the gate then sends for
 };
 
+// #151: the clock a Branch Time node reads: how long the branch `guard` has run for the particle. `runs`: whether it runs
+// in this plan. Update keeps it in ParticleStorage::clocks; a Spawn stage runs once, at 0.
+struct BatchClock final {
+    std::uint32_t guard = 0;
+    bool runs = false;
+};
+
+// #151: a node of Previous Value. `state`: the first of 1 + width columns of ParticleStorage::logical (whether there was an
+// evaluation, then its input), or none in Spawn, which runs once. `input`: the input's first column.
+struct BatchTemporal final {
+    std::uint32_t node = 0;
+    TemporalSettings settings{};
+    std::uint32_t input = 0;
+    std::uint32_t state = kLbNoMask;
+};
+
 struct ParticleBatchPlan final {
     static constexpr std::size_t batchSize = kLbBatchLanes;
     bool enabled = false;
@@ -133,15 +151,21 @@ struct ParticleBatchPlan final {
     std::vector<std::uint32_t> masks;
     std::uint32_t emits = 0;               // Emit Event commands
     std::vector<BatchGate> gates;
+    std::uint32_t gateStates = 0;          // columns of ParticleStorage::logical, those of branches that do not run too
+    std::vector<BatchClock> clocks;
+    std::vector<BatchTemporal> temporals;
+    // Whether the block's values leave something for the next step besides the Compare nodes and gates.
+    auto keepsValues() const noexcept -> bool { return !clocks.empty() || !temporals.empty(); }
     std::vector<BatchGateSignal> gateSignals;
     bool entryMasked = false;              // a gate decides about a command of the entry's
     // #151: program nodes of the Compare nodes that remember their last condition. Update keeps it in
     // ParticleStorage::conditions, from the output columns `conditionColumns`; a Spawn stage runs once, from false.
+    // A node in a branch that does not run has no column (kLbNoMask): it keeps its condition.
     std::vector<std::uint32_t> conditionNodes, conditionColumns;
     // #151: what the stage publishes (Game I/O), in the interpreter's order.
     std::vector<BatchOutput> outputs;
     std::vector<const Io*> signalOutputs;
-    auto publishes() const noexcept -> std::size_t { return outputs.size() + signalOutputs.size(); }
+    std::size_t publishes = 0;             // entries a particle can publish
     std::vector<std::uint32_t> inputs;     // first column of each input
     std::vector<std::uint8_t> inputTypes;  // LbVmType of each input
     std::vector<float> callConstants;      // per Call step: the packed input defaults (aux = offset)

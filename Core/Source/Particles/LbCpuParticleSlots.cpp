@@ -46,9 +46,9 @@ auto System::reserveSlots(std::size_t needed) noexcept -> Result
         if ((eventPointKinds & kLbEventEmitted) != 0)
             for (auto& lane : updateLanes)
                 lane.events.points.reserve(std::min<std::size_t>(kLbMaxEventPoints, target * updateBatch.emits));
-        if (updateBatch.publishes() != 0)
+        if (updateBatch.publishes != 0)
             for (auto& lane : updateLanes)
-                lane.events.published.reserve(std::min(pending.size(), target * updateBatch.publishes()));
+                lane.events.published.reserve(std::min(pending.size(), target * updateBatch.publishes));
         // #270 D: the Update chunk widens with the slots, here where storage grows, not in a frame: a prepared pool
         // host (every slot reserved) runs its frames at its widest chunk without allocating.
         widenUpdateBatch(target);
@@ -62,19 +62,25 @@ auto System::reserveSlots(std::size_t needed) noexcept -> Result
 
 void System::widenUpdateBatch(std::size_t particles) noexcept
 {
-    if (!updateBatch.enabled || updateBatch.width >= updateBatch.maxWidth || particles <= updateBatch.width) return;
-    auto lanes = updateBatch.width;
-    while (lanes < updateBatch.maxWidth && lanes < particles) lanes *= 2;
-    // Out of memory keeps the current width; a lane whose blocks are still narrower is resized by updateBatches.
-    try
-    {
-        updateBatch.setWidth(lanes);
+    if (!updateBatch.enabled) return;
+    const auto widen = [&](ParticleBatchPlan& plan) {
+        if (plan.width >= plan.maxWidth || particles <= plan.width) return;
+        auto lanes = plan.width;
+        while (lanes < plan.maxWidth && lanes < particles) lanes *= 2;
+        plan.setWidth(lanes);
         for (auto& lane : updateLanes)
         {
             lane.planReady = false;
+            if (lane.block.size() >= lanes) continue;
             lane.block.resize(lanes);
             lane.failBlock.resize(lanes);
         }
+    };
+    // Out of memory keeps the current width; a lane whose blocks are still narrower is resized by updateBatches.
+    try
+    {
+        widen(updateBatch);
+        for (auto& plan : phasePlans[1]) widen(plan);
     }
     catch (const std::bad_alloc&) {}
 }
@@ -96,7 +102,7 @@ auto System::memoryBytes() const noexcept -> std::uint64_t
     if (sharedUpdateWork.data) bytes += stages[1].workStride;
     if (sharedSpawnDefaults.data) bytes += stages[0].defaultStride * sizeof(double);
     if (sharedUpdateDefaults.data) bytes += stages[1].defaultStride * sizeof(double);
-    for (const auto* plan : {&spawnBatch, &updateBatch}) bytes += plan->scratch.capacity() * sizeof(float);
+    eachPlan([&](const ParticleBatchPlan& plan) { bytes += plan.scratch.capacity() * sizeof(float); });
     return bytes;
 }
 } // namespace liberafx::cpu_particle_detail

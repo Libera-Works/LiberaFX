@@ -8,8 +8,8 @@ namespace LiberaFx.Tests;
 // has two CPU systems at the root and the same two in a Spawnable Group ("start"). The game signals "loop" and "end" enter the
 // root's phases, "groupLoop" and "groupEnd" the instance's. Each Update writes what its own nodes read into the size, and what the
 // owner's nodes give through a Particle Input into the position: x = the phase (1, 2, 3), y = Phase Time. Spawn sets
-// the life: 1000 x phase + Phase Time. The "time" systems use Phase Time only (x = 1) and run on the batch path; an Enum
-// Select that Current Phase drives keeps the "select" systems on the interpreter.
+// the life: 1000 x phase + Phase Time. The "time" systems use Phase Time only (x = 1); in the "select" systems Current
+// Phase drives an Enum Select.
 // CpuPhase.ids: the root's select and time system, the group, its select and time system.
 internal static class PhaseFixtures
 {

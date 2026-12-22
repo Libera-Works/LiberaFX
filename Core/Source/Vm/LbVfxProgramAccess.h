@@ -15,7 +15,7 @@ struct ProgramView final {
     std::size_t routes = 0;
     std::uint32_t routeCount = 0;
     std::uint16_t enumSelectCount = 0, branchGuardCount = 0, logicalInstructionCount = 0;
-    std::size_t enumSelects = 0, branchGuards = 0, enumMetadata = 0; // Enum Select and guard records, their case lists
+    std::size_t enumSelects = 0, branchGuards = 0, enumMetadata = 0, branchClocks = 0; // Enum Select and guard records, their case lists
     std::size_t logicalInstructions = 0; // LFLE records, in the order their Signals are sent
     std::uint32_t signalQueueCapacity = 0;
     const CustomNodeBinding* bindings = nullptr;
@@ -68,6 +68,7 @@ struct ProgramAccess final {
         out.branchGuardCount = program.branchGuardCount_;
         out.enumSelects = program.enumSelectRecordsOffset_;
         out.branchGuards = program.enumGuardRecordsOffset_;
+        out.branchClocks = program.branchClockOffset_;
         out.enumMetadata = program.enumBranchMetadataOffset_;
         out.logicalInstructionCount = program.logicalInstructionCount_;
         out.logicalInstructions = program.logicalInstructionRecordsOffset_;
@@ -84,6 +85,23 @@ struct InstanceAccess final {
     static auto state(Instance& instance, std::uint32_t index) noexcept -> void*
     {
         return reinterpret_cast<std::uint8_t*>(instance.work_) + ProgramAccess::view(*instance.program_).bindings[index].stateOffset;
+    }
+    // The seconds branch `guard` has run (Branch Time), or below 0 before its first evaluation. Set it only between updates.
+    static auto branchClock(const Instance& instance, std::uint32_t guard) noexcept -> double
+    {
+        const auto* clock = clockBytes(instance, guard);
+        return read64(clock + 16) == 0 ? -1.0 : readDouble(clock);
+    }
+    static void setBranchClock(Instance& instance, std::uint32_t guard, double seconds) noexcept
+    {
+        auto* clock = clockBytes(instance, guard);
+        writeDouble(clock, seconds < 0 ? 0.0 : seconds);
+        writeDouble(clock + 8, 0.0);
+        write64(clock + 16, seconds < 0 ? 0 : UINT64_MAX); // any update but the next one
+    }
+    static auto clockBytes(const Instance& instance, std::uint32_t guard) noexcept -> std::uint8_t*
+    {
+        return reinterpret_cast<std::uint8_t*>(instance.work_) + ProgramAccess::view(*instance.program_).branchClocks + std::size_t{guard} * 24;
     }
     // The phase an Instance's Current Phase and Phase Time gave at its last evaluation. Read when it is not running.
     static auto phase(const Instance& instance) noexcept -> OwnerPhase

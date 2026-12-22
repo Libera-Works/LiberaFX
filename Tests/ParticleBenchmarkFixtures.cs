@@ -135,8 +135,8 @@ internal static class ParticleBenchmarkFixtures
                         File.WriteAllBytes(Path.Combine(directory, "CpuLogical-aot-" + mode + ".lfxp"),
                             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(logical)));
                 }
-                // #151: Game I/O of the stages.
-                ParticleGameIoFixtures.Write(directory, graph, shortLived, CompareVariant(graph, "late-error"), referenceOptions);
+                // #151: Game I/O of the stages, branches that Current Phase chooses.
+                ParticleStageFixtures.Write(directory, graph, shortLived, CompareVariant(graph, "late-error"), referenceOptions);
                 // #270: steps every particle shares: constants, the effect's time and the host's quality tier.
                 File.WriteAllBytes(Path.Combine(directory, "CpuBatch-shared.lfxp"),
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(SharedVariant(shortLived), options: referenceOptions)));

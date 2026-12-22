@@ -180,8 +180,8 @@ auto builtinChanges(const CustomNodeDescriptor& descriptor) noexcept -> cpu_part
 
 // #151: the Enum values of a stage program. An Enum comes from a literal (a group's Enum input included), so which branch
 // of an Enum Select runs is known when the plan is built: the nodes of the others are left out, as the interpreter skips
-// them. Current Phase is the one other source: it can change every step, so an Enum Select it drives keeps the stage on the
-// interpreter.
+// them. Current Phase is the one other source: it can change every step, so a stage whose branches it chooses has a plan
+// for each phase, in which it is a literal too.
 struct EnumBranches final {
     struct Known final {
         std::uint32_t word = 0, column = 0; // the program value word and the plan column it had then
@@ -332,15 +332,8 @@ namespace liberafx::cpu_particle_detail {
 using namespace vfx_runtime_detail;
 using namespace cpu_particle_batch_detail;
 
-void System::buildBatches()
-{
-    buildBatch(1);
-    // Births can be reordered only when both stages have no external effects.
-    if (updateBatch.enabled) buildBatch(0);
-    else if (nonzero(stages[0].entry)) stages[0].planFallback = CpuBatchFallback::SpawnNeedsUpdate;
-}
-
-auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std::uint32_t& failNode) -> CpuBatchFallback
+auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std::uint32_t& failNode,
+    std::int32_t phase) -> CpuBatchFallback
 {
     using F = CpuBatchFallback;
     const auto& stage = stages[stageIndex];
@@ -405,16 +398,53 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
             }
         return column < columnFinite.size() && columnFinite[column] != 0;
     };
+    const auto logicalRecord = [&](std::uint32_t index) -> const std::uint8_t* {
+        for (auto logical = 0u; logical < view.logicalInstructionCount; ++logical)
+        {
+            const auto* record = view.bytes + view.logicalInstructions + std::size_t{logical} * kLbLogicalInstructionRecordSize;
+            if (read32(record) == index) return record;
+        }
+        return nullptr;
+    };
+    // The place of what a Logical node keeps is the same in the plans of every phase, so a node that does not run has one too.
+    const auto keepLogical = [&](std::uint32_t index) {
+        const auto* record = logicalRecord(index);
+        const auto* descriptor = view.bindings[index].logicalDescriptor;
+        auto gate = GateSettings{};
+        auto compare = CompareSettings{};
+        auto temporal = TemporalSettings{};
+        if (record == nullptr) return;
+        if (temporalSettings(descriptor, read32(record + 24), temporal)) plan.gateStates += stageIndex == 1 ? 1u + temporal.width : 0u;
+        else if (gateSettings(descriptor, read32(record + 24), gate)) plan.gateStates += stageIndex == 1 && gate.keepsState() ? 1u : 0u;
+        else if (compareSettings(descriptor, read32(record + 24), compare) && compare.risingEdge)
+        {
+            targets.clear();
+            routeTargets(view, index, 0, targets);
+            if (targets.empty()) return;
+            plan.conditionNodes.push_back(index);
+            if (stageIndex == 1) plan.conditionColumns.push_back(kLbNoMask);
+        }
+    };
+    const auto clockOf = [&](std::uint32_t guard, bool runs) {
+        for (auto clock = std::size_t{}; clock < plan.clocks.size(); ++clock)
+            if (plan.clocks[clock].guard == guard) return static_cast<std::uint32_t>(clock);
+        plan.clocks.push_back({guard, runs});
+        return static_cast<std::uint32_t>(plan.clocks.size() - 1);
+    };
     for (auto index = 0u; index < view.nodeCount; ++index)
     {
         auto outputCount = std::uint32_t{1}; // #270: the step's result words
         auto pure = true;                    // #270: the result depends on the inputs only,
         auto least = ValueChange::Constant;  // or also on something that changes this often
         const auto node = view.node(index);
-        if (auto active = true; node.guard != kLbNoInput)
+        auto active = true;
+        if (node.guard != kLbNoInput && !branches.active(node.guard, active)) return fail(F::BranchGuard, index);
+        if (!active)
         {
-            if (!branches.active(node.guard, active)) return fail(F::BranchGuard, index);
-            if (!active) continue; // its values stay undefined: a step that read them would end the plan
+            // Its values stay undefined: a step that read them would end the plan. What it keeps for the particle stays.
+            if (node.kind == NodeKind::Logical) keepLogical(index);
+            if (node.kind == NodeKind::BranchTime) clockOf(node.guard, false);
+            continue;
         }
         if (node.kind == NodeKind::Alias) continue;
         auto count = std::uint8_t{};
@@ -472,6 +502,14 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
             step.op = node.kind == NodeKind::PhaseTime ? 1 : 0;
             least = ValueChange::Frame;
             if (count < 1 || !map.define(operandWords[0], 1, step.output)) return columns();
+            if (step.op == 0 && phase != kLbAnyPhase) branches.known.push_back({operandWords[0], step.output, phase});
+            break;
+        case NodeKind::BranchTime:
+            pure = false;
+            step.kind = BatchStepKind::BranchClock;
+            if (count < 2 || operandWords[1] != node.guard) return fail(F::StatefulNode, index);
+            step.aux = clockOf(node.guard, true);
+            if (!map.define(operandWords[0], 1, step.output)) return columns();
             break;
         case NodeKind::Curve:
             if (count != 6) return fail(F::Operation, index);
@@ -546,11 +584,27 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
         {
             // Compare changes with the values. The gates also change while Signals run (`arrive` below); the other Logical
             // nodes keep more than a number.
-            const auto* record = static_cast<const std::uint8_t*>(nullptr);
-            for (auto logical = 0u; logical < view.logicalInstructionCount && record == nullptr; ++logical)
+            const auto* record = logicalRecord(index);
+            if (auto temporal = BatchTemporal{}; record != nullptr &&
+                temporalSettings(view.bindings[index].logicalDescriptor, read32(record + 24), temporal.settings))
             {
-                const auto* candidate = view.bytes + view.logicalInstructions + std::size_t{logical} * kLbLogicalInstructionRecordSize;
-                if (read32(candidate) == index) record = candidate;
+                const auto width = temporal.settings.width;
+                pure = false;
+                step.kind = BatchStepKind::Temporal;
+                step.aux = static_cast<std::uint32_t>(plan.temporals.size());
+                temporal.node = index;
+                if (count != (width == 0 ? 3u : 4u)) return fail(F::Logical, index);
+                if (width != 0 && !addInput(operandWords[3], static_cast<std::uint8_t>(kLbTypeFloat + width - 1))) return columns();
+                if (width != 0) temporal.input = plan.inputs[step.firstInput];
+                outputCount = std::max<std::uint32_t>(1, width);
+                if (!map.define(operandWords[2], outputCount, step.output)) return columns();
+                if (stageIndex == 1)
+                {
+                    temporal.state = plan.gateStates;
+                    plan.gateStates += 1u + width;
+                }
+                plan.temporals.push_back(temporal);
+                break;
             }
             auto gate = BatchGate{};
             if (record != nullptr && count == 3 &&
@@ -558,9 +612,7 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
             {
                 pure = false;
                 gate.node = index;
-                if (stageIndex == 1 && gate.settings.keepsState())
-                    gate.state = static_cast<std::uint32_t>(std::count_if(plan.gates.begin(), plan.gates.end(),
-                        [](const BatchGate& other) { return other.state != kLbNoMask; }));
+                if (stageIndex == 1 && gate.settings.keepsState()) gate.state = plan.gateStates++;
                 step.kind = BatchStepKind::Gate;
                 step.aux = static_cast<std::uint32_t>(plan.gates.size());
                 if (!map.define(operandWords[2], 1, step.output) || !plan.allocate(2, gate.working)) return columns();
@@ -621,7 +673,6 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
             continue;
         }
         default:
-            // Branch Time keeps per-instance state.
             return fail(F::StatefulNode, index);
         }
         if (pure)
@@ -656,7 +707,8 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
         case BatchStepKind::Attribute:
         case BatchStepKind::LifetimeColor:
         case BatchStepKind::Compare:
-        case BatchStepKind::Gate: markFinite(0, outputCount); break;
+        case BatchStepKind::Gate:
+        case BatchStepKind::Temporal: markFinite(0, outputCount); break;
         case BatchStepKind::Call:
         case BatchStepKind::CallBatch:
         {
@@ -845,85 +897,9 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
             [&](const BatchUniform& entry) { return entry.column == cached.second; });
         if (!uniform) constantColumns.push_back(cached.second);
     }
+    plan.publishes = plan.outputs.size() + plan.signalOutputs.size();
     plan.fusedLifetimeColors = fuseLifetimeColor(plan, constantColumns);
     gatherSharedSteps(plan);
     return F::None;
-}
-
-void System::buildBatch(std::uint32_t stageIndex)
-{
-    auto plan = ParticleBatchPlan{};
-    auto& stage = stages[stageIndex];
-    const auto noteFallback = [&](CpuBatchFallback reason, std::uint32_t node) {
-        stage.planFallback = reason;
-        stage.planNode = {};
-        const auto view = ProgramAccess::view(stage.program);
-        if (node < view.nodeCount) std::memcpy(stage.planNode.data(), view.nodeId(node), 16);
-    };
-    try
-    {
-        auto node = UINT32_MAX;
-        const auto reason = decodeBatch(stageIndex, plan, node);
-        if (reason != CpuBatchFallback::None) return noteFallback(reason, node);
-        // #270 D: Update may run chunks wider than 32 when its blocks are independent (the condition for lanes,
-        // too): up to the widest power of two whose columns fit in kLbBatchChunkBytes, no wider than the system's
-        // capacity, up to kLbBatchMaxWidth. The plan starts 32 wide (a prepared host holds no more) and widens
-        // with the live particles (updateBatches).
-        if (stageIndex == 1 && plan.threadSafe)
-        {
-            auto lanes = static_cast<std::uint32_t>(kLbBatchLanes);
-            while (lanes * 2 <= kLbBatchMaxWidth && lanes * 2 <= capacity &&
-                   std::size_t{plan.columns} * lanes * 2 * sizeof(float) <= kLbBatchChunkBytes)
-                lanes *= 2;
-#if defined(LIBERAFX_PHASE_TIMERS) || defined(LIBERAFX_BATCH_WIDTH_KNOB)
-            // #270 measure (timer builds, or a plain build defining LIBERAFX_BATCH_WIDTH_KNOB): LIBERAFX_BATCH_MAX_WIDTH
-            // caps the chunk, for the width sweep. Read once per plan, never in the step.
-            if (const auto* cap = std::getenv("LIBERAFX_BATCH_MAX_WIDTH"))
-                while (lanes > kLbBatchLanes && lanes > static_cast<std::uint32_t>(std::strtoul(cap, nullptr, 10))) lanes /= 2;
-#endif
-            plan.maxWidth = lanes;
-        }
-    }
-    catch (const std::bad_alloc&)
-    {
-        return noteFallback(CpuBatchFallback::OutOfMemory, UINT32_MAX);
-    }
-    // Eligible stages have no persistent state; their only mutable inputs are the per-step bound inputs. A single VM
-    // serves unbatched births and the ordered replay after a value error; with bound inputs it owns the defaults
-    // they are written into, so refreshBatchInputs reads back exactly what the interpreter evaluates with.
-    auto& work = stageIndex == 1 ? sharedUpdateWork : sharedSpawnWork;
-    auto& defaults = stageIndex == 1 ? sharedUpdateDefaults : sharedSpawnDefaults;
-    auto& handle = stageIndex == 1 ? sharedUpdateEntry : sharedSpawnEntry;
-    try
-    {
-        work.allocate(stage.workStride, stage.program.workAlignment());
-        defaults.allocate(stage.defaultStride * sizeof(double), stage.program.defaultsAlignment());
-        if (stageIndex == 1)
-            particleData.conditions.assign(plan.conditionNodes.size(), std::vector<std::uint8_t>(particleData.slots));
-        if (stageIndex == 1)
-            particleData.logical.assign(static_cast<std::size_t>(std::count_if(plan.gates.begin(), plan.gates.end(),
-                [](const BatchGate& gate) { return gate.state != kLbNoMask; })), std::vector<double>(particleData.slots));
-        if (plan.emits != 0)
-            spawnEvents.points.reserve(std::min<std::size_t>(kLbMaxEventPoints, spawnEvents.points.capacity() + kLbBatchLanes * plan.emits));
-        // A block of births keeps everything both stages publish: it is recorded particle by particle.
-        spawnEvents.publishLimit += kLbBatchLanes * plan.publishes();
-        spawnEvents.published.reserve(spawnEvents.publishLimit);
-    }
-    catch (const std::bad_alloc&)
-    {
-        return noteFallback(CpuBatchFallback::OutOfMemory, UINT32_MAX);
-    }
-    auto reference = std::make_unique<Instance>();
-    if (reference->initialize(stage.program, static_cast<double*>(work.data), stage.workStride / sizeof(double),
-            static_cast<double*>(defaults.data), stage.defaultStride) != Result::Ok ||
-        reference->bindSignal(stage.entry.data(), handle) != Result::Ok ||
-        reference->setSignalObserver(observe, this) != Result::Ok)
-        return noteFallback(CpuBatchFallback::OutOfMemory, UINT32_MAX);
-    (stageIndex == 1 ? sharedUpdate : sharedSpawn) = std::move(reference);
-    stages[stageIndex].work.reset();
-    stages[stageIndex].defaults.reset();
-    stage.planFallback = CpuBatchFallback::None;
-    plan.enabled = true;
-    (stageIndex == 1 ? updateBatch : spawnBatch) = std::move(plan);
 }
 } // namespace liberafx::cpu_particle_detail

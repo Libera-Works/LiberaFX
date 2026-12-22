@@ -201,6 +201,32 @@ void compare(ParticleBatchPlan& plan, const BatchStep& step, const ParticleStora
     for (auto p = std::size_t{}; p < size; ++p) mask[p] = previous[particles[p]] != 0 ? 0.0f : out[p];
 }
 
+// #151: a node of Previous Value (sampleTemporal in LbTemporalNodes.h).
+auto temporal(ParticleBatchPlan& plan, const BatchStep& step, const ParticleStorage& data, const std::uint32_t* particles,
+    std::size_t size) noexcept -> Result
+{
+    const auto& node = plan.temporals[step.aux];
+    const auto width = std::uint32_t{node.settings.width};
+    if (width != 0 && !step.inputsFinite && !finiteWords(plan.column(node.input), width, size, plan.width)) return Result::NonFinite;
+    const auto* evaluated = node.state == kLbNoMask ? nullptr : data.logical[node.state].data();
+    if (width == 0)
+        for (auto p = std::size_t{}; p < size; ++p) plan.column(step.output)[p] = evaluated && evaluated[particles[p]] != 0 ? 1.0f : 0.0f;
+    for (auto word = 0u; word < width; ++word)
+    {
+        auto* out = plan.column(step.output + word);
+        const auto* in = plan.column(node.input + word);
+        if (node.settings.snapshot || !evaluated)
+        {
+            std::copy_n(in, size, out);
+            continue;
+        }
+        const auto* before = data.logical[node.state + 1 + word].data();
+        for (auto p = std::size_t{}; p < size; ++p)
+            out[p] = evaluated[particles[p]] != 0 ? static_cast<float>(before[particles[p]]) : in[p];
+    }
+    return Result::Ok;
+}
+
 // #151: a gate's number and working columns at the start of the step.
 void startGate(ParticleBatchPlan& plan, const BatchGate& gate, const ParticleStorage& data, const std::uint32_t* particles,
     std::size_t size) noexcept
@@ -529,6 +555,12 @@ auto System::runBatchSteps(ParticleBatchPlan& plan, std::size_t firstStep, std::
         case BatchStepKind::Table: status = table(plan, step, size); break;
         case BatchStepKind::Time:
             for (auto p = std::size_t{}; p < size; ++p) out[p] = static_cast<float>(data.age[particles[p]]);
+            break;
+        case BatchStepKind::Temporal: status = temporal(plan, step, data, particles, size); break;
+        case BatchStepKind::BranchClock:
+            for (auto p = std::size_t{}; p < size; ++p)
+                out[p] = data.clocks.empty() || &plan == &spawnBatch ? 0.0f
+                    : static_cast<float>(branchClock(data.clocks[step.aux][particles[p]], true));
             break;
         case BatchStepKind::OwnerPhase:
             if (ownerPhase.seconds < 0) status = Result::InvalidArgument;

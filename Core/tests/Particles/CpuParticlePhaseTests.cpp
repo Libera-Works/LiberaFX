@@ -126,17 +126,15 @@ void play(const std::vector<std::uint8_t>& bytes, const Ids& ids, const Mode& mo
             for (auto phase = 0; phase < 3; ++phase)
                 require(seen[index].phases[phase] && seen[index].births[phase] != 0, std::string(mode.name) +
                     ": a phase was not played, or no particle was born in it.");
-    // Phase Time alone stays on the batch path; an Enum Select that Current Phase drives does not.
+    // Both stay on the batch path: an Enum Select that Current Phase drives has a plan for each phase (#151).
     auto effect = EffectStatistics{};
     auto systems = std::vector<SystemStatistics>{};
     check(host->statistics(effect, &systems));
     require(systems.size() == 4, "The fixture does not have four systems.");
     for (const auto& system : systems)
     {
-        const auto time = std::equal(ids[1].begin(), ids[1].end(), system.id.begin()) || std::equal(ids[4].begin(), ids[4].end(), system.id.begin());
         const auto reason = system.stages[1].fallback;
-        require(!mode.batching ? reason == CpuBatchFallback::Disabled : time ? reason == CpuBatchFallback::None :
-                reason == CpuBatchFallback::EnumSelect || reason == CpuBatchFallback::BranchGuard,
+        require(reason == (mode.batching ? CpuBatchFallback::None : CpuBatchFallback::Disabled),
             std::string(mode.name) + ": an Update stage reported " + cpuBatchFallbackName(reason));
     }
     check(host->stop());

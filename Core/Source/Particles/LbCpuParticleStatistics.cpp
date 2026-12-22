@@ -64,10 +64,11 @@ std::uint64_t CpuParticleWorld::reservedBytes() const noexcept
         for (const auto& stage : system.stages)
             bytes += (stage.bytes ? stage.bytes->size() : 0) + stage.bindings.capacity() * sizeof(CustomNodeBinding) +
                      stage.io.capacity() * sizeof(stage.io.front());
-        for (const auto* plan : {&system.spawnBatch, &system.updateBatch})
-            bytes += plan->uniforms.capacity() * sizeof(BatchUniform) + plan->values.capacity() * sizeof(BatchStep) +
-                     plan->commands.capacity() * sizeof(BatchCommand) + plan->inputs.capacity() * 4 +
-                     plan->inputTypes.capacity() + plan->callConstants.capacity() * sizeof(float);
+        system.eachPlan([&](const ParticleBatchPlan& plan) {
+            bytes += plan.uniforms.capacity() * sizeof(BatchUniform) + plan.values.capacity() * sizeof(BatchStep) +
+                     plan.commands.capacity() * sizeof(BatchCommand) + plan.inputs.capacity() * 4 +
+                     plan.inputTypes.capacity() + plan.callConstants.capacity() * sizeof(float);
+        });
         // #151 part 3: the lanes' plan copies and death lists.
         for (const auto& lane : system.updateLanes)
             bytes += sizeof(lane) + lane.plan.scratch.capacity() * sizeof(float) + lane.plan.values.capacity() * sizeof(BatchStep) +

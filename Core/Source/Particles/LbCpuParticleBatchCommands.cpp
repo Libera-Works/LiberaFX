@@ -211,10 +211,12 @@ auto System::runCompareCommands(ParticleBatchPlan& plan, const std::uint32_t* pa
     for (auto index = std::size_t{}; index < plan.conditionColumns.size(); ++index)
     {
         auto* last = particleData.conditions[index].data();
+        if (plan.conditionColumns[index] == kLbNoMask) continue; // its branch does not run
         const auto* now = plan.column(plan.conditionColumns[index]) + first;
         for (auto p = std::size_t{}; p < size; ++p) last[particles[first + p]] = now[p] != 0 ? 1 : 0;
     }
     storeGates(plan, particleData, particles, first, size);
+    keepValues(plan, particles, first, size);
     auto sends = false;
     for (const auto mask : plan.masks)
     {
@@ -245,6 +247,27 @@ auto System::runCompareCommands(ParticleBatchPlan& plan, const std::uint32_t* pa
     return plan.generated;
 }
 
+void System::keepValues(const ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t first, std::size_t size) noexcept
+{
+    if (!plan.keepsValues() || &plan == &spawnBatch) return; // a Spawn stage runs once
+    for (const auto& node : plan.temporals)
+    {
+        auto* evaluated = particleData.logical[node.state].data();
+        for (auto p = first; p < first + size; ++p) evaluated[particles[p]] = 1;
+        for (auto word = 0u; word < node.settings.width; ++word)
+        {
+            auto* kept = particleData.logical[node.state + 1 + word].data();
+            const auto* in = plan.column(node.input + word);
+            for (auto p = first; p < first + size; ++p) kept[particles[p]] = in[p];
+        }
+    }
+    for (auto index = std::size_t{}; index < plan.clocks.size(); ++index)
+    {
+        auto* clock = particleData.clocks[index].data();
+        for (auto p = first; p < first + size; ++p) clock[particles[p]] = branchClock(clock[particles[p]], plan.clocks[index].runs);
+    }
+}
+
 void System::keepOutputs(const ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t first, std::size_t size,
     BatchEvents& blockEvents) const noexcept
 {
@@ -263,6 +286,7 @@ void System::keepOutputs(const ParticleBatchPlan& plan, const std::uint32_t* par
 auto System::runBatchCommands(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t first,
     std::size_t size, std::vector<std::uint32_t>* deaths, BatchEvents* blockEvents) noexcept -> Result
 {
+    if (plan.masks.empty() && plan.gates.empty()) keepValues(plan, particles, first, size);
     const auto begin = plan.masks.empty() && plan.gates.empty() ? std::size_t{}
         : runCompareCommands(plan, particles, first, size, blockEvents);
     if (begin == plan.generated && !plan.entryMasked &&

@@ -34,6 +34,7 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
         "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/fallback/cpu-particles.lfxp"
         "${batch}/CpuGameIo-properties.lfxp" "${batch}/CpuGameIo-signals.lfxp" "${batch}/CpuGameIo-default-signals.lfxp"
         "${batch}/CpuGameIo-dense.lfxp" --compare-error "${batch}/CpuGameIo-late-error.lfxp"
+        --phases "${batch}/CpuPhase-branches.lfxp"
         "${batch}/CpuConstraintCloth.lfxp" "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/constraint/constraint-rope.lfxp" --any "${batch}/CpuCollideRain.lfxp"
         "${fallback}")
 else()

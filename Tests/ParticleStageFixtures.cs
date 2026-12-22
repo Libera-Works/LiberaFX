@@ -2,8 +2,8 @@ using System.Text.Json;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 
-// #151: particle stages with Game I/O, for the batch test (Core/tests/Particles/CpuParticleBatchTests.cpp).
-internal static class ParticleGameIoFixtures
+// #151: particle stages with Game I/O and with branches that the owner's phase chooses, for the batch test (Core/tests/Particles/CpuParticleBatchTests.cpp).
+internal static class ParticleStageFixtures
 {
     public static void Write(string directory, GraphSnapshot graph, GraphSnapshot shortLived, GraphSnapshot lateError,
         VfxCompileOptions options)
@@ -18,13 +18,80 @@ internal static class ParticleGameIoFixtures
         Save("CpuGameIo-dense", Variant(shortLived, "signals", queueCapacity: 100), options);
         // The first error is on particle 40; what the particles before it published stays.
         Save("CpuGameIo-late-error", Variant(lateError, "signals"), options);
+        // The game signals "loop" and "end" enter the phases.
+        Save("CpuPhase-branches", PhaseVariant(shortLived), options);
         // Loop Clock keeps the time per particle: Update stays on the interpreter.
         Save("CpuBatch-fallback", Variant(graph, "clock"), options);
     }
 
+    // Current Phase chooses one of three values in both stages, each with nodes of its own: a Compare node whose Signal sets
+    // the velocity, a count of the stage's Signals (which waits while its branch does not run), Branch Time and
+    // Previous Value.
+    private static GraphSnapshot PhaseVariant(GraphSnapshot graph)
+    {
+        var phases = Guid.Parse("4a94e882-39e8-4efb-92c7-180000000030");
+        GraphNodeSnapshot Create(GraphNodeDefinition definition, params (string Id, string Type, object Value)[] parameters) =>
+            new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
+                Parameters: parameters.Select(parameter =>
+                    new NodeParameterSnapshot(parameter.Id, parameter.Type, JsonSerializer.SerializeToElement(parameter.Value))).ToArray());
+        GraphNodeSnapshot Transform(GraphNodeSnapshot stage)
+        {
+            if (CpuParticleSchema.IsContainer(stage.Kind))
+                return stage with { ChildGraph = stage.ChildGraph! with { Nodes = stage.ChildGraph.Nodes.Select(Transform).ToArray() } };
+            if (CpuParticleSchema.Name(stage.Kind) is not ("CpuParticleSpawn" or "CpuParticleUpdate")) return stage;
+            var nodes = stage.ChildGraph!.Nodes.ToList();
+            var edges = stage.ChildGraph.Connections.ToList();
+            GraphNodeSnapshot Add(string kind, params (string Id, string Type, object Value)[] parameters)
+            {
+                var node = Create(GraphNodeDefinition.All.Single(item => item.TypeName == kind), parameters);
+                nodes.Add(node); return node;
+            }
+            void Wire(GraphNodeSnapshot source, GraphNodeSnapshot target, string? input, string? output = null) =>
+                edges.Add(new(source.Id, target.Id, input, output ?? GraphNodeDefinition.All.Single(item => item.Kind == source.Kind).OutputPorts?.FirstOrDefault()?.Id));
+            var last = nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
+            var select = Create(GraphEnumBranchSchema.NodeDefinitions.Single(item => item.PortType == "Float" &&
+                GraphEnumBranchSchema.TryGetSelector(item.Kind, out var type, out _, out _) && type == phases));
+            nodes.Add(select);
+            Wire(Add("CurrentPhase"), select, "selector", "phase");
+            GraphNodeSnapshot Case(int index, double scale, GraphNodeSnapshot added, string? output = null)
+            {
+                var number = Add("Multiply", ("b", "float", scale)); Wire(Add("CpuParticleId"), number, "a");
+                var value = Add("Add"); Wire(number, value, "a"); Wire(added, value, "b", output);
+                Wire(value, select, GraphEnumBranchSchema.CasePortId(index));
+                return value;
+            }
+            var first = Case(0, .01, Add("EnumBranchTime"));
+            var compare = Add(GraphLogicalSchema.CompareKind,
+                ("operation", "enum:" + GraphLogicalSchema.CompareOperatorTypeId.ToString("D"), 5),
+                ("mode", "enum:" + GraphLogicalSchema.CompareModeTypeId.ToString("D"), 0));
+            Wire(first, compare, "a"); Wire(Add("Float", ("value", "float", .3)), compare, "b");
+            var kick = Add("CpuParticleSetVelocity", ("value", "vector3", new double[] { 1, 2, -.5 }));
+            Wire(compare, kick, "signal", GraphLogicalSchema.EventOutput);
+            var count = Add(GraphLogicalSchema.SignalToNumberKind, ("mode", $"enum:{GraphLogicalSchema.SignalToNumberModeTypeId:D}", 2));
+            Case(1, -.02, count, "value");
+            var earlier = Add("PreviousValue", ("valueType", TemporalValueSchema.TypeParameter, 0));
+            Wire(Add("CpuParticleAge"), earlier, "value");
+            var sum = Add("Add"); Wire(Add("EnumBranchTime"), sum, "a"); Wire(earlier, sum, "b", "value");
+            Case(2, .5, sum);
+            var position = Add("ComposeVector3"); Wire(select, position, "x"); Wire(Add("CpuParticleAge"), position, "y");
+            var setPosition = Add("CpuParticleSetPosition"); Wire(position, setPosition, "value");
+            var flow = Add("Sequence", (SequenceSchema.OutputCountParameter, "int", 2));
+            Wire(last, flow, "signal", "then");
+            Wire(flow, count, "signal", SequenceSchema.OutputId(0));
+            Wire(flow, setPosition, "signal", SequenceSchema.OutputId(1));
+            return stage with { ChildGraph = stage.ChildGraph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() } };
+        }
+        GraphNodeSnapshot Root(string kind, params (string Id, string Type, object Value)[] parameters) =>
+            Create(GraphNodeDefinition.All.Single(item => item.TypeName == kind), parameters);
+        var (loop, end) = (Root("InputSignal", ("name", "string", "loop")), Root("InputSignal", ("name", "string", "end")));
+        var (enterLoop, enterEnd) = (Root("EnterLoop"), Root("EnterEnd"));
+        return graph with { Nodes = [.. graph.Nodes.Select(Transform), loop, end, enterLoop, enterEnd],
+            Connections = [.. graph.Connections, new(loop.Id, enterLoop.Id, "signal", "then"), new(end.Id, enterEnd.Id, "signal", "then")] };
+    }
+
     // "properties": two output Properties of values the Signals do not change. "signals": output Signals from a Compare node,
     // from the stage's flow and from an input Signal, which also sets the velocity and resets a count that an output Property
-    // publishes; Spawn publishes too.
+    // publishes; Spawn publishes too. Both stages publish what Previous Value gives for the velocity and the age.
     private static GraphSnapshot Variant(GraphSnapshot graph, string mode, int? queueCapacity = null)
     {
         Guid? received = null;
@@ -77,6 +144,14 @@ internal static class ParticleGameIoFixtures
                 Wire(from, flow, "signal", "then");
                 Wire(flow, Add("CpuParticleOutputSignal"), null, SequenceSchema.OutputId(0));
                 Wire(flow, Add("CpuParticleOutputSignal"), null, SequenceSchema.OutputId(spawn ? 1 : 2));
+                var before = Add("PreviousValue", ("valueType", TemporalValueSchema.TypeParameter, 2));
+                Wire(Add("CpuParticleVelocity"), before, "value");
+                Wire(before, Add("CpuParticleOutputVector3"), null, "value");
+                Wire(before, Add("CpuParticleOutputVector3"), null, "current");
+                Wire(before, Add("CpuParticleOutputBool"), null, "hasPrevious");
+                var earlier = Add("PreviousValue", ("valueType", TemporalValueSchema.TypeParameter, 0));
+                Wire(Add("CpuParticleAge"), earlier, "value");
+                Wire(earlier, Add("CpuParticleOutputFloat"), null, "value");
                 if (!spawn)
                 {
                     var compare = Add(GraphLogicalSchema.CompareKind,
@@ -95,7 +170,8 @@ internal static class ParticleGameIoFixtures
                     received = input.Id;
                     var push = Add("CpuParticleSetVelocity", ("value", "vector3", new double[] { 0, 5, 0 }));
                     Wire(input, push, "signal");
-                    var pushed = Add("Sequence", (SequenceSchema.OutputCountParameter, "int", 2));
+                    var pushed = Add("Sequence", (SequenceSchema.OutputCountParameter, "int", 3));
+                    Wire(pushed, earlier, "reset", SequenceSchema.OutputId(2));
                     Wire(push, pushed, "signal", "then");
                     Wire(pushed, Add("CpuParticleOutputSignal"), null, SequenceSchema.OutputId(0));
                     Wire(pushed, count, "reset", SequenceSchema.OutputId(1));
