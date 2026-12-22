@@ -4146,7 +4146,7 @@
         "Tests/Fixtures/Procedural/PixelPrograms.json",
         "Core/tests/Procedural/ProceduralResourceTests.cpp", "Core/tests/Procedural/PixelNoiseTests.cpp",
         "Core/tests/Procedural/PixelProgramBuilder.h", "Core/tests/Procedural/PixelProgramOperationTests.cpp",
-        "Core/Source/Procedural/LbPixelInterpreter.h", "Core/Source/Procedural/LbPixelShader.generated.inl", "Core/Source/Procedural/PixelShaderCpp.cmake",
+        "Core/Source/Procedural/LbPixelInterpreter.h", "Core/Source/Procedural/LbPixelShader.generated.inl", "Core/Source/Procedural/LbPixelShaderForm.inl", "Core/Source/Procedural/PixelShaderCpp.cmake",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaNativeRenderRhiTests.cpp",
         "Plugins/Godot/Tests/procedural_resources_smoke.gd",
         "Plugins/Unity/Editor/Tests/Procedural/LiberaProceduralVerification.cs",
