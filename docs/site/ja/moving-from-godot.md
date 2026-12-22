@@ -86,7 +86,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Draw Pass meshes (quad, mesh) | ✓ あり | **CPU / GPU Model Renderer** のカード（Engine Model か Procedural Model）。 |
 | Particle billboard mode | ✓ あり | **CPU / GPU Sprite Renderer** のカードと、その [Render Graph](render-graph.md)。 |
 | Align Y to Velocity | ✓ あり | Render Graph の向きのプリセット：**Camera Billboard（カメラを向く）**・**Particle Facing（速度の向き）**・**Target LookAt（対象を向く）**。固定の軸は **Facing** ノード。 |
-| Trails (ribbon / tube) | ✓ あり | パーティクルのトレイルに沿う **CPU/GPU Ribbon Renderer**、またはリボン点履歴を描く **Direct Ribbon Renderer**。軌跡の長さを一定に保つ（**長さ（距離）** / **最大の長さ**）、テクスチャをワールドに固定する（UV モード **タイル (ワールド)**）、長さに沿って細く・薄くする（Render Graph の **Normalized Age**）ことができる。[リボンレンダラー](ribbon-renderer.md) を参照。 筒の形はまだない（#149 の続き）。 |
+| Trails (ribbon / tube) | ✓ あり | パーティクルのトレイルに沿う **CPU/GPU Ribbon Renderer**、またはリボン点履歴を描く **Direct Ribbon Renderer**。軌跡の長さを一定に保つ（**長さ（距離）** / **最大の長さ**）、テクスチャをワールドに固定する（UV モード **タイル (ワールド)**）、長さに沿って細く・薄くする（Render Graph の **Normalized Age**）ことができる。[リボンレンダラー](ribbon-renderer.md) を参照。リボンそのものの筒の形はまだない。決まった曲線に沿う筒は、[Sweep](procedural-resources.md#sweep-along-a-spline) から始まる **Procedural Model** で作る（#192）。 |
 | Draw Order (View Depth, Lifetime) | ✓ あり | CPU・GPU の Sprite / Model Renderer の **パーティクルの並べ替え**：奥行き・距離・古い順・新しい順（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。正確か、速い近似の[並べ替えの方法](cpu-particles.md#sort-method)を選べる。レンダラー・エフェクトどうしの順番は [描画順](draw-order.md)。 |
 | Proximity Fade / Distance Fade | ✓ あり | [Procedural Material](procedural-resources.md#soft-particles) の **深度フェード**（ソフトパーティクル）と **カメラフェード** をアルファに掛ける。Engine Material でもできる。Material をつながないスプライトのレンダラーでは、**ソフト距離** と **カメラフェード** の設定で同じことができる。 |
 | Decal node | ✓ あり | Direct Draw の **Direct Decal Renderer**。パーティクルごとに 1 枚なら **CPU Decal Renderer**。[デカールのレンダラー](decal-renderer.md)を参照。 |
