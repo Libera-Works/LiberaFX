@@ -253,7 +253,7 @@ bool FLiberaScopeDrawsTest::RunTest(const FString&)
     {
         if (!scene.Play()) return false;
         for (const auto x : {-3.0, 3.0})
-            if (!TestEqual(TEXT("The Signal spawns an instance"), effect->FireGameSignalAtLocation(TEXT("place"), world3(x, 0, 0)), ELiberaRuntimeResult::Ok))
+            if (!TestEqual(TEXT("The Signal spawns an instance"), effect->SendSignalLocation(TEXT("place"), world3(x, 0, 0)), ELiberaRuntimeResult::Ok))
                 return false;
         // GPU decals come from rows that are read back a few frames later; the shaders compile on the way.
         for (auto frame = 0; frame < 30; ++frame)
@@ -299,14 +299,14 @@ bool FLiberaScopeLifeTest::RunTest(const FString&)
     auto scene = FScopeScene(*this);
     if (!scene.Load(directory, TEXT("scope-life.lfxp"))) return false;
     auto* listener = NewObject<ULiberaFinishTestListener>(scene.Actor);
-    scene.Effect->OnGameIoEvent.AddDynamic(listener, &ULiberaFinishTestListener::Hear);
+    scene.Effect->OnSignal.AddDynamic(listener, &ULiberaFinishTestListener::Hear);
     scene.Register();
     if (!scene.Play()) return false; // step 0
     for (auto step = 1; step <= 90; ++step)
     {
         if (const auto* names = fire.Find(step))
             for (const auto& name : *names)
-                TestEqual(*FString::Printf(TEXT("The game sends %s"), *name), scene.Effect->FireGameSignal(name), ELiberaRuntimeResult::Ok);
+                TestEqual(*FString::Printf(TEXT("The game sends %s"), *name), scene.Effect->SendSignal(name), ELiberaRuntimeResult::Ok);
         scene.Step();
         auto expected = hear.FindRef(step);
         expected.Sort();
@@ -315,7 +315,7 @@ bool FLiberaScopeLifeTest::RunTest(const FString&)
                 *FString::Join(expected, TEXT(", "))), listener->Heard == expected)) return false;
         listener->Heard.Reset();
     }
-    TestFalse(TEXT("With End automatically when idle off the effect waits"), scene.Effect->bRootFinished);
+    TestFalse(TEXT("With End automatically when idle off the effect waits"), scene.Effect->GetState() == ELiberaEffectState::Finished);
     return true;
 }
 #endif

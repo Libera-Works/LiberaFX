@@ -24,7 +24,7 @@ namespace LiberaFx.Unity.Editor
         const int Size = 640;
         const float Metres = 13;
         static readonly string[] Rows = { "sprite", "model", "ribbon", "decal", "metaball", "effect node" };
-        static LiberaFxSpawnableComponent effect;
+        static LiberaFxEffect effect;
         static Camera camera;
         static RenderPipelineAsset previousPipeline;
         static int phase, phaseFrame;
@@ -68,7 +68,7 @@ namespace LiberaFx.Unity.Editor
                 camera.orthographic = true;
                 camera.orthographicSize = Metres / 2;
                 camera.transform.SetPositionAndRotation(new Vector3(0, 10, 0), Quaternion.LookRotation(Vector3.down, Vector3.forward));
-                var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, "scope-draws.lfxp")));
                 // One program binding for each GPU Particle, in groups too (scope-draws.nodes.txt, "Gpu <id>").
                 var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
@@ -78,7 +78,7 @@ namespace LiberaFx.Unity.Editor
                         .Select(parts => new LiberaFxUnityGpuProgramBinding { nodeId = parts[1], spawnRate = 0, sizeScale = 1 }).ToArray());
                 var owner = new GameObject("Scope draws");
                 owner.SetActive(false);
-                effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                effect = owner.AddComponent<LiberaFxEffect>();
                 Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + effect.LastError);
                 effect.SkipUnseenDraws = false;
                 owner.SetActive(true);
@@ -96,7 +96,7 @@ namespace LiberaFx.Unity.Editor
         {
             Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
             foreach (var x in new[] { -3.0, 3.0 })
-                Require(effect.FireGameSignalAt("place", World(x, 0)) == NativeResult.Ok, "The Signal spawns an instance: " + effect.LastError);
+                Require(effect.SendSignal("place", World(x, 0)) == NativeResult.Ok, "The Signal spawns an instance: " + effect.LastError);
             phaseFrame = Time.frameCount;
         }
 

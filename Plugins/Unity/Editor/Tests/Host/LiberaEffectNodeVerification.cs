@@ -126,29 +126,29 @@ namespace LiberaFx.Unity.Editor
             var script = File.ReadAllLines(Path.Combine(directory, "scope-life.txt")).Select(line => line.Trim().Split(' '))
                 .Where(words => words.Length == 3).Select(words => (Fire: words[0] == "fire", Step: int.Parse(words[1]), Name: words[2])).ToArray();
             Require(script.Any(item => item.Fire) && script.Any(item => !item.Fire), "scope-life.txt is read.");
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, "scope-life.lfxp")));
             var owner = new GameObject("Scope life");
             owner.SetActive(false);
             try
             {
-                var component = owner.AddComponent<LiberaFxSpawnableComponent>();
+                var component = owner.AddComponent<LiberaFxEffect>();
                 Require(component.ConfigureForSession(asset, null, true) == NativeResult.Ok, "scope-life configuration failed.");
                 var heard = new List<string>();
-                component.GameIoEventReceived += item => { if (item.InstanceId == 0) heard.Add(item.PortName); };
+                component.SignalReceived += item => { if (item.InstanceId == 0) heard.Add(item.Name); };
                 owner.SetActive(true);
                 Require(component.Play() == NativeResult.Ok, "scope-life.lfxp does not play: " + component.LastError);
                 for (var step = 0; step <= 90; ++step)
                 {
                     foreach (var item in script.Where(item => item.Fire && item.Step == step))
-                        Require(component.FireGameSignal(item.Name) == NativeResult.Ok, $"The game sends {item.Name}: {component.LastError}");
+                        Require(component.SendSignal(item.Name) == NativeResult.Ok, $"The game sends {item.Name}: {component.LastError}");
                     Require(component.AdvancePreview(step / 60d) == NativeResult.Ok, $"Step {step} of scope-life: {component.LastError}");
                     var expected = script.Where(item => !item.Fire && item.Step == step).Select(item => item.Name).OrderBy(name => name, StringComparer.Ordinal);
                     Require(heard.OrderBy(name => name, StringComparer.Ordinal).SequenceEqual(expected),
                         $"Step {step}: heard {string.Join(", ", heard)}, expected {string.Join(", ", expected)}.");
                     heard.Clear();
                 }
-                Require(!component.IsRootFinished, "With End automatically when idle off the effect waits.");
+                Require(component.State != LiberaFxEffectState.Finished, "With End automatically when idle off the effect waits.");
                 Require(component.Stop() == NativeResult.Ok, "Stop failed.");
             }
             finally

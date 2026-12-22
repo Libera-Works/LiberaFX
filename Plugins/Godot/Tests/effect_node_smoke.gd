@@ -90,18 +90,17 @@ func plays_scope_life(player: Variant) -> bool:
 	if not check(not fire.is_empty() and not hear.is_empty(), "scope-life.txt is read"):
 		return false
 	var heard := []
-	var listen := func(event: Dictionary) -> void:
-		if event["kind_name"] == "output_signal":
-			heard.append(event["name"])
-	player.connect("game_io_event", listen)
-	if not check(player.play_package(FileAccess.get_file_as_bytes(folder.path_join("scope-life.lfxp"))) == 0, "scope-life.lfxp plays"):
+	var listen := func(event: RefCounted) -> void:
+		heard.append(event.name)
+	player.signal_received.connect(listen)
+	if not check(player._play_package(FileAccess.get_file_as_bytes(folder.path_join("scope-life.lfxp"))) == 0, "scope-life.lfxp plays"):
 		return false
 	player.set_process(false)
 	for step in range(91):
 		for signal_name in fire.get(step, []):
-			if not check(player.fire_game_signal(signal_name) == 0, "The game sends " + signal_name):
+			if not check(player.send_signal(signal_name) == 0, "The game sends " + signal_name):
 				return false
-		if not check(player.advance(1.0 / 60.0 if step > 0 else 0.0) == 0, "Step %d of scope-life advances" % step):
+		if not check(player._advance(1.0 / 60.0 if step > 0 else 0.0) == 0, "Step %d of scope-life advances" % step):
 			return false
 		var expected: Array = hear.get(step, [])
 		expected.sort()
@@ -109,7 +108,7 @@ func plays_scope_life(player: Variant) -> bool:
 		if not check(heard == expected, "Step %d: heard %s, expected %s" % [step, heard, expected]):
 			return false
 		heard.clear()
-	player.disconnect("game_io_event", listen)
+	player.signal_received.disconnect(listen)
 	return check(player.is_playing(), "With End automatically when idle off the effect waits")
 
 

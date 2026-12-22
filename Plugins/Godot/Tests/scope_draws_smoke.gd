@@ -31,7 +31,7 @@ func run() -> void:
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(viewport)
 	var camera := scene(viewport)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	viewport.add_child(player)
 	var first := await play(player, bytes, viewport)
 	if first == null:
@@ -95,17 +95,17 @@ func scene(viewport: SubViewport) -> Camera3D:
 
 
 func play(player: Variant, bytes: PackedByteArray, viewport: SubViewport) -> Image:
-	if not check(player.play_package(bytes) == 0, "scope-draws.lfxp plays: " + str(player.get_gpu_error())):
+	if not check(player._play_package(bytes) == 0, "scope-draws.lfxp plays: " + str(player.get_gpu_error())):
 		return null
 	player.set_process(false)
-	if not check(player.advance(0.0) == 0, "The effect starts"):
+	if not check(player._advance(0.0) == 0, "The effect starts"):
 		return null
 	for x in [-3.0, 3.0]:
-		if not check(player.fire_game_signal_at("place", Vector3(x, 0, 0)) == 0, "The Signal spawns an instance at %.0f m" % x):
+		if not check(player.send_signal("place", Vector3(x, 0, 0)) == 0, "The Signal spawns an instance at %.0f m" % x):
 			return null
 	# GPU decals come from rows that are read back a few frames later.
 	for frame in range(30):
-		if not check(player.advance(1.0 / 60.0) == 0, "Frame %d advances" % frame):
+		if not check(player._advance(1.0 / 60.0) == 0, "Frame %d advances" % frame):
 			return null
 		await process_frame
 	return await picture(viewport, "scope-draws")
