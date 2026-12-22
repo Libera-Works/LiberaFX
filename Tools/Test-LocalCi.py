@@ -734,10 +734,11 @@ def generator_that_fails(world: World) -> None:
 
 
 def the_queue_is_free_during_a_replay(world: World) -> None:
-    """The generator of "slow" stands still until the test lets it go on; what happens meanwhile must count."""
-    wait = "import time\nwhile not (pathlib.Path(r'{0}') / 'go').exists():\n    (pathlib.Path(r'{0}') / 'replays').touch()\n    time.sleep(.05)\n"
+    """The generator of "slow" stands still until the test lets it go on; what happens meanwhile must count. It does so only on top of
+    "one", when the list of the requests to replay is made already."""
+    wait = "import time\nwhile data['c'] == 'late' and not (pathlib.Path(r'{0}') / 'go').exists():\n    (pathlib.Path(r'{0}') / 'replays').touch()\n    time.sleep(.05)\n"
     world.move_batch({GRAPH_SCRIPT: WRITE_GRAPH, **graph()})
-    for name, texts in (('one', {'features/a.txt': BETTER}), ('rival', {'shared.txt': 'rival\ntwo\nthree\n'}), ('gone', {'features/b.txt': 'gone\n'})):
+    for name, texts in (('one', {'features/a.txt': BETTER, **graph(c='late')}), ('rival', {'shared.txt': 'rival\ntwo\nthree\n'}), ('gone', {'features/b.txt': 'gone\n'})):
         world.change(name, texts)
     one, gone = world.submit('one'), world.submit('gone')
 
