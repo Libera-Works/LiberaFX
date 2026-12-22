@@ -391,7 +391,7 @@ A pack's node is for GPU kernels only until you say how the CPU computes it. In 
 1. Give the operator a node: a [node definition file](editor-reference.md#servers-and-projects) in the node folder with `Float`, `FloatX2`, `FloatX3` or `FloatX4` ports, for example `Studio.Pulse`. Name it in the pack: `"renderNodes": ["Studio.Pulse"]`.
 2. Say how the CPU computes it, with `"cpu"`:
     * `"cpu": "graph"` plays the same formula, with the same value as on the GPU. Nothing has to be built.
-    * For a node with a shader function, write a C++ version as a [custom node](engine-integration.md), give its definition file a `"runtime"` and put its `typeId` here: `"cpu": "5d1c2a40-…"`. The game registers the C++ node, as for any custom node. The two versions are yours to keep equal.
+    * For a node made by C# code or with a shader function, write a C++ version as a [custom node](engine-integration.md), give its definition file a `"runtime"` and put its `typeId` here: `"cpu": "5d1c2a40-…"`. The game registers the C++ node, as for any custom node. The two versions are yours to keep equal.
     * Without `"cpu"` the node stays GPU only.
 
 ```json

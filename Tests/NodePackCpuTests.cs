@@ -46,6 +46,7 @@ internal static class NodePackCpuTests
             Values(root);
             Refusals(root);
             CpuVersions(root);
+            MadeByDll(root);
         }
         finally { ProjectNodePacks.Use([], null); }
         Console.WriteLine("Node pack operators on the CPU: values, refusals, C++ and GPU only.");
@@ -225,6 +226,26 @@ internal static class NodePackCpuTests
     private const string Linked = "\"renderNodes\": [\"Studio.Pulse\"]";
     private static string Operator(string formula, string more, string id = "Pulse") =>
         $$"""{ "id": "{{id}}", "typePolicy": "FloatUnary", "inputs": [{ "id": "time", "type": "Float" }], "graph": "{{formula}}", {{more}} }""";
+
+    // #325: a node that the pack's DLL makes has no formula, so the CPU can play a C++ version only, and the message must not offer "graph".
+    private static void MadeByDll(string root)
+    {
+        var folder = Path.Combine(root, "dll");
+        Definition(folder, "Pulse", "Float", 1);
+        Load(folder);
+        Pack(folder, """{ "id": "Pulse", "typePolicy": "FloatUnary", "handler": true, "inputs": [{ "id": "time", "type": "Float" }], "renderNodes": ["Studio.Pulse"] }""", "\"assembly\": \"StudioTestNodes.dll\",");
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "TestPack", "StudioTestNodes.dll"), Path.Combine(folder, "fx", "StudioTestNodes.dll"));
+        var pack = NodePackFile.Read(Path.Combine(folder, "fx", NodePackFile.FileName), "studio");
+        var definition = GraphNodeDefinition.All.Single(node => node.QualifiedName == "Studio.Pulse");
+        AppContext.SetData("liberafx.test.pack.mistake", "pulse"); // the test DLL then makes the operator Pulse
+        try
+        {
+            ProjectNodePacks.Use([folder], "studio", null, new HashSet<(string, string)> { (pack.Id, pack.Assembly!.Hash) });
+            var problem = PackNodes.CpuProblem(definition) ?? throw new InvalidOperationException("Only the GPU has it: " + ProjectNodePacks.DllError(pack.Id));
+            Require(problem.Contains("is GPU only") && problem.Contains("write a C++ version") && !problem.Contains("\"graph\""), problem);
+        }
+        finally { AppContext.SetData("liberafx.test.pack.mistake", null); }
+    }
 
     private static void CpuVersions(string root)
     {
@@ -422,9 +443,9 @@ internal static class NodePackCpuTests
         Require(warnings.Count == 0, string.Join(Environment.NewLine, warnings));
     }
 
-    private static void Pack(string folder, string operators) =>
+    private static void Pack(string folder, string operators, string more = "") =>
         File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(folder, "fx")).FullName, NodePackFile.FileName),
-            $$"""{ "schemaVersion": 1, "id": "studio.nodes.fx", "version": "1.0.0", "operators": [{{operators}}] }""");
+            $$"""{ "schemaVersion": 1, "id": "studio.nodes.fx", "version": "1.0.0", {{more}} "operators": [{{operators}}] }""");
 
     private static string Text(float[][] values) => string.Join(" | ", values.Select(value => string.Join(", ", value.Select(lane => lane.ToString("R")))));
 

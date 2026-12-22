@@ -107,7 +107,7 @@ another order. `cpu` says how the CPU computes it:
 | the `typeId` of the node (C++) | an ordinary custom node. Its definition file has `"runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" }` | the C++ node, registered as today (`host::ProjectNodeRegistry`, `libera_custom_nodes_register`, `FLiberaNativeNodes::Register`) |
 | left out | nothing: the operator is **GPU only** | — |
 
-- **Fields.** `cpu` without `renderNodes` is refused, and so is `"graph"` for an operator with `lsl`. A node belongs to one operator, and it is a
+- **Fields.** `cpu` without `renderNodes` is refused, and so is `"graph"` for an operator with `lsl` or `handler`, which has no formula. A node belongs to one operator, and it is a
   node of the project: names of `LiberaFx` are refused. The node's ports are Float, FloatX2, FloatX3 or FloatX4, and their types must fit `typePolicy`.
 - **GPU only** is an error wherever a CPU computes: Effect Graph, CPU particle stages, Render Graphs of CPU particles. It names the node, the
   operator and the change that would help. The node search does not offer the node there. A formula without `cpu` is GPU only too, and the message
@@ -435,6 +435,9 @@ converting. It works in the editor and on the command line, and nothing of it re
 `"assembly": "StudioNodes.dll"` at the top, and `"handler": true` in each operator that the DLL makes. The name is a file in the pack's own folder, never a path.
 An assembly without such an operator, or the other way round, refuses the pack: nobody shall be asked to trust a file that has nothing to do.
 Ports, types and names stay in the JSON, so the editor can show an operator without running anything.
+
+The DLL's step runs for Spawn, Update and the kernel of a GPU Render Graph (`GpuKernelStage`). It makes GPU nodes only. On the CPU such an operator is GPU only,
+or a C++ version that `cpu` names (§1.2); the C++ version needs `renderNodes` and is part of the game, not of this DLL.
 
 ### 9.2 Trust
 

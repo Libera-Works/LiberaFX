@@ -45,8 +45,9 @@ internal sealed class NodePackCode(NodePackFile pack) : IPackRegistry
         foreach (var (code, registration) in used.Where(item => item.Code is not null).Select(item => (Code: item.Code!, Own: item.Code!.Of(item.Operator.Descriptor.Op)!))
                      .DistinctBy(item => item.Own.Name).OrderBy(item => item.Own.Name, StringComparer.Ordinal).ToArray())
         {
-            var lowering = new GpuLoweringRegistration(GpuLoweringStage.Early, NodePackFormula.Prefix(registration.Name), new Adapter(code.Pack, registration, attributes, kernels.ToDictionary(kernel => kernel.Id, kernel => kernel.Stage, StringComparer.Ordinal)), registration.Operators);
-            kernels = kernels.Select(kernel => GpuLowering.Run(kernel, lowering)).ToList();
+            GpuLoweringRegistration Lowering(KernelStage stage) =>
+                new(GpuLoweringStage.Early, NodePackFormula.Prefix(registration.Name), new Adapter(code.Pack, registration, attributes, stage), registration.Operators);
+            kernels = kernels.Select(kernel => GpuLowering.Run(kernel, Lowering(kernel.Stage))).ToList();
         }
         return kernels;
     }
@@ -57,7 +58,7 @@ internal sealed class NodePackCode(NodePackFile pack) : IPackRegistry
         ? throw new InvalidDataException($"a handler cannot use a {type}") : Enum.Parse<PackType>(type.ToString());
     private static GpuType Inside(PackType type) => Enum.Parse<GpuType>(type.ToString());
 
-    private sealed class Adapter(NodePackFile pack, Registration registration, IReadOnlyList<AttributeDeclaration> attributes, IReadOnlyDictionary<string, KernelStage> stages) : IGpuLoweringHandler
+    private sealed class Adapter(NodePackFile pack, Registration registration, IReadOnlyList<AttributeDeclaration> attributes, KernelStage stage) : IGpuLoweringHandler
     {
         public void Lower(GpuKernelBuilder kernel, IReadOnlyList<GpuNode> nodes)
         {
@@ -66,7 +67,7 @@ internal sealed class NodePackCode(NodePackFile pack) : IPackRegistry
             {
                 GpuNodeView[] views = [.. nodes.Select(node => new GpuNodeView(node.Id, GpuOperatorNames.FullName(node.Op), Outside(node.Type),
                     Array.AsReadOnly(node.Inputs.Select(id => new GpuValue(id, Outside(sources[id].Type))).ToArray())))];
-                var builder = new Builder(pack, attributes, stages[kernel.KernelId], kernel, views);
+                var builder = new Builder(pack, attributes, stage, kernel, views);
                 registration.Handler.Lower(builder, Array.AsReadOnly(views));
                 builder.Finish();
             }

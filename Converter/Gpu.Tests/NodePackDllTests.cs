@@ -87,6 +87,13 @@ internal static partial class Program
                 C("c2", GpuType.Float, 4), N("m2", GpuOp.Mul, "x", "c2"), N("s2", GpuOp.Sin, "m2"), N("a2", GpuOp.Add, "a1", "s2")), "Rotation", "a2");
             Check(Operators(effect) == Operators(hand), $"The same nodes as by hand: {Operators(effect)} / {Operators(hand)}");
             Check(GpuCompiler.Compile(effect).RegisterKernels.Single().Instructions.SequenceEqual(GpuCompiler.Compile(effect).RegisterKernels.Single().Instructions), "The same instructions each time");
+            // The editor also lowers a program that is not checked yet: a fault in it is the validator's to name.
+            var twice = effect with { Kernels = [.. effect.Kernels, effect.Kernels[0]] };
+            Check(GpuCompiler.Lower(twice).Kernels.Count == effect.Kernels.Count + 1 && Problem(twice).StartsWith("DuplicateId"), "Two kernels with one id: " + Problem(twice));
+            // A GPU Render Graph has the same step (#328).
+            var drawn = GpuRenderKernel.Compile(new KernelGraph { Id = "render", Stage = KernelStage.Render, Writes = [new("w", "output:0", "ripple")],
+                Nodes = [C("x", GpuType.Float, 0.25), N("ripple", Own(pack, "Ripple"), "x", "")] }, ParticleAbi.Attributes);
+            Check(drawn.Instructions.Count > 6, "The nodes of the DLL are in a Render Graph");
             // Two operators in one call share the attribute; one uses a formula of the pack; one gives another replaced node as it is.
             var chain = WithWrite(One(C("x", GpuType.Float, 0.25), N("a", Own(pack, "Ripple"), "x", ""), N("b", Own(pack, "RippleSoft"), "a", ""), N("c", Own(pack, "Last"), "b"), N("d", Own(pack, "Last"), "c")), "Rotation", "d");
             var nodes = GpuCompiler.Lower(chain).Kernels[0].Nodes;
@@ -148,6 +155,8 @@ internal static partial class Program
             Refused(() => { Pack("own"); File.Copy(typeof(Program).Assembly.Location, Path.Combine(root, "own", "pack", "Tests.dll")); return Pack("own", assembly: "Tests.dll"); }, "it uses 'LiberaFx.Converter.Gpu'", "LiberaFx.Nodes.Abstractions only");
             Refused(() => Pack("bad", [operators[3]]), "no operator has \"handler\"");
             Refused(() => Pack("bad", [new { id = "Ripple", typePolicy = "FloatUnary", handler = true, graph = "x", inputs = new[] { new { id = "x", type = "Float" } } }]), "\"graph\" and \"handler\"");
+            Refused(() => Pack("bad", [new { id = "Ripple", typePolicy = "FloatUnary", handler = true, cpu = "graph", renderNodes = new[] { "Studio.Ripple" }, inputs = new[] { new { id = "x", type = "Float" } } }]),
+                "is made by the pack's DLL", "Write its C++ version");
             Refused(() => Pack("bad", [new { id = "Ripple", typePolicy = "FloatUnary", handler = "Ripple", inputs = new[] { new { id = "x", type = "Float" } } }]), "can only be true");
             Refused(() => Pack("bad", [new { id = "Ripple", typePolicy = "Cross", handler = true, inputs = new[] { new { id = "a", type = "Float" }, new { id = "b", type = "Float" } } }]), "do not fit \"typePolicy\" Cross");
             Refused(() => Pack("bad", [.. operators, new { id = "Uses", typePolicy = "FloatUnary", graph = "Last(x)", inputs = new[] { new { id = "x", type = "Float" } } }]), "made by the pack's DLL; a formula cannot call it");
