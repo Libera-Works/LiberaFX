@@ -1,5 +1,7 @@
+using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Samples;
 
 namespace LiberaFx.Tests;
@@ -20,6 +22,7 @@ internal static class VisualCheckFixtures
         // #226 the sort row's GPU Particles, "Gpu <id>" (Unity binds each GPU program by node id).
         File.WriteAllLines(Path.Combine(directory, "visual-check.nodes.txt"),
             graph.Nodes.Where(node => node.Kind.Value == "GpuParticle").Select(node => $"Gpu {node.Id:D}"));
+        File.WriteAllBytes(Path.Combine(directory, "decal-box.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(DecalBoxes())));
         // The twin sprites live (one particle each) on the native runtime.
         var library = System.Runtime.InteropServices.NativeLibrary.Load(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
         T Export<T>(string name) where T : Delegate => System.Runtime.InteropServices.Marshal.GetDelegateForFunctionPointer<T>(System.Runtime.InteropServices.NativeLibrary.GetExport(library, name));
@@ -46,6 +49,45 @@ internal static class VisualCheckFixtures
         finally { Check(Export<Release>("libera_spawnable_host_release")(host)); }
         Console.WriteLine($"Visual check fixtures written to {directory}.");
         }
+
+    // #282 decal-box.lfxp (Godot decal_box_smoke): two Direct Decals of 6 x 1 x 3 m, turned 30 degrees about Y. The one at
+    // effect x = -4 has no material and its middle lies 0.3 m under the ground; the one at x = 4 has an Engine Material.
+    private static GraphSnapshot DecalBoxes()
+    {
+        static GraphNodeSnapshot Make(string typeName, params (string Id, string Type, object Value)[] parameters)
+        {
+            var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == typeName);
+            return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
+                Parameters: [.. parameters.Select(item => new NodeParameterSnapshot(item.Id, item.Type, JsonSerializer.SerializeToElement(item.Value)))]);
+        }
+        var nodes = new List<GraphNodeSnapshot>();
+        var wires = new List<GraphConnectionSnapshot>();
+        foreach (var skinned in new[] { false, true })
+        {
+            var child = DirectDrawSchema.CreateDecalChild(out var card, out var materialPin);
+            var size = Make("FloatX3", ("value", "vector3", new[] { 6.0, 1, 3 }));
+            var render = child.Nodes.Single(node => node.Id == card).ChildGraph!;
+            var output = render.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+            render = render with
+            {
+                Nodes = [.. render.Nodes, size],
+                Connections = [.. render.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "size"), new(size.Id, output.Id, "size")]
+            };
+            child = child with { Nodes = child.Nodes.Select(node => node.Id == card ? node with { ChildGraph = render } : node).ToArray() };
+            var direct = GraphNodeDefinition.Find(DirectDrawSchema.Kind)!;
+            var decal = DirectDrawAuthoring.WithFade(new GraphNodeSnapshot(Guid.NewGuid(), direct.Kind, skinned ? "Skinned" : "Plain", 0, 0,
+                direct.PortType, direct.PortCategory, ChildGraph: child), 1e6, skinned ? [1, 1, 1] : [1, .1, .1]);
+            var place = Make("Transform", ("position", "vector3", skinned ? new[] { 4.0, 0, 0 } : [-4, -.3, 0]), ("rotation", "vector3", new[] { 0.0, 30, 0 }));
+            nodes.AddRange([decal, place]);
+            wires.Add(new(place.Id, decal.Id, "drawMatrix", "value"));
+            if (!skinned) continue;
+            var material = Make("EngineMaterial", ("materialSchema", "string",
+                RenderNodeSchema.EncodeMaterials([new EngineMaterial(0, "/Game/LiberaTests/DecalBox.DecalBox", "Decal box", [])])));
+            nodes.Add(material);
+            wires.Add(new(material.Id, decal.Id, materialPin, "value"));
+        }
+        return new GraphSnapshot(nodes, wires);
+    }
 
     private static void Check(int result) { if (result != 0) throw new InvalidOperationException($"Native call failed: {result}."); }
     [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.Cdecl)] private delegate int CreateHost(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);

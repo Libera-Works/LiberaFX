@@ -81,6 +81,7 @@ add_library(liberafx_godot SHARED
     src/Renderer/LiberaFxGodotMaterialParameterFiles.cpp
     src/Renderer/LiberaFxGodotRenderSubmission.cpp
     src/Renderer/LiberaFxGodotDrawVisibility.cpp
+    src/Renderer/Decal/LiberaFxGodotDecalBox.cpp
     src/Renderer/Sprite/LiberaFxGodotCpuSpritesGpu.cpp
     src/Renderer/Sprite/LiberaFxGodotCpuSpriteBatches.cpp
     src/Renderer/Ribbon/LiberaFxGodotRibbon.cpp

@@ -2,13 +2,12 @@
 #include "LiberaFxGodotGpuDecals.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "../Renderer/LiberaFxGodotLodViews.h"
+#include "../Renderer/Decal/LiberaFxGodotDecalBox.h"
 
 #include <godot_cpp/classes/base_material3d.hpp>
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/world3d.hpp>
-#include <godot_cpp/classes/image.hpp>
-#include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/variant/callable_custom.hpp>
 
 #include <algorithm>
@@ -57,15 +56,6 @@ private:
     std::uint32_t slot_;
 };
 
-// A decal with no Engine Material draws its whole box in the decal colour, as the CPU Decal Renderer (#282).
-auto whiteTexel() -> Ref<Texture2D>
-{
-    auto image = Image::create_empty(1, 1, false, Image::FORMAT_RGBA8);
-    if (image.is_null()) return {};
-    image->set_pixel(0, 0, Color(1, 1, 1, 1));
-    return ImageTexture::create_from_image(image);
-}
-
 } // namespace gpu_decals_detail
 
 void attachGpuDecals(Emitter& emitter)
@@ -80,7 +70,8 @@ void attachGpuDecals(Emitter& emitter)
         state.emission = material->get_texture(BaseMaterial3D::TEXTURE_EMISSION);
         state.tint = material->get_albedo();
     }
-    if (state.albedo.is_null()) state.albedo = gpu_decals_detail::whiteTexel();
+    else state.filled = true;
+    if (state.albedo.is_null()) state.albedo = decal_box::filledTexture();
     // Max angle as Godot's normal fade (the CPU rule): beyond 90 degrees Godot projects on every surface.
     state.normalFade = emitter.decalMaxAngle < 90
         ? static_cast<float>(std::clamp(std::cos(emitter.decalMaxAngle * 3.14159265358979323846 / 180), 0.0, 0.999)) : 0.0f;
@@ -172,22 +163,23 @@ void placeRows(Emitter& emitter, Node3D& root, GpuDecalState& state)
             const auto decal = server->decal_create();
             const auto instance = server->instance_create();
             if (!decal.is_valid() || !instance.is_valid()) break;
-            server->decal_set_size(decal, Vector3(1, 1, 1));
             server->decal_set_texture(decal, RenderingServer::DECAL_TEXTURE_ALBEDO, state.albedo->get_rid());
             if (state.normal.is_valid()) server->decal_set_texture(decal, RenderingServer::DECAL_TEXTURE_NORMAL, state.normal->get_rid());
             if (state.emission.is_valid())
                 server->decal_set_texture(decal, RenderingServer::DECAL_TEXTURE_EMISSION, state.emission->get_rid());
             server->decal_set_normal_fade(decal, state.normalFade);
+            if (state.filled) server->decal_set_fade(decal, 0, 0); // no fade towards the box's top and bottom
             server->instance_set_base(instance, decal);
             state.decals.push_back(decal);
             state.instances.push_back(instance);
             state.placed.emplace_back();
+            state.sizes.emplace_back();
         }
         const auto placed = rootTransform * Transform3D(basis, center);
         server->decal_set_modulate(state.decals[shown],
             Color(values[slots[5]], values[slots[5] + 1], values[slots[5] + 2], values[slots[5] + 3]) * state.tint);
         server->instance_set_scenario(state.instances[shown], scenario);
-        server->instance_set_transform(state.instances[shown], placed);
+        decal_box::place(*server, state.decals[shown], state.instances[shown], state.sizes[shown], placed);
         applyLayers(state.instances[shown], emitter, state);
         server->instance_set_visible(state.instances[shown], root.is_visible_in_tree());
         state.placed[shown] = placed;
@@ -220,6 +212,7 @@ void releaseGpuDecals(GpuDecalState* state)
     state->instances.clear();
     state->decals.clear();
     state->placed.clear();
+    state->sizes.clear();
     state->active = 0;
 }
 

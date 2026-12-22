@@ -1,10 +1,10 @@
 // #171 CPU Decal Renderer (docs/site/decal-renderer.md) in Godot: one RenderingServer decal per particle, placed by
 // the decal Render Graph (position, xAxis, yAxis, zAxis, size, color) in the draw space (effect world under the Draw
 // Matrix, else the scope), then into the world through the draw placement like the metaball surface. A Godot decal
-// projects along its local -Y over a box from -size/2 to size/2, which is the Libera box as it is: its basis is the
-// axes times the size and its size is (1, 1, 1). Color is the decal's modulate (alpha fades it); Max angle becomes
+// projects along its local -Y over a box from -size/2 to size/2, which is the Libera box as it is (decal_box::place). Color is the decal's modulate (alpha fades it); Max angle becomes
 // the decal's normal fade. Its textures come from the Engine Material (a BaseMaterial3D's albedo, normal and
 // emission textures and its albedo color); without one it projects its whole box in the decal colour (#282).
+#include "LiberaFxGodotDecalBox.h"
 #include "LiberaFxGodotRenderDetail.h"
 #include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotWorld.h"
@@ -13,8 +13,6 @@
 #include "LiberaFxGodotCoordinates.h"
 #include <godot_cpp/classes/base_material3d.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
-#include <godot_cpp/classes/image.hpp>
-#include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/classes/world3d.hpp>
@@ -24,16 +22,6 @@
 namespace liberafx::godot_adapter {
 
 namespace cpu_decals_detail {
-
-// A decal with no Engine Material draws its whole box in the decal colour (#282: the engine adds no shape of its own;
-// a round look comes only from what the effect wires). Godot draws a decal only through a texture: one white texel.
-auto whiteTexel() -> godot::Ref<godot::Texture2D>
-{
-    auto image = godot::Image::create_empty(1, 1, false, godot::Image::FORMAT_RGBA8);
-    if (image.is_null()) return {};
-    image->set_pixel(0, 0, godot::Color(1, 1, 1, 1));
-    return godot::ImageTexture::create_from_image(image);
-}
 
 // Max angle (degrees) as Godot's normal fade: surfaces whose normal is further than maxAngle from the box's Y Axis
 // get no decal. Godot cannot tell surfaces facing away (beyond 90 degrees), so 90 and more project on all.
@@ -75,7 +63,8 @@ auto PackageRenderRenderer::makeCpuDecalRenderable(const CpuParticleDraw& draw, 
         out.decalEmission = material->get_texture(godot::BaseMaterial3D::TEXTURE_EMISSION);
         out.decalTint = material->get_albedo();
     }
-    if (out.decalAlbedo.is_null()) out.decalAlbedo = cpu_decals_detail::whiteTexel();
+    else out.decalFilled = true;
+    if (out.decalAlbedo.is_null()) out.decalAlbedo = decal_box::filledTexture();
     return out.decalAlbedo.is_null() ? Result::InsufficientWork : Result::Ok;
 }
 
@@ -185,18 +174,19 @@ auto PackageRenderRenderer::placeCpuDecals(SpawnableHost& host, const CpuParticl
         auto decal = OwnedRenderingRid(server->decal_create());
         auto instance = OwnedRenderingRid(server->instance_create());
         if (!decal.isValid() || !instance.isValid()) return Result::InsufficientWork;
-        server->decal_set_size(decal.get(), godot::Vector3(1, 1, 1));
         server->decal_set_texture(decal.get(), godot::RenderingServer::DECAL_TEXTURE_ALBEDO, renderable.decalAlbedo->get_rid());
         if (renderable.decalNormal.is_valid())
             server->decal_set_texture(decal.get(), godot::RenderingServer::DECAL_TEXTURE_NORMAL, renderable.decalNormal->get_rid());
         if (renderable.decalEmission.is_valid())
             server->decal_set_texture(decal.get(), godot::RenderingServer::DECAL_TEXTURE_EMISSION, renderable.decalEmission->get_rid());
         server->decal_set_normal_fade(decal.get(), fade);
+        if (renderable.decalFilled) server->decal_set_fade(decal.get(), 0, 0); // no fade towards the box's top and bottom
         server->instance_set_base(instance.get(), decal.get());
         server->instance_set_scenario(instance.get(), scenario);
         server->instance_set_visible(instance.get(), false);
         renderable.decals.push_back(std::move(decal));
         renderable.decalInstances.push_back(std::move(instance));
+        renderable.decalSizes.emplace_back();
     }
     const auto& slots = draw.renderSlots;
     auto shown = std::size_t{};
@@ -216,7 +206,8 @@ auto PackageRenderRenderer::placeCpuDecals(SpawnableHost& host, const CpuParticl
         const auto& instance = renderable.decalInstances[shown];
         server->decal_set_modulate(decal.get(), color * renderable.decalTint);
         server->instance_set_scenario(instance.get(), scenario);
-        server->instance_set_transform(instance.get(), placement.instance * godot::Transform3D(basis, center));
+        decal_box::place(*server, decal.get(), instance.get(), renderable.decalSizes[shown],
+            placement.instance * godot::Transform3D(basis, center));
         if (draw.sort.levels.table) // #146/#185 LOD view layers (Godot culls decals by the camera's cull mask)
         {
             const auto quality = host.hostQuality();

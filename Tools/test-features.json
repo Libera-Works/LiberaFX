@@ -4087,12 +4087,14 @@
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuDecals.h",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuDecals.cpp",
         "Plugins/Godot/Tests/gpu_decal_smoke.gd",
+        "Plugins/Godot/Tests/decal_box_smoke.gd",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuDecalRows.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuDecalTests.cpp",
         "Editor/Models/Graph/DecalRenderer.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaDecalPool.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderCpuDecals.cpp",
         "Plugins/Godot/src/Renderer/Decal/LiberaFxGodotCpuDecals.cpp",
+        "Plugins/Godot/src/Renderer/Decal/LiberaFxGodotDecalBox.*",
         "Plugins/Unity/Runtime/Renderer/Decal/LiberaFxCpuDecalRenderer.cs",
         "Tests/DecalRendererTests.cs"
       ],
@@ -4101,7 +4103,7 @@
         "dotnet": ["--decal-renderer"],
         "ctest": ["liberafx_draw_description_tests", "liberafx_interop_draw_description_tests"],
         "unreal": ["Libera.Runtime.GpuDecal"],
-        "godot": ["gpu_decal_smoke"],
+        "godot": ["gpu_decal_smoke", "decal_box_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaGpuDecalVerification.Run"]
       },
       "smoke": {

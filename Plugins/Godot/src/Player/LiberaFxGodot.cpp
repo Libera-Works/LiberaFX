@@ -23,6 +23,7 @@
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotSprites.h"
 #include "../Renderer/LiberaFxGodotLodFadeMaterial.h"
+#include "../Renderer/Decal/LiberaFxGodotDecalBox.h"
 #include "LiberaFxGodotMetaballShaders.h"
 #include "LiberaFxGodotRibbonMaterial.h"
 #include "LiberaFxGodotRenderTargetLayers.h"
@@ -293,6 +294,7 @@ void uninitialize(godot::ModuleInitializationLevel level)
     // Cached built-in shaders must go while the RenderingServer still exists (not at DLL unload).
     if (level == godot::MODULE_INITIALIZATION_LEVEL_SCENE) {
         material_parameters::release();
+        decal_box::release();
         sprites::releaseShaders();
         lod_fade_material::releaseShaders();
         shared_materials::release();
