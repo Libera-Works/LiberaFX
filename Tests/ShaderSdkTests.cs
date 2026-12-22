@@ -488,6 +488,9 @@ ParticleMaterialValues MakeParticle()
                     variants.Add(("material", "#define LIBERA_GPU_PARTICLE_CUSTOM 0\n" + text + materialEntry + globals + call, "Main", "ps_6_0"));
                     variants.Add(("material-gpu", "#define LIBERA_GPU_PARTICLE_CUSTOM 1\n" + text + materialEntry + globals + call, "Main", "ps_6_0"));
                 }
+                // The large form of a material (PixelInterpreter.lsl) compiles too.
+                if (text.Contains("LIBERA_PIXEL_LARGE", StringComparison.Ordinal))
+                    variants.AddRange(variants.Where(item => item.Item4 == "ps_6_0").Select(item => (item.Item1 + "-large", "#define LIBERA_PIXEL_LARGE 1\n" + item.Item2, item.Item3, item.Item4)).ToArray());
                 foreach (var (variant, source, entry, profile) in variants)
                 foreach (var version in versions)
                     compiles.Add((shader.Backend.Id, variant, source, entry, profile, version));

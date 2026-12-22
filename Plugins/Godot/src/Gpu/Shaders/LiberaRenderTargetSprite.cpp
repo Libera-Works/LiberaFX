@@ -750,8 +750,13 @@ vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint oc
 
 #ifndef LIBERA_IMPORT_PIXELINTERPRETER
 #define LIBERA_IMPORT_PIXELINTERPRETER
-// A material holds the small set of registers (LbPixelProgram.h).
-#define LIBERA_PIXEL_REGISTERS 32
+// A material exists in two forms of one source (PixelInterpreter.lsl): eight registers in variables, and with
+// LIBERA_PIXEL_LARGE an array of 32 (LbPixelProgram.h). An engine takes the large one for a program that needs more than eight.
+#ifdef LIBERA_PIXEL_LARGE
+#define LIBERA_PIXEL_ARRAY 32
+#else
+#define LIBERA_PIXEL_ARRAY 0
+#endif
 // How much of the UV one screen pixel covers.
 #define LIBERA_PIXEL_SIZE(uv) fwidth(uv)
 
@@ -800,12 +805,12 @@ float ParticleMaterialBuiltinCustom(ParticleMaterialValues particle, uint channe
 // scalars per particle, ProgramInfo.w texels per row (as the Godot sprite materials' particle_extra_values).
 float ParticleExtraRaw(float index, uint lane)
 {
-    uvec4 program = pc.ProgramInfo;
+)LFX"
+R"LFX(    uvec4 program = pc.ProgramInfo;
     if (lane >= program.z || program.w == 0u) return 0.0;
     uint scalar = uint(index) * program.z + lane;
     uint texel = scalar / 4u;
-)LFX"
-R"LFX(    return texelFetch(_Extra,ivec2(ivec2(int(texel % program.w), int(texel / program.w))),0)[scalar % 4u];
+    return texelFetch(_Extra,ivec2(ivec2(int(texel % program.w), int(texel / program.w))),0)[scalar % 4u];
 }
 #define LIBERA_PARTICLE_CUSTOM_READ(particle,channel,kind) ((channel)<16u?ParticleMaterialBuiltinCustom(particle,channel):ParticleCustomDecode(ParticleExtraRaw(particle.index,(channel)-16u),kind))
 // A sprite cell rect (u, v, width, height, top-left origin) or, without sprite data, the whole texture.
@@ -862,6 +867,12 @@ vec2 PixelDirection(float degrees)
 // answer is 0. One call site runs them lane by lane.
 float PixelScalar(uint op, float a, float b, float c)
 {
+    // Power of a positive base, in one step with its limit.
+    if (op == 1006u)
+    {
+        a = max(a, 0.000001);
+        op = 26u;
+    }
     if (op == 6u) return b == 0.0 ? 0.0 : a / b;
     if (op == 7u) return LiberaMathSin(a);
     if (op == 8u) return LiberaMathCos(a);
@@ -893,7 +904,9 @@ float PixelScalar(uint op, float a, float b, float c)
     if (op == 42u) return a > b ? 1.0 : 0.0;
     return a < b ? 1.0 : 0.0; // 43
 }
-vec4 PixelMaths(uint op, vec4 a, vec4 b, vec4 c)
+// What a step writes is limited to the range of half-float storage.
+vec4 PixelLimit(vec4 v) { return clamp(v, vec4(-65504.0), vec4(65504.0)); }
+vec4 PixelMaths(uint op, vec4 a, vec4 b, vec4 c, vec4 d)
 {
     if (op == 3u) return a + b;
     if (op == 4u) return a - b;
@@ -907,6 +920,14 @@ vec4 PixelMaths(uint op, vec4 a, vec4 b, vec4 c)
     if (op == 23u) return a - floor(a);
     if (op == 30u) return a + (b - a) * c;
     if (op == 36u) return saturate(a);
+    // Several steps in one (#357): the compiler makes them, no card has them. The inner limits are those of the separate steps,
+    // so the result has the same bits.
+    if (op == 1000u) return PixelLimit(a * b) + c;
+    if (op == 1001u) return a * PixelLimit(b - c);
+    if (op == 1002u) return PixelLimit(a * b) * c;
+    if (op == 1003u) return PixelLimit(PixelLimit(a * b) * c) * d;
+    if (op == 1004u) return PixelLimit(PixelLimit(a + b) + c) + d;
+    if (op == 1005u) return max(max(a, b), max(c, d));
     vec4 r = vec4(0.0, 0.0, 0.0, 0.0);
     for (uint lane = 0u; lane < 4u; ++lane)
     {
@@ -1070,7 +1091,8 @@ uint OldNoiseHash(ivec2 p, uint seed)
     return h ^ (h >> 16u);
 }
 float OldNoiseUnit(uint h) { return float(h >> 8u) / 16777215.0; }
-vec2 OldNoiseFade(vec2 t) { return t * t * t * (t * (t * 6.0 - 15.0) + 10.0); }
+)LFX"
+R"LFX(vec2 OldNoiseFade(vec2 t) { return t * t * t * (t * (t * 6.0 - 15.0) + 10.0); }
 float OldNoiseValue(vec2 at, uint seed)
 {
     vec2 p = at - floor(at / 4096.0) * 4096.0;
@@ -1096,8 +1118,7 @@ float OldNoiseGradient(vec2 at, uint seed)
 {
     vec2 p = at - floor(at / 4096.0) * 4096.0;
     vec2 cell = floor(p);
-)LFX"
-R"LFX(    ivec2 i = ivec2(cell);
+    ivec2 i = ivec2(cell);
     vec2 f = p - cell;
     vec2 t = OldNoiseFade(f);
     return saturate(0.5 + 0.70710678118 * mix(
@@ -1144,7 +1165,7 @@ vec4 OldNoise(uint kind, vec2 at, vec4 shape)
     {
         if (kind == 15u) uv = at + vec2(i == 2u ? 0.01 : i == 3u ? -0.01 : 0.0, i == 0u ? 0.01 : i == 1u ? -0.01 : 0.0);
         float v = OldNoiseValue(uv, kind == 15u ? seed : seed + i * 0x9e3779b9u);
-        around = PixelWithLane(around, i, v);
+        if (kind == 15u) around = PixelWithLane(around, i, v);
         if (kind == 14u) v = 1.0 - abs(2.0 * v - 1.0);
         result += weight * v;
         total += weight;
@@ -1271,15 +1292,30 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
         v = PixelTexture(slot, place);
         if (blend > 0.0) v = mix(v, PixelTexture(slot, nextPlace), blend);
     }
-    if (op >= 2009u) v = OldNoise(op - 2000u, a.xy * b.xy + b.zw * pc.Options.x, c);
     return v;
 }
+// ---- The registers, in one of two forms. LIBERA_PIXEL_ARRAY (the `registers` snippet of a profile) is the size of an array, or
+// 0 for eight variables, which every graphics card reads faster. These three macros are all that differs: an operation never
+// sees them. No engine takes the small form for a program that needs more than eight (LbPixelProgram.h, registerCount).
+#if LIBERA_PIXEL_ARRAY > 0
+#define LIBERA_PIXEL_REGISTERS(uv) vec4 regs[LIBERA_PIXEL_ARRAY]; regs[0] = vec4(uv, 0.0, 1.0);
+#define LIBERA_PIXEL_READ(to, at) if (at < LIBERA_PIXEL_ARRAY) to = regs[at];
+#define LIBERA_PIXEL_WRITE(at, value) regs[min(at, uint(LIBERA_PIXEL_ARRAY - 1))] = value;
+#else
+#define LIBERA_PIXEL_REGISTERS(uv) vec4 r0 = vec4(uv, 0.0, 1.0); vec4 r1 = zero; vec4 r2 = zero; vec4 r3 = zero; vec4 r4 = zero; vec4 r5 = zero; vec4 r6 = zero; vec4 r7 = zero;
+#define LIBERA_PIXEL_READ(to, at) if (at < 8) to = at < 4 ? (at < 2 ? (at == 0 ? r0 : r1) : (at == 2 ? r2 : r3)) : (at < 6 ? (at == 4 ? r4 : r5) : (at == 6 ? r6 : r7));
+#define LIBERA_PIXEL_WRITE(at, value) if (at == 0u) r0 = value; else if (at == 1u) r1 = value; else if (at == 2u) r2 = value; else if (at == 3u) r3 = value; else if (at == 4u) r4 = value; else if (at == 5u) r5 = value; else if (at == 6u) r6 = value; else if (at == 7u) r7 = value;
+#endif
+// A register, a constant row (negative), or what it was for an input that is not there. Most steps have two inputs or fewer, and
+// the first question is what makes the others free: without it a step took up to 45 % longer (#357, measured with FXC on one GPU).
+#define LIBERA_PIXEL_INPUT(to, source) { int at = source; if (at < 8388607) { if (at < 0) to = PixelConstant(at, firstConstant); else LIBERA_PIXEL_READ(to, at) } }
+
 vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
 {
     // Taken once, outside the loop: a pixel shader may only ask for it here.
     vec2 pixelSize = LIBERA_PIXEL_SIZE(uv);
-    vec4 regs[LIBERA_PIXEL_REGISTERS];
-    regs[0] = vec4(uv, 0.0, 1.0);
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    LIBERA_PIXEL_REGISTERS(uv)
     uint steps = (pc.ProgramInfo.x-1u);
     // More steps than any program may have (kPixelMaximumSteps): a constant that nobody set, or one less than none. Without this
     // the loop would run for seconds and the system would take the graphics device away.
@@ -1290,24 +1326,31 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
     {
         vec4 first = PixelRow(i * 2u);
         vec4 second = PixelRow(i * 2u + 1u);
-        vec4 inputs[4];
-        for (uint n = 0u; n < 4u; ++n)
-        {
-            int source = int(n == 0u ? first.z : n == 1u ? first.w : n == 2u ? second.x : second.y);
-            if (source >= 0 && source < LIBERA_PIXEL_REGISTERS) inputs[n] = regs[source];
-            else inputs[n] = PixelConstant(source, firstConstant);
-        }
+        vec4 a = zero;
+        vec4 b = zero;
+        vec4 c = zero;
+        vec4 d = zero;
+        LIBERA_PIXEL_INPUT(a, int(first.z))
+        LIBERA_PIXEL_INPUT(b, int(first.w))
+        LIBERA_PIXEL_INPUT(c, int(second.x))
+        LIBERA_PIXEL_INPUT(d, int(second.y))
         uint op = uint(first.x);
         vec4 v = vec4(0.0, 0.0, 0.0, 0.0);
-        if (op < 1024u) v = PixelMaths(op, inputs[0], inputs[1], inputs[2]);
-        else v = PixelImage(op, uint(second.w), uint(second.z), firstConstant, inputs[0], inputs[1], inputs[2], inputs[3], pixelSize, particle);
+        if (op < 1024u) v = PixelMaths(op, a, b, c, d);
+        else if (op >= 2009u) v = OldNoise(op - 2000u, a.xy * b.xy + b.zw * pc.Options.x, c);
+        else v = PixelImage(op, uint(second.w), uint(second.z), firstConstant, a, b, c, d, pixelSize, particle);
         // Half-float storage has a finite range, even when intermediate arithmetic overflows.
-        regs[min(uint(first.y), uint(LIBERA_PIXEL_REGISTERS - 1))] =
-            PixelFinite(v) ? clamp(v, vec4(-65504.0), vec4(65504.0)) : vec4(0.0, 0.0, 0.0, 0.0);
+        // 256 in the destination saturates the result: the same limit, with other numbers.
+        uint to = uint(first.y);
+        bool unit = to >= 256u;
+)LFX"
+R"LFX(        v = PixelFinite(v) ? clamp(v, vec4(unit ? 0.0 : -65504.0), vec4(unit ? 1.0 : 65504.0)) : zero;
+        to = to & 255u;
+        LIBERA_PIXEL_WRITE(to, v)
     }
-    int result = int(pc.ProgramInfo.y);
-    if (result >= 0) return regs[min(result, LIBERA_PIXEL_REGISTERS - 1)];
-    return PixelConstant(result, firstConstant);
+    vec4 result = zero;
+    LIBERA_PIXEL_INPUT(result, int(pc.ProgramInfo.y))
+    return result;
 }
 #endif
 
@@ -1362,8 +1405,7 @@ SpriteVaryings SpriteVertexMain(uint vertexId)
         o.current = _Custom[first];
         o.next = _Custom[first + 1u];
         o.timing = _Custom[first + 2u];
-)LFX"
-R"LFX(        o.misc = _Custom[first + 3u];
+        o.misc = _Custom[first + 3u];
     }
     o.index = info.z > 0u ? quad % info.z : quad;
     if (stride > 4u && first + 4u < uint(_Custom.length())) o.index = uint(max(_Custom[first + 4u].x, 0.0) + 0.5);
@@ -2192,8 +2234,13 @@ vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint oc
 
 #ifndef LIBERA_IMPORT_PIXELINTERPRETER
 #define LIBERA_IMPORT_PIXELINTERPRETER
-// A material holds the small set of registers (LbPixelProgram.h).
-#define LIBERA_PIXEL_REGISTERS 32
+// A material exists in two forms of one source (PixelInterpreter.lsl): eight registers in variables, and with
+// LIBERA_PIXEL_LARGE an array of 32 (LbPixelProgram.h). An engine takes the large one for a program that needs more than eight.
+#ifdef LIBERA_PIXEL_LARGE
+#define LIBERA_PIXEL_ARRAY 32
+#else
+#define LIBERA_PIXEL_ARRAY 0
+#endif
 // How much of the UV one screen pixel covers.
 #define LIBERA_PIXEL_SIZE(uv) fwidth(uv)
 
@@ -2242,12 +2289,12 @@ float ParticleMaterialBuiltinCustom(ParticleMaterialValues particle, uint channe
 // scalars per particle, ProgramInfo.w texels per row (as the Godot sprite materials' particle_extra_values).
 float ParticleExtraRaw(float index, uint lane)
 {
-    uvec4 program = pc.ProgramInfo;
+)LFX"
+R"LFX(    uvec4 program = pc.ProgramInfo;
     if (lane >= program.z || program.w == 0u) return 0.0;
     uint scalar = uint(index) * program.z + lane;
     uint texel = scalar / 4u;
-)LFX"
-R"LFX(    return texelFetch(_Extra,ivec2(ivec2(int(texel % program.w), int(texel / program.w))),0)[scalar % 4u];
+    return texelFetch(_Extra,ivec2(ivec2(int(texel % program.w), int(texel / program.w))),0)[scalar % 4u];
 }
 #define LIBERA_PARTICLE_CUSTOM_READ(particle,channel,kind) ((channel)<16u?ParticleMaterialBuiltinCustom(particle,channel):ParticleCustomDecode(ParticleExtraRaw(particle.index,(channel)-16u),kind))
 // A sprite cell rect (u, v, width, height, top-left origin) or, without sprite data, the whole texture.
@@ -2304,6 +2351,12 @@ vec2 PixelDirection(float degrees)
 // answer is 0. One call site runs them lane by lane.
 float PixelScalar(uint op, float a, float b, float c)
 {
+    // Power of a positive base, in one step with its limit.
+    if (op == 1006u)
+    {
+        a = max(a, 0.000001);
+        op = 26u;
+    }
     if (op == 6u) return b == 0.0 ? 0.0 : a / b;
     if (op == 7u) return LiberaMathSin(a);
     if (op == 8u) return LiberaMathCos(a);
@@ -2335,7 +2388,9 @@ float PixelScalar(uint op, float a, float b, float c)
     if (op == 42u) return a > b ? 1.0 : 0.0;
     return a < b ? 1.0 : 0.0; // 43
 }
-vec4 PixelMaths(uint op, vec4 a, vec4 b, vec4 c)
+// What a step writes is limited to the range of half-float storage.
+vec4 PixelLimit(vec4 v) { return clamp(v, vec4(-65504.0), vec4(65504.0)); }
+vec4 PixelMaths(uint op, vec4 a, vec4 b, vec4 c, vec4 d)
 {
     if (op == 3u) return a + b;
     if (op == 4u) return a - b;
@@ -2349,6 +2404,14 @@ vec4 PixelMaths(uint op, vec4 a, vec4 b, vec4 c)
     if (op == 23u) return a - floor(a);
     if (op == 30u) return a + (b - a) * c;
     if (op == 36u) return saturate(a);
+    // Several steps in one (#357): the compiler makes them, no card has them. The inner limits are those of the separate steps,
+    // so the result has the same bits.
+    if (op == 1000u) return PixelLimit(a * b) + c;
+    if (op == 1001u) return a * PixelLimit(b - c);
+    if (op == 1002u) return PixelLimit(a * b) * c;
+    if (op == 1003u) return PixelLimit(PixelLimit(a * b) * c) * d;
+    if (op == 1004u) return PixelLimit(PixelLimit(a + b) + c) + d;
+    if (op == 1005u) return max(max(a, b), max(c, d));
     vec4 r = vec4(0.0, 0.0, 0.0, 0.0);
     for (uint lane = 0u; lane < 4u; ++lane)
     {
@@ -2512,7 +2575,8 @@ uint OldNoiseHash(ivec2 p, uint seed)
     return h ^ (h >> 16u);
 }
 float OldNoiseUnit(uint h) { return float(h >> 8u) / 16777215.0; }
-vec2 OldNoiseFade(vec2 t) { return t * t * t * (t * (t * 6.0 - 15.0) + 10.0); }
+)LFX"
+R"LFX(vec2 OldNoiseFade(vec2 t) { return t * t * t * (t * (t * 6.0 - 15.0) + 10.0); }
 float OldNoiseValue(vec2 at, uint seed)
 {
     vec2 p = at - floor(at / 4096.0) * 4096.0;
@@ -2538,8 +2602,7 @@ float OldNoiseGradient(vec2 at, uint seed)
 {
     vec2 p = at - floor(at / 4096.0) * 4096.0;
     vec2 cell = floor(p);
-)LFX"
-R"LFX(    ivec2 i = ivec2(cell);
+    ivec2 i = ivec2(cell);
     vec2 f = p - cell;
     vec2 t = OldNoiseFade(f);
     return saturate(0.5 + 0.70710678118 * mix(
@@ -2586,7 +2649,7 @@ vec4 OldNoise(uint kind, vec2 at, vec4 shape)
     {
         if (kind == 15u) uv = at + vec2(i == 2u ? 0.01 : i == 3u ? -0.01 : 0.0, i == 0u ? 0.01 : i == 1u ? -0.01 : 0.0);
         float v = OldNoiseValue(uv, kind == 15u ? seed : seed + i * 0x9e3779b9u);
-        around = PixelWithLane(around, i, v);
+        if (kind == 15u) around = PixelWithLane(around, i, v);
         if (kind == 14u) v = 1.0 - abs(2.0 * v - 1.0);
         result += weight * v;
         total += weight;
@@ -2713,15 +2776,30 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
         v = PixelTexture(slot, place);
         if (blend > 0.0) v = mix(v, PixelTexture(slot, nextPlace), blend);
     }
-    if (op >= 2009u) v = OldNoise(op - 2000u, a.xy * b.xy + b.zw * pc.Options.x, c);
     return v;
 }
+// ---- The registers, in one of two forms. LIBERA_PIXEL_ARRAY (the `registers` snippet of a profile) is the size of an array, or
+// 0 for eight variables, which every graphics card reads faster. These three macros are all that differs: an operation never
+// sees them. No engine takes the small form for a program that needs more than eight (LbPixelProgram.h, registerCount).
+#if LIBERA_PIXEL_ARRAY > 0
+#define LIBERA_PIXEL_REGISTERS(uv) vec4 regs[LIBERA_PIXEL_ARRAY]; regs[0] = vec4(uv, 0.0, 1.0);
+#define LIBERA_PIXEL_READ(to, at) if (at < LIBERA_PIXEL_ARRAY) to = regs[at];
+#define LIBERA_PIXEL_WRITE(at, value) regs[min(at, uint(LIBERA_PIXEL_ARRAY - 1))] = value;
+#else
+#define LIBERA_PIXEL_REGISTERS(uv) vec4 r0 = vec4(uv, 0.0, 1.0); vec4 r1 = zero; vec4 r2 = zero; vec4 r3 = zero; vec4 r4 = zero; vec4 r5 = zero; vec4 r6 = zero; vec4 r7 = zero;
+#define LIBERA_PIXEL_READ(to, at) if (at < 8) to = at < 4 ? (at < 2 ? (at == 0 ? r0 : r1) : (at == 2 ? r2 : r3)) : (at < 6 ? (at == 4 ? r4 : r5) : (at == 6 ? r6 : r7));
+#define LIBERA_PIXEL_WRITE(at, value) if (at == 0u) r0 = value; else if (at == 1u) r1 = value; else if (at == 2u) r2 = value; else if (at == 3u) r3 = value; else if (at == 4u) r4 = value; else if (at == 5u) r5 = value; else if (at == 6u) r6 = value; else if (at == 7u) r7 = value;
+#endif
+// A register, a constant row (negative), or what it was for an input that is not there. Most steps have two inputs or fewer, and
+// the first question is what makes the others free: without it a step took up to 45 % longer (#357, measured with FXC on one GPU).
+#define LIBERA_PIXEL_INPUT(to, source) { int at = source; if (at < 8388607) { if (at < 0) to = PixelConstant(at, firstConstant); else LIBERA_PIXEL_READ(to, at) } }
+
 vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
 {
     // Taken once, outside the loop: a pixel shader may only ask for it here.
     vec2 pixelSize = LIBERA_PIXEL_SIZE(uv);
-    vec4 regs[LIBERA_PIXEL_REGISTERS];
-    regs[0] = vec4(uv, 0.0, 1.0);
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    LIBERA_PIXEL_REGISTERS(uv)
     uint steps = (pc.ProgramInfo.x-1u);
     // More steps than any program may have (kPixelMaximumSteps): a constant that nobody set, or one less than none. Without this
     // the loop would run for seconds and the system would take the graphics device away.
@@ -2732,24 +2810,31 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
     {
         vec4 first = PixelRow(i * 2u);
         vec4 second = PixelRow(i * 2u + 1u);
-        vec4 inputs[4];
-        for (uint n = 0u; n < 4u; ++n)
-        {
-            int source = int(n == 0u ? first.z : n == 1u ? first.w : n == 2u ? second.x : second.y);
-            if (source >= 0 && source < LIBERA_PIXEL_REGISTERS) inputs[n] = regs[source];
-            else inputs[n] = PixelConstant(source, firstConstant);
-        }
+        vec4 a = zero;
+        vec4 b = zero;
+        vec4 c = zero;
+        vec4 d = zero;
+        LIBERA_PIXEL_INPUT(a, int(first.z))
+        LIBERA_PIXEL_INPUT(b, int(first.w))
+        LIBERA_PIXEL_INPUT(c, int(second.x))
+        LIBERA_PIXEL_INPUT(d, int(second.y))
         uint op = uint(first.x);
         vec4 v = vec4(0.0, 0.0, 0.0, 0.0);
-        if (op < 1024u) v = PixelMaths(op, inputs[0], inputs[1], inputs[2]);
-        else v = PixelImage(op, uint(second.w), uint(second.z), firstConstant, inputs[0], inputs[1], inputs[2], inputs[3], pixelSize, particle);
+        if (op < 1024u) v = PixelMaths(op, a, b, c, d);
+        else if (op >= 2009u) v = OldNoise(op - 2000u, a.xy * b.xy + b.zw * pc.Options.x, c);
+        else v = PixelImage(op, uint(second.w), uint(second.z), firstConstant, a, b, c, d, pixelSize, particle);
         // Half-float storage has a finite range, even when intermediate arithmetic overflows.
-        regs[min(uint(first.y), uint(LIBERA_PIXEL_REGISTERS - 1))] =
-            PixelFinite(v) ? clamp(v, vec4(-65504.0), vec4(65504.0)) : vec4(0.0, 0.0, 0.0, 0.0);
+        // 256 in the destination saturates the result: the same limit, with other numbers.
+        uint to = uint(first.y);
+        bool unit = to >= 256u;
+)LFX"
+R"LFX(        v = PixelFinite(v) ? clamp(v, vec4(unit ? 0.0 : -65504.0), vec4(unit ? 1.0 : 65504.0)) : zero;
+        to = to & 255u;
+        LIBERA_PIXEL_WRITE(to, v)
     }
-    int result = int(pc.ProgramInfo.y);
-    if (result >= 0) return regs[min(result, LIBERA_PIXEL_REGISTERS - 1)];
-    return PixelConstant(result, firstConstant);
+    vec4 result = zero;
+    LIBERA_PIXEL_INPUT(result, int(pc.ProgramInfo.y))
+    return result;
 }
 #endif
 
@@ -2804,8 +2889,7 @@ SpriteVaryings SpriteVertexMain(uint vertexId)
         o.current = _Custom[first];
         o.next = _Custom[first + 1u];
         o.timing = _Custom[first + 2u];
-)LFX"
-R"LFX(        o.misc = _Custom[first + 3u];
+        o.misc = _Custom[first + 3u];
     }
     o.index = info.z > 0u ? quad % info.z : quad;
     if (stride > 4u && first + 4u < uint(_Custom.length())) o.index = uint(max(_Custom[first + 4u].x, 0.0) + 0.5);

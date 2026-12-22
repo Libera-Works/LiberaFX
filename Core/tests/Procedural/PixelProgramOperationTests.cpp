@@ -1,14 +1,29 @@
 // #356: every operation of a pixel program (LbPixelProgram.h) on the CPU, which runs the text of the engines' shaders
 // (LbPixelShader.generated.inl), with the results written here by hand.
 #include "PixelProgramBuilder.h"
+#include "../../Source/Gpu/LbLslCpp.h"
 #include "../../Source/Procedural/LbPixelInterpreter.h"
+#include "liberafx/LiberaFX.h"
+#include "liberafx/engine/Procedural/LbPixelProgram.h"
 #include "../TestCheck.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <cstdio>
 #include <functional>
 #include <limits>
+#include <set>
+#include <vector>
+
+// The two forms of a material's shader, from the one text: with eight registers in variables, and with an array of 32.
+#define LIBERA_PIXEL_FORM liberafx::pixel_small
+#define LIBERA_PIXEL_ARRAY 0
+#include "../../Source/Procedural/LbPixelShaderForm.inl"
+#define LIBERA_PIXEL_FORM liberafx::pixel_large
+#define LIBERA_PIXEL_ARRAY 32
+#include "../../Source/Procedural/LbPixelShaderForm.inl"
 
 namespace
 {
@@ -24,11 +39,33 @@ struct Place final
     const LiberaParticleMaterialValues* particle = nullptr;
     std::vector<float> extra;
 };
+std::set<std::uint32_t> operationsRun;
+// Both forms give the same bits as the program that was checked. The small one has no more than eight registers.
+void checkForms(const ProgramBuilder& program, const std::vector<float>& rows, const Place& at, const Row& wanted)
+{
+    const auto count = static_cast<std::uint32_t>(rows.size() / 4);
+    auto registers = std::uint32_t{1};
+    for (auto step = std::size_t{}; step < program.header.stepCount; ++step)
+    {
+        registers = std::max(registers, static_cast<std::uint32_t>(rows[step * 8 + 1]) + 1);
+        operationsRun.insert(static_cast<std::uint32_t>(rows[step * 8]));
+    }
+    const auto check = [&](auto form) {
+        auto rgba = Row{};
+        LIBERAFX_CHECK(form(program.header, rows.data(), count, at.u, at.v, static_cast<float>(at.time), at.sampler, at.context, at.particle,
+            at.extra.data(), static_cast<std::uint32_t>(at.extra.size()), rgba.data()) == LIBERA_OK);
+        LIBERAFX_CHECK(std::memcmp(rgba.data(), wanted.data(), sizeof(rgba)) == 0);
+    };
+    if (registers <= 8) check(liberafx::pixel_small::run);
+    if (registers <= 32) check(liberafx::pixel_large::run);
+}
 auto trySample(ProgramBuilder& program, const Place& at, Row& rgba) -> LiberaResult
 {
     const auto rows = program.rows();
-    return libera_procedural_pixel_sample_particle_custom(&program.header, rows.data(), static_cast<std::uint32_t>(rows.size() / 4), at.u, at.v,
+    const auto result = libera_procedural_pixel_sample_particle_custom(&program.header, rows.data(), static_cast<std::uint32_t>(rows.size() / 4), at.u, at.v,
         at.time, at.sampler, at.context, at.particle, at.extra.data(), static_cast<std::uint32_t>(at.extra.size()), rgba.data());
+    if (result == LIBERA_OK) checkForms(program, rows, at, rgba);
+    return result;
 }
 auto run(ProgramBuilder& program, const Place& at = {}) -> Row
 {
@@ -284,7 +321,7 @@ void testPictures()
     auto program = ProgramBuilder{};
     const auto slot = program.value(3);
     expect("Texture Sample", run(program.step(PixelOperation::TextureSample, 1, 0, slot), at), {0.5f, 1.5f, 2.5f, 3.5f});
-    LIBERAFX_CHECK(seen.slot == 3 && seen.u == 1.25f && seen.v == 0.5f && seen.calls == 1);
+    LIBERAFX_CHECK(seen.slot == 3 && seen.u == 1.25f && seen.v == 0.5f && seen.calls == 3);
     seen.result = LIBERA_NON_FINITE;
     auto rgba = Row{};
     LIBERAFX_CHECK(trySample(program, at, rgba) == LIBERA_NON_FINITE);
@@ -295,7 +332,7 @@ void testPictures()
     at.sampler = picture;
     auto sprite = ProgramBuilder{};
     run(sprite.step(PixelOperation::SpriteFlipbook, 1, 0, sprite.value(2)), at);
-    LIBERAFX_CHECK(seen.slot == 2 && seen.u == 1 && seen.v == 0.5f && seen.calls == 1);
+    LIBERAFX_CHECK(seen.slot == 2 && seen.u == 1 && seen.v == 0.5f && seen.calls == 3);
     expect("Sprite Flipbook UV", run(sprite.step(PixelOperation::SpriteFlipbookUv, 1, 0, kLbNone, kLbNone, kLbNone, 0, 1), at), {1, 0.5f, 0, 1});
 }
 
@@ -398,6 +435,69 @@ void testWiredRows()
     for (auto row = 0u; row < wanted.size(); ++row)
         LIBERAFX_CHECK(libera_procedural_pixel_row_can_change(&program.header, rows.data(), static_cast<std::uint32_t>(rows.size() / 4), row) == wanted[row]);
 }
+// Every register is written and read, in both forms.
+void testRegisters()
+{
+    for (const auto used : {8u, 9u, 32u})
+    {
+        auto program = ProgramBuilder{};
+        const auto number = [&](float value) { return program.value(value, value, value, value); };
+        for (auto n = 0u; n < used; ++n) program.step(3, n, number(static_cast<float>(1 + n)), number(0.5f));
+        for (auto n = 1u; n < used; ++n) program.step(30, 0, 0, static_cast<std::int32_t>(n), number(0.25f));
+        auto wanted = 1.5f;
+        for (auto n = 1u; n < used; ++n) wanted += (static_cast<float>(n) + 1.5f - wanted) * 0.25f;
+        program.header.registerCount = used;
+        expect("every register", run(program), all(wanted), 1e-4f);
+        for (auto n = 0u; n < used; ++n)
+        {
+            program.header.output = static_cast<std::int32_t>(n);
+            if (n > 0) expect("a register as the result", run(program), all(static_cast<float>(n) + 1.5f));
+        }
+    }
+    // An input that is not there is 0, also when every register of the small form is in use.
+    for (const auto destination : {7u, 31u})
+    {
+        auto program = ProgramBuilder{};
+        program.step(3, destination, program.value(3, 3, 3, 3), program.value(4, 4, 4, 4));
+        program.step(1042, 1, kPixelNoInput, static_cast<std::int32_t>(destination), kPixelNoInput, kPixelNoInput);
+        program.header.registerCount = destination + 1;
+        expect("inputs that are not there", run(program), {0, 7, 0, 0});
+    }
+}
+
+// The noises from before the Noise card, until stage D: only that both forms agree.
+void testOldNoises()
+{
+    for (auto operation = 2009u; operation <= 2015u; ++operation)
+    {
+        auto program = ProgramBuilder{};
+        run(program.step(operation, 1, 0, program.value(4, 4, 0.5f, 0), program.value(3, 0.5f, 7, 0)));
+    }
+}
+
+// Whoever adds an operation adds it to a test above, and so to the comparison of the two forms.
+void testEveryOperationRan()
+{
+    auto missing = 0;
+    const auto need = [&](std::uint32_t operation) {
+        if (operationsRun.count(operation)) return;
+        std::printf("No test runs operation %u.\n", operation);
+        ++missing;
+    };
+    for (auto operation = 1024u; operation < static_cast<std::uint32_t>(PixelOperation::End); ++operation) need(operation);
+    for (auto operation = 0u; operation < 3000u; ++operation)
+    {
+        for (auto inputs = 1; inputs <= 3 && (operation < 1024 || operation >= 2000); ++inputs)
+        {
+            auto program = ProgramBuilder{};
+            const auto one = program.value(1);
+            program.step(operation, 0, one, inputs > 1 ? one : kLbNone, inputs > 2 ? one : kLbNone);
+            const auto rows = program.rows();
+            if (libera_procedural_pixel_validate(&program.header, rows.data(), static_cast<std::uint32_t>(rows.size() / 4), nullptr) == LIBERA_OK) need(operation);
+        }
+    }
+    LIBERAFX_CHECK(missing == 0);
+}
 } // namespace
 
 int main()
@@ -412,6 +512,9 @@ int main()
     testStepBound();
     testQuestions();
     testWiredRows();
+    testRegisters();
+    testOldNoises();
+    testEveryOperationRan();
     std::puts("Pixel program operation tests passed.");
     return 0;
 }
