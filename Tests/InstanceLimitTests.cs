@@ -14,6 +14,7 @@ internal static class InstanceLimitTests
     {
         Multiplying(library);
         Waiting(library);
+        Baking(library);
         Console.WriteLine("Instance limits passed.");
     }
 
@@ -65,6 +66,16 @@ internal static class InstanceLimitTests
             Require(host.Spawned[hit.Id] + host.Counter(9) == 900,
                 $"600 Signals at once through a Delay {(inGroup ? "in a group" : "in the effect")}: {host.Spawned[hit.Id] - 300} instances, {host.Counter(9)} left out.");
         }
+    }
+
+    // A bake reads no events; it goes on when more wait than the queue holds.
+    private static void Baking(string library)
+    {
+        var root = Starts(Group("hit", FinishFixtures.Node("LifeTime", FinishFixtures.Parameter("seconds", "float", 0.1))));
+        using var native = new LiberaFx.Services.Bake.BakeHost(library);
+        var host = native.Create(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(new(root.Nodes, root.Edges))), eventCapacity: 4);
+        try { native.RunTo(host, 1); }
+        finally { native.Release(host); }
     }
 
     private static (GraphNodeSnapshot[] Nodes, GraphConnectionSnapshot[] Edges) Starts(GraphNodeSnapshot group)

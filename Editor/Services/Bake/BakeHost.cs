@@ -30,12 +30,23 @@ internal sealed class BakeHost : IDisposable
     public BakeHost(string path) => _library = NativeLibrary.Load(path);
     private T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(_library, name));
 
-    public ulong Create(byte[] package)
+    public ulong Create(byte[] package, uint eventCapacity = 4096)
     {
-        Check(Export<CreateHost>("libera_spawnable_host_create")(package, (ulong)package.Length, 32, 256UL * 1024 * 1024, 4096, 10000, out var host), "create");
+        Check(Export<CreateHost>("libera_spawnable_host_create")(package, (ulong)package.Length, 32, 256UL * 1024 * 1024, eventCapacity, 10000, out var host), "create");
         return host;
     }
-    public int Advance(ulong host, double time, double delta) => Export<AdvanceHost>("libera_spawnable_host_advance")(host, time, delta);
+    public int Advance(ulong host, double time, double delta)
+    {
+        var advance = Export<AdvanceHost>("libera_spawnable_host_advance");
+        var result = advance(host, time, delta);
+        if (result != 6 /* QueueRejected: events wait to be read (#376); a bake has no use for them */) return result;
+        var notices = Export<NextEvent>("libera_spawnable_host_next_event");
+        var signals = Export<NextEvent>("libera_spawnable_host_next_game_io_event");
+        var item = new byte[512]; // larger than either event
+        while (notices(host, item, out var has) == 0 && has != 0) { }
+        while (signals(host, item, out var has) == 0 && has != 0) { }
+        return advance(host, time, delta);
+    }
     /// <summary>Runs from time 0 to <paramref name="seconds"/> at 1/<paramref name="stepsPerSecond"/> s steps.</summary>
     public void RunTo(ulong host, double seconds, int stepsPerSecond = 60)
     {
@@ -87,6 +98,7 @@ internal sealed class BakeHost : IDisposable
     }
     public void Dispose() => NativeLibrary.Free(_library);
 
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int NextEvent(ulong host, byte[] item, out uint has);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateHost(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdvanceHost(ulong host, double time, double delta);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReleaseHost(ulong host);
