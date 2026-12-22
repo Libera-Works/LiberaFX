@@ -23,6 +23,7 @@ internal static class PictureTextureTests
         Refused();
         Edit();
         Screen();
+        TooLarge();
         Console.WriteLine("Picture costs passed: total and marks in Stack and Nodes, Make this a texture with the same picture, pins, undo.");
     }
 
@@ -152,6 +153,47 @@ internal static class PictureTextureTests
             Require(graph.History.Undo() && graph.Nodes.Count == 1 && graph.Connections.Count == 0, "It is one step of the history.");
             Pump(window, () => Marks().Length >= 2);
             Require(Marks().Length >= 2, "Undo must bring the marks back.");
+        }
+        finally { window.Close(); }
+    }
+
+    // A picture that does not fit is told on the level above, in Stack and in Nodes, and a click selects the node to change.
+    private static void TooLarge()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var id = graph.CreateNode(new("ProceduralMaterial"), 0, 0).Id;
+        var recipe = PixelProgramCompilerTests.TooLarge();
+        var node = recipe.Operations[6].Id;
+        graph.ApplyProceduralRecipe(graph.GetNode(id), recipe);
+        const string message = "needs more than 8 values at one time, at 'Copies 2'. Make 'Copies 1' a texture.";
+        var view = new GraphEditorView { DataContext = graph };
+        var window = new Window { Content = view, Width = 1300, Height = 900 };
+        window.Show();
+        try
+        {
+            bool Told() => graph.TypeProblems.Any(problem => problem.Message.Contains(message));
+            string? Total() => view.GetVisualDescendants().OfType<PictureCostView>().SingleOrDefault(total => total.IsVisible)?.Content as string;
+            Pump(window, Told);
+            Require(graph.TypeProblems.Count(problem => problem.Message.Contains(message)) == 1 && graph.TypeProblems[0].Node.Id == id, "The material has the problem.");
+            graph.TypeProblems[0].SelectCommand.Execute(null);
+            Pump(window, () => Total() is not null);
+            Require(graph.IsCardStackOpen && Total() == "Does not fit", "A click opens the material, and its cost says that it does not fit: " + Total());
+            Require(view.GetVisualDescendants().OfType<TextBlock>().Any(text => text.IsEffectivelyVisible && text.Text == "7. Copies 1"), "The node to change is selected in Stack.");
+            CardGraphTests.Proof(view, "refused-stack.png");
+            graph.SwitchCardDisplay(true);
+            Pump(window, () => graph.IsCardGraph && Told() && graph.TypeProblems[0].Node.Id == node);
+            var problem = graph.TypeProblems.Single(problem => problem.Message.Contains(message));
+            Require(problem.Node.Id == node, "In Nodes the node to change has the problem.");
+            graph.SelectNode(graph.Nodes.First(other => other.Id != node));
+            problem.SelectCommand.Execute(null);
+            Require(graph.SelectedNode?.Id == node, "A click selects the node to change.");
+            Pump(window, () => graph.Nodes.All(shown => !shown.HasPicture || shown.Picture is not null));
+            Require(graph.GetNode(node).Picture is not null && Total() is null or "Does not fit", "The nodes keep their pictures.");
+            CardGraphTests.Proof(view, "refused-nodes.png");
+            graph.NavigateToGraph(0);
+            graph.ApplyProceduralRecipe(graph.GetNode(id), Heavy());
+            Pump(window, () => !Told());
+            Require(!Told(), "The problem goes when the picture fits.");
         }
         finally { window.Close(); }
     }

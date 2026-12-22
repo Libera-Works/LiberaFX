@@ -23,14 +23,30 @@ public sealed record CardCost(long Runs, double Weight, IReadOnlyList<string> As
 /// <summary>What a whole picture costs. It counts what runs, not the nodes on the screen.</summary>
 /// <param name="CanBecomeTexture">The picture has no particle values, so it could be made a texture once.</param>
 /// <param name="NormalMap">The Normal Map whose height is most of the cost and could be a texture.</param>
+/// <param name="ComputedAgain">The part of the weight, 0 to 1, that goes to values computed again: more are needed at one time than the shader holds.</param>
+/// <param name="Texture">The node that saves the most of it as a texture.</param>
 public sealed record PictureCost(long Steps, long Noises, double Weight, PictureCostBorders Borders, bool CanBecomeTexture,
-    IReadOnlyDictionary<Guid, CardCost> Cards, string? NormalMap = null);
+    IReadOnlyDictionary<Guid, CardCost> Cards, string? NormalMap = null, double ComputedAgain = 0, PictureTextureHint? Texture = null)
+{
+    /// <summary>From here on the author is told. Below it is the normal work of the compiler.</summary>
+    public const double ClearPart = .25;
+    public bool ComputesMuchAgain => ComputedAgain >= ClearPart;
+}
+
+/// <summary>A node that should become a texture, and the part of the picture's weight, 0 to 1, that this saves.</summary>
+public sealed record PictureTextureHint(string Node, double Saves);
+
+/// <summary>Why a picture has no cost: the compiler refuses it.</summary>
+/// <param name="TooLarge">It does not fit. Otherwise something in it is wrong.</param>
+/// <param name="Node">The node to change, if the compiler knows one.</param>
+public sealed record PictureRefusal(string Message, bool TooLarge, Guid? Node, bool CanBecomeTexture);
 
 /// <summary>Gives the costs of the picture that is open. The compiler implements it.</summary>
 public interface IPictureCostSource
 {
-    /// <summary>Null while the picture cannot be compiled: no mark is shown.</summary>
+    /// <summary>Null while the picture cannot be compiled: no card has a mark, and the total shows the <see cref="Refusal"/>.</summary>
     PictureCost? Cost { get; }
+    PictureRefusal? Refusal => null;
     /// <summary>Raised on the UI thread.</summary>
     event Action? CostChanged;
 }
@@ -47,9 +63,11 @@ public sealed class PictureCostViewModel : ViewModelBase, IDisposable
     }
 
     public PictureCost? Cost => _source.Cost;
+    public PictureRefusal? Refusal => _source.Refusal;
     public PictureCostLevel Level => Cost is { } cost ? cost.Borders.Of(cost.Weight) : PictureCostLevel.Normal;
-    /// <summary>A heavy picture that could be a texture.</summary>
-    public bool OffersTexture => Level != PictureCostLevel.Normal && Cost is { CanBecomeTexture: true };
+    /// <summary>A picture that is heavy, computes much again or does not fit, and that could be a texture.</summary>
+    public bool OffersTexture => Refusal is { CanBecomeTexture: true } ||
+        Cost is { CanBecomeTexture: true } cost && (Level != PictureCostLevel.Normal || cost.ComputesMuchAgain);
 
     /// <summary>The user asked for "Make this a texture". The owner does it, as one undo step.</summary>
     public event Action? TextureRequested;

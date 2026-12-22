@@ -31,8 +31,11 @@ internal static class PictureCostLook
     {
         string Count(string what, long number) => PictureNodeText.Get($"Cost.{what}{(number == 1 ? "One" : "")}", number);
         var total = PictureNodeText.Get("Cost.Total", Count("Steps", cost.Steps), Count("Noises", cost.Noises));
-        return LevelName(level) is { } name ? $"{total} · {name}" : total;
+        if (LevelName(level) is { } name) total = $"{total} · {name}";
+        return cost.ComputesMuchAgain ? $"{total} · {PictureNodeText.Get("Cost.Again", Percent(cost.ComputedAgain))}" : total;
     }
+
+    public static int Percent(double part) => (int)Math.Round(part * 100);
 
     public static string RunsHelp(CardCost cost, PictureCostLevel level)
     {
@@ -44,8 +47,8 @@ internal static class PictureCostLook
 }
 
 /// <summary>
-/// What the whole picture costs, on its owner. A click explains it and, for a heavy picture without particle values,
-/// offers to make it a texture. It only tells: nothing is stopped.
+/// What the whole picture costs, on its owner, or that it does not fit. A click explains it and, for a heavy picture
+/// without particle values, offers to make it a texture. It only tells: nothing is stopped.
 /// </summary>
 public sealed class PictureCostView : Button
 {
@@ -77,21 +80,39 @@ public sealed class PictureCostView : Button
 
     private void Refresh()
     {
-        IsVisible = _model.Cost is not null;
-        if (_model.Cost is not { } cost) return;
-        var text = PictureCostLook.Total(cost, _model.Level);
+        IsVisible = _model.Cost is not null || _model.Refusal is not null;
+        if (_model.Refusal is { } refusal)
+            Tell(PictureNodeText.Get(refusal.TooLarge ? "Cost.TooLarge" : "Cost.Broken"),
+                _model.OffersTexture ? refusal.Message + "\n" + PictureNodeText.Get("Cost.TooLargeHelpTexture") : refusal.Message, PictureCostLevel.VeryHeavy);
+        else if (_model.Cost is { } cost) Tell(PictureCostLook.Total(cost, _model.Level), Help(cost), _model.Level);
+    }
+
+    private string Help(PictureCost cost)
+    {
         var help = PictureNodeText.Get("Cost.TotalHelp");
         if (_model.Level != PictureCostLevel.Normal)
         {
             help += "\n" + PictureNodeText.Get(_model.OffersTexture ? "Cost.HeavyHelpTexture" : "Cost.HeavyHelp");
             if (cost.NormalMap is { } normal) help += "\n" + PictureNodeText.Get("Cost.NormalMapHelp", normal);
         }
+        if (cost.ComputesMuchAgain)
+        {
+            help += "\n" + PictureNodeText.Get("Cost.AgainHelp", PictureCostLook.Percent(cost.ComputedAgain));
+            if (cost.Texture is { } texture) help += " " + PictureNodeText.Get("Cost.AgainHelpNode", texture.Node, PictureCostLook.Percent(texture.Saves));
+            else if (!_model.OffersTexture) help += " " + PictureNodeText.Get("Cost.AgainHelpParts");
+            else if (_model.Level == PictureCostLevel.Normal) help += " " + PictureNodeText.Get("Cost.AgainHelpWhole");
+        }
+        return help;
+    }
+
+    private void Tell(string text, string help, PictureCostLevel level)
+    {
         Content = text;
         _help.Text = help;
         _texture.Content = PictureNodeText.Get("Cost.MakeTexture");
         _texture.IsVisible = _model.OffersTexture;
         PictureNodeText.Describe(this, text, help);
-        if (PictureCostLook.Colors(_model.Level) is var (fill, foreground)) (Background, Foreground, BorderBrush) = (fill, foreground, fill);
+        if (PictureCostLook.Colors(level) is var (fill, foreground)) (Background, Foreground, BorderBrush) = (fill, foreground, fill);
         else
         {
             ClearValue(BackgroundProperty);

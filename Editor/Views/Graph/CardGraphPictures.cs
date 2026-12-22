@@ -75,7 +75,7 @@ internal sealed class CardGraphPictures
         var current = graph.Nodes.ToHashSet();
         Forget(node => !current.Contains(node));
         if (graph.CardPictureSource() is not { } source) return;
-        _costs.Show(source.Owner);
+        _ = _costs.Show(source.Owner, source.Around);
         foreach (var node in current.Where(node => node.HasPicture)) node.PictureCosts = _marks;
         if (!PreviewNativeLibrary.TryResolveLibraryPath(out _, out var missing))
         {
@@ -107,10 +107,10 @@ internal sealed class CardGraphPictures
                     if (textures is null)
                     {
                         textures = source.Textures.Select(texture => texture is null ? null : ProceduralTexturePreview.Render(texture, 0, token, asInput: true)).ToArray();
-                        textureKey = string.Join('|', source.Textures.Select(texture => texture is null ? "" : ProceduralTexturePreview.Key(texture)));
+                        textureKey = string.Join('|', source.Textures.Select(texture => texture is null ? "" : ProceduralTexturePreview.PictureKey(texture)));
                     }
-                    var program = ProceduralTexturePreview.Key(shown) + '|' + textureKey;
-                    return (program, program == known ? null : ProceduralTexturePreview.Render(shown, 0, token, Size, textures), null);
+                    var program = ProceduralTexturePreview.PictureKey(shown) + '|' + textureKey;
+                    return (program, program == known ? null : ProceduralTexturePreview.Render(shown, 0, token, Size, textures, partial: true), null);
                 }, token);
             }
             catch (OperationCanceledException) { return; } // a newer edit draws

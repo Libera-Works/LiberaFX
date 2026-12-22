@@ -148,9 +148,9 @@ public sealed partial class GraphWorkspaceViewModel
         return document;
     }
 
-    internal sealed record CardPictures(GraphNodeSnapshot Owner, IReadOnlyList<GraphNodeSnapshot?> Textures);
+    internal sealed record CardPictures(GraphNodeSnapshot Owner, IReadOnlyList<GraphNodeSnapshot?> Textures, IReadOnlyList<GraphConnectionSnapshot> Around);
 
-    /// <summary>What the pictures on the nodes are drawn from: the owner with the graph on the canvas, and the textures wired to it.</summary>
+    /// <summary>What the pictures on the nodes are drawn from: the owner with the graph on the canvas, the textures wired to it, and the wires around it.</summary>
     internal CardPictures? CardPictureSource()
     {
         if (CanvasCardOwner is not { } owner) return null;
@@ -158,7 +158,7 @@ public sealed partial class GraphWorkspaceViewModel
         return new(owner, Enumerable.Range(0, 4).Select(slot => around.Connections.FirstOrDefault(edge =>
                 edge.TargetNodeId == owner.Id && edge.TargetPortId == "texture" + slot) is { } edge &&
             around.Nodes.FirstOrDefault(node => node.Id == edge.SourceNodeId) is { } source &&
-            ProceduralResourceSchema.Name(source.Kind) == "ProceduralTexture" ? source : null).ToArray());
+            ProceduralResourceSchema.Name(source.Kind) == "ProceduralTexture" ? source : null).ToArray(), around.Connections);
     }
 
     // To the owner's graph, without a step for Back: the stack opens next.

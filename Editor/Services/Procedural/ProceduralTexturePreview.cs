@@ -18,13 +18,13 @@ internal static class ProceduralTexturePreview
     // Use the portable runtime's pixel evaluator, rather than a second implementation
     // of noise, masks and gradients which could disagree with the exported effect.
     public static ProceduralTexturePreviewFrame Render(GraphNodeSnapshot node, double time,
-        CancellationToken cancellation, int size = 128, IReadOnlyList<ProceduralTexturePreviewFrame?>? textures = null, bool asInput = false)
+        CancellationToken cancellation, int size = 128, IReadOnlyList<ProceduralTexturePreviewFrame?>? textures = null, bool asInput = false, bool partial = false)
     {
-        // asInput: the pixels are sampled by a material, so they stay colours.
+        // asInput: the pixels are sampled by a material, so they stay colours. partial: the picture of one node (PictureKey).
         if (size is < 16 or > ProceduralPictureFile.MaximumSize || !double.IsFinite(time) || time < 0) throw new ArgumentOutOfRangeException(nameof(size));
         var kind = ProceduralResourceSchema.Name(node.Kind);
         if (kind is not ("ProceduralTexture" or "ProceduralMaterial")) throw new ArgumentException("Select a procedural texture or material.");
-        var bytes = Convert.FromBase64String(Key(node));
+        var bytes = Convert.FromBase64String(partial ? PictureKey(node) : Key(node));
         var libraryPath = PreviewNativeLibrary.ResolveLibraryPath();
         var library = NativeLibrary.Load(libraryPath);
         var memory = Marshal.AllocHGlobal(bytes.Length);
@@ -101,7 +101,13 @@ internal static class ProceduralTexturePreview
         finally { Marshal.FreeHGlobal(particle); Marshal.FreeHGlobal(memory); NativeLibrary.Free(library); }
     }
     /// <summary>The program a picture is drawn from: two nodes with the same key have the same picture.</summary>
-    public static string Key(GraphNodeSnapshot node) => ProceduralDefinitionWriter.Encode(ProceduralResourceSchema.Name(node.Kind)!,
+    public static string Key(GraphNodeSnapshot node) => Key(node, ProceduralResourceSchema.Name(node.Kind)!);
+    /// <summary>
+    /// The same for the small picture of one node. It runs only here, so it has the registers of a texture: the compiler
+    /// need not look for a good order, which it would do for every node after every edit.
+    /// </summary>
+    public static string PictureKey(GraphNodeSnapshot node) => Key(node, "ProceduralTexture");
+    private static string Key(GraphNodeSnapshot node, string kind) => ProceduralDefinitionWriter.Encode(kind,
         ProceduralPixelCompilation.Compile(ProceduralResourceSchema.ReadEffective(node)), node,
         Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId));
 

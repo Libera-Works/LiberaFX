@@ -608,6 +608,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             RefreshContainingSpawnable();
             RefreshInlineReadOnlyState();
             FollowCardDisplay();
+            QueuePictureProblems();
         };
         }
 
@@ -756,6 +757,9 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         // #203: project dependency checks on the reading nodes (or their owners on this level).
         foreach (var (nodeId, message) in DependencyProblems(byId.Keys.ToHashSet()).Distinct())
             problems.Add(new GraphProblemViewModel(byId[nodeId], message));
+        // #357: pictures that are too large for a material. They are checked in the background, which calls this again.
+        problems.AddRange(PictureProblems(byId));
+        QueuePictureProblems();
 
         var byTarget = problems.ToLookup(problem => problem.Node);
         foreach (var node in Nodes.Where(n => GpuParticleEditorService.IsGpu(n.Definition.Kind)))

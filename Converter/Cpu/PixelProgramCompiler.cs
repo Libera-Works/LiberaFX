@@ -61,6 +61,7 @@ internal sealed class PixelProgramCompiler
     private readonly Dictionary<int, Guid> _moved = [];
     private readonly Dictionary<Guid, (long Runs, List<Guid> AskedBy)> _runs = [];
     private readonly bool _optimise;
+    private bool _search = true;
     private int _answer;
     private Asking _asking = null!;
 
@@ -155,8 +156,8 @@ internal sealed class PixelProgramCompiler
             waiting.Remove((_asking.Node, _asking.Uv));
             _answer = _results[(_asking.Node, _asking.Uv)] = _asking.Result;
             if (_values.Values.Count > PixelProgram.MaximumRows / 2)
-                throw new InvalidDataException($"The picture runs more than {PixelProgram.MaximumRows / 2} steps. Pictures that are moved by themselves double " +
-                    "their steps each time: make one of them a texture.");
+                throw Limit($"The picture runs more than {PixelProgram.MaximumRows / 2} steps. Pictures that are moved by themselves double " +
+                    "their steps each time: make one of them a texture.", _nodes[_asking.Node - 1]);
             if (_asking.MadeSteps) CountRun(_nodes[_asking.Node - 1].Id, _asking.Uv);
         }
         return _answer;
@@ -461,7 +462,7 @@ internal sealed class PixelProgramCompiler
         if (output >= 0)
         {
             var placed = PixelProgramRegisters.Reuse(_values, output, registers);
-            if (placed is null && _optimise)
+            if (placed is null && _optimise && _search)
             {
                 // Values must be computed again, so another order or a form with narrower steps can be cheaper.
                 (PixelProgramValues, int)[] reordered = [PixelProgramFusing.Reorder(plain.Values, plain.Output, PixelProgramFusing.Chain.MostRegistersFirst),
@@ -504,7 +505,17 @@ internal sealed class PixelProgramCompiler
         if (output < 0) outputRegister = -1 - Start(-1 - output);
         var program = new PixelProgram(result, [.. rows], outputRegister, used, [.. bindings], Cost(steps, owners));
         return program.Rows <= PixelProgram.MaximumRows ? program
-            : throw new InvalidDataException($"The picture's program has {program.Rows} rows; a program can have {PixelProgram.MaximumRows}.");
+            : throw Limit($"The picture's program has {program.Rows} rows; a program can have {PixelProgram.MaximumRows}.", null);
+    }
+
+    private static InvalidDataException Limit(string message, PictureNode? node) => new(message) { Data = { [LimitKey] = node?.Id ?? Guid.Empty } };
+    private const string LimitKey = "LiberaFx.PictureLimit";
+
+    /// <summary>Whether <paramref name="error"/> says that a picture is too large, and the node it names to be changed.</summary>
+    public static bool IsLimit(InvalidDataException error, out Guid? node)
+    {
+        node = error.Data[LimitKey] is Guid id && id != Guid.Empty ? id : null;
+        return error.Data.Contains(LimitKey);
     }
 
     // Names the node to make a texture: then the rest is one step, and it needs one register.
@@ -514,20 +525,96 @@ internal sealed class PixelProgramCompiler
         var need = PixelProgramRegisters.Needs(values, output);
         // The first value that cannot be made even if nothing is shared; what it reads can. Without one the program became too long.
         var at = Array.FindIndex(need, registersNeeded => registersNeeded > registers - 1);
-        // A texture cannot read the particle or the scene.
-        var fixedPicture = new bool[output + 1];
-        fixedPicture[PixelProgramValues.Uv] = true;
+        var textures = TextureNodes(_nodes);
         var weight = new double[output + 1];
         for (var value = 1; value <= output; ++value)
         {
-            fixedPicture[value] = CanBecomeTexture(values[value].Kind) && values[value].Sources().All(source => fixedPicture[source]);
             weight[value] = Math.Min(PixelStepWeights.Of(values[value], _values) + values[value].Sources().Sum(source => weight[source]), 1e300);
         }
-        var parts = (at > 0 ? values[at].Sources() : Enumerable.Range(1, output - 1)).Where(value => value != PixelProgramValues.Uv && fixedPicture[value]).ToArray();
-        var part = parts.Length == 0 ? "a part of it" : $"'{Name(parts.MaxBy(value => at > 0 ? need[value] : weight[value]))}'";
-        return new($"The picture needs more than {registers} values at one time{(at > 0 ? $", at '{Name(at)}'" : "")}. Make {part} a texture.");
+        var parts = (at > 0 ? values[at].Sources() : Enumerable.Range(1, output - 1)).Where(value => value != PixelProgramValues.Uv && Owner(value) is { } owner && textures.Contains(owner.Id)).ToArray();
+        var part = parts.Length == 0 ? null : Owner(parts.MaxBy(value => at > 0 ? need[value] : weight[value]));
+        return Limit($"The picture needs more than {registers} values at one time{(at > 0 ? $", at '{Owner(at)?.Name}'" : "")}. " +
+            $"Make {(part is null ? "a part of it" : $"'{part.Name}'")} a texture.", part ?? (at > 0 ? Owner(at) : null));
 
-        string Name(int value) => _nodes.FirstOrDefault(node => node.Id == _values.Owners[value][^1])?.Name ?? "";
+        PictureNode? Owner(int value) => _nodes.FirstOrDefault(node => node.Id == _values.Owners[value][^1]);
+    }
+
+    // The nodes that do not read the particle, the scene or a texture, not even through others.
+    private static HashSet<Guid> TextureNodes(IReadOnlyList<PictureNode> nodes)
+    {
+        var not = new bool[nodes.Count];
+        // An input may stand after its reader, so go on until nothing changes.
+        for (var changed = true; changed;)
+        {
+            changed = false;
+            for (var index = 0; index < not.Length; ++index)
+                if (!not[index] && (ProceduralResourceSchema.IsMaterialOnly((uint)nodes[index].Kind) || nodes[index].Inputs.Any(input => input > 0 && not[input - 1])))
+                    not[index] = changed = true;
+        }
+        return [.. nodes.Where((_, index) => !not[index]).Select(node => node.Id)];
+    }
+
+    /// <summary>Why a picture is too large, or null. Quicker than compiling it: a program that fits at once is not made better.</summary>
+    public static InvalidDataException? TooLarge(string kind, ProceduralRecipe recipe, GraphNodeSnapshot node, ILookup<Guid, GraphConnectionSnapshot> incoming)
+    {
+        var lowered = ProceduralResourceSchema.WithOutputChannels(recipe);
+        var nodes = Nodes(lowered, node, Wired(node, incoming));
+        InvalidDataException? refused = null;
+        foreach (var search in new[] { false, true })
+        {
+            var compiler = new PixelProgramCompiler(nodes, true) { _search = search };
+            try
+            {
+                compiler.Finish(compiler.Ask((int)lowered.OutputRegister, PixelProgramValues.Uv), kind == "ProceduralTexture" ? PixelProgram.BakeRegisters : PixelProgram.MaximumRegisters);
+                return null;
+            }
+            catch (InvalidDataException error) when (IsLimit(error, out _)) { refused = error; }
+        }
+        return refused;
+    }
+
+    // How many nodes are tried as a texture, and how much of the cost one must save to be named.
+    internal const int TriedTextures = 16;
+    internal const double SavesEnough = .2;
+
+    /// <inheritdoc cref="TextureFor(IReadOnlyList{PictureNode}, int, PixelProgramCost, int)"/>
+    public static (Guid Node, double Weight)? TextureFor(ProceduralRecipe recipe, GraphNodeSnapshot node, ILookup<Guid, GraphConnectionSnapshot> incoming, PixelProgramCost cost)
+    {
+        var lowered = ProceduralResourceSchema.WithOutputChannels(recipe);
+        return TextureFor(Nodes(lowered, node, Wired(node, incoming)), (int)lowered.OutputRegister, cost);
+    }
+
+    /// <summary>
+    /// The node of a material that saves the most as a texture, and the weight of the picture then; null if none saves a fifth.
+    /// It is tried, not reckoned: a texture gives registers back, so other values need not be computed again.
+    /// </summary>
+    public static (Guid Node, double Weight)? TextureFor(IReadOnlyList<PictureNode> nodes, int output, PixelProgramCost cost, int registers = PixelProgram.MaximumRegisters)
+    {
+        PixelProgramCost? With(int texture, bool search)
+        {
+            var changed = nodes.ToArray();
+            changed[texture] = new PictureNode(nodes[texture].Id, PictureKind.TextureSample, [0], new float[12]);
+            var compiler = new PixelProgramCompiler(changed, true) { _search = search };
+            try { return compiler.Finish(compiler.Ask(output, PixelProgramValues.Uv), registers).Cost; }
+            catch (InvalidDataException error) when (IsLimit(error, out _)) { return null; }
+        }
+        double Below(int node)
+        {
+            var (weight, open, seen) = (0.0, new Stack<int>([node]), new HashSet<int> { node });
+            while (open.TryPop(out var at))
+            {
+                weight += cost.Nodes.GetValueOrDefault(nodes[at].Id)?.Weight ?? 0;
+                foreach (var source in nodes[at].Inputs) if (source > 0 && seen.Add(source - 1)) open.Push(source - 1);
+            }
+            return weight;
+        }
+        var textures = TextureNodes(nodes);
+        var tried = Enumerable.Range(0, nodes.Count).Where(node => node != output - 1 && textures.Contains(nodes[node].Id) && cost.Nodes.ContainsKey(nodes[node].Id))
+            .Select(node => (Node: node, Weight: Below(node))).OrderByDescending(node => node.Weight).ThenBy(node => node.Node).Take(TriedTextures)
+            .Select(node => (node.Node, Weight: With(node.Node, false)?.Weight ?? double.PositiveInfinity)).ToArray();
+        if (tried.Length == 0) return null;
+        var best = tried.MinBy(node => node.Weight).Node;
+        return With(best, true) is { } found && found.Weight <= cost.Weight * (1 - SavesEnough) ? (nodes[best].Id, found.Weight) : null;
     }
 
     private static bool CanBecomeTexture(PixelStepKind kind) => kind is < PixelStepKind.Particle or > PixelStepKind.CameraFade and not PixelStepKind.TextureSample;
@@ -560,7 +647,8 @@ internal sealed class PixelProgramCompiler
     private PixelProgramCost Cost(List<PixelProgramRegisters.Placed> steps, HashSet<Guid> owners)
     {
         var weights = new Dictionary<Guid, double>();
-        var (total, noises, texture, time) = (0.0, 0L, true, false);
+        var made = new HashSet<int>();
+        var (total, again, noises, texture, time) = (0.0, 0.0, 0L, true, false);
         foreach (var placed in steps)
         {
             var step = _values.Values[placed.Value];
@@ -569,12 +657,14 @@ internal sealed class PixelProgramCompiler
             // The nodes of one step share its weight.
             var makers = _values.Owners[placed.Value];
             foreach (var owner in makers) weights[owner] = weights.GetValueOrDefault(owner) + weight / makers.Length;
+            if (!made.Add(placed.Value)) again += weight;
             if (PixelStepWeights.IsNoise(step.Kind)) ++noises;
             texture &= CanBecomeTexture(step.Kind);
             time |= Moves(step);
         }
         return new(steps.Count, noises, total, texture, time,
-            _runs.Where(run => owners.Contains(run.Key)).ToDictionary(run => run.Key, run => new PixelNodeCost(run.Value.Runs, weights.GetValueOrDefault(run.Key), run.Value.AskedBy)));
+            _runs.Where(run => owners.Contains(run.Key)).ToDictionary(run => run.Key, run => new PixelNodeCost(run.Value.Runs, weights.GetValueOrDefault(run.Key), run.Value.AskedBy)),
+            again);
     }
 }
 

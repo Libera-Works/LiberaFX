@@ -47,9 +47,10 @@ internal sealed record PixelNodeCost(long Runs, double Weight, IReadOnlyList<Gui
 /// <summary>
 /// What a program costs. It counts what runs, not the nodes. The weight of one Perlin noise is 1.
 /// CanBecomeTexture: nothing in it reads the particle or the scene. UsesTime: a texture of it is drawn again in every frame.
+/// ComputedAgain: the weight of the values that are computed again because the registers are full.
 /// </summary>
 internal sealed record PixelProgramCost(long Steps, long Noises, double Weight, bool CanBecomeTexture, bool UsesTime,
-    IReadOnlyDictionary<Guid, PixelNodeCost> Nodes);
+    IReadOnlyDictionary<Guid, PixelNodeCost> Nodes, double ComputedAgain);
 
 /// <summary>A compiled picture: steps and constants in the row form of docs/design/procedural-textures-2.md section 4.</summary>
 internal sealed record PixelProgram(PixelStep[] Steps, PixelRow[] Constants, int Output, int Registers,

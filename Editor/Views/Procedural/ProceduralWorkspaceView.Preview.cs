@@ -149,8 +149,9 @@ public sealed partial class ProceduralWorkspaceView
             title = $"{title} · {stageTitle}";
         }
         _texturePreviewTitle.Text = title;
-        _costs.Show(new GraphNodeSnapshot(_nodeId, _node.BaseDefinition.Kind, _node.Name, 0, 0, _node.PortType,
-            _node.BaseDefinition.PortCategory, ChildGraph: _node.ChildGraph, Parameters: _node.Parameters));
+        _ = _costs.Show(new GraphNodeSnapshot(_nodeId, _node.BaseDefinition.Kind, _node.Name, 0, 0, _node.PortType,
+            _node.BaseDefinition.PortCategory, ChildGraph: _node.ChildGraph, Parameters: _node.Parameters),
+            _workspace.CreateCurrentSnapshot().Connections);
         ToolTip.SetTip(_texturePreviewTime, T("PreviewTime"));
         ToolTip.SetTip(_texturePreviewPlay, T("PreviewPlay"));
         QueueTexturePreview();
@@ -270,7 +271,7 @@ public sealed partial class ProceduralWorkspaceView
                 }
                 else if (slot.TextureImage is { } img)
                 {
-                    var stageFrame = await Task.Run(() => ProceduralTexturePreview.Render(stageSnapshot, time, token, size: 96, textures: renderedInputs));
+                    var stageFrame = await Task.Run(() => ProceduralTexturePreview.Render(stageSnapshot, time, token, size: 96, textures: renderedInputs, partial: true));
                     if (token.IsCancellationRequested || generation != _texturePreviewGeneration || !IsVisible) return;
                     var bmp = ProceduralPictureFile.ToBitmap(stageFrame);
                     _stageBitmaps.Add(bmp);

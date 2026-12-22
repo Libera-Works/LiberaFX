@@ -386,7 +386,9 @@ internal static class PictureNodeControlTests
     private sealed class FakeCosts : IPictureCostSource
     {
         private PictureCost? _cost;
-        public PictureCost? Cost { get => _cost; set { _cost = value; CostChanged?.Invoke(); } }
+        private PictureRefusal? _refusal;
+        public PictureCost? Cost { get => _cost; set { (_cost, _refusal) = (value, null); CostChanged?.Invoke(); } }
+        public PictureRefusal? Refusal { get => _refusal; set { (_cost, _refusal) = (null, value); CostChanged?.Invoke(); } }
         public event Action? CostChanged;
         public bool Followed => CostChanged is not null;
     }
@@ -432,6 +434,24 @@ internal static class PictureNodeControlTests
             Require((string)total.Content! == "1 step, 1 noise" && mark.Text is null && Equals(total.Background, normal), "one is not plural, and the colour goes");
             source.Cost = Cost(1e12, runs: 1L << 40);
             Require(mark.Text!.Contains("1,099,511,627,776"), "a very large count is shown: " + mark.Text);
+
+            string Help() => AutomationProperties.GetHelpText(total)!;
+            source.Cost = Cost(5, texture: false) with { ComputedAgain = .24 };
+            Require((string)total.Content! == "9 steps, 2 noises" && !Help().Contains(" % "), "a small part is not told: " + total.Content);
+            source.Cost = Cost(5, texture: false) with { ComputedAgain = .6, Texture = new("Clouds", .4) };
+            Require((string)total.Content! == "9 steps, 2 noises · 60 % computed again" && Help().Contains("\"Clouds\"") && Help().Contains("40 %") && !offer.IsVisible,
+                "a clear part is told with the node: " + total.Content + " / " + Help());
+            source.Cost = Cost(5, texture: false) with { ComputedAgain = .6 };
+            Require(Help().Contains(T("Cost.AgainHelpParts")), "without such a node it is told too");
+            source.Cost = Cost(5) with { ComputedAgain = .6 };
+            Require(offer.IsVisible && Help().Contains(T("Cost.AgainHelpWhole")), "the whole picture can be a texture");
+            source.Refusal = new("Make 'Clouds' a texture.", true, Card, true);
+            Require(total.IsVisible && (string)total.Content! == "Does not fit" && Help().StartsWith("Make 'Clouds' a texture.", StringComparison.Ordinal) &&
+                !Equals(total.Background, normal) && offer.IsVisible && mark.Text is null, "a refused picture is told, with the words of the compiler: " + Help());
+            source.Refusal = new("A Curve has no curve.", false, null, false);
+            Require(total.IsVisible && (string)total.Content! == T("Cost.Broken") && !offer.IsVisible && Help() == "A Curve has no curve.", "so is one with a fault");
+            source.Refusal = null;
+            Require(!total.IsVisible, "no picture shows nothing");
         });
         model.Dispose();
         Require(!source.Followed, "the closed marks leave the source");

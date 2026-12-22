@@ -68,6 +68,15 @@ UVs. The last two rows are the bad case: it doubles with each level.
 - The total is weighted (a Gabor is not an Add) with the table in section 3, later with measured times.
 - Yellow is heavy and red is very heavy. Neither stops anything. The tooltip offers *Make this a texture* if the picture
   has no particle values. Stage A sets the two borders from measured times; a texture baked once gets higher ones.
+- A picture that the compiler refuses shows *Does not fit* in red instead of the total, with the compiler's message. The
+  Problems list has the same message on each level above the picture and in it; a click opens the picture and selects the node
+  to make a texture. The small pictures of the nodes stay.
+- *60 % computed again* stands behind the total when a quarter or more of the weight goes to values that are computed again
+  (section 4). The tooltip names the node that saves the most as a texture, and how much. The editor compiles the picture with
+  up to 16 nodes as a texture to find it, and names none that saves less than a fifth.
+- All this runs in the background, one picture at a time, and only the newest edit follows. The compiler takes 21 ms for a
+  random graph of 120 nodes (most 58) and 70 ms for 300 (most 180) in a debug build; the search for the node takes about as
+  long again. The small pictures run only in the editor, so they get the 128 registers of a bake and need no search: 1 ms.
 
 ## 2. Curve and Color Ramp
 
@@ -225,14 +234,17 @@ Above the limit the compiler **drops a value and computes it again**. What that 
 | --- | --- | --- | --- |
 | Bundled pictures (479) | 0, at most 4 registers | 1.00 | 0 |
 | The two flames | 0, 8 registers | 1.00 | 0 |
-| Six graphs as a designer makes them, 42 to 397 plain steps | 1 | 1.36 for that one | 0 |
+| Six graphs as a designer makes them, 42 to 397 plain steps | 1 | 1.35 for that one | 0 |
 | 100 random graphs of 32 nodes | 90 | median 1.13, most 2.19 | 0 |
 | 100 random graphs of 120 nodes | 100 | median 5.1, most 29 | 0 |
 | 100 random graphs of 200 nodes | 100 | median 12.5 | 38 |
 
 Random graphs read any earlier node anywhere, which nobody draws by hand. The one designer graph over the limit has 12
 patterns, and each is read for the colour and again for the edge. Nothing in it reads the particle, so any pattern, or all of
-it, can be a texture. The smallest picture that can be refused has 64 nodes: 48 different noises, put together four by four.
+it, can be a texture. It runs 57 steps, and 45 without a limit. (Before the Noise card 53 and 41: four of its patterns are
+cells, and the card takes one number out of each in a step of its own.) Without a node that moves the UV, the smallest picture
+that can be refused has 64 nodes: 48 different noises, put together four by four. With Displace fewer do: 22 nodes, where four
+displaced copies stand side by side, four times over.
 The message names the node where it happens and the node to make a texture.
 
 ### Fewer steps

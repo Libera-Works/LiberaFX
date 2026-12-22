@@ -182,13 +182,8 @@ internal static class PixelProgramCompilerTests
         PictureCost? Of(string kind, params ProceduralPixelOperation[] operations)
         {
             var definition = GraphNodeDefinition.All.Single(item => item.TypeName == kind);
-            var costs = new CompiledPictureCosts();
-            var told = 0;
-            costs.CostChanged += () => ++told;
-            costs.Show(ProceduralPixelGraph.WithRecipe(new(Guid.NewGuid(), definition.Kind, kind, 0, 0, definition.PortType, definition.PortCategory),
-                new() { Operations = operations, OutputRegister = (uint)operations.Length }));
-            Require(told == 1, "A new cost is told once.");
-            return costs.Cost;
+            return CompiledPictureCosts.Of(ProceduralPixelGraph.WithRecipe(new(Guid.NewGuid(), definition.Kind, kind, 0, 0, definition.PortType, definition.PortCategory),
+                new() { Operations = operations, OutputRegister = (uint)operations.Length }), []).Cost;
         }
         var moving = Of("ProceduralTexture", noise, normal);
         Require(moving is { Noises: 4, CanBecomeTexture: false } && moving.Borders == PictureCostBorders.EveryPixel, "A texture that moves is drawn in every frame.");
@@ -199,9 +194,68 @@ internal static class PixelProgramCompilerTests
         var driven = Of("ProceduralMaterial", still, Operation(37, 0), ProceduralResourceSchema.WithPixelInput(Operation(18, 1), 1, 2), Operation(32, 3, "Bumps"));
         Require(moving.NormalMap == "Bumps" && Of("ProceduralTexture", still)!.NormalMap is null && driven is { NormalMap: null }, "The cost names a Normal Map whose height can be a texture.");
         Require(Of("ProceduralMaterial", Operation(37, 0))!.CanBecomeTexture == false, "The particle's colour cannot be baked.");
-        var none = new CompiledPictureCosts();
-        none.Show(null);
-        Require(none.Cost is null, "No picture has no cost.");
+        Require(CompiledPictureCosts.Of(null, []) is (null, null), "No picture has no cost.");
+        // A picture that is refused says why, with the node to change.
+        var definition = GraphNodeDefinition.All.Single(item => item.TypeName == "ProceduralMaterial");
+        var large = ProceduralPixelGraph.WithRecipe(new(Guid.NewGuid(), definition.Kind, "Large", 0, 0, definition.PortType, definition.PortCategory), TooLarge());
+        var (cost, refusal) = CompiledPictureCosts.Of(large, []);
+        Require(cost is null && refusal is { TooLarge: true, CanBecomeTexture: true } && refusal.Message.EndsWith("Make 'Copies 1' a texture.", StringComparison.Ordinal) &&
+            refusal.Node == TooLarge().Operations[6].Id, "The refusal names the node: " + refusal);
+        Require(PixelProgramCompiler.TooLarge("ProceduralMaterial", TooLarge(), large, Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId))?.Message == refusal!.Message,
+            "The quick check has the same message.");
+        Again();
+    }
+
+    private static readonly Guid[] LargeIds = [.. Enumerable.Range(0, 32).Select(_ => Guid.NewGuid())];
+
+    /// <summary>
+    /// A picture of few nodes that a material refuses: four displaced copies side by side, of four displaced copies, and so on.
+    /// The ids are always the same.
+    /// </summary>
+    internal static ProceduralRecipe TooLarge()
+    {
+        List<ProceduralPixelOperation> operations = [ProceduralResourceSchema.CreatePixel(13, 0), ProceduralResourceSchema.CreatePixel((uint)PictureKind.Radial, 0)];
+        for (var level = 1; level <= 4; ++level)
+        {
+            var copied = level == 1 ? 1u : (uint)operations.Count;
+            var together = ProceduralResourceSchema.CreatePixel((uint)PictureKind.Compose4, 0) with { Name = $"Copies {level}" };
+            for (var copy = 0; copy < 4; ++copy)
+            {
+                var displace = ProceduralResourceSchema.WithPixelInput(ProceduralResourceSchema.CreatePixel((uint)PictureKind.Displace, copied), 1, 2);
+                displace.Values[1] = 90 * copy + 10 * level;
+                operations.Add(displace with { Name = $"Copy {level}.{copy + 1}" });
+                together = ProceduralResourceSchema.WithPixelInput(together, copy, (uint)operations.Count);
+            }
+            operations.Add(together);
+        }
+        return new() { Operations = [.. operations.Select((op, index) => op with { Id = LargeIds[index] })], OutputRegister = (uint)operations.Count };
+    }
+
+    // What the registers cost is told apart, and the node that is named really helps.
+    private static void Again()
+    {
+        PictureNode[] few = [Noise(2, 4, 4, 1), Noise(2, 4, 4, 2), Node(PictureKind.Add, [1, 2])];
+        Require(PixelProgramCompiler.Compile(few, 3).Cost.ComputedAgain == 0, "Nothing is computed again in a small picture.");
+        var named = 0;
+        for (var seed = 1; seed <= 12; ++seed)
+        {
+            var (nodes, output) = Drawn(64, seed);
+            List<PictureNode> list = [.. nodes, Node(PictureKind.ParticleColor, [])];
+            // Some of it takes the particle's colour, so the whole cannot be a texture.
+            for (var index = 3; index < 64; ++index)
+                if (list[index].Kind == PictureKind.Multiply && index % 3 == 0) list[index] = list[index] with { Inputs = [list[index].Inputs[0], list.Count] };
+            var cost = PixelProgramCompiler.Compile(list, output).Cost;
+            var free = PixelProgramCompiler.Compile(list, output, 1024).Cost;
+            Require(cost.ComputedAgain >= 0 && cost.ComputedAgain < cost.Weight && free.ComputedAgain == 0, "Without a limit nothing is computed again.");
+            var found = PixelProgramCompiler.TextureFor(list, output, cost);
+            Require(found == PixelProgramCompiler.TextureFor(list, output, cost), "The same picture names the same node.");
+            if (found is not var (id, weight)) continue;
+            ++named;
+            var at = list.FindIndex(node => node.Id == id);
+            list[at] = Node(PictureKind.TextureSample, [0]) with { Id = id };
+            Require(Math.Abs(PixelProgramCompiler.Compile(list, output).Cost.Weight - weight) < 1e-9 && weight <= cost.Weight * .8 + 1e-9, "The named node saves what is said.");
+        }
+        Require(named > 0, "Some pictures must name a node to prove something.");
     }
 
     private static void Check(string name, PictureNode[] nodes, int output, int steps, int noises)

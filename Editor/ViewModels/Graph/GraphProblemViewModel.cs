@@ -8,10 +8,10 @@ public sealed class GraphProblemViewModel
     public string Message { get; }
     public IRelayCommand SelectCommand { get; }
 
-    internal GraphProblemViewModel(GraphNodeViewModel node, string message)
+    internal GraphProblemViewModel(GraphNodeViewModel node, string message, Action? select = null)
     {
         Node = node;
         Message = message;
-        SelectCommand = new RelayCommand(() => node.Workspace.SelectNode(node));
+        SelectCommand = new RelayCommand(select ?? (() => node.Workspace.SelectNode(node)));
     }
 }

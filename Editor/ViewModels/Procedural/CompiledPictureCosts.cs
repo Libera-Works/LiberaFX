@@ -3,35 +3,66 @@ using LiberaFx.Models.Graph;
 
 namespace LiberaFx.ViewModels.Procedural;
 
-/// <summary>The costs of the picture that is open, as the compiler counts them. Call <see cref="Show"/> after each change of it.</summary>
+/// <summary>
+/// The costs of the picture that is open, as the compiler counts them. Call <see cref="Show"/> after each change of it. A
+/// large picture takes the compiler a tenth of a second and more, so it runs in the background.
+/// </summary>
 public sealed class CompiledPictureCosts : IPictureCostSource
 {
+    private readonly LatestWork<(GraphNodeSnapshot? Picture, IReadOnlyList<GraphConnectionSnapshot> Around), (PictureCost?, PictureRefusal?)> _work;
+    private Guid? _shown;
+
+    public CompiledPictureCosts() => _work = new(asked => Of(asked.Picture, asked.Around), (asked, found) =>
+    {
+        if (asked.Picture?.Id == _shown) Set(found);
+    });
+
     public PictureCost? Cost { get; private set; }
+    public PictureRefusal? Refusal { get; private set; }
     public event Action? CostChanged;
 
-    /// <summary>The cost of a Procedural Texture or Material. Null, or a picture that cannot be compiled, has none.</summary>
-    public void Show(GraphNodeSnapshot? picture)
+    /// <summary>The cost of a Procedural Texture or Material; <paramref name="around"/> are the wires of the graph it is in. Null has no cost.</summary>
+    public Task Show(GraphNodeSnapshot? picture, IReadOnlyList<GraphConnectionSnapshot> around)
     {
-        Cost = Of(picture);
+        // While the same picture is edited, the last cost stays until the new one is there.
+        if (picture?.Id != _shown && (Cost is not null || Refusal is not null)) Set((null, null));
+        _shown = picture?.Id;
+        return _work.Ask((picture, around));
+    }
+
+    private void Set((PictureCost?, PictureRefusal?) found)
+    {
+        (Cost, Refusal) = found;
         CostChanged?.Invoke();
     }
 
-    private static PictureCost? Of(GraphNodeSnapshot? picture)
+    /// <summary>What the compiler says about a picture: its cost, or why it has none.</summary>
+    internal static (PictureCost? Cost, PictureRefusal? Refusal) Of(GraphNodeSnapshot? picture, IReadOnlyList<GraphConnectionSnapshot> around)
     {
-        if (picture is null || ProceduralResourceSchema.Name(picture.Kind) is not { } kind || kind == "ProceduralModel") return null;
+        if (picture is null || ProceduralResourceSchema.Name(picture.Kind) is not { } kind || kind == "ProceduralModel") return default;
         try
         {
             var recipe = ProceduralResourceSchema.ReadEffective(picture);
-            var cost = PixelProgramCompiler.Compile(kind, recipe, picture, Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId)).Cost;
+            var incoming = around.ToLookup(edge => edge.TargetNodeId);
+            var cost = PixelProgramCompiler.Compile(kind, recipe, picture, incoming).Cost;
+            var again = cost.Weight > 0 ? cost.ComputedAgain / cost.Weight : 0;
+            // Only a material samples textures. Finding the node takes as long as compiling, so only when it is shown.
+            var texture = again >= PictureCost.ClearPart && kind == "ProceduralMaterial" ? PixelProgramCompiler.TextureFor(recipe, picture, incoming, cost) : null;
             var names = recipe.Operations.ToDictionary(op => op.Id, op => string.IsNullOrWhiteSpace(op.Name) ? ProceduralResourceSchema.PixelNames[op.Kind] : op.Name.Trim());
-            return new(cost.Steps, cost.Noises, cost.Weight,
+            return (new(cost.Steps, cost.Noises, cost.Weight,
                 kind == "ProceduralTexture" && !cost.UsesTime ? PictureCostBorders.BakedOnce : PictureCostBorders.EveryPixel,
                 cost.CanBecomeTexture && PictureTexture.Of(picture, Guid.NewGuid()) is not null,
                 cost.Nodes.ToDictionary(node => node.Key, node => new CardCost(node.Value.Runs, node.Value.Weight,
                     [.. node.Value.AskedBy.Select(asker => names.GetValueOrDefault(asker, ""))])),
-                DearHeight(recipe, cost) is { } normal ? names[normal] : null);
+                DearHeight(recipe, cost) is { } normal ? names[normal] : null,
+                again, texture is { } hint && names.TryGetValue(hint.Node, out var name) ? new(name, 1 - hint.Weight / cost.Weight) : null), null);
         }
-        catch (InvalidDataException) { return null; }
+        catch (InvalidDataException error)
+        {
+            var tooLarge = PixelProgramCompiler.IsLimit(error, out var node);
+            return (null, new(error.Message, tooLarge, node, tooLarge && PictureTexture.Of(picture, Guid.NewGuid()) is not null));
+        }
+        catch (Exception error) when (error is InvalidOperationException or ArgumentException) { return (null, new(error.Message, false, null, false)); }
     }
 
     // A Normal Map evaluates its height four times. If that is more than half of the picture, a texture of the height helps most.

@@ -4134,6 +4134,7 @@
         "Tests/ProceduralGraphTests.cs",
         "Editor/Models/Graph/CardGraph.cs", "Editor/Models/Graph/PictureTexture.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.CardGraphs.cs",
+        "Editor/ViewModels/Graph/GraphWorkspaceViewModel.PictureProblems.cs",
         "Editor/Views/Graph/CardGraphPictures.cs",
         "Editor/Models/Graph/ColorKeysParameter.cs",
         "Editor/ViewModels/Graph/NodeParameterEditorViewModel.Picture.cs",
