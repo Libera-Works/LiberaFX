@@ -55,6 +55,8 @@ class Placeholders:
     def text(self, text: str, suite: str) -> str:
         def fill(match: re.Match) -> str:
             name = match[1]
+            if (own := f'{name}@{suite}') in self.values:   # a suite that runs every test beside one that does not
+                return self.values[own]
             if name == 'data':
                 return f"{self.values['work']}/data/{suite}"
             if name in self.values and not self.values[name] and not self.show_missing:
@@ -85,7 +87,8 @@ def scope_values(selection: Selection) -> dict[str, str | list[str]]:
         return '^(' + '|'.join(re.sub(r'([\\.^$|()\[\]{}*+?])', r'\\\1', name) for name in names) + ')$' if names else '.'
     return {'dotnetSwitches': scope.get('dotnet', []), 'ctestRegex': ctest_regex(selection.plain_ctests), 'ctestFixtureRegex': ctest_regex(selection.fixture_ctests),
             'ueFilter': '+'.join(scope.get('unreal', [])) or 'StartsWith:Libera', 'godotSmokes': ','.join(scope.get('godot', [])) or 'all',
-            'unityMethods': ','.join(scope.get('unity', [])) or 'all'}
+            'unityMethods': ','.join(scope.get('unity', [])) or 'all',
+            **{f'{name}@{suite}': every for suite in selection.whole for name, every in (('ueFilter', 'StartsWith:Libera'), ('unityMethods', 'all'))}}
 
 
 def folder_key(folder: Path | str, length: int) -> str:
@@ -179,7 +182,7 @@ class SuiteRun:
         if scope.get('ctest'):   # #255: split by the fixture label
             for suite, tests, why in (('native-ctest', selection.plain_ctests, "the changed features' ctests all read fixtures (native-fixture-ctest runs them)"),
                                       ('native-fixture-ctest', selection.fixture_ctests, 'the changed features have no ctest that reads fixtures')):
-                if suite in selection.selected and not tests:
+                if suite in selection.selected and not tests and suite not in selection.whole:
                     skipped.setdefault(suite, why)
         # Suites that are only required by others run when one of their consumers runs.
         for suite in selection.selected:

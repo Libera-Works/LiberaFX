@@ -29,7 +29,7 @@ import time
 from pathlib import Path
 from unittest import mock
 
-from liberatools import files, paths, program_switches, test_names, test_selection
+from liberatools import files, paths, program_switches, suite_run, test_names, test_selection
 from liberatools.test_selection import FeatureGraph, ImpactMap, Request, Selection, is_cmake_name
 
 TOOLS = paths.REPOSITORY / 'Tools'
@@ -165,6 +165,28 @@ def selected(registered: set[str], labelled: set[str]) -> None:
           f'An unmapped path selects {unknown.selected} with only {unknown.scope}.')
     check(not selection('AGENTS.md').selected, 'A change to the notes selects a suite.')
 
+
+
+def named_suites(labelled: set[str]) -> None:
+    """A suite asked for by its own name runs whole, whatever single tests stand beside it (run 20261222-203455 lost one)."""
+    def arguments(names: str, suite: str) -> str | None:
+        found = Selection(paths.REPOSITORY, impact, graph, Request(named=test_names.read_test_names([names]), engines=('Unreal', 'Godot', 'Unity', 'Unreal58', 'Unity7')))
+        if suite not in found.selected:
+            return None
+        filled = suite_run.Placeholders(suite_run.shown_values(found, {}, ''), show_missing=True)
+        return ' '.join(filled.show(step, suite) for step in impact.suites[suite]['steps'])
+    fixture, whole = min(labelled), '-R . -L fixture'
+    for beside in ('', 'ctest:liberafx_runtime_tests', f'ctest:{fixture}', f'ctest:liberafx_runtime_tests,ctest:{fixture}', 'ctest:*'):
+        found = arguments(f'suite:native-fixture-ctest,{beside}', 'native-fixture-ctest')
+        check(found and whole in found, f'suite:native-fixture-ctest beside "{beside}" runs {found}.')
+    check(arguments('ctest:liberafx_runtime_tests', 'native-fixture-ctest') is None, 'A plain ctest brings the fixture suite along.')
+    check(fixture in (arguments(f'ctest:{fixture}', 'native-fixture-ctest') or ''), f'{fixture} alone does not run in the fixture suite.')
+    check(arguments('suite:fixtures-regen,ctest:liberafx_runtime_tests', 'fixtures-regen'), 'suite:fixtures-regen is lost beside a plain ctest.')
+    for suite, test, every in (('unreal-5.8', 'unreal:Libera.Runtime.PerView', '--filter StartsWith:Libera '), ('unity-7', 'unity:Some.Verification', '--methods all ')):
+        found = arguments(f'suite:{suite},{test}', suite)
+        check(found and every in found, f'suite:{suite} beside {test} runs {found}.')
+        found = arguments(test, test_names.KIND_SUITES[test.partition(':')[0]])
+        check(found and every not in found, f'{test} alone runs {found}.')
 
 
 def spread(folder: Path) -> None:
@@ -449,6 +471,7 @@ def side_by_side(folder: Path) -> None:
 def main() -> int:
     registered, labelled = registrations()
     selected(registered, labelled)
+    named_suites(labelled)
     switch_blocks()
     system_scripts()
     with tempfile.TemporaryDirectory(prefix='liberafx-selection-') as scratch:

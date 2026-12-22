@@ -228,6 +228,8 @@ class Selection:
             self._select_tests()
         if request.named:   # exactly the named tests; a kind given as * stays out of the scope
             self.scope = {kind: names for kind, names in request.named.tests.items() if test_names.EVERY not in names}
+        # A suite asked for by its own name runs whole, whatever single tests of its kind stand beside it.
+        self.whole = {*ENGINE_VERSION_SUITES.values(), 'native-fixture-ctest'} & set(request.named.suites if request.named else ())
         self.plain_ctests, self.fixture_ctests = self._split_ctests()
         if request.only_suites:   # the named suites and nothing else (also how the parallel runs start one child per suite)
             for suite in request.only_suites:
@@ -410,6 +412,9 @@ class Selection:
         labelled = [name for file in sorted((self.repository / 'Core/tests/cmake').glob('*.cmake'))
                     for names in re.findall(r'liberafx_fixture_tests\(([^)]*)\)', file.read_text(encoding='utf-8-sig')) for name in names.split()]
         fixture = [name for name in self.scope['ctest'] if any(is_cmake_name(pattern, name) for pattern in labelled)]
+        plain = [name for name in self.scope['ctest'] if name not in fixture]
+        if 'native-fixture-ctest' in self.whole:
+            return plain, []   # an empty list is every test
         if not fixture and self.reasons.pop('native-fixture-ctest', None):
             # None of them reads fixtures: no native-fixture-ctest, and no fixtures-regen only for it.
             for needed, suites in self.required_by.items():
@@ -418,7 +423,7 @@ class Selection:
                 if not suites and needed not in self.direct:
                     self.reasons.pop(needed, None)
             self._update()
-        return [name for name in self.scope['ctest'] if name not in fixture], fixture
+        return plain, fixture
 
     # --- The selection as data ---------------------------------------------------------------------------------------
     def as_data(self) -> dict:
