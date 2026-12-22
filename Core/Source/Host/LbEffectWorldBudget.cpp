@@ -48,7 +48,7 @@ auto broken(const BudgetLimits &limits, const std::array<std::uint64_t, kLbBudge
 } // namespace effect_world_budget_detail
 using namespace effect_world_budget_detail;
 
-Result setViews(State &state, const double *positions, std::size_t count) noexcept
+Result setViews(State &state, const double *positions, std::size_t count, const std::uint64_t *scenes) noexcept
 {
     if ((count && !positions) || count > kLbMaxBudgetViews) return Result::InvalidArgument;
     for (auto i = std::size_t{}; i < count * 3; ++i)
@@ -57,7 +57,7 @@ Result setViews(State &state, const double *positions, std::size_t count) noexce
     {
         state.views.resize(count);
         for (auto i = std::size_t{}; i < count; ++i)
-            state.views[i] = {positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]};
+            state.views[i] = {{positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]}, scenes ? scenes[i] : 0};
     }
     catch (const std::bad_alloc &)
     {
@@ -158,7 +158,8 @@ Result decide(State &state, const EffectFrame *frames, std::size_t count) noexce
             auto nearest = std::numeric_limits<double>::infinity();
             for (const auto &view : state.views)
             {
-                const auto x = view[0] - origin[0], y = view[1] - origin[1], z = view[2] - origin[2];
+                if (view.scene != 0 && frames[i].scene != 0 && view.scene != frames[i].scene) continue;
+                const auto x = view.position[0] - origin[0], y = view.position[1] - origin[1], z = view.position[2] - origin[2];
                 nearest = std::min(nearest, std::sqrt(x * x + y * y + z * z));
             }
             entry.distance = nearest;

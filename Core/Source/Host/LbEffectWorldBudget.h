@@ -32,7 +32,11 @@ struct State final {
     bool reducedAny = false; // some host may still be reduced (the no-budget path only walks hosts then)
     // Advanced when the budget is removed: every decision applied under the old value ends (hosts not advanced too).
     std::shared_ptr<std::atomic<std::uint64_t>> epoch;
-    std::vector<std::array<double, 3>> views; // host coordinates
+    struct View final {
+        std::array<double, 3> position; // host coordinates
+        std::uint64_t scene = 0;        // #386, 0: counts for every frame
+    };
+    std::vector<View> views;
     std::uint64_t nextSerial = 1;
     BudgetUsage usage;
     std::vector<Entry> entries;
@@ -41,7 +45,7 @@ struct State final {
     std::vector<std::array<std::uint32_t, 2>> groupReduced; // hidden, stopped per group of the last decision
 };
 
-Result setViews(State &state, const double *positions, std::size_t count) noexcept;
+Result setViews(State &state, const double *positions, std::size_t count, const std::uint64_t *scenes) noexcept;
 Result setTiers(State &state, const BudgetTable *tiers, std::size_t count) noexcept;
 // Ranks the frames' hosts and applies each one's state (SpawnableHost::applyBudget). Never fails the advance:
 // InsufficientWork only when scratch memory runs out (the hosts then keep their last state).

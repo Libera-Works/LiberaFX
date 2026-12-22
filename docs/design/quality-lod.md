@@ -569,6 +569,10 @@ first, so the others share what it leaves).
 3. **Age**: older wins (higher effect time; an effect already on screen keeps its place against one that starts now).
 4. **Stable id**: the order the world first ranked the host (a world serial), smaller wins. Never a pointer.
 
+Godot shares one effect world over all `World3D`s of the tree, so it names the scene of each view and of each effect
+(#386, `setViews(…, scenes)`, `EffectFrame::scene`): only the views of the effect's own scene count, and an effect whose
+scene no view shows is infinitely far.
+
 No view passed (a server, a test, an editor without game cameras): every distance is 0 and priority / age / id decide.
 
 ### 8.3.4 Budgets and costs
@@ -628,7 +632,7 @@ drawing only, Stop saves both.
   advances the world's `BudgetEpoch`: every decision applied under the old value ends, so hosts the world does not
   advance again soon run (and draw) at once too.
 - Engines (small): pass the game cameras each frame (Unreal player camera managers, Unity game cameras, Godot the
-  viewport camera), give the world the profile's budget, and draw nothing for a Hidden host (Unreal: the presentation's
+  camera of every viewport that draws), give the world the profile's budget, and draw nothing for a Hidden host (Unreal: the presentation's
   visibility, like a hidden actor; Unity: `LiberaFxLodViews.Draws/Builds/DrawnAnywhere` answer no for its owner;
   Godot: the player's own render roots are hidden). A Hidden host also **builds** nothing: it goes through the #236 Off
   path (§8.1.5; Unreal `ShouldBuildDraw`, Godot `cpuDrawOff` / GPU `decideVisibility`, Unity `Builds`), listed as

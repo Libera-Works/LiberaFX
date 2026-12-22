@@ -146,6 +146,31 @@ void fixture(const char *path, Threads threads = {})
             value.reset();
         }
     }
+    // #386: a frame is measured to the nearest view of its own scene.
+    {
+        auto ranked = std::unique_ptr<EffectWorld>{};
+        check(EffectWorld::create({}, ranked));
+        auto tables = std::array<BudgetTable, 5>{};
+        for (auto &table : tables) table.world[0] = 8;
+        check(ranked->setBudget(tables.data(), tables.size()));
+        check(cache.acquire(bytes.data(), bytes.size(), options, hosts[0]));
+        double origin[3] = {};
+        hosts[0]->budgetPosition(origin);
+        const double views[] = {origin[0] + 10, origin[1], origin[2], origin[0] + 4, origin[1], origin[2], origin[0] + 2, origin[1], origin[2]};
+        const std::uint64_t scenes[] = {1, 1, 2};
+        const auto distance = [&](std::uint64_t scene) {
+            auto frame = EffectFrame{hosts[0].get(), 0, 0};
+            frame.scene = scene;
+            check(ranked->advance(&frame, 1, 0));
+            return hosts[0]->budget().distance;
+        };
+        check(ranked->setViews(views, 3, scenes));
+        require(distance(1) == 4 && distance(2) == 2 && distance(0) == 2 && distance(3) > 1e300,
+                "The budget distance is not the nearest view of the effect's scene.");
+        check(ranked->setViews(views, 2));
+        require(distance(1) == 4 && distance(3) == 4, "Views without scenes do not count for every effect.");
+        hosts[0].reset();
+    }
     // Cache eviction must not destroy storage held by an outstanding playback.
     check(cache.acquire(bytes.data(), bytes.size(), options, hosts[0]));
     cache.clear();

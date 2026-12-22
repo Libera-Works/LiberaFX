@@ -834,10 +834,10 @@ Result EffectWorld::sharedPointStats(const char *name, shared_points::NameStats 
         return Result::InsufficientWork;
     }
 }
-Result EffectWorld::setViews(const double *positions, std::size_t count) noexcept
+Result EffectWorld::setViews(const double *positions, std::size_t count, const std::uint64_t *scenes) noexcept
 {
     if (impl_->owner != std::this_thread::get_id() || impl_->active) return Result::Busy;
-    return effect_world_budget::setViews(impl_->budget, positions, count);
+    return effect_world_budget::setViews(impl_->budget, positions, count, scenes);
 }
 
 Result EffectWorld::setBudget(const BudgetTable *tiers, std::size_t count) noexcept

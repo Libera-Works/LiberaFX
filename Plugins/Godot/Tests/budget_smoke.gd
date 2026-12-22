@@ -5,7 +5,8 @@ extends SceneTree
 # (its render roots invisible) and the same one stays hidden frame after frame; without budget keys (the default) or with
 # budgetEffects = unlimited both draw. Two cameras (two viewports of one World3D) give the world two views. The hidden
 # player builds no render data (its cards are "off", their built counters stand still) and, when the profile drops
-# the budget, it draws and builds again.
+# the budget, it draws and builds again. #386: in split screen the effect next to player 2 is the near one, however far it
+# is from player 1; a camera showing another world is near nobody.
 var failures := 0
 
 
@@ -39,7 +40,7 @@ func profile(text: String) -> String:
 	return path
 
 
-func view(world: World3D, x: float) -> void:
+func view(world: World3D, x: float) -> SubViewport:
 	var port := SubViewport.new()
 	port.world_3d = world
 	port.size = Vector2i(64, 64)
@@ -48,6 +49,33 @@ func view(world: World3D, x: float) -> void:
 	camera.position = Vector3(x, 0, 5)
 	port.add_child(camera)
 	camera.make_current()
+	return port
+
+
+# Effects at these x in player 1's viewport. Cameras: player 1 at 0, player 2 at 40, one of another world at 15.
+func split_screen(places: Array) -> Array:
+	var world := World3D.new()
+	var ports := [view(world, 0.0), view(world, 40.0), view(World3D.new(), 15.0)]
+	for port in ports:
+		port.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var players := []
+	for place in places:
+		var owner := Node3D.new()
+		owner.position = Vector3(place, 0, 0)
+		ports[0].add_child(owner)
+		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
+		player.set_runtime_profile(profile("[limits]\nbudgetEffects = 1\n"))
+		owner.add_child(player)
+		if player._play_package(FileAccess.get_file_as_bytes("res://quality-lod.lfxp")) != 0:
+			fail("quality-lod.lfxp does not play")
+		players.append(player)
+	for frame in 10:
+		await process_frame
+	var states := players.map(hidden)
+	for port in ports:
+		port.queue_free()
+	await process_frame
+	return states
 
 
 func built(player: Node) -> Array:
@@ -129,6 +157,9 @@ func run() -> void:
 			if states[0] or states[1]:
 				fail("without a budget both players draw (%s)" % text.replace("\n", " "))
 				break
+	var split: Array = await split_screen([15.0, 41.0])
+	if split != [true, false]:
+		fail("split screen: the effect next to player 2 draws, the one between both (near only the other world's camera) is hidden: %s" % [split])
 	if failures == 0:
 		print("budget_smoke: one running effect under budgetEffects = 1 (the hidden one builds nothing, then comes back), both without a budget: PASS")
 	quit(1 if failures > 0 else 0)

@@ -129,7 +129,11 @@ void LiberaSharedEffectWorld::_process(double)
     }
     auto* firstPlayer = ready_.empty() ? nullptr : godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(ready_[0].player));
     updateSceneDepth(frames_.data(), count, firstPlayer && firstPlayer->is_inside_tree() ? firstPlayer->get_viewport() : nullptr);
-    beforeBudget(firstPlayer); // #233
+    if (beforeBudget(firstPlayer)) // #233
+        for (auto entry = std::size_t{}; entry < ready_.size(); ++entry)
+            if (frameIndices_[entry] < count)
+                if (auto* player = godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(ready_[entry].player)))
+                    frames_[frameIndices_[entry]].scene = sceneOf(*player);
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
     ++spanTimes().frames;
     auto worldSpan = std::optional<SpanTimer>(SpanTimer{spanTimes().world});
@@ -198,7 +202,10 @@ int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaFxEffect*>& pla
         entries.push_back(entry);
     }
     updateSceneDepth(frames.data(), frames.size(), players.empty() || !players[0]->is_inside_tree() ? nullptr : players[0]->get_viewport());
-    beforeBudget(players.empty() ? nullptr : players[0]); // #233
+    if (beforeBudget(players.empty() ? nullptr : players[0])) // #233
+        for (const auto& entry : entries)
+            if (auto* player = godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(entry.player)))
+                frames[entry.frame].scene = sceneOf(*player);
     const auto status = world_->advance(frames.data(), frames.size(), frames.empty() ? 0 : delta);
     physics_.clear();
     if (status == Result::Ok) {

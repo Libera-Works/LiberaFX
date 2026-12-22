@@ -39,6 +39,7 @@ struct EffectFrame final
     double time = 0, delta = 0;
     Result result = Result::NotReady;
     std::uint32_t flags = 0;
+    std::uint64_t scene = 0; // #386: the engine scene the effect is in (setViews); 0: every view counts
 };
 // World Field glue (world-layers.md §8), all in the host's coordinates (basis).
 // W7a: a shape the engine registers (Libera Field Source). axes are unit vectors.
@@ -115,9 +116,11 @@ class LIBERA_RUNTIME_CORE_API EffectWorld final
     // #233 budget and significance (docs/design/quality-lod.md §8.3). Owner thread, between advances.
     // setViews: the positions of this frame's views (cameras), count x 3 in host coordinates (the same as
     // SpawnableHost::hostOrigin); at most kLbMaxBudgetViews; count 0 clears (every distance is then 0).
+    // #386 scenes: per view the engine scene it shows, for an engine whose world covers several (Godot's World3D): a
+    // frame with a scene is measured to the views of that scene and of scene 0 only (none: infinitely far). Null: 0.
     // setBudget: the limits of each quality tier (count 5, Low .. Cinematic; count 0 removes the budget). The world
     // uses the tier of the first host of an advance (one tier per world). budgetUsage: the last decision's totals.
-    Result setViews(const double *positions, std::size_t count) noexcept;
+    Result setViews(const double *positions, std::size_t count, const std::uint64_t *scenes = nullptr) noexcept;
     Result setBudget(const BudgetTable *tiers, std::size_t count) noexcept;
     BudgetUsage budgetUsage() const noexcept;
     // One budget group of the last decision (index < budgetUsage().groups; else InvalidArgument).
