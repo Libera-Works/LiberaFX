@@ -30,6 +30,7 @@ func run() -> void:
 	work = OS.get_cmdline_user_args()[0]
 	first_import_and_move()
 	compatibility()
+	effect_moved()
 	new_folder()
 	edited_and_deleted()
 	older_project_and_names()
@@ -91,6 +92,64 @@ func compatibility() -> void:
 	import_project(project)
 	expect("then Forward+, all imported again", project, [FIRST], EFFECT, FIRST, true)
 	check(FileAccess.get_file_as_bytes(project.path_join(FIRST)) == written, "Another renderer writes nothing")
+
+
+# #381: the effect goes to another folder and its texture stays where it is: the record goes with the effect, so the next
+# import writes to the same file. First in the editor, then all three files of the effect while the editor is closed.
+func effect_moved() -> void:
+	var project := make("effect_moved")
+	put(project, EFFECT, original)
+	import_project(project)
+	expect("before the effect moves", project, [FIRST], EFFECT, FIRST, true)
+	var record := FileAccess.get_file_as_string(project.path_join(EFFECT + ".assets.tres"))
+	DirAccess.make_dir_recursive_absolute(project.path_join("other"))
+	DirAccess.make_dir_recursive_absolute(project.path_join("addons/mover"))
+	write(project, "addons/mover/plugin.cfg", "[plugin]\nname=\"mover\"\ndescription=\"\"\nauthor=\"\"\nversion=\"1\"\nscript=\"plugin.gd\"\n")
+	write(project, "addons/mover/plugin.gd", MOVER)
+	var settings_text := FileAccess.get_file_as_string(project.path_join("project.godot"))
+	replace(project, "project.godot", "\"res://addons/liberafx/plugin.cfg\"", "\"res://addons/liberafx/plugin.cfg\", \"res://addons/mover/plugin.cfg\"")
+	var output := []
+	OS.execute(OS.get_executable_path(), ["--path", project, "--editor", "--quit-after", "100000"], output, true)
+	print("--- the editor moves the effect\n%s" % "\n".join(output))
+	write(project, "project.godot", settings_text)
+	check("\n".join(output).contains("MOVED"), "The editor has moved the effect")
+	check(not FileAccess.file_exists(project.path_join(EFFECT + ".assets.tres"))
+		and FileAccess.get_file_as_string(project.path_join("other/fire.lfxp.assets.tres")) == record and not record.is_empty(),
+		"The record went with the effect, unchanged")
+	import_project(project)
+	expect("the effect moved in the editor", project, [FIRST], "other/fire.lfxp", FIRST, true)
+	put(project, "other/fire.lfxp", changed)
+	import_project(project)
+	expect("the effect moved, then changed", project, [FIRST], "other/fire.lfxp", FIRST, true)
+
+	DirAccess.make_dir_recursive_absolute(project.path_join("third"))
+	for suffix in ["", ".import", ".assets.tres"]:
+		check(DirAccess.rename_absolute(project.path_join("other/fire.lfxp" + suffix), project.path_join("third/fire.lfxp" + suffix)) == OK, "Move fire.lfxp" + suffix)
+	put(project, "third/fire.lfxp", original)
+	import_project(project)
+	expect("the effect moved while the editor was closed", project, [FIRST], "third/fire.lfxp", FIRST, true)
+
+
+# What the FileSystem dock does with a file that the user moves: the file, its .import, the signal, a scan. The dock itself
+# cannot be asked by a script.
+const MOVER := """@tool
+extends EditorPlugin
+func _enter_tree() -> void:
+	move.call_deferred()
+func settled() -> void:
+	await get_tree().create_timer(3.0).timeout
+	while EditorInterface.get_resource_filesystem().is_scanning():
+		await get_tree().process_frame
+func move() -> void:
+	await settled()
+	for suffix in ["", ".import"]:
+		DirAccess.rename_absolute("res://effects/fire.lfxp" + suffix, "res://other/fire.lfxp" + suffix)
+	EditorInterface.get_file_system_dock().files_moved.emit("res://effects/fire.lfxp", "res://other/fire.lfxp")
+	EditorInterface.get_resource_filesystem().scan()
+	await settled()
+	print("MOVED")
+	get_tree().quit()
+"""
 
 
 # The editor knows the project. While it is closed, an effect is copied into a folder that it has never seen.
