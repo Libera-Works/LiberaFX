@@ -602,7 +602,7 @@
     },
     {
       "name": "Local CI (#313) and the tools it calls",
-      "globs": ["Tools/LocalCi.py", "Tools/Test-LocalCi.py", "Tools/LocalCi.ps1", "Tools/LocalCi/**", "Tools/Test-LocalCi.ps1", "Tools/Select-Tests.py", "Tools/Select-Tests.ps1", "Tools/liberatools/**", "Tools/LiberaToolsBridge.py", "Tools/Invoke-WithEngineLock.py"],
+      "globs": ["Tools/LocalCi.py", "Tools/Test-LocalCi.py", "Tools/Write-FeatureGraph.py", "Tools/Generate-NodeReference.py", "Tools/Write-NodeAvailability.py", "Tools/LocalCi.ps1", "Tools/LocalCi/**", "Tools/Test-LocalCi.ps1", "Tools/Select-Tests.py", "Tools/Select-Tests.ps1", "Tools/liberatools/**", "Tools/LiberaToolsBridge.py", "Tools/Invoke-WithEngineLock.py"],
       "suites": ["local-ci"]
     },
     {

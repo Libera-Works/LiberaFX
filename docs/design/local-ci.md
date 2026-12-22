@@ -171,16 +171,19 @@ A stacked hand-in made before that rebase also works: the CI knows the old commi
 
 ## Generated pages
 
-`docs/design/feature-graph.md` is written from `Tools/test-features.json`, and nearly every request changes both. Two requests never conflict for such a
-page: when a commit conflicts in generated pages only, the CI replays it without them, and at the end of each request that touches a page or its
-sources it runs the page's script and puts the result into the request's last commit. So the page also comes right when its author forgot it, and what
-was tested is what lands. A conflict in any other file, `test-features.json` included, is refused as before. A script that fails refuses the request
-with its text.
+`docs/design/feature-graph.md` is written from `Tools/test-features.json`, and nearly every request changes both. `docs/site/node-reference.md` and
+its Japanese page are written, by one run of one script, from the node definitions and their texts. Two requests never conflict for such a page: when
+a commit conflicts in generated pages only, the CI replays it without them, and at the end of each request that touches a page or its sources it runs
+the page's script and puts the result into the request's last commit. So the page also comes right when its author forgot it, and what was tested is
+what lands. A conflict in any other file, `test-features.json` included, is refused as before. A script that fails refuses the request with its text.
 
-- The list is `GENERATED` in `Tools/liberatools/local_ci/git.py`: the page, its script, and **all** that the script reads. The script is the candidate's own. It
-  runs in a throw-away folder in the CI's root that holds only those files, never in a checkout, so a script that starts to read more fails there until
-  the list says so. `submit` does the same, hence it runs the script of waiting requests too.
-- The suite `docs-links` still checks the page in the candidate's checkout (`--check`).
+- The list is `GENERATED` in `Tools/liberatools/local_ci/git.py`: the pages, their script, and **all** that the script reads, scripts that it loads
+  too. The script is the candidate's own. It runs in a throw-away folder in the CI's root that holds only those files, never in a checkout, so a
+  script that starts to read more fails there, or writes a poorer page, until the list says so; the scenario `real generators` of
+  `Tools/Test-LocalCi.py` compares its pages with those of the checkout. `submit` does the same, hence it runs the script of waiting requests too.
+- Only pages that a script writes as a whole are in the list: what somebody writes into them by hand is lost. The node lists that
+  `Tools/Write-NodeAvailability.py` puts into hand-written pages are not in it.
+- The suite `docs-links` still checks `feature-graph.md` in the candidate's checkout (`--check`).
 
 ## When something stops in the middle
 

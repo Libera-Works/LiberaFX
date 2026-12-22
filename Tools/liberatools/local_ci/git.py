@@ -113,7 +113,7 @@ def replay(ci: Ci, onto: str, commits: list[str]) -> tuple[str, str, list[str]]:
         tree = merge.lines[0]
         if merge.code == 1:
             files = list(dict.fromkeys(merge.lines[1:]))
-            pages = {page.path: object_id(ci, onto, page.path) for page in GENERATED if object_id(ci, tree, page.script)}
+            pages = {path: object_id(ci, onto, path) for page in GENERATED if object_id(ci, tree, page.script) for path in page.paths}
             if not all(pages.get(file) for file in files):
                 return onto, commit, files
             tree = with_files(ci, tree, {file: pages[file] for file in files})
@@ -135,16 +135,22 @@ def rewritten(ci: Ci, commit: str, tree: str, parent: str) -> str:
 
 # --- Generated pages -------------------------------------------------------------------------------------------------------
 @dataclasses.dataclass(frozen=True)
-class Page:
-    """A committed file that a script writes from others. Two requests that both change it never conflict for that."""
-    path: str
+class Pages:
+    """Committed files that one run of a script writes from others. Two requests that both change them never conflict for that."""
+    paths: tuple[str, ...]
     script: str
-    sources: tuple[str, ...]   # all that the script reads
+    sources: tuple[str, ...]   # all that the script reads, other scripts too
+    arguments: tuple[str, ...] = ()
 
 
-GENERATED = (Page('docs/design/feature-graph.md', 'Tools/Write-FeatureGraph.py', ('Tools/test-features.json', 'Editor/Assets/Translations')),)
+GENERATED = (
+    Pages(('docs/design/feature-graph.md',), 'Tools/Write-FeatureGraph.py', ('Tools/test-features.json', 'Editor/Assets/Translations')),
+    Pages(('docs/site/node-reference.md', 'docs/site/ja/node-reference.md'), 'Tools/Generate-NodeReference.py',
+          ('Tools/Write-NodeAvailability.py', 'Editor/Assets/Nodes', 'Editor/Assets/Enums', 'Editor/Assets/Modules/manifest.json',
+           'Editor/Assets/Translations'), ('docs/site',)),
+)
 GENERATOR_SECONDS = 60
-_written: dict[tuple[str, ...], str] = {}   # what the same script made of the same sources
+_written: dict[tuple[str, ...], dict[str, str]] = {}   # what the same script made of the same sources
 
 
 def object_id(ci: Ci, tree: str, path: str) -> str:
@@ -167,42 +173,43 @@ def regenerate(ci: Ci, before: str, commit: str) -> tuple[str, str]:
     what is tested is what lands. The second value says why a script cannot."""
     for page in GENERATED:
         if commit == before or not object_id(ci, commit, page.script) or \
-                not run(ci, 'diff-tree', '-r', '--quiet', before, commit, '--', page.path, page.script, *page.sources, check=False).code:
+                not run(ci, 'diff-tree', '-r', '--quiet', before, commit, '--', *page.paths, page.script, *page.sources, check=False).code:
             continue
-        blob, error = _write(ci, commit, page)
+        blobs, error = _write(ci, commit, page)
         if error:
-            return commit, f'{page.script} cannot write {page.path}: {error}'
-        if blob != object_id(ci, commit, page.path):
-            commit = rewritten(ci, commit, with_files(ci, commit, {page.path: blob}), line(ci, 'rev-parse', f'{commit}^'))
+            return commit, f"{page.script} cannot write {', '.join(page.paths)}: {error}"
+        if any(blob != object_id(ci, commit, path) for path, blob in blobs.items()):
+            commit = rewritten(ci, commit, with_files(ci, commit, blobs), line(ci, 'rev-parse', f'{commit}^'))
     return commit, ''
 
 
-def _write(ci: Ci, commit: str, page: Page) -> tuple[str, str]:
-    """Runs the commit's own script on the commit's own sources, in a folder with nothing else: the blob it wrote, or its error."""
+def _write(ci: Ci, commit: str, page: Pages) -> tuple[dict[str, str], str]:
+    """Runs the commit's own script on the commit's own sources, in a folder with nothing else: the blob of each page
+    it wrote, or its error."""
     inputs = {path: found for path in (page.script, *page.sources) if (found := object_id(ci, commit, path))}
-    key = (page.path, *(f'{path} {found}' for path, found in inputs.items()))
+    key = (page.script, *(f'{path} {found}' for path, found in inputs.items()))
     if key in _written:
         return _written[key], ''
     with tempfile.TemporaryDirectory(prefix='generated-', dir=ci.root, ignore_cleanup_errors=True) as name:
         folder = Path(name).resolve()
         with tarfile.open(fileobj=io.BytesIO(run(ci, 'archive', '--format=tar', commit, '--', *inputs).out)) as archive:
             archive.extractall(folder, filter='data')
-        target = folder / page.path
-        target.parent.mkdir(parents=True, exist_ok=True)
+        for path in page.paths:
+            (folder / path).parent.mkdir(parents=True, exist_ok=True)
         clean = engine_run.environment({'GIT_DIR': None, 'GIT_WORK_TREE': None, 'GIT_INDEX_FILE': None, 'PYTHONIOENCODING': 'utf-8'})
         try:
-            done = subprocess.run([sys.executable, '-B', str(folder / page.script)], cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                  stderr=subprocess.STDOUT, env=clean, timeout=GENERATOR_SECONDS, **processes.hidden_window())
+            done = subprocess.run([sys.executable, '-B', str(folder / page.script), *page.arguments], cwd=folder, stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=clean, timeout=GENERATOR_SECONDS, **processes.hidden_window())
         except subprocess.TimeoutExpired:
-            return '', f'it did not end in {GENERATOR_SECONDS} s'
+            return {}, f'it did not end in {GENERATOR_SECONDS} s'
         if done.returncode:
             text = ' | '.join(done.stdout.decode('utf-8', errors='replace').split('\n')[-12:])
-            return '', f"it ended with {done.returncode}: {' '.join(text.split())[-800:]}"
-        if not target.is_file():
-            return '', 'it ended with 0 and wrote nothing'
-        blob = line(ci, 'hash-object', '-w', '--stdin', given=target.read_bytes().replace(b'\r\n', b'\n'))
-    _written[key] = blob
-    return blob, ''
+            return {}, f"it ended with {done.returncode}: {' '.join(text.split())[-800:]}"
+        if missing := [path for path in page.paths if not (folder / path).is_file()]:
+            return {}, f"it ended with 0 and did not write {', '.join(missing)}"
+        blobs = {path: line(ci, 'hash-object', '-w', '--stdin', given=(folder / path).read_bytes().replace(b'\r\n', b'\n')) for path in page.paths}
+    _written[key] = blobs
+    return blobs, ''
 
 
 def stacked_on(ci: Ci, commit: str, branch: str, request: str = '') -> list[dict]:

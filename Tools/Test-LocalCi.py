@@ -21,6 +21,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from liberatools import engine_run, files, memory_watch, paths, processes, test_selection
+from liberatools.local_ci import git as ci_git
 from liberatools.local_ci import store
 from liberatools.local_ci import tests as ci_tests
 from liberatools.local_ci.stub_world import BATCH, GODOT_SOURCE, SMOKES, World, check, wait_until
@@ -714,6 +715,69 @@ def generator_that_fails(world: World) -> None:
     check(why in world.detail(first), f'the runner tells it too: {world.detail(first)}')
 
 
+NODES, NODES_JA, NODE_SCRIPT = 'docs/site/node-reference.md', 'docs/site/ja/node-reference.md', 'Tools/Generate-NodeReference.py'
+WRITE_NODES = """import pathlib, sys
+root = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(root / 'Tools'))
+places = __import__('Write-NodeAvailability').PLACES
+names = ' '.join(path.stem for path in sorted((root / 'Editor/Assets/Nodes').glob('*.json')))
+for folder, language in ((pathlib.Path(sys.argv[1]), 'en'), (pathlib.Path(sys.argv[1], 'ja'), 'ja')):
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / 'node-reference.md').write_text(f'{language} {places}: {names}\\n')
+"""
+
+
+def nodes(*names: str, pages: tuple[str, ...] = (NODES, NODES_JA)) -> dict[str, str]:
+    """A file for each node, and one line in each page with all of them, so that two new nodes conflict in both."""
+    texts = {NODES: f"en everywhere: {' '.join(names)}\n", NODES_JA: f"ja everywhere: {' '.join(names)}\n"}
+    return {f'Editor/Assets/Nodes/{name}.json': '{}\n' for name in names} | {path: texts[path] for path in pages}
+
+
+def two_pages_of_one_script(world: World) -> None:
+    world.move_batch({NODE_SCRIPT: WRITE_NODES, 'Tools/Write-NodeAvailability.py': "PLACES = 'everywhere'\n", **nodes('Add', 'Wave')})
+    world.change('one', {'features/a.txt': BETTER, **nodes('Add', 'Curl', 'Wave')})
+    world.change('two', {'features/b.txt': BETTER, **nodes('Add', 'Noise', 'Wave')})
+    # Its author wrote one page only.
+    world.change('three', {'features/c.txt': BETTER, **nodes('Add', 'Sine', 'Wave', pages=(NODES,))})
+    requests = [world.submit(name) for name in ('one', 'two', 'three')]
+    world.run_once()
+    world.review(*requests)
+    world.run_once()
+    world.is_state(landed=requests)
+    for path, language in ((NODES, 'en'), (NODES_JA, 'ja')):
+        check(world.in_batch(path) == f'{language} everywhere: Add Curl Noise Sine Wave', f'{path} has the nodes of all: {world.in_batch(path)}')
+    # A script that the generator loads counts as its source.
+    world.change('four', {'Tools/Write-NodeAvailability.py': "PLACES = 'somewhere'\n"})
+    last = world.submit('four')
+    world.review(last)
+    world.run_once()
+    world.is_state(landed=last)
+    check(world.in_batch(NODES_JA).startswith('ja somewhere:'), f'the page follows the other script: {world.in_batch(NODES_JA)}')
+
+
+def real_generators(world: World) -> None:
+    """Each real script, with nothing but the files that GENERATED names, writes the pages of this checkout: a file that is missing
+    in the list may only make a page poorer, not stop the script."""
+    checkout = TOOLS.parent
+    for entry in ci_git.GENERATED:
+        for path in (entry.script, *entry.sources, *entry.paths):
+            found = checkout / path
+            check(found.exists(), f'{path} is there')
+            for file in found.rglob('*') if found.is_dir() else [found]:
+                if file.is_file():
+                    text = file.read_text(encoding='utf-8')
+                    world.write(world.batch, {file.relative_to(checkout).as_posix(): 'old\n' if path in entry.paths else text})
+    world.move_batch({'notes.md': 'the real scripts\n'})
+    world.change('one', {path: 'by hand\n' for entry in ci_git.GENERATED for path in entry.paths})
+    request = world.submit('one')
+    world.run_once()
+    world.review(request)
+    world.run_once()
+    world.is_state(landed=request)
+    for path in (path for entry in ci_git.GENERATED for path in entry.paths):
+        check(world.in_batch(path) == (checkout / path).read_text(encoding='utf-8').strip(), f'{path} is the one of the checkout')
+
+
 def stacked_work(world: World) -> None:
     world.change('zero', {'features/d.txt': BETTER})
     world.change('one', {'shared.txt': 'first\ntwo\nthree\n'})
@@ -1061,6 +1125,7 @@ SCENARIOS = {function.__name__.replace('_', ' '): function for function in (
     an_engine_suite_without_tests, pre_release_suites_are_refused, logs_of_the_compile_suites, unreal_run_to_its_end, intermittent_failure, intermittent_beside_a_bad_one, crash_in_the_middle, half_done_run_starts_again,
     batch_moved_meanwhile, taken_back_after_green, handed_in_again_after_green, stacked_work, collecting_and_try_runs, no_runner_held_timing, withdrawn_while_it_waits_for_a_lock, a_timing_waits_for_landings,
     generated_page, generated_page_beside_a_conflict, generator_that_fails,
+    two_pages_of_one_script, real_generators,
     stale_build, a_commit_from_before_an_ignore_rule, the_worktree_is_not_clean, build_nodes_of_its_own, out_of_memory, a_folder_in_use, links_into_other_checkouts, start_lets_the_caller_go, the_scripts_change)}
 
 # file, text, what it becomes, the scenario that must notice, what is broken
@@ -1077,7 +1142,9 @@ MUTATIONS = [
     ('git', "if merge.code == 1:", "if False:", conflict_at_submit, 'conflicts are not seen'),
     ('git', "if not all(pages.get(file) for file in files):", "if True:", generated_page, 'a generated page conflicts'),
     ('git', "if not all(pages.get(file) for file in files):", "if not any(pages.get(file) for file in files):", generated_page_beside_a_conflict, 'a real conflict hides behind the page'),
-    ('git', "if blob != object_id(ci, commit, page.path):", "if False:", generated_page, 'the old page lands'),
+    ('git', "if any(blob != object_id(ci, commit, path) for path, blob in blobs.items()):", "if False:", generated_page, 'the old page lands'),
+    ('git', "for path in page.paths}\n            if not all", "for path in page.paths[:1]}\n            if not all", two_pages_of_one_script, 'the second page of a script conflicts'),
+    ('git', "'Editor/Assets/Enums', ", "", real_generators, 'the list of sources has a gap'),
     ('git', "if refused or text:", "if refused:", generator_that_fails, 'a generator that fails is ignored'),
     ('git', "if done.returncode:", "if False:", generator_that_fails, 'the text of the generator is lost'),
     ('git', "own_commits(ci, request['commit'], base, stacked)", "own_commits(ci, request['commit'], base, [])", stacked_work, 'stacked commits are replayed twice'),

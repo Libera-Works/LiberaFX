@@ -211,7 +211,7 @@ Run every step joined with `&&`, never `;` — a rebase that stops on a conflict
 | `run-ue-tests.py`, table `FIXTURES` | Keep main's entries and add the branch's new ones (union). |
 | Unity `LiberaFxNativeDescriptions.cs` `ValidateLayout()` sizes | Take each struct's size from the branch that changed it (both ABI changes stay). Then re-run engines. |
 | Unity components (`LiberaFxEffect.cs`) | Keep both sides' new serialized fields. |
-| `node-reference.md`, `feature-graph.md` | The local CI writes `feature-graph.md` itself (local-ci.md, *Generated pages*). By hand: take either side, then regenerate (`python Tools/Generate-NodeReference.py`, `python Tools/Write-FeatureGraph.py`). |
+| `node-reference.md`, `feature-graph.md` | The local CI writes them itself (local-ci.md, *Generated pages*). By hand: take either side, then regenerate (`python Tools/Generate-NodeReference.py docs/site`, `python Tools/Write-FeatureGraph.py`). |
 | A test fix the branch and `main` both made | Skip the branch's commit (`git rebase --skip`) when `main` already has the same fix. |
 
 ## 5. Lessons that keep repeating
