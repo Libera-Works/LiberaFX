@@ -74,8 +74,10 @@ internal static class ProceduralTexturePreviewTests
             throw new InvalidOperationException("ProceduralMaterial default preview must render pixels.");
 
         MaterialShowsItsTexture();
-        UnreadableGraph();
+        // Before UnreadableGraph: that broken picture's queued preview may still run after its view closed, and its InvalidDataException
+        // would be counted here.
         MissingNativeLibraryGracefulFallback();
+        UnreadableGraph();
 
         Console.WriteLine("Local procedural texture preview: runtime pixels, transparency, animation and UI lifetime passed.");
     }
@@ -144,10 +146,10 @@ internal static class ProceduralTexturePreviewTests
     {
         var previous = Environment.GetEnvironmentVariable("LIBERAFX_PREVIEW_NATIVE_LIBRARY");
         var missingPath = Path.Combine(Path.GetTempPath(), "missing-liberafx-native-" + Guid.NewGuid().ToString("N") + ".dll");
-        var threw = false;
+        var thrown = (string?)null;
         void OnFirstChance(object? sender, System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs args)
         {
-            if (args.Exception is InvalidDataException) threw = true;
+            if (args.Exception is InvalidDataException) thrown ??= args.Exception.Message + Environment.NewLine + new System.Diagnostics.StackTrace(1);
         }
         Environment.SetEnvironmentVariable("LIBERAFX_PREVIEW_NATIVE_LIBRARY", missingPath);
         AppDomain.CurrentDomain.FirstChanceException += OnFirstChance;
@@ -163,8 +165,8 @@ internal static class ProceduralTexturePreviewTests
                 view.Open(graph, material.Id);
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();
-                if (threw)
-                    throw new InvalidOperationException("Opening a procedural material without a native DLL must not throw InvalidDataException.");
+                if (thrown is not null)
+                    throw new InvalidOperationException("Opening a procedural material without a native DLL must not throw InvalidDataException: " + thrown);
             }
             finally
             {
