@@ -26,6 +26,7 @@ The general rules for domains (one job each, connected only through explicit dat
 
 ## Point Sets and Attribute
 
+- **An Engine Model enters LIBERA's own graphs only through Attribute** (user, 2026-12-22, #380): its points and their values (Position, Normal, UV0, colour, columns) are read as a Point Set, and from there every route is free. It is never the source of a Procedural Model. As a drawn model it stays the engine's own: patterns come from a written engine material on it, changes of shape from vertex movement in that material (#379). Ask of each new wish which domain it belongs to before adding a special way.
 - Point Sets live in their own Attribute layer with a root card; attribute names are plain (`Position`, `Normal`, `UV0`). The four routes Attribute → Emission, → Field, → Topology, → Field → Topology must all compose (#103, 2026-12-09).
 - Moving (deforming) meshes are GPU-only.
 - **Splines** (#105): Bezier and Catmull-Rom from the start (a type enum the engine passes with the knots; graph-made curves default to Catmull-Rom); one slot may hold several splines told apart by set; fixed arc-length subdivisions per segment.
