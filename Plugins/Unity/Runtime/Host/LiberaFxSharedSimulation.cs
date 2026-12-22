@@ -166,7 +166,8 @@ namespace LiberaFx.Unity
             for (var i = 0; i < count; ++i)
             {
                 var next = pending[i]; pending[i] = default;
-                if (!next.component || !next.component.SharedFrameIsCurrent(next.host)) continue;
+                // Paused after it was queued: this frame has not run, so the pause drops it.
+                if (!next.component || next.component.IsPaused || !next.component.SharedFrameIsCurrent(next.host)) continue;
                 if (valid == 0) { basis = next.host.CoordinateBasis; hasBasis = true; }
                 else if (!mixedBasisWarned && !basis.Equals(next.host.CoordinateBasis))
                 {

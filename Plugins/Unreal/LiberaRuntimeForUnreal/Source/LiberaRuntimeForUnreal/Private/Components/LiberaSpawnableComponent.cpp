@@ -401,7 +401,7 @@ auto ULiberaSpawnableComponent::Finish(float seconds) -> ELiberaRuntimeResult
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (bLoading || bSourceInitialAdvancePending) return Stop(); // nothing has started that could finish
-    if (!NativeHost) return LastResult = ELiberaRuntimeResult::Ok;
+    if (!NativeHost || bRootFinished || bForceTerminated) return LastResult = ELiberaRuntimeResult::Ok;
 #if PLATFORM_WINDOWS
     if (DebugState) {
         if (EventDrainDepth) return ELiberaRuntimeResult::Busy;
@@ -652,7 +652,8 @@ void ULiberaSpawnableComponent::TickComponent(float deltaTime, ELevelTick tickTy
 
 bool ULiberaSpawnableComponent::SharedFrameIsCurrent(liberafx::SpawnableHost* host,uint64 generation) const
 {
-    // A frame that was queued before SetPaused(true) still completes: Core's clock may have moved with it.
+    // A frame in flight before SetPaused(true) still completes: Core's clock may have moved with it. One that only waits in
+    // the queue is dropped (Gather, LiberaSharedEffectWorld.cpp).
     return NativeHost.Get()==host && HostGeneration==generation && (bIsPlaying || bPaused) && !bRootFinished && !bForceTerminated && !DebugState;
 }
 void ULiberaSpawnableComponent::PrepareSharedRender(liberafx::SpawnableHost* host, uint64 generation)
@@ -828,7 +829,8 @@ void ULiberaSpawnableComponent::DrainEvents(bool withGameIo)
         hostEvents.Add(MoveTemp(hostEvent));
     }
     auto ioEvent = liberafx::NamedIoEvent{};
-    bGameIoWaiting = !withGameIo;
+    // Once it is over and its last Signals were delivered, nothing new can wait: a call on a finished effect changes no state.
+    bGameIoWaiting = !withGameIo && (bGameIoWaiting || !bRootFinished);
     while (withGameIo && NativeHost->popGameIoEvent(ioEvent))
     {
         auto gameIoEvent = FLiberaGameIoEvent{};

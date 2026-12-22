@@ -261,7 +261,8 @@ class FWorlds
             const auto &next = state.Ready[i];
             state.Indices[i] = SIZE_MAX;
             auto *component = next.Component.Get();
-            if (component && component->SharedFrameIsCurrent(next.Host, next.Generation))
+            // Paused after it was queued: this frame has not run, so the pause drops it.
+            if (component && !component->IsPaused() && component->SharedFrameIsCurrent(next.Host, next.Generation))
             {
                 // World Field (#92): effect world is host world under the basis; each system is placed by
                 // its Draw Matrix (an effect that follows its actor wires Owner Matrix into it).

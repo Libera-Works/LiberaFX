@@ -72,7 +72,8 @@ void LiberaSharedEffectWorld::_process(double)
         const auto& next = ready_[entry];
         frameIndices_[entry] = SIZE_MAX;
         auto* player = godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(next.player));
-        auto* host = player && player->is_inside_tree() ? player->shared_host(next.generation, next.revision) : nullptr;
+        // Paused after it was queued: this frame has not run, so the pause drops it.
+        auto* host = player && !player->get_paused() && player->is_inside_tree() ? player->shared_host(next.generation, next.revision) : nullptr;
         if (host) {
             if (count == 0) basis_ = player->coordinate_basis();
             else if (!mixedBasisWarned_ && !sameCoordinateBasis(basis_, player->coordinate_basis())) {
