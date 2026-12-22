@@ -244,6 +244,17 @@ bool FLiberaUnitsDecalTest::RunTest(const FString&)
     TestTrue(TEXT("A transform's translation is a world location"), converted.Num() == 16 &&
         FVector(converted[3], converted[7], converted[11]).Equals(origin + FVector(300, 100, 200), 1e-6) && converted[0] == 1 &&
         converted[5] == 1 && converted[10] == 1);
+    // #375: effect forward turned by the effect's quaternion is Unreal's forward turned by Unreal's.
+    const auto turn = FQuat(FVector(0.36, -0.48, 0.8), 1.1); // read as effect x, y, z, w
+    const auto turned = turn.RotateVector(FVector(0, 0, 1)); // the product formula is the same in either handedness
+    TestEqual(TEXT("Convert a rotation"), effect->ConvertEffectToWorld(ELiberaSpatialValueKind::Rotation,
+        {turn.X, turn.Y, turn.Z, turn.W}, converted), ELiberaRuntimeResult::Ok);
+    TestTrue(TEXT("A rotation turns Unreal's forward where the effect's turns its own"), converted.Num() == 4 &&
+        FQuat(converted[0], converted[1], converted[2], converted[3]).RotateVector(FVector::ForwardVector).Equals(
+            FVector(turned.Z, turned.X, turned.Y), 1e-6));
+    TestEqual(TEXT("Convert a length"), effect->ConvertEffectToWorld(ELiberaSpatialValueKind::Length, {0.25}, converted),
+        ELiberaRuntimeResult::Ok);
+    TestTrue(TEXT("A length is in cm"), converted.Num() == 1 && FMath::IsNearlyEqual(converted[0], 25.0, 1e-9));
     TestEqual(TEXT("A wrong width is refused"), effect->ConvertEffectToWorld(ELiberaSpatialValueKind::Position, {1, 2},
         converted), ELiberaRuntimeResult::InvalidArgument);
     return !HasAnyErrors();

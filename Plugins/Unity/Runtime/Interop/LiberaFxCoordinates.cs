@@ -18,7 +18,11 @@ namespace LiberaFx.Unity
     }
     public enum SpatialValueKind : uint
     {
-        Position, Vector, Direction, Normal, AngularVector, Transform, CanonicalDrawTransform
+        Position, Vector, Direction, Normal, AngularVector, Transform, CanonicalDrawTransform,
+        /// <summary>#375 a quaternion's x, y, z, w.</summary>
+        Rotation,
+        /// <summary>#375 1 to 4 distances.</summary>
+        Length
     }
     [Serializable, StructLayout(LayoutKind.Sequential)]
     public partial struct CoordinateBasis

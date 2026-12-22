@@ -40,7 +40,11 @@ enum class ELiberaSpatialValueKind : uint8
     /** A unit direction: axes turned, not scaled. */
     Direction = 2,
     /** A 4x4 transform (16 values, row-major, translation in the last column): axes turned, translation in metres. */
-    Transform = 5
+    Transform = 5,
+    /** A rotation (a quaternion's X, Y, Z, W): axes and handedness turned. */
+    Rotation = 7,
+    /** 1 to 4 distances: centimetres to metres. */
+    Length = 8
 };
 
 UENUM(BlueprintType)

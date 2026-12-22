@@ -199,6 +199,14 @@ void spatialGameIo()
     LIBERAFX_CHECK(effectToWorld(kLbUnreal, SpatialValueKind::Vector, effect.data(), 3, origin.data(), world.data()) ==
                    Result::Ok);
     LIBERAFX_CHECK(world[0] == 300 && world[1] == 100 && world[2] == 200);
+    // #375: a rotation and a length have no origin.
+    const auto turn = std::array<double, 4>{.1, .2, .3, .9};
+    LIBERAFX_CHECK(effectToWorld(kLbUnreal, SpatialValueKind::Rotation, turn.data(), 4, origin.data(), world.data()) ==
+                   Result::Ok);
+    LIBERAFX_CHECK(world[0] == .3 && world[1] == .1 && world[2] == .2 && world[3] == .9);
+    const auto length = .25;
+    LIBERAFX_CHECK(effectToWorld(kLbUnreal, SpatialValueKind::Length, &length, 1, origin.data(), world.data()) == Result::Ok);
+    LIBERAFX_CHECK(world[0] == 25);
     const auto moved = std::array<double, 16>{1, 0, 0, 1, 0, 1, 0, 2, 0, 0, 1, 3, 0, 0, 0, 1};
     LIBERAFX_CHECK(effectToWorld(kLbUnreal, SpatialValueKind::Transform, moved.data(), 16, origin.data(), world.data()) ==
                    Result::Ok);

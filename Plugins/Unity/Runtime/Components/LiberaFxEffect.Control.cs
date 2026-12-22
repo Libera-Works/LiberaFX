@@ -127,13 +127,13 @@ namespace LiberaFx.Unity
         // #162 the other way: a value the effect hands out (Output Property values, root values) is effect space
         // (metres, Y up, relative to the effect's origin O). This gives it in Unity world coordinates with this
         // component's basis: Position and Transform also get O back; Vector and Direction only turn (Vector scales).
-        // 3 values (16 row-major for Transform). Before the effect plays O is the world origin. Not for a World Position, which is
+        // Rotation turns, Length scales. 3 values (16 row-major for Transform, 4 for Rotation, 1 to 4 for Length).
+        // Before the effect plays O is the world origin. Not for a World Position, which is
         // absolute already: TryGetProperty with a Vector3.
         public NativeResult ConvertEffectToWorld(SpatialValueKind kind, double[] effectValues, out double[] worldValues)
         {
             worldValues = null;
-            var width = kind == SpatialValueKind.Transform || kind == SpatialValueKind.CanonicalDrawTransform ? 16 : 3;
-            if (effectValues == null || effectValues.Length != width) return NativeResult.InvalidArgument;
+            if (effectValues == null) return NativeResult.InvalidArgument;
             var current = host;
             var basis = current != null ? current.CoordinateBasis : coordinateBasis;
             double[] converted;
@@ -143,7 +143,7 @@ namespace LiberaFx.Unity
             if (current != null && current.GetHostOrigin(origin, out _) != NativeResult.Ok) origin = new double[3];
             if (kind == SpatialValueKind.Position)
                 for (var axis = 0; axis < 3; ++axis) converted[axis] += origin[axis];
-            else if (width == 16)
+            else if (converted.Length == 16)
                 for (var axis = 0; axis < 3; ++axis) converted[axis * 4 + 3] += origin[axis];
             worldValues = converted;
             return NativeResult.Ok;

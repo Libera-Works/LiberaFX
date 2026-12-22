@@ -129,7 +129,7 @@ $LiberaFxEffect.send_signal("Impact")
 
 場所を読むときは、型のある読み取りを使います。Unreal は **Get Property Location** と **Get Property Transform**、Unity は `Vector3` か `Matrix4x4` の `TryGetProperty`、Godot は `get_property` です。設定のちょうど逆で、軸と単位だけを変換し、エフェクトの原点は足しません。ワールドの場所を入れるプロパティの型は **World Position** にしてください。エフェクトの原点がどこでも、値は絶対座標です。
 
-出力の数値はエフェクトが計算したままの値で、メートル・Y が上です。World Position は絶対座標です。Vector3 や Matrix に入った位置は、エフェクトがそう計算するので、ふつうは原点からの相対値です（[単位](engine-differences.md#units)）。次の変換は、この相対値にだけ使います。World Position に使うと、原点を二重に足してしまいます。位置や向きでない数値はそのまま使えます。Unreal では **Effect Location To World** が位置を cm のワールド座標にし、**Convert Effect To World** が Position・Vector・Direction・Transform（16 個、行優先）を同じように変換します。位置とトランスフォームにはエフェクトの原点が足され、ベクトルと向きは回転だけします。Unity にも同じ組（`ConvertEffectToWorld`、`EffectPositionToWorld`）があります。Godot では `convert_coordinates(values, kind, true)` で座標系を変換し、位置には `get_effect_origin()` の最初の 3 つの値を足します。
+出力の数値はエフェクトが計算したままの値で、メートル・Y が上です。World Position は絶対座標です。Vector3 や Matrix に入った位置は、エフェクトがそう計算するので、ふつうは原点からの相対値です（[単位](engine-differences.md#units)）。次の変換は、この相対値にだけ使います。World Position に使うと、原点を二重に足してしまいます。位置や向きでない数値はそのまま使えます。Unreal では **Effect Location To World** が位置を cm のワールド座標にし、**Convert Effect To World** が Position・Vector・Direction・Transform（16 個、行優先）・Rotation（クォータニオン、4 個）・Length（1〜4 個）を同じように変換します。位置とトランスフォームにはエフェクトの原点が足され、ベクトルは軸と単位が、向きと回転は軸だけが、長さは単位だけが変わります。Unity にも同じ組（`ConvertEffectToWorld`、`EffectPositionToWorld`）があります。Godot では `convert_coordinates(values, kind, true)` で座標系を変換し、位置には `get_effect_origin()` の最初の 3 つの値を足します。
 
 ## エフェクトからゲームのコードを呼ぶ（スクリプトアクション）
 
@@ -223,7 +223,7 @@ effect.bind_signal("Hit", func(event): shake(event.get_property("Strength")))
 * **入力** にはこの 2 つの ID が必要です。生成イベント（Unity の `HostEventReceived`、Unreal の **On Host Event**）か、インスタンスの出力イベントから受け取ります。
   * Unity・Unreal：`GetInstanceTarget(container, instance, out generation)` で取得した generation を使い、`SetInstanceProperty`・`GetInstanceProperty`・`FireInstanceSignal` を呼びます。
   * Godot：イベントの UUID 文字列を使い、`set_instance_property(container_id, instance_id, name, values)` と `fire_instance_signal(container_id, instance_id, name)` を呼びます。
-  * 値の型を持つインスタンス入力Signal には値を渡します：Unity は `FireInstanceSignal(generation, container, instance, name, values, kind)`（kind が `null` ならそのまま、`SpatialValueKind` なら Unity の座標から変換）、Unreal は **Fire Instance Signal With Values**・**Fire Instance Spatial Signal**、Godot は `fire_instance_signal_value(container_id, instance_id, name, values, kind = -1)`（0〜5 で位置〜トランスフォームを Godot の座標から変換）。
+  * 値の型を持つインスタンス入力Signal には値を渡します：Unity は `FireInstanceSignal(generation, container, instance, name, values, kind)`（kind が `null` ならそのまま、`SpatialValueKind` なら Unity の座標から変換）、Unreal は **Fire Instance Signal With Values**・**Fire Instance Spatial Signal**、Godot は `fire_instance_signal_value(container_id, instance_id, name, values, kind = -1)`（0〜5 で位置〜トランスフォーム、7 で回転、8 で長さを Godot の座標から変換）。
 * インスタンスが終わった後の呼び出しは *InvalidHandle* を返します。
 * インスタンス別ゲーム I/O には `.lfxp` パッケージが必要です。
 

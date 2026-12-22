@@ -63,7 +63,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_uses_scene_depth(LiberaSp
 }
 LiberaResult LIBERA_INTEROP_CALL libera_coordinate_convert(const LiberaCoordinateBasis* basis,
     uint32_t kind, uint32_t toHost, const double* source, uint32_t width, double* destination) {
-    if (!basis || kind > 6 || toHost > 1) return LIBERA_INVALID_ARGUMENT;
+    if (!basis || kind > 8 || toHost > 1) return LIBERA_INVALID_ARGUMENT;
     const auto convention = liberafx::CoordinateBasis{{basis->axisX, basis->axisY, basis->axisZ}, basis->unitsPerMetre};
     return toLiberaResult(liberafx::convertCoordinates(convention,
         static_cast<liberafx::SpatialValueKind>(kind), toHost != 0, source, width, destination));
@@ -80,7 +80,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_coordinate_basis(
 }
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_game_spatial_property(
     LiberaSpawnableHostHandle host, const char* name, uint32_t kind, const double* values, uint32_t width) {
-    if (!name || kind > 6) return LIBERA_INVALID_ARGUMENT;
+    if (!name || kind > 8) return LIBERA_INVALID_ARGUMENT;
     return guardedSpawnable(host, [&]() -> LiberaResult {
         auto native = findSpawnableHost(host);
         return native ? toLiberaResult(native->setGameSpatialProperty(name,

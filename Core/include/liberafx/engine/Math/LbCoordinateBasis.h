@@ -18,8 +18,27 @@ struct CoordinateBasis final {
 };
 enum class SpatialValueKind : unsigned {
     Position = 0, Vector = 1, Direction = 2, Normal = 3,
-    AngularVector = 4, Transform = 5, CanonicalDrawTransform = 6
+    AngularVector = 4, Transform = 5, CanonicalDrawTransform = 6,
+    Rotation = 7, // #375 a quaternion x, y, z, w: axes and handedness
+    Length = 8    // #375 1 to 4 numbers, each a distance: units only
 };
+// How many numbers a value of this kind may have; false for a kind there is not.
+inline constexpr auto validSpatialWidth(SpatialValueKind kind, std::size_t width) noexcept -> bool
+{
+    switch (kind) {
+    case SpatialValueKind::Position: case SpatialValueKind::Vector: case SpatialValueKind::Direction:
+    case SpatialValueKind::Normal: case SpatialValueKind::AngularVector: return width == 3;
+    case SpatialValueKind::Transform: case SpatialValueKind::CanonicalDrawTransform: return width == 16;
+    case SpatialValueKind::Rotation: return width == 4;
+    case SpatialValueKind::Length: return width >= 1 && width <= 4;
+    }
+    return false;
+}
+// The kinds a game sends: all but a draw's own transform.
+inline constexpr auto hostSpatialKind(SpatialValueKind kind) noexcept -> bool
+{
+    return static_cast<unsigned>(kind) <= 8 && kind != SpatialValueKind::CanonicalDrawTransform;
+}
 LIBERA_RUNTIME_CORE_API auto validCoordinateBasis(const CoordinateBasis& basis) noexcept -> bool;
 // #162: a shared effect world converts its Fields, queries and physics events with one basis; engines compare each
 // host's basis with it and warn when they differ (one world = one basis).
@@ -64,7 +83,7 @@ struct HostToEffect final {
 // #162: an effect-space value the effect hands out (a Game I/O output, a root value, a debug Matrix), relative to the
 // instance origin O as every effect output is (#144 stage 5), in host world coordinates: the basis converts it once
 // and a Position or a Transform gets O (hostOrigin, host coordinates; null = the world origin). Vector, Direction and
-// Normal only turn (and scale) with the basis. Same rules as convertCoordinates otherwise.
+// Normal only turn (and scale) with the basis, a Rotation turns and a Length scales. Same rules as convertCoordinates otherwise.
 inline auto effectToWorld(const CoordinateBasis& basis, SpatialValueKind kind, const double* effect, std::size_t width,
     const double* hostOrigin, double* out) noexcept -> Result
 {

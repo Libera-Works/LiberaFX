@@ -15,7 +15,7 @@ int LiberaFxEffect::set_property_spatial(const String& name, int kind, const Pac
 {
     if (wrongThread("set_property_spatial")) return code(Result::Busy);
     if (!playback_ || !playback_->packageHost) return code(Result::NotReady);
-    if (values.size() != 3 && values.size() != 16) return code(Result::InvalidArgument);
+    if (kind < 0 || !validSpatialWidth(static_cast<SpatialValueKind>(kind), static_cast<std::size_t>(values.size()))) return code(Result::InvalidArgument);
     auto source = std::array<double, 16>{};
     for (auto i = 0; i < values.size(); i++) source[i] = values[i];
     return code(playback_->packageHost->setGameSpatialProperty(name.utf8().get_data(),
@@ -221,7 +221,7 @@ int LiberaFxEffect::send_signal_spatial(const String& name, int kind, const Pack
     if (wrongThread("send_signal_spatial")) return code(Result::Busy);
     if (!playback_ || !playback_->packageHost) return code(Result::NotReady);
     if (dispatchingScriptAction_) return code(Result::Busy);
-    if (kind < 0 || kind > static_cast<int>(SpatialValueKind::Transform)) return code(Result::InvalidArgument);
+    if (kind < 0 || !hostSpatialKind(static_cast<SpatialValueKind>(kind))) return code(Result::InvalidArgument);
     auto given = GameValue{};
     if (!readGameValue(values, given)) return code(Result::InvalidValueType);
     return code(playback_->packageHost->fireGameSpatialSignal(name.utf8().get_data(), static_cast<SpatialValueKind>(kind),
@@ -320,7 +320,7 @@ int LiberaFxEffect::fire_instance_signal_value(const String& containerId, std::i
     if (wrongThread("fire_instance_signal_value")) return code(Result::Busy);
     if (!playback_ || !playback_->packageHost) return code(Result::NotReady);
     if (dispatchingScriptAction_) return code(Result::Busy);
-    if (kind < -1 || kind > static_cast<int>(SpatialValueKind::Transform)) return code(Result::InvalidArgument);
+    if (kind < -1 || (kind >= 0 && !hostSpatialKind(static_cast<SpatialValueKind>(kind)))) return code(Result::InvalidArgument);
     if (values.size() < 1 || values.size() > 16) return code(Result::InvalidValueType);
     auto id = std::array<std::uint8_t, 16>{};
     if (instanceId <= 0 || !parse_node_id(containerId, id)) return code(Result::InvalidArgument);

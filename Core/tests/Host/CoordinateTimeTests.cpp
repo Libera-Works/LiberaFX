@@ -26,6 +26,22 @@ void coordinates() {
                 LIBERAFX_CHECK(convertCoordinates(basis, kind, false, values.data(), 3, values.data()) == Result::Ok);
                 for (auto i = 0u; i < 3; ++i) LIBERAFX_CHECK(std::abs(values[i] - original[i]) < 1e-10);
             }
+            // #375 a direction turned by a quaternion in the effect is the host's direction turned by the host's quaternion.
+            const auto turn = std::array<double, 4>{0.18, -0.54, 0.36, std::sqrt(1 - 0.18 * 0.18 - 0.54 * 0.54 - 0.36 * 0.36)};
+            const auto rotate = [](const std::array<double, 4>& q, const std::array<double, 3>& v) {
+                const double t[3]{2 * (q[1] * v[2] - q[2] * v[1]), 2 * (q[2] * v[0] - q[0] * v[2]), 2 * (q[0] * v[1] - q[1] * v[0])};
+                return std::array<double, 3>{v[0] + q[3] * t[0] + q[1] * t[2] - q[2] * t[1], v[1] + q[3] * t[1] + q[2] * t[0] - q[0] * t[2],
+                    v[2] + q[3] * t[2] + q[0] * t[1] - q[1] * t[0]};
+            };
+            auto hostTurn = turn;
+            auto hostAim = original, turned = rotate(turn, original);
+            LIBERAFX_CHECK(convertCoordinates(basis, SpatialValueKind::Rotation, true, hostTurn.data(), 4, hostTurn.data()) == Result::Ok);
+            LIBERAFX_CHECK(convertCoordinates(basis, SpatialValueKind::Direction, true, hostAim.data(), 3, hostAim.data()) == Result::Ok);
+            LIBERAFX_CHECK(convertCoordinates(basis, SpatialValueKind::Direction, true, turned.data(), 3, turned.data()) == Result::Ok);
+            const auto hostTurned = rotate(hostTurn, hostAim);
+            for (auto i = 0u; i < 3; ++i) LIBERAFX_CHECK(std::abs(hostTurned[i] - turned[i]) < 1e-10);
+            LIBERAFX_CHECK(convertCoordinates(basis, SpatialValueKind::Rotation, false, hostTurn.data(), 4, hostTurn.data()) == Result::Ok);
+            for (auto i = 0u; i < 4; ++i) LIBERAFX_CHECK(std::abs(hostTurn[i] - turn[i]) < 1e-10);
             auto matrix = std::array<double, 16>{2,0,0,1, 0,3,0,2, 0,0,4,3, 0,0,0,1};
             const auto saved = matrix;
             LIBERAFX_CHECK(convertCoordinates(basis, SpatialValueKind::Transform, true, matrix.data(), 16, matrix.data()) == Result::Ok);
@@ -39,6 +55,16 @@ void coordinates() {
     auto direction = std::array<double,3>{0,1,0};
     LIBERAFX_CHECK(convertCoordinates(CoordinateBasis::unreal(), SpatialValueKind::Direction, true, direction.data(), 3, direction.data()) == Result::Ok);
     LIBERAFX_CHECK((direction == std::array<double,3>{0,0,1}));
+    for (auto width = std::size_t{1}; width <= 4; ++width) { // #375 every number of a Length is a distance
+        auto lengths = std::array<double, 4>{.25, 1, 2, 3};
+        LIBERAFX_CHECK(convertCoordinates(CoordinateBasis::unreal(), SpatialValueKind::Length, true, lengths.data(), width, lengths.data()) == Result::Ok);
+        LIBERAFX_CHECK(lengths[0] == 25 && lengths[3] == (width == 4 ? 300 : 3));
+    }
+    auto wide = std::array<double, 5>{1, 1, 1, 1, 1};
+    LIBERAFX_CHECK(convertCoordinates({}, SpatialValueKind::Length, true, wide.data(), 5, wide.data()) == Result::InvalidArgument);
+    LIBERAFX_CHECK(convertCoordinates({}, SpatialValueKind::Rotation, true, wide.data(), 3, wide.data()) == Result::InvalidArgument);
+    LIBERAFX_CHECK(convertCoordinates({}, static_cast<SpatialValueKind>(9), true, wide.data(), 3, wide.data()) == Result::InvalidArgument);
+    LIBERAFX_CHECK(hostSpatialKind(SpatialValueKind::Length) && !hostSpatialKind(SpatialValueKind::CanonicalDrawTransform));
     auto unchanged = position;
     LIBERAFX_CHECK(convertCoordinates({{1,1,3},1}, SpatialValueKind::Position, true, original.data(), 3, position.data()) == Result::InvalidArgument);
     LIBERAFX_CHECK(position == unchanged);

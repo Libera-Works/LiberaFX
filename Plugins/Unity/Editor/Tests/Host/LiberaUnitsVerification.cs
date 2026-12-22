@@ -139,6 +139,12 @@ namespace LiberaFx.Unity.Editor
                 Check(component.ConvertEffectToWorld(SpatialValueKind.Vector, new double[] { 1, 2, 3 }, out var vector) ==
                         NativeResult.Ok && Math.Abs(vector[0] - units) < 1e-9 && Math.Abs(vector[2] - 3 * units) < 1e-9,
                     $"{label}: an effect vector only scales.");
+                Check(component.ConvertEffectToWorld(SpatialValueKind.Rotation, new double[] { 0.1, 0.2, 0.3, 0.9 }, out var rotation) ==
+                        NativeResult.Ok && rotation.Length == 4 && Math.Abs(rotation[1] - 0.2) < 1e-9 && Math.Abs(rotation[3] - 0.9) < 1e-9,
+                    $"{label}: an effect rotation is Unity's.");
+                Check(component.ConvertEffectToWorld(SpatialValueKind.Length, new double[] { 0.25 }, out var length) ==
+                        NativeResult.Ok && length.Length == 1 && Math.Abs(length[0] - 0.25 * units) < 1e-9,
+                    $"{label}: an effect length only scales.");
                 Check(component.ConvertEffectToWorld(SpatialValueKind.Position, new double[] { 1, 2 }, out _) ==
                     NativeResult.InvalidArgument, $"{label}: a wrong width is refused.");
             }

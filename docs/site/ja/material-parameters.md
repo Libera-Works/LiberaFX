@@ -129,7 +129,32 @@ void fragment() { ALBEDO = glow.rgb * glow.w; }
 LIBERA FX の名前は、`LIBERA_PARAMETER(libera_ParticleTime)` と書きます。
 プロジェクトの一覧がないときは、代わりに `res://addons/liberafx/shaders/params/parameters.gdshaderinc` をインクルードします。
 
+## 向き・位置・長さ {#space}
+
+マテリアルには、グラフが計算した数値がそのまま届きます。X が右、Y が上、Z が前、単位はメートルで、
+位置はエフェクトの原点から数えた値です。色や量ならこのままで正しい値です。
+場所や向きを表す値は、マテリアルの中で直します。
+
+| 値 `p` の中身 | Unreal | Unity | Godot |
+|---|---|---|---|
+| 向き | `float3(p.z, p.x, p.y)` | `p.xyz` | `vec3(p.x, p.y, -p.z)` |
+| 速度のような、長さのある向き | `float3(p.z, p.x, p.y) * 100` | `p.xyz` | `vec3(p.x, p.y, -p.z)` |
+| 長さ | `p.x * 100` | `p.x` | `p.x` |
+
+直した値は、エンジンのワールドの軸に沿っています。グラフで動かす Engine Material の
+パラメーターも同じです。
+
+- **位置は渡さないでください。** マテリアルはエフェクトの原点を知りません。代わりに、
+  パーティクルからその場所までのベクトルを渡し、マテリアルでパーティクルの位置に足します。
+- **Godot：** `fragment()` の `NORMAL` と `VERTEX` は、カメラから見た値です。先に向きを
+  `(VIEW_MATRIX * vec4(direction, 0.0)).xyz` で合わせます。
+- **Unity HDRP：** Position ノードの *World* は、カメラから数えた値です。エンジンのワールドは
+  *Absolute World* です。
+
 ## 値がおかしいとき {#troubleshooting}
+
+- **Unreal や Godot で向きが違う、Unreal で長さが 100 分の 1 になる：** マテリアルの中で値を
+  直します。[向き・位置・長さ](#space)を見てください。
 
 - **どのパーティクルも既定値になる：** レンダラーがそのパラメーターを渡していません。Render Output で
   チェックを付けて、エフェクトをもう一度書き出します。

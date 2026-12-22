@@ -18,7 +18,8 @@ typedef struct LiberaCoordinateBasis {
 /* Signed host axes for effect X/right,Y/up,Z/forward. Unity={1,2,3,1},
    Unreal (Z up, X forward)={2,3,1,100}, Godot={1,2,-3,1}. Spatial kinds: position=0,
    physical vector=1, direction=2, normal=3, angular vector=4, transform=5,
-   canonical-vertex draw transform=6. Numeric colours are not spatial values. */
+   canonical-vertex draw transform=6 (3 values each, 16 for a transform), rotation=7 (#375: a quaternion x, y, z, w),
+   length=8 (#375: 1 to 4 distances). Numeric colours are not spatial values. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_coordinate_convert(
     const LiberaCoordinateBasis* basis, uint32_t kind, uint32_t toHost,
     const double* source, uint32_t width, double* destination);

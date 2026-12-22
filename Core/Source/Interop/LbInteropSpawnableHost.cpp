@@ -313,7 +313,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_game_signal(
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_game_signal_value(
     LiberaSpawnableHostHandle host, const char *name, uint32_t kind,
     const double *values, uint32_t width) {
-  if (!name || (kind > 5 && kind != LIBERA_SIGNAL_VALUE_NUMERIC))
+  if (!name || (kind != LIBERA_SIGNAL_VALUE_NUMERIC && !liberafx::hostSpatialKind(static_cast<liberafx::SpatialValueKind>(kind))))
     return LIBERA_INVALID_ARGUMENT;
   return guardedSpawnable(
       host,
@@ -514,7 +514,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_instance_signal_valu
     LiberaSpawnableHostHandle host, uint64_t generation,
     const uint8_t containerId[16], LiberaGeneratorInstance instance,
     const char *name, uint32_t kind, const double *values, uint32_t width) {
-  if (!containerId || !name || (kind > 5 && kind != LIBERA_SIGNAL_VALUE_NUMERIC))
+  if (!containerId || !name || (kind != LIBERA_SIGNAL_VALUE_NUMERIC && !liberafx::hostSpatialKind(static_cast<liberafx::SpatialValueKind>(kind))))
     return LIBERA_INVALID_ARGUMENT;
   return guardedSpawnable(
       host,

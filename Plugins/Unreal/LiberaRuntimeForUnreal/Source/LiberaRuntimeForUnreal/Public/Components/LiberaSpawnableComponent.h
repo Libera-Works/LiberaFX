@@ -546,7 +546,7 @@ public:
     ELiberaRuntimeResult SendSignalTransform(const FString& name, const FTransform& transform);
 
     /** #196 fires a signal with a value in Unreal coordinates (cm, Z up), converted like SetPropertySpatial:
-        3 values for Position, Vector and Direction; 16 (row-major) for Transform. */
+        3 values for Position, Vector and Direction; 16 (row-major) for Transform; 4 for Rotation; 1 to 4 for Length. */
     ELiberaRuntimeResult SendSignalSpatial(const FString& name, ELiberaSpatialValueKind kind,
         const TArray<double>& values);
 
@@ -556,7 +556,7 @@ public:
 
     /** #162 a Game I/O value in Unreal space (cm, Z up), converted into the effect's space (metres, Y up) with this
         component's coordinate basis, like the Owner Matrix. SetPropertyValues passes values unchanged. Values: 3 for
-        Position, Vector and Direction; 16 (row-major) for Transform. */
+        Position, Vector and Direction; 16 (row-major) for Transform; 4 for Rotation; 1 to 4 for Length. */
     ELiberaRuntimeResult SetPropertySpatial(const FString& name, ELiberaSpatialValueKind kind,
         const TArray<double>& values);
 
@@ -569,7 +569,8 @@ public:
     /** #162 the other way: a value the effect hands out (an Output Property's values, ReadRootValue) is in effect space
         (metres, Y up, relative to the effect's origin). This gives it in Unreal world coordinates (cm, Z up) with this
         component's basis: Position and Transform also get the origin back; Vector and Direction only turn (Vector
-        scales). 3 values (16 row-major for Transform). Numbers that are not positions or directions need nothing. */
+        scales), Rotation turns, Length scales. 3 values (16 row-major for Transform, 4 for Rotation, 1 to 4 for Length).
+        Numbers that are not in space need nothing. */
     ELiberaRuntimeResult ConvertEffectToWorld(ELiberaSpatialValueKind kind, const TArray<double>& effectValues,
         TArray<double>& worldValues) const;
 

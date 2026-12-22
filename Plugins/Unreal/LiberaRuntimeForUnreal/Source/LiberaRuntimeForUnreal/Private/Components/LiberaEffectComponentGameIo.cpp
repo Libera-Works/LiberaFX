@@ -283,8 +283,7 @@ auto ULiberaEffectComponent::ConvertEffectToWorld(ELiberaSpatialValueKind kind, 
     if (PackagePlayback) return PackagePlayback->ConvertEffectToWorld(kind, effectValues, worldValues);
     // Not playing yet: this component's basis, origin at the world origin.
     worldValues.Reset();
-    const auto width = kind == ELiberaSpatialValueKind::Transform ? 16 : 3;
-    if (effectValues.Num() != width) return ELiberaRuntimeResult::InvalidArgument;
+    const auto width = effectValues.Num(); // effectToWorld checks it
     worldValues.SetNumZeroed(width);
     if (liberafx::effectToWorld(liberafx::CoordinateBasis{{EffectAxes.X, EffectAxes.Y, EffectAxes.Z}, HostUnitsPerMetre},
             static_cast<liberafx::SpatialValueKind>(kind), effectValues.GetData(), static_cast<std::size_t>(width), nullptr,

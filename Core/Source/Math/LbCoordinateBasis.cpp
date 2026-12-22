@@ -17,13 +17,16 @@ auto validCoordinateBasis(const CoordinateBasis& basis) noexcept -> bool {
 
 auto convertCoordinates(const CoordinateBasis& basis, SpatialValueKind kind,
     bool toHost, const double* source, std::size_t width, double* out) noexcept -> Result {
-    if (!validCoordinateBasis(basis) || !source || !out || static_cast<unsigned>(kind) > 6 ||
-        width != (kind == SpatialValueKind::Transform || kind == SpatialValueKind::CanonicalDrawTransform ? 16u : 3u))
+    if (!validCoordinateBasis(basis) || !source || !out || !validSpatialWidth(kind, width))
         return Result::InvalidArgument;
     if (!std::all_of(source, source + width, [](double value) { return std::isfinite(value); })) return Result::NonFinite;
     auto result = std::array<double, 16>{};
     const auto units = basis.unitsPerMetre;
-    if (width == 3) {
+    if (kind == SpatialValueKind::Length) {
+        for (auto i = std::size_t{}; i < width; ++i) result[i] = toHost ? source[i] * units : source[i] / units;
+    } else if (width <= 4) {
+        // A quaternion's x, y, z turn as an angular vector; w stays.
+        if (width == 4) result[3] = source[3];
         auto determinant = 1;
         for (auto i = 0u; i < 3; ++i) {
             if (basis.axes[i] < 0) determinant = -determinant;
@@ -32,7 +35,7 @@ auto convertCoordinates(const CoordinateBasis& basis, SpatialValueKind kind,
         }
         const auto physical = kind == SpatialValueKind::Position || kind == SpatialValueKind::Vector;
         const auto scale = physical ? (toHost ? units : 1 / units) : 1;
-        const auto handedness = kind == SpatialValueKind::AngularVector ? determinant : 1;
+        const auto handedness = kind == SpatialValueKind::AngularVector || kind == SpatialValueKind::Rotation ? determinant : 1;
         for (auto i = 0u; i < 3; ++i) {
             const auto axis = static_cast<unsigned>(std::abs(basis.axes[i]) - 1);
             const auto sign = basis.axes[i] < 0 ? -1.0 : 1.0;

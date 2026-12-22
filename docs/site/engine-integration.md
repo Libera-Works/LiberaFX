@@ -754,6 +754,8 @@ A **Particle Output** in a CPU Particle stage queues one message per particle:
 systemId, nodeId, particleId, time, kind, width, values[4]
 ```
 
+The values are what the effect computed: metres, Y up, positions counted from the effect's origin. Turn a position, direction, rotation or length into the engine's with the [same functions as an output of the effect](game-io.md).
+
 Messages survive the particle's death in the same step. Drain them from the engine thread:
 
 * Root systems: `SpawnableHost::popCpuParticleEvent`, the matching C ABI, or the adapter's event API.

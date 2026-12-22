@@ -687,7 +687,7 @@ auto SpawnableHost::fireInstanceSignal(const SpawnableDebugTarget &target,
   }
   auto relative = std::array<double, 16>{};
   if (spatialKind >= 0) {
-    if (spatialKind > static_cast<int>(SpatialValueKind::Transform)) return Result::InvalidArgument;
+    if (!hostSpatialKind(static_cast<SpatialValueKind>(spatialKind))) return Result::InvalidArgument;
     const auto converted = convertCoordinates(impl_->coordinateBasis, static_cast<SpatialValueKind>(spatialKind),
                                               false, values, width, relative.data());
     if (converted != Result::Ok) return converted;

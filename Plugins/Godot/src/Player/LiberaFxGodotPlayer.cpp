@@ -92,7 +92,7 @@ int LiberaFxEffect::set_coordinate_basis(int axisX, int axisY, int axisZ, double
 
 PackedFloat64Array LiberaFxEffect::convert_coordinates(const PackedFloat64Array& values, int kind, bool toHost) const
 {
-    if (values.size() != 3 && values.size() != 16) return {};
+    if (kind < 0 || !validSpatialWidth(static_cast<SpatialValueKind>(kind), static_cast<std::size_t>(values.size()))) return {};
     auto source = std::array<double, 16>{}, destination = std::array<double, 16>{};
     for (auto i = 0; i < values.size(); i++) source[i] = values[i];
     if (convertCoordinates(coordinateBasis_, static_cast<SpatialValueKind>(kind), toHost,

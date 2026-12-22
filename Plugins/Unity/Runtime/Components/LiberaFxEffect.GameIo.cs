@@ -50,7 +50,7 @@ namespace LiberaFx.Unity
             SendSignalSpatial(name, SpatialValueKind.Transform, Numbers(worldTransform));
 
         /// <summary>#196 a Signal with a spatial value of this kind in Unity coordinates: 3 numbers for Position, Vector and
-        /// Direction, 16 (row-major) for Transform.</summary>
+        /// Direction, 16 (row-major) for Transform, 4 for Rotation, 1 to 4 for Length.</summary>
         public NativeResult SendSignalSpatial(string name, SpatialValueKind kind, double[] values) =>
             SendSignalValue(name, values, kind);
 
@@ -93,7 +93,7 @@ namespace LiberaFx.Unity
             SetPropertySpatial(name, SpatialValueKind.Transform, Numbers(worldTransform));
 
         /// <summary>#162 an Input Property with a spatial value of this kind in Unity coordinates (like the Owner Matrix): 3
-        /// numbers for Position, Vector and Direction, 16 (row-major) for Transform.</summary>
+        /// numbers for Position, Vector and Direction, 16 (row-major) for Transform, 4 for Rotation, 1 to 4 for Length.</summary>
         public NativeResult SetPropertySpatial(string name, SpatialValueKind kind, double[] values) =>
             SetPropertyValue(name, values, kind);
 

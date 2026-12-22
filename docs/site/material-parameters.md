@@ -138,7 +138,35 @@ For LIBERA FX's own names, write `LIBERA_PARAMETER(libera_ParticleTime)`. A
 project without a list includes
 `res://addons/liberafx/shaders/params/parameters.gdshaderinc` instead.
 
+## Directions, positions and lengths {#space}
+
+A material gets the numbers exactly as the graph computed them: X right, Y up,
+Z forward, in metres, and a position counted from the effect's origin. That is
+right for a colour or an amount. A value with a place or a direction in it
+must be turned in the material:
+
+| The value `p` is | Unreal | Unity | Godot |
+|---|---|---|---|
+| a direction | `float3(p.z, p.x, p.y)` | `p.xyz` | `vec3(p.x, p.y, -p.z)` |
+| a distance and direction, such as a velocity | `float3(p.z, p.x, p.y) * 100` | `p.xyz` | `vec3(p.x, p.y, -p.z)` |
+| a length | `p.x * 100` | `p.x` | `p.x` |
+
+The result is along the axes of the engine's world. The same holds for an
+Engine Material parameter that a graph animates.
+
+- **Do not pass a position.** The material does not know the effect's origin.
+  Pass the vector from the particle to the place instead, and add it to the
+  particle's position in the material.
+- **Godot:** in `fragment()`, `NORMAL` and `VERTEX` are seen from the camera.
+  Turn the direction first: `(VIEW_MATRIX * vec4(direction, 0.0)).xyz`.
+- **Unity HDRP:** the *World* space of a Position node is counted from the
+  camera. *Absolute World* is the engine's world.
+
 ## When the value is wrong {#troubleshooting}
+
+- **A direction points the wrong way in Unreal or Godot, or a length is 100
+  times too small in Unreal:** turn the value in the material; see
+  [Directions, positions and lengths](#space).
 
 - **The default shows in every particle.** The renderer does not pass the
   parameter: tick it on the Render Output, and export the effect again.

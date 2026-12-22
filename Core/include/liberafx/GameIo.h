@@ -69,7 +69,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_game_io_next_event(
     LiberaInstance instance, LiberaGameIoEvent* outEvent, uint32_t* hasEvent);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_game_signal(
     LiberaSpawnableHostHandle host, const char* name);
-/* #196: fires a valued Input Signal. kind is a spatial kind (0 position .. 5 transform, as
+/* #196: fires a valued Input Signal. kind is a spatial kind (0 position .. 5 transform, 7 rotation, 8 length, as
    set_game_spatial_property: host coordinates, converted once by the coordinate basis) or
    LIBERA_SIGNAL_VALUE_NUMERIC (the values as they are: effect coordinates, colours, scalars).
    Two firings in one frame each keep their own value, in call order. */

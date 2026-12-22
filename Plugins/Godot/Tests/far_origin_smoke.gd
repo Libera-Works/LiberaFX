@@ -106,6 +106,12 @@ func coverage(bytes: PackedByteArray, base: Vector3, label: String) -> Dictionar
 	print("OBS ", label, " effect origin ", origin)
 	check(origin.size() == 4 and origin[3] == 1.0 and Vector3(origin[0], origin[1], origin[2]).distance_to(base) < 1e-3,
 			label + ": the effect origin is the owner position")
+	# #375: a rotation (kind 7) turns with the axes and a length (kind 8) only changes units.
+	check(player.convert_coordinates(PackedFloat64Array([0.1, 0.2, 0.3, 0.9]), 7, true) == PackedFloat64Array([-0.1, -0.2, 0.3, 0.9]),
+			label + ": an effect rotation is Godot's")
+	check(player.convert_coordinates(PackedFloat64Array([0.25]), 8, true) == PackedFloat64Array([0.25]),
+			label + ": an effect length is in metres")
+	check(player.convert_coordinates(PackedFloat64Array([1, 2]), 7, true).is_empty(), label + ": a wrong width is refused")
 	var out := {"red": {"count": 0, "centroid": Vector2.ZERO}, "green": {"count": 0, "centroid": Vector2.ZERO}}
 	for y in range(image.get_height()):
 		for x in range(image.get_width()):

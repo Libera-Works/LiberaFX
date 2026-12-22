@@ -667,6 +667,8 @@ CPU Particle のステージに置いた **Particle Output** は、パーティ�
 systemId, nodeId, particleId, time, kind, width, values[4]
 ```
 
+値はエフェクトが計算したままです。メートル・Y が上で、位置はエフェクトの原点から数えます。位置・向き・回転・長さをエンジンの値にするには、[エフェクトの出力と同じ関数](game-io.md)を使います。
+
 メッセージは、同じステップでパーティクルが消えても残ります。エンジンのスレッドで取り出してください。
 
 * ルートのシステム：`SpawnableHost::popCpuParticleEvent`、対応する C ABI、またはアダプターのイベント API。

@@ -73,8 +73,8 @@ auto ULiberaSpawnableComponent::SetPropertySpatial(const FString& name, ELiberaS
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!NativeHost) return Report(ELiberaRuntimeResult::NotReady);
-    const auto width = kind == ELiberaSpatialValueKind::Transform ? 16 : 3;
-    if (name.IsEmpty() || values.Num() != width) return Report(ELiberaRuntimeResult::InvalidArgument);
+    const auto width = values.Num();
+    if (name.IsEmpty() || !liberafx::validSpatialWidth(static_cast<liberafx::SpatialValueKind>(kind), static_cast<std::size_t>(width))) return Report(ELiberaRuntimeResult::InvalidArgument);
     if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
     auto utf8Name = FTCHARToUTF8(*name);
     return Report(ToLiberaResult(NativeHost->setGameSpatialProperty(utf8Name.Get(),
@@ -105,8 +105,7 @@ auto ULiberaSpawnableComponent::ConvertEffectToWorld(ELiberaSpatialValueKind kin
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     worldValues.Reset();
-    const auto width = kind == ELiberaSpatialValueKind::Transform ? 16 : 3;
-    if (effectValues.Num() != width) return ELiberaRuntimeResult::InvalidArgument;
+    const auto width = effectValues.Num(); // effectToWorld checks it
     const auto origin = EffectOriginHost();
     const double host[3]{origin.X, origin.Y, origin.Z};
     worldValues.SetNumZeroed(width);

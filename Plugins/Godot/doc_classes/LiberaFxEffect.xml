@@ -88,7 +88,7 @@
 			<param index="1" name="kind" type="int" />
 			<param index="2" name="to_host" type="bool" />
 			<description>
-				Converts 3 or 16 numbers between effect space and Godot; [param kind] as in [method send_signal_spatial].
+				Converts numbers between effect space and Godot; [param kind] as in [method send_signal_spatial].
 			</description>
 		</method>
 		<method name="copy_bindings_from">
@@ -323,7 +323,7 @@
 			<param index="1" name="kind" type="int" />
 			<param index="2" name="values" type="PackedFloat64Array" />
 			<description>
-				Sends a Signal whose [param values] are in Godot coordinates of the given [param kind]: 0 position, 1 vector, 2 direction, 3 normal, 4 angular vector, 5 transform (16 numbers, row by row).
+				Sends a Signal whose [param values] are in Godot coordinates of the given [param kind]: 0 position, 1 vector, 2 direction, 3 normal, 4 angular vector, 5 transform (16 numbers, row by row), 7 rotation (a quaternion, 4 numbers), 8 length (1 to 4 numbers).
 			</description>
 		</method>
 		<method name="set_camera_view">
