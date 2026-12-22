@@ -2673,7 +2673,7 @@
                   "Kind": "Max",
                   "Name": "How near the nearest one is (1 = there)",
                   "X": 360,
-                  "Y": 2888,
+                  "Y": 2886,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -2713,7 +2713,7 @@
                   "Kind": "Multiply",
                   "Name": "Away from the Visitor",
                   "X": 360,
-                  "Y": 2695,
+                  "Y": 2693,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -2732,35 +2732,18 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "abf60b3c-b460-4581-8590-dd612cb10201",
-                  "Kind": "ScalarToVector3",
-                  "Name": "\u00D73",
-                  "X": 730,
-                  "Y": 2740,
-                  "PortType": "FloatX3",
-                  "PortCategory": "Parameter",
-                  "Curve": null,
-                  "ChildGraph": null,
-                  "Parameters": [],
-                  "GroupAsset": null,
-                  "IsPolymorphic": false,
-                  "GroupOverrides": null,
-                  "SignalKeys": null,
-                  "KindDomain": "Cpu"
-                },
-                {
                   "Id": "6e11a9ed-b954-4e37-8ce2-56b0699243bc",
-                  "Kind": "MultiplyVector3",
+                  "Kind": "Multiply",
                   "Name": "Push of the Visitor",
-                  "X": 1060,
-                  "Y": 2786,
-                  "PortType": "FloatX3",
+                  "X": 730,
+                  "Y": 2705,
+                  "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
                   "ChildGraph": null,
                   "Parameters": [],
                   "GroupAsset": null,
-                  "IsPolymorphic": false,
+                  "IsPolymorphic": true,
                   "GroupOverrides": null,
                   "SignalKeys": null,
                   "KindDomain": "Cpu"
@@ -2793,7 +2776,7 @@
                   "Kind": "Multiply",
                   "Name": "Away from the Player",
                   "X": 360,
-                  "Y": 3050,
+                  "Y": 3048,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -2812,35 +2795,18 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "74922b0c-ebfc-4b31-8160-44de4f52b325",
-                  "Kind": "ScalarToVector3",
-                  "Name": "\u00D73",
-                  "X": 730,
-                  "Y": 3016,
-                  "PortType": "FloatX3",
-                  "PortCategory": "Parameter",
-                  "Curve": null,
-                  "ChildGraph": null,
-                  "Parameters": [],
-                  "GroupAsset": null,
-                  "IsPolymorphic": false,
-                  "GroupOverrides": null,
-                  "SignalKeys": null,
-                  "KindDomain": "Cpu"
-                },
-                {
                   "Id": "51128ce4-ad98-44d8-be33-5b812eace723",
-                  "Kind": "MultiplyVector3",
+                  "Kind": "Multiply",
                   "Name": "Push of the Player",
-                  "X": 1060,
-                  "Y": 2948,
-                  "PortType": "FloatX3",
+                  "X": 730,
+                  "Y": 3005,
+                  "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
                   "ChildGraph": null,
                   "Parameters": [],
                   "GroupAsset": null,
-                  "IsPolymorphic": false,
+                  "IsPolymorphic": true,
                   "GroupOverrides": null,
                   "SignalKeys": null,
                   "KindDomain": "Cpu"
@@ -2849,8 +2815,8 @@
                   "Id": "5beb218c-7639-4ccf-a993-ea44e559950d",
                   "Kind": "AddVector3",
                   "Name": "Sum",
-                  "X": 1507,
-                  "Y": 2855,
+                  "X": 1100,
+                  "Y": 2846,
                   "PortType": "FloatX3",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -4331,7 +4297,7 @@
                   "Kind": "NamedRerouteDeclaration",
                   "Name": "Named Reroute Declaration",
                   "X": 730,
-                  "Y": 2878,
+                  "Y": 2867,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -4531,8 +4497,8 @@
                   "Id": "c640b9f9-dab3-45e3-892a-d8a4158d0df0",
                   "Kind": "NamedRerouteDeclaration",
                   "Name": "Named Reroute Declaration",
-                  "X": 1954,
-                  "Y": 2855,
+                  "X": 1547,
+                  "Y": 2846,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -5187,12 +5153,12 @@
                     {
                       "Id": "width",
                       "Type": "float",
-                      "Value": 2224
+                      "Value": 1817
                     },
                     {
                       "Id": "height",
                       "Type": "float",
-                      "Value": 694
+                      "Value": 692
                     }
                   ],
                   "GroupAsset": null,
@@ -5939,19 +5905,13 @@
                   "SourcePortId": "influence"
                 },
                 {
-                  "SourceNodeId": "437a716d-7aa1-40bb-a0ce-9cf8edf75bba",
-                  "TargetNodeId": "abf60b3c-b460-4581-8590-dd612cb10201",
-                  "TargetPortId": "a",
-                  "SourcePortId": null
-                },
-                {
                   "SourceNodeId": "39f06a3b-e594-485a-bfdc-314817c5e3b5",
                   "TargetNodeId": "6e11a9ed-b954-4e37-8ce2-56b0699243bc",
                   "TargetPortId": "a",
                   "SourcePortId": "direction"
                 },
                 {
-                  "SourceNodeId": "abf60b3c-b460-4581-8590-dd612cb10201",
+                  "SourceNodeId": "437a716d-7aa1-40bb-a0ce-9cf8edf75bba",
                   "TargetNodeId": "6e11a9ed-b954-4e37-8ce2-56b0699243bc",
                   "TargetPortId": "b",
                   "SourcePortId": null
@@ -5969,19 +5929,13 @@
                   "SourcePortId": "influence"
                 },
                 {
-                  "SourceNodeId": "010b0e1a-647d-4b15-ac8d-5c3ecdc853d4",
-                  "TargetNodeId": "74922b0c-ebfc-4b31-8160-44de4f52b325",
-                  "TargetPortId": "a",
-                  "SourcePortId": null
-                },
-                {
                   "SourceNodeId": "4a8ba868-911e-422c-9f10-2a3f0df70d4e",
                   "TargetNodeId": "51128ce4-ad98-44d8-be33-5b812eace723",
                   "TargetPortId": "a",
                   "SourcePortId": "direction"
                 },
                 {
-                  "SourceNodeId": "74922b0c-ebfc-4b31-8160-44de4f52b325",
+                  "SourceNodeId": "010b0e1a-647d-4b15-ac8d-5c3ecdc853d4",
                   "TargetNodeId": "51128ce4-ad98-44d8-be33-5b812eace723",
                   "TargetPortId": "b",
                   "SourcePortId": null
@@ -8600,13 +8554,13 @@
     }
   ],
   "History": {
-    "RootId": "70a4d229-5180-48b6-8d20-f1e82ee4852a",
-    "CurrentNodeId": "70a4d229-5180-48b6-8d20-f1e82ee4852a",
-    "TimelineRevisionId": "9087b6cc-9bd8-4fba-a8b4-056bc8410867",
+    "RootId": "00d89450-5883-4ce9-a982-3797ab77c24c",
+    "CurrentNodeId": "00d89450-5883-4ce9-a982-3797ab77c24c",
+    "TimelineRevisionId": "e444f045-9363-4120-924a-bf41a2099454",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "70a4d229-5180-48b6-8d20-f1e82ee4852a",
+        "Id": "00d89450-5883-4ce9-a982-3797ab77c24c",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "Start",
@@ -11284,7 +11238,7 @@
                           "Kind": "Max",
                           "Name": "How near the nearest one is (1 = there)",
                           "X": 360,
-                          "Y": 2888,
+                          "Y": 2886,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -11324,7 +11278,7 @@
                           "Kind": "Multiply",
                           "Name": "Away from the Visitor",
                           "X": 360,
-                          "Y": 2695,
+                          "Y": 2693,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -11343,35 +11297,18 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "abf60b3c-b460-4581-8590-dd612cb10201",
-                          "Kind": "ScalarToVector3",
-                          "Name": "\u00D73",
-                          "X": 730,
-                          "Y": 2740,
-                          "PortType": "FloatX3",
-                          "PortCategory": "Parameter",
-                          "Curve": null,
-                          "ChildGraph": null,
-                          "Parameters": [],
-                          "GroupAsset": null,
-                          "IsPolymorphic": false,
-                          "GroupOverrides": null,
-                          "SignalKeys": null,
-                          "KindDomain": "Cpu"
-                        },
-                        {
                           "Id": "6e11a9ed-b954-4e37-8ce2-56b0699243bc",
-                          "Kind": "MultiplyVector3",
+                          "Kind": "Multiply",
                           "Name": "Push of the Visitor",
-                          "X": 1060,
-                          "Y": 2786,
-                          "PortType": "FloatX3",
+                          "X": 730,
+                          "Y": 2705,
+                          "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
                           "ChildGraph": null,
                           "Parameters": [],
                           "GroupAsset": null,
-                          "IsPolymorphic": false,
+                          "IsPolymorphic": true,
                           "GroupOverrides": null,
                           "SignalKeys": null,
                           "KindDomain": "Cpu"
@@ -11404,7 +11341,7 @@
                           "Kind": "Multiply",
                           "Name": "Away from the Player",
                           "X": 360,
-                          "Y": 3050,
+                          "Y": 3048,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -11423,35 +11360,18 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "74922b0c-ebfc-4b31-8160-44de4f52b325",
-                          "Kind": "ScalarToVector3",
-                          "Name": "\u00D73",
-                          "X": 730,
-                          "Y": 3016,
-                          "PortType": "FloatX3",
-                          "PortCategory": "Parameter",
-                          "Curve": null,
-                          "ChildGraph": null,
-                          "Parameters": [],
-                          "GroupAsset": null,
-                          "IsPolymorphic": false,
-                          "GroupOverrides": null,
-                          "SignalKeys": null,
-                          "KindDomain": "Cpu"
-                        },
-                        {
                           "Id": "51128ce4-ad98-44d8-be33-5b812eace723",
-                          "Kind": "MultiplyVector3",
+                          "Kind": "Multiply",
                           "Name": "Push of the Player",
-                          "X": 1060,
-                          "Y": 2948,
-                          "PortType": "FloatX3",
+                          "X": 730,
+                          "Y": 3005,
+                          "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
                           "ChildGraph": null,
                           "Parameters": [],
                           "GroupAsset": null,
-                          "IsPolymorphic": false,
+                          "IsPolymorphic": true,
                           "GroupOverrides": null,
                           "SignalKeys": null,
                           "KindDomain": "Cpu"
@@ -11460,8 +11380,8 @@
                           "Id": "5beb218c-7639-4ccf-a993-ea44e559950d",
                           "Kind": "AddVector3",
                           "Name": "Sum",
-                          "X": 1507,
-                          "Y": 2855,
+                          "X": 1100,
+                          "Y": 2846,
                           "PortType": "FloatX3",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -12942,7 +12862,7 @@
                           "Kind": "NamedRerouteDeclaration",
                           "Name": "Named Reroute Declaration",
                           "X": 730,
-                          "Y": 2878,
+                          "Y": 2867,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -13142,8 +13062,8 @@
                           "Id": "c640b9f9-dab3-45e3-892a-d8a4158d0df0",
                           "Kind": "NamedRerouteDeclaration",
                           "Name": "Named Reroute Declaration",
-                          "X": 1954,
-                          "Y": 2855,
+                          "X": 1547,
+                          "Y": 2846,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -13798,12 +13718,12 @@
                             {
                               "Id": "width",
                               "Type": "float",
-                              "Value": 2224
+                              "Value": 1817
                             },
                             {
                               "Id": "height",
                               "Type": "float",
-                              "Value": 694
+                              "Value": 692
                             }
                           ],
                           "GroupAsset": null,
@@ -14550,19 +14470,13 @@
                           "SourcePortId": "influence"
                         },
                         {
-                          "SourceNodeId": "437a716d-7aa1-40bb-a0ce-9cf8edf75bba",
-                          "TargetNodeId": "abf60b3c-b460-4581-8590-dd612cb10201",
-                          "TargetPortId": "a",
-                          "SourcePortId": null
-                        },
-                        {
                           "SourceNodeId": "39f06a3b-e594-485a-bfdc-314817c5e3b5",
                           "TargetNodeId": "6e11a9ed-b954-4e37-8ce2-56b0699243bc",
                           "TargetPortId": "a",
                           "SourcePortId": "direction"
                         },
                         {
-                          "SourceNodeId": "abf60b3c-b460-4581-8590-dd612cb10201",
+                          "SourceNodeId": "437a716d-7aa1-40bb-a0ce-9cf8edf75bba",
                           "TargetNodeId": "6e11a9ed-b954-4e37-8ce2-56b0699243bc",
                           "TargetPortId": "b",
                           "SourcePortId": null
@@ -14580,19 +14494,13 @@
                           "SourcePortId": "influence"
                         },
                         {
-                          "SourceNodeId": "010b0e1a-647d-4b15-ac8d-5c3ecdc853d4",
-                          "TargetNodeId": "74922b0c-ebfc-4b31-8160-44de4f52b325",
-                          "TargetPortId": "a",
-                          "SourcePortId": null
-                        },
-                        {
                           "SourceNodeId": "4a8ba868-911e-422c-9f10-2a3f0df70d4e",
                           "TargetNodeId": "51128ce4-ad98-44d8-be33-5b812eace723",
                           "TargetPortId": "a",
                           "SourcePortId": "direction"
                         },
                         {
-                          "SourceNodeId": "74922b0c-ebfc-4b31-8160-44de4f52b325",
+                          "SourceNodeId": "010b0e1a-647d-4b15-ac8d-5c3ecdc853d4",
                           "TargetNodeId": "51128ce4-ad98-44d8-be33-5b812eace723",
                           "TargetPortId": "b",
                           "SourcePortId": null
@@ -17245,7 +17153,7 @@
           "SortGroups": null,
           "LodLevels": null,
           "RenderView": null,
-          "AssetId": null,
+          "AssetId": "4337a7a5-1600-49ae-baa4-6c21da6fd635",
           "EndWhenIdle": false
         },
         "ArchiveIndex": 0

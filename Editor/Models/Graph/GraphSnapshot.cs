@@ -1,4 +1,5 @@
 using System.Text.Json;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Resources;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Gpu;
@@ -87,11 +88,21 @@ public sealed record GraphSnapshot(
         return JsonSerializer.Serialize(left) == JsonSerializer.Serialize(right);
     }
 
-    /// <summary>The graph with every node at 0, 0, to compare what it does and not how it is arranged.</summary>
-    public static GraphSnapshot WithoutPlaces(GraphSnapshot graph) => graph with
+    /// <summary>What the graph does and not how it is arranged: every node at 0, 0, no comments, and wires in place of reroutes,
+    /// also named ones. A copy of a module that was arranged again or divided into blocks since is still the same module (#358).</summary>
+    public static GraphSnapshot WithoutArrangement(GraphSnapshot graph)
     {
-        Nodes = graph.Nodes.Select(node => node with { X = 0, Y = 0, ChildGraph = node.ChildGraph is { } child ? WithoutPlaces(child) : null }).ToArray()
-    };
+        static GraphSnapshot Bare(GraphSnapshot graph) => graph with
+        {
+            Nodes = graph.Nodes.Where(node => node.Kind != GraphNodeKind.Comment)
+                .Select(node => node with { X = 0, Y = 0, ChildGraph = node.ChildGraph is { } child ? Bare(child) : null }).ToArray()
+        };
+        return Bare(RerouteLowering.Lower(graph));
+    }
+
+    /// <summary>The same module, ids and arrangement aside (<see cref="WithoutArrangement"/>).</summary>
+    public static bool SameModule(GraphSnapshot left, GraphSnapshot right) =>
+        EquivalentIgnoringIds(left, right, ignorePlaces: true) || EquivalentIgnoringIds(WithoutArrangement(left), WithoutArrangement(right));
 
     /// <param name="ignorePlaces">Where the nodes stand does not count either: a copy of a module that was arranged
     /// again since is still the same module (#358).</param>

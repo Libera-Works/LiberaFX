@@ -56,7 +56,7 @@ internal static class SolarSystemSampleTests
 
         // Moon follows Earth's orbit, not Earth's spin; changing Earth's spin moves only Earth's body and marker.
         var spin = graph.Nodes.Single(node => node.Name == "Earth spin (degrees)");
-        var moonAncestors = Ancestors(graph, DrawnMatrices(graph)["Moon"]);
+        var moonAncestors = Ancestors(GraphSnapshot.WithoutArrangement(graph), DrawnMatrices(graph)["Moon"]);
         Require(!moonAncestors.Contains(spin.Id), "Moon must not inherit Earth's spin.");
         Require(moonAncestors.Contains(graph.Nodes.Single(node => node.Name == "Earth orbit").Id),
             "Moon must inherit Earth's orbit.");

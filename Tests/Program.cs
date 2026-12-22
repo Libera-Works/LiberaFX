@@ -148,6 +148,11 @@ internal static class Program
             SampleRegeneration.Relayout(relayoutFolder);
             return;
         }
+        if (args is ["--regenerate-modules", var moduleFolder])
+        {
+            SampleRegeneration.RunModules(moduleFolder);
+            return;
+        }
         if (args is ["--regenerate-samples", var particleSampleFolder, _, ..])
         {
             InitializeIsolatedUi();

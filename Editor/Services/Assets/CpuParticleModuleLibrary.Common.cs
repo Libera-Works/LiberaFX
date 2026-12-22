@@ -185,13 +185,24 @@ public static partial class CpuParticleModuleLibrary
     private static GraphSnapshot CreateAddVelocity()
     {
         var b = new Builder("AddVelocity");
+        const string Cap = "A random place in the cone", Frame = "Axes of the cone", Cone = "Direction in the cone", Speed = "With a random speed";
+        b.Block(Cap, "How far from the axis, and where around it. Spread evenly over the cone.\n軸からの離れ方と、軸のまわりの位置です。円すいの中に均等に散らばります。");
+        b.Block(Frame, "Two directions at right angles to Direction.\nDirection に直角な 2 つの向きです。");
+        b.Block(Cone, "So far along the axis and so far to its sides.\n軸の向きと、横の 2 つの向きを足します。");
+        b.Block(Speed, "Between Speed Min and Speed Max, added to the Velocity from before.\nSpeed Min から Speed Max の間の速さで、元の Velocity に足します。");
         var velocity = b.InputVec3("Velocity", [0, 0, 0]);
+        b.Block(Frame);
         var direction = b.InputVec3("Direction", [0, 1, 0], setting: true);
+        b.Block(Cap);
         var angle = b.InputFloat("Cone Angle (deg)", 20d, setting: true);
+        b.Block(Speed);
         var speedMin = b.InputFloat("Speed Min", 1d, setting: true);
         var speedMax = b.InputFloat("Speed Max", 2d, setting: true);
+        b.Block(Cap);
         var attrs = b.Node("CpuParticleAttributesInput", "Particle Seed");
+        b.Block(Frame);
         var axis = b.Unary("NormalizeVector3", direction, "Axis");
+        b.Block(Cap);
         // A direction inside the cone: cos(theta) uniform in [cos(angle), 1] gives an even spread over the cap.
         var radians = b.Node("Multiply", "Cone Angle (rad)", ("b", "float", DegreesToRadians));
         b.Connect(angle, radians, "a");
@@ -210,6 +221,7 @@ public static partial class CpuParticleModuleLibrary
         b.Connect(attrs, phi, "seed", "seed");
         var x = b.Binary("Multiply", sinTheta, b.Unary("Cos", phi, "Cos Phi"), "Across X");
         var z = b.Binary("Multiply", sinTheta, b.Unary("Sin", phi, "Sin Phi"), "Across Z");
+        b.Block(Frame);
         // A frame around the axis; the helper is X when the axis is (nearly) Y.
         var axisLanes = b.Unary("BreakVector3", axis, "Axis Lanes");
         var axisY = b.Node("Abs", "|Axis Y|");
@@ -220,10 +232,12 @@ public static partial class CpuParticleModuleLibrary
         b.Connect(nearY, helper, "c");
         var side = b.Unary("NormalizeVector3", b.Binary("CrossVector3", helper, axis, "Helper × Axis"), "Side");
         var other = b.Binary("CrossVector3", axis, side, "Other Side");
+        b.Block(Cone);
         var along = Scale3(b, axis, cosTheta, "Along Axis");
         var acrossX = Scale3(b, side, x, "Across Side");
         var acrossZ = Scale3(b, other, z, "Across Other");
         var unit = b.Binary("AddVector3", b.Binary("AddVector3", along, acrossX, "Along + Side"), acrossZ, "Cone Direction");
+        b.Block(Speed);
         var speed = RandomBetween(b, attrs, "Random Speed", 1012, speedMin, speedMax);
         var added = Scale3(b, unit, speed, "Cone Velocity");
         b.OutputVec3("Velocity", b.Binary("AddVector3", velocity, added, "Velocity + Cone"));
@@ -270,19 +284,28 @@ public static partial class CpuParticleModuleLibrary
     private static GraphSnapshot CreateColorOverLife()
     {
         var b = new Builder("ColorOverLife");
+        const string Age = "How old the particle is", Colour = "Colour from start to end", Fade = "Fade in, fade out";
+        b.Block(Age, "Age divided by Life: 0 at birth, 1 at death.\n年齢 ÷ 寿命。生まれたとき 0、消えるとき 1 です。");
+        b.Block(Colour, "From Start Color to End Color with the age.\n年齢に合わせて Start Color から End Color へ変わります。");
         var start = b.InputColor("Start Color", [1, 1, 1, 1], setting: true);
         var end = b.InputColor("End Color", [1, 1, 1, 1], setting: true);
+        b.Block(Fade, "A part of the life for each; 0 turns it off. The Alpha Curve multiplies the result.\n寿命に対する割合です。0 なら使いません。結果に Alpha Curve を掛けます。");
         var fadeIn = b.InputFloat("Fade In", 0d, setting: true);
         var fadeOut = b.InputFloat("Fade Out", 0d, setting: true);
+        b.Block(Age);
         var attrs = b.Node("CpuParticleAttributesInput", "Particle Attributes");
         var age = NormalizedAge(b, attrs);
+        b.Block(Colour);
         var colour = b.Node("LerpVector4", "Start → End");
         b.Connect(b.Unary("ColorToVector4", start, "Start RGBA"), colour, "a");
         b.Connect(b.Unary("ColorToVector4", end, "End RGBA"), colour, "b");
         b.Connect(age, colour, "c");
+        b.Block(Fade);
         var curve = b.ExposedCurve(ColorAlphaCurveItemId, "Alpha Curve", "Multiplies the alpha over normalized age (0 = birth, 1 = death).", (0, 1), (1, 1));
         b.Connect(age, curve, "time");
-        b.OutputColor("Color", WithAlpha(b, colour, b.Binary("Multiply", Envelope(b, age, fadeIn, fadeOut), curve, "Alpha Factor"), true));
+        var alpha = b.Binary("Multiply", Envelope(b, age, fadeIn, fadeOut), curve, "Alpha Factor");
+        b.Block("Colour with its alpha", "Only the alpha is multiplied; red, green and blue stay.\nアルファだけに掛けます。赤、緑、青はそのままです。");
+        b.OutputColor("Color", WithAlpha(b, colour, alpha, true));
         return b.Build();
     }
 

@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Project;
 using LiberaFx.Models.Project;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
@@ -627,7 +628,7 @@ public static partial class ParticleSamples
     {
         private readonly List<GraphNodeSnapshot> _nodes = [];
         private readonly List<GraphConnectionSnapshot> _edges = [];
-        private readonly SampleBlocks _blocks = new();
+        private readonly GraphBlocks _blocks = new();
         public GraphSnapshot Graph => _blocks.Build(_nodes, _edges);
         // From here on, new nodes belong to this block (#358). A name used before goes on with that block.
         public void Block(string title, string text = "") => _blocks.Begin(title, text);
@@ -699,6 +700,13 @@ public static partial class ParticleSamples
             var parameters = (_nodes[index].Parameters ?? []).Where(item => item.Id != id).ToList();
             parameters.Add(new(id, type, JsonSerializer.SerializeToElement(value)));
             _nodes[index] = _nodes[index] with { Parameters = parameters };
+        }
+        // A maths node that takes the type of its wires, as the editor makes it: a number times a vector needs no node between.
+        public Guid AddMath(string kind, string name)
+        {
+            var id = Add(kind, name);
+            _nodes[^1] = _nodes[^1] with { IsPolymorphic = true };
+            return id;
         }
         public void Wire(Guid source, Guid target, string? input, string? output = null) =>
             _edges.Add(new(source, target, input, output));

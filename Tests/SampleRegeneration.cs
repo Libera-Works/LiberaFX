@@ -45,16 +45,77 @@ internal static class SampleRegeneration
     public static void RunParticleSamples(string samples, IEnumerable<string> names)
     {
         foreach (var name in names)
-            Save(Path.Combine(samples, name + ".lfxproj"), ParticleSamples.Create(name));
+        {
+            var path = Path.Combine(samples, name + ".lfxproj");
+            Save(path, KeepIds(name == "SolarSystem" ? SolarSystemSample.Create() : ParticleSamples.Create(name), path));
+        }
+    }
+
+    // Random numbers and package bytes come from the ids: a node that the saved sample has too (the same name in the same graph) keeps its id.
+    private static GraphSnapshot KeepIds(GraphSnapshot made, string path)
+    {
+        if (!File.Exists(path)) return made;
+        using var stream = new MemoryStream(File.ReadAllBytes(path));
+        var ids = new List<(Guid Made, Guid Saved)>();
+        var before = new ProjectFileService().LoadAsync(stream).GetAwaiter().GetResult().Graph;
+        Match(made, before);
+        return WithIds(made, ids) with { AssetId = before.AssetId };
+
+        void Match(GraphSnapshot graph, GraphSnapshot saved)
+        {
+            var left = saved.Nodes.ToList();
+            foreach (var node in graph.Nodes)
+            {
+                if (left.FirstOrDefault(item => item.Name == node.Name) is not { } same) continue;
+                left.Remove(same);
+                ids.Add((node.Id, same.Id));
+                if (node.ChildGraph is { } child && same.ChildGraph is { } old) Match(child, old);
+            }
+        }
+    }
+
+    // Also in the names of pins and in the targets of exposed values.
+    private static GraphSnapshot WithIds(GraphSnapshot graph, IEnumerable<(Guid From, Guid To)> ids)
+    {
+        var text = new System.Text.StringBuilder(JsonSerializer.Serialize(graph, Options));
+        foreach (var (from, to) in ids) text.Replace(from.ToString("D"), to.ToString("D")).Replace(from.ToString("N"), to.ToString("N"));
+        return JsonSerializer.Deserialize<GraphSnapshot>(text.ToString(), Options)!;
+    }
+
+    private static readonly JsonSerializerOptions Options = new() { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
+
+    /// <summary>Writes the module files that are made in code (<see cref="LiberaFx.Services.Assets.BillboardGraphLibrary"/>) again.</summary>
+    public static void RunModules(string modules)
+    {
+        foreach (var (number, kind) in new[] { (1, "WorldLookAt"), (2, "SphericalBillboard"), (3, "TreeBillboard") })
+        {
+            var id = Guid.Parse($"b17b0000-0000-4000-8000-{number:D12}");
+            var path = Path.Combine(modules, $"{id:N}.lfxgroup");
+            var saved = new LiberaFx.Services.Assets.StandardGroupAssetLibrary().Load(id);
+            File.WriteAllBytes(path, LiberaFx.Services.Assets.GroupAssetLibrary.SerializeAsset(saved with { Graph = LiberaFx.Services.Assets.BillboardGraphLibrary.Create(kind) }));
+            Console.WriteLine("Saved " + path);
+        }
+    }
+
+    // A copy of a locked module that was arranged or divided into blocks since gets the module's arrangement of today; its ids stay.
+    private static GraphSnapshot? ArrangedModule(GraphNodeSnapshot node, LiberaFx.Services.Assets.StandardGroupAssetLibrary standard)
+    {
+        if (node is not { GroupAsset: { Locked: true } link, ChildGraph: { } copy } || standard.LoadAll(out _).FirstOrDefault(asset => asset.Id == link.Id) is not { } asset ||
+            asset.Revision != link.Revision || GraphSnapshot.EquivalentIgnoringIds(asset.Graph, copy) || !GraphSnapshot.SameModule(asset.Graph, copy)) return null;
+        var ids = GraphSnapshot.WithoutArrangement(asset.Graph).Nodes.Zip(GraphSnapshot.WithoutArrangement(copy).Nodes)
+            .Select(pair => (pair.First.Id, pair.Second.Id)).ToList();
+        ids.AddRange(asset.Graph.Nodes.Where(item => ids.All(pair => pair.Item1 != item.Id))
+            .Select(item => (item.Id, new Guid(System.Security.Cryptography.SHA256.HashData([.. node.Id.ToByteArray(), .. item.Id.ToByteArray()]).AsSpan(0, 16)))).ToArray());
+        return WithIds(asset.Graph, ids);
     }
 
     /// <summary>
-    /// Arranges the graphs of the samples or modules in a folder (#358, <see cref="SnapshotLayout.ArrangeAll"/>). Only X and Y change;
-    /// ids and settings stay.
+    /// Arranges the graphs of the samples or modules in a folder (#358, <see cref="SnapshotLayout.ArrangeAll"/>), and gives the copies of
+    /// standard modules the module's blocks and places. Ids and settings stay.
     /// </summary>
     public static void Relayout(string samples)
     {
-        var options = new JsonSerializerOptions { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
+        var (options, standard) = (Options, new LiberaFx.Services.Assets.StandardGroupAssetLibrary());
         foreach (var file in Directory.GetFiles(samples, "*.lfx*").Order())
         {
             var document = JsonNode.Parse(File.ReadAllText(file))!;
@@ -68,6 +129,13 @@ internal static class SampleRegeneration
             {
                 if (json is JsonArray array) { foreach (var item in array) Visit(item); return; }
                 if (json is not JsonObject value) return;
+                if (value["GroupAsset"] is JsonObject && value["ChildGraph"] is JsonObject copy &&
+                    ArrangedModule(value.Deserialize<GraphNodeSnapshot>(options)!, standard) is { } module)
+                {
+                    var arranged = JsonSerializer.SerializeToNode(module, options)!;
+                    foreach (var part in new[] { "Nodes", "Connections" }) copy[part] = arranged[part]!.DeepClone();
+                    graphs++;
+                }
                 foreach (var item in value.ToArray()) Visit(item.Value);
                 if (value["Nodes"] is not JsonArray nodes || value["Connections"] is not JsonArray edges) return;
                 var (before, wires) = (nodes.Deserialize<GraphNodeSnapshot[]>(options)!, edges.Deserialize<GraphConnectionSnapshot[]>(options)!);

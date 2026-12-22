@@ -3141,8 +3141,8 @@
                         "Id": "f4c3a96d-c71c-6148-9888-1047403b3cbf",
                         "Kind": "GroupInputColor",
                         "Name": "Start Color",
-                        "X": 2192,
-                        "Y": 0,
+                        "X": 1902,
+                        "Y": 120,
                         "PortType": "Color",
                         "PortCategory": "Parameter",
                         "Curve": null,
@@ -3169,8 +3169,8 @@
                         "Id": "0603dba3-bf19-4168-40fb-1c49398db75e",
                         "Kind": "GroupInputColor",
                         "Name": "End Color",
-                        "X": 2192,
-                        "Y": 138,
+                        "X": 1902,
+                        "Y": 258,
                         "PortType": "Color",
                         "PortCategory": "Parameter",
                         "Curve": null,
@@ -3197,8 +3197,8 @@
                         "Id": "5bbfa825-5f9f-1bec-0fcc-eb0abb1648a0",
                         "Kind": "GroupInputFloat",
                         "Name": "Fade In",
-                        "X": 1082,
-                        "Y": 310,
+                        "X": 1902,
+                        "Y": 795,
                         "PortType": "Float",
                         "PortCategory": "Parameter",
                         "Curve": null,
@@ -3220,8 +3220,8 @@
                         "Id": "b5d1e9a1-501a-fd52-697d-6475a3d29df6",
                         "Kind": "GroupInputFloat",
                         "Name": "Fade Out",
-                        "X": 1082,
-                        "Y": 730,
+                        "X": 1902,
+                        "Y": 1168,
                         "PortType": "Float",
                         "PortCategory": "Parameter",
                         "Curve": null,
@@ -3243,8 +3243,8 @@
                         "Id": "cefb3401-ae91-b2e6-73fe-33ea75399618",
                         "Kind": "CpuParticleAttributesInput",
                         "Name": "Particle Attributes",
-                        "X": 0,
-                        "Y": 334,
+                        "X": 30,
+                        "Y": 120,
                         "PortType": "Float",
                         "PortCategory": "Parameter",
                         "Curve": null,
@@ -3260,8 +3260,8 @@
                         "Id": "cfa906dd-25b5-48f7-4577-ae541a755cec",
                         "Kind": "Max",
                         "Name": "Safe Life",
-                        "X": 342,
-                        "Y": 472,
+                        "X": 372,
+                        "Y": 258,
                         "PortType": "Float",
                         "PortCategory": "Parameter",
                         "Curve": null,
@@ -3283,8 +3283,8 @@
                         "Id": "e5d03f9c-e048-c958-0d69-f37ea2272a1c",
                         "Kind": "Divide",
                         "Name": "Age / Life",
-                        "X": 712,
-                        "Y": 448,
+                        "X": 742,
+                        "Y": 234,
                         "PortType": "Float",
                         "PortCategory": "Parameter",
                         "Curve": null,
@@ -3300,8 +3300,8 @@
                         "Id": "450cbab8-359f-77d0-2a01-00b271e1bbd6",
                         "Kind": "Saturate",
                         "Name": "Normalized Age",
-                        "X": 1082,
-                        "Y": 448,
+                        "X": 1112,
+                        "Y": 234,
                         "PortType": "Float",
                         "PortCategory": "Parameter",
                         "Curve": null,
@@ -3317,8 +3317,8 @@
                         "Id": "df4bc875-83ee-e935-88bb-88878b7fd447",
                         "Kind": "LerpVector4",
                         "Name": "Start \u2192 End",
-                        "X": 2932,
-                        "Y": 161,
+                        "X": 2562,
+                        "Y": 234,
                         "PortType": "FloatX4",
                         "PortCategory": "Parameter",
                         "Curve": null,
@@ -3334,8 +3334,8 @@
                         "Id": "42a6d73b-69c6-6231-4099-a12b1fe6c334",
                         "Kind": "ColorToVector4",
                         "Name": "Start RGBA",
-                        "X": 2562,
-                        "Y": 39,
+                        "X": 2232,
+                        "Y": 120,
                         "PortType": "FloatX4",
                         "PortCategory": "Parameter",
                         "Curve": null,
@@ -3351,8 +3351,8 @@
                         "Id": "926815f4-c0de-7d5d-7ca4-7144e2bff16f",
                         "Kind": "ColorToVector4",
                         "Name": "End RGBA",
-                        "X": 2562,
-                        "Y": 177,
+                        "X": 2232,
+                        "Y": 258,
                         "PortType": "FloatX4",
                         "PortCategory": "Parameter",
                         "Curve": null,
@@ -3368,8 +3368,8 @@
                         "Id": "8c8a2e78-d5e8-1773-6587-7ac1002fb7fe",
                         "Kind": "FloatFCurve",
                         "Name": "Alpha Curve",
-                        "X": 2932,
-                        "Y": 509,
+                        "X": 3712,
+                        "Y": 1032,
                         "PortType": "Float",
                         "PortCategory": "Parameter",
                         "Curve": {
@@ -3404,8 +3404,8 @@
                         "Id": "d18893d6-6278-530b-2d71-31e5b0c4d4b3",
                         "Kind": "Max",
                         "Name": "Safe Fade In",
-                        "X": 1452,
-                        "Y": 300,
+                        "X": 2232,
+                        "Y": 738,
                         "PortType": "Float",
                         "PortCategory": "Parameter",
                         "Curve": null,
@@ -3427,8 +3427,8 @@
                         "Id": "9b993d9d-c438-1131-0440-7f870d7cf19b",
                         "Kind": "Divide",
                         "Name": "Age / Fade In",
-                        "X": 1822,
-                        "Y": 276,
+                        "X": 2602,
+                        "Y": 714,
                         "PortType": "Float",
                         "PortCategory": "Parameter",
                         "Curve": null,
@@ -3444,8 +3444,8 @@
                         "Id": "f75b089d-8e49-2220-7b91-8b9af54fc55c",
                         "Kind": "Saturate",
                         "Name": "Fade In Ramp",
-                        "X": 2192,
-                        "Y": 276,
+                        "X": 2972,
+                        "Y": 714,
                         "PortType": "Float",
                         "PortCategory": "Parameter",
                         "Curve": null,
@@ -3461,8 +3461,8 @@
                         "Id": "e9f0b284-c503-9d82-7cc4-f8023823caae",
                         "Kind": "Lerp",
                         "Name": "Fade In Factor",
-                        "X": 2562,
-                        "Y": 315,
+                        "X": 3342,
+                        "Y": 773,
                         "PortType": "Float",
                         "PortCategory": "Parameter",
                         "Curve": null,
@@ -3484,8 +3484,8 @@
                         "Id": "1bf86c9b-7b8f-4f12-8e15-0bb773f8dcdd",
                         "Kind": "Step",
                         "Name": "Fade In On",
-                        "X": 2192,
-                        "Y": 414,
+                        "X": 2972,
+                        "Y": 852,
                         "PortType": "Float",
                         "PortCategory": "Parameter",
                         "Curve": null,
@@ -3507,8 +3507,8 @@
                         "Id": "ec1112ab-00dc-9736-ad7b-75c9ccc7f9af",
                         "Kind": "Subtract",
                         "Name": "1 - Normalized Age",
-                        "X": 1452,
-                        "Y": 522,
+                        "X": 2232,
+                        "Y": 960,
                         "PortType": "Float",
                         "PortCategory": "Parameter",
                         "Curve": null,
@@ -3530,8 +3530,8 @@
                         "Id": "52e6b63c-f136-ffc2-a828-84c3937e67c6",
                         "Kind": "Max",
                         "Name": "Safe Fade Out",
-                        "X": 1452,
-                        "Y": 716,
+                        "X": 2232,
+                        "Y": 1154,
                         "PortType": "Float",
                         "PortCategory": "Parameter",
                         "Curve": null,
@@ -3553,8 +3553,8 @@
                         "Id": "4b8cf5a1-88e4-f6e2-58b8-07c4b5bf3dae",
                         "Kind": "Divide",
                         "Name": "Remaining / Fade Out",
-                        "X": 1822,
-                        "Y": 607,
+                        "X": 2602,
+                        "Y": 1045,
                         "PortType": "Float",
                         "PortCategory": "Parameter",
                         "Curve": null,
@@ -3570,8 +3570,8 @@
                         "Id": "50fd7d02-7c3d-6ee5-d5ef-ceaf9468b3dd",
                         "Kind": "Saturate",
                         "Name": "Fade Out Ramp",
-                        "X": 2192,
-                        "Y": 607,
+                        "X": 2972,
+                        "Y": 1045,
                         "PortType": "Float",
                         "PortCategory": "Parameter",
                         "Curve": null,
@@ -3587,8 +3587,8 @@
                         "Id": "83d53451-6619-fc72-da63-26de2aa448e8",
                         "Kind": "Lerp",
                         "Name": "Fade Out Factor",
-                        "X": 2562,
-                        "Y": 532,
+                        "X": 3342,
+                        "Y": 990,
                         "PortType": "Float",
                         "PortCategory": "Parameter",
                         "Curve": null,
@@ -3610,8 +3610,8 @@
                         "Id": "4a72b2d4-18f5-6890-cc1a-5082980d1cd9",
                         "Kind": "Step",
                         "Name": "Fade Out On",
-                        "X": 2192,
-                        "Y": 745,
+                        "X": 2972,
+                        "Y": 1183,
                         "PortType": "Float",
                         "PortCategory": "Parameter",
                         "Curve": null,
@@ -3633,8 +3633,8 @@
                         "Id": "64e1030c-5ce4-dcf1-36e3-ed83230191b3",
                         "Kind": "Multiply",
                         "Name": "Fade Envelope",
-                        "X": 2932,
-                        "Y": 347,
+                        "X": 3712,
+                        "Y": 870,
                         "PortType": "Float",
                         "PortCategory": "Parameter",
                         "Curve": null,
@@ -3650,8 +3650,8 @@
                         "Id": "a1ef3f69-c0d4-0267-83d7-dca0cf4cd2f6",
                         "Kind": "Multiply",
                         "Name": "Alpha Factor",
-                        "X": 3452,
-                        "Y": 401,
+                        "X": 4082,
+                        "Y": 938,
                         "PortType": "Float",
                         "PortCategory": "Parameter",
                         "Curve": null,
@@ -3667,8 +3667,8 @@
                         "Id": "6ee2d255-a398-8b45-22c8-ae239be17c26",
                         "Kind": "BreakVector4",
                         "Name": "Lanes",
-                        "X": 3452,
-                        "Y": 191,
+                        "X": 5202,
+                        "Y": 120,
                         "PortType": "FloatX4",
                         "PortCategory": "Parameter",
                         "Curve": null,
@@ -3684,8 +3684,8 @@
                         "Id": "972b3188-7e68-4689-61f4-0a41b82acd58",
                         "Kind": "ComposeVector4",
                         "Name": "With Alpha",
-                        "X": 4192,
-                        "Y": 248,
+                        "X": 5902,
+                        "Y": 177,
                         "PortType": "FloatX4",
                         "PortCategory": "Parameter",
                         "Curve": null,
@@ -3701,8 +3701,8 @@
                         "Id": "044b344c-9d1f-4f8b-3b9f-9f7455e9a80a",
                         "Kind": "Multiply",
                         "Name": "A \u00D7 Factor",
-                        "X": 3822,
-                        "Y": 320,
+                        "X": 5532,
+                        "Y": 249,
                         "PortType": "Float",
                         "PortCategory": "Parameter",
                         "Curve": null,
@@ -3718,8 +3718,8 @@
                         "Id": "972b17eb-21f6-bafe-140b-8f2b19675add",
                         "Kind": "Vector4ToColor",
                         "Name": "Particle Color",
-                        "X": 4562,
-                        "Y": 248,
+                        "X": 6272,
+                        "Y": 177,
                         "PortType": "Color",
                         "PortCategory": "Parameter",
                         "Curve": null,
@@ -3735,13 +3735,306 @@
                         "Id": "79cc9109-a4ec-efd3-cd6f-ff22c83bb25d",
                         "Kind": "GroupOutputColor",
                         "Name": "Color",
-                        "X": 4892,
-                        "Y": 248,
+                        "X": 6602,
+                        "Y": 177,
                         "PortType": "Color",
                         "PortCategory": "Parameter",
                         "Curve": null,
                         "ChildGraph": null,
                         "Parameters": [],
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null,
+                        "KindDomain": "Cpu"
+                      },
+                      {
+                        "Id": "6c4c7066-cf88-62de-4efe-a1aa8cca9360",
+                        "Kind": "NamedRerouteDeclaration",
+                        "Name": "Named Reroute Declaration",
+                        "X": 1482,
+                        "Y": 234,
+                        "PortType": "Float",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": [
+                          {
+                            "Id": "name",
+                            "Type": "string",
+                            "Value": "Normalized Age"
+                          }
+                        ],
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null,
+                        "KindDomain": "Cpu"
+                      },
+                      {
+                        "Id": "b418b436-6de3-c612-aaeb-fc932d1e8357",
+                        "Kind": "NamedRerouteUsage",
+                        "Name": "Named Reroute Usage",
+                        "X": 2232,
+                        "Y": 396,
+                        "PortType": "Float",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": [
+                          {
+                            "Id": "name",
+                            "Type": "string",
+                            "Value": "Normalized Age"
+                          }
+                        ],
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null,
+                        "KindDomain": "Cpu"
+                      },
+                      {
+                        "Id": "c59030aa-ec93-414d-d456-2df7f1fcac86",
+                        "Kind": "NamedRerouteUsage",
+                        "Name": "Named Reroute Usage",
+                        "X": 1902,
+                        "Y": 1016,
+                        "PortType": "Float",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": [
+                          {
+                            "Id": "name",
+                            "Type": "string",
+                            "Value": "Normalized Age"
+                          }
+                        ],
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null,
+                        "KindDomain": "Cpu"
+                      },
+                      {
+                        "Id": "ee3b3338-2bf2-1e82-3a9d-d3c8f0a2f5fb",
+                        "Kind": "NamedRerouteDeclaration",
+                        "Name": "Named Reroute Declaration",
+                        "X": 3082,
+                        "Y": 234,
+                        "PortType": "Float",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": [
+                          {
+                            "Id": "name",
+                            "Type": "string",
+                            "Value": "Start \u2192 End"
+                          }
+                        ],
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null,
+                        "KindDomain": "Cpu"
+                      },
+                      {
+                        "Id": "4244a6bf-0e1f-a567-26ad-c286970f856f",
+                        "Kind": "NamedRerouteUsage",
+                        "Name": "Named Reroute Usage",
+                        "X": 4872,
+                        "Y": 120,
+                        "PortType": "Float",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": [
+                          {
+                            "Id": "name",
+                            "Type": "string",
+                            "Value": "Start \u2192 End"
+                          }
+                        ],
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null,
+                        "KindDomain": "Cpu"
+                      },
+                      {
+                        "Id": "f0399684-6858-9bf7-3102-c88873a32f82",
+                        "Kind": "NamedRerouteDeclaration",
+                        "Name": "Named Reroute Declaration",
+                        "X": 4452,
+                        "Y": 938,
+                        "PortType": "Float",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": [
+                          {
+                            "Id": "name",
+                            "Type": "string",
+                            "Value": "Alpha Factor"
+                          }
+                        ],
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null,
+                        "KindDomain": "Cpu"
+                      },
+                      {
+                        "Id": "385c959e-3fb2-bb8d-14d2-8430cef65825",
+                        "Kind": "NamedRerouteUsage",
+                        "Name": "Named Reroute Usage",
+                        "X": 5202,
+                        "Y": 330,
+                        "PortType": "Float",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": [
+                          {
+                            "Id": "name",
+                            "Type": "string",
+                            "Value": "Alpha Factor"
+                          }
+                        ],
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null,
+                        "KindDomain": "Cpu"
+                      },
+                      {
+                        "Id": "2c287d0b-2dd1-85d6-1423-da92823c9112",
+                        "Kind": "Comment",
+                        "Name": "How old the particle is",
+                        "X": 0,
+                        "Y": 0,
+                        "PortType": "Comment",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": [
+                          {
+                            "Id": "text",
+                            "Type": "string",
+                            "Value": "Age divided by Life: 0 at birth, 1 at death.\n\u5E74\u9F62 \u00F7 \u5BFF\u547D\u3002\u751F\u307E\u308C\u305F\u3068\u304D 0\u3001\u6D88\u3048\u308B\u3068\u304D 1 \u3067\u3059\u3002"
+                          },
+                          {
+                            "Id": "width",
+                            "Type": "float",
+                            "Value": 1752
+                          },
+                          {
+                            "Id": "height",
+                            "Type": "float",
+                            "Value": 468
+                          }
+                        ],
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null,
+                        "KindDomain": "Cpu"
+                      },
+                      {
+                        "Id": "fa803c0e-0758-cf11-bc0f-04f33f8d59cd",
+                        "Kind": "Comment",
+                        "Name": "Colour from start to end",
+                        "X": 1872,
+                        "Y": 0,
+                        "PortType": "Comment",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": [
+                          {
+                            "Id": "text",
+                            "Type": "string",
+                            "Value": "From Start Color to End Color with the age.\n\u5E74\u9F62\u306B\u5408\u308F\u305B\u3066 Start Color \u304B\u3089 End Color \u3078\u5909\u308F\u308A\u307E\u3059\u3002"
+                          },
+                          {
+                            "Id": "width",
+                            "Type": "float",
+                            "Value": 1480
+                          },
+                          {
+                            "Id": "height",
+                            "Type": "float",
+                            "Value": 534
+                          }
+                        ],
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null,
+                        "KindDomain": "Cpu"
+                      },
+                      {
+                        "Id": "91d8493d-d82d-b312-c491-03e3bc7879ec",
+                        "Kind": "Comment",
+                        "Name": "Fade in, fade out",
+                        "X": 1872,
+                        "Y": 594,
+                        "PortType": "Comment",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": [
+                          {
+                            "Id": "text",
+                            "Type": "string",
+                            "Value": "A part of the life for each; 0 turns it off. The Alpha Curve multiplies the result.\n\u5BFF\u547D\u306B\u5BFE\u3059\u308B\u5272\u5408\u3067\u3059\u30020 \u306A\u3089\u4F7F\u3044\u307E\u305B\u3093\u3002\u7D50\u679C\u306B Alpha Curve \u3092\u639B\u3051\u307E\u3059\u3002"
+                          },
+                          {
+                            "Id": "width",
+                            "Type": "float",
+                            "Value": 2850
+                          },
+                          {
+                            "Id": "height",
+                            "Type": "float",
+                            "Value": 782
+                          }
+                        ],
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null,
+                        "KindDomain": "Cpu"
+                      },
+                      {
+                        "Id": "bf7fb1a3-dc8a-a5c4-8b5b-da91ededd557",
+                        "Kind": "Comment",
+                        "Name": "Colour with its alpha",
+                        "X": 4842,
+                        "Y": 0,
+                        "PortType": "Comment",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": [
+                          {
+                            "Id": "text",
+                            "Type": "string",
+                            "Value": "Only the alpha is multiplied; red, green and blue stay.\n\u30A2\u30EB\u30D5\u30A1\u3060\u3051\u306B\u639B\u3051\u307E\u3059\u3002\u8D64\u3001\u7DD1\u3001\u9752\u306F\u305D\u306E\u307E\u307E\u3067\u3059\u3002"
+                          },
+                          {
+                            "Id": "width",
+                            "Type": "float",
+                            "Value": 2030
+                          },
+                          {
+                            "Id": "height",
+                            "Type": "float",
+                            "Value": 468
+                          }
+                        ],
                         "GroupAsset": null,
                         "IsPolymorphic": false,
                         "GroupOverrides": null,
@@ -3800,15 +4093,21 @@
                       },
                       {
                         "SourceNodeId": "450cbab8-359f-77d0-2a01-00b271e1bbd6",
-                        "TargetNodeId": "df4bc875-83ee-e935-88bb-88878b7fd447",
-                        "TargetPortId": "c",
+                        "TargetNodeId": "6c4c7066-cf88-62de-4efe-a1aa8cca9360",
+                        "TargetPortId": "in",
                         "SourcePortId": "value"
                       },
                       {
-                        "SourceNodeId": "450cbab8-359f-77d0-2a01-00b271e1bbd6",
+                        "SourceNodeId": "b418b436-6de3-c612-aaeb-fc932d1e8357",
+                        "TargetNodeId": "df4bc875-83ee-e935-88bb-88878b7fd447",
+                        "TargetPortId": "c",
+                        "SourcePortId": "out"
+                      },
+                      {
+                        "SourceNodeId": "c59030aa-ec93-414d-d456-2df7f1fcac86",
                         "TargetNodeId": "8c8a2e78-d5e8-1773-6587-7ac1002fb7fe",
                         "TargetPortId": "time",
-                        "SourcePortId": "value"
+                        "SourcePortId": "out"
                       },
                       {
                         "SourceNodeId": "5bbfa825-5f9f-1bec-0fcc-eb0abb1648a0",
@@ -3817,10 +4116,10 @@
                         "SourcePortId": null
                       },
                       {
-                        "SourceNodeId": "450cbab8-359f-77d0-2a01-00b271e1bbd6",
+                        "SourceNodeId": "c59030aa-ec93-414d-d456-2df7f1fcac86",
                         "TargetNodeId": "9b993d9d-c438-1131-0440-7f870d7cf19b",
                         "TargetPortId": "a",
-                        "SourcePortId": "value"
+                        "SourcePortId": "out"
                       },
                       {
                         "SourceNodeId": "d18893d6-6278-530b-2d71-31e5b0c4d4b3",
@@ -3853,10 +4152,10 @@
                         "SourcePortId": "value"
                       },
                       {
-                        "SourceNodeId": "450cbab8-359f-77d0-2a01-00b271e1bbd6",
+                        "SourceNodeId": "c59030aa-ec93-414d-d456-2df7f1fcac86",
                         "TargetNodeId": "ec1112ab-00dc-9736-ad7b-75c9ccc7f9af",
                         "TargetPortId": "b",
-                        "SourcePortId": "value"
+                        "SourcePortId": "out"
                       },
                       {
                         "SourceNodeId": "b5d1e9a1-501a-fd52-697d-6475a3d29df6",
@@ -3926,9 +4225,15 @@
                       },
                       {
                         "SourceNodeId": "df4bc875-83ee-e935-88bb-88878b7fd447",
+                        "TargetNodeId": "ee3b3338-2bf2-1e82-3a9d-d3c8f0a2f5fb",
+                        "TargetPortId": "in",
+                        "SourcePortId": "value"
+                      },
+                      {
+                        "SourceNodeId": "4244a6bf-0e1f-a567-26ad-c286970f856f",
                         "TargetNodeId": "6ee2d255-a398-8b45-22c8-ae239be17c26",
                         "TargetPortId": "a",
-                        "SourcePortId": "value"
+                        "SourcePortId": "out"
                       },
                       {
                         "SourceNodeId": "6ee2d255-a398-8b45-22c8-ae239be17c26",
@@ -3956,9 +4261,15 @@
                       },
                       {
                         "SourceNodeId": "a1ef3f69-c0d4-0267-83d7-dca0cf4cd2f6",
+                        "TargetNodeId": "f0399684-6858-9bf7-3102-c88873a32f82",
+                        "TargetPortId": "in",
+                        "SourcePortId": null
+                      },
+                      {
+                        "SourceNodeId": "385c959e-3fb2-bb8d-14d2-8430cef65825",
                         "TargetNodeId": "044b344c-9d1f-4f8b-3b9f-9f7455e9a80a",
                         "TargetPortId": "b",
-                        "SourcePortId": null
+                        "SourcePortId": "out"
                       },
                       {
                         "SourceNodeId": "044b344c-9d1f-4f8b-3b9f-9f7455e9a80a",
@@ -8278,8 +8589,8 @@
                                 "Id": "f4c3a96d-c71c-6148-9888-1047403b3cbf",
                                 "Kind": "GroupInputColor",
                                 "Name": "Start Color",
-                                "X": 2192,
-                                "Y": 0,
+                                "X": 1902,
+                                "Y": 120,
                                 "PortType": "Color",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
@@ -8306,8 +8617,8 @@
                                 "Id": "0603dba3-bf19-4168-40fb-1c49398db75e",
                                 "Kind": "GroupInputColor",
                                 "Name": "End Color",
-                                "X": 2192,
-                                "Y": 138,
+                                "X": 1902,
+                                "Y": 258,
                                 "PortType": "Color",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
@@ -8334,8 +8645,8 @@
                                 "Id": "5bbfa825-5f9f-1bec-0fcc-eb0abb1648a0",
                                 "Kind": "GroupInputFloat",
                                 "Name": "Fade In",
-                                "X": 1082,
-                                "Y": 310,
+                                "X": 1902,
+                                "Y": 795,
                                 "PortType": "Float",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
@@ -8357,8 +8668,8 @@
                                 "Id": "b5d1e9a1-501a-fd52-697d-6475a3d29df6",
                                 "Kind": "GroupInputFloat",
                                 "Name": "Fade Out",
-                                "X": 1082,
-                                "Y": 730,
+                                "X": 1902,
+                                "Y": 1168,
                                 "PortType": "Float",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
@@ -8380,8 +8691,8 @@
                                 "Id": "cefb3401-ae91-b2e6-73fe-33ea75399618",
                                 "Kind": "CpuParticleAttributesInput",
                                 "Name": "Particle Attributes",
-                                "X": 0,
-                                "Y": 334,
+                                "X": 30,
+                                "Y": 120,
                                 "PortType": "Float",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
@@ -8397,8 +8708,8 @@
                                 "Id": "cfa906dd-25b5-48f7-4577-ae541a755cec",
                                 "Kind": "Max",
                                 "Name": "Safe Life",
-                                "X": 342,
-                                "Y": 472,
+                                "X": 372,
+                                "Y": 258,
                                 "PortType": "Float",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
@@ -8420,8 +8731,8 @@
                                 "Id": "e5d03f9c-e048-c958-0d69-f37ea2272a1c",
                                 "Kind": "Divide",
                                 "Name": "Age / Life",
-                                "X": 712,
-                                "Y": 448,
+                                "X": 742,
+                                "Y": 234,
                                 "PortType": "Float",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
@@ -8437,8 +8748,8 @@
                                 "Id": "450cbab8-359f-77d0-2a01-00b271e1bbd6",
                                 "Kind": "Saturate",
                                 "Name": "Normalized Age",
-                                "X": 1082,
-                                "Y": 448,
+                                "X": 1112,
+                                "Y": 234,
                                 "PortType": "Float",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
@@ -8454,8 +8765,8 @@
                                 "Id": "df4bc875-83ee-e935-88bb-88878b7fd447",
                                 "Kind": "LerpVector4",
                                 "Name": "Start \u2192 End",
-                                "X": 2932,
-                                "Y": 161,
+                                "X": 2562,
+                                "Y": 234,
                                 "PortType": "FloatX4",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
@@ -8471,8 +8782,8 @@
                                 "Id": "42a6d73b-69c6-6231-4099-a12b1fe6c334",
                                 "Kind": "ColorToVector4",
                                 "Name": "Start RGBA",
-                                "X": 2562,
-                                "Y": 39,
+                                "X": 2232,
+                                "Y": 120,
                                 "PortType": "FloatX4",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
@@ -8488,8 +8799,8 @@
                                 "Id": "926815f4-c0de-7d5d-7ca4-7144e2bff16f",
                                 "Kind": "ColorToVector4",
                                 "Name": "End RGBA",
-                                "X": 2562,
-                                "Y": 177,
+                                "X": 2232,
+                                "Y": 258,
                                 "PortType": "FloatX4",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
@@ -8505,8 +8816,8 @@
                                 "Id": "8c8a2e78-d5e8-1773-6587-7ac1002fb7fe",
                                 "Kind": "FloatFCurve",
                                 "Name": "Alpha Curve",
-                                "X": 2932,
-                                "Y": 509,
+                                "X": 3712,
+                                "Y": 1032,
                                 "PortType": "Float",
                                 "PortCategory": "Parameter",
                                 "Curve": {
@@ -8541,8 +8852,8 @@
                                 "Id": "d18893d6-6278-530b-2d71-31e5b0c4d4b3",
                                 "Kind": "Max",
                                 "Name": "Safe Fade In",
-                                "X": 1452,
-                                "Y": 300,
+                                "X": 2232,
+                                "Y": 738,
                                 "PortType": "Float",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
@@ -8564,8 +8875,8 @@
                                 "Id": "9b993d9d-c438-1131-0440-7f870d7cf19b",
                                 "Kind": "Divide",
                                 "Name": "Age / Fade In",
-                                "X": 1822,
-                                "Y": 276,
+                                "X": 2602,
+                                "Y": 714,
                                 "PortType": "Float",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
@@ -8581,8 +8892,8 @@
                                 "Id": "f75b089d-8e49-2220-7b91-8b9af54fc55c",
                                 "Kind": "Saturate",
                                 "Name": "Fade In Ramp",
-                                "X": 2192,
-                                "Y": 276,
+                                "X": 2972,
+                                "Y": 714,
                                 "PortType": "Float",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
@@ -8598,8 +8909,8 @@
                                 "Id": "e9f0b284-c503-9d82-7cc4-f8023823caae",
                                 "Kind": "Lerp",
                                 "Name": "Fade In Factor",
-                                "X": 2562,
-                                "Y": 315,
+                                "X": 3342,
+                                "Y": 773,
                                 "PortType": "Float",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
@@ -8621,8 +8932,8 @@
                                 "Id": "1bf86c9b-7b8f-4f12-8e15-0bb773f8dcdd",
                                 "Kind": "Step",
                                 "Name": "Fade In On",
-                                "X": 2192,
-                                "Y": 414,
+                                "X": 2972,
+                                "Y": 852,
                                 "PortType": "Float",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
@@ -8644,8 +8955,8 @@
                                 "Id": "ec1112ab-00dc-9736-ad7b-75c9ccc7f9af",
                                 "Kind": "Subtract",
                                 "Name": "1 - Normalized Age",
-                                "X": 1452,
-                                "Y": 522,
+                                "X": 2232,
+                                "Y": 960,
                                 "PortType": "Float",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
@@ -8667,8 +8978,8 @@
                                 "Id": "52e6b63c-f136-ffc2-a828-84c3937e67c6",
                                 "Kind": "Max",
                                 "Name": "Safe Fade Out",
-                                "X": 1452,
-                                "Y": 716,
+                                "X": 2232,
+                                "Y": 1154,
                                 "PortType": "Float",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
@@ -8690,8 +9001,8 @@
                                 "Id": "4b8cf5a1-88e4-f6e2-58b8-07c4b5bf3dae",
                                 "Kind": "Divide",
                                 "Name": "Remaining / Fade Out",
-                                "X": 1822,
-                                "Y": 607,
+                                "X": 2602,
+                                "Y": 1045,
                                 "PortType": "Float",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
@@ -8707,8 +9018,8 @@
                                 "Id": "50fd7d02-7c3d-6ee5-d5ef-ceaf9468b3dd",
                                 "Kind": "Saturate",
                                 "Name": "Fade Out Ramp",
-                                "X": 2192,
-                                "Y": 607,
+                                "X": 2972,
+                                "Y": 1045,
                                 "PortType": "Float",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
@@ -8724,8 +9035,8 @@
                                 "Id": "83d53451-6619-fc72-da63-26de2aa448e8",
                                 "Kind": "Lerp",
                                 "Name": "Fade Out Factor",
-                                "X": 2562,
-                                "Y": 532,
+                                "X": 3342,
+                                "Y": 990,
                                 "PortType": "Float",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
@@ -8747,8 +9058,8 @@
                                 "Id": "4a72b2d4-18f5-6890-cc1a-5082980d1cd9",
                                 "Kind": "Step",
                                 "Name": "Fade Out On",
-                                "X": 2192,
-                                "Y": 745,
+                                "X": 2972,
+                                "Y": 1183,
                                 "PortType": "Float",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
@@ -8770,8 +9081,8 @@
                                 "Id": "64e1030c-5ce4-dcf1-36e3-ed83230191b3",
                                 "Kind": "Multiply",
                                 "Name": "Fade Envelope",
-                                "X": 2932,
-                                "Y": 347,
+                                "X": 3712,
+                                "Y": 870,
                                 "PortType": "Float",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
@@ -8787,8 +9098,8 @@
                                 "Id": "a1ef3f69-c0d4-0267-83d7-dca0cf4cd2f6",
                                 "Kind": "Multiply",
                                 "Name": "Alpha Factor",
-                                "X": 3452,
-                                "Y": 401,
+                                "X": 4082,
+                                "Y": 938,
                                 "PortType": "Float",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
@@ -8804,8 +9115,8 @@
                                 "Id": "6ee2d255-a398-8b45-22c8-ae239be17c26",
                                 "Kind": "BreakVector4",
                                 "Name": "Lanes",
-                                "X": 3452,
-                                "Y": 191,
+                                "X": 5202,
+                                "Y": 120,
                                 "PortType": "FloatX4",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
@@ -8821,8 +9132,8 @@
                                 "Id": "972b3188-7e68-4689-61f4-0a41b82acd58",
                                 "Kind": "ComposeVector4",
                                 "Name": "With Alpha",
-                                "X": 4192,
-                                "Y": 248,
+                                "X": 5902,
+                                "Y": 177,
                                 "PortType": "FloatX4",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
@@ -8838,8 +9149,8 @@
                                 "Id": "044b344c-9d1f-4f8b-3b9f-9f7455e9a80a",
                                 "Kind": "Multiply",
                                 "Name": "A \u00D7 Factor",
-                                "X": 3822,
-                                "Y": 320,
+                                "X": 5532,
+                                "Y": 249,
                                 "PortType": "Float",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
@@ -8855,8 +9166,8 @@
                                 "Id": "972b17eb-21f6-bafe-140b-8f2b19675add",
                                 "Kind": "Vector4ToColor",
                                 "Name": "Particle Color",
-                                "X": 4562,
-                                "Y": 248,
+                                "X": 6272,
+                                "Y": 177,
                                 "PortType": "Color",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
@@ -8872,13 +9183,306 @@
                                 "Id": "79cc9109-a4ec-efd3-cd6f-ff22c83bb25d",
                                 "Kind": "GroupOutputColor",
                                 "Name": "Color",
-                                "X": 4892,
-                                "Y": 248,
+                                "X": 6602,
+                                "Y": 177,
                                 "PortType": "Color",
                                 "PortCategory": "Parameter",
                                 "Curve": null,
                                 "ChildGraph": null,
                                 "Parameters": [],
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null,
+                                "KindDomain": "Cpu"
+                              },
+                              {
+                                "Id": "6c4c7066-cf88-62de-4efe-a1aa8cca9360",
+                                "Kind": "NamedRerouteDeclaration",
+                                "Name": "Named Reroute Declaration",
+                                "X": 1482,
+                                "Y": 234,
+                                "PortType": "Float",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": [
+                                  {
+                                    "Id": "name",
+                                    "Type": "string",
+                                    "Value": "Normalized Age"
+                                  }
+                                ],
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null,
+                                "KindDomain": "Cpu"
+                              },
+                              {
+                                "Id": "b418b436-6de3-c612-aaeb-fc932d1e8357",
+                                "Kind": "NamedRerouteUsage",
+                                "Name": "Named Reroute Usage",
+                                "X": 2232,
+                                "Y": 396,
+                                "PortType": "Float",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": [
+                                  {
+                                    "Id": "name",
+                                    "Type": "string",
+                                    "Value": "Normalized Age"
+                                  }
+                                ],
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null,
+                                "KindDomain": "Cpu"
+                              },
+                              {
+                                "Id": "c59030aa-ec93-414d-d456-2df7f1fcac86",
+                                "Kind": "NamedRerouteUsage",
+                                "Name": "Named Reroute Usage",
+                                "X": 1902,
+                                "Y": 1016,
+                                "PortType": "Float",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": [
+                                  {
+                                    "Id": "name",
+                                    "Type": "string",
+                                    "Value": "Normalized Age"
+                                  }
+                                ],
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null,
+                                "KindDomain": "Cpu"
+                              },
+                              {
+                                "Id": "ee3b3338-2bf2-1e82-3a9d-d3c8f0a2f5fb",
+                                "Kind": "NamedRerouteDeclaration",
+                                "Name": "Named Reroute Declaration",
+                                "X": 3082,
+                                "Y": 234,
+                                "PortType": "Float",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": [
+                                  {
+                                    "Id": "name",
+                                    "Type": "string",
+                                    "Value": "Start \u2192 End"
+                                  }
+                                ],
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null,
+                                "KindDomain": "Cpu"
+                              },
+                              {
+                                "Id": "4244a6bf-0e1f-a567-26ad-c286970f856f",
+                                "Kind": "NamedRerouteUsage",
+                                "Name": "Named Reroute Usage",
+                                "X": 4872,
+                                "Y": 120,
+                                "PortType": "Float",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": [
+                                  {
+                                    "Id": "name",
+                                    "Type": "string",
+                                    "Value": "Start \u2192 End"
+                                  }
+                                ],
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null,
+                                "KindDomain": "Cpu"
+                              },
+                              {
+                                "Id": "f0399684-6858-9bf7-3102-c88873a32f82",
+                                "Kind": "NamedRerouteDeclaration",
+                                "Name": "Named Reroute Declaration",
+                                "X": 4452,
+                                "Y": 938,
+                                "PortType": "Float",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": [
+                                  {
+                                    "Id": "name",
+                                    "Type": "string",
+                                    "Value": "Alpha Factor"
+                                  }
+                                ],
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null,
+                                "KindDomain": "Cpu"
+                              },
+                              {
+                                "Id": "385c959e-3fb2-bb8d-14d2-8430cef65825",
+                                "Kind": "NamedRerouteUsage",
+                                "Name": "Named Reroute Usage",
+                                "X": 5202,
+                                "Y": 330,
+                                "PortType": "Float",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": [
+                                  {
+                                    "Id": "name",
+                                    "Type": "string",
+                                    "Value": "Alpha Factor"
+                                  }
+                                ],
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null,
+                                "KindDomain": "Cpu"
+                              },
+                              {
+                                "Id": "2c287d0b-2dd1-85d6-1423-da92823c9112",
+                                "Kind": "Comment",
+                                "Name": "How old the particle is",
+                                "X": 0,
+                                "Y": 0,
+                                "PortType": "Comment",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": [
+                                  {
+                                    "Id": "text",
+                                    "Type": "string",
+                                    "Value": "Age divided by Life: 0 at birth, 1 at death.\n\u5E74\u9F62 \u00F7 \u5BFF\u547D\u3002\u751F\u307E\u308C\u305F\u3068\u304D 0\u3001\u6D88\u3048\u308B\u3068\u304D 1 \u3067\u3059\u3002"
+                                  },
+                                  {
+                                    "Id": "width",
+                                    "Type": "float",
+                                    "Value": 1752
+                                  },
+                                  {
+                                    "Id": "height",
+                                    "Type": "float",
+                                    "Value": 468
+                                  }
+                                ],
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null,
+                                "KindDomain": "Cpu"
+                              },
+                              {
+                                "Id": "fa803c0e-0758-cf11-bc0f-04f33f8d59cd",
+                                "Kind": "Comment",
+                                "Name": "Colour from start to end",
+                                "X": 1872,
+                                "Y": 0,
+                                "PortType": "Comment",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": [
+                                  {
+                                    "Id": "text",
+                                    "Type": "string",
+                                    "Value": "From Start Color to End Color with the age.\n\u5E74\u9F62\u306B\u5408\u308F\u305B\u3066 Start Color \u304B\u3089 End Color \u3078\u5909\u308F\u308A\u307E\u3059\u3002"
+                                  },
+                                  {
+                                    "Id": "width",
+                                    "Type": "float",
+                                    "Value": 1480
+                                  },
+                                  {
+                                    "Id": "height",
+                                    "Type": "float",
+                                    "Value": 534
+                                  }
+                                ],
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null,
+                                "KindDomain": "Cpu"
+                              },
+                              {
+                                "Id": "91d8493d-d82d-b312-c491-03e3bc7879ec",
+                                "Kind": "Comment",
+                                "Name": "Fade in, fade out",
+                                "X": 1872,
+                                "Y": 594,
+                                "PortType": "Comment",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": [
+                                  {
+                                    "Id": "text",
+                                    "Type": "string",
+                                    "Value": "A part of the life for each; 0 turns it off. The Alpha Curve multiplies the result.\n\u5BFF\u547D\u306B\u5BFE\u3059\u308B\u5272\u5408\u3067\u3059\u30020 \u306A\u3089\u4F7F\u3044\u307E\u305B\u3093\u3002\u7D50\u679C\u306B Alpha Curve \u3092\u639B\u3051\u307E\u3059\u3002"
+                                  },
+                                  {
+                                    "Id": "width",
+                                    "Type": "float",
+                                    "Value": 2850
+                                  },
+                                  {
+                                    "Id": "height",
+                                    "Type": "float",
+                                    "Value": 782
+                                  }
+                                ],
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null,
+                                "KindDomain": "Cpu"
+                              },
+                              {
+                                "Id": "bf7fb1a3-dc8a-a5c4-8b5b-da91ededd557",
+                                "Kind": "Comment",
+                                "Name": "Colour with its alpha",
+                                "X": 4842,
+                                "Y": 0,
+                                "PortType": "Comment",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": [
+                                  {
+                                    "Id": "text",
+                                    "Type": "string",
+                                    "Value": "Only the alpha is multiplied; red, green and blue stay.\n\u30A2\u30EB\u30D5\u30A1\u3060\u3051\u306B\u639B\u3051\u307E\u3059\u3002\u8D64\u3001\u7DD1\u3001\u9752\u306F\u305D\u306E\u307E\u307E\u3067\u3059\u3002"
+                                  },
+                                  {
+                                    "Id": "width",
+                                    "Type": "float",
+                                    "Value": 2030
+                                  },
+                                  {
+                                    "Id": "height",
+                                    "Type": "float",
+                                    "Value": 468
+                                  }
+                                ],
                                 "GroupAsset": null,
                                 "IsPolymorphic": false,
                                 "GroupOverrides": null,
@@ -8937,15 +9541,21 @@
                               },
                               {
                                 "SourceNodeId": "450cbab8-359f-77d0-2a01-00b271e1bbd6",
-                                "TargetNodeId": "df4bc875-83ee-e935-88bb-88878b7fd447",
-                                "TargetPortId": "c",
+                                "TargetNodeId": "6c4c7066-cf88-62de-4efe-a1aa8cca9360",
+                                "TargetPortId": "in",
                                 "SourcePortId": "value"
                               },
                               {
-                                "SourceNodeId": "450cbab8-359f-77d0-2a01-00b271e1bbd6",
+                                "SourceNodeId": "b418b436-6de3-c612-aaeb-fc932d1e8357",
+                                "TargetNodeId": "df4bc875-83ee-e935-88bb-88878b7fd447",
+                                "TargetPortId": "c",
+                                "SourcePortId": "out"
+                              },
+                              {
+                                "SourceNodeId": "c59030aa-ec93-414d-d456-2df7f1fcac86",
                                 "TargetNodeId": "8c8a2e78-d5e8-1773-6587-7ac1002fb7fe",
                                 "TargetPortId": "time",
-                                "SourcePortId": "value"
+                                "SourcePortId": "out"
                               },
                               {
                                 "SourceNodeId": "5bbfa825-5f9f-1bec-0fcc-eb0abb1648a0",
@@ -8954,10 +9564,10 @@
                                 "SourcePortId": null
                               },
                               {
-                                "SourceNodeId": "450cbab8-359f-77d0-2a01-00b271e1bbd6",
+                                "SourceNodeId": "c59030aa-ec93-414d-d456-2df7f1fcac86",
                                 "TargetNodeId": "9b993d9d-c438-1131-0440-7f870d7cf19b",
                                 "TargetPortId": "a",
-                                "SourcePortId": "value"
+                                "SourcePortId": "out"
                               },
                               {
                                 "SourceNodeId": "d18893d6-6278-530b-2d71-31e5b0c4d4b3",
@@ -8990,10 +9600,10 @@
                                 "SourcePortId": "value"
                               },
                               {
-                                "SourceNodeId": "450cbab8-359f-77d0-2a01-00b271e1bbd6",
+                                "SourceNodeId": "c59030aa-ec93-414d-d456-2df7f1fcac86",
                                 "TargetNodeId": "ec1112ab-00dc-9736-ad7b-75c9ccc7f9af",
                                 "TargetPortId": "b",
-                                "SourcePortId": "value"
+                                "SourcePortId": "out"
                               },
                               {
                                 "SourceNodeId": "b5d1e9a1-501a-fd52-697d-6475a3d29df6",
@@ -9063,9 +9673,15 @@
                               },
                               {
                                 "SourceNodeId": "df4bc875-83ee-e935-88bb-88878b7fd447",
+                                "TargetNodeId": "ee3b3338-2bf2-1e82-3a9d-d3c8f0a2f5fb",
+                                "TargetPortId": "in",
+                                "SourcePortId": "value"
+                              },
+                              {
+                                "SourceNodeId": "4244a6bf-0e1f-a567-26ad-c286970f856f",
                                 "TargetNodeId": "6ee2d255-a398-8b45-22c8-ae239be17c26",
                                 "TargetPortId": "a",
-                                "SourcePortId": "value"
+                                "SourcePortId": "out"
                               },
                               {
                                 "SourceNodeId": "6ee2d255-a398-8b45-22c8-ae239be17c26",
@@ -9093,9 +9709,15 @@
                               },
                               {
                                 "SourceNodeId": "a1ef3f69-c0d4-0267-83d7-dca0cf4cd2f6",
+                                "TargetNodeId": "f0399684-6858-9bf7-3102-c88873a32f82",
+                                "TargetPortId": "in",
+                                "SourcePortId": null
+                              },
+                              {
+                                "SourceNodeId": "385c959e-3fb2-bb8d-14d2-8430cef65825",
                                 "TargetNodeId": "044b344c-9d1f-4f8b-3b9f-9f7455e9a80a",
                                 "TargetPortId": "b",
-                                "SourcePortId": null
+                                "SourcePortId": "out"
                               },
                               {
                                 "SourceNodeId": "044b344c-9d1f-4f8b-3b9f-9f7455e9a80a",

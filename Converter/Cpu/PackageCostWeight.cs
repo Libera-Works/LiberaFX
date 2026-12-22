@@ -6,7 +6,8 @@ namespace LiberaFx.Converter.Cpu;
 /// #251 (docs/design/thread-provider.md §6b): the static cost weight written into the package (header flag 128). It is
 /// in the unit of the runtime's work estimate (program nodes + live CPU particles), so the effect world can order
 /// effects by it on their first frames, before it has measured any. Rate and lifetime are graph-driven, so a CPU
-/// system counts its capacity (the most particles it can hold), scaled by the size of its stage graphs.
+/// system counts its capacity (the most particles it can hold), scaled by the size of its stage graphs. Comments are no work:
+/// a graph that is divided into blocks (#358) weighs what it weighed before (its reroutes are lowered already).
 /// </summary>
 public static class PackageCostWeight
 {
@@ -25,7 +26,7 @@ public static class PackageCostWeight
         var weight = 0ul;
         foreach (var node in graph.Nodes)
         {
-            if (node is null) continue;
+            if (node is null || node.Kind == GraphNodeKind.Comment) continue;
             weight += 1;
             if (CpuParticleSchema.IsContainer(node.Kind))
             {
@@ -44,7 +45,7 @@ public static class PackageCostWeight
 
     // The cards of a particle's Constraint graph count as nodes of Update, where the solver's op runs; their container does not.
     private static int Count(GraphSnapshot? graph) =>
-        graph?.Nodes?.Sum(node => node is null ? 0 : (node.Kind == GraphLayers.ParticleConstraintKind ? 0 : 1) + Count(WorkGraph(node))) ?? 0;
+        graph?.Nodes?.Sum(node => node is null || node.Kind == GraphNodeKind.Comment ? 0 : (node.Kind == GraphLayers.ParticleConstraintKind ? 0 : 1) + Count(WorkGraph(node))) ?? 0;
 
     private static int Capacity(GraphNodeSnapshot node)
     {

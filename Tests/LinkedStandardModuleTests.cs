@@ -91,6 +91,17 @@ internal static class LinkedStandardModuleTests
         Refused(() => new GroupCompilationResolver([]).Resolve(Use(module.Node.ChildGraph! with
             { Nodes = [.. module.Node.ChildGraph!.Nodes.Select(node => node with { Name = node.Name + " changed" })] })), "cannot be matched", "a copy with other content");
 
+        // Saved before the module was divided into blocks: no frames, and wires instead of named reroutes.
+        var framed = StandardModuleInstance.Create(CpuParticleModuleLibrary.ColorOverLifeId, Guid.NewGuid(), null, 0, 0).Node;
+        Require(framed.ChildGraph!.Nodes.Any(node => node.Kind == GraphNodeKind.Comment) && framed.ChildGraph.Nodes.Any(node => node.Kind.Value == "NamedRerouteUsage"),
+            "The check needs a module in blocks.");
+        var plain = GraphSnapshot.WithoutArrangement(framed.ChildGraph);
+        Require(!plain.Nodes.Any(node => node.Kind == GraphNodeKind.Comment || node.Kind.Value.Contains("Reroute", StringComparison.Ordinal)) &&
+            GraphSnapshot.SameModule(framed.ChildGraph, plain) && !GraphSnapshot.EquivalentIgnoringIds(framed.ChildGraph, plain, ignorePlaces: true), "The plain copy is the same module.");
+        GraphSnapshot Start(GraphSnapshot copy) => new([framed with { ChildGraph = copy }], []);
+        Require(GraphSnapshot.ContentEquals(new GroupCompilationResolver([]).Resolve(Start(framed.ChildGraph)), new GroupCompilationResolver([]).Resolve(Start(plain))),
+            "A copy saved before a module was divided into blocks must resolve to the same module.");
+
         var library = new GroupAssetLibrary(Path.Combine(AppDataDirectory.Root, "linked-standard-modules-older"));
         var asset = new StandardGroupAssetLibrary().Load(CpuParticleModuleLibrary.NormalizeAgeId);
         Directory.CreateDirectory(Path.GetDirectoryName(library.PathFor(asset.Id))!);

@@ -219,10 +219,8 @@ public static partial class ParticleSamples
             g.Wire(read, near, input, "influence");
             var strength = g.Add("Multiply", $"Away from the {field}", ("b", "float", -60d));
             g.Wire(read, strength, "a", "influence");
-            var three = g.Add("ScalarToVector3", "×3");
-            g.Wire(strength, three, "a");
-            var away = g.Add("MultiplyVector3", $"Push of the {field}");
-            g.Wire(read, away, "a", "direction"); g.Wire(three, away, "b");
+            var away = g.AddMath("Multiply", $"Push of the {field}");
+            g.Wire(read, away, "a", "direction"); g.Wire(strength, away, "b");
             push = push is { } first ? update.Sum(first, null, away, null) : away;
         }
 

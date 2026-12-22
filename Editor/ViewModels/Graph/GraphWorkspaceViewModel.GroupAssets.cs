@@ -131,6 +131,10 @@ public sealed partial class GraphWorkspaceViewModel
         SetConnectionStatus("Messages.GroupUnlinked", node.Name);
     }
 
+    // A locked module cannot be edited, so a copy that is only arranged differently is no local change.
+    private static bool IsRevision(GroupAsset revision, GraphSnapshot copy) => revision.Locked
+        ? GraphSnapshot.SameModule(revision.Graph, copy) : GraphSnapshot.EquivalentIgnoringIds(revision.Graph, copy);
+
     public IReadOnlyList<GroupUpdateCandidate> FindGroupUpdates()
     {
         var catalog = GroupAssets;
@@ -154,7 +158,7 @@ public sealed partial class GraphWorkspaceViewModel
                     try
                     {
                         var baseline = catalog.LoadRevision(reference.Id, reference.Revision);
-                        changed = !GraphSnapshot.EquivalentIgnoringIds(baseline.Graph, child, ignorePlaces: baseline.Locked);
+                        changed = !IsRevision(baseline, child);
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
                     {
@@ -195,6 +199,7 @@ public sealed partial class GraphWorkspaceViewModel
             GraphSnapshot latest, GraphSnapshot newChild)
         {
             var map = new Dictionary<string, string?>(StringComparer.Ordinal);
+            (baseline, oldChild) = (GraphSnapshot.WithoutArrangement(baseline), GraphSnapshot.WithoutArrangement(oldChild));
             for (var i = 0; i < baseline.Nodes.Count; ++i)
             {
                 var old = oldChild.Nodes[i];
@@ -280,7 +285,7 @@ public sealed partial class GraphWorkspaceViewModel
                         }
 
                         if (node.GroupOverrides is not { Count: > 0 } &&
-                            GraphSnapshot.EquivalentIgnoringIds(baseline.Graph, child, ignorePlaces: baseline.Locked))
+                            IsRevision(baseline, child))
                         {
                             var replacement = CloneGraph(current.Graph);
                             if (node.Kind == GraphNodeKind.SpawnableGroup || node.Kind == GraphNodeKind.GraphGroup)
@@ -315,7 +320,7 @@ public sealed partial class GraphWorkspaceViewModel
                         throw new InvalidOperationException($"Group '{node.Name}' changed again; check for updates again.");
                     }
 
-                    if (!GraphSnapshot.EquivalentIgnoringIds(baseline.Graph, child, ignorePlaces: baseline.Locked))
+                    if (!IsRevision(baseline, child))
                     {
                         throw new InvalidOperationException($"Group '{node.Name}' has local changes.");
                     }

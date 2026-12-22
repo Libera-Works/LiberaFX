@@ -12,8 +12,8 @@
       "Id": "7a5b2b28-9b4b-4b9d-9b29-725c668c0083",
       "Name": "Solar clock (seconds)",
       "Kind": "Time",
-      "X": 0,
-      "Y": 1858,
+      "X": 30,
+      "Y": 741,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [],
@@ -26,8 +26,8 @@
       "Id": "a268861d-23dc-4444-8370-2d581ac48f30",
       "Name": "Sun root",
       "Kind": "Transform",
-      "X": 0,
-      "Y": 2414,
+      "X": 30,
+      "Y": 438,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -59,8 +59,8 @@
       "Id": "7dff3e93-af05-41c8-93f0-d24a29061689",
       "Name": "Sun body",
       "Kind": "Transform",
-      "X": 467,
-      "Y": 2249,
+      "X": 497,
+      "Y": 120,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -83,8 +83,8 @@
       "Id": "39e5c26e-38a0-4112-ac13-cb77f644d483",
       "Name": "Sun mesh",
       "Kind": "7c7e1000-2521-4bdb-b8a0-210000000074",
-      "X": 467,
-      "Y": 2552,
+      "X": 497,
+      "Y": 423,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -118,8 +118,8 @@
       "Id": "733d422e-4813-455c-9e2e-220cab567772",
       "Name": "Sun mesh draw",
       "Kind": "DirectDraw",
-      "X": 1007,
-      "Y": 2368,
+      "X": 1037,
+      "Y": 260,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -260,11 +260,14 @@
               "FixedStepRate": 0,
               "FixedStepMaxSteps": 4,
               "FixedSeed": null,
+              "GameTags": null,
+              "CurveLut": null,
               "PreviewRange": null,
               "PreviewMotion": null,
               "ResourceIdentities": null,
               "TargetEngines": null,
               "SortGroups": null,
+              "LodLevels": null,
               "RenderView": null,
               "AssetId": null,
               "EndWhenIdle": false
@@ -332,11 +335,14 @@
         "FixedStepRate": 0,
         "FixedStepMaxSteps": 4,
         "FixedSeed": null,
+        "GameTags": null,
+        "CurveLut": null,
         "PreviewRange": null,
         "PreviewMotion": null,
         "ResourceIdentities": null,
         "TargetEngines": null,
         "SortGroups": null,
+        "LodLevels": null,
         "RenderView": null,
         "AssetId": null,
         "EndWhenIdle": false
@@ -351,8 +357,8 @@
       "Id": "c485d3f1-2ef0-4fdd-92dd-ace9787a0c81",
       "Name": "Mercury orbit",
       "Kind": "Transform",
-      "X": 1393,
-      "Y": 1952,
+      "X": 2583,
+      "Y": 533,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [],
@@ -365,8 +371,8 @@
       "Id": "310c1f52-ab42-4223-84e1-8ca558479496",
       "Name": "Mercury orbit (degrees)",
       "Kind": "Multiply",
-      "X": 467,
-      "Y": 2056,
+      "X": 1843,
+      "Y": 614,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -385,8 +391,8 @@
       "Id": "5b8f9209-b2f0-42b0-940b-1e8b316ff6fe",
       "Name": "Mercury orbit rotation (Z)",
       "Kind": "ComposeVector3",
-      "X": 1007,
-      "Y": 2007,
+      "X": 2213,
+      "Y": 504,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [],
@@ -399,8 +405,8 @@
       "Id": "8ce79804-f9ca-414a-855f-e226775efd01",
       "Name": "Mercury frame",
       "Kind": "Transform",
-      "X": 1860,
-      "Y": 1799,
+      "X": 3050,
+      "Y": 368,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -423,8 +429,8 @@
       "Id": "7ed9c2fb-2a3e-43d2-88cf-d6d1efde28ae",
       "Name": "Mercury body",
       "Kind": "Transform",
-      "X": 2327,
-      "Y": 1658,
+      "X": 3517,
+      "Y": 150,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -447,8 +453,8 @@
       "Id": "984f399e-928b-4bfd-96e7-2eb006266a78",
       "Name": "Mercury spin (degrees)",
       "Kind": "Multiply",
-      "X": 1393,
-      "Y": 1661,
+      "X": 2583,
+      "Y": 230,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -467,8 +473,8 @@
       "Id": "6428684a-01ce-4115-8033-f288e651b816",
       "Name": "Mercury spin rotation (Z)",
       "Kind": "ComposeVector3",
-      "X": 1860,
-      "Y": 1551,
+      "X": 3050,
+      "Y": 120,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [],
@@ -481,8 +487,8 @@
       "Id": "e898ed58-36ee-4353-9f58-497f0e15ebb9",
       "Name": "Mercury mesh",
       "Kind": "7c7e1000-2521-4bdb-b8a0-210000000074",
-      "X": 2327,
-      "Y": 1930,
+      "X": 3517,
+      "Y": 422,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -516,8 +522,8 @@
       "Id": "a95d07fd-650f-40c6-9ff3-1e2f680e139e",
       "Name": "Mercury mesh draw",
       "Kind": "DirectDraw",
-      "X": 2867,
-      "Y": 1746,
+      "X": 4057,
+      "Y": 274,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -658,11 +664,14 @@
               "FixedStepRate": 0,
               "FixedStepMaxSteps": 4,
               "FixedSeed": null,
+              "GameTags": null,
+              "CurveLut": null,
               "PreviewRange": null,
               "PreviewMotion": null,
               "ResourceIdentities": null,
               "TargetEngines": null,
               "SortGroups": null,
+              "LodLevels": null,
               "RenderView": null,
               "AssetId": null,
               "EndWhenIdle": false
@@ -730,11 +739,14 @@
         "FixedStepRate": 0,
         "FixedStepMaxSteps": 4,
         "FixedSeed": null,
+        "GameTags": null,
+        "CurveLut": null,
         "PreviewRange": null,
         "PreviewMotion": null,
         "ResourceIdentities": null,
         "TargetEngines": null,
         "SortGroups": null,
+        "LodLevels": null,
         "RenderView": null,
         "AssetId": null,
         "EndWhenIdle": false
@@ -749,8 +761,8 @@
       "Id": "c9be5199-0d39-40fc-ab59-2ed99202e313",
       "Name": "Venus orbit",
       "Kind": "Transform",
-      "X": 1393,
-      "Y": 2503,
+      "X": 2583,
+      "Y": 1483,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [],
@@ -763,8 +775,8 @@
       "Id": "e56c7fe7-582d-4bfa-aeb5-f798499c0d57",
       "Name": "Venus orbit (degrees)",
       "Kind": "Multiply",
-      "X": 467,
-      "Y": 2721,
+      "X": 1843,
+      "Y": 1564,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -783,8 +795,8 @@
       "Id": "775e1bfb-3d73-4e6b-8dd4-547d9992f9b6",
       "Name": "Venus orbit rotation (Z)",
       "Kind": "ComposeVector3",
-      "X": 1007,
-      "Y": 2588,
+      "X": 2213,
+      "Y": 1454,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [],
@@ -797,8 +809,8 @@
       "Id": "7f4ac3ca-a232-4921-a3cc-a65de9909aa7",
       "Name": "Venus frame",
       "Kind": "Transform",
-      "X": 1860,
-      "Y": 2350,
+      "X": 3050,
+      "Y": 1318,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -821,8 +833,8 @@
       "Id": "2cf1091f-caf8-4d7c-a4ec-b66d8673f771",
       "Name": "Venus body",
       "Kind": "Transform",
-      "X": 2327,
-      "Y": 2099,
+      "X": 3517,
+      "Y": 1100,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -845,8 +857,8 @@
       "Id": "2e252625-c1c8-4554-8458-1a9fd785a4cd",
       "Name": "Venus spin (degrees)",
       "Kind": "Multiply",
-      "X": 1393,
-      "Y": 2224,
+      "X": 2583,
+      "Y": 1180,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -865,8 +877,8 @@
       "Id": "cc7e4714-0920-48cd-9dd5-965edb091938",
       "Name": "Venus spin rotation (Z)",
       "Kind": "ComposeVector3",
-      "X": 1860,
-      "Y": 2102,
+      "X": 3050,
+      "Y": 1070,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [],
@@ -879,8 +891,8 @@
       "Id": "6348763a-4532-46f0-9f70-56cd1a8d517c",
       "Name": "Venus mesh",
       "Kind": "7c7e1000-2521-4bdb-b8a0-210000000074",
-      "X": 2327,
-      "Y": 2371,
+      "X": 3517,
+      "Y": 1372,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -914,8 +926,8 @@
       "Id": "a6ee65fe-393b-4364-804d-b75265556d0c",
       "Name": "Venus mesh draw",
       "Kind": "DirectDraw",
-      "X": 2867,
-      "Y": 2324,
+      "X": 4057,
+      "Y": 1224,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -1056,11 +1068,14 @@
               "FixedStepRate": 0,
               "FixedStepMaxSteps": 4,
               "FixedSeed": null,
+              "GameTags": null,
+              "CurveLut": null,
               "PreviewRange": null,
               "PreviewMotion": null,
               "ResourceIdentities": null,
               "TargetEngines": null,
               "SortGroups": null,
+              "LodLevels": null,
               "RenderView": null,
               "AssetId": null,
               "EndWhenIdle": false
@@ -1128,11 +1143,14 @@
         "FixedStepRate": 0,
         "FixedStepMaxSteps": 4,
         "FixedSeed": null,
+        "GameTags": null,
+        "CurveLut": null,
         "PreviewRange": null,
         "PreviewMotion": null,
         "ResourceIdentities": null,
         "TargetEngines": null,
         "SortGroups": null,
+        "LodLevels": null,
         "RenderView": null,
         "AssetId": null,
         "EndWhenIdle": false
@@ -1147,8 +1165,8 @@
       "Id": "f4b4bd6b-042f-442b-bec9-9855cc3b89ad",
       "Name": "Earth orbit",
       "Kind": "Transform",
-      "X": 1393,
-      "Y": 1153,
+      "X": 2583,
+      "Y": 2847,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [],
@@ -1161,8 +1179,8 @@
       "Id": "f2c54717-6f0f-493a-aaea-0a45186039b5",
       "Name": "Earth orbit (degrees)",
       "Kind": "Multiply",
-      "X": 467,
-      "Y": 1318,
+      "X": 1843,
+      "Y": 2927,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -1181,8 +1199,8 @@
       "Id": "7df06acc-b8b6-48ba-b44c-31d8a865f4c5",
       "Name": "Earth orbit rotation (Z)",
       "Kind": "ComposeVector3",
-      "X": 1007,
-      "Y": 1208,
+      "X": 2213,
+      "Y": 2817,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [],
@@ -1195,8 +1213,8 @@
       "Id": "01753834-b42c-48fa-9e16-7029504c4c1d",
       "Name": "Earth frame",
       "Kind": "Transform",
-      "X": 1860,
-      "Y": 1000,
+      "X": 3050,
+      "Y": 2682,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -1219,8 +1237,8 @@
       "Id": "d9ea2364-faae-4891-af9d-01086550d2f8",
       "Name": "Earth spin",
       "Kind": "Transform",
-      "X": 2327,
-      "Y": 468,
+      "X": 3517,
+      "Y": 2421,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [],
@@ -1233,8 +1251,8 @@
       "Id": "dbdefaec-adef-419b-bd4b-f10c0bc9315c",
       "Name": "Earth spin (degrees)",
       "Kind": "Multiply",
-      "X": 1393,
-      "Y": 633,
+      "X": 2583,
+      "Y": 2544,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -1253,8 +1271,8 @@
       "Id": "27989b12-2eed-4259-9302-1ff9f2b17312",
       "Name": "Earth spin rotation (Z)",
       "Kind": "ComposeVector3",
-      "X": 1860,
-      "Y": 523,
+      "X": 3050,
+      "Y": 2434,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [],
@@ -1267,8 +1285,8 @@
       "Id": "359579a3-0090-4ceb-8b68-bb356f700969",
       "Name": "Earth body",
       "Kind": "Transform",
-      "X": 2867,
-      "Y": 0,
+      "X": 3984,
+      "Y": 2020,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -1291,8 +1309,8 @@
       "Id": "8337ed03-e984-43e9-a25c-da721eb0134f",
       "Name": "Earth mesh",
       "Kind": "7c7e1000-2521-4bdb-b8a0-210000000074",
-      "X": 2867,
-      "Y": 303,
+      "X": 3984,
+      "Y": 2323,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -1326,8 +1344,8 @@
       "Id": "3f52eaef-9db1-4de3-ba4f-9f5056d9147c",
       "Name": "Earth mesh draw",
       "Kind": "DirectDraw",
-      "X": 3407,
-      "Y": 140,
+      "X": 4524,
+      "Y": 2277,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -1468,11 +1486,14 @@
               "FixedStepRate": 0,
               "FixedStepMaxSteps": 4,
               "FixedSeed": null,
+              "GameTags": null,
+              "CurveLut": null,
               "PreviewRange": null,
               "PreviewMotion": null,
               "ResourceIdentities": null,
               "TargetEngines": null,
               "SortGroups": null,
+              "LodLevels": null,
               "RenderView": null,
               "AssetId": null,
               "EndWhenIdle": false
@@ -1540,11 +1561,14 @@
         "FixedStepRate": 0,
         "FixedStepMaxSteps": 4,
         "FixedSeed": null,
+        "GameTags": null,
+        "CurveLut": null,
         "PreviewRange": null,
         "PreviewMotion": null,
         "ResourceIdentities": null,
         "TargetEngines": null,
         "SortGroups": null,
+        "LodLevels": null,
         "RenderView": null,
         "AssetId": null,
         "EndWhenIdle": false
@@ -1559,8 +1583,8 @@
       "Id": "4ec76d56-da4e-4a25-951b-f666e6cf7e30",
       "Name": "Earth spin marker",
       "Kind": "Transform",
-      "X": 2867,
-      "Y": 607,
+      "X": 3984,
+      "Y": 2492,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -1592,8 +1616,8 @@
       "Id": "10b74a22-0a18-41b8-a293-0d0a2600192f",
       "Name": "Earth spin marker mesh",
       "Kind": "7c7e1000-2521-4bdb-b8a0-210000000074",
-      "X": 2867,
-      "Y": 910,
+      "X": 3984,
+      "Y": 2795,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -1627,8 +1651,8 @@
       "Id": "d00624e8-4cbe-432d-ad06-264eb19a1cfb",
       "Name": "Earth spin marker mesh draw",
       "Kind": "DirectDraw",
-      "X": 3407,
-      "Y": 817,
+      "X": 4524,
+      "Y": 2514,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -1769,11 +1793,14 @@
               "FixedStepRate": 0,
               "FixedStepMaxSteps": 4,
               "FixedSeed": null,
+              "GameTags": null,
+              "CurveLut": null,
               "PreviewRange": null,
               "PreviewMotion": null,
               "ResourceIdentities": null,
               "TargetEngines": null,
               "SortGroups": null,
+              "LodLevels": null,
               "RenderView": null,
               "AssetId": null,
               "EndWhenIdle": false
@@ -1841,11 +1868,14 @@
         "FixedStepRate": 0,
         "FixedStepMaxSteps": 4,
         "FixedSeed": null,
+        "GameTags": null,
+        "CurveLut": null,
         "PreviewRange": null,
         "PreviewMotion": null,
         "ResourceIdentities": null,
         "TargetEngines": null,
         "SortGroups": null,
+        "LodLevels": null,
         "RenderView": null,
         "AssetId": null,
         "EndWhenIdle": false
@@ -1860,8 +1890,8 @@
       "Id": "1770052b-dc78-4853-8090-03cf90edde9e",
       "Name": "Mars orbit",
       "Kind": "Transform",
-      "X": 1393,
-      "Y": 3066,
+      "X": 2583,
+      "Y": 3796,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [],
@@ -1874,8 +1904,8 @@
       "Id": "ca375529-24b4-45b6-910f-10d09122c626",
       "Name": "Mars orbit (degrees)",
       "Kind": "Multiply",
-      "X": 467,
-      "Y": 3231,
+      "X": 1843,
+      "Y": 3877,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -1894,8 +1924,8 @@
       "Id": "2e852c57-e133-439a-af08-88a9825fc1e3",
       "Name": "Mars orbit rotation (Z)",
       "Kind": "ComposeVector3",
-      "X": 1007,
-      "Y": 3121,
+      "X": 2213,
+      "Y": 3767,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [],
@@ -1908,8 +1938,8 @@
       "Id": "b3a02527-1c81-4275-9e50-dc30fa064354",
       "Name": "Mars frame",
       "Kind": "Transform",
-      "X": 1860,
-      "Y": 2901,
+      "X": 3050,
+      "Y": 3631,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -1932,8 +1962,8 @@
       "Id": "1e615c80-f9e7-4cb0-9c69-b817e5b42855",
       "Name": "Mars body",
       "Kind": "Transform",
-      "X": 2327,
-      "Y": 2540,
+      "X": 3517,
+      "Y": 3413,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -1956,8 +1986,8 @@
       "Id": "ff508889-8934-4b87-80a6-0220372cf574",
       "Name": "Mars spin (degrees)",
       "Kind": "Multiply",
-      "X": 1393,
-      "Y": 2775,
+      "X": 2583,
+      "Y": 3493,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -1976,8 +2006,8 @@
       "Id": "376b6014-ee4a-4fe7-8f12-70c0e59d8434",
       "Name": "Mars spin rotation (Z)",
       "Kind": "ComposeVector3",
-      "X": 1860,
-      "Y": 2653,
+      "X": 3050,
+      "Y": 3383,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [],
@@ -1990,8 +2020,8 @@
       "Id": "3b0d7bb5-59a7-467b-b7e6-a28888ed5e5b",
       "Name": "Mars mesh",
       "Kind": "7c7e1000-2521-4bdb-b8a0-210000000074",
-      "X": 2327,
-      "Y": 2812,
+      "X": 3517,
+      "Y": 3685,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -2025,8 +2055,8 @@
       "Id": "bb756fb1-36eb-461d-ad9f-03f2cc80dd06",
       "Name": "Mars mesh draw",
       "Kind": "DirectDraw",
-      "X": 2867,
-      "Y": 2545,
+      "X": 4057,
+      "Y": 3537,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -2167,11 +2197,14 @@
               "FixedStepRate": 0,
               "FixedStepMaxSteps": 4,
               "FixedSeed": null,
+              "GameTags": null,
+              "CurveLut": null,
               "PreviewRange": null,
               "PreviewMotion": null,
               "ResourceIdentities": null,
               "TargetEngines": null,
               "SortGroups": null,
+              "LodLevels": null,
               "RenderView": null,
               "AssetId": null,
               "EndWhenIdle": false
@@ -2239,11 +2272,14 @@
         "FixedStepRate": 0,
         "FixedStepMaxSteps": 4,
         "FixedSeed": null,
+        "GameTags": null,
+        "CurveLut": null,
         "PreviewRange": null,
         "PreviewMotion": null,
         "ResourceIdentities": null,
         "TargetEngines": null,
         "SortGroups": null,
+        "LodLevels": null,
         "RenderView": null,
         "AssetId": null,
         "EndWhenIdle": false
@@ -2258,8 +2294,8 @@
       "Id": "cd83294e-c382-4a31-983c-94d3cf5571d4",
       "Name": "Moon orbit",
       "Kind": "Transform",
-      "X": 2327,
-      "Y": 1386,
+      "X": 6114,
+      "Y": 533,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [],
@@ -2272,8 +2308,8 @@
       "Id": "523236c4-017e-48b9-8236-b3c944e950a6",
       "Name": "Moon orbit (degrees)",
       "Kind": "Multiply",
-      "X": 1393,
-      "Y": 1425,
+      "X": 5374,
+      "Y": 614,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -2292,8 +2328,8 @@
       "Id": "6829f8e5-017e-4194-9ea7-c9095f470e1e",
       "Name": "Moon orbit rotation (Z)",
       "Kind": "ComposeVector3",
-      "X": 1860,
-      "Y": 1303,
+      "X": 5744,
+      "Y": 504,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [],
@@ -2306,8 +2342,8 @@
       "Id": "d7d90c9e-8823-448f-bd3d-898534450ac0",
       "Name": "Moon frame",
       "Kind": "Transform",
-      "X": 2867,
-      "Y": 1327,
+      "X": 6581,
+      "Y": 368,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -2330,8 +2366,8 @@
       "Id": "39075cfd-6305-4b30-bf23-c60bfedf1b27",
       "Name": "Moon body",
       "Kind": "Transform",
-      "X": 3407,
-      "Y": 1037,
+      "X": 7048,
+      "Y": 150,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -2354,8 +2390,8 @@
       "Id": "9634a701-4bde-4f0e-909b-32ecd326cda3",
       "Name": "Moon spin (degrees)",
       "Kind": "Multiply",
-      "X": 2327,
-      "Y": 1189,
+      "X": 6114,
+      "Y": 230,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -2374,8 +2410,8 @@
       "Id": "7ebcfd77-cf99-4d02-a677-3f7476119ecc",
       "Name": "Moon spin rotation (Z)",
       "Kind": "ComposeVector3",
-      "X": 2867,
-      "Y": 1079,
+      "X": 6581,
+      "Y": 120,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [],
@@ -2388,8 +2424,8 @@
       "Id": "dbcc04e8-95ac-4a4d-9343-d880f690ceac",
       "Name": "Moon mesh",
       "Kind": "7c7e1000-2521-4bdb-b8a0-210000000074",
-      "X": 3407,
-      "Y": 1309,
+      "X": 7048,
+      "Y": 422,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -2423,8 +2459,8 @@
       "Id": "3c16d515-3225-4c45-9631-296f31c0e3dc",
       "Name": "Moon mesh draw",
       "Kind": "DirectDraw",
-      "X": 3947,
-      "Y": 1161,
+      "X": 7588,
+      "Y": 274,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -2565,11 +2601,14 @@
               "FixedStepRate": 0,
               "FixedStepMaxSteps": 4,
               "FixedSeed": null,
+              "GameTags": null,
+              "CurveLut": null,
               "PreviewRange": null,
               "PreviewMotion": null,
               "ResourceIdentities": null,
               "TargetEngines": null,
               "SortGroups": null,
+              "LodLevels": null,
               "RenderView": null,
               "AssetId": null,
               "EndWhenIdle": false
@@ -2637,16 +2676,459 @@
         "FixedStepRate": 0,
         "FixedStepMaxSteps": 4,
         "FixedSeed": null,
+        "GameTags": null,
+        "CurveLut": null,
         "PreviewRange": null,
         "PreviewMotion": null,
         "ResourceIdentities": null,
         "TargetEngines": null,
         "SortGroups": null,
+        "LodLevels": null,
         "RenderView": null,
         "AssetId": null,
         "EndWhenIdle": false
       },
       "Parameters": null,
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "6cfca53c-2642-4a31-9eed-650748b20049",
+      "Name": "Named Reroute Declaration",
+      "Kind": "NamedRerouteDeclaration",
+      "X": 497,
+      "Y": 592,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": [
+        {
+          "Id": "name",
+          "Type": "string",
+          "Value": "Sun root"
+        }
+      ],
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "a78b2db3-fec6-4bb3-ba27-3c064fcddea4",
+      "Name": "Named Reroute Usage",
+      "Kind": "NamedRerouteUsage",
+      "X": 2213,
+      "Y": 752,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": [
+        {
+          "Id": "name",
+          "Type": "string",
+          "Value": "Sun root"
+        }
+      ],
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "54fc74a5-97ff-4df6-b277-326cdb739613",
+      "Name": "Named Reroute Declaration",
+      "Kind": "NamedRerouteDeclaration",
+      "X": 497,
+      "Y": 741,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": [
+        {
+          "Id": "name",
+          "Type": "string",
+          "Value": "Solar clock (seconds)"
+        }
+      ],
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "c31b432c-d43b-41dc-8967-e84c1c3cca5d",
+      "Name": "Named Reroute Usage",
+      "Kind": "NamedRerouteUsage",
+      "X": 1513,
+      "Y": 422,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": [
+        {
+          "Id": "name",
+          "Type": "string",
+          "Value": "Solar clock (seconds)"
+        }
+      ],
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "1685cfc1-9756-4dff-b65c-0db27d640af8",
+      "Name": "Named Reroute Usage",
+      "Kind": "NamedRerouteUsage",
+      "X": 2213,
+      "Y": 1702,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": [
+        {
+          "Id": "name",
+          "Type": "string",
+          "Value": "Sun root"
+        }
+      ],
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "34af6ab4-ce76-4cba-b997-4ab88526baae",
+      "Name": "Named Reroute Usage",
+      "Kind": "NamedRerouteUsage",
+      "X": 1513,
+      "Y": 1372,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": [
+        {
+          "Id": "name",
+          "Type": "string",
+          "Value": "Solar clock (seconds)"
+        }
+      ],
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "6df31f80-0f7b-447e-b59e-d11b5834c362",
+      "Name": "Named Reroute Usage",
+      "Kind": "NamedRerouteUsage",
+      "X": 2213,
+      "Y": 3065,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": [
+        {
+          "Id": "name",
+          "Type": "string",
+          "Value": "Sun root"
+        }
+      ],
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "460224b5-a4cc-4d71-9a14-38980bb88a81",
+      "Name": "Named Reroute Usage",
+      "Kind": "NamedRerouteUsage",
+      "X": 1513,
+      "Y": 2736,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": [
+        {
+          "Id": "name",
+          "Type": "string",
+          "Value": "Solar clock (seconds)"
+        }
+      ],
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "c7919553-84b8-4ab8-b640-4f7f9fd623d1",
+      "Name": "Named Reroute Usage",
+      "Kind": "NamedRerouteUsage",
+      "X": 2213,
+      "Y": 4015,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": [
+        {
+          "Id": "name",
+          "Type": "string",
+          "Value": "Sun root"
+        }
+      ],
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "782eb18d-30bd-4067-a7bd-9b7b39db2fb4",
+      "Name": "Named Reroute Usage",
+      "Kind": "NamedRerouteUsage",
+      "X": 1513,
+      "Y": 3685,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": [
+        {
+          "Id": "name",
+          "Type": "string",
+          "Value": "Solar clock (seconds)"
+        }
+      ],
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "dda2a447-3d10-4aa5-8f3a-f5d6595db711",
+      "Name": "Named Reroute Declaration",
+      "Kind": "NamedRerouteDeclaration",
+      "X": 3517,
+      "Y": 2725,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": [
+        {
+          "Id": "name",
+          "Type": "string",
+          "Value": "Earth frame"
+        }
+      ],
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "56f14d9a-c598-47c2-a270-5f4854722e3b",
+      "Name": "Named Reroute Usage",
+      "Kind": "NamedRerouteUsage",
+      "X": 5744,
+      "Y": 752,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": [
+        {
+          "Id": "name",
+          "Type": "string",
+          "Value": "Earth frame"
+        }
+      ],
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "159ec261-4038-4e63-b970-bf0098732936",
+      "Name": "Named Reroute Usage",
+      "Kind": "NamedRerouteUsage",
+      "X": 5044,
+      "Y": 422,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": [
+        {
+          "Id": "name",
+          "Type": "string",
+          "Value": "Solar clock (seconds)"
+        }
+      ],
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "c6f5fc0f-cfd6-4998-bdba-1d20c8a56ca7",
+      "Name": "Sun and clock",
+      "Kind": "Comment",
+      "X": 0,
+      "Y": 0,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": [
+        {
+          "Id": "text",
+          "Type": "string",
+          "Value": "Every body turns with this clock and stands in the space of the Sun root.\n\u3069\u306E\u661F\u3082\u3053\u306E\u6642\u8A08\u3067\u56DE\u308A\u3001Sun root \u306E\u7A7A\u9593\u306B\u7F6E\u304B\u308C\u307E\u3059\u3002"
+        },
+        {
+          "Id": "width",
+          "Type": "float",
+          "Value": 1363
+        },
+        {
+          "Id": "height",
+          "Type": "float",
+          "Value": 879
+        }
+      ],
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "3d625a2f-2840-469a-bc41-82004af5ba29",
+      "Name": "Mercury",
+      "Kind": "Comment",
+      "X": 1483,
+      "Y": 0,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": [
+        {
+          "Id": "text",
+          "Type": "string",
+          "Value": "Orbit, frame (moved out by the radius), body (spin and size).\n\u516C\u8EE2\u3001\u8ECC\u9053\u4E0A\u306E\u5834\u6240\uFF08\u534A\u5F84\u3060\u3051\u5916\u3078\uFF09\u3001\u672C\u4F53\uFF08\u81EA\u8EE2\u3068\u5927\u304D\u3055\uFF09\u306E\u9806\u3067\u3059\u3002"
+        },
+        {
+          "Id": "width",
+          "Type": "float",
+          "Value": 2908.6
+        },
+        {
+          "Id": "height",
+          "Type": "float",
+          "Value": 890
+        }
+      ],
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "0084bfa5-3c99-4bf4-a0a0-50e7841fa93e",
+      "Name": "Venus",
+      "Kind": "Comment",
+      "X": 1483,
+      "Y": 950,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": [
+        {
+          "Id": "text",
+          "Type": "string",
+          "Value": "Orbit, frame (moved out by the radius), body (spin and size).\n\u516C\u8EE2\u3001\u8ECC\u9053\u4E0A\u306E\u5834\u6240\uFF08\u534A\u5F84\u3060\u3051\u5916\u3078\uFF09\u3001\u672C\u4F53\uFF08\u81EA\u8EE2\u3068\u5927\u304D\u3055\uFF09\u306E\u9806\u3067\u3059\u3002"
+        },
+        {
+          "Id": "width",
+          "Type": "float",
+          "Value": 2900
+        },
+        {
+          "Id": "height",
+          "Type": "float",
+          "Value": 890
+        }
+      ],
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "c9958191-f5b8-4e80-84ba-81214de87dac",
+      "Name": "Earth",
+      "Kind": "Comment",
+      "X": 1483,
+      "Y": 1900,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": [
+        {
+          "Id": "text",
+          "Type": "string",
+          "Value": "Orbit, frame, spin, body. The yellow marker rides on the spin and shows it.\n\u516C\u8EE2\u3001\u8ECC\u9053\u4E0A\u306E\u5834\u6240\u3001\u81EA\u8EE2\u3001\u672C\u4F53\u306E\u9806\u3067\u3059\u3002\u9EC4\u8272\u3044\u76EE\u5370\u3067\u81EA\u8EE2\u304C\u898B\u3048\u307E\u3059\u3002"
+        },
+        {
+          "Id": "width",
+          "Type": "float",
+          "Value": 3411
+        },
+        {
+          "Id": "height",
+          "Type": "float",
+          "Value": 1303
+        }
+      ],
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "ceb2434e-de8d-4a0b-9642-9f346fa1e3b7",
+      "Name": "Mars",
+      "Kind": "Comment",
+      "X": 1483,
+      "Y": 3263,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": [
+        {
+          "Id": "text",
+          "Type": "string",
+          "Value": "Orbit, frame (moved out by the radius), body (spin and size).\n\u516C\u8EE2\u3001\u8ECC\u9053\u4E0A\u306E\u5834\u6240\uFF08\u534A\u5F84\u3060\u3051\u5916\u3078\uFF09\u3001\u672C\u4F53\uFF08\u81EA\u8EE2\u3068\u5927\u304D\u3055\uFF09\u306E\u9806\u3067\u3059\u3002"
+        },
+        {
+          "Id": "width",
+          "Type": "float",
+          "Value": 2900
+        },
+        {
+          "Id": "height",
+          "Type": "float",
+          "Value": 890
+        }
+      ],
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "ad2a5d48-1f93-4991-b255-369ccc6267a9",
+      "Name": "Moon",
+      "Kind": "Comment",
+      "X": 5014,
+      "Y": 0,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": [
+        {
+          "Id": "text",
+          "Type": "string",
+          "Value": "Its parent is the frame of the Earth: it goes with the Earth, but does not spin with it.\n\u89AA\u306F\u5730\u7403\u306E frame \u3067\u3059\u3002\u5730\u7403\u306B\u3064\u3044\u3066\u52D5\u304D\u307E\u3059\u304C\u3001\u5730\u7403\u306E\u81EA\u8EE2\u3067\u306F\u56DE\u308A\u307E\u305B\u3093\u3002"
+        },
+        {
+          "Id": "width",
+          "Type": "float",
+          "Value": 2900
+        },
+        {
+          "Id": "height",
+          "Type": "float",
+          "Value": 890
+        }
+      ],
       "GroupAsset": null,
       "IsPolymorphic": false,
       "GroupOverrides": null,
@@ -2674,15 +3156,27 @@
     },
     {
       "SourceNodeId": "a268861d-23dc-4444-8370-2d581ac48f30",
-      "TargetNodeId": "c485d3f1-2ef0-4fdd-92dd-ace9787a0c81",
-      "TargetPortId": "parent",
+      "TargetNodeId": "6cfca53c-2642-4a31-9eed-650748b20049",
+      "TargetPortId": "in",
       "SourcePortId": "value"
     },
     {
+      "SourceNodeId": "a78b2db3-fec6-4bb3-ba27-3c064fcddea4",
+      "TargetNodeId": "c485d3f1-2ef0-4fdd-92dd-ace9787a0c81",
+      "TargetPortId": "parent",
+      "SourcePortId": "out"
+    },
+    {
       "SourceNodeId": "7a5b2b28-9b4b-4b9d-9b29-725c668c0083",
+      "TargetNodeId": "54fc74a5-97ff-4df6-b277-326cdb739613",
+      "TargetPortId": "in",
+      "SourcePortId": null
+    },
+    {
+      "SourceNodeId": "c31b432c-d43b-41dc-8967-e84c1c3cca5d",
       "TargetNodeId": "310c1f52-ab42-4223-84e1-8ca558479496",
       "TargetPortId": "a",
-      "SourcePortId": null
+      "SourcePortId": "out"
     },
     {
       "SourceNodeId": "310c1f52-ab42-4223-84e1-8ca558479496",
@@ -2709,10 +3203,10 @@
       "SourcePortId": "value"
     },
     {
-      "SourceNodeId": "7a5b2b28-9b4b-4b9d-9b29-725c668c0083",
+      "SourceNodeId": "c31b432c-d43b-41dc-8967-e84c1c3cca5d",
       "TargetNodeId": "984f399e-928b-4bfd-96e7-2eb006266a78",
       "TargetPortId": "a",
-      "SourcePortId": null
+      "SourcePortId": "out"
     },
     {
       "SourceNodeId": "984f399e-928b-4bfd-96e7-2eb006266a78",
@@ -2739,16 +3233,16 @@
       "SourcePortId": "value"
     },
     {
-      "SourceNodeId": "a268861d-23dc-4444-8370-2d581ac48f30",
+      "SourceNodeId": "1685cfc1-9756-4dff-b65c-0db27d640af8",
       "TargetNodeId": "c9be5199-0d39-40fc-ab59-2ed99202e313",
       "TargetPortId": "parent",
-      "SourcePortId": "value"
+      "SourcePortId": "out"
     },
     {
-      "SourceNodeId": "7a5b2b28-9b4b-4b9d-9b29-725c668c0083",
+      "SourceNodeId": "34af6ab4-ce76-4cba-b997-4ab88526baae",
       "TargetNodeId": "e56c7fe7-582d-4bfa-aeb5-f798499c0d57",
       "TargetPortId": "a",
-      "SourcePortId": null
+      "SourcePortId": "out"
     },
     {
       "SourceNodeId": "e56c7fe7-582d-4bfa-aeb5-f798499c0d57",
@@ -2775,10 +3269,10 @@
       "SourcePortId": "value"
     },
     {
-      "SourceNodeId": "7a5b2b28-9b4b-4b9d-9b29-725c668c0083",
+      "SourceNodeId": "34af6ab4-ce76-4cba-b997-4ab88526baae",
       "TargetNodeId": "2e252625-c1c8-4554-8458-1a9fd785a4cd",
       "TargetPortId": "a",
-      "SourcePortId": null
+      "SourcePortId": "out"
     },
     {
       "SourceNodeId": "2e252625-c1c8-4554-8458-1a9fd785a4cd",
@@ -2805,16 +3299,16 @@
       "SourcePortId": "value"
     },
     {
-      "SourceNodeId": "a268861d-23dc-4444-8370-2d581ac48f30",
+      "SourceNodeId": "6df31f80-0f7b-447e-b59e-d11b5834c362",
       "TargetNodeId": "f4b4bd6b-042f-442b-bec9-9855cc3b89ad",
       "TargetPortId": "parent",
-      "SourcePortId": "value"
+      "SourcePortId": "out"
     },
     {
-      "SourceNodeId": "7a5b2b28-9b4b-4b9d-9b29-725c668c0083",
+      "SourceNodeId": "460224b5-a4cc-4d71-9a14-38980bb88a81",
       "TargetNodeId": "f2c54717-6f0f-493a-aaea-0a45186039b5",
       "TargetPortId": "a",
-      "SourcePortId": null
+      "SourcePortId": "out"
     },
     {
       "SourceNodeId": "f2c54717-6f0f-493a-aaea-0a45186039b5",
@@ -2841,10 +3335,10 @@
       "SourcePortId": "value"
     },
     {
-      "SourceNodeId": "7a5b2b28-9b4b-4b9d-9b29-725c668c0083",
+      "SourceNodeId": "460224b5-a4cc-4d71-9a14-38980bb88a81",
       "TargetNodeId": "dbdefaec-adef-419b-bd4b-f10c0bc9315c",
       "TargetPortId": "a",
-      "SourcePortId": null
+      "SourcePortId": "out"
     },
     {
       "SourceNodeId": "dbdefaec-adef-419b-bd4b-f10c0bc9315c",
@@ -2895,16 +3389,16 @@
       "SourcePortId": "value"
     },
     {
-      "SourceNodeId": "a268861d-23dc-4444-8370-2d581ac48f30",
+      "SourceNodeId": "c7919553-84b8-4ab8-b640-4f7f9fd623d1",
       "TargetNodeId": "1770052b-dc78-4853-8090-03cf90edde9e",
       "TargetPortId": "parent",
-      "SourcePortId": "value"
+      "SourcePortId": "out"
     },
     {
-      "SourceNodeId": "7a5b2b28-9b4b-4b9d-9b29-725c668c0083",
+      "SourceNodeId": "782eb18d-30bd-4067-a7bd-9b7b39db2fb4",
       "TargetNodeId": "ca375529-24b4-45b6-910f-10d09122c626",
       "TargetPortId": "a",
-      "SourcePortId": null
+      "SourcePortId": "out"
     },
     {
       "SourceNodeId": "ca375529-24b4-45b6-910f-10d09122c626",
@@ -2931,10 +3425,10 @@
       "SourcePortId": "value"
     },
     {
-      "SourceNodeId": "7a5b2b28-9b4b-4b9d-9b29-725c668c0083",
+      "SourceNodeId": "782eb18d-30bd-4067-a7bd-9b7b39db2fb4",
       "TargetNodeId": "ff508889-8934-4b87-80a6-0220372cf574",
       "TargetPortId": "a",
-      "SourcePortId": null
+      "SourcePortId": "out"
     },
     {
       "SourceNodeId": "ff508889-8934-4b87-80a6-0220372cf574",
@@ -2962,15 +3456,21 @@
     },
     {
       "SourceNodeId": "01753834-b42c-48fa-9e16-7029504c4c1d",
-      "TargetNodeId": "cd83294e-c382-4a31-983c-94d3cf5571d4",
-      "TargetPortId": "parent",
+      "TargetNodeId": "dda2a447-3d10-4aa5-8f3a-f5d6595db711",
+      "TargetPortId": "in",
       "SourcePortId": "value"
     },
     {
-      "SourceNodeId": "7a5b2b28-9b4b-4b9d-9b29-725c668c0083",
+      "SourceNodeId": "56f14d9a-c598-47c2-a270-5f4854722e3b",
+      "TargetNodeId": "cd83294e-c382-4a31-983c-94d3cf5571d4",
+      "TargetPortId": "parent",
+      "SourcePortId": "out"
+    },
+    {
+      "SourceNodeId": "159ec261-4038-4e63-b970-bf0098732936",
       "TargetNodeId": "523236c4-017e-48b9-8236-b3c944e950a6",
       "TargetPortId": "a",
-      "SourcePortId": null
+      "SourcePortId": "out"
     },
     {
       "SourceNodeId": "523236c4-017e-48b9-8236-b3c944e950a6",
@@ -2997,10 +3497,10 @@
       "SourcePortId": "value"
     },
     {
-      "SourceNodeId": "7a5b2b28-9b4b-4b9d-9b29-725c668c0083",
+      "SourceNodeId": "159ec261-4038-4e63-b970-bf0098732936",
       "TargetNodeId": "9634a701-4bde-4f0e-909b-32ecd326cda3",
       "TargetPortId": "a",
-      "SourcePortId": null
+      "SourcePortId": "out"
     },
     {
       "SourceNodeId": "9634a701-4bde-4f0e-909b-32ecd326cda3",
@@ -3028,16 +3528,16 @@
     }
   ],
   "History": {
-    "RootId": "5ab975f9-f2a6-4551-bbcc-e6cf5c82580e",
-    "CurrentNodeId": "5ab975f9-f2a6-4551-bbcc-e6cf5c82580e",
-    "TimelineRevisionId": "8cf33a77-0a98-4652-8cfc-cf7b44855523",
+    "RootId": "fbec888c-79c1-4b4f-92ee-1b1450fcedae",
+    "CurrentNodeId": "fbec888c-79c1-4b4f-92ee-1b1450fcedae",
+    "TimelineRevisionId": "c9de0e81-19a4-4fc1-b6a0-ebc23150553b",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "5ab975f9-f2a6-4551-bbcc-e6cf5c82580e",
+        "Id": "fbec888c-79c1-4b4f-92ee-1b1450fcedae",
         "ParentId": null,
         "PreferredChildId": null,
-        "Description": "Solar system: Transform nodes with a Parent",
+        "Description": "Start",
         "BranchName": "Main",
         "IsPinned": false,
         "State": {
@@ -3046,8 +3546,8 @@
               "Id": "7a5b2b28-9b4b-4b9d-9b29-725c668c0083",
               "Kind": "Time",
               "Name": "Solar clock (seconds)",
-              "X": 0,
-              "Y": 1858,
+              "X": 30,
+              "Y": 741,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -3063,8 +3563,8 @@
               "Id": "a268861d-23dc-4444-8370-2d581ac48f30",
               "Kind": "Transform",
               "Name": "Sun root",
-              "X": 0,
-              "Y": 2414,
+              "X": 30,
+              "Y": 438,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -3099,8 +3599,8 @@
               "Id": "7dff3e93-af05-41c8-93f0-d24a29061689",
               "Kind": "Transform",
               "Name": "Sun body",
-              "X": 467,
-              "Y": 2249,
+              "X": 497,
+              "Y": 120,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -3126,8 +3626,8 @@
               "Id": "39e5c26e-38a0-4112-ac13-cb77f644d483",
               "Kind": "7c7e1000-2521-4bdb-b8a0-210000000074",
               "Name": "Sun mesh",
-              "X": 467,
-              "Y": 2552,
+              "X": 497,
+              "Y": 423,
               "PortType": "Model",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -3164,8 +3664,8 @@
               "Id": "733d422e-4813-455c-9e2e-220cab567772",
               "Kind": "DirectDraw",
               "Name": "Sun mesh draw",
-              "X": 1007,
-              "Y": 2368,
+              "X": 1037,
+              "Y": 260,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -3308,11 +3808,14 @@
                       "FixedStepRate": 0,
                       "FixedStepMaxSteps": 4,
                       "FixedSeed": null,
+                      "GameTags": null,
+                      "CurveLut": null,
                       "PreviewRange": null,
                       "PreviewMotion": null,
                       "ResourceIdentities": null,
                       "TargetEngines": null,
                       "SortGroups": null,
+                      "LodLevels": null,
                       "RenderView": null,
                       "AssetId": null,
                       "EndWhenIdle": false
@@ -3380,11 +3883,14 @@
                 "FixedStepRate": 0,
                 "FixedStepMaxSteps": 4,
                 "FixedSeed": null,
+                "GameTags": null,
+                "CurveLut": null,
                 "PreviewRange": null,
                 "PreviewMotion": null,
                 "ResourceIdentities": null,
                 "TargetEngines": null,
                 "SortGroups": null,
+                "LodLevels": null,
                 "RenderView": null,
                 "AssetId": null,
                 "EndWhenIdle": false
@@ -3400,8 +3906,8 @@
               "Id": "c485d3f1-2ef0-4fdd-92dd-ace9787a0c81",
               "Kind": "Transform",
               "Name": "Mercury orbit",
-              "X": 1393,
-              "Y": 1952,
+              "X": 2583,
+              "Y": 533,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -3417,8 +3923,8 @@
               "Id": "310c1f52-ab42-4223-84e1-8ca558479496",
               "Kind": "Multiply",
               "Name": "Mercury orbit (degrees)",
-              "X": 467,
-              "Y": 2056,
+              "X": 1843,
+              "Y": 614,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -3440,8 +3946,8 @@
               "Id": "5b8f9209-b2f0-42b0-940b-1e8b316ff6fe",
               "Kind": "ComposeVector3",
               "Name": "Mercury orbit rotation (Z)",
-              "X": 1007,
-              "Y": 2007,
+              "X": 2213,
+              "Y": 504,
               "PortType": "FloatX3",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -3457,8 +3963,8 @@
               "Id": "8ce79804-f9ca-414a-855f-e226775efd01",
               "Kind": "Transform",
               "Name": "Mercury frame",
-              "X": 1860,
-              "Y": 1799,
+              "X": 3050,
+              "Y": 368,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -3484,8 +3990,8 @@
               "Id": "7ed9c2fb-2a3e-43d2-88cf-d6d1efde28ae",
               "Kind": "Transform",
               "Name": "Mercury body",
-              "X": 2327,
-              "Y": 1658,
+              "X": 3517,
+              "Y": 150,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -3511,8 +4017,8 @@
               "Id": "984f399e-928b-4bfd-96e7-2eb006266a78",
               "Kind": "Multiply",
               "Name": "Mercury spin (degrees)",
-              "X": 1393,
-              "Y": 1661,
+              "X": 2583,
+              "Y": 230,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -3534,8 +4040,8 @@
               "Id": "6428684a-01ce-4115-8033-f288e651b816",
               "Kind": "ComposeVector3",
               "Name": "Mercury spin rotation (Z)",
-              "X": 1860,
-              "Y": 1551,
+              "X": 3050,
+              "Y": 120,
               "PortType": "FloatX3",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -3551,8 +4057,8 @@
               "Id": "e898ed58-36ee-4353-9f58-497f0e15ebb9",
               "Kind": "7c7e1000-2521-4bdb-b8a0-210000000074",
               "Name": "Mercury mesh",
-              "X": 2327,
-              "Y": 1930,
+              "X": 3517,
+              "Y": 422,
               "PortType": "Model",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -3589,8 +4095,8 @@
               "Id": "a95d07fd-650f-40c6-9ff3-1e2f680e139e",
               "Kind": "DirectDraw",
               "Name": "Mercury mesh draw",
-              "X": 2867,
-              "Y": 1746,
+              "X": 4057,
+              "Y": 274,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -3733,11 +4239,14 @@
                       "FixedStepRate": 0,
                       "FixedStepMaxSteps": 4,
                       "FixedSeed": null,
+                      "GameTags": null,
+                      "CurveLut": null,
                       "PreviewRange": null,
                       "PreviewMotion": null,
                       "ResourceIdentities": null,
                       "TargetEngines": null,
                       "SortGroups": null,
+                      "LodLevels": null,
                       "RenderView": null,
                       "AssetId": null,
                       "EndWhenIdle": false
@@ -3805,11 +4314,14 @@
                 "FixedStepRate": 0,
                 "FixedStepMaxSteps": 4,
                 "FixedSeed": null,
+                "GameTags": null,
+                "CurveLut": null,
                 "PreviewRange": null,
                 "PreviewMotion": null,
                 "ResourceIdentities": null,
                 "TargetEngines": null,
                 "SortGroups": null,
+                "LodLevels": null,
                 "RenderView": null,
                 "AssetId": null,
                 "EndWhenIdle": false
@@ -3825,8 +4337,8 @@
               "Id": "c9be5199-0d39-40fc-ab59-2ed99202e313",
               "Kind": "Transform",
               "Name": "Venus orbit",
-              "X": 1393,
-              "Y": 2503,
+              "X": 2583,
+              "Y": 1483,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -3842,8 +4354,8 @@
               "Id": "e56c7fe7-582d-4bfa-aeb5-f798499c0d57",
               "Kind": "Multiply",
               "Name": "Venus orbit (degrees)",
-              "X": 467,
-              "Y": 2721,
+              "X": 1843,
+              "Y": 1564,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -3865,8 +4377,8 @@
               "Id": "775e1bfb-3d73-4e6b-8dd4-547d9992f9b6",
               "Kind": "ComposeVector3",
               "Name": "Venus orbit rotation (Z)",
-              "X": 1007,
-              "Y": 2588,
+              "X": 2213,
+              "Y": 1454,
               "PortType": "FloatX3",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -3882,8 +4394,8 @@
               "Id": "7f4ac3ca-a232-4921-a3cc-a65de9909aa7",
               "Kind": "Transform",
               "Name": "Venus frame",
-              "X": 1860,
-              "Y": 2350,
+              "X": 3050,
+              "Y": 1318,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -3909,8 +4421,8 @@
               "Id": "2cf1091f-caf8-4d7c-a4ec-b66d8673f771",
               "Kind": "Transform",
               "Name": "Venus body",
-              "X": 2327,
-              "Y": 2099,
+              "X": 3517,
+              "Y": 1100,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -3936,8 +4448,8 @@
               "Id": "2e252625-c1c8-4554-8458-1a9fd785a4cd",
               "Kind": "Multiply",
               "Name": "Venus spin (degrees)",
-              "X": 1393,
-              "Y": 2224,
+              "X": 2583,
+              "Y": 1180,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -3959,8 +4471,8 @@
               "Id": "cc7e4714-0920-48cd-9dd5-965edb091938",
               "Kind": "ComposeVector3",
               "Name": "Venus spin rotation (Z)",
-              "X": 1860,
-              "Y": 2102,
+              "X": 3050,
+              "Y": 1070,
               "PortType": "FloatX3",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -3976,8 +4488,8 @@
               "Id": "6348763a-4532-46f0-9f70-56cd1a8d517c",
               "Kind": "7c7e1000-2521-4bdb-b8a0-210000000074",
               "Name": "Venus mesh",
-              "X": 2327,
-              "Y": 2371,
+              "X": 3517,
+              "Y": 1372,
               "PortType": "Model",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -4014,8 +4526,8 @@
               "Id": "a6ee65fe-393b-4364-804d-b75265556d0c",
               "Kind": "DirectDraw",
               "Name": "Venus mesh draw",
-              "X": 2867,
-              "Y": 2324,
+              "X": 4057,
+              "Y": 1224,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -4158,11 +4670,14 @@
                       "FixedStepRate": 0,
                       "FixedStepMaxSteps": 4,
                       "FixedSeed": null,
+                      "GameTags": null,
+                      "CurveLut": null,
                       "PreviewRange": null,
                       "PreviewMotion": null,
                       "ResourceIdentities": null,
                       "TargetEngines": null,
                       "SortGroups": null,
+                      "LodLevels": null,
                       "RenderView": null,
                       "AssetId": null,
                       "EndWhenIdle": false
@@ -4230,11 +4745,14 @@
                 "FixedStepRate": 0,
                 "FixedStepMaxSteps": 4,
                 "FixedSeed": null,
+                "GameTags": null,
+                "CurveLut": null,
                 "PreviewRange": null,
                 "PreviewMotion": null,
                 "ResourceIdentities": null,
                 "TargetEngines": null,
                 "SortGroups": null,
+                "LodLevels": null,
                 "RenderView": null,
                 "AssetId": null,
                 "EndWhenIdle": false
@@ -4250,8 +4768,8 @@
               "Id": "f4b4bd6b-042f-442b-bec9-9855cc3b89ad",
               "Kind": "Transform",
               "Name": "Earth orbit",
-              "X": 1393,
-              "Y": 1153,
+              "X": 2583,
+              "Y": 2847,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -4267,8 +4785,8 @@
               "Id": "f2c54717-6f0f-493a-aaea-0a45186039b5",
               "Kind": "Multiply",
               "Name": "Earth orbit (degrees)",
-              "X": 467,
-              "Y": 1318,
+              "X": 1843,
+              "Y": 2927,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -4290,8 +4808,8 @@
               "Id": "7df06acc-b8b6-48ba-b44c-31d8a865f4c5",
               "Kind": "ComposeVector3",
               "Name": "Earth orbit rotation (Z)",
-              "X": 1007,
-              "Y": 1208,
+              "X": 2213,
+              "Y": 2817,
               "PortType": "FloatX3",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -4307,8 +4825,8 @@
               "Id": "01753834-b42c-48fa-9e16-7029504c4c1d",
               "Kind": "Transform",
               "Name": "Earth frame",
-              "X": 1860,
-              "Y": 1000,
+              "X": 3050,
+              "Y": 2682,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -4334,8 +4852,8 @@
               "Id": "d9ea2364-faae-4891-af9d-01086550d2f8",
               "Kind": "Transform",
               "Name": "Earth spin",
-              "X": 2327,
-              "Y": 468,
+              "X": 3517,
+              "Y": 2421,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -4351,8 +4869,8 @@
               "Id": "dbdefaec-adef-419b-bd4b-f10c0bc9315c",
               "Kind": "Multiply",
               "Name": "Earth spin (degrees)",
-              "X": 1393,
-              "Y": 633,
+              "X": 2583,
+              "Y": 2544,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -4374,8 +4892,8 @@
               "Id": "27989b12-2eed-4259-9302-1ff9f2b17312",
               "Kind": "ComposeVector3",
               "Name": "Earth spin rotation (Z)",
-              "X": 1860,
-              "Y": 523,
+              "X": 3050,
+              "Y": 2434,
               "PortType": "FloatX3",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -4391,8 +4909,8 @@
               "Id": "359579a3-0090-4ceb-8b68-bb356f700969",
               "Kind": "Transform",
               "Name": "Earth body",
-              "X": 2867,
-              "Y": 0,
+              "X": 3984,
+              "Y": 2020,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -4418,8 +4936,8 @@
               "Id": "8337ed03-e984-43e9-a25c-da721eb0134f",
               "Kind": "7c7e1000-2521-4bdb-b8a0-210000000074",
               "Name": "Earth mesh",
-              "X": 2867,
-              "Y": 303,
+              "X": 3984,
+              "Y": 2323,
               "PortType": "Model",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -4456,8 +4974,8 @@
               "Id": "3f52eaef-9db1-4de3-ba4f-9f5056d9147c",
               "Kind": "DirectDraw",
               "Name": "Earth mesh draw",
-              "X": 3407,
-              "Y": 140,
+              "X": 4524,
+              "Y": 2277,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -4600,11 +5118,14 @@
                       "FixedStepRate": 0,
                       "FixedStepMaxSteps": 4,
                       "FixedSeed": null,
+                      "GameTags": null,
+                      "CurveLut": null,
                       "PreviewRange": null,
                       "PreviewMotion": null,
                       "ResourceIdentities": null,
                       "TargetEngines": null,
                       "SortGroups": null,
+                      "LodLevels": null,
                       "RenderView": null,
                       "AssetId": null,
                       "EndWhenIdle": false
@@ -4672,11 +5193,14 @@
                 "FixedStepRate": 0,
                 "FixedStepMaxSteps": 4,
                 "FixedSeed": null,
+                "GameTags": null,
+                "CurveLut": null,
                 "PreviewRange": null,
                 "PreviewMotion": null,
                 "ResourceIdentities": null,
                 "TargetEngines": null,
                 "SortGroups": null,
+                "LodLevels": null,
                 "RenderView": null,
                 "AssetId": null,
                 "EndWhenIdle": false
@@ -4692,8 +5216,8 @@
               "Id": "4ec76d56-da4e-4a25-951b-f666e6cf7e30",
               "Kind": "Transform",
               "Name": "Earth spin marker",
-              "X": 2867,
-              "Y": 607,
+              "X": 3984,
+              "Y": 2492,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -4728,8 +5252,8 @@
               "Id": "10b74a22-0a18-41b8-a293-0d0a2600192f",
               "Kind": "7c7e1000-2521-4bdb-b8a0-210000000074",
               "Name": "Earth spin marker mesh",
-              "X": 2867,
-              "Y": 910,
+              "X": 3984,
+              "Y": 2795,
               "PortType": "Model",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -4766,8 +5290,8 @@
               "Id": "d00624e8-4cbe-432d-ad06-264eb19a1cfb",
               "Kind": "DirectDraw",
               "Name": "Earth spin marker mesh draw",
-              "X": 3407,
-              "Y": 817,
+              "X": 4524,
+              "Y": 2514,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -4910,11 +5434,14 @@
                       "FixedStepRate": 0,
                       "FixedStepMaxSteps": 4,
                       "FixedSeed": null,
+                      "GameTags": null,
+                      "CurveLut": null,
                       "PreviewRange": null,
                       "PreviewMotion": null,
                       "ResourceIdentities": null,
                       "TargetEngines": null,
                       "SortGroups": null,
+                      "LodLevels": null,
                       "RenderView": null,
                       "AssetId": null,
                       "EndWhenIdle": false
@@ -4982,11 +5509,14 @@
                 "FixedStepRate": 0,
                 "FixedStepMaxSteps": 4,
                 "FixedSeed": null,
+                "GameTags": null,
+                "CurveLut": null,
                 "PreviewRange": null,
                 "PreviewMotion": null,
                 "ResourceIdentities": null,
                 "TargetEngines": null,
                 "SortGroups": null,
+                "LodLevels": null,
                 "RenderView": null,
                 "AssetId": null,
                 "EndWhenIdle": false
@@ -5002,8 +5532,8 @@
               "Id": "1770052b-dc78-4853-8090-03cf90edde9e",
               "Kind": "Transform",
               "Name": "Mars orbit",
-              "X": 1393,
-              "Y": 3066,
+              "X": 2583,
+              "Y": 3796,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -5019,8 +5549,8 @@
               "Id": "ca375529-24b4-45b6-910f-10d09122c626",
               "Kind": "Multiply",
               "Name": "Mars orbit (degrees)",
-              "X": 467,
-              "Y": 3231,
+              "X": 1843,
+              "Y": 3877,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -5042,8 +5572,8 @@
               "Id": "2e852c57-e133-439a-af08-88a9825fc1e3",
               "Kind": "ComposeVector3",
               "Name": "Mars orbit rotation (Z)",
-              "X": 1007,
-              "Y": 3121,
+              "X": 2213,
+              "Y": 3767,
               "PortType": "FloatX3",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -5059,8 +5589,8 @@
               "Id": "b3a02527-1c81-4275-9e50-dc30fa064354",
               "Kind": "Transform",
               "Name": "Mars frame",
-              "X": 1860,
-              "Y": 2901,
+              "X": 3050,
+              "Y": 3631,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -5086,8 +5616,8 @@
               "Id": "1e615c80-f9e7-4cb0-9c69-b817e5b42855",
               "Kind": "Transform",
               "Name": "Mars body",
-              "X": 2327,
-              "Y": 2540,
+              "X": 3517,
+              "Y": 3413,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -5113,8 +5643,8 @@
               "Id": "ff508889-8934-4b87-80a6-0220372cf574",
               "Kind": "Multiply",
               "Name": "Mars spin (degrees)",
-              "X": 1393,
-              "Y": 2775,
+              "X": 2583,
+              "Y": 3493,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -5136,8 +5666,8 @@
               "Id": "376b6014-ee4a-4fe7-8f12-70c0e59d8434",
               "Kind": "ComposeVector3",
               "Name": "Mars spin rotation (Z)",
-              "X": 1860,
-              "Y": 2653,
+              "X": 3050,
+              "Y": 3383,
               "PortType": "FloatX3",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -5153,8 +5683,8 @@
               "Id": "3b0d7bb5-59a7-467b-b7e6-a28888ed5e5b",
               "Kind": "7c7e1000-2521-4bdb-b8a0-210000000074",
               "Name": "Mars mesh",
-              "X": 2327,
-              "Y": 2812,
+              "X": 3517,
+              "Y": 3685,
               "PortType": "Model",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -5191,8 +5721,8 @@
               "Id": "bb756fb1-36eb-461d-ad9f-03f2cc80dd06",
               "Kind": "DirectDraw",
               "Name": "Mars mesh draw",
-              "X": 2867,
-              "Y": 2545,
+              "X": 4057,
+              "Y": 3537,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -5335,11 +5865,14 @@
                       "FixedStepRate": 0,
                       "FixedStepMaxSteps": 4,
                       "FixedSeed": null,
+                      "GameTags": null,
+                      "CurveLut": null,
                       "PreviewRange": null,
                       "PreviewMotion": null,
                       "ResourceIdentities": null,
                       "TargetEngines": null,
                       "SortGroups": null,
+                      "LodLevels": null,
                       "RenderView": null,
                       "AssetId": null,
                       "EndWhenIdle": false
@@ -5407,11 +5940,14 @@
                 "FixedStepRate": 0,
                 "FixedStepMaxSteps": 4,
                 "FixedSeed": null,
+                "GameTags": null,
+                "CurveLut": null,
                 "PreviewRange": null,
                 "PreviewMotion": null,
                 "ResourceIdentities": null,
                 "TargetEngines": null,
                 "SortGroups": null,
+                "LodLevels": null,
                 "RenderView": null,
                 "AssetId": null,
                 "EndWhenIdle": false
@@ -5427,8 +5963,8 @@
               "Id": "cd83294e-c382-4a31-983c-94d3cf5571d4",
               "Kind": "Transform",
               "Name": "Moon orbit",
-              "X": 2327,
-              "Y": 1386,
+              "X": 6114,
+              "Y": 533,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -5444,8 +5980,8 @@
               "Id": "523236c4-017e-48b9-8236-b3c944e950a6",
               "Kind": "Multiply",
               "Name": "Moon orbit (degrees)",
-              "X": 1393,
-              "Y": 1425,
+              "X": 5374,
+              "Y": 614,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -5467,8 +6003,8 @@
               "Id": "6829f8e5-017e-4194-9ea7-c9095f470e1e",
               "Kind": "ComposeVector3",
               "Name": "Moon orbit rotation (Z)",
-              "X": 1860,
-              "Y": 1303,
+              "X": 5744,
+              "Y": 504,
               "PortType": "FloatX3",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -5484,8 +6020,8 @@
               "Id": "d7d90c9e-8823-448f-bd3d-898534450ac0",
               "Kind": "Transform",
               "Name": "Moon frame",
-              "X": 2867,
-              "Y": 1327,
+              "X": 6581,
+              "Y": 368,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -5511,8 +6047,8 @@
               "Id": "39075cfd-6305-4b30-bf23-c60bfedf1b27",
               "Kind": "Transform",
               "Name": "Moon body",
-              "X": 3407,
-              "Y": 1037,
+              "X": 7048,
+              "Y": 150,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -5538,8 +6074,8 @@
               "Id": "9634a701-4bde-4f0e-909b-32ecd326cda3",
               "Kind": "Multiply",
               "Name": "Moon spin (degrees)",
-              "X": 2327,
-              "Y": 1189,
+              "X": 6114,
+              "Y": 230,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -5561,8 +6097,8 @@
               "Id": "7ebcfd77-cf99-4d02-a677-3f7476119ecc",
               "Kind": "ComposeVector3",
               "Name": "Moon spin rotation (Z)",
-              "X": 2867,
-              "Y": 1079,
+              "X": 6581,
+              "Y": 120,
               "PortType": "FloatX3",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -5578,8 +6114,8 @@
               "Id": "dbcc04e8-95ac-4a4d-9343-d880f690ceac",
               "Kind": "7c7e1000-2521-4bdb-b8a0-210000000074",
               "Name": "Moon mesh",
-              "X": 3407,
-              "Y": 1309,
+              "X": 7048,
+              "Y": 422,
               "PortType": "Model",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -5616,8 +6152,8 @@
               "Id": "3c16d515-3225-4c45-9631-296f31c0e3dc",
               "Kind": "DirectDraw",
               "Name": "Moon mesh draw",
-              "X": 3947,
-              "Y": 1161,
+              "X": 7588,
+              "Y": 274,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -5760,11 +6296,14 @@
                       "FixedStepRate": 0,
                       "FixedStepMaxSteps": 4,
                       "FixedSeed": null,
+                      "GameTags": null,
+                      "CurveLut": null,
                       "PreviewRange": null,
                       "PreviewMotion": null,
                       "ResourceIdentities": null,
                       "TargetEngines": null,
                       "SortGroups": null,
+                      "LodLevels": null,
                       "RenderView": null,
                       "AssetId": null,
                       "EndWhenIdle": false
@@ -5832,16 +6371,516 @@
                 "FixedStepRate": 0,
                 "FixedStepMaxSteps": 4,
                 "FixedSeed": null,
+                "GameTags": null,
+                "CurveLut": null,
                 "PreviewRange": null,
                 "PreviewMotion": null,
                 "ResourceIdentities": null,
                 "TargetEngines": null,
                 "SortGroups": null,
+                "LodLevels": null,
                 "RenderView": null,
                 "AssetId": null,
                 "EndWhenIdle": false
               },
               "Parameters": null,
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "6cfca53c-2642-4a31-9eed-650748b20049",
+              "Kind": "NamedRerouteDeclaration",
+              "Name": "Named Reroute Declaration",
+              "X": 497,
+              "Y": 592,
+              "PortType": "Float",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": [
+                {
+                  "Id": "name",
+                  "Type": "string",
+                  "Value": "Sun root"
+                }
+              ],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "a78b2db3-fec6-4bb3-ba27-3c064fcddea4",
+              "Kind": "NamedRerouteUsage",
+              "Name": "Named Reroute Usage",
+              "X": 2213,
+              "Y": 752,
+              "PortType": "Float",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": [
+                {
+                  "Id": "name",
+                  "Type": "string",
+                  "Value": "Sun root"
+                }
+              ],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "54fc74a5-97ff-4df6-b277-326cdb739613",
+              "Kind": "NamedRerouteDeclaration",
+              "Name": "Named Reroute Declaration",
+              "X": 497,
+              "Y": 741,
+              "PortType": "Float",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": [
+                {
+                  "Id": "name",
+                  "Type": "string",
+                  "Value": "Solar clock (seconds)"
+                }
+              ],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "c31b432c-d43b-41dc-8967-e84c1c3cca5d",
+              "Kind": "NamedRerouteUsage",
+              "Name": "Named Reroute Usage",
+              "X": 1513,
+              "Y": 422,
+              "PortType": "Float",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": [
+                {
+                  "Id": "name",
+                  "Type": "string",
+                  "Value": "Solar clock (seconds)"
+                }
+              ],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "1685cfc1-9756-4dff-b65c-0db27d640af8",
+              "Kind": "NamedRerouteUsage",
+              "Name": "Named Reroute Usage",
+              "X": 2213,
+              "Y": 1702,
+              "PortType": "Float",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": [
+                {
+                  "Id": "name",
+                  "Type": "string",
+                  "Value": "Sun root"
+                }
+              ],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "34af6ab4-ce76-4cba-b997-4ab88526baae",
+              "Kind": "NamedRerouteUsage",
+              "Name": "Named Reroute Usage",
+              "X": 1513,
+              "Y": 1372,
+              "PortType": "Float",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": [
+                {
+                  "Id": "name",
+                  "Type": "string",
+                  "Value": "Solar clock (seconds)"
+                }
+              ],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "6df31f80-0f7b-447e-b59e-d11b5834c362",
+              "Kind": "NamedRerouteUsage",
+              "Name": "Named Reroute Usage",
+              "X": 2213,
+              "Y": 3065,
+              "PortType": "Float",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": [
+                {
+                  "Id": "name",
+                  "Type": "string",
+                  "Value": "Sun root"
+                }
+              ],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "460224b5-a4cc-4d71-9a14-38980bb88a81",
+              "Kind": "NamedRerouteUsage",
+              "Name": "Named Reroute Usage",
+              "X": 1513,
+              "Y": 2736,
+              "PortType": "Float",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": [
+                {
+                  "Id": "name",
+                  "Type": "string",
+                  "Value": "Solar clock (seconds)"
+                }
+              ],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "c7919553-84b8-4ab8-b640-4f7f9fd623d1",
+              "Kind": "NamedRerouteUsage",
+              "Name": "Named Reroute Usage",
+              "X": 2213,
+              "Y": 4015,
+              "PortType": "Float",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": [
+                {
+                  "Id": "name",
+                  "Type": "string",
+                  "Value": "Sun root"
+                }
+              ],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "782eb18d-30bd-4067-a7bd-9b7b39db2fb4",
+              "Kind": "NamedRerouteUsage",
+              "Name": "Named Reroute Usage",
+              "X": 1513,
+              "Y": 3685,
+              "PortType": "Float",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": [
+                {
+                  "Id": "name",
+                  "Type": "string",
+                  "Value": "Solar clock (seconds)"
+                }
+              ],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "dda2a447-3d10-4aa5-8f3a-f5d6595db711",
+              "Kind": "NamedRerouteDeclaration",
+              "Name": "Named Reroute Declaration",
+              "X": 3517,
+              "Y": 2725,
+              "PortType": "Float",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": [
+                {
+                  "Id": "name",
+                  "Type": "string",
+                  "Value": "Earth frame"
+                }
+              ],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "56f14d9a-c598-47c2-a270-5f4854722e3b",
+              "Kind": "NamedRerouteUsage",
+              "Name": "Named Reroute Usage",
+              "X": 5744,
+              "Y": 752,
+              "PortType": "Float",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": [
+                {
+                  "Id": "name",
+                  "Type": "string",
+                  "Value": "Earth frame"
+                }
+              ],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "159ec261-4038-4e63-b970-bf0098732936",
+              "Kind": "NamedRerouteUsage",
+              "Name": "Named Reroute Usage",
+              "X": 5044,
+              "Y": 422,
+              "PortType": "Float",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": [
+                {
+                  "Id": "name",
+                  "Type": "string",
+                  "Value": "Solar clock (seconds)"
+                }
+              ],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "c6f5fc0f-cfd6-4998-bdba-1d20c8a56ca7",
+              "Kind": "Comment",
+              "Name": "Sun and clock",
+              "X": 0,
+              "Y": 0,
+              "PortType": "Comment",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": [
+                {
+                  "Id": "text",
+                  "Type": "string",
+                  "Value": "Every body turns with this clock and stands in the space of the Sun root.\n\u3069\u306E\u661F\u3082\u3053\u306E\u6642\u8A08\u3067\u56DE\u308A\u3001Sun root \u306E\u7A7A\u9593\u306B\u7F6E\u304B\u308C\u307E\u3059\u3002"
+                },
+                {
+                  "Id": "width",
+                  "Type": "float",
+                  "Value": 1363
+                },
+                {
+                  "Id": "height",
+                  "Type": "float",
+                  "Value": 879
+                }
+              ],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "3d625a2f-2840-469a-bc41-82004af5ba29",
+              "Kind": "Comment",
+              "Name": "Mercury",
+              "X": 1483,
+              "Y": 0,
+              "PortType": "Comment",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": [
+                {
+                  "Id": "text",
+                  "Type": "string",
+                  "Value": "Orbit, frame (moved out by the radius), body (spin and size).\n\u516C\u8EE2\u3001\u8ECC\u9053\u4E0A\u306E\u5834\u6240\uFF08\u534A\u5F84\u3060\u3051\u5916\u3078\uFF09\u3001\u672C\u4F53\uFF08\u81EA\u8EE2\u3068\u5927\u304D\u3055\uFF09\u306E\u9806\u3067\u3059\u3002"
+                },
+                {
+                  "Id": "width",
+                  "Type": "float",
+                  "Value": 2908.6
+                },
+                {
+                  "Id": "height",
+                  "Type": "float",
+                  "Value": 890
+                }
+              ],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "0084bfa5-3c99-4bf4-a0a0-50e7841fa93e",
+              "Kind": "Comment",
+              "Name": "Venus",
+              "X": 1483,
+              "Y": 950,
+              "PortType": "Comment",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": [
+                {
+                  "Id": "text",
+                  "Type": "string",
+                  "Value": "Orbit, frame (moved out by the radius), body (spin and size).\n\u516C\u8EE2\u3001\u8ECC\u9053\u4E0A\u306E\u5834\u6240\uFF08\u534A\u5F84\u3060\u3051\u5916\u3078\uFF09\u3001\u672C\u4F53\uFF08\u81EA\u8EE2\u3068\u5927\u304D\u3055\uFF09\u306E\u9806\u3067\u3059\u3002"
+                },
+                {
+                  "Id": "width",
+                  "Type": "float",
+                  "Value": 2900
+                },
+                {
+                  "Id": "height",
+                  "Type": "float",
+                  "Value": 890
+                }
+              ],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "c9958191-f5b8-4e80-84ba-81214de87dac",
+              "Kind": "Comment",
+              "Name": "Earth",
+              "X": 1483,
+              "Y": 1900,
+              "PortType": "Comment",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": [
+                {
+                  "Id": "text",
+                  "Type": "string",
+                  "Value": "Orbit, frame, spin, body. The yellow marker rides on the spin and shows it.\n\u516C\u8EE2\u3001\u8ECC\u9053\u4E0A\u306E\u5834\u6240\u3001\u81EA\u8EE2\u3001\u672C\u4F53\u306E\u9806\u3067\u3059\u3002\u9EC4\u8272\u3044\u76EE\u5370\u3067\u81EA\u8EE2\u304C\u898B\u3048\u307E\u3059\u3002"
+                },
+                {
+                  "Id": "width",
+                  "Type": "float",
+                  "Value": 3411
+                },
+                {
+                  "Id": "height",
+                  "Type": "float",
+                  "Value": 1303
+                }
+              ],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "ceb2434e-de8d-4a0b-9642-9f346fa1e3b7",
+              "Kind": "Comment",
+              "Name": "Mars",
+              "X": 1483,
+              "Y": 3263,
+              "PortType": "Comment",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": [
+                {
+                  "Id": "text",
+                  "Type": "string",
+                  "Value": "Orbit, frame (moved out by the radius), body (spin and size).\n\u516C\u8EE2\u3001\u8ECC\u9053\u4E0A\u306E\u5834\u6240\uFF08\u534A\u5F84\u3060\u3051\u5916\u3078\uFF09\u3001\u672C\u4F53\uFF08\u81EA\u8EE2\u3068\u5927\u304D\u3055\uFF09\u306E\u9806\u3067\u3059\u3002"
+                },
+                {
+                  "Id": "width",
+                  "Type": "float",
+                  "Value": 2900
+                },
+                {
+                  "Id": "height",
+                  "Type": "float",
+                  "Value": 890
+                }
+              ],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "ad2a5d48-1f93-4991-b255-369ccc6267a9",
+              "Kind": "Comment",
+              "Name": "Moon",
+              "X": 5014,
+              "Y": 0,
+              "PortType": "Comment",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": [
+                {
+                  "Id": "text",
+                  "Type": "string",
+                  "Value": "Its parent is the frame of the Earth: it goes with the Earth, but does not spin with it.\n\u89AA\u306F\u5730\u7403\u306E frame \u3067\u3059\u3002\u5730\u7403\u306B\u3064\u3044\u3066\u52D5\u304D\u307E\u3059\u304C\u3001\u5730\u7403\u306E\u81EA\u8EE2\u3067\u306F\u56DE\u308A\u307E\u305B\u3093\u3002"
+                },
+                {
+                  "Id": "width",
+                  "Type": "float",
+                  "Value": 2900
+                },
+                {
+                  "Id": "height",
+                  "Type": "float",
+                  "Value": 890
+                }
+              ],
               "GroupAsset": null,
               "IsPolymorphic": false,
               "GroupOverrides": null,
@@ -5870,15 +6909,27 @@
             },
             {
               "SourceNodeId": "a268861d-23dc-4444-8370-2d581ac48f30",
-              "TargetNodeId": "c485d3f1-2ef0-4fdd-92dd-ace9787a0c81",
-              "TargetPortId": "parent",
+              "TargetNodeId": "6cfca53c-2642-4a31-9eed-650748b20049",
+              "TargetPortId": "in",
               "SourcePortId": "value"
             },
             {
+              "SourceNodeId": "a78b2db3-fec6-4bb3-ba27-3c064fcddea4",
+              "TargetNodeId": "c485d3f1-2ef0-4fdd-92dd-ace9787a0c81",
+              "TargetPortId": "parent",
+              "SourcePortId": "out"
+            },
+            {
               "SourceNodeId": "7a5b2b28-9b4b-4b9d-9b29-725c668c0083",
+              "TargetNodeId": "54fc74a5-97ff-4df6-b277-326cdb739613",
+              "TargetPortId": "in",
+              "SourcePortId": null
+            },
+            {
+              "SourceNodeId": "c31b432c-d43b-41dc-8967-e84c1c3cca5d",
               "TargetNodeId": "310c1f52-ab42-4223-84e1-8ca558479496",
               "TargetPortId": "a",
-              "SourcePortId": null
+              "SourcePortId": "out"
             },
             {
               "SourceNodeId": "310c1f52-ab42-4223-84e1-8ca558479496",
@@ -5905,10 +6956,10 @@
               "SourcePortId": "value"
             },
             {
-              "SourceNodeId": "7a5b2b28-9b4b-4b9d-9b29-725c668c0083",
+              "SourceNodeId": "c31b432c-d43b-41dc-8967-e84c1c3cca5d",
               "TargetNodeId": "984f399e-928b-4bfd-96e7-2eb006266a78",
               "TargetPortId": "a",
-              "SourcePortId": null
+              "SourcePortId": "out"
             },
             {
               "SourceNodeId": "984f399e-928b-4bfd-96e7-2eb006266a78",
@@ -5935,16 +6986,16 @@
               "SourcePortId": "value"
             },
             {
-              "SourceNodeId": "a268861d-23dc-4444-8370-2d581ac48f30",
+              "SourceNodeId": "1685cfc1-9756-4dff-b65c-0db27d640af8",
               "TargetNodeId": "c9be5199-0d39-40fc-ab59-2ed99202e313",
               "TargetPortId": "parent",
-              "SourcePortId": "value"
+              "SourcePortId": "out"
             },
             {
-              "SourceNodeId": "7a5b2b28-9b4b-4b9d-9b29-725c668c0083",
+              "SourceNodeId": "34af6ab4-ce76-4cba-b997-4ab88526baae",
               "TargetNodeId": "e56c7fe7-582d-4bfa-aeb5-f798499c0d57",
               "TargetPortId": "a",
-              "SourcePortId": null
+              "SourcePortId": "out"
             },
             {
               "SourceNodeId": "e56c7fe7-582d-4bfa-aeb5-f798499c0d57",
@@ -5971,10 +7022,10 @@
               "SourcePortId": "value"
             },
             {
-              "SourceNodeId": "7a5b2b28-9b4b-4b9d-9b29-725c668c0083",
+              "SourceNodeId": "34af6ab4-ce76-4cba-b997-4ab88526baae",
               "TargetNodeId": "2e252625-c1c8-4554-8458-1a9fd785a4cd",
               "TargetPortId": "a",
-              "SourcePortId": null
+              "SourcePortId": "out"
             },
             {
               "SourceNodeId": "2e252625-c1c8-4554-8458-1a9fd785a4cd",
@@ -6001,16 +7052,16 @@
               "SourcePortId": "value"
             },
             {
-              "SourceNodeId": "a268861d-23dc-4444-8370-2d581ac48f30",
+              "SourceNodeId": "6df31f80-0f7b-447e-b59e-d11b5834c362",
               "TargetNodeId": "f4b4bd6b-042f-442b-bec9-9855cc3b89ad",
               "TargetPortId": "parent",
-              "SourcePortId": "value"
+              "SourcePortId": "out"
             },
             {
-              "SourceNodeId": "7a5b2b28-9b4b-4b9d-9b29-725c668c0083",
+              "SourceNodeId": "460224b5-a4cc-4d71-9a14-38980bb88a81",
               "TargetNodeId": "f2c54717-6f0f-493a-aaea-0a45186039b5",
               "TargetPortId": "a",
-              "SourcePortId": null
+              "SourcePortId": "out"
             },
             {
               "SourceNodeId": "f2c54717-6f0f-493a-aaea-0a45186039b5",
@@ -6037,10 +7088,10 @@
               "SourcePortId": "value"
             },
             {
-              "SourceNodeId": "7a5b2b28-9b4b-4b9d-9b29-725c668c0083",
+              "SourceNodeId": "460224b5-a4cc-4d71-9a14-38980bb88a81",
               "TargetNodeId": "dbdefaec-adef-419b-bd4b-f10c0bc9315c",
               "TargetPortId": "a",
-              "SourcePortId": null
+              "SourcePortId": "out"
             },
             {
               "SourceNodeId": "dbdefaec-adef-419b-bd4b-f10c0bc9315c",
@@ -6091,16 +7142,16 @@
               "SourcePortId": "value"
             },
             {
-              "SourceNodeId": "a268861d-23dc-4444-8370-2d581ac48f30",
+              "SourceNodeId": "c7919553-84b8-4ab8-b640-4f7f9fd623d1",
               "TargetNodeId": "1770052b-dc78-4853-8090-03cf90edde9e",
               "TargetPortId": "parent",
-              "SourcePortId": "value"
+              "SourcePortId": "out"
             },
             {
-              "SourceNodeId": "7a5b2b28-9b4b-4b9d-9b29-725c668c0083",
+              "SourceNodeId": "782eb18d-30bd-4067-a7bd-9b7b39db2fb4",
               "TargetNodeId": "ca375529-24b4-45b6-910f-10d09122c626",
               "TargetPortId": "a",
-              "SourcePortId": null
+              "SourcePortId": "out"
             },
             {
               "SourceNodeId": "ca375529-24b4-45b6-910f-10d09122c626",
@@ -6127,10 +7178,10 @@
               "SourcePortId": "value"
             },
             {
-              "SourceNodeId": "7a5b2b28-9b4b-4b9d-9b29-725c668c0083",
+              "SourceNodeId": "782eb18d-30bd-4067-a7bd-9b7b39db2fb4",
               "TargetNodeId": "ff508889-8934-4b87-80a6-0220372cf574",
               "TargetPortId": "a",
-              "SourcePortId": null
+              "SourcePortId": "out"
             },
             {
               "SourceNodeId": "ff508889-8934-4b87-80a6-0220372cf574",
@@ -6158,15 +7209,21 @@
             },
             {
               "SourceNodeId": "01753834-b42c-48fa-9e16-7029504c4c1d",
-              "TargetNodeId": "cd83294e-c382-4a31-983c-94d3cf5571d4",
-              "TargetPortId": "parent",
+              "TargetNodeId": "dda2a447-3d10-4aa5-8f3a-f5d6595db711",
+              "TargetPortId": "in",
               "SourcePortId": "value"
             },
             {
-              "SourceNodeId": "7a5b2b28-9b4b-4b9d-9b29-725c668c0083",
+              "SourceNodeId": "56f14d9a-c598-47c2-a270-5f4854722e3b",
+              "TargetNodeId": "cd83294e-c382-4a31-983c-94d3cf5571d4",
+              "TargetPortId": "parent",
+              "SourcePortId": "out"
+            },
+            {
+              "SourceNodeId": "159ec261-4038-4e63-b970-bf0098732936",
               "TargetNodeId": "523236c4-017e-48b9-8236-b3c944e950a6",
               "TargetPortId": "a",
-              "SourcePortId": null
+              "SourcePortId": "out"
             },
             {
               "SourceNodeId": "523236c4-017e-48b9-8236-b3c944e950a6",
@@ -6193,10 +7250,10 @@
               "SourcePortId": "value"
             },
             {
-              "SourceNodeId": "7a5b2b28-9b4b-4b9d-9b29-725c668c0083",
+              "SourceNodeId": "159ec261-4038-4e63-b970-bf0098732936",
               "TargetNodeId": "9634a701-4bde-4f0e-909b-32ecd326cda3",
               "TargetPortId": "a",
-              "SourcePortId": null
+              "SourcePortId": "out"
             },
             {
               "SourceNodeId": "9634a701-4bde-4f0e-909b-32ecd326cda3",
@@ -6230,11 +7287,14 @@
           "FixedStepRate": 0,
           "FixedStepMaxSteps": 4,
           "FixedSeed": null,
+          "GameTags": null,
+          "CurveLut": null,
           "PreviewRange": null,
           "PreviewMotion": null,
           "ResourceIdentities": null,
           "TargetEngines": null,
           "SortGroups": null,
+          "LodLevels": null,
           "RenderView": null,
           "AssetId": null,
           "EndWhenIdle": false
@@ -6247,7 +7307,15 @@
   "ResourceIdentities": null,
   "TargetEngines": null,
   "SortGroups": null,
+  "LodLevels": null,
   "RenderView": null,
-  "AssetId": null,
-  "Dependencies": null
+  "AssetId": "19698a22-0880-4649-90b8-b04428ad46d6",
+  "Dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [],
+    "EngineAssets": []
+  }
 }

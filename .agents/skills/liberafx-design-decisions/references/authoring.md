@@ -39,6 +39,9 @@
   (`g.Picture`), drawn from the data that the sample uses (*why: the drone Update, 98 nodes in one strip, made its reader despair;
   in ten blocks the same nodes read as simple*). An AI that builds a graph
   must do the same (user): `blocks` of `libera_graph_apply_plan`, and a plan of 40 nodes or more without them is refused. An AI never makes pixels for a comment: it says what to draw, Libera draws (#362).
+  Bundled samples and standard modules keep the same rule: `GraphFlowLayoutTests` refuses a graph of 40 nodes or more without blocks, and names the exceptions
+  (AfterimageGate, until it is rebuilt). A locked module may be arranged again or divided without a new revision, because copies are compared without places,
+  comments and reroutes (`GraphSnapshot.SameModule`); the order of its other nodes must stay, since saved copies are matched by it.
 
 ## Project and team data
 

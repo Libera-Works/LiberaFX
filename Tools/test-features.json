@@ -5160,7 +5160,7 @@
         "Editor/Services/Project/GraphPlanBlocks.cs",
         "Editor/Services/Project/GraphFlowLayout.cs",
         "Editor/Services/Project/SnapshotLayout.cs",
-        "Editor/Services/Samples/SampleBlocks.cs",
+        "Editor/Services/Project/GraphBlocks.cs",
         "Editor/Services/Samples/SampleSketch.cs",
         "Editor/Services/Assets/NodeFavoritesService.cs",
         "Editor/Services/Assets/LocalProjectCatalog.cs",

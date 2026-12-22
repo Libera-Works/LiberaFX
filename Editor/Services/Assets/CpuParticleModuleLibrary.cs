@@ -488,6 +488,11 @@ public static partial class CpuParticleModuleLibrary
         private int _inY = 80;
         private int _outY = 80;
 
+        // From here on, new nodes belong to this block (#358). A name used before goes on with that block.
+        public void Block(string title, string text = "") => _blocks.Begin(title, text);
+        private readonly Project.GraphBlocks _blocks = new(name =>
+            new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.CpuModule.{scope}.Blocks.{name}")).AsSpan(0, 16), true));
+
         public Guid InputFloat(string name, double value, bool setting = false)
         {
             var id = Node("GroupInputFloat", name, ("value", "float", value));
@@ -528,6 +533,7 @@ public static partial class CpuParticleModuleLibrary
             var id = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.CpuModule.{scope}.{kind}.{name}")).AsSpan(0, 16), true);
             _nodes.Add(RenderGraphSchema.WithDefault(new GraphNodeSnapshot(id, def.Kind, name, _x, 120, def.PortType, def.PortCategory,
                 Parameters: values.Select(v => new NodeParameterSnapshot(v.Id, v.Type, JsonSerializer.SerializeToElement(v.Value))).ToArray())));
+            _blocks.Take(id);
             _x += 220;
             return id;
         }
@@ -610,6 +616,6 @@ public static partial class CpuParticleModuleLibrary
             return id;
         }
 
-        public GraphSnapshot Build() => new(Project.SnapshotLayout.Arrange(_nodes, _edges), [.. _edges]) { ExposedItems = _exposed.Count == 0 ? null : [.. _exposed] };
+        public GraphSnapshot Build() => _blocks.Build(_nodes, _edges) with { ExposedItems = _exposed.Count == 0 ? null : [.. _exposed] };
     }
 }

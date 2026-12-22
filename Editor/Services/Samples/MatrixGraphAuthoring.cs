@@ -1,5 +1,6 @@
 using System.Text.Json;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Project;
 
 namespace LiberaFx.Services.Samples;
 
@@ -15,29 +16,32 @@ public sealed class MatrixGraphAuthoring(int rowLength = 6)
     public sealed record Matrix(Output[] Rows);
     private readonly List<GraphNodeSnapshot> _nodes = [];
     private readonly List<GraphConnectionSnapshot> _connections = [];
-    private int _skipped;
     private readonly Dictionary<string, GraphNodeDefinition> _definitions =
         GraphNodeDefinition.All.ToDictionary(definition => definition.TypeName);
 
-    public GraphSnapshot Snapshot => new(_nodes.ToArray(), _connections.ToArray());
+    private readonly GraphBlocks _blocks = new();
+    private bool _inBlocks;
+
+    public GraphSnapshot Snapshot => _inBlocks ? _blocks.Build(_nodes, _connections) : new(_nodes.ToArray(), _connections.ToArray());
+
+    /// <summary>From here on, new nodes belong to this block (<see cref="GraphBlocks"/>). A name used before goes on with that block.</summary>
+    public void Block(string title, string text = "")
+    {
+        _inBlocks = true;
+        _blocks.Begin(title, text);
+    }
 
     public Output Node(string kind, string name, params (string Id, string Type, object Value)[] parameters)
     {
         var definition = _definitions[kind];
         var id = Guid.NewGuid();
-        var index = _nodes.Count + _skipped;
+        var index = _nodes.Count;
         _nodes.Add(new(id, definition.Kind, name, index % rowLength * 300, index / rowLength * 180,
             definition.PortType, definition.PortCategory,
             Parameters: parameters.Select(parameter => new NodeParameterSnapshot(parameter.Id, parameter.Type,
                 JsonSerializer.SerializeToElement(parameter.Value))).ToArray()));
+        _blocks.Take(id);
         return new(id, definition.OutputPorts is { Count: 1 } ports ? ports[0].Id : null);
-    }
-
-    /// <summary>Starts the next node on a new row (one row per part of a sample).</summary>
-    public void NextRow()
-    {
-        var index = _nodes.Count + _skipped;
-        if (index % rowLength != 0) _skipped += rowLength - index % rowLength;
     }
 
     public void Connect(Output source, Output target, string input) =>
@@ -48,8 +52,9 @@ public sealed class MatrixGraphAuthoring(int rowLength = 6)
     {
         foreach (var node in parts.Nodes)
         {
-            var index = _nodes.Count + _skipped;
+            var index = _nodes.Count;
             _nodes.Add(node with { X = index % rowLength * 300, Y = index / rowLength * 180 });
+            _blocks.Take(node.Id);
         }
         _connections.AddRange(parts.Connections);
     }

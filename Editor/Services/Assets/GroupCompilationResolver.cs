@@ -101,10 +101,11 @@ public sealed class GroupCompilationResolver(IReadOnlyList<GroupAssetLibrary> li
             if (input is null) return port;
             var baseline = LoadRevision(original.GroupAsset.Id, original.GroupAsset.Revision).Graph;
             var source = baseline.Nodes.FirstOrDefault(node => node.Id == input.Id && IsBoundary(node));
-            if (source is null && GraphSnapshot.EquivalentIgnoringIds(baseline, original.ChildGraph, ignorePlaces: true))
+            if (source is null)
             {
-                var index = original.ChildGraph.Nodes.ToList().FindIndex(node => node.Id == input.Id);
-                if (index >= 0) source = baseline.Nodes[index];
+                var (asShipped, asSaved) = (GraphSnapshot.WithoutArrangement(baseline), GraphSnapshot.WithoutArrangement(original.ChildGraph));
+                var index = asSaved.Nodes.ToList().FindIndex(node => node.Id == input.Id);
+                if (index >= 0 && GraphSnapshot.EquivalentIgnoringIds(asShipped, asSaved)) source = asShipped.Nodes[index];
             }
             if (source is null || !IsBoundary(source))
                 throw new InvalidDataException($"Linked group boundary '{input.Name}' cannot be matched to its saved revision.");
@@ -133,7 +134,7 @@ public sealed class GroupCompilationResolver(IReadOnlyList<GroupAssetLibrary> li
             catch (FileNotFoundException) { continue; }
             catch (DirectoryNotFoundException) { continue; }
             if (found is not null &&
-                (found.Revision != candidate.Revision || !GraphSnapshot.ContentEquals(GraphSnapshot.WithoutPlaces(found.Graph), GraphSnapshot.WithoutPlaces(candidate.Graph))))
+                (found.Revision != candidate.Revision || !GraphSnapshot.ContentEquals(GraphSnapshot.WithoutArrangement(found.Graph), GraphSnapshot.WithoutArrangement(candidate.Graph))))
                 throw new InvalidDataException($"Multiple group libraries contain conflicting asset {id}.");
             found = candidate;
         }

@@ -40,22 +40,23 @@ public static class SolarSystemSample
     /// <summary>
     /// #230: every frame is a Transform node (Parent + Position / Rotation in degrees / Scale), the way a designer
     /// builds it: Sun root → orbit (rotates with time) → frame (moved out by the radius) → body (spin and size).
-    /// One row of nodes per body. Moon parents to Earth's frame, so it follows Earth's orbit but not Earth's spin.
+    /// One block of nodes per body (#358). Moon parents to Earth's frame, so it follows Earth's orbit but not Earth's spin.
     /// </summary>
     public static GraphSnapshot Create()
     {
-        var graph = new MatrixGraphAuthoring(rowLength: 8);
+        var graph = new MatrixGraphAuthoring();
+        graph.Block("Sun and clock", "Every body turns with this clock and stands in the space of the Sun root.\nどの星もこの時計で回り、Sun root の空間に置かれます。");
         var time = graph.Node("Time", "Solar clock (seconds)");
         var root = graph.Node("Transform", "Sun root",
             ("position", "vector3", new double[] { 80, -40, 30 }), ("rotation", "vector3", new[] { 0, 0, DegreesPerSecond(0.25) }));
         Draw("Sun", Body("Sun", root, 0, 0.75), [1, 0.65, 0.08, 1], SphereAsset);
-        graph.NextRow();
 
         Planet("Mercury", 170, 1.6, 0.18, [0.6, 0.5, 0.4, 1], 1.1);
         Planet("Venus", 270, 1.05, 0.28, [1, 0.8, 0.35, 1], -0.35);
         var earth = Planet("Earth", 400, 0.65, 0.35, [0.1, 0.4, 1, 1], 2.4);
         Planet("Mars", 600, 0.4, 0.28, [1, 0.15, 0.06, 1], 1.8);
         // Moon parents to Earth's frame (not its spinning body), so Earth's spin does not carry the Moon.
+        graph.Block("Moon", "Its parent is the frame of the Earth: it goes with the Earth, but does not spin with it.\n親は地球の frame です。地球について動きますが、地球の自転では回りません。");
         var moonFrame = Frame("Moon", earth, 100, 2.0);
         Draw("Moon", Body("Moon", moonFrame, 0.3, 0.13), [0.8, 0.85, 0.9, 1], SphereAsset);
         return Services.Project.SnapshotLayout.ArrangeAll(graph.Snapshot);
@@ -73,6 +74,8 @@ public static class SolarSystemSample
 
         MatrixGraphAuthoring.Output Planet(string name, double radius, double speed, double size, double[] color, double spin)
         {
+            graph.Block(name, name == "Earth" ? "Orbit, frame, spin, body. The yellow marker rides on the spin and shows it.\n公転、軌道上の場所、自転、本体の順です。黄色い目印で自転が見えます。"
+                : "Orbit, frame (moved out by the radius), body (spin and size).\n公転、軌道上の場所（半径だけ外へ）、本体（自転と大きさ）の順です。");
             var frame = Frame(name, root, radius, speed);
             if (name != "Earth")
             {
@@ -90,7 +93,6 @@ public static class SolarSystemSample
                 graph.Connect(spinning, marker, "parent");
                 Draw("Earth spin marker", marker, [1, 1, 0.1, 1], CubeAsset);
             }
-            graph.NextRow();
             return frame;
         }
 

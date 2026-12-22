@@ -1,16 +1,18 @@
 using System.Text.Json;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Project;
 
-namespace LiberaFx.Services.Samples;
+namespace LiberaFx.Services.Project;
 
 /// <summary>
-/// The blocks of a sample graph (#358), as a person divides a large graph: each block has a comment frame with a title, and
-/// a value that another block uses goes there by name (a Named Reroute), not by a long wire. A node that only reads the
-/// particle or the emitter is repeated in each block that uses it.
+/// The blocks of a sample graph or a standard module (#358), as a person divides a large graph: each block has a comment frame
+/// with a title, and a value that another block uses goes there by name (a Named Reroute), not by a long wire. A node that only
+/// reads the particle or the emitter is repeated in each block that uses it.
 /// </summary>
-internal sealed class SampleBlocks
+/// <param name="ids">For a module made in code: the ids of the added nodes, from their names, so that it is the same each time. Its readers
+/// are not repeated, because a saved copy is matched by its nodes (<see cref="GraphSnapshot.SameModule"/>).</param>
+internal sealed class GraphBlocks(Func<string, Guid>? ids = null)
 {
+    private Guid NewId(string name) => ids?.Invoke(name) ?? Guid.NewGuid();
     private readonly List<(string Title, string Text)> _blocks = [];
     private readonly Dictionary<string, byte[]> _pictures = [];
     private readonly Dictionary<Guid, string> _block = [];
@@ -42,12 +44,12 @@ internal sealed class SampleBlocks
             var source = byId[wire.SourceNodeId];
             var target = block[wire.TargetNodeId];
             if (block[source.Id] == target) { edges.Add(wire); continue; }
-            var repeat = source.Kind.Value is "CpuParticleAttributesInput" or "CpuParticleEmitterInput" or "CpuParticleId" ||
-                GraphNodeDefinition.Find(source.Kind)?.TypeName is "CpuParticleAttributesInput" or "CpuParticleEmitterInput" or "CpuParticleId";
+            var repeat = ids is null && (source.Kind.Value is "CpuParticleAttributesInput" or "CpuParticleEmitterInput" or "CpuParticleId" ||
+                GraphNodeDefinition.Find(source.Kind)?.TypeName is "CpuParticleAttributesInput" or "CpuParticleEmitterInput" or "CpuParticleId");
             var key = (source.Id, repeat ? null : wire.SourcePortId, target);
             if (!copies.TryGetValue(key, out var copy))
             {
-                copies[key] = copy = Guid.NewGuid();
+                copies[key] = copy = NewId($"{source.Name}.{wire.SourcePortId} in {target}");
                 if (repeat) nodes.Add(source with { Id = copy });
                 else
                 {
@@ -56,7 +58,7 @@ internal sealed class SampleBlocks
                         name = names.ContainsValue(source.Name) ? $"{source.Name} ({wire.SourcePortId})" : source.Name;
                         if (names.ContainsValue(name)) throw new InvalidOperationException($"Two values of the blocks are called {name}.");
                         names[(source.Id, wire.SourcePortId)] = name;
-                        var declaration = Named("NamedRerouteDeclaration", Guid.NewGuid(), name);
+                        var declaration = Named("NamedRerouteDeclaration", NewId("name " + name), name);
                         nodes.Add(declaration);
                         block[declaration.Id] = block[source.Id];
                         edges.Add(new(source.Id, declaration.Id, "in", wire.SourcePortId));
@@ -76,7 +78,7 @@ internal sealed class SampleBlocks
         var comment = GraphNodeDefinition.Find(GraphNodeKind.Comment)!;
         foreach (var (title, text) in _blocks)
         {
-            var frame = new GraphNodeSnapshot(Guid.NewGuid(), comment.Kind, title, 0, 0, comment.PortType, comment.PortCategory,
+            var frame = new GraphNodeSnapshot(NewId("block " + title), comment.Kind, title, 0, 0, comment.PortType, comment.PortCategory,
                 Parameters: [new("text", "string", JsonSerializer.SerializeToElement(text)),
                     .. _pictures.TryGetValue(title, out var png) ? new NodeParameterSnapshot[] { new("image", "commentImage", JsonSerializer.SerializeToElement(Convert.ToBase64String(png))) } : []]);
             foreach (var node in nodes.Where(node => node.Kind != GraphNodeKind.Comment && block[node.Id] == title)) frames[node.Id] = frame.Id;
