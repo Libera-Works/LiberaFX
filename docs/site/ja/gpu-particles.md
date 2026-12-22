@@ -335,7 +335,7 @@ let initializeParticle_variation = lerp(1 - 0, 1 + 0, random(@Seed, 1001u));
 3. プロジェクトのシェーダーを書き出します：`LiberaFxConverter shaders --project project.lfxsettings --nodes <フォルダー> --engine godot --outdir <Godot プロジェクトの中のフォルダー>`。Unity では `--engine unity --outdir <フォルダー>` とし、Unity プロジェクトの `Assets` の下の、`Resources` という名前のフォルダーを指定します。
 4. Godot では、プロジェクト設定 `libera_fx/shaders/project_interpreter` に、できた `libera-interpreter.json` を指定します。Unity は、できた 2 つのファイル（`LiberaProjectGpuParticle.compute` と `LiberaProjectInterpreter.json`）を名前で見つけます。書き出したゲームにも、これらのファイルが入ります。
 
-**Unity では、関数を変えるたびに、このシェーダーのコンパイルに数分かかります**（手元の PC で 3〜5 分）。変わっていないファイルは書き直さないので、そのときはコンパイルも起きません。
+**Unity では、関数を変えるたびに、このシェーダーのコンパイルに数分かかります**（手元の PC で 3〜5 分）。待つのは、変えたあと最初に GPU のエフェクトを再生するときです。変わっていないファイルは書き直さないので、そのときはコンパイルも起きません。**Godot では、最初の GPU エフェクトを再生するときの約 5 秒です。** 自分の関数がないときと同じです。カーブなどをいろいろ試すあいだは、数式のほうが早く済みます。数式を変えても、シェーダーのコンパイルは起きません。
 
 関数がコンパイルできないときは、パックのファイル名と行の付いたエラーが 1 つ出ます。そのパックの関数を使うエフェクトは再生されず、ほかのエフェクトは再生されます。LIBERA FX のプラグインを更新したあとは、手順 3 をやり直すように求めるエラーが出ることがあります。
 

@@ -359,7 +359,7 @@ When a formula is not enough, a node can call a function that you write in shade
 3. Write the shaders of the project: `LiberaFxConverter shaders --project project.lfxsettings --nodes <folder> --engine godot --outdir <folder in the Godot project>`, or `--engine unity --outdir <folder>`, where the folder is named `Resources` and is under the Unity project's `Assets`.
 4. Godot: set the project setting `libera_fx/shaders/project_interpreter` to the `libera-interpreter.json` it wrote. Unity finds its two files (`LiberaProjectGpuParticle.compute` and `LiberaProjectInterpreter.json`) by name. An exported game gets the files too.
 
-**Unity needs minutes for this shader** when a function changed (3 to 5 minutes on our computer). A file that did not change is not written again, so nothing compiles then.
+**Unity needs minutes for this shader** when a function changed (3 to 5 minutes on our computer). The wait comes when the first GPU effect plays after the change. A file that did not change is not written again, so nothing compiles then. **Godot needs about 5 seconds** when the first GPU effect plays, the same as without functions of your own. Trying out a curve is quicker as a formula: a changed formula compiles no shader.
 
 A function that does not compile is one error with the pack's file and line. Effects that use the pack's functions are then refused, and all others play. After an update of the LIBERA FX plugin, an error may ask you to do step 3 again.
 
