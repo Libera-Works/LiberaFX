@@ -40,8 +40,9 @@ public static partial class DrawOrderTests
             string Save(string file, GraphSnapshot graph)
             {
                 var path = Path.Combine(folder, file);
-                using var stream = File.Create(path);
+                using var stream = new MemoryStream();
                 new ProjectFileService().SaveAsync(stream, Workspace(graph)).GetAwaiter().GetResult();
+                File.WriteAllBytes(path, stream.ToArray());
                 return path;
             }
             var open = Document(out var debris, out _);

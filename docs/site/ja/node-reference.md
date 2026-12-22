@@ -2156,7 +2156,7 @@ title: 標準ノード図鑑
 <span id="node-currentcamera"></span>
 #### 現在のカメラ
 
-`CurrentCamera` — ゲームがシミュレーション用に渡すエフェクトカメラ。エフェクト空間のワールド行列（列：Right・Up・Forward・Position）と Valid、さらに投影（x：0 透視・1 平行、y：縦の画角（ラジアン）か平行投影の高さ、z：アスペクト、w：ニア）とカット（カメラが飛んだフレームだけ 1）です。ビューでどのカメラかを選びます。既定は Game（プレイヤーのカメラ）で、Menu やゲームが渡す名前も使えます。位置や軸は Matrix Axes または Decompose Transform で取り出します。ビューごとの描画には Render Graph の描画ビューを使います。
+`CurrentCamera` — ゲームがシミュレーション用に渡すエフェクトカメラ。エフェクト空間のワールド行列（列：Right・Up・Forward・Position）と Valid、さらに投影（x：0 透視・1 平行、y：縦の画角（ラジアン）か平行投影の高さ、z：アスペクト、w：ニア）とカット（カメラが飛んだフレームだけ 1）です。ビューでどのカメラかを選びます。既定は Game（プレイヤーのカメラ）で、ゲームがカメラを渡す好きな名前も使えます。位置や軸は Matrix Axes または Decompose Transform で取り出します。ビューごとの描画には Render Graph の描画ビューを使います。
 
 - **入力:** なし
 - **出力:** カメラ行列 `matrix`: `Matrix`, 有効 `valid`: `Float`, 投影（モード・画角か高さ・アスペクト・ニア） `projection`: `FloatX4`, カット `cut`: `Float`

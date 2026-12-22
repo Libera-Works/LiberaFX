@@ -2156,7 +2156,7 @@ This reference covers 473 built-in authoring definitions. Some typed variants ar
 <span id="node-currentcamera"></span>
 #### Current Camera
 
-`CurrentCamera` — The effect camera supplied by the game for simulation, as a world Matrix in effect space (columns: Right, Up, Forward, Position) and Valid, plus its Projection (x: 0 perspective or 1 orthographic, y: vertical FOV in radians or orthographic height, z: aspect, w: near) and Cut (1 on the frame the camera jumped). View picks which camera: Game (the player's) by default, Menu, or a name the game supplies. Use Matrix Axes or Decompose Transform to read position and axes. Per-view drawing uses Render View in a Render Graph.
+`CurrentCamera` — The effect camera supplied by the game for simulation, as a world Matrix in effect space (columns: Right, Up, Forward, Position) and Valid, plus its Projection (x: 0 perspective or 1 orthographic, y: vertical FOV in radians or orthographic height, z: aspect, w: near) and Cut (1 on the frame the camera jumped). View picks which camera: Game (the player's) by default, or any name whose camera the game supplies. Use Matrix Axes or Decompose Transform to read position and axes. Per-view drawing uses Render View in a Render Graph.
 
 - **Inputs:** None
 - **Outputs:** Camera Matrix `matrix`: `Matrix`, Valid `valid`: `Float`, Projection (mode, FOV or height, aspect, near) `projection`: `FloatX4`, Cut `cut`: `Float`
