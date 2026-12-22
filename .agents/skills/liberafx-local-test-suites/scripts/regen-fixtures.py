@@ -4,11 +4,16 @@
 
 Environment: LIBERAFX_TEST_BIN (folder with the built CommentImageSmokeTests), LIBERAFX_DATA_ROOT, LIBERAFX_PREVIEW_NATIVE_LIBRARY.
 The folder is also the native ctest's LIBERAFX_RUNTIME_FIXTURE_ROOT. Each step's full output is kept in <output>/_logs.
+Several writers run at a time (LIBERAFX_FIXTURE_JOBS, else a quarter of the processors, at most 8), each with an empty data
+folder of its own, so no writer sees what another one left.
 Exits 1 and names every failed step when any generator or tool (the converter build included) fails."""
+import concurrent.futures
+import dataclasses
 import os
 import re
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -97,63 +102,110 @@ FOLDER_VARIABLES = {
     '--source-batch-contracts': ('LIBERAFX_SKELETAL_FIXTURES', 'skeletal'),
     '--int32': ('LIBERAFX_INT32_FIXTURE_DIR', 'int32'),
 }
+# The two ribbon packages are made from a file this writer leaves.
+RIBBON_WRITER, RIBBON_BASE = '--spawnable-package-binary', 'spawnable/spawnable.adapter.lfxp'
 # #280: the Unreal skeletal check reads UnrealAnimatedSkeletalSpaces.lfxp, bound to a bone of the engine's tutorial mannequin
 # (run-ue-tests passes that mesh and clip), so it always runs.
 BONE_VARIABLE, BONE_PATH = 'LIBERAFX_UNREAL_TEST_BONE_PATH', 'Root/pelvis/thigh_r/calf_r/foot_r'
 _STACK_LINE = re.compile(r'^\s*at (System\.|Avalonia)')
 
 
+# The writers that take longest start first; the order changes only the time.
+SLOWEST = ('--particle-samples', '--render-graph', '--cpu-particles', '--particle-sprite', '--model-draw', '--signal-timeline')
+
+
+@dataclasses.dataclass
+class Step:
+    label: str
+    command: list[str]
+    seconds: int = 0
+    variables: dict[str, str] = dataclasses.field(default_factory=dict)
+    number: int = 0
+
+
 class Steps:
-    def __init__(self, output: Path):
-        self.output, self.logs = output, output / '_logs'
+    def __init__(self, output: Path, data: Path):
+        self.output, self.logs, self.data = output, output / '_logs', data
         self.count, self.failed = 0, []
+        self.chains: list[list[Step]] = []
+        self.printing = threading.Lock()
 
-    def run(self, label: str, command: list[str], seconds: int = 0, variables: dict[str, str] | None = None) -> None:
+    def add(self, *chain: Step) -> None:
+        """Steps that run one after the other, because a later one needs an earlier one's file or build."""
+        for step in chain:
+            self.count += 1
+            step.number = self.count
+        self.chains.append(list(chain))
+
+    def run(self, jobs: int) -> None:
+        chains = sorted(self.chains, key=lambda chain: len(chain) == 1 and chain[0].label.split()[0] not in SLOWEST)
+        with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
+            for done in [pool.submit(self.run_chain, chain) for chain in chains]:
+                done.result()
+        self.failed = [f'{step.label} ({how})' for step, how in sorted(self.failed, key=lambda item: item[0].number)]
+
+    def run_chain(self, chain: list[Step]) -> None:
+        for step in chain:
+            self.run_step(step)
+
+    def run_step(self, step: Step) -> None:
         """Runs one step, keeps its output in _logs, prints its last lines, records a failure."""
-        self.count += 1
-        log = self.logs / f"{self.count:02}-{re.sub('[^A-Za-z0-9._-]', '_', label)[:60]}.log"
-        print(f'== {label}')
+        log = self.logs / f"{step.number:02}-{re.sub('[^A-Za-z0-9._-]', '_', step.label)[:60]}.log"
+        data, begin = self.data / f'{step.number:02}', time.monotonic()
+        data.mkdir()
         with open(log, 'wb') as out:
-            process = engine_run.start(command, stdout=out, stderr=subprocess.STDOUT, cwd=paths.REPOSITORY,
-                                       env=engine_run.environment(variables or {}))
-            ended = engine_run.wait(process, seconds)
+            process = engine_run.start(step.command, stdout=out, stderr=subprocess.STDOUT, cwd=paths.REPOSITORY,
+                                       env=engine_run.environment({'LIBERAFX_DATA_ROOT': str(data), **step.variables}))
+            ended = engine_run.wait(process, step.seconds)
         lines = log.read_text(encoding='utf-8', errors='replace').splitlines()
-        for line in [line for line in lines if not _STACK_LINE.match(line)][-2:]:
-            print(line)
-        if not ended.passed:
-            how = f'{ended.why} after {seconds}s' if ended.why else ended.text()
-            print(f'!! FAILED ({how}): {label} (log: {log})', file=sys.stderr)
-            self.failed.append(f'{label} ({how})')
+        with self.printing:
+            print(f'== {step.label} ({time.monotonic() - begin:.1f}s)')
+            for line in [line for line in lines if not _STACK_LINE.match(line)][-2:]:
+                print(line)
+            if not ended.passed:
+                how = f'{ended.why} after {step.seconds}s' if ended.why else ended.text()
+                print(f'!! FAILED ({how}): {step.label} (log: {log})', file=sys.stderr)
+                self.failed.append((step, how))
 
 
-def write_fixtures(steps: Steps, program: Path) -> None:
-    out = steps.output
-    for switch, *rest in WRITERS:
-        arguments = [str(out / rest[0]), *rest[1:]] if rest else []
-        variables = {BONE_VARIABLE: os.environ.get(BONE_VARIABLE) or BONE_PATH} if switch == '--source-batch-contracts' else {}
-        if switch in FOLDER_VARIABLES:
-            name, folder = FOLDER_VARIABLES[switch]
-            variables[name] = str(out / folder)
-        steps.run(' '.join([switch, *rest]), [str(program), switch, *arguments], 900, variables)
+def writer(out: Path, program: Path, switch: str, *rest: str) -> Step:
+    arguments = [str(out / rest[0]), *rest[1:]] if rest else []
+    variables = {BONE_VARIABLE: os.environ.get(BONE_VARIABLE) or BONE_PATH} if switch == '--source-batch-contracts' else {}
+    if switch in FOLDER_VARIABLES:
+        name, folder = FOLDER_VARIABLES[switch]
+        variables[name] = str(out / folder)
+    return Step(' '.join([switch, *rest]), [str(program), switch, *arguments], 900, variables)
 
 
-def write_tool_fixtures(steps: Steps) -> None:
-    """Fixtures made by other tools (Godot smokes, Unity GPU checks)."""
+def add_fixtures(steps: Steps, program: Path) -> None:
+    """The writers of the test program, and the fixtures made by other tools (Godot smokes, Unity GPU checks)."""
     out, repo = steps.output, paths.REPOSITORY
     for folder in ('ribbon', 'clock'):
-        (out / folder).mkdir(exist_ok=True)
+        (out / folder).mkdir()
     tests = repo / 'Plugins/Godot/Tests'
-    ribbon = [sys.executable, str(tests / 'CreateRibbonSmokeFixture.py'), '--base-package', str(out / 'spawnable/spawnable.adapter.lfxp')]
-    steps.run('ribbon fixture', [*ribbon, '--output-package', str(out / 'ribbon/ribbon.lfxp')])
-    steps.run('camera-failure-plane fixture', [*ribbon, '--output-package', str(out / 'ribbon/camera-failure-plane.lfxp'), '--camera-facing', '--include-model'])
-    steps.run('converter: clock', ['dotnet', 'run', '--project', str(repo / 'Converter/Cli'), '--', 'convert', str(tests / 'clock.lfxproj'), str(out / 'clock/clock.lfxp')])
+    ribbon = [sys.executable, str(tests / 'CreateRibbonSmokeFixture.py'), '--base-package', str(out / RIBBON_BASE)]
+    # One chain: "dotnet run" builds, and these projects share folders, so only the first run of each builds. Release: what the test
+    # binary's build made already.
+    converter, gpu_tests = ([['dotnet', 'run', *no_build, '-c', 'Release', '--project', str(repo / project), '--'] for no_build in ([], ['--no-build'])]
+                            for project in ('Converter/Cli', 'Converter/Gpu.Tests'))
+    built = [Step('converter: clock', [*converter[0], 'convert', str(tests / 'clock.lfxproj'), str(out / 'clock/clock.lfxp')])]
     for name in ('good', 'broken', 'changed'):   # #326: the interpreter with the shader function of the pack that the writer left there
         pack = out / 'project-shader' / name
-        steps.run(f'converter: project interpreter ({name})', ['dotnet', 'run', '--project', str(repo / 'Converter/Cli'), '--', 'shaders', '--root', str(repo),
-                  '--project', str(pack / 'project.lfxsettings'), '--nodes', str(pack), '--outdir', str(pack)])
-    gpu_tests = ['dotnet', 'run', '--project', str(repo / 'Converter/Gpu.Tests'), '--']
-    steps.run('gpu-core export', [*gpu_tests, '--export', str(out / 'gpu-core')])
-    steps.run('gpu-fluid export', [*gpu_tests, '--export-fluid', str(out / 'gpu-fluid')])
+        built.append(Step(f'converter: project interpreter ({name})', [*converter[1], 'shaders', '--root', str(repo), '--project', str(pack / 'project.lfxsettings'),
+                                                                       '--nodes', str(pack), '--outdir', str(pack)]))
+    built += [Step('gpu-core export', [*gpu_tests[0], '--export', str(out / 'gpu-core')]),
+              Step('gpu-fluid export', [*gpu_tests[1], '--export-fluid', str(out / 'gpu-fluid')])]
+    follows = {'--project-shader-fixtures': built,
+               RIBBON_WRITER: [Step('ribbon fixture', [*ribbon, '--output-package', str(out / 'ribbon/ribbon.lfxp')]),
+                               Step('camera-failure-plane fixture', [*ribbon, '--output-package', str(out / 'ribbon/camera-failure-plane.lfxp'), '--camera-facing', '--include-model'])]}
+    for entry in WRITERS:
+        steps.add(writer(out, program, *entry), *follows.pop(entry[0], []))
+    assert not follows, f'no writer {list(follows)}'
+
+
+def jobs() -> int:
+    """Not one per processor: other builds and tests run on the same machine, and a writer uses more than one."""
+    return max(1, int(os.environ.get('LIBERAFX_FIXTURE_JOBS') or min(8, (os.cpu_count() or 4) // 4)))
 
 
 def main() -> int:
@@ -170,11 +222,11 @@ def main() -> int:
     if not program.is_file():
         print(f'regen-fixtures: {program} does not exist; build Tests/CommentImageSmokeTests.csproj first.', file=sys.stderr)
         return 2
-    begin, steps = time.monotonic(), Steps(output)
+    begin, steps = time.monotonic(), Steps(output, engine_run.new_folder(files.full_path(os.environ['LIBERAFX_DATA_ROOT']) / 'fixture-writers'))
     engine_run.new_folder(output)
     steps.logs.mkdir()
-    write_fixtures(steps, program)
-    write_tool_fixtures(steps)
+    add_fixtures(steps, program)
+    steps.run(jobs())
     if steps.failed:
         print(f'regen-fixtures: {len(steps.failed)} step(s) failed; the fixtures in {output} are incomplete:', file=sys.stderr)
         for step in steps.failed:

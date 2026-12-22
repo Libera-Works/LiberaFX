@@ -15,7 +15,7 @@ import time
 from collections.abc import Iterable
 from pathlib import Path
 
-from . import crash_dialogs, engine_lock, engine_run, files, paths, processes, test_captures, test_names, test_selection, test_skips
+from . import crash_dialogs, engine_lock, engine_run, files, fixture_cache, paths, processes, test_captures, test_names, test_selection, test_skips
 from .test_selection import ENGINE_VERSION_SUITES, Selection, unique
 
 COLOURS = {'red': 31, 'green': 32, 'yellow': 33, 'cyan': 36, 'grey': 90}
@@ -151,6 +151,7 @@ class SuiteRun:
         self.manual: list[str] = []
         self.done_setup: set[str] = set()
         self.left_out: list[str] = []   # what the steps of the running suite skipped
+        self.kept = ''                  # which kept fixtures the running suite took instead of making them
 
     def will_run(self, suite: str) -> bool:
         return suite in self.selection.selected and suite not in self.skipped
@@ -186,9 +187,7 @@ class SuiteRun:
         """What the run needs and nobody gave, found before any time is spent on the first suite."""
         missing = []
         for suite in filter(self.will_run, self.selection.selected):
-            definition = self.suites[suite]
-            steps = [step for setup in definition.get('setup', []) for step in self.impact.setup[setup]['steps']] + definition['steps']
-            for step in steps:
+            for step in self.all_steps(suite):
                 for text in (*step.get('run', []), *step.get('env', {}).values(), *step.get('expect', [])):
                     try:
                         self.placeholders.arguments([text], suite)
@@ -230,10 +229,36 @@ class SuiteRun:
             if not Path(path).exists():
                 raise StepFailed(f'[{suite}] expected output is missing: {path}')
 
+    def setup_of(self, suite: str) -> list[str]:
+        """The setup of a suite. "drivers" names a file of engine tests and which of them run: those with a "driver" are started by
+        the test program, so only they need it built. Without it, a runner would take whatever was built there last."""
+        definition, names = self.suites[suite], []
+        if drivers := definition.get('drivers'):
+            entries = json.loads((self.selection.repository / drivers['file']).read_text(encoding='utf-8-sig'))[drivers['list']]
+            chosen = engine_run.split_names(self.placeholders.text(drivers['tests'], suite))
+            wanted = entries if 'all' in chosen else chosen
+            if any(name not in entries or entries[name].get('driver') for name in wanted):
+                names = [drivers['setup']]
+        return unique([*names, *definition.get('setup', [])])
+
+    def all_steps(self, suite: str) -> list[dict]:
+        return [step for name in self.setup_of(suite) for step in self.impact.setup[name]['steps']] + self.suites[suite]['steps']
+
+    def remove_foreign_build(self) -> None:
+        """CMake refuses a build folder that was made for other sources (another checkout, or a Core that was moved)."""
+        folder = Path(self.values['nativeBuild'])
+        cache = folder / 'CMakeCache.txt'
+        source = re.search(r'(?m)^CMAKE_HOME_DIRECTORY:INTERNAL=(.+)$', cache.read_text(encoding='utf-8', errors='replace')) if cache.is_file() else None
+        if source and files.full_path(source[1].strip()) != files.full_path(self.selection.repository / 'Core'):
+            say(f'    {slashes(folder)} was made for {source[1].strip()}: it is made again', 'yellow')
+            files.remove_tree(folder)
+
     def setup(self, names: Iterable[str]) -> None:
         for name in names:
             if name not in self.done_setup:
                 say(f"  setup: {self.impact.setup[name]['title']}", 'cyan')
+                if '{nativeBuild}' in json.dumps(self.impact.setup[name]):
+                    self.remove_foreign_build()
                 for step in self.impact.setup[name]['steps']:
                     self.step(step, f'setup-{name}')
                 self.done_setup.add(name)
@@ -256,18 +281,14 @@ class SuiteRun:
 
     def suite(self, suite: str) -> bool:
         definition, begin, started, self.left_out = self.suites[suite], time.monotonic(), time.time(), []
+        self.kept = ''
         say(f"==> [{suite}] {definition['title']}", 'cyan')
         with self.lock_waits(suite) as waited:
             try:
-                if not self.options.skip_setup:
-                    self.setup(definition.get('setup', []))
-                for step in definition['steps']:
-                    if 'manual' in step:
-                        self.manual.append(f"[{suite}] {self.placeholders.text(step['manual'], suite)}")
-                    elif self.will_run(step.get('skipIfSelected', '')):
-                        say(f"    (skipped: covered by {step['skipIfSelected']})", 'grey')
-                    else:
-                        self.step(step, suite)
+                if definition.get('keep') and not self.options.skip_setup:
+                    self.take_or_make(suite)
+                else:
+                    self.run_steps(suite)
             except StepSkipped:
                 say(f'    SKIP: {self.skips_seen()}', 'yellow')
                 self.add(suite, 'SKIP', time.monotonic() - begin, waited(), self.skips_seen())
@@ -277,7 +298,46 @@ class SuiteRun:
                 if names := test_names.failed_tests(suite, self.work, started):
                     self.failed_tests[suite] = names
                 return self.add(suite, 'FAIL', time.monotonic() - begin, waited(), str(error))
-            return self._passed(suite, time.monotonic() - begin, waited(), detail=self.skips_seen())
+            return self._passed(suite, time.monotonic() - begin, waited(), detail=self.kept or self.skips_seen())
+
+    def run_steps(self, suite: str) -> None:
+        if not self.options.skip_setup:
+            self.setup(self.setup_of(suite))
+        for step in self.suites[suite]['steps']:
+            if 'manual' in step:
+                self.manual.append(f"[{suite}] {self.placeholders.text(step['manual'], suite)}")
+            elif self.will_run(step.get('skipIfSelected', '')):
+                say(f"    (skipped: covered by {step['skipIfSelected']})", 'grey')
+            else:
+                self.step(step, suite)
+
+    # --- Kept fixtures -----------------------------------------------------------------------------------------------
+    def fixture_inputs(self, suite: str) -> fixture_cache.Inputs | None:
+        """None, with the reason in the log, when an input is not known: then nothing kept is used and nothing is kept."""
+        try:
+            return fixture_cache.find_inputs(self.selection.repository, [self.placeholders.show(step, suite) for step in self.all_steps(suite)])
+        except fixture_cache.Unknown as error:
+            say(f'    Fixtures are made and not kept: {error}', 'yellow')
+            return None
+
+    def take_or_make(self, suite: str) -> None:
+        """A suite marked "keep" only writes {fixtures}: new ones from the same inputs would differ only in ids, so they are kept and copied."""
+        if os.environ.get('LIBERAFX_FIXTURE_CACHE') == 'off':
+            return self.run_steps(suite)
+        cache, output = fixture_cache.Cache(self.work / 'fixture-cache'), Path(self.values['fixtures'])
+        inputs = self.fixture_inputs(suite)
+        if inputs and cache.restore(inputs, output):
+            self.kept = f'kept fixtures {inputs.key[:12]} (no input changed)'
+            return say(f'    Took the {self.kept}', 'green')
+        if inputs:
+            say(f'    No kept fixtures fit, {cache.what_changed(inputs)}', 'grey')
+        self.run_steps(suite)
+        # A file that changed meanwhile: nobody knows which of the two versions the fixtures are from.
+        if inputs and (after := self.fixture_inputs(suite)):
+            if after == inputs:
+                cache.store(inputs, output)
+            else:
+                say('    Not kept: an input changed while the fixtures were made', 'yellow')
 
     def skips_seen(self) -> str:
         """The LIBERA-SKIP lines of the suite, for the last table: a pass that left something out says so there too."""
@@ -302,10 +362,8 @@ class SuiteRun:
         """Each suite of the group runs in a child Select-Tests (--only-suite) after their shared setup is done here once, so
         two children never build the same native folder."""
         for suite in group:
-            # Runners that get {bin} build the test binary when it is missing: build it once here instead.
-            needs_binary = 'dotnet-bin' in self.impact.setup and '{bin}' in json.dumps(self.suites[suite]['steps'])
             try:
-                self.setup([*(['dotnet-bin'] if needs_binary else []), *self.suites[suite].get('setup', [])])
+                self.setup(self.setup_of(suite))
             except (StepFailed, MissingOption) as error:
                 say(f'    FAIL: {error}', 'red')
                 return self.add(suite, 'FAIL', detail=str(error))

@@ -3,6 +3,7 @@
     "Test impact map for Tools/Select-Tests.py. See .agents/skills/liberafx-local-test-suites/SKILL.md.",
     "Every changed path is matched against every rule (union). A path that no rule matches selects @all (fail safe).",
     "A rule with an empty suite list marks a known path that no automated suite covers.",
+    "A suite's drivers: its engine tests with a \"driver\" are started by the test program, so that setup runs when one of them is chosen.",
     "Globs: ** spans folders, * stays inside one folder, ? is one character; matched against the repo-relative path, case-insensitive.",
     "Placeholders in steps: {repo} {work} {bin} {nativeBuild} {native} {fixtures} {data} {python}",
     "{ueEngineRoot} {ueProject} {ueProjectName} {godotExe} {godotBuildDir} {unityExe} {unityProject}."
@@ -18,8 +19,18 @@
     "dotnet-bin": {
       "title": "Build the .NET test binary",
       "steps": [
-        { "run": ["dotnet", "build", "Tests/CommentImageSmokeTests.csproj", "-c", "Release", "-o", "{bin}"] },
+        { "run": ["dotnet", "build", "Tests/CommentImageSmokeTests.csproj", "-c", "Release", "-o", "{bin}"],
+          "$comment": "It builds a liberafx_native of its own in Core/build-native. The two variables are MSBuild properties: the C++ files of one project compile side by side, together no more than the machine has processors.",
+          "env": { "UseMultiToolTask": "true", "EnforceProcessCountAcrossBuilds": "true" } },
         { "run": ["dotnet", "restore", "Converter/Cli/LiberaFx.Converter.csproj"] }
+      ]
+    },
+    "native-library": {
+      "title": "Build the liberafx_native interop library",
+      "$comment": "Same folder and same options as native-build, without the native tests. For every suite that only loads the library.",
+      "steps": [
+        { "run": ["cmake", "-S", "Core", "-B", "{nativeBuild}", "-DLIBERAFX_BUILD_TESTS=ON", "-DLIBERAFX_BUILD_INTEROP=ON"] },
+        { "run": ["cmake", "--build", "{nativeBuild}", "--config", "Release", "--parallel", "--target", "liberafx_native"], "env": { "UseMultiToolTask": "true", "EnforceProcessCountAcrossBuilds": "true" } }
       ]
     },
     "native-build": {
@@ -29,7 +40,7 @@
           "$comment": "No fixture root (#255): native-fixture-ctest sets it for its own run, and this resets it, so native-ctest never registers a test against stale fixtures.",
           "run": ["cmake", "-S", "Core", "-B", "{nativeBuild}", "-DLIBERAFX_BUILD_TESTS=ON", "-DLIBERAFX_BUILD_INTEROP=ON", "-DLIBERAFX_RUNTIME_FIXTURE_ROOT="]
         },
-        { "run": ["cmake", "--build", "{nativeBuild}", "--config", "Release", "--parallel"] }
+        { "run": ["cmake", "--build", "{nativeBuild}", "--config", "Release", "--parallel"], "env": { "UseMultiToolTask": "true", "EnforceProcessCountAcrossBuilds": "true" } }
       ]
     }
   },
@@ -37,7 +48,7 @@
     "dotnet-smoke": {
       "tier": "L0",
       "title": "The .NET smoke switches of the changed features (every switch when a change is outside Tools/test-features.json), run in parallel; includes --shader-sdk",
-      "setup": ["dotnet-bin", "native-build"],
+      "setup": ["dotnet-bin", "native-library"],
       "steps": [
         {
           "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/run-dotnet-suites.py", "{work}/dotnet-results", "{dotnetSwitches...}"],
@@ -69,7 +80,7 @@
     "engine-parity": {
       "tier": "L0",
       "title": "Engine parity audit (GPU ABI, atlas, sprite animation, Fluid 2D contracts against the native library)",
-      "setup": ["dotnet-bin", "native-build"],
+      "setup": ["dotnet-bin", "native-library"],
       "steps": [
         {
           "run": ["{bin}/CommentImageSmokeTests.exe", "--engine-parity"],
@@ -93,12 +104,13 @@
     },
     "docs-links": {
       "tier": "Docs",
-      "title": "Local documentation links and images (README.md, docs/**/*.md); the feature graph page is up to date; native test registration stays per feature and a failed run cancels children waiting for engine locks; the engine lock, also beside the old PowerShell module of older checkouts, the other shared Python tools and the suite runners (#315); the warmed Unity template logic (#238); committed Unreal assets are saved by the oldest supported Unreal (#248); the Unreal runner fails crashed or incomplete runs; the engine test capture folders and the engine image comparison (#279); the GPU operator name conversion tool (#294) and the GPU operator tables: operators.json against Operations.json, generated files up to date (#318)",
+      "title": "Local documentation links and images (README.md, docs/**/*.md); the feature graph page is up to date; native test registration stays per feature and a failed run cancels children waiting for engine locks; kept fixtures are never stale; the engine lock, also beside the old PowerShell module of older checkouts, the other shared Python tools and the suite runners (#315); the warmed Unity template logic (#238); committed Unreal assets are saved by the oldest supported Unreal (#248); the Unreal runner fails crashed or incomplete runs; the engine test capture folders and the engine image comparison (#279); the GPU operator name conversion tool (#294) and the GPU operator tables: operators.json against Operations.json, generated files up to date (#318)",
       "steps": [
         { "run": ["{python}", "Tools/Test-DocumentationLinks.py"] },
         { "run": ["{python}", "Tools/Write-FeatureGraph.py", "--check"] },
         { "run": ["{python}", "Tools/Write-NodeAvailability.py", "--check"] },
         { "run": ["{python}", "Tools/Test-TestSelection.py"] },
+        { "run": ["{python}", "Tools/Test-FixtureCache.py"] },
         { "run": ["{python}", "Tools/Test-EngineLock.py"] },
         { "run": ["{python}", "Tools/Test-EngineLockCancel.py"] },
         { "run": ["{python}", "Tools/Test-EngineLockSlots.py"] },
@@ -148,7 +160,9 @@
     "fixtures-regen": {
       "tier": "L2",
       "title": "Regenerate every compiler fixture the engine suites consume",
-      "setup": ["dotnet-bin", "native-build"],
+      "$comment": "keep: the suite writes nothing but {fixtures}, and new ones from the same inputs differ only in ids, so the last ones are kept in {work}/fixture-cache and copied (Tools/liberatools/fixture_cache.py says what an input is).",
+      "keep": true,
+      "setup": ["dotnet-bin", "native-library"],
       "steps": [
         {
           "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.py", "{fixtures}"],
@@ -189,7 +203,7 @@
       "tier": "L2",
       "title": "The Unity package's C# interop against liberafx_native without Unity (#305): struct layouts, P/Invoke, package payloads, Game I/O, prepared pools",
       "requires": ["fixtures-regen"],
-      "setup": ["native-build"],
+      "setup": ["native-library"],
       "steps": [
         {
           "run": ["dotnet", "run", "--project", "Plugins/Unity/Tests/LiberaFx.InteropTests.csproj", "-c", "Release", "-p:LiberaFxNative={native}"],
@@ -265,6 +279,7 @@
       "engine": "Godot",
       "title": "Godot GDExtension build, GPU canonical comparison and the fixture smokes",
       "requires": ["fixtures-regen"],
+      "drivers": { "file": "Plugins/Godot/Tests/smokes.json", "list": "smokes", "tests": "{godotSmokes}", "setup": "dotnet-bin" },
       "steps": [
         {
           "$comment": "Configure and build under the godot lock (other Godot runs share the machine).",
@@ -281,7 +296,8 @@
       "engine": "Unity",
       "title": "Unity package staging and the batchmode verifications",
       "requires": ["fixtures-regen"],
-      "setup": ["native-build"],
+      "setup": ["native-library"],
+      "drivers": { "file": "Plugins/Unity/Editor/Tests/verifications.json", "list": "verifications", "tests": "{unityMethods}", "setup": "dotnet-bin" },
       "steps": [
         { "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/stage-unity.py", "--repo", "{repo}", "--unity-project", "{unityProject}", "--native-dll", "{native}", "--unity-exe", "{unityExe}"] },
         { "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/run-unity-verifications.py", "--unity-exe", "{unityExe}", "--unity-project", "{unityProject}", "--fixtures", "{fixtures}", "--output", "{work}/unity", "--methods", "{unityMethods}", "--test-bin", "{bin}"] }
@@ -293,7 +309,8 @@
       "engine": "Unity7",
       "title": "The unity suite's verifications on Unity 7.0 (pre-release: --all-engine-versions, or --engines ...,Unity7; --unity7-exe --unity7-project; #241, #246)",
       "requires": ["fixtures-regen"],
-      "setup": ["native-build"],
+      "setup": ["native-library"],
+      "drivers": { "file": "Plugins/Unity/Editor/Tests/verifications.json", "list": "verifications", "tests": "{unityMethods}", "setup": "dotnet-bin" },
       "steps": [
         { "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/stage-unity.py", "--repo", "{repo}", "--unity-project", "{unitySevenProject}", "--native-dll", "{native}", "--unity-exe", "{unitySevenExe}"] },
         { "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/run-unity-verifications.py", "--unity-exe", "{unitySevenExe}", "--unity-project", "{unitySevenProject}", "--fixtures", "{fixtures}", "--output", "{work}/unity-7", "--capture-name", "unity-7", "--methods", "{unityMethods}", "--test-bin", "{bin}"] }
@@ -533,7 +550,7 @@
     },
     {
       "name": "Fixture regeneration runner",
-      "globs": [".agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.py"],
+      "globs": [".agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.py", "Tools/liberatools/fixture_cache.py"],
       "suites": ["fixtures-regen"]
     },
     {
@@ -584,7 +601,7 @@
     {
       "name": "Test selection data, the feature graph and its page",
       "$comment": "The three .ps1 went with #315 stage 3; named so that a change that deletes or still edits them does not select everything.",
-      "globs": ["Tools/test-impact.json", "Tools/Select-Tests.py", "Tools/Select-Tests.ps1", "Tools/Test-TestSelection.py", "Tools/Test-TestSelection.ps1", "Tools/TestSpecs.ps1", "Tools/ProgramSwitchBlocks.ps1", "Tools/liberatools/**", "Tools/LiberaToolsBridge.py", "Tools/Invoke-WithEngineLock.py", "Tools/Test-LiberaToolsBridge.py", "Tools/Test-EngineLock.py", "Tools/Test-EngineLockCancel.py", "Tools/Test-EngineLockSlots.py", "Tools/Test-QuietMachine.py", "Tools/Test-CrashDialogs.py", "Tools/Test-UnityCompile.py", "Tools/Compile-UnityPackage.py", "Tools/Test-UnrealShippedPlugin.py", "Tools/Test-Packaging.py", "Tools/Check-Release.py", "Tools/Test-CheckRelease.py", "Tools/Build-UnrealShippedPlugin.py", "Tools/test-features.json", "Tools/Write-FeatureGraph.py", "docs/design/feature-graph.md"],
+      "globs": ["Tools/test-impact.json", "Tools/Select-Tests.py", "Tools/Select-Tests.ps1", "Tools/Test-TestSelection.py", "Tools/Test-FixtureCache.py", "Tools/Test-TestSelection.ps1", "Tools/TestSpecs.ps1", "Tools/ProgramSwitchBlocks.ps1", "Tools/liberatools/**", "Tools/LiberaToolsBridge.py", "Tools/Invoke-WithEngineLock.py", "Tools/Test-LiberaToolsBridge.py", "Tools/Test-EngineLock.py", "Tools/Test-EngineLockCancel.py", "Tools/Test-EngineLockSlots.py", "Tools/Test-QuietMachine.py", "Tools/Test-CrashDialogs.py", "Tools/Test-UnityCompile.py", "Tools/Compile-UnityPackage.py", "Tools/Test-UnrealShippedPlugin.py", "Tools/Test-Packaging.py", "Tools/Check-Release.py", "Tools/Test-CheckRelease.py", "Tools/Build-UnrealShippedPlugin.py", "Tools/test-features.json", "Tools/Write-FeatureGraph.py", "docs/design/feature-graph.md"],
       "suites": ["docs-links"]
     },
     {

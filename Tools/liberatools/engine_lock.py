@@ -27,7 +27,8 @@ user and start time. A lock whose process is gone is stale and is removed automa
 only its outermost exit releases the lock. A child process started by the holder shares the lock
 (LIBERAFX_ENGINE_LOCK_OWNER_<ENGINE> carries the owner's process id) instead of waiting on its parent. Waiting prints who
 holds the lock once a minute. When LIBERAFX_LOCK_WAIT_LOG names a file, each enter appends one JSON line
-{engine, purpose, waitSeconds} to it (Select-Tests reads it).
+{engine, purpose, waitSeconds} to it (Select-Tests reads it). When LIBERAFX_LOCK_GIVE_UP names a file, a wait ends with GivenUp as
+soon as that file is there: the local CI's way to withdraw a request whose job still waits (a job that has its lock goes on).
 
 The files, their fields and the order of the steps are those of the old Tools/EngineLock.psm1, which older checkouts still
 use: docs/design/python-scripts.md."""
@@ -54,6 +55,10 @@ _sleep = time.sleep
 
 class LockTimeout(Exception):
     """The lock did not come free in time. The local CI looks for the messages: such a run says nothing about the code."""
+
+
+class GivenUp(LockTimeout):
+    """Nobody wants the lock any more (LIBERAFX_LOCK_GIVE_UP)."""
 
 
 class NotQuiet(LockTimeout):
@@ -298,6 +303,14 @@ class EngineLocks:
                 self._show_load('at the start')
         return holder
 
+    @staticmethod
+    def _pause(seconds: float) -> None:
+        """Every wait of this class sleeps here."""
+        wish = os.environ.get('LIBERAFX_LOCK_GIVE_UP')
+        if wish and os.path.exists(wish):
+            raise GivenUp('Nobody waits for this job any more: the lock is given up.')
+        _sleep(seconds)
+
     def _take(self, name: str, purpose: str, begin: float, deadline: float, timeout_minutes: float, exclusive: bool, taken: list[int],
               drain_minutes: float, retry_minutes: float, max_give_backs: int) -> int:
         slots = slot_count(name)
@@ -315,7 +328,7 @@ class EngineLocks:
             if _now() > deadline:
                 raise LockTimeout(f"Engine lock '{name}' not taken after {timeout_minutes:g} minutes: {text}")
             self._report(f"Waiting for engine lock '{name}': {text} ...")
-            _sleep(5)
+            self._pause(5)
 
         while True:
             # Scripts from before the per-engine locks take one 'engine' lock for everything: wait for it too.
@@ -395,7 +408,7 @@ class EngineLocks:
             while _now() < resume:
                 if _now() > deadline:
                     raise LockTimeout(f"The measuring lock waited {timeout_minutes:g} minutes for: {'; '.join(self._other_jobs())}.")
-                _sleep(1)
+                self._pause(1)
             retry_minutes = min(retry_minutes * 2, 16)
 
     def _take_slots(self, name: str, slots: int, exclusive: bool, queued: dict | None, record: bytes, taken: list[int],
@@ -446,7 +459,7 @@ class EngineLocks:
                     self._restore_variable('measure')
                     raise NotQuiet(f'Not measured: the machine is not quiet. Outside every engine lock: {whom}. End it if it is yours; this tool never does.')
                 self._report(f'Measuring lock: the machine is not quiet, outside every engine lock: {whom}; waiting for it to end ...')
-                _sleep(5)
+                self._pause(5)
                 continue
             whom = '; '.join(others)
             if _now() > deadline:
@@ -457,7 +470,7 @@ class EngineLocks:
                 return False
             until = ' (keeping the lock until the machine is quiet)' if keep else ''
             self._report(f'Measuring lock: waiting for {whom} to end{until} ...')
-            _sleep(5)
+            self._pause(5)
         self.say('Measuring lock: the machine is quiet.')
         return True
 

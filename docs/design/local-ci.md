@@ -72,8 +72,8 @@ any open state -> cancelled, and for land also -> rejected
 
 - When idle, a collected run starts 15 minutes (`collectMinutes`) after the oldest waiting request, or at once with `now`.
 - What arrives during a run waits for the next one. A long run uses up the 15 minutes, so the next one then starts directly.
-- Try and measure requests run before a collected run, at most three (`maxBetween`) in a row, so they cannot starve it. They never
-  interrupt one.
+- Try requests run before a collected run, at most three (`maxBetween`) in a row, so they cannot starve it. They never interrupt one.
+- A measure request starts only when no request for landing waits, because it needs the whole machine.
 
 ## The candidate
 
@@ -179,9 +179,41 @@ outside a run, when the Godot build folder or the Unreal plugin link belongs to 
 one just built. The run then does not count: the build outputs are deleted, it is built from nothing and tested once more. If the
 check fails again, the requests are held. A build that an earlier, interrupted run made from the same sources is accepted.
 
+Before a build, `Select-Tests` deletes a native build folder whose `CMakeCache.txt` names other sources than the checkout's `Core` (the folder
+was moved, or belongs to another checkout), because CMake refuses it.
+
 This looks from the outside. Building the source key into each binary would be stronger, but changes product code.
 
+## Fixtures are kept
+
+Making the compiler fixtures needs a native build, a .NET build and more than 70 runs of the writers. The fixtures of the last 12 different
+inputs are kept in `work/fixture-cache`, so a request that changes nothing they are made from copies them, in seconds, without a build.
+`Tools/liberatools/fixture_cache.py` does this for every run of `Select-Tests`, also an agent's. Runs that land use it too.
+
+A stale fixture must be impossible, so the key works the other way round: everything is an input, unless it is on a short list.
+
+- **In the key:** every tracked file of the commit, every local change, every ignored file that is not a build output, MSBuild's files in the
+  folders above, the versions of .NET, CMake, the C++ compiler and Python, the variables the programs read, and the exact commands with their folders.
+- **Left out (`NOT_READ`):** `Plugins`, `Tools`, `.agents`, `.github`, `docs/design`, and Core's tests and benchmarks. A file in there is an input
+  again when a project file outside names it, or when it is listed in `READ_ANYWAY`.
+- **Unknown means "make it":** no git, a tool without a version, a project path that cannot be resolved, or a new line in a C# file or in
+  `regen-fixtures.py` that names one of these folders gives no key. The run then makes the fixtures and says why. `Test-FixtureCache.py` fails in the last case, so it is noticed.
+- Most packages hold ids that are new each time they are made, so kept ones are not byte for byte what a new run would write, but just as valid.
+- Nothing is kept when a writer failed or when an input changed during the run. A kept file whose hash is wrong makes the entry worthless.
+
+`Tools/Test-FixtureCache.py` (suite `docs-links`) changes a converter file, a Core file, a fixture source and others, one at a time, and checks that the
+result is new each time. `--prove <folder>` makes the real fixtures with and without all the files that are left out and compares them; run it
+after changing one of the lists. `LIBERAFX_FIXTURE_CACHE=off` always makes the fixtures.
+
+When they are made, up to 8 writers run at a time (`LIBERAFX_FIXTURE_JOBS`). Suites that only load `liberafx_native` build that library and not the native
+tests. The .NET test program is built for an engine suite only when a chosen test has a `driver`.
+
+A try run whose fixtures could not be built or made says `NOT TESTED` in its first line.
+
 ## Locks
+
+A try or measure request that is cancelled while its job waits for a lock gives the wait up within seconds (`LIBERAFX_LOCK_GIVE_UP`,
+`Tools/liberatools/engine_lock.py`). A job that already has its lock runs to its end.
 
 The runner holds no engine lock. `Select-Tests` and the engine runners take the same locks as always, so the CI and agents that still run
 engines themselves exclude each other. A lock that was not free in time is not a test failure: the requests go back to waiting.
@@ -209,5 +241,5 @@ own engine copies today.
 a time and checks that the matching scenario notices; run it after changing the CI.
 
 Measured with one real Godot smoke (2026-12-19, busy machine): the first run 13 min without lock waits, because it builds everything and
-regenerates the fixtures; the second, with warm builds, 2 min 46 s, of which the fixtures take 2 min 11 s. A test that needs compiler
-fixtures regenerates them every time, also in a try run.
+regenerates the fixtures; the second, with warm builds, 2 min 46 s, of which the fixtures take 2 min 11 s. Since
+2026-12-22 the fixtures are made again only when one of their inputs changed.

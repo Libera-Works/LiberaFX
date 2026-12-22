@@ -21,6 +21,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from liberatools import engine_run, files, paths, processes, test_selection
+from liberatools.local_ci import store
 from liberatools.local_ci import tests as ci_tests
 
 TOOLS = Path(__file__).resolve().parent
@@ -416,6 +417,12 @@ def broken_before_every_test(world: World) -> None:
     wait_until(lambda: world.state(a) == 'held', 'the request is held')
     world.stop_runner(runner)
     check('suite:fixtures-regen keeps 1 test name(s) from running; not from any request' in world.detail(a), f'it says what is in the way: {world.detail(a)}')
+    world.change('two', {'features/b.txt': BETTER})
+    attempt = world.try_run('two', 'godot:b')
+    world.run_once()
+    world.is_state(failed=attempt)
+    first = (world.root / f'requests/{attempt}/result.txt').read_text(encoding='utf-8').splitlines()[0]
+    check('NOT TESTED, the fixtures could not be built or made: error: no fixtures' in first, f'the first line of the try says so: {first}')
 
 
 def an_engine_suite_without_tests(world: World) -> None:
@@ -482,17 +489,18 @@ def crash_in_the_middle(world: World) -> None:
     world.config(collectMinutes=0)
     a, runner = world.submit('one'), world.start_runner()
     wait_until(lambda: len(world.calls()) == 1, 'the run starts')
-    child = world.json('runner.json')['child']['pid']
+    child = world.json('runner.json')['child']
     runner.kill()
     runner.wait()
     world.is_state(testing=a)
     # The same request would pass in no time now, so only a new run can make it green.
-    check(processes.is_running(child), 'the test process outlives the runner')
+    check(store.is_process(child['pid'], child['started']), 'the test process outlives the runner')
     world.change('fast', {'features/a.txt': 'fine again\n'})
     world.good('cancel', '--id', a)
     b = world.submit('fast')
     world.run_once()
-    check(not processes.is_running(child), 'the next runner stops what the last one left')
+    # With its start time: on a busy machine another program may have its process id by now.
+    check(not store.is_process(child['pid'], child['started']), 'the next runner stops what the last one left')
     world.is_state(cancelled=a, green=b)
     check(len(world.calls()) == 2, f'nothing of the old run counts: {world.calls()}')
 
@@ -731,6 +739,48 @@ def no_runner_held_timing(world: World) -> None:
     check(world.result(bad)['headline'].endswith('ended with 7'), 'the exit code is told')
 
 
+def withdrawn_while_it_waits_for_a_lock(world: World) -> None:
+    world.config(collectMinutes=60)
+    world.change('one', {'features/a.txt': BETTER})
+    runner = world.start_runner()
+    for engine, waits in (('unity', 'waiting for unity'), ('measure', "Waiting for engine lock 'measure'")):   # the quiet machine, and the lock itself
+        # Somebody else's job, which goes on.
+        other = subprocess.Popen([sys.executable, str(TOOLS / 'Invoke-WithEngineLock.py'), '--engine', engine, '--purpose', 'somebody else', '--',
+                                  sys.executable, '-c', 'import time; time.sleep(120)'], env=engine_run.environment(world.variables), stdout=subprocess.PIPE)
+        try:
+            wait_until(lambda: (world.folder / f'locks/{engine}.lock').exists(), 'somebody holds the lock')
+            time.sleep(1)
+            name = re.search(r'Timing (\d+)', world.good('measure', '--commit', BATCH, '--run', sys.executable, '-c', 'print(1)'))[1]
+            log = world.root / 'runs'
+            wait_until(lambda: any(waits in file.read_text(encoding='utf-8', errors='replace') for file in log.glob('*/*measure/measure.log')
+                                   if file.parent.parent.name == world.json(f'requests/{name}/state.json')['run']), f'the timing waits: {waits}')
+            check(world.state(name) == 'running', 'and it runs')
+            world.good('cancel', '--id', name)
+            wait_until(lambda: world.state(name) == 'cancelled', 'the runner notices the cancel while the job waits', 20)
+            after = world.try_run('one', 'godot:a')
+            wait_until(lambda: world.state(after) == 'passed', 'the runner goes on with the next request', 30)
+            check(other.poll() is None, "somebody else's job goes on")
+            check(engine == 'measure' or not (world.folder / 'locks/measure.lock').exists(), 'the measuring lock is free again')
+        finally:
+            processes.stop_tree(other.pid)
+            other.wait()
+            other.stdout.close()
+    world.stop_runner(runner)
+
+
+def a_timing_waits_for_landings(world: World) -> None:
+    world.config(collectMinutes=0.1)
+    world.change('one', {'features/a.txt': BETTER})
+    timing = re.search(r'Timing (\d+)', world.good('measure', '--commit', BATCH, '--run', sys.executable, '-c', 'print(1)'))[1]
+    a, attempt = world.submit('one'), world.try_run('one', 'godot:a')
+    runner = world.start_runner()
+    wait_until(lambda: world.state(timing) == 'passed', 'the timing runs in the end')
+    world.is_state(green=a, passed=attempt)
+    world.stop_runner(runner)
+    order = sorted((world.json(f'requests/{name}/state.json')['run'], name) for name in (a, attempt, timing))
+    check([name for _, name in order] == [attempt, a, timing], f'the try, the landing, then the timing that was handed in first: {order}')
+
+
 def stale_build(world: World) -> None:
     library = world.root / 'godot' / processes.library_name('liberafx_godot')
     world.change('one', {'features/a.txt': BETTER})
@@ -844,7 +894,7 @@ SCENARIOS = {function.__name__.replace('_', ' '): function for function in (
     conflict_at_submit, conflict_of_stacked_work, green_lands_after_review, change_that_needs_no_test, one_of_three_is_bad, a_file_in_no_feature, the_check_breaks,
     a_gap_that_shows_late, retest_affected_only, two_bad_ones_two_suites, clash_and_new_test, older_failure, broken_before_every_test,
     an_engine_suite_without_tests, pre_release_suites_are_refused, logs_of_the_compile_suites, unreal_run_to_its_end, intermittent_failure, intermittent_beside_a_bad_one, crash_in_the_middle, half_done_run_starts_again,
-    batch_moved_meanwhile, taken_back_after_green, handed_in_again_after_green, stacked_work, collecting_and_try_runs, no_runner_held_timing,
+    batch_moved_meanwhile, taken_back_after_green, handed_in_again_after_green, stacked_work, collecting_and_try_runs, no_runner_held_timing, withdrawn_while_it_waits_for_a_lock, a_timing_waits_for_landings,
     generated_page, generated_page_beside_a_conflict, generator_that_fails,
     stale_build, a_commit_from_before_an_ignore_rule, links_into_other_checkouts, start_lets_the_caller_go, the_scripts_change)}
 
@@ -882,6 +932,9 @@ MUTATIONS = [
     ('runner', "if any(item.key == note['test'] for item in run.failed):", "if False:", broken_before_every_test, 'a broken preparation is tried for ever'),
     ('runner', "if not once and own_files() != loaded:", "if False:", the_scripts_change, 'the runner goes on with old scripts'),
     ('runner', "stdout=out, stderr=errors, close_fds=True", "stdout=None, stderr=None, close_fds=False", start_lets_the_caller_go, 'the runner keeps the output of start'),
+    ('runner', "ci.give_up = ci.file(name, 'cancel')", "ci.give_up = None", withdrawn_while_it_waits_for_a_lock, 'a cancel waits for the end of the job'),
+    ('runner', "request['kind'] == 'measure' and not land]", "request['kind'] == 'measure']", a_timing_waits_for_landings, 'a timing goes before a landing'),
+    ('runner', "early = next((item", "early = None and next((item", broken_before_every_test, 'a try does not say that nothing was tested'),
     ('store', "if gone:", "if False:", one_of_three_is_bad, 'stacked work lands without its base'),
     ('build', "or os.path.islink(os.path.join(folder, name)) or os.path.isjunction(os.path.join(folder, name))", "", links_into_other_checkouts, 'the copied project brings a link along'),
     ('tests', "if engines or _engine_suite(ci, tests):", "if engines:", an_engine_suite_without_tests, 'the suite is skipped for want of an engine'),

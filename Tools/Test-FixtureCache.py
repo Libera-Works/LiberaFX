@@ -1,0 +1,270 @@
+"""Checks that kept fixtures are never stale (Tools/liberatools/fixture_cache.py and the "keep" suites of suite_run.py).
+
+  python Tools/Test-FixtureCache.py            seconds: small throw-away repositories, no build
+  python Tools/Test-FixtureCache.py --prove <folder>
+      minutes: makes the real fixtures in the new folder <folder>, from HEAD and from HEAD without every file that the key
+      leaves out, and compares them. Run it after a change of NOT_READ, READ_ANYWAY or REVIEWED."""
+import argparse
+import contextlib
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace
+
+from liberatools import engine_run, files, fixture_cache, paths, suite_run
+
+TOOLS = {'tool:test': '1'}
+FILES = {
+    '.gitignore': 'obj/\n*.user\nlocal.props\n', 'Core/Source/Math.cpp': 'core 1', 'Core/CMakeLists.txt': 'cmake 1', 'Converter/Cpu/Lowering.cs': 'converter 1',
+    'Tests/Fixtures.cs': 'fixture source 1', 'Tests/Tests.csproj': '<Compile Include="..\\Plugins\\Unity\\Shared.cs" />\n<Compile Include="..\\Plugins\\Unity\\More\\**\\*.cs" />',
+    'Plugins/Unity/Shared.cs': 'shared 1', 'Plugins/Unity/More/Deep/Other.cs': 'other 1', 'Plugins/Unity/Editor/Window.cs': 'window 1', 'Plugins/Unreal/Source/Actor.cpp': 'actor 1',
+    'Plugins/Godot/Tests/clock.lfxproj': 'clock 1', 'Core/tests/MathTests.cpp': 'test 1', 'docs/design/note.md': 'note 1', 'docs/site/page.md': 'page 1',
+    '.agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.py': 'producer 1', 'Tools/Other.py': 'other 1'}
+# A changed one of these gives new fixtures ...
+READ = ['Core/Source/Math.cpp', 'Core/CMakeLists.txt', 'Converter/Cpu/Lowering.cs', 'Tests/Fixtures.cs', 'Tests/Tests.csproj', 'Plugins/Unity/Shared.cs',
+        'Plugins/Unity/More/Deep/Other.cs', 'Plugins/Godot/Tests/clock.lfxproj', 'docs/site/page.md',
+        '.agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.py']
+# ... and of these does not.
+NOT_READ = ['Plugins/Unity/Editor/Window.cs', 'Plugins/Unreal/Source/Actor.cpp', 'Core/tests/MathTests.cpp', 'docs/design/note.md', 'Tools/Other.py']
+# The stand-in for the build and the writers: everything they read, in one file.
+MAKE = ("import pathlib, sys; out = pathlib.Path(sys.argv[1]); out.mkdir(exist_ok=True); pathlib.Path('../made').open('a').write('x'); "
+        f"(out / 'all.txt').write_text('|'.join(pathlib.Path(name).read_text() for name in {READ!r})); (out / 'second.txt').write_text('2')")
+
+
+def check(condition: object, what: str) -> None:
+    if not condition:
+        raise AssertionError(f'expected: {what}')
+
+
+class World:
+    def __init__(self, folder: Path):
+        self.folder, self.repo, self.work = folder, folder / 'repo', folder / 'work'
+        for path, text in FILES.items():
+            self.write(path, text)
+        self.git('init', '-q')
+        self.git('add', '-A')
+        self.commit()
+
+    def git(self, *arguments: str) -> None:
+        subprocess.run(['git', '-C', str(self.repo), '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'core.autocrlf=false', *arguments],
+                       check=True, capture_output=True)
+
+    def write(self, path: str, text: str) -> None:
+        (self.repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (self.repo / path).write_text(text, encoding='utf-8')
+
+    def commit(self) -> None:
+        self.git('commit', '-qam', 'change')
+
+    def key(self, *commands: str, **tools: str) -> str:
+        return fixture_cache.find_inputs(self.repo, list(commands), TOOLS | tools).key
+
+    def refused(self, reason: str) -> None:
+        try:
+            self.key()
+        except fixture_cache.Unknown as error:
+            check(reason in str(error), f'no key because of "{reason}", not: {error}')
+        else:
+            raise AssertionError(f'expected: no key ({reason})')
+
+    def run(self, code: str = MAKE) -> tuple[str, str, bool]:
+        """One run of a "keep" suite as Select-Tests does it. Gives the made file, the output, and whether it was made in this run."""
+        suites = {'make': {'title': 'make', 'keep': True, 'steps': [{'run': [sys.executable, '-c', code, '{fixtures}'], 'expect': ['{fixtures}/all.txt']}]}}
+        selection = SimpleNamespace(repository=self.repo, impact=SimpleNamespace(suites=suites, setup={}), selected=['make'], scope={}, direct=['make'], required_by={})
+        values = {'work': str(self.work), 'fixtures': str(self.work / 'fixtures'), 'nativeBuild': str(self.work / 'native')}
+        self.work.mkdir(exist_ok=True)
+        before, output = self.made(), io.StringIO()
+        with contextlib.redirect_stdout(output):
+            passed = suite_run.SuiteRun(selection, values, suite_run.Options()).suite('make')
+        file = self.work / 'fixtures/all.txt'
+        return file.read_text() if passed else 'FAILED', output.getvalue(), self.made() > before
+
+    def made(self) -> int:
+        return len((self.folder / 'made').read_text()) if (self.folder / 'made').exists() else 0
+
+
+def a_changed_input_gives_new_fixtures(world: World) -> None:
+    first, output, made = world.run()
+    check(made and 'none are kept yet' in output, f'the first run makes them: {output}')
+    again, output, made = world.run()
+    check(not made and again == first and 'Took the kept fixtures' in output, f'the same inputs: taken: {output}')
+    for path in READ:
+        old = FILES[path]
+        new = old.replace('1', '2') if '1' in old else old + '\n<!-- 2 -->'
+        world.write(path, new)   # not committed yet
+        text, output, made = world.run()
+        check(made and text != first and new in text and path in output, f'a changed {path} gives new fixtures, and the output says why: {output}')
+        world.commit()
+        check(world.run()[0] == text, f'{path} committed: the new fixtures')
+        world.write(path, old)
+        world.commit()
+        text, output, made = world.run()
+        check(not made and text == first, f'back to the old {path} (another branch): the old fixtures, not made again: {output}')
+    for path in NOT_READ:
+        world.write(path, 'changed')
+        check(not world.run()[2], f'a changed {path} makes nothing')
+        world.commit()
+        check(not world.run()[2], f'a committed {path} makes nothing')
+
+
+def everything_else_in_the_key(world: World) -> None:
+    first = world.key('step')
+    check(first == world.key('step'), 'the same key twice')
+    check(len({first, world.key('other step'), world.key('step', **{'tool:test': '2'})}) == 3, 'the commands and the tools are in the key')
+    os.environ['LIBERAFX_SOME_SWITCH'] = '1'
+    check(world.key('step') != first, 'a variable of the programs is in the key')
+    del os.environ['LIBERAFX_SOME_SWITCH']
+    world.write('Tests/obj/x.cs', 'built')
+    check(world.key('step') == first, 'build output is no input')
+    for path in ('Core/Source/New.cpp', 'Tests/Tests.csproj.user', 'local.props'):   # unknown to git, ignored by git
+        world.write(path, 'new')
+        check(world.key('step') != first, f'{path} is an input')
+        (world.repo / path).unlink()
+    (world.repo / 'Core/Source/Math.cpp').unlink()
+    check(world.key('step') != first, 'a deleted file is a change')
+    world.write('Core/Source/Math.cpp', FILES['Core/Source/Math.cpp'])
+    above = world.folder / 'Directory.Build.props'
+    above.write_text('<Project />')
+    check(world.key('step') != first, 'MSBuild files above the checkout are inputs')
+    above.unlink()
+    check(world.key('step') == first, 'and everything back gives the first key')
+
+
+def what_is_unknown_gives_no_key(world: World) -> None:
+    world.write('Tests/Reader.cs', '// "Plugins" is only a comment\nvar text = File.ReadAllText(Path.Combine(root, "Plugins", "Unreal", "Actor.cpp"));')
+    world.refused('Tests/Reader.cs names a folder')
+    first = world.run()
+    check(first[2] and world.run()[2] and 'made and not kept' in first[1], 'without a key every run makes them')
+    world.write('Tests/Reader.cs', '// "Plugins/Unreal" is only a comment')
+    world.key()
+    producer = '.agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.py'
+    world.write(producer, "steps.add(Step('new', [program, str(repo / 'Plugins/Unreal/x')]))\n" * (fixture_cache.REVIEWED[producer] + 1))
+    world.refused('regen-fixtures.py names a folder')
+    world.write(producer, FILES[producer])
+    world.write('Tests/Tests.csproj', '<Compile Include="..\\Plugins\\$(Engine)\\*.cs" />')
+    world.refused('names ..')
+    world.write('Tests/Tests.csproj', FILES['Tests/Tests.csproj'])
+    world.git('update-index', '--assume-unchanged', 'Core/Source/Math.cpp')
+    world.refused('git does not watch Core/Source/Math.cpp')
+    world.git('update-index', '--no-assume-unchanged', 'Core/Source/Math.cpp')
+    world.key()
+    files.remove_tree(world.repo / '.git')
+    os.environ['GIT_CEILING_DIRECTORIES'] = str(world.folder)
+    world.refused('git')
+
+
+def damaged_and_half_made(world: World) -> None:
+    first = world.run()[0]
+    entry = next((world.work / 'fixture-cache').iterdir()) / 'files'
+    for damage in (lambda: (entry / 'all.txt').write_text('damaged'), lambda: (entry / 'second.txt').unlink(), lambda: (entry / 'more.txt').write_text('more')):
+        damage()
+        text, _, made = world.run()
+        check(made and text == first, 'a damaged entry is made again')
+    (world.work / 'fixtures/all.txt').write_text('an engine wrote here')
+    (world.work / 'fixtures/more.txt').write_text('and here')
+    text, _, made = world.run()
+    check(not made and text == first and not (world.work / 'fixtures/more.txt').exists(), 'the folder is a fresh copy in every run')
+    world.write('Core/Source/Math.cpp', 'core 3')
+    check(world.run(MAKE + '; sys.exit(1)')[0] == 'FAILED' and world.run()[2], 'fixtures of a failed run are not kept')
+    world.write('Core/Source/Math.cpp', 'core 4')
+    moving = MAKE + "; pathlib.Path('Core/Source/Math.cpp').write_text('core 5')"
+    check('Not kept: an input changed' in world.run(moving)[1], 'an input that changes meanwhile')
+    text, _, made = world.run()
+    check(made and 'core 5' in text, 'then the next run makes them')
+    for number in range(fixture_cache.KEPT + 2):
+        world.write('Core/Source/Math.cpp', f'core number {number}')
+        world.run()
+    check(len(list((world.work / 'fixture-cache').iterdir())) == fixture_cache.KEPT, 'old ones are removed')
+
+
+def a_native_folder_of_other_sources(world: World) -> None:
+    selection = SimpleNamespace(repository=world.repo, impact=SimpleNamespace(suites={}, setup={}), selected=[], scope={})
+    run = suite_run.SuiteRun(selection, {'work': str(world.work), 'nativeBuild': str(world.work / 'native')}, suite_run.Options())
+    cache = world.work / 'native/CMakeCache.txt'
+    for source, stays in ((world.repo / 'Core', True), (world.repo / 'Runtime', False), (world.folder / 'other/Core', False)):
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_text(f'A:STRING=1\nCMAKE_HOME_DIRECTORY:INTERNAL={source.as_posix()}\n')
+        with contextlib.redirect_stdout(io.StringIO()):
+            run.remove_foreign_build()
+        check(cache.exists() == stays, f'a native folder made for {source} {"stays" if stays else "goes"}')
+
+
+def this_repository(_: World) -> None:
+    """Every place where the real sources name a folder outside the key was looked at (REVIEWED), so the CI can keep its fixtures."""
+    found = fixture_cache.repository_files(paths.REPOSITORY)
+    for path in ('Plugins/Unity/Runtime/Renderer/Sprite/LiberaFxParticleSpriteAnimation.cs', 'Tools/Packaging/Native/LiberaFxNative.targets',
+                 'Core/CMakeLists.txt', 'Tests/Program.cs', '.agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.py'):
+        check(path in found, f'{path} is an input')
+    for pattern in fixture_cache.READ_ANYWAY:
+        check(any(fixture_cache._pattern(pattern).fullmatch(path) for path in found), f'READ_ANYWAY names files that exist: {pattern}')
+    commands = json.loads((paths.REPOSITORY / 'Tools/test-impact.json').read_text(encoding='utf-8'))
+    check([name for name, suite in commands['suites'].items() if suite.get('keep')] == ['fixtures-regen'], 'only the fixtures are kept')
+
+
+SCENARIOS = [a_changed_input_gives_new_fixtures, everything_else_in_the_key, what_is_unknown_gives_no_key, damaged_and_half_made,
+             a_native_folder_of_other_sources, this_repository]
+
+
+# --- The proof with the real fixtures -------------------------------------------------------------------------------------
+def prove(folder: Path) -> int:
+    """All checkouts take turns at one path and one work folder, because fixtures may hold a path. Most packages hold ids that are new in
+    every run, so the files that are the same in two normal runs must be the same without the left-out files, and of the others the
+    size (compressed ids change it by a few bytes). A writer that misses a file fails."""
+    repo, work = folder / 'checkout', folder / 'work'
+    subprocess.run(['git', '-C', str(paths.REPOSITORY), 'worktree', 'add', '--quiet', '--detach', str(repo), 'HEAD'], check=True)
+    made = []
+    try:
+        for name in ('whole', 'again', 'without'):
+            if name == 'without':
+                inputs = fixture_cache.repository_files(repo)
+                runs_the_build = ('Tools/Select-Tests.py', 'Tools/test-impact.json', 'Tools/test-features.json')
+                left_out = [path for path in fixture_cache._git(repo, 'ls-files', '-z') if path not in inputs and path not in runs_the_build]
+                for path in left_out:
+                    (repo / path).unlink()
+                print(f'Without {len(left_out)} files, such as {", ".join(left_out[::len(left_out) // 5])}', flush=True)
+            with open(folder / f'{name}.log', 'wb') as log:
+                subprocess.run([sys.executable, str(repo / 'Tools/Select-Tests.py'), '--run', '--only-suite', 'fixtures-regen', '--engines', 'None', '--work-root', str(work)],
+                               check=True, cwd=repo, env=engine_run.environment({'LIBERAFX_FIXTURE_CACHE': 'off'}), stdout=log, stderr=subprocess.STDOUT)
+            found = {}
+            for path, value in fixture_cache.Cache._content(work / 'fixtures').items():
+                if not path.startswith('_logs/'):
+                    name = re.sub('[0-9a-f]{32}', '<id>', path)   # some files are named after such an id
+                    while name in found:
+                        name += '+'
+                    found[name] = (value, (work / 'fixtures' / path).stat().st_size)
+            made.append(found)
+    finally:
+        subprocess.run(['git', '-C', str(paths.REPOSITORY), 'worktree', 'remove', '--force', str(repo)], check=False)
+    whole, again, without = made
+    steady = {path for path in whole if whole[path] == again.get(path)}
+    different = sorted({path for path in whole.keys() | without.keys() if path not in whole or path not in without} | {path for path in steady if whole[path] != without.get(path)}
+                       | {path for path in whole.keys() & without.keys() if abs(whole[path][1] - without[path][1]) > 64 + whole[path][1] // 100})
+    print(f'{len(whole)} fixtures, {len(steady)} of them the same in every run; {len(different)} different without the left-out files' + ''.join(f'\n  {path}' for path in different))
+    return 1 if different or not steady else 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--prove', type=files.full_path, metavar='FOLDER')
+    options = parser.parse_args()
+    if options.prove:
+        return prove(options.prove)
+    failed = 0
+    for scenario in SCENARIOS:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            try:
+                scenario(World(Path(folder).resolve()))
+                print(f'PASS {scenario.__name__}')
+            except Exception as error:
+                failed += 1
+                print(f'FAIL {scenario.__name__}: {type(error).__name__}: {error}')
+    return 1 if failed else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

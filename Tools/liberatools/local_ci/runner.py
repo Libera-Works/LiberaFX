@@ -200,10 +200,13 @@ class _LandRun:
 def _single(ci: Ci, request: dict) -> None:
     folder, name = _new_run(ci), request['id']
     store.set_state(ci, name, 'running', run=folder.name)
+    ci.give_up = ci.file(name, 'cancel')
     try:
         (_try if request['kind'] == 'try' else _measure)(ci, request, folder)
     except Exception as error:   # as in _land_run
-        _failed(ci, f'Request {name}', [name], error, folder.name)
+        _failed(ci, f'Request {name}', [name], error, folder.name)   # a withdrawn one goes back to waiting, where the loop closes it
+    finally:
+        ci.give_up = None
 
 
 def _try(ci: Ci, request: dict, folder: RunFolder) -> None:
@@ -214,7 +217,11 @@ def _try(ci: Ci, request: dict, folder: RunFolder) -> None:
         more['captures'] = str(result.log / 'captures')
     if result.failed:
         more['excerpt'] = [line for item in result.failed for line in item.excerpt]
-        store.close_request(ci, name, 'failed', ', '.join(item.key for item in result.failed), more)
+        # Without fixtures no wanted test had its turn: that is not a failure of these tests, and the first line must say so.
+        early = next((item for item in result.failed if item.key == 'suite:fixtures-regen' and item.key not in wanted), None)
+        why = next((line for line in early.excerpt[1:] if 'FAILED' in line or 'error' in line), early.excerpt[0]) if early else ''
+        headline = f'NOT TESTED, the fixtures could not be built or made: {why}' if early else ', '.join(item.key for item in result.failed)
+        store.close_request(ci, name, 'failed', headline, more)
     else:
         store.close_request(ci, name, 'passed', ', '.join(wanted), more)
 
@@ -311,8 +318,9 @@ def _work(ci: Ci, once: bool, loaded: str) -> bool:
             if not once and own_files() != loaded:
                 return True
             waiting = store.without_closed(ci, ci.requests('waiting'))
-            single = [request for request in waiting if request['kind'] != 'land']
             land = [request for request in waiting if request['kind'] == 'land']
+            # A timing needs the whole machine for itself, so it starts only when no change waits for landing.
+            single = [request for request in waiting if request['kind'] == 'try' or request['kind'] == 'measure' and not land]
             due = land and (once or hurry.exists() or store.age_minutes(land[0]['submitted']) >= ci.config.collectMinutes)
             if single and (not due or singles < ci.config.maxBetween):
                 singles += 1

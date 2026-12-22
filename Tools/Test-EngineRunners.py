@@ -425,7 +425,8 @@ def dotnet(root: Path) -> None:
 
 def fixture_writers(root: Path) -> None:
     program, output = write(root / 'bin' / TEST_PROGRAM), root / 'out'
-    bench = Bench(root / 'bench', 'regen-fixtures', [{'when': '--fluid-2d-fixtures', 'exit': 9}, {'when': '.', 'out': ['done', '   at System.X']}])
+    bench = Bench(root / 'bench', 'regen-fixtures', [{'when': '--fluid-2d-fixtures', 'exit': 9}, {'when': '--spawnable-package-binary|clock.lfxproj', 'sleep': 0.5},
+                                                   {'when': '.', 'out': ['done', '   at System.X']}])
     write(output / 'stale.txt')
     variables = {'LIBERAFX_TEST_BIN': str(program.parent), 'LIBERAFX_DATA_ROOT': str(root / 'data'), 'LIBERAFX_UNREAL_TEST_BONE_PATH': ''}
     code, text = bench.run(output, **variables)
@@ -434,7 +435,16 @@ def fixture_writers(root: Path) -> None:
     check(bench.call(f"--direct-draw-fixture {output / 'direct-ribbon.lfxp'}")['words'][-1] == 'ribbon', 'Fixtures: further arguments')
     check(bench.call('--source-batch-contracts')['env'].get('LIBERAFX_UNREAL_TEST_BONE_PATH') == 'Root/pelvis/thigh_r/calf_r/foot_r'
           and bench.call('--game-io')['env'].get('LIBERAFX_INSTANCE_GAMEIO_FIXTURES') == str(output / 'gameio'), 'Fixtures: the folder variables')
-    check(len(bench.calls()) == len(list((output / '_logs').iterdir())) > 60, 'Fixtures: a log per step')
+    calls = bench.calls()
+    check(len(calls) == len(list((output / '_logs').iterdir())) > 60, 'Fixtures: a log per step')
+    check(len({call['env'].get('LIBERAFX_DATA_ROOT') for call in calls}) == len(calls), 'Fixtures: a data folder of its own for every step')
+    # What needs an earlier step's file or build starts after that step has ended, whatever else runs beside it.
+    begins = {' '.join(json.loads(file.read_text(encoding='utf-8'))['words']): int(file.name.split('-')[1]) for file in bench.calls_folder.glob('call-*.json')}
+
+    def begin(text: str) -> int:
+        return next((time for words, time in begins.items() if text in words), 0)
+    for first, second in (('--spawnable-package-binary', str(output / 'ribbon/ribbon.lfxp')), ('clock.lfxproj', '--export ')):
+        check(0 < begin(first) <= begin(second) - 5e8, f'Fixtures: {second} waits for {first}')
 
 
 def ribbon_fixture(root: Path) -> None:

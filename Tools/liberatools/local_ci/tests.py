@@ -83,6 +83,8 @@ def run_program(ci: Ci, command: list[str], log: Path, variables: dict[str, str]
     temporary = str(ci.root / 'tmp')
     changes = {'TEMP': temporary, 'TMP': temporary, 'TMPDIR': temporary, 'UE-LocalDataCachePath': str(ci.root / 'ddc'),
                'LIBERAFX_PREVIEW_LOOPBACK_ONLY': '1', 'LIBERAFX_REQUIRE_NO_SKIPS': None, 'LIBERAFX_TEST_CAPTURES': None, 'PYTHONIOENCODING': 'utf-8'}
+    if ci.give_up:
+        changes['LIBERAFX_LOCK_GIVE_UP'] = str(ci.give_up)
     with open(log, 'wb') as output, open(f'{log}.err', 'wb') as errors:
         process = subprocess.Popen(command, cwd=ci.worktree, stdin=subprocess.DEVNULL, stdout=output, stderr=errors,
                                    env=engine_run.environment(changes, variables or {}), **processes.hidden_window())
@@ -92,7 +94,10 @@ def run_program(ci: Ci, command: list[str], log: Path, variables: dict[str, str]
     try:
         while True:
             try:
-                return process.wait(min(1, poll))
+                code = process.wait(min(1, poll))
+                if code and ci.give_up and ci.give_up.exists():   # it gave its lock wait up, or failed and nobody wants to know
+                    raise CannotRun('withdrawn', later=True)
+                return code
             except subprocess.TimeoutExpired:
                 pass
             if stop_wanted(ci, now=True):

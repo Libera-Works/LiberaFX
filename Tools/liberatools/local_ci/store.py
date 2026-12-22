@@ -67,6 +67,7 @@ class Ci:
             raise ValueError(f'Not a git checkout: {repository}')
         self.git_dir = found.stdout.strip()
         self.runner: dict | None = None   # what runner.json says, in the runner's own process
+        self.give_up: Path | None = None  # when this file appears, the running job stops waiting for a lock
         self._depth = 0
 
     @contextlib.contextmanager
