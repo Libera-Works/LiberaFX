@@ -624,9 +624,9 @@ private:
     bool deliverGameIoEvents();
     static bool alive(std::uint64_t id) { return godot::ObjectDB::get_instance(id) != nullptr; }
 
-    // Takes what the host has sent into pendingEvents_; deliverGameIoEvents gives it to the game, always from a completed
-    // advance. What the start step sends waits here for the next one: no handler runs inside the game's own call.
-    void collectGameIoEvents();
+    // What deliverGameIoEvents has taken from the host and not given out yet: only while it runs. Between advances the
+    // events wait in Core's queue, those of the start step too (game-api.md 3.4): no handler runs inside the game's own
+    // call, and an event's Output Properties can be read only up to the first advance after it was taken.
     std::deque<NamedIoEvent> pendingEvents_;
     bool inStartStep_ = false;
     int runStartStep();

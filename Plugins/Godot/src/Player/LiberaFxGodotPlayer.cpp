@@ -358,15 +358,17 @@ int LiberaFxEffect::complete_shared(uint64_t generation, double elapsed, Result 
 {
     if (!playback_ || generation != playbackGeneration_) { return code(Result::NotReady); }
     if (result == Result::QueueRejected && playback_->packageHost) {
-        // #139, #376: the host does not advance while its events are unread. Take them, then advance again at the same time.
-        // The game gets them after that, with the completed advance: no handler runs before it.
+        // #139, #376: the host does not advance while its events are unread. The game gets them, then the host advances again
+        // at the same time. In the start step they stay unread, and the next advance goes on from there.
+        auto left = false; // a handler stopped, restarted or freed this node
         const auto delta = std::max(0.0, elapsed - playback_->elapsed);
         result = host::retryQueueRejected(*playback_->packageHost, elapsed, delta, result, [&] {
             if (playback_->renderer &&
                 playback_->renderer->drainEvents(*playback_->packageHost, playback_->gpu.get(), gpuError_) != Result::Ok) return false;
-            collectGameIoEvents();
-            return true;
+            left = !inStartStep_ && !deliverGameIoEvents();
+            return !left;
         });
+        if (left || (inStartStep_ && result == Result::QueueRejected)) return code(Result::Ok);
     }
         if (result == Result::Ok) {
             const auto clock = playback_->packageHost->timeSnapshot();
@@ -405,7 +407,6 @@ int LiberaFxEffect::complete_shared(uint64_t generation, double elapsed, Result 
             report_statistics(*playback_->packageHost); // #128: engine costs and counted drops
             // A Screen never stops playback: a failed query only leaves this effect out of the post process.
             static_cast<void>(publishPostProcess(*playback_->packageHost));
-            collectGameIoEvents();
             // The start step runs inside the game's call: its events, and the end of an effect that is over already, come
             // with the next advance.
             if (inStartStep_) return code(Result::Ok);

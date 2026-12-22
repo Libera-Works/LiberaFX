@@ -2,8 +2,8 @@ extends SceneTree
 
 # #290 (docs/design/game-api.md §2.6): what a handler of the effect's events may do: free the effect, restart it, force an
 # instance; when the events come (with a completed advance, never inside the game's own call); a call from another thread.
-# Fixtures: StartSignal.lfxp (On Start -> Output Signal "born"), RootGameIo.lfxp (Input Signal "trigger" -> Output Signal
-# "finished", Output Property "tint"), ScriptAction.lfxp ("trigger" -> "action.sample"), NestedReports.lfxp.
+# Fixtures: StartSignal.lfxp (On Start -> Output Signal "born"), StartSignalOver.lfxp (the same, over with it),
+# ManyStartSignals.lfxp (150 of them), RootGameIo.lfxp (Input Signal "trigger" -> Output Signal "finished", Output Property "tint"), ScriptAction.lfxp ("trigger" -> "action.sample"), NestedReports.lfxp.
 
 const PackageScript := preload("res://liberafx_package.gd")
 const STEP := 1.0 / 60.0
@@ -30,8 +30,10 @@ func run() -> void:
 	restarts_after_a_force()
 	await restarts_in_an_action()
 	await frees("signal_received", "RootGameIo")
+	await frees("signal_received", "RootGameIo", 200)
 	await frees("property_changed", "RootGameIo")
 	await frees("action", "ScriptAction")
+	await frees("action", "ScriptAction", 200)
 	other_threads()
 	if failures == 0:
 		print("PASS: Godot game API handlers: free, restart and force in a handler, when events come, other threads")
@@ -66,6 +68,16 @@ func start_signals() -> void:
 		check(heard.size() == count and effect.is_playing(), "one restart for each advance, no recursion: %d" % heard.size())
 	effect.free()
 
+	over_at_once()
+
+	effect = effect_of("ManyStartSignals")
+	heard.clear()
+	effect.signal_received.connect(func(event: RefCounted) -> void: heard.append(event.name))
+	check(play(effect) and heard.is_empty(), "no handler runs inside play, also with a full queue")
+	step(effect)
+	check(heard.size() == 150 and is_equal_approx(effect.get_effect_time(), STEP), "all come with the first advance: %d" % heard.size())
+	effect.free()
+
 	effect = ClassDB.instantiate("LiberaFxEffect")
 	effect.package = package_of("StartSignal")
 	heard.clear()
@@ -78,7 +90,27 @@ func start_signals() -> void:
 	effect.free()
 
 
-# #376: more waiting events than a host advances with.
+# An effect that sends at time 0 and is over with it: Ending until its Signal has been given out, then Finished.
+func over_at_once() -> void:
+	for together: bool in [false, true]:
+		var effect: Variant = effect_of("StartSignalOver")
+		var states: Array[int] = []
+		effect.signal_received.connect(func(event: RefCounted) -> void:
+			check(event.name == "born", "the Signal: " + event.name)
+			states.append(effect.get_state()))
+		var ending: int = ClassDB.class_get_integer_constant("LiberaFxEffect", "STATE_ENDING")
+		var finished: int = ClassDB.class_get_integer_constant("LiberaFxEffect", "STATE_FINISHED")
+		check(play(effect) and states.is_empty() and effect.get_state() == ending, "over inside play: %d" % effect.get_state())
+		if together:
+			check(effect._advance_together([], STEP) == 0, "a shared advance")
+		else:
+			step(effect)
+		check(states == [ending] and effect.get_state() == finished and not effect.is_playing(),
+			"the Signal once, still Ending, then Finished (shared: %s): %s, %d" % [together, states, effect.get_state()])
+		effect.free()
+
+
+# #376: more waiting events than a host advances with, so the handler runs before the advance.
 func restarts_while_the_queue_is_full() -> void:
 	var effect: Variant = effect_of("RootGameIo")
 	heard.clear()
@@ -157,7 +189,8 @@ func restarts_in_an_action() -> void:
 
 
 # In engine frames. The debug engine refuses free() on an object that emits, so there its parent goes, which takes it along.
-func frees(kind: String, package_name: String) -> void:
+# More than 128 Signals: they are given out before the host can advance at all (#376).
+func frees(kind: String, package_name: String, count := 3) -> void:
 	var holder := Node3D.new()
 	root.add_child(holder)
 	var effect: Variant = effect_of(package_name, holder)
@@ -171,11 +204,11 @@ func frees(kind: String, package_name: String) -> void:
 			calls.append(1)
 			holder.free())
 	check(effect.play() == 0, "play for " + kind)
-	for index in 3:
+	for index in count:
 		check(effect.send_signal("trigger") == 0, "a Signal for " + kind)
 	for frame in 3:
 		await process_frame
-	check(calls.size() == 1 and not is_instance_valid(effect), "a handler of %s frees the effect: %d calls" % [kind, calls.size()])
+	check(calls.size() == 1 and not is_instance_valid(effect), "a handler of %s frees the effect, %d Signals: %d calls" % [kind, count, calls.size()])
 	if is_instance_valid(holder):
 		holder.free()
 

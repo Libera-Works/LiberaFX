@@ -71,7 +71,9 @@ public static class GameIoCompilationTests
             File.WriteAllBytes(Path.Combine(fixtureDirectory, "RootGameIo.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(persistentPackage));
             WriteScriptActionFixture(fixtureDirectory);
-            WriteStartSignalFixture(fixtureDirectory);
+            WriteStartSignalFixture(fixtureDirectory, "StartSignal.lfxp", autoDestroy: false);
+            WriteStartSignalFixture(fixtureDirectory, "StartSignalOver.lfxp", autoDestroy: true);
+            WriteManyStartSignalsFixture(fixtureDirectory);
         }
         var spawnableDefinition = GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.SpawnableGroup);
         var templateWithGameIo = new GraphNodeSnapshot(Guid.NewGuid(), spawnableDefinition.Kind,
@@ -125,15 +127,38 @@ public static class GameIoCompilationTests
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
     }
 
-    // An Output Signal sent at time 0, by the start step.
-    private static void WriteStartSignalFixture(string fixtureDirectory)
+    // An Output Signal "born" sent at time 0, by the start step. With autoDestroy the effect is over with it.
+    private static void WriteStartSignalFixture(string fixtureDirectory, string file, bool autoDestroy)
     {
         var start = Node(new GraphNodeKind("OnStart"));
         var born = Node(GraphNodeKind.OutputSignal, ("name", "born"));
-        var graph = new GraphSnapshot([start, born], [new(start.Id, born.Id, "signal", "then")]) { AutoDestroyWhenIdle = false };
-        File.WriteAllBytes(Path.Combine(fixtureDirectory, "StartSignal.lfxp"),
-            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+        WriteFixture(fixtureDirectory, file, new GraphSnapshot([start, born], [new(start.Id, born.Id, "signal", "then")]) { AutoDestroyWhenIdle = autoDestroy });
     }
+
+    // 150 Output Signals at time 0, more than the 128 unread events a host advances with. A Sequence has 32 places at most.
+    private static void WriteManyStartSignalsFixture(string fixtureDirectory)
+    {
+        var start = Node(new GraphNodeKind("OnStart"));
+        var all = Node(new GraphNodeKind("Sequence"), ("outputs", 5));
+        var nodes = new List<GraphNodeSnapshot> { start, all };
+        var connections = new List<GraphConnectionSnapshot> { new(start.Id, all.Id, "signal", "then") };
+        for (var part = 0; part < 5; part++)
+        {
+            var branch = Node(new GraphNodeKind("Sequence"), ("outputs", 30));
+            nodes.Add(branch);
+            connections.Add(new(all.Id, branch.Id, "signal", SequenceSchema.OutputId(part)));
+            for (var place = 0; place < 30; place++)
+            {
+                var signal = Node(GraphNodeKind.OutputSignal, ("name", $"born{part * 30 + place}"));
+                nodes.Add(signal);
+                connections.Add(new(branch.Id, signal.Id, "signal", SequenceSchema.OutputId(place)));
+            }
+        }
+        WriteFixture(fixtureDirectory, "ManyStartSignals.lfxp", new GraphSnapshot([.. nodes], [.. connections]) { AutoDestroyWhenIdle = false });
+    }
+
+    private static void WriteFixture(string fixtureDirectory, string file, GraphSnapshot graph) =>
+        File.WriteAllBytes(Path.Combine(fixtureDirectory, file), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
 
     private static void VerifyCurrentCamera()
     {

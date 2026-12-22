@@ -253,7 +253,7 @@ int LiberaFxEffect::force_terminate_child(const String& containerId, std::int64_
     scope.instanceId = static_cast<GeneratorInstanceId>(instanceId);
     const auto result = playback_->packageHost->forceTerminate(scope);
     if (result == Result::Ok && !pendingEvents_.empty() && playback_->renderer) {
-        // Forcing takes back what the instances have sent, here as in Core's own queue.
+        // Inside a delivery: forcing takes back what the instances have sent, here as in Core's own queue.
         // This one always: Core has no event for an instance that has ended already.
         auto forced = std::vector<NamedIoIdentity>{};
         auto& named = forced.emplace_back();
@@ -422,16 +422,12 @@ bool LiberaFxEffect::invokeScriptAction(const String& name, const Ref<LiberaFxGa
     return true;
 }
 
-void LiberaFxEffect::collectGameIoEvents()
-{
-    for (auto event = NamedIoEvent{}; playback_->packageHost->popGameIoEvent(event);) pendingEvents_.push_back(event);
-}
-
 bool LiberaFxEffect::deliverGameIoEvents()
 {
     const auto self = static_cast<std::uint64_t>(get_instance_id());
     const auto generation = playbackGeneration_;
-    // Only what has been collected: what a handler causes comes with the next advance.
+    // All of them first: what a handler causes comes with the next advance, never in this loop.
+    for (auto event = NamedIoEvent{}; playback_->packageHost->popGameIoEvent(event);) pendingEvents_.push_back(event);
     while (!pendingEvents_.empty()) {
         const auto event = pendingEvents_.front();
         pendingEvents_.pop_front();
