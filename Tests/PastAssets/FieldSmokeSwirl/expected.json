@@ -2,8 +2,8 @@
   "asset": "FieldSmokeSwirl",
   "load": {
     "problems": [],
-    "nodes": 281,
-    "connections": 290,
+    "nodes": 288,
+    "connections": 294,
     "historyEntries": 1
   },
   "compile": {
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 87047,
-    "packageSha256": "b0945f915d0a22230ad5ef06fe5cc67d8d10d501ed8ae5dfe2d71105ed5fe7fb"
+    "packageBytes": 87381,
+    "packageSha256": "db8585aed68a677e32fe2230c8dcd661ab6670544df7c26b466af88cdd656b57"
   },
   "play": {
     "step": "1/60",

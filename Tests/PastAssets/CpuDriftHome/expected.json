@@ -2,7 +2,7 @@
   "asset": "CpuDriftHome",
   "load": {
     "problems": [],
-    "nodes": 53,
+    "nodes": 55,
     "connections": 55,
     "historyEntries": 1
   },
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 24019,
-    "packageSha256": "a3d0a02c7dea4f7266c333d79fea52f0ee474d339148f38d34037c97d6a31d44"
+    "packageBytes": 22559,
+    "packageSha256": "6c099ab5d887079fdaaa8bb7999e67ed1d74d273e18dc27c6708b9fbba0878c3"
   },
   "play": {
     "step": "1/60",

@@ -2,7 +2,7 @@
   "asset": "CpuCurveSweep",
   "load": {
     "problems": [],
-    "nodes": 48,
+    "nodes": 47,
     "connections": 43,
     "historyEntries": 1
   },
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 19372,
-    "packageSha256": "15e25262d295d22f7b9e3796fcb4c000844e77976f20cfb93b0b2e341e340d5a"
+    "packageBytes": 17776,
+    "packageSha256": "e302027d6b9155396ae92c3449eab28c4ebd881c790fada4793e298d212f8342"
   },
   "play": {
     "step": "1/60",

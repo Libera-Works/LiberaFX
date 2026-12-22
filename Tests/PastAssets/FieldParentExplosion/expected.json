@@ -2,7 +2,7 @@
   "asset": "FieldParentExplosion",
   "load": {
     "problems": [],
-    "nodes": 79,
+    "nodes": 82,
     "connections": 73,
     "historyEntries": 1
   },
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 37362,
-    "packageSha256": "7d5300e6e585254cfbc409127cae492134a67199905439888bee01dc4a623a1e"
+    "packageBytes": 34799,
+    "packageSha256": "4f1b4ff94a2f0043c3ac68ba2ad97b7559171d75ac1d02b624854466fd4bf467"
   },
   "play": {
     "step": "1/60",

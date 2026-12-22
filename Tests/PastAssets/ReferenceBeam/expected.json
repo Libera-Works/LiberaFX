@@ -2,7 +2,7 @@
   "asset": "ReferenceBeam",
   "load": {
     "problems": [],
-    "nodes": 398,
+    "nodes": 402,
     "connections": 435,
     "historyEntries": 1
   },
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 128295,
-    "packageSha256": "f4b66d9fa24b24337d1d0ef06a74f233085161296ac85b705dee4f26b27ccb3f"
+    "packageBytes": 133225,
+    "packageSha256": "1d59faf25f161a676b6b56f812982762365062f40cd4823c3fed827842b1aca6"
   },
   "play": {
     "step": "1/60",

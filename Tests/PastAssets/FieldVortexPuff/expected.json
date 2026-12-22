@@ -2,7 +2,7 @@
   "asset": "FieldVortexPuff",
   "load": {
     "problems": [],
-    "nodes": 42,
+    "nodes": 44,
     "connections": 37,
     "historyEntries": 1
   },
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 16404,
-    "packageSha256": "40d2e824c4639d3856a8c988ce754027ff0459bf911e4eee93fbcfa1e85825a1"
+    "packageBytes": 14960,
+    "packageSha256": "002936e4f2f2934dede03149ee041ac3bb1ffef076a66be42a584b266df887e5"
   },
   "play": {
     "step": "1/60",

@@ -2,7 +2,7 @@
   "asset": "CpuPointAttributes",
   "load": {
     "problems": [],
-    "nodes": 55,
+    "nodes": 54,
     "connections": 54,
     "historyEntries": 1
   },
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 20000,
-    "packageSha256": "acbfe1d68bf606dbceca644523887ce4b65df6c5f8eeb8cd081c0a0a0f3594a5"
+    "packageBytes": 18400,
+    "packageSha256": "c4429d7bc4d84f9e7eaff31f4eba231534681e4e67b641e1bdc8aaab64c2602f"
   },
   "play": {
     "step": "1/60",

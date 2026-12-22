@@ -2,7 +2,7 @@
   "asset": "CameraSnowFollow",
   "load": {
     "problems": [],
-    "nodes": 56,
+    "nodes": 58,
     "connections": 63,
     "historyEntries": 1
   },
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 27839,
-    "packageSha256": "a77701218339b6821ce23102a132642d967246f72ca616f64c8976cdbb3527ca"
+    "packageBytes": 26648,
+    "packageSha256": "b5988e2f247b3fca587347dafd10a794d2b71198fcd322aa705b2f68f904575b"
   },
   "play": {
     "step": "1/60",

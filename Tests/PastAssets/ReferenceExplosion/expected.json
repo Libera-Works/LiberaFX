@@ -2,7 +2,7 @@
   "asset": "ReferenceExplosion",
   "load": {
     "problems": [],
-    "nodes": 540,
+    "nodes": 545,
     "connections": 590,
     "historyEntries": 1
   },
@@ -21,8 +21,8 @@
     }
   },
   "info": {
-    "packageBytes": 154210,
-    "packageSha256": "879201f348968106ebafbec8ae3bef22c59102ebff4d3df892b25a6b3c230d76"
+    "packageBytes": 154096,
+    "packageSha256": "21d9fc66902fd91410023e8f416c80cb94e64a565fae0162a84e19682f4f302c"
   },
   "play": {
     "step": "1/60",

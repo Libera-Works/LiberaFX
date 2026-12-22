@@ -2,7 +2,7 @@
   "asset": "ReferenceTrail",
   "load": {
     "problems": [],
-    "nodes": 132,
+    "nodes": 135,
     "connections": 157,
     "historyEntries": 1
   },
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 54077,
-    "packageSha256": "06bbf570af2623aee661a510d1ea4384ea740462f1fe9fda7e3c4a207473bc5f"
+    "packageBytes": 51874,
+    "packageSha256": "584fb7821b3ac300c5c09bfa4931c4d205880b53165f40986805b019aad6a3bc"
   },
   "play": {
     "step": "1/60",

@@ -2,7 +2,7 @@
   "asset": "GpuCurl100k",
   "load": {
     "problems": [],
-    "nodes": 9,
+    "nodes": 11,
     "connections": 5,
     "historyEntries": 1
   },
@@ -19,8 +19,8 @@
     }
   },
   "info": {
-    "packageBytes": 53735,
-    "packageSha256": "de6ac303357b5ed35a5374ea013192b936e1020e9fdfde940a14dbe557152f19"
+    "packageBytes": 57029,
+    "packageSha256": "b893727d8a878770436a5e9af1460c0e57b9b4305aad906b52b773cf3e094f7a"
   },
   "play": {
     "step": "1/60",

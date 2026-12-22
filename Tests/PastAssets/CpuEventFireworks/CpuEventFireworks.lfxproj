@@ -268,29 +268,6 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "943bf815-16db-4ff6-95e3-28e91c754b3e",
-                  "Kind": "CpuParticleEmitterSphere",
-                  "Name": "Random direction",
-                  "X": 0,
-                  "Y": 420,
-                  "PortType": "FloatX3",
-                  "PortCategory": "Parameter",
-                  "Curve": null,
-                  "ChildGraph": null,
-                  "Parameters": [
-                    {
-                      "Id": "radius",
-                      "Type": "float",
-                      "Value": 1.2
-                    }
-                  ],
-                  "GroupAsset": null,
-                  "IsPolymorphic": false,
-                  "GroupOverrides": null,
-                  "SignalKeys": null,
-                  "KindDomain": "Cpu"
-                },
-                {
                   "Id": "1f96c11e-2fae-44a5-8685-448be4e3da29",
                   "Kind": "MultiplyVector3",
                   "Name": "Sideways only",
@@ -410,6 +387,50 @@
                   "GroupOverrides": null,
                   "SignalKeys": null,
                   "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "943bf815-16db-4ff6-95e3-28e91c754b3e",
+                  "Kind": "RandomInSphere",
+                  "Name": "Random direction",
+                  "X": 0,
+                  "Y": 420,
+                  "PortType": "FloatX3",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "3081831f-ef13-062c-8fc4-3154c1a0a5dd",
+                  "Kind": "MultiplyVector3",
+                  "Name": "Speed",
+                  "X": 0,
+                  "Y": 560,
+                  "PortType": "FloatX3",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [
+                    {
+                      "Id": "b",
+                      "Type": "vector3",
+                      "Value": [
+                        1.2,
+                        1.2,
+                        1.2
+                      ]
+                    }
+                  ],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
                 }
               ],
               "Connections": [
@@ -418,12 +439,6 @@
                   "TargetNodeId": "aa945b23-ac60-4b32-9aae-cff2f65c81cb",
                   "TargetPortId": "signal",
                   "SourcePortId": "then"
-                },
-                {
-                  "SourceNodeId": "943bf815-16db-4ff6-95e3-28e91c754b3e",
-                  "TargetNodeId": "1f96c11e-2fae-44a5-8685-448be4e3da29",
-                  "TargetPortId": "a",
-                  "SourcePortId": "value"
                 },
                 {
                   "SourceNodeId": "4e357794-078b-4edb-813f-c67ef57fc577",
@@ -459,6 +474,18 @@
                   "SourceNodeId": "fdf9f359-6f67-4b0d-a418-9ebd5bf70be3",
                   "TargetNodeId": "aa945b23-ac60-4b32-9aae-cff2f65c81cb",
                   "TargetPortId": "color",
+                  "SourcePortId": null
+                },
+                {
+                  "SourceNodeId": "943bf815-16db-4ff6-95e3-28e91c754b3e",
+                  "TargetNodeId": "3081831f-ef13-062c-8fc4-3154c1a0a5dd",
+                  "TargetPortId": "a",
+                  "SourcePortId": "value"
+                },
+                {
+                  "SourceNodeId": "3081831f-ef13-062c-8fc4-3154c1a0a5dd",
+                  "TargetNodeId": "1f96c11e-2fae-44a5-8685-448be4e3da29",
+                  "TargetPortId": "a",
                   "SourcePortId": null
                 }
               ],
@@ -1270,29 +1297,6 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "d40f79c9-aa0e-476f-bb1e-728d88180149",
-                  "Kind": "CpuParticleEmitterSphere",
-                  "Name": "Random direction",
-                  "X": 0,
-                  "Y": 420,
-                  "PortType": "FloatX3",
-                  "PortCategory": "Parameter",
-                  "Curve": null,
-                  "ChildGraph": null,
-                  "Parameters": [
-                    {
-                      "Id": "radius",
-                      "Type": "float",
-                      "Value": 4
-                    }
-                  ],
-                  "GroupAsset": null,
-                  "IsPolymorphic": false,
-                  "GroupOverrides": null,
-                  "SignalKeys": null,
-                  "KindDomain": "Cpu"
-                },
-                {
                   "Id": "b76b14bb-b2a6-40ae-8ad5-a40568fdfdb3",
                   "Kind": "AddVector3",
                   "Name": "Outward \u002B up",
@@ -1395,6 +1399,50 @@
                   "GroupOverrides": null,
                   "SignalKeys": null,
                   "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "d40f79c9-aa0e-476f-bb1e-728d88180149",
+                  "Kind": "RandomInSphere",
+                  "Name": "Random direction",
+                  "X": 0,
+                  "Y": 420,
+                  "PortType": "FloatX3",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "dcd0f3a3-8017-aa28-d24e-7c1ca2b518f9",
+                  "Kind": "MultiplyVector3",
+                  "Name": "Speed",
+                  "X": 0,
+                  "Y": 560,
+                  "PortType": "FloatX3",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [
+                    {
+                      "Id": "b",
+                      "Type": "vector3",
+                      "Value": [
+                        4,
+                        4,
+                        4
+                      ]
+                    }
+                  ],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
                 }
               ],
               "Connections": [
@@ -1435,12 +1483,6 @@
                   "SourcePortId": "Position"
                 },
                 {
-                  "SourceNodeId": "d40f79c9-aa0e-476f-bb1e-728d88180149",
-                  "TargetNodeId": "b76b14bb-b2a6-40ae-8ad5-a40568fdfdb3",
-                  "TargetPortId": "a",
-                  "SourcePortId": "value"
-                },
-                {
                   "SourceNodeId": "b76b14bb-b2a6-40ae-8ad5-a40568fdfdb3",
                   "TargetNodeId": "26b2aa9b-655d-4270-9f5d-1711e7c99eda",
                   "TargetPortId": "velocity",
@@ -1462,6 +1504,18 @@
                   "SourceNodeId": "520c50a5-9477-41f6-b8b1-a438d0f732ef",
                   "TargetNodeId": "26b2aa9b-655d-4270-9f5d-1711e7c99eda",
                   "TargetPortId": "color",
+                  "SourcePortId": null
+                },
+                {
+                  "SourceNodeId": "d40f79c9-aa0e-476f-bb1e-728d88180149",
+                  "TargetNodeId": "dcd0f3a3-8017-aa28-d24e-7c1ca2b518f9",
+                  "TargetPortId": "a",
+                  "SourcePortId": "value"
+                },
+                {
+                  "SourceNodeId": "dcd0f3a3-8017-aa28-d24e-7c1ca2b518f9",
+                  "TargetNodeId": "b76b14bb-b2a6-40ae-8ad5-a40568fdfdb3",
+                  "TargetPortId": "a",
                   "SourcePortId": null
                 }
               ],
@@ -2295,29 +2349,6 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "943bf815-16db-4ff6-95e3-28e91c754b3e",
-                          "Kind": "CpuParticleEmitterSphere",
-                          "Name": "Random direction",
-                          "X": 0,
-                          "Y": 420,
-                          "PortType": "FloatX3",
-                          "PortCategory": "Parameter",
-                          "Curve": null,
-                          "ChildGraph": null,
-                          "Parameters": [
-                            {
-                              "Id": "radius",
-                              "Type": "float",
-                              "Value": 1.2
-                            }
-                          ],
-                          "GroupAsset": null,
-                          "IsPolymorphic": false,
-                          "GroupOverrides": null,
-                          "SignalKeys": null,
-                          "KindDomain": "Cpu"
-                        },
-                        {
                           "Id": "1f96c11e-2fae-44a5-8685-448be4e3da29",
                           "Kind": "MultiplyVector3",
                           "Name": "Sideways only",
@@ -2437,6 +2468,50 @@
                           "GroupOverrides": null,
                           "SignalKeys": null,
                           "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "943bf815-16db-4ff6-95e3-28e91c754b3e",
+                          "Kind": "RandomInSphere",
+                          "Name": "Random direction",
+                          "X": 0,
+                          "Y": 420,
+                          "PortType": "FloatX3",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "3081831f-ef13-062c-8fc4-3154c1a0a5dd",
+                          "Kind": "MultiplyVector3",
+                          "Name": "Speed",
+                          "X": 0,
+                          "Y": 560,
+                          "PortType": "FloatX3",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [
+                            {
+                              "Id": "b",
+                              "Type": "vector3",
+                              "Value": [
+                                1.2,
+                                1.2,
+                                1.2
+                              ]
+                            }
+                          ],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
                         }
                       ],
                       "Connections": [
@@ -2445,12 +2520,6 @@
                           "TargetNodeId": "aa945b23-ac60-4b32-9aae-cff2f65c81cb",
                           "TargetPortId": "signal",
                           "SourcePortId": "then"
-                        },
-                        {
-                          "SourceNodeId": "943bf815-16db-4ff6-95e3-28e91c754b3e",
-                          "TargetNodeId": "1f96c11e-2fae-44a5-8685-448be4e3da29",
-                          "TargetPortId": "a",
-                          "SourcePortId": "value"
                         },
                         {
                           "SourceNodeId": "4e357794-078b-4edb-813f-c67ef57fc577",
@@ -2486,6 +2555,18 @@
                           "SourceNodeId": "fdf9f359-6f67-4b0d-a418-9ebd5bf70be3",
                           "TargetNodeId": "aa945b23-ac60-4b32-9aae-cff2f65c81cb",
                           "TargetPortId": "color",
+                          "SourcePortId": null
+                        },
+                        {
+                          "SourceNodeId": "943bf815-16db-4ff6-95e3-28e91c754b3e",
+                          "TargetNodeId": "3081831f-ef13-062c-8fc4-3154c1a0a5dd",
+                          "TargetPortId": "a",
+                          "SourcePortId": "value"
+                        },
+                        {
+                          "SourceNodeId": "3081831f-ef13-062c-8fc4-3154c1a0a5dd",
+                          "TargetNodeId": "1f96c11e-2fae-44a5-8685-448be4e3da29",
+                          "TargetPortId": "a",
                           "SourcePortId": null
                         }
                       ],
@@ -3306,29 +3387,6 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "d40f79c9-aa0e-476f-bb1e-728d88180149",
-                          "Kind": "CpuParticleEmitterSphere",
-                          "Name": "Random direction",
-                          "X": 0,
-                          "Y": 420,
-                          "PortType": "FloatX3",
-                          "PortCategory": "Parameter",
-                          "Curve": null,
-                          "ChildGraph": null,
-                          "Parameters": [
-                            {
-                              "Id": "radius",
-                              "Type": "float",
-                              "Value": 4
-                            }
-                          ],
-                          "GroupAsset": null,
-                          "IsPolymorphic": false,
-                          "GroupOverrides": null,
-                          "SignalKeys": null,
-                          "KindDomain": "Cpu"
-                        },
-                        {
                           "Id": "b76b14bb-b2a6-40ae-8ad5-a40568fdfdb3",
                           "Kind": "AddVector3",
                           "Name": "Outward \u002B up",
@@ -3431,6 +3489,50 @@
                           "GroupOverrides": null,
                           "SignalKeys": null,
                           "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "d40f79c9-aa0e-476f-bb1e-728d88180149",
+                          "Kind": "RandomInSphere",
+                          "Name": "Random direction",
+                          "X": 0,
+                          "Y": 420,
+                          "PortType": "FloatX3",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "dcd0f3a3-8017-aa28-d24e-7c1ca2b518f9",
+                          "Kind": "MultiplyVector3",
+                          "Name": "Speed",
+                          "X": 0,
+                          "Y": 560,
+                          "PortType": "FloatX3",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [
+                            {
+                              "Id": "b",
+                              "Type": "vector3",
+                              "Value": [
+                                4,
+                                4,
+                                4
+                              ]
+                            }
+                          ],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
                         }
                       ],
                       "Connections": [
@@ -3471,12 +3573,6 @@
                           "SourcePortId": "Position"
                         },
                         {
-                          "SourceNodeId": "d40f79c9-aa0e-476f-bb1e-728d88180149",
-                          "TargetNodeId": "b76b14bb-b2a6-40ae-8ad5-a40568fdfdb3",
-                          "TargetPortId": "a",
-                          "SourcePortId": "value"
-                        },
-                        {
                           "SourceNodeId": "b76b14bb-b2a6-40ae-8ad5-a40568fdfdb3",
                           "TargetNodeId": "26b2aa9b-655d-4270-9f5d-1711e7c99eda",
                           "TargetPortId": "velocity",
@@ -3498,6 +3594,18 @@
                           "SourceNodeId": "520c50a5-9477-41f6-b8b1-a438d0f732ef",
                           "TargetNodeId": "26b2aa9b-655d-4270-9f5d-1711e7c99eda",
                           "TargetPortId": "color",
+                          "SourcePortId": null
+                        },
+                        {
+                          "SourceNodeId": "d40f79c9-aa0e-476f-bb1e-728d88180149",
+                          "TargetNodeId": "dcd0f3a3-8017-aa28-d24e-7c1ca2b518f9",
+                          "TargetPortId": "a",
+                          "SourcePortId": "value"
+                        },
+                        {
+                          "SourceNodeId": "dcd0f3a3-8017-aa28-d24e-7c1ca2b518f9",
+                          "TargetNodeId": "b76b14bb-b2a6-40ae-8ad5-a40568fdfdb3",
+                          "TargetPortId": "a",
                           "SourcePortId": null
                         }
                       ],

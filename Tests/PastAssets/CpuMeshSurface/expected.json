@@ -2,7 +2,7 @@
   "asset": "CpuMeshSurface",
   "load": {
     "problems": [],
-    "nodes": 48,
+    "nodes": 47,
     "connections": 43,
     "historyEntries": 1
   },
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 18974,
-    "packageSha256": "65903fca393b13b9063a5c7f7872b525ad66dca654866005d24329bb8737a519"
+    "packageBytes": 17374,
+    "packageSha256": "e9dfe065c2185814200498334f9355359762b92645ba9c7c1a64f8e6c0286600"
   },
   "play": {
     "step": "1/60",

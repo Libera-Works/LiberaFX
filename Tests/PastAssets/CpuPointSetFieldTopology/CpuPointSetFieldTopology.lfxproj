@@ -143,29 +143,6 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "11762094-b991-40e0-b1da-f273c96b8b95",
-                  "Kind": "CpuParticleEmitterSphere",
-                  "Name": "Deterministic random direction",
-                  "X": 0,
-                  "Y": 630,
-                  "PortType": "FloatX3",
-                  "PortCategory": "Parameter",
-                  "Curve": null,
-                  "ChildGraph": null,
-                  "Parameters": [
-                    {
-                      "Id": "radius",
-                      "Type": "float",
-                      "Value": 1
-                    }
-                  ],
-                  "GroupAsset": null,
-                  "IsPolymorphic": false,
-                  "GroupOverrides": null,
-                  "SignalKeys": null,
-                  "KindDomain": "Cpu"
-                },
-                {
                   "Id": "e8245911-4bab-45d7-918a-eee3bb5269c1",
                   "Kind": "NormalizeVector3",
                   "Name": "Sphere direction",
@@ -1934,29 +1911,6 @@
                           "Curve": null,
                           "ChildGraph": null,
                           "Parameters": [],
-                          "GroupAsset": null,
-                          "IsPolymorphic": false,
-                          "GroupOverrides": null,
-                          "SignalKeys": null,
-                          "KindDomain": "Cpu"
-                        },
-                        {
-                          "Id": "11762094-b991-40e0-b1da-f273c96b8b95",
-                          "Kind": "CpuParticleEmitterSphere",
-                          "Name": "Deterministic random direction",
-                          "X": 0,
-                          "Y": 630,
-                          "PortType": "FloatX3",
-                          "PortCategory": "Parameter",
-                          "Curve": null,
-                          "ChildGraph": null,
-                          "Parameters": [
-                            {
-                              "Id": "radius",
-                              "Type": "float",
-                              "Value": 1
-                            }
-                          ],
                           "GroupAsset": null,
                           "IsPolymorphic": false,
                           "GroupOverrides": null,

@@ -2,7 +2,7 @@
   "asset": "CameraRainVolume",
   "load": {
     "problems": [],
-    "nodes": 42,
+    "nodes": 44,
     "connections": 47,
     "historyEntries": 1
   },
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 29131,
-    "packageSha256": "f9990b13821f44b75f0bd62f000cb9c09c73b513172bf73ee3a2b73ad3c3e2b8"
+    "packageBytes": 28320,
+    "packageSha256": "31ec7616b3cc08e27a3044bc0de5d77edf1515877ecc4bfb8e04a620e7399945"
   },
   "play": {
     "step": "1/60",

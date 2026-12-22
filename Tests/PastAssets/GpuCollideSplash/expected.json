@@ -2,7 +2,7 @@
   "asset": "GpuCollideSplash",
   "load": {
     "problems": [],
-    "nodes": 55,
+    "nodes": 54,
     "connections": 50,
     "historyEntries": 1
   },
@@ -22,8 +22,8 @@
     }
   },
   "info": {
-    "packageBytes": 76192,
-    "packageSha256": "51f34df43a6c9e34e78756240217b626d9f99f4e1960da7e6db194b188e4a42e"
+    "packageBytes": 78125,
+    "packageSha256": "590277c43e316abd5176a44a67c8c82d6320c759bac79df724cd9e7c2dea36ad"
   },
   "play": {
     "step": "1/60",

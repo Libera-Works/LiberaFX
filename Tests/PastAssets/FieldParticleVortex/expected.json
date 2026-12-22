@@ -2,7 +2,7 @@
   "asset": "FieldParticleVortex",
   "load": {
     "problems": [],
-    "nodes": 75,
+    "nodes": 78,
     "connections": 72,
     "historyEntries": 1
   },
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 34477,
-    "packageSha256": "a25ac7a1c1c9764a4883eeadcbbc1384a2a7a55bc626d184d383b8311ca47da1"
+    "packageBytes": 31901,
+    "packageSha256": "6407975bdee6a6233979c8506834155769617777148d4fb6eb189c7a2b36fe6b"
   },
   "play": {
     "step": "1/60",

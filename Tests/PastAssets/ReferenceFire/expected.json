@@ -2,7 +2,7 @@
   "asset": "ReferenceFire",
   "load": {
     "problems": [],
-    "nodes": 173,
+    "nodes": 177,
     "connections": 201,
     "historyEntries": 1
   },
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 63728,
-    "packageSha256": "b58f14186ce15bbacf526c69e63169c7b3d3b944d20f07a4f898f4079d320051"
+    "packageBytes": 63903,
+    "packageSha256": "26c27939cbca13dab5292b1e055c704dbb12a40fea7a302cc500829cf46855b0"
   },
   "play": {
     "step": "1/60",

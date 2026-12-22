@@ -59,29 +59,6 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "0a88095e-3b7c-4b13-8d6a-34d7f0e1c93b",
-                  "Kind": "CpuParticleEmitterSphere",
-                  "Name": "Deterministic random direction",
-                  "X": 0,
-                  "Y": 210,
-                  "PortType": "FloatX3",
-                  "PortCategory": "Parameter",
-                  "Curve": null,
-                  "ChildGraph": null,
-                  "Parameters": [
-                    {
-                      "Id": "radius",
-                      "Type": "float",
-                      "Value": 1
-                    }
-                  ],
-                  "GroupAsset": null,
-                  "IsPolymorphic": false,
-                  "GroupOverrides": null,
-                  "SignalKeys": null,
-                  "KindDomain": "Cpu"
-                },
-                {
                   "Id": "5b723954-8ea0-4eff-9868-8f126fd4a29b",
                   "Kind": "NormalizeVector3",
                   "Name": "Sphere direction",
@@ -201,6 +178,23 @@
                   "GroupOverrides": null,
                   "SignalKeys": null,
                   "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "0a88095e-3b7c-4b13-8d6a-34d7f0e1c93b",
+                  "Kind": "RandomInSphere",
+                  "Name": "Deterministic random direction",
+                  "X": 0,
+                  "Y": 210,
+                  "PortType": "FloatX3",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
                 }
               ],
               "Connections": [
@@ -209,12 +203,6 @@
                   "TargetNodeId": "a1fc91c5-5654-49a6-8af8-ae0a18a21500",
                   "TargetPortId": "signal",
                   "SourcePortId": "then"
-                },
-                {
-                  "SourceNodeId": "0a88095e-3b7c-4b13-8d6a-34d7f0e1c93b",
-                  "TargetNodeId": "5b723954-8ea0-4eff-9868-8f126fd4a29b",
-                  "TargetPortId": "a",
-                  "SourcePortId": "value"
                 },
                 {
                   "SourceNodeId": "5b723954-8ea0-4eff-9868-8f126fd4a29b",
@@ -245,6 +233,12 @@
                   "TargetNodeId": "a1fc91c5-5654-49a6-8af8-ae0a18a21500",
                   "TargetPortId": "color",
                   "SourcePortId": null
+                },
+                {
+                  "SourceNodeId": "0a88095e-3b7c-4b13-8d6a-34d7f0e1c93b",
+                  "TargetNodeId": "5b723954-8ea0-4eff-9868-8f126fd4a29b",
+                  "TargetPortId": "a",
+                  "SourcePortId": "value"
                 }
               ],
               "ExposedItems": null,
@@ -1088,29 +1082,6 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "0a88095e-3b7c-4b13-8d6a-34d7f0e1c93b",
-                          "Kind": "CpuParticleEmitterSphere",
-                          "Name": "Deterministic random direction",
-                          "X": 0,
-                          "Y": 210,
-                          "PortType": "FloatX3",
-                          "PortCategory": "Parameter",
-                          "Curve": null,
-                          "ChildGraph": null,
-                          "Parameters": [
-                            {
-                              "Id": "radius",
-                              "Type": "float",
-                              "Value": 1
-                            }
-                          ],
-                          "GroupAsset": null,
-                          "IsPolymorphic": false,
-                          "GroupOverrides": null,
-                          "SignalKeys": null,
-                          "KindDomain": "Cpu"
-                        },
-                        {
                           "Id": "5b723954-8ea0-4eff-9868-8f126fd4a29b",
                           "Kind": "NormalizeVector3",
                           "Name": "Sphere direction",
@@ -1230,6 +1201,23 @@
                           "GroupOverrides": null,
                           "SignalKeys": null,
                           "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "0a88095e-3b7c-4b13-8d6a-34d7f0e1c93b",
+                          "Kind": "RandomInSphere",
+                          "Name": "Deterministic random direction",
+                          "X": 0,
+                          "Y": 210,
+                          "PortType": "FloatX3",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
                         }
                       ],
                       "Connections": [
@@ -1238,12 +1226,6 @@
                           "TargetNodeId": "a1fc91c5-5654-49a6-8af8-ae0a18a21500",
                           "TargetPortId": "signal",
                           "SourcePortId": "then"
-                        },
-                        {
-                          "SourceNodeId": "0a88095e-3b7c-4b13-8d6a-34d7f0e1c93b",
-                          "TargetNodeId": "5b723954-8ea0-4eff-9868-8f126fd4a29b",
-                          "TargetPortId": "a",
-                          "SourcePortId": "value"
                         },
                         {
                           "SourceNodeId": "5b723954-8ea0-4eff-9868-8f126fd4a29b",
@@ -1274,6 +1256,12 @@
                           "TargetNodeId": "a1fc91c5-5654-49a6-8af8-ae0a18a21500",
                           "TargetPortId": "color",
                           "SourcePortId": null
+                        },
+                        {
+                          "SourceNodeId": "0a88095e-3b7c-4b13-8d6a-34d7f0e1c93b",
+                          "TargetNodeId": "5b723954-8ea0-4eff-9868-8f126fd4a29b",
+                          "TargetPortId": "a",
+                          "SourcePortId": "value"
                         }
                       ],
                       "ExposedItems": null,

@@ -2,7 +2,7 @@
   "asset": "ReferenceAura",
   "load": {
     "problems": [],
-    "nodes": 294,
+    "nodes": 297,
     "connections": 319,
     "historyEntries": 1
   },
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 82621,
-    "packageSha256": "aaf0b31f3d001f142af3d94736977cfe62e56f65ed824861c8836cc3037506fa"
+    "packageBytes": 82800,
+    "packageSha256": "19ef81a5028cfbc7947adcaa3cfb2ac6ed98c55b5c48764d76428289230df557"
   },
   "play": {
     "step": "1/60",

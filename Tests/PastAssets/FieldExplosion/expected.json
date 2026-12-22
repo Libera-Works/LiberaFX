@@ -2,7 +2,7 @@
   "asset": "FieldExplosion",
   "load": {
     "problems": [],
-    "nodes": 79,
+    "nodes": 81,
     "connections": 72,
     "historyEntries": 1
   },
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 32081,
-    "packageSha256": "58ed9362b1d24bb94b1c6c01178661aaa49e454e21880e79bec99ca0e2e33ab7"
+    "packageBytes": 29337,
+    "packageSha256": "4395e05f8b3506671965aec5d5774837db3b306a103c541e0cb19a295ea38dc8"
   },
   "play": {
     "step": "1/60",
@@ -56,19 +56,19 @@
             "system": "Flash",
             "count": 160,
             "min": [
-              -1.4934,
-              -1.6903,
-              -1.4604
+              -1.4972,
+              -1.684,
+              -1.4973
             ],
             "max": [
-              1.4946,
-              1.2947,
-              1.4992
+              1.4917,
+              1.3048,
+              1.4659
             ],
             "mean": [
-              -0.0368,
-              -0.2966,
-              0.0395
+              0.1359,
+              -0.1582,
+              0.0942
             ]
           }
         ]

@@ -2,7 +2,7 @@
   "asset": "GpuCurlTurbulence",
   "load": {
     "problems": [],
-    "nodes": 17,
+    "nodes": 19,
     "connections": 16,
     "historyEntries": 1
   },
@@ -21,8 +21,8 @@
     }
   },
   "info": {
-    "packageBytes": 69198,
-    "packageSha256": "9919c364b7e0597ce20bb8688c934c425021362fa1243c4b6f1a9c18fa454801"
+    "packageBytes": 71038,
+    "packageSha256": "94ceb31f9fb5c9b1340ab18b731b3dc14a779f88963e9918e4c80f7144f36fbd"
   },
   "play": {
     "step": "1/60",

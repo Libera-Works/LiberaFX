@@ -2,7 +2,7 @@
   "asset": "ReferenceSmoke",
   "load": {
     "problems": [],
-    "nodes": 59,
+    "nodes": 61,
     "connections": 67,
     "historyEntries": 1
   },
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 22823,
-    "packageSha256": "411665175274ebcbee49afe72c89eb1a887014eb2d052c1b7a93511d57f2d432"
+    "packageBytes": 22870,
+    "packageSha256": "69d02e7de28c547fd5359e037d34d264a6626a1a2d6456539baa12a35f3e93b7"
   },
   "play": {
     "step": "1/60",

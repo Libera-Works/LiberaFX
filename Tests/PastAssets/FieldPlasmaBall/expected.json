@@ -2,7 +2,7 @@
   "asset": "FieldPlasmaBall",
   "load": {
     "problems": [],
-    "nodes": 57,
+    "nodes": 59,
     "connections": 52,
     "historyEntries": 1
   },
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 23742,
-    "packageSha256": "746326566e2f8cc5a822d03b8d0df651dc0ccf7016fe0c0aaccbc5c4fc4c79df"
+    "packageBytes": 22472,
+    "packageSha256": "2119f8265dd1bcb5e15a99db1c6a194e93bfdc25d72108965226b9f2cc2b529d"
   },
   "play": {
     "step": "1/60",

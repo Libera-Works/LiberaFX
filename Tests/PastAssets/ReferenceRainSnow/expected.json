@@ -2,7 +2,7 @@
   "asset": "ReferenceRainSnow",
   "load": {
     "problems": [],
-    "nodes": 100,
+    "nodes": 103,
     "connections": 116,
     "historyEntries": 1
   },
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 47057,
-    "packageSha256": "2aa412b777afa3dc0a4f339442042858df819370a2e5c90f4cbfb17129476079"
+    "packageBytes": 44810,
+    "packageSha256": "8635607492a69e3238d6139a49520afc75d60074a5c02a32d0f4df2b7a654924"
   },
   "play": {
     "step": "1/60",

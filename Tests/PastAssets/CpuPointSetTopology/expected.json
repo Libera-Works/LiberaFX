@@ -2,7 +2,7 @@
   "asset": "CpuPointSetTopology",
   "load": {
     "problems": [],
-    "nodes": 60,
+    "nodes": 59,
     "connections": 53,
     "historyEntries": 1
   },
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 25330,
-    "packageSha256": "584f9c686502c86c57ed3b054f08a45ebf21176adf60e3c84c49a84d8b40bbd0"
+    "packageBytes": 23904,
+    "packageSha256": "e8631f65c4be77f874f43ac26496578da52712748039b07103c4a1e62d16755e"
   },
   "play": {
     "step": "1/60",

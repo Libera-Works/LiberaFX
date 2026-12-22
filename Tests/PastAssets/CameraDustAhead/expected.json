@@ -2,7 +2,7 @@
   "asset": "CameraDustAhead",
   "load": {
     "problems": [],
-    "nodes": 50,
+    "nodes": 52,
     "connections": 55,
     "historyEntries": 1
   },
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 29002,
-    "packageSha256": "acc428429136a3a1f5649660f289d99dc15a176d18e4c6984285f9459c3f1bcd"
+    "packageBytes": 27811,
+    "packageSha256": "d1e1fe31fed248980690b351ca6a8911cd5c8c457067a833e850a83889b2140e"
   },
   "play": {
     "step": "1/60",

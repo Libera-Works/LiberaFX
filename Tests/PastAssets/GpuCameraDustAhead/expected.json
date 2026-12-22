@@ -2,7 +2,7 @@
   "asset": "GpuCameraDustAhead",
   "load": {
     "problems": [],
-    "nodes": 15,
+    "nodes": 17,
     "connections": 12,
     "historyEntries": 1
   },
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 80726,
-    "packageSha256": "d403c30e6de6f3e8effce9ca1d0df3b11d84251407a8a82038af1cfbb69729ba"
+    "packageBytes": 84478,
+    "packageSha256": "4438be239177f523dcdcc4165e13b95ddecd1b226d42269e657790a4d1dacbe7"
   },
   "play": {
     "step": "1/60",

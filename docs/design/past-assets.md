@@ -98,6 +98,16 @@ what `--past-assets` compares did not, so only the package size and hash in `exp
 HitMarkFire and HitMarkCritical, frozen the same day, were frozen again from the corrected samples: as converted, the ring of the
 critical mark was gone.
 
+**Shapes of the Attribute Graph (2026-12-23, #192).** The user allowed this once, before the first release. The 58 frozen projects
+with Emitter Sphere, Emitter Box, Emitter Circle or a shape setting at a GPU Spawn step were converted with a script, and these
+nodes are gone. 61 of the 96 nodes are now an Emit from Shape with a shape of its own; 5 GPU Spawn steps name a shape; 9 nodes
+that nothing read went away; 21 that gave only a direction are a Random In Sphere. Everything else in the files stayed, and so did
+`asset.json`. Places are the same to the last bit. A Random In Sphere draws other random numbers than Emitter Sphere did, with the
+same spread, so the recorded positions of 14 projects are new: CpuCollideRain, CpuCollideSceneDepth, CpuCollideSparks,
+CpuEventFireworks, CpuEventRainSplash, CpuFountain, CpuParticlePoints, CpuPointSetField, CpuRadial, CpuRibbonGlow, CpuTopologyRibbons,
+FieldExplosion, Fireworks and HitFlash. No particle count changed. In the other 44 only the counts of nodes and wires, the package
+size and its hash in `expected.json` are new.
+
 ## What one run does
 
 For each folder, `--past-assets`:

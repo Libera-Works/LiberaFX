@@ -2,7 +2,7 @@
   "asset": "ToonFlame",
   "load": {
     "problems": [],
-    "nodes": 523,
+    "nodes": 528,
     "connections": 538,
     "historyEntries": 1
   },
@@ -21,7 +21,7 @@
   },
   "info": {
     "packageBytes": 157352,
-    "packageSha256": "db0640d4eb83da49d42f081261e72597ea110977ede4d84138f0cc935c5eb166"
+    "packageSha256": "893917da46965d2f8a7078c5c6ee83da1c1d3d32e81c831595525eeb31a3fabe"
   },
   "play": {
     "step": "1/60",

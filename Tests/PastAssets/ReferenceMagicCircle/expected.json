@@ -2,7 +2,7 @@
   "asset": "ReferenceMagicCircle",
   "load": {
     "problems": [],
-    "nodes": 173,
+    "nodes": 175,
     "connections": 187,
     "historyEntries": 1
   },
@@ -21,8 +21,8 @@
     }
   },
   "info": {
-    "packageBytes": 82819,
-    "packageSha256": "cdc0ad6071dc5343d9a91f6c464fa706d0c0739b684a2161f520b0003718dbc4"
+    "packageBytes": 90395,
+    "packageSha256": "52771aa2ed5a586e4c4d35412b4e8286aa0bdc638914be4774e58d6075ff2e27"
   },
   "play": {
     "step": "1/60",

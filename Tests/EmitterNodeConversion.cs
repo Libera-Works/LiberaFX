@@ -96,10 +96,40 @@ internal static class EmitterNodeConversion
             var after = Convert(before, each);
             if (index == 0) result = each;
             if (each.Count == 0) continue;
-            state["Nodes"] = JsonSerializer.SerializeToNode(after.Nodes, Json);
-            state["Connections"] = JsonSerializer.SerializeToNode(after.Connections, Json);
+            state["Nodes"] = Merge(state["Nodes"], JsonSerializer.SerializeToNode(before.Nodes, Json), JsonSerializer.SerializeToNode(after.Nodes, Json));
+            state["Connections"] = Merge(state["Connections"], JsonSerializer.SerializeToNode(before.Connections, Json), JsonSerializer.SerializeToNode(after.Connections, Json));
         }
         return (document.ToJsonString(new JsonSerializerOptions { WriteIndented = true }), result);
+    }
+
+    // The saved text with only what differs between before and after: a field that today's editor writes and the file does not
+    // have stays away, and the order of the fields stays.
+    private static JsonNode? Merge(JsonNode? saved, JsonNode? before, JsonNode? after)
+    {
+        if (saved is not null && JsonNode.DeepEquals(before, after)) return saved.DeepClone();
+        if (saved is JsonObject fields && before is JsonObject old && after is JsonObject current)
+        {
+            var merged = new JsonObject();
+            foreach (var (key, value) in fields)
+                if (!old.ContainsKey(key) || current.ContainsKey(key)) merged[key] = old.ContainsKey(key) ? Merge(value, old[key], current[key]) : value?.DeepClone();
+            foreach (var (key, value) in current)
+                if (!fields.ContainsKey(key) && !(old.ContainsKey(key) && JsonNode.DeepEquals(old[key], value))) merged[key] = value?.DeepClone();
+            return merged;
+        }
+        if (saved is JsonArray items && before is JsonArray was && after is JsonArray now && items.Count == was.Count)
+        {
+            var open = Enumerable.Range(0, was.Count).ToList();
+            var merged = new JsonArray();
+            foreach (var item in now)
+            {
+                var index = open.FindIndex(at => JsonNode.DeepEquals(was[at], item));
+                if (index < 0 && item is JsonObject { } named && named["Id"] is { } id) index = open.FindIndex(at => was[at] is JsonObject other && JsonNode.DeepEquals(other["Id"], id));
+                merged.Add(index < 0 ? item?.DeepClone() : Merge(items[open[index]], was[open[index]], item));
+                if (index >= 0) open.RemoveAt(index);
+            }
+            return merged;
+        }
+        return after?.DeepClone();
     }
 
     public static GraphSnapshot Convert(GraphSnapshot root, Result result)

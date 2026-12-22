@@ -2,7 +2,7 @@
   "asset": "FieldActorSwarm",
   "load": {
     "problems": [],
-    "nodes": 120,
+    "nodes": 124,
     "connections": 120,
     "historyEntries": 1
   },
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 63168,
-    "packageSha256": "e818e7c5329bfb591e98f8e63206ffa36f24168fd2d463214c33658809a57e5d"
+    "packageBytes": 59160,
+    "packageSha256": "14edab959e5abd927d1a8aacf80bac51f1a95ff6ba34e1d04c42e668f42fc511"
   },
   "play": {
     "step": "1/60",

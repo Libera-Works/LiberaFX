@@ -2,7 +2,7 @@
   "asset": "DarkFlame",
   "load": {
     "problems": [],
-    "nodes": 524,
+    "nodes": 529,
     "connections": 539,
     "historyEntries": 1
   },
@@ -21,7 +21,7 @@
   },
   "info": {
     "packageBytes": 164840,
-    "packageSha256": "8a84e2f35695b34444e119918b80dfa58b950cf4475975ccdeee16d0e8c4e110"
+    "packageSha256": "082ea0ad821ce72e32a0e71ee67433efc51a3ae903e90509d03df671396b4333"
   },
   "play": {
     "step": "1/60",
