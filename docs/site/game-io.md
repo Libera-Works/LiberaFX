@@ -371,6 +371,7 @@ LiberaFxGlobals.bind_signal(LiberaGlobals.Outputs.ID_Boom, func(event): shake(ev
 * You may set, read, clear and send from **any thread**. Bind and unbind on the main thread.
 * A global Output Signal comes once a frame, after all effects have had their own events: first the handlers of its id, then the general event (**On Signal**, `SignalReceived`, `signal_received`). It does not come to the effect's own handlers.
 * It is the same event as an effect's own, with two more members: **Effect**, who sent it (empty when it is gone), and **Global Id**. The [Output Properties](#signal-properties) are those of the sender, and you can read them in the handler even when the sender is gone.
+* The generated functions know the type of each global. When you call the plugin yourself, a `Vector3` in Unity and a *Location* in Unreal is always a place in the world, as for an effect's own properties. Give a plain Vector3 global (a direction, a wind) its three numbers: `double[]` in Unity, *Values* in Unreal. Godot goes by the declared type.
 * An id that the project does not have gives *NodeNotFound*, a value of another type *InvalidValueType*; the log says it once for each id. Generate the files again.
 * An effect that was exported before a global changed its type keeps its initial value, and a warning names it. Export it again.
 
