@@ -115,6 +115,8 @@ checked in all three engines.
   headless runs reject GPU particles and fluids, and cannot capture Scene
   Depth. A ComputeOnly [topology backend](engine-integration.md#topology-backend)
   builds CPU particle topologies on the CPU there (the lines are the same).
+* **Reloading the extension, Godot:** not supported (`reloadable = false`): unloading it with `GDExtensionManager` in a
+  running game after effects have played crashes Godot, so restart Godot instead.
 * **GPU Model Renderer with a mesh that has LODs, Godot:** the picture is right,
   but the whole Particle capacity goes through the vertex shader instead of only
   the live particles, because Godot cannot combine mesh LODs with a draw count
