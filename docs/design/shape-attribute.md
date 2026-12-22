@@ -1,6 +1,6 @@
 # Shapes in the Attribute Graph (#192)
 
-Status: study, second version, 2026-12-23. Nothing here is built. It belongs to [#192](https://github.com/Libera-Works/LiberaFX/issues/192).
+Status: **decided by the user, 2026-12-23**, with all recommendations (section 8). Not built yet. It belongs to [#192](https://github.com/Libera-Works/LiberaFX/issues/192).
 
 Builds on [Point Sets](point-sets-attributes.md), the [geometry plan](geometry-plan.md), [procedural nodes](procedural-nodes.md) and [splines](spline-point-sets.md). Section 9 says what was measured, read and only supposed.
 
@@ -191,7 +191,7 @@ So: **the Sphere card starts with 32 x 16**, twice the rows of 32 x 8 (whose tri
 | Normals | yes | made again from triangles | keep the imported ones while no step moves a point; after that make them again, keeping hard edges where the import split the vertices |
 | UV0 | yes | yes | take the imported one |
 | UV1, colour, named columns | yes | no | columns that Merge, Array, Subdivide and Copy to Points copy or blend |
-| Material slots | yes, by name | no | a slot number a triangle. Drawing uses one material at first (question 1) |
+| Material slots | yes, by name | no | a slot number a triangle. Drawing uses one material at first (section 8) |
 
 **Read once.** The mesh is read when Play starts. The plan is built at the first update that has it, and the model draws nothing until then. That is the way Copy to Points works today. A mesh that is swapped later is not followed. Pins of the steps (the angle of a Bend) still move.
 
@@ -213,7 +213,7 @@ So: **the Sphere card starts with 32 x 16**, twice the rows of 32 x 8 (whose tri
 | --- | --- |
 | **Skinning** | an emitter still follows a skinned mesh. **A drawn result cannot**: a plan refuses a skinned set, because moving meshes are GPU-only |
 | **LODs** | only LOD 0 is read. A drawn result has one level. Use the engine's model when LODs matter |
-| **Material slots** | one material at first (question 1) |
+| **Material slots** | one material at first (section 8) |
 | Sharing | a model that reads a Point Set belongs to one effect instance. 60 instances have 60 copies, unless the plan learns to share by mesh |
 
 **To check first:** `setPointSetMesh` converts positions, normals and tangents to effect space, but hands the triangle order over unchanged (`LbCpuParticleHostPointSets.cpp:117`). For points this does not matter. For drawing, a mirrored basis could turn the faces inside out.
@@ -260,7 +260,7 @@ after    Attribute:  [Engine Model] -> [Noise, moving] -> 'Statue'      at most 
 | 7 | Topology rule **Mesh Edges**; Topology reads normals and named columns | S to M | low | later, it only adds |
 | 8 | Several materials on a drawn shape | M | with the material setup of #380 | later |
 
-**Order.** 1, 2 and 3 first; they can be built and tested while the nodes still exist. Then 4, then 5. Steps 1 to 5 reach users in one release, so nobody ever sees two ways. **If 1 to 3 are not ready in time, 5 does not happen** and the nodes stay for that release. 6 does not depend on 5 and can be done beside it.
+**Order.** 1, 2 and 3 first; they can be built and tested while the nodes still exist. Then 4, then 5. Steps 1 to 5 reach users in one release, so nobody ever sees two ways. **5 waits for 1 to 3**: the nodes never go before their replacement is there. 6 does not depend on 5 and can be done beside it.
 
 **At risk in the change (step 5):**
 
@@ -268,7 +268,7 @@ after    Attribute:  [Engine Model] -> [Noise, moving] -> 'Statue'      at most 
 - **Position and velocity from one node** (10 nodes) must stay one draw: both read the same Emit from Shape.
 - **Clicks.** A simple emitter gets a card in another graph. The one-click way must be good, or beginners lose. Try the first tutorial with it before the nodes go.
 - **A shape is shared.** Two emitters that name 'Ball' both change when its radius changes. The size field in Spawn has to say "used by 2", with *Make a copy*. The script gives each old node its own shape.
-- **Files of users** made with a prerelease. The format may still change without notice, but the script can also run when an old project is opened. After the release candidate this would be a duty.
+- **Files of users** made with a prerelease are not carried over; the message says what to make again. After the release candidate this would need a conversion.
 - **Edge** has one full meaning only for a Circle and for lines at first.
 
 With step 6 the error "a model that reads a Point Set cannot be the source of a Point Set" becomes a check for real circles, with both names in the message.
@@ -287,15 +287,15 @@ The idea was to keep any form as a sum of waves in three dimensions. Two reasons
 - **Soft edges.** A sharp edge needs endlessly many waves. With few, corners get round and ripples appear beside them. 32 waves in each direction already need as many numbers as a grid of 32 x 32 x 32.
 - **It answers the wrong question.** It tells whether a given point is inside. An emitter needs the opposite: *give me* a point inside. That would be tried again and again for each particle, or need a table of cells, and then the table alone is enough.
 
-## 8. Questions for the user
+## 8. Decided (2026-12-23)
 
-1. **An imported model with several materials: is one material enough at first?** Recommended: yes. The slot numbers are kept from the start, so several can follow without a new format.
-2. **How much before the release candidate?** Recommended: steps 1 to 5 together, then 6. If time is short, 6 waits, because it changes nothing that exists.
-3. **May the random directions of 13 samples come out differently, with the same spread?** Recommended: yes.
-4. **May the Sphere card start with 32 x 16 segments?** Recommended: yes, for new cards only.
-5. **A moving shape is one frame late for CPU particles. Is that all right with a line on the card?** Recommended: yes. Changing the order touches all moving sets.
-
-Answered: an emitter has no shape list; "table or formula" is not shown; a choice that does not fit is grey with its reason.
+1. **An emitter has no shape list.** It takes a shape from the Attribute Graph by name and chooses Points, Surface, Edge or Inside. Emitter Sphere, Box and Circle go away in step 5, not before.
+2. **Steps 1 to 5 come before the release candidate**, together. Step 6 comes too if there is time.
+3. **The random directions of 13 samples may come out differently**, with the same spread. The change is listed, as every changed result is.
+4. **The Sphere card starts with 32 x 16 segments.**
+5. **A moving shape is one frame late for CPU particles**, and the card says so. The order inside a frame does not change.
+6. **An imported model has one material at first.** The slot numbers are kept from the start, so several can follow without a new format.
+7. "Table or formula" is not shown. A choice that does not fit is grey, with its reason.
 
 ## 9. What was measured, read and supposed
 

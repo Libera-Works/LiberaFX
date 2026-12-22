@@ -30,6 +30,11 @@ The general rules for domains (one job each, connected only through explicit dat
 - Point Sets live in their own Attribute layer with a root card; attribute names are plain (`Position`, `Normal`, `UV0`). The four routes Attribute → Emission, → Field, → Topology, → Field → Topology must all compose (#103, 2026-12-09).
 - Moving (deforming) meshes are GPU-only.
 - **Splines** (#105): Bezier and Catmull-Rom from the start (a type enum the engine passes with the knots; graph-made curves default to Catmull-Rom); one slot may hold several splines told apart by set; fixed arc-length subdivisions per segment.
+- **Shapes come from Attribute; an emitter has no shape list** (#192, user, 2026-12-23; `docs/design/shape-attribute.md`): the emitter takes a shape by name and picks Points, Surface, Edge or Inside, because particles come from geometry and one shape then also serves Topology, Field and drawing. Emitting at one point stays as it is.
+  - Emitter Sphere, Box and Circle go only in the step that brings the shape card, the emitter card and the formula inside. A bare Sphere, Box or Circle keeps the formula in the converter: same places, no table, no effect gets heavier. The Sphere card starts with 32 x 16 segments.
+  - The author sees what a shape can do (Solid, Surface, Lines, Points), never "table or formula". A choice that does not fit is grey and says why, and what to do instead.
+  - A shape that moves is one frame late for CPU particles, and its card says so; the order inside a frame does not change for it. An imported model has one material at first.
+  - A random direction is Random In Sphere, not a shape.
 - **Attribute Graph** uses the same top-down card flow as World Field / World Topology; per-point attribute computation is a card holding a value graph (#106).
 - **Shared Point Sets in engines**: `.lfxpts` assets linked by shape fit, never by search; auto-linking only when importing a `.lfxbundle` (#244, 2026-12-16).
 
