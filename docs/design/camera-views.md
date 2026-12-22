@@ -352,7 +352,8 @@ the same for every node: no node patterns get special treatment.
   second metaball; one that does not read the camera is built once.
 - **LOD Fade** is read by the material as a per-view constant (quality-lod.md §8.2.9), never by the Render Graph.
 - **C ABI.** Besides the ribbon call above nothing more was needed: `viewDependent` says which draws to evaluate per camera,
-  `libera_render_graph_set_view` takes each camera, and the sort takes the same view.
+  `libera_render_graph_set_view` takes each camera, and the sort takes the same view. Example and test:
+  `liberafx_minimal_adapter --two-cameras` (`liberafx_minimal_adapter_two_cameras`); for custom engines: docs/site/custom-engine.md.
 - **Limits.** At most 16 views get their own evaluation in Unreal, and as many as there are reserved LOD layers in Godot. A
   Render Texture slot is one texture for every view. A decal follows one camera (below).
 

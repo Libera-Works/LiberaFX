@@ -7,6 +7,7 @@
 
    Usage: liberafx_minimal_adapter <package.lfxp> [frames=120] [fps=60]
           liberafx_minimal_adapter --asset-override <asset.lfxp> <transferred.lfxp> [frames=30]
+          liberafx_minimal_adapter --two-cameras <package.lfxp> [frames=30]
 
    Once per scope (the root and each template): the draws Core described from its render configuration, its
    procedural resources (the meshes and textures an engine builds) and its GPU payload (programs, renderers, fluids).
@@ -22,7 +23,11 @@
    --asset-override (#141, tune while playing): the game's asset and the editor's edited version of it. Before it
    creates a host from an asset, an engine asks Core for an override (libera_asset_override_copy_for_package); the
    editor's transfer registers one. Host A is created before the transfer and keeps the asset's package; host B is
-   created after it and plays the transferred package; after the revoke, host C plays the asset again. */
+   created after it and plays the transferred package; after the revoke, host C plays the asset again.
+
+   --two-cameras (#285, split screen): simulate once, evaluate per camera. A draw whose viewDependent is 0 runs its Render
+   Graph once and both cameras share the result; another one runs it once per camera (libera_render_graph_set_view, then
+   evaluate, and the same view for libera_particle_sort). Logs the first particle's colour for each camera. */
 /* Only the entries this adapter uses; liberafx/LiberaFX.h includes them all. */
 #include "liberafx/Base.h"
 #include "liberafx/Package.h"
@@ -43,6 +48,7 @@ typedef struct Draws {
     uint8_t container[16]; /* all zero for the root */
     uint32_t count;
     LiberaDrawInfo info[MAX_DRAWS];
+    LiberaRenderGraphHandle graph[MAX_DRAWS]; /* NULL: the draw has none */
 } Draws;
 
 typedef struct Scope {
@@ -65,7 +71,7 @@ typedef struct Adapter {
 
 static const char* kindName(uint32_t kind)
 {
-    static const char* names[] = {"sprite", "model", "metaball", "ribbon", "debug-text", "debug-model"};
+    static const char* names[] = {"sprite", "model", "metaball", "ribbon", "debug-text", "debug-model", "decal"};
     return kind < sizeof(names) / sizeof(names[0]) ? names[kind] : "unknown";
 }
 
@@ -191,6 +197,20 @@ static int logGpu(const uint8_t* containers, uint64_t containerBytes, const uint
     return 1;
 }
 
+/* A draw's Render Graph evaluator: one per draw, kept as long as the draw. */
+static LiberaRenderGraphHandle renderGraphOf(LiberaRenderDescriptionHandle description, uint32_t draw)
+{
+    LiberaRenderGraphHandle graph = NULL;
+    uint64_t size = 0;
+    uint8_t* bytes;
+    libera_render_description_draw_render_graph(description, draw, NULL, 0, &size);
+    if (size == 0 || !(bytes = (uint8_t*)malloc((size_t)size))) return NULL;
+    if (libera_render_description_draw_render_graph(description, draw, bytes, size, &size) == LIBERA_OK)
+        libera_render_graph_create(bytes, size, &graph);
+    free(bytes);
+    return graph;
+}
+
 /* Describes one scope (the root when container is NULL): its draws, procedural resources and GPU payload. */
 static int describe(Adapter* adapter, const uint8_t* container, Draws* out)
 {
@@ -225,6 +245,7 @@ static int describe(Adapter* adapter, const uint8_t* container, Draws* out)
             printf("  draw %u %s node=%s target=%u group=%u order=%u bounds=%u\n", i,
                 kindName(out->info[i].kind), id, out->info[i].targetKind, out->info[i].sortGroup, out->info[i].order,
                 out->info[i].boundsMode);
+            out->graph[i] = renderGraphOf(description, i);
         }
         logProcedural(description);
         libera_render_description_destroy(description);
@@ -325,6 +346,54 @@ static void logDraws(const Adapter* adapter, uint32_t frame)
     printf("\n");
 }
 
+/* --two-cameras: one draw's particles for both cameras. Returns 0 on an error. */
+static int evaluateForCameras(const Adapter* adapter, const Scope* scope, uint32_t d)
+{
+    /* Effect space, row-major, columns Right, Up, Forward, Position: 6 m back, 3 m to either side. An engine passes its
+       cameras' transforms here, relative to the effect (libera_coordinate_convert). */
+    static const double cameras[2][16] = {{1, 0, 0, 3, 0, 1, 0, 0, 0, 0, 1, -6, 0, 0, 0, 1},
+        {1, 0, 0, -3, 0, 1, 0, 0, 0, 0, 1, -6, 0, 0, 0, 1}};
+    static const double projection[4] = {0, 1, 16.0 / 9.0, 0.1};
+    static const double identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    static const uint8_t root[16] = {0};
+    const LiberaDrawInfo* draw = &scope->draws->info[d];
+    LiberaRenderGraphHandle graph = scope->draws->graph[d];
+    LiberaRenderParticle particles[256];
+    LiberaRenderGraphOutput output;
+    uint32_t stride = 0, outputs = 0, slots = 0, count = 0, color = UINT32_MAX, i;
+    /* Ribbon facing is the strip's (libera_ribbon_adapter_build_view). A decal is one object of the engine, so it follows
+       one camera. */
+    const uint32_t views = draw->kind != LIBERA_DRAW_DECAL &&
+        (draw->viewDependent & ~(uint32_t)LIBERA_VIEW_DEPENDENT_RIBBON_FACING) != 0 ? 2 : 1;
+    double *custom = NULL, *values = NULL;
+    int ok = 0;
+    if (!graph || (draw->kind > LIBERA_DRAW_METABALL && draw->kind != LIBERA_DRAW_DECAL)) return 1;
+    if (libera_render_graph_info(graph, &stride, &outputs, &slots) != LIBERA_OK) return 0;
+    for (i = 0; i < outputs; ++i)
+        if (libera_render_graph_output(graph, i, &output) == LIBERA_OK && strcmp(output.id, "color") == 0) color = output.offset;
+    custom = (double*)calloc((size_t)256 * (slots ? slots : 1), sizeof(double));
+    values = (double*)calloc((size_t)256 * stride, sizeof(double));
+    /* The particles are read once, whatever the number of cameras. */
+    if (custom && values && libera_spawnable_host_scoped_cpu_particle_read_render(adapter->host,
+            scope->root ? root : scope->container, scope->root ? 0 : scope->instance, draw->nodeId, 0, particles, 256, &count,
+            slots ? custom : NULL, slots) == LIBERA_OK &&
+        libera_render_graph_set_context(graph, identity, draw->drawScale) == LIBERA_OK) {
+        ok = 1;
+        printf("two-cameras draw %u %s viewDependent=%u evaluations=%u particles=%u", d, kindName(draw->kind),
+            draw->viewDependent, views, count);
+        for (i = 0; ok && count > 0 && i < views; ++i) {
+            ok = libera_render_graph_set_view(graph, cameras[i], projection) == LIBERA_OK &&
+                libera_render_graph_evaluate(graph, particles, count, slots ? custom : NULL, slots, values) == LIBERA_OK;
+            if (ok && color != UINT32_MAX)
+                printf(" camera%u=(%.2f,%.2f,%.2f)", i, values[color], values[color + 1], values[color + 2]);
+        }
+        printf("\n");
+    }
+    free(custom);
+    free(values);
+    return ok;
+}
+
 /* Creates the host from package bytes and describes every scope once: the root, then each template. */
 static int openAdapter(Adapter* adapter, const uint8_t* bytes, uint64_t size)
 {
@@ -353,8 +422,13 @@ static int openAdapter(Adapter* adapter, const uint8_t* bytes, uint64_t size)
 
 static void closeAdapter(Adapter* adapter)
 {
+    uint32_t i, d;
+    for (i = 0; i < adapter->describedCount; ++i)
+        for (d = 0; d < adapter->described[i].count; ++d)
+            if (adapter->described[i].graph[d]) libera_render_graph_destroy(adapter->described[i].graph[d]);
     if (adapter->host) libera_spawnable_host_release(adapter->host);
     free(adapter->described);
+    adapter->describedCount = 0;
     adapter->host = 0;
     adapter->described = NULL;
 }
@@ -506,18 +580,25 @@ int main(int argc, char** argv)
     Adapter adapter;
     uint8_t* bytes = NULL;
     uint64_t size = 0;
-    uint32_t frames, frame, finished = 0;
+    uint32_t frames, frame, finished = 0, i, d;
     double fps;
+    int twoCameras = 0;
     LiberaFrameInputsHandle inputs = 0;
     int status = 0;
 
     if (argc >= 4 && strcmp(argv[1], "--asset-override") == 0)
         return assetOverride(argv[2], argv[3], argc > 4 ? (uint32_t)atoi(argv[4]) : 30);
-    frames = argc > 2 ? (uint32_t)atoi(argv[2]) : 120;
+    if (argc >= 3 && strcmp(argv[1], "--two-cameras") == 0) {
+        twoCameras = 1;
+        --argc;
+        ++argv;
+    }
+    frames = argc > 2 ? (uint32_t)atoi(argv[2]) : twoCameras ? 30 : 120;
     fps = argc > 3 ? atof(argv[3]) : 60;
     if (argc < 2 || fps <= 0) {
         fprintf(stderr, "usage: liberafx_minimal_adapter <package.lfxp> [frames] [fps]\n"
-                        "       liberafx_minimal_adapter --asset-override <asset.lfxp> <transferred.lfxp> [frames]\n");
+                        "       liberafx_minimal_adapter --asset-override <asset.lfxp> <transferred.lfxp> [frames]\n"
+                        "       liberafx_minimal_adapter --two-cameras <package.lfxp> [frames]\n");
         return 2;
     }
     memset(&adapter, 0, sizeof(adapter));
@@ -535,6 +616,12 @@ int main(int argc, char** argv)
     for (frame = 0; status == 0 && frame < frames && !finished; ++frame)
         if (!stepAdapter(&adapter, inputs, frame, fps, &finished)) status = 1;
     if (finished) printf("finished t=%.4f\n", adapter.time);
+    for (i = 0; status == 0 && twoCameras && i < adapter.scopeCount; ++i)
+        for (d = 0; adapter.scopes[i].draws && d < adapter.scopes[i].draws->count; ++d)
+            if (!evaluateForCameras(&adapter, &adapter.scopes[i], d)) {
+                fprintf(stderr, "draw %u could not be evaluated\n", d);
+                status = 1;
+            }
     libera_frame_inputs_destroy(inputs);
     closeAdapter(&adapter);
     return status;

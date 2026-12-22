@@ -24,6 +24,11 @@ if(LIBERAFX_BUILD_INTEROP)
                 -DACTUAL=${CMAKE_CURRENT_BINARY_DIR}/minimal-adapter-${name}.log
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/examples/MinimalAdapter/CompareLog.cmake)
         endforeach()
+        # #285: a draw that reads the camera is evaluated once per camera: red for the one at x = 3, green at x = -3.
+        add_test(NAME liberafx_minimal_adapter_two_cameras COMMAND liberafx_minimal_adapter --two-cameras
+            ${LIBERAFX_RUNTIME_FIXTURE_ROOT}/draw-order/per-view.lfxp)
+        set_tests_properties(liberafx_minimal_adapter_two_cameras PROPERTIES PASS_REGULAR_EXPRESSION
+            "viewDependent=1 evaluations=2 particles=1 camera0=\\(1.00,0.00,0.00\\) camera1=\\(0.00,1.00,0.00\\)")
         # #141: a host created after the transfer plays the transferred package; one created before keeps the asset's.
         add_test(NAME liberafx_minimal_adapter_AssetOverride COMMAND "${CMAKE_COMMAND}"
             -DADAPTER=$<TARGET_FILE:liberafx_minimal_adapter>
@@ -51,4 +56,5 @@ liberafx_fixture_tests(
     liberafx_minimal_adapter_nested-cpu-retention
     liberafx_minimal_adapter_GpuFluidVelocity
     liberafx_minimal_adapter_Slash
+    liberafx_minimal_adapter_two_cameras
 )
