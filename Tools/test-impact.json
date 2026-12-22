@@ -507,6 +507,11 @@
       "suites": ["dotnet-smoke", "packaging-verify"]
     },
     {
+      "name": "Pictures of the bundled samples (#368: for people to look through, never checked here)",
+      "globs": ["Tools/Write-SampleSheets.py", "Tools/sample-sheets.gd", "Tools/sample-sheets.json"],
+      "suites": ["docs-links"]
+    },
+    {
       "name": "Timing scripts (#315: checked with stand-ins, never measured here)",
       "globs": ["Tools/Measure-VmBaseline.*", "Tools/Measure-GraphOpening.py", "Tools/Benchmarks/*.ps1", "Tools/Benchmarks/Measure-ParticleCommit.py", "Tools/Benchmarks/Run-UnityFountainComparison.py", "Tools/Test-Benchmarks.py"],
       "suites": ["docs-links"]

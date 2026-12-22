@@ -1,0 +1,55 @@
+{
+  "about": "Tools/Write-SampleSheets.py: the sheet of each bundled sample, and the scene a sample needs besides itself. Effect space: X right, Y up, Z forward, metres. ground: a floor at y = 0 with squares of 1 m; wall: a checked wall 3 m behind; boxes: centre and size; yaw, pitch: the camera's direction in degrees when 25 and 15 show nothing; eye, look: a camera that stands inside the effect; signals: name, time, place; times: of the pictures, in seconds, when the interesting moments are not spread out; meshes: the size of the meshes the script binds; from: the first distance to look from, when the effect is larger than 25 m; note: what the script stands in for.",
+  "kinds": [
+    { "name": "Fire and smoke", "samples": {
+      "ReferenceFire": { "ground": true }, "ReferenceToonFlame": { "ground": true }, "ReferenceSmoke": { "ground": true },
+      "ReferenceExplosion": { "ground": true, "times": [0.05, 0.2, 0.6, 2.0] }, "ReferenceMuzzleFlash": { "yaw": 75, "times": [0.0167, 0.05, 0.12, 0.5] }, "ReferenceLandingDust": { "ground": true } } },
+    { "name": "Beams and trails", "samples": {
+      "ProceduralBeam": {}, "ReferenceBeam": { "yaw": 65 }, "DirectBeamBetweenPoints": {},
+      "DirectSplineBeam": { "spline": { "slot": "Path", "knots": [[-2, 0, 0], [-0.7, 0.9, 0.4], [0.7, -0.3, -0.4], [2, 0.6, 0]] }, "note": "needs a spline of the game (made by the script)" },
+      "ReferenceTrail": {}, "CpuGlowTrails": {}, "CpuRibbonGlow": {}, "CpuTopologyRibbons": {},
+      "CpuRibbonAlongGround": {}, "CpuRibbonFaceCamera": {}, "CpuRibbonFaceTarget": {}, "CpuCurveRibbon": {}, "ProceduralSlash": {} } },
+    { "name": "Hits", "samples": {
+      "HitMarkBasic": {}, "HitMarkCritical": {}, "HitMarkFire": {}, "ReferenceHitImpact": {},
+      "ElementHits": { "signals": [["HitFire", 0.05, -1.5, 0, 0], ["HitIce", 0.4, 0, 0, 0], ["HitThunder", 0.75, 1.5, 0, 0]], "note": "waits for Signals: fire, ice, thunder sent" },
+      "HitFlash": { "times": [0.0333, 0.1, 0.25, 1.0], "ground": true, "wall": true, "boxes": [[-1.5, 0.5, 1, 1, 1, 1], [1.4, 0.75, 0.6, 0.8, 1.5, 0.8]], "eye": [0, 1.4, -6], "look": [0, 0.8, 0] },
+      "ProceduralShockwave": {},
+      "DistortionShockwave": { "times": [0.2, 0.4, 0.7, 2.3], "wall": true, "boxes": [[-1.5, 0.5, 1, 1, 1, 1], [1.4, 0.75, 0.6, 0.8, 1.5, 0.8]] },
+      "DistortionTrailFade": { "wall": true, "clearMode": "InUse", "eye": [0, 1.5, -8], "look": [0, 0, 0], "note": "needs the project slot Distortion set to InUse" } } },
+    { "name": "Weather and camera", "samples": {
+      "ReferenceRainSnow": { "ground": true }, "CpuEventRainSplash": { "ground": true },
+      "CpuCollideRain": { "ground": true, "boxes": [[0, 2, 0, 2.4, 0.5, 2.4]], "note": "the roof is made by the script" },
+      "CameraRainVolume": { "ground": true, "eye": [0, 1.7, 0], "look": [0, 1.9, 5], "note": "camera stands inside" },
+      "CameraSnowFollow": { "ground": true, "eye": [0, 1.7, 0], "look": [0, 1.9, 5], "note": "camera stands inside" },
+      "CameraDustAhead": { "ground": true, "eye": [0, 1.7, 0], "look": [0, 1.9, 5], "note": "camera stands inside" } } },
+    { "name": "Sparks, magic and others", "samples": {
+      "CpuFountain": {}, "CpuRadial": {}, "ReferenceSparks": { "ground": true }, "CpuCollideSparks": { "ground": true, "boxes": [[1.2, 0.3, 0, 0.6, 0.6, 0.6]], "note": "the crate is made by the script" },
+      "Fireworks": {}, "CpuEventFireworks": {}, "CpuDroneShow": {}, "CpuDroneShowBreak": {},
+      "ReferenceSplash": { "ground": true }, "ReferenceAura": { "ground": true }, "ReferenceMagicCircle": { "ground": true, "pitch": 35 }, "ReferencePortal": {},
+      "DirectTornado": { "ground": true }, "DirectVine": {}, "DirectPetals": {},
+      "SolarSystem": { "meshes": 100, "from": 3000, "note": "needs engine meshes; made in centimetres, so they are 100 m wide here" }, "BulletHell": { "points": "Bullets", "yaw": 0, "pitch": 0, "note": "needs the game's bullets (rings by the script)" } } },
+    { "name": "Point Set", "samples": {
+      "CpuLogoMorph": {}, "CpuPointSetMorph": {}, "CpuPointSetFireworks": {}, "CpuMeshSurface": {}, "CpuParticlePoints": {}, "CpuPointAttributes": {},
+      "CpuPointSetField": {}, "CpuPointSetFieldTopology": {}, "CpuPointSetTopology": {}, "CpuCurveSweep": {}, "CpuCurveOrbit": {},
+      "DirectPointSetRings": { "pitch": 35 }, "DirectRubberBand": { "pitch": 35 }, "CpuConstraintRope": {}, "CpuConstraintCloth": {},
+      "CpuConstraintClothOnBall": { "ground": true },
+      "CpuSharedChandelier": { "shared": "SM_Chandelier/Candles", "chandeliers": [[-1.5, 0, 0], [0, 0.6, 0], [1.5, 0, 0]], "note": "needs a scene: chandeliers with candles (points by the script)" },
+      "DirectSharedChains": { "shared": "SM_Chandelier/Chain", "chandeliers": [[-1.5, 0, 0], [0, 0.6, 0], [1.5, 0, 0]], "note": "needs a scene: chandeliers with chains (points by the script)" } } },
+    { "name": "Field", "samples": {
+      "FieldExplosion": {}, "FieldImplodeExplode": {}, "FieldNoiseSphere": {}, "FieldParentExplosion": {}, "FieldParticleVortex": {},
+      "FieldPlasmaBall": { "source": { "tag": "Libera.Hand", "radius": 0.2, "from": [-1.6, 0.8, 0], "to": [1.6, 0.8, 0] }, "note": "a hand passes by (Field Source by the script)" },
+      "FieldActorSwarm": { "source": { "tag": "Libera.Player", "radius": 0.4, "from": [-4, 0, 0], "to": [4, 0, 0] }, "note": "a player passes through (Field Source by the script)" },
+      "FieldSmokeSwirl": {}, "FieldVortexPuff": {}, "FieldWebLines": {}, "FieldFluidCarry": {}, "CpuDriftHome": {} } },
+    { "name": "Fluid", "samples": {
+      "FluidFire": {}, "FluidInk": {}, "FluidShallowWater": {}, "FluidSmoke": {}, "FluidWater": {}, "FluidWind": {}, "GpuFluidVelocity": {} } },
+    { "name": "GPU", "samples": {
+      "GpuCurl100k": {}, "GpuCurlTurbulence": {}, "GpuFireworks": {}, "GpuGlowTrails": {}, "GpuRibbonDust": {}, "GpuPointSetBand": {}, "GpuPointSetMorph": {}, "GpuLogoMorph": {},
+      "GpuDriftHome": {}, "GpuCollideDebris": { "ground": true, "boxes": [[1.2, 0.3, 0, 0.6, 0.6, 0.6]], "note": "the crate is made by the script" }, "GpuCollideSplash": { "ground": true },
+      "GpuDecalSplats": { "ground": true, "pitch": 40 },
+      "GpuCameraDustAhead": { "ground": true, "eye": [0, 1.7, 0], "look": [0, 1.9, 5], "note": "camera stands inside" },
+      "GpuCameraSnowFollow": { "ground": true, "eye": [0, 1.7, 0], "look": [0, 1.9, 5], "note": "camera stands inside" } } },
+    { "name": "Test only", "samples": {
+      "AfterimageGate": { "meshes": 100, "from": 1200, "yaw": 0, "pitch": 70, "note": "needs engine meshes; made in centimetres, so they are 100 m wide here" }, "GpuStandardModules": {},
+      "CpuCollideSceneDepth": { "ground": true, "boxes": [[0.6, 0.2, 0, 0.4, 0.4, 0.4]], "note": "needs a floor the camera sees (made by the script)" } } }
+  ]
+}
