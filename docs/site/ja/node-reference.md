@@ -2638,6 +2638,7 @@ title: 標準ノード図鑑
 - **出力:** Value `value`: `Float`
 - **使える場所:** Effect Graph
 - **設定と既定値:**
+  - スコープ `scope` (`string`): `"Effect"`
   - 名前 `name` (`string`): `""`
   - 種類 `valueType` (`PropertyValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値 / ワールド位置
 
@@ -2650,6 +2651,7 @@ title: 標準ノード図鑑
 - **出力:** Then `then`: `Signal`
 - **使える場所:** Effect Graph
 - **設定と既定値:**
+  - スコープ `scope` (`string`): `"Effect"`
   - 名前 `name` (`string`): `""`
   - 値の型 `valueType` (`SignalValueType`): なし (0) — 選択肢: なし / Float / Vector2 / Vector3 / Vector4 / Color / Matrix / ワールド位置
   - プレビューの値 `previewValue` (`vector4`): `[0, 0, 0, 0]`
@@ -2675,6 +2677,7 @@ title: 標準ノード図鑑
 - **出力:** なし
 - **使える場所:** Effect Graph
 - **設定と既定値:**
+  - スコープ `scope` (`string`): `"Effect"`
   - 名前 `name` (`string`): `""`
   - 値の型 `valueType` (`SignalValueType`): なし (0) — 選択肢: なし / Float / Vector2 / Vector3 / Vector4 / Color / Matrix / ワールド位置
 

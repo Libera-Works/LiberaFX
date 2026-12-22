@@ -2638,6 +2638,7 @@ This reference covers 473 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Value `value`: `Float`
 - **Usable in:** Effect Graph
 - **Settings and defaults:**
+  - Scope `scope` (`string`): `"Effect"`
   - Name `name` (`string`): `""`
   - Type `valueType` (`PropertyValueType`): Float (0) — Options: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / Bool / World Position
 
@@ -2650,6 +2651,7 @@ This reference covers 473 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Then `then`: `Signal`
 - **Usable in:** Effect Graph
 - **Settings and defaults:**
+  - Scope `scope` (`string`): `"Effect"`
   - Name `name` (`string`): `""`
   - Value Type `valueType` (`SignalValueType`): None (0) — Options: None / Float / Vector2 / Vector3 / Vector4 / Color / Matrix / World Position
   - Preview Value `previewValue` (`vector4`): `[0, 0, 0, 0]`
@@ -2675,6 +2677,7 @@ This reference covers 473 built-in authoring definitions. Some typed variants ar
 - **Outputs:** None
 - **Usable in:** Effect Graph
 - **Settings and defaults:**
+  - Scope `scope` (`string`): `"Effect"`
   - Name `name` (`string`): `""`
   - Value Type `valueType` (`SignalValueType`): None (0) — Options: None / Float / Vector2 / Vector3 / Vector4 / Color / Matrix / World Position
 

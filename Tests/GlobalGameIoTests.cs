@@ -310,6 +310,17 @@ internal static class GlobalGameIoTests
         Exits(1, "a missing project", "--project", settings + "x", "--plugin", "c", "--outdir", output);
         File.WriteAllText(settings, """{ "globalGameIo": [ { "name": "Wind", "kind": "inputProperty", "type": "Float" } ] }""");
         Exits(1, "an entry without an id", Arguments("c"));
+        // Until Core reads the block: an effect with globals is not converted, and the message says which.
+        ProjectSettingsFile.Save(settings, ProjectSettings.Empty with { GlobalGameIo = List() });
+        var effect = Path.Combine(root, "storm.lfxproj");
+        var package = Path.Combine(root, "storm.lfxp");
+        GlobalGameIo.Current = List();
+        WriteProject(effect, Both() with { AssetId = Guid.NewGuid() });
+        var (stopped, told) = Start(converter, root, "convert", effect, package, "--project", settings);
+        Require(stopped != 0 && told.Contains("WindDirection") && Directory.GetFiles(root, "storm*.lfxp").Length == 0, $"convert refuses an effect with globals ({stopped}): {told}");
+        WriteProject(effect, new GraphSnapshot([Node("InputSignal", Text("name", "Go"))], []) { AssetId = Guid.NewGuid() });
+        (stopped, told) = Start(converter, root, "convert", effect, package, "--project", settings);
+        Require(stopped == 0 && Directory.GetFiles(root, "storm*.lfxp").Length > 0, $"and still converts one without ({stopped}): {told}");
         // The editor's side: the folders the project names, relative to the settings file.
         var project = ProjectSettings.Empty with { GlobalGameIo = List(), GlobalGameIoFiles = [new("godot", "game/scripts")] };
         ProjectSettingsFile.Save(settings, project);

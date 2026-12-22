@@ -28,7 +28,7 @@
   "GlobalGameIo.Kind.inputSignal": "入力 Signal",
   "GlobalGameIo.Kind.outputSignal": "出力 Signal",
   "GlobalGameIo.Settings.Title": "グローバルゲーム I/O",
-  "GlobalGameIo.Settings.Help": "ゲームが一度設定するとすべてのエフェクトに届く入力と、すべてのエフェクトがゲームの一か所に知らせる Signalです。エフェクトでは、入力プロパティ、入力 Signal、出力 Signalのスコープを「グローバル」にして使います。エフェクトは項目を ID で参照するので、名前を変えると変わるのは生成コードだけで、エフェクトは変わりません。このバージョンのエディターはグローバルを初期値で再生します。グローバルを使うエフェクトはまだ書き出せません。",
+  "GlobalGameIo.Settings.Help": "ゲームが一度設定するとすべてのエフェクトに届く入力と、すべてのエフェクトがゲームの一か所に知らせる Signal です。エフェクトでは、入力プロパティ、入力 Signal、出力 Signal のスコープを「グローバル」にして使います。エフェクトは項目を ID で参照するので、名前を変えると変わるのは生成コードだけで、エフェクトは変わりません。このバージョンのエディターはグローバルを初期値で再生します。グローバルを使うエフェクトはまだ書き出せません。",
   "GlobalGameIo.Settings.Project": "プロジェクト: {0}",
   "GlobalGameIo.Settings.Empty": "グローバルはまだありません。",
   "GlobalGameIo.Settings.New": "新しいグローバル",
