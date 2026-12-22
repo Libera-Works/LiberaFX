@@ -231,7 +231,8 @@ internal static partial class HostReadOutputTests
                 var inside = NodeAvailability.IsUsable(definition, NodePlace.Spawnable) && definition.TypeName != "Source" ? Build(body, definition, port, type) : null;
                 var captured = body.Add(InputName("SpawnInput", type));
                 var live = body.Add(InputName("SpawnInput", type), ("bindingMode", BindingMode, 1));
-                body.Add("LifeTime", ("seconds", "float", 5d));
+                // A scope has at most one; the effect's root may have one too (#369).
+                if (definition.TypeName != "LifeTime") body.Add("LifeTime", ("seconds", "float", 5d));
                 var group = root.Add(Node("SpawnableGroup") with { ChildGraph = body.Graph });
                 root.Wire(root.Add("OnStart"), group, "spawn", "then");
                 foreach (var input in new[] { captured, live }) root.Edges.Add(new(top.Source, group.Id, SpawnableGroupSchema.PortId(input.Id), port));
