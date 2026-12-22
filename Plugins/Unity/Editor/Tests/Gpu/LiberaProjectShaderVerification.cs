@@ -126,6 +126,9 @@ namespace LiberaFx.Unity.Editor
             Directory.CreateDirectory(Shaders);
             foreach (var file in Directory.GetFiles(Path.Combine(directory, name, "unity", "Resources")))
                 File.Copy(file, Path.Combine(Shaders, Path.GetFileName(file)), true);
+            // With a GUID of its own in each run Unity would compile the same text again, for minutes; it still compiles a changed one.
+            foreach (var file in Directory.GetFiles(Shaders, "*.compute"))
+                File.WriteAllText(file + ".meta", "fileFormatVersion: 2\nguid: 5d1c2a4093b74c0e8f11327000000001\n");
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
         }
 
