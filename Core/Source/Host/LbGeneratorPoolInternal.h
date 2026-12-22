@@ -32,6 +32,7 @@ struct Slot final
     std::optional<Instance> instance;
     GeneratorInstanceId id = 0;
     std::uint64_t ownerTag = 0;
+    std::size_t index = 0; // its place in the pool's list
     double start = 0;
     Lifetime lifetime = Lifetime::infinite();
     std::uint64_t seed = 0;
@@ -55,6 +56,7 @@ struct Slot final
     std::vector<GeneratorCapture> liveApplied;
 };
 constexpr auto kLbPoolCacheLine = std::size_t{64};
+constexpr auto kLbMaxSlotGrowth = std::size_t{32};
 
 // #297: where one instance's parts lie in a SlotBlock: the slot (with its Instance), its work and its defaults side by
 // side, each on its own cache line, so the loop over a pool's instances walks memory in order. The Signals that
@@ -269,21 +271,26 @@ struct GeneratorPool::Impl final
           commandCaptures(capacity * maxLanes)
     {
         std::memcpy(containerId, id, 16);
-        slots.reserve(maximum);
-        live.reserve(maximum);
     }
     // #297: adds up to `wanted` slots as one block (fewer when the pool's maximum or its memory budget allows fewer).
     auto grow(std::size_t wanted) -> Result
     {
         const auto count = std::min({wanted, maxActive - slots.size(), (budget - committed) / slotCost});
         if (count == 0) return Result::InsufficientWork;
+        const auto places = slots.size() + count;
+        if (places > slots.capacity()) slots.reserve(growing_ring::grownSize(slots.capacity(), slots.size(), count));
+        if (places > live.capacity()) live.reserve(growing_ring::grownSize(live.capacity(), slots.size(), count));
         blocks.push_back(std::make_unique<SlotBlock>(layout, count));
-        for (auto index = std::size_t{}; index < count; ++index) slots.push_back(blocks.back()->slot(index));
+        for (auto index = std::size_t{}; index < count; ++index)
+        {
+            slots.push_back(blocks.back()->slot(index));
+            slots.back()->index = slots.size() - 1;
+        }
         committed += count * slotCost;
         return Result::Ok;
     }
     // #257: live slots sorted by id (ids only grow, so a new one goes last), for a find in O(log n): a launcher with
-    // hundreds of live instances looks each one up several times a step. Reserved at maxActive: no allocation.
+    // hundreds of live instances looks each one up several times a step. It has a place for every slot (grow).
     std::vector<std::pair<GeneratorInstanceId, Slot *>> live;
     std::atomic<std::uint32_t> forcePending{0};
     std::atomic<std::uint32_t> deferredPending{0}; // instances of this pool holding deferred signals // instances of this pool holding a force request (Instance::setForceScope)
@@ -294,7 +301,9 @@ struct GeneratorPool::Impl final
             [](const auto &item, GeneratorInstanceId id) { return item.first < id; });
         if (at != live.end() && at->first == slot.id) live.erase(at);
         slot.id = 0;
+        firstFree = std::min(firstFree, slot.index);
     }
+    std::size_t firstFree = 0; // #376: every slot before it is in use
     auto find(GeneratorInstanceId id) noexcept -> Slot *
     {
         if (!id)

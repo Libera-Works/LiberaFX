@@ -505,6 +505,7 @@ auto SpawnableHost::scopeEmissionEnd(const SpawnableScope &scope,
 
 auto SpawnableHost::popEvent(SpawnableHostEvent &out) noexcept -> bool {
   auto &host = *impl_;
+  if (host.eventCount) host.readSinceAsked = true;
   if (!host.eventCount) {
     if (host.pendingForceEventHead >= host.pendingForceEvents.size()) {
       return false;
@@ -533,11 +534,13 @@ auto SpawnableHost::popEvent(SpawnableHostEvent &out) noexcept -> bool {
 
 auto SpawnableHost::popGameIoEvent(NamedIoEvent &out) noexcept -> bool {
   if (impl_->gameIo && impl_->gameIo->popEvent(out)) {
+    impl_->readSinceAsked = true;
     return true;
   }
   if (!impl_->childGameCount) {
     return false;
   }
+  impl_->readSinceAsked = true;
   out = impl_->childGameEvents[impl_->childGameHead];
   impl_->childGameHead =
       (impl_->childGameHead + 1) % impl_->childGameEvents.size();

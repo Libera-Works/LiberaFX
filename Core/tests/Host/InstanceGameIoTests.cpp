@@ -343,6 +343,15 @@ auto main() -> int
             "An advance must ask the game to read the instances' Signals first, and none may be lost.");
         require(libera_spawnable_host_advance(host.value, 1, 0) == LIBERA_OK && drainGameIo() == 0,
             "The effect must go on once the Signals are read, and send none twice.");
+        // A game that answers each of them with a Signal which sends the next: it is asked to read once, and goes on.
+        for (auto index = 0u; index < 40; ++index)
+            require(libera_spawnable_host_fire_instance_signal(host.value, generation, container.data(), first, "ping") == LIBERA_OK, "Answering game: setup failed.");
+        drainHost();
+        require(libera_spawnable_host_advance(host.value, 1, 0) == LIBERA_QUEUE_REJECTED && drainGameIo() == 40, "Answering game: it must be asked to read.");
+        for (auto index = 0u; index < 40; ++index)
+            require(libera_spawnable_host_fire_instance_signal(host.value, generation, container.data(), first, "ping") == LIBERA_OK, "Answering game: an answer was refused.");
+        drainHost();
+        require(libera_spawnable_host_advance(host.value, 1, 0) == LIBERA_OK && drainGameIo() == 40, "A game that read and answered must not be stopped, and lose none.");
         drainHost();
         auto other = Host(bytes);
         require(libera_spawnable_host_advance(other.value, 0, 0) == LIBERA_OK, "Other host failed.");

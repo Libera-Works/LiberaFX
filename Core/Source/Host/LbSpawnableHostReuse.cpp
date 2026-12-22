@@ -83,9 +83,11 @@ Result SpawnableHost::Impl::recycleCpuWorld(TemplateState &state, InstanceInfo &
 }
 Result SpawnableHost::Impl::prepareIdleCpuWorlds(TemplateState &state, std::size_t target) noexcept
 {
-    // The bank was reserved to maxActivePerTemplate, so neither growth nor a return reallocates it.
     try
     {
+        // Room for every world made, so a return never allocates.
+        if (target > state.idleCpuWorlds.capacity())
+            state.idleCpuWorlds.reserve(growing_ring::grownSize(state.idleCpuWorlds.capacity(), 0, target));
         while (state.preparedCpuWorlds < target)
         {
             auto world = std::unique_ptr<CpuParticleWorld>{};
@@ -135,8 +137,7 @@ Result SpawnableHost::prepareForPoolReuse() noexcept
             {
                 return result;
             }
-            state->instances.reserve(host.options.maxActivePerTemplate);
-            state->idleCpuWorlds.reserve(host.options.maxActivePerTemplate);
+            state->instances.reserve(std::min(host.options.maxActivePerTemplate, Impl::kLbQueueStart));
             if (state->data->cpuPrograms.empty())
             {
                 continue;
@@ -160,7 +161,7 @@ Result SpawnableHost::prepareForPoolReuse() noexcept
         }
         host.retiredSystems.reserve(host.retiredSystems.size() + systems);
         // #120: captureWorldFields' Local Field scratch (owner per live instance, one scope's age chain).
-        host.captureOwners.reserve(host.templates.size() * host.options.maxActivePerTemplate);
+        host.captureOwners.reserve(host.templates.size() * std::min(host.options.maxActivePerTemplate, Impl::kLbQueueStart));
         host.captureScopeTimes.reserve(Impl::kLbMaxScopeDepth + 2);
         host.retainForPool = true;
         return Result::Ok;

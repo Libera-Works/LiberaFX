@@ -43,7 +43,7 @@ auto GeneratorPool::createWithCaptureLimit(
     std::unique_ptr<GeneratorPool> &out) noexcept -> Result
 {
     out.reset();
-    if (!containerId || !maxActive || maxActive > 4096 || !eventCapacity ||
+    if (!containerId || !maxActive || maxActive > kLbMaxInstancesPerGroup || !eventCapacity ||
         eventCapacity > 8192 || !memoryBudgetBytes || !maxCaptureLanes ||
         maxCaptureLanes > 256)
     {
@@ -65,8 +65,7 @@ auto GeneratorPool::createWithCaptureLimit(
         eventCapacity * (sizeof(GeneratorEvent) + sizeof(GeneratorSignalEvent) +
                          sizeof(SpawnCommand) +
                          maxCaptureLanes * sizeof(GeneratorCapture)) +
-        program.nodeCount() * sizeof(std::array<std::uint8_t, 16>) +
-        maxActive * sizeof(Slot *);
+        program.nodeCount() * sizeof(std::array<std::uint8_t, 16>);
     if (defaults > std::numeric_limits<std::size_t>::max() - kLbSlotParts ||
         work > std::numeric_limits<std::size_t>::max() - defaults - kLbSlotParts)
     {
@@ -131,20 +130,14 @@ auto GeneratorPool::spawnTagged(double time, const GeneratorCapture *captures,
             return Result::InsufficientWork;
         }
         auto slot = static_cast<Slot *>(nullptr);
-        for (auto &candidate : impl_->slots)
-        {
-            if (!candidate->id)
-            {
-                slot = candidate;
-                break;
-            }
-        }
+        while (impl_->firstFree < impl_->slots.size() && impl_->slots[impl_->firstFree]->id) ++impl_->firstFree;
+        if (impl_->firstFree < impl_->slots.size()) slot = impl_->slots[impl_->firstFree];
         if (!slot)
         {
             // #297: as many again as there are, so a template with one instance takes one slot and a launcher with
-            // hundreds keeps them in a few blocks.
+            // hundreds keeps them in blocks. #376: not more than kLbMaxSlotGrowth, so no spawn pays for hundreds.
             const auto first = impl_->slots.size();
-            if (impl_->grow(std::max<std::size_t>(1, first)) != Result::Ok)
+            if (impl_->grow(std::clamp<std::size_t>(first, 1, generator_pool_detail::kLbMaxSlotGrowth)) != Result::Ok)
             {
                 return impl_->pastLimit(true);
             }
@@ -334,6 +327,7 @@ auto GeneratorPool::dropAll(GeneratorDropped dropped, void *context) noexcept ->
         slot->id = 0;
     }
     impl_->live.clear();
+    impl_->firstFree = 0;
     lock.unlock();
     for (auto &slot : impl_->slots)
     {
@@ -532,6 +526,7 @@ auto GeneratorPool::resetForPoolReuse() noexcept -> Result
         slot->id = 0;
     }
     impl_->live.clear();
+    impl_->firstFree = 0;
     lock.unlock();
     for (auto &slot : impl_->slots)
     {
@@ -571,6 +566,7 @@ auto GeneratorPool::reset() noexcept -> Result
         }
     }
     impl_->live.clear();
+    impl_->firstFree = 0;
     impl_->active = 0;
     impl_->commandCount = 0;
     impl_->commandHead = 0;

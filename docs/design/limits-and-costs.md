@@ -73,12 +73,19 @@ middle. Either the queue grows, or what is past the limit is left out and counte
 | --- | --- |
 | Running instances of a group; memory for them | the new instance is left out and counted. Its Signal counts as handled, no owner waits for it, its Destroy and On Destroy do not fire |
 | Spawns that wait in a group's pool | the queue grows; what then finds no room is counted as above |
-| Events of a pool, of the host, of the game I/O (root and instances) | the queue grows. When `eventCapacity` or more wait for the game, the next advance returns `QueueRejected` before it does anything |
+| Events of a pool, of the host, of the game I/O (root and instances) | the queue grows. When `eventCapacity` or more wait for the game, the next advance returns `QueueRejected` before it does anything. Once: when the game has read something since, the next one goes on, also when its answers caused as many events again |
 | Signals that wait at a Delay; starts that wait for their time | the list grows |
 | Different end times inside one frame (128) | later ends of that frame happen at its end |
 | Waiting work due at one time | 65536 pieces; past that `InstructionBudgetExceeded` (no graph an author can make gets there by itself) |
 | Rounds of the pump (128), instructions per evaluation | still errors that end the effect: work that starts itself without end |
 | Real lack of memory | still an error |
+
+### Start sizes
+
+The lists and queues of a host start with room for 8 (or for the prepared instances, if fewer) and double when they are
+full; a slot chunk holds at most 32 instances, so an instance never moves. The start size is what the memory limit of a
+group counts, not `eventCapacity`. A step that needs no more room allocates nothing. What has grown stays: a host that
+goes back to its engine's pool keeps its room for the next user, because the same effect usually needs it again.
 
 ## GPU
 

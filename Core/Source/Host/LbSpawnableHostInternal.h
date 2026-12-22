@@ -696,12 +696,15 @@ struct SpawnableHost::Impl final {
   // #153: a package without child templates only ever queues the root's ForceTerminated, so its host event ring
   // stays small; the child game event ring is sized in initialize, only when a template has an output signal.
   static constexpr std::size_t kLbRootOnlyEventCapacity = 4;
+  // #376: the queues and the lists of instances start with this many places and double. eventCapacity only says from how
+  // many unread events on an advance asks the game to read.
+  static constexpr std::size_t kLbQueueStart = 8;
   static constexpr std::size_t kLbMaxScheduledRounds = 65536; // #376: far above real work due at one time; a broken package stops there
   Impl(std::shared_ptr<const SpawnablePackage> value, const SpawnableHostOptions &configuration)
       : sharedPackage(std::move(value)), packageData(*sharedPackage), options(configuration),
         events(sharedPackage->templates.empty()
                    ? std::min(configuration.eventCapacity, kLbRootOnlyEventCapacity)
-                   : configuration.eventCapacity) {}
+                   : std::min(configuration.eventCapacity, kLbQueueStart)) {}
 
   auto findTemplate(const std::uint8_t id[16]) noexcept -> TemplateState * {
     for (auto &state : templates) {
@@ -842,11 +845,18 @@ struct SpawnableHost::Impl final {
     return Result::Ok;
   }
 
-  // #376: the game has not read eventCapacity events or more: it reads them before the next advance does anything.
-  auto gameMustRead() const noexcept -> bool {
-    return eventCount >= options.eventCapacity || childGameCount >= options.eventCapacity ||
-           (gameIo && gameIo->queuedEvents() >= options.eventCapacity);
+  // #376: the game has not read eventCapacity events or more: it reads them before the next advance does anything. It is
+  // asked once: a game that read, and whose answers caused as many again, goes on (else its effect would stand still).
+  auto gameMustRead() noexcept -> bool {
+    const auto many = eventCount >= options.eventCapacity || childGameCount >= options.eventCapacity ||
+                      (gameIo && gameIo->queuedEvents() >= options.eventCapacity);
+    const auto ask = many && !(askedToRead && readSinceAsked);
+    askedToRead = ask;
+    readSinceAsked = false;
+    return ask;
   }
+  bool askedToRead = false;
+  bool readSinceAsked = false;
 
   // The end of an instance is told also when the queue is full: the event then waits behind it.
   void appendLastEvent(SpawnableHostEventKind kind, const std::uint8_t container[16], GeneratorInstanceId instance,

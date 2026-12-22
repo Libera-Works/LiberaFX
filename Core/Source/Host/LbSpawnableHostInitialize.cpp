@@ -14,7 +14,7 @@ namespace liberafx {
 using namespace spawnable_host_detail;
 
 auto SpawnableHost::Impl::initialize() -> Result {
-  if (!options.maxActivePerTemplate || options.maxActivePerTemplate > 4096 ||
+  if (!options.maxActivePerTemplate || options.maxActivePerTemplate > kLbMaxInstancesPerGroup ||
       !options.memoryBudgetBytesPerTemplate || !options.eventCapacity ||
       options.eventCapacity > 8192 || !options.instructionBudget ||
       options.instructionBudget > 10000 || !options.valuedSignalFiringsPerFrame ||
@@ -242,7 +242,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
     const auto maxCaptureLanes = std::max<std::size_t>(1, extended ? 0 : inputLanes);
     result = GeneratorPool::createWithCaptureLimit(
         state.program, data.containerId.data(), options.maxActivePerTemplate,
-        options.memoryBudgetBytesPerTemplate, options.eventCapacity,
+        options.memoryBudgetBytesPerTemplate, std::min(options.eventCapacity, kLbQueueStart),
         maxCaptureLanes, state.pool);
     if (result == Result::Ok) {
       result = state.pool->leaveOutPastLimits(); // #376
@@ -325,7 +325,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
       auto port = ProgramGameIoPort{};
       if (state->program.gameIoPort(index, port) &&
           port.kind == static_cast<std::uint8_t>(NamedIoKind::OutputSignal)) {
-        childGameEvents.resize(options.eventCapacity);
+        childGameEvents.resize(std::min(options.eventCapacity, kLbQueueStart));
       }
     }
   }
@@ -534,8 +534,10 @@ auto SpawnableHost::Impl::initialize() -> Result {
     return result;
   }
   if (!gameIoPorts.empty()) {
-    result = NamedIo::create(*rootInstance, gameIoPorts.data(),
-                             gameIoPorts.size(), options.eventCapacity, gameIo);
+    // #376: a place for every output, for one step can change all of them.
+    const auto outputs = static_cast<std::size_t>(std::count_if(gameIoPorts.begin(), gameIoPorts.end(),
+        [](const auto &port) { return port.kind == NamedIoKind::OutputProperty; }));
+    result = NamedIo::create(*rootInstance, gameIoPorts.data(), gameIoPorts.size(), std::max(kLbQueueStart, outputs), gameIo);
     if (result != Result::Ok) {
       return result;
     }
