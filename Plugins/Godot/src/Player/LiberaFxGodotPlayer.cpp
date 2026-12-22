@@ -4,6 +4,8 @@
 #include "LiberaFxGodotQuality.h"
 #include "LiberaFxGodotThreads.h"
 #include "LiberaFxGodotRenderViews.h"
+#include "LiberaFxGodotViewPlace.h"
+#include "../Renderer/LiberaFxGodotDrawOrder.h"
 #include "LiberaFxGodotPostProcess.h"
 #include "LiberaFxGodotRenderTarget.h"
 #include "LiberaFxGodotFluidPool.h"
@@ -20,6 +22,7 @@
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
+#include <optional>
 
 namespace liberafx::godot_adapter {
 
@@ -140,6 +143,8 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
     }
     auto candidate = std::make_unique<Playback>();
     candidate->assetOverride = played.assetOverride;
+    auto views = std::optional<draw_order::ScopedViews>{};
+    views.emplace(placeView_); // #125
     result = PackageGpuRenderer::create(package, textureBindings_, candidate->gpu, gpuError_,
         [this](const draw::Model& model, godot::Ref<godot::Mesh>& mesh, std::vector<GpuModelInput>& inputs) {
             return PackageRenderRenderer::prepareModelMesh(model, meshBindings_, textureBindings_, materialBindings_, mesh,
@@ -155,6 +160,8 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
     if (result != Result::Ok) return refused(result, "What the effect draws cannot be prepared: is a mesh, texture or material of the package not bound?");
     if (candidate->gpu)
         for (const auto& pack : candidate->gpu->nodePacks()) project_shader::note(pack, get_name()); // #326
+    const auto viewLayers = views->layers;
+    views.reset();
     auto options = SpawnableHostOptions{};
     applyLimits(options);
     options.topologyBackend = hostTopologyBackend();
@@ -191,6 +198,7 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
         const auto placed = candidate->packageHost->setOrigin(effectOrigin_);
         if (placed != Result::NotReady) result = placed;
     }
+    if (result == Result::Ok) applyPlaceSize(*candidate->packageHost); // #125: the first step already reads it
     if (result == Result::Ok) result = supplyPointSetMeshes(*candidate->packageHost);
     if (result == Result::Ok) {
         resetDiscontinuity(); // #128: a new playback starts without reports; its first frame primes detection
@@ -213,6 +221,8 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
         pendingEvents_.clear(); // of the play it replaces
         state_ = STATE_PLAYING;
         paused_ = false;
+        if (viewLayers != 0 || drawsViews_) render_views::setPlaying(static_cast<std::uint64_t>(get_instance_id()), viewLayers); // #125
+        drawsViews_ = viewLayers != 0;
         registerGameTagPlayer(static_cast<uint64_t>(get_instance_id())); // #289
         set_process(true);
         // #224 (docs/design/time-determinism.md, "Start step"): Play runs Core's start step, a zero-delta advance at
@@ -724,6 +734,7 @@ Result LiberaFxEffect::updateCurrentCamera(SpawnableHost& host) const
         if (const auto found = cameraViews_.find(view); found != cameraViews_.end()) {
             viewCamera = godot::Object::cast_to<Camera3D>(get_node_or_null(found->second));
         }
+        else viewCamera = LiberaFxViewPlace::cameraOf(String::utf8(view.c_str()), *this); // #125
         frameInputs_.setCamera(view, cameraSample(viewCamera));
     }
     // #128: a camera an effect maps to a view draws that view (its cull mask gets the view's layer).

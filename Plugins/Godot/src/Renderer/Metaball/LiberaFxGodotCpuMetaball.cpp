@@ -6,6 +6,7 @@
 // Draw Matrix, else the scope's own space) and the instance transform is the draw transform (the
 // coordinate basis times the Draw Matrix, else the scope node). Visibility follows the owner through
 // synchronizeCpuScope. Triangles are wound as Godot front faces (clockwise) seen from outside.
+#include "../LiberaFxGodotSurface.h"
 #include "LiberaFxGodotRenderDetail.h"
 #include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotWorld.h"
@@ -96,7 +97,7 @@ auto PackageRenderRenderer::makeCpuMetaballRenderable(godot::Node3D& parent, con
     }
     else if (draw.material.kind == sprites::MaterialKind::Engine)
     {
-        out.drawMaterial = sprites::makeMaterial(draw.material);
+        out.drawMaterial = sprites::makeMaterial(draw.material, draw.sort.viewLayer);
         if (out.drawMaterial.is_null()) return Result::InvalidArgument;
         auto* shaderMaterial = godot::Object::cast_to<godot::ShaderMaterial>(out.drawMaterial.ptr());
         for (const auto& binding : draw.generatedTextures)
@@ -188,7 +189,7 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
         if (!renderable.proceduralBlendResolved &&
             procedural_->resolveMaterialFormat(containerPtr, scope.instanceId, draw.proceduralMaterial, blend, doubleSided, &lodFade))
         {
-            renderable.spriteMaterial->set_shader(metaball_shaders::proceduralCpuShader(blend, doubleSided, lodFade));
+            renderable.spriteMaterial->set_shader(metaball_shaders::proceduralCpuShader(surface::inView(blend, draw.sort.viewLayer), doubleSided, lodFade));
             renderable.proceduralBlendResolved = true;
         }
         if (!procedural_->bindMaterial(containerPtr, scope.instanceId, draw.proceduralMaterial, renderable.spriteMaterial))

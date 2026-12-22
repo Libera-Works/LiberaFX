@@ -1,4 +1,5 @@
 // Render scopes (root and Spawnable instances) and their per-frame update.
+#include "LiberaFxGodotSurface.h"
 #include "LiberaFxGodotRenderDetail.h"
 #include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotRender.h"
@@ -95,7 +96,7 @@ auto PackageRenderRenderer::updateScope(SpawnableHost& host,
                 auto lodFade = false;
                 if (!procedural_->resolveMaterialFormat(container, instance, draw.proceduralMaterial, blend, doubleSided, &lodFade) ||
                     !procedural_->bindMaterial(container, instance, draw.proceduralMaterial,
-                        renderable.ribbon->useProcedural(blend, doubleSided, lodFade)))
+                        renderable.ribbon->useProcedural(surface::inView(blend, draw.sort.viewLayer), doubleSided, lodFade)))
                     return Result::InvalidBinary;
             }
             else if (renderable.ribbon && procedural_ && !draw.proceduralTexture.empty())

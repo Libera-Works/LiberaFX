@@ -12,5 +12,7 @@ namespace liberafx::godot_adapter::viewports {
 // counting and When Visible counts always, because Godot does not tell whether they draw: at worst a draw is built that
 // nobody sees, never the reverse. Main thread; collected at most once per process frame.
 auto drawing() -> const std::vector<std::uint64_t>&;
+// A viewport began to draw in this frame (#125: a View Place woke): the next drawing() looks again.
+void changed();
 
 } // namespace liberafx::godot_adapter::viewports

@@ -16,6 +16,8 @@ public static partial class DrawOrderTests
     /// render-view-game.lfxp is draw-order.lfxp (red and green quads) drawing into Game; render-view-minimap.lfxp is
     /// draw-order-front.lfxp (blue and yellow quads) drawing into "Minimap". Engine tests place both at one owner and
     /// look at them through an untagged camera (red / green only) and a camera tagged Minimap (blue / yellow only).
+    /// #125 place-size.lfxp is the pair of Game with an Input Property PlaceSize (Vector2), which an effect of a View Place
+    /// gets, and an Output Property Seen that repeats it.
     /// </summary>
     private static void WriteRenderViewFixtures(string directory)
     {
@@ -28,6 +30,13 @@ public static partial class DrawOrderTests
         }
         Write("render-view-game.lfxp", Pair(0), RenderViews.Game);
         Write("render-view-minimap.lfxp", Pair(1) with { RenderView = "Minimap" }, "Minimap");
+        var pair = Pair(0);
+        GraphNodeSnapshot Vector2Port(string kind, string name) => MakeFadeNode(kind, FadeValue("name", "string", name),
+            FadeValue("valueType", GraphNodeDefinition.All.Single(item => item.TypeName == kind).Parameters.Single(item => item.Id == "valueType").Type, 1));
+        var size = Vector2Port("InputProperty", "PlaceSize");
+        var seen = Vector2Port("OutputProperty", "Seen");
+        Write("place-size.lfxp", pair with { Nodes = [.. pair.Nodes, size, seen],
+            Connections = [.. pair.Connections, new(size.Id, seen.Id, "value", "value")] }, RenderViews.Game);
     }
 
     // #125: the editor offers the names that the project's effects use; Game is first, and a broken file is left out.

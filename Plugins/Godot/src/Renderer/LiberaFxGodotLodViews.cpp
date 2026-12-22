@@ -1,6 +1,7 @@
 #include "LiberaFxGodotLodViews.h"
 #include "LiberaFxGodotViewports.h"
 #include "../Host/LiberaFxGodotQuality.h"
+#include "LiberaFxGodotRenderViews.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 
 #include <godot_cpp/classes/camera3d.hpp>
@@ -149,9 +150,12 @@ void collect()
         else ++it;
     auto seen = std::array<bool, kLbMaxLodViewLayers>{};
     countingWithoutLayer = 0;
-    for (const auto id : viewports::drawing())
-        if (auto* viewport = godot::Object::cast_to<godot::Viewport>(godot::ObjectDB::get_instance(id)))
-            addCamera(viewport->get_camera_3d(), seen);
+    // #125: the game's own cameras take their layers before the View Places' do.
+    for (const auto places : {false, true})
+        for (const auto id : viewports::drawing())
+            if (auto* viewport = godot::Object::cast_to<godot::Viewport>(godot::ObjectDB::get_instance(id));
+                viewport && render_views::isPlace(viewport) == places)
+                addCamera(viewport->get_camera_3d(), seen);
     for (auto index = 0; index < kLbMaxLodViewLayers; ++index)
         if (!seen[static_cast<std::size_t>(index)]) slots[static_cast<std::size_t>(index)] = Slot{};
     withoutLayer = countingWithoutLayer;
@@ -165,6 +169,13 @@ auto share(const levels::DrawLevels& levels) -> std::shared_ptr<const levels::Dr
 }
 
 auto tierOf(bool known, int tier) -> int { return known && tier >= 0 && tier < 5 ? tier : 2; }
+
+void camerasChanged()
+{
+    viewports::changed();
+    const auto guard = std::lock_guard(lock);
+    collectedFrame = ~0ull;
+}
 
 auto layerMask(const Levels& levels, std::uint64_t instanceKey, const godot::Vector3& anchor, double unitsPerMetre,
     int tier, std::uint32_t base, std::uint32_t viewLayer) -> std::uint32_t

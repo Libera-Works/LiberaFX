@@ -68,9 +68,10 @@ auto readMaterial(const MaterialSource& item, const TextureLookup& textures, con
     MaterialChoice& out) -> Result;
 // The material a Default or Engine choice draws with: a fresh instance, so each renderer binds its own data.
 // metresPerUnit (1 / the effect's units per metre, #162) scales the built-in material's soft particles and camera fade.
-auto makeMaterial(const MaterialChoice& choice, double metresPerUnit = 1.0) -> godot::Ref<godot::Material>;
+// viewLayer: of the draw (draw_order::Key), 0 in the view Game.
+auto makeMaterial(const MaterialChoice& choice, std::uint32_t viewLayer, double metresPerUnit = 1.0) -> godot::Ref<godot::Material>;
 // Built-in shaders. Each starts with the include text, so its helpers are the ones user materials use.
-auto defaultShader(bool additive) -> godot::Ref<godot::Shader>;
+auto defaultShader(procedural_adapter::Blend blend) -> godot::Ref<godot::Shader>;
 // A CPU Procedural Material sprite: particle values from particle_material_values (6 texels per instance).
 // lodFade (here and below): the program has the LOD Fade operation (resolveMaterialFormat).
 auto proceduralCpuShader(procedural_adapter::Blend blend, bool lodFade = false) -> godot::Ref<godot::Shader>;

@@ -4696,6 +4696,9 @@
         "Tests/DrawOrderTests.RenderView.cs",
         "Plugins/Godot/src/Renderer/LiberaFxGodotRenderViews.*",
         "Plugins/Godot/Tests/render_view_smoke.gd",
+        "Plugins/Godot/src/Player/LiberaFxGodotViewPlace*",
+        "Plugins/Godot/doc_classes/LiberaFxViewPlace.xml",
+        "Plugins/Godot/Tests/view_place_smoke.gd",
         "Converter/Cpu/ViewDependence.cs",
         "Converter/Cpu/CpuParticleCompilation.ViewDependence.cs",
         "Tests/DrawOrderTests.PerView.cs",
@@ -4728,7 +4731,7 @@
       "tests": {
         "ctest": ["liberafx_render_views_tests", "liberafx_draw_description_tests"],
         "dotnet": ["--draw-order", "--particle-sort", "--cpu-particles"],
-        "godot": ["render_view_smoke", "per_view_smoke"],
+        "godot": ["render_view_smoke", "view_place_smoke", "per_view_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaRenderViewVerification.Run", "LiberaFx.Unity.Editor.LiberaPerViewVerification.Run", "LiberaFx.Unity.Editor.LiberaDecalCameraVerification.Run", "LiberaFx.Unity.Editor.LiberaSplitScreenVerification.Run"],
         "unreal": ["Libera.Runtime.RenderViews", "Libera.Runtime.PerView"]
       },

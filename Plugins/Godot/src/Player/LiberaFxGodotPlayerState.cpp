@@ -2,6 +2,7 @@
 // the states, the package's engine resources and libraries, and preparing it while the game loads.
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotPostProcess.h"
+#include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotThreads.h"
 #include "../Renderer/Sprite/LiberaFxGodotCpuSpriteBatches.h"
 #include "LiberaFxGodotAssetOverride.h"
@@ -155,6 +156,8 @@ void LiberaFxEffect::release(State state)
     paused_ = false;
     waitedLibraries_ = Array{};
     withdrawPostProcessEntries(static_cast<std::uint64_t>(get_instance_id()));
+    if (drawsViews_) render_views::setPlaying(static_cast<std::uint64_t>(get_instance_id()), 0); // #125
+    drawsViews_ = false;
     set_process(false);
     sharedFrameEffects_ = sharedFrameWorkers_ = 0;
 }

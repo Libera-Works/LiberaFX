@@ -2,6 +2,7 @@
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotGameIoEvent.h"
 #include "LiberaFxGodotGameValue.h"
+#include "LiberaFxGodotViewPlaceNames.h"
 #include <algorithm>
 #include <cstring>
 #include <initializer_list>
@@ -141,6 +142,22 @@ int LiberaFxEffect::set_property(const String& name, const godot::Variant& value
     return code(given.spatial && kind
         ? host.setGameSpatialProperty(utf8Name.get_data(), *kind, given.lanes.data(), given.width)
         : host.setGameProperty(utf8Name.get_data(), given.lanes.data(), given.width));
+}
+
+// #125: only an effect that asks for it, with an Input Property of two numbers and this name.
+void LiberaFxEffect::applyPlaceSize(SpawnableHost& host) const
+{
+    if (placeView_.is_empty()) return;
+    const auto* port = host.gameValuePort(view_place_names::kLbPlaceSize);
+    const double size[] = {placeSize_.x, placeSize_.y};
+    if (port && port->kind == NamedIoKind::InputProperty && port->width == 2)
+        static_cast<void>(host.setGameProperty(view_place_names::kLbPlaceSize, size, 2));
+}
+
+void LiberaFxEffect::set_place_size(const godot::Vector2& metres)
+{
+    placeSize_ = metres;
+    if (playback_ && playback_->packageHost) applyPlaceSize(*playback_->packageHost);
 }
 
 godot::Variant LiberaFxEffect::get_property(const String& name) const

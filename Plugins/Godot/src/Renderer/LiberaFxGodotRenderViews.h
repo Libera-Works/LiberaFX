@@ -4,10 +4,12 @@
 #include <godot_cpp/variant/vector3.hpp>
 
 #include <cstdint>
+#include <vector>
 
 namespace godot {
 class Camera3D;
 class Node;
+class Viewport;
 } // namespace godot
 
 namespace liberafx::godot_adapter::render_views {
@@ -28,6 +30,21 @@ auto groupName(const godot::String& view) -> godot::String;
 
 // The layer bit of a non-Game Render View (allocated on first use); 0 for Game or when every bit is taken.
 auto layerBit(const godot::String& view) -> std::uint32_t;
+
+// #125: as layerBit, but silent when every bit is taken (a View Place refuses the tag with a message of its own).
+auto tryLayerBit(const godot::String& view) -> std::uint32_t;
+
+// #125 View Places (LiberaFxGodotViewPlace.h): a place's viewport and the camera in it. An effect in that viewport
+// evaluates the place's view for this camera, whatever other cameras draw the view.
+void addPlace(const godot::Viewport& viewport, const godot::String& view, const godot::Camera3D& camera);
+void removePlace(std::uint64_t viewport);
+auto isPlace(const godot::Viewport* viewport) -> bool;
+// The camera of the place that context is in, when that place shows view; else null.
+auto placeCamera(const godot::String& view, const godot::Node* context) -> godot::Camera3D*;
+
+// The layers (of the views besides Game) a playing effect draws on; 0: it stopped. Effects of Game alone never call it.
+void setPlaying(std::uint64_t effect, std::uint32_t layers);
+void playingOn(std::uint32_t layer, std::vector<std::uint64_t>& effects);
 
 // A player maps camera to view (set_camera_view): the camera draws it from now on.
 void map(const godot::String& view, godot::Camera3D* camera);

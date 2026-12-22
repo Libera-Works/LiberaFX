@@ -45,4 +45,6 @@ auto drawing() -> const std::vector<std::uint64_t>&
     return list;
 }
 
+void changed() { collectedFrame = ~0ull; }
+
 } // namespace liberafx::godot_adapter::viewports

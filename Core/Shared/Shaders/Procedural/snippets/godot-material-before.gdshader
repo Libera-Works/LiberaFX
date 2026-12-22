@@ -15,6 +15,9 @@ uniform float pixel_surface=-2.0;
 #define LIBERA_SURFACE(opacity) if (LiberaSurfaceCut(opacity,pixel_surface)) discard;
 #elif defined(LIBERA_OPAQUE)
 #define LIBERA_SURFACE(opacity)
+#elif defined(LIBERA_LIGHT_SHADER)
+// #125: light without coverage (LiberaFxGodotSurface.h).
+#define LIBERA_SURFACE(opacity) LIBERA_LIGHT(opacity)
 #else
 #define LIBERA_SURFACE(opacity) ALPHA=opacity;
 #endif

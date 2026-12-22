@@ -1,7 +1,8 @@
 // #233 budget and significance (docs/design/quality-lod.md §8.3): the shared world ranks the players it advances
 // against the platform profile's budget. Before each advance it gets the budget (from the first player's profile, when
 // that changed) and the camera positions of the drawing viewports with the World3D each shows (#386; Godot world space,
-// the hosts' coordinates), so an effect counts as near when any player of a split screen is near;
+// the hosts' coordinates), so an effect counts as near when any player of a split screen is near, and one that a View
+// Place shows (#125: a viewport of the same world) counts with the distance to the place's camera too;
 // after it, a Hidden player hides its own render roots (it keeps simulating and draws nothing).
 #include "LiberaFxGodotPlayer.h"
 #include "../Renderer/LiberaFxGodotViewports.h"

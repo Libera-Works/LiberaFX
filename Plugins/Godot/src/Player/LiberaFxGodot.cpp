@@ -11,6 +11,7 @@
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotGameIoEvent.h"
 #include "LiberaFxGodotGlobals.h"
+#include "LiberaFxGodotViewPlace.h"
 #include "LiberaFxGodotLibrary.h"
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
@@ -128,7 +129,9 @@ void LiberaSharedEffectWorld::_process(double)
         }
     }
     auto* firstPlayer = ready_.empty() ? nullptr : godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(ready_[0].player));
-    updateSceneDepth(frames_.data(), count, firstPlayer && firstPlayer->is_inside_tree() ? firstPlayer->get_viewport() : nullptr);
+    LiberaFxViewPlace::updateAll(); // #125: a place that wakes this frame draws, and counts as a camera, from this frame on
+    updateSceneDepth(frames_.data(), count, firstPlayer && firstPlayer->is_inside_tree()
+        ? LiberaFxViewPlace::gameViewport(firstPlayer->get_viewport()) : nullptr);
     if (beforeBudget(firstPlayer)) // #233
         for (auto entry = std::size_t{}; entry < ready_.size(); ++entry)
             if (frameIndices_[entry] < count)
@@ -201,7 +204,9 @@ int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaFxEffect*>& pla
         frames.push_back({host, entry.time, delta});
         entries.push_back(entry);
     }
-    updateSceneDepth(frames.data(), frames.size(), players.empty() || !players[0]->is_inside_tree() ? nullptr : players[0]->get_viewport());
+    LiberaFxViewPlace::updateAll(); // #125, as in _process
+    updateSceneDepth(frames.data(), frames.size(), players.empty() || !players[0]->is_inside_tree() ? nullptr
+        : LiberaFxViewPlace::gameViewport(players[0]->get_viewport()));
     if (beforeBudget(players.empty() ? nullptr : players[0])) // #233
         for (const auto& entry : entries)
             if (auto* player = godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(entry.player)))
@@ -279,6 +284,7 @@ void initialize(godot::ModuleInitializationLevel level)
         godot::ClassDB::register_class<LiberaFxGameIoEvent>(); // before the signals that carry it
         godot::ClassDB::register_class<LiberaFxEffect>();
         LiberaFxGlobals::initialize(); // #290
+        godot::ClassDB::register_class<LiberaFxViewPlace>(); // #125
         registerGameTagClasses(); // #289
         registerQualityClass();
         registerFieldNodes();
@@ -320,6 +326,7 @@ void uninitialize(godot::ModuleInitializationLevel level)
 {
     // Cached built-in shaders must go while the RenderingServer still exists (not at DLL unload).
     if (level == godot::MODULE_INITIALIZATION_LEVEL_SCENE) {
+        LiberaFxViewPlace::shutdown();
         material_parameters::release();
         decal_box::release();
         sprites::releaseShaders();

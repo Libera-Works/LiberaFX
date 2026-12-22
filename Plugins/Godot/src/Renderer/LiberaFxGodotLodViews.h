@@ -94,6 +94,8 @@ auto variantCamera(std::uint64_t instanceKey) -> std::uint64_t;
 void warnDecalCameras(const godot::Node& effect, std::uint32_t viewDependent, std::uint64_t instanceKey, std::uint32_t viewLayer);
 // Rendering 3D cameras that got no LOD view layer at the last collection (0 while they fit).
 auto camerasWithoutLayer() -> int;
+// The cameras are listed once per frame: list them again (#125: a View Place woke, and its effect draws in this frame).
+void camerasChanged();
 // Verification: the band a camera got last for instanceKey, or levels::kLbNoPreviousBand.
 auto lastBand(std::uint64_t instanceKey, std::uint64_t cameraId) -> std::int32_t;
 

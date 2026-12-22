@@ -47,6 +47,9 @@ uniform float pixel_surface=-2.0;
 #define LIBERA_SURFACE(opacity) if (LiberaSurfaceCut(opacity,pixel_surface)) discard;
 #elif defined(LIBERA_OPAQUE)
 #define LIBERA_SURFACE(opacity)
+#elif defined(LIBERA_LIGHT_SHADER)
+// #125: light without coverage (LiberaFxGodotSurface.h).
+#define LIBERA_SURFACE(opacity) LIBERA_LIGHT(opacity)
 #else
 #define LIBERA_SURFACE(opacity) ALPHA=opacity;
 #endif
@@ -242,15 +245,15 @@ vec2 LiberaMathSplit(float x)
     uint word = asuint(value);
     int exponent = int(word >> 23u) - 127 + bias;
     float mantissa = asfloat((word & 0x007fffffu) | 0x3f800000u);
-    if (mantissa > 1.41421356)
+)LFX"
+R"LFX(    if (mantissa > 1.41421356)
     {
         mantissa = mantissa * 0.5;
         exponent = exponent + 1;
     }
     return vec2(float(exponent), mantissa);
 }
-)LFX"
-R"LFX(float LiberaMathFLogKernel(float x)
+float LiberaMathFLogKernel(float x)
 {
     vec2 split = LiberaMathSplit(x);
     float f = split.y - 1.0;
@@ -515,10 +518,10 @@ vec2 LiberaDistortionOffset(vec2 quadUv, vec2 screenRight, vec2 screenUp, vec2 n
 
 // Kinds: 0 White, 1 Value, 2 Perlin, 3 Simplex, 4 Worley F1 (its cell value is Voronoi cells), 5 Worley F2, 6 Worley
 // F2 - F1, 7 Voronoi borders, 8 Gabor, 9 fBm, 10 Turbulence, 11 Ridged multifractal.
-// Distances of the Worley kinds: 0 Euclidean, 1 Manhattan, 2 Chebyshev. Voronoi borders are always Euclidean.
-
 )LFX"
-R"LFX(// A cell is given as whole floats. The half keeps the floor right on GPUs whose division is not exact.
+R"LFX(// Distances of the Worley kinds: 0 Euclidean, 1 Manhattan, 2 Chebyshev. Voronoi borders are always Euclidean.
+
+// A cell is given as whole floats. The half keeps the floor right on GPUs whose division is not exact.
 uint LiberaNoiseHash(vec2 cell, vec2 period, uint seed)
 {
     vec2 wrapped = cell - floor((cell + 0.5) / period) * period;
@@ -786,12 +789,12 @@ float LiberaTileShift(float row, float shift) { return row - floor(row * 0.5) * 
 vec4 LiberaTiles(vec2 uv, uint kind, vec2 repeat, uint seed, float shift, bool turned)
 {
     vec2 p = (turned ? vec2(uv.y, uv.x) : uv) * repeat;
-    vec2 middle = vec2(0.0, 0.0);
+)LFX"
+R"LFX(    vec2 middle = vec2(0.0, 0.0);
     vec2 cell = vec2(0.0, 0.0);
     vec2 period = vec2(repeat.x * 2.0, repeat.y);
     float edge = 0.0;
-)LFX"
-R"LFX(    if (kind == 1u)
+    if (kind == 1u)
     {
         float row = floor(p.y);
         float moved = LiberaTileShift(row, shift);
@@ -1043,10 +1046,10 @@ float PixelScalar(uint op, float a, float b, float c)
     if (op == 8u) return LiberaMathCos(a);
     if (op == 22u)
     {
-        float whole = floor(abs(a));
-        float rest = abs(a) - whole;
 )LFX"
-R"LFX(        if (rest > 0.5 || (rest == 0.5 && fmod(whole, 2.0) != 0.0)) whole = whole + 1.0;
+R"LFX(        float whole = floor(abs(a));
+        float rest = abs(a) - whole;
+        if (rest > 0.5 || (rest == 0.5 && fmod(whole, 2.0) != 0.0)) whole = whole + 1.0;
         return a < 0.0 ? -whole : whole;
     }
     if (op == 24u) return b == 0.0 ? 0.0 : fmod(a, b);
@@ -1332,11 +1335,11 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
             lanes.z < 0.0 ? v.z : PixelLane(c, uint(max(lanes.z, 0.0))), lanes.w < 0.0 ? v.w : PixelLane(d, uint(max(lanes.w, 0.0))));
         break;
     }
-    case 1046u:
+)LFX"
+R"LFX(    case 1046u:
     {
         if (variant == 0u) v = particle.standard;
-)LFX"
-R"LFX(        else if (variant == 1u) v = particle.color;
+        else if (variant == 1u) v = particle.color;
         else v = vec4(1.0 - particle.lodFade.x, 1.0 - particle.lodFade.y, particle.lodFade.z, 0.0);
         break;
     }

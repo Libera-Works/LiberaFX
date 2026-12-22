@@ -36,6 +36,7 @@ struct Box final {
 struct Owner final {
     godot::Transform3D transform;
     godot::Vector3 camera;
+    bool inPlace = false; // #125: in a View Place, whose camera draws every view of the effect
     CoordinateBasis coordinates = CoordinateBasis::godot();
 };
 

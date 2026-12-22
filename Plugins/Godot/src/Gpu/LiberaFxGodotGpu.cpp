@@ -1,4 +1,5 @@
 // PackageGpuRenderer: attachment, events and the per-frame advance (creation: LiberaFxGodotGpuCreate.cpp).
+#include "../Renderer/LiberaFxGodotSurface.h"
 #include "liberafx/engine/Host/LbFrameInputs.h"
 #include "LiberaFxGodotGpuSpatial.h"
 #include "LiberaFxGodotRenderViews.h"
@@ -127,7 +128,7 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
             }
             else if (emitter.spriteMaterial.kind == sprites::MaterialKind::Engine && emitter.spriteMaterial.engine.is_valid())
             {
-                const auto engine = sprites::makeMaterial(emitter.spriteMaterial);
+                const auto engine = sprites::makeMaterial(emitter.spriteMaterial, emitter.sort.viewLayer);
                 if (metaball_shaders::fetchesGpuSurface(engine))
                 {
                     material = godot::Ref<godot::ShaderMaterial>(godot::Object::cast_to<godot::ShaderMaterial>(engine.ptr()));
@@ -454,7 +455,7 @@ auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& proc
             auto doubleSided = true;
             auto lodFade = false;
             auto bound = procedural.resolveMaterialFormat(container, emitter.instanceId, draw.materialChoice.procedural, blend, doubleSided, &lodFade);
-            const auto shader = topologyProgramShader(blend, doubleSided, lodFade, draw.valueRows != 0);
+            const auto shader = topologyProgramShader(surface::inView(blend, draw.sort.viewLayer), doubleSided, lodFade, draw.valueRows != 0);
             const auto bind = [&](const godot::Ref<godot::ShaderMaterial>& material) {
                 if (material->get_shader() != shader) material->set_shader(shader);
                 return procedural.bindMaterial(container, emitter.instanceId, draw.materialChoice.procedural, material);
@@ -506,6 +507,7 @@ auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& proc
         if (procedural.resolveMaterialFormat(emitter.instanceId == 0 ? nullptr : emitter.containerId.data(),
                 emitter.instanceId, emitter.proceduralMaterial, blend, doubleSided, &lodFade))
         {
+            blend = surface::inView(blend, emitter.sort.viewLayer);
             const auto shader = emitter.metaball ? metaball_shaders::proceduralGpuShader(blend, doubleSided, lodFade)
                 : emitter.model ? sprites::proceduralModelShader(blend, doubleSided, lodFade, !emitter.materialParameters.empty())
                 : makeSpriteProceduralShader(blend, lodFade);

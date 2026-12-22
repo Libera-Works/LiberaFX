@@ -111,7 +111,7 @@ auto readMaterial(const MaterialSource& item, const TextureLookup& textures, con
     return Result::Ok;
 }
 
-auto makeMaterial(const MaterialChoice& choice, double metresPerUnit) -> godot::Ref<godot::Material>
+auto makeMaterial(const MaterialChoice& choice, std::uint32_t viewLayer, double metresPerUnit) -> godot::Ref<godot::Material>
 {
     if (choice.kind == MaterialKind::Procedural) return {};
     auto material = godot::Ref<godot::Material>{};
@@ -125,7 +125,7 @@ auto makeMaterial(const MaterialChoice& choice, double metresPerUnit) -> godot::
     {
         auto shaderMaterial = godot::Ref<godot::ShaderMaterial>{};
         shaderMaterial.instantiate();
-        shaderMaterial->set_shader(defaultShader(choice.additive));
+        shaderMaterial->set_shader(defaultShader(choice.additive ? surface::inView(surface::Blend::Additive, viewLayer) : surface::Blend::Alpha));
         material = shaderMaterial;
     }
     if (auto* shaderMaterial = godot::Object::cast_to<godot::ShaderMaterial>(material.ptr()))
@@ -145,7 +145,7 @@ auto makeMaterial(const MaterialChoice& choice, double metresPerUnit) -> godot::
 namespace
 {
 // Built once per process; released when the extension unloads, while the RenderingServer still exists.
-std::array<godot::Ref<godot::Shader>, 2> defaultShaders;
+std::array<godot::Ref<godot::Shader>, surface::kLbBlends> defaultShaders; // only alpha, additive and light
 // The second half: the Procedural Material reads LOD Fade (#285).
 std::array<godot::Ref<godot::Shader>, 2 * surface::kLbBlends> proceduralCpuShaders;
 std::array<godot::Ref<godot::Shader>, 8 * surface::kLbBlends> proceduralModelShaders;
@@ -158,14 +158,14 @@ void releaseShaders()
     for (auto& shader : proceduralModelShaders) shader.unref();
 }
 
-auto defaultShader(bool additive) -> godot::Ref<godot::Shader>
+auto defaultShader(surface::Blend blend) -> godot::Ref<godot::Shader>
 {
     // The built-in default sprite material: its Texture (white unless the Sprite editor set one) played
     // as the flipbook, times the Render Graph color, as Unreal's M_LiberaSprite_Alpha/Additive.
-    auto& shader = defaultShaders[additive ? 1 : 0];
+    auto& shader = defaultShaders[static_cast<std::size_t>(blend)];
     if (shader.is_null())
     {
-        shader = make(mode(additive ? surface::Blend::Additive : surface::Blend::Alpha) + includeText() + R"(
+        shader = make(mode(blend) + includeText() + R"(
 uniform sampler2D Texture : source_color, hint_default_white, filter_linear, repeat_disable;
 // #219 soft particles and camera fade (soft-particles.md), metres; 0 distance / length = off (the default).
 uniform float libera_soft_distance = 0.0;
@@ -193,7 +193,12 @@ void vertex() { LIBERA_SPRITE_VERTEX }
 void fragment() {
     vec4 value = LiberaFlipbookSample(Texture, UV) * LiberaColor();
     ALBEDO = value.rgb;
-    ALPHA = clamp(value.a, 0.0, 1.0) * LiberaSoftFade(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX);
+    float opacity = clamp(value.a, 0.0, 1.0) * LiberaSoftFade(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX);
+#ifdef LIBERA_LIGHT_SHADER
+    LIBERA_LIGHT(opacity)
+#else
+    ALPHA = opacity;
+#endif
 }
 )");
     }

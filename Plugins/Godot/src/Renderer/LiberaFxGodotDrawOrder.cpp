@@ -22,23 +22,35 @@
 
 namespace liberafx::godot_adapter::draw_order {
 
+namespace {
+ScopedViews* scopedViews = nullptr;
+auto named(const godot::String& view) -> godot::String
+{
+    return scopedViews && view == "Game" && !scopedViews->game.is_empty() ? scopedViews->game : view;
+}
+} // namespace
+
+ScopedViews::ScopedViews(const godot::String& view) : game(view) { scopedViews = this; }
+ScopedViews::~ScopedViews() { scopedViews = nullptr; }
+
 auto renderView(const std::string& name) -> godot::String
 {
-    if (name.empty()) return "Game";
-    if (liberafx::render_views::validName(name)) return godot::String::utf8(name.c_str());
+    if (name.empty()) return named("Game");
+    if (liberafx::render_views::validName(name)) return named(godot::String::utf8(name.c_str()));
     static std::mutex lock;
     static std::set<std::string> reported;
     const auto guard = std::lock_guard(lock);
     if (reported.insert(name).second)
         godot::UtilityFunctions::push_warning("LiberaFX: Render View '", godot::String::utf8(name.c_str()),
             "' is not a valid name; the scope draws into Game.");
-    return "Game";
+    return named("Game");
 }
 
 void inView(Key& key, const godot::String& view)
 {
     key.view = view.is_empty() ? godot::String("Game") : view;
     key.viewLayer = key.framebuffer ? render_views::layerBit(key.view) : 0u;
+    if (scopedViews) scopedViews->layers |= key.viewLayer;
 }
 
 auto fromCore(const draw::Target& target, const godot::String& view) -> Key

@@ -519,6 +519,10 @@ public:
     const std::optional<liberafx::profile::RuntimeProfile>& runtime_profile() const { return runtimeProfile_; }
     std::uint64_t runtime_profile_revision() const { return runtimeProfileRevision_; }
     void apply_budget_visibility(bool hidden);
+    // #125 (LiberaFxGodotViewPlace.h): a View Place's effect. Its scopes of the view Game draw in the place's view from the
+    // next play on, and an Input Property PlaceSize (Vector2, metres) follows the place's size, from the first step on.
+    void join_place(const String& view, const godot::Vector2& sizeInMetres) { placeView_ = view; placeSize_ = sizeInMetres; }
+    void set_place_size(const godot::Vector2& metres);
     // #289 (LiberaFxGodotPlayerGameTags.cpp, docs/design/instance-tags-and-time.md): the effect's game tags (the
     // team's game rules) added when it starts playing, and the time source: the node's process_mode decides whether it
     // runs while the tree is paused (Godot's own rule); ignore_time_scale advances it by real time instead of the
@@ -723,6 +727,10 @@ private:
     void applyLimits(liberafx::SpawnableHostOptions& options) const;
     std::uint64_t runtimeProfileRevision_ = 0;
     bool budgetHidden_ = false;
+    String placeView_; // #125: empty outside a View Place
+    godot::Vector2 placeSize_;
+    bool drawsViews_ = false; // it plays and draws on the layer of a view besides Game (render_views::setPlaying)
+    void applyPlaceSize(SpawnableHost& host) const;
     // #289: game tags given to every playback, the time source, and the last real-time sample.
     godot::PackedStringArray gameTags_;
     bool ignoreTimeScale_ = false;

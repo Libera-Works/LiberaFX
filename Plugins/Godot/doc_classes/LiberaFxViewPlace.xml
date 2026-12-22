@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="LiberaFxViewPlace" inherits="Control" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		A rectangle of the screen that shows effects: in a menu, on a button, or over a 2D level.
+	</brief_description>
+	<description>
+		Put an effect into it with [method add_effect], or stand effects of the game that have the tag [member view] at a position from [method place_to_world].
+		The place is an ordinary [Control]: move it, anchor it and free it like any other. It takes no clicks. While nothing plays in it, it draws nothing.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="add_effect">
+			<return type="LiberaFxEffect" />
+			<param index="0" name="package" type="Resource" />
+			<description>
+				Plays an effect at the centre of the place and returns it. Its author need not have given it a tag. The effect goes with the place.
+				An effect with an Input Property [code]PlaceSize[/code] (Vector2) gets the size of the place there, in metres.
+			</description>
+		</method>
+		<method name="add_view_place" qualifiers="static">
+			<return type="LiberaFxViewPlace" />
+			<param index="0" name="parent" type="Node" />
+			<param index="1" name="view" type="String" />
+			<param index="2" name="position" type="Vector2" />
+			<param index="3" name="size" type="Vector2" />
+			<param index="4" name="pixels_per_metre" type="float" default="100.0" />
+			<description>
+				Adds a place to a [Control], a [CanvasLayer] or a [Node2D]. [param position] is its top left corner in the parent. A [param size] of (0, 0) fills the parent. A missing parent or a wrong tag is an error, and nothing is returned.
+			</description>
+		</method>
+		<method name="place_to_world">
+			<return type="Vector3" />
+			<param index="0" name="point" type="Vector2" />
+			<description>
+				The global position in the 3D world for a point of the place, in pixels from its top left corner. With [member follow_canvas] on, the point is a position in the 2D level ([code]global_position[/code]).
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="follow_canvas" type="bool" setter="set_follow_canvas" getter="get_follow_canvas" default="false">
+			For a 2D level: the place covers the whole screen, and effects stay where they are in the level while the [Camera2D] moves, zooms and turns. Position, size, [member margin] and [member height_in_metres] do not count then.
+		</member>
+		<member name="height_in_metres" type="float" setter="set_height_in_metres" getter="get_height_in_metres" default="0.0">
+			The height of the rectangle in metres, whatever its size in pixels. 0 is off; otherwise it counts instead of [member pixels_per_metre].
+		</member>
+		<member name="margin" type="float" setter="set_margin" getter="get_margin" default="0.0">
+			Pixels around the rectangle in which effects are drawn too, for a glow that is larger than a button.
+		</member>
+		<member name="mouse_filter" type="int" setter="set_mouse_filter" getter="get_mouse_filter" overrides="Control" enum="Control.MouseFilter" default="2" />
+		<member name="pixels_per_metre" type="float" setter="set_pixels_per_metre" getter="get_pixels_per_metre" default="100.0">
+			How many pixels of the UI show one metre of the effect.
+		</member>
+		<member name="view" type="String" setter="set_view" getter="get_view" default="&quot;&quot;">
+			The tag: the Render View of the effects it shows. Several places may have the same tag. A game can have four tags. It cannot change once effects are in the place.
+		</member>
+	</members>
+</class>

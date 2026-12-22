@@ -3,11 +3,14 @@
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/classes/scene_tree.hpp>
+#include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/core/object.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
+#include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <mutex>
 #include <string>
@@ -28,7 +31,19 @@ struct View final {
     bool reported = false;
 };
 
+struct Place final {
+    std::uint64_t viewport = 0, camera = 0; // ObjectIDs
+    std::string view;
+};
+struct Playing final {
+    std::uint64_t effect = 0;
+    std::uint32_t layers = 0;
+};
+
 std::mutex lock;
+std::vector<Place> places;
+std::atomic<int> placeCount{0}; // without a place the questions below cost no lock
+std::vector<Playing> playing;
 std::array<View, kLbViewLayerCount> views;
 bool reportedFull = false;
 
@@ -39,7 +54,7 @@ auto now() -> std::uint64_t
 }
 
 // The slot of view (allocated when allocate); -1 for Game or when none is left.
-auto slotOf(const godot::String& view, bool allocate) -> int
+auto slotOf(const godot::String& view, bool allocate, bool report = true) -> int
 {
     if (view.is_empty() || view == "Game") return -1;
     const auto utf8 = std::string(view.utf8().get_data());
@@ -54,7 +69,7 @@ auto slotOf(const godot::String& view, bool allocate) -> int
         slot.firstFrame = slot.drawnFrame = now();
         return index;
     }
-    if (!reportedFull)
+    if (report && !reportedFull)
     {
         reportedFull = true;
         godot::UtilityFunctions::push_warning("LiberaFX: more than ", kLbViewLayerCount,
@@ -80,6 +95,62 @@ auto layerBit(const godot::String& view) -> std::uint32_t
     return bitOf(slotOf(view, true));
 }
 
+auto tryLayerBit(const godot::String& view) -> std::uint32_t
+{
+    const auto guard = std::lock_guard(lock);
+    return bitOf(slotOf(view, true, false));
+}
+
+void addPlace(const godot::Viewport& viewport, const godot::String& view, const godot::Camera3D& camera)
+{
+    const auto guard = std::lock_guard(lock);
+    places.push_back({viewport.get_instance_id(), camera.get_instance_id(), view.utf8().get_data()});
+    placeCount = static_cast<int>(places.size());
+}
+
+void removePlace(std::uint64_t viewport)
+{
+    const auto guard = std::lock_guard(lock);
+    places.erase(std::remove_if(places.begin(), places.end(), [&](const Place& place) { return place.viewport == viewport; }),
+        places.end());
+    placeCount = static_cast<int>(places.size());
+}
+
+auto isPlace(const godot::Viewport* viewport) -> bool
+{
+    if (placeCount == 0 || !viewport) return false;
+    const auto guard = std::lock_guard(lock);
+    const auto id = static_cast<std::uint64_t>(viewport->get_instance_id());
+    return std::any_of(places.begin(), places.end(), [&](const Place& place) { return place.viewport == id; });
+}
+
+auto placeCamera(const godot::String& view, const godot::Node* context) -> godot::Camera3D*
+{
+    if (placeCount == 0 || !context || !context->is_inside_tree()) return nullptr;
+    const auto guard = std::lock_guard(lock);
+    const auto* viewport = context->get_viewport();
+    const auto id = viewport ? static_cast<std::uint64_t>(viewport->get_instance_id()) : 0;
+    for (const auto& place : places)
+        if (place.viewport == id && view == godot::String::utf8(place.view.c_str()))
+            return godot::Object::cast_to<godot::Camera3D>(godot::ObjectDB::get_instance(place.camera));
+    return nullptr;
+}
+
+void setPlaying(std::uint64_t effect, std::uint32_t layers)
+{
+    const auto guard = std::lock_guard(lock);
+    playing.erase(std::remove_if(playing.begin(), playing.end(), [&](const Playing& item) { return item.effect == effect; }),
+        playing.end());
+    if (layers != 0) playing.push_back({effect, layers});
+}
+
+void playingOn(std::uint32_t layer, std::vector<std::uint64_t>& effects)
+{
+    const auto guard = std::lock_guard(lock);
+    for (const auto& item : playing)
+        if ((item.layers & layer) != 0) effects.push_back(item.effect);
+}
+
 void map(const godot::String& view, godot::Camera3D* camera)
 {
     if (!camera) return;
@@ -92,6 +163,8 @@ void map(const godot::String& view, godot::Camera3D* camera)
 
 auto cameraFor(const godot::String& view, const godot::Node* context, godot::Camera3D* fallback) -> godot::Camera3D*
 {
+    if (view.is_empty() || view == "Game") return fallback;
+    if (auto* own = placeCamera(view, context)) return own; // #125
     const auto guard = std::lock_guard(lock);
     const auto slot = slotOf(view, true);
     if (slot < 0) return fallback;

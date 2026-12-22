@@ -1,4 +1,5 @@
 // CPU particle batches: Render Graph evaluation into MultiMesh instance data and bounds.
+#include "LiberaFxGodotSurface.h"
 #include "LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaFxGodotRenderDetail.h"
 #include "LiberaFxGodotRenderViews.h"
@@ -427,7 +428,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         auto lodFade = false;
         if (procedural_->resolveMaterialFormat(containerPtr, scope.instanceId, draw.proceduralMaterial, blend, doubleSided, &lodFade))
         {
-            renderable.spriteMaterial->set_shader(sprites::proceduralCpuShader(blend, lodFade));
+            renderable.spriteMaterial->set_shader(sprites::proceduralCpuShader(surface::inView(blend, draw.sort.viewLayer), lodFade));
             renderable.proceduralBlendResolved = true;
         }
     }
@@ -449,7 +450,8 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         if (renderable.spriteMaterial.is_null()) // else a view's copy with the first one's (#300)
         {
             renderable.spriteMaterial.instantiate();
-            renderable.spriteMaterial->set_shader(sprites::proceduralModelShader(blend, doubleSided, lodFade, renderable.parameters != nullptr));
+            renderable.spriteMaterial->set_shader(sprites::proceduralModelShader(surface::inView(blend, draw.sort.viewLayer), doubleSided, lodFade,
+                renderable.parameters != nullptr));
             draw_order::prioritize(renderable.spriteMaterial, draw.sort);
         }
         renderable.drawMaterial = renderable.spriteMaterial;

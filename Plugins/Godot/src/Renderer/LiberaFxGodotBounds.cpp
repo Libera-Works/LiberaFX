@@ -61,6 +61,7 @@ auto ownerOf(const godot::Node* start, const CoordinateBasis& coordinates) -> Ow
     auto* viewport = start && start->is_inside_tree() ? start->get_viewport() : nullptr;
     if (const auto* camera = viewport ? viewport->get_camera_3d() : nullptr; camera && camera->is_inside_tree())
         owner.camera = camera->get_global_transform().origin;
+    owner.inPlace = render_views::isPlace(viewport);
     return owner;
 }
 
@@ -78,7 +79,7 @@ auto resolve(const Box& box, const Owner& owner, const godot::Transform3D& insta
     bounds.padding = box.padding;
     bounds.center = box.center;
     bounds.extent = box.extent;
-    const auto camera = box.view == "Game" ? owner.camera : render_views::viewPosition(box.view, nullptr, owner.camera);
+    const auto camera = box.view == "Game" || owner.inPlace ? owner.camera : render_views::viewPosition(box.view, nullptr, owner.camera);
     const auto end = measured.position + measured.size;
     auto result = host::Box{};
     if (!host::resolveBounds(bounds, owner.coordinates, hostMatrix(owner.transform), {camera.x, camera.y, camera.z},

@@ -1198,6 +1198,46 @@
       "timeoutSeconds": 180,
       "$comment": "#128 per-view drawing (docs/design/camera-views.md): two SubViewports of one World3D; an untagged camera shows only the Game scope, a camera in group libera_view_Minimap (cull mask 0) gets the Minimap layer and shows only the Minimap scope; set_camera_view maps a camera too."
     },
+    "view_place_smoke": {
+      "$comment": "#125 the View Place (docs/design/ui-effects.md): additive sprites keep their pixels in the 3D scene, an effect in a place looks as in the 3D scene, places leave each other and the buttons alone, an empty place costs nothing, and a place that follows the canvas holds its points.",
+      "files": [
+        {
+          "from": "samples/HitMarkCritical.lfxp",
+          "to": "HitMarkCritical.lfxp"
+        },
+        {
+          "from": "samples/ReferenceSmoke.lfxp",
+          "to": "ReferenceSmoke.lfxp"
+        },
+        {
+          "from": "samples/ReferenceFire.lfxp",
+          "to": "ReferenceFire.lfxp"
+        },
+        {
+          "from": "draw-order/render-view-game.lfxp",
+          "to": "render-view-game.lfxp"
+        },
+        {
+          "from": "draw-order/render-view-minimap.lfxp",
+          "to": "render-view-minimap.lfxp"
+        },
+        {
+          "from": "draw-order/place-size.lfxp",
+          "to": "place-size.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus",
+        "mobile",
+        "gl_compatibility"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 300,
+      "testHooks": true
+    },
     "quality_branch_smoke": {
       "files": [
         {
