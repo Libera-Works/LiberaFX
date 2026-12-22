@@ -29,7 +29,8 @@ TestResults/
 /Plugins/Unreal/LiberaRuntimeForUnreal/Binaries/
 /Plugins/Unreal/LiberaRuntimeForUnreal/Intermediate/
 
-# Unity .meta files are generated locally; the 23 already tracked stay tracked (add new ones with git add -f).
+# Unity .meta files are generated locally. Tracked are those of files a Unity project can refer to: Tools/Test-UnityGuids.py
+# checks them and writes a missing one; add it with git add -f.
 *.meta
 
 # test scratch written to the working directory by .NET suites

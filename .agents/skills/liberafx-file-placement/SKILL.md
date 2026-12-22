@@ -92,7 +92,8 @@ to the old flat `liberafx/Lb*.h`. Every entry compiles alone as C99 (ctest `libe
 3. The full test run with all three engines before landing. Compare outputs when the move should change nothing
    (file list of the built editor, assembly types).
 - **Unity**: move the `.meta` file with its file, never let Unity create a new one: the GUID is how scenes find a
-  script or asset. A lost GUID breaks users' projects.
+  script or asset. A lost GUID breaks users' projects. `Tools/Test-UnityGuids.py` checks that every file a project can
+  refer to has a tracked one; a component or ScriptableObject is alone in a file of its name.
 - User-facing docs describe the shipped editor and SDK, not the repository: `Assets/Samples` in a page about the
   installed editor stays `Assets/Samples`.
 - Past release notes and measurements keep the names of their time.

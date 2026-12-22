@@ -88,6 +88,6 @@ Every feature must work on each target below. Record new per-engine decisions in
 - **Docs.** Update the user docs (EN and JA) and the design doc's progress section.
 - **Commit.**
   - Stage explicitly, by pathspec.
-  - Never stage the drag-validation captures under `Tests/build/gpu-drag-validation/`, and do not add new `*.meta` files.
+  - Never stage the drag-validation captures under `Tests/build/gpu-drag-validation/`, and add `*.meta` files only for what a Unity project can refer to (components, ScriptableObjects, importers, assembly definitions, subgraphs, public shaders): `Tools/Test-UnityGuids.py --write` makes them, `git add -f` adds them.
   - Use `git rm` for deletions, and check `git diff --cached --name-only` before committing.
 - **Message and push.** End the commit message with the session's attribution lines. Push to `main` only when the user has allowed it.

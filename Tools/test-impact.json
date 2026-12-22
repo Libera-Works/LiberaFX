@@ -133,7 +133,8 @@
         { "run": ["{python}", "Tools/Test-GpuOperators.py"] },
         { "run": ["{python}", "Tools/Write-VmOperations.py", "--check"] },
         { "run": ["{python}", "Tools/Test-UnityLibraryTemplate.py"] },
-        { "run": ["{python}", "Tools/Test-UnrealAssetVersions.py"] }
+        { "run": ["{python}", "Tools/Test-UnrealAssetVersions.py"] },
+        { "run": ["{python}", "Tools/Test-UnityGuids.py"] }
       ]
     },
     "docs-pages": {
@@ -587,6 +588,11 @@
     {
       "name": "Committed Unreal assets and the supported Unreal versions (#248: saved by the oldest supported version)",
       "globs": ["**/*.uasset", "**/*.umap", "SDK/compatibility.json", "Tools/Test-UnrealAssetVersions.py"],
+      "suites": ["docs-links"]
+    },
+    {
+      "name": "Fixed GUIDs of the Unity package (#290)",
+      "globs": ["Plugins/Unity/**/*.meta", "Plugins/Unity/**/*.cs", "Plugins/Unity/**/*.asmdef", "Plugins/Unity/**/*.shader", "Plugins/Unity/**/*.shadersubgraph", "Tools/Test-UnityGuids.py"],
       "suites": ["docs-links"]
     },
     {
