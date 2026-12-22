@@ -229,7 +229,7 @@ With **Radius from Size** on, Collide Plane, Sphere, Box and Scene Depth take th
 * It is the Size this stage gives the particle in the same step, so a growing particle rests on the surface without sinking in, and its speed does not change by being lifted. When only some particles get a Size there, or the Size depends on the collision's own Hit, the Size before the step counts.
 * A Size of 0 is a point: its centre touches the surface.
 * While the option is on, a wire to **Radius** is not read.
-* The renderer's Draw scale, the Draw Matrix and changes of the size in a Render Graph are not included; use Size Factor for them. For a mesh, whose Size is a scale, set Size Factor to the width of the mesh in metres.
+* The renderer's Draw scale, the Draw Matrix and changes of the size in a Render Graph are not included; use Size Factor for them. A Model card draws its mesh at the mesh's own size, whatever the particle's Size: leave the option off there and set **Radius** to half the width. Only when its Render Graph wires the Size into **Scale** does the mesh grow with the Size; then set Size Factor to the width of the mesh in metres.
 * It adds two small calculations for all Collide nodes of a stage and one for each node. A node with the option off costs what it did.
 
 <a id="collide-with-the-scene-depth"></a>

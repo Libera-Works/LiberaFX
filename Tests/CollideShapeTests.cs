@@ -86,6 +86,7 @@ internal static partial class CollideShapeTests
             Console.WriteLine($"  CpuCollideSparks: lowest {lowest:F4} m, {resting} of {sparks[^1]["Sparks"].Count} resting");
 
             VerifyRadiusFromSize(graph => (PlayGraph(graph, 150).Select(frame => frame["Sparks"]).ToList(), sizes));
+            VerifyMeshWidth(library);
 
             // 2. Rain: through neither the roof nor the ground; ground Hits spawn splashes one frame later.
             var rain = Play("CpuCollideRain", 240);

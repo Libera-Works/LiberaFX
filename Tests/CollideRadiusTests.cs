@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Text.Json;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Samples;
@@ -72,6 +74,52 @@ internal static partial class CollideShapeTests
         Require(!Bytes(scene).SequenceEqual(Bytes(sized)), "Collide Scene Depth takes its radius from the size too.");
         static byte[] Bytes(GraphSnapshot graph) => LiberaFx.Converter.Cpu.SpawnableGroupPackageBinary.Serialize(LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(graph));
     }
+
+    /// <summary>
+    /// What the page says about a mesh (radius-from-the-size): a Model card draws it at its own size, whatever the particle's
+    /// Size; with the Size wired to the Render Graph's Scale the drawn width is the mesh's width x Size, so that width is the
+    /// Size Factor. A box 2.5 m wide, by the matrix the engines draw it with (axes x Scale).
+    /// </summary>
+    private static void VerifyMeshWidth(nint library)
+    {
+        const double meshWidth = 2.5, size = 0.4;
+        T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
+        var definition = GraphNodeDefinition.All.Single(item => item is { Namespace: "LiberaFx", TypeName: "CpuParticleModelDraw" });
+        var plain = RenderGraphSchema.CreateDefault(definition.Kind);
+        var (parts, scale) = (New("BreakVector2"), New("ScalarToVector3"));
+        var particle = plain.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.ParticleKind);
+        var output = plain.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        var sized = plain with
+        {
+            Nodes = [.. plain.Nodes, parts, scale],
+            Connections = [.. plain.Connections, new(particle.Id, parts.Id, "a", "size"), new(parts.Id, scale.Id, "a", "x"), Wire(scale, output, "scale")]
+        };
+        Require(Math.Abs(DrawnWidth(plain) - meshWidth) < 1e-9, "A Model card draws the mesh at its own size, not at the particle's Size.");
+        Require(Math.Abs(DrawnWidth(sized) - meshWidth * size) < 1e-6, "With the Size on Scale the drawn width is the mesh's width x Size.");
+        Require(Math.Abs(DrawnWidth(sized) / 2 - size / 2 * meshWidth) < 1e-6, "Size Factor = the mesh's width: the radius reaches the mesh's side.");
+
+        double DrawnWidth(GraphSnapshot graph)
+        {
+            var compiled = RenderGraphCompilation.Compile(new(Guid.NewGuid(), definition.Kind, "Mesh", 0, 0, definition.PortType, definition.PortCategory, ChildGraph: graph));
+            Require(Export<GraphCreate>("libera_render_graph_create")(compiled.Binary, (ulong)compiled.Binary.Length, out var native) == 0, "The Render Graph loads.");
+            try
+            {
+                var (one, values) = (new byte[160], new double[compiled.Stride]);
+                BitConverter.TryWriteBytes(one.AsSpan(80), size);
+                BitConverter.TryWriteBytes(one.AsSpan(88), size);
+                BitConverter.TryWriteBytes(one.AsSpan(104), 1.0); // life
+                Require(Export<GraphEvaluate>("libera_render_graph_evaluate")(native, one, 1, 0, 0, values) == 0, "The Render Graph runs.");
+                int At(string id) => compiled.Outputs.Single(item => item.Id == id).Offset;
+                var axis = values.AsSpan(At("xAxis"), 3);
+                return Math.Sqrt(axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]) * values[At("scale")] * meshWidth;
+            }
+            finally { Export<GraphDestroy>("libera_render_graph_destroy")(native); }
+        }
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphCreate(byte[] bytes, ulong size, out nint graph);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphDestroy(nint graph);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphEvaluate(nint graph, byte[] particles, ulong count, nint custom, ulong customStride, double[] output);
 
     private enum SizeRule { Always, AfterHit, OnHit }
 
