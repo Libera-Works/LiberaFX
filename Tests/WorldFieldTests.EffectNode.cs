@@ -19,11 +19,9 @@ internal static partial class WorldFieldTests
             // The tag that the Crystal collects.
             Nodes = layer.ChildGraph.Nodes.Select(node => node.Kind.Value == PointSetTable.OutputKind ? node with { Parameters = GraphLayers.WithTags(node.Parameters, ["Ki"]) } : node).ToArray()
         };
-        // The system publishes too, under a tag that nobody collects: Core skips an effect that has only a tagged Point Set.
         var effect = sample with
         {
-            Nodes = sample.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = tagged } :
-                node.Kind.Value == "CpuParticle" ? node with { Parameters = GraphLayers.WithTags([.. node.Parameters ?? [], Parameter(WorldFieldTable.WriteParameter, "bool", true)], ["Other"]) } : node).ToArray()
+            Nodes = sample.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = tagged } : node).ToArray()
         };
         var file = new EffectNodeAssets.LoadedEffect(Path.GetFullPath("placed.lfxproj"), effect, "1", []);
         var here = Seen(effect, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
