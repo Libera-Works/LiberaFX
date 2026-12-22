@@ -7,6 +7,7 @@
       [--plan layout|live|all] [--cases 1024:100:1,16384:2:60:curl] [--packages <name>=<file>.lfxp[:children],...]
       [--modes spawn] [--drawn] [--runs 4] [--warmup 300]
       [--base <checkout> --base-test-bin <folder> --base-fixtures <folder> [--base-packages <name>=<file>.lfxp,...]
+       [--interpreter <json>] [--base-interpreter <json>]
        --base-godot-build <build dir> --base-unity-project <project> --base-unreal-project <project>.uproject]
 
 Build the engines' plugins first (this script never builds, so nothing is compiled under the lock); an engine without its
@@ -24,6 +25,9 @@ system after the other, without the shared stages of #336 (Unity and Unreal, wit
 
 --base: another checkout that has this version of the engine tests. The two builds take turns, first one and then the other first;
 each run starts the engines anew, so at least 4 runs are the default. The table then shows new - base.
+
+--interpreter, --base-interpreter: the project's own interpreter for that build (Godot, #326; LiberaFxConverter shaders --project). The base may
+be the same checkout and build then.
 
 --drawn also times Unity and Unreal with a 512 x 512 view, after the simulation alone (Godot always draws).
 
@@ -117,8 +121,9 @@ def planned(args: argparse.Namespace) -> list[tuple[str, str, int]]:
 class Build:
     """One side of the measurement: its checkout, its packages and its engine builds."""
 
-    def __init__(self, name: str, checkout: Path, test_bin: Path, fixtures: Path, own: list[tuple], places: dict[str, str], work: Path):
+    def __init__(self, name: str, checkout: Path, test_bin: Path, fixtures: Path, own: list[tuple], places: dict[str, str], work: Path, interpreter: Path | None):
         self.name, self.checkout, self.test_bin, self.fixtures, self.places = name, checkout, test_bin, fixtures, places
+        self.interpreter = interpreter.as_posix() if interpreter else ''
         self.own = {label: file for label, file, _ in own}
         self.written = work / f'fixtures-{name}'
         self.data = work / f'data-{name}'
@@ -227,10 +232,10 @@ def report_modes(engine: str, rows: list[dict], other: str) -> None:
 def measure(args: argparse.Namespace) -> int:
     plan = planned(args)
     builds = [Build('new', ROOT, args.test_bin, args.fixtures, [], {'godot': args.godot_build, 'unity': args.unity_project,
-        'unreal': args.unreal_project}, args.work)]
+        'unreal': args.unreal_project}, args.work, args.interpreter)]
     if args.base:
         builds.append(Build('base', args.base, args.base_test_bin, args.base_fixtures, args.base_packages,
-            {'godot': args.base_godot_build, 'unity': args.base_unity_project, 'unreal': args.base_unreal_project}, args.work))
+            {'godot': args.base_godot_build, 'unity': args.base_unity_project, 'unreal': args.base_unreal_project}, args.work, args.base_interpreter))
     engines = [engine for engine in args.engines if all(build.places[engine] for build in builds)]
     if not engines:
         raise SystemExit('No engine to run: give its options, with --base for both builds.')
@@ -253,7 +258,7 @@ def measure(args: argparse.Namespace) -> int:
                     started = time.monotonic()
                     with open(output / 'runner.out', 'w', encoding='utf-8') as log:
                         code = subprocess.run(build.command(engine, args, output), cwd=build.checkout, stdout=log, stderr=subprocess.STDOUT,
-                            env=dict(environment, LIBERAFX_GPU_LIVE_CASES=';'.join(f'{file.as_posix()}={children}'
+                            env=dict(environment, LIBERAFX_GPU_LIVE_INTERPRETER=build.interpreter, LIBERAFX_GPU_LIVE_CASES=';'.join(f'{file.as_posix()}={children}'
                                 for _, file, children in chosen))).returncode
                     found = read_rows(output, before)
                     wanted = len(chosen) * 5 * len(args.modes) * (2 if args.drawn and engine != 'godot' else 1)
@@ -304,11 +309,13 @@ def main() -> int:
     parser.add_argument('--base-godot-build', default='')
     parser.add_argument('--base-unity-project', default='')
     parser.add_argument('--base-unreal-project', default='')
+    parser.add_argument('--interpreter', type=Path)
+    parser.add_argument('--base-interpreter', type=Path)
     parser.add_argument('--no-lock', action='store_true', help='a trial of the script; its ms mean nothing')
     args = parser.parse_args()
     if args.base and not (args.base_test_bin and args.base_fixtures):
         parser.error('--base needs --base-test-bin and --base-fixtures: packages made by its own converter.')
-    for name in ('work', 'test_bin', 'fixtures', 'base', 'base_test_bin', 'base_fixtures'):
+    for name in ('work', 'test_bin', 'fixtures', 'base', 'base_test_bin', 'base_fixtures', 'interpreter', 'base_interpreter'):
         if getattr(args, name):
             setattr(args, name, getattr(args, name).resolve())
     args.work.mkdir(parents=True, exist_ok=True)
