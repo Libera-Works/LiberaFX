@@ -38,13 +38,16 @@ namespace LiberaFx.Unity
             internal readonly string key;
             internal readonly int capacity, customStride, registerCount;
             internal readonly uint[][] packets;
+            internal readonly LiberaFxProjectShaders.Interpreter interpreter; // #327: null, or the one the packets' numbers belong to
             internal readonly List<Chunk> chunks = new List<Chunk>();
             internal ComputeShader simulate;
             internal int kernel;
             internal ComputeBuffer[] instructions;
             internal ComputeBuffer volumeStandIn, worldStandIn, traceStandIn, eventsStandIn, spawnStateStandIn;
-            internal Pool(string key, int capacity, int customStride, int registerCount, uint[][] packets)
+            internal Pool(string key, int capacity, int customStride, int registerCount, uint[][] packets,
+                LiberaFxProjectShaders.Interpreter interpreter)
             {
+                this.interpreter = interpreter;
                 this.key = key;
                 this.capacity = capacity;
                 this.customStride = customStride;
@@ -148,12 +151,12 @@ namespace LiberaFx.Unity
             Pool pool = null;
             foreach (var candidate in list)
                 if (candidate.capacity == metadata.capacity && candidate.customStride == metadata.customFloatStride &&
-                    candidate.registerCount == registerCount && SamePackets(candidate, program.kernelWords))
+                    candidate.registerCount == registerCount && ReferenceEquals(candidate.interpreter, program.interpreter) && SamePackets(candidate, program.kernelWords))
                     pool = candidate;
             if (pool == null)
             {
                 pool = new Pool(key, metadata.capacity, metadata.customFloatStride, registerCount,
-                    new[] { (uint[])program.kernelWords[0].Clone(), (uint[])program.kernelWords[1].Clone() });
+                    new[] { (uint[])program.kernelWords[0].Clone(), (uint[])program.kernelWords[1].Clone() }, program.interpreter);
                 list.Add(pool);
             }
             Chunk chunk = null;
@@ -391,8 +394,8 @@ namespace LiberaFx.Unity
         {
             if (pool.simulate == null)
             {
-                var source = Resources.Load<ComputeShader>("LiberaGpuParticle");
-                if (source == null || !source.HasKernel("Simulate"))
+                var source = LiberaFxProjectShaders.Simulation();
+                if (source == null)
                     throw new InvalidOperationException("The shared GPU interpreter shader is missing from Resources.");
                 pool.simulate = LiberaComputeClone.Of(source);
                 pool.kernel = pool.simulate.FindKernel("Simulate");

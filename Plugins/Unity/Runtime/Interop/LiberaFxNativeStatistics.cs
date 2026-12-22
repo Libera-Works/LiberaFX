@@ -90,6 +90,8 @@ namespace LiberaFx.Unity
         public IReadOnlyList<string> Unmerged { get; internal set; } = Array.Empty<string>();
         /// <summary>#300: materials LIBERA FX shares, over every effect in the process: one per template, not per effect.</summary>
         public int SharedMaterials { get; internal set; }
+        /// <summary>#327: the project's node packs whose shader functions this effect runs (docs/design/shared-contracts.md 8.8).</summary>
+        public IReadOnlyList<LiberaFxNodePackUse> NodePacks { get; internal set; } = Array.Empty<LiberaFxNodePackUse>();
         public IReadOnlyList<LiberaFxStatisticsCounter> Counters { get; internal set; } = Array.Empty<LiberaFxStatisticsCounter>();
         /// <summary>#376: the Spawnable Groups that left new instances out (empty while everything fits).</summary>
         public IReadOnlyList<LiberaFxGroupLimit> GroupLimits { get; internal set; } = Array.Empty<LiberaFxGroupLimit>();
@@ -110,6 +112,18 @@ namespace LiberaFx.Unity
         /// <summary>Live instances, or bytes when Memory is set.</summary>
         public ulong Limit { get; }
         public bool Memory { get; }
+    }
+
+    /// <summary>#327: a node pack of the project whose shader functions an effect runs.</summary>
+    public sealed class LiberaFxNodePackUse
+    {
+        internal string notice = "";
+        public string Id { get; internal set; } = "";
+        /// <summary>The pack's version when the effect was exported, and in this game's shaders.</summary>
+        public string ExportedVersion { get; internal set; } = "";
+        public string Version { get; internal set; } = "";
+        /// <summary>The functions are not the ones of the export: the effect plays with the ones in the game. A new version alone is no change.</summary>
+        public bool Changed => notice.Length != 0;
     }
 
     /// <summary>One entry of the limit registry (Editor/Assets/Limits/Limits.json in the editor).</summary>

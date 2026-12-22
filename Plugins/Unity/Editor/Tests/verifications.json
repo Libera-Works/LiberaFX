@@ -254,6 +254,15 @@
       "timeoutSeconds": 600,
       "$comment": "#147: a 60 Hz fixed-step effect gives bit-identical CPU particles and GPU particle buffer at 30, 60 and 144 fps."
     },
+    "LiberaFx.Unity.Editor.LiberaProjectShaderVerification.Run": {
+      "group": true,
+      "env": {
+        "LIBERAFX_UNITY_PROJECT_SHADER_FIXTURES": "{fixtures}/project-shader"
+      },
+      "draws": true,
+      "timeoutSeconds": 1800,
+      "$comment": "#327: a shader function of the project's node pack in Unity. The shader compiler needs minutes for the project's particle shader."
+    },
     "LiberaFx.Unity.Editor.LiberaOwnerFollowVerification.Run": {
       "group": true,
       "env": {

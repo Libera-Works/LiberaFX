@@ -20,7 +20,8 @@ namespace LiberaFx.Unity
             if (info.rendererCount != 1)
                 throw new NotSupportedException("The Unity GPU backend requires exactly one sprite renderer per GPU node.");
             var renderer = payload.Renderer(index, 0);
-            var gpuProgram = LiberaGpuProgram.FromCore(payload, index, 0);
+            var gpuProgram = LiberaGpuProgram.FromCore(payload, index, 0, effectName);
+            LiberaFxProjectShaders.Require(gpuProgram); // #327
             var metadata = gpuProgram.Metadata;
             var isModel = gpuProgram.IsModel;
             var isMetaball = gpuProgram.IsMetaball;

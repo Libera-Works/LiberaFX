@@ -1304,6 +1304,9 @@
         "Converter/Gpu/NodePackShader.cs",
         "Converter/Cli/ProjectShaderCommand.cs",
         "Tests/ProjectShaderTests.cs",
+        "Plugins/Unity/Runtime/Gpu/LiberaFxProjectShaders.cs",
+        "Plugins/Unity/Editor/Importers/LiberaFxProjectShaderPostprocessor.cs",
+        "Plugins/Unity/Editor/Tests/Gpu/LiberaProjectShaderVerification.cs",
         "Plugins/Godot/src/Gpu/LiberaFxGodotProjectShader.*",
         "Plugins/Godot/liberafx_export_plugin.gd",
         "Plugins/Godot/Tests/project_shader_smoke.gd",
@@ -1493,7 +1496,8 @@
           "LiberaFx.Unity.Editor.LiberaGpuPlayModeVerification.Run",
           "LiberaFx.Unity.Editor.LiberaGpuScopedVerification.Run",
           "LiberaFx.Unity.Editor.LiberaFxSpawnableGpuIntegrationVerification.Run",
-          "LiberaFx.Unity.Editor.LiberaGpuMathNoiseVerification.Run"
+          "LiberaFx.Unity.Editor.LiberaGpuMathNoiseVerification.Run",
+          "LiberaFx.Unity.Editor.LiberaProjectShaderVerification.Run"
         ]
       },
       "smoke": {

@@ -35,7 +35,7 @@ namespace LiberaFx.Unity
         public fixed byte emitterMatrixRows[64];
         public fixed byte discontinuityRows[96];
         public fixed byte burstCountNode[16], burstValueNode[16];
-        public uint pointSetPublishCount, reserved1; // #140
+        public uint pointSetPublishCount, nodePackCount; // #140, #327
         public uint eventSpawnSet, eventSpawnPerEvent; // #212
     }
 
@@ -295,7 +295,8 @@ namespace LiberaFx.Unity
             StringResourceId = 6, StringResourcePath = 7, StringRendererMaterial = 10, StringRendererTargetSlot = 11,
             StringRendererModelAsset = 12, StringTopologyMaterial = 14, StringTopologyTargetSlot = 15,
             StringFieldSourceTag = 16, StringFluid2DMaterial = 17, StringFluid2DFieldTag = 18, StringFluid3DSourceTag = 19,
-            StringFluid3DFieldTag = 20, StringGeneratedDrawName = 21, StringRendererMaterialParameter = 22; // #300
+            StringFluid3DFieldTag = 20, StringGeneratedDrawName = 21, StringRendererMaterialParameter = 22, // #300
+            StringNodePack = 23, StringNodePackExported = 24, StringNodePackRunning = 25; // #327
         internal const uint ValuesParentScopes = 1, ValuesKernelPacket = 2, ValuesRendererRenderGraph = 3,
             ValuesRendererSpriteAnimation = 4, ValuesTopologyCustomPacket = 5, ValuesTopologyCustomInputs = 6,
             ValuesTopologyRenderGraph = 7, ValuesRendererMaterialParameters = 8; // #300
@@ -323,6 +324,11 @@ namespace LiberaFx.Unity
             byte* message, ulong messageCapacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern void libera_gpu_payload_destroy(IntPtr payload);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int libera_gpu_set_project_operators(byte* json, ulong byteCount, byte* message, ulong messageCapacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int libera_gpu_payload_node_pack_notice(IntPtr payload, uint program, uint index, byte* effect,
+            byte* destination, ulong capacity, out ulong byteCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_gpu_payload_info(IntPtr payload, ref NativeGpuPayloadInfo info);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -564,6 +570,7 @@ namespace LiberaFx.Unity
         internal static NativeGpuPayload Read(byte[] containers, byte[] programs, byte[] renderConfiguration)
         {
             NativeDescriptions.ValidateLayout();
+            _ = LiberaFxProjectShaders.Current; // #327: Core knows the project's operators before a package names them
             containers ??= Array.Empty<byte>();
             programs ??= Array.Empty<byte>();
             renderConfiguration ??= Array.Empty<byte>();
@@ -585,6 +592,7 @@ namespace LiberaFx.Unity
         internal static NativeGpuPayload ReadProgram(byte[] delivery)
         {
             NativeDescriptions.ValidateLayout();
+            _ = LiberaFxProjectShaders.Current;
             delivery ??= Array.Empty<byte>();
             var message = stackalloc byte[1024];
             message[0] = 0;
@@ -595,6 +603,42 @@ namespace LiberaFx.Unity
             if (result != NativeDescriptions.Ok || handle == IntPtr.Zero)
                 throw new InvalidOperationException("GPU program rejected by Core (" + result + "): " + NativeDescriptions.Message(message));
             return new NativeGpuPayload(handle);
+        }
+
+        /// <summary>#327: the operators of the project's interpreter, for payloads read from now on; null: none. Returns Core's reason, or null.</summary>
+        internal static string SetProjectOperators(byte[] list)
+        {
+            var message = stackalloc byte[1024];
+            message[0] = 0;
+            fixed (byte* json = list)
+                return NativeDescriptions.libera_gpu_set_project_operators(json, (ulong)(list?.Length ?? 0), message, 1024) == NativeDescriptions.Ok
+                    ? null : NativeDescriptions.Message(message);
+        }
+
+        /// <summary>#327: the project's node packs whose functions a program runs. effect: its name in the log line.</summary>
+        internal LiberaFxNodePackUse[] NodePacks(uint program, uint count, string effect)
+        {
+            if (count == 0) return Array.Empty<LiberaFxNodePackUse>();
+            var packs = new LiberaFxNodePackUse[count];
+            var name = System.Text.Encoding.UTF8.GetBytes((effect ?? "") + "\0");
+            fixed (byte* text = name)
+                for (var index = 0u; index < count; ++index)
+                {
+                    NativeDescriptions.libera_gpu_payload_node_pack_notice(Handle, program, index, text, null, 0, out var size);
+                    var line = new byte[size];
+                    fixed (byte* destination = line)
+                        if (size != 0)
+                            NativeDescriptions.Require(NativeDescriptions.libera_gpu_payload_node_pack_notice(Handle, program, index, text,
+                                destination, size, out size), "libera_gpu_payload_node_pack_notice");
+                    packs[index] = new LiberaFxNodePackUse
+                    {
+                        Id = String(NativeDescriptions.StringNodePack, program, index),
+                        ExportedVersion = String(NativeDescriptions.StringNodePackExported, program, index),
+                        Version = String(NativeDescriptions.StringNodePackRunning, program, index),
+                        notice = System.Text.Encoding.UTF8.GetString(line)
+                    };
+                }
+            return packs;
         }
 
         internal NativeGpuProgramInfo Program(uint program)

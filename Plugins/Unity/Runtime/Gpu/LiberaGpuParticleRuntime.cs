@@ -178,9 +178,10 @@ namespace LiberaFx.Unity
             ValidateMaterial(material, next);
             var metadata = next.Metadata;
             var slotTextures = ResolveTextures(next, bindings);
-            var simulateSource = Resources.Load<ComputeShader>("LiberaGpuParticle");
+            var simulateSource = LiberaFxProjectShaders.Simulation();
             var renderSource = Resources.Load<ComputeShader>("LiberaGpuRenderGraph");
-            if (simulateSource == null || renderSource == null || !simulateSource.HasKernel("Simulate") || !renderSource.HasKernel("Render"))
+            LiberaFxProjectShaders.Require(next); // #327: after the load, which may have found that the project's does not work
+            if (simulateSource == null || renderSource == null || !renderSource.HasKernel("Render"))
                 throw new InvalidOperationException("The shared GPU interpreter shaders are missing from Resources.");
             var capacity = metadata.capacity;
             var created = new List<ComputeBuffer>();

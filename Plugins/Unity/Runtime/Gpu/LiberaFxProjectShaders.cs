@@ -1,0 +1,138 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace LiberaFx.Unity
+{
+    /// <summary>
+    /// #327 (docs/design/shared-contracts.md 8.7): the project's own GPU particle interpreter, which is the shipped one and the shader
+    /// functions of the project's node packs. LiberaFxConverter writes it into a Resources folder of the project: a compute shader and the
+    /// list of the operators. One for the project: every effect uses it. When it cannot be used, that is reported once, the shipped one
+    /// runs, and effects with the project's functions are refused by pack name. Main thread only.
+    /// </summary>
+    internal static class LiberaFxProjectShaders
+    {
+        /// <summary>The interpreter that a program's instruction numbers belong to.</summary>
+        internal sealed class Interpreter
+        {
+            internal string table; // the shader has a kernel LiberaTable_<table>, so files of two converter runs do not mix
+        }
+
+        [Serializable] sealed class List { public string shipped = "", table = ""; }
+        [Serializable] sealed class Manifest { public Entry[] shaders = Array.Empty<Entry>(); }
+        [Serializable] sealed class Entry { public string module = "", textHash = ""; }
+
+        const string ListName = "LiberaProjectInterpreter", ShaderName = "LiberaProjectGpuParticle", Again = " Run LiberaFxConverter shaders --project again.";
+        static readonly HashSet<string> noted = new HashSet<string>(StringComparer.Ordinal); // packs
+        static bool read;
+        static Interpreter current;
+        static string problem = ""; // why the project's shaders are not used
+
+        /// <summary>The project's interpreter; null: the shipped one runs. Read before the first package, so that Core knows its operators.</summary>
+        internal static Interpreter Current
+        {
+            get
+            {
+                if (read) return current;
+                read = true;
+                // Core outlives a reload of the scripts, so an old list goes even when there is no new one.
+                NativeGpuPayload.SetProjectOperators(null);
+                var list = Resources.Load<TextAsset>(ListName);
+                if (list) current = Read(list);
+                return current;
+            }
+        }
+
+        static Interpreter Read(TextAsset asset)
+        {
+            var list = new List();
+            try { JsonUtility.FromJsonOverwrite(asset.text, list); }
+            catch (ArgumentException) { } // reported below as made for another version
+            if (string.IsNullOrEmpty(list.table) || list.shipped != Shipped())
+            {
+                Report(ListName + " was made for another version of this package." + Again);
+                return null;
+            }
+            var error = NativeGpuPayload.SetProjectOperators(asset.bytes);
+            if (error == null) return new Interpreter { table = list.table };
+            Report(ListName + ": " + error + ".");
+            return null;
+        }
+
+        // The text of this package's shader (ProjectShaderCommand.cs): other bindings or packet fields would draw nonsense without an error.
+        static string Shipped()
+        {
+            var manifest = new Manifest();
+            var asset = Resources.Load<TextAsset>("LiberaShaders.manifest");
+            if (asset) JsonUtility.FromJsonOverwrite(asset.text, manifest);
+            return Array.Find(manifest.shaders, entry => entry.module == "gpu-particle")?.textHash;
+        }
+
+        /// <summary>The particle simulation: the project's, or the shipped one. Null: missing from Resources.</summary>
+        internal static ComputeShader Simulation()
+        {
+            if (Current != null)
+            {
+                var own = Resources.Load<ComputeShader>(ShaderName);
+                // A kernel that does not compile is missing, or not supported once it was asked for.
+                var found = !own ? ShaderName + " is missing." + Again
+                    : !own.HasKernel("Simulate") || !own.IsSupported(own.FindKernel("Simulate")) ? CompilerMessage(own) ?? ShaderName + " does not compile, or not for this GPU."
+                    : !own.HasKernel("LiberaTable_" + current.table) ? ShaderName + " and " + ListName + " are of different runs of the converter." + Again : null;
+                if (found == null) return own;
+                current = null;
+                NativeGpuPayload.SetProjectOperators(null);
+                Report(found);
+            }
+            var shipped = Resources.Load<ComputeShader>("LiberaGpuParticle");
+            return shipped && shipped.HasKernel("Simulate") ? shipped : null;
+        }
+
+        /// <summary>
+        /// Throws when a program with the project's functions cannot run: its shader does not work (which is only known when it is
+        /// loaded), or it was read with another interpreter than the one that would run it now.
+        /// </summary>
+        internal static void Require(LiberaGpuProgram program)
+        {
+            if (program.interpreter == null) return;
+            var usable = Simulation();
+            if (usable && ReferenceEquals(program.interpreter, Current)) return;
+            var packs = string.Join(", ", program.nodePacks.Select(pack => "'" + pack.Id + "' " + pack.ExportedVersion));
+            throw new InvalidOperationException(Current == null
+                ? "GPU node pack " + packs + " is not in this game's shaders: " + problem
+                : "The project's shader functions have changed since this effect was started (GPU node pack " + packs + "). Play it again.");
+        }
+
+        /// <summary>Logs, once for each pack in a run, that an effect runs functions that changed since its export. It plays all the same.</summary>
+        internal static void Note(LiberaFxNodePackUse pack, UnityEngine.Object effect)
+        {
+            if (pack.Changed && noted.Add(pack.Id)) Debug.Log("LIBERA FX: " + pack.notice, effect);
+        }
+
+        /// <summary>A run starts, or the editor imported the project's files again: packages played from now on use the files as they are.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        internal static void Reset()
+        {
+            read = false;
+            noted.Clear();
+            current = null;
+            problem = "";
+        }
+
+        static void Report(string found)
+        {
+            problem = found;
+            Debug.LogError("LIBERA FX: " + found + " Effects without the project's shader functions still play.");
+        }
+
+        static string CompilerMessage(ComputeShader shader)
+        {
+#if UNITY_EDITOR
+            foreach (var message in UnityEditor.ShaderUtil.GetComputeShaderMessages(shader))
+                if (message.severity == UnityEditor.Rendering.ShaderCompilerMessageSeverity.Error)
+                    return message.file + ", line " + message.line + ": " + message.message + ".";
+#endif
+            return null;
+        }
+    }
+}

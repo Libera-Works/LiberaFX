@@ -115,6 +115,23 @@ namespace LiberaFx.Unity
             unmerged = reasons.ToArray();
         }
 
+        private LiberaFxNodePackUse[] nodePacks = System.Array.Empty<LiberaFxNodePackUse>(); // #327, of the played package, each once
+
+        private void SetNodePacks(PlaybackPlan plan)
+        {
+            var packs = new List<LiberaFxNodePackUse>();
+            void Add(LiberaFxPreparedScope scope)
+            {
+                foreach (var program in scope.gpuPrograms)
+                    foreach (var pack in program.program.nodePacks)
+                        if (!packs.Exists(item => item.Id == pack.Id)) packs.Add(pack);
+            }
+            Add(plan.root);
+            foreach (var scope in plan.templates.Values) Add(scope);
+            nodePacks = packs.ToArray();
+            foreach (var pack in nodePacks) LiberaFxProjectShaders.Note(pack, this);
+        }
+
         /// <summary>#128 CPU time, particles, memory and every counter with the limit behind it; null when nothing plays.</summary>
         public LiberaFxEffectStatistics Statistics
         {
@@ -148,6 +165,7 @@ namespace LiberaFx.Unity
                     Instances = statistics.instances,
                     RenderBytes = statistics.renderBytes,
                     Unmerged = apart,
+                    NodePacks = nodePacks,
                     SharedMaterials = LiberaFxSharedMaterials.Count + LiberaFxDecalColors.Count,
                     Counters = counters,
                     GroupLimits = groups

@@ -727,6 +727,7 @@ namespace LiberaFx.Unity
                 templateDefinitions.Clear();
                 foreach (var pair in plan.templates) templateDefinitions.Add(pair.Key, pair.Value);
                 SetUnmerged(plan); // #300
+                SetNodePacks(plan); // #327
                 rootDefinition = plan.root;
                 rootRenderScope = LiberaFxRenderScope.CreatePending(transform, plan.root,
                     true, null, 0, 0, rootSeed, suppressPreviewDebugDraw,
@@ -823,7 +824,7 @@ namespace LiberaFx.Unity
         {
             // Core reads the package header (#139): Unity keeps no parser of its own.
             var packageInfo = LiberaFxPackage.ReadInfo(packageBytes);
-            var bindings = new LiberaFxUnityBindingLookup(engineBindings, package);
+            var bindings = new LiberaFxUnityBindingLookup(engineBindings, package) { effectName = name };
             // A transferred package may name engine assets the asset's import never resolved.
             if (overridden) LiberaFxAssetOverride.AddMissingBindings(bindings, packageBytes, engineBindings);
             var renderResult = candidate.GetRootPayload(

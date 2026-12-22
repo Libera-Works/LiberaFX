@@ -1,0 +1,178 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace LiberaFx.Unity.Editor
+{
+    /// <summary>
+    /// #327 (docs/design/shared-contracts.md 8.7 and 8.8): an operator that is a shader function of the project runs in Unity; Godot's
+    /// project_shader_smoke with the same packages.
+    /// - Without the project's interpreter a package with the operator is refused and names the node pack.
+    /// - A function that does not compile is reported once with its file and line and stops only the effects that use it.
+    /// - With the interpreter the function gives the values of the built-in Smoothstep, which computes the same curve, and an effect
+    ///   without the operator gives the same particles as on the shipped one, bit for bit.
+    /// - A later version of the pack: one log line and the statistics say so. Files of another version of the package are not used.
+    /// Unity compiles the project's particle shader once, which takes minutes. Set LIBERAFX_UNITY_PROJECT_SHADER_FIXTURES to
+    /// the folder of LiberaFx.Tests --project-shader-fixtures after regen-fixtures.py. Exits the Editor (0 = pass).
+    /// </summary>
+    public static class LiberaProjectShaderVerification
+    {
+        const string AssetFolder = "Assets/LiberaProjectShaderTest", Shaders = AssetFolder + "/Resources", List = Shaders + "/LiberaProjectInterpreter.json";
+        const string Pack = "studio.nodes.fx";
+
+        static string directory;
+        static readonly List<string> log = new List<string>();
+
+        public static void Run()
+        {
+            Exception failure = null;
+            var report = "";
+            Application.logMessageReceived += OnLog;
+            try { report = Verify(); }
+            catch (Exception error) { failure = error; }
+            finally
+            {
+                Application.logMessageReceived -= OnLog;
+                AssetDatabase.DeleteAsset(AssetFolder);
+                LiberaFxProjectShaders.Reset();
+            }
+            if (failure != null) Debug.LogError("Project shader FAILED: " + failure);
+            else Debug.Log(report + "PASS: a shader function of the project gives the built-in values in Unity; what cannot run is refused by name");
+            LiberaVerification.End(failure == null ? 0 : 1);
+        }
+
+        static void OnLog(string message, string stack, LogType type) => log.Add(message);
+
+        static string Verify()
+        {
+            directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_PROJECT_SHADER_FIXTURES");
+            Require(Path.IsPathRooted(directory ?? "") && Directory.Exists(directory), "Set LIBERAFX_UNITY_PROJECT_SHADER_FIXTURES.");
+            Require(!Directory.Exists(AssetFolder), AssetFolder + " already exists; it is not overwritten.");
+            LiberaFxProjectShaders.Reset();
+            Refused("own.lfxp", "'" + Pack + "' 1.0.0 is not in this game's shaders", "LiberaFxConverter shaders --project");
+            var shipped = Particles("plain.lfxp", out var packs);
+            Require(packs.Count == 0, "No pack in the statistics of an effect without the operator.");
+
+            Import("broken");
+            log.Clear();
+            Refused("broken.lfxp", "'" + Pack + "' 1.0.0 is not in this game's shaders", Pack + "/shaders/step.lsl, line 4", "missing");
+            Same(shipped, Particles("plain.lfxp", out _), "Other effects still play on the shipped shaders");
+            Refused("broken.lfxp", Pack, "not in this game's shaders");
+            Require(Told("step.lsl, line 4") == 1, "One error for the function that does not compile: " + string.Join("\n", log));
+
+            Import("good");
+            var own = Particles("own.lfxp", out packs);
+            Require(packs.Count == 1 && packs[0].Id == Pack && packs[0].ExportedVersion == "1.0.0" && packs[0].Version == "1.0.0" && !packs[0].Changed,
+                "The statistics name the pack.");
+            Same(shipped, Particles("plain.lfxp", out _), "An effect without the operator is the same on both interpreters");
+            int alive = 0, changing = 0;
+            var worst = 0f;
+            for (var index = 0; index < shipped.Length; ++index)
+            {
+                Require(shipped[index].Alive == own[index].Alive, "The same particles live.");
+                if (!shipped[index].Alive) continue;
+                ++alive;
+                if (shipped[index].Color.x > 0.01f && shipped[index].Color.x < 0.99f) ++changing;
+                for (var lane = 0; lane < 4; ++lane) worst = Math.Max(worst, Math.Abs(shipped[index].Color[lane] - own[index].Color[lane]));
+                worst = Math.Max(worst, Math.Abs(shipped[index].Rotation - own[index].Rotation));
+            }
+            Require(alive > 0 && changing > 0 && worst < 1e-5f, $"The project's function gives the built-in values ({alive} particles, {changing} inside the curve, difference {worst}).");
+
+            // A later version of the pack: only the list differs here, so that no shader compiles again.
+            var text = File.ReadAllText(List);
+            var source = JsonUtility.FromJson<Edited>(text).packs[0].source;
+            Write(text.Replace("\"source\": \"" + source + "\"", "\"source\": \"00000001\"").Replace("\"version\": \"1.0.0\"", "\"version\": \"1.3.0\""));
+            log.Clear();
+            Same(own, Particles("own.lfxp", out packs), "The package plays with the changed pack");
+            Require(packs.Count == 1 && packs[0].ExportedVersion == "1.0.0" && packs[0].Version == "1.3.0" && packs[0].Changed, "The statistics mark the changed pack.");
+            Particles("own.lfxp", out _);
+            Require(Told("GPU node pack '" + Pack + "': ") == 1 && Told("this game's shaders have 1.3.0") == 1, "One log line for the changed pack: " + string.Join("\n", log));
+
+            Write(text.Replace("\"id\": \"Step\"", "\"id\": \"Stair\""));
+            Refused("own.lfxp", "has no operator 'Step'", "exported with 1.0.0");
+            var shippedText = JsonUtility.FromJson<Edited>(text).shipped;
+            Write(text.Replace(shippedText, new string('0', shippedText.Length)));
+            log.Clear();
+            Refused("own.lfxp", Pack, "not in this game's shaders");
+            Require(Told("made for another version of this package") == 1, "One error for files of another version: " + string.Join("\n", log));
+            return $"PROJECT_SHADER particles={alive} inside_the_curve={changing} worst_difference={worst}\n";
+        }
+
+        [Serializable] sealed class Edited { public string shipped = ""; public EditedPack[] packs = Array.Empty<EditedPack>(); }
+        [Serializable] sealed class EditedPack { public string source = ""; }
+
+        static int Told(string part) => log.Count(line => line.Contains(part));
+
+        static void Import(string name)
+        {
+            Directory.CreateDirectory(Shaders);
+            foreach (var file in Directory.GetFiles(Path.Combine(directory, name, "unity", "Resources")))
+                File.Copy(file, Path.Combine(Shaders, Path.GetFileName(file)), true);
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+        }
+
+        static void Write(string list)
+        {
+            File.WriteAllText(List, list);
+            AssetDatabase.ImportAsset(List, ImportAssetOptions.ForceSynchronousImport);
+        }
+
+        static void Same(LiberaGpuParticle[] expected, LiberaGpuParticle[] found, string message) => Require(expected.SequenceEqual(found), message);
+
+        static void Refused(string file, params string[] parts) => Play(file, effect =>
+        {
+            Require(effect.Play() != NativeResult.Ok, file + " must be refused.");
+            foreach (var part in parts) Require((effect.LastError ?? "").Contains(part), $"{file}: '{part}' is not in: {effect.LastError}");
+        });
+
+        // The particles after 40 steps.
+        static LiberaGpuParticle[] Particles(string file, out IReadOnlyList<LiberaFxNodePackUse> packs)
+        {
+            LiberaGpuParticle[] particles = null;
+            IReadOnlyList<LiberaFxNodePackUse> used = null;
+            Play(file, effect =>
+            {
+                Require(effect.Play() == NativeResult.Ok, file + " plays: " + effect.LastError);
+                for (var frame = 1; frame <= 40; ++frame)
+                    Require(effect.AdvancePreview(frame / 60.0) == NativeResult.Ok, file + " advances: " + effect.LastError);
+                used = effect.Statistics.NodePacks;
+                var gpu = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>().Single();
+                particles = new LiberaGpuParticle[gpu.Capacity];
+                gpu.ReadbackForDiagnostics(particles);
+            });
+            packs = used;
+            return particles;
+        }
+
+        static void Play(string file, Action<LiberaFxEffect> check)
+        {
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
+            var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+            var owner = new GameObject("Project shader " + file);
+            try
+            {
+                var bytes = File.ReadAllBytes(Path.Combine(directory, file));
+                bytes[28] = 0; // root GPU particles need a manually ended root, as in LiberaSpawnTimingVerification
+                asset.SetPackageBytes(bytes);
+                owner.SetActive(false);
+                var effect = owner.AddComponent<LiberaFxEffect>();
+                Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, "Configure: " + effect.LastError);
+                effect.SkipUnseenDraws = false;
+                owner.SetActive(true);
+                check(effect);
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+                Object.DestroyImmediate(asset);
+                Object.DestroyImmediate(bindings);
+            }
+        }
+
+        static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    }
+}

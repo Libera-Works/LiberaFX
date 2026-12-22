@@ -16,6 +16,7 @@ namespace LiberaFx.Unity
         private readonly Dictionary<string, LiberaFxUnityMaterialBinding> materials;
         private readonly Dictionary<string, Dictionary<string, string>> materialPropertyMappings;
         private readonly Dictionary<string, LiberaFxUnityGpuProgramBinding> gpuPrograms;
+        internal string effectName = ""; // in the log line about a changed node pack (#327)
 
         public LiberaFxUnityBindingLookup(LiberaFxUnityBindingAsset source, LiberaFxEffectAsset packageAsset = null)
         {

@@ -49,6 +49,9 @@ namespace LiberaFx.Unity
         internal readonly uint[] renderWords;
         internal readonly int renderRegisters, renderStride;
         internal readonly LiberaFxMaterialParameters materialParameters; // #300 (null: none)
+        // #327: the project's node packs whose shader functions the packets call, and the interpreter their numbers belong to (null: none).
+        internal readonly LiberaFxNodePackUse[] nodePacks;
+        internal readonly LiberaFxProjectShaders.Interpreter interpreter;
         // Float offsets of position, right, up, size and color in a Render Graph output row.
         internal readonly int[] renderSlots = new int[5];
         // A GPU Model Renderer: float offsets of position, xAxis, yAxis, zAxis, scale and color instead. Its model and
@@ -86,7 +89,7 @@ namespace LiberaFx.Unity
 
         static readonly string[] ResourceKinds = { "Texture2D", "FlowMap2D", "Field2D", "SceneDepth" };
 
-        unsafe LiberaGpuProgram(NativeGpuPayload payload, uint index, uint rendererIndex)
+        unsafe LiberaGpuProgram(NativeGpuPayload payload, uint index, uint rendererIndex, string effect)
         {
             var info = new NativeGpuProgramInfo { structSize = (uint)sizeof(NativeGpuProgramInfo) };
             NativeDescriptions.Require(NativeDescriptions.libera_gpu_payload_program(payload.Handle, index, ref info),
@@ -136,6 +139,8 @@ namespace LiberaFx.Unity
                 };
             }
             Metadata = metadata;
+            nodePacks = payload.NodePacks(index, info.nodePackCount, effect);
+            interpreter = nodePacks.Length == 0 ? null : LiberaFxProjectShaders.Current;
             for (var stage = 0u; stage < 2u; ++stage)
             {
                 var kernel = new NativeGpuKernelInfo { structSize = (uint)sizeof(NativeGpuKernelInfo) };
@@ -174,8 +179,8 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>Program index of a payload Core read, drawn by its renderer rendererIndex.</summary>
-        internal static LiberaGpuProgram FromCore(NativeGpuPayload payload, uint index, uint rendererIndex) =>
-            new LiberaGpuProgram(payload, index, rendererIndex);
+        internal static LiberaGpuProgram FromCore(NativeGpuPayload payload, uint index, uint rendererIndex, string effect = "") =>
+            new LiberaGpuProgram(payload, index, rendererIndex, effect);
 
         /// <summary>
         /// One program delivery on its own (a GPU program manifest entry's "delivery", or a standalone .lfxgpu bundle),
