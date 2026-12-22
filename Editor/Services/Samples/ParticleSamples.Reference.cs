@@ -543,9 +543,9 @@ public static partial class ParticleSamples
         Operations =
         [
             Pixel(5, 0, 0, [.5f, .5f, 2]), Pixel(25, 1, 0, []), Pixel(24, 2, 0, []),
-            Pixel(13, 0, 0, [6, 5, .5f, .5f, 4, .5f]), Pixel(18, 3, 4, []), Pixel(24, 5, 0, [])
+            Clouds(0, 3, 3, 4, .5f, 4, 5, 49, 56), Greys(4, .25f), Pixel(18, 3, 5, []), Pixel(24, 6, 0, [])
         ],
-        OutputRegister = 6
+        OutputRegister = 7
     };
 
     // Texture 0 at the quad UV, its alpha times Depth Fade (0.6 m) times Camera Fade (from 0.3 m over 0.7 m): soft
@@ -566,13 +566,24 @@ public static partial class ParticleSamples
     {
         Operations =
         [
-            Pixel(36, 0, 0, []), Pixel(17, 0, 1, []), Pixel(13, 2, 0, [3, 3, 0, .9f, 2, .5f]),
-            Pixel(5, 0, 0, [.5f, .5f, 2]), Pixel(25, 4, 0, []), Pixel(18, 5, 3, []), Pixel(4, 6, 0, [3.5f]), Pixel(33, 0, 0, []),
-            Pixel(19, 7, 8, []), Pixel(27, 9, 0, [1, .22f, .02f, 1, 1, .8f, .12f, 1, .99f, 1.01f]),
-            Pixel(24, 9, 0, []), Pixel(29, 10, 11, [])
+            Pixel(36, 0, 0, []), Pixel(17, 0, 1, []), Clouds(2, 4, 2, 2, .5f, 0, 1, 3.33f, 40), Greys(3, .3f, .8f),
+            Pixel(5, 0, 0, [.5f, .5f, 2]), Pixel(25, 5, 0, []), Pixel(18, 6, 4, []), Pixel(4, 7, 0, [2.8f]), Pixel(33, 0, 0, []),
+            Pixel(19, 8, 9, []), Pixel(27, 10, 0, [1, .22f, .02f, 1, 1, .8f, .12f, 1, .99f, 1.01f]),
+            Pixel(24, 10, 0, []), Pixel(29, 11, 12, [])
         ],
-        OutputRegister = 12, Blend = "masked"
+        OutputRegister = 13, Blend = "masked"
     };
+
+    // An fBm noise that moves by whole turns in a number of seconds.
+    internal static ProceduralPixelOperation Clouds(uint uv, int across, int up, int octaves, float gain, int turnsU, int turnsV, float seconds, uint seed = 1) =>
+        ProceduralResourceSchema.CreatePixel(ProceduralResourceSchema.NoiseKind, uv) with
+        {
+            Mode = NoiseCard.Fbm, Stretch = across != up, Seed = seed, Values = [across, up, turnsU, turnsV, octaves, gain, 0, 0, 0, 2, 0, seconds]
+        };
+
+    // A softer contrast in all four numbers: greys from `low` to `high`, or to 1 - `low`.
+    private static ProceduralPixelOperation Greys(uint a, float low, float high = 0) => Pixel(27, a, 0,
+        high == 0 ? [low, low, low, low, 1 - low, 1 - low, 1 - low, 1 - low, 0, 1] : [low, low, low, low, high, high, high, high, 0, 1]);
 
     private static ProceduralPixelOperation Pixel(uint kind, uint a, uint b, float[] values)
     {

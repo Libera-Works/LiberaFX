@@ -25,8 +25,8 @@ public static class ProceduralSamples
         };
         var textureRecipe = ProceduralResourceSchema.Default("ProceduralTexture") with
         {
-            Operations = [Pixel(13, 0, 0, [8, 5, .15f, .08f, 4, .5f]),
-                Pixel(27, 1, 0, [0, .05f, .2f, 0, .15f, .65f, 1, 1, .15f, .8f])], OutputRegister = 2
+            Operations = [ParticleSamples.Clouds(0, 5, 3, 4, .5f, 6, 5, 316.25f),
+                Pixel(27, 1, 0, [0, .05f, .2f, 0, .15f, .65f, 1, 1, -.0118f, .9387f])], OutputRegister = 2
         };
         var materialRecipe = ProceduralResourceSchema.Default("ProceduralMaterial") with
         {

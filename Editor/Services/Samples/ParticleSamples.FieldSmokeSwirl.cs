@@ -270,9 +270,9 @@ public static partial class ParticleSamples
 
     // Height = noise - distance from the middle. Drawn where height + the Left value reaches the Cutoff. The second tone: the
     // same height read again a little toward the light (up and left); where it is higher there, the pixel lies in its shade.
-    private static readonly ProceduralRecipe PuffMaterial = ToonSmoke([3.2f, 3.2f, .03f, .05f, 3, .5f], [-.09f, -.13f],
+    private static readonly ProceduralRecipe PuffMaterial = ToonSmoke(uv => Clouds(uv, 2, 2, 3, .5f, 3, 5, 320), .234f, [-.09f, -.13f],
         [.50f, .58f, .77f, 1, .95f, .97f, 1, 1], .9f, .015f, 1.1f);
-    private static readonly ProceduralRecipe StreakMaterial = ToonSmoke([5f, 2.4f, 0, .25f, 3, .6f], [-.1f, 0],
+    private static readonly ProceduralRecipe StreakMaterial = ToonSmoke(uv => Clouds(uv, 3, 1, 3, .6f, 0, 1, 9.6f), .247f, [-.1f, 0],
         [.40f, .48f, .70f, 1, .56f, .64f, .83f, 1], .98f, -.9f, .9f);
 
     // Tones are written as seen on the screen; a material's colours are linear.
@@ -280,18 +280,18 @@ public static partial class ParticleSamples
 
     private static ProceduralPixelOperation Param(string name) => Pixel(38, 0, 0, [0, 0, 1, 0]) with { ParameterName = name };
 
-    private static ProceduralRecipe ToonSmoke(float[] noise, float[] light, float[] tones, float cutoff, float threshold, float darken) =>
+    private static ProceduralRecipe ToonSmoke(Func<uint, ProceduralPixelOperation> noise, float low, float[] light, float[] tones, float cutoff, float threshold, float darken) =>
         ProceduralResourceSchema.Default("ProceduralMaterial") with
         {
             Operations =
             [
-                Pixel(36, 0, 0, []), Pixel(17, 0, 1, []), Pixel(13, 2, 0, noise), Pixel(5, 0, 0, [.5f, .5f, 2]), Pixel(19, 3, 4, []), // 5: height
-                Pixel(3, 0, 0, [1, 1, light[0], light[1]]), Pixel(17, 6, 1, []), Pixel(13, 7, 0, noise), Pixel(5, 6, 0, [.5f, .5f, 2]),
-                Pixel(19, 8, 9, []), Pixel(19, 5, 10, []),                                                                           // 11: lit side
-                Param("Light"), Pixel(28, 12, 0, [0]), Pixel(1, 0, 0, [1, 1, 1, 1]), Pixel(19, 13, 14, []),                       // 15: -1 at the hole
-                Pixel(1, 0, 0, [darken, darken, darken, darken]), Pixel(18, 15, 16, []), Pixel(17, 11, 17, []),                      // 18
-                Pixel(27, 18, 0, [.. tones.Select(Linear), threshold, threshold + .005f]), Param("Left"), Pixel(17, 5, 20, []), Pixel(29, 19, 21, [])
+                Pixel(36, 0, 0, []), Pixel(17, 0, 1, []), noise(2), Greys(3, low), Pixel(5, 0, 0, [.5f, .5f, 2]), Pixel(19, 4, 5, []), // 6: height
+                Pixel(3, 0, 0, [1, 1, light[0], light[1]]), Pixel(17, 7, 1, []), noise(8), Greys(9, low), Pixel(5, 7, 0, [.5f, .5f, 2]),
+                Pixel(19, 10, 11, []), Pixel(19, 6, 12, []),                                                                         // 13: lit side
+                Param("Light"), Pixel(28, 14, 0, [0]), Pixel(1, 0, 0, [1, 1, 1, 1]), Pixel(19, 15, 16, []),                       // 17: -1 at the hole
+                Pixel(1, 0, 0, [darken, darken, darken, darken]), Pixel(18, 17, 18, []), Pixel(17, 13, 19, []),                      // 20
+                Pixel(27, 20, 0, [.. tones.Select(Linear), threshold, threshold + .005f]), Param("Left"), Pixel(17, 6, 22, []), Pixel(29, 21, 23, [])
             ],
-            OutputRegister = 22, Blend = "masked", Cutoff = cutoff, DoubleSided = true
+            OutputRegister = 24, Blend = "masked", Cutoff = cutoff, DoubleSided = true
         };
 }

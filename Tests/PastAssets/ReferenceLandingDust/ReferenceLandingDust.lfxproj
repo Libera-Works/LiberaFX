@@ -4296,8 +4296,8 @@
           },
           {
             "Id": "761849e1-1310-f401-e08d-d1f3d68ae7a6",
-            "Kind": "ImageFractal",
-            "Name": "Image Fractal",
+            "Kind": "ImageNoise",
+            "Name": "Image Noise",
             "X": 80,
             "Y": 320,
             "PortType": "FloatX4",
@@ -4306,24 +4306,24 @@
             "ChildGraph": null,
             "Parameters": [
               {
-                "Id": "frequencyU",
-                "Type": "float",
-                "Value": 6
+                "Id": "noise",
+                "Type": "string",
+                "Value": "fbm"
               },
               {
-                "Id": "frequencyV",
-                "Type": "float",
-                "Value": 5
+                "Id": "scaleU",
+                "Type": "int",
+                "Value": 3
               },
               {
-                "Id": "speedU",
-                "Type": "float",
-                "Value": 0.5
+                "Id": "stretch",
+                "Type": "bool",
+                "Value": false
               },
               {
-                "Id": "speedV",
-                "Type": "float",
-                "Value": 0.5
+                "Id": "scaleV",
+                "Type": "int",
+                "Value": 3
               },
               {
                 "Id": "octaves",
@@ -4331,14 +4331,29 @@
                 "Value": 4
               },
               {
-                "Id": "roughness",
+                "Id": "gain",
                 "Type": "float",
                 "Value": 0.5
               },
               {
                 "Id": "seed",
                 "Type": "int",
-                "Value": 1
+                "Value": 56
+              },
+              {
+                "Id": "turnsU",
+                "Type": "int",
+                "Value": 4
+              },
+              {
+                "Id": "turnsV",
+                "Type": "int",
+                "Value": 5
+              },
+              {
+                "Id": "seconds",
+                "Type": "float",
+                "Value": 49.0
               }
             ],
             "GroupAsset": null,
@@ -4393,6 +4408,73 @@
             "IsPolymorphic": false,
             "GroupOverrides": null,
             "SignalKeys": null
+          },
+          {
+            "Id": "8482b85f-6dbb-062e-fd4a-7755cfb15392",
+            "Kind": "ImageColorRamp",
+            "Name": "Image Color Ramp",
+            "X": 245,
+            "Y": 440,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "startRed",
+                "Type": "float",
+                "Value": 0.25
+              },
+              {
+                "Id": "startGreen",
+                "Type": "float",
+                "Value": 0.25
+              },
+              {
+                "Id": "startBlue",
+                "Type": "float",
+                "Value": 0.25
+              },
+              {
+                "Id": "startAlpha",
+                "Type": "float",
+                "Value": 0.25
+              },
+              {
+                "Id": "endRed",
+                "Type": "float",
+                "Value": 0.75
+              },
+              {
+                "Id": "endGreen",
+                "Type": "float",
+                "Value": 0.75
+              },
+              {
+                "Id": "endBlue",
+                "Type": "float",
+                "Value": 0.75
+              },
+              {
+                "Id": "endAlpha",
+                "Type": "float",
+                "Value": 0.75
+              },
+              {
+                "Id": "lower",
+                "Type": "float",
+                "Value": 0
+              },
+              {
+                "Id": "upper",
+                "Type": "float",
+                "Value": 1
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null
           }
         ],
         "Connections": [
@@ -4415,7 +4497,7 @@
             "SourcePortId": "value"
           },
           {
-            "SourceNodeId": "761849e1-1310-f401-e08d-d1f3d68ae7a6",
+            "SourceNodeId": "8482b85f-6dbb-062e-fd4a-7755cfb15392",
             "TargetNodeId": "a09d3178-1a72-fd91-e5db-cca0f5692998",
             "TargetPortId": "b",
             "SourcePortId": "value"
@@ -4430,6 +4512,12 @@
             "SourceNodeId": "33770e65-81dd-0a34-7225-c2b5ab7771ab",
             "TargetNodeId": "aac2f00e-7772-04e7-69e5-04d622ecf973",
             "TargetPortId": "color",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "761849e1-1310-f401-e08d-d1f3d68ae7a6",
+            "TargetNodeId": "8482b85f-6dbb-062e-fd4a-7755cfb15392",
+            "TargetPortId": "a",
             "SourcePortId": "value"
           }
         ]
@@ -13321,8 +13409,8 @@
                   },
                   {
                     "Id": "761849e1-1310-f401-e08d-d1f3d68ae7a6",
-                    "Kind": "ImageFractal",
-                    "Name": "Image Fractal",
+                    "Kind": "ImageNoise",
+                    "Name": "Image Noise",
                     "X": 80,
                     "Y": 320,
                     "PortType": "FloatX4",
@@ -13331,24 +13419,24 @@
                     "ChildGraph": null,
                     "Parameters": [
                       {
-                        "Id": "frequencyU",
-                        "Type": "float",
-                        "Value": 6
+                        "Id": "noise",
+                        "Type": "string",
+                        "Value": "fbm"
                       },
                       {
-                        "Id": "frequencyV",
-                        "Type": "float",
-                        "Value": 5
+                        "Id": "scaleU",
+                        "Type": "int",
+                        "Value": 3
                       },
                       {
-                        "Id": "speedU",
-                        "Type": "float",
-                        "Value": 0.5
+                        "Id": "stretch",
+                        "Type": "bool",
+                        "Value": false
                       },
                       {
-                        "Id": "speedV",
-                        "Type": "float",
-                        "Value": 0.5
+                        "Id": "scaleV",
+                        "Type": "int",
+                        "Value": 3
                       },
                       {
                         "Id": "octaves",
@@ -13356,14 +13444,29 @@
                         "Value": 4
                       },
                       {
-                        "Id": "roughness",
+                        "Id": "gain",
                         "Type": "float",
                         "Value": 0.5
                       },
                       {
                         "Id": "seed",
                         "Type": "int",
-                        "Value": 1
+                        "Value": 56
+                      },
+                      {
+                        "Id": "turnsU",
+                        "Type": "int",
+                        "Value": 4
+                      },
+                      {
+                        "Id": "turnsV",
+                        "Type": "int",
+                        "Value": 5
+                      },
+                      {
+                        "Id": "seconds",
+                        "Type": "float",
+                        "Value": 49.0
                       }
                     ],
                     "GroupAsset": null,
@@ -13418,6 +13521,73 @@
                     "IsPolymorphic": false,
                     "GroupOverrides": null,
                     "SignalKeys": null
+                  },
+                  {
+                    "Id": "8482b85f-6dbb-062e-fd4a-7755cfb15392",
+                    "Kind": "ImageColorRamp",
+                    "Name": "Image Color Ramp",
+                    "X": 245,
+                    "Y": 440,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "startRed",
+                        "Type": "float",
+                        "Value": 0.25
+                      },
+                      {
+                        "Id": "startGreen",
+                        "Type": "float",
+                        "Value": 0.25
+                      },
+                      {
+                        "Id": "startBlue",
+                        "Type": "float",
+                        "Value": 0.25
+                      },
+                      {
+                        "Id": "startAlpha",
+                        "Type": "float",
+                        "Value": 0.25
+                      },
+                      {
+                        "Id": "endRed",
+                        "Type": "float",
+                        "Value": 0.75
+                      },
+                      {
+                        "Id": "endGreen",
+                        "Type": "float",
+                        "Value": 0.75
+                      },
+                      {
+                        "Id": "endBlue",
+                        "Type": "float",
+                        "Value": 0.75
+                      },
+                      {
+                        "Id": "endAlpha",
+                        "Type": "float",
+                        "Value": 0.75
+                      },
+                      {
+                        "Id": "lower",
+                        "Type": "float",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "upper",
+                        "Type": "float",
+                        "Value": 1
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null
                   }
                 ],
                 "Connections": [
@@ -13440,7 +13610,7 @@
                     "SourcePortId": "value"
                   },
                   {
-                    "SourceNodeId": "761849e1-1310-f401-e08d-d1f3d68ae7a6",
+                    "SourceNodeId": "8482b85f-6dbb-062e-fd4a-7755cfb15392",
                     "TargetNodeId": "a09d3178-1a72-fd91-e5db-cca0f5692998",
                     "TargetPortId": "b",
                     "SourcePortId": "value"
@@ -13455,6 +13625,12 @@
                     "SourceNodeId": "33770e65-81dd-0a34-7225-c2b5ab7771ab",
                     "TargetNodeId": "aac2f00e-7772-04e7-69e5-04d622ecf973",
                     "TargetPortId": "color",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "761849e1-1310-f401-e08d-d1f3d68ae7a6",
+                    "TargetNodeId": "8482b85f-6dbb-062e-fd4a-7755cfb15392",
+                    "TargetPortId": "a",
                     "SourcePortId": "value"
                   }
                 ]

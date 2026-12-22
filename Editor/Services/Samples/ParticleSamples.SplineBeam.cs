@@ -23,7 +23,7 @@ public static partial class ParticleSamples
         {
             // One-sided: the far wall would show through in the order of the triangles, as stripes.
             Blend = "alpha", DoubleSided = false, Emission = 2,
-            Operations = [Pixel(13, 0, 0, [3, 4, 0, -1.5f, 3, .5f]), Pixel(27, 1, 0, [.05f, .2f, .6f, .5f, .6f, .95f, 1, 1, .25f, .75f])], OutputRegister = 2
+            Operations = [Clouds(0, 3, 1, 3, .5f, 0, -1, 2.67f, 2), Pixel(27, 1, 0, [.05f, .2f, .6f, .5f, .6f, .95f, 1, 1, .1568f, .8432f])], OutputRegister = 2
         });
         var draw = root.AddChild(DirectDrawSchema.KindName, "Beam draw", DirectDrawSchema.CreateModelChild(out var modelPin, out var materialPin));
         root.Wire(model, draw, modelPin, "value");

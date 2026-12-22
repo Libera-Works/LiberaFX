@@ -345,8 +345,8 @@
         "Nodes": [
           {
             "Id": "30573060-52a4-93e3-e4f7-1b8b1d9a6c34",
-            "Kind": "ImageFractal",
-            "Name": "Image Fractal",
+            "Kind": "ImageNoise",
+            "Name": "Image Noise",
             "X": 80,
             "Y": 80,
             "PortType": "FloatX4",
@@ -355,24 +355,24 @@
             "ChildGraph": null,
             "Parameters": [
               {
-                "Id": "frequencyU",
-                "Type": "float",
-                "Value": 8
+                "Id": "noise",
+                "Type": "string",
+                "Value": "fbm"
               },
               {
-                "Id": "frequencyV",
-                "Type": "float",
+                "Id": "scaleU",
+                "Type": "int",
                 "Value": 5
               },
               {
-                "Id": "speedU",
-                "Type": "float",
-                "Value": 0.15
+                "Id": "stretch",
+                "Type": "bool",
+                "Value": true
               },
               {
-                "Id": "speedV",
-                "Type": "float",
-                "Value": 0.08
+                "Id": "scaleV",
+                "Type": "int",
+                "Value": 3
               },
               {
                 "Id": "octaves",
@@ -380,7 +380,7 @@
                 "Value": 4
               },
               {
-                "Id": "roughness",
+                "Id": "gain",
                 "Type": "float",
                 "Value": 0.5
               },
@@ -388,6 +388,21 @@
                 "Id": "seed",
                 "Type": "int",
                 "Value": 1
+              },
+              {
+                "Id": "turnsU",
+                "Type": "int",
+                "Value": 6
+              },
+              {
+                "Id": "turnsV",
+                "Type": "int",
+                "Value": 5
+              },
+              {
+                "Id": "seconds",
+                "Type": "float",
+                "Value": 316.25
               }
             ],
             "GroupAsset": null,
@@ -449,12 +464,12 @@
               {
                 "Id": "lower",
                 "Type": "float",
-                "Value": 0.15
+                "Value": -0.0118
               },
               {
                 "Id": "upper",
                 "Type": "float",
-                "Value": 0.8
+                "Value": 0.9387
               }
             ],
             "GroupAsset": null,
@@ -1239,8 +1254,8 @@
                 "Nodes": [
                   {
                     "Id": "30573060-52a4-93e3-e4f7-1b8b1d9a6c34",
-                    "Kind": "ImageFractal",
-                    "Name": "Image Fractal",
+                    "Kind": "ImageNoise",
+                    "Name": "Image Noise",
                     "X": 80,
                     "Y": 80,
                     "PortType": "FloatX4",
@@ -1249,24 +1264,24 @@
                     "ChildGraph": null,
                     "Parameters": [
                       {
-                        "Id": "frequencyU",
-                        "Type": "float",
-                        "Value": 8
+                        "Id": "noise",
+                        "Type": "string",
+                        "Value": "fbm"
                       },
                       {
-                        "Id": "frequencyV",
-                        "Type": "float",
+                        "Id": "scaleU",
+                        "Type": "int",
                         "Value": 5
                       },
                       {
-                        "Id": "speedU",
-                        "Type": "float",
-                        "Value": 0.15
+                        "Id": "stretch",
+                        "Type": "bool",
+                        "Value": true
                       },
                       {
-                        "Id": "speedV",
-                        "Type": "float",
-                        "Value": 0.08
+                        "Id": "scaleV",
+                        "Type": "int",
+                        "Value": 3
                       },
                       {
                         "Id": "octaves",
@@ -1274,7 +1289,7 @@
                         "Value": 4
                       },
                       {
-                        "Id": "roughness",
+                        "Id": "gain",
                         "Type": "float",
                         "Value": 0.5
                       },
@@ -1282,6 +1297,21 @@
                         "Id": "seed",
                         "Type": "int",
                         "Value": 1
+                      },
+                      {
+                        "Id": "turnsU",
+                        "Type": "int",
+                        "Value": 6
+                      },
+                      {
+                        "Id": "turnsV",
+                        "Type": "int",
+                        "Value": 5
+                      },
+                      {
+                        "Id": "seconds",
+                        "Type": "float",
+                        "Value": 316.25
                       }
                     ],
                     "GroupAsset": null,
@@ -1343,12 +1373,12 @@
                       {
                         "Id": "lower",
                         "Type": "float",
-                        "Value": 0.15
+                        "Value": -0.0118
                       },
                       {
                         "Id": "upper",
                         "Type": "float",
-                        "Value": 0.8
+                        "Value": 0.9387
                       }
                     ],
                     "GroupAsset": null,
