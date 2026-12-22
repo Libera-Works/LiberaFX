@@ -192,7 +192,7 @@ bool FLiberaScopeDrawsTest::RunTest(const FString&)
     view->bCaptureOnMovement = false;
     view->ProjectionType = ECameraProjectionMode::Orthographic;
     view->OrthoWidth = Metres * unitsPerMetre;
-    view->CaptureSource = ESceneCaptureSource::SCS_SceneColorHDR;
+    view->CaptureSource = ESceneCaptureSource::SCS_FinalColorHDR; // runs the post-process chain, where GPU ribbons are drawn
     view->ShowFlags.SetTemporalAA(false);
     view->ShowFlags.SetAntiAliasing(false);
     view->ShowFlags.SetEyeAdaptation(false);
