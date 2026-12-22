@@ -282,6 +282,10 @@ internal static class GlobalGameIoTests
     {
         var start = new ProcessStartInfo(program) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true, WorkingDirectory = directory };
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        // A compiler finds its DLLs in its own folder first: another program's older libstdc++-6.dll, earlier on the PATH,
+        // makes g++ end with 1 and no text.
+        if (Path.IsPathFullyQualified(program))
+            start.Environment["PATH"] = Path.GetDirectoryName(program) + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH");
         using var process = Process.Start(start)!;
         var error = process.StandardError.ReadToEndAsync();
         var text = process.StandardOutput.ReadToEnd();
