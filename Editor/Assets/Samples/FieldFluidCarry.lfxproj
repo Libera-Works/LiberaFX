@@ -12,8 +12,8 @@
       "Id": "2cdababc-d904-4991-8b5d-4104fae785d4",
       "Name": "Dust",
       "Kind": "CpuParticle",
-      "X": 660,
-      "Y": 50,
+      "X": 682,
+      "Y": 183,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -158,11 +158,15 @@
               "WarmupFps": 60,
               "FixedStepRate": 0,
               "FixedStepMaxSteps": 4,
+              "FixedSeed": null,
+              "GameTags": null,
+              "CurveLut": null,
               "PreviewRange": null,
               "PreviewMotion": null,
               "ResourceIdentities": null,
               "TargetEngines": null,
               "SortGroups": null,
+              "LodLevels": null,
               "RenderView": null,
               "AssetId": null,
               "EndWhenIdle": false
@@ -220,9 +224,9 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "e23157fb-81e5-49a9-a1a6-3476059e2d16",
-                  "Kind": "CpuParticleEmitterSphere",
-                  "Name": "Random direction",
+                  "Id": "440639c4-17d9-4711-af43-ec4ddb384a9a",
+                  "Kind": "EmitFromShape",
+                  "Name": "In a ball",
                   "X": 0,
                   "Y": 138,
                   "PortType": "FloatX3",
@@ -231,9 +235,28 @@
                   "ChildGraph": null,
                   "Parameters": [
                     {
-                      "Id": "radius",
-                      "Type": "float",
-                      "Value": 1
+                      "Id": "pointSet",
+                      "Type": "string",
+                      "Value": "Dust ball"
+                    },
+                    {
+                      "Id": "pick",
+                      "Type": "string",
+                      "Value": "inside"
+                    },
+                    {
+                      "Id": "offset",
+                      "Type": "vector3",
+                      "Value": [
+                        0,
+                        0,
+                        0
+                      ]
+                    },
+                    {
+                      "Id": "followEmitter",
+                      "Type": "bool",
+                      "Value": false
                     }
                   ],
                   "GroupAsset": null,
@@ -399,10 +422,10 @@
                   "SourcePortId": "then"
                 },
                 {
-                  "SourceNodeId": "e23157fb-81e5-49a9-a1a6-3476059e2d16",
+                  "SourceNodeId": "440639c4-17d9-4711-af43-ec4ddb384a9a",
                   "TargetNodeId": "463c0c03-4d7a-4dcb-8f11-9744a172bd5d",
                   "TargetPortId": "a",
-                  "SourcePortId": "value"
+                  "SourcePortId": "position"
                 },
                 {
                   "SourceNodeId": "463c0c03-4d7a-4dcb-8f11-9744a172bd5d",
@@ -447,11 +470,15 @@
               "WarmupFps": 60,
               "FixedStepRate": 0,
               "FixedStepMaxSteps": 4,
+              "FixedSeed": null,
+              "GameTags": null,
+              "CurveLut": null,
               "PreviewRange": null,
               "PreviewMotion": null,
               "ResourceIdentities": null,
               "TargetEngines": null,
               "SortGroups": null,
+              "LodLevels": null,
               "RenderView": null,
               "AssetId": null,
               "EndWhenIdle": false
@@ -734,11 +761,15 @@
               "WarmupFps": 60,
               "FixedStepRate": 0,
               "FixedStepMaxSteps": 4,
+              "FixedSeed": null,
+              "GameTags": null,
+              "CurveLut": null,
               "PreviewRange": null,
               "PreviewMotion": null,
               "ResourceIdentities": null,
               "TargetEngines": null,
               "SortGroups": null,
+              "LodLevels": null,
               "RenderView": null,
               "AssetId": null,
               "EndWhenIdle": false
@@ -909,11 +940,15 @@
               "WarmupFps": 60,
               "FixedStepRate": 0,
               "FixedStepMaxSteps": 4,
+              "FixedSeed": null,
+              "GameTags": null,
+              "CurveLut": null,
               "PreviewRange": null,
               "PreviewMotion": null,
               "ResourceIdentities": null,
               "TargetEngines": null,
               "SortGroups": null,
+              "LodLevels": null,
               "RenderView": null,
               "AssetId": null,
               "EndWhenIdle": false
@@ -951,11 +986,15 @@
         "WarmupFps": 60,
         "FixedStepRate": 0,
         "FixedStepMaxSteps": 4,
+        "FixedSeed": null,
+        "GameTags": null,
+        "CurveLut": null,
         "PreviewRange": null,
         "PreviewMotion": null,
         "ResourceIdentities": null,
         "TargetEngines": null,
         "SortGroups": null,
+        "LodLevels": null,
         "RenderView": null,
         "AssetId": null,
         "EndWhenIdle": false
@@ -987,9 +1026,134 @@
       "Name": "Glow texture",
       "Kind": "ProceduralTexture",
       "X": 0,
-      "Y": 143,
+      "Y": 276,
       "Curve": null,
-      "ChildGraph": null,
+      "ChildGraph": {
+        "Nodes": [
+          {
+            "Id": "d7525da2-26fd-bcc6-328b-bca181b7bcc2",
+            "Kind": "ImageRadial",
+            "Name": "Image Radial",
+            "X": 0,
+            "Y": 0,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "centerU",
+                "Type": "float",
+                "Value": 0.5
+              },
+              {
+                "Id": "centerV",
+                "Type": "float",
+                "Value": 0.5
+              },
+              {
+                "Id": "scale",
+                "Type": "float",
+                "Value": 2
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "7a4593d0-f2bc-d556-b2b8-39203cdeaaf4",
+            "Kind": "ImageInvert",
+            "Name": "Image Invert",
+            "X": 330,
+            "Y": 0,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "11660945-5b11-508b-6231-d3ac82bb0689",
+            "Kind": "ImageSaturate",
+            "Name": "Image Saturate",
+            "X": 660,
+            "Y": 0,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "6633bc80-7427-7852-ed27-24617c11cea5",
+            "Kind": "ImageResult",
+            "Name": "Image Result",
+            "X": 990,
+            "Y": 0,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          }
+        ],
+        "Connections": [
+          {
+            "SourceNodeId": "d7525da2-26fd-bcc6-328b-bca181b7bcc2",
+            "TargetNodeId": "7a4593d0-f2bc-d556-b2b8-39203cdeaaf4",
+            "TargetPortId": "a",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "7a4593d0-f2bc-d556-b2b8-39203cdeaaf4",
+            "TargetNodeId": "11660945-5b11-508b-6231-d3ac82bb0689",
+            "TargetPortId": "a",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "11660945-5b11-508b-6231-d3ac82bb0689",
+            "TargetNodeId": "6633bc80-7427-7852-ed27-24617c11cea5",
+            "TargetPortId": "color",
+            "SourcePortId": "value"
+          }
+        ],
+        "ExposedItems": null,
+        "AutoDestroyWhenIdle": true,
+        "WarmupTime": 0,
+        "WarmupFps": 60,
+        "FixedStepRate": 0,
+        "FixedStepMaxSteps": 4,
+        "FixedSeed": null,
+        "GameTags": null,
+        "CurveLut": null,
+        "PreviewRange": null,
+        "PreviewMotion": null,
+        "ResourceIdentities": null,
+        "TargetEngines": null,
+        "SortGroups": null,
+        "LodLevels": null,
+        "RenderView": null,
+        "AssetId": null,
+        "EndWhenIdle": false
+      },
       "Parameters": [],
       "GroupAsset": null,
       "IsPolymorphic": false,
@@ -1000,10 +1164,79 @@
       "Id": "3fd4548e-b741-4a66-b91b-1e8a63d403cd",
       "Name": "Glow material",
       "Kind": "ProceduralMaterial",
-      "X": 330,
-      "Y": 143,
+      "X": 349,
+      "Y": 276,
       "Curve": null,
-      "ChildGraph": null,
+      "ChildGraph": {
+        "Nodes": [
+          {
+            "Id": "59418c20-848d-1851-9da5-61b53730424e",
+            "Kind": "ImageTextureSample",
+            "Name": "Image Texture Sample",
+            "X": 0,
+            "Y": 0,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "textureSlot",
+                "Type": "int",
+                "Value": 0
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "4f9ddbf2-03d0-322a-0136-f218efc58337",
+            "Kind": "ImageResult",
+            "Name": "Image Result",
+            "X": 330,
+            "Y": 0,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          }
+        ],
+        "Connections": [
+          {
+            "SourceNodeId": "59418c20-848d-1851-9da5-61b53730424e",
+            "TargetNodeId": "4f9ddbf2-03d0-322a-0136-f218efc58337",
+            "TargetPortId": "color",
+            "SourcePortId": "value"
+          }
+        ],
+        "ExposedItems": null,
+        "AutoDestroyWhenIdle": true,
+        "WarmupTime": 0,
+        "WarmupFps": 60,
+        "FixedStepRate": 0,
+        "FixedStepMaxSteps": 4,
+        "FixedSeed": null,
+        "GameTags": null,
+        "CurveLut": null,
+        "PreviewRange": null,
+        "PreviewMotion": null,
+        "ResourceIdentities": null,
+        "TargetEngines": null,
+        "SortGroups": null,
+        "LodLevels": null,
+        "RenderView": null,
+        "AssetId": null,
+        "EndWhenIdle": false
+      },
       "Parameters": [
         {
           "Id": "blend",
@@ -1020,7 +1253,7 @@
       "Id": "b13cc183-b7fb-4889-83de-6660143e672f",
       "Name": "Sample guide",
       "Kind": "Comment",
-      "X": 1253,
+      "X": 1275.4,
       "Y": 0,
       "Curve": null,
       "ChildGraph": null,
@@ -1050,8 +1283,8 @@
       "Id": "8f52d0bf-4e76-aa52-ed6e-c2fc6d69fc94",
       "Name": "Owner Matrix",
       "Kind": "OwnerMatrix",
-      "X": 330,
-      "Y": 5,
+      "X": 349,
+      "Y": 138,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": null,
@@ -1117,11 +1350,206 @@
         "WarmupFps": 60,
         "FixedStepRate": 0,
         "FixedStepMaxSteps": 4,
+        "FixedSeed": null,
+        "GameTags": null,
+        "CurveLut": null,
         "PreviewRange": null,
         "PreviewMotion": null,
         "ResourceIdentities": null,
         "TargetEngines": null,
         "SortGroups": null,
+        "LodLevels": null,
+        "RenderView": null,
+        "AssetId": null,
+        "EndWhenIdle": false
+      },
+      "Parameters": null,
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "b0ec9d19-dfd5-4066-a09b-8f5d0c6637fc",
+      "Name": "Attribute Graph",
+      "Kind": "AttributeLayer",
+      "X": 0,
+      "Y": 138,
+      "Curve": null,
+      "ChildGraph": {
+        "Nodes": [
+          {
+            "Id": "d2d9ba26-2842-4b1f-a36f-5299f917fdd9",
+            "Kind": "ProceduralModel",
+            "Name": "Procedural Model",
+            "X": 0,
+            "Y": 0,
+            "PortType": "Model",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": {
+              "Nodes": [
+                {
+                  "Id": "1a71f2da-7634-94ad-2279-ae8523e894e0",
+                  "Kind": "GeometryShape",
+                  "Name": "Geometry Shape",
+                  "X": 0,
+                  "Y": 0,
+                  "PortType": "Geometry",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [
+                    {
+                      "Id": "shape",
+                      "Type": "string",
+                      "Value": "Sphere"
+                    },
+                    {
+                      "Id": "segmentsU",
+                      "Type": "int",
+                      "Value": 32
+                    },
+                    {
+                      "Id": "segmentsV",
+                      "Type": "int",
+                      "Value": 16
+                    },
+                    {
+                      "Id": "size",
+                      "Type": "vector3",
+                      "Value": [
+                        2,
+                        2,
+                        2
+                      ]
+                    },
+                    {
+                      "Id": "innerRadius",
+                      "Type": "float",
+                      "Value": 0.6
+                    },
+                    {
+                      "Id": "sweepDegrees",
+                      "Type": "float",
+                      "Value": 360
+                    },
+                    {
+                      "Id": "turns",
+                      "Type": "float",
+                      "Value": 2
+                    },
+                    {
+                      "Id": "tubeRadius",
+                      "Type": "float",
+                      "Value": 0.1
+                    },
+                    {
+                      "Id": "capped",
+                      "Type": "bool",
+                      "Value": true
+                    },
+                    {
+                      "Id": "pivotMode",
+                      "Type": "string",
+                      "Value": "Center"
+                    },
+                    {
+                      "Id": "pivot",
+                      "Type": "vector3",
+                      "Value": [
+                        0,
+                        0,
+                        0
+                      ]
+                    },
+                    {
+                      "Id": "pivotVertex",
+                      "Type": "int",
+                      "Value": 0
+                    }
+                  ],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "cb8363d3-d7f9-6ca9-3023-0cc339a8c0ce",
+                  "Kind": "GeometryResult",
+                  "Name": "Geometry Result",
+                  "X": 462,
+                  "Y": 0,
+                  "PortType": "Geometry",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                }
+              ],
+              "Connections": [
+                {
+                  "SourceNodeId": "1a71f2da-7634-94ad-2279-ae8523e894e0",
+                  "TargetNodeId": "cb8363d3-d7f9-6ca9-3023-0cc339a8c0ce",
+                  "TargetPortId": "geometry",
+                  "SourcePortId": "value"
+                }
+              ],
+              "ExposedItems": null,
+              "AutoDestroyWhenIdle": true,
+              "WarmupTime": 0,
+              "WarmupFps": 60,
+              "FixedStepRate": 0,
+              "FixedStepMaxSteps": 4,
+              "FixedSeed": null,
+              "GameTags": null,
+              "CurveLut": null,
+              "PreviewRange": null,
+              "PreviewMotion": null,
+              "ResourceIdentities": null,
+              "TargetEngines": null,
+              "SortGroups": null,
+              "LodLevels": null,
+              "RenderView": null,
+              "AssetId": null,
+              "EndWhenIdle": false
+            },
+            "Parameters": [
+              {
+                "Id": "pointSetName",
+                "Type": "string",
+                "Value": "Dust ball"
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          }
+        ],
+        "Connections": [],
+        "ExposedItems": null,
+        "AutoDestroyWhenIdle": true,
+        "WarmupTime": 0,
+        "WarmupFps": 60,
+        "FixedStepRate": 0,
+        "FixedStepMaxSteps": 4,
+        "FixedSeed": null,
+        "GameTags": null,
+        "CurveLut": null,
+        "PreviewRange": null,
+        "PreviewMotion": null,
+        "ResourceIdentities": null,
+        "TargetEngines": null,
+        "SortGroups": null,
+        "LodLevels": null,
         "RenderView": null,
         "AssetId": null,
         "EndWhenIdle": false
@@ -1137,7 +1565,7 @@
       "Name": "Local Field",
       "Kind": "LocalFieldLayer",
       "X": 0,
-      "Y": 281,
+      "Y": 427,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -1246,7 +1674,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 42,
+                              "start": 41,
                               "length": 15
                             }
                           },
@@ -1263,7 +1691,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 72,
+                              "start": 70,
                               "length": 1
                             }
                           },
@@ -1273,15 +1701,15 @@
                             "type": "Float2",
                             "inputs": [],
                             "value": [
-                              0.1,
-                              0.1
+                              0.2,
+                              0.2
                             ],
                             "attribute": null,
                             "uniform": null,
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 84,
+                              "start": 81,
                               "length": 16
                             }
                           },
@@ -1301,7 +1729,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 112,
+                              "start": 108,
                               "length": 22
                             }
                           }
@@ -1312,7 +1740,7 @@
                             "attribute": "Color",
                             "value": "text_000004",
                             "sourceSpan": {
-                              "start": 103,
+                              "start": 99,
                               "length": 32
                             }
                           },
@@ -1321,7 +1749,7 @@
                             "attribute": "Lifetime",
                             "value": "text_000002",
                             "sourceSpan": {
-                              "start": 60,
+                              "start": 58,
                               "length": 14
                             }
                           },
@@ -1339,7 +1767,7 @@
                             "attribute": "Size",
                             "value": "text_000003",
                             "sourceSpan": {
-                              "start": 76,
+                              "start": 73,
                               "length": 25
                             }
                           },
@@ -1348,7 +1776,7 @@
                             "attribute": "Velocity",
                             "value": "text_000001",
                             "sourceSpan": {
-                              "start": 30,
+                              "start": 29,
                               "length": 28
                             }
                           }
@@ -1454,7 +1882,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 65,
+                              "start": 64,
                               "length": 2
                             }
                           },
@@ -1472,7 +1900,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 53,
+                              "start": 52,
                               "length": 14
                             }
                           },
@@ -1487,7 +1915,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 40,
+                              "start": 39,
                               "length": 28
                             }
                           },
@@ -1505,7 +1933,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 40,
+                              "start": 39,
                               "length": 28
                             }
                           },
@@ -1522,7 +1950,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 87,
+                              "start": 85,
                               "length": 1
                             }
                           },
@@ -1537,7 +1965,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 91,
+                              "start": 89,
                               "length": 4
                             }
                           },
@@ -1552,7 +1980,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 98,
+                              "start": 96,
                               "length": 9
                             }
                           },
@@ -1570,7 +1998,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 91,
+                              "start": 89,
                               "length": 16
                             }
                           },
@@ -1588,7 +2016,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 87,
+                              "start": 85,
                               "length": 20
                             }
                           },
@@ -1605,7 +2033,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 109,
+                              "start": 107,
                               "length": 1
                             }
                           },
@@ -1622,7 +2050,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 112,
+                              "start": 110,
                               "length": 1
                             }
                           },
@@ -1641,7 +2069,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 81,
+                              "start": 79,
                               "length": 33
                             }
                           },
@@ -1656,7 +2084,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 117,
+                              "start": 114,
                               "length": 16
                             }
                           },
@@ -1673,7 +2101,7 @@
                             "componentIndex": 0,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 117,
+                              "start": 114,
                               "length": 16
                             }
                           },
@@ -1690,7 +2118,7 @@
                             "componentIndex": 1,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 117,
+                              "start": 114,
                               "length": 16
                             }
                           },
@@ -1707,7 +2135,7 @@
                             "componentIndex": 2,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 117,
+                              "start": 114,
                               "length": 16
                             }
                           },
@@ -1727,7 +2155,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 117,
+                              "start": 114,
                               "length": 16
                             }
                           }
@@ -1738,7 +2166,7 @@
                             "attribute": "Color",
                             "value": "text_000021",
                             "sourceSpan": {
-                              "start": 117,
+                              "start": 114,
                               "length": 16
                             }
                           },
@@ -1747,7 +2175,7 @@
                             "attribute": "Position",
                             "value": "text_000008",
                             "sourceSpan": {
-                              "start": 40,
+                              "start": 39,
                               "length": 28
                             }
                           },
@@ -1893,11 +2321,15 @@
         "WarmupFps": 60,
         "FixedStepRate": 0,
         "FixedStepMaxSteps": 4,
+        "FixedSeed": null,
+        "GameTags": null,
+        "CurveLut": null,
         "PreviewRange": null,
         "PreviewMotion": null,
         "ResourceIdentities": null,
         "TargetEngines": null,
         "SortGroups": null,
+        "LodLevels": null,
         "RenderView": null,
         "AssetId": null,
         "EndWhenIdle": false
@@ -1930,13 +2362,13 @@
     }
   ],
   "History": {
-    "RootId": "acf8a9dc-f2e4-4129-a08e-ec3cdd9f8495",
-    "CurrentNodeId": "acf8a9dc-f2e4-4129-a08e-ec3cdd9f8495",
-    "TimelineRevisionId": "9745824e-fb05-4b42-9d6a-fc471570878d",
+    "RootId": "bbf53a7b-5e53-4708-8322-61d181332c7a",
+    "CurrentNodeId": "bbf53a7b-5e53-4708-8322-61d181332c7a",
+    "TimelineRevisionId": "36d66646-81f3-43ee-8af5-1151d814c928",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "acf8a9dc-f2e4-4129-a08e-ec3cdd9f8495",
+        "Id": "bbf53a7b-5e53-4708-8322-61d181332c7a",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "Start",
@@ -1948,8 +2380,8 @@
               "Id": "2cdababc-d904-4991-8b5d-4104fae785d4",
               "Kind": "CpuParticle",
               "Name": "Dust",
-              "X": 660,
-              "Y": 50,
+              "X": 682,
+              "Y": 183,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -2096,11 +2528,15 @@
                       "WarmupFps": 60,
                       "FixedStepRate": 0,
                       "FixedStepMaxSteps": 4,
+                      "FixedSeed": null,
+                      "GameTags": null,
+                      "CurveLut": null,
                       "PreviewRange": null,
                       "PreviewMotion": null,
                       "ResourceIdentities": null,
                       "TargetEngines": null,
                       "SortGroups": null,
+                      "LodLevels": null,
                       "RenderView": null,
                       "AssetId": null,
                       "EndWhenIdle": false
@@ -2158,9 +2594,9 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "e23157fb-81e5-49a9-a1a6-3476059e2d16",
-                          "Kind": "CpuParticleEmitterSphere",
-                          "Name": "Random direction",
+                          "Id": "440639c4-17d9-4711-af43-ec4ddb384a9a",
+                          "Kind": "EmitFromShape",
+                          "Name": "In a ball",
                           "X": 0,
                           "Y": 138,
                           "PortType": "FloatX3",
@@ -2169,9 +2605,28 @@
                           "ChildGraph": null,
                           "Parameters": [
                             {
-                              "Id": "radius",
-                              "Type": "float",
-                              "Value": 1
+                              "Id": "pointSet",
+                              "Type": "string",
+                              "Value": "Dust ball"
+                            },
+                            {
+                              "Id": "pick",
+                              "Type": "string",
+                              "Value": "inside"
+                            },
+                            {
+                              "Id": "offset",
+                              "Type": "vector3",
+                              "Value": [
+                                0,
+                                0,
+                                0
+                              ]
+                            },
+                            {
+                              "Id": "followEmitter",
+                              "Type": "bool",
+                              "Value": false
                             }
                           ],
                           "GroupAsset": null,
@@ -2337,10 +2792,10 @@
                           "SourcePortId": "then"
                         },
                         {
-                          "SourceNodeId": "e23157fb-81e5-49a9-a1a6-3476059e2d16",
+                          "SourceNodeId": "440639c4-17d9-4711-af43-ec4ddb384a9a",
                           "TargetNodeId": "463c0c03-4d7a-4dcb-8f11-9744a172bd5d",
                           "TargetPortId": "a",
-                          "SourcePortId": "value"
+                          "SourcePortId": "position"
                         },
                         {
                           "SourceNodeId": "463c0c03-4d7a-4dcb-8f11-9744a172bd5d",
@@ -2385,11 +2840,15 @@
                       "WarmupFps": 60,
                       "FixedStepRate": 0,
                       "FixedStepMaxSteps": 4,
+                      "FixedSeed": null,
+                      "GameTags": null,
+                      "CurveLut": null,
                       "PreviewRange": null,
                       "PreviewMotion": null,
                       "ResourceIdentities": null,
                       "TargetEngines": null,
                       "SortGroups": null,
+                      "LodLevels": null,
                       "RenderView": null,
                       "AssetId": null,
                       "EndWhenIdle": false
@@ -2672,11 +3131,15 @@
                       "WarmupFps": 60,
                       "FixedStepRate": 0,
                       "FixedStepMaxSteps": 4,
+                      "FixedSeed": null,
+                      "GameTags": null,
+                      "CurveLut": null,
                       "PreviewRange": null,
                       "PreviewMotion": null,
                       "ResourceIdentities": null,
                       "TargetEngines": null,
                       "SortGroups": null,
+                      "LodLevels": null,
                       "RenderView": null,
                       "AssetId": null,
                       "EndWhenIdle": false
@@ -2847,11 +3310,15 @@
                       "WarmupFps": 60,
                       "FixedStepRate": 0,
                       "FixedStepMaxSteps": 4,
+                      "FixedSeed": null,
+                      "GameTags": null,
+                      "CurveLut": null,
                       "PreviewRange": null,
                       "PreviewMotion": null,
                       "ResourceIdentities": null,
                       "TargetEngines": null,
                       "SortGroups": null,
+                      "LodLevels": null,
                       "RenderView": null,
                       "AssetId": null,
                       "EndWhenIdle": false
@@ -2889,11 +3356,15 @@
                 "WarmupFps": 60,
                 "FixedStepRate": 0,
                 "FixedStepMaxSteps": 4,
+                "FixedSeed": null,
+                "GameTags": null,
+                "CurveLut": null,
                 "PreviewRange": null,
                 "PreviewMotion": null,
                 "ResourceIdentities": null,
                 "TargetEngines": null,
                 "SortGroups": null,
+                "LodLevels": null,
                 "RenderView": null,
                 "AssetId": null,
                 "EndWhenIdle": false
@@ -2926,11 +3397,136 @@
               "Kind": "ProceduralTexture",
               "Name": "Glow texture",
               "X": 0,
-              "Y": 143,
+              "Y": 276,
               "PortType": "ProceduralTexture",
               "PortCategory": "Parameter",
               "Curve": null,
-              "ChildGraph": null,
+              "ChildGraph": {
+                "Nodes": [
+                  {
+                    "Id": "d7525da2-26fd-bcc6-328b-bca181b7bcc2",
+                    "Kind": "ImageRadial",
+                    "Name": "Image Radial",
+                    "X": 0,
+                    "Y": 0,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "centerU",
+                        "Type": "float",
+                        "Value": 0.5
+                      },
+                      {
+                        "Id": "centerV",
+                        "Type": "float",
+                        "Value": 0.5
+                      },
+                      {
+                        "Id": "scale",
+                        "Type": "float",
+                        "Value": 2
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "7a4593d0-f2bc-d556-b2b8-39203cdeaaf4",
+                    "Kind": "ImageInvert",
+                    "Name": "Image Invert",
+                    "X": 330,
+                    "Y": 0,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "11660945-5b11-508b-6231-d3ac82bb0689",
+                    "Kind": "ImageSaturate",
+                    "Name": "Image Saturate",
+                    "X": 660,
+                    "Y": 0,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "6633bc80-7427-7852-ed27-24617c11cea5",
+                    "Kind": "ImageResult",
+                    "Name": "Image Result",
+                    "X": 990,
+                    "Y": 0,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  }
+                ],
+                "Connections": [
+                  {
+                    "SourceNodeId": "d7525da2-26fd-bcc6-328b-bca181b7bcc2",
+                    "TargetNodeId": "7a4593d0-f2bc-d556-b2b8-39203cdeaaf4",
+                    "TargetPortId": "a",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "7a4593d0-f2bc-d556-b2b8-39203cdeaaf4",
+                    "TargetNodeId": "11660945-5b11-508b-6231-d3ac82bb0689",
+                    "TargetPortId": "a",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "11660945-5b11-508b-6231-d3ac82bb0689",
+                    "TargetNodeId": "6633bc80-7427-7852-ed27-24617c11cea5",
+                    "TargetPortId": "color",
+                    "SourcePortId": "value"
+                  }
+                ],
+                "ExposedItems": null,
+                "AutoDestroyWhenIdle": true,
+                "WarmupTime": 0,
+                "WarmupFps": 60,
+                "FixedStepRate": 0,
+                "FixedStepMaxSteps": 4,
+                "FixedSeed": null,
+                "GameTags": null,
+                "CurveLut": null,
+                "PreviewRange": null,
+                "PreviewMotion": null,
+                "ResourceIdentities": null,
+                "TargetEngines": null,
+                "SortGroups": null,
+                "LodLevels": null,
+                "RenderView": null,
+                "AssetId": null,
+                "EndWhenIdle": false
+              },
               "Parameters": [],
               "GroupAsset": null,
               "IsPolymorphic": false,
@@ -2942,12 +3538,81 @@
               "Id": "3fd4548e-b741-4a66-b91b-1e8a63d403cd",
               "Kind": "ProceduralMaterial",
               "Name": "Glow material",
-              "X": 330,
-              "Y": 143,
+              "X": 349,
+              "Y": 276,
               "PortType": "Material",
               "PortCategory": "Parameter",
               "Curve": null,
-              "ChildGraph": null,
+              "ChildGraph": {
+                "Nodes": [
+                  {
+                    "Id": "59418c20-848d-1851-9da5-61b53730424e",
+                    "Kind": "ImageTextureSample",
+                    "Name": "Image Texture Sample",
+                    "X": 0,
+                    "Y": 0,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "textureSlot",
+                        "Type": "int",
+                        "Value": 0
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "4f9ddbf2-03d0-322a-0136-f218efc58337",
+                    "Kind": "ImageResult",
+                    "Name": "Image Result",
+                    "X": 330,
+                    "Y": 0,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  }
+                ],
+                "Connections": [
+                  {
+                    "SourceNodeId": "59418c20-848d-1851-9da5-61b53730424e",
+                    "TargetNodeId": "4f9ddbf2-03d0-322a-0136-f218efc58337",
+                    "TargetPortId": "color",
+                    "SourcePortId": "value"
+                  }
+                ],
+                "ExposedItems": null,
+                "AutoDestroyWhenIdle": true,
+                "WarmupTime": 0,
+                "WarmupFps": 60,
+                "FixedStepRate": 0,
+                "FixedStepMaxSteps": 4,
+                "FixedSeed": null,
+                "GameTags": null,
+                "CurveLut": null,
+                "PreviewRange": null,
+                "PreviewMotion": null,
+                "ResourceIdentities": null,
+                "TargetEngines": null,
+                "SortGroups": null,
+                "LodLevels": null,
+                "RenderView": null,
+                "AssetId": null,
+                "EndWhenIdle": false
+              },
               "Parameters": [
                 {
                   "Id": "blend",
@@ -2965,7 +3630,7 @@
               "Id": "b13cc183-b7fb-4889-83de-6660143e672f",
               "Kind": "Comment",
               "Name": "Sample guide",
-              "X": 1253,
+              "X": 1275.4,
               "Y": 0,
               "PortType": "Comment",
               "PortCategory": "Parameter",
@@ -2998,8 +3663,8 @@
               "Id": "8f52d0bf-4e76-aa52-ed6e-c2fc6d69fc94",
               "Kind": "OwnerMatrix",
               "Name": "Owner Matrix",
-              "X": 330,
-              "Y": 5,
+              "X": 349,
+              "Y": 138,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -3070,11 +3735,209 @@
                 "WarmupFps": 60,
                 "FixedStepRate": 0,
                 "FixedStepMaxSteps": 4,
+                "FixedSeed": null,
+                "GameTags": null,
+                "CurveLut": null,
                 "PreviewRange": null,
                 "PreviewMotion": null,
                 "ResourceIdentities": null,
                 "TargetEngines": null,
                 "SortGroups": null,
+                "LodLevels": null,
+                "RenderView": null,
+                "AssetId": null,
+                "EndWhenIdle": false
+              },
+              "Parameters": null,
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "b0ec9d19-dfd5-4066-a09b-8f5d0c6637fc",
+              "Kind": "AttributeLayer",
+              "Name": "Attribute Graph",
+              "X": 0,
+              "Y": 138,
+              "PortType": "Float",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": {
+                "Nodes": [
+                  {
+                    "Id": "d2d9ba26-2842-4b1f-a36f-5299f917fdd9",
+                    "Kind": "ProceduralModel",
+                    "Name": "Procedural Model",
+                    "X": 0,
+                    "Y": 0,
+                    "PortType": "Model",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": {
+                      "Nodes": [
+                        {
+                          "Id": "1a71f2da-7634-94ad-2279-ae8523e894e0",
+                          "Kind": "GeometryShape",
+                          "Name": "Geometry Shape",
+                          "X": 0,
+                          "Y": 0,
+                          "PortType": "Geometry",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [
+                            {
+                              "Id": "shape",
+                              "Type": "string",
+                              "Value": "Sphere"
+                            },
+                            {
+                              "Id": "segmentsU",
+                              "Type": "int",
+                              "Value": 32
+                            },
+                            {
+                              "Id": "segmentsV",
+                              "Type": "int",
+                              "Value": 16
+                            },
+                            {
+                              "Id": "size",
+                              "Type": "vector3",
+                              "Value": [
+                                2,
+                                2,
+                                2
+                              ]
+                            },
+                            {
+                              "Id": "innerRadius",
+                              "Type": "float",
+                              "Value": 0.6
+                            },
+                            {
+                              "Id": "sweepDegrees",
+                              "Type": "float",
+                              "Value": 360
+                            },
+                            {
+                              "Id": "turns",
+                              "Type": "float",
+                              "Value": 2
+                            },
+                            {
+                              "Id": "tubeRadius",
+                              "Type": "float",
+                              "Value": 0.1
+                            },
+                            {
+                              "Id": "capped",
+                              "Type": "bool",
+                              "Value": true
+                            },
+                            {
+                              "Id": "pivotMode",
+                              "Type": "string",
+                              "Value": "Center"
+                            },
+                            {
+                              "Id": "pivot",
+                              "Type": "vector3",
+                              "Value": [
+                                0,
+                                0,
+                                0
+                              ]
+                            },
+                            {
+                              "Id": "pivotVertex",
+                              "Type": "int",
+                              "Value": 0
+                            }
+                          ],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "cb8363d3-d7f9-6ca9-3023-0cc339a8c0ce",
+                          "Kind": "GeometryResult",
+                          "Name": "Geometry Result",
+                          "X": 462,
+                          "Y": 0,
+                          "PortType": "Geometry",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        }
+                      ],
+                      "Connections": [
+                        {
+                          "SourceNodeId": "1a71f2da-7634-94ad-2279-ae8523e894e0",
+                          "TargetNodeId": "cb8363d3-d7f9-6ca9-3023-0cc339a8c0ce",
+                          "TargetPortId": "geometry",
+                          "SourcePortId": "value"
+                        }
+                      ],
+                      "ExposedItems": null,
+                      "AutoDestroyWhenIdle": true,
+                      "WarmupTime": 0,
+                      "WarmupFps": 60,
+                      "FixedStepRate": 0,
+                      "FixedStepMaxSteps": 4,
+                      "FixedSeed": null,
+                      "GameTags": null,
+                      "CurveLut": null,
+                      "PreviewRange": null,
+                      "PreviewMotion": null,
+                      "ResourceIdentities": null,
+                      "TargetEngines": null,
+                      "SortGroups": null,
+                      "LodLevels": null,
+                      "RenderView": null,
+                      "AssetId": null,
+                      "EndWhenIdle": false
+                    },
+                    "Parameters": [
+                      {
+                        "Id": "pointSetName",
+                        "Type": "string",
+                        "Value": "Dust ball"
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  }
+                ],
+                "Connections": [],
+                "ExposedItems": null,
+                "AutoDestroyWhenIdle": true,
+                "WarmupTime": 0,
+                "WarmupFps": 60,
+                "FixedStepRate": 0,
+                "FixedStepMaxSteps": 4,
+                "FixedSeed": null,
+                "GameTags": null,
+                "CurveLut": null,
+                "PreviewRange": null,
+                "PreviewMotion": null,
+                "ResourceIdentities": null,
+                "TargetEngines": null,
+                "SortGroups": null,
+                "LodLevels": null,
                 "RenderView": null,
                 "AssetId": null,
                 "EndWhenIdle": false
@@ -3091,7 +3954,7 @@
               "Kind": "LocalFieldLayer",
               "Name": "Local Field",
               "X": 0,
-              "Y": 281,
+              "Y": 427,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -3202,7 +4065,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 42,
+                                      "start": 41,
                                       "length": 15
                                     }
                                   },
@@ -3219,7 +4082,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 72,
+                                      "start": 70,
                                       "length": 1
                                     }
                                   },
@@ -3229,15 +4092,15 @@
                                     "type": "Float2",
                                     "inputs": [],
                                     "value": [
-                                      0.1,
-                                      0.1
+                                      0.2,
+                                      0.2
                                     ],
                                     "attribute": null,
                                     "uniform": null,
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 84,
+                                      "start": 81,
                                       "length": 16
                                     }
                                   },
@@ -3257,7 +4120,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 112,
+                                      "start": 108,
                                       "length": 22
                                     }
                                   }
@@ -3268,7 +4131,7 @@
                                     "attribute": "Color",
                                     "value": "text_000004",
                                     "sourceSpan": {
-                                      "start": 103,
+                                      "start": 99,
                                       "length": 32
                                     }
                                   },
@@ -3277,7 +4140,7 @@
                                     "attribute": "Lifetime",
                                     "value": "text_000002",
                                     "sourceSpan": {
-                                      "start": 60,
+                                      "start": 58,
                                       "length": 14
                                     }
                                   },
@@ -3295,7 +4158,7 @@
                                     "attribute": "Size",
                                     "value": "text_000003",
                                     "sourceSpan": {
-                                      "start": 76,
+                                      "start": 73,
                                       "length": 25
                                     }
                                   },
@@ -3304,7 +4167,7 @@
                                     "attribute": "Velocity",
                                     "value": "text_000001",
                                     "sourceSpan": {
-                                      "start": 30,
+                                      "start": 29,
                                       "length": 28
                                     }
                                   }
@@ -3410,7 +4273,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 65,
+                                      "start": 64,
                                       "length": 2
                                     }
                                   },
@@ -3428,7 +4291,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 53,
+                                      "start": 52,
                                       "length": 14
                                     }
                                   },
@@ -3443,7 +4306,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 40,
+                                      "start": 39,
                                       "length": 28
                                     }
                                   },
@@ -3461,7 +4324,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 40,
+                                      "start": 39,
                                       "length": 28
                                     }
                                   },
@@ -3478,7 +4341,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 87,
+                                      "start": 85,
                                       "length": 1
                                     }
                                   },
@@ -3493,7 +4356,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 91,
+                                      "start": 89,
                                       "length": 4
                                     }
                                   },
@@ -3508,7 +4371,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 98,
+                                      "start": 96,
                                       "length": 9
                                     }
                                   },
@@ -3526,7 +4389,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 91,
+                                      "start": 89,
                                       "length": 16
                                     }
                                   },
@@ -3544,7 +4407,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 87,
+                                      "start": 85,
                                       "length": 20
                                     }
                                   },
@@ -3561,7 +4424,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 109,
+                                      "start": 107,
                                       "length": 1
                                     }
                                   },
@@ -3578,7 +4441,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 112,
+                                      "start": 110,
                                       "length": 1
                                     }
                                   },
@@ -3597,7 +4460,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 81,
+                                      "start": 79,
                                       "length": 33
                                     }
                                   },
@@ -3612,7 +4475,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 117,
+                                      "start": 114,
                                       "length": 16
                                     }
                                   },
@@ -3629,7 +4492,7 @@
                                     "componentIndex": 0,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 117,
+                                      "start": 114,
                                       "length": 16
                                     }
                                   },
@@ -3646,7 +4509,7 @@
                                     "componentIndex": 1,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 117,
+                                      "start": 114,
                                       "length": 16
                                     }
                                   },
@@ -3663,7 +4526,7 @@
                                     "componentIndex": 2,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 117,
+                                      "start": 114,
                                       "length": 16
                                     }
                                   },
@@ -3683,7 +4546,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 117,
+                                      "start": 114,
                                       "length": 16
                                     }
                                   }
@@ -3694,7 +4557,7 @@
                                     "attribute": "Color",
                                     "value": "text_000021",
                                     "sourceSpan": {
-                                      "start": 117,
+                                      "start": 114,
                                       "length": 16
                                     }
                                   },
@@ -3703,7 +4566,7 @@
                                     "attribute": "Position",
                                     "value": "text_000008",
                                     "sourceSpan": {
-                                      "start": 40,
+                                      "start": 39,
                                       "length": 28
                                     }
                                   },
@@ -3849,11 +4712,15 @@
                 "WarmupFps": 60,
                 "FixedStepRate": 0,
                 "FixedStepMaxSteps": 4,
+                "FixedSeed": null,
+                "GameTags": null,
+                "CurveLut": null,
                 "PreviewRange": null,
                 "PreviewMotion": null,
                 "ResourceIdentities": null,
                 "TargetEngines": null,
                 "SortGroups": null,
+                "LodLevels": null,
                 "RenderView": null,
                 "AssetId": null,
                 "EndWhenIdle": false
@@ -3892,13 +4759,17 @@
           "WarmupFps": 60,
           "FixedStepRate": 0,
           "FixedStepMaxSteps": 4,
+          "FixedSeed": null,
+          "GameTags": null,
+          "CurveLut": null,
           "PreviewRange": null,
           "PreviewMotion": null,
           "ResourceIdentities": null,
           "TargetEngines": null,
           "SortGroups": null,
+          "LodLevels": null,
           "RenderView": null,
-          "AssetId": null,
+          "AssetId": "533d56b4-856c-4883-975f-ccc437ce3f1c",
           "EndWhenIdle": false
         },
         "ArchiveIndex": 0
@@ -3909,6 +4780,7 @@
   "ResourceIdentities": null,
   "TargetEngines": null,
   "SortGroups": null,
+  "LodLevels": null,
   "RenderView": null,
   "AssetId": "533d56b4-856c-4883-975f-ccc437ce3f1c",
   "Dependencies": {

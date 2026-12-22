@@ -12,8 +12,8 @@
       "Id": "eecbd930-2a58-4edb-8df1-3fb203275aeb",
       "Name": "Particles following fluid",
       "Kind": "GpuParticle",
-      "X": 660,
-      "Y": 3,
+      "X": 682,
+      "Y": 18,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -158,11 +158,15 @@
               "WarmupFps": 60,
               "FixedStepRate": 0,
               "FixedStepMaxSteps": 4,
+              "FixedSeed": null,
+              "GameTags": null,
+              "CurveLut": null,
               "PreviewRange": null,
               "PreviewMotion": null,
               "ResourceIdentities": null,
               "TargetEngines": null,
               "SortGroups": null,
+              "LodLevels": null,
               "RenderView": null,
               "AssetId": null,
               "EndWhenIdle": false
@@ -316,11 +320,15 @@
               "WarmupFps": 60,
               "FixedStepRate": 0,
               "FixedStepMaxSteps": 4,
+              "FixedSeed": null,
+              "GameTags": null,
+              "CurveLut": null,
               "PreviewRange": null,
               "PreviewMotion": null,
               "ResourceIdentities": null,
               "TargetEngines": null,
               "SortGroups": null,
+              "LodLevels": null,
               "RenderView": null,
               "AssetId": null,
               "EndWhenIdle": false
@@ -370,11 +378,15 @@
         "WarmupFps": 60,
         "FixedStepRate": 0,
         "FixedStepMaxSteps": 4,
+        "FixedSeed": null,
+        "GameTags": null,
+        "CurveLut": null,
         "PreviewRange": null,
         "PreviewMotion": null,
         "ResourceIdentities": null,
         "TargetEngines": null,
         "SortGroups": null,
+        "LodLevels": null,
         "RenderView": null,
         "AssetId": null,
         "EndWhenIdle": false
@@ -540,7 +552,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 64,
+                        "start": 63,
                         "length": 15
                       }
                     },
@@ -557,7 +569,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 94,
+                        "start": 92,
                         "length": 1
                       }
                     },
@@ -567,16 +579,16 @@
                       "type": "Float2",
                       "inputs": [],
                       "value": [
-                        0.025,
-                        0.025
+                        0.05,
+                        0.05
                       ],
                       "attribute": null,
                       "uniform": null,
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 106,
-                        "length": 20
+                        "start": 103,
+                        "length": 18
                       }
                     },
                     {
@@ -595,7 +607,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 138,
+                        "start": 132,
                         "length": 24
                       }
                     }
@@ -606,7 +618,7 @@
                       "attribute": "Color",
                       "value": "text_000006",
                       "sourceSpan": {
-                        "start": 129,
+                        "start": 123,
                         "length": 34
                       }
                     },
@@ -615,7 +627,7 @@
                       "attribute": "Lifetime",
                       "value": "text_000004",
                       "sourceSpan": {
-                        "start": 82,
+                        "start": 80,
                         "length": 14
                       }
                     },
@@ -633,8 +645,8 @@
                       "attribute": "Size",
                       "value": "text_000005",
                       "sourceSpan": {
-                        "start": 98,
-                        "length": 29
+                        "start": 95,
+                        "length": 27
                       }
                     },
                     {
@@ -642,7 +654,7 @@
                       "attribute": "Velocity",
                       "value": "text_000003",
                       "sourceSpan": {
-                        "start": 52,
+                        "start": 51,
                         "length": 28
                       }
                     }
@@ -695,7 +707,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 74,
+                        "start": 73,
                         "length": 2
                       }
                     },
@@ -713,7 +725,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 62,
+                        "start": 61,
                         "length": 14
                       }
                     },
@@ -731,7 +743,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 49,
+                        "start": 48,
                         "length": 28
                       }
                     },
@@ -748,7 +760,7 @@
                       "componentIndex": null,
                       "resource": "density",
                       "sourceSpan": {
-                        "start": 96,
+                        "start": 94,
                         "length": 33
                       }
                     },
@@ -765,7 +777,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 132,
+                        "start": 130,
                         "length": 1
                       }
                     },
@@ -783,7 +795,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 96,
+                        "start": 94,
                         "length": 37
                       }
                     },
@@ -800,7 +812,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 135,
+                        "start": 133,
                         "length": 4
                       }
                     },
@@ -817,7 +829,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 141,
+                        "start": 139,
                         "length": 1
                       }
                     },
@@ -836,7 +848,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 90,
+                        "start": 88,
                         "length": 53
                       }
                     },
@@ -853,7 +865,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 157,
+                        "start": 154,
                         "length": 3
                       }
                     },
@@ -871,7 +883,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 157,
+                        "start": 154,
                         "length": 10
                       }
                     },
@@ -886,7 +898,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 176,
+                        "start": 173,
                         "length": 4
                       }
                     },
@@ -903,7 +915,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 182,
+                        "start": 179,
                         "length": 1
                       }
                     },
@@ -920,7 +932,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 185,
+                        "start": 182,
                         "length": 1
                       }
                     },
@@ -939,7 +951,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 170,
+                        "start": 167,
                         "length": 17
                       }
                     },
@@ -957,7 +969,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 157,
+                        "start": 154,
                         "length": 30
                       }
                     },
@@ -972,7 +984,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 196,
+                        "start": 193,
                         "length": 9
                       }
                     },
@@ -990,7 +1002,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 196,
+                        "start": 193,
                         "length": 16
                       }
                     },
@@ -1007,7 +1019,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 214,
+                        "start": 211,
                         "length": 1
                       }
                     },
@@ -1024,7 +1036,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 217,
+                        "start": 214,
                         "length": 1
                       }
                     },
@@ -1043,7 +1055,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 190,
+                        "start": 187,
                         "length": 29
                       }
                     },
@@ -1061,7 +1073,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 157,
+                        "start": 154,
                         "length": 62
                       }
                     },
@@ -1076,7 +1088,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 146,
+                        "start": 143,
                         "length": 74
                       }
                     },
@@ -1093,7 +1105,7 @@
                       "componentIndex": 0,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 146,
+                        "start": 143,
                         "length": 74
                       }
                     },
@@ -1110,7 +1122,7 @@
                       "componentIndex": 1,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 146,
+                        "start": 143,
                         "length": 74
                       }
                     },
@@ -1127,7 +1139,7 @@
                       "componentIndex": 2,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 146,
+                        "start": 143,
                         "length": 74
                       }
                     },
@@ -1147,7 +1159,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 146,
+                        "start": 143,
                         "length": 74
                       }
                     }
@@ -1158,7 +1170,7 @@
                       "attribute": "Color",
                       "value": "text_000028",
                       "sourceSpan": {
-                        "start": 146,
+                        "start": 143,
                         "length": 74
                       }
                     },
@@ -1167,7 +1179,7 @@
                       "attribute": "Position",
                       "value": "text_000004",
                       "sourceSpan": {
-                        "start": 49,
+                        "start": 48,
                         "length": 28
                       }
                     },
@@ -1190,13 +1202,15 @@
                   "kernel": "spawn",
                   "resource": null,
                   "spawnShape": {
-                    "kind": "Circle",
+                    "kind": "Point",
                     "halfExtents": [
                       1,
                       1,
                       1
                     ],
-                    "radius": 0.06
+                    "radius": 1,
+                    "pointSet": "Particles following fluid circle",
+                    "picked": "edge"
                   }
                 },
                 {
@@ -1238,9 +1252,134 @@
       "Name": "Glow texture",
       "Kind": "ProceduralTexture",
       "X": 0,
-      "Y": 138,
+      "Y": 153,
       "Curve": null,
-      "ChildGraph": null,
+      "ChildGraph": {
+        "Nodes": [
+          {
+            "Id": "7fb9965e-ed33-dbd8-99ba-6df476164a80",
+            "Kind": "ImageRadial",
+            "Name": "Image Radial",
+            "X": 0,
+            "Y": 0,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "centerU",
+                "Type": "float",
+                "Value": 0.5
+              },
+              {
+                "Id": "centerV",
+                "Type": "float",
+                "Value": 0.5
+              },
+              {
+                "Id": "scale",
+                "Type": "float",
+                "Value": 2
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "144ad83d-3525-8479-2267-558c664e1099",
+            "Kind": "ImageInvert",
+            "Name": "Image Invert",
+            "X": 330,
+            "Y": 0,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "935ba3a8-6a57-f2b1-3e81-c8f11eecc8b3",
+            "Kind": "ImageSaturate",
+            "Name": "Image Saturate",
+            "X": 660,
+            "Y": 0,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "67829231-9677-cff1-ea11-aab8be401a3c",
+            "Kind": "ImageResult",
+            "Name": "Image Result",
+            "X": 990,
+            "Y": 0,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          }
+        ],
+        "Connections": [
+          {
+            "SourceNodeId": "7fb9965e-ed33-dbd8-99ba-6df476164a80",
+            "TargetNodeId": "144ad83d-3525-8479-2267-558c664e1099",
+            "TargetPortId": "a",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "144ad83d-3525-8479-2267-558c664e1099",
+            "TargetNodeId": "935ba3a8-6a57-f2b1-3e81-c8f11eecc8b3",
+            "TargetPortId": "a",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "935ba3a8-6a57-f2b1-3e81-c8f11eecc8b3",
+            "TargetNodeId": "67829231-9677-cff1-ea11-aab8be401a3c",
+            "TargetPortId": "color",
+            "SourcePortId": "value"
+          }
+        ],
+        "ExposedItems": null,
+        "AutoDestroyWhenIdle": true,
+        "WarmupTime": 0,
+        "WarmupFps": 60,
+        "FixedStepRate": 0,
+        "FixedStepMaxSteps": 4,
+        "FixedSeed": null,
+        "GameTags": null,
+        "CurveLut": null,
+        "PreviewRange": null,
+        "PreviewMotion": null,
+        "ResourceIdentities": null,
+        "TargetEngines": null,
+        "SortGroups": null,
+        "LodLevels": null,
+        "RenderView": null,
+        "AssetId": null,
+        "EndWhenIdle": false
+      },
       "Parameters": [],
       "GroupAsset": null,
       "IsPolymorphic": false,
@@ -1251,10 +1390,79 @@
       "Id": "721cccc6-6779-4d2a-97e8-79c65ebc0fe0",
       "Name": "Glow material",
       "Kind": "ProceduralMaterial",
-      "X": 330,
-      "Y": 138,
+      "X": 349,
+      "Y": 153,
       "Curve": null,
-      "ChildGraph": null,
+      "ChildGraph": {
+        "Nodes": [
+          {
+            "Id": "e74e7632-4404-d43d-fbd7-5abbabc2c1fb",
+            "Kind": "ImageTextureSample",
+            "Name": "Image Texture Sample",
+            "X": 0,
+            "Y": 0,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "textureSlot",
+                "Type": "int",
+                "Value": 0
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "49329ef3-d22d-437d-e564-0b133a6d960d",
+            "Kind": "ImageResult",
+            "Name": "Image Result",
+            "X": 330,
+            "Y": 0,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          }
+        ],
+        "Connections": [
+          {
+            "SourceNodeId": "e74e7632-4404-d43d-fbd7-5abbabc2c1fb",
+            "TargetNodeId": "49329ef3-d22d-437d-e564-0b133a6d960d",
+            "TargetPortId": "color",
+            "SourcePortId": "value"
+          }
+        ],
+        "ExposedItems": null,
+        "AutoDestroyWhenIdle": true,
+        "WarmupTime": 0,
+        "WarmupFps": 60,
+        "FixedStepRate": 0,
+        "FixedStepMaxSteps": 4,
+        "FixedSeed": null,
+        "GameTags": null,
+        "CurveLut": null,
+        "PreviewRange": null,
+        "PreviewMotion": null,
+        "ResourceIdentities": null,
+        "TargetEngines": null,
+        "SortGroups": null,
+        "LodLevels": null,
+        "RenderView": null,
+        "AssetId": null,
+        "EndWhenIdle": false
+      },
       "Parameters": [],
       "GroupAsset": null,
       "IsPolymorphic": false,
@@ -1265,7 +1473,7 @@
       "Id": "76c4134d-6c11-4c2c-bd90-bbbc5b4cf6c0",
       "Name": "Sample guide",
       "Kind": "Comment",
-      "X": 1226,
+      "X": 1248.4,
       "Y": 0,
       "Curve": null,
       "ChildGraph": null,
@@ -1295,10 +1503,300 @@
       "Id": "2317addf-b767-f8a8-8c01-34ee5813c732",
       "Name": "Owner Matrix",
       "Kind": "OwnerMatrix",
-      "X": 330,
-      "Y": 0,
+      "X": 349,
+      "Y": 15,
       "Curve": null,
       "ChildGraph": null,
+      "Parameters": null,
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "ba8caea1-7c9d-4ef4-8a99-71b98191f24d",
+      "Name": "Attribute Graph",
+      "Kind": "AttributeLayer",
+      "X": 0,
+      "Y": 0,
+      "Curve": null,
+      "ChildGraph": {
+        "Nodes": [
+          {
+            "Id": "69229e69-0131-4057-b331-e9ddf3646f00",
+            "Kind": "ProceduralModel",
+            "Name": "Procedural Model",
+            "X": 0,
+            "Y": 0,
+            "PortType": "Model",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": {
+              "Nodes": [
+                {
+                  "Id": "18ff786d-1269-9860-02d2-174a90af890e",
+                  "Kind": "GeometryShape",
+                  "Name": "Geometry Shape",
+                  "X": 0,
+                  "Y": 0,
+                  "PortType": "Geometry",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [
+                    {
+                      "Id": "shape",
+                      "Type": "string",
+                      "Value": "Disk"
+                    },
+                    {
+                      "Id": "segmentsU",
+                      "Type": "int",
+                      "Value": 32
+                    },
+                    {
+                      "Id": "segmentsV",
+                      "Type": "int",
+                      "Value": 4
+                    },
+                    {
+                      "Id": "size",
+                      "Type": "vector3",
+                      "Value": [
+                        0.12,
+                        1,
+                        0.12
+                      ]
+                    },
+                    {
+                      "Id": "innerRadius",
+                      "Type": "float",
+                      "Value": 0.6
+                    },
+                    {
+                      "Id": "sweepDegrees",
+                      "Type": "float",
+                      "Value": 360
+                    },
+                    {
+                      "Id": "turns",
+                      "Type": "float",
+                      "Value": 2
+                    },
+                    {
+                      "Id": "tubeRadius",
+                      "Type": "float",
+                      "Value": 0.1
+                    },
+                    {
+                      "Id": "capped",
+                      "Type": "bool",
+                      "Value": true
+                    },
+                    {
+                      "Id": "pivotMode",
+                      "Type": "string",
+                      "Value": "Center"
+                    },
+                    {
+                      "Id": "pivot",
+                      "Type": "vector3",
+                      "Value": [
+                        0,
+                        0,
+                        0
+                      ]
+                    },
+                    {
+                      "Id": "pivotVertex",
+                      "Type": "int",
+                      "Value": 0
+                    }
+                  ],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "3642a33d-3e73-4c43-b495-f53f871e372f",
+                  "Kind": "GeometryTransform",
+                  "Name": "Facing",
+                  "X": 462,
+                  "Y": 0,
+                  "PortType": "Geometry",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [
+                    {
+                      "Id": "enabled",
+                      "Type": "bool",
+                      "Value": true
+                    },
+                    {
+                      "Id": "animated",
+                      "Type": "bool",
+                      "Value": false
+                    },
+                    {
+                      "Id": "customPivot",
+                      "Type": "bool",
+                      "Value": false
+                    },
+                    {
+                      "Id": "translateX",
+                      "Type": "float",
+                      "Value": 0
+                    },
+                    {
+                      "Id": "translateY",
+                      "Type": "float",
+                      "Value": 0
+                    },
+                    {
+                      "Id": "translateZ",
+                      "Type": "float",
+                      "Value": 0
+                    },
+                    {
+                      "Id": "rotateX",
+                      "Type": "float",
+                      "Value": 90
+                    },
+                    {
+                      "Id": "rotateY",
+                      "Type": "float",
+                      "Value": 0
+                    },
+                    {
+                      "Id": "rotateZ",
+                      "Type": "float",
+                      "Value": 0
+                    },
+                    {
+                      "Id": "scaleX",
+                      "Type": "float",
+                      "Value": 1
+                    },
+                    {
+                      "Id": "scaleY",
+                      "Type": "float",
+                      "Value": 1
+                    },
+                    {
+                      "Id": "scaleZ",
+                      "Type": "float",
+                      "Value": 1
+                    },
+                    {
+                      "Id": "centerX",
+                      "Type": "float",
+                      "Value": 0
+                    },
+                    {
+                      "Id": "centerY",
+                      "Type": "float",
+                      "Value": 0
+                    },
+                    {
+                      "Id": "centerZ",
+                      "Type": "float",
+                      "Value": 0
+                    }
+                  ],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "1355287b-d389-3897-bfcd-3ce8f2a9bd5d",
+                  "Kind": "GeometryResult",
+                  "Name": "Geometry Result",
+                  "X": 792,
+                  "Y": 0,
+                  "PortType": "Geometry",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                }
+              ],
+              "Connections": [
+                {
+                  "SourceNodeId": "18ff786d-1269-9860-02d2-174a90af890e",
+                  "TargetNodeId": "3642a33d-3e73-4c43-b495-f53f871e372f",
+                  "TargetPortId": "geometry",
+                  "SourcePortId": "value"
+                },
+                {
+                  "SourceNodeId": "3642a33d-3e73-4c43-b495-f53f871e372f",
+                  "TargetNodeId": "1355287b-d389-3897-bfcd-3ce8f2a9bd5d",
+                  "TargetPortId": "geometry",
+                  "SourcePortId": "value"
+                }
+              ],
+              "ExposedItems": null,
+              "AutoDestroyWhenIdle": true,
+              "WarmupTime": 0,
+              "WarmupFps": 60,
+              "FixedStepRate": 0,
+              "FixedStepMaxSteps": 4,
+              "FixedSeed": null,
+              "GameTags": null,
+              "CurveLut": null,
+              "PreviewRange": null,
+              "PreviewMotion": null,
+              "ResourceIdentities": null,
+              "TargetEngines": null,
+              "SortGroups": null,
+              "LodLevels": null,
+              "RenderView": null,
+              "AssetId": null,
+              "EndWhenIdle": false
+            },
+            "Parameters": [
+              {
+                "Id": "pointSetName",
+                "Type": "string",
+                "Value": "Particles following fluid circle"
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          }
+        ],
+        "Connections": [],
+        "ExposedItems": null,
+        "AutoDestroyWhenIdle": true,
+        "WarmupTime": 0,
+        "WarmupFps": 60,
+        "FixedStepRate": 0,
+        "FixedStepMaxSteps": 4,
+        "FixedSeed": null,
+        "GameTags": null,
+        "CurveLut": null,
+        "PreviewRange": null,
+        "PreviewMotion": null,
+        "ResourceIdentities": null,
+        "TargetEngines": null,
+        "SortGroups": null,
+        "LodLevels": null,
+        "RenderView": null,
+        "AssetId": null,
+        "EndWhenIdle": false
+      },
       "Parameters": null,
       "GroupAsset": null,
       "IsPolymorphic": false,
@@ -1310,7 +1808,7 @@
       "Name": "Local Field",
       "Kind": "LocalFieldLayer",
       "X": 0,
-      "Y": 0,
+      "Y": 291,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -1419,7 +1917,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 42,
+                              "start": 41,
                               "length": 15
                             }
                           },
@@ -1436,7 +1934,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 72,
+                              "start": 70,
                               "length": 1
                             }
                           },
@@ -1446,15 +1944,15 @@
                             "type": "Float2",
                             "inputs": [],
                             "value": [
-                              0.1,
-                              0.1
+                              0.2,
+                              0.2
                             ],
                             "attribute": null,
                             "uniform": null,
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 84,
+                              "start": 81,
                               "length": 16
                             }
                           },
@@ -1474,7 +1972,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 112,
+                              "start": 108,
                               "length": 22
                             }
                           }
@@ -1485,7 +1983,7 @@
                             "attribute": "Color",
                             "value": "text_000004",
                             "sourceSpan": {
-                              "start": 103,
+                              "start": 99,
                               "length": 32
                             }
                           },
@@ -1494,7 +1992,7 @@
                             "attribute": "Lifetime",
                             "value": "text_000002",
                             "sourceSpan": {
-                              "start": 60,
+                              "start": 58,
                               "length": 14
                             }
                           },
@@ -1512,7 +2010,7 @@
                             "attribute": "Size",
                             "value": "text_000003",
                             "sourceSpan": {
-                              "start": 76,
+                              "start": 73,
                               "length": 25
                             }
                           },
@@ -1521,7 +2019,7 @@
                             "attribute": "Velocity",
                             "value": "text_000001",
                             "sourceSpan": {
-                              "start": 30,
+                              "start": 29,
                               "length": 28
                             }
                           }
@@ -1627,7 +2125,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 65,
+                              "start": 64,
                               "length": 2
                             }
                           },
@@ -1645,7 +2143,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 53,
+                              "start": 52,
                               "length": 14
                             }
                           },
@@ -1660,7 +2158,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 40,
+                              "start": 39,
                               "length": 28
                             }
                           },
@@ -1678,7 +2176,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 40,
+                              "start": 39,
                               "length": 28
                             }
                           },
@@ -1695,7 +2193,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 87,
+                              "start": 85,
                               "length": 1
                             }
                           },
@@ -1710,7 +2208,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 91,
+                              "start": 89,
                               "length": 4
                             }
                           },
@@ -1725,7 +2223,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 98,
+                              "start": 96,
                               "length": 9
                             }
                           },
@@ -1743,7 +2241,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 91,
+                              "start": 89,
                               "length": 16
                             }
                           },
@@ -1761,7 +2259,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 87,
+                              "start": 85,
                               "length": 20
                             }
                           },
@@ -1778,7 +2276,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 109,
+                              "start": 107,
                               "length": 1
                             }
                           },
@@ -1795,7 +2293,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 112,
+                              "start": 110,
                               "length": 1
                             }
                           },
@@ -1814,7 +2312,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 81,
+                              "start": 79,
                               "length": 33
                             }
                           },
@@ -1829,7 +2327,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 117,
+                              "start": 114,
                               "length": 16
                             }
                           },
@@ -1846,7 +2344,7 @@
                             "componentIndex": 0,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 117,
+                              "start": 114,
                               "length": 16
                             }
                           },
@@ -1863,7 +2361,7 @@
                             "componentIndex": 1,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 117,
+                              "start": 114,
                               "length": 16
                             }
                           },
@@ -1880,7 +2378,7 @@
                             "componentIndex": 2,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 117,
+                              "start": 114,
                               "length": 16
                             }
                           },
@@ -1900,7 +2398,7 @@
                             "componentIndex": null,
                             "resource": null,
                             "sourceSpan": {
-                              "start": 117,
+                              "start": 114,
                               "length": 16
                             }
                           }
@@ -1911,7 +2409,7 @@
                             "attribute": "Color",
                             "value": "text_000021",
                             "sourceSpan": {
-                              "start": 117,
+                              "start": 114,
                               "length": 16
                             }
                           },
@@ -1920,7 +2418,7 @@
                             "attribute": "Position",
                             "value": "text_000008",
                             "sourceSpan": {
-                              "start": 40,
+                              "start": 39,
                               "length": 28
                             }
                           },
@@ -2043,11 +2541,15 @@
         "WarmupFps": 60,
         "FixedStepRate": 0,
         "FixedStepMaxSteps": 4,
+        "FixedSeed": null,
+        "GameTags": null,
+        "CurveLut": null,
         "PreviewRange": null,
         "PreviewMotion": null,
         "ResourceIdentities": null,
         "TargetEngines": null,
         "SortGroups": null,
+        "LodLevels": null,
         "RenderView": null,
         "AssetId": null,
         "EndWhenIdle": false
@@ -2080,13 +2582,13 @@
     }
   ],
   "History": {
-    "RootId": "75c8406a-198d-4ddb-8c88-fd5fe671e87c",
-    "CurrentNodeId": "75c8406a-198d-4ddb-8c88-fd5fe671e87c",
-    "TimelineRevisionId": "8a90b3fe-50a1-4875-afd4-02813740f482",
+    "RootId": "f12f5a6b-4f03-425c-9de0-b8d979fa3066",
+    "CurrentNodeId": "f12f5a6b-4f03-425c-9de0-b8d979fa3066",
+    "TimelineRevisionId": "118ac10c-8275-40ab-9f8f-6c3d9550ed36",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "75c8406a-198d-4ddb-8c88-fd5fe671e87c",
+        "Id": "f12f5a6b-4f03-425c-9de0-b8d979fa3066",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "Start",
@@ -2098,8 +2600,8 @@
               "Id": "eecbd930-2a58-4edb-8df1-3fb203275aeb",
               "Kind": "GpuParticle",
               "Name": "Particles following fluid",
-              "X": 660,
-              "Y": 3,
+              "X": 682,
+              "Y": 18,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -2246,11 +2748,15 @@
                       "WarmupFps": 60,
                       "FixedStepRate": 0,
                       "FixedStepMaxSteps": 4,
+                      "FixedSeed": null,
+                      "GameTags": null,
+                      "CurveLut": null,
                       "PreviewRange": null,
                       "PreviewMotion": null,
                       "ResourceIdentities": null,
                       "TargetEngines": null,
                       "SortGroups": null,
+                      "LodLevels": null,
                       "RenderView": null,
                       "AssetId": null,
                       "EndWhenIdle": false
@@ -2404,11 +2910,15 @@
                       "WarmupFps": 60,
                       "FixedStepRate": 0,
                       "FixedStepMaxSteps": 4,
+                      "FixedSeed": null,
+                      "GameTags": null,
+                      "CurveLut": null,
                       "PreviewRange": null,
                       "PreviewMotion": null,
                       "ResourceIdentities": null,
                       "TargetEngines": null,
                       "SortGroups": null,
+                      "LodLevels": null,
                       "RenderView": null,
                       "AssetId": null,
                       "EndWhenIdle": false
@@ -2458,11 +2968,15 @@
                 "WarmupFps": 60,
                 "FixedStepRate": 0,
                 "FixedStepMaxSteps": 4,
+                "FixedSeed": null,
+                "GameTags": null,
+                "CurveLut": null,
                 "PreviewRange": null,
                 "PreviewMotion": null,
                 "ResourceIdentities": null,
                 "TargetEngines": null,
                 "SortGroups": null,
+                "LodLevels": null,
                 "RenderView": null,
                 "AssetId": null,
                 "EndWhenIdle": false
@@ -2628,7 +3142,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 64,
+                                "start": 63,
                                 "length": 15
                               }
                             },
@@ -2645,7 +3159,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 94,
+                                "start": 92,
                                 "length": 1
                               }
                             },
@@ -2655,16 +3169,16 @@
                               "type": "Float2",
                               "inputs": [],
                               "value": [
-                                0.025,
-                                0.025
+                                0.05,
+                                0.05
                               ],
                               "attribute": null,
                               "uniform": null,
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 106,
-                                "length": 20
+                                "start": 103,
+                                "length": 18
                               }
                             },
                             {
@@ -2683,7 +3197,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 138,
+                                "start": 132,
                                 "length": 24
                               }
                             }
@@ -2694,7 +3208,7 @@
                               "attribute": "Color",
                               "value": "text_000006",
                               "sourceSpan": {
-                                "start": 129,
+                                "start": 123,
                                 "length": 34
                               }
                             },
@@ -2703,7 +3217,7 @@
                               "attribute": "Lifetime",
                               "value": "text_000004",
                               "sourceSpan": {
-                                "start": 82,
+                                "start": 80,
                                 "length": 14
                               }
                             },
@@ -2721,8 +3235,8 @@
                               "attribute": "Size",
                               "value": "text_000005",
                               "sourceSpan": {
-                                "start": 98,
-                                "length": 29
+                                "start": 95,
+                                "length": 27
                               }
                             },
                             {
@@ -2730,7 +3244,7 @@
                               "attribute": "Velocity",
                               "value": "text_000003",
                               "sourceSpan": {
-                                "start": 52,
+                                "start": 51,
                                 "length": 28
                               }
                             }
@@ -2783,7 +3297,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 74,
+                                "start": 73,
                                 "length": 2
                               }
                             },
@@ -2801,7 +3315,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 62,
+                                "start": 61,
                                 "length": 14
                               }
                             },
@@ -2819,7 +3333,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 49,
+                                "start": 48,
                                 "length": 28
                               }
                             },
@@ -2836,7 +3350,7 @@
                               "componentIndex": null,
                               "resource": "density",
                               "sourceSpan": {
-                                "start": 96,
+                                "start": 94,
                                 "length": 33
                               }
                             },
@@ -2853,7 +3367,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 132,
+                                "start": 130,
                                 "length": 1
                               }
                             },
@@ -2871,7 +3385,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 96,
+                                "start": 94,
                                 "length": 37
                               }
                             },
@@ -2888,7 +3402,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 135,
+                                "start": 133,
                                 "length": 4
                               }
                             },
@@ -2905,7 +3419,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 141,
+                                "start": 139,
                                 "length": 1
                               }
                             },
@@ -2924,7 +3438,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 90,
+                                "start": 88,
                                 "length": 53
                               }
                             },
@@ -2941,7 +3455,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 157,
+                                "start": 154,
                                 "length": 3
                               }
                             },
@@ -2959,7 +3473,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 157,
+                                "start": 154,
                                 "length": 10
                               }
                             },
@@ -2974,7 +3488,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 176,
+                                "start": 173,
                                 "length": 4
                               }
                             },
@@ -2991,7 +3505,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 182,
+                                "start": 179,
                                 "length": 1
                               }
                             },
@@ -3008,7 +3522,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 185,
+                                "start": 182,
                                 "length": 1
                               }
                             },
@@ -3027,7 +3541,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 170,
+                                "start": 167,
                                 "length": 17
                               }
                             },
@@ -3045,7 +3559,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 157,
+                                "start": 154,
                                 "length": 30
                               }
                             },
@@ -3060,7 +3574,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 196,
+                                "start": 193,
                                 "length": 9
                               }
                             },
@@ -3078,7 +3592,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 196,
+                                "start": 193,
                                 "length": 16
                               }
                             },
@@ -3095,7 +3609,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 214,
+                                "start": 211,
                                 "length": 1
                               }
                             },
@@ -3112,7 +3626,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 217,
+                                "start": 214,
                                 "length": 1
                               }
                             },
@@ -3131,7 +3645,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 190,
+                                "start": 187,
                                 "length": 29
                               }
                             },
@@ -3149,7 +3663,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 157,
+                                "start": 154,
                                 "length": 62
                               }
                             },
@@ -3164,7 +3678,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 146,
+                                "start": 143,
                                 "length": 74
                               }
                             },
@@ -3181,7 +3695,7 @@
                               "componentIndex": 0,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 146,
+                                "start": 143,
                                 "length": 74
                               }
                             },
@@ -3198,7 +3712,7 @@
                               "componentIndex": 1,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 146,
+                                "start": 143,
                                 "length": 74
                               }
                             },
@@ -3215,7 +3729,7 @@
                               "componentIndex": 2,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 146,
+                                "start": 143,
                                 "length": 74
                               }
                             },
@@ -3235,7 +3749,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 146,
+                                "start": 143,
                                 "length": 74
                               }
                             }
@@ -3246,7 +3760,7 @@
                               "attribute": "Color",
                               "value": "text_000028",
                               "sourceSpan": {
-                                "start": 146,
+                                "start": 143,
                                 "length": 74
                               }
                             },
@@ -3255,7 +3769,7 @@
                               "attribute": "Position",
                               "value": "text_000004",
                               "sourceSpan": {
-                                "start": 49,
+                                "start": 48,
                                 "length": 28
                               }
                             },
@@ -3278,13 +3792,15 @@
                           "kernel": "spawn",
                           "resource": null,
                           "spawnShape": {
-                            "kind": "Circle",
+                            "kind": "Point",
                             "halfExtents": [
                               1,
                               1,
                               1
                             ],
-                            "radius": 0.06
+                            "radius": 1,
+                            "pointSet": "Particles following fluid circle",
+                            "picked": "edge"
                           }
                         },
                         {
@@ -3327,11 +3843,136 @@
               "Kind": "ProceduralTexture",
               "Name": "Glow texture",
               "X": 0,
-              "Y": 138,
+              "Y": 153,
               "PortType": "ProceduralTexture",
               "PortCategory": "Parameter",
               "Curve": null,
-              "ChildGraph": null,
+              "ChildGraph": {
+                "Nodes": [
+                  {
+                    "Id": "7fb9965e-ed33-dbd8-99ba-6df476164a80",
+                    "Kind": "ImageRadial",
+                    "Name": "Image Radial",
+                    "X": 0,
+                    "Y": 0,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "centerU",
+                        "Type": "float",
+                        "Value": 0.5
+                      },
+                      {
+                        "Id": "centerV",
+                        "Type": "float",
+                        "Value": 0.5
+                      },
+                      {
+                        "Id": "scale",
+                        "Type": "float",
+                        "Value": 2
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "144ad83d-3525-8479-2267-558c664e1099",
+                    "Kind": "ImageInvert",
+                    "Name": "Image Invert",
+                    "X": 330,
+                    "Y": 0,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "935ba3a8-6a57-f2b1-3e81-c8f11eecc8b3",
+                    "Kind": "ImageSaturate",
+                    "Name": "Image Saturate",
+                    "X": 660,
+                    "Y": 0,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "67829231-9677-cff1-ea11-aab8be401a3c",
+                    "Kind": "ImageResult",
+                    "Name": "Image Result",
+                    "X": 990,
+                    "Y": 0,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  }
+                ],
+                "Connections": [
+                  {
+                    "SourceNodeId": "7fb9965e-ed33-dbd8-99ba-6df476164a80",
+                    "TargetNodeId": "144ad83d-3525-8479-2267-558c664e1099",
+                    "TargetPortId": "a",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "144ad83d-3525-8479-2267-558c664e1099",
+                    "TargetNodeId": "935ba3a8-6a57-f2b1-3e81-c8f11eecc8b3",
+                    "TargetPortId": "a",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "935ba3a8-6a57-f2b1-3e81-c8f11eecc8b3",
+                    "TargetNodeId": "67829231-9677-cff1-ea11-aab8be401a3c",
+                    "TargetPortId": "color",
+                    "SourcePortId": "value"
+                  }
+                ],
+                "ExposedItems": null,
+                "AutoDestroyWhenIdle": true,
+                "WarmupTime": 0,
+                "WarmupFps": 60,
+                "FixedStepRate": 0,
+                "FixedStepMaxSteps": 4,
+                "FixedSeed": null,
+                "GameTags": null,
+                "CurveLut": null,
+                "PreviewRange": null,
+                "PreviewMotion": null,
+                "ResourceIdentities": null,
+                "TargetEngines": null,
+                "SortGroups": null,
+                "LodLevels": null,
+                "RenderView": null,
+                "AssetId": null,
+                "EndWhenIdle": false
+              },
               "Parameters": [],
               "GroupAsset": null,
               "IsPolymorphic": false,
@@ -3343,12 +3984,81 @@
               "Id": "721cccc6-6779-4d2a-97e8-79c65ebc0fe0",
               "Kind": "ProceduralMaterial",
               "Name": "Glow material",
-              "X": 330,
-              "Y": 138,
+              "X": 349,
+              "Y": 153,
               "PortType": "Material",
               "PortCategory": "Parameter",
               "Curve": null,
-              "ChildGraph": null,
+              "ChildGraph": {
+                "Nodes": [
+                  {
+                    "Id": "e74e7632-4404-d43d-fbd7-5abbabc2c1fb",
+                    "Kind": "ImageTextureSample",
+                    "Name": "Image Texture Sample",
+                    "X": 0,
+                    "Y": 0,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "textureSlot",
+                        "Type": "int",
+                        "Value": 0
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "49329ef3-d22d-437d-e564-0b133a6d960d",
+                    "Kind": "ImageResult",
+                    "Name": "Image Result",
+                    "X": 330,
+                    "Y": 0,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  }
+                ],
+                "Connections": [
+                  {
+                    "SourceNodeId": "e74e7632-4404-d43d-fbd7-5abbabc2c1fb",
+                    "TargetNodeId": "49329ef3-d22d-437d-e564-0b133a6d960d",
+                    "TargetPortId": "color",
+                    "SourcePortId": "value"
+                  }
+                ],
+                "ExposedItems": null,
+                "AutoDestroyWhenIdle": true,
+                "WarmupTime": 0,
+                "WarmupFps": 60,
+                "FixedStepRate": 0,
+                "FixedStepMaxSteps": 4,
+                "FixedSeed": null,
+                "GameTags": null,
+                "CurveLut": null,
+                "PreviewRange": null,
+                "PreviewMotion": null,
+                "ResourceIdentities": null,
+                "TargetEngines": null,
+                "SortGroups": null,
+                "LodLevels": null,
+                "RenderView": null,
+                "AssetId": null,
+                "EndWhenIdle": false
+              },
               "Parameters": [],
               "GroupAsset": null,
               "IsPolymorphic": false,
@@ -3360,7 +4070,7 @@
               "Id": "76c4134d-6c11-4c2c-bd90-bbbc5b4cf6c0",
               "Kind": "Comment",
               "Name": "Sample guide",
-              "X": 1226,
+              "X": 1248.4,
               "Y": 0,
               "PortType": "Comment",
               "PortCategory": "Parameter",
@@ -3393,8 +4103,8 @@
               "Id": "2317addf-b767-f8a8-8c01-34ee5813c732",
               "Kind": "OwnerMatrix",
               "Name": "Owner Matrix",
-              "X": 330,
-              "Y": 0,
+              "X": 349,
+              "Y": 15,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -3407,11 +4117,304 @@
               "KindDomain": "Cpu"
             },
             {
+              "Id": "ba8caea1-7c9d-4ef4-8a99-71b98191f24d",
+              "Kind": "AttributeLayer",
+              "Name": "Attribute Graph",
+              "X": 0,
+              "Y": 0,
+              "PortType": "Float",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": {
+                "Nodes": [
+                  {
+                    "Id": "69229e69-0131-4057-b331-e9ddf3646f00",
+                    "Kind": "ProceduralModel",
+                    "Name": "Procedural Model",
+                    "X": 0,
+                    "Y": 0,
+                    "PortType": "Model",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": {
+                      "Nodes": [
+                        {
+                          "Id": "18ff786d-1269-9860-02d2-174a90af890e",
+                          "Kind": "GeometryShape",
+                          "Name": "Geometry Shape",
+                          "X": 0,
+                          "Y": 0,
+                          "PortType": "Geometry",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [
+                            {
+                              "Id": "shape",
+                              "Type": "string",
+                              "Value": "Disk"
+                            },
+                            {
+                              "Id": "segmentsU",
+                              "Type": "int",
+                              "Value": 32
+                            },
+                            {
+                              "Id": "segmentsV",
+                              "Type": "int",
+                              "Value": 4
+                            },
+                            {
+                              "Id": "size",
+                              "Type": "vector3",
+                              "Value": [
+                                0.12,
+                                1,
+                                0.12
+                              ]
+                            },
+                            {
+                              "Id": "innerRadius",
+                              "Type": "float",
+                              "Value": 0.6
+                            },
+                            {
+                              "Id": "sweepDegrees",
+                              "Type": "float",
+                              "Value": 360
+                            },
+                            {
+                              "Id": "turns",
+                              "Type": "float",
+                              "Value": 2
+                            },
+                            {
+                              "Id": "tubeRadius",
+                              "Type": "float",
+                              "Value": 0.1
+                            },
+                            {
+                              "Id": "capped",
+                              "Type": "bool",
+                              "Value": true
+                            },
+                            {
+                              "Id": "pivotMode",
+                              "Type": "string",
+                              "Value": "Center"
+                            },
+                            {
+                              "Id": "pivot",
+                              "Type": "vector3",
+                              "Value": [
+                                0,
+                                0,
+                                0
+                              ]
+                            },
+                            {
+                              "Id": "pivotVertex",
+                              "Type": "int",
+                              "Value": 0
+                            }
+                          ],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "3642a33d-3e73-4c43-b495-f53f871e372f",
+                          "Kind": "GeometryTransform",
+                          "Name": "Facing",
+                          "X": 462,
+                          "Y": 0,
+                          "PortType": "Geometry",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [
+                            {
+                              "Id": "enabled",
+                              "Type": "bool",
+                              "Value": true
+                            },
+                            {
+                              "Id": "animated",
+                              "Type": "bool",
+                              "Value": false
+                            },
+                            {
+                              "Id": "customPivot",
+                              "Type": "bool",
+                              "Value": false
+                            },
+                            {
+                              "Id": "translateX",
+                              "Type": "float",
+                              "Value": 0
+                            },
+                            {
+                              "Id": "translateY",
+                              "Type": "float",
+                              "Value": 0
+                            },
+                            {
+                              "Id": "translateZ",
+                              "Type": "float",
+                              "Value": 0
+                            },
+                            {
+                              "Id": "rotateX",
+                              "Type": "float",
+                              "Value": 90
+                            },
+                            {
+                              "Id": "rotateY",
+                              "Type": "float",
+                              "Value": 0
+                            },
+                            {
+                              "Id": "rotateZ",
+                              "Type": "float",
+                              "Value": 0
+                            },
+                            {
+                              "Id": "scaleX",
+                              "Type": "float",
+                              "Value": 1
+                            },
+                            {
+                              "Id": "scaleY",
+                              "Type": "float",
+                              "Value": 1
+                            },
+                            {
+                              "Id": "scaleZ",
+                              "Type": "float",
+                              "Value": 1
+                            },
+                            {
+                              "Id": "centerX",
+                              "Type": "float",
+                              "Value": 0
+                            },
+                            {
+                              "Id": "centerY",
+                              "Type": "float",
+                              "Value": 0
+                            },
+                            {
+                              "Id": "centerZ",
+                              "Type": "float",
+                              "Value": 0
+                            }
+                          ],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "1355287b-d389-3897-bfcd-3ce8f2a9bd5d",
+                          "Kind": "GeometryResult",
+                          "Name": "Geometry Result",
+                          "X": 792,
+                          "Y": 0,
+                          "PortType": "Geometry",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        }
+                      ],
+                      "Connections": [
+                        {
+                          "SourceNodeId": "18ff786d-1269-9860-02d2-174a90af890e",
+                          "TargetNodeId": "3642a33d-3e73-4c43-b495-f53f871e372f",
+                          "TargetPortId": "geometry",
+                          "SourcePortId": "value"
+                        },
+                        {
+                          "SourceNodeId": "3642a33d-3e73-4c43-b495-f53f871e372f",
+                          "TargetNodeId": "1355287b-d389-3897-bfcd-3ce8f2a9bd5d",
+                          "TargetPortId": "geometry",
+                          "SourcePortId": "value"
+                        }
+                      ],
+                      "ExposedItems": null,
+                      "AutoDestroyWhenIdle": true,
+                      "WarmupTime": 0,
+                      "WarmupFps": 60,
+                      "FixedStepRate": 0,
+                      "FixedStepMaxSteps": 4,
+                      "FixedSeed": null,
+                      "GameTags": null,
+                      "CurveLut": null,
+                      "PreviewRange": null,
+                      "PreviewMotion": null,
+                      "ResourceIdentities": null,
+                      "TargetEngines": null,
+                      "SortGroups": null,
+                      "LodLevels": null,
+                      "RenderView": null,
+                      "AssetId": null,
+                      "EndWhenIdle": false
+                    },
+                    "Parameters": [
+                      {
+                        "Id": "pointSetName",
+                        "Type": "string",
+                        "Value": "Particles following fluid circle"
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  }
+                ],
+                "Connections": [],
+                "ExposedItems": null,
+                "AutoDestroyWhenIdle": true,
+                "WarmupTime": 0,
+                "WarmupFps": 60,
+                "FixedStepRate": 0,
+                "FixedStepMaxSteps": 4,
+                "FixedSeed": null,
+                "GameTags": null,
+                "CurveLut": null,
+                "PreviewRange": null,
+                "PreviewMotion": null,
+                "ResourceIdentities": null,
+                "TargetEngines": null,
+                "SortGroups": null,
+                "LodLevels": null,
+                "RenderView": null,
+                "AssetId": null,
+                "EndWhenIdle": false
+              },
+              "Parameters": null,
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
               "Id": "2ac2ff6e-38af-4123-99c6-3cd48133a7b4",
               "Kind": "LocalFieldLayer",
               "Name": "Local Field",
               "X": 0,
-              "Y": 0,
+              "Y": 291,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -3522,7 +4525,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 42,
+                                      "start": 41,
                                       "length": 15
                                     }
                                   },
@@ -3539,7 +4542,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 72,
+                                      "start": 70,
                                       "length": 1
                                     }
                                   },
@@ -3549,15 +4552,15 @@
                                     "type": "Float2",
                                     "inputs": [],
                                     "value": [
-                                      0.1,
-                                      0.1
+                                      0.2,
+                                      0.2
                                     ],
                                     "attribute": null,
                                     "uniform": null,
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 84,
+                                      "start": 81,
                                       "length": 16
                                     }
                                   },
@@ -3577,7 +4580,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 112,
+                                      "start": 108,
                                       "length": 22
                                     }
                                   }
@@ -3588,7 +4591,7 @@
                                     "attribute": "Color",
                                     "value": "text_000004",
                                     "sourceSpan": {
-                                      "start": 103,
+                                      "start": 99,
                                       "length": 32
                                     }
                                   },
@@ -3597,7 +4600,7 @@
                                     "attribute": "Lifetime",
                                     "value": "text_000002",
                                     "sourceSpan": {
-                                      "start": 60,
+                                      "start": 58,
                                       "length": 14
                                     }
                                   },
@@ -3615,7 +4618,7 @@
                                     "attribute": "Size",
                                     "value": "text_000003",
                                     "sourceSpan": {
-                                      "start": 76,
+                                      "start": 73,
                                       "length": 25
                                     }
                                   },
@@ -3624,7 +4627,7 @@
                                     "attribute": "Velocity",
                                     "value": "text_000001",
                                     "sourceSpan": {
-                                      "start": 30,
+                                      "start": 29,
                                       "length": 28
                                     }
                                   }
@@ -3730,7 +4733,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 65,
+                                      "start": 64,
                                       "length": 2
                                     }
                                   },
@@ -3748,7 +4751,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 53,
+                                      "start": 52,
                                       "length": 14
                                     }
                                   },
@@ -3763,7 +4766,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 40,
+                                      "start": 39,
                                       "length": 28
                                     }
                                   },
@@ -3781,7 +4784,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 40,
+                                      "start": 39,
                                       "length": 28
                                     }
                                   },
@@ -3798,7 +4801,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 87,
+                                      "start": 85,
                                       "length": 1
                                     }
                                   },
@@ -3813,7 +4816,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 91,
+                                      "start": 89,
                                       "length": 4
                                     }
                                   },
@@ -3828,7 +4831,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 98,
+                                      "start": 96,
                                       "length": 9
                                     }
                                   },
@@ -3846,7 +4849,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 91,
+                                      "start": 89,
                                       "length": 16
                                     }
                                   },
@@ -3864,7 +4867,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 87,
+                                      "start": 85,
                                       "length": 20
                                     }
                                   },
@@ -3881,7 +4884,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 109,
+                                      "start": 107,
                                       "length": 1
                                     }
                                   },
@@ -3898,7 +4901,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 112,
+                                      "start": 110,
                                       "length": 1
                                     }
                                   },
@@ -3917,7 +4920,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 81,
+                                      "start": 79,
                                       "length": 33
                                     }
                                   },
@@ -3932,7 +4935,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 117,
+                                      "start": 114,
                                       "length": 16
                                     }
                                   },
@@ -3949,7 +4952,7 @@
                                     "componentIndex": 0,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 117,
+                                      "start": 114,
                                       "length": 16
                                     }
                                   },
@@ -3966,7 +4969,7 @@
                                     "componentIndex": 1,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 117,
+                                      "start": 114,
                                       "length": 16
                                     }
                                   },
@@ -3983,7 +4986,7 @@
                                     "componentIndex": 2,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 117,
+                                      "start": 114,
                                       "length": 16
                                     }
                                   },
@@ -4003,7 +5006,7 @@
                                     "componentIndex": null,
                                     "resource": null,
                                     "sourceSpan": {
-                                      "start": 117,
+                                      "start": 114,
                                       "length": 16
                                     }
                                   }
@@ -4014,7 +5017,7 @@
                                     "attribute": "Color",
                                     "value": "text_000021",
                                     "sourceSpan": {
-                                      "start": 117,
+                                      "start": 114,
                                       "length": 16
                                     }
                                   },
@@ -4023,7 +5026,7 @@
                                     "attribute": "Position",
                                     "value": "text_000008",
                                     "sourceSpan": {
-                                      "start": 40,
+                                      "start": 39,
                                       "length": 28
                                     }
                                   },
@@ -4146,11 +5149,15 @@
                 "WarmupFps": 60,
                 "FixedStepRate": 0,
                 "FixedStepMaxSteps": 4,
+                "FixedSeed": null,
+                "GameTags": null,
+                "CurveLut": null,
                 "PreviewRange": null,
                 "PreviewMotion": null,
                 "ResourceIdentities": null,
                 "TargetEngines": null,
                 "SortGroups": null,
+                "LodLevels": null,
                 "RenderView": null,
                 "AssetId": null,
                 "EndWhenIdle": false
@@ -4189,13 +5196,17 @@
           "WarmupFps": 60,
           "FixedStepRate": 0,
           "FixedStepMaxSteps": 4,
+          "FixedSeed": null,
+          "GameTags": null,
+          "CurveLut": null,
           "PreviewRange": null,
           "PreviewMotion": null,
           "ResourceIdentities": null,
           "TargetEngines": null,
           "SortGroups": null,
+          "LodLevels": null,
           "RenderView": null,
-          "AssetId": null,
+          "AssetId": "b9811b9e-29aa-464a-a4df-ffc13ce91460",
           "EndWhenIdle": false
         },
         "ArchiveIndex": 0
@@ -4206,6 +5217,7 @@
   "ResourceIdentities": null,
   "TargetEngines": null,
   "SortGroups": null,
+  "LodLevels": null,
   "RenderView": null,
   "AssetId": "b9811b9e-29aa-464a-a4df-ffc13ce91460",
   "Dependencies": {
