@@ -399,6 +399,13 @@ void GlobalGameIoReader::hear(const Fired& signal) noexcept
     store->impl_->droppedSignals.fetch_add(1, std::memory_order_relaxed);
 }
 
+void GlobalGameIoReader::skip() noexcept
+{
+    const auto lock = std::lock_guard<std::mutex>(store->impl_->mutex);
+    inbox.clear();
+    oldest = 0;
+}
+
 void GlobalGameIoReader::fire(Link& link, bool fresh) noexcept
 {
     const auto had = !link.held.empty();

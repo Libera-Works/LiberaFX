@@ -872,6 +872,11 @@ const GlobalGameIo *EffectWorld::globalGameIo() const noexcept
     return impl_->globals ? impl_->globals->store.get() : nullptr;
 }
 
+void EffectWorld::skipGlobalSignals() noexcept
+{
+    if (impl_->owner == std::this_thread::get_id() && !impl_->active && impl_->globals) impl_->globals->skip();
+}
+
 BudgetUsage EffectWorld::budgetUsage() const noexcept { return impl_->budget.usage; }
 
 Result EffectWorld::budgetGroupUsage(std::size_t index, BudgetGroupUsage &out) const noexcept

@@ -127,6 +127,9 @@ class LIBERA_RUNTIME_CORE_API EffectWorld final
     // their packages' values. Several worlds may share one. Owner thread, between advances.
     Result setGlobalGameIo(std::shared_ptr<GlobalGameIo> globals) noexcept;
     const GlobalGameIo* globalGameIo() const noexcept;
+    // A frame of the game in which no effect advances: its global Signals pass by unheard, as they do for a paused effect.
+    // Without this an effect that starts later hears them. Owner thread, between advances.
+    void skipGlobalSignals() noexcept;
     // #289 (docs/design/instance-tags-and-time.md): game-tag operations on the instances this world keeps: every host it
     // advanced, until the host is released to a pool or destroyed. Owner thread, between advances. findByGameTags
     // writes up to capacity hosts and sets count to every match. applyGameTagOperation acts on the hosts that match

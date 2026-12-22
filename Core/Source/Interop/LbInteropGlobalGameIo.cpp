@@ -249,6 +249,16 @@ LiberaResult LIBERA_INTEROP_CALL libera_effect_world_set_global_io(LiberaEffectW
     });
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_effect_world_skip_global_signals(LiberaEffectWorldHandle world)
+{
+    return guarded([&]() -> LiberaResult {
+        auto* native = static_cast<liberafx::EffectWorld*>(nullptr);
+        if (const auto found = effectWorldFind(world, native); found != LIBERA_OK) return found;
+        native->skipGlobalSignals();
+        return LIBERA_OK;
+    });
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_global_io(LiberaSpawnableHostHandle host,
                                                                      LiberaGlobalIoHandle globals)
 {

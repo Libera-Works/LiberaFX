@@ -99,6 +99,9 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_statistics(
    between advances. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_set_global_io(
     LiberaEffectWorldHandle world, LiberaGlobalIoHandle globals);
+/* A frame of the game in which no effect of the world advances: its Signals pass by unheard. Without this an effect that starts
+   later hears the newest of them. Owner thread, between advances. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_skip_global_signals(LiberaEffectWorldHandle world);
 /* For a host that is advanced without a world. BUSY when its world has a store. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_global_io(
     LiberaSpawnableHostHandle host, LiberaGlobalIoHandle globals);

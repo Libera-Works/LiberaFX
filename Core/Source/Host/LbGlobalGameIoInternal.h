@@ -146,6 +146,7 @@ struct GlobalGameIoReader final {
     GlobalGameIoReader& operator=(const GlobalGameIoReader&) = delete;
 
     void hear(const global_game_io_detail::Fired& signal) noexcept; // the game fired it
+    void skip() noexcept; // what waits in the inbox is not heard
     static auto hasGlobals(const SpawnableHost& host) noexcept -> bool;
     void attach(std::shared_ptr<GlobalGameIo> value);
     void join(SpawnableHost& host); // a host without globals is ignored

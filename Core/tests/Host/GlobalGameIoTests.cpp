@@ -157,6 +157,13 @@ void signals(const Fixtures& data)
     world.step({});
     world.step({second.value});
     require(count(second.events(), "Struck") == 0, "an advance of nobody takes it too");
+    require(globals.set(kLbWind, {4, 5, 6}) == LIBERA_OK && globals.fire(kLbStrike) == LIBERA_OK, "set and fire");
+    require(libera_effect_world_skip_global_signals(world.value) == LIBERA_OK, "a frame without an advance");
+    require(globals.fire(kLbHit, 0) == LIBERA_OK, "fire");
+    world.step({second.value});
+    const auto skipped = second.events();
+    require(count(skipped, "Struck") == 0 && count(skipped, "HitEcho") == 1 && last(skipped, "WindNow") == vec(4, 5, 6), "the Signals pass by, the values stay");
+    (void)globals.take();
     // A released effect is no longer there to answer.
     require(globals.fire(kLbHit, 3) == LIBERA_OK, "fire");
     world.step({second.value, first.value});
