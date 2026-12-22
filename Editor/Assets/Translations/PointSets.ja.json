@@ -208,7 +208,7 @@
   "PointSet.Library.Used": "{0} を読みます。",
   "PointSet.Library.Choose": "先にライブラリの Point Set を選んでください。",
   "PointSet.Node.EmitFromShape": "形状から放出",
-  "PointSet.Help.EmitFromShape": "新しいパーティクルごとに、Attribute Graph の形状の上の場所を出します。点・表面・縁・内側から選びます。「エミッターに従う」がオンなら、場所はエフェクトと一緒に動き、回ります。オフセットは形状自身の空間で足されます。モディファイアのない球と箱の内側では、法線は真ん中からの向きです。ほかの立体の内側では、その場所の外側にある表面の法線です。",
+  "PointSet.Help.EmitFromShape": "新しいパーティクルごとに、Attribute Graph の形状の上の場所を出します。点・表面・縁・内側から選びます。「エミッターに従う」がオンなら、場所はエフェクトと一緒に動き、回ります。オフセットは形状自身の空間で足されます。内側の場所の法線は、表面の法線ではなく、真ん中からの向きです。",
   "PointSet.EmitShape": "形状",
   "PointSet.EmitPosition": "位置",
   "PointSet.EmitNormal": "法線",

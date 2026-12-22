@@ -102,7 +102,7 @@ Play the preview: the particles leave the sphere's surface. Set **Pick** to **Ve
 * **Pick:** **Inside**, **Surface** (evenly by area), **Edge** (of a Circle, or along a line) or **Points**.
 * **Offset** moves the place in the shape's own space. **Follow emitter** moves and turns the place with the effect.
 * **Location** is for **Read Point Attributes** (UV0, Color and your own attributes). A place inside a shape, or on the edge of a circle, has none.
-* **Normal** points outwards. For **Inside** of a sphere or box without modifiers it is the direction from the middle; for the inside of any other solid it is the normal of the skin that lies outwards from the place.
+* **Normal** points outwards. For **Inside** it is the direction from the middle, for every solid. For the normal of the skin use **Surface**.
 * **Inside** fills every solid evenly by volume, also after a Twist, Taper or small Bend. It needs a middle that sees the whole skin: a torus, or a shape that is bent far, cannot be filled. A shape that changes while it plays, and one with a **Point Set Weight**, cannot be filled either.
 * A circle with two different sizes is a stretched circle: **Edge** gives more places where it is narrow.
 

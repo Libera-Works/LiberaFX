@@ -208,7 +208,7 @@
   "PointSet.Library.Used": "Reading {0}.",
   "PointSet.Library.Choose": "Choose a library Point Set first.",
   "PointSet.Node.EmitFromShape": "Emit from Shape",
-  "PointSet.Help.EmitFromShape": "Gives each new particle a place on a shape of the Attribute Graph: on its points, its surface, its edge or inside it. Follow emitter moves and turns the place with the effect. Offset is added in the shape's own space. Inside a sphere or box without modifiers, Normal is the direction from the middle; inside any other solid it is the normal of the skin outwards from the place.",
+  "PointSet.Help.EmitFromShape": "Gives each new particle a place on a shape of the Attribute Graph: on its points, its surface, its edge or inside it. Follow emitter moves and turns the place with the effect. Offset is added in the shape's own space. Inside a shape, Normal is the direction from the middle, not the normal of the skin.",
   "PointSet.EmitShape": "Shape",
   "PointSet.EmitPosition": "Position",
   "PointSet.EmitNormal": "Normal",

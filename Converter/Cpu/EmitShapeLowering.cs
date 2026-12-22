@@ -205,7 +205,9 @@ internal static class EmitShapeLowering
                 edges.Add(new(sample, read, "location", "location"));
                 Output("location", new(sample, "location"));
                 position = Moved(inside ? Within(new(read, "Position"), Middle(source)) : new(read, "Position"), offset, wired);
-                normal = () => new(read, "Normal");
+                // The normal of a place inside is its direction from the middle, as the formulas give it: a solid with a small
+                // Taper sends its particles where the bare one does.
+                normal = () => inside ? Op("NormalizeVector3", "outward", [], ("a", Op("SubtractVector3", "from middle", [("b", "vector3", Middle(source))], ("a", new Value(read, "Position"))))) : new(read, "Normal");
             }
             if (Parameter("followEmitter").ValueKind == JsonValueKind.True)
             {

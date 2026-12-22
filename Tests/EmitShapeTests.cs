@@ -107,19 +107,26 @@ internal static partial class EmitShapeTests
     private static GraphNodeSnapshot FromShape(string name, string pick, double[]? offset = null, bool follow = false) => Node("EmitFromShape",
         ("pointSet", "string", name), ("pick", "string", pick), ("offset", "vector3", offset ?? [0, 0, 0]), ("followEmitter", "bool", follow));
 
-    // CpuFountain with a Spawn that takes Position and Velocity from the first node's first two outputs.
+    // CpuFountain with a Spawn that takes Position and Velocity from the first node's first two outputs. The normal is the
+    // colour too: a particle snapshot has no velocity.
     private static GraphSnapshot Scene(GraphNodeSnapshot[] shapes, GraphNodeSnapshot emitter, string position = "position", string normal = "normal",
         GraphNodeSnapshot[]? more = null, GraphConnectionSnapshot[]? wires = null)
     {
         var sample = ParticleSamples.Create("CpuFountain");
         var entry = Node("CpuParticleStageEvent");
         var output = Node("CpuParticleAttributesOutput");
+        var (lanes, four, colour) = (Node("BreakVector3"), Node("ComposeVector4"), Node("Vector4ToColor"));
         GraphSnapshot Spawn(GraphSnapshot graph) => graph with
         {
             Nodes = [.. graph.Nodes.Select(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpawn" ? node with
             {
-                ChildGraph = new([entry, emitter, output, .. more ?? []],
-                    [new(entry.Id, output.Id, "signal", "then"), new(emitter.Id, output.Id, "position", position), new(emitter.Id, output.Id, "velocity", normal), .. wires ?? []])
+                ChildGraph = new([entry, emitter, output, lanes, four, colour, .. more ?? []],
+                    [new(entry.Id, output.Id, "signal", "then"), new(emitter.Id, output.Id, "position", position), new(emitter.Id, output.Id, "velocity", normal),
+                     new(emitter.Id, lanes.Id, "a", normal), new(lanes.Id, four.Id, "r", "x"), new(lanes.Id, four.Id, "g", "y"), new(lanes.Id, four.Id, "b", "z"),
+                     new(four.Id, colour.Id, "a", "value"), new(colour.Id, output.Id, "color"), .. wires ?? []])
+            } : CpuParticleSchema.Name(node.Kind) == "CpuParticleUpdate" ? node with // Update would colour them again
+            {
+                ChildGraph = node.ChildGraph! with { Connections = [.. node.ChildGraph.Connections.Where(edge => edge.TargetPortId != "color")] }
             } : node.Kind.Value == "CpuParticle" ? node with { ChildGraph = Spawn(node.ChildGraph!) } : node)]
         };
         var layer = GraphLayers.Find(Shapes(shapes), GraphLayer.Attribute)!;
@@ -262,7 +269,7 @@ internal static partial class EmitShapeTests
     {
         private readonly nint _library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
 
-        /// <summary>Position and velocity of all particles, at the end of the step they are born in, exactly as Core has them.</summary>
+        /// <summary>Position and colour (the normal of the scene) of all particles, at the end of the step they are born in, exactly as Core has them.</summary>
         public Lanes[] Particles(GraphSnapshot graph, double step = .5)
         {
             var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));

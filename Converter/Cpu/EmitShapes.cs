@@ -113,11 +113,12 @@ public static class EmitShapes
         return new(name, source, faces?.Ability, false, bare, recipe.GeometryRows is not null || recipe.Modifiers.Any(On), Unfilled(graph, output, source, recipe), faces?.Middle);
     }
 
-    // The pyramids of a solid are weighed once, from its form at the start, and stand in the place of any other weights.
+    // The pyramids of a solid are weighed once, from its form at the start, and stand in the place of any other weights; the
+    // middle is a number of the program. So a wire into the shape counts as moving, whatever feeds it.
     private static string? Unfilled(GraphSnapshot graph, GraphNodeSnapshot output, GraphNodeSnapshot source, ProceduralRecipe recipe)
     {
         if (Frozen(output) || Services.PointSets.PointSetLibrary.Use(source) is not null) return "NotReady";
-        if (recipe.AnimatedBase || GeometryBudget.Changing(ProceduralGeometryGraph.Rows(recipe), _ => 0)[^1] ||
+        if (recipe.AnimatedBase || graph.Connections.Any(edge => edge.TargetNodeId == source.Id) || GeometryBudget.Changing(ProceduralGeometryGraph.Rows(recipe), _ => 0)[^1] ||
             PointSetTable.Constrain(graph, output.Id) is not null || PointSetTable.ConstraintShapeCards(graph, output.Id).Count != 0) return "Moves";
         return PointSetTable.Source(graph, output.Id)?.Weighting is not null ? "Weighted" : null;
     }

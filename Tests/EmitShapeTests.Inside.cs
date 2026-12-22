@@ -2,7 +2,9 @@ using System.Text.Json;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Bake;
 using LiberaFx.Services.Gpu;
+using LiberaFx.Services.Preview;
 using LiberaFx.Services.Procedural;
 
 namespace LiberaFx.Tests;
@@ -43,6 +45,8 @@ internal static partial class EmitShapeTests
             Require(places.Length > 2000, $"{label}: {places.Length} particles are too few.");
             // Pulled in by a thousandth: a place on the skin itself has no clear answer.
             Require(places.All(place => Within(corners, [.. Enumerable.Range(0, 3).Select(lane => faces.Middle![lane] + (place[lane] - faces.Middle[lane]) * .999)])), $"{label}: every place is inside.");
+            // Lanes 3 to 5 hold the colour, which the scene takes from Normal.
+            Require(places.All(place => Outwards(place, faces.Middle!)), $"{label}: the normal is the direction from the middle: " + string.Join("; ", places.Where(place => !Outwards(place, faces.Middle!)).Take(4).Select(place => string.Join(", ", Enumerable.Range(0, 6).Select(lane => place[lane].ToString("0.0000"))))) + " around " + string.Join(", ", faces.Middle!));
             // The share of the lower and of the inner half of the volume, against a fine grid of the solid.
             var low = Enumerable.Range(0, 3).Select(lane => corners.Min(corner => corner[lane])).ToArray();
             var high = Enumerable.Range(0, 3).Select(lane => corners.Max(corner => corner[lane])).ToArray();
@@ -70,7 +74,28 @@ internal static partial class EmitShapeTests
         Require(Refused(Scene([horn], FromShape("Solid", "inside"))).Contains(EmitShapes.Text("Bent", "Solid"), StringComparison.Ordinal), "A horn that is bent far cannot be filled.");
         var moving = Solid("Box", [2, 4, 2], taper with { Flags = taper.Flags | 16 });
         Require(Refused(Scene([moving], FromShape("Solid", "inside"))).Contains(EmitShapes.Text("Moves", "Solid"), StringComparison.Ordinal), "A moving shape cannot be filled: " + Refused(Scene([moving], FromShape("Solid", "inside"))));
-        Require(Refused(Weighed(Scene([tapered], FromShape("Solid", "inside")))).Contains(EmitShapes.Text("Weighted", "Solid"), StringComparison.Ordinal), "Weights belong to the surface.");
+        var inside = Scene([tapered], FromShape("Solid", "inside"));
+        void Stops(GraphSnapshot scene, string reason, string label) =>
+            Require(Refused(scene).Contains(EmitShapes.Text(reason, "Solid"), StringComparison.Ordinal), $"{label}: {Refused(scene)}");
+        Stops(Behind(inside, Node(PointSetTable.WeightKind, ("attribute", "string", "Position"), ("lane", "string", "y"))), "Weighted", "Weights belong to the surface");
+        Stops(Behind(inside, Node(PointSetConstraintCompilation.Kind)), "Moves", "A constraint moves the points");
+        // Frozen points: the output carries them, and the live shape behind it is not read.
+        var live = Behind(inside, null);
+        var output = GraphLayers.Find(live, GraphLayer.Attribute)!.ChildGraph!.Nodes.Single(node => node.Kind.Value == PointSetTable.OutputKind);
+        var frozen = PointSetBaker.FrozenParameters(output, PointSetBaker.Freeze(live, output, PreviewNativeLibrary.ResolveLibraryPath()));
+        Stops(InAttributes(live, graph => graph with { Nodes = [.. graph.Nodes.Select(node => node.Id == output.Id ? node with { Parameters = frozen } : node)] }), "NotReady", "Frozen points");
+        // A value from a wire: the game or a Live input could change it, though nothing animates it. With and without a modifier.
+        // No node of the Attribute Graph gives a value today, so the document is refused first; the reason stands behind that.
+        foreach (var (label, node) in new[] { ("tapered box", tapered), ("bare sphere", Solid("Sphere", [1, 1, 1])) })
+        {
+            var stage = ProceduralGeometryGraph.Rows(ProceduralResourceSchema.ReadEffective(node))[^1].Id;
+            var wired = Node("FloatX4");
+            var scene = InAttributes(Scene([node], FromShape("Solid", "inside")), graph => new([.. graph.Nodes, wired],
+                [.. graph.Connections, new(wired.Id, node.Id, ProceduralResourceSchema.Port(stage, 0), "value")]));
+            Require(Failure(scene)?.Contains("is not usable in the Attribute Graph", StringComparison.Ordinal) == true, $"{label}: a value cannot be wired: {Failure(scene)}");
+            var source = EmitShapes.Find(scene, "Solid")!;
+            Require(source.Bare is null && EmitShapes.ExportRefusal(source, EmitPick.Inside) == "Moves", $"{label}: a wired value counts as moving.");
+        }
 
         // The Spawn step of GPU particles reads the same set.
         var gpu = PointSetGpuTests.Graph();
@@ -98,16 +123,27 @@ internal static partial class EmitShapeTests
         })]
     };
 
-    // The shape card's name becomes an output with a Point Set Weight before it.
-    private static GraphSnapshot Weighed(GraphSnapshot scene)
+    // The shape card's name becomes an output, with a card before it.
+    private static GraphSnapshot Behind(GraphSnapshot scene, GraphNodeSnapshot? between) => InAttributes(scene, graph =>
+    {
+        var card = graph.Nodes.Single();
+        var output = Node(PointSetTable.OutputKind, ("name", "string", ShapeCards.Name(card)));
+        var source = card with { Parameters = [.. card.Parameters!.Where(value => value.Id != ShapeCards.NameParameter)] };
+        return between is null ? new([source, output], [new(card.Id, output.Id, "model", "value")])
+            : new([source, between, output], [new(card.Id, between.Id, "value", "value"), new(between.Id, output.Id, "model", "value")]);
+    });
+
+    private static GraphSnapshot InAttributes(GraphSnapshot scene, Func<GraphSnapshot, GraphSnapshot> change)
     {
         var layer = GraphLayers.Find(scene, GraphLayer.Attribute)!;
-        var card = layer.ChildGraph!.Nodes.Single();
-        var weight = Node(PointSetTable.WeightKind, ("attribute", "string", "Position"), ("lane", "string", "y"));
-        var output = Node(PointSetTable.OutputKind, ("name", "string", ShapeCards.Name(card)));
-        var graph = new GraphSnapshot([card with { Parameters = [.. card.Parameters!.Where(value => value.Id != ShapeCards.NameParameter)] }, weight, output],
-            [new(card.Id, weight.Id, "value", "value"), new(weight.Id, output.Id, "model", "value")]);
-        return scene with { Nodes = [.. scene.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = graph } : node)] };
+        return scene with { Nodes = [.. scene.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = change(layer.ChildGraph!) } : node)] };
+    }
+
+    private static bool Outwards(Lanes place, float[] middle)
+    {
+        var arm = Enumerable.Range(0, 3).Select(lane => place[lane] - middle[lane]).ToArray();
+        var length = Math.Sqrt(arm.Sum(value => value * value));
+        return length < 1e-3 || Enumerable.Range(0, 3).All(lane => Math.Abs(arm[lane] / length - place[lane + 3]) < 1e-3);
     }
 
     // The faces around a point fill the whole view from the inside, and nothing of it from the outside (the winding number).
