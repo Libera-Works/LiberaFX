@@ -8,7 +8,7 @@ format; everything else is internal and may change.
 | Choice | State |
 |---|---|
 | U1 one file, U7 the DLL contract's name | as recommended (project coordination, 2026-12-20) |
-| U3 what a package records about its packs | decided with #326; nothing is recorded now (project coordination, 2026-12-20) |
+| U3 what a package records about its packs | the pack's id and table hash, and only when the effect uses a shader function of the pack; no header flag (project coordination, 2026-12-20; shared-contracts §8.7, a trial). Proposed since: also its version, and a hash that covers only the operators' inputs (§8.8, waits for a decision) |
 | U2 the choice of packs is in `project.lfxsettings` | follows from #324: the command line follows the same choice. The file lists the packs that are **not** used |
 | U5 a missing pack keeps the node | follows from #323 and #117 |
 | U6 `graph` is a short formula, for example `0.5 + 0.5 * sin(time)` | decided by the user, 2026-12-20 |

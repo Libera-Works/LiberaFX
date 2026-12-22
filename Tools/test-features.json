@@ -315,7 +315,7 @@
       ],
       "dependsOn": [],
       "tests": {
-        "dotnet": ["--graph-type-diagnostics", "--conversion-registry", "--unknown-nodes", "--node-packs", "--tags", "--history-archives", "--graph-layers", "--editor-checks"]
+        "dotnet": ["--graph-type-diagnostics", "--conversion-registry", "--unknown-nodes", "--node-packs", "--project-shader", "--tags", "--history-archives", "--graph-layers", "--editor-checks"]
       },
       "smoke": {
         "dotnet": ["--graph-type-diagnostics", "--unknown-nodes"]
@@ -1281,6 +1281,14 @@
         "Converter/Gpu/GpuNodePacks.cs",
         "Converter/Gpu/NodePackFile.cs",
         "Converter/Gpu/NodePackFormula.cs",
+        "Converter/Gpu/NodePackShader.cs",
+        "Converter/Cli/ProjectShaderCommand.cs",
+        "Tests/ProjectShaderTests.cs",
+        "Plugins/Godot/src/Gpu/LiberaFxGodotProjectShader.*",
+        "Plugins/Godot/liberafx_export_plugin.gd",
+        "Plugins/Godot/Tests/project_shader_smoke.gd",
+        "Plugins/Godot/Tests/project_shader_export_smoke.gd",
+        "Plugins/Godot/Tests/project_shader_game_smoke.gd",
         "Converter/Gpu/ProjectNodePacks.cs",
         "Converter/Gpu/GpuOrientation.cs",
         "Converter/Gpu/GpuStoredAttributes.cs",
@@ -1459,7 +1467,7 @@
           "Libera.Runtime.Spawnable.GpuFixture",
           "Libera.Runtime.Spawnable.RootGpuFixture"
         ],
-        "godot": ["gpu_canonical", "gpu_scope_smoke", "shader_cache_smoke", "gpu_start_programs_smoke"],
+        "godot": ["gpu_canonical", "gpu_scope_smoke", "shader_cache_smoke", "gpu_start_programs_smoke", "project_shader_smoke", "project_shader_export_smoke", "project_shader_game_smoke"],
         "unity": [
           "LiberaFx.Unity.Editor.LiberaGpuVerification.Run",
           "LiberaFx.Unity.Editor.LiberaGpuPlayModeVerification.Run",
@@ -5583,6 +5591,7 @@
     {"kind": "dotnet", "name": "--metaball-fixture", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--particle-benchmark-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--engine-comparison-fixtures", "reason": "fixture writer (Tools/Benchmarks engine comparisons)"},
+    {"kind": "dotnet", "name": "--project-shader-benchmark", "reason": "fixture writer (Tools/Benchmarks/Measure-ProjectShader.py)"},
     {"kind": "dotnet", "name": "--particle-goal-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--morph-color-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--point-set-fixtures", "reason": "fixture writer"},

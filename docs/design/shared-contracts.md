@@ -488,8 +488,7 @@ hooks, every operator that is "C# by nature" today becomes pack code instead of 
 **Versioning.**
 
 - A pack has a semver `version`. Its `apiVersion` range follows the extension SDK rules.
-- A package records the pack id, the pack version and a content hash for each operator it uses. (Not built; decided with #326,
-  see [node-pack-contract.md](node-pack-contract.md) U3. Formula operators need no record.)
+- A package records the packs of the shader operators it uses: §8.8. Formula operators need no record.
 - A graph whose pack is missing keeps its nodes. They show as missing (as missing custom nodes do today) and conversion
   fails with the pack's name.
 - The package format stays version 1.
@@ -610,6 +609,178 @@ program. It must then take the stride out of the hashed text and store it in hea
 how to convert the file. `Tools/Convert-GpuOperatorNames.py` (file or folder, `--dry-run`) rewrites only the `op` values of GPU nodes and keeps every other byte; bundled samples are
 converted with it. The 18 frozen past assets with GPU Particles were converted once too, by the user's decision of 2026-12-19
 ([past-assets.md](past-assets.md)).
+
+### 8.7 #326: the trial of one project shader operator (2026-12-20)
+
+**Built as a trial: Godot, simulation only (`project_shader_smoke`; in an exported game `project_shader_game_smoke`).** The trial answers: does one `.lsl` function of a project run in an engine with right values, and what does it cost?
+
+**Engine: Godot.** It is the only one where a project can replace the interpreter without a build step.
+
+| | How the interpreter reaches the GPU today | What a project variant needs |
+|---|---|---|
+| **Godot** | GLSL text inside the plugin, compiled by the engine on first use and kept for the process (`sharedCompute`) | other text at the same place; no plugin build, no import |
+| Unity | `.compute` files loaded by name from `Resources` | files under `Assets/` and another name to load; Unity imports them with FXC, the slowest compiler here |
+| Unreal | global shaders of the plugin, `.usf` | a stub include that the project's folder replaces. `/LiberaProject` is mapped already (#300), but every shader that includes it compiles again, for each platform |
+
+**One interpreter for each project, not one for each pack.** All packs that are switched on go into it, and it takes the place of the shipped one for
+every system of the project. Pools and batches (#225, #274, #336) group by template and layout, so they do not notice it. The price: each effect
+pays for the larger shader, also one that uses no project operator. This is measured below.
+
+**What is built**
+
+1. *Pack file:* `"lsl": "StudioWobble"` instead of `graph`, and `shaders/*.lsl` in the pack. The function takes one float for each input and gives one
+   float. It is called once for each lane, from one place, and a result that is not finite becomes 0, as for the built-in maths. Policies in the trial:
+   `FloatUnary` and `FloatBroadcast`, 1 to 4 inputs. The shader rules of the SDK are checked; names start with the project's owner.
+   **Floats in, a float out:** the function sees no buffer and no field of the record, so that the layout can change (#225). The converter refuses names that
+   start with `Libera`, `#` lines, other parameter types and other policies, and names the file and the line. It is a check for mistakes, not a wall.
+   Opening such a project runs shader text only, no C#, so the question of trust of #325 does not come up.
+2. *Shader:* one branch `op >= 1024` in `LiberaGpuPureOperation`, written only into a project variant, at two places that the converter looks up in the shipped source (it stops when they are gone). **The shipped shaders
+   stay byte-identical.** Five modules have a copy of the interpreter (simulation, Render Graph and its batched form, two topology ones). The trial
+   writes the simulation's only; an operator in a Render Graph is refused.
+3. *Converter:* `LiberaFxConverter shaders --project <file> --nodes <folder> --engine godot --outdir <folder>` writes one file,
+   `libera-interpreter.json`: the shader text, the packs with their hashes and numbers, and the hash of the shipped text it was made from. One file, because
+   text and numbers must fit together; not `.glsl`, because Godot imports that by itself. Numbers follow §8.6. The pack's hash also covers each operator's inputs and type policy and the `.lsl` text (line
+   ends do not count): a package made with another text is refused, not drawn wrongly.
+4. *Package:* `operatorPacks` names the project's pack only when a packet uses one. Other packages stay byte-identical.
+5. *Core:* the operator table becomes data that an engine can extend with that file, and packet validation takes number of inputs and types of a project
+   operator from it. A runtime without the pack refuses the package by name. **That is what the new header flag of U3 was for, so no flag is needed.**
+6. *Godot:* the project setting `libera_fx/shaders/project_interpreter` names the file. Nothing set: exactly as now. An export plugin puts the file into the
+   exported game, which would leave it out otherwise (`project_shader_export_smoke`).
+7. *A function that does not compile* is one error with the pack's file and line. The project then runs on the shipped interpreter: effects without
+   project operators play, the others are refused by the pack's name. The same happens when the file is missing or was made for another plugin version.
+   This cost little: the text is one more entry of the same program cache.
+8. *After a plugin update* whose interpreter text changed, the error says that the file was made for another version and names the command,
+   `LiberaFxConverter shaders --project`, to run again with the converter of the new version. Only that one file is made again; the packages keep their packs' hashes.
+
+The trial runs an operator in Spawn and Update only. It has no CPU side (#327).
+
+**What is measured.** The project operator computes exactly what a built-in one does (`Smoothstep`, three inputs):
+
+| Question | Compared | Quiet machine |
+|---|---|---|
+| Right values | project operator beside the built-in one and beside Core's CPU result, for the edge values of §5 | no |
+| Build time, Godot | text to SPIR-V and pipeline creation: shipped, with 1 and with 32 operators | yes |
+| Build time, the others | the same variant through `fxc` and `dxc` from the command line, without an engine: time and number of instructions | yes |
+| Run time of the operator | the same kernel with the built-in operator, with the project operator, and as a `graph` formula; GPU time of the dispatch at 1 million particles | yes |
+| Run time of everybody else | a bundled effect without project operators, shipped shader against variants with 1 and 32 operators | yes |
+
+`Tools/Benchmarks/Measure-ProjectShader.py` takes all of them. The last row decides whether one interpreter for each project is right.
+
+**Known without a quiet machine**
+
+- Size: 1 function adds 0.4 % to the DXIL of the simulation (154,696 to 155,288 bytes) and 49 instruction slots to the 11,902 that fxc makes of it.
+- dxc needs about 4 s for the simulation, shipped or with 1 function. **fxc needs minutes:**
+  302 s for the shipped one and 160 s with 1 function, one run each on a busy machine, so only the size of the number counts.
+- The compilation happens at the first play of any GPU effect, or in the prewarm of #304 when the game calls it. A project variant moves that stop, it adds
+  no second one: the shipped text is compiled only when the project's fails.
+
+**Measured** (quiet machine, 2026-12-21, Godot, 1 million particles, commit 60a587031 of the trial)
+
+| | Shipped | 1 function | 32 functions |
+|---|---|---|---|
+| Dispatch, the project's curve against the built-in one | - | -3.4 % | +2.2 % |
+| Dispatch, effects without project operators | - | within 0.6 % | curl +0.7 %, the others within noise |
+| First pipeline creation in Godot | 4.68 s | 4.69 s | 4.82 s |
+| dxc | 1.7 s | 1.7 s | 1.8 s |
+
+One interpreter for each project is right: those who do not use an operator pay nothing that can be seen. The open cost is fxc in Unity.
+
+**The other engines (plan for #327; read from the code, not tried)**
+
+Shared by both, first: the operator in the Render Graph and the topology copies of the interpreter (five modules, the same branch), and
+the shader sources beside the converter. Today `shaders --project` reads them from a checkout (`--root`); a user with an installed converter has none.
+Small work, low risk.
+
+| | Unity | Unreal |
+|---|---|---|
+| Shader | The converter writes the `.compute` files into a `Resources` folder of the project under other names; the load calls of the five interpreter shaders ask for those first | One generated include in `/LiberaProject` (mapped already, #300), and a stub in the plugin that the five `.usf` files include |
+| Numbers and packs | `setProjectOperators` needs a C ABI function (added at the end); the JSON beside the shaders as a `TextAsset` | Core is linked in: read the file at module start, before the first package |
+| A function that does not compile | Unity reports it at import; `ComputeShader.HasKernel` is false, then fall back as in Godot. Line numbers through `#line` | Global shaders that do not compile stop the editor with a dialog. The converter therefore compiles the text with dxc and writes nothing when that fails |
+| Cooked game | `Resources` is always included | The shader library has it when the cook saw the folder; the JSON needs an entry in the files to stage |
+| Work | Medium: loading and fallback are small, most of it is the import time below and its tests | Large: stub, start order, staging, and a test in a cooked game |
+| Risk | Medium. The fxc time is known; the ways round it are not tried in Unity | High. Not known: whether an installed engine and the shared derived data notice a changed file in `/LiberaProject`, and how many shaders compile again |
+| Try first | One `.compute` with `use_dxc` in a D3D12 and a D3D11 project | Change one line of a mapped include in an installed engine; then the same in a cooked game |
+
+Unity goes first: its risk can be measured in one step, and nothing in it can stop the editor.
+
+**fxc in Unity: 160 to 300 s for each change of a function.** It is the time of the whole interpreter: the shipped one, without any project function, takes as long. Proposal, in this order:
+
+1. **Write only what changed.** The converter leaves a file alone when its text is the same, so Unity imports nothing. The text depends on the
+   project's `lsl` operators only: work on effects, on `graph` formulas and on other packs' data never starts a compiler.
+2. **dxc where the graphics API allows it.** `#pragma use_dxc` for D3D12 and Vulkan: seconds instead of minutes. Only D3D11 needs fxc. The converter writes
+   two files that hold the same text, one with `only_renderers d3d11` and one with dxc for the rest; a project without D3D11 in its list
+   never compiles the first.
+3. **Check before the import.** The converter compiles the text with dxc and reports a mistake with file and line in seconds, before any
+   engine sees it. A mistake then never costs an fxc run.
+4. **Write the function as `graph` where possible.** A formula needs no shader at all and is the advice in the docs.
+
+What stays: a D3D11 project waits for fxc once for each change of a shader function, and every computer without a shared import cache does so once. Not
+recommended: skipping fxc's optimizer in the editor. It makes another shader than the one in the game, and the cost of the interpreter would be measured wrongly.
+
+**Not known yet**
+
+- Godot: whether stored SPIR-V instead of text is worth it. It would remove a part of the stop at first use, not the pipeline.
+- One shader for each project means that two effects packages made for different projects cannot run in one game, unless both packs are installed there.
+
+### 8.8 What a package records about the packs of its shader operators (proposal, 2026-12-22, #326)
+
+**Not built as described here; waits for a decision.** It fixes a part of the package format, so it must be settled before RC. The trial (§8.7) records the
+pack's id and one hash over the whole pack, shader text included.
+
+**What can go wrong.** A package holds the operator's name and which values go into which input. The function itself is only in the game's
+shaders. So a package cannot hold half of an old function; what can differ is the *call*:
+
+| Changed in the pack after the export | Trial | Proposal | Why |
+|---|---|---|---|
+| The maths of a function | refused | **plays, with the new maths** | U4: a change must reach every effect that uses the operator. The built-in table hash does not cover the maths either (§8.6) |
+| An input added, removed, renamed or moved; another type or `typePolicy` | refused | **refused** | values would go into the wrong input without an error |
+| Another operator of the pack added, removed or changed | refused | **plays** | this effect does not use it. Numbers are found by name when the package loads |
+| The operator removed or renamed | refused | **refused**, names the operator | nothing can run it |
+| The pack is not in the game's interpreter | refused | **refused**, names the pack | as now |
+
+**The record.** One entry for each pack in `operatorPacks`, with one new field:
+
+```json
+"operatorPacks": [
+  { "id": "libera.nodes.gpu", "table": "9f03c2aa" },
+  { "id": "studio.nodes.fx", "version": "1.2.0", "table": "5be1d07c" }
+]
+```
+
+- `version`: the pack's own version at the export. **It is only told, never compared** (U4: no comparison of versions). It makes the
+  message useful. The built-in pack has none, so packages without project operators stay byte-identical. A project pack without it is refused as broken.
+- `table`: for a project pack, FNV-1a (32 bits, as the packet header) over one line for each operator **this packet uses**, by operator id in ordinal order:
+  `<id> <typePolicy> <input id>:<type> ...`. The built-in pack keeps its generated hash.
+- The 64-byte packet header does not change: its hash runs over `id=table` as before. No header flag, no new format version.
+- `libera-interpreter.json` gets each pack's `version`, and for each operator `typePolicy` and the inputs with id and type instead of their number. Core
+  works out the same line from it, so the engine needs no hash from the converter and the two cannot disagree on the rule without a test noticing.
+
+**Where it is checked.** In Core, once, while a package loads (`resolveOperators`), for the three engines alike. Nothing per frame.
+
+**Messages** (the package's path comes first, as today):
+
+| Case | Message |
+|---|---|
+| Pack missing | `GPU node pack 'studio.nodes.fx' 1.2.0 is not in this game's shaders. Run LiberaFxConverter shaders --project with the pack switched on.` |
+| Operator missing | `GPU node pack 'studio.nodes.fx' in this game's shaders (1.3.0) has no operator 'Step'; the effect was exported with 1.2.0.` |
+| Call differs | `The inputs of 'studio.nodes.fx/Step' changed: the effect was exported with pack version 1.2.0, this game's shaders have 1.3.0. Export the effect again, or write the shaders again if they are older.` |
+
+When both versions are the same text, the last message says so ("both 1.2.0, but the pack was changed without a new version"). With several operators the
+message names all that the packet uses from the pack, because a hash cannot say which one differs.
+
+**What it costs an author.** A new formula in a function: write the shaders again, no effect is exported again. Changed inputs: export the effects
+that use this operator; a batch export does it.
+
+**Alternatives**
+
+| | For | Against |
+|---|---|---|
+| **A. Hash over the calls that the packet uses (recommended)** | refuses exactly what would be wrong; follows U4 | a package plays with maths its author never saw, which U4 wants |
+| B. Hash over the whole pack and its text (the trial) | package and shader are always of one state | every edit of any function stops every effect of the pack until all are exported again; against U4 |
+| C. Compare the version | simple to explain | relies on authors who raise it; U4 says no comparison |
+
+**To build:** converter (`NodePackShader.Table`, the packs of a compiled kernel, the interpreter file), Core (`setProjectOperators`, `resolveOperators`),
+tests on both sides with one shared example of the hashed text, and fixtures for the two refusals in Godot. The rest of the trial stays as it is.
 
 ## 9. Stages
 
