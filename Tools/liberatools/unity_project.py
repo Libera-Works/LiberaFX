@@ -93,6 +93,14 @@ def batch_arguments(project: Path, method: str, major: int, draws: bool = False)
     return arguments + (['-enable-builtin-rp-fallback'] if draws and major >= 7000 else [])
 
 
+def copy_library(source: Path, target: Path) -> None:
+    """Copies the Library of one project into another. Unity's build graph (Library/Bee/*.dag*) stays out: it names the pipe of
+    the assembly post-processor, which has the project's path in its name, and the first compilation in the copy would wait for
+    the other project's pipe for 60 seconds. Unity writes a new graph in under a second; what was compiled is kept."""
+    graphs = [f'Bee/{file.name}' for file in (source / 'Bee').glob('*.dag*')]
+    files.copy_tree(source, target, skip=tuple(graphs))
+
+
 # --- Staging -----------------------------------------------------------------------------------------------------
 def stage_package(repo: Path, project: Path, native_library: Path | None) -> None:
     """Copies the repository's Unity package into an isolated project, with the packages and settings the checks need."""

@@ -215,6 +215,7 @@ UNITY_VERIFICATIONS = {
 
 def unity_files(root: Path) -> Path:
     for name, text in {'Assets/a.txt': 'a', 'Packages/manifest.json': '{"dependencies": {}}', 'Library/db': 'warm', 'capture.png': 'x',
+                       'Library/Bee/1.dag': 'graph', 'Library/Bee/1.dag.json': 'graph', 'Library/Bee/artifacts/1.dag/a.dll': 'compiled',
                        'ProjectSettings/ProjectVersion.txt': 'm_EditorVersion: 7000.0.1f1\n',
                        'ProjectSettings/ProjectSettings.asset': '  m_ActiveColorSpace: 0\n'}.items():
         write(root / 'project' / name, text)
@@ -259,6 +260,8 @@ def unity(root: Path) -> None:
     check(good['env'].get('LIBERAFX_ID') == 'seven' and good['env'].get('LIBERAFX_P') == str(project), f"Unity: the variables: {good['env']}")
     check(str(fresh) in bench.call('N.Fresh.Run')['words'] and (fresh / 'Library/db').is_file() and (fresh / 'Assets/a.json').is_file()
           and not (fresh / 'capture.png').exists(), 'Unity: a fresh project has the project folders only')
+    check((fresh / 'Library/Bee/artifacts/1.dag/a.dll').is_file() and not list((fresh / 'Library/Bee').glob('*.dag*')),
+          'Unity: a fresh project has what was compiled, but not the build graph, which names the other project')
     check(bench.call('--drive')['env'].get('LIBERAFX_UNITY_EDITOR') == str(root / 'Unity'), 'Unity: the driver knows the editor')
     check((root / 'captures/unity/FAIL_Bad.Run/a.png').is_file(), 'Unity: the captures of a failed verification')
     times = json.loads((bench.folder / 'timings/unity-verifications.json').read_text())

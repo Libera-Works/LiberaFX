@@ -215,9 +215,11 @@ class Runner:
         # These refuse to run twice in one project (fixed Assets folders or result files). Only the project itself: result
         # files and captures at the project root must not come along.
         project = engine_run.new_folder(self.output / 'projects' / short)
-        for folder in (*PROJECT_FOLDERS, 'Library'):
+        for folder in PROJECT_FOLDERS:
             if (self.project / folder).is_dir():
                 files.copy_tree(self.project / folder, project / folder)
+        if (self.project / 'Library').is_dir():
+            unity_project.copy_library(self.project / 'Library', project / 'Library')
         return project
 
     def prepare(self, method: str) -> Prepared | Result:
@@ -409,7 +411,7 @@ class Runner:
             if (self.project / folder).is_dir():
                 files.sync_tree(self.project / folder, project / folder, purge=True)
         if not (project / 'Library').exists() and (self.project / 'Library').is_dir():
-            files.copy_tree(self.project / 'Library', project / 'Library')
+            unity_project.copy_library(self.project / 'Library', project / 'Library')
         return project
 
     def run_shards(self, shards: list[list[str]]) -> None:
