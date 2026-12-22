@@ -471,7 +471,7 @@ which read "fully shown, not switching". Helpers return fade, progress and direc
   `_LiberaLodFade` property. Godot: the shader's code declares the `libera_lod_fade`
   instance uniform or includes the helper (uniform lists leave instance uniforms out). Unreal: a scalar or vector
   parameter of the material is on the helper's Custom Primitive Data lanes; the parameter's lane is in the material's
-  cached data, which is kept when cooking (checked 2026-12-18 in a cooked Development game, UE 5.9 with a null RHI: the procedural masters give lanes 33-35; its pixels were not compared).
+  cached data, which is kept when cooking (checked 2026-12-22 in a cooked and staged Development game, UE 5.9, D3D12: with two views at 5 m and 30 m, the six `quality-lod-fade*.lfxp` packages, imported as assets, show the near view red and the far one yellow inside the window, and nothing in the far one after it).
 
 **Delivery per engine.**
 

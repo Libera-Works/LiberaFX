@@ -370,7 +370,7 @@ all three engines. The CPU mesher stays only for no-compute platforms.
 | 3. Unreal CPU Procedural Models as ISM | Built, tests pass (5.9). |
 | 4. LOD Fade read by the material (quality-lod.md §8.2.9) | Built in every engine; the Render Graph node is gone (branch `feat/285-ribbons`). |
 | 5. CPU ribbons, CPU metaballs, Unity GPU ribbons | Built (`feat/285-ribbons`; camera-views.md, "Status (2026-12-18)"). |
-| 6. C ABI, MCP, docs | Done for stages 1 to 4. The C ABI needed no new function; a test evaluates one graph for two cameras. |
+| 6. C ABI, MCP, docs | Done for stages 1 to 4. The C ABI needed no new function: `liberafx_minimal_adapter --two-cameras` draws for two cameras, and is a test. |
 | 7. Timings | Unreal, Godot and Unity measured (below). |
 
 Unreal 5.9, `Libera.Runtime.Benchmark.PerView`, ms per frame (effects, views and GPU), mean of four medians, builds in
