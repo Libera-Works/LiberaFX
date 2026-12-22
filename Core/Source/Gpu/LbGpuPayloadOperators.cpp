@@ -77,7 +77,7 @@ struct ProjectState final {
 
 auto projectState() -> ProjectState&
 {
-    static auto state = ProjectState{};
+    static ProjectState state; // `auto state = ProjectState{}` ends Visual Studio 2022's compiler with C1001 (14.43, 14.44)
     return state;
 }
 
