@@ -330,6 +330,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
     public static IReadOnlyList<string> Names(GraphSnapshot root)
     {
         if (GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is not { } graph) return [];
+        graph = ShapeCards.Expand(graph);
         var names = new List<string>();
         foreach (var output in graph.Nodes.Where(node => node.Kind.Value == OutputKind))
         {
@@ -355,6 +356,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             if (derived.Count == 0 && constraints.Count == 0 && WorldFieldTable.DerivedCurves(root).Count == 0) return Empty;
             graph = new GraphSnapshot([], []);
         }
+        graph = ShapeCards.Expand(graph); // #192: a shape card is a source and its output in one
         // #215: library-reading External Points become the library's nodes (marked with their library).
         graph = Services.PointSets.PointSetLibrary.Lower(graph);
         var libraryUses = new Dictionary<string, Services.PointSets.PointSetLibraryUse>(StringComparer.Ordinal);

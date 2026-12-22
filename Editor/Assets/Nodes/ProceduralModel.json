@@ -19,5 +19,7 @@
       "portType": "Model"
     }
   ],
-  "parameters": []
+  "parameters": [
+    { "id": "pointSetName", "name": "Point Set name", "displayNameKey": "PointSet.Name", "type": "string", "defaultValue": "", "hidden": true }
+  ]
 }

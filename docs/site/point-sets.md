@@ -55,7 +55,22 @@ The Local rows stay inside the effect: another effect never sees them. See [Loca
 
 [![The Attribute Graph: a procedural sphere wired into a Point Set Output named Sphere](images/editor/point-set-attribute-graph-en.png)](images/editor/point-set-attribute-graph-en.png)
 
-Any Procedural Model works: change the sphere to a torus or a knot in its editor, and the particles follow.
+Any Procedural Model works: change the sphere to a torus or a knot on its card, and the particles follow.
+
+### Make a shape on one card
+
+Right-click in the Attribute Graph and choose **Add Node ▸ Shape**: Sphere, Box, Circle, Cylinder, Cone, Torus, Plane, or one under **More**. The new card *is* a Point Set. Its name is at the top of the card, so a simple shape needs no Point Set Output.
+
+[![Four shape cards: a sphere, a circle, a moving horn with two modifiers and a leaf](images/editor/point-set-shape-cards-en.png)](images/editor/point-set-shape-cards-en.png)
+
+* **Name:** what particles, fields and topologies read. Two Point Sets cannot have the same name. Clear the name when the shape is only a source for the cards wired to it.
+* **Shape, segments and size:** a sphere and a circle have a **Radius**; other shapes have a size on each axis. A sphere starts with 32 × 16 segments.
+* **+ Modifier:** adds a modifier such as Twist or Bend. Press a modifier to turn it off, delete it or change its values.
+* **Open as graph:** all settings of the shape. It is the same Procedural Model graph as before.
+* **The mark** says what the shape can do: **Solid** (closed, it has an inside), **Surface** (faces only), **Lines** or **Points**.
+* **"Moves: CPU particles see it one frame later."** appears when a modifier moves the shape. GPU particles see it in the same frame.
+
+Use a **Point Set Output** when cards such as Point Attributes, Point Set Weight or Sort Points come after the shape.
 
 ## 2. Look at the points (1 minute)
 

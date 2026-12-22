@@ -29,7 +29,8 @@ public sealed partial class LayerFlowView : UserControl
     private double CardHeight => _graph?.IsAttributeLayer == true ? 124 : 92;
     private const double ColumnSpacing = 260;
     private const double RowSpacing = 140;
-    private const double AttributeRowSpacing = 172;
+    // The free space between the rows of the Attribute Graph, whose cards have different heights.
+    private const double AttributeRowGap = 48;
     private const double DropMargin = 16;
     private const double Margin0 = 40;
 
@@ -195,7 +196,7 @@ public sealed partial class LayerFlowView : UserControl
 
     // Rank = longest path from a node without inputs; order within a rank follows the canvas position.
     internal static Dictionary<Guid, Point> Layout(IReadOnlyList<GraphNodeViewModel> nodes, IReadOnlyList<GraphConnectionViewModel> connections,
-        double rowSpacing = RowSpacing)
+        Func<GraphNodeViewModel, double>? height = null)
     {
         var parents = nodes.ToDictionary(node => node.Id, _ => new List<Guid>());
         foreach (var edge in connections)
@@ -211,11 +212,13 @@ public sealed partial class LayerFlowView : UserControl
         }
         foreach (var node in nodes) Rank(node.Id, 0);
         var result = new Dictionary<Guid, Point>();
+        var top = Margin0;
         foreach (var row in nodes.GroupBy(node => rank[node.Id]).OrderBy(group => group.Key))
         {
             var column = 0;
             foreach (var node in row.OrderBy(node => node.X).ThenBy(node => node.Y))
-                result[node.Id] = new Point(Margin0 + column++ * ColumnSpacing, Margin0 + row.Key * rowSpacing);
+                result[node.Id] = new Point(Margin0 + column++ * ColumnSpacing, top);
+            top += height is null ? RowSpacing : row.Max(height) + AttributeRowGap;
         }
         return result;
     }
@@ -236,13 +239,14 @@ public sealed partial class LayerFlowView : UserControl
             : graph.IsFieldLayer ? text.Get("Layers.FlowHint.Field") : graph.IsAttributeLayer ? text.Get("Layers.FlowHint.Attribute")
             : text.Get("Layers.FlowHint.Topology");
 
+        var focused = FocusedField();
         _canvas.Children.Clear();
         _positions.Clear();
         var snapshot = graph.IsAttributeLayer ? graph.CreateCurrentSnapshot() : null;
-        foreach (var (id, point) in Layout(graph.Nodes, graph.Connections, graph.IsAttributeLayer ? AttributeRowSpacing : RowSpacing))
+        foreach (var (id, point) in Layout(graph.Nodes, graph.Connections, graph.IsAttributeLayer ? HeightOf : null))
             _positions[id] = point;
         var width = _positions.Count == 0 ? 0 : _positions.Values.Max(point => point.X) + CardWidth + Margin0;
-        var height = _positions.Count == 0 ? 0 : _positions.Values.Max(point => point.Y) + CardHeight + Margin0;
+        var height = _positions.Count == 0 ? 0 : graph.Nodes.Max(node => _positions[node.Id].Y + HeightOf(node)) + Margin0;
         _contentWidth = width;
         _contentHeight = height;
         UpdateCanvasSize();
@@ -250,7 +254,7 @@ public sealed partial class LayerFlowView : UserControl
         foreach (var edge in graph.Connections)
         {
             if (!_positions.TryGetValue(edge.Source.Id, out var from) || !_positions.TryGetValue(edge.Target.Id, out var to)) continue;
-            var start = new Point(from.X + CardWidth / 2, from.Y + CardHeight);
+            var start = new Point(from.X + CardWidth / 2, from.Y + HeightOf(edge.Source));
             var end = new Point(to.X + CardWidth / 2, to.Y);
             var selected = graph.SelectedConnections.Contains(edge);
             var wire = WirePath(start, end, selected ? ThemeBrush("EffectSelectionBorderBrush") : ThemeBrush("EffectMutedForegroundBrush"), selected ? 3 : 2);
@@ -274,6 +278,7 @@ public sealed partial class LayerFlowView : UserControl
             Canvas.SetTop(empty, Margin0);
             _canvas.Children.Add(empty);
         }
+        FocusField(focused);
     }
 
     private void OpenFluid(GraphWorkspaceViewModel graph, GraphNodeViewModel node)
@@ -329,7 +334,7 @@ public sealed partial class LayerFlowView : UserControl
         var card = new Border
         {
             Width = CardWidth,
-            MinHeight = CardHeight,
+            MinHeight = HeightOf(node),
             Padding = new Thickness(12, 10),
             CornerRadius = new CornerRadius(6),
             BorderThickness = new Thickness(selected ? 2 : 1),
@@ -349,19 +354,19 @@ public sealed partial class LayerFlowView : UserControl
             else graph.SelectNode(node);
             Focus();
             e.Handled = true;
-            // A double click on a Point Set Output opens its viewer (#106), on a fluid its Fluid Flow (#183).
-            if (e.ClickCount == 2 && node.Definition.Kind.Value == LiberaFx.Converter.Cpu.PointSetTable.OutputKind)
+            // A double click on a Point Set Output or a shape opens its viewer (#106), on a fluid its Fluid Flow (#183).
+            if (e.ClickCount == 2 && (node.Definition.Kind.Value == LiberaFx.Converter.Cpu.PointSetTable.OutputKind || graph.IsAttributeLayer && IsShape(node)))
                 PointSets.PointSetViewerLauncher.Open(this, node);
             else if (e.ClickCount == 2 && GpuParticleEditorService.IsFluid(node.Definition.Kind))
                 OpenFluid(graph, node);
         };
-        var host = new Canvas { Width = CardWidth, Height = CardHeight + 12 };
+        var host = new Canvas { Width = CardWidth, Height = HeightOf(node) + 12 };
         host.Children.Add(card);
         Canvas.SetTop(card, 0);
         if (node.Definition.InputPorts is { Count: > 0 })
             host.Children.Add(Handle(CardWidth / 2 - 6, -6, input: true, node, graph));
         if (HasOutput(node))
-            host.Children.Add(Handle(CardWidth / 2 - 6, CardHeight - 6, input: false, node, graph));
+            host.Children.Add(Handle(CardWidth / 2 - 6, HeightOf(node) - 6, input: false, node, graph));
         Canvas.SetLeft(host, point.X);
         Canvas.SetTop(host, point.Y);
         return host;
@@ -420,7 +425,7 @@ public sealed partial class LayerFlowView : UserControl
         if (_pendingWire is not null) _canvas.Children.Remove(_pendingWire);
         _pendingWire = _wireFromInput
             ? WirePath(e.GetPosition(_canvas), new Point(from.X + CardWidth / 2, from.Y), ThemeBrush("EffectSelectionBorderBrush"), 2)
-            : WirePath(new Point(from.X + CardWidth / 2, from.Y + CardHeight), e.GetPosition(_canvas),
+            : WirePath(new Point(from.X + CardWidth / 2, from.Y + HeightOf(_wireSource)), e.GetPosition(_canvas),
                 ThemeBrush("EffectSelectionBorderBrush"), 2);
         _pendingWire.IsHitTestVisible = false;
         _canvas.Children.Add(_pendingWire);
@@ -438,7 +443,7 @@ public sealed partial class LayerFlowView : UserControl
             e.Pointer.Capture(null);
             if (!dragged || _graph is not { } box) return;
             var nodes = box.Nodes.Where(node => _positions.TryGetValue(node.Id, out var at) &&
-                new Rect(at, new Size(CardWidth, CardHeight)).Intersects(rect)).ToList();
+                new Rect(at, new Size(CardWidth, HeightOf(node))).Intersects(rect)).ToList();
             var edges = box.Connections.Where(edge => WireHits(edge, rect)).ToList();
             if (_marqueeAdditive)
             {
@@ -453,7 +458,7 @@ public sealed partial class LayerFlowView : UserControl
         // The card plus a margin, so a drop on the input dot (which sits above the card's top edge) connects.
         var fromInput = _wireFromInput;
         var other = graph.Nodes.FirstOrDefault(node => node != source && (!fromInput || HasOutput(node)) &&
-            _positions.TryGetValue(node.Id, out var at) && new Rect(at, new Size(CardWidth, CardHeight)).Inflate(DropMargin).Contains(point));
+            _positions.TryGetValue(node.Id, out var at) && new Rect(at, new Size(CardWidth, HeightOf(node))).Inflate(DropMargin).Contains(point));
         e.Pointer.Capture(null);
         CancelWire();
         if (other is null) return;
@@ -484,7 +489,7 @@ public sealed partial class LayerFlowView : UserControl
     private bool WireHits(GraphConnectionViewModel edge, Rect box)
     {
         if (!_positions.TryGetValue(edge.Source.Id, out var from) || !_positions.TryGetValue(edge.Target.Id, out var to)) return false;
-        var start = new Point(from.X + CardWidth / 2, from.Y + CardHeight);
+        var start = new Point(from.X + CardWidth / 2, from.Y + HeightOf(edge.Source));
         var end = new Point(to.X + CardWidth / 2, to.Y);
         var bend = Math.Max(30, (end.Y - start.Y) / 2);
         Point c1 = new(start.X, start.Y + bend), c2 = new(end.X, end.Y - bend);
@@ -543,6 +548,11 @@ public sealed partial class LayerFlowView : UserControl
         var layer = graph.CurrentLayer;
         var editable = !graph.IsReadOnly;
         var add = new MenuItem { Header = text.Get("Layers.Context.AddNode"), IsEnabled = editable };
+        if (layer == GraphLayer.Attribute)
+        {
+            add.Items.Add(ShapeMenu(graph, at));
+            add.Items.Add(new Separator());
+        }
         foreach (var definition in graph.AvailableNodeDefinitions.Where(item =>
                      GraphLayers.Allows(item, layer) &&
                      item.Kind != GraphNodeKind.GraphGroup &&

@@ -52,7 +52,7 @@ public sealed record RootFlow(
         var constraints = new List<RootConstraint>();
         var constraintLinks = new List<(RootConstraint Constraint, string[] Topologies, string Field)>();
         var tagged = false;
-        if (GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is { } attribute)
+        if (GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is { } attributes && ShapeCards.Expand(attributes) is var attribute)
             foreach (var output in attribute.Nodes.Where(node => node.Kind.Value == PointSetTable.OutputKind))
             {
                 var name = PointSetTable.EffectiveValue(output, "name").GetString()?.Trim() ?? "";

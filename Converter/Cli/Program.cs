@@ -179,11 +179,12 @@ internal static class Converter
         var project = await ProjectDocumentReader.LoadAsync(stream);
         if (pointSet is not null)
         {
-            var attributeGraph = LiberaFx.Models.Graph.GraphLayers.Find(project.Graph, LiberaFx.Models.Graph.GraphLayer.Attribute)?.ChildGraph;
+            var root = LiberaFx.Models.Graph.ShapeCards.ExpandRoot(project.Graph);
+            var attributeGraph = LiberaFx.Models.Graph.GraphLayers.Find(root, LiberaFx.Models.Graph.GraphLayer.Attribute)?.ChildGraph;
             var outputNode = attributeGraph?.Nodes.FirstOrDefault(node => node.Kind.Value == LiberaFx.Converter.Cpu.PointSetTable.OutputKind &&
                 node.Parameters?.FirstOrDefault(item => item.Id == "name")?.Value.GetString()?.Trim() == pointSet)
                 ?? throw new InvalidDataException($"No Point Set Output named '{pointSet}'.");
-            var frozen = LiberaFx.Services.Bake.PointSetBaker.Freeze(project.Graph, outputNode, native);
+            var frozen = LiberaFx.Services.Bake.PointSetBaker.Freeze(root, outputNode, native);
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output))!);
             await File.WriteAllBytesAsync(output, frozen);
             Console.WriteLine($"{input} [{pointSet}] -> {output} ({frozen.Length} bytes)");

@@ -30,6 +30,11 @@ public sealed partial class LayerFlowView
             AddOutputDetails(graph, node, snapshot, model, body);
             return;
         }
+        if (ProceduralResourceSchema.Name(model.Kind) == "ProceduralModel")
+        {
+            AddShapeDetails(graph, node, model, body);
+            return;
+        }
         var lines = new List<string>();
         switch (model.Kind.Value)
         {
@@ -94,12 +99,6 @@ public sealed partial class LayerFlowView
                     : text.Get("Layers.Card.Computing"));
                 break;
             }
-            default:
-                if (ProceduralResourceSchema.Name(model.Kind) == "ProceduralModel")
-                    lines.Add(PointSetCardStats.Get(model) is { } stats
-                        ? text.Get("Layers.Card.Points", stats.Points, stats.Primitives)
-                        : text.Get("Layers.Card.Computing"));
-                break;
         }
         if (lines.Count > 0)
             body.Children.Add(new TextBlock
@@ -128,15 +127,18 @@ public sealed partial class LayerFlowView
         tagsButton.Click += (_, e) => { ShowTags(graph, node, tagsButton); e.Handled = true; };
         left.Children.Add(tagsButton);
         row.Children.Add(left);
-        var thumbnail = Thumbnail(snapshot, output.Id);
+        GraphNodeSnapshot? source = null;
+        try { source = PointSetTable.Source(snapshot, output.Id)?.Source; }
+        catch (InvalidDataException) { } // an invalid source just has no thumbnail; compiling reports the graph error
+        var thumbnail = Thumbnail(source);
         Grid.SetColumn(thumbnail, 1);
         row.Children.Add(thumbnail);
         ToolTip.SetTip(row, text.Get("Layers.Card.OpenViewer"));
         body.Children.Add(row);
     }
 
-    // The source's points seen from the front (X right, Y up), fitted into the box.
-    private Control Thumbnail(GraphSnapshot snapshot, Guid outputId)
+    // The source's points seen from the front and a little from above (so a flat circle is not a line), fitted into the box.
+    private static Control Thumbnail(GraphNodeSnapshot? source)
     {
         var canvas = new Canvas { Width = ThumbnailWidth, Height = ThumbnailHeight, ClipToBounds = true, Margin = new Thickness(6, 0, 0, 0) };
         var frame = new Border
@@ -144,15 +146,13 @@ public sealed partial class LayerFlowView
             Width = ThumbnailWidth, Height = ThumbnailHeight, CornerRadius = new CornerRadius(4),
             Background = new SolidColorBrush(Color.FromRgb(16, 18, 24)), Child = canvas, VerticalAlignment = VerticalAlignment.Top
         };
-        GraphNodeSnapshot? source = null;
-        try { source = PointSetTable.Source(snapshot, outputId)?.Source; }
-        catch (InvalidDataException) { } // an invalid source just has no thumbnail; compiling reports the graph error
         if (source is null || PointSetCardStats.Get(source) is not { Sample.Length: >= 3 } stats) return frame;
+        float Up(int point) => stats.Sample[point + 1] * .92f - stats.Sample[point + 2] * .39f;
         float minX = float.MaxValue, maxX = float.MinValue, minY = float.MaxValue, maxY = float.MinValue;
         for (var i = 0; i < stats.Sample.Length; i += 3)
         {
             minX = Math.Min(minX, stats.Sample[i]); maxX = Math.Max(maxX, stats.Sample[i]);
-            minY = Math.Min(minY, stats.Sample[i + 1]); maxY = Math.Max(maxY, stats.Sample[i + 1]);
+            minY = Math.Min(minY, Up(i)); maxY = Math.Max(maxY, Up(i));
         }
         var scale = Math.Min((ThumbnailWidth - 8) / Math.Max(maxX - minX, 1e-6), (ThumbnailHeight - 8) / Math.Max(maxY - minY, 1e-6));
         var brush = new SolidColorBrush(Color.FromRgb(120, 200, 255));
@@ -160,7 +160,7 @@ public sealed partial class LayerFlowView
         {
             var dot = new Ellipse { Width = 2, Height = 2, Fill = brush };
             Canvas.SetLeft(dot, ThumbnailWidth / 2 + (stats.Sample[i] - (minX + maxX) / 2) * scale - 1);
-            Canvas.SetTop(dot, ThumbnailHeight / 2 - (stats.Sample[i + 1] - (minY + maxY) / 2) * scale - 1);
+            Canvas.SetTop(dot, ThumbnailHeight / 2 - (Up(i) - (minY + maxY) / 2) * scale - 1);
             canvas.Children.Add(dot);
         }
         return frame;

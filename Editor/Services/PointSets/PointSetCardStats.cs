@@ -8,7 +8,7 @@ namespace LiberaFx.Services.PointSets;
 
 // What an Attribute card shows about its points (#106): counts and a few positions for the Output card's thumbnail.
 // Sample holds up to MaxSample points (x, y, z each) spread over the set.
-public sealed record PointSetStats(int Points, int Primitives, bool Lines, float[] Sample, bool FromEngine = false);
+public sealed record PointSetStats(int Points, int Primitives, bool Lines, float[] Sample, bool FromEngine = false, ShapeAbility Ability = ShapeAbility.Surface);
 
 // The Attribute Graph's card flow asks for stats while it draws: a Procedural Model is evaluated (at time 0) and a
 // Procedural Spline is evaluated by Core in the background, an Engine Mesh comes from the connected engine's preview.
@@ -58,7 +58,7 @@ public static class PointSetCardStats
     {
         using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         var frame = ProceduralMeshPreview.Render(source, 0, cancellation.Token);
-        return new PointSetStats(frame.Vertices.Length / 18, frame.Indices.Length / 3, false, Thin(frame.Vertices, 18));
+        return new PointSetStats(frame.Vertices.Length / 18, frame.Indices.Length / 3, false, Thin(frame.Vertices, 18), Ability: ShapeAbilities.Of(frame.Positions, frame.Indices));
     }
 
     private static PointSetStats Curve(GraphNodeSnapshot source)
@@ -71,7 +71,7 @@ public static class PointSetCardStats
                 var sample = table.Sample(segment, step);
                 points.AddRange([sample[0], sample[1], sample[2]]);
             }
-        return new PointSetStats(table.KnotCount, table.SegmentCount, true, Thin([.. points], 3));
+        return new PointSetStats(table.KnotCount, table.SegmentCount, true, Thin([.. points], 3), Ability: ShapeAbility.Lines);
     }
 
     // Up to MaxSample positions taken evenly from vertices of `stride` floats (position first).

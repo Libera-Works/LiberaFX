@@ -13,6 +13,16 @@ public sealed partial class GraphWorkspaceViewModel
         ShowCardGraph(node, CardGraph.OpensAsNodes(node.Parameters), null);
     }
 
+    /// <summary>A new shape card of the Attribute Graph (#192), named after its shape. One undo step.</summary>
+    public GraphNodeViewModel CreateShape(string shape, double x, double y)
+    {
+        if (!IsAttributeLayer) throw new InvalidOperationException("A shape belongs in the Attribute Graph.");
+        var made = ShapeCards.Create(shape, ShapeCards.FreeName(shape == "Disk" ? "Circle" : shape, PointSetNames()));
+        var node = CreateNodeCore(made.Kind, x, y, false, made.Parameters, made.ChildGraph);
+        SelectNode(node);
+        return node;
+    }
+
     public void ApplyProceduralRecipe(GraphNodeViewModel node, ProceduralRecipe recipe)
     {
         if (!Nodes.Contains(node) || !ProceduralResourceSchema.IsMetadata(node.Definition.Kind))

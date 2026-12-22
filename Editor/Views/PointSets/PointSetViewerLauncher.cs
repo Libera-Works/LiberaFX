@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
@@ -12,11 +13,23 @@ public static class PointSetViewerLauncher
     public static void Open(Control anchor, GraphNodeViewModel node)
     {
         var graph = node.Workspace.CreateCurrentSnapshot();
-        var output = graph.Nodes.FirstOrDefault(item => item.Id == node.Id);
+        // #192: a shape card is a source and its output in one; one without a name yet is looked at under the node's own.
+        var id = node.Id;
+        if (graph.Nodes.FirstOrDefault(item => item.Id == id) is { } shape && ShapeCards.IsModel(shape))
+        {
+            if (ShapeCards.Name(shape).Length == 0)
+                graph = graph with { Nodes = [.. graph.Nodes.Select(item => item.Id != id ? item : item with
+                {
+                    Parameters = [.. (item.Parameters ?? []).Where(value => value.Id != ShapeCards.NameParameter), ShapeCards.NameValue(item.Name)]
+                })] };
+            graph = ShapeCards.Expand(graph);
+            id = ShapeCards.OutputId(id);
+        }
+        var output = graph.Nodes.FirstOrDefault(item => item.Id == id);
         if (output is null || TopLevel.GetTopLevel(anchor) is not Window owner) return;
         var name = output.Parameters?.FirstOrDefault(parameter => parameter.Id == "name")?.Value is
             { ValueKind: System.Text.Json.JsonValueKind.String } value ? value.GetString() ?? "" : "Mesh";
-        if (PointSetViewerWindow.SourceModel(graph, node.Id) is not { } model)
+        if (PointSetViewerWindow.SourceModel(graph, id) is not { } model)
         {
             node.Workspace.ReportStatus(LocalizationService.Shared.Get("PointSet.Viewer.NoModel"));
             return;
@@ -25,8 +38,8 @@ public static class PointSetViewerLauncher
         byte[]? rule = null;
         try
         {
-            weighting = PointSetTable.Source(graph, node.Id)?.Weighting;
-            rule = PointSetTable.Attributes(graph, node.Id) is { } attributes ? PointAttributeCompilation.Compile(attributes) : null;
+            weighting = PointSetTable.Source(graph, id)?.Weighting;
+            rule = PointSetTable.Attributes(graph, id) is { } attributes ? PointAttributeCompilation.Compile(attributes) : null;
         }
         catch (InvalidDataException exception) { node.Workspace.ReportStatus(exception.Message); }
         // A Procedural Spline's knots are edited in the viewer: each edit is one undoable parameter change.

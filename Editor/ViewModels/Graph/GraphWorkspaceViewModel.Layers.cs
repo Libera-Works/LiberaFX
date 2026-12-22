@@ -312,6 +312,7 @@ public sealed partial class GraphWorkspaceViewModel
     {
         var root = IsAttributeLayer ? _document.CreateSnapshot() : _document._rootSnapshot;
         if (GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is not { } graph) return [];
+        graph = ShapeCards.Expand(graph);
         var list = new List<(string, GraphNodeSnapshot?)>();
         foreach (var output in graph.Nodes.Where(node => node.Kind.Value == LiberaFx.Converter.Cpu.PointSetTable.OutputKind))
         {

@@ -668,6 +668,13 @@ internal static class Program
             LiberaFx.Tests.PointSetMeshBasisTests.Run();
             return;
         }
+        if (args is ["--shape-cards"] or ["--shape-cards", _])
+        {
+            InitializeIsolatedUi();
+            if (args.Length > 1) _ = new LiberaFx.Services.Settings.ThemeSettingsService();
+            LiberaFx.Tests.ShapeCardTests.Run(args.Length > 1 ? args[1] : null);
+            return;
+        }
         if (args is ["--graph-layers"])
         {
             InitializeIsolatedUi();

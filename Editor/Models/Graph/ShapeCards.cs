@@ -1,0 +1,94 @@
+using System.Text.Json;
+using LiberaFx.Converter.Cpu;
+
+namespace LiberaFx.Models.Graph;
+
+/// <summary>
+/// A shape made directly in the Attribute Graph (#192, docs/design/shape-attribute.md): a Procedural Model whose card
+/// carries the name of its Point Set, so it needs no Point Set Output. The package holds the same set as with one.
+/// </summary>
+public static class ShapeCards
+{
+    /// <summary>The hidden parameter of a Procedural Model that names its Point Set ("" = it is not one by itself).</summary>
+    public const string NameParameter = "pointSetName";
+    public const int DefaultSegmentsU = 32, DefaultSegmentsV = 16;
+
+    /// <summary>The shapes of the add menu; the card's list has all of them.</summary>
+    public static readonly string[] Common = ["Sphere", "Box", "Disk", "Cylinder", "Cone", "Torus", "Plane"];
+
+    // Shapes that are bent only one way, or not at all, need fewer rows.
+    private static (uint U, uint V) Segments(string shape) => shape switch
+    {
+        "Box" => (1, 1),
+        "Disk" or "Cylinder" or "Cone" => (DefaultSegmentsU, 4),
+        "Plane" => (8, 8),
+        _ => (DefaultSegmentsU, DefaultSegmentsV)
+    };
+
+    public static bool IsModel(GraphNodeSnapshot node) => ProceduralResourceSchema.Name(node.Kind) == "ProceduralModel";
+
+    /// <summary>The Point Set name on the card of a Procedural Model, or "".</summary>
+    public static string Name(GraphNodeSnapshot node) => IsModel(node) &&
+        node.Parameters?.FirstOrDefault(parameter => parameter.Id == NameParameter)?.Value is { ValueKind: JsonValueKind.String } name
+            ? name.GetString()?.Trim() ?? "" : "";
+
+    /// <summary>The recipe of a new shape.</summary>
+    public static ProceduralRecipe Recipe(string shape)
+    {
+        var index = Array.IndexOf(ProceduralResourceSchema.ShapeNames, shape);
+        if (index < 0) throw new ArgumentException($"Unknown shape '{shape}'. Known: {string.Join(", ", ProceduralResourceSchema.ShapeNames)}.", nameof(shape));
+        var (u, v) = Segments(shape);
+        return new() { Shape = index, SegmentsU = u, SegmentsV = v };
+    }
+
+    /// <summary>A new shape as a node of the Attribute Graph.</summary>
+    public static GraphNodeSnapshot Create(string shape, string name, double x = 0, double y = 0)
+    {
+        var definition = GraphNodeDefinition.Find(new("ProceduralModel")) ?? throw new InvalidDataException("The Procedural Model node is missing.");
+        var id = Guid.NewGuid();
+        return new(id, definition.Kind, definition.Name, x, y, definition.PortType, definition.PortCategory,
+            ChildGraph: ProceduralGeometryGraph.FromRecipe(Recipe(shape), id), Parameters: [NameValue(name)]);
+    }
+
+    public static NodeParameterSnapshot NameValue(string name) => new(NameParameter, "string", JsonSerializer.SerializeToElement(name));
+
+    /// <summary><paramref name="name"/>, or with the first free number behind it.</summary>
+    public static string FreeName(string name, IEnumerable<string> taken)
+    {
+        var used = taken.ToHashSet(StringComparer.Ordinal);
+        if (!used.Contains(name)) return name;
+        for (var number = 2; ; ++number)
+            if (!used.Contains($"{name} {number}")) return $"{name} {number}";
+    }
+
+    /// <summary>The node of the Point Set Output that <see cref="Expand"/> gives a card.</summary>
+    public static Guid OutputId(Guid card)
+    {
+        var bytes = card.ToByteArray();
+        bytes[0] ^= 0x5a;
+        bytes[15] ^= 0xc3;
+        return new(bytes);
+    }
+
+    /// <summary>A document with its Attribute Graph as <see cref="Expand"/> gives it.</summary>
+    public static GraphSnapshot ExpandRoot(GraphSnapshot root) => GraphLayers.Find(root, GraphLayer.Attribute) is not { ChildGraph: { } graph } layer ? root
+        : root with { Nodes = [.. root.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = Expand(graph) } : node)] };
+
+    /// <summary>
+    /// The Attribute Graph with a Point Set Output, with the card's name and tags, behind every shape card: what the
+    /// compiler and all lists of Point Sets read. A graph without shape cards, or one expanded already, comes back as it is.
+    /// </summary>
+    public static GraphSnapshot Expand(GraphSnapshot graph)
+    {
+        var cards = graph.Nodes.Where(node => Name(node).Length > 0 && graph.Nodes.All(other => other.Id != OutputId(node.Id))).ToArray();
+        if (cards.Length == 0) return graph;
+        var definition = GraphNodeDefinition.Find(new(PointSetTable.OutputKind)) ?? throw new InvalidDataException("The Point Set Output node is missing.");
+        return graph with
+        {
+            Nodes = [.. graph.Nodes, .. cards.Select(card => new GraphNodeSnapshot(OutputId(card.Id), definition.Kind, definition.Name, card.X, card.Y,
+                definition.PortType, definition.PortCategory,
+                Parameters: GraphLayers.WithTags([new("name", "string", JsonSerializer.SerializeToElement(Name(card)))], GraphLayers.ReadTags(card))))],
+            Connections = [.. graph.Connections, .. cards.Select(card => new GraphConnectionSnapshot(card.Id, OutputId(card.Id), "model", "value"))]
+        };
+    }
+}
