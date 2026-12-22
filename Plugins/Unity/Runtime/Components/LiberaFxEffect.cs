@@ -161,7 +161,8 @@ namespace LiberaFx.Unity
         private readonly HashSet<string> cancelledBatchScopes = new HashSet<string>(StringComparer.Ordinal);
 
         public event Action<SpawnableHostEvent> HostEventReceived;
-        /// <summary>An Output Signal of the effect or of one of its instances.</summary>
+        /// <summary>An Output Signal of the effect or of one of its instances. It comes with a completed frame of the effect,
+        /// never inside the game's own call: the answer to a SendSignal with the next one. A Stop drops what still waits.</summary>
         public event Action<LiberaFxGameIoEvent> SignalReceived;
         /// <summary>An Output Property changed.</summary>
         public event Action<LiberaFxGameIoEvent> PropertyChanged;
@@ -390,6 +391,11 @@ namespace LiberaFx.Unity
         {
             var current = host;
             if (current == null) StartWhenLibrariesAreBound();
+            else if (rootFinished)
+            {
+                DeliverAfterFinish(current); // a handler may have started the effect again
+                return;
+            }
             if (current == null || rootFinished || manualPreviewTime || paused) return;
             if (sourceInitialAdvancePending)
             {
@@ -406,7 +412,7 @@ namespace LiberaFx.Unity
                 for (var attempt = 0; attempt < 16; ++attempt)
                 {
                     startResult = current.Advance(0, 0);
-                    DrainEvents(current);
+                    DrainEvents(current, startResult == NativeResult.Ok);
                     if (host != current || effectForced) return;
                     if (startResult != NativeResult.QueueRejected) break;
                 }
@@ -456,7 +462,7 @@ namespace LiberaFx.Unity
             LastSimulationBatchSize = batchSize;
             realElapsed = time;
             if (current.GetTimeSnapshot(out var clock) == NativeResult.Ok) elapsed = clock.effectTime;
-            DrainEvents(current);
+            DrainEvents(current, result == NativeResult.Ok);
             if (!SharedFrameIsCurrent(current)) return;
             if (result == NativeResult.QueueRejected) { AdvanceFrame(current, time, delta); return; }
             if (result != NativeResult.Ok) { FailPlayback(result, "Shared simulation failed: " + result, current); return; }
@@ -487,10 +493,12 @@ namespace LiberaFx.Unity
             {
                 return NativeResult.InvalidArgument;
             }
-            if (rootFinished || time == elapsed)
+            if (rootFinished)
             {
+                DeliverAfterFinish(host); // a handler may have started the effect again
                 return NativeResult.Ok;
             }
+            if (time == elapsed) return NativeResult.Ok;
             return AdvanceFrame(host, time, time - elapsed);
         }
 
@@ -515,7 +523,7 @@ namespace LiberaFx.Unity
                 ReportStatistics(current); // #128
                 var clockResult = current.GetTimeSnapshot(out var clock);
                 if (clockResult == NativeResult.Ok) elapsed = clock.effectTime;
-                DrainEvents(current);
+                DrainEvents(current, result == NativeResult.Ok);
                 if (host != current || effectForced)
                 {
                     return result;
@@ -544,7 +552,7 @@ namespace LiberaFx.Unity
                 if (poll == NativeResult.Busy) return;
                 debugPending = false;
                 if (poll != NativeResult.Ok) result = poll;
-                DrainEvents(current);
+                DrainEvents(current, debugAdvance && result == NativeResult.Ok);
                 if (host != current || !debugging || effectForced) return;
                 if (!debugAdvance)
                 {
@@ -749,7 +757,7 @@ namespace LiberaFx.Unity
                         rootRenderScope.QualityTier = GpuQualityTier();
                         WatchFixedStepInputs(current);
                         rootRenderScope.Initialize(current, 0);
-                        DrainEvents(current);
+                        DrainEvents(current, true);
                         break;
                     }
                     DrainEvents(current);

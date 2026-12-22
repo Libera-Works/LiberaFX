@@ -132,8 +132,8 @@ namespace LiberaFx.Unity.Editor
                             spawn.ContainerId.SequenceEqual(signal.ContainerId) && signal.Time - spawn.Time == 0.25),
                             "Signal was not relative to its own instance birth.");
                     Require(scoped.ActiveRenderScopeCount == 0, "Completed effect retained scopes.");
-                    Require(root.SendSignal("trigger") == NativeResult.Ok && outputs.Count == 2,
-                        "Timeline scheduling replaced the named game-input entry.");
+                    Require(root.SendSignal("trigger") == NativeResult.Ok && outputs.Count == 1,
+                        "Timeline scheduling replaced the named game-input entry, or its answer came inside the call."); // #290
                     events.Clear();
                     Require(scoped.Play() == NativeResult.Ok && events.Count(item => item.Kind == 1) == 1,
                         "Restart did not include the time-zero runtime key.");
@@ -144,6 +144,7 @@ namespace LiberaFx.Unity.Editor
                 }
                 else if (Time.frameCount >= stoppedFrame + 4)
                 {
+                    Require(outputs.Count == 2 && outputs[1].Name == "echo", "The answer to the game's Signal did not come with a frame.");
                     Require(events.Count == stoppedEvents && scoped.ActiveRenderScopeCount == 0,
                         "Stopped effect emitted pending Signal keys or retained scopes.");
                     Finish(null);

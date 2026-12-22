@@ -26,7 +26,15 @@ namespace LiberaFx.Unity
                 result = NativeResult.InvalidArgument;
                 return PreviewStep.Done;
             }
-            if (rootFinished || time == elapsed) return PreviewStep.Done;
+            if (rootFinished) DeliverAfterFinish(host); // a handler may have started the effect again
+            else if (time != elapsed) return ShareStep(time, out delta, out result);
+            return PreviewStep.Done;
+        }
+
+        private PreviewStep ShareStep(double time, out double delta, out NativeResult result)
+        {
+            delta = 0;
+            result = NativeResult.Ok;
             if (!SharedFrameIsCurrent(host) ||
                 PreparedNative.libera_spawnable_host_execution_capabilities(host.RuntimeHandle, out var capabilities) != NativeResult.Ok ||
                 (capabilities & 1) == 0)

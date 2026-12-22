@@ -95,10 +95,13 @@ namespace LiberaFx.Unity.Editor
 
                 actionTarget.SetActive(true);
                 Require(player.Play() == NativeResult.Ok &&
-                    player.SendSignal("trigger") == NativeResult.Ok && calls == 1 &&
+                    player.SendSignal("trigger") == NativeResult.Ok && calls == 0 &&
+                    received.All(item => item.Name != "action.sample"),
+                    "A Signal's answer ran inside the call that sent it."); // #290
+                Require(player.AdvancePreview(0.01) == NativeResult.Ok && calls == 1 &&
                     received.Any(item => item.Name == "action.sample") && !Observed(42),
                     "Action did not run on the main thread, skipped ordinary listeners, or wrote during evaluation.");
-                var advance = player.AdvancePreview(0.01);
+                var advance = player.AdvancePreview(0.02);
                 Require(advance == NativeResult.Ok && Observed(42),
                     $"Action result did not reach the next evaluation ({advance}): " +
                     string.Join("; ", received.Select(item =>
@@ -112,7 +115,8 @@ namespace LiberaFx.Unity.Editor
                         return new[] { 999d };
                     }, "reply"), "Could not replace action binding.");
                 received.Clear();
-                Require(player.SendSignal("trigger") == NativeResult.Ok &&
+                Require(player.SendSignal("trigger") == NativeResult.Ok && replacement == NativeResult.NotReady &&
+                    player.AdvancePreview(0.03) == NativeResult.Ok &&
                     replacement == NativeResult.Ok && Observed(0),
                     "Action failed to replace playback with a fresh package.");
                 Require(player.AdvancePreview(0.01) == NativeResult.Ok && !Observed(999),

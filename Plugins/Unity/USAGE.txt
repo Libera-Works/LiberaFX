@@ -349,6 +349,8 @@ render updates run on Unity's main thread. Emitted game-I/O events include
 their port name. `SendSignal`, `SetProperty`, `TryGetProperty`, `ClearProperty`,
 `SetOwnerMatrix` and `Finish` are available on the component. `Play()` starts from 0,
 goes on when paused and leaves a playing effect alone; `Restart()` starts again.
+`SignalReceived` and `PropertyChanged` come with a completed frame of the effect, never
+inside the call that caused them; `Stop()` drops what still waits.
 `State` says what the effect does: Idle, Loading, Playing, Ending, Finished, Failed.
 The component feeds a package's Owner Matrix every frame from its Transform.
 Nothing is placed at the owner implicitly: an unconnected Draw or Emitter

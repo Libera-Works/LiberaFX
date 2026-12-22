@@ -194,6 +194,9 @@ namespace LiberaFx.Unity.Editor
                 Require(component.FireInstanceSignal(firstGeneration, container,
                     spawned[0].InstanceId, "ping") == NativeResult.Ok,
                     "The targeted InstanceInputSignal 'ping' was rejected.");
+                Require(ioEvents.All(item => item.Name != "pong"), "'pong' came inside the call that sent 'ping'."); // #290
+                if (advanceInPlayMode) { yield return null; yield return null; }
+                else NextFrame(component);
                 var pong = ioEvents.Where(item => item.Name == "pong").ToArray();
                 Require(pong.Length == 1 && pong[0].ContainerId.SequenceEqual(container) &&
                     pong[0].InstanceId == spawned[0].InstanceId && pong[0].Width == 0 &&

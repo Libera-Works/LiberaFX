@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -25,6 +26,15 @@ namespace LiberaFx.Unity.Editor
                 Debug.LogException(error);
                 EditorApplication.Exit(2);
             }
+        }
+
+        // One frame of the component in Edit Mode, 1/60 s after the one before.
+        private static void NextFrame(LiberaFxEffect component)
+        {
+            var type = typeof(LiberaFxEffect);
+            var elapsed = type.GetField("realElapsed", BindingFlags.Instance | BindingFlags.NonPublic);
+            elapsed.SetValue(component, (double)elapsed.GetValue(component) + 1d / 60);
+            type.GetMethod("LateUpdate", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(component, null);
         }
 
         private static void VerifySignalValues(string resultFile)
@@ -69,6 +79,8 @@ namespace LiberaFx.Unity.Editor
                 ioEvents.Clear();
                 Require(component.SendSignal("ping", 1.5f) == NativeResult.Ok &&
                     component.SendSignal("ping", 2.5f) == NativeResult.Ok, "Valued pings were rejected.");
+                Require(ioEvents.Count == 0, "Output Signals came inside the calls that caused them."); // #290
+                NextFrame(component);
                 var pongs = ioEvents.Where(item => item.Name == "pong").ToArray();
                 Require(pongs.Length == 2 && pongs[0].Width == 1 && pongs[0].Values[0] == 1.5 &&
                     pongs[1].Values[0] == 2.5, "pong must carry each firing's value in order.");
@@ -81,6 +93,7 @@ namespace LiberaFx.Unity.Editor
                     ioEvents.Clear();
                     Require(component.FireInstanceSignal(generation, container, spawned[index], "report") == NativeResult.Ok,
                         "Instance report was rejected.");
+                    NextFrame(component);
                     var where = ioEvents.Where(item => item.Name == "where").ToArray();
                     Require(where.Length == 1 && where[0].Width == 3 && where[0].InstanceId == spawned[index] &&
                         where[0].Values.Take(3).SequenceEqual(expected[index]),
@@ -88,6 +101,7 @@ namespace LiberaFx.Unity.Editor
                     ioEvents.Clear();
                     Require(component.FireInstanceSignal(generation, container, spawned[index], "kick",
                         new double[] { 7 + index }) == NativeResult.Ok, "Instance kick with a value was rejected.");
+                    NextFrame(component);
                     var kicked = ioEvents.Where(item => item.Name == "kicked").ToArray();
                     Require(kicked.Length == 1 && kicked[0].Values[0] == 7 + index,
                         "An Instance Output Signal must carry its own firing's value.");
