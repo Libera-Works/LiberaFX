@@ -127,7 +127,7 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
-        // The CPU's rule (liberafx/math/LbRandomMath.h), written out so the GPU is checked against it.
+        // The CPU's rule (Core/Source/Math/LbRandomMath.h), written out so the GPU is checked against it.
         private static uint Mix(uint x)
         {
             unchecked

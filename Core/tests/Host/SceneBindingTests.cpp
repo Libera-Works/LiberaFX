@@ -1,5 +1,5 @@
 #include "liberafx/LbSceneBindings.h"
-#include "liberafx/platform/LbRenderBuffers.h"
+#include "../../Source/Renderer/LbRenderBuffers.h"
 #include <array>
 #include <cstdlib>
 #include <cstdio>

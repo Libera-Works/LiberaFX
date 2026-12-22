@@ -1,8 +1,8 @@
 #pragma once
 
 #include "LbQuaternionRandomNodes.h"
-#include "liberafx/math/LbQuaternionMath.h"
-#include "liberafx/math/LbRandomMath.h"
+#include "../LbQuaternionMath.h"
+#include "../LbRandomMath.h"
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>

@@ -3,7 +3,7 @@
 #include "liberafx/LbCpuParticles.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbSpawnableHostPool.h"
-#include "liberafx/LbCpuTopologyEvents.h"
+#include "../../Source/Topology/LbCpuTopologyEvents.h"
 #include "liberafx/LbTopologySequential.h"
 #include "../../Source/Topology/LbCpuTopologyContinuationInternal.h"
 #include "../../Source/Particles/LbCpuParticlesInternal.h"

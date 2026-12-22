@@ -5,7 +5,7 @@
 #include "liberafx/LbProceduralModel.h"
 #include "liberafx/LbRenderGraph.h"
 #include "liberafx/LbSpawnablePackage.h"
-#include "liberafx/LbTicks.h"
+#include "../../Source/Host/LbTicks.h"
 #include "../../Source/Particles/LbCpuParticlesInternal.h"
 #include <array>
 #include <cmath>

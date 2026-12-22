@@ -1,6 +1,6 @@
 #pragma once
 #include "LbScalarNodeCommon.h"
-#include "liberafx/math/LbDeterministicMath.h"
+#include "../LbDeterministicMath.h"
 #include <algorithm>
 #include <cmath>
 

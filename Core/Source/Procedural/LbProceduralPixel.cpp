@@ -1,6 +1,6 @@
 #include "liberafx/LbProceduralPixel.h"
-#include "liberafx/math/LbDeterministicMath.h"
-#include "liberafx/procedural/LbProceduralNoise.h"
+#include "../Math/LbDeterministicMath.h"
+#include "LbProceduralNoise.h"
 #include <algorithm>
 #include <array>
 #include <cmath>

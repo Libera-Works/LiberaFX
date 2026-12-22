@@ -6,9 +6,9 @@
 #include "liberafx/LbBuiltinSignals.h"
 #include "liberafx/LbEffectLifecycle.h"
 #include "liberafx/LbSpawnableHost.h"
-#include "liberafx/LbTicks.h"
+#include "LbTicks.h"
 #include "liberafx/LbVfxRuntime.h"
-#include "liberafx/math/LbRandomMath.h"
+#include "../Math/LbRandomMath.h"
 namespace liberafx::json { class Value; }
 #include <algorithm>
 #include <array>
@@ -601,7 +601,7 @@ struct SpawnableHost::Impl final {
   std::vector<std::unique_ptr<ParticleFieldSource>> particleFieldSources;
   double frameDelta = 0;
   double realElapsed = 0, effectElapsed = 0, realFrameDelta = 0, timeScale = 1;
-  // #144 stage 5: the clocks accumulate in exact ticks (liberafx/LbTicks.h); realElapsed and effectElapsed are their
+  // #144 stage 5: the clocks accumulate in exact ticks (Core/Source/Host/LbTicks.h); realElapsed and effectElapsed are their
   // grid doubles.
   std::uint64_t realTicks = 0, effectTicks = 0;
   // #147: fixed-step clock (packageData.fixedStepRate != 0). The engine's time arrives in fixedInputTicks; the

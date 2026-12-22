@@ -1,9 +1,9 @@
-#include "liberafx/math/LbFloatPolicy.h"
+#include "LbFloatPolicy.h"
 #include "liberafx/math/LbMathDeterminism.h"
-#include "liberafx/LbVmReference.h"
-#include "liberafx/math/LbDeterministicMath.h"
-#include "liberafx/math/LbFastMath.h"
-#include "liberafx/math/LbTypedMath.h"
+#include "../Vm/LbVmReference.h"
+#include "LbDeterministicMath.h"
+#include "LbFastMath.h"
+#include "LbTypedMath.h"
 
 #include <array>
 #include <cfloat>

@@ -1,6 +1,6 @@
 // Simulation Fields (docs/design/field-kinds.md): the velocity grid's step.
 #include "LbWorldFieldKinds.h"
-#include "liberafx/math/LbDeterministicMath.h"
+#include "../Math/LbDeterministicMath.h"
 
 #include <algorithm>
 #include <cmath>

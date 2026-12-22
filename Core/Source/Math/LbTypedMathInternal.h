@@ -2,7 +2,7 @@
 
 // #144 helpers shared by LbTypedMath.cpp and LbTypedRotation.cpp. Include after LbFloatPolicy.h.
 
-#include "liberafx/math/LbTypedMath.h"
+#include "LbTypedMath.h"
 
 #include <array>
 #include <cmath>

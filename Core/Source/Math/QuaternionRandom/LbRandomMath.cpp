@@ -1,5 +1,5 @@
-#include "liberafx/math/LbRandomMath.h"
-#include "liberafx/math/LbDeterministicMath.h"
+#include "../LbRandomMath.h"
+#include "../LbDeterministicMath.h"
 #include <algorithm>
 #include <cmath>
 

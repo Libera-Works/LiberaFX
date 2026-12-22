@@ -1,5 +1,5 @@
 #include "LbGeneratorPoolInternal.h"
-#include "liberafx/LbTicks.h"
+#include "LbTicks.h"
 #include "LbPhaseTimers.h"
 
 namespace liberafx

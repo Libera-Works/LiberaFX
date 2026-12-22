@@ -1,5 +1,5 @@
 #include "liberafx/LbTopologySequential.h"
-#include "liberafx/internal/LbTopologySequentialScratchInternal.h"
+#include "../../Source/Topology/LbTopologySequentialScratchInternal.h"
 #include <algorithm>
 #include <array>
 #include <limits>

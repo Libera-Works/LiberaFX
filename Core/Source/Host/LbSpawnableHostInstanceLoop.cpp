@@ -5,7 +5,7 @@
 #include "LbSpawnableHostInternal.h"
 #include "LbSpawnableHostCpuStep.h"
 #include "LbPhaseTimers.h"
-#include "liberafx/LbTicks.h"
+#include "LbTicks.h"
 
 #include <algorithm>
 

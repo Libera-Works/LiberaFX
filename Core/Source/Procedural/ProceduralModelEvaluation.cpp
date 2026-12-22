@@ -1,6 +1,6 @@
 #include "ProceduralModelKernels.h"
-#include "liberafx/math/LbDeterministicMath.h"
-#include "liberafx/procedural/LbProceduralNoise.h"
+#include "../Math/LbDeterministicMath.h"
+#include "LbProceduralNoise.h"
 
 namespace liberafx::procedural_model {
 

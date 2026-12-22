@@ -1,7 +1,7 @@
 #include "LbCpuParticlesInternal.h"
 #include "../Host/LbCostTiming.h"
 #include "../Host/LbPhaseTimers.h"
-#include "liberafx/math/LbRandomMath.h"
+#include "../Math/LbRandomMath.h"
 #include "liberafx/LbGpuPointSetSource.h"
 
 namespace liberafx {

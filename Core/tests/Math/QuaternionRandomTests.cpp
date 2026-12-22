@@ -3,8 +3,8 @@
 #include "../Vm/CustomInvocationFixture.h"
 #include "../Vm/CustomNodeProgramFixture.h"
 #include "../../Source/Math/QuaternionRandom/LbQuaternionRandomNodes.h"
-#include "liberafx/math/LbQuaternionMath.h"
-#include "liberafx/math/LbRandomMath.h"
+#include "../../Source/Math/LbQuaternionMath.h"
+#include "../../Source/Math/LbRandomMath.h"
 #include "../TestCheck.h"
 #include <cmath>
 #include <cstdlib>

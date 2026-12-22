@@ -15,7 +15,7 @@
 #include <vector>
 
 #if defined(LIBERAFX_RIBBON_GPU_STRIP)
-#include "liberafx/math/LbFloatPolicy.h"
+#include "../../../Source/Math/LbFloatPolicy.h"
 #include "LbLslCpp.h"
 namespace liberafx::gpu_reference
 {

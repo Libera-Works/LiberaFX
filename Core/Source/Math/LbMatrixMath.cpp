@@ -1,5 +1,5 @@
-#include "liberafx/math/LbMatrixMath.h"
-#include "liberafx/math/LbDeterministicMath.h"
+#include "LbMatrixMath.h"
+#include "LbDeterministicMath.h"
 #include <algorithm>
 #include <array>
 #include <cmath>

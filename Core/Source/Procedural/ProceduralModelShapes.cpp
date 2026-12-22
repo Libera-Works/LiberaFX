@@ -1,5 +1,5 @@
 #include "ProceduralModelInternal.h"
-#include "liberafx/math/LbDeterministicMath.h"
+#include "../Math/LbDeterministicMath.h"
 
 namespace liberafx::procedural_model {
 

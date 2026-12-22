@@ -1,7 +1,7 @@
 // Finish (#290, docs/design/game-api.md §6): the soft end of an effect, and the values Finish State nodes read.
 // Stop (LbSpawnableHostApi.cpp) is another operation: at once, no Owner Destroy, no On Destroy. Neither calls the other.
 #include "LbSpawnableHostInternal.h"
-#include "liberafx/LbTicks.h"
+#include "LbTicks.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>

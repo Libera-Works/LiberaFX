@@ -2,7 +2,7 @@
 #include "LbPhaseTimers.h"
 #include "liberafx/LbEffectWorld.h"
 #include "liberafx/detail/LbJson.h"
-#include "liberafx/LbTicks.h"
+#include "LbTicks.h"
 #include "../Fields/LbWorldFieldFluids.h"
 #include "liberafx/host/LbPackagePreviewContract.h"
 #include <algorithm>

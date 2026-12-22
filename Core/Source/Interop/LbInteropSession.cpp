@@ -1,7 +1,7 @@
 // Package-only validation for a C ABI host's transactional LFXP restart (Unity uses it).
 #if defined(LIBERA_INTEROP_BUILD)
 #include "liberafx/LbInteropSession.h"
-#include "liberafx/host/LbLivePackage.h"
+#include "../Live/LbLivePackage.h"
 #include <cstddef>
 
 LiberaResult LIBERA_INTEROP_CALL libera_session_validate_live_restart(

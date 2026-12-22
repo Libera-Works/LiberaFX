@@ -1,7 +1,7 @@
 // #144: Core's deterministic float math. Special values, accuracy against the C library in double (used only as a
 // reference here), the contraction probe and the golden bits that every platform and compiler must reproduce.
-#include "liberafx/math/LbDeterministicMath.h"
-#include "liberafx/math/LbFastMath.h"
+#include "../../Source/Math/LbDeterministicMath.h"
+#include "../../Source/Math/LbFastMath.h"
 #include "liberafx/math/LbMathDeterminism.h"
 
 #include <algorithm>

@@ -5,7 +5,7 @@ using LiberaFx.Models;
 
 namespace LiberaFx.Services.Bake;
 
-/// <summary>LFBK, the one container for baked data (docs/design/bake.md). Mirrors Runtime liberafx/LbBake.h.</summary>
+/// <summary>LFBK, the one container for baked data (docs/design/bake.md). Mirrors Runtime Core/Source/Package/LbBake.h.</summary>
 public static class BakeFile
 {
     public const string FileExtension = ".lfxbake";

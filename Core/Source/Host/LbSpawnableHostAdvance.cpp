@@ -3,7 +3,7 @@
 #include "LbSpawnableHostInternal.h"
 #include "LbPhaseTimers.h"
 #include "liberafx/host/LbPackagePreviewContract.h"
-#include "liberafx/LbTicks.h"
+#include "LbTicks.h"
 #include <algorithm>
 #include <array>
 #include <atomic>

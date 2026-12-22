@@ -1,5 +1,5 @@
-#include "liberafx/math/LbFloatPolicy.h"
-#include "liberafx/math/LbTypedMath.h"
+#include "LbFloatPolicy.h"
+#include "LbTypedMath.h"
 #include "LbTypedMathInternal.h"
 
 #include <cmath>

@@ -2,7 +2,7 @@
 
 #include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbVfxRuntime.h"
-#include "liberafx/math/LbVectorMath.h"
+#include "../Math/LbVectorMath.h"
 
 #include <algorithm>
 #include <array>

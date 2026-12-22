@@ -1,5 +1,5 @@
 #include "liberafx/LbPointSet.h"
-#include "liberafx/math/LbDeterministicMath.h"
+#include "../Math/LbDeterministicMath.h"
 #include "liberafx/LbGpuPointSetSource.h"
 #include "liberafx/LbProceduralModel.h"
 #include <algorithm>

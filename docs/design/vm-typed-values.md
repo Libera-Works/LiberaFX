@@ -595,7 +595,7 @@ Every clock that accumulates is a `uint64_t` tick count: effect time, real time,
 The promise (decision 1): the same package, the same inputs and the same step sequence give bit-identical CPU results on every supported platform, CPU architecture (x64, ARM64) and compiler. Batch, interpreter and any SIMD width give identical bits too.
 
 **1. No contraction, no fast-math, in every Core translation unit.**
-- `liberafx/math/LbFloatPolicy.h` is included first by every math and VM source.
+- `Core/Source/Math/LbFloatPolicy.h` is included first by every math and VM source.
   - It turns contraction off with `#pragma float_control(precise, on)` and `#pragma fp_contract(off)` on MSVC, and `#pragma float_control(precise, on)` then `#pragma clang fp contract(off)` on clang, which is also how clang-cl builds Core (the order matters: clang's `float_control(precise, on)` turns contraction back on). GCC is covered by the `-ffp-contract=off` flag below.
   - It asserts `FLT_EVAL_METHOD == 0`, so there is no x87 extended precision, and asserts IEEE binary32 and binary64.
   - The pragmas hold even when an engine compiles Core with its own flags.
@@ -611,7 +611,7 @@ The promise (decision 1): the same package, the same inputs and the same step se
 - SIMD kernels vectorise **across particles** (one SoA column per component), never across the components of one value.
 
 **3. Core's own math library; only IEEE operations underneath.**
-- `liberafx/math/LbDeterministicMath.h` provides `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `exp`, `exp2`, `log`, `log2`, `log10`, `pow`, `cbrt` and `hypot` for float.
+- `Core/Source/Math/LbDeterministicMath.h` provides `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `exp`, `exp2`, `log`, `log2`, `log10`, `pow`, `cbrt` and `hypot` for float.
 - **How they are built:**
   - They use only `+ − × ÷`, `sqrt`, comparisons and exact operations: `floor`, `ldexp`/`frexp` scaling, and conversions. IEEE 754 requires every one of these to be correctly rounded, so every conforming platform gives the same bits.
   - Each function evaluates in double. Range reduction uses Cody-Waite constants in two or three parts, followed by fixed polynomials, and the result is rounded to float once. This is more accurate than a float polynomial (typically within 1 ulp of the float result), and on scalar code it costs about the same.

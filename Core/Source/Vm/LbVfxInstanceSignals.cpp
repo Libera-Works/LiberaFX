@@ -1,5 +1,5 @@
 #include "LbVfxRuntimeValueInternal.h"
-#include "liberafx/LbTicks.h"
+#include "../Host/LbTicks.h"
 #include "../Host/LbPhaseTimers.h"
 
 #include <algorithm>

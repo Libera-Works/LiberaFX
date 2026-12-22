@@ -67,7 +67,7 @@ unchanged:
 
 ## 3. Stage 1 — done
 
-- LFBK reader/writer in C# (`Editor/Services/Bake/BakeFile.cs`) and C++ (`liberafx/LbBake.h`, `liberafx_bake_tests`).
+- LFBK reader/writer in C# (`Editor/Services/Bake/BakeFile.cs`) and C++ (`Core/Source/Package/LbBake.h`, `liberafx_bake_tests`).
 - Simulation Field **Play Baked** (`playBaked`, with the LFBK in the hidden `kLbBakedData` parameter, type `kLbBakedData`,
   base64, at most 64 Mi characters). The compiler writes solver 2 (Baked) followed by u32 length + LFBK into the
   package's Simulation entry; the live solver choice stays on the node so turning Play Baked off goes back to it.

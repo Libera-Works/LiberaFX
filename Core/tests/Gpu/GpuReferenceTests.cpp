@@ -2,7 +2,7 @@
 // source compiled into liberafx_native. The guarded policy (zero for a non-finite or out-of-domain value), the fast math
 // (LiberaMath.lsl, the bits of Core's fast functions), the noise (the CPU noise nodes' twin) and Decompose Transform.
 #include "liberafx/LbInteropMath.h"
-#include "liberafx/math/LbFastMath.h"
+#include "../../Source/Math/LbFastMath.h"
 #include "../../Source/Fields/LbFieldNoise.h"
 
 #include <cmath>

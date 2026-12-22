@@ -3,7 +3,7 @@
 #include "CustomNodeProgramFixture.h"
 #include "liberafx/LbVfxRuntime.h"
 #include "liberafx/LbSpawnablePackage.h"
-#include "liberafx/math/LbMatrixMath.h"
+#include "../../Source/Math/LbMatrixMath.h"
 #include <array>
 #include "../TestCheck.h"
 #include <cmath>

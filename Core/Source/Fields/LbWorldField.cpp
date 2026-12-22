@@ -5,7 +5,7 @@
 #include "LbWorldFieldSdf.h"
 #include "LbWorldFieldKinds.h"
 #include "LbWorldFieldInternal.h"
-#include "liberafx/math/LbMatrixMath.h"
+#include "../Math/LbMatrixMath.h"
 
 #include <algorithm>
 #include <cmath>

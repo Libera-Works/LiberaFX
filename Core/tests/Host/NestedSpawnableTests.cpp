@@ -1,6 +1,6 @@
 #include "liberafx/LbCpuParticles.h"
 #include "liberafx/LbFormatVersions.h"
-#include "liberafx/LbCpuTopologyEvents.h"
+#include "../../Source/Topology/LbCpuTopologyEvents.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/host/LbPreparedPlayback.h"
 #include <algorithm>

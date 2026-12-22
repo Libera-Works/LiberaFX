@@ -1,4 +1,4 @@
-#include "liberafx/LbPhasePrimitives.h"
+#include "../../Source/Vm/LbPhasePrimitives.h"
 #include "../TestCheck.h"
 #include <limits>
 

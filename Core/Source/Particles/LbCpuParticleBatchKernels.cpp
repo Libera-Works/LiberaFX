@@ -3,12 +3,12 @@
 // particle callbacks in LbCpuParticleNodes.cpp) with the same float operations in the same order: kernels vectorise
 // across particles only, so batch and interpreter results are bit-identical. Table operations without a column
 // kernel gather each particle's words and call the same reference function as the interpreter.
-#include "liberafx/math/LbFloatPolicy.h"
+#include "../Math/LbFloatPolicy.h"
 #include "../Host/LbPhaseTimers.h"
 #include "LbCpuParticlesInternal.h"
 #include "../Vm/LbVfxRuntimeValueInternal.h"
 #include "../Math/LbCurveLut.h"
-#include "liberafx/LbVmReference.h"
+#include "../Vm/LbVmReference.h"
 #include "LbCpuParticleBatchKernels.h"
 
 namespace liberafx::cpu_particle_batch_kernels_detail {

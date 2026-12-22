@@ -1,5 +1,5 @@
-#include "liberafx/math/LbQuaternionMath.h"
-#include "liberafx/math/LbDeterministicMath.h"
+#include "../LbQuaternionMath.h"
+#include "../LbDeterministicMath.h"
 #include <algorithm>
 #include <cmath>
 

@@ -8,8 +8,8 @@
 #include "../../Source/Fields/LbWorldFieldInternal.h"
 #include "../../Source/Fields/LbWorldFieldKinds.h"
 #include "../../Source/Fields/LbWorldFieldSdf.h"
-#include "liberafx/math/LbDeterministicMath.h"
-#include "liberafx/math/LbFloatPolicy.h"
+#include "../../Source/Math/LbDeterministicMath.h"
+#include "../../Source/Math/LbFloatPolicy.h"
 
 #include <algorithm>
 #include <array>

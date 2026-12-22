@@ -1,5 +1,5 @@
 #include "LbLogicalNodes.h"
-#include <liberafx/LbPhasePrimitives.h>
+#include "LbPhasePrimitives.h"
 
 #include <algorithm>
 #include <array>

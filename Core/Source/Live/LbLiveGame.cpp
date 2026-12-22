@@ -1,7 +1,7 @@
 // #139 Live Game session and isolated spool endpoint (liberafx/host/LbLiveGame.h, Core/LIVE-GAME-SESSIONS.txt).
 #include "liberafx/host/LbLiveGame.h"
 #include "liberafx/detail/LbJson.h"
-#include "liberafx/host/LbLivePackage.h"
+#include "LbLivePackage.h"
 
 #include <algorithm>
 #include <cctype>

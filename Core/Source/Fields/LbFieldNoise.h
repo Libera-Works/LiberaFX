@@ -1,6 +1,6 @@
 #pragma once
 
-#include "liberafx/math/LbFloatPolicy.h"
+#include "../Math/LbFloatPolicy.h"
 
 #include <algorithm>
 #include <array>

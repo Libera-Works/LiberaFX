@@ -1,6 +1,6 @@
 #include "liberafx/LbGpuPointSetSource.h"
-#include "liberafx/math/LbDeterministicMath.h"
-#include "liberafx/math/LbRandomMath.h"
+#include "../Math/LbDeterministicMath.h"
+#include "../Math/LbRandomMath.h"
 
 #include <algorithm>
 #include <cmath>

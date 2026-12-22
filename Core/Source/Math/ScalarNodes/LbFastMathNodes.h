@@ -1,10 +1,10 @@
 #pragma once
 // #144 Fast math nodes: FSin, FCos, FTan, FExp, FLog, FAtan2, FPow ("F" for Fast: less accurate,
-// deterministic, faster; liberafx/math/LbFastMath.h). Built-in type ids 0x3b..0x41 after Ease. Each node has a batch
+// deterministic, faster; Core/Source/Math/LbFastMath.h). Built-in type ids 0x3b..0x41 after Ease. Each node has a batch
 // entry (the scalar function per particle, inlined), so stages using them stay on the batched path; batch and
 // interpreter results are bit-identical. Error policy as the accurate math nodes: a nonfinite input or result is NonFinite.
 #include "LbScalarNodeCommon.h"
-#include "liberafx/math/LbFastMath.h"
+#include "../LbFastMath.h"
 #include <array>
 #include <cstddef>
 

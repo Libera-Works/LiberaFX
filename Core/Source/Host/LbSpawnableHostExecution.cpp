@@ -2,7 +2,7 @@
 #include "LbSpawnableHostCpuStep.h"
 #include "LbPhaseTimers.h"
 #include "LbNamedIoInternal.h"
-#include "liberafx/LbTicks.h"
+#include "LbTicks.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>

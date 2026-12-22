@@ -1,4 +1,4 @@
-#include "liberafx/LbPhasePrimitives.h"
+#include "LbPhasePrimitives.h"
 #include <cmath>
 #include <limits>
 

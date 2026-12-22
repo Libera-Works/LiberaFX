@@ -1,7 +1,7 @@
 #pragma once
 #include "../Collision/LbSceneDepthCollide.h"
 #include "liberafx/LbField.h"
-#include "liberafx/LbBake.h"
+#include "../Package/LbBake.h"
 
 #include <array>
 #include <cstddef>

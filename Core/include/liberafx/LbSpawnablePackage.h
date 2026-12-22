@@ -166,7 +166,7 @@ struct SpawnablePackageDependency final {
     std::array<std::uint8_t, 16> id{};
     std::string name;
 };
-// #147: the fixed-step rates an effect may choose (whole tick counts, liberafx/LbTicks.h) and the steps-per-advance cap.
+// #147: the fixed-step rates an effect may choose (whole tick counts, Core/Source/Host/LbTicks.h) and the steps-per-advance cap.
 inline constexpr std::uint16_t kLbFixedStepRates[] = {30, 60, 120};
 inline constexpr std::uint8_t kLbFixedStepMaxStepsLimit = 16;
 inline constexpr std::uint8_t kLbFixedStepDefaultMaxSteps = 4;

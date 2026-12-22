@@ -26,7 +26,7 @@ public static class LiveGameGraphCompiler
         // Use the SAME package compiler/converter as saved .lfxp, not a bespoke
         // parameter patch or preview payload. Never mutate the source/history.
         var package = SpawnableGroupPackage.Compile(graph, options: options, resourceContext: resourceContext);
-        // The same rule as Core's validateLiveRestart (liberafx/host/LbLivePackage.h), checked here so the editor
+        // The same rule as Core's validateLiveRestart (Core/Source/Live/LbLivePackage.h), checked here so the editor
         // reports it before sending: On Start alone is kept (a Direct Draw lowers to a one-particle burst on start;
         // the restarted instance fires it again), but not with templates it could spawn.
         if (package.HasDeferredSignals || package.HasChildDeferredSignals ||

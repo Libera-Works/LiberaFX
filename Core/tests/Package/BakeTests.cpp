@@ -1,4 +1,4 @@
-#include "liberafx/LbBake.h"
+#include "../../Source/Package/LbBake.h"
 #include "liberafx/LbPointSet.h"
 
 #include <cmath>

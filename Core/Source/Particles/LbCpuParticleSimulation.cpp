@@ -2,8 +2,8 @@
 #include "../Host/LbPhaseTimers.h"
 #include "../Vm/LbLogicalNodes.h"
 #include "../Vm/LbVfxProgramAccess.h"
-#include "liberafx/LbTicks.h"
-#include "liberafx/math/LbMatrixMath.h"
+#include "../Host/LbTicks.h"
+#include "../Math/LbMatrixMath.h"
 
 namespace liberafx::cpu_particle_detail {
 auto enqueueInline(void*, Job job, void* context) noexcept -> bool

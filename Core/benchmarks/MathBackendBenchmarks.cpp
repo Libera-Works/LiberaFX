@@ -1,6 +1,6 @@
 #include "liberafx/LbVfxRuntime.h"
-#include "liberafx/math/LbMatrixMath.h"
-#include "liberafx/math/LbVectorMath.h"
+#include "../Source/Math/LbMatrixMath.h"
+#include "../Source/Math/LbVectorMath.h"
 #include "../tests/Vm/ProgramFixture.h"
 
 #include <algorithm>

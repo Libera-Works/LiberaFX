@@ -1,4 +1,4 @@
-#include "liberafx/LbTopologyComponents.h"
+#include "LbTopologyComponents.h"
 #include <algorithm>
 
 namespace liberafx::topology {

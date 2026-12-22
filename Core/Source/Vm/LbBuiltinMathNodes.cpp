@@ -1,6 +1,6 @@
 #include "LbBuiltinNodesInternal.h"
 #include "liberafx/LbVfxRuntime.h"
-#include "liberafx/math/LbDeterministicMath.h"
+#include "../Math/LbDeterministicMath.h"
 #include <algorithm>
 #include <array>
 #include <cmath>

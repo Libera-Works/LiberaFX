@@ -7,7 +7,7 @@
 // bit-identical on every platform (LbFloatPolicy.h). Rotations use degrees, X roll, Y pitch, Z yaw, the same
 // convention as LbMatrixMath.h: Rz(yaw) * Ry(-pitch) * Rx(-roll).
 
-#include "liberafx/math/LbMatrixMath.h"
+#include "LbMatrixMath.h"
 
 #include <array>
 #include <cstdint>

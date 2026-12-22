@@ -1,4 +1,4 @@
-#include "liberafx/LbCpuTopologyEvents.h"
+#include "LbCpuTopologyEvents.h"
 #include <cmath>
 #include <limits>
 

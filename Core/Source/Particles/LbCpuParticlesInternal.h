@@ -1,5 +1,5 @@
 #pragma once
-#include "liberafx/math/LbFloatPolicy.h"
+#include "../Math/LbFloatPolicy.h"
 #include "../Collision/LbCollideNodes.h"
 #include "../PointSets/LbPointRule.h"
 #include "../Fields/LbWorldField.h"
@@ -12,7 +12,7 @@
 #include "liberafx/LbVfxRuntime.h"
 #include "liberafx/host/LbProceduralAdapter.h"
 #include "LbCpuParticleBatchPlan.h"
-#include "liberafx/math/LbRandomMath.h"
+#include "../Math/LbRandomMath.h"
 #include <algorithm>
 #include <array>
 #include <cmath>

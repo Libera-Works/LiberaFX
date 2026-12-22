@@ -3,8 +3,8 @@
 //  - the Fast functions (LiberaMathF*) give the same bits as Core's LbFastMath on an IEEE device;
 //  - the accurate functions (LiberaMath*) stay within the stated tolerance of Core's LbDeterministicMath.
 // Real GPUs add their own division and subnormal behaviour; the engine GPU checks measure that part.
-#include "liberafx/math/LbDeterministicMath.h"
-#include "liberafx/math/LbFastMath.h"
+#include "../../Source/Math/LbDeterministicMath.h"
+#include "../../Source/Math/LbFastMath.h"
 
 #include <algorithm>
 #include <cfloat>

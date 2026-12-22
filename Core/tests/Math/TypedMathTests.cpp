@@ -1,10 +1,10 @@
 // #144: typed float VM math. Edge cases from docs/design/vm-typed-values.md ("Operations and edge cases"), agreement
 // with the double implementation of today's nodes, the operation table and the golden bits of every table operation.
-#include "liberafx/LbVmReference.h"
+#include "../../Source/Vm/LbVmReference.h"
 #include "liberafx/math/LbMathDeterminism.h"
-#include "liberafx/math/LbMatrixMath.h"
-#include "liberafx/math/LbQuaternionMath.h"
-#include "liberafx/math/LbTypedMath.h"
+#include "../../Source/Math/LbMatrixMath.h"
+#include "../../Source/Math/LbQuaternionMath.h"
+#include "../../Source/Math/LbTypedMath.h"
 
 #include <algorithm>
 #include <cinttypes>

@@ -2,8 +2,8 @@
 // maths. libera_vm_evaluate gives evaluateReference's bits; libera_curve_sample is the authored F-Curve the editor
 // bakes tables from.
 #include "liberafx/LbInteropMath.h"
-#include "liberafx/LbVmReference.h"
-#include "liberafx/math/LbRandomMath.h"
+#include "../../Source/Vm/LbVmReference.h"
+#include "../../Source/Math/LbRandomMath.h"
 
 #include <cmath>
 #include <cstdint>

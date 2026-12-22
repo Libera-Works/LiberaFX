@@ -1,5 +1,5 @@
 #include "LbWorldField.h"
-#include "liberafx/math/LbDeterministicMath.h"
+#include "../Math/LbDeterministicMath.h"
 #include "LbWorldFieldInternal.h"
 
 #include <algorithm>

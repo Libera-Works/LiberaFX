@@ -1,5 +1,5 @@
 #include "GeometryPlanInternal.h"
-#include "liberafx/math/LbDeterministicMath.h"
+#include "../Math/LbDeterministicMath.h"
 
 // Sweep: a cross-section along a path. The path is a curve set, like a spline Point Set, so its rings stand at equal
 // distances and in frames that do not roll. docs/design/geometry-plan.md has the rules.

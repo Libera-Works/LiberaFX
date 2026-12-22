@@ -2,7 +2,7 @@
 // (its step is LbWorldFieldSimulation.cpp).
 // The GPU twin is Core/Shared/Shaders/WorldField/WorldField.lsl; keep the two in step.
 #include "LbWorldFieldKinds.h"
-#include "liberafx/math/LbDeterministicMath.h"
+#include "../Math/LbDeterministicMath.h"
 
 #include "LbFieldNoise.h"
 

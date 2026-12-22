@@ -1,8 +1,8 @@
 // #144 Fast math speed: nanoseconds per call of each accurate deterministic function (LbDeterministicMath, double
 // inside) and its Fast twin (LbFastMath, float only), over 1M inputs in the function's useful range, best of 5 runs.
 // The C library is listed for reference only (Core never calls it). Results go to docs/design/vm-typed-values.md.
-#include "liberafx/math/LbDeterministicMath.h"
-#include "liberafx/math/LbFastMath.h"
+#include "../Source/Math/LbDeterministicMath.h"
+#include "../Source/Math/LbFastMath.h"
 
 #include <algorithm>
 #include <chrono>

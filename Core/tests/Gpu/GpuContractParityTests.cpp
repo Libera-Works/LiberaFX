@@ -4,7 +4,7 @@
 #include "liberafx/gpu/LbGpuEmitterDelta.h"
 #include "liberafx/gpu/LbGpuInstructions.generated.h"
 #include "liberafx/LbVmOperations.generated.h"
-#include "liberafx/math/LbMatrixMath.h"
+#include "../../Source/Math/LbMatrixMath.h"
 #include <cmath>
 #include <cstddef>
 #include <cstring>

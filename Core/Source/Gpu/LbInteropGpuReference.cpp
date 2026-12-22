@@ -2,7 +2,7 @@
 // Random.lsl, GpuSupport.lsl, GpuInterpreterCore.lsl; see GpuReference.cmake and LbLslCpp.h), behind the C ABI
 // libera_gpu_pure_operation. The converter's tests and the engine GPU reference cases read the GPU's values here, so
 // no hand-written copy of the shader maths exists (decision 2 of docs/design/shared-contracts.md).
-#include "liberafx/math/LbFloatPolicy.h"
+#include "../Math/LbFloatPolicy.h"
 #include "LbLslCpp.h"
 #include "liberafx/LbInteropMath.h"
 

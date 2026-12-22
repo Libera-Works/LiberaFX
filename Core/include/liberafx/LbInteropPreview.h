@@ -3,7 +3,7 @@
 
 /* #139 the live preview protocol through the C ABI: the C view of liberafx/LbLivePreview.h (frame decoding and the
    sequence cursor) and liberafx/host/LbPackagePreviewContract.h (frame dispatch, the preview clock),
-   liberafx/host/LbPreviewConnectionInvitation.h and liberafx/host/LbLivePackage.h (live restart).
+   liberafx/host/LbPreviewConnectionInvitation.h and Core/Source/Live/LbLivePackage.h (live restart).
 
    An engine preview reads WebSocket messages, decodes each into a frame, asks the cursor whether to take it,
    dispatches it to its adapter callbacks and commits it once the adapter accepted it. The transport stays the

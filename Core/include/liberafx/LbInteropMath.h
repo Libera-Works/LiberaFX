@@ -95,7 +95,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_curve_expand_weighted
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_builtin_node_evaluate(const uint8_t typeId[16],
     const float* inputs, uint32_t inputWords, float* outputs, uint32_t outputWords);
 
-/* The shared random rule (docs/design/shared-random.md, liberafx/math/LbRandomMath.h). */
+/* The shared random rule (docs/design/shared-random.md, Core/Source/Math/LbRandomMath.h). */
 LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_random_word(uint32_t seed, uint32_t sampleIndex, uint32_t stream);
 LIBERA_INTEROP_API double LIBERA_INTEROP_CALL libera_random_unit(uint32_t seed, uint32_t sampleIndex, uint32_t stream);
 LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_random_instance_system_seed(uint32_t systemSeed, uint32_t instanceSeed);

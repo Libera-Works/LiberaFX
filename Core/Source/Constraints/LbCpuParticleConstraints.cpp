@@ -7,7 +7,7 @@
 #include "../Particles/LbCpuParticlesInternal.h"
 #include "../Renderer/Ribbon/LbRibbonTopologyInternal.h"
 #include "liberafx/LbGpuPointSetSource.h"
-#include "liberafx/math/LbDeterministicMath.h"
+#include "../Math/LbDeterministicMath.h"
 
 namespace liberafx::cpu_particle_detail {
 namespace constraint_solver_detail {

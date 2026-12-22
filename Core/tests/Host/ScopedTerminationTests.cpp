@@ -3,12 +3,12 @@
 #include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbSpawnableHostPool.h"
-#include "liberafx/LbCpuTopologyEvents.h"
+#include "../../Source/Topology/LbCpuTopologyEvents.h"
 #include "liberafx/host/LbPackagePreviewContract.h"
 #include "liberafx/LbBuiltinSignals.h"
 #include "liberafx/LbEffectLifecycle.h"
 #include "liberafx/LbEffectWorld.h"
-#include "liberafx/LbPhasePrimitives.h"
+#include "../../Source/Vm/LbPhasePrimitives.h"
 #include <algorithm>
 #include <array>
 #include "../TestCheck.h"

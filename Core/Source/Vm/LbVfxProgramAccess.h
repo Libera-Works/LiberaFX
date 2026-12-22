@@ -3,7 +3,7 @@
 // (the CPU particle batch plan, #144 stage 4). Program::load has validated every block it exposes.
 #include "LbVfxRuntimeBinaryInternal.h"
 #include "../Math/LbCurveLut.h"
-#include "liberafx/LbTicks.h"
+#include "../Host/LbTicks.h"
 
 namespace liberafx::vfx_runtime_detail {
 struct ProgramView final {

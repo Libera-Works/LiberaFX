@@ -2,7 +2,7 @@
 #include "LbInteropInternal.h"
 #include "liberafx/LbInteropPreview.h"
 #include "liberafx/LbLivePreview.h"
-#include "liberafx/host/LbLivePackage.h"
+#include "../Live/LbLivePackage.h"
 #include "liberafx/host/LbPackagePreviewContract.h"
 #include "liberafx/host/LbPreviewConnectionInvitation.h"
 
