@@ -1,6 +1,6 @@
 # Procedural textures 2: Displace, Curve, one Noise card, no limits (#114, #357, #356)
 
-Status: design, 2026-12-22. Only stage N (the noise functions) is built; no engine uses it yet. Section 8 has the questions for the user.
+Status: design, 2026-12-22. Only stage N (the noise functions) is built; no engine uses it yet. Section 8 has the questions for the user and the answers.
 Builds on [Procedural nodes](procedural-nodes.md) (stages 1 and 2 are built). This design replaces its stages 3 and 4 and
 its limit numbers. The tile and shape nodes of #348 are not built here, but the format has their place.
 
@@ -154,18 +154,26 @@ reader for the old form, as decided for the formats before.
 
 ### The program
 
-A list of rows of four numbers: a header, the steps, then the constants. All engines and Core read the same rows.
+A header, then a list of rows of four numbers: the steps, then the constants. All engines and Core read the same rows.
+`LbPixelProgram.h` is the contract, with every operation and its inputs. `PixelProgramPacketFixture.h` is the dark flame as
+bytes, which Core must read and the converter must write.
 
 | Row | x | y | z | w |
 | --- | --- | --- | --- | --- |
 | Step, first | Operation | Destination register | Input A | Input B |
-| Step, second | Input C | Input D | First own constant | Variant (kind of noise, way of mixing) |
+| Step, second | Input C | Input D | First row of its own table | Variant (kind of noise, way of mixing) |
 
 - **An input** of 0 or more is a register. A negative one is a constant row: −1 is row 0. So any value of any
-  node can be wired inside the graph, and an Add with a number needs no extra step.
+  node can be wired inside the graph, and an Add with a number needs no extra step. A node's values stand in groups of
+  up to four, and each group is one input: a noise reads its UV, its scale and seed, its octaves, and its waves.
+- **Scroll is a step of its own** that moves the UV by whole turns. So it works for every pattern, not only for noises.
 - **Every number in a step is whole and below 2^24.** It survives a float texture, so Unreal and Godot need no
   packing: the 6 bits are gone. A seed of 32 bits is a constant of two halves.
 - **Maths operations use the numbers of the shared operation table.** Image operations start at 1,024.
+- **A wired value** is listed with its constant row and, for each lane, which of its components goes there. Lerp's blend is
+  one number and goes to all four lanes.
+- **Until stage D** the old noises run as the temporary operations 2009 to 2015, because their scales are not whole. So the
+  join of A and B can give today's pictures.
 - **An operation may write two registers** next to each other. The operation number says so; none does at first.
 - **Constants** hold the nodes' values, ramp keys and curve tables. A wire from the effect graph writes its constant row.
   Copies of a node made for a moved UV read the same row, so a wired value is written once.
@@ -233,7 +241,7 @@ Each stage lands alone with green tests. A letter is one agent's work. Engine sm
 
 | Stage | What | Files | Waits for |
 | --- | --- | --- | --- |
-| **0** Contract | The row form in `Procedural.h`, this document's numbers, a fixture program as bytes. Small, reviewed first | `Core/include/liberafx/renderer/Procedural.h`, `Tests/Fixtures` | Batch 14 |
+| **0** Contract | The row form in a header, this document's numbers, a fixture program as bytes. Small, reviewed first | `LbPixelProgram.h`, `PixelProgramPacketFixture.h` and its test, in `Core` | Batch 14 |
 | **A** Form, shader side | New interpreter, reader in Core, CPU from the source, three engine loaders, 128 variant, bands. Pictures stay equal to today | `PixelInterpreter.lsl`, snippets, `RenderTargetSprite`, `LbProceduralAdapter.h`, `LbParticleMaterial.h`, `LbProceduralPixel.cpp`, `LbPointRule.cpp`, the engines' `Procedural` folders | 0 |
 | **B** Form, compiler | Asking at a UV, constants, registers, computing again, Normal Map without its loop | `ProceduralPixelCompilation.cs`, `ProceduralDefinitionWriter.cs`, new `Converter/Cpu/Pixel*.cs` | 0 |
 | **N** Noise functions | The seven functions in a new file, with tests as C++ | New `Core/Shared/Shaders/Procedural/PixelNoise.lsl`, `Core/tests/Procedural` | Nothing |
@@ -261,6 +269,7 @@ Before stage A, rebase over the instance fields of #326 and #340 in the interpre
 | Cells | Distances equal a 7 × 7 search |
 | Compiler | Step and noise counts of the table in section 1. A graph of 300 nodes gives one result with 8, 32 and 128 registers |
 | Broken files | A register, constant row or operation out of range, a loop, a program above the guard: refused with an error, in Core |
+| Old noises gone | Stage D: no program of a sample or past asset has an operation from 2009 to 2015, and neither the contract nor the shader knows them. Needed before the first release candidate |
 | Speed | `LocalCi measure`: samples of today are not slower in any engine, and the shaders' compile time does not grow noticeably |
 
 **If compile time grows:** Gabor goes first out of the materials' shader and stays in the bake. A large body in this loop
@@ -271,6 +280,8 @@ noise; that picture is the map that displaces Worley cells; a Linear gradient �
 more than three keys gives the dark core and the bright rim.
 
 ## 8. Questions for the user
+
+**All six were answered on 2026-12-22: (a), as recommended.**
 
 **Q1. How does Displace get its picture?** (a, recommended) At a moved UV, never baked automatically; (b) baked above a cost.
 Why: exact, works in materials, and nesting costs nothing extra.

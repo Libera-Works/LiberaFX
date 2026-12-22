@@ -4100,6 +4100,8 @@
         "Core/include/liberafx/Renderer.h",
         "Core/include/liberafx/engine/Procedural/LbProceduralAdapter.h",
         "Core/include/liberafx/engine/Procedural/LbProceduralCache.h",
+        "Core/include/liberafx/engine/Procedural/LbPixelProgram.h",
+        "Core/tests/Procedural/PixelProgramPacketFixture.h", "Core/tests/Procedural/PixelProgramPacketTests.cpp",
         "Core/Source/Procedural/LbProceduralNoise.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Procedural/LbUnrealProcedural*.cpp",
         "Core/Source/Renderer/LbDrawDescriptionProcedural.cpp",
@@ -4145,7 +4147,7 @@
       "ui": ["--procedural-local-preview", "--procedural-resources"],
       "tests": {
         "dotnet": ["--procedural-resources", "--procedural-local-preview", "--procedural-program-bytes", "--procedural-graphs"],
-        "ctest": ["liberafx_procedural_tests", "liberafx_pixel_noise_tests", "liberafx_draw_description_tests", "liberafx_interop_adapters_tests"],
+        "ctest": ["liberafx_procedural_tests", "liberafx_pixel_noise_tests", "liberafx_pixel_program_packet_tests", "liberafx_draw_description_tests", "liberafx_interop_adapters_tests"],
         "unreal": ["Libera.Runtime.Procedural.RealRhi"],
         "godot": ["procedural_resources_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaProceduralVerification.Run"]
