@@ -35,6 +35,8 @@ public sealed partial class GraphWorkspaceViewModel
         Dispatcher.UIThread.Post(() =>
         {
             _pictureProblemsQueued = false;
+            // The node of an inline graph may be gone by now. Undo refreshes the graph, which asks again.
+            if (GraphAt(_rootSnapshot, _graphPath) is null) return;
             var level = CreateCurrentSnapshot();
             var pictures = new List<PictureAt>();
             if (CanvasCardOwner is { } owner)
