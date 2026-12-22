@@ -373,6 +373,24 @@ def unreal(root: Path) -> None:
         code, text = bench.run(*arguments, '--filter', 'Libera.A', machine=mock.Mock(side_effect=itertools.chain([ROOMY], itertools.repeat(low))))
     check(code == 1 and 'FAIL: the editor was stopped because the machine was nearly out of memory (40.0 GB of RAM and 13.0 GB of commit free): '
           'the process held 54.0 GB in Libera.Big, far more than usual (15.0 GB)' in text and time.monotonic() - begun < 30, f'Unreal: an editor that uses up the memory is stopped: {text}')
+    check('once more' not in text, f'Unreal: and does not run again, as it would do the same: {text}')
+    # Others took the memory: once more when there is enough. Four editors: the main run twice, and the two steps.
+    two_step = {'when': 'LiberaTwoStep=', 'out': unreal_log({'Libera.A': 'Success'})}
+    good = unreal_log({'Libera.A': 'Success'}, 'L: LIBERA-SKIP [Libera.A] {two-step:write+read} later')
+    for name, seen, code_wanted, editors in (('others', [ROOMY, low, low, ROOMY], 0, 4), ('again', [ROOMY, low, ROOMY, low], 1, 4)):
+        machine = iter(seen)
+        bench.play([two_step, {'when': '.', 'sleep': 3, 'out': good}])
+        before, last = len(bench.calls()), {'value': seen[-1]}
+
+        def look() -> processes.MachineMemory:
+            last['value'] = next(machine, last['value'])
+            return last['value']
+        with mock.patch.object(processes, 'memory', lambda pid: 3 * GB), mock.patch.object(memory_watch, '_POLL', 0.01):
+            code, text = bench.run(*arguments, '--filter', 'Libera.A', machine=look)
+        check(code == code_wanted and len(bench.calls()) - before == editors and text.count('runs once more') == 1 and
+              ('FAIL: the editor was stopped because the machine was nearly out of memory' in text) == bool(code_wanted),
+              f'Unreal: {name}: {editors} editors, exit {code_wanted}: {len(bench.calls()) - before} {code} {text}')
+        check((output / 'stopped-ue.log').is_file() and (output / 'stopped-ue.memory.csv').is_file(), f'Unreal: {name}: what the stopped editor wrote is kept')
     bench.play([{'when': '.', 'silent': True}])
     code, text = bench.run(*arguments, '--filter', 'Libera.A')
     check(code == 1 and 'never started its tests' in text, f'Unreal: an editor that writes no log is not judged by the last one: {text}')

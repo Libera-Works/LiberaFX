@@ -13,10 +13,12 @@ gives their full timings, in ms per frame, under the measuring lock.
 Exit code 0 only when the log shows every matched test completed, none failed and the editor did not crash
 (Tools/liberatools/ue_automation_log.py), so Select-Tests and batch runs cannot pass a crashed run.
 The editor's memory is watched (Tools/liberatools/memory_watch.py): the peak and its test are printed, the curve is in
-<log name>.memory.csv, and a run that brings the machine close to the end of its memory is stopped and fails."""
+<log name>.memory.csv, and a run that brings the machine close to the end of its memory is stopped. Unless the editor itself took
+that memory, the run waits for enough of it and starts once more; a second stop fails."""
 import argparse
 import dataclasses
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / 'Tools'))
@@ -210,11 +212,30 @@ def report(run: Run, main_run: bool) -> list[str]:
     return [f'{problem} (log: {run.log})' for problem in problems]
 
 
+def wait_for_memory(options: argparse.Namespace) -> None:
+    memory_watch.wait_for_memory('unreal', memory_watch.usual_peak('unreal', options.filter))
+
+
+def once_more_after_a_stop(options: argparse.Namespace, editors: Callable[[], list[Run]]) -> list[Run]:
+    """An editor that is stopped because others took the machine's memory says nothing about the code: all of these editors run once more."""
+    runs = editors()
+    stopped = [run for run in runs if run.ended.why.startswith(memory_watch.STOPPED) and memory_watch.OWN_FAULT not in run.ended.why]
+    if not stopped:
+        return runs
+    for run in stopped:
+        kept = [file.replace(file.with_name(f'stopped-{file.name}')) for file in (run.log, run.memory.curve) if file.is_file()]
+        # Not the words of a failure: the local CI looks for those.
+        print(f"Memory: others had it, so the editor ended early ({run.ended.why.partition('(')[2]}. It waits for enough and runs once more. "
+              f"Kept: {', '.join(map(str, kept))}", flush=True)
+    wait_for_memory(options)
+    return editors()
+
+
 def run_all(options: argparse.Namespace) -> int:
     for place in OUTPUTS.values():
         (options.output / place).mkdir(parents=True, exist_ok=True)
-    first = run_editor(options, options.filter, options.log or options.output / 'ue.log', [])
-    runs = [first, *two_step_runs(options, first)]
+    first, = once_more_after_a_stop(options, lambda: [run_editor(options, options.filter, options.log or options.output / 'ue.log', [])])
+    runs = [first, *once_more_after_a_stop(options, lambda: two_step_runs(options, first))]
     failed = [test for run in runs for test in [*run.outcome.failed, run.outcome.crash_test] if test]
     test_captures.complete_all(options.capture_name, failed)
     problems = [problem for run in runs for problem in report(run, run is first)]
@@ -255,7 +276,7 @@ def main() -> int:
         if options.timings:
             locks.enter('measure', f'Unreal timings ({options.filter})')
         with locks.held('unreal', 'Unreal automation run'):
-            memory_watch.wait_for_memory('unreal', memory_watch.usual_peak('unreal', options.filter))
+            wait_for_memory(options)
             code = run_all(options)
     except engine_lock.NotQuiet as error:
         print(error, file=sys.stderr)

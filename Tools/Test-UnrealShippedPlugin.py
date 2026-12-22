@@ -70,6 +70,7 @@ def commands_and_failures(folder: Path) -> None:
         text = ' '.join(commands[-1])
         for target in ('UnrealEditor {} Development', 'UnrealGame {} Development', 'UnrealGame {} Shipping'):
             check(f'-Target={target.format(unreal_platform())} -Project=' in text, f'{target} is not built: {text}')
+        check('-MaxParallelActions=' in text, f'The build may take all the memory: {text}')
         check('--dry-run' in commands[0] and '--engine-version 5.9' in ' '.join(commands[0]), f'The staging is called as {commands[0]}.')
         check(not (output / 's').exists() and (output / f'p/Plugins/{PLUGIN}/a.cpp').exists(), 'The staging stays, or the project does not.')
         programs['build'] = 'print("x.cpp(3): error C2065: it is not declared"); raise SystemExit(6)'

@@ -29,6 +29,10 @@ OUTPUT = ('Binaries', 'Intermediate')
 # The longest path a build of the plugin makes below the project's folder, rounded up (165 in 5.9: the dependency
 # file of a module's compiled source in Plugins/<plugin>/Intermediate/Build/...). Over 259 characters in all, the compiler cannot write it.
 LONGEST_BELOW = 200
+# The build tool starts one compiler for each core and looks only at the free RAM. 16 of them took 28 GB of commit within a second on
+# 2026-12-23, and the CI's Unreal editor beside them was stopped. 8 leave room for it. A fixed number: the build tool plans everything
+# anew when its arguments change.
+COMPILERS = min(8, max(1, (os.cpu_count() or 2) // 2))
 _TELLING = re.compile(r'\b(fatal )?error\b|Result: Failed|\bBUILD FAILED\b|\[\d+ characters\]', re.IGNORECASE)
 
 
@@ -108,7 +112,7 @@ def build_warm(engine: Engine, place: Path, output: Path) -> None:
             targets = [f'-Target={name} {unreal_platform()} {configuration} -Project="{host}" -plugin="{plugin / (PLUGIN + ".uplugin")}" -nohotreload'
                        for name, configuration in TARGETS]
             started = time.monotonic()
-            _run(unreal_build.with_own_log([str(engine.build_tool), *targets, '-WaitMutex'], output / 'build-tool/Log.txt'), output / 'build.log', f'The shipped plugin does not build for Unreal {engine.version}')
+            _run(unreal_build.with_own_log([str(engine.build_tool), *targets, '-WaitMutex', f'-MaxParallelActions={COMPILERS}'], output / 'build-tool/Log.txt'), output / 'build.log', f'The shipped plugin does not build for Unreal {engine.version}')
             print(f'Built in {time.monotonic() - started:.0f}s, without the staging and the wait for the lock')
     finally:
         files.remove_tree(staging, ignore_errors=True)
