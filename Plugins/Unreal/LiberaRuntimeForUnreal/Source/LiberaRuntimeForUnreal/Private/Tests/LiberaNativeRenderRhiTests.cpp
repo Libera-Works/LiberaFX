@@ -16,6 +16,8 @@
 #include "Engine/SceneCapture2D.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "DynamicRHI.h"
@@ -844,6 +846,50 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
         component->Stop();
         auto stopped = TArray<FColor>{}; CapturePixels(*world, capture, stopped);
         TestFalse(TEXT("Stopping removes procedural draw pixels"), HasAnyBrightPixels(stopped));
+    }
+    // #357: an asset in the place of the effect's texture is what is drawn. A black one leaves nothing of the additive slash.
+    {
+        auto bytes = TArray<uint8>{};
+        auto* package = NewObject<ULiberaSpawnableAsset>(actor);
+        if (!TestTrue(TEXT("TextureImport loads"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(fixtures, TEXT("TextureImport.lfxp"))) &&
+                package->SetPackageBytes(bytes) == ELiberaRuntimeResult::Ok))
+        {
+            return false;
+        }
+        const auto draws = [&]()
+        {
+            component->Package = package;
+            TestEqual(TEXT("The effect with a texture asset starts"), component->Play(), ELiberaRuntimeResult::Ok);
+            for (auto frame = 0; frame < 5; ++frame)
+            {
+                component->TickComponent(.02f, LEVELTICK_All, nullptr);
+                LiberaTestFrame::End();
+            }
+            auto pixels = TArray<FColor>{};
+            CapturePixels(*world, capture, pixels);
+            component->Stop();
+            return HasAnyBrightPixels(pixels);
+        };
+        TestTrue(TEXT("Its own texture is drawn"), draws());
+        auto description = liberafx::draw::RenderDescription{};
+        auto loaded = liberafx::SpawnablePackage{};
+        TestTrue(TEXT("TextureImport is described"), liberafx::loadSpawnablePackage(bytes.GetData(), bytes.Num(), loaded) == liberafx::Result::Ok &&
+            liberafx::draw::describeRender(loaded.rootRenderConfiguration.data(), loaded.rootRenderConfiguration.size(), description, true) == liberafx::Result::Ok);
+        auto* black = UTexture2D::CreateTransient(1, 1, PF_B8G8R8A8);
+        FMemory::Memzero(black->GetPlatformData()->Mips[0].BulkData.Lock(LOCK_READ_WRITE), 4);
+        black->GetPlatformData()->Mips[0].BulkData.Unlock();
+        black->UpdateResource();
+        for (const auto& resource : description.procedural)
+        {
+            if (resource.kind != liberafx::draw::ProceduralKind::Texture) continue;
+            auto& row = package->TextureAssets.AddDefaulted_GetRef();
+            row.NodeId = BytesToHexLower(resource.nodeId.data(), 16);
+            row.Replacement = black;
+        }
+        TestEqual(TEXT("TextureImport has one texture"), package->TextureAssets.Num(), 1);
+        TestFalse(TEXT("The asset is drawn instead"), draws());
+        package->TextureAssets.Reset();
+        TestTrue(TEXT("Without the asset its own texture is drawn again"), draws());
     }
     // #192: a model on the points of a spline that the actor gets after Play, drawn by the CPU and by the GPU. Until then
     // it draws nothing and says so once; then it appears without a restart.

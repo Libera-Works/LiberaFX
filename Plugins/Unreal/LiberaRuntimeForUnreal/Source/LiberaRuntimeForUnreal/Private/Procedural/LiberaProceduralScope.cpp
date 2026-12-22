@@ -35,6 +35,8 @@ struct FLiberaProceduralScope::FImpl
         // The evaluated texture. A material's is made on the first request (GetResourceTexture, or a texture that reads
         // it): a draw that runs the program in its pixels never needs it (#300).
         TUniquePtr<FLiberaProceduralGpu> Gpu;
+        TStrongObjectPtr<UTexture2D> File; // #357: the asset that shows the texture instead; then there is no Gpu
+        UTexture* Texture() const { return File.IsValid() ? File.Get() : Gpu ? Gpu->GetTexture() : nullptr; }
         TSharedPtr<FLiberaProceduralGeometry, ESPMode::ThreadSafe> Geometry;
         struct FUpload
         {
@@ -149,14 +151,14 @@ struct FLiberaProceduralScope::FImpl
     // The evaluated texture of resource, made now when nothing asked before.
     static bool EnsureTexture(FResource& resource, FString& error)
     {
-        if (resource.Gpu) return true;
+        if (resource.Gpu || resource.File.IsValid()) return true;
         UTexture* textures[4]{};
         for (auto i = 0; i < 4; ++i)
         {
             auto* dependency = resource.RetainedDependencies[i].get();
             if (!dependency) continue;
             if (!EnsureTexture(*dependency, error)) return false;
-            textures[i] = dependency->Gpu->GetTexture();
+            textures[i] = dependency->Texture();
         }
         const auto& definition = resource.Native->definition();
         auto gpu = MakeUnique<FLiberaProceduralGpu>();
@@ -251,6 +253,18 @@ bool FLiberaProceduralScope::Create(ULiberaSpawnableComponent& owner,
             // Core's identity (textures included) is per output; GPU outputs are also per feature level.
             auto key = data.Identity;
             if (!key.empty()) key.push_back(static_cast<uint8>(owner.GetWorld()->GetFeatureLevel()));
+            // #357: a texture that an asset shows, and a material that reads one, are shared only where the asset is the same.
+            const auto addFile = [&key](uint8 slot, const TStrongObjectPtr<UTexture2D>& file)
+            {
+                if (key.empty() || !file.IsValid()) return;
+                const auto unique = file->GetUniqueID();
+                const auto* bytes = reinterpret_cast<const uint8*>(&unique);
+                key.push_back(slot);
+                key.insert(key.end(), bytes, bytes + sizeof(unique));
+            };
+            addFile(0xFF, data.File);
+            for (auto slot = 0; slot < 4; ++slot)
+                if (!data.Textures[slot].IsEmpty()) addFile(static_cast<uint8>(slot), definition->Resources.at(data.Textures[slot]).File);
             // #162: a model's vertices are converted into the owner's host basis, so the basis is part of its key.
             const auto basis = owner.EffectCoordinateBasis();
             if (!key.empty() && phase == 0)
@@ -267,6 +281,7 @@ bool FLiberaProceduralScope::Create(ULiberaSpawnableComponent& owner,
             auto resource = std::make_shared<FImpl::FResource>();
             resource->Key = key;
             resource->Basis = basis;
+            resource->File.Reset(data.File.Get());
             resource->Native = MakeUnique<liberafx::procedural_adapter::Resource>(data.Native);
             if (resource->Native->initialize() != LIBERA_OK)
             {
@@ -391,7 +406,7 @@ bool FLiberaProceduralScope::GetMaterialBinding(const FString& resourceId, FLibe
     output.Time = resource.Native->usesTime() ? static_cast<float>(resource.LocalTime) : 0;
     for (auto slot = 0; slot < 4; ++slot)
     {
-        output.Textures[slot] = resource.RetainedDependencies[slot] ? resource.RetainedDependencies[slot]->Gpu->GetTexture() : LiberaProceduralMaterial::WhiteTexture();
+        output.Textures[slot] = resource.RetainedDependencies[slot] ? resource.RetainedDependencies[slot]->Texture() : LiberaProceduralMaterial::WhiteTexture();
     }
     return true;
 }
@@ -440,7 +455,7 @@ UTexture* FLiberaProceduralScope::GetResourceTexture(const FString& resourceId) 
         UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: a Procedural Material's texture: %s"), *error);
         return nullptr;
     }
-    return found->second->Gpu->GetTexture();
+    return found->second->Texture();
 }
 
 UStaticMesh* FLiberaProceduralScope::GetModelMesh(const FString& resourceId, FString& error)

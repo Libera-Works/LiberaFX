@@ -3,6 +3,9 @@
 #include "LiberaInstancedUsage.h"
 #include "LiberaLibraryAsset.h"
 #include "LiberaLibraryBinding.h"
+#include "LiberaMadeTexture.h"
+#include "Engine/Texture2D.h"
+#include "Misc/SecureHash.h"
 #include "Materials/Material.h"
 
 #include "LiberaNativeState.h"
@@ -104,6 +107,22 @@ void ULiberaSpawnableAsset::PostEditChangeProperty(FPropertyChangedEvent& event)
     }
 }
 #endif
+
+UTexture2D* ULiberaSpawnableAsset::FindTextureAsset(const FString& nodeId, const FString& content) const
+{
+    const auto* row = TextureAssets.FindByPredicate([&](const FLiberaTextureRow& item) { return item.NodeId == nodeId; });
+    if (!row) return nullptr;
+    if (row->Replacement) return row->Replacement;
+    if (!row->Asset || TexturesAndMaterials == ELiberaAssetPlace::InsideEffect) return nullptr;
+    if (row->bUserPicture) return row->Asset;
+    const auto* made = Cast<ULiberaMadeTexture>(row->Asset->GetAssetUserDataOfClass(ULiberaMadeTexture::StaticClass()));
+    return made && made->Content == content ? row->Asset.Get() : nullptr;
+}
+
+FString ULiberaSpawnableAsset::TextureContent(const uint8* identity, uint64 byteCount)
+{
+    return FSHA1::HashBuffer(identity, byteCount).ToString();
+}
 
 int32 ULiberaSpawnableAsset::GetSoftLibrarySlots(TArray<FString>& slots) const
 {

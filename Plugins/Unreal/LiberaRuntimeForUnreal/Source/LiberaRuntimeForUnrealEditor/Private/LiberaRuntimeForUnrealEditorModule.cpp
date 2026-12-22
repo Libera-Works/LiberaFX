@@ -11,6 +11,7 @@
 #include "PropertyEditorModule.h"
 #include "EditorReimportHandler.h"
 #include "LiberaSpawnableFactory.h"
+#include "LiberaTextureAssets.h"
 #include "LiberaEditorResourceIdentityAdapter.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "ContentBrowserModule.h"
@@ -48,6 +49,7 @@ public:
             this, &FLiberaRuntimeForUnrealEditorModule::OnPreDiagnosticReimport);
         postDiagnosticReimport = FReimportManager::Instance()->OnPostReimport().AddRaw(
             this, &FLiberaRuntimeForUnrealEditorModule::OnPostDiagnosticReimport);
+        LiberaTextureAssets::Startup();
         preview.Start();
     }
     void ShutdownModule() override
@@ -57,6 +59,7 @@ public:
         FReimportManager::Instance()->OnPostReimport().Remove(postDiagnosticReimport);
         UToolMenus::UnregisterOwner(this);
         preview.Stop();
+        LiberaTextureAssets::Shutdown();
         FLiberaEditorAssetAdapter::Shutdown();
         if (auto* assetTools = FModuleManager::GetModulePtr<FAssetToolsModule>("AssetTools"))
             for (const auto& actions : assetActions) assetTools->Get().UnregisterAssetTypeActions(actions);

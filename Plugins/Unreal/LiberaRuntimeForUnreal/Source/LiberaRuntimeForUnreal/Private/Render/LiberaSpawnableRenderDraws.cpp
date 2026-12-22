@@ -73,6 +73,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
     // The GPU bindings of the render configuration (Draw / Emitter Matrix rows, spawn rates, bursts) arrive with the
     // GPU payload (ReadGpu).
     LiberaProcedural::Prepare(description, definition.Procedural);
+    if (Owner.Package) LiberaProcedural::UseAssets(definition.Procedural, *Owner.Package);
     definition.GpuBytes += LiberaProcedural::Bytes(definition.Procedural);
     definition.SortGroups = TArray<int32>(description.sortGroups.data(), static_cast<int32>(description.sortGroups.size()));
     definition.RenderView = LiberaDrawPlacement::RenderView(Text(description.renderView));

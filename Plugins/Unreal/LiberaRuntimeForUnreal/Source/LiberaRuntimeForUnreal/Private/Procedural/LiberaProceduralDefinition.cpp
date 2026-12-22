@@ -2,6 +2,7 @@
 // (liberafx::draw::RenderDescription::procedural); this file keys them by the id text the engine draws use.
 #include "LiberaProceduralScope.h"
 #include "LiberaProceduralScopeInternal.h"
+#include "LiberaSpawnableAsset.h"
 
 namespace LiberaProcedural
 {
@@ -30,6 +31,14 @@ void Prepare(const liberafx::draw::RenderDescription& description, TSharedPtr<FL
     }
     definition->Bytes = description.proceduralBytes;
     output = MoveTemp(definition);
+}
+void UseAssets(const TSharedPtr<FLiberaProceduralDefinition>& definition, const ULiberaSpawnableAsset& effect)
+{
+    if (!definition || effect.TextureAssets.IsEmpty()) return;
+    for (auto& [id, resource] : definition->Resources)
+        if (resource.Native.kind == LIBERA_PROCEDURAL_KIND_TEXTURE && !resource.Identity.empty())
+            resource.File.Reset(effect.FindTextureAsset(id.Replace(TEXT("-"), TEXT("")),
+                ULiberaSpawnableAsset::TextureContent(resource.Identity.data(), resource.Identity.size())));
 }
 uint64 Bytes(const TSharedPtr<FLiberaProceduralDefinition>& definition) { return definition ? definition->Bytes : 0; }
 FSurface Surface(const TSharedPtr<FLiberaProceduralDefinition>& definition, const FString& materialId)

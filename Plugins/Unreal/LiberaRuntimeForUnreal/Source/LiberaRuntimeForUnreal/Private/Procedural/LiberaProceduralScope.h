@@ -4,6 +4,7 @@
 
 namespace liberafx::procedural_adapter { enum class Blend : std::uint32_t; }
 class UTexture;
+class ULiberaSpawnableAsset;
 class UStaticMesh;
 class ULiberaSpawnableComponent;
 struct FLiberaProceduralDefinition;
@@ -13,6 +14,8 @@ namespace LiberaProcedural
 {
 // The procedural resources of a described render configuration.
 void Prepare(const liberafx::draw::RenderDescription& description, TSharedPtr<FLiberaProceduralDefinition>& output);
+// #357: the textures that an asset of the effect shows are not baked.
+void UseAssets(const TSharedPtr<FLiberaProceduralDefinition>& definition, const ULiberaSpawnableAsset& effect);
 uint64 Bytes(const TSharedPtr<FLiberaProceduralDefinition>& definition);
 // #342: how a Procedural Material says it is drawn; what draws with it takes blend and sides from here
 // (docs/design/sprite-materials.md).

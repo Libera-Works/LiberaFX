@@ -11,11 +11,13 @@
 #include "IPropertyUtilities.h"
 #include "LiberaSourceProjectDetails.h"
 #include "LiberaSpawnableAsset.h"
+#include "LiberaTextureAssets.h"
 #include "Misc/MessageDialog.h"
 #include "Misc/Paths.h"
 #include "PropertyCustomizationHelpers.h"
 #include "ScopedTransaction.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
 
 #define LOCTEXT_NAMESPACE "LiberaSpawnableAssetDetails"
@@ -120,6 +122,31 @@ void AddResourceDetails(IDetailLayoutBuilder& builder, TWeakObjectPtr<ULiberaSpa
             ];
     }
 }
+
+// #357: what to do about texture assets that are gone.
+void AddTextureDetails(IDetailLayoutBuilder& builder, TWeakObjectPtr<ULiberaSpawnableAsset> weakAsset,
+    const TWeakPtr<IPropertyUtilities>& utilities)
+{
+    const auto* asset = weakAsset.Get();
+    const auto gone = asset ? LiberaTextureAssets::CountGone(*asset) : 0;
+    if (gone == 0) return;
+    const auto button = [&](const FText& label, void (*action)(ULiberaSpawnableAsset&))
+    {
+        return SNew(SButton).Text(label).OnClicked_Lambda([weakAsset, utilities, action] {
+            if (auto* effect = weakAsset.Get()) action(*effect);
+            if (auto pinned = utilities.Pin()) pinned->RequestForceRefresh();
+            return FReply::Handled();
+        });
+    };
+    builder.EditCategory("Import Settings").AddCustomRow(LOCTEXT("GoneSearch", "Texture assets Make Again Forget"))
+        .NameContent()[SNew(STextBlock).AutoWrapText(true).Text(FText::Format(
+            LOCTEXT("Gone", "{0} texture asset(s) of this effect are gone. It plays with the pictures inside it."), gone))]
+        .ValueContent()[
+            SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().AutoWidth()[button(LOCTEXT("MakeAgain", "Make Again"), &LiberaTextureAssets::MakeAgain)]
+            + SHorizontalBox::Slot().AutoWidth()[button(LOCTEXT("Forget", "Forget"), &LiberaTextureAssets::Forget)]
+        ];
+}
 }
 
 auto FLiberaSpawnableAssetDetails::MakeInstance() -> TSharedRef<IDetailCustomization>
@@ -136,6 +163,7 @@ void FLiberaSpawnableAssetDetails::CustomizeDetails(IDetailLayoutBuilder& detail
     LiberaSourceProject::AddDetails(detailBuilder, single);
     auto* selectedAsset = Cast<ULiberaSpawnableAsset>(single.Get());
     AddResourceDetails(detailBuilder, selectedAsset, utilities);
+    AddTextureDetails(detailBuilder, selectedAsset, utilities);
     auto& category = detailBuilder.EditCategory("LiberaPackage",
         LOCTEXT("PackageCategory", "LIBERA FX Package"), ECategoryPriority::Important);
     category.AddCustomRow(LOCTEXT("ReimportSearch", "Reimport from source"))

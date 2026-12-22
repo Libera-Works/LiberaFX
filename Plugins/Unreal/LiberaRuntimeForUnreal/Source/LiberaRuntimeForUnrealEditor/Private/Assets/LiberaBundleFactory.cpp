@@ -7,6 +7,7 @@
 #include "LiberaLibraryBinding.h"
 #include "LiberaLibraryFactory.h"
 #include "LiberaSpawnableAsset.h"
+#include "LiberaTextureAssets.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
@@ -111,6 +112,7 @@ bool ULiberaBundleFactory::ImportBundle(ULiberaSpawnableAsset& asset, TConstArra
         }
     }
     ULiberaLibraryFactory::ReportSoftLibraries(asset);
+    LiberaTextureAssets::Update(asset); // #357
     return true;
 }
 

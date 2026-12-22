@@ -1,6 +1,8 @@
 #pragma once
 #include "LiberaProceduralScope.h"
 #include "liberafx/engine/Procedural/LbProceduralCache.h"
+#include "Engine/Texture2D.h"
+#include "UObject/StrongObjectPtr.h"
 #include <map>
 
 // A procedural resource as Core described it, keyed by id text.
@@ -9,6 +11,7 @@ struct FLiberaProceduralResourceDefinition
     liberafx::procedural_adapter::Definition Native;
     liberafx::procedural_adapter::Identity Identity; // constant resources only, textures included
     FString Textures[4];
+    TStrongObjectPtr<UTexture2D> File; // #357: the asset that shows a constant texture, or null
 };
 struct FLiberaProceduralDefinition
 {

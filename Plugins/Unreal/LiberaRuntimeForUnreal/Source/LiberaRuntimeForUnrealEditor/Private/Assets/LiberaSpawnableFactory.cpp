@@ -4,6 +4,7 @@
 #include "HAL/FileManager.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaLibraryFactory.h"
+#include "LiberaTextureAssets.h"
 #include "Misc/Paths.h"
 #include "Serialization/Archive.h"
 
@@ -89,6 +90,7 @@ auto ULiberaSpawnableFactory::FactoryCreateFile(UClass* inClass, UObject* inPare
     }
     UpdateImportData(*asset, filename);
     ULiberaLibraryFactory::ReportSoftLibraries(*asset); // #244
+    LiberaTextureAssets::Update(*asset); // #357
     return asset;
 }
 
@@ -151,6 +153,7 @@ auto ULiberaSpawnableFactory::Reimport(UObject* object) -> EReimportResult::Type
     asset->AssetImportData->Modify();
     UpdateImportData(*asset, filename);
     ULiberaLibraryFactory::ReportSoftLibraries(*asset); // #244
+    LiberaTextureAssets::Update(*asset); // #357
     asset->MarkPackageDirty();
     return EReimportResult::Succeeded;
 }

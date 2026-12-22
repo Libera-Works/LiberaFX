@@ -9,6 +9,7 @@
 
 class UAssetImportData;
 class UMaterialInterface;
+class UTexture2D;
 class ULiberaLibraryAsset;
 namespace liberafx { struct SpawnablePackage; }
 
@@ -30,6 +31,46 @@ struct FLiberaPackageResourceOverride
 
     UPROPERTY()
     TObjectPtr<UObject> Asset;
+};
+
+/** #357: where the textures and materials of an effect are. */
+UENUM()
+enum class ELiberaAssetPlace : uint8
+{
+    AsProject UMETA(DisplayName = "As the project"),
+    BesideEffect UMETA(DisplayName = "Beside the effect"),
+    InsideEffect UMETA(DisplayName = "Inside the effect")
+};
+
+/** #357: which asset shows a Procedural Texture of the effect that does not change (LiberaTextureAssets, in the editor module). */
+USTRUCT()
+struct FLiberaTextureRow
+{
+    GENERATED_BODY()
+
+    /** The effect's id and the node's id. */
+    UPROPERTY(VisibleAnywhere, Category = "Import Settings")
+    FString Id;
+
+    /** The texture's node: 32 lower-case hex digits. */
+    UPROPERTY()
+    FString NodeId;
+
+    /** The asset that an import made. Null: it is gone. */
+    UPROPERTY(VisibleAnywhere, Category = "Import Settings")
+    TObjectPtr<UTexture2D> Asset;
+
+    /** Your own texture in its place. It wins over everything, and no import touches it. */
+    UPROPERTY(EditAnywhere, Category = "Import Settings")
+    TObjectPtr<UTexture2D> Replacement;
+
+    /** The user edited Asset: it stays when the effect's texture is another. */
+    UPROPERTY()
+    bool bUserPicture = false;
+
+    /** The asset is gone and the user does not want to hear of it. */
+    UPROPERTY()
+    bool bForgotten = false;
 };
 
 UCLASS(BlueprintType)
@@ -86,6 +127,20 @@ public:
     /** #244: binds Library to soft library slot Slot (null unbinds). False, with Error saying why, when it does not fit. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
     bool SetSoftLibrary(int32 Slot, ULiberaLibraryAsset* Library, FString& Error);
+
+    /** #357: where this effect has its textures and materials. */
+    UPROPERTY(EditAnywhere, Category = "Import Settings")
+    ELiberaAssetPlace TexturesAndMaterials = ELiberaAssetPlace::AsProject;
+
+    /** #357: the assets that show the effect's textures. An import fills it. */
+    UPROPERTY(EditAnywhere, EditFixedSize, Category = "Import Settings")
+    TArray<FLiberaTextureRow> TextureAssets;
+
+    /** #357: the asset that shows the texture of this node (32 lower-case hex digits), or null: the effect bakes it. content is
+        what the texture is made of now (TextureContent): an asset that was made from something else is not used. */
+    UTexture2D* FindTextureAsset(const FString& nodeId, const FString& content) const;
+    /** A short text for a texture's identity (liberafx::draw::ProceduralResource::identity). */
+    static FString TextureContent(const uint8* identity, uint64 byteCount);
 
 #if WITH_EDITORONLY_DATA
     UPROPERTY(VisibleAnywhere, Instanced, Category = "Import Settings")
