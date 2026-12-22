@@ -10,7 +10,8 @@ internal static partial class EmitShapeTests
 {
     /// <summary>
     /// Engine fixtures (#192): particles that stand where Emit from Shape puts them on a sphere of radius 1, from its surface
-    /// (a Point Set) and from its inside (the formula, and, for a sphere with a twist, the Point Set with weights by volume). emit-shape-*.lfxp: CPU particles of the system in emit-shape.node.txt;
+    /// (a Point Set) and from its inside (the formula, and, for a sphere with a twist, the Point Set with weights by volume). emit-shape-*.lfxp: CPU particles, their system
+    /// (each effect has its own) in emit-shape-*.node.txt;
     /// gpu-emit-shape-*.lfxp: 64 GPU particles of a Spawn step with that shape. Read by emit_from_shape_smoke.gd.
     /// </summary>
     public static void WriteFixtures(string directory)
@@ -20,7 +21,7 @@ internal static partial class EmitShapeTests
             var ball = Ball(name == "solid");
             var cpu = Still(Scene([ball], FromShape("Ball", pick, follow: true)));
             File.WriteAllBytes(Path.Combine(directory, $"emit-shape-{name}.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(cpu)));
-            File.WriteAllText(Path.Combine(directory, "emit-shape.node.txt"), cpu.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id.ToString("D"));
+            File.WriteAllText(Path.Combine(directory, $"emit-shape-{name}.node.txt"), cpu.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id.ToString("D"));
             var gpu = PointSetGpuTests.Graph("""
                 @Position = float3(0, 0, 0);
                 @Velocity = float3(0, 0, 0);

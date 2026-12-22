@@ -6,6 +6,7 @@ const GpuParticles := preload("res://gpu_particles.generated.gd")
 # surface (its Point Set) and from its inside (the formula of the emitter sphere; "solid" is the same sphere with a twist, whose
 # inside comes from a Point Set with weights by volume). emit-shape-*.lfxp: the node in the Spawn of
 # CPU particles, followed by the emitter; gpu-emit-shape-*.lfxp: the shape at the Spawn step of GPU particles.
+# emit-shape-*.node.txt: the particle system of that effect.
 # Fixtures: CommentImageSmokeTests --point-set-fixtures <dir>. Needs a real RenderingDevice (not headless).
 
 
@@ -51,7 +52,7 @@ func read_cpu(path: String) -> Array[Vector3]:
 	if player == null or not check(player._advance(1.0 / 60.0) == 0, "Advance"):
 		return places
 	var values: PackedFloat64Array = player.call("_test_read_cpu_particles",
-		FileAccess.get_file_as_string("res://emit-shape.node.txt").strip_edges())
+		FileAccess.get_file_as_string(path.replace(".lfxp", ".node.txt")).strip_edges())
 	for i in values.size() / 10:
 		places.append(Vector3(values[i * 10 + 1], values[i * 10 + 2], values[i * 10 + 3]))
 	player.queue_free()

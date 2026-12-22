@@ -3320,8 +3320,16 @@
           "to": "emit-shape-inside.lfxp"
         },
         {
-          "from": "point-set/emit-shape.node.txt",
-          "to": "emit-shape.node.txt"
+          "from": "point-set/emit-shape-surface.node.txt",
+          "to": "emit-shape-surface.node.txt"
+        },
+        {
+          "from": "point-set/emit-shape-inside.node.txt",
+          "to": "emit-shape-inside.node.txt"
+        },
+        {
+          "from": "point-set/emit-shape-solid.node.txt",
+          "to": "emit-shape-solid.node.txt"
         },
         {
           "from": "point-set/gpu-emit-shape-surface.lfxp",
