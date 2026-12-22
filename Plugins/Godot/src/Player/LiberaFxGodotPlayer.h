@@ -587,7 +587,7 @@ private:
     mutable const SpawnablePackage* cameraViewsPackage_ = nullptr;
     bool repeatFrame_ = false;
     void resetDiscontinuity();
-    // The host quality before every advance, shared or not (Godot has no single built-in tier: quality_tier).
+    // The host quality before every advance, shared or not (Godot has no single built-in tier: quality_tier_override).
     Result publishHostQuality(SpawnableHost& host) const;
     bool detectReattach_ = true;
     double teleportDistance_ = 0;

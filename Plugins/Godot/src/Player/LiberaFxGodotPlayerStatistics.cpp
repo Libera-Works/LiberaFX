@@ -1,7 +1,7 @@
 // LiberaFxEffect limits and costs (#128, docs/design/limits-and-costs.md). After each frame the player reports
 // what only Godot knows to the host (GPU particle slots and bytes, fluid bytes, ribbon vertices, CPU instances) and
 // adds the counts it makes itself (fluids dropped by the memory cap, render data builds skipped as not visible).
-// get_effect_statistics() returns the host's statistics with every counter and the limit behind it. Godot reports
+// get_statistics() returns the host's statistics with every counter and the limit behind it. Godot reports
 // no GPU time per effect: RenderingDevice timestamps cover whole frames (limit gpu-time-per-effect).
 #include "LiberaFxGodotPlayer.h"
 #include "../Renderer/LiberaFxGodotLodViews.h"
