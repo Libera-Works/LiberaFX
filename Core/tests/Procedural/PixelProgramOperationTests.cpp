@@ -239,7 +239,7 @@ void testTiles()
 
     const auto shape = [](std::uint32_t variant, Row form, std::uint32_t edge, float u, float v) {
         auto program = ProgramBuilder{};
-        program.step(PixelOperation::Shape, 1, 0, program.value(0.5f, 0.5f, 0.4f, 45), program.value(form[0], form[1], form[2]), kLbNone, 0, variant);
+        program.step(PixelOperation::Shape, 1, 0, program.value(0.5f, 0.5f, 0.4f, 0), program.value(form[0], form[1], form[2]), kLbNone, 0, variant);
         if (edge != 0) program.step(PixelOperation::Edge, 1, 1, program.value(1, 1), program.value(0.3f, 0), kLbNone, 0, edge);
         program.header.output = 1;
         auto at = Place{};
@@ -247,14 +247,14 @@ void testTiles()
         at.v = v;
         return run(program, at);
     };
-    const auto reach = 0.4f * std::sqrt(0.5f); // a square that stands straight after 45 degrees
+    const auto reach = 0.4f * std::sqrt(0.5f); // a square stands on its side
     expect("the middle of a square", shape(0, {4, 1, 0}, 0, 0.5f, 0.5f), {1, reach, 0, 0});
     expect("half way out", shape(0, {4, 1, 0}, 0, 0.5f + reach / 2, 0.5f), {0.5f, reach, 0, 0}, 1e-4f);
     expect("outside", shape(0, {4, 1, 0}, 0, 0.5f + reach * 1.5f, 0.5f), {-0.5f, reach, 0, 0}, 1e-4f);
     expect("filled", shape(0, {4, 1, 0}, 5, 0.6f, 0.5f), all(1));
     expect("not filled", shape(0, {4, 1, 0}, 5, 0.9f, 0.5f), all(0));
     expect("its outline", shape(0, {4, 1, 0}, 4, 0.5f + reach, 0.5f), all(1));
-    LIBERAFX_CHECK(shape(1, {4, 0.3f, 0}, 0, 0.5f + reach / 2, 0.5f)[0] < 0.2f);
+    LIBERAFX_CHECK(shape(1, {4, 0.3f, 0}, 0, 0.5f + 0.15f, 0.5f + 0.15f)[0] < 0); // a star's tips point up, down and to the sides
 
     auto polar = ProgramBuilder{};
     polar.step(PixelOperation::PolarUv, 0, 0, polar.value(0.25f, 0.25f, 4, 90));

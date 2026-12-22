@@ -64,6 +64,9 @@ public static class ImageNodeCatalog
         ("00000035", "ImageCurlNoise"),
         ("00000036", "ImageCurve"),
         ("00000037", "ImageScrollUV"),
+        ("00000038", "ImageTiles"),
+        ("00000039", "ImageShape"),
+        ("0000003a", "ImagePolarUV"),
         ("000000ff", "ImageResult"),
     ];
 }

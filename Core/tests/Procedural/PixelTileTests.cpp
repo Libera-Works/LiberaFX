@@ -148,7 +148,7 @@ void testShapes()
         const auto count = static_cast<int>(test.corners) * (test.star ? 2 : 1);
         for (auto n = 0; n < count; ++n)
         {
-            const auto angle = turn + 6.28318531f * static_cast<float>(n) / static_cast<float>(count);
+            const auto angle = turn + (test.star ? 0 : 3.14159265f * (1 + 1 / test.corners)) + 6.28318531f * static_cast<float>(n) / static_cast<float>(count);
             const auto reach = test.star && n % 2 != 0 ? size * test.dent : size;
             outline.push_back({middle.x + std::sin(angle) * reach, middle.y - std::cos(angle) * reach});
         }
@@ -174,6 +174,13 @@ void testShapes()
             LIBERAFX_CHECK(std::fabs(got.x * got.y - away(p)) < 2e-5f);
         }
         LIBERAFX_CHECK(std::fabs(LiberaShape(middle, test.star, middle, size, turn, test.corners, test.dent, 0).x - 1) < 1e-4f);
+        // Without a turn a polygon stands on a flat side, so another number of corners never tips it over.
+        if (!test.star)
+        {
+            const auto down = size * std::cos(3.14159265f / test.corners), half = size * std::sin(3.14159265f / test.corners);
+            for (const auto x : {-0.9f, 0.0f, 0.9f})
+                LIBERAFX_CHECK(std::fabs(LiberaShape(middle + float2{x * half, down}, false, middle, size, 0, test.corners, 0, 0).x) < 1e-5f);
+        }
         // Rounding cuts the corners off and never adds anything; at the end a circle is left.
         for (auto i = 0; i < 4000; ++i)
         {

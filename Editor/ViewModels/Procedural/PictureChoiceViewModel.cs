@@ -55,12 +55,21 @@ public sealed class PictureChoiceViewModel : ViewModelBase
     }
 }
 
-/// <summary>The kinds of the Noise card in the order of the list. The node file says what is stored.</summary>
-public static class NoiseKindOptions
+/// <summary>The choices of an image node with a list of pictures (<see cref="PictureCards.Choices"/>). The node file says what is stored.</summary>
+public static class PictureKindOptions
 {
-    public static IReadOnlyList<PictureOption> Create() => NoiseCard.Kinds.Select(id =>
+    public static IReadOnlyList<PictureOption> Create(uint kind)
     {
-        var name = char.ToUpperInvariant(id[0]) + id[1..];
-        return new PictureOption(id, "PictureNodes.Noise." + name, "PictureNodes.NoiseHelp." + name);
-    }).ToArray();
+        var (ids, texts) = PictureCards.Choices(kind)!.Value;
+        return ids.Select(id => new PictureOption(id, NameKey(texts, id), NameKey(texts + "Help", id))).ToArray();
+    }
+
+    public static string NameKey(string texts, string id) => $"PictureNodes.{texts}.{char.ToUpperInvariant(id[0])}{id[1..]}";
+    public static string LabelKey(uint kind) => "PictureNodes." + ListName(kind);
+    /// <summary>The name of the list as a control, and of its label's text.</summary>
+    public static string ListName(uint kind) => PictureCards.Choices(kind)!.Value.Texts + "Kind";
+
+    /// <summary>The image node whose value of this name has the list of pictures.</summary>
+    public static uint KindOf(string parameter) => new[] { ProceduralResourceSchema.NoiseKind, ProceduralResourceSchema.TilesKind, ProceduralResourceSchema.ShapeKind }
+        .First(kind => ProceduralResourceSchema.PixelMode(kind)!.Value.Parameter == parameter);
 }

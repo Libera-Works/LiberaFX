@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000039",
+  "namespace": "LiberaFx",
+  "kind": "ImageShape",
+  "name": "Image Shape",
+  "displayNameKey": "Procedural.Pixel.Shape",
+  "descriptionKey": "Procedural.PixelDesc.Shape",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": {"proceduralTexture": "usable", "proceduralMaterial": "usable"},
+  "pixelOperator": "libera.nodes.image/Shape",
+  "inputPorts": [
+    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Shape", "displayNameKey": "PictureNodes.Output.Shape", "portType": "FloatX4"},
+    {"id": "outline", "name": "Outline", "displayNameKey": "PictureNodes.Output.Outline", "portType": "FloatX4"},
+    {"id": "distance", "name": "Distance", "displayNameKey": "PictureNodes.Output.Distance", "portType": "FloatX4"}
+  ],
+  "parameters": [
+    {"id": "shape", "name": "Shape", "displayNameKey": "PictureNodes.ShapeKind", "type": "string", "defaultValue": "polygon", "editor": {"kind": "pictures", "choices": [{"value": "polygon", "name": "Polygon", "displayNameKey": "PictureNodes.Shape.Polygon"}, {"value": "star", "name": "Star", "displayNameKey": "PictureNodes.Shape.Star"}]}},
+    {"id": "corners", "name": "Corners", "displayNameKey": "PictureNodes.Corners", "type": "int", "defaultValue": 5},
+    {"id": "size", "name": "Size", "displayNameKey": "PictureNodes.ShapeSize", "type": "float", "defaultValue": 0.4},
+    {"id": "angle", "name": "Rotation", "displayNameKey": "PictureNodes.ShapeAngle", "type": "float", "defaultValue": 0},
+    {"id": "dent", "name": "Inner radius", "displayNameKey": "PictureNodes.Dent", "type": "float", "defaultValue": 0.45, "enabledWhen": {"parameter": "shape", "equals": ["star"]}},
+    {"id": "roundness", "name": "Roundness", "displayNameKey": "PictureNodes.Roundness", "type": "float", "defaultValue": 0},
+    {"id": "softness", "name": "Softness", "displayNameKey": "PictureNodes.Softness", "type": "float", "defaultValue": 0},
+    {"id": "lineWidth", "name": "Line width", "displayNameKey": "PictureNodes.LineWidth", "type": "float", "defaultValue": 0.08},
+    {"id": "centerU", "name": "Center U", "displayNameKey": "Procedural.Parameter.CenterU", "type": "float", "defaultValue": 0.5},
+    {"id": "centerV", "name": "Center V", "displayNameKey": "Procedural.Parameter.CenterV", "type": "float", "defaultValue": 0.5}
+  ]
+}

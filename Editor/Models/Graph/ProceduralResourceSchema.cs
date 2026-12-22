@@ -25,6 +25,7 @@ public sealed record ProceduralPixelOperation
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Name { get; init; }
     public uint Kind { get; init; }
+    /// <summary>What an input reads: a <see cref="PixelSource"/>.</summary>
     public uint InputA { get; init; }
     public uint InputB { get; init; }
     /// <summary>The third input of a kind whose values have no place for it (Displace's mask); Compose keeps its own in the values.</summary>
@@ -33,7 +34,7 @@ public sealed record ProceduralPixelOperation
     /// <summary>What the node does where it has a list to choose from: an index of <see cref="ProceduralResourceSchema.PixelMode"/>.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int Mode { get; init; }
-    /// <summary>A Noise or Curl Noise with a Scale of its own upwards. Off: the first Scale counts for both.</summary>
+    /// <summary>A Noise, Curl Noise or Tiles with a Scale of its own upwards. Off: the first Scale counts for both.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Stretch { get; init; }
     /// <summary>The curve of a Curve node, over an input from 0 to 1.</summary>
@@ -58,7 +59,7 @@ public sealed record ProceduralPixelOperation
 
 /// <summary>
 /// One channel (R, G, B or A) of a Procedural Material's output (post-process.md §1.4): an operation's value channel
-/// (Register 1..n, Channel 0..3) or, without a register, a constant. Values may be signed.
+/// (Register, a <see cref="PixelSource"/>, and Channel 0..3) or, without a register, a constant. Values may be signed.
 /// </summary>
 public sealed record ProceduralOutputChannel
 {
@@ -93,6 +94,7 @@ public sealed record ProceduralRecipe
     public IReadOnlyList<GeometryRow>? GeometryRows { get; init; }
     public int Resolution { get; init; } = 256;
     public ProceduralPixelOperation[] Operations { get; init; } = [];
+    /// <summary>What the result shows: a <see cref="PixelSource"/>.</summary>
     public uint OutputRegister { get; init; }
     /// <summary>One of <see cref="ProceduralResourceSchema.Blends"/>.</summary>
     public string Blend { get; init; } = "alpha";
@@ -145,7 +147,9 @@ public static class ProceduralResourceSchema
         // 1, 1, 0 where nothing switches (CPU preview, texture bakes, render targets).
         "LodFade",
         // 51-55: docs/design/procedural-textures-2.md. Only the row form of picture programs has them (PixelProgramCompiler).
-        "Displace", "Noise", "CurlNoise", "Curve", "ScrollUV"];
+        "Displace", "Noise", "CurlNoise", "Curve", "ScrollUV",
+        // 56-58: tiles and shapes (#348), section 5 of the same design.
+        "Tiles", "Shape", "PolarUV"];
     public const uint OutputChannelsKind = 46;
     public const uint DistortionRingKind = 47;
     public const uint DepthFadeKind = 48;
@@ -157,6 +161,9 @@ public static class ProceduralResourceSchema
     public const uint CurlNoiseKind = 53;
     public const uint CurveKind = 54;
     public const uint ScrollUvKind = 55;
+    public const uint TilesKind = 56;
+    public const uint ShapeKind = 57;
+    public const uint PolarUvKind = 58;
 
     /// <summary>The choices of a kind that has a list: the node's parameter and its values, in the order of <see cref="ProceduralPixelOperation.Mode"/>.</summary>
     public static (string Parameter, string[] Names)? PixelMode(uint kind) => kind switch
@@ -167,6 +174,9 @@ public static class ProceduralResourceSchema
         // The kinds of PixelNoise.lsl, by number, and two that the compiler makes from other steps (NoiseCard).
         NoiseKind => ("noise", ["white", "value", "perlin", "simplex", "worleyF1", "worleyF2", "worleyF2MinusF1", "voronoiBorders",
             "gabor", "fbm", "turbulence", "ridged", "voronoiCells", "blue"]),
+        // As PixelTiles.lsl counts them.
+        TilesKind => ("tiles", ["hexagons", "bricks", "triangles", "rhombuses"]),
+        ShapeKind => ("shape", ["polygon", "star"]),
         _ => null
     };
     /// <summary>The compiler's Output Channels operation: a fixed stage id, distinct from every authored one.</summary>
@@ -180,10 +190,13 @@ public static class ProceduralResourceSchema
     /// <summary>Pixel operations that sample one of the material's texture slots (values[0]).</summary>
     public static bool SamplesTexture(uint kind) => kind is 30 or 43;
     public static bool IsPixelSource(uint kind) => kind is 0 or 1 or 2 or >= 33 and <= 38 or 45 or OutputChannelsKind or LodFadeKind;
-    public static bool IsPixelBinary(uint kind) => kind is 16 or >= 17 and <= 22 or 29 or >= 39 and <= 42 or NoiseKind or CurlNoiseKind;
+    public static bool IsPixelBinary(uint kind) => kind is 16 or >= 17 and <= 22 or 29 or >= 39 and <= 42 or NoiseKind or CurlNoiseKind or TilesKind;
     public static int PixelInputCount(uint kind) => IsPixelSource(kind) ? 0 : kind == 42 ? 4 : kind is 41 or DisplaceKind ? 3 : IsPixelBinary(kind) ? 2 : 1;
     // Compose3/4 retain the 64-byte native ABI: values[0/1] hold Z/W source registers.
-    public static uint PixelInput(ProceduralPixelOperation op, int component) => component switch
+    /// <summary>The row that an input reads, counted from 1; 0: none.</summary>
+    public static uint PixelInput(ProceduralPixelOperation op, int component) => PixelSource.Row(PixelWire(op, component));
+    /// <summary>The row and its output that an input reads (<see cref="PixelSource"/>).</summary>
+    public static uint PixelWire(ProceduralPixelOperation op, int component) => component switch
     {
         0 => op.InputA, 1 => op.InputB, 2 when op.Kind == DisplaceKind => op.InputC, 2 or 3 => (uint)op.Values[component - 2],
         _ => throw new ArgumentOutOfRangeException(nameof(component))
@@ -197,10 +210,14 @@ public static class ProceduralResourceSchema
         var values = (float[])op.Values.Clone(); values[component - 2] = source;
         return op with { Values = values };
     }
-    /// <summary>Registers an Output Channels operation reads (values[0..3]; -1 is a constant channel).</summary>
+    /// <summary>What an Output Channels operation reads (values[0..3], each a <see cref="PixelSource"/>; -1 is a constant channel).</summary>
     public static IEnumerable<uint> OutputChannelRegisters(ProceduralPixelOperation op) =>
         op.Kind == OutputChannelsKind ? op.Values.Take(4).Where(value => value >= 0).Select(value => (uint)value) : [];
-    public static ProceduralPixelOperation MapPixelInputs(ProceduralPixelOperation op, Func<uint, uint> map)
+    /// <summary>The operation with other rows as its inputs. The outputs that it reads of them stay.</summary>
+    public static ProceduralPixelOperation MapPixelInputs(ProceduralPixelOperation op, Func<uint, uint> map) =>
+        MapPixelWires(op, source => PixelSource.Map(source, map));
+    /// <summary>The operation with other <see cref="PixelSource"/>s as its inputs.</summary>
+    public static ProceduralPixelOperation MapPixelWires(ProceduralPixelOperation op, Func<uint, uint> map)
     {
         if (op.Kind == OutputChannelsKind)
         {
@@ -210,7 +227,7 @@ public static class ProceduralResourceSchema
         }
         var count = PixelInputCount(op.Kind);
         var result = op with { InputA = count > 0 ? map(op.InputA) : 0, InputB = count > 1 ? map(op.InputB) : 0 };
-        for (var c = 2; c < count; ++c) result = WithPixelInput(result, c, map(PixelInput(op, c)));
+        for (var c = 2; c < count; ++c) result = WithPixelInput(result, c, map(PixelWire(op, c)));
         return result;
     }
     public static string? Name(GraphNodeKind kind) => kind.Value switch
@@ -263,6 +280,9 @@ public static class ProceduralResourceSchema
             case NoiseKind: p[0] = p[1] = p[4] = 4; p[5] = .5f; p[9] = 2; p[11] = 10; break;
             case CurlNoiseKind: p[0] = p[1] = p[4] = 4; p[5] = .5f; p[11] = 10; break;
             case ScrollUvKind: p[1] = 1; p[2] = 10; break;
+            case TilesKind: p[0] = p[1] = 8; p[2] = .5f; p[4] = .08f; p[5] = .04f; break;
+            case ShapeKind: p[0] = p[1] = .5f; p[2] = .4f; p[4] = 5; p[5] = .45f; p[9] = .08f; break;
+            case PolarUvKind: p[0] = p[1] = .5f; p[2] = 2; break;
         }
         var name = "Parameter";
         if (kind == 38 && existing is not null)
@@ -408,10 +428,11 @@ public static class ProceduralResourceSchema
         for (var i = 0; i < r.Operations.Length; ++i)
         {
             var op = r.Operations[i];
-            if (op is null || op.Id == Guid.Empty || !ids.Add(op.Id) || op.Kind >= (uint)PixelNames.Length || IsRetired(op.Kind) || op.InputA > i || op.InputB > i || op.InputC > i ||
+            if (op is null || op.Id == Guid.Empty || !ids.Add(op.Id) || op.Kind >= (uint)PixelNames.Length || IsRetired(op.Kind) ||
+                !PixelSource.IsValid(op.InputA, r.Operations, i) || !PixelSource.IsValid(op.InputB, r.Operations, i) || !PixelSource.IsValid(op.InputC, r.Operations, i) ||
                 op.Mode < 0 || op.Mode >= (PixelMode(op.Kind)?.Names.Length ?? 1) ||
                 !Finite(op.Values, 12) || IsMaterialOnly(op.Kind) && kind != "ProceduralMaterial" ||
-                op.Kind is 41 or 42 && op.Values.Take(op.Kind == 41 ? 1 : 2).Any(v => v < 0 || v > i || v != MathF.Floor(v)) ||
+                op.Kind is 41 or 42 && op.Values.Take(op.Kind == 41 ? 1 : 2).Any(v => v < 0 || v != MathF.Floor(v) || !PixelSource.IsValid((uint)v, r.Operations, i)) ||
                 op.Kind == 38 && (string.IsNullOrWhiteSpace(op.ParameterName) || op.ParameterName.Length > 64 ||
                     op.ParameterName != op.ParameterName.Trim() || op.ParameterWidth is < 1 or > 4 ||
                     op.Values[3] is not (0 or 1 or 2) || op.Values[3] == 1 &&
@@ -425,12 +446,15 @@ public static class ProceduralResourceSchema
                 op.Keys is { } keys && (op.Kind != ColorRampKind || !Finite([.. keys.SelectMany(key => new[] { key.Position, key.Red, key.Green, key.Blue, key.Alpha })], keys.Length * 5)) ||
                 op.Kind is NoiseKind or CurlNoiseKind && (op.Values[0] < 1 || op.Values[1] < 1 ||
                     op.Values[4] is < 1 or > 16 || op.Values[4] != MathF.Floor(op.Values[4]) || op.Values[6] is not (0 or 1 or 2)) ||
+                op.Kind == TilesKind && (op.Values[0] < 1 || op.Values[1] < 1 || op.Values[2] is < 0 or > 1 || op.Values[3] is not (0 or 1) || op.Values[4] < 0 || op.Values[5] < 0) ||
+                op.Kind == ShapeKind && (op.Values[2] <= 0 || op.Values[4] is < 3 or > 256 || op.Values[4] != MathF.Floor(op.Values[4]) ||
+                    op.Values[5] is <= 0 or > 1 || op.Values[6] is < 0 or > 1 || op.Values[8] < 0 || op.Values[9] < 0) ||
                 op.Kind == 28 && (op.Values[0] is < 0 or > 3 || op.Values[0] != MathF.Floor(op.Values[0])) ||
                 SamplesTexture(op.Kind) && (op.Values[0] is < 0 or > 3 || op.Values[0] != MathF.Floor(op.Values[0])) ||
                 op.Kind == 44 && op.Values[0] is not (0 or 1) ||
                 op.Kind == 45 && (op.Values[0] is < 0 or > 3 || op.Values[0] != MathF.Floor(op.Values[0])) ||
                 op.Kind == OutputChannelsKind && (op.InputA != 0 || op.InputB != 0 ||
-                    op.Values.Take(4).Any(v => v != -1 && (v < 0 || v > i || v != MathF.Floor(v))) ||
+                    op.Values.Take(4).Any(v => v != -1 && (v < 0 || v != MathF.Floor(v) || !PixelSource.IsValid((uint)v, r.Operations, i))) ||
                     op.Values.Skip(4).Take(4).Any(v => v is < 0 or > 3 || v != MathF.Floor(v))) ||
                 op.Kind == DistortionRingKind && (op.Values[0] is < 0 or > 2 || op.Values[1] is <= 0 or > 2) ||
                 op.Kind == DepthFadeKind && op.Values[0] is not (> 0 and <= 100) ||
@@ -439,13 +463,13 @@ public static class ProceduralResourceSchema
                 throw new InvalidDataException("Invalid procedural pixel operation or forward reference.");
             }
         }
-        if (kind != "ProceduralModel" && (r.Operations.Length == 0 || r.OutputRegister < 1 || r.OutputRegister > r.Operations.Length))
+        if (kind != "ProceduralModel" && (r.Operations.Length == 0 || r.OutputRegister < 1 || !PixelSource.IsValid(r.OutputRegister, r.Operations, r.Operations.Length)))
         {
             throw new InvalidDataException("Procedural pixel output register is invalid.");
         }
         if (r.OutputChannels is { } channels && (kind != "ProceduralMaterial" || channels.Length != 4 ||
                 r.Operations.Length >= MaximumOperations || channels.Any(channel => channel is null ||
-                channel.Register is { } register && (register < 1 || register > r.Operations.Length) ||
+                channel.Register is { } register && (register < 1 || !PixelSource.IsValid(register, r.Operations, r.Operations.Length)) ||
                 channel.Channel is < 0 or > 3 || !float.IsFinite(channel.Constant) || Math.Abs(channel.Constant) > 1000000)))
         {
             throw new InvalidDataException("Procedural Material RGBA output needs four channels, each an operation's value channel " +
@@ -498,16 +522,19 @@ public static class ProceduralResourceSchema
             (int)DisplaceKind => ["Strength", "Direction"],
             (int)NoiseKind => ["ScaleU", "ScaleV", "TurnsU", "TurnsV", "Octaves", "Gain", "NoiseDistance", null, "Angle", "Frequency", "Spread", "Seconds"],
             (int)CurlNoiseKind => ["ScaleU", "ScaleV", "TurnsU", "TurnsV", "Octaves", "Gain", null, null, null, null, null, "Seconds"],
-            (int)ScrollUvKind => ["TurnsU", "TurnsV", "Seconds"], _ => []
+            (int)ScrollUvKind => ["TurnsU", "TurnsV", "Seconds"],
+            (int)TilesKind => ["ScaleU", "ScaleV", "RowShift", "TileRows", "LineWidth", "Softness"],
+            (int)ShapeKind => ["CenterU", "CenterV", "Size", "Angle", "Corners", "Dent", "Roundness", null, "Softness", "LineWidth"],
+            (int)PolarUvKind => ["CenterU", "CenterV", "Scale", "Angle"], _ => []
         };
         return index < names.Length ? names[index] : null;
     }
 
     /// <summary>Whether a value of an image node can be a pin of its Procedural Texture or Material: all but a texture slot and a choice from a list.</summary>
-    public static bool CanExpose(uint kind, int index) => !SamplesTexture(kind) && !(kind == NoiseKind && index == 6) && PixelParameterName((int)kind, index) is not null;
+    public static bool CanExpose(uint kind, int index) => !SamplesTexture(kind) && !(kind == NoiseKind && index == 6) && !(kind == TilesKind && index == 3) && PixelParameterName((int)kind, index) is not null;
 
     /// <summary>Whether a value of an image node is a pin of its Procedural Texture or Material: only if the user exposed it.</summary>
-    public static bool IsOuterPin(ProceduralPixelOperation op, int index) => CanExpose(op.Kind, index) && (op.Exposed >> index & 1) != 0 && NoiseCard.Uses(op, index);
+    public static bool IsOuterPin(ProceduralPixelOperation op, int index) => CanExpose(op.Kind, index) && (op.Exposed >> index & 1) != 0 && PictureCards.Uses(op, index);
 
     /// <summary>Whether a value of a modifier is a pin of its Procedural Model: only if the user exposed it.</summary>
     public static bool IsOuterPin(ProceduralModifier modifier, int index) =>

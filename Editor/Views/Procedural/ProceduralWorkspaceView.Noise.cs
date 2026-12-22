@@ -5,14 +5,14 @@ using LiberaFx.Services.Settings;
 
 namespace LiberaFx.Views.Procedural;
 
-// #357: the settings of a Noise or Curl Noise in the stack: its picture, the kinds as pictures, the presets, and only the
+// #357, #348: the settings of a Noise, Curl Noise, Tiles or Shape in the stack: its picture, the kinds as pictures, the presets, and only the
 // values that belong to the kind. Names, order and conditions come from the node file.
 public sealed partial class ProceduralWorkspaceView
 {
     private readonly CardPictureView _cardPicture = new() { Name = "NoisePicture" };
     private Guid _cardPictureStage;
 
-    private void NoiseInspector(Panel stage, int slot, ProceduralRecipe r)
+    private void PictureCardInspector(Panel stage, int slot, ProceduralRecipe r)
     {
         var op = r.Operations[slot];
         var definition = GraphNodeDefinition.Find(new("Image" + ProceduralResourceSchema.PixelNames[op.Kind]))!;
@@ -30,11 +30,11 @@ public sealed partial class ProceduralWorkspaceView
         {
             var label = texts.GetOrDefault(parameter.DisplayNameKey, parameter.Name);
             var added = stage.Children.Count;
-            if (parameter.Id == NoiseCard.KindParameter)
+            if (PictureCards.Choices(op.Kind) is not null && parameter.Id == ProceduralResourceSchema.PixelMode(op.Kind)!.Value.Parameter)
             {
                 var kinds = ProceduralResourceSchema.PixelMode(op.Kind)!.Value.Names;
                 stage.Children.Add(new TextBlock { Text = label });
-                stage.Children.Add(NoiseCardTools.KindList(kinds[op.Mode], id => Pixel(slot, x => x with { Mode = Array.IndexOf(kinds, id) })));
+                stage.Children.Add(NoiseCardTools.KindList(op.Kind, kinds[op.Mode], id => Pixel(slot, x => x with { Mode = Array.IndexOf(kinds, id) })));
             }
             else if (parameter.Id == NoiseCard.StretchParameter)
             {
@@ -46,7 +46,7 @@ public sealed partial class ProceduralWorkspaceView
             else
             {
                 var index = Array.FindIndex(names, name => name is not null && ProceduralGraph.ParameterId(name) == parameter.Id);
-                if (index < 0 || !NoiseCard.Uses(op, index)) continue;
+                if (index < 0 || !PictureCards.Uses(op, index)) continue;
                 if (GraphEnumDefinition.TryGetTypeId(parameter.Type, out var list))
                     ChoiceText(stage, label, GraphEnumDefinition.All[list].Values.Select(value => texts.GetOrDefault(value.DisplayNameKey, value.Name)),
                         (int)op.Values[index], v => Set(index, v));
@@ -70,7 +70,7 @@ public sealed partial class ProceduralWorkspaceView
         shown = ProceduralGraph.WithRecipe(shown, NoiseKindPictures.Opaque(ProceduralResourceSchema.ReadEffective(shown)));
         var frame = await Task.Run(() => ProceduralTexturePreview.Render(shown, time, token, 160, textures), token);
         if (token.IsCancellationRequested || generation != _texturePreviewGeneration || !IsVisible) return;
-        _cardPicture.FileName = string.Concat($"{snapshot.Name} Noise".Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+        _cardPicture.FileName = string.Concat($"{snapshot.Name} {T("Pixel." + ProceduralResourceSchema.PixelNames[ProceduralResourceSchema.ReadEffective(snapshot).Operations[_selected].Kind])}".Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
         _cardPicture.RenderForFile = (size, stop) => ProceduralTexturePreview.Render(shown, time, stop, size, textures);
         _cardPicture.Show(frame);
     }

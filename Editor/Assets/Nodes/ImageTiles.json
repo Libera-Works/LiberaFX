@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000038",
+  "namespace": "LiberaFx",
+  "kind": "ImageTiles",
+  "name": "Image Tiles",
+  "displayNameKey": "Procedural.Pixel.Tiles",
+  "descriptionKey": "Procedural.PixelDesc.Tiles",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": {"proceduralTexture": "usable", "proceduralMaterial": "usable"},
+  "pixelOperator": "libera.nodes.image/Tiles",
+  "inputPorts": [
+    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"},
+    {"id": "extraSeed", "name": "Seed", "displayNameKey": "Procedural.Seed", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Line", "displayNameKey": "PictureNodes.Output.Line", "portType": "FloatX4"},
+    {"id": "distance", "name": "Distance", "displayNameKey": "PictureNodes.Output.Distance", "portType": "FloatX4"},
+    {"id": "cellValue", "name": "Cell value", "displayNameKey": "PictureNodes.Output.CellValue", "portType": "FloatX4"},
+    {"id": "center", "name": "Center", "displayNameKey": "PictureNodes.Output.Center", "portType": "FloatX4"},
+    {"id": "cellUv", "name": "Cell UV", "displayNameKey": "PictureNodes.Output.CellUv", "portType": "FloatX4"}
+  ],
+  "parameters": [
+    {"id": "tiles", "name": "Tiles", "displayNameKey": "PictureNodes.TilesKind", "type": "string", "defaultValue": "hexagons", "editor": {"kind": "pictures", "choices": [{"value": "hexagons", "name": "Hexagons", "displayNameKey": "PictureNodes.Tiles.Hexagons"}, {"value": "bricks", "name": "Bricks", "displayNameKey": "PictureNodes.Tiles.Bricks"}, {"value": "triangles", "name": "Triangles", "displayNameKey": "PictureNodes.Tiles.Triangles"}, {"value": "rhombuses", "name": "Rhombuses", "displayNameKey": "PictureNodes.Tiles.Rhombuses"}]}},
+    {"id": "scaleU", "name": "Tiles in a row", "displayNameKey": "PictureNodes.TilesInRow", "type": "int", "defaultValue": 8},
+    {"id": "stretch", "name": "Stretch", "displayNameKey": "PictureNodes.TileStretch", "type": "bool", "defaultValue": false},
+    {"id": "scaleV", "name": "Rows", "displayNameKey": "PictureNodes.TileRowCount", "type": "int", "defaultValue": 8, "enabledWhen": {"parameter": "stretch", "equals": true}},
+    {"id": "rowShift", "name": "Row shift", "displayNameKey": "PictureNodes.RowShift", "type": "float", "defaultValue": 0.5, "enabledWhen": {"parameter": "tiles", "equals": ["bricks"]}},
+    {"id": "tileRows", "name": "Rows run", "displayNameKey": "PictureNodes.TileRows", "type": "enum:4a94e882-39e8-4efb-92c7-348000000001", "defaultValue": 0},
+    {"id": "lineWidth", "name": "Line width", "displayNameKey": "PictureNodes.LineWidth", "type": "float", "defaultValue": 0.08},
+    {"id": "softness", "name": "Softness", "displayNameKey": "PictureNodes.Softness", "type": "float", "defaultValue": 0.04},
+    {"id": "seed", "name": "Seed", "displayNameKey": "Procedural.Seed", "type": "int", "defaultValue": 1}
+  ]
+}

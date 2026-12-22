@@ -45,21 +45,24 @@ internal static class NoiseCardTests
         return noise;
     }
 
-    private static ProceduralPixelOperation With(ProceduralPixelOperation op, params (int Index, float Value)[] set)
+    internal static ProceduralPixelOperation With(ProceduralPixelOperation op, params (int Index, float Value)[] set)
     {
         var values = (float[])op.Values.Clone();
         foreach (var (index, value) in set) values[index] = value;
         return op with { Values = values };
     }
 
-    private static GraphNodeSnapshot Material(params ProceduralPixelOperation[] operations)
+    internal static GraphNodeSnapshot Material(params ProceduralPixelOperation[] operations)
     {
         var definition = GraphNodeDefinition.Find(new("ProceduralMaterial"))!;
         return ProceduralGraph.WithRecipe(new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory),
             new ProceduralRecipe { Operations = operations, OutputRegister = (uint)operations.Length });
     }
 
-    private static float[] At(GraphNodeSnapshot material, float u, float v, double time = 0) => ProceduralTexturePreview.SampleParticle(material, u, v, [1, 1, 1, 1], time);
+    internal static GraphNodeSnapshot Material(ProceduralPixelOperation[] operations, uint output) =>
+        ProceduralGraph.WithRecipe(Material(operations), new ProceduralRecipe { Operations = operations, OutputRegister = output });
+
+    internal static float[] At(GraphNodeSnapshot material, float u, float v, double time = 0) => ProceduralTexturePreview.SampleParticle(material, u, v, [1, 1, 1, 1], time);
 
     private static void Values()
     {
@@ -123,6 +126,21 @@ internal static class NoiseCardTests
         }
         Console.WriteLine($"curl noise: mean {across / 1024:0.000} {upward / 1024:0.000}, outside 0 to 1: {beyond} of 1024");
         Require(Math.Abs(across / 1024 - .5) < .02 && Math.Abs(upward / 1024 - .5) < .02 && beyond < 32, "Curl Noise stands still at 0.5, where Displace does not move");
+        for (var mode = 0; mode < Names.Length; ++mode)
+        {
+            // Cell value, Center and Cell UV: a cellular noise has them for each cell, another one is a single cell.
+            var cells = mode is >= NoiseCard.WorleyF1 and <= NoiseCard.VoronoiBorders or NoiseCard.VoronoiCells;
+            GraphNodeSnapshot Shows(int output) => Material([Noise(mode)], PixelSource.Of(1, output));
+            var (value, center, place) = (Shows(1), Shows(2), Shows(3));
+            for (var i = 0; i < 24; ++i)
+            {
+                var along = (i + .5f) / 32;
+                Require(At(value, 0, along).SequenceEqual(At(value, 1, along)) && At(value, along, 0).SequenceEqual(At(value, along, 1)), Names[mode] + " has a cell cut at the border");
+                var (middle, inside) = (At(center, along, .4f), At(place, along, .4f));
+                Require(Math.Abs((along - middle[0]) * (cells ? 4 : 1) + .5f - inside[0]) < 1e-4f && Math.Abs((.4f - middle[1]) * (cells ? 4 : 1) + .5f - inside[1]) < 1e-4f, $"{Names[mode]}: Cell UV counts from the Center");
+            }
+            Require(!cells || At(value, .1f, .1f)[0] != At(value, .6f, .6f)[0], Names[mode] + " has a value for each cell");
+        }
         Require(At(curl, 0, .3125f).SequenceEqual(At(curl, 1, .3125f)), "Curl Noise tiles");
     }
 
@@ -178,17 +196,17 @@ internal static class NoiseCardTests
             }
     }
 
-    private static void Pump(Window window, Func<bool> done, string what)
+    internal static void Pump(Window window, Func<bool> done, string what)
     {
         var until = DateTime.UtcNow.AddSeconds(20);
         do { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); if (done()) return; Thread.Sleep(5); } while (DateTime.UtcNow < until);
         throw new InvalidOperationException("Timed out: " + what);
     }
 
-    private static T? Find<T>(Visual root, string name) where T : Control => root.GetVisualDescendants().OfType<T>().FirstOrDefault(item => item.Name == name && item.IsEffectivelyVisible);
-    private static string[] Labels(Visual root) => root.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text ?? "").ToArray();
-    private static string T(string key, params object?[] args) => LocalizationService.Shared.Get("PictureNodes." + key, args);
-    private static void Choose(PictureChoiceView view, string id)
+    internal static T? Find<T>(Visual root, string name) where T : Control => root.GetVisualDescendants().OfType<T>().FirstOrDefault(item => item.Name == name && item.IsEffectivelyVisible);
+    internal static string[] Labels(Visual root) => root.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text ?? "").ToArray();
+    internal static string T(string key, params object?[] args) => LocalizationService.Shared.Get("PictureNodes." + key, args);
+    internal static void Choose(PictureChoiceView view, string id)
     {
         var model = (LiberaFx.ViewModels.Procedural.PictureChoiceViewModel)typeof(PictureChoiceView)
             .GetField("_model", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(view)!;
@@ -277,7 +295,7 @@ internal static class NoiseCardTests
             bitmap.Render(visual);
             bitmap.Save(Path.Combine(directory, name + ".png"), PngBitmapEncoderOptions.Default);
         }
-        foreach (var id in NoiseCard.Kinds) File.WriteAllBytes(Path.Combine(directory, $"kind-{id}.png"), ProceduralPictureFile.ToPng(ProceduralPictureFile.Tile(NoiseKindPictures.Render(id, 192))));
+        foreach (var id in NoiseCard.Kinds) File.WriteAllBytes(Path.Combine(directory, $"kind-{id}.png"), ProceduralPictureFile.ToPng(ProceduralPictureFile.Tile(NoiseKindPictures.Render(ProceduralResourceSchema.NoiseKind, id, 192))));
         foreach (var id in NoisePresets.Ids)
             File.WriteAllBytes(Path.Combine(directory, $"preset-{id}.png"), ProceduralPictureFile.ToPng(ProceduralPictureFile.Tile(NoiseKindPictures.Render(
                 NoisePresets.Apply(new ProceduralRecipe { Operations = [Noise(2)], OutputRegister = 1 }, 0, id), 192))));

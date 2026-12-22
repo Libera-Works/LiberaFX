@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a8910000003a",
+  "namespace": "LiberaFx",
+  "kind": "ImagePolarUV",
+  "name": "Image Polar UV",
+  "displayNameKey": "Procedural.Pixel.PolarUV",
+  "descriptionKey": "Procedural.PixelDesc.PolarUV",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": {"proceduralTexture": "usable", "proceduralMaterial": "usable"},
+  "pixelOperator": "libera.nodes.image/PolarUV",
+  "inputPorts": [
+    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Polar UV", "displayNameKey": "PictureNodes.Output.PolarUv", "portType": "FloatX4"},
+    {"id": "angle", "name": "Angle", "displayNameKey": "PictureNodes.Output.Angle", "portType": "FloatX4"},
+    {"id": "distance", "name": "Distance", "displayNameKey": "PictureNodes.Output.PolarDistance", "portType": "FloatX4"}
+  ],
+  "parameters": [
+    {"id": "centerU", "name": "Center U", "displayNameKey": "Procedural.Parameter.CenterU", "type": "float", "defaultValue": 0.5},
+    {"id": "centerV", "name": "Center V", "displayNameKey": "Procedural.Parameter.CenterV", "type": "float", "defaultValue": 0.5},
+    {"id": "scale", "name": "Scale", "displayNameKey": "PictureNodes.PolarScale", "type": "float", "defaultValue": 2},
+    {"id": "angle", "name": "Start angle", "displayNameKey": "PictureNodes.PolarAngle", "type": "float", "defaultValue": 0}
+  ]
+}

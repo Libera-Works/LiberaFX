@@ -9,6 +9,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.ViewModels.Procedural;
 
 namespace LiberaFx.Views.Procedural;
 
@@ -183,10 +184,10 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         var op = r.Operations[index];
         var inputCount = ProceduralResourceSchema.PixelInputCount(op.Kind);
         var inputs = inputCount > 0
-            ? string.Join(", ", Enumerable.Range(0, inputCount).Where(c => c == 0 || !NoiseCard.Has(op.Kind) || op.InputB > 0).Select(c =>
+            ? string.Join(", ", Enumerable.Range(0, inputCount).Where(c => c == 0 || !PictureCards.HasSeedInput(op.Kind) || op.InputB > 0).Select(c =>
             {
                 var reg = ProceduralResourceSchema.PixelInput(op, c);
-                return reg == 0 ? T("Pixel.UV") : $"#{Number((int)reg - 1)}";
+                return reg == 0 ? T("Pixel.UV") : $"#{Number((int)reg - 1)}{OutputName(r, ProceduralResourceSchema.PixelWire(op, c))}";
             }))
             : "";
         var opDesc = StageDescription("PixelDesc." + ProceduralResourceSchema.PixelNames[op.Kind]);
@@ -215,11 +216,8 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         {
             var op = r.Operations[index];
             if (!string.IsNullOrWhiteSpace(op.Name)) list.Add(T("Pixel." + ProceduralResourceSchema.PixelNames[op.Kind]));
-            if (op.Kind == ProceduralResourceSchema.NoiseKind)
-            {
-                var kind = ProceduralResourceSchema.PixelMode(op.Kind)!.Value.Names[op.Mode];
-                list.Add(LocalizationService.Shared.Get("PictureNodes.Noise." + char.ToUpperInvariant(kind[0]) + kind[1..]));
-            }
+            if (PictureCards.Choices(op.Kind) is { } choices)
+                list.Add(LocalizationService.Shared.Get(PictureKindOptions.NameKey(choices.Texts, ProceduralResourceSchema.PixelMode(op.Kind)!.Value.Names[op.Mode])));
         }
         return list;
     }
@@ -830,19 +828,19 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 else
                 {
                     var op = r.Operations[index];
-                    var noise = NoiseCard.Has(op.Kind);
-                    var sources = new[] { T("Pixel.UV") }.Concat(r.Operations.Take(slot).Select((source, i) =>
-                        StageLabel(i, "Pixel." + ProceduralResourceSchema.PixelNames[source.Kind], source.Name))).ToArray();
+                    var sources = Sources(r, slot).Prepend((Label: T("Pixel.UV"), Source: 0u)).ToArray();
                     for (var c = 0; c < ProceduralResourceSchema.PixelInputCount(op.Kind); ++c)
                     {
                         var component = c;
-                        var label = noise && c == 1 ? "SeedInput" : op.Kind >= ProceduralResourceSchema.DisplaceKind ? PixelInputKey(op.Kind, c) : op.Kind is >= 40 and <= 42 ? "Component" + "XYZW"[c] : c == 0 ? "InputA" : op.Kind == 39 ? "Phase" : "InputB";
-                        Choice(stage, label, noise && c == 1 ? sources.Skip(1).Prepend(T("SeedInputNone")) : sources, (int)ProceduralResourceSchema.PixelInput(op, c),
-                            v => Pixel(slot, x => ProceduralResourceSchema.WithPixelInput(x, component, (uint)v)));
+                        var seed = c == 1 && PictureCards.HasSeedInput(op.Kind);
+                        var label = seed ? "SeedInput" : op.Kind >= ProceduralResourceSchema.DisplaceKind ? PixelInputKey(op.Kind, c) : op.Kind is >= 40 and <= 42 ? "Component" + "XYZW"[c] : c == 0 ? "InputA" : op.Kind == 39 ? "Phase" : "InputB";
+                        var labels = sources.Select(source => source.Label);
+                        Choice(stage, label, seed ? labels.Skip(1).Prepend(T("SeedInputNone")) : labels, Array.FindIndex(sources, source => source.Source == ProceduralResourceSchema.PixelWire(op, component)),
+                            v => Pixel(slot, x => ProceduralResourceSchema.WithPixelInput(x, component, sources[v].Source)));
                     }
-                    if (noise)
+                    if (PictureCards.Has(op.Kind))
                     {
-                        NoiseInspector(stage, slot, r);
+                        PictureCardInspector(stage, slot, r);
                         continue;
                     }
                     if (PictureNodeEditor.Has(op.Kind)) PictureEditor(stage, slot, op);
@@ -892,8 +890,12 @@ public sealed partial class ProceduralWorkspaceView : UserControl
             if (_selected == -2)
             {
                 _inspector.Children.Add(new TextBlock { Text = T("Result"), FontSize = 17 });
-                if (!Model) Choice(_inspector, "Output", r.Operations.Select((op, i) => StageLabel(i, "Pixel." + ProceduralResourceSchema.PixelNames[op.Kind], op.Name)),
-                    (int)r.OutputRegister - 1, v => Save(Recipe with { OutputRegister = (uint)v + 1 }));
+                if (!Model)
+                {
+                    var sources = Sources(r, r.Operations.Length);
+                    Choice(_inspector, "Output", sources.Select(source => source.Label), Array.FindIndex(sources, source => source.Source == r.OutputRegister),
+                        v => Save(Recipe with { OutputRegister = sources[v].Source }));
+                }
                 if (!Model && ProceduralResourceSchema.Name(_node.Definition.Kind) == "ProceduralMaterial") OutputChannelsEditor(r);
                 _inspector.Children.Add(new TextBlock { Text = StageSummary(r, -2), TextWrapping = Avalonia.Media.TextWrapping.Wrap });
             }
@@ -915,8 +917,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         }));
         if (r.OutputChannels is not { } channels) return;
         _inspector.Children.Add(new TextBlock { Text = T("OutputChannels.Help"), TextWrapping = Avalonia.Media.TextWrapping.Wrap });
-        var sources = new[] { T("OutputChannel.Constant") }.Concat(r.Operations.Select((op, i) =>
-            StageLabel(i, "Pixel." + ProceduralResourceSchema.PixelNames[op.Kind], op.Name))).ToArray();
+        var sources = Sources(r, r.Operations.Length).Prepend((Label: T("OutputChannel.Constant"), Source: 0u)).ToArray();
         for (var c = 0; c < 4; ++c)
         {
             var lane = c;
@@ -927,8 +928,8 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 next[lane] = edit(next[lane]);
                 Save(Recipe with { OutputChannels = next });
             }
-            ChoiceText(_inspector, string.Format(T("OutputChannel.Source"), name), sources, (int)(channels[c].Register ?? 0),
-                v => Set(x => x with { Register = v == 0 ? null : (uint)v }));
+            ChoiceText(_inspector, string.Format(T("OutputChannel.Source"), name), sources.Select(source => source.Label),
+                Array.FindIndex(sources, source => source.Source == (channels[lane].Register ?? 0)), v => Set(x => x with { Register = v == 0 ? null : sources[v].Source }));
             if (channels[c].Register is null)
                 Number(_inspector, T("OutputChannel.Constant") + " " + name, channels[c].Constant, v => Set(x => x with { Constant = v }));
             else
@@ -1024,7 +1025,8 @@ public sealed partial class ProceduralWorkspaceView : UserControl
             _status.Text = T("AtLeastOneOperation");
             return;
         }
-        uint Map(uint register, uint limit)
+        uint Map(uint source, uint limit) => PixelSource.Map(source, row => MapRow(row, limit));
+        uint MapRow(uint register, uint limit)
         {
             if (register == 0) return 0;
             var index = Array.FindIndex(next, op => op.Id == old.Operations[register - 1].Id);
@@ -1035,7 +1037,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         var output = Map(old.OutputRegister, (uint)next.Length);
         Save(old with
         {
-            Operations = next.Select((op, i) => ProceduralResourceSchema.MapPixelInputs(op, source => Map(source, (uint)i))).ToArray(),
+            Operations = next.Select((op, i) => ProceduralResourceSchema.MapPixelInputs(op, row => MapRow(row, (uint)i))).ToArray(),
             OutputRegister = output != 0 ? output : (uint)next.Length,
             // A mapped channel whose operation was removed becomes the constant 0.
             OutputChannels = old.OutputChannels?.Select(channel => channel.Register is { } register

@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "typeId": "4a94e882-39e8-4efb-92c7-348000000001",
+  "namespace": "LiberaFx",
+  "name": "TileRows",
+  "values": [
+    { "value": 0, "name": "Across", "displayNameKey": "PictureNodes.TileRows.Across" },
+    { "value": 1, "name": "Up", "displayNameKey": "PictureNodes.TileRows.Up" }
+  ]
+}

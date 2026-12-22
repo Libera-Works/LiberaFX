@@ -723,13 +723,13 @@ float4 LiberaTiles(float2 uv, uint kind, float2 repeat, uint seed, float shift, 
 }
 
 // A polygon, or a star whose corners between the tips lie at `dent` of its size. (distance to the edge: 1 in the middle, 0 at the
-// edge, negative outside; how long 1 is, in UV; 0; 0). size: from the middle to a corner. The first corner points up, turned by
-// `turn` radians. roundness 0 to 1: at 1 the shape is a circle.
+// edge, negative outside; how long 1 is, in UV; 0; 0). size: from the middle to a corner. A polygon stands on a flat side, whatever
+// the number of its corners; a star has a tip above. turn: in radians, clockwise. roundness 0 to 1: at 1 the shape is a circle.
 float4 LiberaShape(float2 uv, bool star, float2 middle, float size, float turn, float corners, float dent, float roundness)
 {
     float2 p = uv - middle;
     float halfSide = 3.14159265f / corners;
-    float angle = LiberaMathAtan2(p.x, -p.y) - turn;
+    float angle = LiberaMathAtan2(p.x, -p.y) - turn - (star ? 0.0f : 3.14159265f + halfSide);
     // Every half side is the same one, mirrored and turned.
     angle = abs(angle - floor(angle / (halfSide * 2.0f) + 0.5f) * halfSide * 2.0f);
     float2 place = float2(LiberaMathCos(angle), LiberaMathSin(angle)) * length(p);
@@ -759,7 +759,7 @@ float LiberaEdge(uint what, float4 row, float2 repeat, float width, float softne
     if (what == 5u)
     {
         float t = saturate((row.x + pixel * 0.5f) / (pixel + softness));
-        return t * t * (3.0f - 2.0f * t);
+        return saturate(t * t * (3.0f - 2.0f * t));
     }
     float low = max(width - pixel * 0.5f, 0.0f);
     float high = width + pixel * 0.5f + softness;
@@ -770,7 +770,7 @@ float LiberaEdge(uint what, float4 row, float2 repeat, float width, float softne
         float inside = 1.0f - saturate(width + softness * 0.5f);
         result = lerp(result, 1.0f - inside * inside, saturate(pixel - 0.5f));
     }
-    return result;
+    return saturate(result);
 }
 
 // (angle around the middle as a part of a whole turn, 0 up and clockwise; distance from the middle times scale).

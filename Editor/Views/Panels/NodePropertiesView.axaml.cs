@@ -126,7 +126,7 @@ public partial class NodePropertiesView : UserControl
         ParticleTopologyHost.Content = topologyVisible
             ? new LiberaFx.Views.Graph.ParticleTopologyEditorView(pane!.Graph, node!.Id) : null;
         ParticleTopologyHost.IsVisible = topologyVisible;
-        var noise = node is not null && pane!.Graph.Nodes.Contains(node) && node.BaseDefinition.Kind.Value is NoiseCard.Kind or NoiseCard.CurlKind;
+        var noise = node is not null && pane!.Graph.Nodes.Contains(node) && node.BaseDefinition.Kind.Value is NoiseCard.Kind or NoiseCard.CurlKind or TileCard.Kind;
         NoiseToolsHost.Content = noise ? LiberaFx.Views.Procedural.NoiseCardTools.ForNode(pane!.Graph, node!) : null;
         NoiseToolsHost.IsVisible = noise;
         RefreshMaterialParameters();

@@ -29,15 +29,16 @@ public static class PictureTexture
             stays[register] = ProceduralResourceSchema.IsMaterialOnly(operations[register - 1].Kind) || Inputs(operations[register - 1]).Any(input => stays[input]);
         var channels = recipe.OutputChannels;
         var shown = channels is null ? [recipe.OutputRegister] : channels.Where(channel => channel.Register is not null).Select(channel => channel.Register!.Value).ToArray();
-        if (shown.Length == 0 || shown.Any(register => stays[register])) return null;
+        if (shown.Length == 0 || shown.Any(source => stays[PixelSource.Row(source)])) return null;
 
         var (moved, moves) = Take(operations, register => !stays[register]);
         var (kept, keeps) = Take(operations, register => stays[register]);
         var free = Enumerable.Range(0, 4).Except(kept.Where(op => ProceduralResourceSchema.SamplesTexture(op.Kind)).Select(op => (int)op.Values[0])).ToArray();
         if (free.Length == 0) return null;
 
+        uint Moves(uint source) => PixelSource.Map(source, row => moves[row]);
         uint output;
-        if (shown.Distinct().Count() == 1) output = moves[shown[0]];
+        if (shown.Distinct().Count() == 1) output = Moves(shown[0]);
         else
         {
             // The channels come from several nodes: the texture puts them together.
@@ -46,9 +47,9 @@ public static class PictureTexture
             var lanes = channels!.Select(channel =>
             {
                 if (channel.Register is not { } register) return 0u;
-                if (channel.Channel == 0) return moves[register];
+                if (channel.Channel == 0) return Moves(register);
                 if (picks.TryGetValue((register, channel.Channel), out var known)) return known;
-                var pick = ProceduralResourceSchema.CreatePixel(Channel, moves[register]);
+                var pick = ProceduralResourceSchema.CreatePixel(Channel, Moves(register));
                 pick.Values[0] = channel.Channel;
                 return picks[(register, channel.Channel)] = Add(pick);
             }).ToArray();

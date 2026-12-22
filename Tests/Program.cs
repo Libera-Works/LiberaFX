@@ -271,6 +271,12 @@ internal static class Program
             NoiseCardTests.Run(args.Length > 1 ? args[1] : null);
             return;
         }
+        if (args is ["--tile-card"] or ["--tile-card", _])
+        {
+            InitializeIsolatedUi();
+            TileCardTests.Run(args.Length > 1 ? args[1] : null);
+            return;
+        }
         if (args is ["--picture-node-controls"] or ["--picture-node-controls", _])
         {
             InitializeIsolatedUi();

@@ -86,7 +86,7 @@ internal static class PictureNodeControlTests
     private static void Translations()
     {
         var text = LocalizationService.Shared;
-        foreach (var option in NoiseKindOptions.Create())
+        foreach (var option in new[] { ProceduralResourceSchema.NoiseKind, ProceduralResourceSchema.TilesKind, ProceduralResourceSchema.ShapeKind }.SelectMany(PictureKindOptions.Create))
         {
             Require(text.Get(option.NameKey) != option.NameKey, "a name for " + option.Id);
             Require(text.Get(option.HelpKey!) != option.HelpKey, "a help text for " + option.Id);
@@ -288,7 +288,7 @@ internal static class PictureNodeControlTests
 
     private static void Choice()
     {
-        var model = new PictureChoiceViewModel(NoiseKindOptions.Create(), "perlin");
+        var model = new PictureChoiceViewModel(PictureKindOptions.Create(ProceduralResourceSchema.NoiseKind), "perlin");
         var chosen = new List<string>();
         model.Chosen += chosen.Add;
         var view = new PictureChoiceView(model);
@@ -303,7 +303,7 @@ internal static class PictureNodeControlTests
                 Require(ReferenceEquals(view.List.SelectedItem, model.Selected), "the list opens at the value");
             }
             Open();
-            Require(view.List.GetRealizedContainers().Count() == NoiseKindOptions.Create().Count &&
+            Require(view.List.GetRealizedContainers().Count() == PictureKindOptions.Create(ProceduralResourceSchema.NoiseKind).Count &&
                 view.List.GetRealizedContainers().All(item => !string.IsNullOrEmpty(AutomationProperties.GetName(item))), "every picture has a name");
             Press(view.List, Key.Down);
             Press(view.List, Key.Left);
@@ -466,8 +466,8 @@ internal static class PictureNodeControlTests
             bitmap.Render(visual);
             bitmap.Save(Path.Combine(directory, $"{name}-{language}.png"), PngBitmapEncoderOptions.Default);
         }
-        var options = NoiseKindOptions.Create();
-        foreach (var option in options) option.Picture = ProceduralPictureFile.ToBitmap(NoiseKindPictures.Render(option.Id, 72));
+        var options = PictureKindOptions.Create(ProceduralResourceSchema.NoiseKind);
+        foreach (var option in options) option.Picture = ProceduralPictureFile.ToBitmap(NoiseKindPictures.Render(ProceduralResourceSchema.NoiseKind, option.Id, 72));
         var choice = new PictureChoiceView(new(options, "fbm"));
         With(choice, window =>
         {
@@ -487,8 +487,8 @@ internal static class PictureNodeControlTests
         var curve = new UnitCurveViewModel(new(new GpuCurveData { Keys = [new(0, 0, 0, 0), new(.35, .15, 1, 1), new(.6, .95), new(1, 1)] }));
         With(new UnitCurveView(curve), window => Save(window, "unit-curve"), 380, 330);
 
-        var picture = new CardPictureView { RenderForFile = (size, _) => NoiseKindPictures.Render("perlin", size) };
-        picture.Show(NoiseKindPictures.Render("perlin", 128));
+        var picture = new CardPictureView { RenderForFile = (size, _) => NoiseKindPictures.Render(ProceduralResourceSchema.NoiseKind, "perlin", size) };
+        picture.Show(NoiseKindPictures.Render(ProceduralResourceSchema.NoiseKind, "perlin", 128));
         With(picture, window =>
         {
             Save(window, "card-picture");

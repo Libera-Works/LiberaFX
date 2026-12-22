@@ -16,7 +16,8 @@ internal enum PixelStepKind
     PixelSize = 1024, Time, TransformUv, MoveUv, ScrollUv, FlipbookUv,
     Linear, Radial, Ring, Stripes, Checker, Noise, Curl, DistortionRing, TextureSample,
     ColorRamp, Curve, Swizzle, Compose, AlphaMask, NormalFromHeights, OutputChannels,
-    Particle, ParticleParam, SpriteFlipbook, SpriteFlipbookUv, SpriteTime, DepthFade, CameraFade
+    Particle, ParticleParam, SpriteFlipbook, SpriteFlipbookUv, SpriteTime, DepthFade, CameraFade,
+    Tiles, Shape, Edge, PolarUv
 }
 
 /// <summary>Four floats of a program.</summary>

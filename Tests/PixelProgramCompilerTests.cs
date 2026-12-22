@@ -78,7 +78,7 @@ internal static class PixelProgramCompilerTests
                 ++counted;
             }
         }
-        Require(counted == 30 + 8, $"LbPixelProgram.h has {counted} operations.");
+        Require(counted == 30 + 12, $"LbPixelProgram.h has {counted} operations.");
         foreach (var (name, value) in new[] { ("kPixelNoInput", PixelProgram.NoInput), ("kPixelRegisters", PixelProgram.MaximumRegisters),
             ("kPixelBakeRegisters", PixelProgram.BakeRegisters), ("kPixelMaximumRows", PixelProgram.MaximumRows), ("kPixelCurveHolds", PixelProgram.CurveHolds), ("kPixelSaturate", PixelProgram.Saturate) })
             Require(Regex.IsMatch(header, $@"\b{name} = {value};"), $"{name} is not {value}.");
@@ -465,15 +465,19 @@ internal static class PixelProgramCompilerTests
                         values = round < 4 ? [round, 0, 1 + round, 0, 0, 0, 0, 0, 0, 0, 0, 0] : [0, 0, 4, round - 3, 3, 5, 9, 14, 0, 1, 2, 3];
                         break;
                     case 39: (values[0], values[1], values[2], values[3]) = (4, 2, round % 2, round); break;
+                    case ProceduralResourceSchema.TilesKind: (values[2], values[3]) = (.5f, round / 3); break;
+                    case ProceduralResourceSchema.ShapeKind: (values[4], values[5], values[6]) = (3 + round, .5f, round * .1f); break;
                     case 41 or 42: (values[0], values[1]) = (6, kind == 42 ? 3 : 0); break;
                     case ProceduralResourceSchema.OutputChannelsKind: values = [5, 6, -1, 3, 1, 2, 0, 0, 0, 0, .4f, 0]; break;
                 }
                 var count = ProceduralResourceSchema.PixelInputCount(kind);
                 var place = round % 2 == 0 ? 0u : 1u;
-                var takesUv = kind is >= 3 and <= 8 or 16 or 30 or 39 or 43 or 44 or 47 or >= 51 and <= 55;
+                var takesUv = kind is >= 3 and <= 8 or 16 or 30 or 39 or 43 or 44 or 47 or >= 51 and <= 58;
                 op = op with { InputA = count == 0 ? 0 : takesUv ? place : round == 5 ? 6u : 5u, InputB = count < 2 ? 0u : 3u, Values = values, Seed = (uint)random.Next(),
                     InputC = kind == ProceduralResourceSchema.DisplaceKind ? 4u : 0u, Mode = kind >= ProceduralResourceSchema.DisplaceKind && ProceduralResourceSchema.PixelMode(kind) is { } mode ? round * 2 % mode.Names.Length : 0 };
-                var recipe = new ProceduralRecipe { Operations = [.. sources, op], OutputRegister = 7 };
+                if (kind == ProceduralResourceSchema.TilesKind) op = op with { Stretch = round % 2 == 1, InputB = round < 4 ? 0u : 3u };
+                // Each output of a node that has several.
+                var recipe = new ProceduralRecipe { Operations = [.. sources, op], OutputRegister = PixelSource.Of(7, round % Math.Max(1, PixelSource.Outputs(kind).Count)) };
                 var node = new GraphNodeSnapshot(Guid.NewGuid(), new GraphNodeKind(ProceduralResourceSchema.MaterialId), "", 0, 0, "", default);
                 var none = Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId);
                 var program = PixelProgramCompiler.Compile("ProceduralMaterial", recipe, node, none);
@@ -501,6 +505,8 @@ internal static class PixelProgramCompilerTests
                     (after[0], after[1], after[2], after[3], after[4]) = (6, 5, 1, -2, 3);
                     break;
                 case ProceduralResourceSchema.ScrollUvKind: (after[0], after[1]) = (1, -2); break;
+                case ProceduralResourceSchema.TilesKind: (after[0], after[1]) = (5, 7); break;
+                case ProceduralResourceSchema.ShapeKind: after[4] = 7; break;
                 case 28 or 44 or 45: after[0] = 1; break;
                 case 32: after[2] = 1; break;
                 case 39: (after[0], after[1], after[2], after[3]) = (5, 3, 1, 2); break;

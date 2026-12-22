@@ -17,7 +17,10 @@
     {"id": "extraSeed", "name": "Seed", "displayNameKey": "Procedural.Seed", "portType": "FloatX4"}
   ],
   "outputPorts": [
-    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4"}
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4"},
+    {"id": "cellValue", "name": "Cell value", "displayNameKey": "PictureNodes.Output.CellValue", "portType": "FloatX4", "advanced": true},
+    {"id": "center", "name": "Center", "displayNameKey": "PictureNodes.Output.Center", "portType": "FloatX4", "advanced": true},
+    {"id": "cellUv", "name": "Cell UV", "displayNameKey": "PictureNodes.Output.CellUv", "portType": "FloatX4", "advanced": true}
   ],
   "parameters": [
     {"id": "noise", "name": "Noise kind", "displayNameKey": "PictureNodes.NoiseKind", "type": "string", "defaultValue": "perlin", "editor": {"kind": "pictures", "choices": [{"value": "white", "name": "White", "displayNameKey": "PictureNodes.Noise.White"}, {"value": "value", "name": "Value", "displayNameKey": "PictureNodes.Noise.Value"}, {"value": "perlin", "name": "Perlin", "displayNameKey": "PictureNodes.Noise.Perlin"}, {"value": "simplex", "name": "Simplex", "displayNameKey": "PictureNodes.Noise.Simplex"}, {"value": "worleyF1", "name": "WorleyF1", "displayNameKey": "PictureNodes.Noise.WorleyF1"}, {"value": "worleyF2", "name": "WorleyF2", "displayNameKey": "PictureNodes.Noise.WorleyF2"}, {"value": "worleyF2MinusF1", "name": "WorleyF2MinusF1", "displayNameKey": "PictureNodes.Noise.WorleyF2MinusF1"}, {"value": "voronoiCells", "name": "VoronoiCells", "displayNameKey": "PictureNodes.Noise.VoronoiCells"}, {"value": "voronoiBorders", "name": "VoronoiBorders", "displayNameKey": "PictureNodes.Noise.VoronoiBorders"}, {"value": "fbm", "name": "Fbm", "displayNameKey": "PictureNodes.Noise.Fbm"}, {"value": "turbulence", "name": "Turbulence", "displayNameKey": "PictureNodes.Noise.Turbulence"}, {"value": "ridged", "name": "Ridged", "displayNameKey": "PictureNodes.Noise.Ridged"}, {"value": "gabor", "name": "Gabor", "displayNameKey": "PictureNodes.Noise.Gabor"}, {"value": "blue", "name": "Blue", "displayNameKey": "PictureNodes.Noise.Blue"}]}},

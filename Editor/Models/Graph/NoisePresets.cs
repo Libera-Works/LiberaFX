@@ -58,13 +58,15 @@ public static class NoisePresets
     private static ProceduralRecipe Around(ProceduralRecipe recipe, int index, ProceduralPixelOperation[] before, ProceduralPixelOperation noise, ProceduralPixelOperation[] after)
     {
         // Registers count from 1; the noise's own is index + 1.
-        uint Moved(uint register) => register <= index ? register : register + (uint)(before.Length + after.Length);
+        uint Moved(uint row) => row <= index ? row : row + (uint)(before.Length + after.Length);
+        // The last added node takes the place of the noise's picture. Its other outputs stay the noise's own.
+        uint MovedSource(uint source) => PixelSource.Output(source) > 0 && PixelSource.Row(source) == index + 1 ? PixelSource.Map(source, row => row + (uint)before.Length) : PixelSource.Map(source, Moved);
         return recipe with
         {
             Operations = [.. recipe.Operations[..index], .. before, noise, .. after,
-                .. recipe.Operations[(index + 1)..].Select(op => ProceduralResourceSchema.MapPixelInputs(op, Moved))],
-            OutputRegister = Moved(recipe.OutputRegister),
-            OutputChannels = recipe.OutputChannels?.Select(channel => channel.Register is { } register ? channel with { Register = Moved(register) } : channel).ToArray()
+                .. recipe.Operations[(index + 1)..].Select(op => ProceduralResourceSchema.MapPixelWires(op, MovedSource))],
+            OutputRegister = MovedSource(recipe.OutputRegister),
+            OutputChannels = recipe.OutputChannels?.Select(channel => channel.Register is { } register ? channel with { Register = MovedSource(register) } : channel).ToArray()
         };
     }
 }

@@ -103,15 +103,15 @@ public sealed partial class GraphWorkspaceViewModel
             ProceduralGraph.WithExposed(node.BaseDefinition.Kind, node.Parameters, parameterId, exposed));
     }
 
-    /// <summary>#357: the Noise or Curl Noise on the canvas as the compiler reads it, and the pixels of its texture (null in a material).</summary>
-    internal (ProceduralPixelOperation Noise, int? Resolution)? NoiseOnCanvas(GraphNodeViewModel node)
+    /// <summary>#357, #348: the Noise, Curl Noise, Tiles or Shape on the canvas as the compiler reads it, and the pixels of its texture (null in a material).</summary>
+    internal (ProceduralPixelOperation Card, int? Resolution)? PictureCardOnCanvas(GraphNodeViewModel node)
     {
         if (CanvasCardOwner is not { } owner) return null;
         var definition = node.BaseDefinition;
         var graph = new GraphSnapshot([new(node.Id, definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory, Parameters: node.Parameters)], []);
-        var noise = ProceduralPixelGraph.PinOperations(graph).FirstOrDefault(op => NoiseCard.Has(op.Kind));
+        var card = ProceduralPixelGraph.PinOperations(graph).FirstOrDefault(op => PictureCards.Has(op.Kind));
         var size = owner.Parameters?.FirstOrDefault(parameter => parameter.Id == "resolution")?.Value.GetInt32() ?? new ProceduralRecipe().Resolution;
-        return noise is null ? null : (noise, ProceduralResourceSchema.Name(owner.Kind) == "ProceduralTexture" ? size : null);
+        return card is null ? null : (card, ProceduralResourceSchema.Name(owner.Kind) == "ProceduralTexture" ? size : null);
     }
 
     /// <summary>Puts a preset on a Noise on the canvas, with the nodes it needs, as one undo step.</summary>

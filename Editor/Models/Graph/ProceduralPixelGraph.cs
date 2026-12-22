@@ -109,10 +109,11 @@ public static class ProceduralPixelGraph
             var inputs = definition.InputPorts ?? [];
             for (var c = 0; c < inputs.Count; c++)
             {
-                var source = (int)ProceduralResourceSchema.PixelInput(op, c);
+                var wire = ProceduralResourceSchema.PixelWire(op, c);
+                var source = (int)PixelSource.Row(wire);
                 if (source == 0) continue;
                 if (source > i) throw new InvalidDataException("Invalid procedural pixel operation or forward reference.");
-                edges.Add(new(ids[source - 1], ids[i], inputs[c].Id, "value"));
+                edges.Add(new(ids[source - 1], ids[i], inputs[c].Id, OutputPort(recipe, wire)));
                 columns[i + 1] = Math.Max(columns[i + 1], columns[source] + 1);
             }
             var (x, y) = places is not null ? places[i] : Beside(ids[i], Position(ids[i], columns[i + 1]));
@@ -122,13 +123,13 @@ public static class ProceduralPixelGraph
         var resultDefinition = GraphNodeDefinition.Find(new GraphNodeKind(ResultKind))!;
         var result = previous?.Nodes.FirstOrDefault(node => IsResult(node.Kind))?.Id ?? StageId(owner, ResultStage);
         var values = new List<NodeParameterSnapshot>();
-        if (recipe.OutputRegister > 0) edges.Add(new(ids[recipe.OutputRegister - 1], result, "color", "value"));
+        if (recipe.OutputRegister > 0) edges.Add(new(ids[PixelSource.Row(recipe.OutputRegister) - 1], result, "color", OutputPort(recipe, recipe.OutputRegister)));
         if (recipe.OutputChannels is { } channels)
         {
             values.Add(Value("channels", "bool", true));
             for (var c = 0; c < Lanes.Length; c++)
             {
-                if (channels[c].Register is { } register) edges.Add(new(ids[register - 1], result, Lanes[c].ToString(), "value"));
+                if (channels[c].Register is { } register) edges.Add(new(ids[PixelSource.Row(register) - 1], result, Lanes[c].ToString(), OutputPort(recipe, register)));
                 values.Add(Value(Lanes[c] + "Component", "int", channels[c].Channel));
                 values.Add(Value(Lanes[c] + "Constant", "float", channels[c].Constant));
             }
@@ -143,6 +144,10 @@ public static class ProceduralPixelGraph
         return (previous ?? new GraphSnapshot([], [])) with { Nodes = nodes.ToArray(), Connections = edges.ToArray() };
     }
 
+    // The first output of every image node is "value".
+    private static string OutputPort(ProceduralRecipe recipe, uint source) => PixelSource.Output(source) == 0 ? "value"
+        : PixelSource.Outputs(recipe.Operations[PixelSource.Row(source) - 1].Kind)[PixelSource.Output(source)].Id;
+
     /// <summary>
     /// The places of a recipe's stages, and of Result last. A stage goes right of what it reads, in the row of its first
     /// source, unless a wire would then run behind a node: a wire over several columns goes along the row of its source,
@@ -151,7 +156,7 @@ public static class ProceduralPixelGraph
     private static (double X, double Y)[] Layout(ProceduralRecipe recipe)
     {
         var count = recipe.Operations.Length;
-        int[] Sources(IEnumerable<uint> registers) => registers.Where(register => register > 0).Select(register => (int)register - 1).Distinct().ToArray();
+        int[] Sources(IEnumerable<uint> sources) => sources.Select(PixelSource.Row).Where(register => register > 0).Select(register => (int)register - 1).Distinct().ToArray();
         var sources = recipe.Operations.Select((op, row) => Sources(Enumerable.Range(0, ProceduralResourceSchema.PixelInputCount(op.Kind))
             .Select(input => ProceduralResourceSchema.PixelInput(op, input)).Where(register => register <= row)))
             .Append(Sources([recipe.OutputRegister, .. (recipe.OutputChannels ?? []).Select(channel => channel.Register ?? 0)])).ToArray();
@@ -190,7 +195,7 @@ public static class ProceduralPixelGraph
             throw new InvalidDataException($"The graph of a Procedural Texture or Material needs one Image Result node; it has {results.Length}.");
         rows.VisitAll();
         var result = results[0];
-        var output = rows.Visit(rows.Source(result, "color"));
+        var output = rows.Read(result, "color");
         if (output == 0) throw new InvalidDataException($"Wire an image node to the Color of '{result.Name}'.");
         var resultDefinition = GraphNodeDefinition.Find(result.Kind)!;
         var owner = GraphNodeDefinition.Find(kind)!;
@@ -203,7 +208,7 @@ public static class ProceduralPixelGraph
             OutputChannels = !Read(result.Parameters, resultDefinition, "channels").GetBoolean() ? null :
                 Lanes.Select(lane => new ProceduralOutputChannel
                 {
-                    Register = rows.Visit(rows.Source(result, lane.ToString())) is > 0 and var register ? register : null,
+                    Register = rows.Read(result, lane.ToString()) is > 0 and var register ? register : null,
                     Channel = Whole(result.Parameters, resultDefinition, lane + "Component"),
                     Constant = Number(result.Parameters, resultDefinition, lane + "Constant")
                 }).ToArray(),
@@ -263,14 +268,22 @@ public static class ProceduralPixelGraph
             foreach (var node in graph.Nodes) if (Operator(node.Kind) is not null) Visit(node);
         }
 
-        public GraphNodeSnapshot? Source(GraphNodeSnapshot target, string port)
+        /// <summary>The node that a pin reads, and the place of the output among the node's outputs.</summary>
+        public (GraphNodeSnapshot? Node, int Output) Source(GraphNodeSnapshot target, string port)
         {
             var edges = _incoming[target.Id].Where(edge => edge.TargetPortId == port).ToArray();
-            if (edges.Length == 0) return null;
-            if (edges.Length == 1 && _nodes.TryGetValue(edges[0].SourceNodeId, out var source) && edges[0].SourcePortId == "value")
-                return source;
-            return strict ? throw new InvalidDataException($"'{target.Name}' takes one value in its '{port}' input.") : null;
+            if (edges.Length == 0) return (null, 0);
+            if (edges.Length == 1 && _nodes.TryGetValue(edges[0].SourceNodeId, out var source) && Output(source, edges[0].SourcePortId) is >= 0 and var output)
+                return (source, output);
+            return strict ? throw new InvalidDataException($"'{target.Name}' takes one value in its '{port}' input.") : (null, 0);
         }
+
+        // A node that is no image node is refused, or left out, where it is read.
+        private static int Output(GraphNodeSnapshot node, string? port) => port == "value" ? 0
+            : Operator(node.Kind) is { } kind ? PixelSource.Outputs(kind).ToList().FindIndex(output => output.Id == port) : -1;
+
+        /// <summary>What a pin reads as a <see cref="PixelSource"/>, after the nodes that it needs. 0: no input.</summary>
+        public uint Read(GraphNodeSnapshot target, string port) => Source(target, port) is var (node, output) ? PixelSource.Of(Visit(node), output) : 0;
 
         private sealed record Open(GraphNodeSnapshot Node, uint Operator, GraphNodeDefinition Definition, List<uint> Sources);
 
@@ -285,8 +298,8 @@ public static class ProceduralPixelGraph
                 var (reader, operation, definition, sources) = open.Peek();
                 if (sources.Count < (definition.InputPorts?.Count ?? 0))
                 {
-                    var source = Source(reader, definition.InputPorts![sources.Count].Id);
-                    if (Known(source) is { } register) sources.Add(register);
+                    var (source, output) = Source(reader, definition.InputPorts![sources.Count].Id);
+                    if (Known(source) is { } register) sources.Add(PixelSource.Of(register, output));
                     else open.Push(Enter(source!));
                     continue;
                 }
@@ -296,7 +309,7 @@ public static class ProceduralPixelGraph
                 Operations.Add(op);
                 var made = _registers[reader.Id] = (uint)Operations.Count;
                 if (open.Count == 0) return made;
-                open.Peek().Sources.Add(made);
+                // The node below asks again for this input, which is known now.
             }
         }
 
@@ -336,7 +349,7 @@ public static class ProceduralPixelGraph
             Curve = kind == ProceduralResourceSchema.CurveKind ? CurveParameter.Parse(Read(node.Parameters, definition, "curve")) : null,
             Keys = kind == ProceduralResourceSchema.ColorRampKind && ColorKeysParameter.Parse(Read(node.Parameters, definition, "keys")) is { Length: > 0 } keys ? keys : null,
             Mode = ProceduralResourceSchema.PixelMode(kind) is { } mode ? Mode(node, definition, mode) : 0,
-            Stretch = NoiseCard.Has(kind) && Read(node.Parameters, definition, NoiseCard.StretchParameter).GetBoolean(),
+            Stretch = PictureCards.HasStretch(kind) && Read(node.Parameters, definition, NoiseCard.StretchParameter).GetBoolean(),
             Exposed = ProceduralGraph.ExposedBits(node.Kind, node.Parameters),
             Id = node.Id,
             Name = node.Name == definition.Name ? null : node.Name,
@@ -388,7 +401,7 @@ public static class ProceduralPixelGraph
         if (op.Kind == ProceduralResourceSchema.CurveKind) result.Add(new("curve", CurveParameter.Type, op.Curve!.ToJson()));
         if (op.Keys is { Length: > 0 } keys) result.Add(new("keys", ColorKeysParameter.Type, ColorKeysParameter.ToJson(keys)));
         if (ProceduralResourceSchema.PixelMode(op.Kind) is { } mode && (op.Kind != ProceduralResourceSchema.ColorRampKind || op.Mode != 0)) result.Add(Value(mode.Parameter, "string", mode.Names[op.Mode]));
-        if (NoiseCard.Has(op.Kind)) result.Add(Value(NoiseCard.StretchParameter, "bool", op.Stretch));
+        if (PictureCards.HasStretch(op.Kind)) result.Add(Value(NoiseCard.StretchParameter, "bool", op.Stretch));
         if (definition.Parameters.Any(parameter => parameter.Id == "seed")) result.Add(Value("seed", "int", unchecked((int)op.Seed)));
         if (ProceduralGraph.ExposedValue(definition.Kind, op.Exposed) is { } exposed) result.Add(exposed);
         return result.ToArray();

@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Settings;
 using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Procedural;
@@ -16,13 +17,23 @@ public sealed partial class ProceduralWorkspaceView
         if (Model) return Enumerable.Range(0, StageCount(r)).Select(row => new CardGraph.Cell([row], false, false, 1)).ToArray();
         var inputs = r.Operations.Select(InputRows).ToArray();
         var outputs = r.OutputChannels is { } channels
-            ? channels.Select(channel => channel.Register).OfType<uint>().Select(register => (int)register - 1).Distinct().ToArray()
-            : [(int)r.OutputRegister - 1];
+            ? channels.Select(channel => channel.Register).OfType<uint>().Select(source => (int)PixelSource.Row(source) - 1).Distinct().ToArray()
+            : [(int)PixelSource.Row(r.OutputRegister) - 1];
         return CardGraph.Stack(inputs, outputs, row => IsCalculation(r.Operations[row].Kind));
     }
 
     private static IReadOnlyList<int> InputRows(ProceduralPixelOperation op) => Enumerable.Range(0, ProceduralResourceSchema.PixelInputCount(op.Kind))
         .Select(input => (int)ProceduralResourceSchema.PixelInput(op, input) - 1).Where(row => row >= 0).Distinct().ToArray();
+
+    // What an input of row `count` can read: each output of the rows above it.
+    private (string Label, uint Source)[] Sources(ProceduralRecipe r, int count) => [.. r.Operations.Take(count).SelectMany((op, row) =>
+        Enumerable.Range(0, Math.Max(PixelSource.Outputs(op.Kind).Count, 1)).Select(output => PixelSource.Of((uint)row + 1, output)).Select(source =>
+            (StageLabel(row, "Pixel." + ProceduralResourceSchema.PixelNames[op.Kind], op.Name) + OutputName(r, source), source)))];
+
+    // " · Distance" for a row with several outputs, nothing for the others.
+    private static string OutputName(ProceduralRecipe r, uint source) =>
+        PixelSource.Outputs(r.Operations[PixelSource.Row(source) - 1].Kind) is { Count: > 1 } outputs && outputs[PixelSource.Output(source)] is var output
+            ? " · " + LocalizationService.Shared.GetOrDefault(output.DisplayNameKey, output.Name) : "";
 
     private static bool IsCalculation(uint operation) => GraphNodeDefinition.Find(
         new GraphNodeKind("Image" + ProceduralResourceSchema.PixelNames[operation]))?.IsCalculation == true;

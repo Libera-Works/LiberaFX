@@ -427,5 +427,11 @@
   "Procedural.SeedInputNone": "None: the number below",
   "Procedural.Parameter.Spread": "Spread",
   "Procedural.RampKeys": "Keys",
-  "Procedural.RampEnds": "First and last key"
+  "Procedural.RampEnds": "First and last key",
+  "Procedural.Pixel.Tiles": "Tiles",
+  "Procedural.Pixel.Shape": "Shape",
+  "Procedural.Pixel.PolarUV": "Polar UV",
+  "Procedural.PixelDesc.Tiles": "Hexagons, bricks, triangles or rhombuses that always tile. Line draws their edges. Distance is 0 at the edge and 1 in the middle of a tile. Cell value is a random number for each tile, Center is the UV of its middle, and Cell UV goes from 0 to 1 inside it.",
+  "Procedural.PixelDesc.Shape": "One polygon or star, filled or as an outline. Distance is 0 at the edge and 1 in the middle, as with Tiles, and negative outside. A polygon stands on a flat side; a star has a tip above.",
+  "Procedural.PixelDesc.PolarUV": "The angle around a center (0 to 1 for a whole turn, clockwise from above) and the distance from it, as a UV. Patterns after it become rays, rings and swirls. Whole numbers across meet at the seam."
 }
