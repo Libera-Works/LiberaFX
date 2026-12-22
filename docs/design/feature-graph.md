@@ -563,7 +563,7 @@ Spawnable host, host pool, generator pool, instance sessions, scheduling and the
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Native | ctest | `liberafx_public_entries_c`, `liberafx_spawnable_host_pool_tests` (smoke), `liberafx_spawnable_host_pool_fixture_tests` (smoke), `liberafx_prepared_pool_memory_tests`, `liberafx_generator_pool_tests`, `liberafx_scoped_termination_tests`, `liberafx_interop_scoped_termination_tests`, `liberafx_interop_host_pool_tests`, `liberafx_interop_host_pool_fixture_tests`, `liberafx_spawnable_package_fixture_tests`, `liberafx_spawnable_host_fixture_tests`, `liberafx_nested_spawnable_fixture_tests`, `liberafx_interop_package_cpu_tests` (smoke), `liberafx_interop_package_debug_tests`, `liberafx_effect_world_tests`, `liberafx_scoped_termination_fixture_tests` |
+| Native | ctest | `liberafx_public_entries_c`, `liberafx_spawnable_host_pool_tests` (smoke), `liberafx_spawnable_host_pool_fixture_tests` (smoke), `liberafx_prepared_pool_memory_tests`, `liberafx_generator_pool_tests`, `liberafx_scoped_termination_tests`, `liberafx_interop_scoped_termination_tests`, `liberafx_interop_host_pool_tests`, `liberafx_interop_host_pool_fixture_tests`, `liberafx_spawnable_package_fixture_tests`, `liberafx_spawnable_host_fixture_tests`, `liberafx_nested_spawnable_fixture_tests`, `liberafx_interop_package_cpu_tests` (smoke), `liberafx_interop_package_debug_tests`, `liberafx_effect_world_tests`, `liberafx_effect_world_fixture_tests`, `liberafx_scoped_termination_fixture_tests` |
 | Engine | Unreal | `Libera.Runtime.Adapters.EngineTasks`, `Libera.Runtime.Adapters.RenderThreadSnapshot`, `Libera.Runtime.Spawnable.ComponentFixture` (smoke), `Libera.Runtime.SharedSimulation` |
 | Engine | Godot | `package_smoke` (smoke), `advance_failure_smoke`, `world_swap_control_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxSpawnablePlayModeVerification.Run` (smoke) |
@@ -629,7 +629,7 @@ Finish and Finish(seconds) in Core, the C ABI and the engines, the longest lifet
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--package-cost-weight` (smoke) |
-| Native | ctest | `liberafx_thread_provider_tests` (smoke), `liberafx_thread_provider_fixture_tests`, `liberafx_no_core_threads`, `liberafx_effect_world_tests`, `liberafx_interop_playback_tests` |
+| Native | ctest | `liberafx_thread_provider_tests` (smoke), `liberafx_thread_provider_fixture_tests`, `liberafx_no_core_threads`, `liberafx_effect_world_tests`, `liberafx_effect_world_fixture_tests`, `liberafx_interop_playback_tests` |
 | Engine | Unreal | `Libera.Runtime.ThreadProvider` (smoke), `Libera.Runtime.SharedSimulation`, `Libera.Runtime.BigEffect` |
 | Engine | Godot | `thread_provider_smoke` (smoke) |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaThreadProviderVerification.Run` (smoke) |
@@ -1102,7 +1102,7 @@ Quality tiers, quality branches and authored scalability applied by the compiler
 | --- | --- | --- |
 | UI | .NET | `--quality-lod` |
 | Logic | .NET | `--budget` (smoke), `--project-settings`, `--statistics` |
-| Native | ctest | `liberafx_runtime_profile_tests` |
+| Native | ctest | `liberafx_runtime_profile_tests`, `liberafx_effect_world_fixture_tests` |
 | Engine | Unreal | `Libera.Runtime.Budget` (smoke) |
 | Engine | Godot | `budget_smoke` (smoke) |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaBudgetVerification.Run` (smoke) |

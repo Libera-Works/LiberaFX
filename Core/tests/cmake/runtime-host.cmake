@@ -3,6 +3,11 @@
 add_executable(liberafx_effect_world_tests tests/Host/EffectWorldTests.cpp)
 target_link_libraries(liberafx_effect_world_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_effect_world_tests COMMAND liberafx_effect_world_tests)
+# #386: again with a CPU particle package; without one it checks only the options and the empty frame.
+if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+    add_test(NAME liberafx_effect_world_fixture_tests
+        COMMAND liberafx_effect_world_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/cpu/cpu-particles.lfxp")
+endif()
 add_executable(liberafx_spawnable_host_pool_tests tests/Host/SpawnableHostPoolTests.cpp)
 target_link_libraries(liberafx_spawnable_host_pool_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_spawnable_host_pool_tests COMMAND liberafx_spawnable_host_pool_tests)
@@ -74,6 +79,7 @@ endif()
 liberafx_fixture_tests(
     liberafx_interop_host_pool_fixture_tests
     liberafx_spawnable_host_pool_fixture_tests
+    liberafx_effect_world_fixture_tests
     liberafx_scoped_termination_fixture_tests
     liberafx_interop_host_pool_tests
     liberafx_interop_package_cpu_tests

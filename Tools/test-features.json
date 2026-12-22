@@ -955,6 +955,7 @@
           "liberafx_interop_package_cpu_tests",
           "liberafx_interop_package_debug_tests",
           "liberafx_effect_world_tests",
+          "liberafx_effect_world_fixture_tests",
           "liberafx_scoped_termination_fixture_tests"
         ],
         "unreal": [
@@ -1777,6 +1778,7 @@
           "liberafx_thread_provider_fixture_tests",
           "liberafx_no_core_threads",
           "liberafx_effect_world_tests",
+          "liberafx_effect_world_fixture_tests",
           "liberafx_interop_playback_tests"
         ],
         "unreal": [
@@ -2303,7 +2305,8 @@
           "--statistics"
         ],
         "ctest": [
-          "liberafx_runtime_profile_tests"
+          "liberafx_runtime_profile_tests",
+          "liberafx_effect_world_fixture_tests"
         ],
         "unity": [
           "LiberaFx.Unity.Editor.LiberaBudgetVerification.Run"
