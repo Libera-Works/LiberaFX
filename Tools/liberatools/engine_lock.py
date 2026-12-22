@@ -1,10 +1,16 @@
-"""Machine-wide locks for heavy engine work (builds, packaging, engine test runs), counted per engine (#269).
+"""Machine-wide locks for heavy engine work (engine test runs, compiling, packaging), counted per engine (#269).
 
 Several AIs or people working on one machine take a slot of the engine they use. Each engine has a number of slots: Unity 2,
 Unreal 1, Godot 1 by default (LIBERAFX_ENGINE_SLOTS, e.g. 'unity=2,unreal=1,godot=1'). Correctness runs (pass/fail) may share
 the machine: two Unity runs, each in its own project copy and work folder, run side by side. Jobs on different engines also
 run side by side. exclusive=True takes every slot of the engine (a job that writes something the others read, such as the
 Unity template build).
+
+Compiling is no engine run: a compile (an engine's plugin with CMake or Build.bat, the packaging of the Unreal plugin) takes a slot
+of 'compile' (2 by default, 'compile=2' in the same variable) and never one of an engine, so that no test waits for a compiler.
+Use compiling(); Unreal builds queue there in 'unreal-build' (one at a time) before they take their compile slot. The build tool of an
+engine works for one at a time anyway: Build.bat -WaitMutex waits for the other, with a slot in its hand, and the one that RunUAT
+starts fails.
 
 Timings need a quiet machine: 'measure' is a separate lock. enter('measure', ...) takes it, then waits until no other process
 holds an engine slot or a build-<hash> lock; while it is held, no other process can take an engine slot or a build lock (the
@@ -18,7 +24,7 @@ a measurement. A step of a running job (a process started by a holder of an engi
 while a measurement waits, since the measurement is waiting for that very job to end.
 
     locks = EngineLocks()
-    with locks.held('unreal', 'UE 5.9 binary plugin packaging'):
+    with locks.held('unreal', 'Unreal tests of #153'):
         ...                                   # or locks.enter(...): the lock also frees itself when this process ends
 
 A slot is a file created atomically in the lock folder (<engine>.lock is slot 1, <engine>.slot<k>.lock slot k):
@@ -45,7 +51,9 @@ from pathlib import Path
 from . import paths, processes, quiet
 
 ENGINES = ('unreal', 'unity', 'godot')
-DEFAULT_SLOTS = {'unity': 2, 'unreal': 1, 'godot': 1}
+COMPILE, UNREAL_BUILD = 'compile', 'unreal-build'
+NAMES = (*ENGINES, COMPILE, UNREAL_BUILD, 'measure')   # and build-<hash>
+DEFAULT_SLOTS = {'unity': 2, 'unreal': 1, 'godot': 1, COMPILE: 2}
 MEASURE_OWNER = 'LIBERAFX_ENGINE_LOCK_OWNER_MEASURE'
 
 # Tools/Test-EngineLockSlots.py replaces these two in the processes it starts.
@@ -67,8 +75,8 @@ class NotQuiet(LockTimeout):
 
 # --- Names and files -------------------------------------------------------------------------------------------
 def slot_count(name: str) -> int:
-    """How many processes may hold this engine's lock at once. build-<hash> and measure: 1."""
-    if name not in ENGINES:
+    """How many processes may hold this lock at once. build-<hash>, unreal-build and measure: 1."""
+    if name not in DEFAULT_SLOTS:
         return 1
     count = DEFAULT_SLOTS[name]
     for pair in re.split('[,;]', os.environ.get('LIBERAFX_ENGINE_SLOTS', '')):
@@ -86,8 +94,8 @@ def lock_folder() -> Path:
 def resolve_name(engine: str) -> str:
     name = engine.strip().lower()
     # build-<hash>: Select-Tests' per-checkout / per-work-folder build lock (one run at a time per folder).
-    if name not in ENGINES and name != 'measure' and not re.fullmatch('build-[0-9a-f]{16}', name):
-        raise ValueError(f"Unknown engine lock '{engine}'; use one of: {', '.join(ENGINES)}, measure (or build-<hash>).")
+    if name not in NAMES and not re.fullmatch('build-[0-9a-f]{16}', name):
+        raise ValueError(f"Unknown engine lock '{engine}'; use one of: {', '.join(NAMES)} (or build-<hash>).")
     return name
 
 
@@ -157,7 +165,7 @@ def holder_alive(holder: dict | None) -> bool:
 
 def holders(engine: str = '') -> list[dict]:
     """Who holds an engine's lock, with 'engine' and 'slot'; empty when it is free. Without engine: every held lock."""
-    names = [resolve_name(engine)] if engine else [*ENGINES, 'measure']
+    names = [resolve_name(engine)] if engine else NAMES
     found = []
     for name in names:
         for slot in range(1, slot_count(name) + 1):
@@ -236,8 +244,9 @@ class EngineLocks:
 
     def _in_running_job(self) -> bool:
         """This process was started by a process that holds an engine slot or a build lock (a step of a job that was
-        already running): the measuring lock waits for that job to end, so the job's steps must not wait for it."""
-        return any(self._is_starters(holder, owner_variable(base)) for _, base, holder in self._job_locks())
+        already running), or holds one itself and takes another: the measuring lock waits for that job to end, so the job
+        must not wait for it."""
+        return any(self._depth.values()) or any(self._is_starters(holder, owner_variable(base)) for _, base, holder in self._job_locks())
 
     def _other_jobs(self) -> list[str]:
         """Live holders of engine slots and build locks that are not this process or its starter (for measure)."""
@@ -532,6 +541,13 @@ class EngineLocks:
             yield self
         finally:
             self.exit(engine)
+
+
+    @contextlib.contextmanager
+    def compiling(self, purpose: str, *, unreal: bool = False, **options):
+        """For everything that only compiles. unreal: it starts Unreal's build tool."""
+        with self.held(UNREAL_BUILD, purpose, **options) if unreal else contextlib.nullcontext(), self.held(COMPILE, purpose, **options):
+            yield self
 
 
 def write_wait(name: str, purpose: str, seconds: float) -> None:

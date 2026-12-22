@@ -1,13 +1,14 @@
-"""Runs any heavy engine command (Unreal Build.bat / UnrealEditor-Cmd, Unity -batchmode, Godot, CMake for an engine plugin)
-while holding a slot of that engine's machine-wide lock (Unity 2 slots, Unreal and Godot 1, #269).
+"""Runs any heavy engine command while holding a slot of its machine-wide lock (#269): an engine (UnrealEditor-Cmd, Unity -batchmode,
+Godot) one of that engine (Unity 2 slots, Unreal and Godot 1), a compile (Build.bat, CMake for an engine plugin) one of 'compile' (2).
 
-  python Tools/Invoke-WithEngineLock.py --engine unreal --purpose "UE 5.9 build for #153" -- "C:/Program Files/Epic Games/UE_5.9/Engine/Build/BatchFiles/Build.bat" MyProject28Editor Win64 Development G:/.../MyProject28.uproject
-  python Tools/Invoke-WithEngineLock.py --engine godot --purpose "GDExtension" -- cmake -S src -B build --then cmake --build build
+  python Tools/Invoke-WithEngineLock.py --engine compile --purpose "UE 5.9 build for #153" -- "C:/Program Files/Epic Games/UE_5.9/Engine/Build/BatchFiles/Build.bat" MyProject28Editor Win64 Development G:/.../MyProject28.uproject
+  python Tools/Invoke-WithEngineLock.py --engine compile --purpose "GDExtension" -- cmake -S src -B build --then cmake --build build
   python Tools/Invoke-WithEngineLock.py --engine measure --purpose "VM baseline" -- python Tools/Measure-VmBaseline.py --output-directory <new folder>
   python Tools/Invoke-WithEngineLock.py --status     # who holds each engine's slots and the measuring lock now
 
 The command is an argument list, never a shell text. --then starts another command under the same lock when the one before
-ended with 0. The exit code is that of the last command that ran. --exclusive takes every slot. --engine measure takes the
+ended with 0. The exit code is that of the last command that ran. --exclusive takes every slot. A compile under an engine's lock is
+refused, as the tests of that engine would wait for it; start the build and the run one after the other. --engine measure takes the
 quiet-machine lock for timings: it waits until no other engine or build job runs and keeps new ones out while the command
 runs. If running jobs have not ended after LIBERAFX_MEASURE_DRAIN_MINUTES (default 5), it gives the lock back so queued
 jobs run, and tries again later. An engine, or a compiler at work, that asked for no lock is waited for as well, for
@@ -18,12 +19,18 @@ import os
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 from liberatools import engine_lock, processes, quiet
 
 
+# The programs that only compile, and those of them that start Unreal's build tool.
+UNREAL_BUILDS = {'build', 'runuat'}
+COMPILERS = {'cmake', 'ninja', 'make', 'msbuild', *UNREAL_BUILDS}
+
+
 def show_status(engine: str) -> None:
-    for name in [engine] if engine else [*engine_lock.ENGINES, 'measure']:
+    for name in [engine] if engine else engine_lock.NAMES:
         slots = engine_lock.slot_count(name)
         found = engine_lock.holders(name)
         for holder in found:
@@ -56,7 +63,7 @@ def main() -> int:
     words = sys.argv[1:]
     cut = words.index('--') if '--' in words else len(words)
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--engine', choices=[*engine_lock.ENGINES, 'measure'], default='')
+    parser.add_argument('--engine', choices=[name for name in engine_lock.NAMES if name != engine_lock.UNREAL_BUILD], default='')
     parser.add_argument('--purpose', default='')
     parser.add_argument('--timeout-minutes', type=float, default=240)
     parser.add_argument('--exclusive', action='store_true')
@@ -67,13 +74,17 @@ def main() -> int:
         return 0
     commands = split_commands(words[cut + 1:])
     if not options.engine:
-        parser.error('Give the engine whose lock to take with --engine unreal|unity|godot|measure.')
+        parser.error('Give the lock to take with --engine unreal|unity|godot|compile|measure.')
     if not all(commands):
         parser.error('Give the command to run after "--" (and after every "--then").')
+    compilers = COMPILERS & {Path(command[0]).stem.lower() for command in commands}
+    if compilers and options.engine in engine_lock.ENGINES:
+        parser.error(f"{' and '.join(sorted(compilers))} only compiles: use --engine compile, so that no test of {options.engine} waits for it.")
     locks, code = engine_lock.EngineLocks(), 0
+    purpose, how = options.purpose or ' '.join(commands[0]), {'timeout_minutes': options.timeout_minutes, 'exclusive': options.exclusive}
     try:
-        with locks.held(options.engine, options.purpose or ' '.join(commands[0]),
-                        timeout_minutes=options.timeout_minutes, exclusive=options.exclusive):
+        with (locks.compiling(purpose, unreal=bool(compilers & UNREAL_BUILDS), **how) if options.engine == engine_lock.COMPILE
+              else locks.held(options.engine, purpose, **how)):
             for command in commands:
                 code = run(command)
                 if code:

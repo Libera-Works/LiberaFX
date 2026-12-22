@@ -263,7 +263,7 @@ def install_unreal_plugin(installer: Path, project: Path, *options: str) -> subp
 def build_unreal_plugin(repository: Path, output: Path, engine: Engine | None, engine_version: str, platforms: str, version: str | None = None,
                         allow_dirty: bool = False) -> Path:
     """<output>/UE<version>/LiberaRuntimeForUnreal: the plugin as the installer copies it, built with BuildPlugin. Without an
-    engine it is only staged. The caller holds the Unreal lock."""
+    engine it is only staged. The caller holds the compile lock for Unreal."""
     output = new_folder(output, repository)
     tool = engine.automation_tool if engine else None
     packaged = output / f'UE{engine_version}' / PLUGIN
@@ -323,7 +323,7 @@ def installed_engines(repository: Path) -> list[Engine]:
 def package_unreal_releases(repository: Path, output: Path, version: str, engines: list[Engine], platforms: str, work: Path | None = None,
                             allow_dirty: bool = False) -> list[Path]:
     """One LiberaForUnreal-<version>-UE<x.y>-<platform>.zip for each engine; without engines one that is only staged (the newest
-    supported version). The caller holds the Unreal lock."""
+    supported version). The caller holds the compile lock for Unreal."""
     if not output.is_absolute() or files.full_path(output).is_relative_to(files.full_path(repository)):
         raise PackagingFailed(f'Use an absolute output directory outside the source repository: {output}')
     output = files.full_path(output)

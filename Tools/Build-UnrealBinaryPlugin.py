@@ -2,7 +2,7 @@
 
   python Tools/Build-UnrealBinaryPlugin.py --unreal-engine-root "C:/Program Files/Epic Games/UE_5.9" --output-directory C:/SdkStaging/Binary
 
-With --dry-run it only puts the plugin's files there: no engine, no lock. A build takes the Unreal lock, and ends when this
+With --dry-run it only puts the plugin's files there: no engine, no lock. A build takes a compile slot (engine_lock.py), and ends when this
 command is ended."""
 import argparse
 import contextlib
@@ -26,7 +26,7 @@ def build(options: argparse.Namespace) -> None:
             raise packaging.PackagingFailed('Give --unreal-engine-root (for example "C:/Program Files/Epic Games/UE_5.9"), or use --dry-run.')
         engine = packaging.Engine.at(options.unreal_engine_root, options.engine_version)
     version = engine.version if engine else options.engine_version or packaging.newest_supported(paths.REPOSITORY)
-    with engine_lock.EngineLocks().held('unreal', 'Unreal binary plugin build') if engine else contextlib.nullcontext():
+    with engine_lock.EngineLocks().compiling('Unreal binary plugin build', unreal=True) if engine else contextlib.nullcontext():
         packaging.build_unreal_plugin(paths.REPOSITORY, options.output_directory, engine, version, options.target_platforms, options.build_version, options.allow_dirty)
 
 

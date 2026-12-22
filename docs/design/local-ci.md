@@ -285,7 +285,8 @@ A try or measure request that is cancelled while its job waits for a lock gives 
 `Tools/liberatools/engine_lock.py`). A job that already has its lock runs to its end.
 
 The runner holds no engine lock. `Select-Tests` and the engine runners take the same locks as always, so the CI and agents that still run
-engines themselves exclude each other. A lock that was not free in time is not a test failure: the requests go back to waiting.
+engines themselves exclude each other. Compiling, in the CI and elsewhere, takes a slot of the lock `compile` (2 of them), so a run never waits
+for a slot of its engine because somebody compiles. A lock that was not free in time is not a test failure: the requests go back to waiting.
 
 ## Disk
 

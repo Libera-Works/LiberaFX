@@ -39,7 +39,7 @@ The main session never waits for everything to finish. The parts that used to st
 - **A finished agent with time left takes the next small piece** of the same batch (a follow-up it found, a test it could not write, the next 今やる issue in its area) on a new branch from the current `batch/<N>`, instead of stopping.
 - **The full run goes to a lighter-model sub-agent** (§1 step 6) with the previous run's script to adapt; main keeps answering the user and integrating meanwhile.
 - **After the push, CI goes to another light sub-agent** (`gh run watch`, failed-job summary). Main does not wait: it closes the issues, cleans up, and starts the next batch's agents at once. A CI failure comes back as a report and is fixed on `main` (hotfix) with the running batch rebased.
-- **Correctness tests may share the machine; timings may not** (#269): engine tests that only decide pass/fail run side by side (engine lock slots: Unity 2, Unreal 1, Godot 1; each run in its own copy). Anything that reports ms per frame runs under the measuring lock (`Tools/Invoke-WithEngineLock.py --engine measure -- ...`, taken by the benchmark scripts themselves): it waits until every engine run and build has ended and keeps new ones out while it measures — numbers taken while other agents build are noise. Tell fork agents which of their tests are timings.
+- **Correctness tests may share the machine; timings may not** (#269): engine tests that only decide pass/fail run side by side (engine lock slots: Unity 2, Unreal 1, Godot 1; each run in its own copy). Compiling an engine's plugin takes a slot of `compile` (2), never one of the engine, so that no test waits for a compiler. Anything that reports ms per frame runs under the measuring lock (`Tools/Invoke-WithEngineLock.py --engine measure -- ...`, taken by the benchmark scripts themselves): it waits until every engine run and build has ended and keeps new ones out while it measures — numbers taken while other agents build are noise. Tell fork agents which of their tests are timings.
 - **Product questions do not block**: ask the user, and keep the agent working on everything else meanwhile (§3).
 
 ### 1.3 Exceptions the main session does itself
@@ -60,7 +60,7 @@ The main session never waits for everything to finish. The parts that used to st
 - **The particle record is one piece of work**: #225 part B (declared layout) and #291 stage 1b (the layout generated from one definition) rewrite the same shaders and readers, so one agent does them together, before #309, #277 and #293.
 - When reporting progress, quote the 今やる count, not the total.
 - Runtime and missing features come before UI polish (2026-12-11): UI cleanup issues (for example #142) wait for a dedicated UI phase; functional UI changes stay minimal and follow existing conventions.
-- Engine builds and engine tests may be run whenever a change needs them, without asking (2026-12-13), within the engine lock slots.
+- Engine builds and engine tests may be run whenever a change needs them, without asking (2026-12-13), within the lock slots: builds with `--engine compile`, runs with that of their engine.
 
 ### 1.5 Close a batch when it gets long (user, 2026-12-17)
 
@@ -123,7 +123,8 @@ python Tools/LocalCi.py stop                      # after the current run; stop 
 **How to hand in** (block for agent briefs; §2 names it):
 
 ```
-Engine tests go through the local CI; do not start engines or take engine locks yourself.
+Engine tests go through the local CI; do not start engines or take engine locks yourself. Compile an engine's plugin only with
+`python Tools/Invoke-WithEngineLock.py --engine compile -- <program> <arguments>`.
 1. Commit; it builds, the tests of what you changed pass, and python Tools/Select-Tests.py --check --base batch/<N> says OK.
 2. Hand in: python Tools/LocalCi.py submit --commit HEAD --batch batch/<N> --by wt<n> --note '<what>' --tests godot:<smoke>,unreal:<test path>,unity:<Class.Method>
    The tests your change selects run anyway; --tests adds to them. Exit 1 = nothing was queued (conflict, misspelt test): fix and repeat.

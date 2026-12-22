@@ -35,10 +35,16 @@ def module(folder: Path, other: subprocess.Popen) -> None:
             check(False, f"'{wrong}' is refused")
         except ValueError:
             pass
-    os.environ['LIBERAFX_ENGINE_SLOTS'] = 'Unity = 3; godot=0,unreal=x'
-    counts = [engine_lock.slot_count(name) for name in ('unity', 'godot', 'unreal', 'measure')]
-    check(counts == [3, 1, 1, 1], f'slots come from the variable, nonsense keeps the default ({counts})')
+    os.environ['LIBERAFX_ENGINE_SLOTS'] = 'Unity = 3; godot=0,unreal=x,compile=4'
+    counts = [engine_lock.slot_count(name) for name in ('unity', 'godot', 'unreal', 'measure', 'compile', 'unreal-build')]
+    check(counts == [3, 1, 1, 1, 4, 1], f'slots come from the variable, nonsense keeps the default ({counts})')
     del os.environ['LIBERAFX_ENGINE_SLOTS']
+    check(engine_lock.slot_count('compile') == 2, 'two compiles at a time')
+    with locks.compiling('Godot plugin'), engine_lock.EngineLocks(say=said.append).held('godot', 'a run'):
+        check(names(folder) == ['compile.lock', 'godot.lock'], f'a compile takes no slot of an engine: {names(folder)}')
+    with locks.compiling('Unreal plugin', unreal=True):
+        check(names(folder) == ['compile.lock', 'unreal-build.lock'], f'nor does an Unreal build, which has a queue of its own: {names(folder)}')
+    check(names(folder) == [], 'both are given back')
 
     # The record is what older checkouts read.
     check(locks.enter('unity', 'a "purpose" 炎') == os.getpid(), 'enter names the holder')
@@ -128,11 +134,15 @@ def command(folder: Path) -> None:
         batch = folder / 'Program Files/Build.bat'
         batch.parent.mkdir()
         batch.write_text('@echo off\r\necho got %1 %~2\r\nexit /b 5\r\n')
-        result = invoke('--engine', 'unreal', '--', batch.as_posix(), 'Editor', '-Project=G:/a b/c.uproject')
+        result = invoke('--engine', 'compile', '--', batch.as_posix(), 'Editor', '-Project=G:/a b/c.uproject')
         check(result.returncode == 5 and 'got Editor -Project=G:/a b/c.uproject' in result.stdout, f'a batch file in a folder with spaces: {result}')
+        check("'unreal-build' taken" in result.stdout and "'compile' taken" in result.stdout, f'an Unreal build is known by its program: {result}')
+    for engine, program in (('godot', 'cmake'), ('unreal', 'C:/UE_5.9/Engine/Build/BatchFiles/RunUAT.bat')):
+        result = invoke('--engine', engine, '--', *python, '0', '--then', program, '--version')
+        check(result.returncode == 2 and 'use --engine compile' in result.stderr, f'a compile under the lock of {engine} is refused: {result}')
     with engine_lock.EngineLocks(say=lambda text: None).held('godot', 'status test'):
         lines = invoke('--status').stdout.splitlines()
-    check(len(lines) == 4 and any(f"'godot' slot 1/1 is held by process {os.getpid()}: status test" in line for line in lines) and
+    check(len(lines) == 6 and any(f"'godot' slot 1/1 is held by process {os.getpid()}: status test" in line for line in lines) and
           any("'unity' is free, 2 slot(s)" in line for line in lines), f'--status shows who holds what: {lines}')
 
 

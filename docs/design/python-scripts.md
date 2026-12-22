@@ -11,7 +11,7 @@ Tools/liberatools/        the shared logic, one package, no command line of its 
   processes.py            start time, tree and stopping of processes (never by id alone)   (a branch per system)
   files.py                copy and delete big trees, read-only, long paths (a branch per system)
   crash_dialogs.py        no Windows crash dialog; the name of a crash     (a branch per system)
-  engine_lock.py          slots, the measure lock, stale locks
+  engine_lock.py          slots of engines and compiles, the measure lock, stale locks
   engine_run.py           what the runners share: which tests, a process with a time limit, results  (stage 2)
   unity_project.py        the Unity project: editor version, packages, staging the package           (stage 2)
   test_captures.py, test_skips.py, ue_automation_log.py, unity_compile.py, unity_template.py

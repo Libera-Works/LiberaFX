@@ -106,7 +106,7 @@ def watch():
     if sys.argv[3] == 'interrupted' and pathlib.Path(sys.argv[2]).exists(): raise KeyboardInterrupt
 wait = unreal_ship_build.engine_run.wait
 unreal_ship_build.engine_run.wait = lambda process, seconds: wait(process, seconds, watch)
-with processes.children_end_with_me(), engine_lock.EngineLocks().held('unreal', 'a build that is cancelled'):
+with processes.children_end_with_me(), engine_lock.EngineLocks().compiling('a build that is cancelled', unreal=True):
     unreal_ship_build._run([sys.executable, '-c', child, sys.argv[2]], pathlib.Path(sys.argv[2] + '.log'), 'It failed')
 """
 

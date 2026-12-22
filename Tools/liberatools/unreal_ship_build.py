@@ -96,7 +96,7 @@ def build_warm(engine: Engine, place: Path, output: Path) -> None:
     try:
         _run(_script('--dry-run', '--engine-version', engine.version, '--output-directory', str(staging)), output / 'stage.log', 'Staging the plugin failed')
         host, plugin = project / 'LiberaShip.uproject', project / 'Plugins' / PLUGIN
-        with engine_lock.EngineLocks().held('unreal', f'shipped Unreal {engine.version} plugin, incremental build'):
+        with engine_lock.EngineLocks().compiling(f'shipped Unreal {engine.version} plugin, incremental build', unreal=True):
             plugin.mkdir(parents=True, exist_ok=True)
             if not host.is_file():
                 engine_run.write_json(host, {'FileVersion': 3, 'Plugins': [{'Name': PLUGIN, 'Enabled': True}]})

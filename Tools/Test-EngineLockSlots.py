@@ -15,6 +15,9 @@ A case starts small processes (holders) that take a lock, write a marker file on
 - keep: After its last give-back a measuring job keeps the lock until the machine is quiet: a job that arrives then waits,
   the measuring job measures once the running job ends.
 - release: A release frees the slot even when another process is reading the lock file at that moment.
+- compiling: A waiting engine run gets its slot while every compile slot is held; a third compile waits; a second Unreal build waits
+  without a compile slot; the measuring lock waits for compiles and keeps new ones out, but an Unreal build that is already in its
+  queue still gets its compile slot, as the measurement waits for that build.
 - step: A step of a job that already holds a build lock takes its engine slot while a measurement waits for that job.
 
 Old checkouts still take the same locks with the PowerShell module this code replaced (#315). So every case runs
@@ -94,7 +97,11 @@ class Holder:
         if self.spec['race']:
             os.environ['LIBERAFX_ENGINE_LOCK_TEST_RACE_SECONDS'] = '777'
         locks = engine_lock.EngineLocks()
-        locks.enter(self.spec['lock'], self.spec['purpose'], **self.spec['options'])
+        if self.spec['lock'] in ('compiling', 'compiling-unreal'):
+            self.compiling = locks.compiling(self.spec['purpose'], unreal=self.spec['lock'] == 'compiling-unreal')
+            self.compiling.__enter__()   # until this process ends
+        else:
+            locks.enter(self.spec['lock'], self.spec['purpose'], **self.spec['options'])
         if self.spec['waitGo']:
             self.await_file('.go')
         if self.spec['child']:
@@ -460,7 +467,50 @@ def step(case: Case) -> None:
     case.wait_holds('godotFresh', 'the new Godot job after the measurement')
 
 
-CASES = {case.__name__: case for case in (slots, keep, measure, step, drain, race, stale, release)}
+def compiling(case: Case) -> None:
+    # The old module knows no compile slots, so the compiles are new in every mix; the engine runs and the measuring job are not.
+    case.start('godotBefore', 'godot')
+    case.wait_holds('godotBefore', 'a Godot run to hold its slot')
+    case.start('godotWaits', 'godot')
+    case.stays('godotWaits', 'A second Godot run did not wait for the first.')
+    case.start('compileA', 'compiling', kind='new')
+    case.start('unrealA', 'compiling-unreal', kind='new')
+    case.wait_for(lambda: case.has('compileA') and case.has('unrealA'), 'a Godot compile and an Unreal build to run beside a Godot run')
+    case.start('compileC', 'compiling', kind='new')
+    case.stays('compileC', 'A third compile ran while both slots were held.')
+    case.stop('godotBefore')
+    case.wait_holds('godotWaits', 'the waiting Godot run while every compile slot is held')
+    # The second Unreal build waits for the first and leaves the free slot to others.
+    case.start('unrealB', 'compiling-unreal', kind='new')
+    case.stays('unrealB', 'Two Unreal builds ran at once.')
+    case.stop('compileA')
+    case.wait_holds('compileC', 'the third compile, as the waiting Unreal build holds no compile slot')
+    # unrealB is in its queue and waits for a compile slot when the measurement begins.
+    case.start('compileD', 'compiling', kind='new')
+    case.stays('compileD', 'A third compile ran while both slots were held.')
+    case.suspend('unrealB')
+    case.stop('unrealA')
+    case.wait_holds('compileD', 'the next compile to take the slot of the Unreal build that ended')
+    case.resume('unrealB')
+    case.wait_lock('unreal-build', 'unrealB', 'the second Unreal build to come out of its queue')
+    case.stop('godotWaits')
+    case.start('measure', 'measure', drain_minutes=60)
+    case.wait_lock('measure', 'measure', 'the measuring job to take its lock and drain')
+    case.stays('measure', 'The measuring job measured while others compiled.')
+    case.start('compileNew', 'compiling', kind='new')
+    case.stays('compileNew', 'A new compile started while a measuring job waited for the running ones.')
+    case.stop('compileC')
+    case.wait_holds('unrealB', 'the Unreal build that the measuring job waits for to take its compile slot')
+    case.stays('measure', 'The measuring job measured while others compiled.')
+    case.stop('compileD')
+    case.stop('unrealB')
+    case.wait_holds('measure', 'the measuring job once every compile has ended')
+    case.stays('compileNew', 'A compile started while the machine was being measured.')
+    case.stop('measure')
+    case.wait_holds('compileNew', 'the waiting compile after the measurement')
+
+
+CASES = {case.__name__: case for case in (compiling, slots, keep, measure, step, drain, race, stale, release)}
 
 
 def main() -> int:
@@ -494,7 +544,7 @@ def main() -> int:
         return 1
     print(f"OK ({'; '.join(case.label for case in cases)}) in {time.monotonic() - begin:.0f}s: Unity runs share two slots, an exclusive job "
           'waits for all of them, the measuring lock keeps the machine quiet and gives the lock back while a long job drains, then keeps '
-          'it until quiet; steps of running jobs are not held back.')
+          'it until quiet; steps of running jobs are not held back; no engine run waits for a compile.')
     if not has_old:
         print('NOT CHECKED: beside the old PowerShell module (no PowerShell here, or no git history).')
     return 0

@@ -4,7 +4,7 @@
   python Tools/Build-UnrealShippedPlugin.py --engine-root <UE 5.9> <UE 5.8> --output G:/logs --clean
 
 Without --clean it builds incrementally in a project that stays in --place (suite unreal-ship). --clean runs the release's own
-Build-UnrealBinaryPlugin.py from nothing (suite unreal-ship-clean). It takes the Unreal lock only for the build. Ending it
+Build-UnrealBinaryPlugin.py from nothing (suite unreal-ship-clean). It takes a compile slot only for the build. Ending it
 in any way ends the build too. How: Tools/liberatools/unreal_ship_build.py."""
 import argparse
 import sys

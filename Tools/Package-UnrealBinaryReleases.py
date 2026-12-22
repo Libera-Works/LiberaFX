@@ -1,5 +1,6 @@
 """Builds the compiler-free Unreal plugin for every supported engine version and zips each for a release:
-LiberaForUnreal-<build version>-UE<x.y>-<platform>.zip. It holds the Unreal lock from the first build to the last zip.
+LiberaForUnreal-<build version>-UE<x.y>-<platform>.zip. It holds a compile slot (engine_lock.py) from the first build to
+the last zip, and no other Unreal build starts meanwhile.
 
   python Tools/Package-UnrealBinaryReleases.py --build-version 2026.12.1 --output-directory C:/SdkStaging/ReleaseAssets
 
@@ -16,7 +17,7 @@ def package(options: argparse.Namespace) -> None:
     engines = []
     if not options.dry_run:
         engines = [packaging.Engine.at(root) for root in options.unreal_engine_roots] or packaging.installed_engines(paths.REPOSITORY)
-    with engine_lock.EngineLocks().held('unreal', f'Unreal binary plugin packaging {options.build_version}') if engines else contextlib.nullcontext():
+    with engine_lock.EngineLocks().compiling(f'Unreal binary plugin packaging {options.build_version}', unreal=True) if engines else contextlib.nullcontext():
         packaging.package_unreal_releases(paths.REPOSITORY, options.output_directory, options.build_version, engines, options.target_platforms, options.work_directory,
                                           options.allow_dirty)
 
