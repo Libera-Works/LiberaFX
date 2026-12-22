@@ -515,8 +515,9 @@ on its own, with its tests green in Core and the engines it touches, and its pag
    so nothing else may touch that engine then.
 4. *Fourth wave:* G3 and C1–C4, one worker per engine.
 
-If time runs short, the cut is after A3 and C1: R2, R4, A4 and C2–C4 change no format and can follow the RC. **G1, G2, A1
-and A2 cannot**: they settle the format, the C ABI and the public names.
+If time runs short, the cut is after A3 and C1: R2, A4 and C2–C4 change no format and can follow the RC. R4 adds package
+fields when it lifts the limits inside groups. After the RC that is a format addition behind a header flag, so decide
+before the RC whether R4 waits. **G1, G2, A1 and A2 cannot wait**: they settle the format, the C ABI and the public names.
 
 **Tests.** One scenario, written once as a table (call, frame, expected state, time, events) and run in every engine:
 play, play again, pause, resume, restart, finish with particles alive, stop, stop with a Signal, play from the
