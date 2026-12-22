@@ -371,6 +371,7 @@
             <ContentControl x:Name="ParticleMaterialLinksHost" IsVisible="False" />
             <ContentControl x:Name="MaterialParametersHost" IsVisible="False" />
             <ContentControl x:Name="ParticleTopologyHost" IsVisible="False" />
+            <ContentControl x:Name="NoiseToolsHost" IsVisible="False" />
             <StackPanel IsVisible="{Binding HasUnsupportedParticleTopology}" Spacing="4">
                 <TextBlock x:Name="ParticleTopologyDraftWarning" Text="{DynamicResource Text.Particle.TopologyDraftWarning}"
                            TextWrapping="Wrap" />

@@ -14,20 +14,18 @@ public sealed partial class GraphWorkspaceViewModel
     private bool _changingCardDisplay;
 
     /// <summary>The owner of the graph on the canvas when that is a card graph, else null.</summary>
-    internal GraphNodeSnapshot? CanvasCardOwner
+    internal GraphNodeSnapshot? CanvasCardOwner => CardOwnerIn(_rootSnapshot);
+
+    private GraphNodeSnapshot? CardOwnerIn(GraphSnapshot graph)
     {
-        get
+        GraphNodeSnapshot? owner = null;
+        foreach (var id in _graphPath)
         {
-            GraphNodeSnapshot? owner = null;
-            var graph = _rootSnapshot;
-            foreach (var id in _graphPath)
-            {
-                owner = graph.Nodes.FirstOrDefault(node => node.Id == id);
-                if (owner?.ChildGraph is not { } child) return null;
-                graph = child;
-            }
-            return owner is not null && CardGraph.IsOwner(owner.Kind) ? owner : null;
+            owner = graph.Nodes.FirstOrDefault(node => node.Id == id);
+            if (owner?.ChildGraph is not { } child) return null;
+            graph = child;
         }
+        return owner is not null && CardGraph.IsOwner(owner.Kind) ? owner : null;
     }
 
     private GraphNodeViewModel? OpenStackOwner => _navigationSpecializedNode is { } id &&
@@ -103,6 +101,30 @@ public sealed partial class GraphWorkspaceViewModel
         if (!CanExposePin(node, parameterId)) throw new InvalidOperationException("This value cannot be a pin.");
         SetParameter(node, ProceduralGraph.ExposedParameter,
             ProceduralGraph.WithExposed(node.BaseDefinition.Kind, node.Parameters, parameterId, exposed));
+    }
+
+    /// <summary>#357: the Noise or Curl Noise on the canvas as the compiler reads it, and the pixels of its texture (null in a material).</summary>
+    internal (ProceduralPixelOperation Noise, int? Resolution)? NoiseOnCanvas(GraphNodeViewModel node)
+    {
+        if (CanvasCardOwner is not { } owner) return null;
+        var definition = node.BaseDefinition;
+        var graph = new GraphSnapshot([new(node.Id, definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory, Parameters: node.Parameters)], []);
+        var noise = ProceduralPixelGraph.PinOperations(graph).FirstOrDefault(op => NoiseCard.Has(op.Kind));
+        var size = owner.Parameters?.FirstOrDefault(parameter => parameter.Id == "resolution")?.Value.GetInt32() ?? new ProceduralRecipe().Resolution;
+        return noise is null ? null : (noise, ProceduralResourceSchema.Name(owner.Kind) == "ProceduralTexture" ? size : null);
+    }
+
+    /// <summary>Puts a preset on a Noise on the canvas, with the nodes it needs, as one undo step.</summary>
+    internal void ApplyNoisePreset(GraphNodeViewModel node, string preset)
+    {
+        var before = CreateSnapshot();
+        if (CardOwnerIn(before) is not { } owner || IsReadOnly || node.IsLocked || !Nodes.Contains(node)) throw new InvalidOperationException("The noise cannot be edited.");
+        var recipe = ProceduralPixelGraph.ToRecipe(owner.Kind, owner.ChildGraph!, owner.Parameters);
+        var next = NoisePresets.Apply(recipe, Array.FindIndex(recipe.Operations, op => op.Id == node.Id), preset);
+        ProceduralResourceSchema.Validate(next, ProceduralResourceSchema.Name(owner.Kind)!);
+        var after = DropLostPins(ReplaceGraph(before, _graphPath, 0, ProceduralPixelGraph.FromRecipe(next, owner.Id, owner.ChildGraph)));
+        ValidateSnapshot(after);
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, LocalizationService.Shared.Get("Procedural.Edit")));
     }
 
     // An edit on the canvas of a card graph can take pins away from its owner: the wires to them go in the same step, as

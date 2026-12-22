@@ -13,7 +13,7 @@ internal enum PictureKind
     SpriteFlipbookUv, SpriteTime, OutputChannels, DistortionRing, DepthFade, CameraFade, LodFade,
     /// <summary>Inputs: picture, map, mask (0: none). Values: strength, degrees, middle. Variant 0 the map's red along the angle, 1 its red and green.</summary>
     Displace,
-    /// <summary>Inputs: UV, extra seed (0: none). Values: scale u, v, turns u, v; octaves, gain, distance, extra seed; angle, frequency, spread, seconds. Variant: the kind of PixelNoise.lsl.</summary>
+    /// <summary>Inputs: UV, extra seed (0: none). Values: scale u, v, turns u, v; octaves, gain, distance, extra seed; angle, frequency, spread, seconds. Variant: the kind of PixelNoise.lsl, or <see cref="NoiseCard.VoronoiCells"/> or <see cref="NoiseCard.Blue"/>.</summary>
     Noise,
     /// <summary>As Noise, with Perlin layers.</summary>
     Curl,
@@ -38,6 +38,8 @@ internal sealed record PictureNode(Guid Id, PictureKind Kind, int[] Inputs, floa
     public string Name { get; init; } = Kind.ToString();
     public uint Seed { get; init; } = 1;
     public int Variant { get; init; }
+    /// <summary>Noise and Curl: the second scale counts. Off: the first is for both.</summary>
+    public bool Stretch { get; init; } = true;
     public uint[] Wired { get; init; } = [];
     public GpuCurveTable? Curve { get; init; }
     public PictureKey[] Keys { get; init; } = [];
@@ -50,7 +52,7 @@ internal sealed record PictureNode(Guid Id, PictureKind Kind, int[] Inputs, floa
 /// </summary>
 internal sealed class PixelProgramCompiler
 {
-    private const float SmallestStep = 1e-4f, LargestStep = .25f, DefaultStep = .005f;
+    private const float SmallestStep = 1e-4f, LargestStep = .25f, DefaultStep = .005f, CurlRange = .1f;
     private readonly IReadOnlyList<PictureNode> _nodes;
     private PixelProgramValues _values = new();
     private readonly Dictionary<(int Node, int Uv), int> _results = [];
@@ -115,7 +117,7 @@ internal sealed class PixelProgramCompiler
             ProceduralDefinitionWriter.Values(node, op.Id, op.Values))
         {
             Name = string.IsNullOrWhiteSpace(op.Name) ? ProceduralResourceSchema.PixelNames[op.Kind] : op.Name.Trim(),
-            Seed = op.Seed, Variant = op.Mode, Curve = op.Curve?.TableOver(0, 1),
+            Seed = op.Seed, Variant = op.Mode, Stretch = op.Stretch || !NoiseCard.Has(op.Kind), Curve = op.Curve?.TableOver(0, 1),
             Keys = [.. (op.Keys ?? []).Select(key => new PictureKey(key.Position, new(key.Red, key.Green, key.Blue, key.Alpha)))],
             Wired = op.Kind == ProceduralResourceSchema.OutputChannelsKind ? [] : [wired(op.Id, 0), wired(op.Id, 1), wired(op.Id, 2)]
         })];
@@ -193,6 +195,27 @@ internal sealed class PixelProgramCompiler
         int Splat(Lane lane) => Row(lane, lane, lane, lane);
         int Lanes(int value, int lane) => Step(PixelStepKind.Swizzle, value, Splat(lane));
         var one = new Lane(1f);
+        // For a step that reads one lane: a noise's number need not be spread over all lanes first.
+        int First(int value) => value is > 0 and not PixelProgramValues.None && _values.Values[value] is { Kind: PixelStepKind.Swizzle, A: var first, B: var lanes } && lanes == Splat(0) ? first : value;
+        // The bundled ranks, each held over its pixel. The seed and its pin move the picture.
+        int Blue(int place, int up, bool seeded)
+        {
+            const float side = BlueNoise.Side;
+            int pictures;
+            if (IsWired(node, 0) || IsWired(node, up))
+                pictures = Step(PixelStepKind.Max, Step(PixelStepKind.Floor, Step(PixelStepKind.Add, Step(PixelStepKind.Multiply,
+                    Step(PixelStepKind.Round, Row(V(0), V(up))), Splat(1 / side)), Splat((side - 1) / side))), Splat(1));
+            else
+            {
+                float Pictures(int index) => BlueNoise.Grains((int)Math.Clamp(MathF.Round(node.Values[index], MidpointRounding.ToEven), 1, 4096)) / side;
+                pictures = Row(Pictures(0), Pictures(up));
+            }
+            var hash = unchecked((node.Seed ^ node.Seed >> 15) * 0x2c1b3c6du);
+            var at = Step(PixelStepKind.Add, Step(PixelStepKind.Multiply, place, pictures), Row((hash >> 8) % BlueNoise.Side / side, (hash >> 20) % BlueNoise.Side / side));
+            if (seeded) at = Step(PixelStepKind.Add, at, Step(PixelStepKind.Multiply, Lanes(In(1), 0), Row(61.803399f, 38.196601f)));
+            var pixel = Step(PixelStepKind.Min, Step(PixelStepKind.Floor, Step(PixelStepKind.Multiply, Step(PixelStepKind.Frac, at), Splat(side))), Splat(side - 1));
+            return Step(PixelStepKind.Curve, Step(PixelStepKind.Linear, pixel, Row(1, side)), table: BlueTable());
+        }
 
         var result = uv;
         switch (node.Kind)
@@ -243,7 +266,7 @@ internal sealed class PixelProgramCompiler
                 var (first, last) = (Lower(node, 8, 9), V(9));
                 var (low, high) = (node.Values[8], node.Values[9]);
                 if (low > high) (first, last, from, to, low, high) = (last, first, to, from, high, low);
-                var position = In(0);
+                var position = First(In(0));
                 if (wired)
                 {
                     // The keys between keep their places between the ends, wherever a wire puts the ends.
@@ -332,13 +355,24 @@ internal sealed class PixelProgramCompiler
                     place = Step(PixelStepKind.ScrollUv, place, Row(V(2), V(3), V(11)));
                 // A scale is whole and 1 or more, so that every noise tiles.
                 Lane Whole(int index) => IsWired(node, index) ? V(index) : MathF.Max(1, MathF.Round(node.Values[index], MidpointRounding.ToEven));
-                var scale = Row(Whole(0), Whole(1), node.Seed & 65535, node.Seed >> 16);
-                if (IsWired(node, 0) || IsWired(node, 1)) scale = Step(PixelStepKind.Max, Step(PixelStepKind.Round, scale), Row(1, 1));
+                var up = node.Stretch ? 1 : 0;
                 var seeded = node.Inputs.Length > 1 && node.Inputs[1] > 0;
+                if (node.Kind == PictureKind.Noise && node.Variant == NoiseCard.Blue) { result = Blue(place, up, seeded); break; }
+                var scale = Row(Whole(0), Whole(up), node.Seed & 65535, node.Seed >> 16);
+                if (IsWired(node, 0) || IsWired(node, up)) scale = Step(PixelStepKind.Max, Step(PixelStepKind.Round, scale), Row(1, 1));
                 var layers = seeded ? Step(PixelStepKind.Compose, Row(V(4)), Row(V(5)), Row(V(6)), In(1)) : Row(V(4), V(5), V(6), V(7));
-                var gabor = node.Kind == PictureKind.Noise && node.Variant == 8;
+                var gabor = node.Kind == PictureKind.Noise && node.Variant == NoiseCard.Gabor;
+                var kind = node.Variant == NoiseCard.VoronoiCells ? NoiseCard.WorleyF1 : node.Variant;
                 result = Step(node.Kind == PictureKind.Noise ? PixelStepKind.Noise : PixelStepKind.Curl, place, scale, layers,
-                    gabor ? Row(V(8), V(9), V(10)) : PixelProgramValues.None, variant: node.Variant);
+                    gabor ? Row(V(8), V(9), V(10)) : PixelProgramValues.None, variant: kind);
+                if (node.Kind == PictureKind.Curl)
+                {
+                    // Still at 0.5, as every signed noise: Displace does not move there. With the usual 4 octaves 99 of 100 places are within 0 to 1.
+                    result = Step(PixelStepKind.Add, Step(PixelStepKind.Multiply, result, Row(CurlRange, CurlRange)), Row(.5f, .5f, 0, 1));
+                    break;
+                }
+                // The cells return a row of numbers (section 5 of the design); the node shows one of them in all colours and in alpha, as the other patterns do.
+                if (kind is >= NoiseCard.WorleyF1 and <= NoiseCard.VoronoiBorders) result = Lanes(result, node.Variant == NoiseCard.VoronoiCells ? 1 : 0);
                 break;
             }
             case PictureKind.Curve: result = Step(PixelStepKind.Curve, In(0), table: CurveTable(node.Curve ?? throw new InvalidDataException("A Curve has no curve."), node.Variant != 0)); break;
@@ -346,7 +380,7 @@ internal sealed class PixelProgramCompiler
             {
                 if (node.Keys.Length == 0) throw new InvalidDataException("A Color Ramp has no keys.");
                 var keys = node.Keys.OrderBy(key => key.Position).ToArray();
-                result = Step(PixelStepKind.ColorRamp, In(0), table: _values.Rows([new(keys.Length, 0, 0, 0), .. Packed(keys.Select(key => key.Position)), .. keys.Select(key => key.Color)]),
+                result = Step(PixelStepKind.ColorRamp, First(In(0)), table: _values.Rows([new(keys.Length, 0, 0, 0), .. Packed(keys.Select(key => key.Position)), .. keys.Select(key => key.Color)]),
                     variant: node.Variant);
                 break;
             }
@@ -398,6 +432,13 @@ internal sealed class PixelProgramCompiler
 
     private static IEnumerable<PixelRow> Packed(IEnumerable<float> numbers) =>
         numbers.Chunk(4).Select(row => new PixelRow(row[0], row.ElementAtOrDefault(1), row.ElementAtOrDefault(2), row.ElementAtOrDefault(3)));
+
+    // Position n is the pixel n of the picture, row by row; the result is (rank + 0.5) / 4096.
+    private int BlueTable()
+    {
+        var levels = _values.Rows([.. Packed(BlueNoise.Ranks.Select(rank => (float)(rank + PixelProgram.CurveHolds)))]);
+        return _values.Rows([new(0, 256, 1f / (256 * BlueNoise.Count), .5f / BlueNoise.Count), new(BlueNoise.Count, 0, 0, 0)], links: [new(1, 1, levels)]);
+    }
 
     private int CurveTable(GpuCurveTable curve, bool repeat)
     {

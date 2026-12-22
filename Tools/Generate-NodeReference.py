@@ -252,7 +252,9 @@ def parameters(node, strings, enums, japanese):
             choices = " / ".join(options.values())
         else:
             default_text = code(json.dumps(default, ensure_ascii=False))
-            choices = None
+            # The stored names stand beside the shown ones: automation writes them.
+            editor = parameter.get("editor") or {}
+            choices = " / ".join(f"{label(value, strings)} {code(value['value'])}" for value in editor["choices"]) if editor.get("kind") == "pictures" else None
         line = f"- {label(parameter, strings)} {code(parameter['id'])} ({code(kind)}): {default_text}"
         if choices:
             line += f" — {'選択肢' if japanese else 'Options'}: {choices}"

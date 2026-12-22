@@ -5215,20 +5215,21 @@ title: 標準ノード図鑑
 <span id="node-imagecurlnoise"></span>
 #### カールノイズ
 
-`ImageCurlNoise` — 湧き出しのない流れを赤と緑で返します。ディスプレイスの「ベクトル」のマップに使います。
+`ImageCurlNoise` — たまらずに渦を巻く流れを、赤（横）と緑（縦）で返します。0.5 では動きません。ディスプレイスのマップにつなぎ、「マップの読み方」を「ベクトル」にします。つなぎ目なく並びます。
 
 - **入力:** UV `uv`: `FloatX4`, シード `extraSeed`: `FloatX4`
 - **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
-  - U 倍率 `scaleU` (`float`): `4`
-  - V 倍率 `scaleV` (`float`): `4`
-  - 横に流れる回数 `turnsU` (`float`): `0`
-  - 縦に流れる回数 `turnsV` (`float`): `0`
-  - 重ねる回数（1～8） `octaves` (`float`): `4`
+  - スケール `scaleU` (`int`): `4`
+  - 引き伸ばし `stretch` (`bool`): `false`
+  - 縦のスケール `scaleV` (`int`): `4`
+  - オクターブ `octaves` (`int`): `4`
   - 次の層の強さ `gain` (`float`): `0.5`
-  - 秒数 `seconds` (`float`): `0`
   - シード `seed` (`int`): `1`
+  - 横に流れる回数 `turnsU` (`int`): `0`
+  - 縦に流れる回数 `turnsV` (`int`): `0`
+  - スクロールの秒数 `seconds` (`float`): `10`
 
 <span id="node-imagecurve"></span>
 #### カーブ
@@ -5397,25 +5398,26 @@ title: 標準ノード図鑑
 <span id="node-imagenoise"></span>
 #### ノイズ
 
-`ImageNoise` — 必ずつなぎ目なく並ぶノイズです。種類は一覧から選びます。
+`ImageNoise` — 必ずつなぎ目なく並ぶ、0 から 1 のノイズです。種類は絵の一覧から選びます（パーリン、シンプレックス、ウォーリー、ボロノイ、fBm、タービュランス、リッジ、ガボール、ブルーノイズなど）。スケールは横に並ぶセルの数で、整数です。
 
 - **入力:** UV `uv`: `FloatX4`, シード `extraSeed`: `FloatX4`
 - **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
-  - ノイズの種類 `noise` (`string`): `"perlin"`
-  - U 倍率 `scaleU` (`float`): `4`
-  - V 倍率 `scaleV` (`float`): `4`
-  - 横に流れる回数 `turnsU` (`float`): `0`
-  - 縦に流れる回数 `turnsV` (`float`): `0`
-  - 重ねる回数（1～8） `octaves` (`float`): `4`
+  - ノイズの種類 `noise` (`string`): `"perlin"` — 選択肢: ホワイト `white` / バリュー `value` / パーリン `perlin` / シンプレックス `simplex` / ウォーリー F1 `worleyF1` / ウォーリー F2 `worleyF2` / ウォーリー F2 − F1 `worleyF2MinusF1` / ボロノイ セル `voronoiCells` / ボロノイ 境界 `voronoiBorders` / fBm `fbm` / タービュランス `turbulence` / リッジ `ridged` / ガボール `gabor` / ブルー `blue`
+  - スケール `scaleU` (`int`): `4`
+  - 引き伸ばし `stretch` (`bool`): `false`
+  - 縦のスケール `scaleV` (`int`): `4`
+  - オクターブ `octaves` (`int`): `4`
   - 次の層の強さ `gain` (`float`): `0.5`
-  - 距離（0 ユークリッド、1 マンハッタン、2 チェビシェフ） `noiseDistance` (`float`): `0`
-  - 角度 `angle` (`float`): `0`
-  - 周波数 `frequency` (`float`): `2`
-  - ばらつき `spread` (`float`): `0`
-  - 秒数 `seconds` (`float`): `0`
+  - 距離 `noiseDistance` (`NoiseDistance`): ユークリッド（丸） (0) — 選択肢: ユークリッド（丸） / マンハッタン（ひし形） / チェビシェフ（四角）
+  - 角度（度） `angle` (`float`): `0`
+  - セル内の波の数 `frequency` (`float`): `2`
+  - ばらつき（度） `spread` (`float`): `0`
   - シード `seed` (`int`): `1`
+  - 横に流れる回数 `turnsU` (`int`): `0`
+  - 縦に流れる回数 `turnsV` (`int`): `0`
+  - スクロールの秒数 `seconds` (`float`): `10`
 
 <span id="node-imagenormalmap"></span>
 #### ノーマルマップ
@@ -5583,14 +5585,14 @@ title: 標準ノード図鑑
 <span id="node-imagescrolluv"></span>
 #### UV スクロール
 
-`ImageScrollUV` — UV を決めた秒数で整数回だけ流します。終わりと始まりがつながります。
+`ImageScrollUV` — UV を決めた秒数で整数回だけ動かすので、つなぎ目のない画像なら終わりと始まりがつながります。画像の前に置きます。ノイズには自分のスクロールがあります。
 
 - **入力:** UV `uv`: `FloatX4`
 - **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
-  - 横に流れる回数 `turnsU` (`float`): `0`
-  - 縦に流れる回数 `turnsV` (`float`): `1`
+  - 横に流れる回数 `turnsU` (`int`): `0`
+  - 縦に流れる回数 `turnsV` (`int`): `1`
   - 秒数 `seconds` (`float`): `10`
 
 <span id="node-imagesmoothstep"></span>

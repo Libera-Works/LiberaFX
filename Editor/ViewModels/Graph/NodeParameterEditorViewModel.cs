@@ -30,7 +30,9 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
         : LocalizationService.Shared.GetOrDefault(_definition.DisplayNameKey, _definition.Name);
     public string Description => _exposed is { } item
         ? LocalizationService.Shared.GetOrDefault(_exposedDescriptionKey, item.Description)
-        : Name;
+        : _definition.DisplayNameKey is { } key ? LocalizationService.Shared.GetOrDefault(key + "Help", Name) : Name;
+    /// <summary>False for a value of an image node that its other choices do not use (the octaves of a Perlin noise).</summary>
+    public bool IsInUse => _exposed is not null || _node.BaseDefinition.PixelOperator is null || IsEnabled;
     public string Type => _definition.Type;
     public string Id => _definition.Id;
     public bool IsAdvanced => _definition.Advanced;

@@ -27,6 +27,7 @@ public static class DarkFlameGraph
             values?.CopyTo(op.Values, 0);
             if (mode is not null) op = op with { Mode = Array.IndexOf(ProceduralResourceSchema.PixelMode(kind)!.Value.Names, mode) };
             if (curve is not null) op = op with { Curve = curve };
+            if (NoiseCard.Has(kind)) op = op with { Stretch = op.Values[0] != op.Values[1] };
             for (var input = 0; input < inputs.Length; ++input) op = ProceduralResourceSchema.WithPixelInput(op, input, inputs[input]);
             operations.Add(op);
             return (uint)operations.Count;

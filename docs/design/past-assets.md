@@ -91,6 +91,10 @@ no reader for the older place is kept. `asset.json` stayed. In `expected.json` o
 container) and connections (one fewer: the Signal wire) changed, and the uncompared package size and hash, which were out of
 date. Every recorded particle count and position stayed, and the compiled packages have the same bytes as before the move.
 
+**One Noise card (2026-12-22, #357).** The user allowed this one conversion. The 14 frozen projects with a Fractal were converted with
+`python Tools/Convert-ProceduralGraphs.py Tests/PastAssets`, and got the Seed and Scale of the samples (procedural-textures-2.md, section 3). Their pictures change;
+what `--past-assets` compares did not, so only the package size and hash in `expected.json` are new.
+
 ## What one run does
 
 For each folder, `--past-assets`:

@@ -20,13 +20,14 @@
     {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4"}
   ],
   "parameters": [
-    {"id": "scaleU", "name": "Scale U", "displayNameKey": "Procedural.Parameter.ScaleU", "type": "float", "defaultValue": 4},
-    {"id": "scaleV", "name": "Scale V", "displayNameKey": "Procedural.Parameter.ScaleV", "type": "float", "defaultValue": 4},
-    {"id": "turnsU", "name": "Turns U", "displayNameKey": "Procedural.Parameter.TurnsU", "type": "float", "defaultValue": 0},
-    {"id": "turnsV", "name": "Turns V", "displayNameKey": "Procedural.Parameter.TurnsV", "type": "float", "defaultValue": 0},
-    {"id": "octaves", "name": "Octaves", "displayNameKey": "Procedural.Parameter.Octaves", "type": "float", "defaultValue": 4},
-    {"id": "gain", "name": "Gain", "displayNameKey": "Procedural.Parameter.Gain", "type": "float", "defaultValue": 0.5},
-    {"id": "seconds", "name": "Seconds", "displayNameKey": "Procedural.Parameter.Seconds", "type": "float", "defaultValue": 0},
-    {"id": "seed", "name": "Seed", "displayNameKey": "Procedural.Seed", "type": "int", "defaultValue": 1}
+    {"id": "scaleU", "name": "Scale", "displayNameKey": "PictureNodes.Scale", "type": "int", "defaultValue": 4},
+    {"id": "stretch", "name": "Stretch", "displayNameKey": "PictureNodes.Stretch", "type": "bool", "defaultValue": false},
+    {"id": "scaleV", "name": "Scale up", "displayNameKey": "PictureNodes.ScaleUp", "type": "int", "defaultValue": 4, "enabledWhen": {"parameter": "stretch", "equals": true}},
+    {"id": "octaves", "name": "Octaves", "displayNameKey": "PictureNodes.Octaves", "type": "int", "defaultValue": 4},
+    {"id": "gain", "name": "Gain", "displayNameKey": "PictureNodes.Gain", "type": "float", "defaultValue": 0.5},
+    {"id": "seed", "name": "Seed", "displayNameKey": "Procedural.Seed", "type": "int", "defaultValue": 1},
+    {"id": "turnsU", "name": "Turns across", "displayNameKey": "Procedural.Parameter.TurnsU", "type": "int", "defaultValue": 0},
+    {"id": "turnsV", "name": "Turns up", "displayNameKey": "Procedural.Parameter.TurnsV", "type": "int", "defaultValue": 0},
+    {"id": "seconds", "name": "Seconds", "displayNameKey": "PictureNodes.ScrollSeconds", "type": "float", "defaultValue": 10}
   ]
 }

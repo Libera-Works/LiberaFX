@@ -242,6 +242,12 @@ internal static class Program
             LiberaFx.Tests.PictureNodeTests.Run(args.Length > 1 ? args[1] : null);
             return;
         }
+        if (args is ["--noise-card"] or ["--noise-card", _])
+        {
+            InitializeIsolatedUi();
+            NoiseCardTests.Run(args.Length > 1 ? args[1] : null);
+            return;
+        }
         if (args is ["--picture-node-controls"] or ["--picture-node-controls", _])
         {
             InitializeIsolatedUi();

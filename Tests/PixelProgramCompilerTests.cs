@@ -446,6 +446,10 @@ internal static class PixelProgramCompilerTests
             {
                 case 13 or 14: after[4] = 3; break;
                 case 27: (after[8], after[9]) = (.8f, .3f); break; // the other way round, which wired positions must follow
+                case ProceduralResourceSchema.NoiseKind or ProceduralResourceSchema.CurlNoiseKind: // whole numbers stay whole
+                    (after[0], after[1], after[2], after[3], after[4]) = (6, 5, 1, -2, 3);
+                    break;
+                case ProceduralResourceSchema.ScrollUvKind: (after[0], after[1]) = (1, -2); break;
                 case 28 or 44 or 45: after[0] = 1; break;
                 case 32: after[2] = 1; break;
                 case 39: (after[0], after[1], after[2], after[3]) = (5, 3, 1, 2); break;

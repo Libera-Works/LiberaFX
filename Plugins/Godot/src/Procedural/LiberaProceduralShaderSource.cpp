@@ -682,7 +682,7 @@ float LiberaNoiseOctaves(vec2 p, vec2 period, uint seed, uint octaves, float gai
 }
 
 // A noise at uv, 0 to 1 in x. The Worley kinds and borders also give the cell's value in y and its point in UV in zw;
-// the others repeat x, with 1 in w. scale is whole and 1 or more; Simplex raises an odd scale to the next even one.
+// the others repeat x. scale is whole and 1 or more; Simplex raises an odd scale to the next even one.
 vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint octaves, float gain, vec3 shape)
 {
     vec2 period = scale;
@@ -716,7 +716,7 @@ vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint oc
             else if (kind == 11u) value = value * 0.68;
         }
         value = saturate(value);
-        result = vec4(value, value, value, 1.0);
+        result = vec4(value, value, value, value);
     }
     return result;
 }

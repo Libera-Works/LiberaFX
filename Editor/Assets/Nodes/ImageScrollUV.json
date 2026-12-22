@@ -19,8 +19,8 @@
     {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4"}
   ],
   "parameters": [
-    {"id": "turnsU", "name": "Turns U", "displayNameKey": "Procedural.Parameter.TurnsU", "type": "float", "defaultValue": 0},
-    {"id": "turnsV", "name": "Turns V", "displayNameKey": "Procedural.Parameter.TurnsV", "type": "float", "defaultValue": 1},
+    {"id": "turnsU", "name": "Turns across", "displayNameKey": "Procedural.Parameter.TurnsU", "type": "int", "defaultValue": 0},
+    {"id": "turnsV", "name": "Turns up", "displayNameKey": "Procedural.Parameter.TurnsV", "type": "int", "defaultValue": 1},
     {"id": "seconds", "name": "Seconds", "displayNameKey": "Procedural.Parameter.Seconds", "type": "float", "defaultValue": 10}
   ]
 }

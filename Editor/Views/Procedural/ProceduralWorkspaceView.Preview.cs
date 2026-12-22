@@ -221,6 +221,7 @@ public sealed partial class ProceduralWorkspaceView
                 edge.TargetPortId?.StartsWith("stage_", StringComparison.Ordinal) == true)
                 ? T("PreviewDefaults") : T("PreviewLocal");
             if (frame.ValueRange is { } range) _texturePreviewStatus.Text += "\n" + string.Format(T("PictureValues"), $"{range:0.###}") + ". " + T("PictureValuesHelp");
+            await RenderCardPictureAsync(snapshot, time, token, generation, renderedInputs);
             await RenderExpandedStagePreviewsAsync(snapshot, time, token, generation, renderedInputs);
         }
         catch (OperationCanceledException) { } // superseded by a newer request, or the view closed: nothing to report

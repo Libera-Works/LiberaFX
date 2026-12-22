@@ -20,18 +20,19 @@
     {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4"}
   ],
   "parameters": [
-    {"id": "noise", "name": "Noise kind", "displayNameKey": "PictureNodes.NoiseKind", "type": "string", "defaultValue": "perlin", "editor": {"kind": "choices", "choices": [{"value": "white", "name": "White", "displayNameKey": "PictureNodes.Noise.White"}, {"value": "value", "name": "Value", "displayNameKey": "PictureNodes.Noise.Value"}, {"value": "perlin", "name": "Perlin", "displayNameKey": "PictureNodes.Noise.Perlin"}, {"value": "simplex", "name": "Simplex", "displayNameKey": "PictureNodes.Noise.Simplex"}, {"value": "worleyF1", "name": "WorleyF1", "displayNameKey": "PictureNodes.Noise.WorleyF1"}, {"value": "worleyF2", "name": "WorleyF2", "displayNameKey": "PictureNodes.Noise.WorleyF2"}, {"value": "worleyF2MinusF1", "name": "WorleyF2MinusF1", "displayNameKey": "PictureNodes.Noise.WorleyF2MinusF1"}, {"value": "voronoiBorders", "name": "VoronoiBorders", "displayNameKey": "PictureNodes.Noise.VoronoiBorders"}, {"value": "gabor", "name": "Gabor", "displayNameKey": "PictureNodes.Noise.Gabor"}, {"value": "fbm", "name": "Fbm", "displayNameKey": "PictureNodes.Noise.Fbm"}, {"value": "turbulence", "name": "Turbulence", "displayNameKey": "PictureNodes.Noise.Turbulence"}, {"value": "ridged", "name": "Ridged", "displayNameKey": "PictureNodes.Noise.Ridged"}]}},
-    {"id": "scaleU", "name": "Scale U", "displayNameKey": "Procedural.Parameter.ScaleU", "type": "float", "defaultValue": 4},
-    {"id": "scaleV", "name": "Scale V", "displayNameKey": "Procedural.Parameter.ScaleV", "type": "float", "defaultValue": 4},
-    {"id": "turnsU", "name": "Turns U", "displayNameKey": "Procedural.Parameter.TurnsU", "type": "float", "defaultValue": 0},
-    {"id": "turnsV", "name": "Turns V", "displayNameKey": "Procedural.Parameter.TurnsV", "type": "float", "defaultValue": 0},
-    {"id": "octaves", "name": "Octaves", "displayNameKey": "Procedural.Parameter.Octaves", "type": "float", "defaultValue": 4},
-    {"id": "gain", "name": "Gain", "displayNameKey": "Procedural.Parameter.Gain", "type": "float", "defaultValue": 0.5},
-    {"id": "noiseDistance", "name": "Noise Distance", "displayNameKey": "Procedural.Parameter.NoiseDistance", "type": "float", "defaultValue": 0},
-    {"id": "angle", "name": "Angle", "displayNameKey": "Procedural.Parameter.Angle", "type": "float", "defaultValue": 0},
-    {"id": "frequency", "name": "Frequency", "displayNameKey": "Procedural.Parameter.Frequency", "type": "float", "defaultValue": 2},
-    {"id": "spread", "name": "Spread", "displayNameKey": "Procedural.Parameter.Spread", "type": "float", "defaultValue": 0},
-    {"id": "seconds", "name": "Seconds", "displayNameKey": "Procedural.Parameter.Seconds", "type": "float", "defaultValue": 0},
-    {"id": "seed", "name": "Seed", "displayNameKey": "Procedural.Seed", "type": "int", "defaultValue": 1}
+    {"id": "noise", "name": "Noise kind", "displayNameKey": "PictureNodes.NoiseKind", "type": "string", "defaultValue": "perlin", "editor": {"kind": "pictures", "choices": [{"value": "white", "name": "White", "displayNameKey": "PictureNodes.Noise.White"}, {"value": "value", "name": "Value", "displayNameKey": "PictureNodes.Noise.Value"}, {"value": "perlin", "name": "Perlin", "displayNameKey": "PictureNodes.Noise.Perlin"}, {"value": "simplex", "name": "Simplex", "displayNameKey": "PictureNodes.Noise.Simplex"}, {"value": "worleyF1", "name": "WorleyF1", "displayNameKey": "PictureNodes.Noise.WorleyF1"}, {"value": "worleyF2", "name": "WorleyF2", "displayNameKey": "PictureNodes.Noise.WorleyF2"}, {"value": "worleyF2MinusF1", "name": "WorleyF2MinusF1", "displayNameKey": "PictureNodes.Noise.WorleyF2MinusF1"}, {"value": "voronoiCells", "name": "VoronoiCells", "displayNameKey": "PictureNodes.Noise.VoronoiCells"}, {"value": "voronoiBorders", "name": "VoronoiBorders", "displayNameKey": "PictureNodes.Noise.VoronoiBorders"}, {"value": "fbm", "name": "Fbm", "displayNameKey": "PictureNodes.Noise.Fbm"}, {"value": "turbulence", "name": "Turbulence", "displayNameKey": "PictureNodes.Noise.Turbulence"}, {"value": "ridged", "name": "Ridged", "displayNameKey": "PictureNodes.Noise.Ridged"}, {"value": "gabor", "name": "Gabor", "displayNameKey": "PictureNodes.Noise.Gabor"}, {"value": "blue", "name": "Blue", "displayNameKey": "PictureNodes.Noise.Blue"}]}},
+    {"id": "scaleU", "name": "Scale", "displayNameKey": "PictureNodes.Scale", "type": "int", "defaultValue": 4},
+    {"id": "stretch", "name": "Stretch", "displayNameKey": "PictureNodes.Stretch", "type": "bool", "defaultValue": false},
+    {"id": "scaleV", "name": "Scale up", "displayNameKey": "PictureNodes.ScaleUp", "type": "int", "defaultValue": 4, "enabledWhen": {"parameter": "stretch", "equals": true}},
+    {"id": "octaves", "name": "Octaves", "displayNameKey": "PictureNodes.Octaves", "type": "int", "defaultValue": 4, "enabledWhen": {"parameter": "noise", "equals": ["fbm", "turbulence", "ridged"]}},
+    {"id": "gain", "name": "Gain", "displayNameKey": "PictureNodes.Gain", "type": "float", "defaultValue": 0.5, "enabledWhen": {"parameter": "noise", "equals": ["fbm", "turbulence", "ridged"]}},
+    {"id": "noiseDistance", "name": "Distance", "displayNameKey": "PictureNodes.Distance", "type": "enum:4a94e882-39e8-4efb-92c7-357000000001", "defaultValue": 0, "enabledWhen": {"parameter": "noise", "equals": ["worleyF1", "worleyF2", "worleyF2MinusF1", "voronoiCells"]}},
+    {"id": "angle", "name": "Angle", "displayNameKey": "PictureNodes.Angle", "type": "float", "defaultValue": 0, "enabledWhen": {"parameter": "noise", "equals": ["gabor"]}},
+    {"id": "frequency", "name": "Frequency", "displayNameKey": "PictureNodes.Waves", "type": "float", "defaultValue": 2, "enabledWhen": {"parameter": "noise", "equals": ["gabor"]}},
+    {"id": "spread", "name": "Spread", "displayNameKey": "PictureNodes.Spread", "type": "float", "defaultValue": 0, "enabledWhen": {"parameter": "noise", "equals": ["gabor"]}},
+    {"id": "seed", "name": "Seed", "displayNameKey": "Procedural.Seed", "type": "int", "defaultValue": 1},
+    {"id": "turnsU", "name": "Turns across", "displayNameKey": "Procedural.Parameter.TurnsU", "type": "int", "defaultValue": 0},
+    {"id": "turnsV", "name": "Turns up", "displayNameKey": "Procedural.Parameter.TurnsV", "type": "int", "defaultValue": 0},
+    {"id": "seconds", "name": "Seconds", "displayNameKey": "PictureNodes.ScrollSeconds", "type": "float", "defaultValue": 10}
   ]
 }

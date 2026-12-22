@@ -166,9 +166,9 @@ void testRange()
 void testBits(bool print)
 {
     constexpr std::uint32_t expected[std::size(kCases)] = {
-        0x72d0ba53u, 0x8046debfu, 0x28f1c37au, 0x8fa0635eu, 0x54a1f27cu, 0x235a1d48u, 0x3cc78521u,
+        0xd33ceb25u, 0x28aaf2bdu, 0xeaa6bcc1u, 0x03b50461u, 0x54a1f27cu, 0x235a1d48u, 0x3cc78521u,
         0x53cc6ebau, 0xfcde23e8u, 0x7575e7a1u, 0x58e3d0e1u, 0x60cff708u, 0x29d4b621u, 0x310d2c31u,
-        0xc30f57e8u, 0x1754692au, 0xc6dc3fd3u, 0xe78baa87u, 0x878fccf6u, 0x0fa92654u, 0xf60a28ddu};
+        0x9d3c82f1u, 0xbef97549u, 0x944dca45u, 0x6f755e3du, 0xdecbbfa9u, 0x5e30ab61u, 0x8881a045u};
     for (auto k = std::size_t{}; k < std::size(kCases); ++k)
     {
         auto places = Places{};

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "typeId": "4a94e882-39e8-4efb-92c7-357000000001",
+  "namespace": "LiberaFx",
+  "name": "NoiseDistance",
+  "values": [
+    { "value": 0, "name": "Euclidean", "displayNameKey": "PictureNodes.Distance.Euclidean" },
+    { "value": 1, "name": "Manhattan", "displayNameKey": "PictureNodes.Distance.Manhattan" },
+    { "value": 2, "name": "Chebyshev", "displayNameKey": "PictureNodes.Distance.Chebyshev" }
+  ]
+}

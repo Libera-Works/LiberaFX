@@ -328,6 +328,7 @@ public static class ProceduralPixelGraph
             Curve = kind == ProceduralResourceSchema.CurveKind ? CurveParameter.Parse(Read(node.Parameters, definition, "curve")) : null,
             Keys = kind == ProceduralResourceSchema.ColorRampKind && ColorKeysParameter.Parse(Read(node.Parameters, definition, "keys")) is { Length: > 0 } keys ? keys : null,
             Mode = ProceduralResourceSchema.PixelMode(kind) is { } mode ? Mode(node, definition, mode) : 0,
+            Stretch = NoiseCard.Has(kind) && Read(node.Parameters, definition, NoiseCard.StretchParameter).GetBoolean(),
             Exposed = ProceduralGraph.ExposedBits(node.Kind, node.Parameters),
             Id = node.Id,
             Name = node.Name == definition.Name ? null : node.Name,
@@ -364,8 +365,8 @@ public static class ProceduralPixelGraph
         {
             if (ProceduralResourceSchema.PixelParameterName((int)op.Kind, index) is not { } name) continue;
             var parameter = definition.Parameters.Single(item => item.Id == ProceduralGraph.ParameterId(name));
-            result.Add(parameter.Type != "int" ? Value(parameter.Id, parameter.Type, op.Values[index])
-                : op.Values[index] == (int)op.Values[index] ? Value(parameter.Id, "int", (int)op.Values[index])
+            result.Add(parameter.Type != "int" && !parameter.Type.StartsWith("enum:", StringComparison.Ordinal) ? Value(parameter.Id, parameter.Type, op.Values[index])
+                : op.Values[index] == (int)op.Values[index] ? Value(parameter.Id, parameter.Type, (int)op.Values[index])
                 : throw new InvalidDataException($"'{definition.Name}' takes a whole number for {parameter.Name}."));
         }
         if (op.Kind == 38)
@@ -379,6 +380,7 @@ public static class ProceduralPixelGraph
         if (op.Kind == ProceduralResourceSchema.CurveKind) result.Add(new("curve", CurveParameter.Type, op.Curve!.ToJson()));
         if (op.Keys is { Length: > 0 } keys) result.Add(new("keys", ColorKeysParameter.Type, ColorKeysParameter.ToJson(keys)));
         if (ProceduralResourceSchema.PixelMode(op.Kind) is { } mode && (op.Kind != ProceduralResourceSchema.ColorRampKind || op.Mode != 0)) result.Add(Value(mode.Parameter, "string", mode.Names[op.Mode]));
+        if (NoiseCard.Has(op.Kind)) result.Add(Value(NoiseCard.StretchParameter, "bool", op.Stretch));
         if (definition.Parameters.Any(parameter => parameter.Id == "seed")) result.Add(Value("seed", "int", unchecked((int)op.Seed)));
         if (ProceduralGraph.ExposedValue(definition.Kind, op.Exposed) is { } exposed) result.Add(exposed);
         return result.ToArray();

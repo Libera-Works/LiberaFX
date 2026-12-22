@@ -35,12 +35,14 @@ def with_table(text):
             number = int(node["typeId"][-8:], 16) + first
             if prefix == "Geometry" and number > 12:
                 continue  # Merge and Copy to Points: an old recipe has a shape and the modifiers 0 to 12
-            if prefix == "Image" and number > 50:
-                continue  # Displace and later: no old recipe has them
+            if prefix == "Image" and (number > 50 or 9 <= number <= 15):
+                continue  # Displace and later: no old recipe has them. The old noises stay as they were
             nodes[number] = (
                 node["kind"], node["name"], tuple(item["id"] for item in node["inputPorts"]),
                 tuple((item["id"], item["type"], item["name"]) for item in node["parameters"]
                       if (node["kind"], item["id"]) not in LATER_PARAMETERS))
+        if prefix == "Image":
+            nodes.update({number: row for number, row in runpy.run_path(str(TOOL))["NODES"].items() if 9 <= number <= 15})
         return nodes, f"{name} = {{\n" + "".join(f"    {number}: {nodes[number]!r},\n" for number in sorted(nodes)) + "}\n"
 
     images, image_text = table("NODES", "Image", "pixelOperator", "FloatX4", 0)
@@ -102,12 +104,12 @@ class Convert(unittest.TestCase):
     def check(self, document):
         owner, _, renderer = document["Nodes"]
         noise, tint, multiply, result = owner["ChildGraph"]["Nodes"]
-        self.assertEqual([tint["Kind"], result["Kind"]], ["ImageParticleParam", "ImageResult"])
+        self.assertEqual([noise["Kind"], tint["Kind"], result["Kind"]], ["ImageNoise", "ImageParticleParam", "ImageResult"])
         values = {item["Id"]: item["Value"] for item in noise["Parameters"]}
         self.assertEqual(values["seed"], 3000000000 - (1 << 32))
-        self.assertIn(7, values.values())     # the value saved beside the stage list wins
+        self.assertEqual((values["noise"], values["scaleU"], values["scaleV"]), ("fbm", 4, 3))     # 9 / 16 of 7, the value saved beside the stage list, and of 5
         self.assertEqual(document["Connections"][0]["TargetPortId"], f"stage_{noise['Id'].replace('-', '')}_p0")
-        self.assertEqual(values["exposed"], "frequencyU")     # the value with the wire, and no other
+        self.assertEqual(values["exposed"], "scaleU")     # the value with the wire, and no other
         link = next(item["Value"] for item in tint["Parameters"] if item["Id"] == "link")
         self.assertEqual(json.loads(renderer["Parameters"][0]["Value"])[0]["parameterId"], link)
         self.assertEqual({item["Id"]: item["Value"] for item in owner["Parameters"]},
@@ -298,6 +300,57 @@ class Convert(unittest.TestCase):
             self.assertEqual(len(wired), 2)
             self.assertEqual(wired, {node["Id"] for node in changed["Nodes"][0]["ChildGraph"]["Nodes"]
                                      if node["Kind"] == "CpuParticleInputMaterial"})
+
+    @staticmethod
+    def picture(kind, values, *rest, wires=()):
+        """A texture of 1140000a: an old noise with these values, further nodes (kind, parameters), and wires (from, to, input)."""
+        ids = [f"{number:08x}-0000-4000-8000-000000000357" for number in range(len(rest) + 1)]
+        nodes = [{"Id": identity, "Kind": name, "Name": "Image Fractal" if index == 0 else "N", "X": index * 330, "Y": 0,
+                  "Parameters": [parameter(key, "int" if isinstance(value, int) else "float", value) for key, value in saved.items()]}
+                 for index, (identity, (name, saved)) in enumerate(zip(ids, [(kind, values), *rest]))]
+        return {"Nodes": [{"Id": OWNER, "Kind": "ProceduralTexture", "Name": "T", "Parameters": [],
+                           "ChildGraph": {"Nodes": nodes, "Connections": [edge(ids[a], ids[b], port) for a, b, port in wires]}}], "Connections": []}
+
+    def converted(self, document):
+        path = self.write("n.lfxproj", document)
+        result = run(path)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("0 of 1 files changed", run(path).stdout)
+        child = json.loads(path.read_text(encoding="utf-8"))["Nodes"][0]["ChildGraph"]
+        return ([(node["Kind"], {item["Id"]: item["Value"] for item in node["Parameters"]}) for node in child["Nodes"]],
+                [([node["Id"] for node in child["Nodes"]].index(wire["SourceNodeId"]), [node["Id"] for node in child["Nodes"]].index(wire["TargetNodeId"]),
+                  wire["TargetPortId"]) for wire in child["Connections"]], result.stdout)
+
+    def test_noises(self):
+        # A ramp reads one number: only its positions change. The turns keep the speed.
+        nodes, wires, _ = self.converted(self.picture("89e9b18d-9ea2-48c0-bb26-a8910000000d", {"frequencyU": 8, "frequencyV": 5, "speedU": 0, "speedV": -1.25, "octaves": 4, "roughness": .5},
+                                                      ("ImageColorRamp", {"lower": .5, "upper": .8}), ("ImageResult", {}), wires=[(0, 1, "a"), (1, 2, "color")]))
+        self.assertEqual(nodes[0], ("ImageNoise", {"noise": "fbm", "scaleU": 5, "stretch": True, "scaleV": 3, "octaves": 4, "gain": .5,
+                                                   "seed": 1, "turnsU": 0, "turnsV": -1, "seconds": 4}))
+        self.assertEqual((len(nodes), nodes[1][1]["lower"]), (3, .5))
+        self.assertTrue(.93 < nodes[1][1]["upper"] < .95)
+        self.assertEqual(wires, [(0, 1, "a"), (1, 2, "color")])
+        # Noise has its number in alpha too, as the old ones had: the wires stay.
+        cells = {"frequencyU": 4.6, "frequencyV": 5, "speedU": .5, "speedV": .5, "seed": 7}
+        nodes, wires, _ = self.converted(self.picture("ImageCellular", cells, ("ImageMultiply", {}), ("ImageAlphaMask", {}), ("ImageResult", {}),
+                                                      wires=[(0, 1, "a"), (1, 2, "color"), (0, 2, "mask"), (2, 3, "color")]))
+        self.assertEqual([kind for kind, _ in nodes], ["ImageNoise", "ImageMultiply", "ImageAlphaMask", "ImageResult"])
+        self.assertEqual(nodes[0][1] | {"seconds": 0}, {"noise": "worleyF1", "scaleU": 5, "stretch": False, "scaleV": 5, "seed": 7, "turnsU": 1, "turnsV": 1, "seconds": 0} |
+                         {"turnsU": nodes[0][1]["turnsU"], "turnsV": nodes[0][1]["turnsV"]})
+        self.assertLess(abs(nodes[0][1]["turnsU"] / nodes[0][1]["seconds"] - .5 / 4.6), .006)
+        self.assertEqual(wires, [(0, 1, "a"), (1, 2, "color"), (0, 2, "mask"), (2, 3, "color")])
+        # Curl: a note says what is left to do.
+        nodes, _, told = self.converted(self.picture("ImageCurl", {}, ("ImageWarpUV", {"amplitude": .1, "center": 0}), wires=[(0, 1, "offset")]))
+        self.assertEqual((nodes[0][0], nodes[0][1]["scaleU"], nodes[0][1]["octaves"], len(nodes)), ("ImageCurlNoise", 8, 1, 2))
+        self.assertIn("Curl Noise", told)
+        # A wire that sets a speed cannot become whole turns.
+        document = self.picture("ImageFractal", {})
+        document["Connections"] = [edge(READER, OWNER, "stage_00000000000040008000000000000357_p2")]
+        path = self.write("n.lfxproj", document)
+        before = path.read_bytes()
+        result = run(path)
+        self.assertEqual((result.returncode, path.read_bytes()), (1, before))
+        self.assertIn("speed", result.stderr)
 
     def test_places(self):
         """The same stages and places as CardGraphTests.Layout, so the editor and the script lay a graph out alike."""

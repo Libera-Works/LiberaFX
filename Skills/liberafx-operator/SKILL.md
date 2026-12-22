@@ -1033,6 +1033,12 @@ and refreshes the graph context before the next shared message.
   material to the renderer's Material pin. Flipbook/sprite animation is read
   by the material from system channels; do not try to wire textures straight
   into a renderer.
+- **Noise in a texture or material** (#357): one node, `ImageNoise`; `noise` is its kind (`perlin`, `simplex`,
+  `worleyF1`, `voronoiCells`, `voronoiBorders`, `fbm`, `ridged`, `gabor`, `blue`, ...). It always tiles: `scaleU` is
+  a whole number of cells, `scaleV` counts only with `stretch` true, and `turnsU` / `turnsV` are whole turns in
+  `seconds`. `octaves` and `gain` count for fbm, turbulence and ridged, `noiseDistance` for the Worley kinds and
+  voronoiCells, `angle` / `frequency` / `spread` for gabor. Results are 0..1, in the colours and in alpha. Input `extraSeed` with Particle Seed gives each
+  particle its own noise. `ImageCurlNoise` gives a direction in red and green with 0.5 as "no movement": the map for `ImageDisplace`.
 - **Colour, curve and displacement in a picture** (#356), inside the graph of a
   Procedural Texture or Material. `ImageColorRamp`: the first key is `lower` with
   `startRed`..`startAlpha`, the last is `upper` with `endRed`..`endAlpha` (these can

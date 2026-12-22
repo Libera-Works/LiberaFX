@@ -115,7 +115,7 @@ internal static class ProceduralGraphTests
             // The stack and the nodes use the same words.
             Require(Enumerable.Range(0, 12).Select(index => ProceduralResourceSchema.PixelParameterName((int)kind, index)).OfType<string>()
                 .All(value => definition.Parameters.Single(parameter => parameter.Id == ProceduralGraph.ParameterId(value)).DisplayNameKey is not { } key ||
-                    key == ProceduralResourceSchema.ParameterLabelKey(false, value)), $"{name} has another label in the stack.");
+                    key == ProceduralResourceSchema.PixelLabelKey(kind, value)), $"{name} has another label in the stack.");
             // A node without saved values is the operator as the palette adds it.
             var material = Node("ProceduralMaterial");
             var fresh = ProceduralResourceSchema.CreatePixel(kind, 0);

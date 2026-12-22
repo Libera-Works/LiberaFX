@@ -185,7 +185,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
     public bool CanConfigureGroupItems => HasExposedItems && !IsInspectingContainingSpawnable && !IsPinned;
     public ObservableCollection<NodeParameterEditorViewModel> Parameters { get; } = [];
     public IReadOnlyList<NodeParameterEditorViewModel> VisibleParameters =>
-        Parameters.Where(parameter => !parameter.IsAdvanced || _node?.IsAdvancedExpanded == true || parameter.HasConnection).ToArray();
+        Parameters.Where(parameter => parameter.IsInUse && (!parameter.IsAdvanced || _node?.IsAdvancedExpanded == true || parameter.HasConnection)).ToArray();
     public string GroupExposedDiagnostics => string.Join(Environment.NewLine,
         _unavailableExposedItems.Select(name => LocalizationService.Shared.Get("Panels.GroupExposedUnavailable", name)));
     public IRelayCommand SaveGroupCommand { get; }

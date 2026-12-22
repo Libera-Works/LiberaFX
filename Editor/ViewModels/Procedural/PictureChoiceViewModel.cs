@@ -1,5 +1,6 @@
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
+using LiberaFx.Models.Graph;
 using LiberaFx.ViewModels.Main;
 
 namespace LiberaFx.ViewModels.Procedural;
@@ -54,15 +55,12 @@ public sealed class PictureChoiceViewModel : ViewModelBase
     }
 }
 
-/// <summary>The kinds of the Noise card in the order of the list. The catalogue decides what they compute.</summary>
+/// <summary>The kinds of the Noise card in the order of the list. The node file says what is stored.</summary>
 public static class NoiseKindOptions
 {
-    public static IReadOnlyList<string> Ids { get; } =
-    [
-        "White", "Value", "Perlin", "Simplex", "WorleyF1", "WorleyF2", "WorleyF2MinusF1", "VoronoiCells", "VoronoiBorders",
-        "Fbm", "Turbulence", "Ridged", "Gabor", "Blue"
-    ];
-
-    public static IReadOnlyList<PictureOption> Create() =>
-        Ids.Select(id => new PictureOption(id, "PictureNodes.Noise." + id, "PictureNodes.NoiseHelp." + id)).ToArray();
+    public static IReadOnlyList<PictureOption> Create() => NoiseCard.Kinds.Select(id =>
+    {
+        var name = char.ToUpperInvariant(id[0]) + id[1..];
+        return new PictureOption(id, "PictureNodes.Noise." + name, "PictureNodes.NoiseHelp." + name);
+    }).ToArray();
 }

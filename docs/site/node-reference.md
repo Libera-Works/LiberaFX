@@ -5215,20 +5215,21 @@ This reference covers 480 built-in authoring definitions. Some typed variants ar
 <span id="node-imagecurlnoise"></span>
 #### Curl Noise
 
-`ImageCurlNoise` — A flow without sources, as red and green: use it as the Vector map of Displace.
+`ImageCurlNoise` — A swirling flow that never piles up, as red (across) and green (up). 0.5 stands still. Use it as the map of Displace with Read map as: Vector. It tiles.
 
 - **Inputs:** UV `uv`: `FloatX4`, Seed `extraSeed`: `FloatX4`
 - **Outputs:** Value `value`: `FloatX4`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
-  - Scale U `scaleU` (`float`): `4`
-  - Scale V `scaleV` (`float`): `4`
-  - Turns across `turnsU` (`float`): `0`
-  - Turns up `turnsV` (`float`): `0`
-  - Octaves (1–8) `octaves` (`float`): `4`
+  - Scale `scaleU` (`int`): `4`
+  - Stretch `stretch` (`bool`): `false`
+  - Scale up `scaleV` (`int`): `4`
+  - Octaves `octaves` (`int`): `4`
   - Gain `gain` (`float`): `0.5`
-  - Seconds `seconds` (`float`): `0`
   - Seed `seed` (`int`): `1`
+  - Turns across `turnsU` (`int`): `0`
+  - Turns up `turnsV` (`int`): `0`
+  - Scroll seconds `seconds` (`float`): `10`
 
 <span id="node-imagecurve"></span>
 #### Curve
@@ -5397,25 +5398,26 @@ This reference covers 480 built-in authoring definitions. Some typed variants ar
 <span id="node-imagenoise"></span>
 #### Noise
 
-`ImageNoise` — A noise that always tiles. The kind is chosen from a list.
+`ImageNoise` — A noise that always tiles, 0 to 1. Choose its kind from the list of pictures: Perlin, Simplex, Worley, Voronoi, fBm, Turbulence, Ridged, Gabor, blue noise and more. Scale is the number of cells across, a whole number.
 
 - **Inputs:** UV `uv`: `FloatX4`, Seed `extraSeed`: `FloatX4`
 - **Outputs:** Value `value`: `FloatX4`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
-  - Noise kind `noise` (`string`): `"perlin"`
-  - Scale U `scaleU` (`float`): `4`
-  - Scale V `scaleV` (`float`): `4`
-  - Turns across `turnsU` (`float`): `0`
-  - Turns up `turnsV` (`float`): `0`
-  - Octaves (1–8) `octaves` (`float`): `4`
+  - Noise kind `noise` (`string`): `"perlin"` — Options: White `white` / Value `value` / Perlin `perlin` / Simplex `simplex` / Worley F1 `worleyF1` / Worley F2 `worleyF2` / Worley F2 − F1 `worleyF2MinusF1` / Voronoi cells `voronoiCells` / Voronoi borders `voronoiBorders` / fBm `fbm` / Turbulence `turbulence` / Ridged `ridged` / Gabor `gabor` / Blue `blue`
+  - Scale `scaleU` (`int`): `4`
+  - Stretch `stretch` (`bool`): `false`
+  - Scale up `scaleV` (`int`): `4`
+  - Octaves `octaves` (`int`): `4`
   - Gain `gain` (`float`): `0.5`
-  - Distance (0 Euclidean, 1 Manhattan, 2 Chebyshev) `noiseDistance` (`float`): `0`
+  - Distance `noiseDistance` (`NoiseDistance`): Euclidean (round) (0) — Options: Euclidean (round) / Manhattan (diamonds) / Chebyshev (squares)
   - Angle (degrees) `angle` (`float`): `0`
-  - Frequency `frequency` (`float`): `2`
-  - Spread `spread` (`float`): `0`
-  - Seconds `seconds` (`float`): `0`
+  - Waves in a cell `frequency` (`float`): `2`
+  - Spread (degrees) `spread` (`float`): `0`
   - Seed `seed` (`int`): `1`
+  - Turns across `turnsU` (`int`): `0`
+  - Turns up `turnsV` (`int`): `0`
+  - Scroll seconds `seconds` (`float`): `10`
 
 <span id="node-imagenormalmap"></span>
 #### Normal Map
@@ -5583,14 +5585,14 @@ This reference covers 480 built-in authoring definitions. Some typed variants ar
 <span id="node-imagescrolluv"></span>
 #### Scroll UV
 
-`ImageScrollUV` — Scrolls the UV by whole turns in a time, so the end meets the start.
+`ImageScrollUV` — Moves the UV by whole turns in a number of seconds, so a picture that tiles ends as it began. Put it before a picture; Noise has its own Scroll.
 
 - **Inputs:** UV `uv`: `FloatX4`
 - **Outputs:** Value `value`: `FloatX4`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
-  - Turns across `turnsU` (`float`): `0`
-  - Turns up `turnsV` (`float`): `1`
+  - Turns across `turnsU` (`int`): `0`
+  - Turns up `turnsV` (`int`): `1`
   - Seconds `seconds` (`float`): `10`
 
 <span id="node-imagesmoothstep"></span>

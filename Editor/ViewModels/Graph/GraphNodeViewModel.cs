@@ -361,7 +361,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public bool HasExpandableParameters => HasParameters && !HasConstantEditor;
     public IReadOnlyList<NodeParameterEditorViewModel> InlineParameters { get; private set; }
     public IReadOnlyList<NodeParameterEditorViewModel> VisibleInlineParameters =>
-        InlineParameters.Where(parameter => !parameter.IsAdvanced || IsAdvancedExpanded || parameter.HasConnection).ToArray();
+        InlineParameters.Where(parameter => parameter.IsInUse && (!parameter.IsAdvanced || IsAdvancedExpanded || parameter.HasConnection)).ToArray();
     public IReadOnlyList<NodeParameterEditorViewModel> ConnectedAdvancedInlineParameters =>
         InlineParameters.Where(parameter => parameter.IsAdvanced && parameter.HasConnection).ToArray();
     public bool ShowConnectedAdvancedInlineParameters =>

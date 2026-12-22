@@ -1,6 +1,6 @@
 """Converts saved projects of an older preview: #114, #192 the stage list of every Procedural Texture, Material and
 Model becomes its graph, #342 the Alpha / Additive choice of the renderer cards moves to the material,
-#225 the custom slot numbers of GPU renderers become attribute names.
+#225 the custom slot numbers of GPU renderers become attribute names, #357 the old image noises become Noise.
 
     python Tools/Convert-ProceduralGraphs.py [--dry-run] [--drop-history] <file or folder> ...
 
@@ -17,6 +17,10 @@ and a card with an Engine Material, only lose the setting.
 
 Custom slots: in a GPU renderer, the slot 0, 1 or 2 of Render Particle Custom and of a material link becomes the
 attribute Custom0, Custom1 or Custom2. CPU renderers keep their numbers.
+
+Noises: Value Noise, Gradient Noise, Cellular, Cell Edges, Fractal, Ridged and Curl become Noise and Curl Noise. Their pictures
+change: a noise now always tiles, so its frequency becomes a whole Scale, and it moves by whole turns at about the old speed. Grain and
+contrast stay about the same: a Color Ramp behind a Fractal gets other positions, and other nodes read the Fractal through a new grey ramp.
 
 The saved edit history is converted with the document. The script needs no other file. Every other byte, the line
 endings and a byte order mark stay. All files are checked before one is written: a file this script cannot convert stops the run. Running
@@ -759,6 +763,111 @@ class Blending(Converter):
         self.edits.append((last.end, last.end, "".join(separator + self.write(item, last.start) for item in new)))
 
 
+# #357: the old image noises and the kind of Noise that takes their place (None: Curl Noise).
+OLD_NOISES = {"ImageValueNoise": "value", "ImageGradientNoise": "perlin", "ImageCellular": "worleyF1",
+              "ImageCellEdges": "worleyF2MinusF1", "ImageFractal": "fbm", "ImageRidged": "ridged", "ImageCurl": None}
+OLD_NOISES.update({f"89e9b18d-9ea2-48c0-bb26-a891000000{number:02x}": kind for number, kind in enumerate(list(OLD_NOISES.values()), 9)})
+
+
+def turns(across, up):
+    """Whole turns and seconds that move a picture about as fast as these widths and heights in a second."""
+    if not across and not up:
+        return 0, 0, 10
+    if not across or not up:
+        rate = across or up
+        return (1 if across > 0 else -1 if across else 0), (1 if up > 0 else -1 if up else 0), round(1 / abs(rate), 2) or .01
+    best = None
+    for a, b in sorted(((a, b) for a in range(1, 13) for b in range(1, 13)), key=sum):
+        seconds = (a / abs(across) + b / abs(up)) / 2
+        error = abs(a / seconds / abs(across) - 1)
+        if best is None or error < best[0]:
+            best = error, a, b, seconds
+        if error < .025:
+            break
+    _, a, b, seconds = best
+    return a if across > 0 else -a, b if up > 0 else -b, round(seconds, 2) or .01
+
+
+class Noises(Blending):
+    """#357. The six old noises and Curl become Noise and Curl Noise. Runs on the text of the converters above."""
+    def graph(self, graph):
+        nodes = {guid(node.text("id")): node for node in graph.items("nodes")}
+        edges = [edge for edge in graph.items("connections") if edge.text("sourceNodeId") and edge.text("targetNodeId")]
+        for node in nodes.values():
+            if node.get("childGraph") is not None:
+                inner = {guid(item.text("id")) for item in node.get("childGraph").items("nodes") if item.text("kind") in OLD_NOISES}
+                for edge in edges:
+                    match = WIRE.match(edge.text("targetPortId") or "")
+                    if match and guid(match.group(1)) in inner and match.group(2) in "23":
+                        raise Refused(f"a wire sets the speed of a noise in '{node.text('name')}'. A noise now moves by whole turns in a "
+                                      "number of seconds: take this wire away in the version that saved it, and set the turns after the conversion")
+                self.graph(node.get("childGraph"))
+        added_nodes, added_edges = [], []
+        for identity, node in nodes.items():
+            if node.text("kind") in OLD_NOISES:
+                self.noise(identity, node, nodes, edges, added_nodes, added_edges)
+        self.append(graph.get("nodes"), added_nodes)
+        self.append(graph.get("connections"), added_edges)
+
+    def noise(self, identity, node, nodes, edges, added_nodes, added_edges):
+        kind = OLD_NOISES[node.text("kind")]
+        old = {"frequencyU": 8, "frequencyV": 8, "speedU": .1, "speedV": .05, "octaves": 4, "roughness": .5, "seed": 1, "exposed": ""}
+        old.update({item.text("id"): item.get("value").plain() for item in node.items("parameters")})
+        old["octaves"] = min(8, max(1, int(old["octaves"])))
+        # The layers of Fractal and Ridged were value noise, now they are Perlin noise: 9 cells of it have the grain of 16 (measured).
+        grain = 9 / 16 if kind in ("fbm", "ridged") else 1
+        across, up = (max(1, int(old[name] * grain + .5)) for name in ("frequencyU", "frequencyV"))
+        names = {"frequencyU": "scaleU", "frequencyV": "scaleV", "octaves": "octaves", "roughness": "gain"}
+        exposed = [names[name] for name in old["exposed"].split(",") if name in names]
+        if exposed and grain < 1 and set(exposed) & {"scaleU", "scaleV"}:
+            self.notes.append("a wire or a pin sets the scale of a noise that was a Fractal or Ridged: about 9 / 16 of the old number gives the old grain")
+        turn = turns(old["speedU"] / (old["frequencyU"] or 1), old["speedV"] / (old["frequencyV"] or 1))
+        self.count += 1
+        if node.text("name") in {name for _, name, *_ in NODES.values()}:
+            self.replace(node.get("name"), "Image Noise" if kind else "Image Curl Noise")
+        self.replace(node.get("kind"), "ImageNoise" if kind else "ImageCurlNoise")
+        layers = [parameter("octaves", "int", old["octaves"] if kind else 1), parameter("gain", "float", old["roughness"])]
+        self.member(node, "parameters", ([parameter("noise", "string", kind)] if kind else []) + [
+            parameter("scaleU", "int", across), parameter("stretch", "bool", across != up or "scaleV" in exposed), parameter("scaleV", "int", up)] +
+            (layers if kind in ("fbm", "ridged", None) else []) + [
+            parameter("seed", "int", old["seed"]), parameter("turnsU", "int", turn[0]), parameter("turnsV", "int", turn[1]),
+            parameter("seconds", "float", turn[2])] + ([parameter("exposed", "string", ",".join(exposed))] if exposed else []))
+        if kind is None:
+            self.notes.append("a Curl is now a Curl Noise, which stands still at 0.5 and is weaker: set the Center of what it moves to 0.5 and its Amplitude about 10 times as high")
+            return
+        readers = [edge for edge in edges if guid(edge.text("sourceNodeId")) == identity]
+        if kind == "fbm":
+            # Each old layer more made the picture greyer; the new one keeps its contrast. A ramp that reads the noise
+            # gets its positions farther apart, everything else reads a ramp of greys.
+            weights = [old["roughness"] ** layer for layer in range(old["octaves"])]
+            contrast = min(1, .237 / .213 * sum(weight * weight for weight in weights) ** .5 / sum(weights))
+            ramps = [edge for edge in readers if self.kind(nodes.get(guid(edge.text("targetNodeId")))) == "ImageColorRamp"]
+            for ramp in {guid(edge.text("targetNodeId")): nodes[guid(edge.text("targetNodeId"))] for edge in ramps}.values():
+                for name in ("lower", "upper"):
+                    item = next((item for item in ramp.items("parameters") if item.text("id") == name), None)
+                    if item is not None:
+                        self.replace(item.get("value"), round(.5 + (item.get("value").data - .5) / contrast, 4))
+                    elif contrast < 1:
+                        raise Refused(f"the Color Ramp '{ramp.text('name')}' has no saved {name} position")
+            readers = [edge for edge in readers if edge not in ramps]
+            if not readers or contrast >= .95:
+                return
+            low, high = round(.5 - .365 * contrast, 3), round(.5 + .365 * contrast, 3)
+            added = new_node(own_id("noise-contrast", identity), "ImageColorRamp", "Image Color Ramp", "FloatX4",
+                             [parameter(name, "float", value) for name, value in zip([item[0] for item in NODES[27][3]], [low] * 4 + [high] * 4 + [0, 1])])
+            added["X"], added["Y"] = (node.get("x").data if node.get("x") else 0) + 165, (node.get("y").data if node.get("y") else 0) + 120
+            added_nodes.append(added)
+            added_edges.append({"SourceNodeId": identity, "TargetNodeId": added["Id"], "TargetPortId": "a", "SourcePortId": "value"})
+            for edge in readers:
+                self.replace(edge.get("sourceNodeId"), added["Id"])
+
+    @staticmethod
+    def kind(node):
+        """The name of an image node's kind, which some files write as a number."""
+        kind = node.text("kind") if node is not None else None
+        return next((name for number, (name, *_) in NODES.items() if kind == f"89e9b18d-9ea2-48c0-bb26-a891000000{number:02x}"), kind)
+
+
 def own_id(purpose, text):
     """A new node id that is the same in every step of the edit history."""
     return str(uuid.UUID(bytes=hashlib.sha256(f"LiberaFx.Blending.v1:{purpose}:{guid(text)}".encode()).digest()[:16]))
@@ -782,9 +891,11 @@ def convert(data, drop_history=False):
         text, count = Converter(text, drop_history).run()
         blending = Blending(text, drop_history)
         text, cards = blending.run()
+        noises = Noises(text, drop_history)
+        text, changed = noises.run()
     except (KeyError, TypeError, ValueError, AttributeError, IndexError) as problem:
         raise Refused(f"a node is not in the saved form: {problem!r}")
-    return data[:start] + text.encode("utf-8"), count + cards, list(dict.fromkeys(blending.notes))
+    return data[:start] + text.encode("utf-8"), count + cards + changed, list(dict.fromkeys(blending.notes + noises.notes))
 
 
 def files(paths):

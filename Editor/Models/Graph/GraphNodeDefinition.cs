@@ -791,7 +791,7 @@ public sealed record GraphNodeDefinition(
                          Math.Truncate(min) != min || Math.Truncate(max) != max ||
                          (config.Step is { } intStep && Math.Truncate(intStep) != intStep)))))
                     throw new InvalidDataException("Invalid slider editor definition.");
-                if (config.Kind == "choices" && (parameter.Type != "string" || config.Choices is not { Count: > 0 and <= 64 } ||
+                if (config.Kind is "choices" or "pictures" && (parameter.Type != "string" || config.Choices is not { Count: > 0 and <= 64 } ||
                     config.Choices.Any(choice => choice is null || string.IsNullOrWhiteSpace(choice.Name) || choice.Name.Length > 256 ||
                         choice.Value is null || choice.Value.Length > 256) ||
                     config.Choices.Select(choice => choice.Value).Distinct(StringComparer.Ordinal).Count() != config.Choices.Count ||

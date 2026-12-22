@@ -353,6 +353,26 @@ colour's alpha and maps it to R and G, with B and A set to 0. Radius, Width and
 Strength are material inputs you can wire. The editor preview shows only the
 positive part of R and G.
 
+## Make a noise {#noise}
+
+Add **Noise** to a Procedural Texture or Material. Every kind tiles: the left edge meets the right edge, and the top meets the bottom.
+
+1. Choose the kind from the list of pictures: White, Value, Perlin, Simplex, Worley, Voronoi, fBm, Turbulence, Ridged, Gabor
+   or Blue. Changing the kind keeps the values that both kinds have.
+2. Set **Scale**, the number of cells across the picture. Turn on **Stretch** for another number upwards.
+3. Change **Seed** for another picture of the same kind. In a material, connect **Particle Seed** to its input to give each particle its own noise.
+4. To let the noise move, set **Turns across** or **Turns up** and the **Scroll seconds**. Turns are whole, so the end meets the start.
+
+- **Presets…** gives you a start: Clouds, Warped clouds, Billow, Wisps, Ridges, Stone or Cells. Some of them add nodes around the noise; one undo takes them away.
+- **2 × 2** shows the picture as four tiles, and **Save as PNG…** saves one tile.
+- The card shows only the values that its kind uses, such as **Octaves** for fBm or **Distance** for Worley.
+- The card tells you when it draws with another number than yours. Simplex needs an even Scale upwards, and Blue has 64 grains.
+- The noise is in the colours and in **alpha**, as with Radial or Stripes. Noise times Radial is a soft, cloudy puff.
+- **Blue** is a picture that travels inside the texture or material. It adds 16 KB to each one that uses it.
+
+**Curl Noise** gives a direction in red and green that flows without gathering anywhere. It stands still at 0.5. Use it as the map of
+**Displace**. **Scroll UV** moves any other pattern by whole turns.
+
 ## Preview a resource without transferring it
 
 1. Double-click **Procedural Texture** or **Procedural Model** to open its Flow.
@@ -369,7 +389,7 @@ vertices / 32,768 triangles. The model pivot resolves against the undeformed
 source shape and remains stable while modifiers animate.
 
 Procedural Texture defaults to 256×256; its size is a power of two from 16 to
-1024. A texture holds up to 32 operations and 8 noise octaves. A material can sample up to four textures.
+1024. A [noise](#noise) has up to 16 octaves. A material can sample up to four textures.
 Materials are unlit, with Alpha, Additive, Opaque or Masked [blending](#blending) and single- or double-sided
 geometry. Only the material decides this, on every renderer and in every engine. Over-budget recipes report errors instead of silently
 truncating geometry or freezing animation.

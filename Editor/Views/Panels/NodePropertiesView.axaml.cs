@@ -97,6 +97,9 @@ public partial class NodePropertiesView : UserControl
         ParticleTopologyHost.Content = topologyVisible
             ? new LiberaFx.Views.Graph.ParticleTopologyEditorView(pane!.Graph, node!.Id) : null;
         ParticleTopologyHost.IsVisible = topologyVisible;
+        var noise = node is not null && pane!.Graph.Nodes.Contains(node) && node.BaseDefinition.Kind.Value is NoiseCard.Kind or NoiseCard.CurlKind;
+        NoiseToolsHost.Content = noise ? LiberaFx.Views.Procedural.NoiseCardTools.ForNode(pane!.Graph, node!) : null;
+        NoiseToolsHost.IsVisible = noise;
         RefreshMaterialParameters();
         // #341: a Ribbon card of particles has links too; a Direct Draw's has no particles.
         var renderer = node is not null && (LiberaFx.Models.Graph.CpuParticleSchema.IsRenderer(node.Definition.Kind) ||

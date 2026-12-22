@@ -169,6 +169,11 @@ If it says that the edit history has compressed steps, add `--drop-history`: the
 Keep a copy of your projects before you convert them. A project whose textures and materials are converted already can be
 converted again for its models.
 
+**Noises.** The script also turns the old image noises (Value Noise, Gradient Noise, Cellular, Cell Edges, Fractal, Ridged and Curl)
+into [Noise and Curl Noise](procedural-resources.md#noise). Their pictures change, because every noise now tiles. The script
+keeps grain, contrast and speed about the same; for a Fractal it moves the positions of the Color Ramp behind it, or adds a
+ramp of greys. Try another **Seed** where you do not like the new picture.
+
 ## "A project saved by an older preview has a number here" {#custom-slots}
 
 Renderers of GPU particles now choose a custom attribute by its name, not by the number 0, 1 or 2. This concerns

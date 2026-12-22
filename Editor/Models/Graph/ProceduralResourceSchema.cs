@@ -33,6 +33,9 @@ public sealed record ProceduralPixelOperation
     /// <summary>What the node does where it has a list to choose from: an index of <see cref="ProceduralResourceSchema.PixelMode"/>.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int Mode { get; init; }
+    /// <summary>A Noise or Curl Noise with a Scale of its own upwards. Off: the first Scale counts for both.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Stretch { get; init; }
     /// <summary>The curve of a Curve node, over an input from 0 to 1.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GpuCurveData? Curve { get; init; }
@@ -159,9 +162,9 @@ public static class ProceduralResourceSchema
         ColorRampKind => ("between", ["smooth", "linear", "step"]),
         CurveKind => ("outside", ["hold", "repeat"]),
         DisplaceKind => ("readMapAs", ["amount", "vector"]),
-        // The kinds of PixelNoise.lsl, by number.
+        // The kinds of PixelNoise.lsl, by number, and two that the compiler makes from other steps (NoiseCard).
         NoiseKind => ("noise", ["white", "value", "perlin", "simplex", "worleyF1", "worleyF2", "worleyF2MinusF1", "voronoiBorders",
-            "gabor", "fbm", "turbulence", "ridged"]),
+            "gabor", "fbm", "turbulence", "ridged", "voronoiCells", "blue"]),
         _ => null
     };
     /// <summary>The compiler's Output Channels operation: a fixed stage id, distinct from every authored one.</summary>
@@ -257,8 +260,8 @@ public static class ProceduralResourceSchema
             case DepthFadeKind: p[0] = .5f; break;
             case CameraFadeKind: p[0] = .2f; p[1] = .5f; break;
             case DisplaceKind: p[0] = .1f; p[2] = MapMiddle; break;
-            case NoiseKind: p[0] = p[1] = p[4] = 4; p[5] = .5f; p[9] = 2; break;
-            case CurlNoiseKind: p[0] = p[1] = p[4] = 4; p[5] = .5f; break;
+            case NoiseKind: p[0] = p[1] = p[4] = 4; p[5] = .5f; p[9] = 2; p[11] = 10; break;
+            case CurlNoiseKind: p[0] = p[1] = p[4] = 4; p[5] = .5f; p[11] = 10; break;
             case ScrollUvKind: p[1] = 1; p[2] = 10; break;
         }
         var name = "Parameter";
@@ -422,7 +425,7 @@ public static class ProceduralResourceSchema
                 (op.Kind == CurveKind) != (op.Curve is { Keys.Count: > 0 }) ||
                 op.Keys is { } keys && (op.Kind != ColorRampKind || !Finite([.. keys.SelectMany(key => new[] { key.Position, key.Red, key.Green, key.Blue, key.Alpha })], keys.Length * 5)) ||
                 op.Kind is NoiseKind or CurlNoiseKind && (op.Values[0] < 1 || op.Values[1] < 1 ||
-                    op.Values[4] is < 1 or > 8 || op.Values[4] != MathF.Floor(op.Values[4]) || op.Values[6] is not (0 or 1 or 2)) ||
+                    op.Values[4] is < 1 or > 16 || op.Values[4] != MathF.Floor(op.Values[4]) || op.Values[6] is not (0 or 1 or 2)) ||
                 op.Kind == 28 && (op.Values[0] is < 0 or > 3 || op.Values[0] != MathF.Floor(op.Values[0])) ||
                 SamplesTexture(op.Kind) && (op.Values[0] is < 0 or > 3 || op.Values[0] != MathF.Floor(op.Values[0])) ||
                 op.Kind == 44 && op.Values[0] is not (0 or 1) ||
@@ -473,6 +476,11 @@ public static class ProceduralResourceSchema
     /// <summary>The text key of a value of a modifier or an image operation. Solidify's Offset is another thing than an image's.</summary>
     public static string ParameterLabelKey(bool model, string name) => "Procedural.Parameter." + (!model && name == "Offset" ? "ImageOffset" : name);
 
+    /// <summary>The label of an image node's value: that of its node file, which the canvas, the stack and the pins share.</summary>
+    public static string PixelLabelKey(uint kind, string name) =>
+        GraphNodeDefinition.Find(new("Image" + PixelNames[kind]))?.Parameters.FirstOrDefault(parameter => parameter.Id == ProceduralGraph.ParameterId(name))?.DisplayNameKey
+        ?? ParameterLabelKey(false, name);
+
     public static string? PixelParameterName(int kind, int index)
     {
         string?[] names = kind switch
@@ -498,11 +506,11 @@ public static class ProceduralResourceSchema
         return index < names.Length ? names[index] : null;
     }
 
-    /// <summary>Whether a value of an image node can be a pin of its Procedural Texture or Material: all but a texture slot.</summary>
-    public static bool CanExpose(uint kind, int index) => !SamplesTexture(kind) && PixelParameterName((int)kind, index) is not null;
+    /// <summary>Whether a value of an image node can be a pin of its Procedural Texture or Material: all but a texture slot and a choice from a list.</summary>
+    public static bool CanExpose(uint kind, int index) => !SamplesTexture(kind) && !(kind == NoiseKind && index == 6) && PixelParameterName((int)kind, index) is not null;
 
     /// <summary>Whether a value of an image node is a pin of its Procedural Texture or Material: only if the user exposed it.</summary>
-    public static bool IsOuterPin(ProceduralPixelOperation op, int index) => CanExpose(op.Kind, index) && (op.Exposed >> index & 1) != 0;
+    public static bool IsOuterPin(ProceduralPixelOperation op, int index) => CanExpose(op.Kind, index) && (op.Exposed >> index & 1) != 0 && NoiseCard.Uses(op, index);
 
     /// <summary>Whether a value of a modifier is a pin of its Procedural Model: only if the user exposed it.</summary>
     public static bool IsOuterPin(ProceduralModifier modifier, int index) =>

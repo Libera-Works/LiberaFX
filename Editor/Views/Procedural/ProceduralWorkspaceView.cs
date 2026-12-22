@@ -183,7 +183,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         var op = r.Operations[index];
         var inputCount = ProceduralResourceSchema.PixelInputCount(op.Kind);
         var inputs = inputCount > 0
-            ? string.Join(", ", Enumerable.Range(0, inputCount).Select(c =>
+            ? string.Join(", ", Enumerable.Range(0, inputCount).Where(c => c == 0 || !NoiseCard.Has(op.Kind) || op.InputB > 0).Select(c =>
             {
                 var reg = ProceduralResourceSchema.PixelInput(op, c);
                 return reg == 0 ? T("Pixel.UV") : $"#{Number((int)reg - 1)}";
@@ -215,6 +215,11 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         {
             var op = r.Operations[index];
             if (!string.IsNullOrWhiteSpace(op.Name)) list.Add(T("Pixel." + ProceduralResourceSchema.PixelNames[op.Kind]));
+            if (op.Kind == ProceduralResourceSchema.NoiseKind)
+            {
+                var kind = ProceduralResourceSchema.PixelMode(op.Kind)!.Value.Names[op.Mode];
+                list.Add(LocalizationService.Shared.Get("PictureNodes.Noise." + char.ToUpperInvariant(kind[0]) + kind[1..]));
+            }
         }
         return list;
     }
@@ -825,14 +830,20 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 else
                 {
                     var op = r.Operations[index];
+                    var noise = NoiseCard.Has(op.Kind);
                     var sources = new[] { T("Pixel.UV") }.Concat(r.Operations.Take(slot).Select((source, i) =>
                         StageLabel(i, "Pixel." + ProceduralResourceSchema.PixelNames[source.Kind], source.Name))).ToArray();
                     for (var c = 0; c < ProceduralResourceSchema.PixelInputCount(op.Kind); ++c)
                     {
                         var component = c;
-                        var label = op.Kind >= ProceduralResourceSchema.DisplaceKind ? PixelInputKey(op.Kind, c) : op.Kind is >= 40 and <= 42 ? "Component" + "XYZW"[c] : c == 0 ? "InputA" : op.Kind == 39 ? "Phase" : "InputB";
-                        Choice(stage, label, sources, (int)ProceduralResourceSchema.PixelInput(op, c),
+                        var label = noise && c == 1 ? "SeedInput" : op.Kind >= ProceduralResourceSchema.DisplaceKind ? PixelInputKey(op.Kind, c) : op.Kind is >= 40 and <= 42 ? "Component" + "XYZW"[c] : c == 0 ? "InputA" : op.Kind == 39 ? "Phase" : "InputB";
+                        Choice(stage, label, noise && c == 1 ? sources.Skip(1).Prepend(T("SeedInputNone")) : sources, (int)ProceduralResourceSchema.PixelInput(op, c),
                             v => Pixel(slot, x => ProceduralResourceSchema.WithPixelInput(x, component, (uint)v)));
+                    }
+                    if (noise)
+                    {
+                        NoiseInspector(stage, slot, r);
+                        continue;
                     }
                     if (PictureNodeEditor.Has(op.Kind)) PictureEditor(stage, slot, op);
                     else if (ProceduralResourceSchema.PixelMode(op.Kind) is { } mode) ModeChoice(stage, slot, op, mode);
@@ -861,7 +872,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                     var parameter = Model ? ModelParameter(kind, j) : PixelParameter(kind, j);
                     if (parameter is null || !Model && kind is 28 or 44 or 45 && j == 0 || Model && (j == 15 || j >= 12 && (_rows[index + 1].Modifier!.Flags & 2) == 0)) continue;
                     var component = j;
-                    var label = parameter is null ? T("Value") + " " + j : LocalizationService.Shared.Get(ProceduralResourceSchema.ParameterLabelKey(Model, parameter));
+                    var label = parameter is null ? T("Value") + " " + j : LocalizationService.Shared.Get(Model ? ProceduralResourceSchema.ParameterLabelKey(true, parameter) : ProceduralResourceSchema.PixelLabelKey((uint)kind, parameter));
                     Number(stage, label, data[j], v =>
                     {
                         if (Model) Modify(slot, x => { var a = (float[])x.Values.Clone(); a[component] = v; return x with { Values = a }; });

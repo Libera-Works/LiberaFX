@@ -64,6 +64,7 @@ public sealed class ParameterEditorHost : ContentControl
                 : InspectorEditors.CreateNamedEditor(parameter, editorKind);
         _pluginEditor = custom as InspectorEditorHost;
         var editor = custom ?? (editorKind == "choices" ? CreateChoiceEditor(parameter) :
+            editorKind == "pictures" ? LiberaFx.Views.Procedural.NoiseCardTools.KindEditor(parameter) :
             editorKind == "font" ? CreateFontEditor(parameter) :
             editorKind == "slider" ? CreateSlider(parameter) : CreateStandard(parameter));
         editor.Bind(IsEnabledProperty, new Binding(nameof(parameter.CanEditValue)));
@@ -81,13 +82,13 @@ public sealed class ParameterEditorHost : ContentControl
         _missingEditorMessage = new TextBlock
         {
             IsVisible = custom is null && (editorKind?.StartsWith("inspector:", StringComparison.Ordinal) == true ||
-                editorKind is not (null or "slider" or "text" or "radio" or "multiline" or "choices" or "font")),
+                editorKind is not (null or "slider" or "text" or "radio" or "multiline" or "choices" or "pictures" or "font")),
             TextWrapping = TextWrapping.Wrap
         };
         _missingEditorMessage.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("EffectErrorBrush"));
         var missing = _missingEditorMessage;
         missing.IsVisible = custom is null && (editorKind?.StartsWith("inspector:", StringComparison.Ordinal) == true ||
-            editorKind is not (null or "slider" or "text" or "radio" or "multiline" or "choices" or "font"));
+            editorKind is not (null or "slider" or "text" or "radio" or "multiline" or "choices" or "pictures" or "font"));
         var label = new TextBlock { FontWeight = FontWeight.Normal };
         label.Bind(TextBlock.TextProperty, new Binding(nameof(parameter.Name)));
         label.TextWrapping = TextWrapping.Wrap;

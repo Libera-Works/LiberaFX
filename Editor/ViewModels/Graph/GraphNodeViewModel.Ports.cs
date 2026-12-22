@@ -131,8 +131,10 @@ public sealed partial class GraphNodeViewModel
             }
             return ports.Select(port =>
             {
-                if (!ProceduralResourceSchema.TryParseScalarPort(port.Id, out _, out _)) return port;
-                var localizedName = LocalizationService.Shared.GetOrDefault(ProceduralResourceSchema.ParameterLabelKey(model, port.Name), port.Name);
+                if (!ProceduralResourceSchema.TryParseScalarPort(port.Id, out var stage, out _)) return port;
+                var kind = model ? null : ChildGraph?.Nodes.FirstOrDefault(node => node.Id == stage) is { } image ? ProceduralPixelGraph.Operator(image.Kind) : null;
+                var localizedName = LocalizationService.Shared.GetOrDefault(kind is { } pixel ? ProceduralResourceSchema.PixelLabelKey(pixel, port.Name)
+                    : ProceduralResourceSchema.ParameterLabelKey(model, port.Name), port.Name);
                 var localizedHeader = LocalizeHeader(port.GroupHeader);
                 return port with { Name = localizedName, GroupHeader = localizedHeader };
             }).ToArray();

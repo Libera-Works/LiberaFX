@@ -288,7 +288,7 @@ internal static class PictureNodeControlTests
 
     private static void Choice()
     {
-        var model = new PictureChoiceViewModel(NoiseKindOptions.Create(), "Perlin");
+        var model = new PictureChoiceViewModel(NoiseKindOptions.Create(), "perlin");
         var chosen = new List<string>();
         model.Chosen += chosen.Add;
         var view = new PictureChoiceView(model);
@@ -303,17 +303,17 @@ internal static class PictureNodeControlTests
                 Require(ReferenceEquals(view.List.SelectedItem, model.Selected), "the list opens at the value");
             }
             Open();
-            Require(view.List.GetRealizedContainers().Count() == NoiseKindOptions.Ids.Count &&
+            Require(view.List.GetRealizedContainers().Count() == NoiseKindOptions.Create().Count &&
                 view.List.GetRealizedContainers().All(item => !string.IsNullOrEmpty(AutomationProperties.GetName(item))), "every picture has a name");
             Press(view.List, Key.Down);
             Press(view.List, Key.Left);
             Require(chosen.Count == 0 && view.List.SelectedIndex == 6, "the arrow keys only move: " + view.List.SelectedIndex);
             Press(view.List, Key.Escape);
-            Require(chosen.Count == 0 && model.SelectedId == "Perlin", "Escape chooses nothing");
+            Require(chosen.Count == 0 && model.SelectedId == "perlin", "Escape chooses nothing");
             Open();
             Press(view.List, Key.End);
             Press(view.List, Key.Enter);
-            Require(chosen.SequenceEqual(["Blue"]) && !view.Flyout!.IsOpen, "Enter chooses and closes");
+            Require(chosen.SequenceEqual(["blue"]) && !view.Flyout!.IsOpen, "Enter chooses and closes");
             Open();
             var item = view.List.ContainerFromIndex(1)!;
             // The list is in a popup of its own, which is not a Window, so the events are raised here.
@@ -322,9 +322,9 @@ internal static class PictureNodeControlTests
                 new(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None, 1));
             item.RaiseEvent(new PointerReleasedEventArgs(item, pointer, item, new Point(9, 9), 2,
                 new(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased), KeyModifiers.None, MouseButton.Left));
-            Require(chosen.SequenceEqual(["Blue", "Value"]), "a click chooses: " + string.Join(", ", chosen));
+            Require(chosen.SequenceEqual(["blue", "value"]), "a click chooses: " + string.Join(", ", chosen));
             model.Choose(model.Selected!);
-            model.SelectedId = "White";
+            model.SelectedId = "white";
             Require(chosen.Count == 2 && AutomationProperties.GetName(view)!.EndsWith(T("Noise.White"), StringComparison.Ordinal), "the same value and Undo are no edits");
             model.SelectedId = "FromANewerEditor";
             Require(AutomationProperties.GetName(view)!.EndsWith("FromANewerEditor", StringComparison.Ordinal), "a kind that is not known is shown and kept");
@@ -437,49 +437,6 @@ internal static class PictureNodeControlTests
         Require(!source.Followed, "the closed marks leave the source");
     }
 
-    // Small stand-ins for the pictures that the owner draws with the real kinds.
-    private static ProceduralTexturePreviewFrame Noise(string kind, int size)
-    {
-        const int cells = 5;
-        static double Hash(int x, int y, int salt)
-        {
-            var h = (uint)(((x % cells + cells) % cells) * 374761393 + ((y % cells + cells) % cells) * 668265263 + salt * 1274126177);
-            h = (h ^ h >> 13) * 1274126177u;
-            return (h ^ h >> 16) / (double)uint.MaxValue;
-        }
-        static double Soft(double u, double v, int salt)
-        {
-            var (x, y) = ((int)Math.Floor(u), (int)Math.Floor(v));
-            var (a, b) = (u - x, v - y);
-            (a, b) = (a * a * (3 - 2 * a), b * b * (3 - 2 * b));
-            double Row(int row) => Hash(x, row, salt) * (1 - a) + Hash(x + 1, row, salt) * a;
-            return Row(y) * (1 - b) + Row(y + 1) * b;
-        }
-        var salt = kind.Sum(letter => letter);
-        var pixels = new byte[size * size * 4];
-        for (var i = 0; i < size * size; i++)
-        {
-            var (u, v) = ((i % size + .5) / size * cells, (i / size + .5) / size * cells);
-            var (first, second, cell) = (9d, 9d, 0d);
-            for (var y = (int)v - 1; y <= (int)v + 1; y++)
-                for (var x = (int)u - 1; x <= (int)u + 1; x++)
-                {
-                    var far = Math.Sqrt(Math.Pow(x + Hash(x, y, 1) - u, 2) + Math.Pow(y + Hash(x, y, 2) - v, 2));
-                    if (far < first) (first, second, cell) = (far, first, Hash(x, y, 3)); else if (far < second) second = far;
-                }
-            var value = kind switch
-            {
-                "White" => Hash((int)u, (int)v, salt), "WorleyF1" => first, "WorleyF2" => second * .8, "WorleyF2MinusF1" => second - first,
-                "VoronoiCells" => cell, "VoronoiBorders" => second - first < .08 ? 0 : 1, "Gabor" => .5 + .5 * Math.Sin((u + Soft(u, v, salt)) * 12),
-                "Blue" => new Random(i).NextDouble(), "Ridged" => 1 - Math.Abs(2 * Soft(u, v, salt) - 1), "Turbulence" => Math.Abs(2 * Soft(u, v, salt) - 1),
-                _ => Soft(u, v, salt)
-            };
-            pixels[i * 4] = pixels[i * 4 + 1] = pixels[i * 4 + 2] = (byte)(Math.Clamp(value, 0, 1) * 255);
-            pixels[i * 4 + 3] = 255;
-        }
-        return new(size, size, pixels, false);
-    }
-
     private static void Capture(string directory, string language)
     {
         Directory.CreateDirectory(directory);
@@ -490,8 +447,8 @@ internal static class PictureNodeControlTests
             bitmap.Save(Path.Combine(directory, $"{name}-{language}.png"), PngBitmapEncoderOptions.Default);
         }
         var options = NoiseKindOptions.Create();
-        foreach (var option in options) option.Picture = ProceduralPictureFile.ToBitmap(Noise(option.Id, 72));
-        var choice = new PictureChoiceView(new(options, "Fbm"));
+        foreach (var option in options) option.Picture = ProceduralPictureFile.ToBitmap(NoiseKindPictures.Render(option.Id, 72));
+        var choice = new PictureChoiceView(new(options, "fbm"));
         With(choice, window =>
         {
             Save(window, "picture-choice-closed");
@@ -510,8 +467,8 @@ internal static class PictureNodeControlTests
         var curve = new UnitCurveViewModel(new(new GpuCurveData { Keys = [new(0, 0, 0, 0), new(.35, .15, 1, 1), new(.6, .95), new(1, 1)] }));
         With(new UnitCurveView(curve), window => Save(window, "unit-curve"), 380, 330);
 
-        var picture = new CardPictureView { RenderForFile = (size, _) => Noise("Perlin", size) };
-        picture.Show(Noise("Perlin", 128));
+        var picture = new CardPictureView { RenderForFile = (size, _) => NoiseKindPictures.Render("perlin", size) };
+        picture.Show(NoiseKindPictures.Render("perlin", 128));
         With(picture, window =>
         {
             Save(window, "card-picture");

@@ -1,6 +1,6 @@
 # Procedural textures 2: Displace, Curve, one Noise card, no limits (#114, #357, #356)
 
-Status: design, 2026-12-22. Only stage N (the noise functions) is built; no engine uses it yet. Section 8 has the questions for the user and the answers.
+Status: design, 2026-12-22. "As built" says what exists. Section 8 has the questions for the user and the answers.
 Builds on [Procedural nodes](procedural-nodes.md) (stages 1 and 2 are built). This design replaces its stages 3 and 4 and
 its limit numbers. The tile and shape nodes of #348 are not built here, but the format has their place.
 
@@ -104,7 +104,7 @@ The card shows its picture as 2 × 2 tiles on request, and can save it as PNG.
 ### Which kinds go into the shader
 
 The catalogue has 16 names. Fifteen are formulas and go in, as seven functions. **Blue** is not a formula but a ranked
-picture. It is bundled as an image, and choosing it makes a Texture Sample.
+picture. It is bundled as an image; stage D below says how it gets into a program.
 
 | Names | Function | Hashes | Instructions | Compared with Perlin |
 | --- | --- | --- | --- | --- |
@@ -146,6 +146,33 @@ kind of its own: it is the cell value of Worley F1. The Worley kinds return the 
 - **Shader size.** With loops kept as loops, all kinds together are 797 instructions, and a shader with Gabor alone is 126.
   So Gabor is slow to run, not large to compile.
 - `liberafx_pixel_noise_tests --sheet file.pgm` writes the picture of all kinds, `--bits` the numbers to record.
+
+### As built (stage D)
+
+The node files have the names, defaults and conditions of the values, and the stack, the canvas and the pins read them
+there. `NoiseCard.cs` has the rules the compiler shares with the card, `NoisePresets.cs` the presets. Test: `--noise-card`.
+
+- **Hidden, not grey.** A value that the kind does not use is not shown, and is not a pin. It keeps its number.
+- **Blue is in the program, not a Texture Sample.** A Procedural Texture has no texture input, and an engine only gets a picture as an
+  imported asset. So the 64 × 64 ranks stand in the program's rows as a held curve of 4,096 samples, read with operations that
+  exist. That is 16 KB for a program that uses it, and works in textures, materials, the preview and every engine alike. The Scale is the
+  next multiple of 64. `Tools/Write-BlueNoise.py` writes the picture (void and cluster).
+- **Curl** is multiplied by 0.1 and its middle is 0.5. With 4 octaves 99.5% of the places are within 0 to 1. More octaves
+  or a higher Gain go beyond, which a material keeps and a texture cuts off.
+- **Cells.** The Worley kinds and Voronoi show one number as a grey. The other numbers of the row are #348's outputs.
+- **Alpha** has the number too, as with the other patterns, so Noise × Radial is a soft puff without a further node.
+- **Octaves** go to 16. The card says from which one on a texture of this resolution does not change.
+- A noise read by a Color Ramp costs no extra step for its grey, so the costs of section 1 stay.
+
+**The old noises** in 14 samples and the same 14 past assets were converted once with `Tools/Convert-ProceduralGraphs.py`. All were
+Fractals. Measured on 512 × 512 pictures, 9 cells of the new fBm have the grain of 16 of the old one. The old one got greyer with each octave, the new
+one keeps its contrast, so the script moves the ramp's positions or adds a ramp of greys. These settings were chosen by eye afterwards:
+
+- Smoke puffs: Seed 56, which has their old density. They keep the ramp of greys: without it they get hard and stringy.
+- Beam: 3 × 1 and Seed 2, so its streaks run along it.
+- Tornado's streaks: 1 × 15 and Seed 2, long and thin.
+- Toon flame: fBm, 4 × 2, 2 octaves, Seed 40, greys from 0.3 to 0.8, Linear 2.8 (3.5 before). It was chosen by the whole life of 24
+  particles: a ragged body that burns down to a wisp. A Value noise of one layer stayed in one piece, but looked like an egg.
 
 ## 4. No limit on operations: the new form
 
