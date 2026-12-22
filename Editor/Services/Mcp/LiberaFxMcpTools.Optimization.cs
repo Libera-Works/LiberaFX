@@ -15,8 +15,7 @@ public sealed partial class LiberaFxMcpTools
     [Description("Compare default distribution export with CPU kernel fusion disabled for the current graph and its descendants. Reports actual package/CPU byte counts without editing nodes, navigating or changing history. Smaller binary size is not a measured frame-time improvement. Read at effect scope for CPU/GPU containers; isolated stage attributes cannot compile as an effect.")]
     public static async Task<string> AnalyzeOptimization(ActiveGraphProvider activeGraph)
     {
-        var snapshot = await ChatMcpExecution.InvokeAsync(() => activeGraph.Graph.CreateCurrentSnapshot() with
-            { AutoDestroyWhenIdle = activeGraph.Graph.AutoDestroyWhenIdle });
+        var snapshot = await ChatMcpExecution.InvokeAsync(activeGraph.Graph.CreateCompileSnapshot);
         try
         {
             var original = SpawnableGroupPackage.Compile(snapshot,

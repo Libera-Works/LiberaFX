@@ -133,6 +133,10 @@ internal static partial class EmitShapeTests
             Require(Value("pick") == "points", "A pick is set with one press.");
         }
         finally { window.Close(); }
+        // What an assistant compiles is the canvas, which does not show the Attribute Graph.
+        workspace.NavigateToGraph(0);
+        Require(SpawnableGroupPackage.Compile(workspace.CreateCompileSnapshot()).CpuPrograms.SequenceEqual(SpawnableGroupPackage.Compile(workspace.CreateSnapshot()).CpuPrograms),
+            "The graph on the canvas compiles with the shapes of the document.");
 
         VerifyGpuEditor();
     }

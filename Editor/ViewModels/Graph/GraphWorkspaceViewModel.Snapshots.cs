@@ -46,6 +46,19 @@ public sealed partial class GraphWorkspaceViewModel
         return _rootSnapshot;
     }
 
+    /// <summary>The graph on the canvas as an effect of its own: with the containers that no canvas shows, and with the World and
+    /// Attribute graphs of the document, which any scope can read.</summary>
+    public GraphSnapshot CreateCompileSnapshot()
+    {
+        var root = _document.CreateSnapshot();
+        var level = GraphLayers.KeepHidden(CreateCurrentSnapshot(), GraphAt(root, _graphPath));
+        return level with
+        {
+            Nodes = [.. level.Nodes, .. GraphLayers.Containers(root).Where(layer => level.Nodes.All(node => node.Id != layer.Id))],
+            AutoDestroyWhenIdle = AutoDestroyWhenIdle, FixedStepRate = FixedStepRate, FixedStepMaxSteps = FixedStepMaxSteps
+        };
+    }
+
     public GraphSnapshot CreateCurrentSnapshot()
     {
         var nodes = Nodes

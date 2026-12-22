@@ -141,19 +141,11 @@ public sealed partial class LiberaFxMcpTools
             return EncodeGraph(graph.CreateCurrentSnapshot()).ToJsonString(JsonOptions);
         });
 
-    // The current graph level has no layer containers; its Point Sets come from the document's Attribute Graph.
-    private static VfxCompileOptions? DocumentOptions(GraphWorkspaceViewModel graph)
-    {
-        var root = graph.Document.CreateSnapshot();
-        return GraphLayers.Find(root, GraphLayer.Attribute) is null ? null
-            : VfxCompileOptions.Distribution with { PointSets = PointSetTable.Extract(root) };
-    }
-
     [McpServerTool(Name = "libera_graph_compile", ReadOnly = true, OpenWorld = false)]
     [Description("Compile the current graph to an LFXP effect package. gameIoPorts lists the named Game I/O ports (nodes in the root, a Graph Group or a Spawnable Group; one name is one port. In a Spawnable Group inputs reach every running instance, an Output Signal sends one event per instance that fires, and an Output Property has the value of the youngest running instance); a signal with a Value Type (valueType on Input/Output Signal and Instance Input/Output Signal: Float, Vector2-4, Color, Matrix, World Position) is followed by its value port with the same name and isSignalValue true. The game fires such a signal with exactly that many values; each firing keeps its own value. An effect accepts 256 valued firings a frame unless the platform profile's signalValuesPerFrame (1-65536) sets another limit; one more returns QueueRejected and is counted (counter signalValueRejects). Launchers (#257: place once, emit through valued signals into Spawnable Groups) need autoDestroyWhenIdle false, else the effect ends when nothing is alive; for hundreds of game objects a frame send points (External Points) instead; see docs emit-without-new-effects.")]
     public static async Task<string> CompileGraph(ActiveGraphProvider activeGraph)
     {
-        var (snapshot, options) = await ChatMcpExecution.InvokeAsync(() => (activeGraph.Graph.CreateCurrentSnapshot(), DocumentOptions(activeGraph.Graph)));
+        var (snapshot, options) = await ChatMcpExecution.InvokeAsync(() => (activeGraph.Graph.CreateCompileSnapshot(), VfxCompileOptions.Distribution));
         try
         {
             var package = SpawnableGroupPackageBinary.RequireGlobalsReadable(SpawnableGroupPackage.Compile(snapshot, options: options));
@@ -198,9 +190,7 @@ public sealed partial class LiberaFxMcpTools
     public static async Task<string> CompileSpawnable(ActiveGraphProvider activeGraph)
     {
         var (snapshot, options, document) = await ChatMcpExecution.InvokeAsync(() =>
-            (activeGraph.Graph.CreateCurrentSnapshot() with { AutoDestroyWhenIdle = activeGraph.Graph.AutoDestroyWhenIdle,
-                FixedStepRate = activeGraph.Graph.FixedStepRate, FixedStepMaxSteps = activeGraph.Graph.FixedStepMaxSteps },
-             DocumentOptions(activeGraph.Graph), activeGraph.Graph.CreateSnapshot()));
+            (activeGraph.Graph.CreateCompileSnapshot(), VfxCompileOptions.Distribution, activeGraph.Graph.CreateSnapshot()));
         try
         {
             var package = SpawnableGroupPackageBinary.RequireGlobalsReadable(SpawnableGroupPackage.Compile(snapshot, options: options));
