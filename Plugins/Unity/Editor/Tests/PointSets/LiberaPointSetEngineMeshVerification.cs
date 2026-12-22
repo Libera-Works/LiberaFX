@@ -61,6 +61,7 @@ namespace LiberaFx.Unity.Editor
                 owner.SetActive(true);
                 Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
                 CheckTip(directory);
+                CheckRow(directory, cube);
                 startTime = Time.time;
                 EditorApplication.update += Check;
             }
@@ -123,6 +124,36 @@ namespace LiberaFx.Unity.Editor
                 if (index == 0) Debug.Log($"TIP particle 0 {position}");
             }
             Require(count == 256 && onTip == count, $"Every particle starts on the cone's tip: {onTip} of {count}.");
+            UnityEngine.Object.DestroyImmediate(owner);
+        }
+
+        // #192: three copies of the cube, 2 m along X and 4 m along Z apart, made by a Procedural Model of the Attribute Graph.
+        static void CheckRow(string directory, Mesh cube)
+        {
+            var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+            typeof(LiberaFxUnityBindingAsset).GetField("renderAssets", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .SetValue(bindings, new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = "/Engine/BasicShapes/Cube.Cube", mesh = cube } });
+            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, "engine-mesh-row.lfxp")));
+            var owner = new GameObject("Row of cubes");
+            owner.SetActive(false);
+            var row = owner.AddComponent<LiberaFxSpawnableComponent>();
+            Require(row.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, "Configure the row effect: " + row.LastError);
+            owner.SetActive(true);
+            Require(row.Play() == NativeResult.Ok, "Play the row effect: " + row.LastError);
+            Require(row.AdvancePreview(1 / 60d) == NativeResult.Ok, "Advance the row effect: " + row.LastError);
+            var nodeId = new NativeSignal(File.ReadAllText(Path.Combine(directory, "engine-mesh-row.system.txt")).Trim()).Id;
+            Require(row.InspectCpuParticleCount(nodeId, out var count) == NativeResult.Ok, "Count the row particles.");
+            var copies = new int[3];
+            for (var index = 0u; index < count; ++index)
+            {
+                Require(row.InspectCpuParticle(nodeId, index, out var particle) == NativeResult.Ok, "Read a row particle.");
+                var copy = Mathf.Clamp(Mathf.RoundToInt((float)particle.PositionX / 2), 0, 2);
+                var place = new Vector3((float)particle.PositionX, (float)particle.PositionY, (float)particle.PositionZ) - new Vector3(2, 0, 4) * copy;
+                if (Mathf.Abs(Mathf.Max(Mathf.Abs(place.x), Mathf.Max(Mathf.Abs(place.y), Mathf.Abs(place.z))) - 0.5f) < 1e-3f) copies[copy]++;
+            }
+            Debug.Log("ROW particles on the copies: " + string.Join(", ", copies));
+            Require(count == 256 && copies.Sum() == count && copies.Min() > 40, $"Every particle starts on a copy of the cube, and each copy has particles: {string.Join(", ", copies)} of {count}.");
             UnityEngine.Object.DestroyImmediate(owner);
         }
 

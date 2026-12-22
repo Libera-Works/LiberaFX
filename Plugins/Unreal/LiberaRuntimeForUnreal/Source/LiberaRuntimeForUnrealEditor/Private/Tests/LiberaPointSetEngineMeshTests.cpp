@@ -175,6 +175,33 @@ bool FLiberaPointSetEngineMeshTest::RunTest(const FString &)
     TestEqual(TEXT("Every particle starts on the cone's tip, on the effect's up axis"), atTip, static_cast<int32>(count));
     tip->Stop();
 
+    // #192: three copies of the cube, 2 m along X and 4 m along Z apart, made by a Procedural Model of the Attribute Graph.
+    FString rowText;
+    FGuid rowSystem;
+    if (!TestTrue(TEXT("Read row system id"), FFileHelper::LoadFileToString(rowText, *FPaths::Combine(directory, TEXT("engine-mesh-row.system.txt")))) ||
+        !TestTrue(TEXT("Parse row system id"), FGuid::Parse(rowText.TrimStartAndEnd(), rowSystem)))
+        return false;
+    auto *row = SpawnEngineMeshEffect(*this, *world, FPaths::Combine(directory, TEXT("engine-mesh-row.lfxp")), false);
+    if (!row) return false;
+    Step(*world, *row, 1);
+    TestTrue(FString::Printf(TEXT("Row no error (%s)"), *row->LastError), row->LastError.IsEmpty());
+    count = 0;
+    TestEqual(TEXT("Read row particles"), row->ReadCpuParticleBatch(FGuid(), 0, rowSystem, 0, snapshots, nullptr, UE_ARRAY_COUNT(snapshots), count),
+              ELiberaRuntimeResult::Ok);
+    int32 copies[3]{};
+    for (SIZE_T i = 0; i < count; ++i)
+    {
+        const auto *p = snapshots[i].position;
+        const auto copy = FMath::Clamp(FMath::RoundToInt32(p[0] / 2), 0, 2);
+        const auto extent = FMath::Max3(FMath::Abs(p[0] - copy * 2), FMath::Abs(p[1]), FMath::Abs(p[2] - copy * 4));
+        copies[copy] += FMath::Abs(extent - 0.5) < 1e-3 ? 1 : 0;
+    }
+    AddInfo(FString::Printf(TEXT("Row: %d particles, on the copies %d, %d, %d"), static_cast<int32>(count), copies[0], copies[1], copies[2]));
+    TestEqual(TEXT("The row burst is alive"), static_cast<int32>(count), 256);
+    TestEqual(TEXT("Every particle starts on a copy of the cube"), copies[0] + copies[1] + copies[2], static_cast<int32>(count));
+    TestTrue(TEXT("Each copy has particles"), FMath::Min3(copies[0], copies[1], copies[2]) > 40);
+    row->Stop();
+
     if (GUsingNullRHI)
     {
         AddWarning(TEXT("GPU particles need a real RHI."));

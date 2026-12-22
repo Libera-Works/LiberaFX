@@ -21,7 +21,7 @@ internal static class PointSetEngineMeshTip
     {
         var graph = PointSetGpuTests.EngineMesh(ParticleSamples.Create("CpuMeshSurface"), ConeIdentity);
         graph = PointSetCompilationTests.Weighted(graph, "Position", "y", TipHeight, TipHeight);
-        return Rewrite(graph);
+        return Still(graph, "vertex");
     }
 
     public static void Write(string directory)
@@ -33,17 +33,17 @@ internal static class PointSetEngineMeshTip
             graph.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id.ToString("D"));
     }
 
-    // Pick mesh points rather than places on the surface (a weighted triangle that touches the tip would spread the
-    // particles down the cone's side), and launch them at 0 m/s without gravity so each engine reads them where they were born.
-    private static GraphSnapshot Rewrite(GraphSnapshot graph) => graph with
+    // Launch the particles at 0 m/s without gravity, so each engine reads them where they were born. The tip picks mesh points
+    // rather than places on the surface: a weighted triangle that touches the tip would spread them down the cone's side.
+    internal static GraphSnapshot Still(GraphSnapshot graph, string? domain = null) => graph with
     {
         Nodes = graph.Nodes.Select(node =>
         {
             var next = node;
-            if (node.Kind.Value == "PointSetSample") next = With(next, "domain", "string", "vertex");
+            if (domain is not null && node.Kind.Value == "PointSetSample") next = With(next, "domain", "string", domain);
             if (node.Kind.Value == "MultiplyVector3" && node.Name == "Outward speed") next = With(next, "b", "vector3", new double[] { 0, 0, 0 });
             if (node.Kind.Value == "CpuParticleIntegrateMotion") next = With(next, "acceleration", "vector3", new double[] { 0, 0, 0 });
-            return next.ChildGraph is { } child ? next with { ChildGraph = Rewrite(child) } : next;
+            return next.ChildGraph is { } child ? next with { ChildGraph = Still(child, domain) } : next;
         }).ToArray()
     };
 

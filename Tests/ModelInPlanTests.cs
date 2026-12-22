@@ -63,6 +63,30 @@ internal static class ModelInPlanTests
         return petals with { Connections = [.. petals.Connections.Where(edge => edge.TargetNodeId != drawn)], Nodes = [.. petals.Nodes.Select(node => ProceduralGraph.IsModel(node.Kind) ? node with { Name = model.Name, ChildGraph = model.ChildGraph } : node), layer] };
     }
 
+    /// <summary>
+    /// engine-mesh-row.lfxp of the three "engine mesh in a Point Set" tests: the particles of the CpuMeshSurface sample start on
+    /// three copies of the engine's 1 m cube, at (0, 0, 0), (2, 0, 4) and (4, 0, 8), and stay there.
+    /// </summary>
+    public static void WriteEngineFixture(string directory)
+    {
+        var graph = PointSetGpuTests.EngineMesh(ParticleSamples.Create("CpuMeshSurface"));
+        var layer = GraphLayers.Find(graph, GraphLayer.Attribute)!;
+        var child = layer.ChildGraph!;
+        var mesh = child.Nodes.Single(node => node.Kind.Value == PointSetTable.EngineMeshKind);
+        static NodeParameterSnapshot Offset(int index, float value) => new(ProceduralGraph.ParameterId(ProceduralResourceSchema.ModelParameterName(10, index)!), "float", Json(value));
+        var row = From("Cube", "Row", Node("GeometryArray", "Copies", new NodeParameterSnapshot("count", "int", Json(3)), Offset(0, 2), Offset(2, 4)));
+        var cube = Node(PointSetTable.OutputKind, "Cube", Text("name", "Cube"));
+        var points = GraphNodeDefinition.Find(row.Kind)!.OutputPorts?.FirstOrDefault()?.Id ?? "value";
+        child = child with
+        {
+            Nodes = [.. child.Nodes, row, cube],
+            Connections = [.. child.Connections.Select(edge => edge.SourceNodeId == mesh.Id ? edge with { SourceNodeId = row.Id, SourcePortId = points } : edge), new(mesh.Id, cube.Id, "model", "points")]
+        };
+        graph = PointSetEngineMeshTip.Still(graph with { Nodes = [.. graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = child } : node)] });
+        File.WriteAllBytes(Path.Combine(directory, "engine-mesh-row.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+        File.WriteAllText(Path.Combine(directory, "engine-mesh-row.system.txt"), graph.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id.ToString("D"));
+    }
+
     private static void Refusals()
     {
         static void Expect(string message, GraphSnapshot graph)
@@ -183,6 +207,7 @@ internal static class ModelInPlanTests
             float[] High(float[] points) => [.. Enumerable.Range(0, 3).Select(axis => points.Chunk(BakeFile.PointChannels).Max(point => point[axis]))];
             var rows = Set(0);
             Require(rows.Length == 36 * BakeFile.PointChannels && High(rows)[1] - Low(rows)[1] == 1, $"Three copies are a Point Set: {rows.Length / BakeFile.PointChannels} points.");
+            Require(Low(rows)[0] == 0 && High(rows)[0] == 11, $"The first copy stays where the mesh is: {Low(rows)[0]} to {High(rows)[0]}."); // the engine tests read it so
             Drawn();
             Require(Set(0).SequenceEqual(rows), "It stays as it is.");
             Supply(2);

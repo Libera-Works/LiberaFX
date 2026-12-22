@@ -3708,6 +3708,14 @@
         {
           "from": "point-set/engine-mesh-tip.system.txt",
           "to": "engine-mesh-tip.system.txt"
+        },
+        {
+          "from": "point-set/engine-mesh-row.lfxp",
+          "to": "engine-mesh-row.lfxp"
+        },
+        {
+          "from": "point-set/engine-mesh-row.system.txt",
+          "to": "engine-mesh-row.system.txt"
         }
       ],
       "repoFiles": [],

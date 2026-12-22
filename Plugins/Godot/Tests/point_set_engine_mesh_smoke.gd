@@ -106,6 +106,27 @@ func run() -> void:
 		return
 	tip.stop()
 
+	# #192: three copies of the cube, 2 m along X and 4 m along Z apart, made by a Procedural Model of the Attribute Graph.
+	var row: Variant = spawn("res://engine-mesh-row.lfxp", false)
+	if row == null:
+		return
+	if not check(row.advance(0.0) == 0, "Advance the row effect"):
+		return
+	var row_values: PackedFloat64Array = row.call("_test_read_cpu_particles", FileAccess.get_file_as_string("res://engine-mesh-row.system.txt").strip_edges())
+	var row_count := row_values.size() / 10
+	var copies := [0, 0, 0]
+	for i in row_count:
+		var p := Vector3(row_values[i * 10 + 1], row_values[i * 10 + 2], row_values[i * 10 + 3])
+		var copy := clampi(roundi(p.x / 2), 0, 2)
+		p -= Vector3(2, 0, 4) * copy
+		if absf(maxf(absf(p.x), maxf(absf(p.y), absf(p.z))) - 0.5) < 1e-3:
+			copies[copy] += 1
+	print("OBS: row ", row_count, " particles, on the copies ", copies)
+	if not check(row_count == 256 and copies.min() > 40 and copies[0] + copies[1] + copies[2] == row_count,
+			"Every particle starts on a copy of the cube, and each copy has particles"):
+		return
+	row.stop()
+
 	var gpu: Variant = spawn("res://gpu-engine-mesh.lfxp", true)
 	if gpu == null:
 		return
