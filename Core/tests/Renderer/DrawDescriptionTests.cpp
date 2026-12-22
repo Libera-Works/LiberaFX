@@ -534,6 +534,11 @@ void proceduralResources()
     require(procedural_adapter::textureSizeProblem(8192, 8192).empty());
     const auto problem = procedural_adapter::textureSizeProblem(8192, 4096);
     require(problem.find("8192 x 8192") != std::string::npos && problem.find("4096 x 4096") != std::string::npos);
+    // The graphics memory: exactly enough is fine, one byte less is not, and an engine that reports nothing refuses nothing.
+    constexpr auto needed = 512ull * 1024 * 1024;
+    require(procedural_adapter::textureMemoryProblem(8192, needed).empty() && procedural_adapter::textureMemoryProblem(8192, 0).empty());
+    const auto memory = procedural_adapter::textureMemoryProblem(8192, needed - 1);
+    require(memory.find("needs 512 MiB") != std::string::npos && memory.find("only 511 MiB") != std::string::npos);
     std::puts("procedural: ok");
 }
 

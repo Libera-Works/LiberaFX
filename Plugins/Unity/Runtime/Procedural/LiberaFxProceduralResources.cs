@@ -148,6 +148,12 @@ namespace LiberaFx.Unity
                     if (definition.resolution > SystemInfo.maxTextureSize)
                         throw new NotSupportedException($"A Procedural Texture has {definition.resolution} x {definition.resolution} pixels, but this device " +
                             $"can create at most {SystemInfo.maxTextureSize} x {SystemInfo.maxTextureSize}. Choose a smaller resolution on the texture.");
+                    // The text of Core's textureMemoryProblem. Unity reports only the size of the whole memory, in MiB, and 0 or less when unknown.
+                    var neededMemory = 8L * definition.resolution * definition.resolution;
+                    if (SystemInfo.graphicsMemorySize > 0 && neededMemory > SystemInfo.graphicsMemorySize * 1024L * 1024L)
+                        throw new NotSupportedException($"A Procedural Texture of {definition.resolution} x {definition.resolution} pixels needs " +
+                            $"{(neededMemory + 1048575) / 1048576} MiB of graphics memory, but only {SystemInfo.graphicsMemorySize} MiB are available " +
+                            "to this program. Choose a smaller resolution on the texture.");
                     var output = new RenderTexture(definition.resolution, definition.resolution, 0, RenderTextureFormat.ARGBHalf,
                         RenderTextureReadWrite.Linear) { name = "Libera FX " + definition.kind, enableRandomWrite = true,
                         wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear, useMipMap = false };

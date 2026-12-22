@@ -77,6 +77,17 @@ struct Definition
         " pixels, but this device can create at most " + std::to_string(deviceMaximum) + " x " + std::to_string(deviceMaximum) +
         ". Choose a smaller resolution on the texture.";
 }
+// Why the graphics memory cannot hold a Procedural Texture of this size, or empty when it can. available is what the graphics API gives
+// this program in bytes, and 0 when the engine does not report it: then nothing is refused here.
+[[nodiscard]] inline auto textureMemoryProblem(std::uint32_t resolution, std::uint64_t available) -> std::string
+{
+    constexpr auto mebibyte = std::uint64_t{1024} * 1024;
+    const auto needed = std::uint64_t{resolution} * resolution * 8; // RGBA16F, one level
+    if (available == 0 || needed <= available) return {};
+    return "A Procedural Texture of " + std::to_string(resolution) + " x " + std::to_string(resolution) + " pixels needs " +
+        std::to_string((needed + mebibyte - 1) / mebibyte) + " MiB of graphics memory, but only " + std::to_string(available / mebibyte) +
+        " MiB are available to this program. Choose a smaller resolution on the texture.";
+}
 inline auto rowCount(const Definition& definition) -> std::uint32_t { return static_cast<std::uint32_t>(definition.rows.size() / 4); }
 // #341: the particle values that a material reads, as libera_procedural_pixel_particle_rows counts them.
 inline auto particleRows(const Definition& definition) -> std::uint32_t

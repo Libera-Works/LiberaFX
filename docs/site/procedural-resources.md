@@ -447,7 +447,8 @@ Procedural Texture defaults to 256×256; its size is a power of two from 16 to
 
 A texture that moves or has a wired pin needs this memory once for each playing effect. A texture that never
 changes is shared. A device can have a lower limit. The engine then does not draw what uses the texture, and its log
-names both sizes; the texture never gets smaller by itself.
+names both sizes; the texture never gets smaller by itself. The same happens in Unreal and Unity when the graphics
+memory cannot hold the texture: the log names the memory it needs and the memory there is.
 
 A texture or material can have any number of steps. More steps cost more time: look at the
 mark above the preview. Only a picture of more than about 32,000 steps is refused. Each [noise](#noise) has up to 16 octaves. A material can sample up to four textures.

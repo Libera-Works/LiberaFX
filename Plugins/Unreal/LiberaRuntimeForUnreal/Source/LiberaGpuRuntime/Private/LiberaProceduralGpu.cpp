@@ -8,6 +8,8 @@
 #include "RenderGraphUtils.h"
 #include "RenderCommandFence.h"
 #include "RHIGlobals.h"
+#include "RHIStats.h"
+#include "DynamicRHI.h"
 #include "ShaderParameterStruct.h"
 #include "UObject/Package.h"
 
@@ -80,6 +82,14 @@ bool FLiberaProceduralGpu::Initialize(const LiberaProceduralPixelProgram& progra
         return false;
     }
     if (const auto problem = liberafx::procedural_adapter::textureSizeProblem(resolution, GetMax2DTextureDimension()); !problem.empty())
+    {
+        error = UTF8_TO_TCHAR(problem.c_str());
+        return false;
+    }
+    // The budget that the driver gives this program now, which is less than the card has. An RHI that does not know it leaves 0.
+    auto memory = FRHIMemoryStats{};
+    RHIGetMemoryStats(memory);
+    if (const auto problem = liberafx::procedural_adapter::textureMemoryProblem(resolution, memory.BudgetLocal); !problem.empty())
     {
         error = UTF8_TO_TCHAR(problem.c_str());
         return false;

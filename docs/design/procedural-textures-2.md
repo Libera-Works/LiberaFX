@@ -286,7 +286,12 @@ graphs with infinite, huge and tiny numbers, with and without this, in Core's CP
 As built (stage F): the size, the number of operations and `Limits.json` (`procedural-texture-size`, `pixel-program-rows`). The pixels of a
 texture no longer count in the 64 MiB that Core allows a configuration, nor in the effect budgets of Unity (128 MiB) and Godot (256 MiB): a
 4,096 texture alone was over it. Before an engine creates a texture it asks the device (`procedural_adapter::textureSizeProblem`) and
-logs both numbers. The octaves are stage D's.
+logs both numbers. `textureMemoryProblem` does the same for the graphics memory: Unreal gives it the budget that the driver reports for the
+program (`FRHIMemoryStats::BudgetLocal`), Unity the size of the whole memory, which is all it reports. The budget is not what is free at
+that moment, because an engine can move its streamed textures out.
+
+**At the merge of stage D: the limit of 8 octaves becomes 16**, the limit of the interpreter. It is in `ProceduralResourceSchema.Validate`,
+the names "(1–8)" of the parameter (EN and JA), `docs/procedural-resources.md` and `docs/site/procedural-resources.md` with its JA page.
 
 A bake that would hold the GPU too long is split into bands over several submissions. This is needed: a very large program in one
 dispatch can make the system reset the graphics driver. Bands cannot help a material, so its red mark says it plainly.
