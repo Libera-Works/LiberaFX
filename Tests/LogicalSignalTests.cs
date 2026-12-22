@@ -444,6 +444,7 @@ internal static class LogicalSignalTests
             Signal(FixtureIds.GuardedAndReset, "Guarded AND reset"),
             Signal(FixtureIds.GuardedNumberSignal, "Guarded number event"),
             Signal(FixtureIds.GuardedNumberReset, "Guarded number reset"),
+            Node(GraphNodeDefinition.All.Single(item => item.Kind.Value == "BoolToFloat"), FixtureIds.GuardedCondition, "Guarded condition"),
             addOne, addTwo, addThree
         };
         var connections = new[]
@@ -468,8 +469,9 @@ internal static class LogicalSignalTests
                 GraphLogicalSchema.SignalInput),
             new GraphConnectionSnapshot(FixtureIds.GuardedNumberReset, FixtureIds.GuardedInactiveCounter,
                 GraphLogicalSchema.ResetInput),
-            new GraphConnectionSnapshot(FixtureIds.GuardedCompare, FixtureIds.GuardedAddOne,
+            new GraphConnectionSnapshot(FixtureIds.GuardedCompare, FixtureIds.GuardedCondition,
                 "a", GraphLogicalSchema.ConditionOutput),
+            new GraphConnectionSnapshot(FixtureIds.GuardedCondition, FixtureIds.GuardedAddOne, "a"),
             new GraphConnectionSnapshot(FixtureIds.GuardedAnd, FixtureIds.GuardedAddOne,
                 "b", GraphLogicalSchema.PulseOutput),
             new GraphConnectionSnapshot(FixtureIds.GuardedAddOne, FixtureIds.GuardedAddTwo, "a"),
@@ -987,6 +989,7 @@ internal static class LogicalSignalTests
         public static readonly Guid GuardedAddOne = Create(114);
         public static readonly Guid GuardedAddTwo = Create(115);
         public static readonly Guid GuardedAddThree = Create(116);
+        public static readonly Guid GuardedCondition = Create(130);
         public static readonly Guid HostStartCompare = Create(200);
         public static readonly Guid HostStartCompareA = Create(201);
         public static readonly Guid HostStartCompareB = Create(202);
