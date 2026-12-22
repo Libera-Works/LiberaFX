@@ -875,7 +875,8 @@ public static class GpuProgramDeliveryService
             }
             var renderGraph = GpuRenderGraph.Compile(renderer, state);
             // #285 why this renderer depends on the camera (its Render Graph's view inputs, a View Depth / Distance sort).
-            var materialParameters = MaterialParameterPins.Payload(renderer, renderGraph.Outputs.Select(output => (output.Id, output.Offset))); // #300
+            var materialParameters = MaterialParameterPins.Payload(renderer, renderGraph.Outputs.Select(output => (output.Id, output.Offset)),
+                engineMaterial: proceduralMaterial is null && pin?.ProceduralModel is null && (drawMaterials is not null || pin?.EngineModel is not null)); // #300
             var viewBits = (uint)ViewDependenceRules.Of(RenderGraphCompilation.Lower(renderer).Inputs, ParticleSort.Resolve(renderer));
             var target = RenderTargets.Resolve(renderer);
             var bounds = RendererBounds.Resolve(renderer, gpu: true);

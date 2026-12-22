@@ -29,7 +29,7 @@ public static partial class MaterialParameterFiles
     /// <summary>Where a list's files are in a plugin: LIBERA FX's own is the plugin's "Parameters".</summary>
     private static string BaseName(MaterialParameterList list) => Own(list) ? "Parameters" : list.Owner;
     private static bool Own(MaterialParameterList list) => list.Owner == LiberaMaterialParameters.Owner;
-    private static int Channel(MaterialParameterList list, int index) => Own(list) ? index * MaterialParameterList.Lanes : MaterialParameterList.Channel(index);
+    private static int Channel(MaterialParameterList list, int index) => Own(list) ? LiberaMaterialParameters.Items[index].Channel : MaterialParameterList.Channel(index);
 
     /// <summary>
     /// The include file every engine starts from: a guard, and per parameter in use LIBERA_CHANNEL_owner_Name and

@@ -67,6 +67,16 @@ float4 LiberaParameterRead(float4 row, uint channel, float4 other)
 #define LIBERA_CHANNEL_libera_ParticleTime 16
 #define LIBERA_DEFAULT_libera_ParticleTime float4(0.0, 0.0, 0.0, 0.0)
 
+// libera.params/WorldOffset: A way in the world, in the engine's axes and units: for World Position Offset
+// x = x, y = y, z = z, w = 0
+#define LIBERA_CHANNEL_libera_WorldOffset 24
+#define LIBERA_DEFAULT_libera_WorldOffset float4(0.0, 0.0, 0.0, 0.0)
+
+// libera.params/WorldDirection: A direction in the world, in the engine's axes; its length stays
+// x = x, y = y, z = z, w = 0
+#define LIBERA_CHANNEL_libera_WorldDirection 28
+#define LIBERA_DEFAULT_libera_WorldDirection float4(0.0, 0.0, 0.0, 0.0)
+
 // The sub graph's function: parameter is the entry's channel.
 float4 LiberaParameterOf_libera(float parameter, float4 row)
 {
@@ -80,6 +90,10 @@ float4 LiberaParameterOf_libera(float parameter, float4 row)
         return LiberaParameterRead(row, 12u, float4(0.0, 0.0, 1.0, 0.0));
     if (parameter == 16.0) // libera.params/ParticleTime
         return LiberaParameterRead(row, 16u, float4(0.0, 0.0, 0.0, 0.0));
+    if (parameter == 24.0) // libera.params/WorldOffset
+        return LiberaParameterRead(row, 24u, float4(0.0, 0.0, 0.0, 0.0));
+    if (parameter == 28.0) // libera.params/WorldDirection
+        return LiberaParameterRead(row, 28u, float4(0.0, 0.0, 0.0, 0.0));
     return float4(1.0, 0.0, 1.0, 1.0);
 }
 

@@ -28,10 +28,11 @@ auto detail::materialParameters(Reader& reader, const json::Value& item, const s
         entry.name = std::string(value["name"].string());
         if (!value.isObject() || entry.name.empty() || entry.name.size() > 256) return reader.fail(at, "a material parameter needs its full name");
         // A sprite's channels up to 19 are its own system channels.
-        if (!reader.whole(value["channel"], sprite ? kLbFirstSpriteParameterChannel : kLbFirstModelParameterChannel, kLbLastParameterChannel, entry.channel) ||
-            entry.channel % 4 != 0)
+        const auto whole = reader.whole(value["channel"], kLbFirstModelParameterChannel, kLbLastParameterChannel, entry.channel);
+        const auto port = whole && (entry.channel == kLbWorldOffsetChannel || entry.channel == kLbWorldDirectionChannel);
+        if (!whole || entry.channel % 4 != 0 || (sprite && !port && entry.channel < kLbFirstSpriteParameterChannel))
             return reader.fail(at, entry.name + ": the channel is not one a material parameter may use");
-        if (value.has("offset") && !reader.whole(value["offset"], 0, static_cast<std::int64_t>(stride) - 4, entry.offset))
+        if (value.has("offset") && !reader.whole(value["offset"], 0, static_cast<std::int64_t>(stride) - (port ? 3 : 4), entry.offset))
             return reader.fail(at, entry.name + ": the offset is outside the Render Graph's output row");
         const auto& defaults = value["default"];
         if (!defaults.isArray() || defaults.size() != 4) return reader.fail(at, entry.name + ": needs four default values");
@@ -61,24 +62,53 @@ auto detail::materialParameters(Reader& reader, const json::Value& item, const s
     return true;
 }
 
-void MaterialParameters::write(const double* row, float* destination) const noexcept
+auto MaterialParameters::port(std::int64_t channel) const noexcept -> std::int32_t
 {
-    for (const auto& block : blocks)
-        for (auto lane = 0; lane < 4; ++lane)
-        {
-            const auto value = block.offset < 0 ? block.value[lane] : static_cast<float>(row[block.offset + lane]);
-            *destination++ = std::isfinite(value) ? value : block.value[lane];
-        }
+    const auto index = (channel - static_cast<std::int64_t>(firstChannel)) / 4;
+    // A block without an offset only fills the gap between two others.
+    return channel >= firstChannel && index < static_cast<std::int64_t>(blocks.size()) && blocks[static_cast<std::size_t>(index)].offset >= 0
+        ? static_cast<std::int32_t>(index) : -1;
 }
 
-void MaterialParameters::write(const float* row, float* destination) const noexcept
+auto MaterialParameters::reach(const double* rows, std::size_t stride, std::size_t count) const noexcept -> double
 {
-    for (const auto& block : blocks)
+    const auto block = port(kLbWorldOffsetChannel);
+    auto longest = 0.0;
+    if (block < 0) return longest;
+    rows += blocks[static_cast<std::size_t>(block)].offset;
+    for (auto index = std::size_t{}; index < count; ++index, rows += stride)
+    {
+        const auto length = rows[0] * rows[0] + rows[1] * rows[1] + rows[2] * rows[2];
+        if (std::isfinite(length)) longest = std::max(longest, length);
+    }
+    return std::sqrt(longest);
+}
+
+template <typename Row>
+static void writeBlocks(const MaterialParameters& parameters, const Row* row, float* destination, const EffectToHost& host) noexcept
+{
+    const auto offset = parameters.port(kLbWorldOffsetChannel), direction = parameters.port(kLbWorldDirectionChannel);
+    for (auto index = std::int32_t{}; index < static_cast<std::int32_t>(parameters.blocks.size()); ++index, destination += 4)
+    {
+        const auto& block = parameters.blocks[static_cast<std::size_t>(index)];
+        const auto port = index == offset || index == direction;
         for (auto lane = 0; lane < 4; ++lane)
         {
-            const auto value = block.offset < 0 ? block.value[lane] : row[block.offset + lane];
-            *destination++ = std::isfinite(value) ? value : block.value[lane];
+            const auto value = block.offset < 0 || (port && lane == 3) ? block.value[lane] : static_cast<float>(row[block.offset + lane]);
+            destination[lane] = std::isfinite(value) ? value : block.value[lane];
         }
+        if (port) host.turn(destination, index == offset);
+    }
+}
+
+void MaterialParameters::write(const double* row, float* destination, const EffectToHost& host) const noexcept
+{
+    writeBlocks(*this, row, destination, host);
+}
+
+void MaterialParameters::write(const float* row, float* destination, const EffectToHost& host) const noexcept
+{
+    writeBlocks(*this, row, destination, host);
 }
 
 } // namespace liberafx::draw

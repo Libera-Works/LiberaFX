@@ -19,6 +19,8 @@ namespace LiberaFx.Tests;
 //   plain-{cpu,gpu}-{sprite,model}.lfxp        the same effects without material parameters (the cost of not using them)
 //   glow-{cpu,gpu}-model.lfxp                  models that pass studio.params/Glow alone: their first channel is 32, so every
 //                                              one of LIBERA FX's own parameters must show its default
+//   world-{cpu,gpu}-{sprite,model}.lfxp        the two world ports (#375, docs/design/material-axes.md): World Offset and World Direction
+//                                              are both the way from the particle to WorldMarker, in effect axes and metres
 //   color-{cpu,gpu}-{sprite,model}.lfxp        a Procedural Material whose colour is its Particle Color, on red particles that
 //                                              the Render Graph draws white: white where the node gives the draw's colour after
 //                                              the Render Graph (the rule), red where it gives the particle's own
@@ -41,6 +43,10 @@ internal static partial class MaterialParameterFixtures
         .Append(new("Heat", "Heat haze", ["a", "b", "c", "d"], [0.25f, 0.5f, 0.75f, 1]))
         .Append(new("Glow", "Edge glow", ["red", "green", "blue", "strength"]))
         .Append(new("Rim", "Rim light", ["width", "power"], [0.5f, 1, 0, 1]));
+
+    internal const string WorldPorts = "libera.params/WorldOffset, libera.params/WorldDirection";
+    /// <summary>A place in world effect space; the engine checks know it. Its three numbers differ, so a wrong axis shows.</summary>
+    private static readonly double[] WorldMarker = [-0.5, 3.5, 1.5];
 
     private static void Require(bool condition, string message)
     {
@@ -70,6 +76,9 @@ internal static partial class MaterialParameterFixtures
         foreach (var renderer in new[] { "cpu-model", "gpu-model" })
             File.WriteAllBytes(Path.Combine(directory, $"glow-{renderer}.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(With(Project, () => SpawnableGroupPackage.Compile(Graph(renderer, "studio.params/Glow")))));
+        foreach (var renderer in Renderers)
+            File.WriteAllBytes(Path.Combine(directory, $"world-{renderer}.lfxp"),
+                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Graph(renderer, WorldPorts))));
         foreach (var renderer in Renderers.Concat(["cpu-metaball", "gpu-metaball"]))
             File.WriteAllBytes(Path.Combine(directory, $"color-{renderer}.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleColorGraph(renderer))));
@@ -225,6 +234,26 @@ internal static partial class MaterialParameterFixtures
         var graph = renderer.ChildGraph!;
         var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
         var particle = Node(RenderGraphSchema.ParticleKind);
+        if (names == WorldPorts)
+        {
+            var marker = Node("FloatX3", Parameter("value", "vector3", WorldMarker));
+            var way = Node("SubtractVector3");
+            return renderer with
+            {
+                // The marker is in the fixed box of a GPU renderer whose effect is turned and scaled by a half.
+                Parameters = !GpuRenderGraph.IsRenderer(renderer.Kind) ? renderer.Parameters
+                    : [.. (renderer.Parameters ?? []).Where(item => item.Id != RendererBounds.ExtentParameterId),
+                        Parameter(RendererBounds.ExtentParameterId, "vector3", new double[] { 12, 12, 12 })],
+                ChildGraph = graph with
+                {
+                    Nodes = [.. graph.Nodes.Select(node => node.Id != output.Id ? node : node with
+                        { Parameters = [.. node.Parameters!, Parameter(MaterialParameterPins.Parameter, "string", names)] }), particle, marker, way],
+                    Connections = [.. graph.Connections, new(marker.Id, way.Id, "a", null), new(particle.Id, way.Id, "b", "position"),
+                        .. new[] { "WorldOffset", "WorldDirection" }.Select(name => new GraphConnectionSnapshot(way.Id, output.Id,
+                            MaterialParameterPins.PinId("libera.params/" + name), null))]
+                }
+            };
+        }
         var lanes = Node("BreakVector3");
         var x = Node("Multiply", Parameter("b", "float", 0.125));
         var centred = Node("Add", Parameter("b", "float", 0.5));
@@ -379,6 +408,7 @@ internal static partial class MaterialParameterFixtures
         }
         ShippedFiles();
         ModelValues();
+        WorldPortEntries();
         // Refusals name the parameter.
         Refused(MaterialParameterList.Current with { Owner = "other" }, "cpu-sprite", "studio.params/Glow");
         Refused(Project.Retire("Glow"), "gpu-model", "studio.params/Glow");
@@ -391,7 +421,30 @@ internal static partial class MaterialParameterFixtures
             .Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
         Require(RenderGraphSchema.Effective(GraphNodeDefinition.Find(output.Kind)!, output.Parameters).InputPorts!.Any(port => port.Id == "param_Gone"),
             "an unknown name keeps its pin");
-        Require(LiberaMaterialParameters.Items.Select(item => item.Channel).SequenceEqual([0, 4, 8, 12, 16]), "LIBERA FX's own list is channels 0-19");
+        Require(LiberaMaterialParameters.Items.Select(item => item.Channel).SequenceEqual([0, 4, 8, 12, 16, 24, 28]),
+            "LIBERA FX's own list is channels 0-19 and the two world ports");
+    }
+
+    // #375: the two ports are Float3 pins at their own channels, on every renderer that passes parameters; a Procedural Material reads none.
+    private static void WorldPortEntries()
+    {
+        foreach (var renderer in Renderers)
+        {
+            var graph = Graph(renderer, WorldPorts);
+            var package = SpawnableGroupPackage.Compile(graph);
+            var gpu = renderer.StartsWith("gpu", StringComparison.Ordinal);
+            var entry = gpu
+                ? JsonDocument.Parse(package.RootGpuPrograms).RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0]
+                : JsonDocument.Parse(Encoding.UTF8.GetString(package.RootRenderConfiguration)).RootElement.GetProperty("cpuParticles")[0];
+            var list = entry.GetProperty("materialParameters").EnumerateArray().Where(item => item.TryGetProperty("offset", out _)).ToArray();
+            Require(list.Select(item => (item.GetProperty("name").GetString(), item.GetProperty("channel").GetInt32()))
+                .SequenceEqual([("libera.params/WorldOffset", 24), ("libera.params/WorldDirection", 28)]), renderer + ": the world ports are at their channels");
+            var output = graph.Nodes.SelectMany(node => node.ChildGraph?.Nodes ?? []).SelectMany(node => node.ChildGraph?.Nodes ?? [])
+                .Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+            foreach (var pin in new[] { "libera_WorldOffset", "libera_WorldDirection" })
+                Require(RenderGraphSchema.Effective(GraphNodeDefinition.Find(output.Kind)!, output.Parameters).InputPorts!.Single(port => port.Id == pin).PortType == GraphNodeDefinition.Find(new("FloatX3"))!.PortType,
+                    renderer + ": " + pin + " is a Float3 pin");
+        }
     }
 
     // #337: a Model Renderer passes what its Procedural Material reads of a particle, and nothing else.

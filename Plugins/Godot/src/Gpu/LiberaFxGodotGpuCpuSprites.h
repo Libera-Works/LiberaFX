@@ -76,6 +76,7 @@ struct CpuSpriteGpuFrame final {
     float time = 0; // #368: the seconds its scope has run, set only for a graph that reads Time
     // Effect world to the MultiMesh instance's space, affine rows.
     std::array<float, 12> instanceRows{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+    std::array<float, 12> worldAxes{}; // #375: gpu_detail::worldAxes of the effect's basis
     // #285 stage 2, models: the host mesh axes in effect space (gpu-model-instances Rows 3-5, one row per effect axis:
     // row k holds the k-th effect component of host axes X, Y and Z), so the mesh's own axes follow the effect axes.
     std::array<float, 12> modelRows{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};

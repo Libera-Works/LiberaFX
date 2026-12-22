@@ -737,6 +737,16 @@
           "name": "Values",
           "engineName": "LiberaGpuParametersValues",
           "slot": -1
+        },
+        {
+          "name": "Ports",
+          "engineName": "LiberaGpuParametersPorts",
+          "slot": -1
+        },
+        {
+          "name": "Axes",
+          "engineName": "LiberaGpuParametersAxes",
+          "slot": -1
         }
       ]
     },
@@ -757,8 +767,28 @@
           "slot": -1
         },
         {
+          "name": "Outputs",
+          "engineName": "LiberaGpuReachOutputs",
+          "slot": -1
+        },
+        {
           "name": "InstanceCount",
           "engineName": "LiberaGpuReachInstanceCount",
+          "slot": -1
+        },
+        {
+          "name": "OutputStride",
+          "engineName": "LiberaGpuReachOutputStride",
+          "slot": -1
+        },
+        {
+          "name": "OffsetSlot",
+          "engineName": "LiberaGpuReachOffsetSlot",
+          "slot": -1
+        },
+        {
+          "name": "Units",
+          "engineName": "LiberaGpuReachUnits",
           "slot": -1
         },
         {

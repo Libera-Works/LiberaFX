@@ -368,20 +368,24 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
         return true;
     }
     const auto extraStride = LiberaInstanceParameters::Append(system.Parameters, outputs, stride, order, count,
-        batch.Matrices.Num(), SpriteExtraStride, channels); // #300
+        batch.Matrices.Num(), SpriteExtraStride, basis, channels); // #300
     // The primitive frame only keeps instance matrices local for precision: the draw origin, no rotation.
     const auto rootTransform = FTransform(drawWorld.GetOrigin());
+    const auto vertexReach = system.Parameters.reach(outputs.GetData(), stride, count) * basis.unitsPerMetre; // #375
     if (!batch.Primitive.IsValid())
     {
         auto overrides = TArray<TObjectPtr<UMaterialInterface>>{batch.Material.Get()};
         auto created = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
         created->Placement = InstancePlacement(system.Placement, instance);
+        created->bVertexOffset = LiberaInstanceParameters::MovesVertices(system.Parameters);
+        created->VertexReach = vertexReach;
         if (!created->CreateWithMatrices(Owner, system.Mesh.Get(), MakeArrayView(overrides), batch.Matrices, batch.Colors,
                 rootTransform, {}, channels, extraStride))
             return Fail(TEXT("Could not create the CPU Sprite primitive."));
         batch.Primitive = MoveTemp(created);
     }
-    else if (!batch.Primitive->UpdateMatrices(batch.Matrices, batch.Colors, rootTransform, {}, channels))
+    else if (batch.Primitive->VertexReach = vertexReach;
+        !batch.Primitive->UpdateMatrices(batch.Matrices, batch.Colors, rootTransform, {}, channels))
     {
         return Fail(TEXT("Could not update the CPU Sprite primitive."));
     }
@@ -497,7 +501,8 @@ bool FLiberaSpawnableRenderState::FImpl::PackCpuSprite(liberafx::SpawnableHost& 
             }
         // One quad per particle sized by its Size: the reach is known on the CPU until the GPU measures it (and in runs
         // that render no frame, where the GPU never draws).
-        work.bReach = system.GpuSprites->Parts() == 1 && !system.bModel; // #285: a model's reach is measured only
+        work.bReach = system.GpuSprites->Parts() == 1 && !system.bModel && // #285: a model's reach is measured only
+            !LiberaInstanceParameters::MovesVertices(system.Parameters);  // #375: and with World Offset
         work.SizeScale = system.DrawScale;
         work.LengthScale = FMath::Max(LargestAxis(lanes), LargestAxis(work.Rows));
     }
@@ -865,6 +870,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
         member.Owner = &Owner;
         member.Sprites = system.GpuSprites;
         member.ExtraFloats = LiberaInstanceParameters::ExtraFloats(system.Parameters, LiberaSpriteMaterials::kLbSystemChannels + 4);
+        member.bVertexOffset = LiberaInstanceParameters::MovesVertices(system.Parameters);
         member.Mesh.Reset(system.Mesh.Get());
         member.Material.Reset(batch.Material.Get());
         member.Placement = placement;
@@ -904,6 +910,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
         auto overrides = TArray<TObjectPtr<UMaterialInterface>>{batch.Material.Get()};
         auto created = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
         created->Placement = InstancePlacement(system.Placement, instance);
+        created->bVertexOffset = LiberaInstanceParameters::MovesVertices(system.Parameters);
         batch.GpuSpritePrimitive.Reset();
         // Channels 4-19, then the particle index (channel 20) and three spare floats: whole custom vectors (#300: and the
         // material parameters after them).

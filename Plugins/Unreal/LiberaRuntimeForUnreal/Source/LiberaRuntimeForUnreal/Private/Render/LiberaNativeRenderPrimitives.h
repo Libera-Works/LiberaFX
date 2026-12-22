@@ -96,6 +96,11 @@ public:
     uint64 SubmittedBytes = 0;
     FBoxSphereBounds WorldBounds;
     FLiberaDrawPlacement Placement;
+    // #375: the material may move the vertices by World Offset (set before Create). The engine tests each instance by the
+    // mesh's own box, for the views and for the pages of a shadow map; such a primitive's instances always pass.
+    bool bVertexOffset = false;
+    // How far, in host units: Create and Update grow the measured box by it. Compute-written instances: SetComputeBounds.
+    double VertexReach = 0;
 
 private:
     // gpuCapacity > 0: that many instances without data on the CPU, instead of worldTransforms.

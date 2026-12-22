@@ -444,11 +444,16 @@ void AddLiberaGpuModelInstancesBuild(FRDGBuilder& graph, const FLiberaGpuFlowSte
 /// #300: the step's material parameters, from Core's description.
 void LiberaGpuSetStepParameters(FLiberaGpuFlowStep& step, const liberafx::draw::MaterialParameters& parameters);
 
+/// #375 as liberafx::draw::MaterialParameters::port: the block of a world port in the step, INDEX_NONE when not passed.
+int32 LiberaGpuStepPort(const FLiberaGpuFlowStep& step, int64 channel);
+/// The host units in a metre of a FLiberaGpuRenderView's EffectToHost.
+float LiberaGpuUnitsPerMetre(const FMatrix44f& effectToHost);
+
 /// #300: the material parameter blocks of count * parts instances (gpu-instance-parameters over the Render Graph outputs, in
 /// the instance kernel's order; partMajor: a CPU sprite's), ParameterOffsets.Num() float4 per instance. Null, and no pass,
-/// for a step without parameters.
+/// for a step without parameters. effectToHost: FLiberaGpuRenderView's, for the world ports (#375).
 FRDGBufferRef AddLiberaGpuInstanceParameters(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FRDGBufferRef outputs,
-    int32 count, int32 parts, bool partMajor, FRDGBufferSRVRef order, bool sorted, FLiberaGpuStages* stages = nullptr);
+    const FMatrix44f& effectToHost, int32 count, int32 parts, bool partMajor, FRDGBufferSRVRef order, bool sorted, FLiberaGpuStages* stages = nullptr);
 
 /// Effect world to host world (rows 0-2), then the model's own space back to effect space (rows 3-5): a model keeps
 /// its host size (the CPU Model Renderer's conjugation); the sprite quad is authored in effect units (identity).

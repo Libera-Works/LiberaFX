@@ -67,7 +67,7 @@ internal static class MaterialParameterUiTests
             Require(names.Contains("libera.params/Color") && names.Contains("studio.params/Glow") && names.Contains("studio.params/Rim"),
                 "both lists show on a Render Output: " + string.Join(", ", names));
             var boxes = list.GetVisualDescendants().OfType<CheckBox>().ToArray();
-            Require(boxes.Length == 3, "a Sprite Renderer picks from the project's three; LIBERA FX's are always passed (" + boxes.Length + ")");
+            Require(boxes.Length == 5, "a Sprite Renderer picks from the two world ports and the project's three; LIBERA FX's others are always passed (" + boxes.Length + ")");
             boxes[1].IsChecked = true;
             Dispatcher.UIThread.RunJobs();
             Require(MaterialParameterPins.Text(node().Parameters) == "studio.params/Glow", "the box writes the name: " + MaterialParameterPins.Text(node().Parameters));
@@ -80,8 +80,8 @@ internal static class MaterialParameterUiTests
                 .GetVisualDescendants().OfType<CheckBox>().All(box => box.IsChecked != true), "Undo clears the box");
         });
         Show(RenderGraph("CpuParticleModelDraw"), RenderGraphSchema.OutputKind, (_, _, view, _) =>
-            Require(view.GetVisualDescendants().OfType<CheckBox>().Count(box => Equals(box.Content, LocalizationService.Shared.Get("MaterialParameters.Pass"))) == 4,
-                "a Model Renderer picks from the project's three and ParticleTime"));
+            Require(view.GetVisualDescendants().OfType<CheckBox>().Count(box => Equals(box.Content, LocalizationService.Shared.Get("MaterialParameters.Pass"))) == 6,
+                "a Model Renderer picks from the project's three, ParticleTime and the two world ports"));
         Show(RenderGraph("CpuParticleMetaballRenderer"), RenderGraphSchema.OutputKind, (_, _, view, _) =>
             Require(!view.GetVisualDescendants().OfType<MaterialParametersView>().Any() && view.GetVisualDescendants().OfType<TextBlock>()
                 .Any(text => text.Text == LocalizationService.Shared.Get("MaterialParameters.CannotCarry")), "a Metaball Renderer says it cannot pass any"));

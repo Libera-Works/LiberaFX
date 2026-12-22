@@ -2823,6 +2823,22 @@
       "$comment": "#300: four effects of one template per renderer draw with one material whose shader reads named parameters (text shader and the Libera Parameter node); every particle shows its own values and the defaults; unknown parameters are refused by name, materials that show none are said once, plain effects use nothing.",
       "files": [
         {
+          "from": "material-parameters/world-cpu-sprite.lfxp",
+          "to": "world-cpu-sprite.lfxp"
+        },
+        {
+          "from": "material-parameters/world-cpu-model.lfxp",
+          "to": "world-cpu-model.lfxp"
+        },
+        {
+          "from": "material-parameters/world-gpu-sprite.lfxp",
+          "to": "world-gpu-sprite.lfxp"
+        },
+        {
+          "from": "material-parameters/world-gpu-model.lfxp",
+          "to": "world-gpu-model.lfxp"
+        },
+        {
           "from": "material-parameters/surface-cpu-sprite.lfxp",
           "to": "surface-cpu-sprite.lfxp"
         },

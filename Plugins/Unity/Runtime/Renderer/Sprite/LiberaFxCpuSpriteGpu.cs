@@ -420,7 +420,7 @@ namespace LiberaFx.Unity
             sprite.SetInts(SpriteInfoId, parts, frameBlend ? 1 : 0, animated ? 1 : 0, Sorted ? 1 : 0);
             sprite.SetVectorArray(RowsId, spriteRows);
             sprite.Dispatch(spriteKernel, (count * parts + 63) / 64, 1, 1);
-            Parameters?.Write(outputs, program.stride, Sorted ? order : null, count, parts, true);
+            Parameters?.Write(outputs, program.stride, Sorted ? order : null, count, parts, true, effectToWorld);
         }
 
         // #285 stage 2: one model instance per particle in draw order: three Unity-world rows (EffectToWorld x M x
@@ -444,7 +444,7 @@ namespace LiberaFx.Unity
             sprite.SetInts(MoreSlotsId, Slot(4), Slot(5), Sorted ? 1 : 0, 0); // scale, colour, sorted
             sprite.SetVectorArray(RowsId, modelRows);
             sprite.Dispatch(spriteKernel, (count + 63) / 64, 1, 1);
-            Parameters?.Write(outputs, program.stride, Sorted ? order : null, count, 1, false);
+            Parameters?.Write(outputs, program.stride, Sorted ? order : null, count, 1, false, effectToWorld);
         }
 
         // #226 Core's plan for this frame over the Fixed box (effect space), uploaded to plan.
@@ -481,7 +481,7 @@ namespace LiberaFx.Unity
         // One quad per particle sized by its Size: its reach, known on the CPU until the GPU measures it (negative: unknown).
         internal double SizeReach(NativeRenderParticle[] source, int count, double sizeScale, double lengthScale)
         {
-            if (parts != 1) return -1;
+            if (parts != 1 || WorldOffsetSlot >= 0) return -1;
             double reach;
             fixed (NativeRenderParticle* values = source)
             fixed (double* constant = program.sizeConstant)
@@ -493,7 +493,8 @@ namespace LiberaFx.Unity
         // After Draw: measures on the GPU how far the drawn instances reach past box and reads the one number back (unless
         // two read-backs are in flight). #307: the instances themselves are never read back: 64 KB or more cost a committed
         // resource each time.
-        internal void Measure(int count, NativeCpuSpriteGpuBox box)
+        // #375: with World Offset also the longest one, because the material may move every vertex that far.
+        internal void Measure(int count, NativeCpuSpriteGpuBox box, Matrix4x4 effectToWorld)
         {
             if (pending >= 2 || box.valid == 0 || count <= 0 || !SystemInfo.supportsAsyncGPUReadback) return;
             var instances = count * parts;
@@ -502,7 +503,7 @@ namespace LiberaFx.Unity
             {
                 reachShader = Load("LiberaGpuInstanceReach", "Measure");
                 reachKernel = reachShader.FindKernel("Measure");
-                reachWords = new ComputeBuffer(1, 4);
+                reachWords = new ComputeBuffer(2, 4);
             }
             static Vector4 Lanes(double* value) => new Vector4((float)value[0], (float)value[1], (float)value[2], 0);
             fixed (double* centre = meshCentre)
@@ -518,17 +519,31 @@ namespace LiberaFx.Unity
             reachShader.SetBuffer(reachKernel, ReachId, reachWords);
             reachWords.SetData(NoReach);
             reachShader.Dispatch(reachKernel, (instances + 63) / 64, 1, 1);
+            var world = WorldOffsetSlot >= 0;
+            if (world)
+            {
+                var worldKernel = reachShader.FindKernel("MeasureWorld");
+                reachShader.SetInt(InstanceCountId, count);
+                reachShader.SetInt(OutputStrideId, program.stride);
+                reachShader.SetInt(OffsetSlotId, WorldOffsetSlot);
+                reachShader.SetFloat(UnitsId, LiberaFxDrawSort.UnitsPerMetre(effectToWorld));
+                reachShader.SetBuffer(worldKernel, OutputsId, outputs);
+                reachShader.SetBuffer(worldKernel, ReachId, reachWords);
+                reachShader.Dispatch(worldKernel, (count + 63) / 64, 1, 1);
+            }
             var owner = generation;
+            var bytes = world ? 2 * ReachBytes : ReachBytes;
             ++pending;
-            ReadBackBytes += ReachBytes;
-            AsyncGPUReadback.Request(reachWords, ReachBytes, 0, request =>
+            ReadBackBytes += bytes;
+            AsyncGPUReadback.Request(reachWords, bytes, 0, request =>
             {
                 --pending;
                 if (disposed || request.hasError || owner != generation) return;
-                var word = request.GetData<uint>()[0];
+                var words = request.GetData<uint>();
+                var word = words[0];
                 if (word == 0) return; // nothing drawn
                 previous = latest;
-                latest = BitConverter.Int32BitsToSingle((int)(word - 1));
+                latest = BitConverter.Int32BitsToSingle((int)(word - 1)) + (world ? BitConverter.Int32BitsToSingle((int)words[1]) : 0f);
             });
         }
 
@@ -536,10 +551,12 @@ namespace LiberaFx.Unity
         int reachKernel;
         ComputeBuffer reachWords;
         const int ReachBytes = 4;
-        static readonly uint[] NoReach = { 0 };
+        static readonly uint[] NoReach = { 0, 0 };
+        int WorldOffsetSlot => Parameters?.WorldOffsetSlot ?? -1; // no material reads it: nothing moves
         static readonly int ReachId = Shader.PropertyToID("_Reach"), InstanceCountId = Shader.PropertyToID("_InstanceCount"),
             BoxMinId = Shader.PropertyToID("_BoxMin"), BoxMaxId = Shader.PropertyToID("_BoxMax"),
-            MeshCentreId = Shader.PropertyToID("_MeshCentre"), MeshExtentId = Shader.PropertyToID("_MeshExtent");
+            MeshCentreId = Shader.PropertyToID("_MeshCentre"), MeshExtentId = Shader.PropertyToID("_MeshExtent"),
+            OffsetSlotId = Shader.PropertyToID("_OffsetSlot"), UnitsId = Shader.PropertyToID("_Units");
         /// <summary>Tests (#307): the chains run (Draw and DrawBatch) and the bytes asked back since the start, all draws.</summary>
         internal static long Chains, ReadBackBytes;
 

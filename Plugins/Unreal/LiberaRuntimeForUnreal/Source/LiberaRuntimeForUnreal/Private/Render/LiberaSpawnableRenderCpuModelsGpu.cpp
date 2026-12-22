@@ -179,6 +179,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModelOnGpu(FInstance& instance
         for (const auto& material : batch.ModelMaterials) materials.Add(material.Get());
         auto created = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
         created->Placement = InstancePlacement(system.Placement, instance);
+        created->bVertexOffset = LiberaInstanceParameters::MovesVertices(system.Parameters);
         batch.GpuSpritePrimitive.Reset();
         // Custom data 0-3: the Render Graph colour, as on the CPU path; #300: the material parameters from channel 16. No
         // float more without them: a material then gets the default of a parameter it reads, not an unwritten 0.

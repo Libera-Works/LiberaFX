@@ -78,6 +78,14 @@ auto PackageRenderRenderer::updateCpuBounds(CpuParticleRenderInstance& renderabl
         const auto particleBounds = godot::AABB(center - padding, padding * 2);
         measured = index == 0 ? particleBounds : measured.merge(particleBounds);
     }
+    if (measure && count > 0 && renderable.vertexReach > 0)
+    {
+        // The material moves the vertices in the world: how long that way can be on each axis of this space.
+        const auto inverse = space.basis.inverse();
+        const auto grow = godot::Vector3(inverse.rows[0].length(), inverse.rows[1].length(), inverse.rows[2].length()) *
+            static_cast<godot::real_t>(renderable.vertexReach);
+        measured = godot::AABB(measured.position - grow, measured.size + grow * 2);
+    }
     if (count > 0) {
         auto* server = godot::RenderingServer::get_singleton();
         if (!server || !bounds::resolve(renderable.bounds, owner_, space, measured, measured)) {
@@ -874,7 +882,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         if (renderable.spriteMaterial.is_valid() && !renderable.materialShared)
             renderable.spriteMaterial->set_shader_parameter("libera_sprite_data", renderable.channelTexture);
     }
-    if (renderable.parameters) writeMaterialParameters(draw, renderable, sourceCount, parts);
+    if (renderable.parameters) writeMaterialParameters(host.coordinateBasis(), draw, renderable, sourceCount, parts);
     if (!draw.model && !draw.proceduralMaterial.empty())
     {
         uploadCpuSpriteMaterialValues(draw, renderable, sourceCount, count, extraCount, extraLayout.width, extraLayout.height);
@@ -907,13 +915,15 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
     return Result::Ok;
 }
 
-void PackageRenderRenderer::writeMaterialParameters(const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable,
+void PackageRenderRenderer::writeMaterialParameters(const CoordinateBasis& basis, const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable,
     std::size_t sourceCount, std::size_t parts)
 {
     auto& values = *renderable.parameters;
     const auto& layout = *values.layout();
     const auto floats = std::size_t{layout.texels()} * 4;
     const auto stride = static_cast<std::size_t>(draw.renderGraph->stride());
+    const auto toHost = EffectToHost{basis};
+    renderable.vertexReach = layout.parameters.reach(renderable.renderOutputs.data(), stride, sourceCount) * basis.unitsPerMetre;
     auto instance = std::size_t{};
     if (auto* out = values.begin(static_cast<std::uint32_t>(sourceCount * parts)))
     {
@@ -924,7 +934,7 @@ void PackageRenderRenderer::writeMaterialParameters(const CpuParticleDraw& draw,
                 std::memcpy(row, renderable.channels.data() + instance * sprites::kLbChannelFloats, sprites::kLbChannelFloats * sizeof(float));
                 row += sprites::kLbChannelFloats;
             }
-            layout.parameters.write(renderable.renderOutputs.data() + particle * stride, row);
+            layout.parameters.write(renderable.renderOutputs.data() + particle * stride, row, toHost);
             ++instance;
         };
         // In the order of the instances: a model's plain members, then its mirrored ones.

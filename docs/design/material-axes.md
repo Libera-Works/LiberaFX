@@ -1,8 +1,8 @@
 # What a material and a game's points get: plain numbers and a few special ports (#375, #367)
 
-Status: **proposal**, 2026-12-22, after the user's direction: *a material is a world of UV and plain numbers, and LIBERA FX decides
-what they mean there; only a few special ports, such as a world position offset, are converted.* Built so far: the helpers and guide
-lines of §7. Everything here about the engines is read from the code; no picture was made for it.
+Status: **built**, 2026-12-22, after the user's direction: *a material is a world of UV and plain numbers, and LIBERA FX decides
+what they mean there; only a few special ports, such as a world position offset, are converted.* The fixed names of §6 are #367, the ports
+of §2 and §3 are #375. The UV rows of §1 are read from the code of the engines and our shaders; no picture was made for them.
 
 **The rule: the port decides, by its name.** Nobody chooses a kind for a value. A plain parameter is never converted, a special port
 always is.
@@ -37,7 +37,9 @@ it that way today; it is made to agree when something does. The Unity cases need
 
 ## 2. The special ports
 
-Two, both optional input pins on the **Render Output** of a Sprite or Model Renderer (CPU, GPU, Direct Draw), Float3:
+Two, both on the **Render Output** of a Sprite or Model Renderer (CPU, GPU, Direct Draw) with an Engine Material, Float3. They are
+picked like any other parameter, in the Render Output's Material parameters list, and then have a pin. A Procedural Material reads
+neither, so picking one there is refused:
 
 | Port | Give it, in the effect | The material gets | For |
 |---|---|---|---|
@@ -81,11 +83,19 @@ by its own weight per vertex (height, UV, noise). That is the use of the port, a
 
 **Bounds.** Vertices that leave the draw's box are culled too early.
 
-- *Auto* (CPU, Direct): the box grows by the longest World Offset of the frame. That holds while the material's weight is 1 or less.
+- *Auto, drawn on the CPU path*: the box grows by the longest World Offset of the frame.
+- *Auto, drawn through the GPU chain*: the CPU does not know the values. The pass that measures the instances' reach on the GPU has a second
+  kernel, which leaves the longest offset in a second word; until the first result arrives the box is the whole scene's, as for
+  any reach not known yet. A draw without the port runs the first kernel alone and reads one word back.
+- Both hold while the material's weight is 1 or less.
 - *Fixed* (all GPU renderers): the author's box and padding must contain it; the pin's help says so.
+- *Unreal, each instance*: the engine also culls every instance by the mesh's own box, for the view and for the pages of virtual shadow maps.
+  It knows no box per instance that could follow the offset, so a draw with World Offset gives a box that always passes.
+  The cost: such a draw is culled as a whole, not per instance.
 
-**Shadows.** Our draws cast none, except a Unity GPU Model with an Engine Material. That shader must apply the offset in its
-ShadowCaster pass as well; Shader Graph does it by itself.
+**Shadows.** Our draws cast none, except a Unity GPU Model with an Engine Material. It draws with the material's own ShadowCaster
+pass, where the parameters can be read as in the other passes. So the shader adds the offset in both; the guide says so, and the
+test's shader does it.
 
 ## 4. LIBERA's own materials
 
@@ -103,7 +113,7 @@ an issue of its own when a look needs a different bend per particle without an E
 
 ## 5. A world vector through a plain parameter
 
-It arrives as computed. The guide has the table for turning it by hand (built, §7) and will name the two ports first. No hint and no
+It arrives as computed. The guide has the table for turning it by hand and names the two ports first. No hint and no
 warning in the editor: a colour made from a position is a good use.
 
 ## 6. Points a game sends (#367)
@@ -125,25 +135,20 @@ So the same idea as in the material: **a few attributes with a fixed name are al
 - *Is it safe when one name feeds both?* Yes. The value is converted once, when it is read, and is in effect axes and metres
   wherever it goes.
 - *The game* calls what it calls today: `SetPointAttribute("Velocity", …)` with its own axes and units. No C ABI change.
-- *The effect* reads them as pins of **Read Point Attributes**, beside Position and Color.
+- *The effect* reads Position and Normal as pins of **Read Point Attributes**; Velocity, Rotation and Radius with **Read Point Attribute**, by
+  name.
 - *Limit*: one of each per name. A second velocity is a plain attribute and is turned by the game with the convert helper.
-- *Shared Names* keeps the names, groups and attributes with their types. The **meaning column, its choices and the hint go**. A fixed
-  name fills in its own type.
-- *Other Point Sets*: Velocity is zero, Rotation is none and Radius is 0 until a source fills them. Custom attributes may no longer
-  use these three names.
+- *Shared Names* keeps the names, groups and attributes with their types. There is no meaning to choose. A fixed name fills in its own
+  type, and another type under it is refused: "For other content choose another name".
+- *A game that uses one of the names already*: with another type it is refused at the next export. With the same type its values are
+  converted from the next export on, so a game that converts by itself, or means something else, takes another name. Packages exported
+  before stay as they are.
+- *Other Point Sets* have no fixed names: an attribute called Velocity that a source inside the effect writes is in effect axes already.
 
-## 7. What stays and what goes
+## 7. A game's own code
 
-| Commit | Stays | Goes |
-|---|---|---|
-| #367 15fd517c4 (Core converts at the read; package) | all of it but Position as a chosen meaning; the compiler writes the kind from the fixed name | that one case |
-| #367 4658a6396 (registry, Settings, MCP, hint) | the compiler and table part | the choice in Settings and MCP, the stored meaning, the hint |
-| #367 3c9535946 (engine checks, guides, Godot Quaternion) | checks and Quaternion, with the fixed names | the guide's paragraphs about choosing |
-| #367 46925cd46 (the hint inside GPU particles) | — | all |
-| #375 f565469c9 (Rotation and Length in the convert helpers, guide table) | all: a game's own code needs them, and §5 | — |
-| #375 conversion per kind (unfinished, never committed) | the axis and unit part, for the two ports | Position, Rotation, Length, the kind per parameter |
-
-Particle Output events stay as computed, with the helpers, as Game I/O.
+The helpers that turn a position, direction, rotation or length stay public in every plugin: a game needs them for its own values and
+for §5. Particle Output events stay as computed, with the helpers, as Game I/O.
 
 ## 8. Considered and not taken
 
@@ -158,21 +163,15 @@ Particle Output events stay as computed, with the helpers, as Game I/O.
 
 ## 9. Test
 
-One package in all three engines, in the existing material parameter fixtures: a turned, scaled and moved effect, two effects in one batch,
-CPU and GPU, sprite and model.
+The packages `world-{cpu,gpu}-{sprite,model}` of the material parameter fixtures give both ports the way from the particle to one place, the
+marker. Four effects play them in each engine, turned, scaled and moved, CPU sprites in one batch; also on the CPU paths.
 
-- A marker object stands 2 m from each particle. The material compares the way to it, as the engine sees it, with World Offset and World
-  Direction, and draws green or red. No table of expected numbers is needed.
-- A material that bends to the full World Offset at the edge of the view is not culled in Auto.
-- A package without ports has the same bytes as before.
-- UV: one arrow picture per row of §1, in Unity against Unreal.
+- The material adds each port to the world position the engine gives it. It must arrive at the marker: green, else red.
+- The material moves its vertices by the full World Offset. A camera that has the marker and none of the particles still draws them, so
+  neither the draw's box nor an instance's hides them.
+- Unity: the shadow of a GPU Model stands where the moved model throws it.
+- .NET: the ports' pins, channels and refusal. A package without ports has the same entries as before.
 - Points: the shared directions check of #367, with the fixed names.
 
-## 10. Questions for the user
-
-1. Two ports, **World Offset** and **World Direction**, for Engine Materials first; an offset in the Procedural Material later as its own
-   issue (§4)? Recommended: yes.
-2. Points: the fixed names **Normal, Velocity, Rotation, Radius** instead of a meaning in Shared Names (§6)? Recommended: yes, before #367 is
-   handed in.
-3. In Unity, a Procedural Material on an imported model is turned the right way up (§1). It changes how such effects look there.
-   Recommended: yes, after a picture confirms it.
+Tests: Unreal `Libera.Render.MaterialParameters.WorldPorts`, Unity `LiberaMaterialParameterVerification`, Godot
+`material_parameter_smoke.gd`. Open: one arrow picture per row of §1, in Unity against Unreal.

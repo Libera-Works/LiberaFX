@@ -25,6 +25,8 @@ class FLiberaGpuInstanceParametersCS : public FGlobalShader
         SHADER_PARAMETER(FUintVector4, LiberaGpuParametersInfo)
         SHADER_PARAMETER_ARRAY(FUintVector4, LiberaGpuParametersOffsets, [kLbOffsetVectors])
         SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuParametersValues, [kLbValueVectors])
+        SHADER_PARAMETER(FUintVector4, LiberaGpuParametersPorts)
+        SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuParametersAxes, [3])
     END_SHADER_PARAMETER_STRUCT()
     static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
     {
@@ -32,6 +34,19 @@ class FLiberaGpuInstanceParametersCS : public FGlobalShader
     }
 };
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuInstanceParametersCS, "/LiberaGpu/Private/LiberaGpuInstanceParameters.usf", "Write", SF_Compute);
+
+// #375: the kernel of a draw that passes World Offset or World Direction.
+class FLiberaGpuInstanceParametersWorldCS : public FGlobalShader
+{
+    DECLARE_GLOBAL_SHADER(FLiberaGpuInstanceParametersWorldCS);
+    using FParameters = FLiberaGpuInstanceParametersCS::FParameters;
+    SHADER_USE_PARAMETER_STRUCT(FLiberaGpuInstanceParametersWorldCS, FGlobalShader);
+    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
+    {
+        return FLiberaGpuInstanceParametersCS::ShouldCompilePermutation(parameters);
+    }
+};
+IMPLEMENT_GLOBAL_SHADER(FLiberaGpuInstanceParametersWorldCS, "/LiberaGpu/Private/LiberaGpuInstanceParameters.usf", "WriteWorld", SF_Compute);
 
 LIBERA_GPU_STAGE_PASS(FLiberaGpuInstanceParametersStagePass, FLiberaGpuInstanceParametersCS::FParameters)
 
@@ -54,8 +69,20 @@ void LiberaGpuSetStepParameters(FLiberaGpuFlowStep& step, const liberafx::draw::
     }
 }
 
+int32 LiberaGpuStepPort(const FLiberaGpuFlowStep& step, int64 channel)
+{
+    const auto block = int32(channel - step.ParameterFirstChannel) / 4;
+    return channel >= step.ParameterFirstChannel && step.ParameterOffsets.IsValidIndex(block) && step.ParameterOffsets[block] >= 0
+        ? block : INDEX_NONE;
+}
+
+float LiberaGpuUnitsPerMetre(const FMatrix44f& effectToHost)
+{
+    return FVector3f(effectToHost.M[0][0], effectToHost.M[0][1], effectToHost.M[0][2]).Size();
+}
+
 FRDGBufferRef AddLiberaGpuInstanceParameters(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FRDGBufferRef outputs,
-    int32 count, int32 parts, bool partMajor, FRDGBufferSRVRef order, bool sorted, FLiberaGpuStages* stages)
+    const FMatrix44f& effectToHost, int32 count, int32 parts, bool partMajor, FRDGBufferSRVRef order, bool sorted, FLiberaGpuStages* stages)
 {
     const auto blocks = step.ParameterOffsets.Num();
     if (blocks == 0 || blocks > FLiberaGpuInstanceParametersCS::kLbValueVectors || step.ParameterValues.Num() != blocks * 4)
@@ -79,10 +106,22 @@ FRDGBufferRef AddLiberaGpuInstanceParameters(FRDGBuilder& graph, const FLiberaGp
         pass->LiberaGpuParametersValues[block] = FVector4f(step.ParameterValues[block * 4], step.ParameterValues[block * 4 + 1],
             step.ParameterValues[block * 4 + 2], step.ParameterValues[block * 4 + 3]);
     }
-    AddLiberaGpuStageDispatch<FLiberaGpuInstanceParametersStagePass>(graph, stages, ELiberaGpuStage::InstanceParameters, 0,
-        RDG_EVENT_NAME("LiberaGpu.InstanceParameters"),
-        TShaderMapRef<FLiberaGpuInstanceParametersCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel)), pass,
-        FIntVector(FMath::DivideAndRoundUp(instanceCount, 64), 1, 1));
+    const auto offset = LiberaGpuStepPort(step, liberafx::draw::kLbWorldOffsetChannel);
+    const auto direction = LiberaGpuStepPort(step, liberafx::draw::kLbWorldDirectionChannel);
+    pass->LiberaGpuParametersPorts = FUintVector4(uint32(offset), uint32(direction), 0u, 0u); // INDEX_NONE: 0xffffffff
+    const auto units = LiberaGpuUnitsPerMetre(effectToHost);
+    for (auto row = 0; row < 3; ++row)
+        pass->LiberaGpuParametersAxes[row] = FVector4f(effectToHost.M[row][0] / units, effectToHost.M[row][1] / units,
+            effectToHost.M[row][2] / units, units);
+    const auto* shaders = GetGlobalShaderMap(GMaxRHIFeatureLevel);
+    const auto dispatch = [&](const auto& shader)
+    {
+        AddLiberaGpuStageDispatch<FLiberaGpuInstanceParametersStagePass>(graph, stages, ELiberaGpuStage::InstanceParameters, 0,
+            RDG_EVENT_NAME("LiberaGpu.InstanceParameters"), shader, pass,
+            FIntVector(FMath::DivideAndRoundUp(instanceCount, 64), 1, 1));
+    };
+    if (offset != INDEX_NONE || direction != INDEX_NONE) dispatch(TShaderMapRef<FLiberaGpuInstanceParametersWorldCS>(shaders));
+    else dispatch(TShaderMapRef<FLiberaGpuInstanceParametersCS>(shaders));
     GLiberaInstanceParameterDispatches.fetch_add(1, std::memory_order_relaxed);
     return channels;
 }

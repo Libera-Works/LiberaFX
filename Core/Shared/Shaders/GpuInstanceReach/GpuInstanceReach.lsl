@@ -43,3 +43,14 @@ void MeasureMain(uint3 id)
     if (!drawn || !finite) return;
     LIBERA_ATOMIC_MAX(Reach, 0u, (asuint(reach) & 0x7FFFFFFFu) + 1u);
 }
+
+// Core's MaterialParameters::reach: how far a material can move a vertex when it uses at most the whole World Offset.
+void MeasureWorldMain(uint3 id)
+{
+    if (id.x >= LIBERA_CONST(InstanceCount)) return;
+    uint at = id.x * LIBERA_CONST(OutputStride) + LIBERA_CONST(OffsetSlot);
+    float3 offset = float3(LIBERA_LOAD(Outputs, at), LIBERA_LOAD(Outputs, at + 1u), LIBERA_LOAD(Outputs, at + 2u));
+    float reach = length(offset) * LIBERA_CONST(Units);
+    if (!LiberaReachFinite(reach)) return;
+    LIBERA_ATOMIC_MAX(Reach, 1u, asuint(reach) & 0x7FFFFFFFu);
+}

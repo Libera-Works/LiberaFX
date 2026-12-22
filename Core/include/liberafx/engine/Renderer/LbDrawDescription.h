@@ -108,6 +108,9 @@ struct Input final {
 // nothing names. Empty blocks (the usual case) cost nothing.
 inline constexpr std::int64_t kLbFirstModelParameterChannel = 4, kLbFirstSpriteParameterChannel = 32, kLbLastParameterChannel = 156;
 inline constexpr std::size_t kLbMaxMaterialParameterBlocks = 36;
+// #375 (docs/design/material-axes.md) the two world ports, on a sprite too: three numbers of the output row, which reach the
+// material in the host's axes; World Offset also in its units. No other block is converted.
+inline constexpr std::int64_t kLbWorldOffsetChannel = 24, kLbWorldDirectionChannel = 28;
 struct MaterialParameterBlock final {
     std::int32_t offset = -1;
     float value[4]{};
@@ -122,9 +125,15 @@ struct MaterialParameters final {
     {
         return blocks.empty() ? 0u : firstChannel + static_cast<std::uint32_t>(blocks.size()) * 4u;
     }
+    // The block of a world port (kLbWorldOffsetChannel, kLbWorldDirectionChannel), or -1 when the draw does not pass it.
+    LIBERA_RUNTIME_CORE_API auto port(std::int64_t channel) const noexcept -> std::int32_t;
+    // Whether the draw passes a world port: the GPU then runs the kernel WriteWorld, else Write.
+    auto world() const noexcept -> bool { return port(kLbWorldOffsetChannel) >= 0 || port(kLbWorldDirectionChannel) >= 0; }
+    // The longest World Offset of count output rows, in metres (0 without the port): how much an automatic box grows.
+    LIBERA_RUNTIME_CORE_API auto reach(const double* rows, std::size_t stride, std::size_t count) const noexcept -> double;
     // One instance's blocks.size() * 4 floats from its output row; a value that is not finite becomes the default.
-    LIBERA_RUNTIME_CORE_API void write(const double* row, float* destination) const noexcept;
-    LIBERA_RUNTIME_CORE_API void write(const float* row, float* destination) const noexcept;
+    LIBERA_RUNTIME_CORE_API void write(const double* row, float* destination, const EffectToHost& host) const noexcept;
+    LIBERA_RUNTIME_CORE_API void write(const float* row, float* destination, const EffectToHost& host) const noexcept;
 };
 
 struct MaterialSlot final {

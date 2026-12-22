@@ -699,6 +699,16 @@
           "name": "Values",
           "engineName": "pc.Values",
           "slot": -1
+        },
+        {
+          "name": "Ports",
+          "engineName": "pc.Ports",
+          "slot": -1
+        },
+        {
+          "name": "Axes",
+          "engineName": "pc.Axes",
+          "slot": -1
         }
       ]
     },
@@ -722,8 +732,28 @@
           "slot": 1
         },
         {
+          "name": "Outputs",
+          "engineName": "_Outputs",
+          "slot": 2
+        },
+        {
           "name": "InstanceCount",
           "engineName": "pc.InstanceCount",
+          "slot": -1
+        },
+        {
+          "name": "OutputStride",
+          "engineName": "pc.OutputStride",
+          "slot": -1
+        },
+        {
+          "name": "OffsetSlot",
+          "engineName": "pc.OffsetSlot",
+          "slot": -1
+        },
+        {
+          "name": "Units",
+          "engineName": "pc.Units",
           "slot": -1
         },
         {

@@ -737,6 +737,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
             auto overrides = TArray<TObjectPtr<UMaterialInterface>>{material};
             auto primitive = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
             primitive->Placement = InstancePlacement(model.Placement, instance);
+            primitive->bVertexOffset = LiberaInstanceParameters::MovesVertices(model.Sprite.Parameters);
             if (!primitive->CreateForCompute(Owner, model.Sprite.Mesh.Get(), overrides,
                     runtime->GetStepInstanceCount(model.FlowId),
                     model.SpriteFloats()))
@@ -767,6 +768,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
         for (const auto& material : materials) overrides.Add(material.Get());
         auto primitive = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
         primitive->Placement = InstancePlacement(model.Placement, instance);
+        primitive->bVertexOffset = LiberaInstanceParameters::MovesVertices(model.Sprite.Parameters);
         if (!primitive->CreateForCompute(Owner, model.Draw.Mesh.Get(), overrides,
                 runtime->GetParticleCapacity(), LiberaInstanceParameters::ExtraFloats(model.Sprite.Parameters, 0)))
             return Fail(TEXT("Could not register a GPU model primitive."));

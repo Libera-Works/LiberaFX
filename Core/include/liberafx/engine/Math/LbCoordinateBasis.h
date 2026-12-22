@@ -80,6 +80,22 @@ struct HostToEffect final {
     double mirror = 1; // -1 between a left-handed and a right-handed host
     double metresPerUnit;
 };
+// #375 the other way, for the world ports of a material (docs/design/material-axes.md): gpu-instance-parameters does the same.
+struct EffectToHost final {
+    explicit EffectToHost(const CoordinateBasis& basis) noexcept : unitsPerMetre(static_cast<float>(basis.unitsPerMetre))
+    {
+        const auto map = HostToEffect{basis};
+        for (auto i = 0; i < 3; ++i) axes[map.source[i]][i] = static_cast<float>(map.sign[i]);
+    }
+    // value is turned in place. units: a way in metres; else a direction, whose length stays.
+    void turn(float value[3], bool units) const noexcept
+    {
+        const float x = value[0], y = value[1], z = value[2], scale = units ? unitsPerMetre : 1.0f;
+        for (auto axis = 0; axis < 3; ++axis) value[axis] = (axes[axis][0] * x + axes[axis][1] * y + axes[axis][2] * z) * scale;
+    }
+    float axes[3][3]{}; // host x, y, z from effect x, y, z
+    float unitsPerMetre;
+};
 // #162: an effect-space value the effect hands out (a Game I/O output, a root value, a debug Matrix), relative to the
 // instance origin O as every effect output is (#144 stage 5), in host world coordinates: the basis converts it once
 // and a Position or a Transform gets O (hostOrigin, host coordinates; null = the world origin). Vector, Direction and

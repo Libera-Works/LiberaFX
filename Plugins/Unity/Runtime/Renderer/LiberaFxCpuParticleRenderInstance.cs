@@ -297,9 +297,9 @@ namespace LiberaFx.Unity
             Reserve(instanceCount, procedural);
             var minimum = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
             var maximum = new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
-            var extent = 0f;
+            float extent = 0f, vertexReach = 0f;
             var written4 = 0;
-            if (readsParameters) (parameterRows ??= new LiberaFxParameterRows(definition.materialParameters)).Begin(instanceCount);
+            if (readsParameters) (parameterRows ??= new LiberaFxParameterRows(definition.materialParameters)).Begin(instanceCount, effectToWorld);
             var programTime = procedural ? spriteMaterial.procedural.FragmentTime : 0f; // one per effect: read outside the loop
             // Part-major instances preserve the Sprite editor's layer order; each part's particles in the draw order (#168).
             for (var part = 0; part < parts; ++part)
@@ -343,7 +343,11 @@ namespace LiberaFx.Unity
                 instances[written4 + 1] = world.GetRow(1);
                 instances[written4 + 2] = world.GetRow(2);
                 instances[written4 + 3] = color;
-                if (readsParameters) parameterRows.Set(written4 / 4, renderOutputs, row);
+                if (readsParameters)
+                {
+                    parameterRows.Set(written4 / 4, renderOutputs, row);
+                    vertexReach = Mathf.Max(vertexReach, parameterRows.Reach(written4 / 4));
+                }
                 var worldCenter = (Vector3)world.GetColumn(3);
                 minimum = Vector3.Min(minimum, worldCenter);
                 maximum = Vector3.Max(maximum, worldCenter);
@@ -371,6 +375,7 @@ namespace LiberaFx.Unity
             if (readsParameters) parameterRows.Upload(instanceCount);
             BindInstances(instanceBuffer, customBuffer, null, procedural, extraCount, instanceCount * 5, parameterRows);
             var bounds = new Bounds();
+            extent += vertexReach; // #375
             bounds.SetMinMax(minimum - Vector3.one * extent, maximum + Vector3.one * extent);
             submission.layer = parent.gameObject.layer;
             submission.effectToWorld = effectToWorld;

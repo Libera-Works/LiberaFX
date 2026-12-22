@@ -5,6 +5,7 @@
 // with the model-instances kernel (the MultiMesh route: any material reads the instance transform and INSTANCE_CUSTOM).
 #include "LiberaFxGodotRender.h"
 #include "LiberaFxGodotGpuCpuSprites.h"
+#include "LiberaFxGodotGpuMaterialParameters.h"
 #include "LiberaFxGodotCpuSpriteBatches.h"
 #include "LiberaFxGodotMaterialParameters.h"
 #include "LiberaFxGodotWorld.h"
@@ -99,6 +100,7 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const Spaw
         frame->instanceRows[row * 4 + 3] = static_cast<float>(effectToInstance.origin[row]);
     }
     if (modelRows) frame->modelRows = *modelRows;
+    if (draw.materialParameters.world()) frame->worldAxes = gpu_detail::worldAxes(host.coordinateBasis());
     // Auto bounds from this frame's CPU positions (cpu-particle-speed.md, "Bounds"): through the Draw Matrix when the
     // Render Graph's Position is drawn (context), then effect world to the instance's space.
     const auto fixed = renderable.bounds.present && renderable.bounds.fixed;
@@ -118,7 +120,7 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const Spaw
         }
         frame->positions = liberafx::cpuSpriteGpuPositionBox(renderable.renderParticles.data(), sourceCount, rows);
         // One quad per particle sized by its Size: the reach is known on the CPU until the GPU measures it.
-        if (parts == 1)
+        if (parts == 1 && draw.materialParameters.port(liberafx::draw::kLbWorldOffsetChannel) < 0) // #375: unknown with World Offset
         {
             const auto axes = [](const godot::Basis& basis) {
                 return std::max({basis.get_column(0).length(), basis.get_column(1).length(), basis.get_column(2).length()});

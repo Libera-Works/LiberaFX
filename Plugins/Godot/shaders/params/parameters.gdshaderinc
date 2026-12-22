@@ -36,6 +36,16 @@
 #define LIBERA_CHANNEL_libera_ParticleTime 16
 #define LIBERA_DEFAULT_libera_ParticleTime vec4(0.0, 0.0, 0.0, 0.0)
 
+// libera.params/WorldOffset: A way in the world, in the engine's axes and units: for World Position Offset
+// x = x, y = y, z = z, w = 0
+#define LIBERA_CHANNEL_libera_WorldOffset 24
+#define LIBERA_DEFAULT_libera_WorldOffset vec4(0.0, 0.0, 0.0, 0.0)
+
+// libera.params/WorldDirection: A direction in the world, in the engine's axes; its length stays
+// x = x, y = y, z = z, w = 0
+#define LIBERA_CHANNEL_libera_WorldDirection 28
+#define LIBERA_DEFAULT_libera_WorldDirection vec4(0.0, 0.0, 0.0, 0.0)
+
 // Every instance's values, one texture for all effects; LIBERA FX registers and fills it.
 global uniform sampler2D libera_parameter_values;
 // Where the drawn instance's values are, set by LIBERA FX on each draw whose material includes this file: the first

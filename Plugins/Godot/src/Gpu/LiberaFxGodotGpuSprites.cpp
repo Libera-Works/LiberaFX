@@ -179,6 +179,7 @@ auto recordEmitterParameters(godot::RenderingDevice& device, Emitter& emitter) -
     draw.order = resources.drawOrder();
     draw.channels = resources.spriteCustom;
     draw.live = &resources.live;
+    draw.axes = worldAxes(emitter.effectToHost);
     return recordMaterialParameters(device, resources.parameterPass, draw);
 }
 

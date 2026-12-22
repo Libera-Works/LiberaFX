@@ -15,6 +15,8 @@ uint LiberaGpuParametersBase;
 uint4 LiberaGpuParametersInfo;
 uint4 LiberaGpuParametersOffsets[9];
 float4 LiberaGpuParametersValues[36];
+uint4 LiberaGpuParametersPorts;
+float4 LiberaGpuParametersAxes[3];
 
 // The read value, or the default when it is not finite (Core's MaterialParameters::write does the same).
 float LiberaParameterLane(float read, float other)
@@ -23,7 +25,8 @@ float LiberaParameterLane(float read, float other)
 }
 
 
-void WriteMain(uint3 id)
+// world is a constant of each kernel: Write has nothing of the ports in it.
+void LiberaWriteParameters(uint3 id, bool world)
 {
     uint i = id.x;
     uint4 info = LiberaGpuParametersInfo;
@@ -37,7 +40,17 @@ void WriteMain(uint3 id)
     {
         float4 value = LiberaGpuParametersValues[b];
         uint offset = LiberaGpuParametersOffsets[b / 4u][b % 4u];
-        if (offset != 0xffffffffu)
+        if (world && (b == LiberaGpuParametersPorts.x || b == LiberaGpuParametersPorts.y))
+        {
+            // #375 as EffectToHost::turn: three numbers in the effect's axes and metres, in the host's for the material.
+            float3 read = float3(LiberaParameterLane(LiberaGpuParametersOutputs[row + offset], value.x),
+                LiberaParameterLane(LiberaGpuParametersOutputs[row + offset + 1u], value.y),
+                LiberaParameterLane(LiberaGpuParametersOutputs[row + offset + 2u], value.z));
+            float units = b == LiberaGpuParametersPorts.x ? LiberaGpuParametersAxes[0].w : 1.0;
+            value = float4(dot(LiberaGpuParametersAxes[0].xyz, read) * units, dot(LiberaGpuParametersAxes[1].xyz, read) * units,
+                dot(LiberaGpuParametersAxes[2].xyz, read) * units, value.w);
+        }
+        else if (offset != 0xffffffffu)
         {
             value = float4(LiberaParameterLane(LiberaGpuParametersOutputs[row + offset], value.x),
                 LiberaParameterLane(LiberaGpuParametersOutputs[row + offset + 1u], value.y),
@@ -47,8 +60,23 @@ void WriteMain(uint3 id)
         LiberaGpuParametersChannels[target + b]=value;
     }
 }
+
+void WriteMain(uint3 id)
+{
+    LiberaWriteParameters(id, false);
+}
+
+void WriteWorldMain(uint3 id)
+{
+    LiberaWriteParameters(id, true);
+}
 [numthreads(64,1,1)]
 void Write(uint3 id : SV_DispatchThreadID)
 {
     WriteMain(id);
+}
+[numthreads(64,1,1)]
+void WriteWorld(uint3 id : SV_DispatchThreadID)
+{
+    WriteWorldMain(id);
 }

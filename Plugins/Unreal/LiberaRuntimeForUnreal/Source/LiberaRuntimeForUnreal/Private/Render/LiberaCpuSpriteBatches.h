@@ -30,6 +30,7 @@ struct FLiberaCpuSpriteBatchMember
     TSharedPtr<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe> Frame;
     TSharedPtr<FLiberaGpuCpuSprites, ESPMode::ThreadSafe> Sprites;
     int32 ExtraFloats = 0; // custom data floats after the colour (#300: more with material parameters)
+    bool bVertexOffset = false; // FLiberaNativeInstancedMeshPrimitive's
     TStrongObjectPtr<UStaticMesh> Mesh;
     TStrongObjectPtr<UMaterialInstanceDynamic> Material;
     FLiberaDrawPlacement Placement;

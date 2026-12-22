@@ -13,7 +13,8 @@ float LiberaParameterLane(float read, float other)
 
 LIBERA_KERNELS
 
-void WriteMain(uint3 id)
+// world is a constant of each kernel: Write has nothing of the ports in it.
+void LiberaWriteParameters(uint3 id, bool world)
 {
     uint i = id.x;
     uint4 info = LIBERA_CONST(Info);
@@ -27,7 +28,17 @@ void WriteMain(uint3 id)
     {
         float4 value = LIBERA_CONST(Values)[b];
         uint offset = LIBERA_CONST(Offsets)[b / 4u][b % 4u];
-        if (offset != 0xffffffffu)
+        if (world && (b == LIBERA_CONST(Ports).x || b == LIBERA_CONST(Ports).y))
+        {
+            // #375 as EffectToHost::turn: three numbers in the effect's axes and metres, in the host's for the material.
+            float3 read = float3(LiberaParameterLane(LIBERA_LOAD(Outputs, row + offset), value.x),
+                LiberaParameterLane(LIBERA_LOAD(Outputs, row + offset + 1u), value.y),
+                LiberaParameterLane(LIBERA_LOAD(Outputs, row + offset + 2u), value.z));
+            float units = b == LIBERA_CONST(Ports).x ? LIBERA_CONST(Axes)[0].w : 1.0;
+            value = float4(dot(LIBERA_CONST(Axes)[0].xyz, read) * units, dot(LIBERA_CONST(Axes)[1].xyz, read) * units,
+                dot(LIBERA_CONST(Axes)[2].xyz, read) * units, value.w);
+        }
+        else if (offset != 0xffffffffu)
         {
             value = float4(LiberaParameterLane(LIBERA_LOAD(Outputs, row + offset), value.x),
                 LiberaParameterLane(LIBERA_LOAD(Outputs, row + offset + 1u), value.y),
@@ -36,4 +47,14 @@ void WriteMain(uint3 id)
         }
         LIBERA_STORE(Channels, target + b, value);
     }
+}
+
+void WriteMain(uint3 id)
+{
+    LiberaWriteParameters(id, false);
+}
+
+void WriteWorldMain(uint3 id)
+{
+    LiberaWriteParameters(id, true);
 }

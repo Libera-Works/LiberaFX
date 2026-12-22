@@ -304,7 +304,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
     }
     batch.SpriteChannels.Reset();
     const auto extraStride = LiberaInstanceParameters::Append(system.Parameters, outputs, stride, order, count, count, 0,
-        batch.SpriteChannels); // #300
+        basis, batch.SpriteChannels); // #300
     // The primitive frame only keeps instance matrices local for precision: the draw origin, no rotation.
     const auto rootTransform = FTransform(drawWorld.GetOrigin());
     // Graph-driven material inputs (an Engine Model's material pins): this instance's source values.
@@ -313,18 +313,22 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
         return false;
     }
     batch.ModelRoute = TEXT("instanced-cpu");
+    const auto vertexReach = system.Parameters.reach(outputs.GetData(), stride, count) * basis.unitsPerMetre; // #375
     if (!batch.Primitive.IsValid())
     {
         auto materials = TArray<TObjectPtr<UMaterialInterface>>{};
         for (const auto& material : batch.ModelMaterials) materials.Add(material.Get());
         auto created = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
         created->Placement = InstancePlacement(system.Placement, instance);
+        created->bVertexOffset = LiberaInstanceParameters::MovesVertices(system.Parameters);
+        created->VertexReach = vertexReach;
         if (!created->CreateWithInstances(Owner, batch.ModelMesh.Get(), MakeArrayView(materials),
                 batch.Transforms, batch.Colors, rootTransform, {}, batch.SpriteChannels, extraStride))
             return Fail(TEXT("Could not create the CPU model primitive."));
         batch.Primitive = MoveTemp(created);
     }
-    else if (!batch.Primitive->Update(batch.Transforms, batch.Colors, rootTransform, {}, batch.SpriteChannels))
+    else if (batch.Primitive->VertexReach = vertexReach;
+        !batch.Primitive->Update(batch.Transforms, batch.Colors, rootTransform, {}, batch.SpriteChannels))
     {
         return Fail(TEXT("Could not update the CPU model primitive."));
     }

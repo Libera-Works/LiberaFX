@@ -24,10 +24,16 @@
     { "name": "Info", "type": "uint4" },
     // Per block: the first of its four floats in the output row, or 0xffffffff for the constant in Values.
     { "name": "Offsets", "type": "uint4", "arrayLength": 9 },
-    { "name": "Values", "type": "float4", "arrayLength": 36 }
+    { "name": "Values", "type": "float4", "arrayLength": 36 },
+    // #375, read by WriteWorld only. Ports: the blocks of World Offset and World Direction, 0xffffffff for one not passed.
+    // Axes: host x, y, z from effect x, y, z; w of the first: host units in a metre.
+    { "name": "Ports", "type": "uint4" },
+    { "name": "Axes", "type": "float4", "arrayLength": 3 }
   ],
   "kernels": [
-    { "name": "Write", "threads": [64, 1, 1] }
+    { "name": "Write", "threads": [64, 1, 1] },
+    // The same, and the world ports in the host's axes. Only for a draw that passes one.
+    { "name": "WriteWorld", "threads": [64, 1, 1] }
   ],
   "profiles": {
     "compute": {

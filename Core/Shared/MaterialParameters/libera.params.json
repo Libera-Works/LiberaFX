@@ -1,7 +1,9 @@
 {
   // LIBERA FX's own material parameters (#300, docs/design/shared-materials.md, section 4): channels 0-19 of every
   // particle instance, four per entry, in order. As with a project's list, an entry's place is its number: append only.
-  // Channels 20-31 are LIBERA FX's too and not for users (20 the particle's slot, 21 the effect's time).
+  // Channels 20-31 are LIBERA FX's too: 20-23 are not for users (20 the particle's slot, 21 the effect's time), 24-31 are the
+  // two world ports (#375, docs/design/material-axes.md), whose entries name their channel. "world": a Sprite or Model
+  // Renderer passes it when its Render Output asks for it, as a Float3 in the engine's world axes (Core: kLbWorldOffsetChannel).
   // "sprite" / "model": the renderers that always pass it. "fill": the particle attribute each lane holds when a Model
   // Renderer's Render Output asks for it.
   "schemaVersion": 1,
@@ -16,6 +18,10 @@
     { "name": "FlipbookTime", "meaning": "Where the sprite animation is", "lanes": ["blend to the next frame (0-1)", "frame position", "frame count", "phase (0-1)"],
       "default": [0, 0, 1, 0], "sprite": true },
     { "name": "ParticleTime", "meaning": "The particle's age and its random number", "lanes": ["age in seconds", "age / lifetime (0-1)", "lifetime in seconds", "random (0-1)"],
-      "default": [0, 0, 0, 0], "sprite": true, "fill": ["age", "normalizedAge", "life", "seed"] }
+      "default": [0, 0, 0, 0], "sprite": true, "fill": ["age", "normalizedAge", "life", "seed"] },
+    { "name": "WorldOffset", "meaning": "A way in the world, in the engine's axes and units: for World Position Offset", "lanes": ["x", "y", "z", "0"],
+      "default": [0, 0, 0, 0], "channel": 24, "world": true },
+    { "name": "WorldDirection", "meaning": "A direction in the world, in the engine's axes; its length stays", "lanes": ["x", "y", "z", "0"],
+      "default": [0, 0, 0, 0], "channel": 28, "world": true }
   ]
 }

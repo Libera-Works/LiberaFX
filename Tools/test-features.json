@@ -4580,6 +4580,7 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaMaterialParameterTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaMaterialParameterBenchmark.cpp",
         "Plugins/Unity/Editor/Tests/Renderer/LiberaMaterialSurfaceCases.cs",
+        "Plugins/Unity/Editor/Tests/Renderer/LiberaWorldPortCases.cs",
         "Plugins/Unity/Editor/Tests/Renderer/Ribbon/LiberaRibbonMaterialCases.cs",
         "Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbonValues.cs",
         "Plugins/Godot/src/Renderer/Ribbon/LiberaFxGodotRibbonMaterial.*",

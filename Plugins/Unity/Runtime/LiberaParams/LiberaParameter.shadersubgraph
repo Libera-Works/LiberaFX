@@ -237,6 +237,14 @@
         {
             "id": 18,
             "displayName": "libera.params/ParticleTime"
+        },
+        {
+            "id": 26,
+            "displayName": "libera.params/WorldOffset"
+        },
+        {
+            "id": 30,
+            "displayName": "libera.params/WorldDirection"
         }
     ],
     "m_Value": 0
@@ -281,6 +289,12 @@
         },
         {
             "m_Id": "6b7e3d34c94e16cf1ba086edf70e81c6"
+        },
+        {
+            "m_Id": "ed3a43385b5e35c003436acb9182e19d"
+        },
+        {
+            "m_Id": "727084a4b0ef806bf39e2489f3b61348"
         }
     ],
     "synonyms": [],
@@ -398,6 +412,36 @@
     "m_StageCapability": 3,
     "m_Value": 16,
     "m_DefaultValue": 16,
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
+    "m_ObjectId": "ed3a43385b5e35c003436acb9182e19d",
+    "m_Id": 26,
+    "m_DisplayName": "libera.params/WorldOffset",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "libera.params/WorldOffset",
+    "m_StageCapability": 3,
+    "m_Value": 24,
+    "m_DefaultValue": 24,
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
+    "m_ObjectId": "727084a4b0ef806bf39e2489f3b61348",
+    "m_Id": 30,
+    "m_DisplayName": "libera.params/WorldDirection",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "libera.params/WorldDirection",
+    "m_StageCapability": 3,
+    "m_Value": 28,
+    "m_DefaultValue": 28,
     "m_Labels": []
 }
 

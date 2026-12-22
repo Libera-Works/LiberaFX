@@ -31,6 +31,8 @@
 #include "Materials/MaterialExpressionAppendVector.h"
 #include "Materials/MaterialExpressionConstant.h"
 #include "Materials/MaterialExpressionCustom.h"
+#include "Materials/MaterialExpressionTruncateLWC.h"
+#include "Materials/MaterialExpressionWorldPosition.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -185,8 +187,64 @@ struct FShown
 const FVector kLbPlaces[kLbEffects]{{0, -300, 0}, {0, -100, 40}, {0, 120, -30}, {0, 310, 20}};
 constexpr double kLbDistance = 1600, kLbCentreHeight = 150;
 
+// #375: the place of the world-* packages' marker over its effect, (-0.5, 3.5, 1.5) m in effect axes (MaterialParameterFixtures.cs).
+const FVector kLbWorldMarker{150, -50, 350};
+
+// Green where the engine's own world position plus World Offset, and plus World Direction (metres, its length stays), are both at a
+// marker, else red. bent: World Offset also moves the vertices.
+UMaterial* WorldPortMaterial(bool bent)
+{
+    auto* material = NewMaterial();
+    auto* position = NewObject<UMaterialExpressionWorldPosition>(material);
+    position->WorldPositionShaderOffset = WPT_ExcludeAllShaderOffsets;
+    material->GetExpressionCollection().AddExpression(position);
+    auto* world = NewObject<UMaterialExpressionTruncateLWC>(material); // the test's places are near the world's origin
+    world->Input.Connect(0, position);
+    material->GetExpressionCollection().AddExpression(world);
+    auto* offset = AddNode(material, TEXT("libera.params/WorldOffset"));
+    auto* color = NewObject<UMaterialExpressionCustom>(material);
+    color->OutputType = CMOT_Float3;
+    color->Code = TEXT("float a = 1e9, b = 1e9;\n");
+    for (const auto& place : kLbPlaces)
+    {
+        const auto marker = place + kLbWorldMarker;
+        color->Code += FString::Printf(TEXT("a = min(a, distance(World.xyz + Offset.xyz, float3(%f, %f, %f))); b = min(b, distance(World.xyz + Direction.xyz * 100, float3(%f, %f, %f)));\n"),
+            marker.X, marker.Y, marker.Z, marker.X, marker.Y, marker.Z);
+    }
+    color->Code += TEXT("return max(a, b) < 50 ? float3(0, 1, 0) : float3(1, 0, 0);"); // a cube of 50 cm, corner to centre: 43
+    color->Inputs.SetNum(3);
+    color->Inputs[0].InputName = TEXT("World");
+    color->Inputs[0].Input.Connect(0, world);
+    color->Inputs[1].InputName = TEXT("Offset");
+    color->Inputs[1].Input.Connect(0, offset);
+    color->Inputs[2].InputName = TEXT("Direction");
+    color->Inputs[2].Input.Connect(0, AddNode(material, TEXT("libera.params/WorldDirection")));
+    material->GetExpressionCollection().AddExpression(color);
+    material->GetEditorOnlyData()->EmissiveColor.Connect(0, color);
+    if (bent)
+    {
+        auto* moved = NewObject<UMaterialExpressionCustom>(material);
+        moved->OutputType = CMOT_Float3;
+        moved->Code = TEXT("return Offset.xyz;");
+        moved->Inputs[0].InputName = TEXT("Offset");
+        moved->Inputs[0].Input.Connect(0, offset);
+        material->GetExpressionCollection().AddExpression(moved);
+        material->GetEditorOnlyData()->WorldPositionOffset.Connect(0, moved);
+    }
+    material->PostEditChange();
+    return material;
+}
+
+// How the effects stand, and what sees them (#375).
+struct FPose
+{
+    FRotator Turn = FRotator::ZeroRotator;
+    double Scale = 1;
+    bool bMarkerOnly = false; // the camera has the second effect's marker and none of the particles
+};
+
 bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* material, const TCHAR* name, FShown& shown,
-    TFunction<void(UWorld*)> stage = {}, int32 frames = 165, bool ownOrigin = false)
+    TFunction<void(UWorld*)> stage = {}, int32 frames = 165, bool ownOrigin = false, const FPose& pose = {})
 {
     auto bytes = TArray<uint8>{};
     auto package = TStrongObjectPtr<ULiberaSpawnableAsset>(NewObject<ULiberaSpawnableAsset>());
@@ -202,7 +260,8 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
         world->DestroyWorld(false);
         GEngine->DestroyWorldContext(world);
     };
-    const auto eye = FVector(-kLbDistance, 0, kLbCentreHeight);
+    const auto eye = pose.bMarkerOnly ? FVector(-kLbDistance, kLbPlaces[1].Y + kLbWorldMarker.Y, kLbPlaces[1].Z + kLbWorldMarker.Z)
+        : FVector(-kLbDistance, 0, kLbCentreHeight);
     auto* cameraActor = world->SpawnActor<AActor>();
     auto* camera = NewObject<UCameraComponent>(cameraActor);
     cameraActor->SetRootComponent(camera);
@@ -221,7 +280,7 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
         auto* root = NewObject<USceneComponent>(actor);
         actor->SetRootComponent(root);
         root->RegisterComponent();
-        actor->SetActorLocation(place);
+        actor->SetActorTransform(FTransform(pose.Turn, place, FVector(pose.Scale)));
         auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = package.Get();
@@ -257,6 +316,11 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
         // Neighbours in a column (cubes of one metre, one metre apart) do not overlap without perspective.
         view->ProjectionType = ECameraProjectionMode::Orthographic;
         view->OrthoWidth = 860;
+    }
+    if (pose.bMarkerOnly)
+    {
+        view->ProjectionType = ECameraProjectionMode::Orthographic;
+        view->OrthoWidth = 180;
     }
     const auto step = [&](float seconds)
     {
@@ -527,6 +591,58 @@ bool FLiberaMaterialParameterPixelTest::RunTest(const FString&)
             TestEqual(TEXT("The CPU sprites of four effects are one batch"), plain.Batches, 1);
             TestEqual(TEXT("with every effect in it"), plain.Members, kLbEffects);
         }
+    }
+    return !HasAnyErrors();
+}
+
+// #375 (docs/design/material-axes.md): the world ports. The effects are turned, scaled by a half and moved; World Offset and World
+// Direction are the way from each particle to a marker, and must end there in the engine's own world. With World Offset in
+// World Position Offset every particle stands at the marker, and a camera that has the marker alone draws it: neither the draw's box
+// nor an instance's hides the moved vertices.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaWorldPortPixelTest, "Libera.Render.MaterialParameters.WorldPorts",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaWorldPortPixelTest::RunTest(const FString&)
+{
+    using namespace LiberaMaterialParameterPixels;
+    auto directory = FString{};
+    if (!Fixtures(*this, directory)) return true;
+    const auto still = TStrongObjectPtr<UMaterial>(WorldPortMaterial(false)), bent = TStrongObjectPtr<UMaterial>(WorldPortMaterial(true));
+    if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
+    for (const auto* material : {still.Get(), bent.Get()})
+        TestEqual(TEXT("The material compiles"), FString::Join(material->GetMaterialResource(GMaxRHIShaderPlatform)->GetCompileErrors(), TEXT("\n")), FString());
+    if (HasAnyErrors()) return false;
+    const TPair<const TCHAR*, const TCHAR*> cases[]{{TEXT("cpu-sprite"), nullptr}, {TEXT("cpu-sprite"), TEXT("libera.Render.BatchDraws")},
+        {TEXT("cpu-sprite"), TEXT("Libera.CpuSprites.Gpu")}, {TEXT("cpu-model"), nullptr}, {TEXT("cpu-model"), TEXT("Libera.CpuModels.Gpu")},
+        {TEXT("gpu-sprite"), nullptr}, {TEXT("gpu-model"), nullptr}};
+    for (const auto& item : cases)
+    {
+        auto* cvar = item.Value ? IConsoleManager::Get().FindConsoleVariable(item.Value) : nullptr;
+        const auto previous = cvar ? cvar->GetInt() : 0;
+        if (cvar) cvar->Set(0, ECVF_SetByCode);
+        ON_SCOPE_EXIT { if (cvar) cvar->Set(previous, ECVF_SetByCode); };
+        const auto label = FString(item.Key) + (item.Value ? FString(TEXT(" without ")) + item.Value : FString()) + TEXT(", world ports");
+        const auto path = FPaths::Combine(directory, FString(TEXT("world-")) + item.Key + TEXT(".lfxp"));
+        auto pose = FPose{FRotator(20, 35, 15), 0.5};
+        const auto look = [&](const TCHAR* what, UMaterial* material, int32 least, int32 most)
+        {
+            auto shown = FShown{};
+            const auto name = label + what;
+            if (!Show(*this, path, material, *name, shown, {}, 165, true, pose)) return;
+            auto green = 0, red = 0;
+            for (const auto& pixel : shown.Pixels)
+            {
+                green += pixel.G.GetFloat() > 0.5f;
+                red += pixel.R.GetFloat() > 0.5f;
+            }
+            AddInfo(FString::Printf(TEXT("%s: %d green, %d red pixels"), *name, green, red));
+            TestEqual(*(name + TEXT(": pixels whose way does not end at the marker")), red, 0);
+            TestTrue(*FString::Printf(TEXT("%s: %d pixels drawn, %d to %d expected"), *name, green, least, most), green >= least && green <= most);
+        };
+        look(TEXT(""), still.Get(), 150, MAX_int32);
+        pose.bMarkerOnly = true;
+        look(TEXT(", not moved"), still.Get(), 0, 0); // the particles are outside this view
+        look(TEXT(", moved"), bent.Get(), 400, MAX_int32);
     }
     return !HasAnyErrors();
 }

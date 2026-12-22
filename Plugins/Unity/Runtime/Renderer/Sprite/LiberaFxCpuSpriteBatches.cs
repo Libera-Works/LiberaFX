@@ -460,7 +460,7 @@ namespace LiberaFx.Unity
                 var extent = 1.0e5f * LiberaFxDrawSort.UnitsPerMetre(first.effectToWorld);
                 bounds = new Bounds(Vector3.zero, 2 * new Vector3(extent, extent, extent));
             }
-            if (first.measure) batch.sprites.Measure(total, Union(list)); // the reach past every member's box
+            if (first.measure) batch.sprites.Measure(total, Union(list), first.effectToWorld); // the reach past every member's box
             var submission = batch.submission;
             submission.owner = first.owner;
             submission.sort = first.sort;

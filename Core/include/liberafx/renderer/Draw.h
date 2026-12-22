@@ -80,7 +80,9 @@ enum {
 };
 
 /* #300 four channels of every instance from `channel` (docs/design/shared-materials.md): the Render Graph's output row at
-   offset, or value when offset is -1 or the row is not finite. */
+   offset, or value when offset is -1 or the row is not finite. Channels 24 and 28 with an offset are the world ports (#375,
+   docs/design/material-axes.md): three numbers of the row, which the host turns from the effect's axes into its own, those
+   of channel 24 (World Offset) also from metres into its units. No other block is converted. */
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaMaterialParameterBlock {
     uint32_t channel;
     int32_t offset;

@@ -102,7 +102,7 @@ namespace LiberaFx.Unity
             {
                 var toWorld = program.positionSource == NativeCpuSpriteGpu.PositionDrawnParticle ? effectToWorld * drawMatrix : effectToWorld;
                 positions = gpu.PositionBox(renderParticles, total, toWorld);
-                gpu.Measure(total, positions);
+                gpu.Measure(total, positions, effectToWorld);
             }
             if (measure && positions.valid != 0 && gpu.ReachMargin(-1, out var margin))
             {

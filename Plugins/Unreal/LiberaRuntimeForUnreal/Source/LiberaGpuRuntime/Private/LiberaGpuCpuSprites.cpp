@@ -96,10 +96,10 @@ namespace LiberaGpuCpuSpriteChain
 // The chain on one frame's particles: Render Graph, sort, sprite instances (CPU flag) or (#285 stage 2) model instances.
 // Fills instances (capacity instances, zero past the frame's) and returns whether it built them (false without particles
 // or a valid graph); channels: a sprite's channels buffer (null for a model); parameters: #300 the instances' material
-// parameter blocks (null for a draw without them).
+// parameter blocks (null for a draw without them); rendered: the Render Graph's rows.
 bool Add(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FLiberaGpuCpuSpriteResources& resources,
     const FLiberaGpuCpuSpriteFrame& frame, int32 parts, FRDGBufferRef instances, FRDGBufferRef* drawnSlots,
-    FRDGBufferRef* channels, FRDGBufferRef* parameters = nullptr)
+    FRDGBufferRef* channels, FRDGBufferRef* parameters = nullptr, FRDGBufferRef* rendered = nullptr)
 {
     if (channels) *channels = nullptr;
     if (parameters) *parameters = nullptr;
@@ -197,6 +197,7 @@ bool Add(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FLiberaGpuCpuSprite
             GMaxRHIFeatureLevel, TEXT("LiberaCpuSprite"));
     }
     if (!outputs) return false;
+    if (rendered) *rendered = outputs;
     FVector4f rows[6];
     LiberaGpuInstanceRows(render, !step.bModel, rows);
     auto sorted = false;
@@ -205,7 +206,8 @@ bool Add(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FLiberaGpuCpuSprite
     static const uint32 kLbExactPlan[528]{};
     const auto order = AddLiberaGpuParticleSort(graph, particles, outputs, count, step, render.View, sorted,
         frame.Segments.Num() > FLiberaGpuCpuSpriteFrame::kLbSegmentVectors ? kLbExactPlan : nullptr);
-    if (parameters) *parameters = AddLiberaGpuInstanceParameters(graph, step, outputs, count, parts, !step.bModel, order, sorted);
+    if (parameters) *parameters = AddLiberaGpuInstanceParameters(graph, step, outputs, render.EffectToHost, count, parts,
+        !step.bModel, order, sorted);
     if (step.bModel)
     {
         AddLiberaGpuModelInstancesBuild(graph, step, particles, outputs, count, rows, instances, order, sorted);
@@ -246,10 +248,10 @@ bool FLiberaGpuCpuSprites::Write(FSceneInterface* scene, FPrimitiveSceneDesc* pr
         RDG_EVENT_SCOPE(graph, "LiberaGpu.CpuSprites");
         auto instances = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(capacity) * 4u),
             TEXT("LiberaGpu.CpuSpriteInstances"));
-        FRDGBufferRef slots = nullptr, extra = nullptr, parameters = nullptr;
+        FRDGBufferRef slots = nullptr, extra = nullptr, parameters = nullptr, outputs = nullptr;
         const auto built = LiberaGpuCpuSpriteChain::Add(graph, *step, *resources, *frame, parts, instances, &slots, &extra,
-            &parameters);
-        bounds->Update(graph, instances, built ? uint32(frame->Count * parts) : 0u, *frame);
+            &parameters, &outputs);
+        bounds->Update(graph, instances, built ? uint32(frame->Count * parts) : 0u, *frame, step.Get(), outputs);
         AddLiberaGpuInstanceSceneWrite(graph, params, instances, extra, capacity, frame->HostOrigin,
             frame->bParticleIndex ? slots : nullptr, parameters, *step);
     }));

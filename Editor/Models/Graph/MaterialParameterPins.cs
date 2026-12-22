@@ -6,9 +6,14 @@ namespace LiberaFx.Models.Graph;
 /// <param name="Sprite">The Sprite Renderers always pass it.</param>
 /// <param name="Model">The Model Renderers always pass it.</param>
 /// <param name="Fill">The particle attribute of each lane, when a renderer passes it only on request; null = it cannot.</param>
-public sealed record LiberaMaterialParameter(MaterialParameter Parameter, int Channel, bool Sprite, bool Model, IReadOnlyList<string>? Fill);
+/// <param name="World">#375: a world port, a Float3 the renderer passes on request, converted to the engine's axes.</param>
+public sealed record LiberaMaterialParameter(MaterialParameter Parameter, int Channel, bool Sprite, bool Model, IReadOnlyList<string>? Fill, bool World)
+{
+    /// <summary>A Render Output can ask for it.</summary>
+    public bool OnRequest => World || Fill is not null;
+}
 
-/// <summary>#300: LIBERA FX's own material parameters, channels 0-19 (docs/design/shared-materials.md, section 4).</summary>
+/// <summary>#300: LIBERA FX's own material parameters, channels 0-19, and the world ports, 24-31 (docs/design/shared-materials.md, section 4).</summary>
 public static class LiberaMaterialParameters
 {
     public const string Owner = "libera";
@@ -28,8 +33,8 @@ public static class LiberaMaterialParameters
         if (file.SchemaVersion != 1 || file.Owner != Owner || file.Parameters is not { Count: > 0 and <= MaterialParameterList.FirstChannel / MaterialParameterList.Lanes })
             throw new InvalidDataException("libera.params.json: unexpected version, owner or number of parameters.");
         var items = file.Parameters.Select((item, index) => new LiberaMaterialParameter(
-            new MaterialParameter(item.Name!, item.Meaning ?? "", item.Lanes, item.Default), index * MaterialParameterList.Lanes,
-            item.Sprite, item.Model, item.Fill)).ToArray();
+            new MaterialParameter(item.Name!, item.Meaning ?? "", item.Lanes, item.Default), item.Channel ?? index * MaterialParameterList.Lanes,
+            item.Sprite, item.Model, item.Fill, item.World)).ToArray();
         foreach (var item in items)
             if (item.Fill is { } fill && (fill.Count != MaterialParameterList.Lanes || fill.Any(lane => RenderGraphContract.ParticleAttributeType(lane) != "Float")))
                 throw new InvalidDataException($"libera.params.json: '{item.Parameter.Name}' fills its lanes from four Float particle attributes.");
@@ -37,7 +42,7 @@ public static class LiberaMaterialParameters
     }
 
     private sealed record ListFile(int SchemaVersion, string? Owner, List<Entry>? Parameters);
-    private sealed record Entry(string? Name, string? Meaning, List<string>? Lanes, List<float>? Default, bool Sprite = false, bool Model = false, List<string>? Fill = null);
+    private sealed record Entry(string? Name, string? Meaning, List<string>? Lanes, List<float>? Default, bool Sprite = false, bool Model = false, List<string>? Fill = null, int? Channel = null, bool World = false);
 }
 
 /// <summary>
@@ -94,7 +99,7 @@ public static class MaterialParameterPins
             {
                 if (IsSprite(renderer.Kind) ? own.Sprite : own.Model)
                     throw new InvalidDataException($"'{renderer.Name}': its material always gets '{name}'; remove it from the Render Output's Material parameters.");
-                if (own.Fill is null)
+                if (!own.OnRequest)
                     throw new InvalidDataException($"'{renderer.Name}': only a Sprite Renderer has a value for '{name}'.");
             }
             var pin = Find(name) ?? throw new InvalidDataException(
@@ -119,7 +124,9 @@ public static class MaterialParameterPins
     private static Pin? Find(string fullName)
     {
         if (LiberaMaterialParameters.Find(fullName) is { } own)
-            return new Pin(fullName, own.Channel, Slot(fullName, Values(own.Parameter), own.Fill), Values(own.Parameter));
+            return new Pin(fullName, own.Channel, own.World
+                ? new(PinId(fullName), fullName, "FloatX3", RenderGraphSpace.None, new RenderGraphOutputDefault(null, new double[3]))
+                : Slot(fullName, Values(own.Parameter), own.Fill), Values(own.Parameter));
         var list = MaterialParameterList.Current;
         return list.IndexOf(fullName) is >= 0 and var index
             ? new Pin(fullName, MaterialParameterList.Channel(index), Slot(fullName, Values(list.Parameters[index]), null), Values(list.Parameters[index]))
@@ -136,12 +143,15 @@ public static class MaterialParameterPins
     /// <summary>
     /// What a draw's package entry says: each passed parameter with its first channel and its place in the output row, and the
     /// defaults of the project's other parameters below the highest channel (an instance holds every channel up to it).
-    /// Null when the renderer passes none.
+    /// Null when the renderer passes none. <paramref name="engineMaterial"/>: an Engine Material or an Engine Model's own
+    /// materials draw it; only those can read a world port.
     /// </summary>
-    public static IReadOnlyList<MaterialParameterPayload>? Payload(GraphNodeSnapshot renderer, IEnumerable<(string Id, int Offset)> outputs)
+    public static IReadOnlyList<MaterialParameterPayload>? Payload(GraphNodeSnapshot renderer, IEnumerable<(string Id, int Offset)> outputs, bool engineMaterial)
     {
         var pins = Of(renderer);
         if (pins.Count == 0) return null;
+        if (!engineMaterial && pins.FirstOrDefault(pin => LiberaMaterialParameters.Find(pin.FullName) is { World: true }) is { } port)
+            throw new InvalidDataException($"'{renderer.Name}': '{port.FullName}' needs an Engine Material that reads it; a Procedural Material has no use for it. Connect an Engine Material, or remove it from the Render Output's Material parameters.");
         var offsets = outputs.ToDictionary(item => item.Id, item => item.Offset, StringComparer.Ordinal);
         var result = pins.Select(pin => new MaterialParameterPayload(pin.FullName, pin.Channel, pin.Default) { Offset = offsets[pin.Slot.Id] }).ToList();
         var list = MaterialParameterList.Current;

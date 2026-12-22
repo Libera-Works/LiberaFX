@@ -242,7 +242,10 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateInstanced(ULiberaSpawnableCompon
     auto writerTag = FInstanceSceneDataBuffers::FAccessTag(PointerHash(&instanceBuffers));
     auto view = instanceBuffers.BeginWriteAccess(writerTag);
     instanceBuffers.SetPrimitiveLocalToWorld(primitiveTransform.ToMatrixWithScale(), writerTag);
-    view.InstanceLocalBounds.Add(FRenderBounds(impl.MeshBounds));
+    // Not an empty box: the views then draw every instance, but a shadow map would look for the pages at the box.
+    constexpr auto everywhere = 1.0e7f;
+    view.InstanceLocalBounds.Add(bVertexOffset ? FRenderBounds(FVector3f(-everywhere), FVector3f(everywhere))
+        : FRenderBounds(impl.MeshBounds));
     view.NumCustomDataFloats = impl.CustomStride;
     view.Flags.bHasPerInstanceCustomData = true;
     if (gpuCapacity > 0) view.NumInstancesGPUOnly = gpuCapacity;
@@ -276,6 +279,7 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateInstanced(ULiberaSpawnableCompon
     {
         localBounds = impl.MeshBounds.GetBox();
     }
+    localBounds = localBounds.ExpandBy(VertexReach); // the primitive's frame only moves the instances
     const auto localBoxBounds = FBoxSphereBounds(localBounds);
     if (gpuCapacity == 0) impl.InstanceDataProxy->InitializeData(initialTransforms, initialCustomData, primitiveTransform);
 
@@ -386,6 +390,7 @@ bool FLiberaNativeInstancedMeshPrimitive::UpdateMatrices(TConstArrayView<FMatrix
     {
         localBounds += FVector::ZeroVector;
     }
+    localBounds = localBounds.ExpandBy(VertexReach);
     const auto localBoxBounds = FBoxSphereBounds(localBounds);
     WorldBounds = localBoxBounds.TransformBy(primitiveTransform);
     Impl->SceneDesc.RenderMatrix = primitiveTransform.ToMatrixWithScale();

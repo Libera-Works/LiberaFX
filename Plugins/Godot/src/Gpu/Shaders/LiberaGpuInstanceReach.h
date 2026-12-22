@@ -2,5 +2,6 @@
 #pragma once
 // The text of each constant is in LiberaGpuInstanceReach.cpp, generated with this header.
 namespace liberafx::gpu::shaders {
-extern const char* const kLbGpuInstanceReach;
+extern const char* const kLbGpuInstanceReachMeasure;
+extern const char* const kLbGpuInstanceReachMeasureWorld;
 }

@@ -181,7 +181,7 @@ namespace LiberaFx.Unity
             if (readsParameters && total > 0)
             {
                 parameterRows ??= new LiberaFxParameterRows(definition.materialParameters, colorSlot);
-                parameterRows.Begin(total);
+                parameterRows.Begin(total, effectToWorld);
                 for (var rank = 0; rank < total; ++rank) parameterRows.Set(rank, renderOutputs, (int)drawOrder[rank] * stride);
                 parameterRows.Upload(total);
             }
@@ -216,6 +216,7 @@ namespace LiberaFx.Unity
                     SetDrivenInputs(states[rank][slot], slot);
                     submissions[slot].layer = parent.gameObject.layer;
                     submissions[slot].SetMatrix(effectToWorld * local * meshToEffect);
+                    if (readsParameters) submissions[slot].worldBounds.Expand(2 * parameterRows.Reach(rank)); // #375
                     submissions[slot].effectToWorld = effectToWorld;
                     submissions[slot].enabled = true;
                     submissions[slot].viewGroup = viewGroup;

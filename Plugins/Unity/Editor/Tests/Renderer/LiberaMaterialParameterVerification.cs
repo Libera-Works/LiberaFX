@@ -58,6 +58,7 @@ namespace LiberaFx.Unity.Editor
             internal bool color;   // a Procedural Material that shows its Particle Color: white, the colour after the Render Graph (the particles are red)
             internal bool ribbon;  // #341 values, color or tile on a ribbon (LiberaRibbonMaterialCases.cs)
             internal Surface surface; // #342 how its material blends (LiberaMaterialSurfaceCases.cs)
+            internal World world;  // #375 the world ports (LiberaWorldPortCases.cs)
             internal bool urp, deferred;
             internal string pick;  // the URP sub graph's entry
         }
@@ -92,7 +93,7 @@ namespace LiberaFx.Unity.Editor
             new Case { name = "URP sub graph, Glow", package = "parameters-cpu-model", shader = "Glow", route = "expanded", pick = "studio.params/Glow" },
             new Case { name = "URP sub graph, ParticleTime", package = "parameters-cpu-model", shader = "Time", route = "expanded", pick = "libera.params/ParticleTime" },
             new Case { name = "URP sub graph, a name the list lacks", package = "parameters-cpu-model", shader = "Gone", route = "expanded", pick = "studio.params/Gone" }
-        }.Concat(RibbonCases()).Concat(SurfaceCases()).ToArray();
+        }.Concat(WorldCases()).Concat(RibbonCases()).Concat(SurfaceCases()).ToArray();
 
         static LiberaMaterialParameterVerification() => EditorApplication.playModeStateChanged += Changed;
 
@@ -111,6 +112,7 @@ namespace LiberaFx.Unity.Editor
                 File.WriteAllText(Folder + "/Instances.shader", ShaderText("Instances", "LiberaGpuModel.hlsl", "LiberaGpuModelSetup"));
                 File.WriteAllText(Folder + "/Mesh.shader", ShaderText("Mesh", null, null));
                 WriteSurfaceShaders();
+                WriteWorldShaders();
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 var urp = LiberaVisualScene.CreateUrp(out var note);
                 SessionState.SetString(UrpNote, urp != null ? "" : note);
@@ -315,6 +317,11 @@ ENDCG } } }
             asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(Fixtures, package + ".lfxp")));
             var owner = new GameObject(package);
             owner.transform.position = place;
+            if (package.StartsWith("world-", StringComparison.Ordinal))
+            {
+                owner.transform.rotation = Quaternion.Euler(20, 35, 15);
+                owner.transform.localScale = Vector3.one * .5f;
+            }
             owner.SetActive(false);
             var component = owner.AddComponent<LiberaFxEffect>();
             return (component, component.ConfigureForSession(asset, bindings));
@@ -353,6 +360,7 @@ ENDCG } } }
                     if (frame == last + 1)
                     {
                         Verify(cases[step]);
+                        if (cases[step].world != World.None) EndWorld();
                         Clear();
                     }
                     if (frame == last + 4)
@@ -390,7 +398,8 @@ ENDCG } } }
                 start(0);
                 return;
             }
-            var path = Folder + "/" + item.shader + (item.pick != null ? ".shadergraph" : ".shader");
+            if (item.world != World.None) BeginWorld(item);
+            var path = Folder + "/" + (item.world != World.None ? "World" : "") + item.shader + (item.pick != null ? ".shadergraph" : ".shader");
             var shader = AssetDatabase.LoadAssetAtPath<Shader>(path);
             Require(shader && shader.isSupported && !ShaderUtil.ShaderHasError(shader), path + " compiles: " +
                 (shader ? string.Join("; ", ShaderUtil.GetShaderMessages(shader).Select(message => message.message)) : "no shader"));
@@ -415,6 +424,11 @@ ENDCG } } }
             if (item.ribbon)
             {
                 VerifyRibbon(item, components);
+                return;
+            }
+            if (item.world != World.None)
+            {
+                VerifyWorld(item, components);
                 return;
             }
             if (item.color)

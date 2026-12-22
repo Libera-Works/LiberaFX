@@ -2,5 +2,6 @@
 #pragma once
 // The text of each constant is in LiberaGpuInstanceParameters.cpp, generated with this header.
 namespace liberafx::gpu::shaders {
-extern const char* const kLbGpuInstanceParameters;
+extern const char* const kLbGpuInstanceParametersWrite;
+extern const char* const kLbGpuInstanceParametersWriteWorld;
 }

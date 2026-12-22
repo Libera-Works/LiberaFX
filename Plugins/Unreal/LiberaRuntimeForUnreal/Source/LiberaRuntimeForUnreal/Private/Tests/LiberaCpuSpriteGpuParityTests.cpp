@@ -169,7 +169,7 @@ bool FLiberaCpuSpriteGpuParityTest::RunTest(const FString&)
                     channels)))
             return false;
         const auto wide = LiberaInstanceParameters::Append(caseDraw.materialParameters, raw, stride, order, int32(count),
-            matrices.Num(), LiberaCpuSpriteInstances::kLbExtraStride, channels);
+            matrices.Num(), LiberaCpuSpriteInstances::kLbExtraStride, basis, channels);
         TestEqual(TEXT("Custom data floats after the colour"), wide, 36);
         // The GPU path.
         auto sprites = FLiberaGpuCpuSprites{};

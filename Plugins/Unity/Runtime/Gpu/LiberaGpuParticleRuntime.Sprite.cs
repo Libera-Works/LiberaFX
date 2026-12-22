@@ -64,7 +64,8 @@ namespace LiberaFx.Unity
 
         // After the instance kernel, over the same outputs and order.
         void DispatchParameters(int parts) =>
-            parameterRows?.Write(renderOutputs, gpuProgram.renderStride, IsSorted ? sortOrder : null, program.capacity, parts, false);
+            parameterRows?.Write(renderOutputs, gpuProgram.renderStride, IsSorted ? sortOrder : null, program.capacity, parts, false,
+                effectToWorld);
 
         // The Sprite editor timeline (null: one whole-texture quad per particle) and the quad presentation.
         internal void ConfigureSpriteAnimation(ParticleSpriteAnimation animation)

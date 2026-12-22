@@ -62,7 +62,6 @@ ALLOWED: dict[str, tuple[int, str]] = {
     "Core/include/liberafx/engine/Gpu/LbGpuVerificationInterop.h": (1, "the size of another struct"),
     "Core/include/liberafx/renderer/Procedural.h": (1, "the size of another struct"),
     "Core/include/liberafx/renderer/Ribbon.h": (1, "the record in the C ABI; Core asserts that it is the same"),
-    "Plugins/Godot/src/Gpu/LiberaFxGodotGpuCpuSprites.cpp": (2, "the size of a push constant block"),
     "Plugins/Unity/Runtime/Gpu/LiberaGpuVerificationHost.cs": (1, "the size of another struct"),
     "Plugins/Unity/Runtime/Interop/LiberaFxNativeDescriptions.cs": (1, "the size of another struct"),
     "Plugins/Unity/Runtime/Interop/LiberaFxNativeTypes.cs": (1, "offsets in other structs"),

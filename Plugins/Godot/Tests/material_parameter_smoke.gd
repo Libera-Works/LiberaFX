@@ -47,6 +47,32 @@ void vertex() {
 void fragment() { ALBEDO = shown; }
 "
 
+# #375, the world ports (docs/design/material-axes.md): in the world-* packages World Offset and World Direction are both the way from
+# the particle to one place, WORLD_MARKER, in effect axes and metres. Each, added to the world position Godot gives, must arrive
+# there: green, else red. bend 1 moves the vertices there too.
+const WORLD_MARKER := Vector3(-0.5, 3.5, -1.5) # Tests/MaterialParameterFixtures.cs, WorldMarker, in Godot's axes
+const WORLD_SHADER := "shader_type spatial;
+render_mode unshaded, cull_disabled;
+#include \"res://addons/liberafx/shaders/params/parameters.gdshaderinc\"
+uniform vec3 markers[4];
+uniform float bend = 0.0;
+varying vec3 offset_end;
+varying vec3 direction_end;
+void vertex() {
+	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 offset = LIBERA_PARAMETER(libera_WorldOffset).xyz;
+	offset_end = world + offset;
+	direction_end = world + LIBERA_PARAMETER(libera_WorldDirection).xyz;
+	VERTEX += inverse(mat3(MODEL_MATRIX)) * offset * bend;
+}
+bool arrives(vec3 place) {
+	float nearest = 1e9;
+	for (int index = 0; index < 4; index++) nearest = min(nearest, distance(place, markers[index]));
+	return nearest < 0.25; // a cube of 0.2 m, corner to centre: 0.17
+}
+void fragment() { ALBEDO = arrives(offset_end) && arrives(direction_end) ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0); }
+"
+
 var failures := 0
 var camera: Camera3D
 var compatibility := false
@@ -130,6 +156,14 @@ func run() -> void:
 		if renderer.begins_with("cpu") and not compatibility:
 			hook("_test_set_cpu_sprites_on_gpu", false)
 			await particle_values(renderer, " (CPU instances)")
+			hook("_test_set_cpu_sprites_on_gpu", true)
+	for renderer in ["cpu-sprite", "cpu-model", "gpu-sprite", "gpu-model"]:
+		if compatibility and renderer.begins_with("gpu"):
+			continue
+		await world_ports(renderer, "")
+		if renderer.begins_with("cpu") and not compatibility:
+			hook("_test_set_cpu_sprites_on_gpu", false)
+			await world_ports(renderer, " (CPU instances)")
 			hook("_test_set_cpu_sprites_on_gpu", true)
 	for engine in ["cpu", "gpu"]:
 		if compatibility and engine == "gpu":
@@ -278,6 +312,60 @@ func particle_color(renderer: String, how: String) -> void:
 	check(lit > (200 if what.contains("metaball") else 400), "%s draws (%d pixels)" % [what, lit])
 	check(other == 0, "%s: Particle Color is the colour after the Render Graph (%d of %d pixels are not)" % [what, other, lit])
 	await finish(players)
+
+
+# Four effects, turned, scaled by a half and at different places: every pixel is green. Then the vertices move by World
+# Offset, seen by a camera that has one marker and none of the particles: the draw's box holds the moved vertices.
+func world_ports(renderer: String, how: String) -> void:
+	var what := "world-" + renderer + how
+	var shader := Shader.new()
+	shader.code = WORLD_SHADER
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	var markers := PackedVector3Array()
+	for place: float in PLACES:
+		markers.append(WORLD_MARKER + Vector3(place, 0, 0))
+	material.set_shader_parameter("markers", markers)
+	var players: Array = await start("world-" + renderer, material)
+	if players.is_empty():
+		return
+	for player in players:
+		var holder: Node3D = player.get_parent()
+		holder.rotation = Vector3(0.35, 0.6, 0.26)
+		holder.scale = Vector3.ONE * 0.5
+	await step(players, 165)
+	var ways := world_pixels(await picture(what.replace(" ", "_").replace("(", "").replace(")", "")))
+	check(ways.y == 0 and ways.x > 200, "%s: every way ends at the marker (%d green, %d red pixels)" % [what, ways.x, ways.y])
+	if renderer == "cpu-sprite" and how.is_empty() and not compatibility:
+		var batching: Dictionary = players[0]._test_draw_batching()
+		check(int(batching.get("batches", 0)) == 1 and int(batching.get("members", 0)) == 4, "%s: one batch (%s)" % [what, batching])
+	var place := camera.position
+	var size := camera.size
+	camera.position = Vector3(PLACES[1] + WORLD_MARKER.x, WORLD_MARKER.y, 10)
+	camera.size = 1.8
+	await step(players, 10)
+	var still := world_pixels(await picture((what + "_near").replace(" ", "_").replace("(", "").replace(")", "")))
+	check(still == Vector2i.ZERO, "%s: the unmoved particles are outside this view (%s pixels)" % [what, still])
+	material.set_shader_parameter("bend", 1.0)
+	await step(players, 10)
+	var bent := world_pixels(await picture((what + "_moved").replace(" ", "_").replace("(", "").replace(")", "")))
+	check(bent.x > 300 and bent.y == 0, "%s: the moved vertices are drawn (%d green, %d red pixels)" % [what, bent.x, bent.y])
+	print("OBS %s: ways %s, not moved %s, moved %s" % [what, ways, still, bent])
+	camera.position = place
+	camera.size = size
+	await finish(players)
+
+
+func world_pixels(image: Image) -> Vector2i:
+	var found := Vector2i.ZERO
+	for y in range(0, image.get_height(), 2):
+		for x in range(0, image.get_width(), 2):
+			var shown := image.get_pixel(x, y)
+			if shown.g > 0.5:
+				found.x += 1
+			elif shown.r > 0.5:
+				found.y += 1
+	return found
 
 
 # #337: a Procedural Material that shows (normalized age, random, a link to Custom 0 = 0.5) of its particle: the age is the

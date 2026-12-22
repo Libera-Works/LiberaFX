@@ -53,9 +53,9 @@ public sealed class MaterialParametersView : UserControl
             var always = sprite ? item.Sprite : item.Model;
             var fullName = LiberaMaterialParameters.List.FullName(item.Parameter);
             rows.Children.Add(Row(fullName, Localized(item.Parameter), item.Channel,
-                pass is null || always || item.Fill is null ? null : Pass(fullName, passed, pass),
+                pass is null || always || !item.OnRequest ? null : Pass(fullName, passed, pass),
                 pass is null ? T(item.Sprite && item.Model ? "PassedBoth" : item.Sprite ? "PassedSprite" : "PassedAsked")
-                    : always ? T("Always") : item.Fill is null ? T("SpriteOnly") : ""));
+                    : always ? T("Always") : !item.OnRequest ? T("SpriteOnly") : ""));
         }
         Content = rows;
     }

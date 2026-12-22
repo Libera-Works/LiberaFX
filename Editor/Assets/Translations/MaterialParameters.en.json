@@ -38,5 +38,9 @@
   "MaterialParameters.Own.FlipbookTime": "Where the sprite animation is",
   "MaterialParameters.Own.FlipbookTime.Lanes": "blend to the next frame (0-1)|frame position|frame count|phase (0-1)",
   "MaterialParameters.Own.ParticleTime": "The particle's age and its random number",
-  "MaterialParameters.Own.ParticleTime.Lanes": "age in seconds|age / lifetime (0-1)|lifetime in seconds|random (0-1)"
+  "MaterialParameters.Own.ParticleTime.Lanes": "age in seconds|age / lifetime (0-1)|lifetime in seconds|random (0-1)",
+  "MaterialParameters.Own.WorldOffset": "A way in the world. Give it in metres, X right, Y up, Z forward: the material gets it in the engine's axes and units, ready for World Position Offset. With Fixed bounds (every GPU renderer), the box and its padding must contain it.",
+  "MaterialParameters.Own.WorldOffset.Lanes": "x|y|z|0",
+  "MaterialParameters.Own.WorldDirection": "A direction in the world (light, wind, a normal). Give it as X right, Y up, Z forward: the material gets it in the engine's axes, with the same length.",
+  "MaterialParameters.Own.WorldDirection.Lanes": "x|y|z|0"
 }

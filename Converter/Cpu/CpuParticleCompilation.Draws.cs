@@ -180,7 +180,8 @@ public static partial class CpuParticleCompilation
                     Materials = material.Materials.Length > 0 ? material.Materials : null,
                     Textures = material.Textures.Length > 0 ? material.Textures : null,
                     Inputs = material.Inputs.Length > 0 ? material.Inputs : null,
-                    MaterialParameters = MaterialParameterPins.Payload(draw, modelGraph.Outputs.Select(output => (output.Id, output.Offset))),
+                    MaterialParameters = MaterialParameterPins.Payload(draw, modelGraph.Outputs.Select(output => (output.Id, output.Offset)),
+                        engineMaterial: material.Procedural is null && proceduralModel is null),
                     GpuRenderGraph = modelGpuGraph,
                     GpuRenderFallback = modelGpuFallback
                 };
@@ -229,7 +230,7 @@ public static partial class CpuParticleCompilation
                 SortMethod = ParticleSort.Method(draw),
                 SortResolution = ParticleSort.Resolution(draw),
                 AttributeBindings = ParticleMaterialBindings.Read(draw.Parameters),
-                MaterialParameters = MaterialParameterPins.Payload(draw, renderGraph.Outputs.Select(output => (output.Id, output.Offset))),
+                MaterialParameters = MaterialParameterPins.Payload(draw, renderGraph.Outputs.Select(output => (output.Id, output.Offset)), engineMaterialNode is not null),
                 GpuRenderGraph = gpuRenderGraph,
                 GpuRenderFallback = gpuRenderFallback
             };

@@ -143,7 +143,12 @@ namespace LiberaFx.Unity
             OutputStrideId = Shader.PropertyToID("_OutputStride"), BlocksId = Shader.PropertyToID("_Blocks"),
             BaseId = Shader.PropertyToID("_Base"), InfoId = Shader.PropertyToID("_Info"), OffsetsId = Shader.PropertyToID("_Offsets"),
             ValuesId = Shader.PropertyToID("_Values");
+        private static readonly int PortsId = Shader.PropertyToID("_Ports"), AxesId = Shader.PropertyToID("_Axes");
         private const int MaxBlocks = 36;
+        // #375 (docs/design/material-axes.md) the two world ports' channels (Core's kLbWorldOffsetChannel, kLbWorldDirectionChannel).
+        private const int WorldOffsetChannel = 24, WorldDirectionChannel = 28;
+        private readonly int offsetBlock = -1, directionBlock = -1;
+        private readonly Vector4[] axes = new Vector4[3];
         private readonly int firstChannel, count;
         private readonly int[] offsets;
         private readonly Vector4[] values = new Vector4[MaxBlocks];
@@ -171,7 +176,22 @@ namespace LiberaFx.Unity
             {
                 offsets[index] = parameters.offsets[index - color];
                 values[index] = parameters.values[index - color];
+                var channel = firstChannel + 4 * (index - color);
+                if (offsets[index] < 0) continue; // it only fills the gap between two others
+                if (channel == WorldOffsetChannel) offsetBlock = index;
+                else if (channel == WorldDirectionChannel) directionBlock = index;
             }
+        }
+
+        /// <summary>World Offset's place in the Render Graph's output row (metres, effect axes); -1: not passed.</summary>
+        internal int WorldOffsetSlot => offsetBlock < 0 ? -1 : offsets[offsetBlock];
+
+        // The world ports are in the effect's axes and metres; a material gets Unity's (as Core's EffectToHost).
+        private void SetAxes(Matrix4x4 effectToWorld)
+        {
+            var units = LiberaFxDrawSort.UnitsPerMetre(effectToWorld);
+            for (var row = 0; row < 3; ++row)
+                axes[row] = new Vector4(effectToWorld[row, 0] / units, effectToWorld[row, 1] / units, effectToWorld[row, 2] / units, units);
         }
 
         private void Reserve(int instances)
@@ -182,16 +202,20 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>The kernel over particles output rows: parts instances each (part-major for CPU sprites); order names the drawn
-        /// particles when it is not null.</summary>
-        internal void Write(ComputeBuffer outputs, int stride, ComputeBuffer order, int particles, int parts, bool partMajor)
+        /// particles when it is not null. effectToWorld turns the world ports.</summary>
+        internal void Write(ComputeBuffer outputs, int stride, ComputeBuffer order, int particles, int parts, bool partMajor,
+            Matrix4x4 effectToWorld)
         {
             if (!shader)
             {
                 var source = Resources.Load<ComputeShader>("LiberaGpuInstanceParameters");
-                if (source == null || !source.HasKernel("Write"))
+                var world = offsetBlock >= 0 || directionBlock >= 0;
+                var name = world ? "WriteWorld" : "Write";
+                if (source == null || !source.HasKernel(name))
                     throw new InvalidOperationException("The shader LiberaGpuInstanceParameters is missing from Resources.");
                 shader = LiberaComputeClone.Of(source);
-                kernel = shader.FindKernel("Write");
+                kernel = shader.FindKernel(name);
+                if (world) shader.SetInts(PortsId, offsetBlock, directionBlock, 0, 0);
                 // uint4[9]: four offsets each, 0xffffffff for a constant.
                 var packed = new int[36];
                 for (var index = 0; index < packed.Length; ++index) packed[index] = index < count ? offsets[index] : -1;
@@ -199,6 +223,11 @@ namespace LiberaFx.Unity
                 shader.SetVectorArray(ValuesId, values);
                 shader.SetInt(BlocksId, count);
                 shader.SetInt(BaseId, 0);
+            }
+            if (offsetBlock >= 0 || directionBlock >= 0)
+            {
+                SetAxes(effectToWorld);
+                shader.SetVectorArray(AxesId, axes);
             }
             Reserve(particles * parts);
             if (order == null) noOrder ??= new ComputeBuffer(1, 8);
@@ -212,8 +241,9 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>The CPU path: Begin, then one Set per instance, then Upload.</summary>
-        internal void Begin(int instances)
+        internal void Begin(int instances, Matrix4x4 effectToWorld)
         {
+            SetAxes(effectToWorld);
             Reserve(instances);
             if (rows.Length < instances * count) rows = new Vector4[buffer.count];
         }
@@ -223,15 +253,25 @@ namespace LiberaFx.Unity
             for (var block = 0; block < count; ++block)
             {
                 var value = values[block];
+                var port = block == offsetBlock || block == directionBlock;
                 if (offsets[block] >= 0)
-                    for (var lane = 0; lane < 4; ++lane)
+                    for (var lane = 0; lane < (port ? 3 : 4); ++lane)
                     {
                         var read = (float)outputs[row + offsets[block] + lane];
                         if (!float.IsNaN(read) && !float.IsInfinity(read)) value[lane] = read;
                     }
+                if (port)
+                {
+                    var units = block == offsetBlock ? axes[0].w : 1f;
+                    var read = (Vector3)value;
+                    for (var lane = 0; lane < 3; ++lane) value[lane] = Vector3.Dot(axes[lane], read) * units;
+                }
                 rows[instance * count + block] = value;
             }
         }
+
+        /// <summary>After Set, how far the instance's material can move a vertex when it uses at most the whole World Offset.</summary>
+        internal float Reach(int instance) => offsetBlock < 0 ? 0 : ((Vector3)rows[instance * count + offsetBlock]).magnitude;
 
         internal void Upload(int instances) => buffer.SetData(rows, 0, 0, instances * count);
 

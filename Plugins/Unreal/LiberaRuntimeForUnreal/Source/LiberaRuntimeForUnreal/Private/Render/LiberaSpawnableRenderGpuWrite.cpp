@@ -68,6 +68,7 @@ bool FLiberaSpawnableRenderState::FImpl::CreateGpuFadeVariant(FInstance& instanc
             ? instance.GpuProceduralMeshes[index].Get() : model.Draw.Mesh.Get();
     out.Model = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
     out.Model->Placement = placement;
+    out.Model->bVertexOffset = LiberaInstanceParameters::MovesVertices(model.Sprite.Parameters);
     const auto created = model.bSprite
         ? out.Model->CreateForCompute(Owner, mesh, overrides, runtime->GetStepInstanceCount(model.FlowId),
             model.SpriteFloats())
@@ -87,6 +88,7 @@ bool FLiberaSpawnableRenderState::FImpl::CreateGpuProceduralModel(FInstance& ins
     auto overrides = TArray<TObjectPtr<UMaterialInterface>>{material};
     auto primitive = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
     primitive->Placement = InstancePlacement(model.Placement, instance);
+    primitive->bVertexOffset = LiberaInstanceParameters::MovesVertices(model.Sprite.Parameters);
     if (!primitive->CreateForCompute(Owner, mesh, overrides, runtime->GetParticleCapacity(),
             LiberaInstanceParameters::ExtraFloats(model.Sprite.Parameters, 0)))
         return Fail(TEXT("Could not register a GPU Procedural Model primitive."));

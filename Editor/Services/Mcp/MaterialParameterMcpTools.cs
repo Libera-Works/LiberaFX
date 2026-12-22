@@ -57,10 +57,10 @@ public sealed class MaterialParameterMcpTools
         libera = LiberaMaterialParameters.Items.Select(item => new
         {
             fullName = LiberaMaterialParameters.List.FullName(item.Parameter), meaning = item.Parameter.Meaning, lanes = item.Parameter.Lanes,
-            @default = item.Parameter.Default, onSprite = item.Sprite ? "always" : item.Fill is null ? "no" : "onRequest",
-            onModel = item.Model ? "always" : item.Fill is null ? "no" : "onRequest", firstChannel = item.Channel
+            @default = item.Parameter.Default, onSprite = item.Sprite ? "always" : !item.OnRequest ? "no" : "onRequest",
+            onModel = item.Model ? "always" : !item.OnRequest ? "no" : "onRequest", firstChannel = item.Channel
         }),
-        passing = $"Sprite and Model Renderers, CPU and GPU: set materialParameters on the Render Output inside the renderer to the full names, comma-separated (at most {MaterialParameterPins.MaximumPerRenderer}); each becomes a Float4 input pin, param_<Name> or libera_<Name>, and an unconnected pin is the default. Metaball, Ribbon and Decal Renderers cannot pass any."
+        passing = $"Sprite and Model Renderers, CPU and GPU: set materialParameters on the Render Output inside the renderer to the full names, comma-separated (at most {MaterialParameterPins.MaximumPerRenderer}); each becomes a Float4 input pin, param_<Name> or libera_<Name>, and an unconnected pin is the default. The numbers arrive in the material as the effect computes them, except for the two world ports (Float3 pins, Engine Materials only, #375): libera.params/WorldOffset is a way in the effect's axes and metres that arrives in the engine's world axes and units, for World Position Offset; libera.params/WorldDirection turns the axes and keeps the length. With Fixed bounds (every GPU renderer) the box and its padding must contain the World Offset. Metaball, Ribbon and Decal Renderers cannot pass any."
     };
 
     private static string[]? Split(string? text) =>

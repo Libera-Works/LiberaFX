@@ -375,7 +375,7 @@ FLiberaGpuBuiltInstances BuildLiberaGpuInstances(FRDGBuilder& graph, const FLibe
         AddLiberaGpuModelInstancesBuild(graph, *step, particles, outputs, count, rows, built.Instances, order, sorted, particleBase,
             stages);
     }
-    built.Parameters = AddLiberaGpuInstanceParameters(graph, *step, outputs, count, parts, false, order, sorted, stages); // #300
+    built.Parameters = AddLiberaGpuInstanceParameters(graph, *step, outputs, render.EffectToHost, count, parts, false, order, sorted, stages); // #300
     if (stages)
         for (auto* buffer : {built.Instances, built.Extra, built.Parameters, built.Words.Slots}) stages->AddResult(buffer);
     return built;

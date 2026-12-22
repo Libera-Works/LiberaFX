@@ -229,7 +229,9 @@ void materialParameterBlocks()
     for (auto index = 0; index < 23; ++index) row[index] = index;
     row[20] = std::numeric_limits<double>::infinity();
     float values[12]{};
-    parameters.write(row, values);
+    const auto unity = liberafx::EffectToHost{liberafx::CoordinateBasis::unity()};
+    parameters.write(row, values, unity);
+    require(!parameters.world() && parameters.reach(row, 23, 1) == 0);
     const float expected[12]{19, 2, 21, 22, 0, 0, 0, 0, 5, 6, 7, 8};
     require(std::memcmp(values, expected, sizeof(values)) == 0);
     // LIBERA FX's own ParticleTime: a model asks for it, a sprite always has it.
@@ -247,6 +249,36 @@ void materialParameterBlocks()
              R"({"channel":32,"default":[0,0,0,0]})"})
         require(!read(item(bad), true, parameters).empty());
     require(read(item(glow + "," + glow), true, parameters).find("twice") != std::string::npos);
+
+    // #375 the world ports, on a sprite too: three numbers, the last three of the row here; the fourth is not read.
+    const auto offset = std::string{R"({"name":"libera.params/WorldOffset","channel":24,"offset":20,"default":[0,0,0,0]})"};
+    const auto direction = std::string{R"({"name":"libera.params/WorldDirection","channel":28,"offset":17,"default":[0,0,0,0]})"};
+    double rows[46]{};
+    for (auto lane = 0; lane < 3; ++lane) rows[20 + lane] = rows[17 + lane] = lane + 1;
+    rows[23 + 21] = -4;
+    struct Host final { liberafx::CoordinateBasis basis; float offset[3], direction[3]; };
+    for (const auto& host : {Host{liberafx::CoordinateBasis::unity(), {1, 2, 3}, {1, 2, 3}},
+             Host{liberafx::CoordinateBasis::unreal(), {300, 100, 200}, {3, 1, 2}},
+             Host{liberafx::CoordinateBasis::godot(), {1, 2, -3}, {1, 2, -3}}})
+        for (const auto isSprite : {true, false})
+        {
+            require(read(item(offset + "," + direction + "," + glow), isSprite, parameters).empty());
+            require(parameters.world() && parameters.firstChannel == 24 && parameters.blocks.size() == 3);
+            parameters.write(rows, values, liberafx::EffectToHost{host.basis});
+            for (auto lane = 0; lane < 3; ++lane) require(values[lane] == host.offset[lane] && values[4 + lane] == host.direction[lane]);
+            require(values[3] == 0 && values[7] == 0 && values[8] == static_cast<float>(rows[19]));
+            // The same numbers as every other conversion of the effect.
+            double turned[3];
+            require(liberafx::convertCoordinates(host.basis, liberafx::SpatialValueKind::Vector, true, rows + 20, 3, turned) == liberafx::Result::Ok);
+            for (auto lane = 0; lane < 3; ++lane) require(std::abs(turned[lane] - values[lane]) < 1e-4);
+            require(parameters.reach(rows, 23, 2) == 4); // metres: the second particle's
+        }
+    rows[20] = std::numeric_limits<double>::quiet_NaN();
+    require(parameters.reach(rows, 23, 1) == 0);
+    // A gap at a port's channel is no port, and channels 20-23 are nobody's.
+    require(read(item(time + "," + glow), false, parameters).empty() && parameters.blocks.size() == 5 && !parameters.world());
+    require(!read(item(R"({"name":"libera.params/WorldOffset","channel":24,"offset":21,"default":[0,0,0,0]})"), true, parameters).empty());
+    require(!read(item(R"({"name":"a.params/B","channel":20,"default":[0,0,0,0]})"), true, parameters).empty());
 }
 
 // #300: a wired engine parameter is named with its material; constant ones, placement inputs and kinds that are one draw

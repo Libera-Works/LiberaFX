@@ -120,7 +120,7 @@ namespace LiberaFx.Unity
             else LiberaFxCpuSpriteBatches.Leave(batchMember);
             gpuSprites.Draw(renderParticles, total, renderCustom, customSlots, procedural ? randoms : null, view, time, gpuProjection,
                 drawMatrix, definition.drawScale, tier, finish, effectToWorld);
-            if (measure) gpuSprites.Measure(total, positions);
+            if (measure) gpuSprites.Measure(total, positions, effectToWorld);
             drawnOnGpu = true;
             if (procedural)
             {

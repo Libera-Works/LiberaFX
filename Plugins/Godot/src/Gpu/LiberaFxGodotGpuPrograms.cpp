@@ -56,7 +56,8 @@ auto PackageGpuRenderer::Impl::createPrograms(bool fixedStep, String& error) -> 
     if (result == Result::Ok && any([](const EmitterConfig& config) { return !config.decal && !config.metaball; })) // #295
         result = livePipelines.create(*device, error);
     if (result == Result::Ok && any([](const EmitterConfig& config) { return !config.materialParameters.empty(); })) // #300
-        result = gpu_detail::prepareParameterPrograms(*device, error);
+        result = gpu_detail::prepareParameterPrograms(*device,
+            any([](const EmitterConfig& config) { return config.materialParameters.world(); }), error);
     if (result == Result::Ok && any([](const EmitterConfig& config) { return !config.fieldSource.tags.empty(); }))
         result = fieldReducePipeline.create(*device, error);
     if (result == Result::Ok && any([](const EmitterConfig& config) { return !config.particleFields.empty(); }))

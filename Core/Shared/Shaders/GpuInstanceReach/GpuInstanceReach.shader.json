@@ -11,11 +11,19 @@
     // 4 per instance, as gpu-sprite-instances and gpu-model-instances write them: rows 0-2 (affine, translation in w), colour.
     // Only read, but declared writable: Godot runs this in the compute list that writes them, where a buffer has one usage.
     { "name": "Instances", "kind": "rwBuffer", "type": "float4" },
-    // One word, 0 before the dispatch. 0: no instance drawn; else the bits of the reach + 1.
-    { "name": "Reach", "kind": "rwBuffer", "type": "uint" }
+    // Two words, 0 before the dispatch. First: 0 for no instance drawn, else the bits of the reach + 1. Second: the bits of
+    // the longest World Offset, which the reader adds (0 without that port).
+    { "name": "Reach", "kind": "rwBuffer", "type": "uint" },
+    // The Render Graph's rows, OutputStride floats a particle; read by MeasureWorld only.
+    { "name": "Outputs", "kind": "buffer", "type": "float" }
   ],
   "constants": [
+    // Of MeasureWorld: the particles.
     { "name": "InstanceCount", "type": "uint" },
+    // MeasureWorld: World Offset's place in a row, and host units in a metre.
+    { "name": "OutputStride", "type": "uint" },
+    { "name": "OffsetSlot", "type": "uint" },
+    { "name": "Units", "type": "float" },
     // The positions' box and the drawn mesh's box, in the instances' space and the mesh's (w unused).
     { "name": "BoxMin", "type": "float4" },
     { "name": "BoxMax", "type": "float4" },
@@ -23,7 +31,9 @@
     { "name": "MeshExtent", "type": "float4" }
   ],
   "kernels": [
-    { "name": "Measure", "threads": [64, 1, 1] }
+    { "name": "Measure", "threads": [64, 1, 1] },
+    // #375 after Measure, only for a draw that passes World Offset (docs/design/material-axes.md, "Bounds").
+    { "name": "MeasureWorld", "threads": [64, 1, 1] }
   ],
   "profiles": {
     "compute": {

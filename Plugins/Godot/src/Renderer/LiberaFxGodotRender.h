@@ -267,6 +267,7 @@ private:
         // #300: what each instance gives its material; null when the material does not include parameters.gdshaderinc.
         std::unique_ptr<material_parameters::Values> parameters;
         bool materialShared = false; // the sprite's material is every effect's: nothing is set on it
+        double vertexReach = 0; // #375: the CPU path's longest World Offset, host units
         std::vector<std::uint32_t> mirroredParticles; // a CPU model's, whose values come after the plain ones
         std::vector<float> gpuSpriteRandoms; // #257: updateCpuSpriteOnGpu's per-frame randoms, kept
         // #285: the MultiMesh's RenderingDevice buffer the slot pass reads, fetched again when the MultiMesh grows.
@@ -420,7 +421,7 @@ private:
         std::size_t sourceCount, const double view[16], const std::array<double, 4>& projection, const double context[16],
         const godot::Transform3D& effectToInstance, godot::Node3D& node, const std::array<float, 12>* modelRows = nullptr) -> Result;
     // #300: a CPU path draw's parameter values from this frame's Render Graph rows, into the shared texture.
-    static void writeMaterialParameters(const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable,
+    static void writeMaterialParameters(const CoordinateBasis& basis, const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable,
         std::size_t sourceCount, std::size_t parts);
     // #265 (LiberaFxGodotCpuSpriteBatches.h): whether this GPU-chain sprite joins its shared world's batch this frame: a
     // shared world is collecting, and nothing views hide per effect (LOD entry, LOD Fade, a group copy) and it is not

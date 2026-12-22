@@ -4,6 +4,9 @@
 #include "LiberaFxGodotShaderCache.h"
 #include "../Renderer/LiberaFxGodotMaterialParameters.h"
 #include "Shaders/LiberaGpuInstanceParameters.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
+
+#include <cmath>
 
 namespace liberafx::godot_adapter::gpu_detail {
 using namespace godot;
@@ -12,8 +15,8 @@ using namespace gpu_runtime_detail;
 namespace {
 
 using material_parameters::kLbTextureWidth;
-// gpu-instance-parameters' constants: Capacity, OutputStride, Blocks, Base; Info; Offsets; Values.
-constexpr auto kLbConstantOffsets = 32u, kLbConstantValues = 176u, kLbConstantBytes = 752u;
+// gpu-instance-parameters' constants: Capacity, OutputStride, Blocks, Base; Info; Offsets; Values; Ports; Axes.
+constexpr auto kLbConstantOffsets = 32u, kLbConstantValues = 176u, kLbConstantPorts = 752u, kLbConstantAxes = 768u, kLbConstantBytes = 816u;
 
 // count rows of blocks texels each, from SourceStride apart to TargetStride apart.
 constexpr const char* kLbParameterCopySource = R"LFX(
@@ -37,7 +40,7 @@ void main()
 // Render thread.
 struct ParameterStore final {
     RenderingDevice* device = nullptr;
-    RID valueShader, valuePipeline, copyShader, copyPipeline;
+    RID valueShader, valuePipeline, worldShader, worldPipeline, copyShader, copyPipeline;
     RID scratch, image, oldImage, scratchSet;
     std::uint32_t scratchTexels = 0, rows = 0;
     bool failed = false;
@@ -45,17 +48,24 @@ struct ParameterStore final {
     // #304: shared with every player and owned by sharedCompute.
     auto createPrograms(RenderingDevice& on, String& error) -> bool
     {
-        return (valuePipeline.is_valid() || sharedCompute(on, liberafx::gpu::shaders::kLbGpuInstanceParameters,
+        return (valuePipeline.is_valid() || sharedCompute(on, liberafx::gpu::shaders::kLbGpuInstanceParametersWrite,
                    "LiberaFX instance parameter shader", valueShader, valuePipeline, error)) &&
             (copyPipeline.is_valid() || sharedCompute(on, kLbParameterCopySource, "LiberaFX instance parameter copy",
                 copyShader, copyPipeline, error));
     }
 
-    auto ready() -> bool
+    // #375: the kernel of a draw that passes a world port, compiled the first time one does.
+    auto createWorld(RenderingDevice& on, String& error) -> bool
+    {
+        return worldPipeline.is_valid() || sharedCompute(on, liberafx::gpu::shaders::kLbGpuInstanceParametersWriteWorld,
+            "LiberaFX instance parameter shader with world ports", worldShader, worldPipeline, error);
+    }
+
+    auto ready(bool worldPorts = false) -> bool
     {
         if (failed || !image.is_valid()) return false;
         auto error = String{};
-        failed = !createPrograms(*device, error);
+        failed = !createPrograms(*device, error) || (worldPorts && !createWorld(*device, error));
         if (failed) UtilityFunctions::push_error("LiberaFX: ", error);
         return !failed;
     }
@@ -128,6 +138,26 @@ auto sameSet(RenderingDevice& device, const RID& set) -> bool { return set.is_va
 
 } // namespace
 
+auto worldAxes(const std::array<float, 12>& effectToHost) -> WorldAxes
+{
+    auto axes = WorldAxes{};
+    const auto units = std::sqrt(effectToHost[0] * effectToHost[0] + effectToHost[1] * effectToHost[1] + effectToHost[2] * effectToHost[2]);
+    for (auto row = 0u; units > 0 && row < 3; ++row)
+        for (auto column = 0u; column < 3; ++column) axes[row * 4 + column] = effectToHost[row * 4 + column] / units;
+    axes[3] = units;
+    return axes;
+}
+
+auto worldAxes(const CoordinateBasis& basis) -> WorldAxes
+{
+    const auto host = EffectToHost{basis};
+    auto axes = WorldAxes{};
+    for (auto row = 0u; row < 3; ++row)
+        for (auto column = 0u; column < 3; ++column) axes[row * 4 + column] = host.axes[row][column];
+    axes[3] = host.unitsPerMetre;
+    return axes;
+}
+
 auto recordMaterialParameters(RenderingDevice& device, GpuParameterPass& pass, const GpuParameterDraw& draw) -> bool
 {
     auto& state = store();
@@ -136,13 +166,14 @@ auto recordMaterialParameters(RenderingDevice& device, GpuParameterPass& pass, c
     const auto own = layout.ownBlocks();
     const auto instances = std::uint64_t{draw.capacity} * draw.parts;
     if (instances == 0 || layout.texels() == 0) return true;
-    if (!state.ready() || !state.reserve(instances * std::max(blocks, 1u))) return false;
+    const auto world = layout.parameters.world();
+    if (!state.ready(world) || !state.reserve(instances * std::max(blocks, 1u))) return false;
     if (blocks != 0)
     {
         if (!pass.constants.is_valid()) pass.constants = device.uniform_buffer_create(kLbConstantBytes);
         if (!pass.constants.is_valid()) return false;
         const auto flags = (draw.partMajor ? 1u : 0u) | (draw.ordered ? 2u : 0u) | 4u;
-        if (pass.capacity != draw.capacity || pass.flags != flags)
+        if (pass.capacity != draw.capacity || pass.flags != flags || (world && pass.axes != draw.axes))
         {
             auto constants = PackedByteArray{};
             constants.resize(kLbConstantBytes);
@@ -160,9 +191,13 @@ auto recordMaterialParameters(RenderingDevice& device, GpuParameterPass& pass, c
                 putWord(data + kLbConstantOffsets + block * 4, static_cast<std::uint32_t>(from.offset)); // -1: the value below
                 for (auto lane = 0u; lane < 4; ++lane) putFloat(data + kLbConstantValues + (block * 4 + lane) * 4, from.value[lane]);
             }
+            putWord(data + kLbConstantPorts, static_cast<std::uint32_t>(layout.parameters.port(draw::kLbWorldOffsetChannel))); // -1: none
+            putWord(data + kLbConstantPorts + 4, static_cast<std::uint32_t>(layout.parameters.port(draw::kLbWorldDirectionChannel)));
+            for (auto index = 0u; index < 12; ++index) putFloat(data + kLbConstantAxes + index * 4, draw.axes[index]);
             if (device.buffer_update(pass.constants, 0, kLbConstantBytes, constants) != OK) return false;
             pass.capacity = draw.capacity;
             pass.flags = flags;
+            pass.axes = draw.axes;
         }
         if (pass.outputs != draw.outputs || pass.order != draw.order || !sameSet(device, pass.valueSet))
         {
@@ -177,7 +212,7 @@ auto recordMaterialParameters(RenderingDevice& device, GpuParameterPass& pass, c
             constants->set_binding(3);
             constants->add_id(pass.constants);
             bindings.append(constants);
-            pass.valueSet = device.uniform_set_create(bindings, state.valueShader, 0);
+            pass.valueSet = device.uniform_set_create(bindings, world ? state.worldShader : state.valueShader, 0);
             if (!pass.valueSet.is_valid()) return false;
             pass.outputs = draw.outputs;
             pass.order = draw.order;
@@ -200,7 +235,7 @@ auto recordMaterialParameters(RenderingDevice& device, GpuParameterPass& pass, c
     const auto count = static_cast<std::uint32_t>(instances);
     if (blocks != 0)
     {
-        device.compute_list_bind_compute_pipeline(list, state.valuePipeline);
+        device.compute_list_bind_compute_pipeline(list, world ? state.worldPipeline : state.valuePipeline);
         device.compute_list_bind_uniform_set(list, pass.valueSet, 0);
         dispatch();
         device.compute_list_add_barrier(list);
@@ -282,9 +317,9 @@ void releaseParameterStore()
     cpu_sprite_gpu_detail::enqueue([]() { store().release(); });
 }
 
-auto prepareParameterPrograms(RenderingDevice& device, String& error) -> Result
+auto prepareParameterPrograms(RenderingDevice& device, bool worldPorts, String& error) -> Result
 {
-    return store().createPrograms(device, error) ? Result::Ok : Result::NotReady;
+    return store().createPrograms(device, error) && (!worldPorts || store().createWorld(device, error)) ? Result::Ok : Result::NotReady;
 }
 
 auto parameterDispatches() -> std::uint64_t { return dispatches.load(); }

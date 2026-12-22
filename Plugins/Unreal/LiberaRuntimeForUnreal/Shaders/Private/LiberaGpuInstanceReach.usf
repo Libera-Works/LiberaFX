@@ -5,7 +5,11 @@
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 RWStructuredBuffer<float4> LiberaGpuReachInstances;
 RWStructuredBuffer<uint> LiberaGpuReachReach;
+StructuredBuffer<float> LiberaGpuReachOutputs;
 uint LiberaGpuReachInstanceCount;
+uint LiberaGpuReachOutputStride;
+uint LiberaGpuReachOffsetSlot;
+float LiberaGpuReachUnits;
 float4 LiberaGpuReachBoxMin;
 float4 LiberaGpuReachBoxMax;
 float4 LiberaGpuReachMeshCentre;
@@ -55,8 +59,24 @@ void MeasureMain(uint3 id)
     if (!drawn || !finite) return;
     LiberaAtomicMax_LiberaGpuReachReach(0u,(asuint(reach) & 0x7FFFFFFFu) + 1u);
 }
+
+// Core's MaterialParameters::reach: how far a material can move a vertex when it uses at most the whole World Offset.
+void MeasureWorldMain(uint3 id)
+{
+    if (id.x >= LiberaGpuReachInstanceCount) return;
+    uint at = id.x * LiberaGpuReachOutputStride + LiberaGpuReachOffsetSlot;
+    float3 offset = float3(LiberaGpuReachOutputs[at], LiberaGpuReachOutputs[at + 1u], LiberaGpuReachOutputs[at + 2u]);
+    float reach = length(offset) * LiberaGpuReachUnits;
+    if (!LiberaReachFinite(reach)) return;
+    LiberaAtomicMax_LiberaGpuReachReach(1u,asuint(reach) & 0x7FFFFFFFu);
+}
 [numthreads(64,1,1)]
 void Measure(uint3 id : SV_DispatchThreadID)
 {
     MeasureMain(id);
+}
+[numthreads(64,1,1)]
+void MeasureWorld(uint3 id : SV_DispatchThreadID)
+{
+    MeasureWorldMain(id);
 }

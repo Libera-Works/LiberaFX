@@ -69,7 +69,7 @@ bool FLiberaGpuCpuSpriteBoundsSlotsTest::RunTest(const FString&)
                 const auto size = step == 0 ? 1.0f : 3.0f;
                 const float rows[16]{size, 0, 0, 0, 0, size, 0, 0, 0, 0, size, 0, 1, 1, 1, 1};
                 const auto instances = CreateStructuredBuffer(graph, TEXT("LiberaGpu.BoundsSlotsTest"), 16, 4, rows, sizeof(rows));
-                slots.Add(bounds.Update(graph, instances, 1, frame));
+                slots.Add(bounds.Update(graph, instances, 1, frame, FLiberaGpuFlowStep{}, nullptr));
                 FScopeLock guard(&bounds.Lock);
                 margins.Add(bounds.Reach.known() ? bounds.Reach.margin() : -1);
             }
@@ -129,7 +129,7 @@ bool FLiberaGpuInstanceReachTest::RunTest(const FString&)
                     FRDGBuilder graph(commands);
                     const auto instances = CreateStructuredBuffer(graph, TEXT("LiberaGpu.InstanceReachTest"), 16, count * 4,
                         rows.GetData(), rows.Num() * sizeof(float));
-                    bounds.Update(graph, instances, uint32(count), frame);
+                    bounds.Update(graph, instances, uint32(count), frame, FLiberaGpuFlowStep{}, nullptr);
                     graph.Execute();
                     commands.SubmitAndBlockUntilGPUIdle();
                 }

@@ -364,6 +364,7 @@ void flush(const void* worldKey)
             frame->qualityTier = head.qualityTier;
             frame->finish = head.finish;
             frame->instanceRows = head.instanceRows;
+            frame->worldAxes = head.worldAxes;
             frame->members.reserve(members.size());
             frame->segments.reserve(members.size() * gpu_detail::kLbSegmentVectors * 4);
             for (const auto& member : members)

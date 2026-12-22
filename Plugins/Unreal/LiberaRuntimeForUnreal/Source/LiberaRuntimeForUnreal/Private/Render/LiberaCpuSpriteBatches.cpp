@@ -616,6 +616,7 @@ void Flush(UWorld* world)
             auto overrides = TArray<TObjectPtr<UMaterialInterface>>{drawMaterial};
             auto created = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
             created->Placement = first.Placement;
+            created->bVertexOffset = first.bVertexOffset;
             if (!single)
             {
                 created->Placement.BoundsMode = ELiberaBoundsMode::Legacy; // the members' boxes are resolved already
