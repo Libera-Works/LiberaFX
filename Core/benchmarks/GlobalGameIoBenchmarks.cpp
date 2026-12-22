@@ -1,6 +1,7 @@
 // #290 (docs/design/global-game-io.md §4): what one global value costs, against an Input Property of the effect's own.
 // Packages: SmallGlobal.lfxp and SmallOwn.lfxp (Tests/GlobalGameIoTests.cs, WriteNativeFixtures); both show the value
-// "Wind" (Vector3) in an Output Property. One thread, so the numbers are the work itself.
+// "Wind" (Vector3) in an Output Property. GlobalSignals.lfxp (WriteEngineFixture) answers the global Signal "Hit" with "Boom", which
+// brings its Output Properties (docs/design/game-api.md §8). One thread, so the numbers are the work itself.
 #include "liberafx/engine/Host/LbEffectWorld.h"
 #include "liberafx/engine/Host/LbGlobalGameIo.h"
 #include "liberafx/engine/Host/LbSpawnableHostPool.h"
@@ -107,9 +108,10 @@ int main(int argc, char **argv)
 #ifndef NDEBUG
         throw std::runtime_error("Use a Release build.");
 #endif
-        if (argc != 2) throw std::runtime_error("Usage: global_game_io_benchmarks <folder with SmallGlobal.lfxp and SmallOwn.lfxp>");
+        if (argc != 2) throw std::runtime_error("Usage: global_game_io_benchmarks <folder with SmallGlobal.lfxp, SmallOwn.lfxp and GlobalSignals.lfxp>");
         const auto folder = std::string(argv[1]) + "/";
         constexpr auto wind = GlobalId{0xa1, 0xb2, 0xc3, 0xd4, 0xe5, 0xf6, 0x47, 0x89, 0x8a, 0xbc, 0xde, 0xf0, 0x12, 0x34, 0x56, 0x78};
+        constexpr auto hit = GlobalId{0x22, 0xb2, 0xc3, 0xd4, 0xe5, 0xf6, 0x47, 0x89, 0x8a, 0xbc, 0xde, 0xf0, 0x12, 0x34, 0x56, 0x78};
         std::cout << std::fixed << std::setprecision(3) << "effects,case,us_per_frame,ns_per_effect\n";
         for (const auto count : {std::size_t{1}, std::size_t{100}, std::size_t{1000}})
         {
@@ -139,6 +141,37 @@ int main(int argc, char **argv)
                 check(globals->setProperty(wind, values, 3), "set");
             }));
             if (global.heard - before != count * static_cast<std::size_t>(frames) * kLbRounds) throw std::runtime_error("A value did not arrive.");
+            // Every effect answers one Signal of the game, and the game takes all answers in the next frame.
+            auto answers = std::shared_ptr<GlobalGameIo>{};
+            check(GlobalGameIo::create(answers), "store");
+            auto signals = Scene(folder + "GlobalSignals.lfxp", count, answers);
+            auto signal = GlobalSignalEvent{};
+            auto taken = std::size_t{};
+            const auto take = [&](bool reads) {
+                double level[16];
+                auto width = std::uint8_t{};
+                while (answers->nextSignal(signal))
+                {
+                    ++taken;
+                    if (reads) check(answers->signalProperty(signal, "LevelNow", level, width), "property");
+                }
+            };
+            signals.advance(); // its first steps send others
+            signals.drain();
+            take(false);
+            report("Signals: quiet", measure(signals, frames, nothing));
+            for (const auto reads : {false, true})
+            {
+                taken = 0;
+                report(reads ? "Signals: each answers, one property of each is read" : "Signals: each answers", measure(signals, frames, [&] {
+                    take(reads);
+                    value += 1;
+                    check(answers->fireSignal(hit, &value, 1), "fire");
+                }));
+                take(reads);
+                if (taken != count * static_cast<std::size_t>(frames) * kLbRounds) throw std::runtime_error("A Signal did not arrive.");
+            }
+            if (answers->statistics().droppedProperties != 0) throw std::runtime_error("A Signal came without its properties.");
             // The call alone.
             const auto start = Clock::now();
             for (auto index = 0; index < 100000; ++index)
