@@ -90,6 +90,16 @@ Changes to the C interface for games in the next release (#290 A1; remove this l
 - Stop, Stop with a Signal and Finish on an effect that is already over return `LIBERA_OK` (they returned an error).
 - **At a time scale other than 0 and 1, effect time no longer depends on the frame rate.** Each frame was rounded by itself; results can differ from before by a rounding.
 
+New names for controlling an effect in the next release (#290 A2; remove this list once released). The full table, before and after for each engine, is `docs/design/game-api.md` §3; the release's page carries it:
+- **Projects made with a preview version are not carried over. Effects placed with it have to be placed again, and scripts and Blueprints that control them have to use the new names.** No old name works any more.
+- One object per engine with everything on it: Unreal `ULiberaEffectComponent` (`ULiberaSpawnableComponent` is not in Blueprint any more), Unity `LiberaFxEffect` with `LiberaFxEffectAsset` (were `LiberaFxSpawnableComponent`, `LiberaFxSpawnableAsset`), Godot the node `LiberaFxEffect` (was `LiberaEffectPlayer` and a script of that name).
+- One state, the same six in all engines: Idle, Loading, Playing, Ending, Finished, Failed. *Is playing* is true while paused.
+- `Play()` no longer restarts an effect that is playing; `Restart()` does. `ForceTerminate` is `Stop`, and Stop can name a Signal for one effect.
+- `FireGameSignal…` is `SendSignal…` and `SetGame…Property` is `SetProperty…` (Godot `send_signal`, `set_property`). New: reading and clearing a property by name.
+- The Game I/O event is two: a Signal from the effect (`OnSignal`, `SignalReceived`, `signal_received`) and a changed Output Property (`OnPropertyChanged`, `PropertyChanged`, `property_changed`).
+- Unreal `PlayRate` and Unity `playRate` are the time scale (`TimeScale`, `timeScale`). Unreal `EvaluateAtTime` and the getters by node id are gone. Godot's `duration` is gone: use Life Time in the effect, or `finish(seconds)`.
+- Godot: the node is a Node3D, so hiding it or a parent hides the effect.
+
 ### GitHub prerelease body template
 
 Replace every placeholder with evidence for **this** release; omit inapplicable bullets and never present the template itself as verification. Keep both languages aligned. Link each claimed engine observation to its actual environment and distinguish a build, package inspection and real rendering. Do not carry past observations forward as if they were rerun.

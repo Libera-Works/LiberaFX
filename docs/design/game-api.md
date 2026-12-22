@@ -251,7 +251,7 @@ the point in 1.2. C ABI names start with `libera_spawnable_host_` unless the fun
 | Create without playing | `bAutoPlay = false` | `playOnEnable = false` | `autoplay = false` | do not advance |
 | Prepare: the instance exists, no time has passed | `Prepare()` | `Prepare()` | `prepare()` | acquire only |
 | Options: game tags, seed, time scale, time source, origin, initial properties | arguments / properties | `LiberaFxSpawnOptions` | properties | `LiberaInstanceOptions`, extended |
-| Warm the pool while loading | `PrewarmEffect` | same | `prewarm()` | `pool_create` |
+| Warm the pool while loading | `Prewarm` | same | `prewarm()` | `pool_create` |
 | When finished: **nothing** / hide the object / destroy it | `WhenFinished` | `whenFinished` | `when_finished` | the caller releases |
 
 - `WhenFinished` is Nothing by default. The `Spawn…` helpers set Destroy, as a fire-and-forget effect has no owner.
@@ -295,7 +295,7 @@ the point in 1.2. C ABI names start with `libera_spawnable_host_` unless the fun
 | Particle counts, cost, counted drops | `GetStatistics` | `Statistics` | `get_statistics()` | `Statistics.h` |
 | Bounds | the component's `Bounds` | `Bounds` | `get_aabb()` | the draw description's bounds [assumed] |
 | **Finished** event, with a reason: Ended, Stopped, Failed | `OnFinished` | `Finished` | `finished(reason)` | `game_state` after an advance |
-| Signal from the effect | `OnSignal(Name, Values)` | `SignalReceived` | `signal_received(name, values)` | `next_game_io_event` |
+| Signal from the effect | `OnSignal` | `SignalReceived` | `signal_received(event)` | `next_game_io_event` |
 | Error | `OnError(Result, Message)` | `Error` | `failed(code, message)` | result |
 
 - Finished fires once per Play. It is the last event of that Play, after its Output Signals and after the state
@@ -449,38 +449,139 @@ where Unreal and Unity raise it today for almost every result that is not `Ok`.
   Clips of our own for montages and cutscenes: [clips.md](clips.md).
 - An MCP tool may list a package's ports for the game programmer; it adds no runtime path.
 
-## 3. Names that change or go
+## 3. Names, before and after
 
-Nothing has shipped, so there are no aliases.
+**This table is the only source of the public names.** Stage A2 changes the three engines side by side, one worker each;
+a name that turns out not to work in one engine is changed here first, for all three. There are no aliases, no old name stays
+callable, and nothing saved under an old name is read (§3.7). Rows marked **A3** only reserve the name: A2 does not
+build them, and nobody uses the name for something else. "–" = does not exist; "=" = keeps its name.
 
-| Today | Becomes |
+### 3.1 What a user places, and the state
+
+| Meaning | Unreal: before → after | Unity: before → after | Godot: before → after |
+| --- | --- | --- | --- |
+| The effect | `ULiberaEffectComponent` = (has the whole API) | `LiberaFxSpawnableComponent` → `LiberaFxEffect` | `LiberaEffectPlayer` and the script `LiberaFxEffect` → one native node `LiberaFxEffect` (a Node3D) |
+| What plays inside | `ULiberaSpawnableComponent` → C++ only, not in Blueprint | – | – |
+| The imported asset | `ULiberaSpawnableAsset` = | `LiberaFxSpawnableAsset` → `LiberaFxEffectAsset` | `LiberaFxPackage` = |
+| Which effect | `Package`, `SetPackage` = | field `effect` → `Package` (field `package`) | `package` = (now on the node) |
+| Plays by itself | `bAutoPlay` = | `playOnEnable` = | `autoplay` = |
+| State | `bIsPlaying`, `bRootFinished` → `GetState()`, `ELiberaEffectState` | `IsRootFinished`, `IsForceTerminated` → `State`, `LiberaFxEffectState` | – → `get_state()`, enum `State` |
+| Is playing | `bIsPlaying` → `IsPlaying()` | – → `IsPlaying` | `is_playing()` = |
+| Is paused | – → `IsPaused()` | `IsPaused` = | `is_paused()` → `paused` |
+| Effect time, seconds | `TimeSeconds` → `GetEffectTime()` | `ElapsedTime` → `EffectTime` | `get_effect_time()` = |
+| Real time, last evaluation | `RealTimeSeconds`, `LastEvaluatedTimeSeconds` → gone | `RealElapsedTime` → gone | – |
+| Why it failed | `LastError` = | `LastError` = | `get_gpu_error()` =, `get_last_error()` **A3** |
+| Statistics | `GetEffectStatistics` → `GetStatistics` | `GetEffectStatistics()` → `Statistics` | `get_effect_statistics()` → `get_statistics()` |
+
+The state enum has the same six values in the same order everywhere, so a number means the same in a log or a save:
+**Idle 0, Loading 1, Playing 2, Ending 3, Finished 4, Failed 5** (Godot: `STATE_IDLE` … `STATE_FAILED`). Paused is not a state: a
+paused effect is Playing or Ending, and *is playing* is true for both, paused or not. After Stop it is Idle. The reasons of the
+Finished event (A3) are **Ended 0, Stopped 1, Failed 2** (Godot: `REASON_ENDED` …).
+
+### 3.2 Play, pause, finish, stop
+
+Each returns the engine's result type; doing what is already done returns Ok.
+
+| Meaning | Unreal: before → after | Unity: before → after | Godot: before → after |
+| --- | --- | --- | --- |
+| Play: from 0; goes on when paused; nothing when playing | `Play(bRestart = true)` → `Play()` | `Play(restart = true)` → `Play()` | `play(bytes, duration)` → `play()` |
+| Restart: stop, then play | `Play(true)` → `Restart()` | `Play(true)` → `Restart()` | `play…` → `restart()` |
+| Pause, go on | `Pause()`, `Play(false)` → `SetPaused(bool)` | `Pause()`, `Resume()` = ; `Play(false)` → `Resume()` | `pause()`, `resume()` → property `paused` |
+| Finish | `Finish(Seconds = -1)` = | `Finish(seconds = -1)` = | `finish(seconds = -1)` = |
+| Stop at once | `Stop()`, `ForceTerminate()` → `Stop()` | the same two → `Stop()` | `stop()`, `force_terminate()` → `stop()` |
+| Stop with a Signal | – → `Stop(SignalName)` | – → `Stop(signal)` | – → `stop(signal)` |
+| Stop after a time | – | – | `duration`, `duration_seconds` → gone: Life Time in the effect, or `finish(seconds)` |
+| Play bytes made in code | – | `ConfigureForSession` = | a `LiberaFxPackage` with the bytes, then `play()`; `play_package` → `_play_package(bytes)` (previews and tests) |
+| Evaluate at a time | `EvaluateAtTime`, `OnEvaluationCompleted` → gone | `AdvancePreview`, `RefreshPreview` = (editor) | `advance`, `advance_together` → `_advance`, `_advance_together` (previews and tests) |
+| Warm the pool | `PrewarmEffect` → `Prewarm` | `PrewarmEffect` → `Prewarm` | `prewarm_package(bytes, …)` → `prewarm()` |
+| Start late, prepare one instance, advance by hand | `Play(StartTime)`, `Prepare`, `UpdateMode`, `AdvanceBy` **A3/A4** | the same **A3/A4** | `play(start_time)`, `prepare`, `update_mode`, `advance_by` **A3/A4** |
+
+### 3.3 Signals and properties
+
+| Meaning | Unreal: before → after | Unity: before → after | Godot: before → after |
+| --- | --- | --- | --- |
+| Signal | `FireGameSignal` → `SendSignal` | `FireGameSignal(name)` → `SendSignal(name)` | `fire_game_signal` → `send_signal(name)` |
+| … with numbers | `FireGameSignalWithValues` → `SendSignalValues` | `FireGameSignal(name, double[])` → `SendSignal(name, double[])` | `fire_game_signal_value` → `send_signal(name, value)` |
+| … with a float, a colour | `FireGameSignalWithFloat`, `…WithColor` → `SendSignalFloat`, `SendSignalColor` | overloads `float`, `Color` of `SendSignal` | `send_signal(name, value)` |
+| … at a place in the world | `FireGameSignalAtLocation` → `SendSignalLocation` | `FireGameSignalAt` → `SendSignal(name, Vector3 worldPosition)` | `fire_game_signal_at` → `send_signal(name, value)` |
+| … with a transform | `FireGameSignalWithTransform` → `SendSignalTransform` | – → `SendSignal(name, Matrix4x4)` | `send_signal(name, value)` |
+| … of a given spatial kind | `FireGameSpatialSignal` → `SendSignalSpatial` | `FireGameSpatialSignal` → `SendSignalSpatial` | `fire_game_spatial_signal` → `send_signal_spatial` |
+| Set a property, numbers | `SetGameProperty` → `SetPropertyValues` | `SetGameProperty(name, double[])` → `SetProperty(name, double[])` | `set_game_property` → `set_property(name, value)` |
+| … a bool, a float, a colour | `SetGameBoolProperty` → `SetPropertyBool`; – → `SetPropertyFloat`, `SetPropertyColor` | `SetGameProperty(name, bool)` → overloads `bool`, `float`, `Color` of `SetProperty` | `set_game_bool_property` → `set_property(name, value)` |
+| … a place, a transform | `SetGameLocationProperty`, `SetGameTransformProperty` → `SetPropertyLocation`, `SetPropertyTransform` | – → overloads `Vector3 worldPosition`, `Matrix4x4` of `SetProperty` | `set_property(name, value)` |
+| … of a given spatial kind | `SetGameSpatialProperty` → `SetPropertySpatial` | `SetGameSpatialProperty` → `SetPropertySpatial` | `set_game_spatial_property` → `set_property_spatial` |
+| Read a property | `GetScalar`, `GetVector2`, `GetVector3`, `GetVector4`, `GetLinearColor` (by node id) → `GetPropertyFloat`, `…Bool`, `…Color`, `…Location`, `…Transform`, `…Values` (by name) | – → `TryGetProperty(name, out …)`, the types of `SetProperty` | – → `get_property(name)`, `null` when there is none |
+| Back to the package's value | – → `ClearProperty` | – → `ClearProperty` | – → `clear_property` |
+| List the ports | – → `GetGameIoPorts` | – → `GetGameIoPorts` | `get_game_io_ports` = |
+| One child instance, `ForceTerminateChild` included | `GetInstanceTarget`, `SetInstanceProperty`, `GetInstanceProperty`, `FireInstanceSignal…` = | = | =, with `get_instance_target`, `get_instance_property` new |
+
+- A location, position or transform is in the engine's world coordinates and is converted once, when set and when read.
+  Plain numbers are in effect space.
+- Godot's `value` follows the port's declared kind: World Position converts as a position, Matrix as a transform, every
+  other kind passes unchanged. In Unity a `Vector3` is always a world position; other vectors go as `double[]`.
+- Read and clear are `get_game_property` and `clear_game_property` of A1 (§7.2): Input and Output Properties, one name each.
+- The names for one child instance stay as they are, "fire" and "force" included: they are for programmers and not in the
+  designer's menu (§2.3).
+
+### 3.4 Events
+
+| Meaning | Unreal: before → after | Unity: before → after | Godot: before → after |
+| --- | --- | --- | --- |
+| A Signal from the effect | `OnGameIoEvent` → `OnSignal` | `GameIoEventReceived` → `SignalReceived` | `game_io_event` → `signal_received` |
+| An Output Property changed | `OnGameIoEvent` → `OnPropertyChanged` | `GameIoEventReceived` → `PropertyChanged` | `game_io_event` → `property_changed` |
+| Error | `OnRuntimeError(Result)` → `OnError(Result, Message)` | `RuntimeError(result)` → `Error(result, message)` | – → `failed(code, message)` **A3** |
+| Finished, with its reason | – → `OnFinished` **A3** | – → `Finished` **A3** | – → `finished(reason)` **A3** |
+| An instance was born or ended | `OnHostEvent` → C++ only | `HostEventReceived` = (advanced) | – |
+
+- Today one event carries both Output Signals and changed Output Properties. Under a name that says Signal the second kind
+  would be a trap, so it gets an event of its own.
+- Both keep the payload of today, one object (`FLiberaGameIoEvent`, `GameIoEvent`, a Dictionary) with name, kind, values, colour
+  flag, container and instance, so nothing is lost and Signals of child instances arrive in the same event. The place where a
+  Signal was sent (`global-game-io.md` §7) is added there and changes no signature.
+- A2 changes names only. When events arrive, and which results count as errors (§2.6), changes in A3.
+
+### 3.5 Time, quality, tags
+
+| Meaning | Unreal: before → after | Unity: before → after | Godot: before → after |
+| --- | --- | --- | --- |
+| Time scale | `PlayRate`, `SetTimeScale` → `TimeScale`, `SetTimeScale` | `TimeScale` = (field `playRate` → `timeScale`) | `set_time_scale` → property `time_scale` |
+| Time source | `bUseRealTime` = (now on the effect) | `UseUnscaledTime` = | `ignore_time_scale` = |
+| Seed | `Seed`, `SetSeed`, `GetInstanceSeed` = (now on the effect) | `Seed`, `InstanceSeed` = | `seed`, `get_instance_seed()` = |
+| Game tags | `GameTags` = (now on the effect) | `GameTags` = | `game_tags` = |
+| By game tag | `FindEffectsByGameTags` returns `ULiberaEffectComponent`; the others = | `LiberaFxGameTags.Find` returns `LiberaFxEffect`; the others = | `LiberaGameTags.find` returns `LiberaFxEffect` nodes; the others = |
+| Quality of one effect | – → `QualityTierOverride` **A3** | – → `QualityTierOverride` **A3** | `quality_tier` → `quality_tier_override` |
+| Interpolation | `SetRenderInterpolation` (C++) → `bRenderInterpolation` **A3** | `RenderInterpolation` = | `set_render_interpolation` → property `render_interpolation` |
+| Hide, freeze, budget priority of one effect; when finished | **A3**, names of §2.3 | **A3** | **A3** |
+
+Everything else a component has (cameras, coordinates, origin, discontinuity, splines and points, bindings, performance)
+keeps its name; in Unreal the effect component gets what only the inner one had. The limits of a Spawnable Group belong to
+#376: A2 does not touch those lines. In Unreal `EventCapacity` had two defaults, 256 on the effect and 128 inside; 256 stays.
+
+### 3.6 Off the public surface
+
+They take node ids, or only a tool needs them. The editor's live connection and the tests keep a way in.
+
+| | Unreal | Unity | Godot |
+| --- | --- | --- | --- |
+| `NotifyEndRequest`, `NotifyChildEndRequest`, `DispatchSignal` / `DispatchNodeSignal`, `SetNodeParameter(s)`, `ApplyParameterDelta`, reading by node id | C++ only | `internal` | bound with a leading `_`, not documented |
+
+### 3.7 What was saved before is not carried over
+
+Settled (user, 2026-12-22): projects made with the public preview are not carried over. No core redirect, no `FormerlySerializedAs`,
+no fallback for an old property name, and no test for one. The release notes say that effects placed with the preview have
+to be placed again, and list the renames. Our own samples, scenes, prefabs and test projects are changed in the same commit as
+the name.
+
+Engine tests of A2: the rows of the scenario in §4 that A2 covers, as `Libera.Runtime.GameApi`, `LiberaGameApiVerification` and
+`game_api_smoke`.
+
+### 3.8 C ABI (done in A1)
+
+| Before | After |
 | --- | --- |
-| Unreal `ULiberaSpawnableComponent` in Blueprint, tag queries and the documents | internal only |
-| Unreal `Play(bool bRestart = true)` | `Play()` and `Restart()`; the default no longer restarts |
-| Unreal `Pause()`, `Play(false)` | `SetPaused(bool)` |
-| Unreal `PlayRate`, `SetTimeScale` | `TimeScale` with a setter |
-| Unreal `EvaluateAtTime`, `OnEvaluationCompleted`, `LastEvaluatedTimeSeconds` | gone |
-| Unreal `GetScalar`, `GetVector2`… by node id | `GetProperty…` by name; reading by node id stays for tools |
-| Unreal `bIsPlaying`, `bRootFinished`, `TimeSeconds`, `RealTimeSeconds` | `GetState`, `IsPlaying`, `GetEffectTime` |
-| Unreal `OnGameIoEvent`, `OnRuntimeError`, `OnHostEvent` | `OnSignal`, `OnError`; instance events in C++ only |
-| Unreal `EventCapacity` 256 (outer) and 128 (inner) | one default, 256 |
-| Unity `LiberaFxSpawnableComponent`, `LiberaFxSpawnableAsset` | `LiberaFxEffect`, `LiberaFxEffectAsset` |
-| Unity `Play(bool restart = true)` | `Play()` and `Restart()` |
-| Unity `playRate`, `ElapsedTime`, `RealElapsedTime`, `IsRootFinished`, `IsForceTerminated` | `timeScale`, `EffectTime`, `State` |
-| Unity `GameIoEventReceived`, `RuntimeError`, `HostEventReceived` | `SignalReceived`, `Error`; instance events kept as advanced |
-| Godot `LiberaFxEffect` (script) and `LiberaEffectPlayer` | one native node, `LiberaFxEffect` |
-| Godot `play(bytes, duration)`, `play_package` | `package` property and `play()`; bytes through a `LiberaFxPackage` made in code |
-| Godot `advance`, `advance_together` | `advance_by` in Manual mode; the immediate pair stays for previews and tests, not documented |
-| Godot `quality_tier` | `quality_tier_override` |
-| Godot `pause()`, `resume()`, `is_paused()` | `paused` property |
-| Godot `game_io_event` | `signal_received` |
-| All `RequestNaturalEnd` | `Finish` (done, §6) |
-| All `ForceTerminate` on components | `Stop` |
-| All `FireGameSignal…`, `SetGame…Property` | `SendSignal…`, `SetProperty…` |
-| All `NotifyEndRequest`, `DispatchSignal`, `SetNodeParameter(s)`, `ApplyParameterDelta` | off the public surface: they take node ids; the editor's live connection keeps its own way in |
-| C ABI `LiberaEffectFrame.reserved` | `flags` |
-| C ABI `libera_effect_world_advance(world, frames, count)` | gains the world delta |
-| C ABI `LiberaInstanceOptions`, `..._game_state` | more fields; two more bits |
+| `LiberaEffectFrame.reserved` | `flags` |
+| `libera_effect_world_advance(world, frames, count)` | gains the world delta |
+| `LiberaInstanceOptions`, `..._game_state` | more fields; three more bits |
 
 Other C ABI functions keep their names: they say what the native layer does, and a custom engine wraps them anyway.
 
