@@ -6,6 +6,15 @@ definitions, or connect to a renderer, GPU, editor, or material system.
 For paths, ribbon geometry, and CPU particle style alignment, see
 `docs/design/topology-paths.md`.
 
+Who uses what (2026-12-22, #372):
+
+- `buildRibbon`, `buildPaths`, `resetSequential` and `updateSequential` are the CPU reference of the GPU verification
+  (`LbGpuVerificationTopology.h`): the C calls `libera_gpu_verification_topology_prepare` and
+  `libera_gpu_verification_ribbon_copy` that Unity uses, and the same class in the Unreal and Godot plugins.
+- The other builders and queries of `LbTopology.h`, the whole-system snapshot and the lifecycle journal
+  (`liberafx/Topology.h`) are called only by tests. What an effect draws comes from the Topology graph's own code
+  (`Core/Source/Renderer/Ribbon/LbRibbonTopology*.cpp` and the GpuTopology shaders).
+
 ## Snapshot and identity
 
 `SpawnableHost::cpuTopologySnapshot` is an explicit, whole-system snapshot
@@ -196,9 +205,6 @@ reset attempt/failure or scope retirement.
   bounded multi-source hop or nonnegative weighted graph distances, scalar
   linear/smoothstep/constant falloff, scalar blends, neighbor aggregates and
   bounded synchronous whole-snapshot scalar neighbor propagation.
-- `LbTopologyComponents.h` provides budgeted weak connected components with
-  optional relation filtering and deterministic snapshot-local labels. Directed
-  edges are treated as undirected; isolated nodes form individual components.
 - Builders report zero written on failure; their output memory is unspecified.
   Graph-distance output is unspecified on failure. Spatial candidate checks
   and graph selection/edge inspections use explicit budgets. Search budgets do

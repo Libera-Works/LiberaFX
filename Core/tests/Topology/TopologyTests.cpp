@@ -1,5 +1,4 @@
 #include "liberafx/engine/Topology/LbTopology.h"
-#include "../../Source/Topology/LbTopologyComponents.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -775,74 +774,6 @@ void propagationFailureCases()
         Aggregate::Maximum, true, EmptyNeighbors::Error, 1, scratch.data(), 1,
         output.data() + 1, 1, written) == Result::Ok && written == 1 && output[1] == -3);
 }
-
-void connectedComponentCases()
-{
-    auto nodes = std::array<Node, 6>{makeNode(1, 0, 0, 0), makeNode(2, 1, 0, 0),
-        makeNode(3, 2, 0, 0), makeNode(4, 3, 0, 0), makeNode(5, 4, 0, 0),
-        makeNode(6, 5, 0, 0)};
-    auto edges = std::array<Edge, 4>{};
-    auto link = [&](std::size_t i, std::size_t source, std::size_t target,
-        std::uint32_t relation, bool directed) {
-        edges[i] = {source, target, relation, 1, directed, nodes[source].ref, nodes[target].ref};
-    };
-    link(0, 2, 1, 7, true);
-    link(1, 1, 0, 7, true);
-    link(2, 4, 3, 8, false);
-    link(3, 2, 3, 8, true);
-    auto view = View{nodes.data(), nodes.size(), edges.data(), edges.size()};
-    auto work = std::array<ComponentWork, 8>{};
-    auto labels = std::array<std::size_t, 8>{};
-    auto guard = (std::numeric_limits<std::size_t>::max)();
-    work.front().parent = guard;
-    work.back().parent = guard;
-    labels.front() = labels.back() = guard;
-    auto count = std::size_t{99};
-    LIBERAFX_CHECK(weakComponents(view, false, 0, 4, work.data() + 1, 6,
-        labels.data() + 1, 6, count) == Result::Ok && count == 2);
-    LIBERAFX_CHECK(labels[1] == 0 && labels[2] == 0 && labels[3] == 0 &&
-        labels[4] == 0 && labels[5] == 0 && labels[6] == 5);
-    LIBERAFX_CHECK(work.front().parent == guard && work.back().parent == guard &&
-        labels.front() == guard && labels.back() == guard);
-    LIBERAFX_CHECK(weakComponents(view, true, 7, 4, work.data() + 1, 6,
-        labels.data() + 1, 6, count) == Result::Ok && count == 4);
-    LIBERAFX_CHECK(labels[1] == 0 && labels[2] == 0 && labels[3] == 0 &&
-        labels[4] == 3 && labels[5] == 4 && labels[6] == 5);
-    auto reordered = std::array<Edge, 4>{edges[3], edges[2], edges[1], edges[0]};
-    std::swap(reordered[0].source, reordered[0].target);
-    std::swap(reordered[0].sourceRef, reordered[0].targetRef);
-    auto reorderedView = View{nodes.data(), nodes.size(), reordered.data(), reordered.size()};
-    LIBERAFX_CHECK(weakComponents(reorderedView, false, 0, 4, work.data() + 1, 6,
-        labels.data() + 1, 6, count) == Result::Ok && count == 2);
-    LIBERAFX_CHECK(labels[1] == 0 && labels[2] == 0 && labels[3] == 0 &&
-        labels[4] == 0 && labels[5] == 0 && labels[6] == 5);
-    reordered[3] = reordered[2];
-    LIBERAFX_CHECK(weakComponents(reorderedView, false, 0, 4, work.data() + 1, 6,
-        labels.data() + 1, 6, count) == Result::Ok && count == 3);
-    LIBERAFX_CHECK(weakComponents(view, true, 99, 4, work.data() + 1, 6,
-        labels.data() + 1, 6, count) == Result::Ok && count == 6);
-    for (auto i = std::size_t{}; i < nodes.size(); ++i)
-    {
-        LIBERAFX_CHECK(labels[i + 1] == i);
-    }
-    count = 99;
-    LIBERAFX_CHECK(weakComponents(view, false, 0, 3, work.data() + 1, 6,
-        labels.data() + 1, 6, count) == Result::InstructionBudgetExceeded && count == 0);
-    count = 99;
-    LIBERAFX_CHECK(weakComponents(view, false, 0, 4, work.data() + 1, 5,
-        labels.data() + 1, 6, count) == Result::InsufficientWork && count == 0);
-    count = 99;
-    LIBERAFX_CHECK(weakComponents(view, false, 0, 4, work.data() + 1, 6,
-        labels.data() + 1, 5, count) == Result::InsufficientWork && count == 0);
-    edges[0].targetRef.generation++;
-    count = 99;
-    LIBERAFX_CHECK(weakComponents(view, true, 99, 4, work.data() + 1, 6,
-        labels.data() + 1, 6, count) == Result::InvalidHandle && count == 0);
-    LIBERAFX_CHECK(work.front().parent == guard && work.back().parent == guard &&
-        labels.front() == guard && labels.back() == guard);
-    LIBERAFX_CHECK(weakComponents(View{}, false, 0, 0, nullptr, 0, nullptr, 0,
-        count) == Result::Ok && count == 0);
-}
 }
 
 int main()
@@ -855,5 +786,4 @@ int main()
     liberafx::topology_tests::snapshotPropagationCases();
     liberafx::topology_tests::orderedPropagationCases();
     liberafx::topology_tests::propagationFailureCases();
-    liberafx::topology_tests::connectedComponentCases();
 }

@@ -122,7 +122,6 @@ target_sources(liberafx_runtime PRIVATE Source/Renderer/Ribbon/LbRibbonProfile.c
 target_sources(liberafx_runtime PRIVATE Source/Topology/LbTopology.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Topology/LbTopologyNeighbors.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Topology/LbTopologyPaths.cpp)
-target_sources(liberafx_runtime PRIVATE Source/Topology/LbTopologyComponents.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Topology/LbTopologySequential.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Topology/LbCpuTopologyEvents.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Host/LbSpawnableHostReuse.cpp)
