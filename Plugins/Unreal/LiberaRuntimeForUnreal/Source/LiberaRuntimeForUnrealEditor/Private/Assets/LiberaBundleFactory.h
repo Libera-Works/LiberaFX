@@ -27,7 +27,8 @@ public:
 /**
  * #244: imports an effect bundle (.lfxbundle: one effect and the .lfxpts files it uses). The effect becomes a
  * ULiberaSpawnableAsset in the folder it is dropped into; each library goes to the project's library folder (or that
- * folder) and is bound to its slot. No search anywhere: the bundle says which file is which slot.
+ * folder) and is bound to its slot. A reimport updates the libraries the effect's slots refer to, wherever they were moved.
+ * No search anywhere: the bundle says which file is which slot.
  */
 UCLASS()
 class ULiberaBundleFactory : public UFactory, public FReimportHandler

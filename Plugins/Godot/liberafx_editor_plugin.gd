@@ -10,7 +10,7 @@ const ImportPluginScript := preload("liberafx_import_plugin.gd")
 const BundleImportPluginScript := preload("liberafx_bundle_import_plugin.gd")
 const Libraries := preload("liberafx_library_import.gd")
 const TextureAssets := preload("liberafx_texture_assets.gd")
-const ImportRecordScript := preload("liberafx_import_record.gd")
+const ImportRecord := preload("liberafx_import_record.gd")
 const ExportPluginScript := preload("liberafx_export_plugin.gd")
 const GlobalsInspectorScript := preload("liberafx_globals_inspector.gd")
 const LivePreviewScript := preload("liberafx_live_preview.gd")
@@ -62,6 +62,7 @@ func _enter_tree() -> void:
 	EditorInterface.get_resource_filesystem().resources_reimporting.connect(_on_import_started)
 	EditorInterface.get_resource_filesystem().resources_reimported.connect(_on_pictures_changed)
 	EditorInterface.get_file_system_dock().file_removed.connect(_on_picture_removed)
+	EditorInterface.get_file_system_dock().files_moved.connect(_on_file_moved)
 	_export_plugin = ExportPluginScript.new() # #326
 	add_export_plugin(_export_plugin)
 	_globals_inspector = GlobalsInspectorScript.new() # #290
@@ -85,6 +86,8 @@ func _exit_tree() -> void:
 	var file_dock := EditorInterface.get_file_system_dock()
 	if file_dock != null and file_dock.file_removed.is_connected(_on_picture_removed):
 		file_dock.file_removed.disconnect(_on_picture_removed)
+	if file_dock != null and file_dock.files_moved.is_connected(_on_file_moved):
+		file_dock.files_moved.disconnect(_on_file_moved)
 	set_process(false)
 	_join_discovery()
 	_disconnect_preview()
@@ -141,11 +144,22 @@ func _import_effects_of_pictures() -> void:
 			folders.append(folder.get_subdir(index))
 		for index in folder.get_file_count():
 			var source := folder.get_file_path(index)
-			if source.get_extension() in ["lfxp", "lfxbundle"] and FileAccess.file_exists(ImportRecordScript.path_of(source)) \
+			if source.get_extension() in ["lfxp", "lfxbundle"] and FileAccess.file_exists(ImportRecord.path_of(source)) \
 					and TextureAssets.is_outdated(source, pictures):
 				outdated.append(source)
 	if not outdated.is_empty():
 		files.reimport_files(outdated)
+
+
+# #381: the record of an import goes with its source. After the dock is done: the user may have chosen the record too.
+func _on_file_moved(old_file: String, new_file: String) -> void:
+	_follow_source.call_deferred(old_file, new_file)
+
+
+func _follow_source(old_file: String, new_file: String) -> void:
+	if ImportRecord.follow(old_file, new_file):
+		EditorInterface.get_resource_filesystem().update_file(ImportRecord.path_of(old_file))
+		EditorInterface.get_resource_filesystem().update_file(ImportRecord.path_of(new_file))
 
 
 func _setting(key: String, fallback: Variant) -> Variant:

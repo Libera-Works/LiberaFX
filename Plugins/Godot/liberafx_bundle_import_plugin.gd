@@ -62,10 +62,7 @@ func _get_option_visibility(_path: String, _option_name: StringName, _options: D
 
 func _import(source_file: String, save_path: String, options: Dictionary,
 		_platform_variants: Array[String], _gen_files: Array[String]) -> Error:
-	# The library files the previous import wrote (by uid, so after a move too): updated in place, never copied.
-	var previous := "%s.%s" % [save_path, _get_save_extension()]
-	var extracted := Libraries.extract_bundle(source_file, FileAccess.get_file_as_bytes(source_file), "",
-		Libraries.recorded_libraries(previous))
+	var extracted := Libraries.extract_bundle(source_file, FileAccess.get_file_as_bytes(source_file))
 	if extracted.is_empty():
 		return ERR_INVALID_DATA
 	var bytes: PackedByteArray = extracted["package"]
@@ -78,7 +75,6 @@ func _import(source_file: String, save_path: String, options: Dictionary,
 	pkg.set("source_file", source_file)
 	pkg.set("auto_resolved_resources", ResourceAdapter.resolve_package_resources(bytes))
 	pkg.set("soft_libraries", Libraries.bind(source_file, bytes, options, extracted["libraries"]))
-	pkg.set("bundle_libraries", extracted["uids"])
 	RendererCheck.warn(source_file, bytes, textures)
 	return ResourceSaver.save(pkg, "%s.%s" % [save_path, _get_save_extension()])
 

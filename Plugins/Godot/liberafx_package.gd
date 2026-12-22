@@ -11,9 +11,6 @@ extends Resource
 ## They are the package's dependencies, so Godot loads them with it. Set by the import (the .lfxbundle's libraries or the
 ## soft_libraries/slot_i import options).
 @export var soft_libraries: Array[Resource] = []
-## #244: for a package imported from a .lfxbundle, the uid:// of the library file the bundle wrote for each slot ("" for
-## none). A reimport of the bundle updates those files wherever they were moved to and never writes a second copy.
-@export var bundle_libraries: PackedStringArray = PackedStringArray()
 ## #357: the assets that show the effect's textures: {texture binding of the player: Texture2D}. Set by the import
 ## (liberafx_texture_assets.gd). They are the package's dependencies, so Godot loads and exports them with it.
 @export var texture_assets: Dictionary = {}

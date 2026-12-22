@@ -60,6 +60,12 @@ bool ULiberaBundleFactory::ImportBundle(ULiberaSpawnableAsset& asset, TConstArra
     auto folder = libraryFolder;
     if (folder.IsEmpty()) folder = GetDefault<ULiberaLibraryImportSettings>()->LibraryFolder.Path;
     if (folder.IsEmpty() || !FPackageName::IsValidTextForLongPackageName(folder / TEXT("X"))) folder = dropFolder;
+    // #381: what the effect uses already, before the loop binds anything. The references follow a move, a name in a folder does not.
+    auto bound = TArray<ULiberaLibraryAsset*>{};
+    for (const auto& reference : asset.SoftLibraries)
+    {
+        if (auto* library = reference.LoadSynchronous()) bound.Add(library);
+    }
     for (const auto& file : files)
     {
         if (file.kind != 2) continue;
@@ -73,10 +79,14 @@ bool ULiberaBundleFactory::ImportBundle(ULiberaSpawnableAsset& asset, TConstArra
         // One asset per library file, named by library, output and id: the same library from any bundle is this asset.
         const auto name = ObjectTools::SanitizeObjectName(FPaths::GetBaseFilename(UTF8_TO_TCHAR(file.name.c_str())));
         const auto packageName = folder / name;
-        auto* library = FPackageName::DoesPackageExist(packageName) || FindPackage(nullptr, *packageName)
-            ? LoadObject<ULiberaLibraryAsset>(nullptr, *(packageName + TEXT(".") + name), nullptr, LOAD_NoWarn | LOAD_Quiet)
-            : nullptr;
         const auto id = LiberaLibraryGuid(info.id);
+        // By id and output, not by the slot's number: a changed effect can order its slots anew.
+        auto** used = bound.FindByPredicate([&](const ULiberaLibraryAsset* item) { return item->LibraryId == id && item->LibraryOutput == UTF8_TO_TCHAR(info.output.c_str()); });
+        auto* library = used ? *used : nullptr;
+        if (!library && (FPackageName::DoesPackageExist(packageName) || FindPackage(nullptr, *packageName)))
+        {
+            library = LoadObject<ULiberaLibraryAsset>(nullptr, *(packageName + TEXT(".") + name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+        }
         if (library && library->LibraryId != id)
         {
             UE_LOG(LogLiberaBundleImport, Error, TEXT("%s: %s holds another library (%s); the library '%s' (%s) is not imported."), *filename,
@@ -103,7 +113,7 @@ bool ULiberaBundleFactory::ImportBundle(ULiberaSpawnableAsset& asset, TConstArra
             if (library->AssetImportData) library->AssetImportData->Update(filename);
             library->MarkPackageDirty();
             UE_LOG(LogLiberaBundleImport, Log, TEXT("Updated the library '%s' (%s) in %s to revision %lld."), UTF8_TO_TCHAR(info.name.c_str()),
-                *id.ToString(EGuidFormats::DigitsWithHyphens), *packageName, static_cast<long long>(info.revision));
+                *id.ToString(EGuidFormats::DigitsWithHyphens), *library->GetOutermost()->GetName(), static_cast<long long>(info.revision));
         }
         auto error = FString{};
         if (!asset.SetSoftLibrary(static_cast<int32>(file.slot), library, error))

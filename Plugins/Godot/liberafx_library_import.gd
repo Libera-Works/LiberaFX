@@ -6,10 +6,12 @@ extends RefCounted
 ## dependencies). Any library with the slot's output name and point kind fits; one that does not is refused with why.
 ## A .lfxbundle carries the effect and its libraries: each library is written once to the project's library folder
 ## (Project Settings > Libera Fx > Import > Library Folder; empty: the bundle's folder) as <Library>.<Output>.<id>.lfxpts,
-## reused when that file already holds the same or a newer revision, and bound to its slot. The imported package records
-## the uid of each library file the bundle wrote (bundle_libraries); a reimport writes to those files wherever the user
-## moved them, so it never makes a second copy. Nothing is searched.
+## reused when that file already holds the same or a newer revision, and bound to its slot. The uid of each library file
+## the bundle wrote is recorded beside the bundle (liberafx_import_record.gd, section "libraries"); a reimport writes to
+## those files wherever the user moved them, also in a fresh clone, so it never makes a second copy. Nothing is searched.
 
+const Record := preload("liberafx_import_record.gd")
+const RECORD_SECTION := "libraries"
 const LIBRARY_FOLDER_SETTING := "libera_fx/import/library_folder"
 const SLOT_OPTION := "soft_libraries/slot_%d"
 
@@ -61,48 +63,16 @@ static func bind(source_file: String, package_bytes: PackedByteArray, options: D
 	return bound
 
 
-## The library files an earlier import of a bundle wrote, where they are now: {slot: path} from the bundle_libraries uids
-## of the previously imported package (empty when there is none or a file is gone).
-static func recorded_libraries(previous_import: String) -> Dictionary:
-	var recorded := {}
-	if previous_import.is_empty() or not ResourceLoader.exists(previous_import):
-		return recorded
-	var previous: Resource = ResourceLoader.load(previous_import, "", ResourceLoader.CACHE_MODE_IGNORE)
-	if previous == null or not ("bundle_libraries" in previous):
-		return recorded
-	var uids: PackedStringArray = previous.get("bundle_libraries")
-	for slot in uids.size():
-		var id := ResourceUID.text_to_id(uids[slot])
-		if id != ResourceUID.INVALID_ID and ResourceUID.has_id(id):
-			var path := ResourceUID.get_id_path(id)
-			if FileAccess.file_exists(path):
-				recorded[slot] = path
-	return recorded
-
-
-## The uid:// of a library file, giving it one (a .uid file beside it, as the editor does) when it has none yet.
-static func library_uid(path: String) -> String:
-	var id := ResourceLoader.get_resource_uid(path)
-	if id == ResourceUID.INVALID_ID and FileAccess.file_exists(path + ".uid"):
-		id = ResourceUID.text_to_id(FileAccess.get_file_as_string(path + ".uid").strip_edges())
-	if id == ResourceUID.INVALID_ID:
-		id = ResourceUID.create_id()
-		var out := FileAccess.open(path + ".uid", FileAccess.WRITE)
-		if out != null:
-			out.store_string(ResourceUID.id_to_text(id) + "\n")
-			out.close()
-	if ResourceUID.has_id(id):
-		ResourceUID.set_id(id, path)
-	else:
-		ResourceUID.add_id(id, path)
-	return ResourceUID.id_to_text(id)
+## The name of a slot's library in the record of its bundle. Not the slot's number: a changed effect can order them anew.
+static func slot_key(slot: Dictionary) -> String:
+	return "%s/%s" % [slot["id"], slot["output"]]
 
 
 ## Writes the bundle's libraries (one file per library output, reused or updated by revision): to the file an earlier
-## import wrote for the slot (recorded: {slot: path}, wherever it is now) when it holds the same library, else to the
-## library folder. Returns {"package": effect bytes, "libraries": {slot: path}, "uids": PackedStringArray per slot};
-## {} when the bundle is not valid.
-static func extract_bundle(source_file: String, bundle_bytes: PackedByteArray, library_folder := "", recorded := {}) -> Dictionary:
+## import wrote for it (by the record beside the bundle, wherever it is now) when it holds the same library, else to the
+## library folder. Returns {"package": effect bytes, "libraries": {slot: path}}; {} when the bundle or the record is not
+## valid.
+static func extract_bundle(source_file: String, bundle_bytes: PackedByteArray, library_folder := "") -> Dictionary:
 	if not available():
 		push_error("LIBERA FX: the extension is not loaded; cannot import %s." % source_file)
 		return {}
@@ -110,6 +80,13 @@ static func extract_bundle(source_file: String, bundle_bytes: PackedByteArray, l
 	if files.is_empty():
 		push_error("LIBERA FX: %s is not a valid .lfxbundle." % source_file)
 		return {}
+	if not Record.readable(source_file):
+		push_error("LIBERA FX: %s cannot be read, so %s is not imported: its libraries could be written a second time. Repair the file or delete it."
+			% [Record.path_of(source_file), source_file])
+		return {}
+	var recorded := Record.read(source_file, RECORD_SECTION)
+	var package_slots := slots(files[0]["bytes"])
+	var rows := {}
 	var folder := library_folder
 	if folder.is_empty():
 		folder = str(ProjectSettings.get_setting(LIBRARY_FOLDER_SETTING, ""))
@@ -125,7 +102,10 @@ static func extract_bundle(source_file: String, bundle_bytes: PackedByteArray, l
 		if incoming.set_data(bytes) != 0:
 			push_error("LIBERA FX: %s: %s is not a valid .lfxpts library." % [source_file, file["name"]])
 			continue
-		var path := str(recorded.get(int(file["slot"]), ""))
+		var key := slot_key(package_slots[int(file["slot"])])
+		if recorded.has(key):
+			rows[key] = recorded[key] # also when this library cannot be written now
+		var path := Record.asset_path(recorded.get(key, {}))
 		if not path.is_empty():
 			var previous: Resource = ClassDB.instantiate("LiberaLibraryResource")
 			if previous.set_data(FileAccess.get_file_as_bytes(path)) != 0 or previous.get_library_id() != incoming.get_library_id():
@@ -153,9 +133,9 @@ static func extract_bundle(source_file: String, bundle_bytes: PackedByteArray, l
 			print("LIBERA FX: %s the library '%s' (%s) at %s." % ["Updated" if existed else "Wrote",
 				incoming.get_library_name(), incoming.get_library_id(), path])
 		libraries[int(file["slot"])] = path
-	var uids := PackedStringArray()
-	for slot in libraries:
-		while uids.size() <= int(slot):
-			uids.append("")
-		uids[int(slot)] = library_uid(libraries[slot])
-	return {"package": files[0]["bytes"], "libraries": libraries, "uids": uids}
+		rows[key] = {"asset": Record.asset_uid(path)}
+	var saved := Record.write(source_file, RECORD_SECTION, rows)
+	if saved != OK:
+		push_warning("LIBERA FX: %s cannot be written (%s). After one of its libraries is moved, an import would write it again."
+			% [Record.path_of(source_file), error_string(saved)])
+	return {"package": files[0]["bytes"], "libraries": libraries}

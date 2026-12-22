@@ -4611,6 +4611,10 @@
           "to": "liberafx_library_import.gd"
         },
         {
+          "from": "Plugins/Godot/liberafx_import_record.gd",
+          "to": "liberafx_import_record.gd"
+        },
+        {
           "from": "Plugins/Godot/liberafx_package.gd",
           "to": "liberafx_package.gd"
         }

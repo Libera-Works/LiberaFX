@@ -192,10 +192,16 @@ engine loads it with the effect; nothing to do in the engines. No soft option.
   Unreal imports the bundle as the effect asset (the factory consumes the file); Unity keeps the `.lfxbundle` asset,
   writes `<bundle>.lfxp` beside it and binds the importer's slots; Godot imports the bundle as the `LiberaFxPackage`
   (no `.lfxp` is written).
-- **Reimport never duplicates.** Unity records the GUIDs of the `.lfxp` and the libraries it wrote in the bundle
-  importer's userData; Godot records the uid of each library file in the package's `bundle_libraries` (giving the file
-  a `.uid` when it has none). A reimport writes to those assets wherever the user has moved them (when the recorded
-  file still holds the same library), and only otherwise to the library folder.
+- **Reimport never duplicates.** Each engine keeps what it wrote in a file that is committed, and a reimport writes to those
+  assets wherever the user has moved them (when they still hold the same library), and only otherwise to the library folder:
+  - Unity: the GUIDs of the `.lfxp` and the libraries, in the bundle importer's userData (`.meta`).
+  - Unreal: the soft references of the effect asset's slots, compared by library id and output (#381).
+  - Godot: the uid of each library file, by library id and output, in `<bundle>.lfxbundle.assets.tres` beside the bundle (#381;
+    `liberafx_import_record.gd`, which gives a file a `.uid` when it has none). It is not in the imported resource, because `.godot`
+    is not committed: a fresh clone would write a moved library again. **Commit it with the bundle.** The editor plugin moves it
+    along when the bundle is moved in the FileSystem dock; outside the editor, move both. When it cannot be read, for example after
+    a merge conflict, the import stops with an error. The import of an `.lfxp` keeps its textures and materials in the same
+    kind of file (#357), each in a section of its own.
 - **Scale.** Nothing searches, so 1000 unrelated `.lfxpts` in the project do not change the cost of importing one
   bundle or one `.lfxp` (tests: Unreal `Libera.Runtime.LibraryScale`, Unity `LiberaLibraryBundleVerification.RunScale`,
   Godot `library_bundle_smoke`; bound: at most 2× the time without them plus 2 s).

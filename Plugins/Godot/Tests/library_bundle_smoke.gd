@@ -5,13 +5,15 @@ extends SceneTree
 #   and binds it; the saved LiberaFxPackage lists the .lfxpts as its dependency and loads it with the effect. A second
 #   import reuses that file; a newer revision updates it.
 # - Swap: a library of the same output from another library binds; a curve of the same output name is refused with why.
-# - Reimport after a move: the package records the uid of the library file the bundle wrote (bundle_libraries); after the
-#   file is moved, a reimport of a newer bundle updates it where it is and writes no second copy.
+# - Reimport after a move: the uid of the library file the bundle wrote is recorded beside the bundle (#381); after the
+#   file is moved, a reimport of a newer bundle updates it where it is and writes no second copy. A record that cannot be
+#   read stops the import.
 # - Scale: 256 packages bound to one library resource; one registration serves them all. With 1000 unrelated .lfxpts in
 #   the library folder, importing one bundle or one .lfxp takes at most 2x as long as with none, plus 2 s.
 # Fixtures: CommentImageSmokeTests --point-set-fixtures <dir> (gpu-point-set-library-soft.lfxbundle, -small/-curve.lfxpts).
 
 const Libraries := preload("res://liberafx_library_import.gd")
+const Record := preload("res://liberafx_import_record.gd")
 const PackageScript := preload("res://liberafx_package.gd")
 
 
@@ -26,6 +28,7 @@ func run() -> void:
 			return
 	var bundle := FileAccess.get_file_as_bytes("res://gpu-point-set-library-soft.lfxbundle")
 	var folder := "res://libera_core_" + str(Time.get_ticks_usec())
+	DirAccess.make_dir_recursive_absolute("res://effects") # the records are beside the bundles
 	var extracted := Libraries.extract_bundle("res://effects/fire.lfxbundle", bundle, folder)
 	if not check(not extracted.is_empty() and extracted["libraries"].size() == 1, "The bundle extracts one library"):
 		return
@@ -41,10 +44,12 @@ func run() -> void:
 	var pkg: Resource = PackageScript.new()
 	pkg.set("package_bytes", bytes)
 	pkg.set("soft_libraries", Libraries.bind("fire.lfxbundle", bytes, {}, extracted["libraries"]))
-	pkg.set("bundle_libraries", extracted["uids"])
 	if not check(pkg.get("soft_libraries")[0] != null, "The bundled library is bound"):
 		return
-	if not check(extracted["uids"].size() == 1 and str(extracted["uids"][0]).begins_with("uid://"), "The library has a uid: " + str(extracted["uids"])):
+	const SOURCE = "res://effects/fire.lfxbundle"
+	var key := Libraries.slot_key(slots[0])
+	var rows := Record.read(SOURCE, "libraries")
+	if not check(rows.size() == 1 and Record.asset_path(rows.get(key, {})) == path, "The library is recorded: %s: %s" % [key, rows]):
 		return
 	var saved := folder.path_join("fire.res")
 	if not check(ResourceSaver.save(pkg, saved) == OK, "Package saved"):
@@ -82,21 +87,26 @@ func run() -> void:
 	# Reimport after a move: the recorded file is updated where it is now; no second copy.
 	var moved := folder.path_join("moved").path_join("MyShapes.lfxpts")
 	DirAccess.make_dir_recursive_absolute(moved.get_base_dir())
-	var id := ResourceUID.text_to_id(extracted["uids"][0])
+	var id := ResourceUID.text_to_id(rows[key]["asset"])
 	if not check(DirAccess.rename_absolute(path, moved) == OK and DirAccess.rename_absolute(path + ".uid", moved + ".uid") == OK,
 			"Move the library"):
 		return
 	ResourceUID.set_id(id, moved)
-	var recorded := Libraries.recorded_libraries(saved)
-	if not check(recorded.get(0, "") == moved, "The package's record follows the move: " + str(recorded)):
+	if not check(Record.asset_path(Record.read(SOURCE, "libraries")[key]) == moved, "The record follows the move"):
 		return
 	newer.encode_s64(at, revision + 2)
 	for i in newer.size():
 		newer_bundle[offset + i] = newer[i]
-	var again := Libraries.extract_bundle("res://effects/fire.lfxbundle", newer_bundle, folder, recorded)
+	var again := Libraries.extract_bundle(SOURCE, newer_bundle, folder)
 	var moved_library: Resource = ResourceLoader.load(moved, "", ResourceLoader.CACHE_MODE_REPLACE)
 	if not check(again["libraries"][0] == moved and not FileAccess.file_exists(path) and moved_library.get_library_revision() == revision + 2
-			and again["uids"][0] == extracted["uids"][0], "The reimport updates the moved file and writes no copy"):
+			and Record.read(SOURCE, "libraries") == rows, "The reimport updates the moved file and writes no copy"):
+		return
+	var broken := FileAccess.open(Record.path_of(SOURCE), FileAccess.WRITE)
+	broken.store_string("<<<<<<< a merge conflict")
+	broken.close()
+	print("The next errors are expected.")
+	if not check(Libraries.extract_bundle(SOURCE, newer_bundle, folder).is_empty() and not FileAccess.file_exists(path), "A record that cannot be read stops the import"):
 		return
 	# Swap and refusal.
 	var small: Resource = load("res://gpu-point-set-library-small.lfxpts")
@@ -128,6 +138,7 @@ func run() -> void:
 	if not check(scale(bundle, bytes), "Scale"):
 		return
 	remove_tree(folder)
+	remove_tree("res://effects")
 	print("PASS: Godot soft library slots (bundle, swap, scale)")
 	quit(0)
 
@@ -141,7 +152,6 @@ func import_time(bundle: PackedByteArray, effect: PackedByteArray, folder: Strin
 		var pkg: Resource = PackageScript.new()
 		pkg.set("package_bytes", extracted["package"])
 		pkg.set("soft_libraries", Libraries.bind("scale.lfxbundle", extracted["package"], {}, extracted["libraries"]))
-		pkg.set("bundle_libraries", extracted["uids"])
 		ResourceSaver.save(pkg, out_folder.path_join("bundle_%d.res" % run))
 		var plain: Resource = PackageScript.new()
 		plain.set("package_bytes", effect)
