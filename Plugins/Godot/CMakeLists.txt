@@ -72,6 +72,7 @@ add_library(liberafx_godot SHARED
     src/Renderer/LiberaFxGodotRenderConfig.cpp
     src/Renderer/LiberaFxGodotRenderViews.cpp
     src/Renderer/LiberaFxGodotLodViews.cpp
+    src/Renderer/LiberaFxGodotViewports.cpp
     src/Renderer/LiberaFxGodotRenderTarget.cpp
     src/Renderer/LiberaFxGodotRenderTargetSlots.cpp
     src/Renderer/LiberaFxGodotCpuRenderTargets.cpp

@@ -2183,6 +2183,7 @@
         "Plugins/Unity/Runtime/Renderer/LiberaFxLodViews.cs",
         "Plugins/Unity/Editor/Tests/Renderer/LiberaLodViewVerification.cs",
         "Plugins/Godot/src/Renderer/LiberaFxGodotLodViews.*",
+        "Plugins/Godot/src/Renderer/LiberaFxGodotViewports.*",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuViews.cpp",
         "Plugins/Godot/src/Renderer/LiberaFxGodotLodFadeMaterial.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaMaterialLodFade.*",
@@ -3709,7 +3710,7 @@
           "Libera.Runtime.EngineContent.SocketAttach",
           "Libera.Runtime.VisibilitySkip"
         ],
-        "godot": ["sprite_smoke", "sprite_flipbook_material_smoke", "lit_sprite_smoke", "cpu_sprite_gpu_parity_smoke", "draw_batching_smoke", "engine_content_attach_smoke", "bounds_smoke", "visibility_skip_smoke"],
+        "godot": ["sprite_smoke", "sprite_flipbook_material_smoke", "lit_sprite_smoke", "cpu_sprite_gpu_parity_smoke", "draw_batching_smoke", "engine_content_attach_smoke", "bounds_smoke", "visibility_skip_smoke", "second_view_smoke"],
         "unity": ["LiberaFxParticleSpriteCameraVerification.Run", "LiberaFx.Unity.Editor.LiberaLitSpriteVerification.Run", "LiberaFx.Unity.Editor.LiberaCpuSpriteGpuParityVerification.Run", "LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Run", "LiberaFx.Unity.Editor.LiberaSplitScreenVerification.Run", "LiberaFx.Unity.Editor.LiberaEngineContentAttachVerification.Run", "LiberaFx.Unity.Editor.LiberaVisibilitySkipVerification.Run", "LiberaFx.Unity.Editor.LiberaDrawOrderVerification.Run", "LiberaFx.Unity.Editor.LiberaUnitsVerification.Run"]
       },
       "smoke": {

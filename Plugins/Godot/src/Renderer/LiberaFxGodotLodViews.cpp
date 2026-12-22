@@ -1,14 +1,12 @@
 #include "LiberaFxGodotLodViews.h"
+#include "LiberaFxGodotViewports.h"
 #include "../Host/LiberaFxGodotQuality.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
-#include <godot_cpp/classes/scene_tree.hpp>
-#include <godot_cpp/classes/sub_viewport.hpp>
 #include <godot_cpp/classes/viewport.hpp>
-#include <godot_cpp/classes/window.hpp>
 #include <godot_cpp/core/object.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -127,7 +125,7 @@ void addCamera(godot::Camera3D* camera, std::array<bool, kLbMaxLodViewLayers>& s
     seen[static_cast<std::size_t>(free)] = true;
 }
 
-// Once per process frame: the current camera of the root viewport and of every SubViewport.
+// Once per process frame: the current camera of every viewport that draws.
 void collect()
 {
     const auto frame = godot::Engine::get_singleton()->get_process_frames();
@@ -151,16 +149,9 @@ void collect()
         else ++it;
     auto seen = std::array<bool, kLbMaxLodViewLayers>{};
     countingWithoutLayer = 0;
-    auto* tree = godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton()->get_main_loop());
-    auto* root = tree ? tree->get_root() : nullptr;
-    if (root)
-    {
-        addCamera(root->get_camera_3d(), seen);
-        const auto viewports = root->find_children("*", "SubViewport", true, false);
-        for (auto index = 0; index < viewports.size(); ++index)
-            if (auto* viewport = godot::Object::cast_to<godot::SubViewport>(viewports[index]))
-                if (viewport->get_update_mode() != godot::SubViewport::UPDATE_DISABLED) addCamera(viewport->get_camera_3d(), seen);
-    }
+    for (const auto id : viewports::drawing())
+        if (auto* viewport = godot::Object::cast_to<godot::Viewport>(godot::ObjectDB::get_instance(id)))
+            addCamera(viewport->get_camera_3d(), seen);
     for (auto index = 0; index < kLbMaxLodViewLayers; ++index)
         if (!seen[static_cast<std::size_t>(index)]) slots[static_cast<std::size_t>(index)] = Slot{};
     withoutLayer = countingWithoutLayer;

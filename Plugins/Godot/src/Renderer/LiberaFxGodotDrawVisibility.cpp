@@ -1,36 +1,74 @@
 #include "LiberaFxGodotDrawVisibility.h"
+#include "LiberaFxGodotViewports.h"
 
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/viewport.hpp>
+#include <godot_cpp/classes/world3d.hpp>
+#include <godot_cpp/core/object.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
 
+#include <algorithm>
+
 namespace liberafx::godot_adapter::visibility {
+
+namespace {
+
+void readPlanes(const godot::Camera3D& camera, std::vector<godot::Plane>& out)
+{
+    const auto planes = camera.get_frustum();
+    for (auto index = 0; index < planes.size(); ++index) out.push_back(planes[index]);
+}
+
+} // namespace
 
 void Tracker::beginFrame(const godot::Node& node, bool enabled)
 {
     tracker_.setEnabled(enabled);
     planes_.clear();
+    others_.clear();
+    othersRead_ = false;
     auto* viewport = node.is_inside_tree() ? node.get_viewport() : nullptr;
-    auto* camera = viewport ? viewport->get_camera_3d() : nullptr;
-    if (!camera) return;
-    const auto planes = camera->get_frustum();
-    for (auto index = 0; index < planes.size(); ++index) planes_.push_back(planes[index]);
+    viewport_ = viewport ? static_cast<std::uint64_t>(viewport->get_instance_id()) : 0;
+    if (const auto* camera = viewport ? viewport->get_camera_3d() : nullptr) readPlanes(*camera, planes_);
+}
+
+void Tracker::readOthers() const
+{
+    othersRead_ = true;
+    const auto& drawing = viewports::drawing();
+    if (drawing.size() < 2 && (drawing.empty() || drawing.front() == viewport_)) return; // one viewport: nothing to add
+    const auto* own = godot::Object::cast_to<godot::Viewport>(godot::ObjectDB::get_instance(viewport_));
+    const auto world = own ? own->find_world_3d() : godot::Ref<godot::World3D>{};
+    for (const auto id : drawing)
+    {
+        const auto* viewport = id == viewport_ ? nullptr : godot::Object::cast_to<godot::Viewport>(godot::ObjectDB::get_instance(id));
+        const auto* camera = viewport ? viewport->get_camera_3d() : nullptr;
+        if (!camera || !camera->is_inside_tree() || viewport->find_world_3d() != world) continue;
+        readPlanes(*camera, others_.emplace_back());
+    }
+}
+
+auto Tracker::inside(const Planes& planes, const godot::AABB& box) -> bool
+{
+    // Frustum planes face outward: a box entirely over one plane is outside.
+    for (const auto& plane : planes)
+    {
+        auto under = false;
+        for (auto corner = 0; corner < 8 && !under; ++corner)
+            under = !plane.is_point_over(box.get_endpoint(corner));
+        if (!under) return false;
+    }
+    return true;
 }
 
 auto Tracker::sees(const godot::AABB& local, const godot::Transform3D& toWorld) const -> bool
 {
     if (planes_.empty() || !local.has_volume() && local.size == godot::Vector3()) return true;
     const auto box = toWorld.xform(local);
-    // Frustum planes face outward: a box entirely over one plane is outside.
-    for (const auto& plane : planes_)
-    {
-        auto inside = false;
-        for (auto corner = 0; corner < 8 && !inside; ++corner)
-            inside = !plane.is_point_over(box.get_endpoint(corner));
-        if (!inside) return false;
-    }
-    return true;
+    if (inside(planes_, box)) return true;
+    if (!othersRead_) readOthers();
+    return std::any_of(others_.begin(), others_.end(), [&](const auto& planes) { return inside(planes, box); });
 }
 
 auto Tracker::build(std::uint64_t key, bool seen, const char* kind, const std::uint8_t* nodeId, bool lodOff) -> bool

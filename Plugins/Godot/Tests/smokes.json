@@ -1368,6 +1368,41 @@
       "timeoutSeconds": 240,
       "$comment": "#146/#185 quality and LOD on ribbons, decals and slot layers: top-down views from 5 m and 30 m show the near-only decal and ribbon ring only from 5 m (the marker in both); near-only Direct ribbon, Direct model and GPU model under the Distortion slot draw into it with the camera 5 m away and not 40 m away (Forward+, Mobile: decals and slots need a RenderingDevice)."
     },
+    "second_view_smoke": {
+      "$comment": "#386: a draw is built while any viewport that draws its world sees it; viewports that do not update, are hidden or show another world do not count.",
+      "files": [
+        {
+          "from": "draw-order/draw-order.lfxp",
+          "to": "draw-order.lfxp"
+        },
+        {
+          "from": "comparison/engine-fountain-sim-1k.lfxp",
+          "to": "engine-fountain-sim-1k.lfxp"
+        },
+        {
+          "from": "direct-model.lfxp",
+          "to": "direct-model.lfxp"
+        },
+        {
+          "from": "gpu-procedural-model.lfxp",
+          "to": "gpu-procedural-model.lfxp"
+        },
+        {
+          "from": "draw-order/per-view-gpu-ribbon.lfxp",
+          "to": "per-view-gpu-ribbon.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 300,
+      "testHooks": true
+    },
     "visibility_skip_smoke": {
       "files": [
         {
