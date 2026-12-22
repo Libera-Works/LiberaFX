@@ -94,7 +94,7 @@ bool FLiberaFluidFieldTest::RunTest(const FString&)
                 runtime->ReadFluidFieldStateForTest(enabled, pending);
                 AddError(FString::Printf(TEXT("%s: %u steps recorded, collected %d, %d readbacks in flight, quality stopped %d, "
                     "tier %d, playing %d, last error '%s' / '%s'"), kind, recorded, enabled ? 1 : 0, pending,
-                    runtime->IsQualityStopped() ? 1 : 0, GetLiberaQualityTier(), runtime->IsPlaying() ? 1 : 0, *runtime->LastError,
+                    runtime->IsQualityStopped() ? 1 : 0, GetLiberaQualityTier(), runtime->bIsPlaying ? 1 : 0, *runtime->LastError,
                     *component->LastError));
             }
             TestTrue(FString::Printf(TEXT("%s grid arrives for Collect Libera Fluids"), kind), runtime->GetFluidFieldDeliveries() > 0);

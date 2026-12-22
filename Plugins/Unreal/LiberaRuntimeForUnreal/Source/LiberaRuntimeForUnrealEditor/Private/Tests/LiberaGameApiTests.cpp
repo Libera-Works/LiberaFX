@@ -29,7 +29,7 @@ namespace LiberaGameApiTest
 constexpr auto kLbStep = 1.0 / 60;
 constexpr auto kLbOk = ELiberaRuntimeResult::Ok;
 
-struct FScene
+struct FGameScene
 {
     FAutomationTestBase& Test;
     UWorld* World = nullptr;
@@ -79,7 +79,7 @@ struct FScene
     }
 };
 
-static void PlayAndPause(FScene& scene, ULiberaSpawnableAsset* asset)
+static void PlayAndPause(FGameScene& scene, ULiberaSpawnableAsset* asset)
 {
     scene.Place(asset);
     auto* effect = scene.Effect;
@@ -108,7 +108,7 @@ static void PlayAndPause(FScene& scene, ULiberaSpawnableAsset* asset)
         TEXT("Restart plays from 0"));
 }
 
-static void Names(FScene& scene, ULiberaSpawnableAsset* asset)
+static void Names(FGameScene& scene, ULiberaSpawnableAsset* asset)
 {
     scene.Place(asset);
     auto* effect = scene.Effect;
@@ -150,7 +150,7 @@ static void Names(FScene& scene, ULiberaSpawnableAsset* asset)
     scene.Check(scene.Listener->Heard == TArray<FString>{TEXT("finished")}, TEXT("It comes with the next step"));
 }
 
-static void Stops(FScene& scene, ULiberaSpawnableAsset* asset)
+static void Stops(FGameScene& scene, ULiberaSpawnableAsset* asset)
 {
     scene.Place(asset);
     auto* effect = scene.Effect;
@@ -169,7 +169,7 @@ static void Stops(FScene& scene, ULiberaSpawnableAsset* asset)
     scene.Check(scene.Listener->Heard.Num() == 1, TEXT("The effect got it"));
 }
 
-static void Finishes(FScene& scene, ULiberaSpawnableAsset* rockets, ULiberaSpawnableAsset* launch)
+static void Finishes(FGameScene& scene, ULiberaSpawnableAsset* rockets, ULiberaSpawnableAsset* launch)
 {
     scene.Place(rockets);
     auto* effect = scene.Effect;
@@ -210,7 +210,7 @@ static void Finishes(FScene& scene, ULiberaSpawnableAsset* rockets, ULiberaSpawn
 
 // Two outer instances, each with one inside it, report on Ping. The handler of the first report forces the other outer
 // instance: its report and that of the instance inside it are taken back, whatever their order.
-static void ForcesAGroup(FScene& scene, const FString& directory)
+static void ForcesAGroup(FGameScene& scene, const FString& directory)
 {
     auto* asset = scene.Read(FPaths::Combine(directory, TEXT("NestedReports.lfxp")));
     TArray<uint8> id;
@@ -240,7 +240,7 @@ static void ForcesAGroup(FScene& scene, const FString& directory)
     scene.Check(values.Num() == 2 && effect->IsPlaying(), TEXT("The effect goes on"));
 }
 
-static void Fails(FScene& scene, ULiberaSpawnableAsset* asset)
+static void Fails(FGameScene& scene, ULiberaSpawnableAsset* asset)
 {
     scene.Place(nullptr);
     auto* effect = scene.Effect;
@@ -253,7 +253,7 @@ static void Fails(FScene& scene, ULiberaSpawnableAsset* asset)
     scene.Check(scene.Play() && effect->GetState() == ELiberaEffectState::Playing && effect->LastError.IsEmpty(), TEXT("Another package plays"));
 }
 
-static void WaitsForLibrary(FScene& scene, const FString& directory)
+static void WaitsForLibrary(FGameScene& scene, const FString& directory)
 {
     auto* asset = scene.Read(FPaths::Combine(directory, TEXT("gpu-point-set-library-soft.lfxp")), true);
     if (!asset) return;
@@ -291,7 +291,7 @@ bool FLiberaGameApiTest::RunTest(const FString&)
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaPointSetFixtures="), pointSet)) return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaPointSetFixtures"));
     const auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
         .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
-    auto scene = FScene{*this};
+    auto scene = FGameScene{*this};
     scene.World = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
     if (!TestNotNull(TEXT("Isolated game world"), scene.World)) return false;
     ON_SCOPE_EXIT { scene.World->DestroyWorld(false); };
