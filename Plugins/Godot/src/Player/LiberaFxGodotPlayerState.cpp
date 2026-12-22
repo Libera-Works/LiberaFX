@@ -7,6 +7,7 @@
 #include "LiberaFxGodotAssetOverride.h"
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/resource.hpp>
+#include <mutex>
 #include <optional>
 
 namespace liberafx::godot_adapter {
@@ -24,8 +25,22 @@ void LiberaFxEffect::set_package(const Ref<godot::Resource>& package)
     packageChanged_ = true;
 }
 
+bool LiberaFxEffect::wrongThread(const char* call) const
+{
+    if (Thread::is_main_thread()) return false;
+    static auto lock = std::mutex{};
+    {
+        const auto guard = std::lock_guard{lock};
+        if (!toldCalls_.insert(call).second) return true;
+    }
+    godot::UtilityFunctions::push_warning("LIBERA FX: ", call,
+        "() was called from another thread and did nothing. Call it on the main thread, for example with call_deferred.");
+    return true;
+}
+
 LiberaFxEffect::State LiberaFxEffect::get_state() const
 {
+    if (wrongThread("get_state")) return STATE_IDLE;
     if (!playback_ || !playback_->packageHost) return state_;
     // Finished only once its last Signals have arrived, with the advance that completes it.
     const auto& host = *playback_->packageHost;
@@ -34,7 +49,8 @@ LiberaFxEffect::State LiberaFxEffect::get_state() const
 
 int LiberaFxEffect::play()
 {
-    if (!Thread::is_main_thread() || !is_inside_tree()) return code(Result::InvalidArgument);
+    if (wrongThread("play")) return code(Result::Busy);
+    if (!is_inside_tree()) return code(Result::InvalidArgument);
     set_paused(false);
     if (playback_ || state_ == STATE_LOADING) return code(Result::Ok);
     return startPackage();
@@ -42,15 +58,18 @@ int LiberaFxEffect::play()
 
 int LiberaFxEffect::restart()
 {
-    if (!Thread::is_main_thread() || !is_inside_tree()) return code(Result::InvalidArgument);
+    if (wrongThread("restart")) return code(Result::Busy);
+    if (!is_inside_tree()) return code(Result::InvalidArgument);
     stop();
     return play();
 }
 
 int LiberaFxEffect::stop(const String& signal)
 {
-    if (!Thread::is_main_thread()) return code(Result::InvalidArgument);
-    if (!signal.is_empty() && playback_ && playback_->packageHost && !playback_->packageHost->rootFinished()) {
+    if (wrongThread("stop")) return code(Result::Busy);
+    if (!signal.is_empty() && state_ == STATE_FINISHED) return code(Result::Ok); // nobody is there to take it; the last values stay
+    if (!signal.is_empty() && playback_ && playback_->packageHost) {
+        if (playback_->packageHost->rootFinished()) return code(Result::Ok); // Finished with the next advance
         if (dispatchingScriptAction_) return code(Result::Busy);
         auto outcome = StopOutcome::Killed;
         const auto result = playback_->packageHost->stopWithSignal(signal.utf8().get_data(), outcome);
@@ -64,14 +83,14 @@ int LiberaFxEffect::stop(const String& signal)
 
 int LiberaFxEffect::finish(double seconds)
 {
-    if (!Thread::is_main_thread()) return code(Result::InvalidArgument);
+    if (wrongThread("finish")) return code(Result::Busy);
     if (playback_ && playback_->packageHost) return code(playback_->packageHost->finish(seconds));
     return state_ == STATE_LOADING ? stop() : code(Result::Ok);
 }
 
 void LiberaFxEffect::set_paused(bool on)
 {
-    if (!Thread::is_main_thread() || on == paused_ || (!playback_ && state_ != STATE_LOADING)) return;
+    if (wrongThread("set_paused") || on == paused_ || (!playback_ && state_ != STATE_LOADING)) return;
     paused_ = on;
     if (playback_) set_process(!on); // Loading goes on; the effect then starts paused
 }
@@ -80,6 +99,8 @@ void LiberaFxEffect::release(State state)
 {
     if (playback_) ++playbackGeneration_;
     playback_.reset();
+    pendingEvents_.clear();
+    startStepPending_ = false;
     finishedHost_.reset();
     state_ = state;
     paused_ = false;
@@ -91,8 +112,9 @@ void LiberaFxEffect::release(State state)
 
 int LiberaFxEffect::play_package(const PackedByteArray& packageBytes)
 {
+    if (wrongThread("_play_package")) return code(Result::Busy);
     const auto result = startPlayback(packageBytes);
-    if (result != code(Result::Ok) && Thread::is_main_thread() && !playback_) release(STATE_FAILED);
+    if (result != code(Result::Ok) && !playback_) release(STATE_FAILED);
     return result;
 }
 
@@ -187,7 +209,8 @@ void LiberaFxEffect::bindPackageResources()
 
 int LiberaFxEffect::prewarm(int capacity, int workers)
 {
-    if (!Thread::is_main_thread() || !is_inside_tree()) return code(Result::InvalidArgument);
+    if (wrongThread("prewarm")) return code(Result::Busy);
+    if (!is_inside_tree()) return code(Result::InvalidArgument);
     const auto error = gpuError_;
     auto bytes = PackedByteArray{};
     const auto ready = packageBytes(bytes);
@@ -199,7 +222,6 @@ int LiberaFxEffect::prewarm(int capacity, int workers)
 
 int LiberaFxEffect::prewarmBytes(const PackedByteArray& bytes, int capacity, int workers)
 {
-    if (!Thread::is_main_thread() || !is_inside_tree()) { return code(Result::InvalidArgument); }
     if (capacity < 1 || capacity > 1024 || workers < 1 || workers > 16) { return code(Result::InvalidArgument); }
     auto options = SpawnableHostPoolOptions{};
     const auto registry = host::projectNodes();

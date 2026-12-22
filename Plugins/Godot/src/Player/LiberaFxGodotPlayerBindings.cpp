@@ -6,9 +6,7 @@ namespace liberafx::godot_adapter {
 
 int LiberaFxEffect::set_mesh_binding(const String& identity, const Ref<Mesh>& mesh)
 {
-    if (!Thread::is_main_thread()) {
-        return code(Result::InvalidArgument);
-    }
+    if (wrongThread("set_mesh_binding")) return code(Result::Busy);
     if (playback_) {
         return code(Result::Busy);
     }
@@ -32,7 +30,8 @@ int LiberaFxEffect::set_mesh_binding(const String& identity, const Ref<Mesh>& me
 int LiberaFxEffect::copy_bindings_from(godot::Node* source)
 {
     auto* other = Object::cast_to<LiberaFxEffect>(source);
-    if (!Thread::is_main_thread() || !other || other == this) return code(Result::InvalidArgument);
+    if (wrongThread("copy_bindings_from")) return code(Result::Busy);
+    if (!other || other == this) return code(Result::InvalidArgument);
     if (playback_) return code(Result::Busy);
     meshBindings_ = other->meshBindings_;
     textureBindings_ = other->textureBindings_;
@@ -60,9 +59,7 @@ void LiberaFxEffect::bindResource(host::EngineAssetKind kind, const std::string&
 
 int LiberaFxEffect::clear_mesh_binding(const String& identity)
 {
-    if (!Thread::is_main_thread()) {
-        return code(Result::InvalidArgument);
-    }
+    if (wrongThread("clear_mesh_binding")) return code(Result::Busy);
     if (playback_) {
         return code(Result::Busy);
     }
@@ -77,9 +74,7 @@ int LiberaFxEffect::clear_mesh_binding(const String& identity)
 
 int LiberaFxEffect::set_texture_binding(const String& identity, const Ref<Texture2D>& texture)
 {
-    if (!Thread::is_main_thread()) {
-        return code(Result::InvalidArgument);
-    }
+    if (wrongThread("set_texture_binding")) return code(Result::Busy);
     if (playback_) {
         return code(Result::Busy);
     }
@@ -102,9 +97,7 @@ int LiberaFxEffect::set_texture_binding(const String& identity, const Ref<Textur
 
 int LiberaFxEffect::clear_texture_binding(const String& identity)
 {
-    if (!Thread::is_main_thread()) {
-        return code(Result::InvalidArgument);
-    }
+    if (wrongThread("clear_texture_binding")) return code(Result::Busy);
     if (playback_) {
         return code(Result::Busy);
     }
@@ -119,7 +112,8 @@ int LiberaFxEffect::clear_texture_binding(const String& identity)
 
 int LiberaFxEffect::set_material_binding(const String& identity, const Ref<godot::Material>& material)
 {
-    if (!Thread::is_main_thread() || !material.is_valid()) {
+    if (wrongThread("set_material_binding")) return code(Result::Busy);
+    if (!material.is_valid()) {
         return code(Result::InvalidArgument);
     }
     if (playback_) {
@@ -137,9 +131,7 @@ int LiberaFxEffect::set_material_binding(const String& identity, const Ref<godot
 
 int LiberaFxEffect::clear_material_binding(const String& identity)
 {
-    if (!Thread::is_main_thread()) {
-        return code(Result::InvalidArgument);
-    }
+    if (wrongThread("clear_material_binding")) return code(Result::Busy);
     if (playback_) {
         return code(Result::Busy);
     }

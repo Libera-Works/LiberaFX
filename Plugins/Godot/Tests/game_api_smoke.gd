@@ -170,13 +170,22 @@ func stops() -> void:
 		check(effect.stop("trigger") == 0 and effect.is_playing(), "stop with a Signal leaves the end to the effect")
 		step(effect, 1)
 		check(signals.size() == 1, "the effect heard it")
+	effect.game_tags = PackedStringArray(["GameApi"])
 	if play(effect):
 		signals.clear()
+		check(found() == [effect], "a playing effect is found by its game tag")
 		check(effect.send_signal("trigger") == 0 and effect.finish(0.0) == 0, "a Signal and the end in one frame")
 		step(effect, 1)
 		check(effect.get_state() == FINISHED and signals.size() == 1, "its answer still arrives, with the step that ends the effect: %d" % signals.size())
+		check(effect.stop("trigger") == 0 and effect.get_state() == FINISHED and effect.get_property("tint") is Color
+			and not effect.get_statistics().is_empty(), "stop with a Signal leaves a finished effect as it is")
+		check(found().is_empty(), "a finished effect is not found by its game tag")
 		check(effect.stop() == 0 and effect.get_state() == IDLE and effect.get_statistics().is_empty(), "stop lets go of the finished effect")
 	effect.free()
+
+
+func found() -> Array:
+	return ClassDB.class_call_static("LiberaGameTags", "find", PackedStringArray(["GameApi"]))
 
 
 func finishes() -> void:
@@ -239,7 +248,9 @@ func waits_for_a_library() -> void:
 	check(str(effect.get_gpu_error()).contains("Shapes"), "it says which one: " + effect.get_gpu_error())
 	check(effect.send_signal("any") != 0, "a Signal while loading is not kept")
 	check(effect.stop() == 0 and effect.get_state() == IDLE, "stop cancels the wait")
+	check(effect.play() == 0 and effect.finish() == 0 and effect.get_state() == IDLE, "finish cancels it too")
 	check(effect.play() == 0, "wait again")
+	effect.paused = true
 	await process_frame
 	await process_frame
 	check(effect.get_state() == LOADING, "still Loading")
@@ -247,6 +258,7 @@ func waits_for_a_library() -> void:
 	await process_frame
 	await process_frame
 	check(effect.get_state() == PLAYING, "it starts once the library is bound: state %d, %s" % [effect.get_state(), effect.get_gpu_error()])
+	check(effect.paused and effect.get_effect_time() == 0.0, "paused while it was loading: it starts paused")
 	effect.free()
 
 

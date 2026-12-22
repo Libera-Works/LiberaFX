@@ -23,7 +23,8 @@ namespace liberafx::godot_adapter {
 
 int LiberaFxEffect::set_time_scale(double ratio)
 {
-    if (!Thread::is_main_thread() || !std::isfinite(ratio) || ratio < 0 || ratio > 1000000) return code(Result::InvalidArgument);
+    if (wrongThread("set_time_scale")) return code(Result::Busy);
+    if (!std::isfinite(ratio) || ratio < 0 || ratio > 1000000) return code(Result::InvalidArgument);
     if (playback_ && playback_->packageHost) {
         const auto result = playback_->packageHost->setTimeScale(ratio);
         if (result != Result::Ok) return code(result);
@@ -34,7 +35,7 @@ int LiberaFxEffect::set_time_scale(double ratio)
 
 int LiberaFxEffect::set_render_interpolation(bool on)
 {
-    if (!Thread::is_main_thread()) return code(Result::InvalidArgument);
+    if (wrongThread("set_render_interpolation")) return code(Result::Busy);
     if (playback_ && playback_->packageHost) {
         const auto result = playback_->packageHost->setRenderInterpolation(on);
         if (result != Result::Ok) return code(result);
@@ -50,7 +51,8 @@ double LiberaFxEffect::get_render_blend() const
 
 int LiberaFxEffect::set_seed(std::int64_t seed)
 {
-    if (!Thread::is_main_thread() || seed < 0 || seed > 0xffffffffll) return code(Result::InvalidArgument);
+    if (wrongThread("set_seed")) return code(Result::Busy);
+    if (seed < 0 || seed > 0xffffffffll) return code(Result::InvalidArgument);
     if (playback_ && playback_->packageHost) {
         const auto result = playback_->packageHost->setSeed(static_cast<std::uint32_t>(seed));
         if (result != Result::Ok) return code(result);
@@ -73,7 +75,7 @@ double LiberaFxEffect::get_effect_time() const
 
 int LiberaFxEffect::set_coordinate_basis(int axisX, int axisY, int axisZ, double unitsPerMetre)
 {
-    if (!Thread::is_main_thread()) return code(Result::InvalidArgument);
+    if (wrongThread("set_coordinate_basis")) return code(Result::Busy);
     if (playback_) return code(Result::Busy);
     const auto basis = CoordinateBasis{{axisX, axisY, axisZ}, unitsPerMetre};
     if (!validCoordinateBasis(basis)) return code(Result::InvalidArgument);
@@ -95,7 +97,7 @@ PackedFloat64Array LiberaFxEffect::convert_coordinates(const PackedFloat64Array&
 
 int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
 {
-    if (!Thread::is_main_thread() || !is_inside_tree()) {
+    if (!is_inside_tree()) {
         return code(Result::InvalidArgument);
     }
 
@@ -202,6 +204,7 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
     if (result == Result::Ok) {
         ++playbackGeneration_;
         playback_ = std::move(candidate);
+        pendingEvents_.clear(); // of the play it replaces
         state_ = STATE_PLAYING;
         paused_ = false;
         registerGameTagPlayer(static_cast<uint64_t>(get_instance_id())); // #289
@@ -212,14 +215,24 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
         // again; the next advance runs the start step before its own delta.
         startStepPending_ = dispatchingScriptAction_;
         if (startStepPending_) return code(Result::Ok);
-        return advance(0.0);
+        return runStartStep();
     }
     return code(result);
 }
 
+int LiberaFxEffect::runStartStep()
+{
+    startStepPending_ = false;
+    inStartStep_ = true;
+    const auto result = advance(0.0);
+    inStartStep_ = false; // no handler ran: this object is still there
+    return result;
+}
+
 int LiberaFxEffect::advance(double delta)
 {
-    if (!Thread::is_main_thread() || !std::isfinite(delta) || delta < 0) {
+    if (wrongThread("_advance")) return code(Result::Busy);
+    if (!std::isfinite(delta) || delta < 0) {
         return code(Result::InvalidArgument);
     }
     if (dispatchingScriptAction_)
@@ -230,8 +243,7 @@ int LiberaFxEffect::advance(double delta)
         return code(Result::NotReady);
     }
     if (startStepPending_) {
-        startStepPending_ = false;
-        const auto started = advance(0.0);
+        const auto started = runStartStep();
         if (started != code(Result::Ok) || delta == 0) return started;
     }
     ++sharedRevision_;
@@ -253,7 +265,8 @@ int LiberaFxEffect::advance(double delta)
 
 int LiberaFxEffect::advance_together(const godot::Array& others, double delta)
 {
-    if (!Thread::is_main_thread() || !std::isfinite(delta) || delta < 0) { return code(Result::InvalidArgument); }
+    if (wrongThread("_advance_together")) return code(Result::Busy);
+    if (!std::isfinite(delta) || delta < 0) { return code(Result::InvalidArgument); }
     if (dispatchingScriptAction_) { return code(Result::Busy); }
     auto players = std::vector<LiberaFxEffect*>{this};
     for (auto index = int64_t{}; index < others.size(); ++index) {
@@ -265,9 +278,12 @@ int LiberaFxEffect::advance_together(const godot::Array& others, double delta)
     }
     auto* world = shared_world();
     if (!world) {
-        // Outside a tree there is no shared world: each player advances on its own.
-        for (auto* player : players) {
-            const auto result = player->advance(delta);
+        // Outside a tree there is no shared world: each player advances on its own. A handler may free any of them.
+        auto ids = std::vector<std::uint64_t>{};
+        for (const auto* player : players) ids.push_back(static_cast<std::uint64_t>(player->get_instance_id()));
+        for (const auto id : ids) {
+            auto* player = Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(id));
+            const auto result = player ? player->advance(delta) : 0;
             if (result != 0) return result;
         }
         return code(Result::Ok);
@@ -281,6 +297,10 @@ SpawnableHost* LiberaFxEffect::begin_shared_step(double delta, uint64_t& generat
     input = Result::Ok;
     if (!playback_ || !playback_->packageHost || dispatchingScriptAction_ ||
         !playback_->packageHost->supportsSharedExecution() || !is_inside_tree()) { return nullptr; }
+    if (startStepPending_) {
+        input = static_cast<Result>(runStartStep());
+        if (input != Result::Ok) { return nullptr; }
+    }
     time = playback_->elapsed + delta;
     if (!std::isfinite(time)) { input = Result::InvalidArgument; return nullptr; }
     ++sharedRevision_;
@@ -338,18 +358,15 @@ int LiberaFxEffect::complete_shared(uint64_t generation, double elapsed, Result 
 {
     if (!playback_ || generation != playbackGeneration_) { return code(Result::NotReady); }
     if (result == Result::QueueRejected && playback_->packageHost) {
-        // #139: the event queue was full. Handle the events, then advance again at the same time.
+        // #139, #376: the host does not advance while its events are unread. Take them, then advance again at the same time.
+        // The game gets them after that, with the completed advance: no handler runs before it.
         const auto delta = std::max(0.0, elapsed - playback_->elapsed);
         result = host::retryQueueRejected(*playback_->packageHost, elapsed, delta, result, [&] {
-            if (!playback_ || generation != playbackGeneration_) return false;
             if (playback_->renderer &&
                 playback_->renderer->drainEvents(*playback_->packageHost, playback_->gpu.get(), gpuError_) != Result::Ok) return false;
-            // #376: a host whose game I/O events nobody reads does not advance. The game gets them before the retry: the
-            // next advance lets go of the Output Properties that belong to them.
-            drainGameIoEvents();
-            return playback_ && generation == playbackGeneration_; // a handler may have stopped or restarted the effect
+            collectGameIoEvents();
+            return true;
         });
-        if (!playback_ || generation != playbackGeneration_) { return code(Result::NotReady); }
     }
         if (result == Result::Ok) {
             const auto clock = playback_->packageHost->timeSnapshot();
@@ -386,15 +403,17 @@ int LiberaFxEffect::complete_shared(uint64_t generation, double elapsed, Result 
                 }
             }
             report_statistics(*playback_->packageHost); // #128: engine costs and counted drops
-            drainGameIoEvents();
-            if (generation != playbackGeneration_) {
-                return code(Result::Ok);
-            }
             // A Screen never stops playback: a failed query only leaves this effect out of the post process.
             static_cast<void>(publishPostProcess(*playback_->packageHost));
+            collectGameIoEvents();
+            // The start step runs inside the game's call: its events, and the end of an effect that is over already, come
+            // with the next advance.
+            if (inStartStep_) return code(Result::Ok);
+            const auto self = static_cast<std::uint64_t>(get_instance_id());
+            if (!deliverGameIoEvents()) return code(Result::Ok);
             if (playback_->packageHost->hasCpuParticleEvents()) {
                 emit_signal("cpu_particle_events_ready");
-                if (generation != playbackGeneration_) {
+                if (!alive(self) || generation != playbackGeneration_) {
                     return code(Result::Ok);
                 }
             }
@@ -423,7 +442,7 @@ void LiberaFxEffect::complete_shared_frame(uint64_t generation, double elapsed, 
 PackedFloat64Array LiberaFxEffect::read_value(const String& nodeId)
 {
     auto values = PackedFloat64Array{};
-    auto* host = Thread::is_main_thread() ? valueHost() : nullptr;
+    auto* host = wrongThread("read_value") ? nullptr : valueHost();
     if (!host) {
         return values;
     }
@@ -447,7 +466,8 @@ PackedFloat64Array LiberaFxEffect::read_value(const String& nodeId)
 int LiberaFxEffect::set_instance_property(const String& containerId, std::int64_t instanceId,
     const String& name, const PackedFloat64Array& values)
 {
-    if (!Thread::is_main_thread() || !playback_ || !playback_->packageHost) return code(Result::NotReady);
+    if (wrongThread("set_instance_property")) return code(Result::Busy);
+    if (!playback_ || !playback_->packageHost) return code(Result::NotReady);
     auto id = std::array<std::uint8_t, 16>{};
     if (instanceId <= 0 || !parse_node_id(containerId, id)) return code(Result::InvalidArgument);
     auto scope = SpawnableScope{};
@@ -467,7 +487,8 @@ int LiberaFxEffect::set_instance_property(const String& containerId, std::int64_
 int LiberaFxEffect::set_node_parameter(const String& containerId, const String& nodeId,
     int inputSlot, int component, bool isInt32, int intValue, double floatValue)
 {
-    if (!Thread::is_main_thread() || !playback_ || !playback_->packageHost) {
+    if (wrongThread("set_node_parameter")) return code(Result::Busy);
+    if (!playback_ || !playback_->packageHost) {
         return code(Result::NotReady);
     }
     auto cid = std::array<std::uint8_t, 16>{};
@@ -488,7 +509,8 @@ int LiberaFxEffect::set_node_parameter(const String& containerId, const String& 
 
 int LiberaFxEffect::set_owner_matrix(const PackedFloat64Array& values)
 {
-    if (!Thread::is_main_thread() || !playback_ || !playback_->packageHost) {
+    if (wrongThread("set_owner_matrix")) return code(Result::Busy);
+    if (!playback_ || !playback_->packageHost) {
         return code(Result::NotReady);
     }
     auto lanes = std::vector<double>{};
@@ -541,7 +563,8 @@ void LiberaFxEffect::clear_effect_origin() { hasEffectOrigin_ = false; }
 // not move. Random scatter gives every copy of the preview player its own matrix.
 int LiberaFxEffect::set_preview_transform(const PackedFloat64Array& values)
 {
-    if (!Thread::is_main_thread() || !playback_ || !playback_->packageHost) return code(Result::NotReady);
+    if (wrongThread("set_preview_transform")) return code(Result::Busy);
+    if (!playback_ || !playback_->packageHost) return code(Result::NotReady);
     if (values.size() != 16) return code(Result::InvalidArgument);
     auto lanes = std::array<double,16>{};
     for (auto index = 0; index < 16; ++index) {
@@ -624,7 +647,8 @@ void LiberaFxEffect::_process(double delta)
     delta = timeSourceDelta(delta); // #289
     const auto cpuPlayback = playback_ && playback_->packageHost &&
         hasCpuPrograms(playback_->packageHost->package());
-    if (playback_ && playback_->packageHost && playback_->packageHost->supportsSharedExecution())
+    const auto started = startStepPending_ ? runStartStep() : code(Result::Ok); // before this frame's delta, shared or not
+    if (started == code(Result::Ok) && playback_ && playback_->packageHost && playback_->packageHost->supportsSharedExecution())
     {
         const auto time = playback_->elapsed + delta;
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
@@ -639,7 +663,9 @@ void LiberaFxEffect::_process(double delta)
             shared_world()->queue(*this, playbackGeneration_, time, delta)) { return; }
         repeatFrame_ = input == Result::Ok; // advance() publishes this frame again (#128, #139)
     }
-    const auto result = advance(delta);
+    const auto self = static_cast<std::uint64_t>(get_instance_id());
+    const auto result = started == code(Result::Ok) ? advance(delta) : started;
+    if (!alive(self)) return;
     repeatFrame_ = false;
     if (cpuPlayback && result != code(Result::Ok)) {
         godot::UtilityFunctions::push_error(

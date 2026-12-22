@@ -420,7 +420,7 @@
 			<return type="int" />
 			<param index="0" name="signal" type="String" default="&quot;&quot;" />
 			<description>
-				Stops at once: nothing of the effect is left, and its On Destroy does not fire. With [param signal], an effect that has an Input Signal of that name gets it instead and ends by itself; any other effect is stopped. Stopping a stopped effect is fine.
+				Stops at once: nothing of the effect is left, and its On Destroy does not fire. With [param signal], an effect that has an Input Signal of that name gets it instead and ends by itself; any other effect is stopped, and a finished one stays [constant STATE_FINISHED]. Stopping a stopped effect is fine.
 			</description>
 		</method>
 		<method name="trim_prepared_pools">
@@ -521,13 +521,13 @@
 		<signal name="property_changed">
 			<param index="0" name="event" type="LiberaFxGameIoEvent" />
 			<description>
-				An Output Property of the effect has another value.
+				An Output Property of the effect has another value. It arrives like [signal signal_received].
 			</description>
 		</signal>
 		<signal name="signal_received">
 			<param index="0" name="event" type="LiberaFxGameIoEvent" />
 			<description>
-				The effect, or one of its instances, sent an Output Signal.
+				The effect, or one of its instances, sent an Output Signal. It arrives with the next completed step, never inside a call of the game such as [method play] or [method send_signal]. A handler may stop, restart or free the effect.
 			</description>
 		</signal>
 	</signals>

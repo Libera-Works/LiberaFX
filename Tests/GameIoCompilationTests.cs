@@ -71,6 +71,7 @@ public static class GameIoCompilationTests
             File.WriteAllBytes(Path.Combine(fixtureDirectory, "RootGameIo.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(persistentPackage));
             WriteScriptActionFixture(fixtureDirectory);
+            WriteStartSignalFixture(fixtureDirectory);
         }
         var spawnableDefinition = GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.SpawnableGroup);
         var templateWithGameIo = new GraphNodeSnapshot(Guid.NewGuid(), spawnableDefinition.Kind,
@@ -121,6 +122,16 @@ public static class GameIoCompilationTests
             new(reply.Id, observed.Id, "value", "value")
         ]) { AutoDestroyWhenIdle = false };
         File.WriteAllBytes(Path.Combine(fixtureDirectory, "ScriptAction.lfxp"),
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+    }
+
+    // An Output Signal sent at time 0, by the start step.
+    private static void WriteStartSignalFixture(string fixtureDirectory)
+    {
+        var start = Node(new GraphNodeKind("OnStart"));
+        var born = Node(GraphNodeKind.OutputSignal, ("name", "born"));
+        var graph = new GraphSnapshot([start, born], [new(start.Id, born.Id, "signal", "then")]) { AutoDestroyWhenIdle = false };
+        File.WriteAllBytes(Path.Combine(fixtureDirectory, "StartSignal.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
     }
 

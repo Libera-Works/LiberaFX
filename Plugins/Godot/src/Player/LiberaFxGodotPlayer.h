@@ -41,6 +41,7 @@
 #include <godot_cpp/variant/packed_color_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <algorithm>
+#include <deque>
 #include <map>
 #include <array>
 #include <cmath>
@@ -266,6 +267,10 @@ public:
 private:
     Dictionary popCpuParticleEvent(const SpawnableScope& scope);
 
+    // Every call of the game belongs on the main thread. True: it does not come from there; one warning per call name.
+    bool wrongThread(const char* call) const;
+    mutable std::set<std::string> toldCalls_;
+
 public:
     std::int64_t get_playback_generation() const
     {
@@ -396,7 +401,7 @@ public:
 
     bool unbind_script_action(const String& signalName)
     {
-        return Thread::is_main_thread() && scriptActions_.erase(signalName);
+        return !wrongThread("unbind_script_action") && scriptActions_.erase(signalName);
     }
 
     int dispatch_signal(const String& nodeId);
@@ -613,12 +618,18 @@ private:
 
     static bool isScriptPortName(const String& name);
 
-    void invokeScriptAction(const String& name, const Ref<LiberaFxGameIoEvent>& event, std::uint64_t generation);
+    // A handler may stop, restart or free this node. False: it did, so the caller returns, and without touching this
+    // object, which may be gone.
+    bool invokeScriptAction(const String& name, const Ref<LiberaFxGameIoEvent>& event, std::uint64_t generation);
+    bool deliverGameIoEvents();
+    static bool alive(std::uint64_t id) { return godot::ObjectDB::get_instance(id) != nullptr; }
 
-    void drainGameIoEvents();
-    // The instances that a handler forced, and those inside them, while drainGameIoEvents gives out what it has read.
-    std::vector<NamedIoIdentity> forcedInBatch_;
-    int eventDrainDepth_ = 0;
+    // Takes what the host has sent into pendingEvents_; deliverGameIoEvents gives it to the game, always from a completed
+    // advance. What the start step sends waits here for the next one: no handler runs inside the game's own call.
+    void collectGameIoEvents();
+    std::deque<NamedIoEvent> pendingEvents_;
+    bool inStartStep_ = false;
+    int runStartStep();
 
     static bool parse_node_id(const String& text, std::array<std::uint8_t, 16>& id);
 
@@ -640,7 +651,8 @@ private:
     bool packageChanged_ = false;
     Dictionary scriptActions_;
     bool dispatchingScriptAction_ = false;
-    // #224: play_package inside a script action cannot advance (Busy); the next advance runs the start step first.
+    // #224: play_package inside a script action cannot advance (Busy); the next advance, shared or not, runs the start
+    // step first.
     bool startStepPending_ = false;
     MeshBindings meshBindings_;
     TextureBindings textureBindings_;

@@ -612,6 +612,40 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "game_api_handlers_smoke": {
+      "$comment": "#290 handlers of the game API: free, restart and force in a handler, Signals of time 0 come with the first advance, calls from another thread are Busy.",
+      "files": [
+        {
+          "from": "gameio/RootGameIo.lfxp",
+          "to": "RootGameIo.lfxp"
+        },
+        {
+          "from": "gameio/StartSignal.lfxp",
+          "to": "StartSignal.lfxp"
+        },
+        {
+          "from": "gameio/ScriptAction.lfxp",
+          "to": "ScriptAction.lfxp"
+        },
+        {
+          "from": "gameio/NestedReports.lfxp",
+          "to": "NestedReports.lfxp"
+        },
+        {
+          "from": "gameio/NestedReports.container",
+          "to": "NestedReports.container"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 120,
+      "testHooks": false
+    },
     "game_api_smoke": {
       "$comment": "#290 the game API: states, play / pause / restart / finish / stop, Signals and properties by name, the event object, a failed package and one that waits for its library.",
       "files": [
