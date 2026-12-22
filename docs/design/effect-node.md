@@ -41,11 +41,28 @@ and `Converter/Cpu/SpawnableGroupPackage.cs`. Nothing in the engines changed.
 
 Some sources are refused with a clear message:
 
-- A Field, Topology or Attribute graph that has nodes.
+- A Field graph that has nodes.
 
 Node ids in the copy are derived from the Effect node id and the source node id
 (`GroupCompilationResolver.Clone`). So the same file always gives the same copy for the same node, and pin ids stay
 stable across updates.
+
+### Topology and Attribute graphs, Owner Discontinuity (#377)
+
+A placed effect keeps its own Topology and Attribute graphs. The compiler takes the copies out of the parent
+(`EffectNodeSchema.EachEffect`) and runs the Point Set and Topology steps on each effect as if it were the root. So a
+name belongs to its effect: the parent, two copies of one file and an effect inside a placed effect can all have a Point
+Set `Glow`. A Constraint Solver works for the same reason; in an ordinary Spawnable Group it is still refused.
+
+- Tagged Point Sets, and the ones that a Derived Field follows, stand where the node's Matrix puts them.
+- What the engine or the game hands over by name (Engine Mesh, Engine Spline, External Points, shared points) is one
+  thing for the whole effect: every placed effect that asks for the name gets it.
+- Make Unique is refused for such an effect: an ordinary Spawnable Group cannot hold these graphs.
+- `Tests/EffectNodePlayTests.cs` plays every bundled effect alone, in an Effect node away from the origin, in a node of
+  a placed effect and twice, and compares its CPU particles.
+
+Owner Discontinuity in a placed effect tells of the owner of the effect that the game plays, also when the node's Matrix
+is wired. The node is lifted to the root like the Game I/O cards.
 
 ### Owner Matrix and the Matrix pin
 
@@ -166,9 +183,8 @@ deep. Spawnable nesting stays limited to 12 levels.
 ## Limits
 
 - Not supported in the source effect:
-  - Field, Topology and Attribute graphs;
-  - Owner Discontinuity, which belongs to the effect that the game plays;
-  - a CPU particle with a Constraint Solver;
+  - Field graphs. Of a Local Field graph inside a system the names count for the whole parent, so an effect with one
+    can be placed once in a parent, not twice;
   - Post Process Screen (it belongs to the effect that the game plays).
 - The parent needs the source file to preview and export. Edits to the file reach open parents when the file is
   saved or the parent's tab is shown again, and always at CLI compile time.

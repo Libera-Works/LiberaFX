@@ -140,7 +140,7 @@ With **Break Stretch** above 1, a Ribbon that draws the ◆ topology of **Stretc
 
 ## Limits
 
-- One Constraint Solver per CPU particle system, in its Constraint graph; one Constrain Points card per Point Set. The CPU particle must be directly in the effect, not in a Spawnable Group; an effect with one cannot be placed with an Effect node yet.
+- One Constraint Solver per CPU particle system, in its Constraint graph; one Constrain Points card per Point Set. The CPU particle must be directly in the effect, not in a Spawnable Group. An effect with one can be placed with an Effect node.
 - One Constraint has at most 8 Constraint Shapes. Each is tested for every linked point in every iteration.
 - Each point has at most 16 links; links past that (and past 262144 in all) are ignored.
 - Cost grows with points × links × iterations × substeps. A few hundred points at 16 iterations are cheap. When a rope with Compliance 0 stretches, raise Iterations or Substeps.

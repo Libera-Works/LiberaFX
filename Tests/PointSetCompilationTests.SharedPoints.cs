@@ -60,6 +60,8 @@ internal static partial class PointSetCompilationTests
                 "The package lists the points read with its registry id.");
 
             Play(graph, system, library);
+            // #377: the same in an Effect node.
+            Play(Placed(graph, null, out var node, out var inner), inner, library, node);
         }
         finally { SharedPointNames.Current = saved; }
     }
@@ -87,13 +89,14 @@ internal static partial class PointSetCompilationTests
 
     // Two chandeliers publish (Unreal units: centimetres, Z up); one effect in the shared world spawns on all their
     // candles: three at height 2 m from A, two at 3 m from B.
-    private static void Play(GraphSnapshot graph, Guid system, nint library)
+    private static void Play(GraphSnapshot graph, Guid system, nint library, Guid effectNode = default)
     {
         T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
         var create = Export<Create>("libera_spawnable_host_create");
         var release = Export<Release>("libera_spawnable_host_release");
         var count = Export<Count>("libera_spawnable_host_cpu_particle_count");
         var particle = Export<Particle>("libera_spawnable_host_cpu_particle_at");
+        if (effectNode != Guid.Empty) (count, particle) = Inside(effectNode, library);
         var worldCreate = Export<WorldCreate>("libera_effect_world_create");
         var worldAdvance = Export<WorldAdvance>("libera_effect_world_advance");
         var worldRelease = Export<WorldRelease>("libera_effect_world_release");

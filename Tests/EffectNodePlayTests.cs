@@ -94,7 +94,7 @@ internal static class EffectNodePlayTests
     private static double[] Translation(double[] at) => [1, 0, 0, at[0], 0, 1, 0, at[1], 0, 0, 1, at[2]];
 
     /// <summary>An effect that plays <paramref name="effect"/> from its start: once at its own owner, or once at each place.</summary>
-    private static GraphSnapshot Parent(EffectNodeAssets.LoadedEffect effect, double[][]? places = null)
+    internal static GraphSnapshot Parent(EffectNodeAssets.LoadedEffect effect, double[][]? places = null)
     {
         var start = FinishFixtures.Node("OnStart");
         var each = FinishFixtures.Node("Sequence", FinishFixtures.Parameter("outputs", "int", 2));
