@@ -202,13 +202,30 @@ auto SpawnableHost::Impl::dispatchOwnerSignal(std::uint64_t ownerTag,
   auto parentState = static_cast<TemplateState *>(nullptr);
   auto parent = static_cast<InstanceInfo *>(nullptr);
   if (!findScope(ownerTag, parentState, parent) || !parentState || !parent) {
-    return Result::InvalidHandle;
+    return Result::Ok; // its owner was ended with Force or Stop: nobody hears it
   }
-  if (const auto flushed = flushCpuStep(*parent); flushed != Result::Ok) { // #264
+  return runInstanceSignal(*parentState, *parent, nodeId, at);
+}
+
+// A Signal in an instance's own graph. An instance that is over but still there (its groups or particles are not) acts on
+// it as the effect's root does while it ends: its graph runs on from here, and what the Signal starts is waited for. Once
+// its Destroy is out nothing hears it any more. Neither is an error of the effect.
+auto SpawnableHost::Impl::runInstanceSignal(TemplateState &state, InstanceInfo &instance,
+                                            const std::uint8_t nodeId[16], double at) -> Result {
+  if (instance.endSent) {
+    return Result::Ok;
+  }
+  if (const auto flushed = flushCpuStep(instance); flushed != Result::Ok) { // #264
     return flushed;
   }
-  return parentState->pool->dispatchSignal(
-      parent->id, nodeId, at, options.instructionBudget);
+  auto ownerContext = OwnerTagOperation(currentOwnerTag, instance.scopeTag);
+  auto cpuContext = CpuWorldOperation(activeCpuParticles, instance.cpuParticles.get());
+  if (!instance.frozen && !state.pool->over(instance.id)) {
+    return state.pool->dispatchSignal(instance.id, nodeId, at, options.instructionBudget);
+  }
+  instance.frozen = false;
+  instance.runsOn = true; // its end may still wait in the pool's queue
+  return state.pool->runAfterEnd(instance.id, nodeId, timesOf(instance, at), options.instructionBudget);
 }
 
 auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
@@ -408,7 +425,8 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
     // public render scope alive until its descendants and CPU world drain.
     if (state.ownsTemplates || instance->cpuParticles || state.data->gpuLifetime || state.data->onDestroyNodeId ||
         state.pool->pendingSignalEventCount() != 0) {
-      instance->ending = instance->frozen = true;
+      instance->ending = true;
+      instance->frozen = !instance->runsOn;
       instance->retirementSeed = event.seed;
       return evaluateParent(at);
     }

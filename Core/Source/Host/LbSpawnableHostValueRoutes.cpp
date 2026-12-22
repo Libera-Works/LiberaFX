@@ -128,7 +128,10 @@ auto SpawnableHost::Impl::passSignalValues(TemplateState &state, const Generator
     const auto *value = routes.lanes.data() + item.lane;
     auto owner = static_cast<TemplateState *>(nullptr);
     auto instance = static_cast<InstanceInfo *>(nullptr);
-    if (!findScope(ownerTag, owner, instance) || owner != item.owner) {
+    if (!findScope(ownerTag, owner, instance)) {
+      return Result::Ok; // nobody hears the Signal (dispatchOwnerSignal)
+    }
+    if (owner != item.owner) {
       return Result::InvalidHandle;
     }
     if (!owner) {

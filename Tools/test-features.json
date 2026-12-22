@@ -736,6 +736,7 @@
       "summary": "#180: another .lfxproj played inside this effect as a linked Spawnable Group copy (Game I/O pins, Matrix, end when idle, update/lock, cycle refusal).",
       "paths": [
         "Editor/Models/Graph/EffectNodeSchema.cs",
+        "Editor/Models/Graph/IdleEndHints.cs",
         "Editor/Services/Assets/EffectNodeAssets.cs",
         "Editor/Services/Assets/EffectNodeAssets.Expand.cs",
         "Editor/Services/Mcp/EffectNodeMcpTools.cs",
@@ -1103,7 +1104,7 @@
       "dependsOn": ["runtime-host"],
       "tests": {
         "dotnet": ["--game-io", "--inner-game-io", "--source-batch-contracts", "--editor-checks"],
-        "ctest": ["liberafx_instance_game_io_tests", "liberafx_inner_signal_tests", "liberafx_scene_binding_tests"],
+        "ctest": ["liberafx_instance_game_io_tests", "liberafx_inner_signal_tests", "liberafx_late_signal_tests", "liberafx_scene_binding_tests"],
         "unreal": ["Libera.Runtime.Spawnable.GameIoRendering", "Libera.Runtime.Spawnable.InstanceGameIoFacade", "Libera.Runtime.Spawnable.SignalValues", "Libera.Runtime.SkeletalPose.AnimatedPackage"],
         "godot": ["signal_value_smoke"],
         "unity": [

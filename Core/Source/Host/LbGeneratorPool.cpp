@@ -204,7 +204,7 @@ auto GeneratorPool::spawnTagged(double time, const GeneratorCapture *captures,
         slot->expiring = false;
         slot->expired = false;
         slot->closed = false;
-        slot->afterDestroy = false;
+        slot->runsOn = false;
         slot->destroyPublished = false;
         slot->destroyDelivered = false;
         slot->sampleReady = false;

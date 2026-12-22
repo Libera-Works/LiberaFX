@@ -172,6 +172,13 @@ auto GeneratorPool::closeSignals(GeneratorInstanceId id) noexcept -> Result
     return Result::Ok;
 }
 
+auto GeneratorPool::over(GeneratorInstanceId id) const noexcept -> bool
+{
+    auto lock = std::lock_guard<std::mutex>(impl_->mutex);
+    const auto slot = impl_->find(id);
+    return slot && slot->expiring;
+}
+
 auto GeneratorPool::endNow(GeneratorInstanceId id, std::uint64_t &seed) noexcept -> Result
 {
     auto lock = std::lock_guard<std::mutex>(impl_->mutex);
@@ -737,7 +744,7 @@ auto GeneratorPool::evaluate(GeneratorInstanceId id, double time) noexcept
         return result;
     }
     if (result == Result::Ok && impl_->lifecycleConfigured &&
-        impl_->lifecycle.hasLife && sample.expired && !slot->afterDestroy)
+        impl_->lifecycle.hasLife && sample.expired && !slot->runsOn)
     {
         slot->expired = true;
         if (!hasSignal)
@@ -830,7 +837,7 @@ auto GeneratorPool::dispatchDeferredSignal(
         return result;
     }
     result = slot->instance->nextDeferredSignal(due, hasSignal);
-    if (result == Result::Ok && slot->expired && !hasSignal && !slot->afterDestroy)
+    if (result == Result::Ok && slot->expired && !hasSignal && !slot->runsOn)
     {
         slot->expiring = true;
         return impl_->publishDestroy(*slot);
@@ -914,7 +921,7 @@ auto GeneratorPool::ownerDestroy(GeneratorInstanceId id,
     return result;
 }
 
-auto GeneratorPool::onDestroy(GeneratorInstanceId id, const std::uint8_t nodeId[16], const InstanceFrame &now,
+auto GeneratorPool::runAfterEnd(GeneratorInstanceId id, const std::uint8_t nodeId[16], const InstanceFrame &now,
                               std::size_t instructionBudget) noexcept -> Result
 {
     const auto time = now.effectTime;
@@ -932,7 +939,7 @@ auto GeneratorPool::onDestroy(GeneratorInstanceId id, const std::uint8_t nodeId[
     {
         return Result::InvalidHandle;
     }
-    if (!slot->started || !slot->sampleReady || slot->afterDestroy || time < ticks::add(slot->start, slot->sampledAge))
+    if (!slot->started || !slot->sampleReady || time < ticks::add(slot->start, slot->sampledAge))
     {
         return Result::NotReady;
     }
@@ -948,14 +955,15 @@ auto GeneratorPool::onDestroy(GeneratorInstanceId id, const std::uint8_t nodeId[
     }
     if (result == Result::Ok)
     {
-        result = slot->instance->refreshTimeContext(); // its age stays that of its end
+        result = slot->instance->refreshTimeContext(); // its values stay those of its end until its next evaluation
     }
     if (result != Result::Ok)
     {
         return result;
     }
-    slot->afterDestroy = slot->closed = true;
+    slot->runsOn = slot->closed = true;
     slot->expiring = false;
+    slot->sampledAge = ticks::elapsedSeconds(time, slot->start);
     impl_->executing = true;
     slot->signalTime = ticks::elapsedSeconds(time, slot->start);
     slot->signalEffectTime = time;

@@ -148,6 +148,7 @@ auto SpawnableHost::Impl::dispatchScheduled(double at) -> Result {
             }
             auto ownerContext =
                 OwnerTagOperation(currentOwnerTag, instance->scopeTag);
+            auto cpuContext = CpuWorldOperation(activeCpuParticles, instance->cpuParticles.get());
             result = state.pool->dispatchDeferredSignal(
                 id, at, options.instructionBudget);
             if (result != Result::Ok) {
@@ -239,6 +240,7 @@ auto SpawnableHost::Impl::notifyOwnerDestroy(double at) -> Result {
         }
         auto ownerContext =
             OwnerTagOperation(currentOwnerTag, instance->scopeTag);
+        auto cpuContext = CpuWorldOperation(activeCpuParticles, instance->cpuParticles.get());
         auto result = state->pool->ownerDestroy(
             item.instanceId, state->data->lifecycle->ownerDestroyNodeId->data(),
             at, options.instructionBudget);
@@ -477,7 +479,7 @@ auto SpawnableHost::Impl::finishRetiredInstance(
     // As at the root: nothing of the instance is left, now its own graph hears it. What that starts is waited for.
     auto ownerContext = OwnerTagOperation(currentOwnerTag, mutableInstance->scopeTag);
     auto cpuContext = CpuWorldOperation(activeCpuParticles, mutableInstance->cpuParticles.get());
-    result = state.pool->onDestroy(instance.id, state.data->onDestroyNodeId->data(),
+    result = state.pool->runAfterEnd(instance.id, state.data->onDestroyNodeId->data(),
                                    timesOf(*mutableInstance, rootScope.age), options.instructionBudget);
     mutableInstance->onDestroySent = true;
     mutableInstance->frozen = false;

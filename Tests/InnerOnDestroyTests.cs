@@ -16,6 +16,8 @@ internal static class InnerOnDestroyTests
         Placement();
         InGroup(library);
         InEffectNode(library);
+        ReachesAnOwnerThatIsOver(library);
+        ReachesAnOwnerInItsLastStep(library);
         Console.WriteLine("On Destroy inside groups passed.");
     }
 
@@ -76,6 +78,54 @@ internal static class InnerOnDestroyTests
             session.Stop();
             Require(session.GameIoEvents.Count == 0, "Stop sends no On Destroy.");
         }
+    }
+
+    // The owner's Life Time is over before the inner group's. Owner Destroy (at the owner's end) and On Destroy (at its own) still
+    // reach the owner's graph, whose Delay runs, and the owner's Destroy waits for all of it.
+    private static void ReachesAnOwnerThatIsOver(string library)
+    {
+        var (told, over, both) = (FinishFixtures.Node("OwnerDestroy"), FinishFixtures.Node("OnDestroy"), FinishFixtures.Node("SpawnOutputSignal") with { Name = "both" });
+        var inner = FinishFixtures.Node("SpawnableGroup") with
+        {
+            Name = "inner", ChildGraph = new([Seconds("LifeTime", Life + 0.4), told, over, both], [new(told.Id, both.Id, "signal", "then"), new(over.Id, both.Id, "signal", "then")])
+        };
+        var (begin, delay, late) = (FinishFixtures.Node("OnStart"), Seconds("Delay", Wait), FinishFixtures.Node("SpawnOutputSignal") with { Name = "late" });
+        var outer = FinishFixtures.Node("SpawnableGroup") with
+        {
+            Name = "outer", ChildGraph = new([Seconds("LifeTime", Life), begin, inner, delay, late], [new(begin.Id, inner.Id, "spawn", "then"),
+                new(inner.Id, delay.Id, "signal", SpawnableGroupSchema.OutputPortId(both.Id)), new(delay.Id, late.Id, "signal", "then")])
+        };
+        var (start, heard) = (FinishFixtures.Node("OnStart"), FinishFixtures.Signal("late"));
+        using var session = new EditorNativeHostSession(SpawnableGroupPackage.Compile(new([start, outer, heard], [new(start.Id, outer.Id, "spawn", "then"),
+            new(outer.Id, heard.Id, "signal", SpawnableGroupSchema.OutputPortId(late.Id))]) { AutoDestroyWhenIdle = true }), library);
+        var actual = Listen(session, 90, outer.Id);
+        Require(actual.SequenceEqual([("late", 42), ("late", 66), ("destroyed", 66)]), $"Signals to an owner that is over: {string.Join(", ", actual)}.");
+        Require(!session.RootVisible, "The effect ends after them.");
+    }
+
+    // A Delay keeps the owner until step 36, past its Life Time; in that very step a Delay of the inner group sends its Signal.
+    private static void ReachesAnOwnerInItsLastStep(string library)
+    {
+        var (innerStart, innerDelay, output) = (FinishFixtures.Node("OnStart"), Seconds("Delay", 0.6), FinishFixtures.Node("SpawnOutputSignal") with { Name = "output" });
+        var inner = FinishFixtures.Node("SpawnableGroup") with
+        {
+            Name = "inner", ChildGraph = new([Seconds("LifeTime", 0.8), innerStart, innerDelay, output],
+                [new(innerStart.Id, innerDelay.Id, "signal", "then"), new(innerDelay.Id, output.Id, "signal", "then")])
+        };
+        var (begin, both, delay) = (FinishFixtures.Node("OnStart"), FinishFixtures.Node("Sequence", FinishFixtures.Parameter("outputs", "int", 2)), Seconds("Delay", 0.6));
+        var (own, passed) = (FinishFixtures.Node("SpawnOutputSignal") with { Name = "own" }, FinishFixtures.Node("SpawnOutputSignal") with { Name = "passed" });
+        var outer = FinishFixtures.Node("SpawnableGroup") with
+        {
+            Name = "outer", ChildGraph = new([Seconds("LifeTime", Life), begin, both, delay, inner, own, passed], [new(begin.Id, both.Id, "signal", "then"),
+                new(both.Id, delay.Id, "signal", "then_0"), new(both.Id, inner.Id, "spawn", "then_1"), new(delay.Id, own.Id, "signal", "then"),
+                new(inner.Id, passed.Id, "signal", SpawnableGroupSchema.OutputPortId(output.Id))])
+        };
+        var (start, first, second) = (FinishFixtures.Node("OnStart"), FinishFixtures.Signal("own"), FinishFixtures.Signal("passed"));
+        using var session = new EditorNativeHostSession(SpawnableGroupPackage.Compile(new([start, outer, first, second], [new(start.Id, outer.Id, "spawn", "then"),
+            new(outer.Id, first.Id, "signal", SpawnableGroupSchema.OutputPortId(own.Id)), new(outer.Id, second.Id, "signal", SpawnableGroupSchema.OutputPortId(passed.Id))])
+            { AutoDestroyWhenIdle = true }), library);
+        var actual = Listen(session, 90, outer.Id);
+        Require(actual.Order().SequenceEqual([("destroyed", 48), ("own", 36), ("passed", 36)]), $"Signals in the owner's last step: {string.Join(", ", actual)}.");
     }
 
     private static void InEffectNode(string library)

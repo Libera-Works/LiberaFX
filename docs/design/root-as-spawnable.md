@@ -150,11 +150,18 @@ while the root's goes on. A root alone takes one direct call.
   values as the root's. Only templates of Effect nodes with *End when idle* have it, so other packages keep their bytes.
 
 **On Destroy in every scope (R4).** The template names its node (header flag 2048, bit 2). When `finishRetiredInstance` finds
-that nothing of an instance is left, its graph hears On Destroy (`GeneratorPool::onDestroy`) before Destroy (natural) of the
+that nothing of an instance is left, its graph hears On Destroy (`GeneratorPool::runAfterEnd`) before Destroy (natural) of the
 group's node, at the present time but with the values of its end, which the Destroy routes read. The instance is then
 looked at again: groups that On Destroy started hear Owner Destroy at once, as at the root, and they and Delays are
 waited for; while one waits, the graph runs on. Stop, Force, and the time given to Finish drop the instance without it.
 Not in a Graph Group: there it could not say which scope it means.
+
+**A Signal for an instance that is over (R4).** While its groups or particles are left, a group in it can still send it a
+Signal: from Owner Destroy, On Destroy, a Delay, or as the output of an Effect node. The instance then acts as the root does
+while it ends (`runInstanceSignal`): its graph runs on from there, and what the Signal starts is waited for. After its Destroy
+nothing hears the Signal, and it is dropped. Neither is an error; before, `advance` failed with NotReady from then on. The same
+happened to a Signal of the group's own graph (Delay, Owner Destroy, a group in it) that enters the group's own particles.
+Tests: `liberafx_late_signal_tests`, `--inner-on-destroy`, `--inner-particle-signal`.
 
 **Found by R0, fixed after R1.** When the time given to Finish ran out while a group was over but its particles still
 lived, the host failed with `Busy` for good: `GeneratorPool::reset` refuses while an instance is expiring. The end now takes

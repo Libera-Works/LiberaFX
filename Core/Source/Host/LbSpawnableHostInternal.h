@@ -289,6 +289,7 @@ struct SpawnableHost::Impl final {
     bool executionDebugAttached = false;
     // Its Life Time is over: its graph no longer runs. An Effect node that ends when idle runs on until it is over.
     bool frozen = false;
+    bool runsOn = false; // #369: over, but a late Signal started its graph again (runInstanceSignal)
     bool onDestroySent = false;
   };
   struct TemplateState final {
@@ -992,6 +993,7 @@ struct SpawnableHost::Impl final {
                              double at, std::uint64_t seed) -> Result;
   auto dispatchOwnerSignal(std::uint64_t ownerTag,
                            const std::uint8_t nodeId[16], double at) -> Result;
+  auto runInstanceSignal(TemplateState &state, InstanceInfo &instance, const std::uint8_t nodeId[16], double at) -> Result;
   auto spawnRoute(const CapturedRoute &captured, double at) -> Result;
   auto dispatchScheduled(double at) -> Result;
   auto nextDeferredTime(double &out) -> Result;

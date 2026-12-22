@@ -324,11 +324,14 @@ auto SpawnableHost::notifyEndRequestImpl(const SpawnableScope &scope,
     return host.failure;
   }
   auto state = host.findTemplate(scope.containerId);
-  if (!state || !host.findInstance(*state, scope.instanceId)) {
+  auto instance = state ? host.findInstance(*state, scope.instanceId) : nullptr;
+  if (!instance) {
     return Result::InvalidHandle;
   }
-  auto result = state->pool->dispatchSignal(
-      scope.instanceId, nodeId, host.rootScope.age, host.options.instructionBudget);
+  if (instance->frozen) {
+    return Result::NotReady; // it is over: the game can start nothing in it
+  }
+  auto result = host.runInstanceSignal(*state, *instance, nodeId, host.rootScope.age);
   if (result == Result::NodeNotFound) {
     return result; // #290: the instance has no such signal; nothing ran
   }
