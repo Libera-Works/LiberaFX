@@ -89,6 +89,7 @@ When composing a module, `ShaderModule.Compose` splices each file in `imports` i
 | `constants` | No | List of uniform / push-constant declarations. |
 | `kernels` | For `compute` | Compute entry points (`name`, `threads: [x, y, z]` all `> 0`, optional `formats` map overriding `rwTexture2D`/`rwTexture3D` format per kernel). |
 | `passes` | For `raster` | Raster vertex/pixel passes (`name`, `varyings`, optional `state`). |
+| `fingerprint` | No (default `false`) | `true` writes the SHA-256 of each output into the shader manifest (`textHash`), for a shader that a project may replace. |
 | `profiles` | Yes | Map of `"compute"`, `"material"`, and/or `"raster"` profile configurations. |
 
 All resource and constant names must be unique valid identifiers across both lists.

@@ -330,14 +330,18 @@ Changing a node of a pack changes every effect that uses it at the next conversi
 
 A kernel with such a node has no text view. On the command line, add `--nodes` and `--project` ([Batch conversion](batch-conversion.md)).
 
-#### A node with a shader function (Godot, a trial) {#own-shader-nodes}
+#### A node with a shader function (Godot and Unity) {#own-shader-nodes}
 
-When a formula is not enough, a node can call a function that you write in shader code. This works in Godot only, in Spawn and Update kernels, and the command below needs the LIBERA FX source code beside your project. Use a formula where you can: it works in every engine and needs none of these steps.
+When a formula is not enough, a node can call a function that you write in shader code. This works in Godot and Unity, in Spawn and Update kernels; see [engine differences](engine-differences.md). Use a formula where you can: it works in every engine and needs none of these steps.
 
 1. In the pack's file, write `"lsl": "StudioWobble"` instead of `"graph"`. `typePolicy` is `FloatUnary` or `FloatBroadcast`, with 1 to 4 `Float` inputs.
 2. Put the function into a `.lsl` file in the pack's `shaders` folder: `float StudioWobble(float time, float speed) { ... }`. Its name starts with the project's owner name (`studio` gives `Studio`). It gets numbers and gives a number; it cannot read particles or textures.
-3. Write the shaders of the project: `LiberaFxConverter shaders --project project.lfxsettings --nodes <folder> --engine godot --outdir <folder in the Godot project>`. Add `--root <source folder>` when you run it outside the source code.
-4. Set the Godot project setting `libera_fx/shaders/project_interpreter` to the `libera-interpreter.json` it wrote. An exported game gets the file too.
+3. Write the shaders of the project: `LiberaFxConverter shaders --project project.lfxsettings --nodes <folder> --engine godot --outdir <folder in the Godot project>`, or `--engine unity --outdir <folder>`, where the folder is named `Resources` and is under the Unity project's `Assets`.
+4. Godot: set the project setting `libera_fx/shaders/project_interpreter` to the `libera-interpreter.json` it wrote. Unity finds its two files (`LiberaProjectGpuParticle.compute` and `LiberaProjectInterpreter.json`) by name. An exported game gets the files too.
+
+**Unity needs minutes for this shader** when a function changed (3 to 5 minutes on our computer). A file that did not change is not written again, so nothing compiles then.
+
+A function that does not compile is one error with the pack's file and line. Effects that use the pack's functions are then refused, and all others play. After an update of the LIBERA FX plugin, an error may ask you to do step 3 again.
 
 The function is in the game's shaders, not in the effect. After a change, this is what you have to do:
 
@@ -348,7 +352,7 @@ The function is in the game's shaders, not in the effect. After a change, this i
 | The inputs of a node (added, removed, renamed, moved) or its `typePolicy` | are refused, the message names the node | write the shaders again and export the effects that use the node |
 | A node removed or renamed | are refused, the message names the node | change the effects that use it |
 
-When an effect plays with a function that changed since its export, Godot's output has one line for the pack, with both versions. It is not a warning. `get_statistics()` lists the packs of each effect under `node_packs` and marks the changed ones. To make the line go away, export the effects again. Raise the pack's `version` when you change it: LIBERA FX does not compare versions, but the messages show them.
+When an effect plays with a function that changed since its export, the engine's log has one line for the pack, with both versions. It is not a warning. The effect's statistics list its packs and mark the changed ones: `node_packs` of `get_statistics()` in Godot, `NodePacks` of `Statistics` in Unity. To make the line go away, export the effects again. Raise the pack's `version` when you change it: LIBERA FX does not compare versions, but the messages show them.
 
 ### Random numbers {#random}
 

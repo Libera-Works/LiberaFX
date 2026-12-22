@@ -612,7 +612,7 @@ converted with it. The 18 frozen past assets with GPU Particles were converted o
 
 ### 8.7 #326: the trial of one project shader operator (2026-12-20)
 
-**Built as a trial: Godot, simulation only (`project_shader_smoke`; in an exported game `project_shader_game_smoke`).** The trial answers: does one `.lsl` function of a project run in an engine with right values, and what does it cost?
+**Built: Godot (`project_shader_smoke`; in an exported game `project_shader_game_smoke`) and, since #327, Unity (`LiberaProjectShaderVerification`; see *Unity, as built* below), simulation only.** The trial in Godot answers: does one `.lsl` function of a project run in an engine with right values, and what does it cost?
 
 **Engine: Godot.** It is the only one where a project can replace the interpreter without a build step.
 
@@ -686,9 +686,10 @@ One interpreter for each project is right: those who do not use an operator pay 
 
 **The other engines (plan for #327; read from the code, not tried)**
 
-Shared by both, first: the operator in the Render Graph and the topology copies of the interpreter (five modules, the same branch), and
-the shader sources beside the converter. Today `shaders --project` reads them from a checkout (`--root`); a user with an installed converter has none.
-Small work, low risk.
+Shared by both: the shader sources are beside the converter since #327 (`--root` still takes those of a checkout). **The other four modules with a copy of the
+interpreter wait** (Render Graph, its batched form, the two topology ones). A Render Graph and a Custom Topology are made of node definitions, which a pack's operator
+is not, so no author can put one there today, and Unity would compile four more shaders of minutes each for nothing. They join when such a
+node exists, which needs its CPU side first (#328): a Render Graph of CPU particles is computed on the CPU.
 
 | | Unity | Unreal |
 |---|---|---|
@@ -701,6 +702,17 @@ Small work, low risk.
 | Try first | One `.compute` with `use_dxc` in a D3D12 and a D3D11 project | Change one line of a mapped include in an installed engine; then the same in a cooked game |
 
 Unity goes first: its risk can be measured in one step, and nothing in it can stop the editor.
+
+**Unity, as built (#327).** `shaders --project --engine unity --outdir <a folder named Resources>` writes two files, found by name, without a setting:
+
+- `LiberaProjectGpuParticle.compute`: the shipped simulation with the project's functions. `#line` names the pack's file. `LiberaProjectInterpreter.json`: the list for `setProjectOperators`.
+- `shipped` in the list is the hash of the shipped shader's text. The package has the same hash in `LiberaShaders.manifest.json` (`textHash`, for a module with `"fingerprint": true`), so a built
+  player can compare too. Another one: an error that names the command.
+- `table` in the list is a hash of the shipped text, the functions and the numbers; the shader has an empty kernel `LiberaTable_<table>`. Two files of different runs (a half copied
+  folder, a merge) are found that way. A new pack version alone changes the list only, and a file with the same text is not written again, so the shader compiler does not start.
+- `LiberaFxProjectShaders` (runtime) falls back as Godot does: one error, the shipped shader, and only effects with the project's operators are refused, by pack name. In the editor the files are read again
+  after an import; an effect that was prepared with the old numbers must be played again, and says so.
+- One interpreter for the project; pools keep merging. No `use_dxc`: points 2 and 3 of the proposal below are not built.
 
 **Unreal: the include must exist in every project.** `/LiberaProject` is mapped only when the project has the folder `LiberaFx/Shaders`
 (`LiberaMapProjectShaders`), and an include that is not found stops the global shaders. So the operators need a second virtual folder that is always
@@ -801,8 +813,8 @@ that use this operator; a batch export does it.
 | B. Hash over the whole pack and its text (the trial) | package and shader are always of one state | every edit of any function stops every effect of the pack until all are exported again; against U4 |
 | C. Compare the version | simple to explain | relies on authors who raise it; U4 says no comparison |
 
-**Not built:** the C ABI does not give the packs of a package to an engine that uses Core through it. Unity needs that together with `setProjectOperators`
-(#327). Core has the text of the log line (`nodePackNotice`), so that all engines say the same.
+**Through the C ABI** (#327): `libera_gpu_set_project_operators`, `nodePackCount` of a program with three strings for each pack, and
+`libera_gpu_payload_node_pack_notice`, Core's text of the log line (`nodePackNotice`), so that all engines say the same. Unity's statistics have `NodePacks`. Unreal has no project operators yet and refuses them by pack name.
 
 ## 9. Stages
 

@@ -89,6 +89,7 @@ title: Libera 中間シェーダー言語（.lsl）
 | `constants` | いいえ | 定数（ユニフォーム / プッシュ定数）宣言。 |
 | `kernels` | `compute` 時必須 | コンピュートエントリー一覧（`name`、`threads: [x, y, z]`（各値 `> 0`）、任意のカーネル別 `formats` 上書きマップ）。 |
 | `passes` | `raster` 時必須 | ラスタライズ（頂点＋ピクセル）パス一覧（`name`、`varyings`、任意の `state`）。 |
+| `fingerprint` | いいえ（既定 `false`） | `true` にすると、各出力の SHA-256 をシェーダーのマニフェスト（`textHash`）に書きます。プロジェクトが置き換えられるシェーダー用です。 |
 | `profiles` | はい | `"compute"`・`"material"`・`"raster"` の各プロファイル設定。 |
 
 `resources` と `constants` の名前は、両者を合わせて重複のない有効な識別子である必要があります。

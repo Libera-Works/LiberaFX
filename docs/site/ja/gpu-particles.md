@@ -307,14 +307,18 @@ let initializeParticle_variation = lerp(1 - 0, 1 + 0, random(@Seed, 1001u));
 
 このノードがあるカーネルには、テキスト表示がありません。コマンドラインでは `--nodes` と `--project` を付けます（[一括変換](batch-conversion.md)）。
 
-#### シェーダー関数を使うノード（Godot、試験的） {#own-shader-nodes}
+#### シェーダー関数を使うノード（Godot と Unity） {#own-shader-nodes}
 
-数式では足りないとき、自分でシェーダーに書いた関数をノードから呼べます。今は Godot だけで、Spawn と Update のカーネルで使えます。下のコマンドには LIBERA FX のソースコードも必要です。数式で書けるものは数式で書いてください。どのエンジンでも動き、この手順もいりません。
+数式では足りないとき、自分でシェーダーに書いた関数をノードから呼べます。Godot と Unity の、Spawn と Update のカーネルで使えます。[エンジンの違い](engine-differences.md)を見てください。数式で書けるものは数式で書いてください。どのエンジンでも動き、この手順もいりません。
 
 1. パックのファイルで、`"graph"` の代わりに `"lsl": "StudioWobble"` と書きます。`typePolicy` は `FloatUnary` か `FloatBroadcast`、入力は `Float` を 1〜4 個です。
 2. パックの `shaders` フォルダーの `.lsl` ファイルに関数を書きます：`float StudioWobble(float time, float speed) { ... }`。名前は、プロジェクトの owner から始めます（`studio` なら `Studio`）。関数は数値を受け取って数値を返すだけで、パーティクルやテクスチャは読めません。
-3. プロジェクトのシェーダーを書き出します：`LiberaFxConverter shaders --project project.lfxsettings --nodes <フォルダー> --engine godot --outdir <Godot プロジェクトの中のフォルダー>`。ソースコードのフォルダーの外で実行するときは `--root <ソースのフォルダー>` を付けます。
-4. Godot のプロジェクト設定 `libera_fx/shaders/project_interpreter` に、できた `libera-interpreter.json` を指定します。書き出したゲームにも、このファイルが入ります。
+3. プロジェクトのシェーダーを書き出します：`LiberaFxConverter shaders --project project.lfxsettings --nodes <フォルダー> --engine godot --outdir <Godot プロジェクトの中のフォルダー>`。Unity では `--engine unity --outdir <フォルダー>` とし、Unity プロジェクトの `Assets` の下の、`Resources` という名前のフォルダーを指定します。
+4. Godot では、プロジェクト設定 `libera_fx/shaders/project_interpreter` に、できた `libera-interpreter.json` を指定します。Unity は、できた 2 つのファイル（`LiberaProjectGpuParticle.compute` と `LiberaProjectInterpreter.json`）を名前で見つけます。書き出したゲームにも、これらのファイルが入ります。
+
+**Unity では、関数を変えるたびに、このシェーダーのコンパイルに数分かかります**（手元の PC で 3〜5 分）。変わっていないファイルは書き直さないので、そのときはコンパイルも起きません。
+
+関数がコンパイルできないときは、パックのファイル名と行の付いたエラーが 1 つ出ます。そのパックの関数を使うエフェクトは再生されず、ほかのエフェクトは再生されます。LIBERA FX のプラグインを更新したあとは、手順 3 をやり直すように求めるエラーが出ることがあります。
 
 関数はエフェクトではなく、ゲームのシェーダーに入っています。パックを変えたあとにすることは、次のとおりです。
 
@@ -325,7 +329,7 @@ let initializeParticle_variation = lerp(1 - 0, 1 + 0, random(@Seed, 1001u));
 | ノードの入力（追加、削除、名前、順番）や `typePolicy` | 再生されず、メッセージにノードの名前が出る | シェーダーを書き出し直し、そのノードを使うエフェクトも書き出し直す |
 | ノードの削除や名前の変更 | 再生されず、メッセージにノードの名前が出る | そのノードを使うエフェクトを直す |
 
-書き出したあとに中身が変わった関数でエフェクトが再生されると、Godot の出力に、パックごとに 1 行、両方のバージョンが出ます。警告ではありません。`get_statistics()` の `node_packs` には、エフェクトごとに使っているパックが並び、変わったものに印が付きます。この行を消したいときは、エフェクトを書き出し直します。パックを変えたら `version` も上げてください。LIBERA FX はバージョンを比べませんが、メッセージに出ます。
+書き出したあとに中身が変わった関数でエフェクトが再生されると、エンジンのログに、パックごとに 1 行、両方のバージョンが出ます。警告ではありません。エフェクトの統計（Godot は `get_statistics()` の `node_packs`、Unity は `Statistics` の `NodePacks`）には、使っているパックが並び、変わったものに印が付きます。この行を消したいときは、エフェクトを書き出し直します。パックを変えたら `version` も上げてください。LIBERA FX はバージョンを比べませんが、メッセージに出ます。
 
 ### 乱数 {#random}
 

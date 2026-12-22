@@ -21,6 +21,7 @@ title: エンジンごとの違い
 | Engine Material を付けた GPU Metaball Renderer | ? | ? | △ |
 | Engine Material を付けた [GPU パーティクルのリボン](ribbon-renderer.md#ribbons-of-gpu-particles) | ✓ | ✓ | △ |
 | [GPU パーティクルの Constraint](gpu-particles.md#gpu-constraints) | ✓ | △ | △ |
+| プロジェクトの[シェーダー関数を使うノード](gpu-particles.md#own-shader-nodes) | ✗ | ✓ | ✓ |
 | [ポストプロセス（画面）](engine-integration.md#post-process) | ? | △ | △ |
 | [Render Target](render-targets.md)：Render Texture ターゲットの下の、Procedural Material か既定のマテリアルを使うスプライトと、ディストーション合成 | ✓ | ✓ | ✓ |
 | [Render Target](render-targets.md)：Render Texture ターゲットの下の Model・Ribbon・Metaball レンダラーと、Engine Material を使うスプライト | △ | ✓ | ✓ |

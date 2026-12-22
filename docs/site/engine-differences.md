@@ -22,6 +22,7 @@ checked in all three engines.
 | GPU Metaball Renderer with an Engine Material | ? | ? | △ |
 | [GPU particle ribbon](ribbon-renderer.md#ribbons-of-gpu-particles) with an Engine Material | ✓ | ✓ | △ |
 | [GPU particle Constraints](gpu-particles.md#gpu-constraints) | ✓ | △ | △ |
+| [A node with a shader function](gpu-particles.md#own-shader-nodes) of the project | ✗ | ✓ | ✓ |
 | [Post Process Screen](engine-integration.md#post-process) | ? | △ | △ |
 | [Render Target](render-targets.md): sprites with a Procedural or default material under a Render Texture target, distortion composite | ✓ | ✓ | ✓ |
 | [Render Target](render-targets.md): Model, Ribbon and Metaball renderers and Engine Material sprites under a Render Texture target | △ | ✓ | ✓ |
