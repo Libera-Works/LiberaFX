@@ -108,8 +108,12 @@ public sealed partial class GraphWorkspaceViewModel
         Avalonia.Threading.Dispatcher.UIThread.VerifyAccess();
         var before = _document.CreateSnapshot(); // every level: a card may sit in any group (#369)
         if (!GlobalGameIoLowering.HasGlobals(before)) return [];
-        var after = GlobalGameIoLowering.Refresh(before, out var problems);
-        if (!ReferenceEquals(before, after)) RestoreSnapshotForCommand(after);
+        var after = GlobalGameIoLowering.Refresh(before, out var problems, names => LocalizationService.Shared.Get("GlobalGameIo.Misfit", names));
+        if (!ReferenceEquals(before, after))
+        {
+            RestoreSnapshotForCommand(after);
+            RequestPreviewRefresh(); // no edit, so the history does not tell the preview
+        }
         foreach (var node in Nodes) node.RefreshGlobalGameIo();
         return problems;
     }

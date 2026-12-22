@@ -260,6 +260,9 @@ Good to know:
 * The list is in the project's Project settings file, so the team shares it.
   Effects refer to an entry by its id. After a rename no effect needs to be
   saved again; only the generated code changes.
+* A new type or initial value reaches every open effect at once, and the preview
+  too. When the wires of a card do not fit the new type, that card keeps the old
+  one and the log names it: pick the global again on the card, then connect it.
 * A global card can sit in the root, in a Graph Group or in a Spawnable Group,
   like every Game I/O node. In an effect that another effect plays, it stays
   global and makes no pin on the **Effect** node.

@@ -29,6 +29,7 @@ public partial class MainViewModel
         _shownGlobalGameIo = list;
         foreach (var document in Documents)
             foreach (var problem in document.RefreshGlobals()) Log.Add("Project", $"{document.FileName}: {problem}");
+        ScheduleEffectLength(force: false, reset: false); // measured again when the effect has changed
 
         static (Guid, string, string, string?, string) Compared(GlobalGameIoEntry entry) =>
             (entry.Id, entry.Name, entry.Kind, entry.Type, entry.Initial?.GetRawText() ?? "");

@@ -50,6 +50,7 @@ internal static class GlobalGameIoUiTests
             GlobalGameIoTests.WriteProject(other, new([GlobalGameIoTests.Named("InputProperty", "Snowfall", 0)], []) { AssetId = Guid.NewGuid() });
             Card(main, captures);
             Groups(main);
+            Preview(main);
             Page(main, other, captures);
             Mcp(main);
         }
@@ -175,6 +176,28 @@ internal static class GlobalGameIoUiTests
         graph.UseGlobalName(graph.GetNode(late), "FogDepth");
         Require(Of(graph.GetNode(late))!.Id == entry!.Id, "a card placed in the group finds the entry");
         graph.NavigateToGraph(0);
+    }
+
+    // A change of the list is no edit of the effect: the running preview is told, but not of a change that does not reach it.
+    private static void Preview(MainViewModel main)
+    {
+        var graph = main.RequireGraph();
+        var node = graph.CreateNode(new GraphNodeKind("InputProperty"));
+        graph.UseGlobalName(node, "TimeOfDay");
+        var refreshed = 0;
+        void Count(object? sender, EventArgs e) => refreshed++;
+        void Save(string name, Func<GlobalGameIoEntry, GlobalGameIoEntry> change) => Require(main.TeamProfiles.SaveGlobalGameIo(main.TeamProfiles.Active.Id, settings =>
+            settings with { GlobalGameIo = settings.EffectiveGlobalGameIo.Select(entry => entry.Name == name ? change(entry) : entry).ToArray() }), "the list: " + main.TeamProfiles.Status);
+        graph.PreviewRefreshRequested += Count;
+        try
+        {
+            Save("Lightning", entry => entry with { Note = "Another note" });
+            Require(refreshed == 0, "a note does not restart the preview");
+            Save("TimeOfDay", entry => entry with { Initial = GlobalGameIo.Value(0, [18]) });
+            Require(refreshed == 1 && Of(graph.GetNode(node.Id))!.Initial.SequenceEqual([18]), "a new initial value reaches the running preview: " + refreshed);
+            Save("TimeOfDay", entry => entry with { Initial = GlobalGameIo.Value(0, [12]) });
+        }
+        finally { graph.PreviewRefreshRequested -= Count; }
     }
 
     private static void Page(MainViewModel main, string other, string? captures)

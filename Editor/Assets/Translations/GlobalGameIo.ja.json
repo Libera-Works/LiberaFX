@@ -17,6 +17,7 @@
   "GlobalGameIo.Locked": "カードがロックされているか、読み取り専用です。",
   "GlobalGameIo.Pick": "グローバルを選ぶ",
   "GlobalGameIo.WiresRemoved": "「{0}」の値のワイヤーは、グローバルの型に合わないため外しました。",
+  "GlobalGameIo.Misfit": "プロジェクトの一覧でグローバルの型が変わりましたが、カードのワイヤーが新しい型に合いません: {0}。カードは前の型のままです。カードでグローバルを選び直してから、つなぎ直してください。",
   "GlobalGameIo.Initial": "初期値 {0}",
   "GlobalGameIo.NoValue": "値なし",
   "GlobalGameIo.Card": "グローバル: {0}",

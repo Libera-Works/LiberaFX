@@ -26,45 +26,92 @@ public static class GlobalGameIoLowering
 
     /// <summary>
     /// The global cards as the project's list has them: a known id takes the entry's name, type and initial value, a
-    /// provisional name that is in the list takes its id. What does not fit stays as it is and is told by <paramref name="problems"/>.
+    /// provisional name that is in the list takes its id. What does not fit stays as it is and is told by <paramref name="problems"/>:
+    /// a card whose wires do not fit the entry's new type keeps its old one, all others follow the list.
     /// </summary>
-    public static GraphSnapshot Refresh(GraphSnapshot graph, out IReadOnlyList<string> problems)
+    /// <param name="misfit">The text for such cards, from their globals and types (the editor's language); English without it.</param>
+    public static GraphSnapshot Refresh(GraphSnapshot graph, out IReadOnlyList<string> problems, Func<string, string>? misfit = null)
     {
         var found = new List<string>();
         problems = found;
         if (!HasGlobals(graph)) return graph;
-        var retyped = new List<string>();
-        GraphSnapshot Visit(GraphSnapshot scope)
+        var retyped = new SortedDictionary<int, GlobalGameIoEntry>(); // by the card's place in the visit
+        var kept = new SortedDictionary<int, GlobalGameIoEntry>();
+        var visited = 0;
+        bool? typed = null;
+        var result = Build();
+        while (retyped.Count > 0 && !Fits(result))
+        {
+            // One wrong wire must not hold back the other globals: each card is tried without the wires of the others.
+            var wrong = retyped.ToArray().Where(item => !Fits(Build(item.Key))).ToArray();
+            foreach (var (place, entry) in wrong.Length > 0 ? wrong : retyped.ToArray()) kept[place] = entry;
+            result = Build();
+        }
+        if (kept.Count > 0)
+        {
+            var names = string.Join(", ", kept.Values.Select(entry => $"'{entry.Name}' ({entry.Type ?? "no value"})").Distinct(StringComparer.Ordinal));
+            found.Add(misfit?.Invoke(names) ?? $"The project's list gave a global another type, and the wires of its card do not fit: {names}. The card keeps the old type. Pick the global again on the card, then connect it.");
+        }
+        return result;
+
+        GraphSnapshot Build(int? only = null)
+        {
+            (visited, var before) = (0, retyped.ToArray());
+            found.Clear();
+            retyped.Clear();
+            var built = Visit(graph, only);
+            if (only is null) return built;
+            retyped.Clear();
+            foreach (var (place, entry) in before) retyped[place] = entry;
+            return built;
+        }
+        bool Fits(GraphSnapshot candidate)
+        {
+            typed ??= Passes(GraphTypeDiagnostics.Validate, graph); // a wrong type elsewhere in the effect is not the list's fault
+            return Passes(GraphValidator.Validate, candidate) && (typed == false || Passes(GraphTypeDiagnostics.Validate, candidate));
+        }
+        static bool Passes(Action<GraphSnapshot> check, GraphSnapshot candidate)
+        {
+            try { check(candidate); }
+            catch (InvalidDataException) { return false; }
+            return true;
+        }
+        GraphSnapshot Visit(GraphSnapshot scope, int? only)
         {
             var same = true;
+            var (mine, others) = (Guid.Empty, new HashSet<Guid>());
             var nodes = scope.Nodes.Select(node =>
             {
                 var fresh = InnerGameIoLowering.IsPlace(node.Kind) && node.ChildGraph is { } child && HasGlobals(child)
-                    ? Visit(child) is var inner && ReferenceEquals(inner, child) ? node : node with { ChildGraph = inner } : Card(node);
+                    ? Visit(child, only) is var inner && ReferenceEquals(inner, child) ? node : node with { ChildGraph = inner } : Card(node, ref mine, others, only);
                 same &= ReferenceEquals(fresh, node);
                 return fresh;
             }).ToArray();
-            return same ? scope : scope with { Nodes = nodes };
+            if (same) return scope;
+            return only is null || others.Count == 0 ? scope with { Nodes = nodes } : scope with
+            {
+                Nodes = nodes,
+                Connections = scope.Connections.Where(edge => edge.SourceNodeId == mine || edge.TargetNodeId == mine ||
+                    !(edge.SourcePortId == "value" && others.Contains(edge.SourceNodeId)) && !(edge.TargetPortId == "value" && others.Contains(edge.TargetNodeId))).ToArray()
+            };
         }
-        GraphNodeSnapshot Card(GraphNodeSnapshot node)
+        GraphNodeSnapshot Card(GraphNodeSnapshot node, ref Guid mine, HashSet<Guid> others, int? only)
         {
+            var place = visited++;
             if (GlobalGameIoCard.Read(node) is not { } card) return node;
             if (Problem(card) is { } problem) { found.Add($"'{node.Name}': {problem}"); return node; }
             if (card.Entry is not { } entry) return node;
             var parameters = GlobalGameIoCard.Use(node.Parameters, entry);
             if (ReferenceEquals(parameters, node.Parameters)) return node;
-            if (entry.TypeIndex != card.Type) retyped.Add($"'{entry.Name}' is {entry.Type ?? "a Signal without a value"} in the project's list");
+            if (entry.TypeIndex != card.Type)
+            {
+                if (kept.ContainsKey(place)) return node;
+                retyped[place] = entry;
+                if (place == only) mine = node.Id;
+                else others.Add(node.Id);
+            }
             return node with { Parameters = parameters };
         }
-        var result = Visit(graph);
-        if (retyped.Count == 0) return result;
-        try { GraphValidator.Validate(result); }
-        catch (InvalidDataException)
-        {
-            found.Add($"Global {string.Join(", ", retyped)}, and the wires of its card do not fit that type. Connect the card again.");
-            return graph;
-        }
-        return result;
     }
 
     /// <summary>The same for a compile: a card that does not fit the list is an error.</summary>

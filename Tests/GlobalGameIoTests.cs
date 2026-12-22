@@ -152,6 +152,18 @@ internal static class GlobalGameIoTests
         Refuses("one provisional name with two types", "WindDirection", () => SpawnableGroupPackage.Compile(new GraphSnapshot([card, Named("InputProperty", "WindDirection", 0)], [])));
         GlobalGameIo.Current = List();
         Refuses("a name the list has with another type", "WindDirection", () => SpawnableGroupPackage.Compile(new GraphSnapshot([Named("InputProperty", "WindDirection", 0)], [])));
+        // A new type that the wires of one card do not fit holds back that card only.
+        GlobalGameIoEntry[] two = [List()[0], new(Strike, "Gust", GlobalGameIo.InputProperty, "Vector3"), new(Sound, "Fog", GlobalGameIo.InputProperty, "Float")];
+        GlobalGameIo.Current = two;
+        var (wired, free, renamedCard, sink) = (Global("InputProperty", two[0]), Global("InputProperty", two[1]), Global("InputProperty", two[2]), Node("OutputProperty", Text("name", "One"), Type(2)));
+        var connected = new GraphSnapshot([wired, free, renamedCard, sink], [new(wired.Id, sink.Id, "value", "value")]);
+        GlobalGameIo.Current = [two[0] with { Type = "Matrix", Initial = null }, two[1] with { Type = "Float" }, two[2] with { Name = "FogDepth", Initial = GlobalGameIo.Value(0, [7]) }];
+        var partly = GlobalGameIoLowering.Refresh(connected, out var misfits);
+        GlobalGameIoCard Now(int index) => GlobalGameIoCard.Read(partly.Nodes[index])!;
+        Require(Now(0).Type == 2 && Now(1).Type == 0 && Now(2) is { Name: "FogDepth" } fog && fog.Initial.SequenceEqual([7]), "only the card whose wire does not fit keeps its type: " + string.Join(" ", misfits));
+        Require(misfits is [var misfit] && misfit.Contains("WindDirection") && !misfit.Contains("Gust") && misfit.Contains("Pick the global again"), "the message names it and what to do: " + string.Join(" ", misfits));
+        Refuses("a compile with a card that does not fit", "Pick the global again", () => GlobalGameIoLowering.Refresh(connected));
+        GlobalGameIo.Current = List();
         // The user's edits.
         var kind = new GraphNodeKind("InputProperty");
         var effect = Node("InputProperty", Text("name", "Wind Direction"), Text("scope", "Global"));

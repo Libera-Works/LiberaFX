@@ -17,6 +17,7 @@
   "GlobalGameIo.Locked": "The card is locked or read-only.",
   "GlobalGameIo.Pick": "Choose a global",
   "GlobalGameIo.WiresRemoved": "The value wires of '{0}' did not fit the global's type and were removed.",
+  "GlobalGameIo.Misfit": "The project's list gave a global another type, and the wires of its card do not fit: {0}. The card keeps the old type. Pick the global again on the card, then connect it.",
   "GlobalGameIo.Initial": "initial {0}",
   "GlobalGameIo.NoValue": "No value",
   "GlobalGameIo.Card": "Global: {0}",
