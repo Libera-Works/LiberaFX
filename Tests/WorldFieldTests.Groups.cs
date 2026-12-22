@@ -126,7 +126,7 @@ internal static partial class WorldFieldTests
         public uint Step(double time, double delta)
         {
             for (var index = 0; index < frames.Length; index++) (frames[index].Time, frames[index].Delta) = (time, delta);
-            Check(Export<AdvanceWorld>("libera_effect_world_advance")(world, frames, (uint)frames.Length));
+            Check(Export<AdvanceWorld>("libera_effect_world_advance")(world, frames, (uint)frames.Length, delta));
             foreach (var frame in frames) Check(frame.Result);
             var events = new LiberaFieldPhysicsEvent[16];
             Check(Export<PhysicsEvents>("libera_effect_world_physics_events")(world, ref UnrealBasisRef(), events, (uint)events.Length, out var sent));
