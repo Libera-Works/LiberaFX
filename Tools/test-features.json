@@ -1000,7 +1000,7 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Vm/LiberaLogicalNodesNative.cpp",
         "Editor/Services/Samples/FireworksSample.cs",
         "Tests/LogicalSignalTests.cs", "Tests/ValueLogicTests.cs", "Tests/SelectNodeTests.cs",
-        "Converter/Cpu/ValueLogicLowering.cs", "Converter/Gpu/GpuLogicLowering.cs", "Editor/Services/Gpu/GpuNodeCards.cs", "docs/design/value-logic.md",
+        "Converter/Cpu/ValueLogicLowering.cs", "Converter/Gpu/GpuLogicLowering.cs", "Converter/Gpu/GpuSelect.cs", "Editor/Services/Gpu/GpuNodeCards.cs", "docs/design/value-logic.md",
         "Editor/Assets/Nodes/And.json", "Editor/Assets/Nodes/Or.json", "Editor/Assets/Nodes/Xor.json", "Editor/Assets/Nodes/Not.json", "Editor/Assets/Nodes/LogicRuntimeBool.json",
         "Editor/Assets/Nodes/Select.json", "Editor/Assets/Nodes/LogicRuntimeSelect*.json", "Editor/Assets/Enums/SelectRange.json",
         "Editor/Models/Graph/SelectSchema.cs", "Converter/Cpu/SelectLowering.cs",

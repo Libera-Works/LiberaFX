@@ -121,7 +121,7 @@ internal static class ParticleBenchmarkFixtures
                 File.WriteAllBytes(Path.Combine(directory, "CpuBatch-late-error.lfxp"),
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(MathVariant(graph, lateError: true), options: referenceOptions)));
                 // #151: Compare nodes whose Signals run for some particles of a block. The late error keeps long-lived ones.
-                foreach (var mode in new[] { "signals", "move", "late-error" })
+                foreach (var mode in new[] { "signals", "move", "late-error", "select" })
                     File.WriteAllBytes(Path.Combine(directory, "CpuCompare-" + mode + ".lfxp"),
                         SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
                             CompareVariant(mode == "late-error" ? graph : shortLived, mode), options: referenceOptions)));
@@ -254,6 +254,7 @@ internal static class ParticleBenchmarkFixtures
     // stage entry reaches too, in both stages, and a Compare read as a number. "move": commands that can fail on their
     // result (Particle Move) and Set Life from a Compare. "late-error": a Compare that fired at age 0.5 would set a negative
     // Life at age 1; particle 40 divides by zero there, so the replay of its block must remember what fired.
+    // "select" (#359): particle 40 divides by zero behind an input of a Select that it does not choose; nothing fails.
     private static GraphSnapshot CompareVariant(GraphSnapshot graph, string mode)
     {
         var system = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
@@ -315,6 +316,16 @@ internal static class ParticleBenchmarkFixtures
                 var move = Add("CpuParticleMove", ("acceleration", "vector3", new double[] { 30, 5, 0 })); Send(late, move);
                 var end = Compare(age, 5, 1, .6);
                 var life = Add("CpuParticleSetLife", ("value", "float", 0d)); Send(end, life);
+            }
+            else if (mode == "select")
+            {
+                var fromForty = Add("Subtract", ("b", "float", 40d)); Wire(id, fromForty, "a");
+                var distance = Add("Abs"); Wire(fromForty, distance, "a");
+                var division = Add("Divide", ("a", "float", 1d)); Wire(distance, division, "b");
+                var more = Add("Add", ("b", "float", .25)); Wire(division, more, "a");
+                var select = Add("Select", ("in0", "float", 3d)); Wire(distance, select, "index"); Wire(more, select, "in1");
+                var size = Add("ComposeVector2"); Wire(select, size, "x"); Wire(select, size, "y");
+                var setSize = Add("CpuParticleSetSize"); Wire(size, setSize, "value"); Then(last, setSize);
             }
             else
             {

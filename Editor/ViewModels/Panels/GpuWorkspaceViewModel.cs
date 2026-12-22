@@ -178,7 +178,7 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
             var count = Math.Max(target.Inputs.Count, GpuOperationRegistry.Describe(target.Op).MinInputs);
             for (var input = 0; input < count; input++)
             {
-                var type = target.Op == GpuOp.Choose ? GpuNodeCards.SelectType(kernel, target, input, source.Type) : target.Type;
+                var type = target.Op == GpuOp.Choose ? GpuSelect.TypeOf(kernel, target, input, source.Type) : target.Type;
                 if (type == GpuType.Matrix) continue;
                 var defaults = GpuOperationRegistry.GetDefaultInputs(target.Op, type);
                 var types = Enumerable.Range(0, count).Select(index => index == input ? source.Type :

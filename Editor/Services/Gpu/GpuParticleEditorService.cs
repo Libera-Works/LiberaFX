@@ -855,9 +855,9 @@ public static class GpuParticleEditorService
             }
             while (n.Inputs.Count <= edit.Input) n.Inputs.Add("");
             n.Inputs[edit.Input] = edit.Action == "disconnect" ? "" : edit.SourceId!;
-            if (n.Op == GpuOp.Choose && GpuNodeCards.SelectType(k, n, edit.Input, edit.Action == "connect"
+            if (n.Op == GpuOp.Choose && GpuSelect.TypeOf(k, n, edit.Input, edit.Action == "connect"
                     ? k.Nodes.Single(candidate => candidate.Id == edit.SourceId).Type : null) is var chosen && chosen != n.Type)
-                k.Nodes[k.Nodes.FindIndex(candidate => candidate.Id == n.Id)] = GpuNodeCards.WithSelectType(n, chosen);
+                k.Nodes[k.Nodes.FindIndex(candidate => candidate.Id == n.Id)] = GpuSelect.WithType(n, chosen);
             if (edit.Action == "connect" && n.Op == GpuOp.SampleFlowMap && edit.Input == 0)
             {
                 var source = k.Nodes.Single(candidate => candidate.Id == edit.SourceId);

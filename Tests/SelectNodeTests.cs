@@ -76,12 +76,12 @@ internal static class SelectNodeTests
         var kernel = new KernelGraph { Id = "k", Stage = KernelStage.Update, Nodes = [] };
         var select = new GpuNode { Id = "s", Op = GpuOp.Choose, Type = GpuType.Float, Inputs = ["", "", ""], InputDefaults = [[1], [2], [3]] };
         kernel.Nodes.Add(select);
-        Require(GpuNodeCards.SelectType(kernel, select, 1, GpuType.Float3) == GpuType.Float3 && GpuNodeCards.SelectType(kernel, select, 0, GpuType.Bool) == GpuType.Float,
+        Require(GpuSelect.TypeOf(kernel, select, 1, GpuType.Float3) == GpuType.Float3 && GpuSelect.TypeOf(kernel, select, 0, GpuType.Bool) == GpuType.Float,
             "The first wire on an input decides the type of a kernel's Select, the chooser does not.");
-        var vector = GpuNodeCards.WithSelectType(select with { Inputs = ["", "v", ""] }, GpuType.Float3);
+        var vector = GpuSelect.WithType(select with { Inputs = ["", "v", ""] }, GpuType.Float3);
         Require(vector.InputDefaults![2].SequenceEqual([3d, 3, 3]) && vector.InputDefaults[0].SequenceEqual([1d]), "The numbers on the pins go to every component.");
         kernel.Nodes[0] = vector;
-        Require(GpuNodeCards.SelectType(kernel, vector, 1, null) == GpuType.Float && GpuNodeCards.SelectType(kernel, vector, 2, GpuType.Float) == GpuType.Float3,
+        Require(GpuSelect.TypeOf(kernel, vector, 1, null) == GpuType.Float && GpuSelect.TypeOf(kernel, vector, 2, GpuType.Float) == GpuType.Float3,
             "The last wire gone, it is a Float again; a second wire does not change the type.");
     }
 
