@@ -355,7 +355,7 @@ auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -
     (void)host.takeEffectTicks(movedTicks);
     host.realTicks = realAtTicks;
     host.effectTicks = effectAtTicks;
-    host.realFrameDelta = ticks::secondsFromTicks(ticks::ticksFromSeconds(realDelta));
+    host.realFrameDelta = ticks::secondsFromTicks(givenTicks);
     delta = scaledDelta;
     host.frameDelta = delta;
     auto result = Result::Ok;
