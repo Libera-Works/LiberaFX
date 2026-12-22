@@ -56,6 +56,14 @@ def can_share(entry: dict) -> bool:
     return bool(entry.get('group')) and not any(entry.get(key) for key in ('skip', 'driver', 'freshProject', 'after', 'timed', 'manual'))
 
 
+def leave_out_covered(methods: list[str], entries: dict[str, dict]) -> tuple[list[str], list[str]]:
+    """The methods to run, and those left out because everything they would run ("coveredByGroups") runs in groups anyway."""
+    def covered(method: str) -> bool:
+        parts = entries[method].get('coveredByGroups', [])
+        return bool(parts) and all(part in methods and can_share(entries[part]) for part in parts)
+    return [method for method in methods if not covered(method)], [method for method in methods if covered(method)]
+
+
 def write_order(file: Path, report: Path, members: list[dict]) -> None:
     report.unlink(missing_ok=True)
     engine_run.write_json(file, {'report': str(report), 'members': members})

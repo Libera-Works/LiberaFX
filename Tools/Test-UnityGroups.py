@@ -132,6 +132,16 @@ def green_group(folder: Path) -> None:
         check(code == 0 and sorted(bench.starts) == ['N.A.Run', 'N.B.Run', 'N.Single.Run', 'N.Skips.Run'], f'{how}: each one starts an editor: {bench.starts}')
 
 
+def covered(folder: Path) -> None:
+    """One that only runs others in a fixed order is left out while these share editors, and runs before main."""
+    bench = Bench(folder, 'A', 'B', 'Both', Both={'group': False, 'coveredByGroups': ['N.A.Run', 'N.B.Run']})
+    code, rows, text = bench.run()
+    check(code == 0 and set(rows) == {'A', 'B'} and 'N.Both.Run is left out' in text, f'Left out when both others run: {rows}\n{text}')
+    for how in ({'arguments': ['--each-alone']}, {'variables': {unity_groups.SWITCH: 'off'}}, {'arguments': ['--methods', 'N.A.Run,N.Both.Run']}):
+        code, rows, text = bench.run(*how.get('arguments', []), **how.get('variables', {}))
+        check(code == 0 and rows.get('Both', {}).get('Result') == 'PASS', f'{how}: it runs: {rows}\n{text}')
+
+
 def leaked_state(folder: Path) -> None:
     """The point of it all: what one leaves behind is found, stays red, and can be run again by name."""
     bench = Bench(folder, 'Leaks', 'Victim', 'C')
@@ -210,6 +220,9 @@ def sources(folder: Path) -> None:
             texts[name] += text
     members = [method for method, entry in entries.items() if entry.get('group')]
     check(len(members) > 40, f'Only {len(members)} verifications share an editor')
+    for method, entry in entries.items():
+        for part in entry.get('coveredByGroups', []):
+            check(unity_groups.can_share(entries.get(part, {})), f'{method} is covered by {part}, which shares no editor')
     for method in members:
         text = texts[method.split('.')[-2]]
         found = re.findall(r'EditorApplication\.Exit\(|enterPlayModeOptionsEnabled\s*=\s*true', text)
@@ -222,7 +235,7 @@ def sources(folder: Path) -> None:
 def main() -> int:
     root = Path(tempfile.mkdtemp(prefix='liberafx-groups-', dir=paths.scratch_root()))
     try:
-        for case in (green_group, leaked_state, other_failures, cut_off_report, grouping, sources):
+        for case in (green_group, covered, leaked_state, other_failures, cut_off_report, grouping, sources):
             case(root / case.__name__)
     finally:
         files.remove_tree(root, ignore_errors=True)

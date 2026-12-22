@@ -125,6 +125,10 @@ class Runner:
             raise RunError(f"Not a verification that shares an editor: {', '.join(wrong)}")
         plain = [name for name in names if name not in self.given]
         self.wanted = choose(','.join(plain), self.entries) if plain or not names else []
+        if not options.each_alone:
+            self.wanted, covered = unity_groups.leave_out_covered(self.wanted, self.entries)
+            for method in covered:
+                print(f'{method} is left out: what it runs is in the groups; --each-alone runs it')
         self.logs, self.artifacts = self.output / 'logs', self.output / 'artifacts'
         for folder in (self.logs, self.artifacts):
             folder.mkdir(parents=True, exist_ok=True)

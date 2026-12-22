@@ -8,6 +8,7 @@
     "manual=true: a measurement; -Methods all leaves it out, run it by name under the measure lock (liberafx-local-test-suites skill, Manual timings). Tools/test-features.json lists it under unassigned.",
     "group=true: it may share an editor with others. It works in Edit mode inside its method and ends with LiberaVerification.End (docs/design/unity-shared-editor.md); Tools/Test-UnityGroups.py checks the sources.",
     "loop=true, only with group=true: it goes on after its method has returned, in Play mode or in EditorApplication.update or delayCall, until LiberaVerification.End. Such entries share an editor with each other only.",
+    "coveredByGroups=[entries]: it runs these one after another. When groups are on and all of them run, it is left out; with each one alone (the full run before main) it runs.",
     "Several entries refuse to run twice in one project (they create fixed Assets folders or result files); such entries carry freshProject=true and run in a fresh copy of the staged project."
   ],
   "schemaVersion": 1,
@@ -341,6 +342,15 @@
       "timeoutSeconds": 900
     },
     "LiberaFx.Unity.Editor.LiberaFluid2DAllVerification.Run": {
+      "coveredByGroups": [
+        "LiberaFx.Unity.Editor.LiberaFluid2DVerification.Run",
+        "LiberaFx.Unity.Editor.LiberaFluid2DVorticityVerification.Run",
+        "LiberaFx.Unity.Editor.LiberaFluid2DModelsVerification.Run",
+        "LiberaFx.Unity.Editor.LiberaFluid2DGeneratedVerification.Run",
+        "LiberaFx.Unity.Editor.LiberaFluid2DDrawConsumersVerification.Run",
+        "LiberaFx.Unity.Editor.LiberaFluid2DFieldConsumersVerification.Run",
+        "LiberaFx.Unity.Editor.LiberaFluid2DVerification.RunCompiledScopes"
+      ],
       "env": {
         "LIBERAFX_FLUID_FIXTURES": "{fixtures}/f2d",
         "LIBERAFX_FLUID_UNITY_OUTPUT": "{artifacts}",

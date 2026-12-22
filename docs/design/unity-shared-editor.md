@@ -57,6 +57,12 @@ The failure is named with the way to run it again: `A>B>C` is C after A and B in
 `Select-Tests --tests "unity:A>B>C"` take such names. The local CI uses them for its unchanged rerun and for the search, so a leak is not
 mistaken for a failure that comes and goes.
 
+## Covered by groups
+
+`LiberaFluid2DAllVerification.Run` runs seven other entries one after another in one editor. A group does the same in a changing order. So its entry names the
+seven in `"coveredByGroups"`, and it is left out while groups are on and all seven run. The full run before `main` has `LIBERAFX_UNITY_GROUPS=off`: there it runs,
+in its fixed order. It also runs when it is asked for by name without all seven.
+
 ## Each one alone
 
 `--each-alone`, or `LIBERAFX_UNITY_GROUPS=off` for a whole `Select-Tests` run, starts an editor for each. The final run before `main` uses it: a
