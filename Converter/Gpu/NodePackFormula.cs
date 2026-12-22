@@ -27,13 +27,25 @@ internal static class NodePackFormula
         _ => null
     };
 
+    /// <summary>Whether the inputs alone decide the value: no setting, resource, particle or time.</summary>
+    public static bool FollowsInputs(GpuOperationDescriptor operation) => operation.Op != GpuOp.FCurve && operation.Policy is
+        TypePolicy.ArithmeticBroadcast or TypePolicy.FloatBroadcast or TypePolicy.FloatUnary or TypePolicy.NumericUnary or TypePolicy.VectorUnary or
+        TypePolicy.Length or TypePolicy.Compose or TypePolicy.Select or TypePolicy.Random or TypePolicy.Dot or TypePolicy.Cross or TypePolicy.Distance or
+        TypePolicy.Remap or TypePolicy.GradientNoise or TypePolicy.FractalNoise or TypePolicy.ScalarComparison or TypePolicy.Logic or TypePolicy.Choose;
+
+    /// <summary>The types an operator can have. Throws InvalidDataException when its inputs do not fit its policy.</summary>
+    public static GpuType[] CheckTypes(NodePackOperator item, string where)
+    {
+        var types = Enum.GetValues<GpuType>().Where(type => type is not (GpuType.Quaternion or GpuType.Matrix)).ToArray();
+        return types.Any(type => GpuOperationRegistry.TypesMatch(item.Descriptor, type,
+                [.. GpuOperationRegistry.GetDefaultInputs(item.Descriptor, type).Select(input => input.DefaultType)])) ? types
+            : throw new InvalidDataException($"{where}: the types of the inputs do not fit \"typePolicy\" {item.Descriptor.Policy}.");
+    }
+
     /// <summary>Tries the formula with every combination of types the operator's policy allows. Throws InvalidDataException.</summary>
     public static void Check(NodePackOperator item, IReadOnlyDictionary<string, NodePackOperator> pack, string where)
     {
-        var types = Enum.GetValues<GpuType>().Where(type => type is not (GpuType.Quaternion or GpuType.Matrix)).ToArray();
-        if (!types.Any(type => GpuOperationRegistry.TypesMatch(item.Descriptor, type,
-                [.. GpuOperationRegistry.GetDefaultInputs(item.Descriptor, type).Select(input => input.DefaultType)])))
-            throw new InvalidDataException($"{where}: the types of the inputs do not fit \"typePolicy\" {item.Descriptor.Policy}.");
+        var types = CheckTypes(item, where);
         var tried = 0;
         var failed = new List<(GpuDiagnostic Problem, string With)>();
         for (var count = item.Descriptor.MinInputs; count <= item.Descriptor.MaxInputs; count++)
@@ -119,17 +131,18 @@ internal static class NodePackFormula
         return $"{where}, graph, line {number}, column {column + 1}: {problem.Message.TrimEnd('.')}{(after.Length > 0 ? after : problem.Message.EndsWith('?') ? "" : ".")}\n  {part}\n  {mark}^";
     }
 
-    /// <summary>Replaces the nodes of the project's operators by their formulas, before every other step of the converter.</summary>
+    /// <summary>Replaces the nodes of the project's operators by what their DLL or their formula makes, before every other step of the converter.</summary>
     public static GpuProgram Expand(GpuProgram program) =>
-        GpuOperatorNames.AnyFromPacks ? program with { Kernels = [.. Expand(program.Kernels)] } : program;
+        GpuOperatorNames.AnyFromPacks ? program with { Kernels = [.. Expand(program.Kernels, program.Attributes)] } : program;
 
     /// <summary>#328: the same for the kernel of a Render Graph.</summary>
-    public static KernelGraph Expand(KernelGraph kernel) => GpuOperatorNames.AnyFromPacks ? Expand([kernel])[0] : kernel;
+    public static KernelGraph Expand(KernelGraph kernel, IReadOnlyList<AttributeDeclaration> attributes) => GpuOperatorNames.AnyFromPacks ? Expand([kernel], attributes)[0] : kernel;
 
-    private static IReadOnlyList<KernelGraph> Expand(IReadOnlyList<KernelGraph> kernels)
+    private static IReadOnlyList<KernelGraph> Expand(IReadOnlyList<KernelGraph> kernels, IReadOnlyList<AttributeDeclaration> attributes)
     {
-        foreach (var op in kernels.SelectMany(kernel => kernel.Nodes).Select(node => node.Op).Distinct()
-                     .Select(ProjectNodePacks.Operator).OfType<UsableOperator>().Where(op => op.Operator.Lsl is null).OrderBy(item => item.Operator.Descriptor.FullName, StringComparer.Ordinal).ToArray())
+        kernels = NodePackCode.Expand(kernels, attributes, Used(kernels));
+        // Looked up again: a handler may have added nodes of its pack's formulas.
+        foreach (var op in Used(kernels).Where(op => op.Operator is { Lsl: null, Handler: false }).OrderBy(item => item.Operator.Descriptor.FullName, StringComparer.Ordinal).ToArray())
         {
             var registration = new GpuLoweringRegistration(GpuLoweringStage.Early, Prefix(op.Operator.Descriptor.FullName), new Handler(op), [op.Operator.Descriptor.Op]);
             kernels = kernels.Select(kernel => GpuLowering.Run(kernel, registration)).ToList();
@@ -137,9 +150,12 @@ internal static class NodePackFormula
         return kernels;
     }
 
+    private static IEnumerable<UsableOperator> Used(IReadOnlyList<KernelGraph> kernels) => kernels.SelectMany(kernel => kernel.Nodes).Select(node => node.Op).Distinct()
+        .Select(ProjectNodePacks.Operator).OfType<UsableOperator>();
+
     // The order of the ids is the order of the instructions: the name alone decides it, so another pack changes no effect's bytes.
     // An id has at most 128 characters.
-    private static string Prefix(string fullName) =>
+    internal static string Prefix(string fullName) =>
         fullName.Length <= 100 ? $"__pack_{fullName}_" : $"__pack_{fullName[..80]}_{GpuHash.Of(fullName)[..16]}_";
 
     private sealed class Handler(UsableOperator op) : IGpuLoweringHandler

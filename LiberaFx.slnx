@@ -14,6 +14,7 @@
   <Folder Name="/SDK/">
     <Project Path="SDK/LiberaFx.Extensions.Abstractions/LiberaFx.Extensions.Abstractions.csproj" />
     <Project Path="SDK/LiberaFx.Inspector.Abstractions/LiberaFx.Inspector.Abstractions.csproj" />
+    <Project Path="SDK/LiberaFx.Nodes.Abstractions/LiberaFx.Nodes.Abstractions.csproj" />
     <Project Path="SDK/LiberaFx.Shaders.Abstractions/LiberaFx.Shaders.Abstractions.csproj" />
     <Project Path="SDK/LiberaFx.Shaders.Backends/LiberaFx.Shaders.Backends.csproj" />
   </Folder>

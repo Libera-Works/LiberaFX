@@ -2,7 +2,7 @@
 
 Status: **2026-12-20.** Built: the converter's own side of §2 and §3, for the built-in pack (§8), and what happens to an operator whose
 pack is missing (§5). Of #323: packs are found and read (§1), and their operators are
-converted (§1.1). Of #324: the packs are ticked on the settings page **Node Packs**. What a package records (U3) was decided with #326. Choices marked **U1** to **U7** are visible to users or fix a file
+converted (§1.1). Of #324: the packs are ticked on the settings page **Node Packs**. Of #325: a pack's DLL and its permission (§9). What a package records (U3) was decided with #326. Choices marked **U1** to **U7** are visible to users or fix a file
 format; everything else is internal and may change.
 
 | Choice | State |
@@ -28,8 +28,8 @@ A pack is a folder. The folder name has no meaning; the `id` inside counts.
   MyNode.json                     a node definition, as today
   studio_fx/                      a pack
     liberafx-node-pack.json       the definition: who it is, and its operators
-    StudioNodes.dll               optional, later (#325)
-    shaders/*.lsl                 optional, later (#326)
+    StudioNodes.dll               optional, one at most (#325, §9)
+    shaders/*.lsl                 optional (#326)
 ```
 
 Node definitions are read only from the top of the node folder today, so pack folders beside them disturb nothing.
@@ -49,8 +49,8 @@ Node definitions are read only from the top of the node folder today, so pack fo
 }
 ```
 
-- An entry in `operators` has the fields of the built-in pack's `operators.json` (§8.2) plus how it is made: `graph` (#323), later
-  `handler` (#325) or `lsl` (#326). The built-in file has none of these, because its instructions follow from `Operations.json`.
+- An entry in `operators` has the fields of the built-in pack's `operators.json` (§8.2) plus how it is made: exactly one of `graph` (#323),
+  `handler` (#325) and `lsl` (#326). The built-in file has none of these, because its instructions follow from `Operations.json`.
 - The first part of `id` must be the `owner` in `project.lfxsettings`. `libera` is refused.
 - An unknown field, a wrong type or a name used twice refuses the **whole pack**, with file, operator and field. Half a pack is
   never loaded.
@@ -150,7 +150,7 @@ stays an ordinary file in the node folder, and the pack names it in `renderNodes
 
 The page **Settings ▸ Project ▸ Node Packs** has one checkbox a pack, with its comment, version and nodes. A refused pack has no checkbox and shows its
 error. The project's `owner` can be set there, because without it every pack is refused. MCP: `libera_project_settings_file` lists the same packs, and `nodePack` with
-`useNodePack` changes the choice. The DLLs of §8 get their place on the same page with #325.
+`useNodePack` changes the choice. The same page asks for the permission of a pack's DLL (#325, §9).
 
 With A, `convert` and `batch` need a `--project <project.lfxsettings>` option beside `--nodes`; `parameters` has one already.
 
@@ -226,6 +226,8 @@ An operator without a handler is a plain instruction. It can have one lowering h
 Interpreter instructions of #326 are numbered separately (§8.6). A `graph` operator never gets one.
 
 ## 3. What a handler gets and returns
+
+This is the draft of the converter's own side. What a project's DLL gets is §9.
 
 The contract has no way to compute a value. A handler that needs one calls Core's C ABI itself (`libera_vm_evaluate`, shared-contracts §4).
 
@@ -343,12 +345,11 @@ knows only instructions.
 | Not possible | Comes with |
 |---|---|
 | Project operators at all: #320 to #322 only move the built-in ones | #323 |
-| A project's own DLL. The loader and its trust rules do not exist; the interfaces stay `internal` until then, so they can still change | #325 |
 | A project's own `.lsl` instruction | #326 (trial), #327 |
 | The C++ version of an operator in the editor's own preview, which has no C++ of the project (§1.2) | open; preview it in the engine. The editor does not say so yet: a mark on such a node is an open piece of its own |
 | Replacing or changing a built-in operator | not planned |
 | New resource kinds, attributes or uniforms from a pack | not planned |
-| New type rules from JSON; a pack picks one of the existing `typePolicy` names | #325, if a DLL needs one |
+| New type rules; a pack picks one of the existing `typePolicy` names, also for an operator of a DLL | when a pack needs one |
 | Reloading a DLL while the editor runs | not planned; restart, as for editor extensions |
 
 **U6. How is `graph` written?** (Needed for #323, not for #320.) **Decided by the user, 2026-12-20: A**, a short formula such as
@@ -423,3 +424,61 @@ compute a value.
 
 **The issue names stage 1b of #291 as a precondition.** Its definition (`Editor/Assets/Gpu/Layout.json`) exists since request 0089 of the local CI. We see no
 need for it here: a handler returns words, not memory layouts. #326 does need it, because a project shader includes the layout.
+
+## 9. The DLL of a project's pack (#325)
+
+Status: built, 2026-12-23. For the operators that data cannot express: loops, attributes read once for many nodes, constants looked at while
+converting. It works in the editor and on the command line, and nothing of it reaches a game.
+
+### 9.1 The pack file
+
+`"assembly": "StudioNodes.dll"` at the top, and `"handler": true` in each operator that the DLL makes. The name is a file in the pack's own folder, never a path.
+An assembly without such an operator, or the other way round, refuses the pack: nobody shall be asked to trust a file that has nothing to do.
+Ports, types and names stay in the JSON, so the editor can show an operator without running anything.
+
+### 9.2 Trust
+
+**No code of a DLL runs before the user has said yes to exactly its content.** A DLL is a program; there is no sandbox.
+
+| | Rule | Why |
+|---|---|---|
+| What is trusted | the SHA-256 of the DLL, together with the pack's id | a name, a path or a version can be given to another file |
+| One file | the DLL may refer to .NET and `LiberaFx.Nodes.Abstractions` only; read from its metadata, before anybody is asked | otherwise the hash would not cover all the code |
+| What is run | the bytes that were hashed, from memory, not the file a second time | the file could be exchanged in between |
+| Changed content | the permission does not fit any more, at once. The DLL is noticed like every other file of the pack | also after the user's own build; there is no "always trust this folder" |
+| Where the editor keeps it | `LiberaFx/node-pack-dlls.json` in the user's application data | **never in the project**: a project from elsewhere could bring its own permission |
+| Who can give it | the question on the page **Node Packs**, which shows id, file and hash. MCP shows the state and cannot change it | an assistant or a script must not answer for the user |
+| Command line | `--trust-pack <pack id>=<sha256>`. It does not read what the editor saved, and a DLL with another hash stops the command | the same command gives the same result for everybody; a build script names what it has checked |
+
+This replaces `packs.lock.json` of shared-contracts §8.2: a lock file in the repository would have let a project trust itself.
+
+The JSON and the shader files need no permission. A pack whose DLL may not run still gives its formula operators; the others are marked in the graph like
+those of a missing pack, and the message says what to do.
+
+**One content in a process.** Code that has run cannot be taken back, so a DLL that is rebuilt after it ran needs a restart, as decided for editor extensions. Before
+the first run no restart is needed: a yes takes effect at once. The file is never locked, so a build does not fail because the editor is open.
+
+### 9.3 The contract: `LiberaFx.Nodes.Abstractions`
+
+An assembly of its own (U7), without anything of the converter in it. Its assembly version is the API version: another major one, or a newer minor one than the
+program's, is refused when the pack is read.
+
+- `IGpuNodePack.Register` names a handler for each operator with `"handler": true`. A missing, a foreign or a second one is an error of the pack.
+- `IGpuLoweringHandler.Lower` gets all nodes of its operators in one kernel and adds others: constants, attributes, values of the effect, components, and operators whose inputs
+  alone decide their value (the ones that a formula may use, §1.1), with the formula and shader operators of its own pack. It replaces each of its nodes by one value.
+- The builder checks each call: types, inputs, names. `GpuNodeException` is a message for the artist on the node. Every other exception stops this conversion and names the operator; the editor goes on.
+- `NodePackCode.Expand` runs before the formulas, because a handler may use them. The ids start with the operator's full name, as in §1.1.
+- The contract has no maths. It cannot stop a handler from calculating a constant in C#; the difference to Core's result is then the pack's own.
+
+**Left out, because nothing needs it yet.** All of it can be added without breaking a pack:
+
+| Left out | Why |
+|---|---|
+| An instruction handler (§3) | it fills the extra words of an instruction. An operator of a project has an instruction only with `lsl`, whose function gets numbers alone |
+| Settings on a node | a pack operator has inputs only, whatever makes it |
+| Operators with a setting, a resource or state, from a handler | the builder would need their settings |
+| A check while the graph is edited, apart from the conversion | the editor converts a program to check it |
+
+### 9.4 Cost
+
+A project without a pack DLL pays nothing. A DLL is read and hashed with its pack, and started when an operator of a pack is first looked up or listed.

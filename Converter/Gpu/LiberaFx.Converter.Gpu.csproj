@@ -8,4 +8,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="LiberaFx.Converter.Gpu.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- #325: what the DLL of a project's node pack is built against. -->
+    <ProjectReference Include="..\..\SDK\LiberaFx.Nodes.Abstractions\LiberaFx.Nodes.Abstractions.csproj" />
+  </ItemGroup>
 </Project>

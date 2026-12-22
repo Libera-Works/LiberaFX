@@ -57,6 +57,7 @@ internal static class Converter
             string? resourceMap = null, bindingSnapshot = null, targetEngine = null, targetProject = null;
             string? projectSettings = null;
             var nodeFolders = new List<string>();
+            var trusted = new Dictionary<string, string>(StringComparer.Ordinal);
             var libraries = new List<GroupAssetLibrary>();
             for (var index = 3; index < args.Length; index++)
             {
@@ -82,6 +83,11 @@ internal static class Converter
                         break;
                     case "--project" when index + 1 < args.Length && !args[index + 1].StartsWith("--", StringComparison.Ordinal) && projectSettings is null:
                         projectSettings = Path.GetFullPath(args[++index]); break;
+                    case "--trust-pack" when index + 1 < args.Length:
+                        // The content, not only the name: a script goes on with the DLL it was written for, and stops with any other.
+                        if (args[++index].Split('=') is not [{ Length: > 0 } pack, var hash] || !NodePackAssembly.IsHash(hash.ToLowerInvariant()) || !trusted.TryAdd(pack, hash.ToLowerInvariant()))
+                            throw new InvalidDataException($"--trust-pack needs <pack id>=<SHA-256 of its DLL>, once for each pack, not '{args[index]}'.");
+                        break;
                     default: Usage(Console.Error); return 2;
                 }
             }
@@ -89,7 +95,12 @@ internal static class Converter
             if (projectSettings is not null && !File.Exists(projectSettings)) throw new FileNotFoundException($"The project settings file {projectSettings} does not exist.");
             var settings = projectSettings is null ? null : ProjectSettingsFile.Load(projectSettings);
             if (settings is not null) GlobalGameIo.Current = GlobalGameIo.RequireIds(settings.EffectiveGlobalGameIo, projectSettings!);
-            ProjectNodePacks.Use(nodeFolders, settings?.Owner, settings?.NodePacksOff);
+            ProjectNodePacks.Use(nodeFolders, settings?.Owner, settings?.NodePacksOff, trusted);
+            foreach (var (id, hash) in trusted)
+                if (ProjectNodePacks.Found.FirstOrDefault(item => item.Pack?.Id == id)?.Pack is not { Assembly: { } dll })
+                    throw new InvalidDataException($"--trust-pack: no usable pack '{id}' with a DLL is in the --nodes folders.{string.Concat(ProjectNodePacks.Found.Where(item => item.Error is not null).Select(item => " " + item.Error))}");
+                else if (dll.Hash != hash)
+                    throw new InvalidDataException($"--trust-pack: '{dll.Path}' is not the file that was allowed. Its SHA-256 is {dll.Hash}, not {hash}.");
             ExportOptions? export = null;
             if (resourceMap is not null || bindingSnapshot is not null || targetEngine is not null || targetProject is not null)
             {
@@ -241,8 +252,9 @@ internal static class Converter
         writer.WriteLine("       LiberaFxConverter batch-list <effects.txt> <output-directory> [options]");
         writer.WriteLine("List: one input project per line, optionally TAB + relative output.lfxp. Input paths are relative to the list file. Blank lines and # comments are ignored.");
         writer.WriteLine("Every graph (Spawnable Groups, Direct Draws, CPU/GPU particles, Fluid 2D/3D, World Fields, Topologies, Point Sets) uses the same package compiler as the editor.");
-        writer.WriteLine("Options: --force  --groups <directory> (repeatable)  --nodes <directory> (repeatable)  --project <project.lfxsettings>  --embedded-groups");
+        writer.WriteLine("Options: --force  --groups <directory> (repeatable)  --nodes <directory> (repeatable)  --project <project.lfxsettings>  --trust-pack <pack id>=<sha256> (repeatable)  --embedded-groups");
         writer.WriteLine("--project names the project settings file: its owner, its Global Game I/O list, and the node packs in the --nodes folders that the project does not use (nodePacksOff).");
+        writer.WriteLine("--trust-pack <pack id>=<sha256> (repeatable) allows the DLL of a node pack to run, when its content has this SHA-256. A DLL is a program; without this option none runs, whatever the project says.");
         writer.WriteLine("Linked groups use the latest library versions by default. --embedded-groups explicitly uses frozen embedded versions.");
         writer.WriteLine("The standard modules need no option. A --groups copy of one is accepted when equal and refused when different.");
         writer.WriteLine("Source projects and group libraries are never modified.");

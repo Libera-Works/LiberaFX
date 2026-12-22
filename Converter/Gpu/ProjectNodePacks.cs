@@ -3,18 +3,33 @@ namespace LiberaFx.Converter.Gpu;
 /// <summary>A pack folder found beside the node definitions: read, or refused with <paramref name="Error"/>.</summary>
 public sealed record FoundNodePack(string File, NodePackFile? Pack, string? Error);
 
-/// <summary>An operator of a pack that is installed and not switched off, with the others its formula may call.</summary>
-internal sealed record UsableOperator(NodePackOperator Operator, IReadOnlyDictionary<string, NodePackOperator> Pack);
+/// <summary>An operator of a pack that is installed and not switched off, with the others its formula may call, or the code that makes it.</summary>
+internal sealed record UsableOperator(NodePackOperator Operator, IReadOnlyDictionary<string, NodePackOperator> Pack, NodePackCode? Code);
 
 /// <summary>
 /// #323: the project's own node packs: the folders in the node folder that hold <see cref="NodePackFile.FileName"/>, and which of them the
 /// project settings switch off. Nothing is read until an operator that is not built-in is asked about, or a list is shown.
+/// #325: the DLL of a pack runs only when the caller of <see cref="Use"/> says that the user trusts exactly its content. That must never
+/// come from a file of the project.
 /// </summary>
 public static class ProjectNodePacks
 {
-    private sealed record State(IReadOnlyCollection<string> Off, Lazy<IReadOnlyList<FoundNodePack>> Found,
-        Lazy<IReadOnlyDictionary<GpuOp, UsableOperator>> Usable);
-    private static State _state = new([], new([]), new(new Dictionary<GpuOp, UsableOperator>()));
+    private sealed record State(IReadOnlyCollection<string> Off, IReadOnlyDictionary<string, string> Trusted, Lazy<IReadOnlyList<FoundNodePack>> Found)
+    {
+        // The only place that runs the DLL of a pack.
+        public Lazy<IReadOnlyDictionary<string, (NodePackCode? Code, string? Error)>> Codes => field ??= new(() =>
+            Used.Where(Trusts).ToDictionary(pack => pack.Id, pack => pack.Assembly!.Load(pack), StringComparer.Ordinal));
+        public Lazy<IReadOnlyDictionary<GpuOp, UsableOperator>> Usable => field ??= new(() => Used.SelectMany(pack =>
+        {
+            var operators = pack.Operators.ToDictionary(item => item.Id, StringComparer.Ordinal);
+            var code = Trusts(pack) ? Codes.Value[pack.Id].Code : null;
+            return pack.Operators.Where(item => !item.Handler || code is not null).Select(item => new UsableOperator(item, operators, item.Handler ? code : null));
+        }).ToDictionary(item => item.Operator.Descriptor.Op));
+        public IEnumerable<NodePackFile> Used => Found.Value.Select(item => item.Pack).OfType<NodePackFile>().Where(pack => !Off.Contains(pack.Id));
+        public bool Trusts(NodePackFile pack) => pack.Assembly is { } dll && Trusted.GetValueOrDefault(pack.Id) == dll.Hash;
+        public string? DllError(string pack) => Codes.Value.GetValueOrDefault(pack).Error;
+    }
+    private static State _state = new([], new Dictionary<string, string>(), new([]));
 
     /// <summary>The packs found, in the order of their paths.</summary>
     public static IReadOnlyList<FoundNodePack> Found => Volatile.Read(ref _state).Found.Value;
@@ -22,26 +37,20 @@ public static class ProjectNodePacks
     /// <summary>Takes the packs as they are on disk now, so a changed operator reaches every effect at its next conversion (U4).</summary>
     /// <param name="folders">The node folders. Only their direct sub-folders are searched.</param>
     /// <param name="off">The ids of the packs the project does not use.</param>
+    /// <param name="trusted">#325: by pack id, the SHA-256 of the one DLL content that the user allows to run. Null: no DLL runs.</param>
     /// <returns>Whether something that was read before is different now: results made with it are old.</returns>
-    public static bool Use(IEnumerable<string> folders, string? owner, IReadOnlyCollection<string>? off = null)
+    public static bool Use(IEnumerable<string> folders, string? owner, IReadOnlyCollection<string>? off = null, IReadOnlyDictionary<string, string>? trusted = null)
     {
         var list = folders.ToArray();
-        IReadOnlyCollection<string> notUsed = off ?? [];
-        var found = new Lazy<IReadOnlyList<FoundNodePack>>(() => Read(list, owner));
         var before = Volatile.Read(ref _state);
-        var now = new State(notUsed, found, new(() => found.Value.Select(item => item.Pack).OfType<NodePackFile>()
-            .Where(pack => !notUsed.Contains(pack.Id)).SelectMany(pack =>
-            {
-                var operators = pack.Operators.ToDictionary(item => item.Id, StringComparer.Ordinal);
-                return pack.Operators.Select(item => new UsableOperator(item, operators));
-            }).ToDictionary(item => item.Operator.Descriptor.Op)));
+        var now = new State(off ?? [], trusted ?? new Dictionary<string, string>(), new(() => Read(list, owner)));
         Volatile.Write(ref _state, now);
         // Not read before: nothing was made with the packs, and they are still not read.
         return before.Found.IsValueCreated && !Contents(before).SequenceEqual(Contents(now));
     }
 
     private static IEnumerable<string> Contents(State state) =>
-        state.Found.Value.Where(item => item.Pack is null || !state.Off.Contains(item.Pack.Id)).Select(item => item.Pack is { } pack ? pack.Id + pack.ContentHash : item.Error!)
+        state.Found.Value.Where(item => item.Pack is null || !state.Off.Contains(item.Pack.Id)).Select(item => item.Pack is { } pack ? pack.Id + pack.ContentHash + state.Trusts(pack) : item.Error!)
             .Concat(state.Found.Value.Where(item => item.Pack is not null && state.Off.Contains(item.Pack.Id)).Select(item => "off " + item.Pack!.Id));
 
     /// <summary>The packs of other folders than the ones in use, for example of a project that is not the active one.</summary>
@@ -71,7 +80,12 @@ public static class ProjectNodePacks
 
     public static bool IsUsed(string pack) => !Volatile.Read(ref _state).Off.Contains(pack);
 
-    /// <summary>The operators of the installed packs that are not switched off.</summary>
+    /// <summary>#325: whether the user allows the DLL of this pack to run, with the content it has now.</summary>
+    public static bool IsTrusted(NodePackFile pack) => Volatile.Read(ref _state).Trusts(pack);
+    /// <summary>Why the trusted DLL of a pack in use does not work; null when it does, or when it may not run.</summary>
+    public static string? DllError(string pack) => Volatile.Read(ref _state).DllError(pack);
+
+    /// <summary>The operators that can be converted: of the installed packs that are not switched off, without those of a DLL that may not run.</summary>
     public static IEnumerable<NodePackOperator> Usable => Volatile.Read(ref _state).Usable.Value.Values.Select(item => item.Operator);
     internal static UsableOperator? Operator(GpuOp op) => GpuOperatorNames.IsFromPack(op) ? Volatile.Read(ref _state).Usable.Value.GetValueOrDefault(op) : null;
     internal static UsableOperator? Operator(string name) =>
@@ -111,6 +125,10 @@ public static class ProjectNodePacks
         var found = state.Found.Value;
         if (found.FirstOrDefault(item => item.Pack?.Id == pack)?.Pack is { } here)
             return state.Off.Contains(pack) ? $"'{name}' needs node pack '{pack}', which is switched off in the project settings."
+                : here.Assembly is { } dll && here.Operators.Any(item => item.Handler && item.Descriptor.FullName == name)
+                    ? state.Trusts(here) ? $"'{name}' needs '{dll.Name}' of node pack '{pack}', which cannot be used: {state.DllError(pack)}."
+                        : $"'{name}' needs '{dll.Name}' of node pack '{pack}', which is not trusted with its present content. A DLL is a program that runs on this computer; " +
+                          $"allow it only when you know where it comes from. Editor: Settings, Node Packs. Command line: --trust-pack {pack}={dll.Hash}"
                 : $"'{name}' is not an operator of pack '{pack}' {here.Version}.";
         // A refused file may be the pack that is missed; its own message says what to repair.
         var refused = string.Concat(found.Where(item => item.Error is not null).Select(item => " " + item.Error));

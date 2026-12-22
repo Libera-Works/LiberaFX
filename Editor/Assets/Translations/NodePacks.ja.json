@@ -7,5 +7,13 @@
   "NodePacks.Settings.SaveOwner": "保存",
   "NodePacks.Settings.Version": "バージョン {0}",
   "NodePacks.Settings.Nodes": "ノード: {0}",
-  "NodePacks.Settings.Refused": "このパックは使えません"
+  "NodePacks.Settings.Refused": "このパックは使えません",
+  "NodePacks.Dll.Allow": "{0} をこのコンピューターで実行することを許可する",
+  "NodePacks.Dll.Waiting": "許可するまで、次のノードは一覧に出ず、変換もできません: {0}",
+  "NodePacks.Dll.Changed": "許可したあとでファイルが変わったので、もう実行されません。",
+  "NodePacks.Dll.Error": "この DLL は使えません: {0}",
+  "NodePacks.Dll.Title": "このプロジェクトのプログラムを許可しますか？",
+  "NodePacks.Dll.Question": "この DLL はプログラムです。そのノードを一覧に出すときや、使っているエフェクトを変換するときに、あなたの権限で、サンドボックスなしで動きます。作った人が分かっているときだけ許可してください。許可は、このコンピューターと、今のファイルの内容に対してだけ有効です。ファイルが変わると、もう一度確認します。プロジェクトと一緒に許可が届くことはありません。",
+  "NodePacks.Dll.Confirm": "このファイルを許可",
+  "NodePacks.Dll.Cancel": "許可しない"
 }

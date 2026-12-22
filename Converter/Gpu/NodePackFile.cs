@@ -13,6 +13,8 @@ public sealed record NodePackOperator(string Id, GpuOperationDescriptor Descript
     public string? Cpu { get; init; }
     /// <summary>#328: the project's nodes that are this operator, by their full name (<c>Namespace.Kind</c>).</summary>
     public IReadOnlyList<NodePackNode> RenderNodes { get; init; } = [];
+    /// <summary>#325: the pack's DLL makes it (<see cref="NodePackFile.Assembly"/>), instead of <see cref="Graph"/>.</summary>
+    public bool Handler { get; init; }
     internal DslExpression Formula { get; init; } = new DslLiteral(0, GpuType.Float, new(0, 0));
 }
 
@@ -29,12 +31,14 @@ public sealed partial record NodePackFile(string Id, string Version, string File
     /// <summary>#326: the pack's shader files and their hash; null without an operator that has <c>lsl</c>.</summary>
     public IReadOnlyList<NodePackShaderFile> Shaders { get; init; } = [];
     public string? ShaderSource { get; init; }
+    /// <summary>#325: the pack's DLL; null without one. Reading a pack never runs it.</summary>
+    public NodePackAssembly? Assembly { get; init; }
     public const string FileName = "liberafx-node-pack.json";
-    /// <summary>The hash of the file as it was read.</summary>
+    /// <summary>The hash of the pack as it was read, with its shaders and its DLL.</summary>
     public string ContentHash { get; init; } = "";
     private const int MaximumBytes = 4 * 1024 * 1024;
-    private static readonly string[] PackKeys = ["schemaVersion", "id", "version", "comment", "operators"];
-    private static readonly string[] OperatorKeys = ["id", "displayName", "typePolicy", "inputs", "minInputs", "maxInputs", "comment", "graph", "lsl", "cpu", "renderNodes"];
+    private static readonly string[] PackKeys = ["schemaVersion", "id", "version", "comment", "assembly", "operators"];
+    private static readonly string[] OperatorKeys = ["id", "displayName", "typePolicy", "inputs", "minInputs", "maxInputs", "comment", "graph", "lsl", "handler", "cpu", "renderNodes"];
     private static readonly string[] NodeKeys = ["node", "inputs"];
     private static readonly string[] InputKeys = ["id", "type", "default", "optional", "min", "max"];
 
@@ -93,7 +97,7 @@ public sealed partial record NodePackFile(string Id, string Version, string File
             var bytes = System.IO.File.ReadAllBytes(path);
             using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { AllowDuplicateProperties = false });
             var pack = Parse(document.RootElement, path, owner);
-            return pack with { ContentHash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)) + pack.ShaderSource };
+            return pack with { ContentHash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)) + pack.ShaderSource + pack.Assembly?.Hash };
         }
         catch (JsonException ex) { throw new InvalidDataException($"{path}: {ex.Message}", ex); }
     }
@@ -114,11 +118,18 @@ public sealed partial record NodePackFile(string Id, string Version, string File
                 .FirstOrDefault(group => group.Count() > 1) is { } shared)
             throw new InvalidDataException($"{path}: the node '{shared.Key}' is in \"renderNodes\" of {string.Join(" and ", shared.Select(link => $"'{link.Id}'"))}; a node is one operator.");
         var pack = operators.ToDictionary(item => item.Id, StringComparer.Ordinal);
-        foreach (var item in operators.Where(item => item.Lsl is null)) NodePackFormula.Check(item, pack, $"{path}, operator '{item.Id}'");
-        if (operators.All(item => item.Lsl is null)) return new(id!, version!, path, operators) { Comment = comment };
+        foreach (var item in operators.Where(item => item is { Lsl: null, Handler: false })) NodePackFormula.Check(item, pack, $"{path}, operator '{item.Id}'");
+        foreach (var item in operators.Where(item => item.Handler)) NodePackFormula.CheckTypes(item, $"{path}, operator '{item.Id}'");
+        var dll = Text(root, "assembly", path, optional: true);
+        if (dll is null && operators.FirstOrDefault(item => item.Handler) is { } alone)
+            throw new InvalidDataException($"{path}, operator '{alone.Id}': \"handler\" needs the pack's \"assembly\", the name of its DLL.");
+        // Nothing would ever call it, and the user would be asked to trust it all the same.
+        if (dll is not null && operators.All(item => !item.Handler)) throw new InvalidDataException($"{path}: no operator has \"handler\": true, so \"assembly\" '{dll}' has nothing to do.");
+        var assembly = dll is null ? null : NodePackAssembly.Read(path, dll);
+        if (operators.All(item => item.Lsl is null)) return new(id!, version!, path, operators) { Comment = comment, Assembly = assembly };
         var shaders = NodePackShader.Read(path);
         NodePackShader.Check(id!, path, operators, shaders);
-        return new(id!, version!, path, operators) { Comment = comment, Shaders = shaders, ShaderSource = NodePackShader.Source(shaders) };
+        return new(id!, version!, path, operators) { Comment = comment, Assembly = assembly, Shaders = shaders, ShaderSource = NodePackShader.Source(shaders) };
     }
 
     private static NodePackOperator Operator(JsonElement item, string path, string pack)
@@ -140,21 +151,24 @@ public sealed partial record NodePackFile(string Id, string Version, string File
             throw new InvalidDataException($"{where}: {policy} takes {(count.Least == count.Most ? $"{count.Least}" : $"{count.Least} to {count.Most}")} inputs, not {(least == most ? $"{most}" : $"{least} to {most}")}.");
         var comment = Text(item, "comment", where, optional: true) ?? "";
         var lsl = Text(item, "lsl", where, optional: true);
-        if (lsl is not null && item.TryGetProperty("graph", out _)) throw new InvalidDataException($"{where}: \"graph\" and \"lsl\" cannot be used together.");
-        var graph = lsl is null ? Text(item, "graph", where)! : "";
+        var handler = item.TryGetProperty("handler", out var made);
+        if (handler && made.ValueKind != JsonValueKind.True) throw new InvalidDataException($"{where}: \"handler\" can only be true.");
+        string[] ways = [.. new[] { "graph", "lsl", "handler" }.Where(way => item.TryGetProperty(way, out _))];
+        if (ways.Length > 1) throw new InvalidDataException($"{where}: \"{ways[0]}\" and \"{ways[1]}\" cannot be used together.");
+        var graph = lsl is null && !handler ? Text(item, "graph", where)! : "";
         if (graph.Length > NodePackFormula.MaximumLength) throw new InvalidDataException($"{where}: \"graph\" is longer than {NodePackFormula.MaximumLength} characters.");
         var formula = (DslExpression)new DslLiteral(0, GpuType.Float, new(0, 0));
-        try { if (lsl is null) formula = GpuDsl.ParseFormula(graph); }
+        try { if (lsl is null && !handler) formula = GpuDsl.ParseFormula(graph); }
         catch (GpuValidationException error) { throw new InvalidDataException(NodePackFormula.Message(where, graph, error.Diagnostics[0]), error); }
         var nodes = item.TryGetProperty("renderNodes", out _) ? List(item, "renderNodes", where).Select(node => Node(node, where)).ToArray() : [];
         var cpu = Text(item, "cpu", where, optional: true);
-        NodePackCpu.Require(cpu, lsl is not null, nodes, where);
+        NodePackCpu.Require(cpu, lsl is not null ? "is a shader function (\"lsl\")" : handler ? "is made by the pack's DLL (\"handler\")" : null, nodes, where);
         var fullName = $"{pack}/{id}";
         return new(id, new(GpuOperatorNames.Number(fullName), least, most, policy)
         {
             FullName = fullName, DisplayName = Text(item, "displayName", where, optional: true) ?? id, Inputs = inputs,
             Outputs = NodePackFormula.ResultType(policy) is { } result ? [new("result", result)] : []
-        }, comment, graph) { Formula = formula, Lsl = lsl, Cpu = cpu, RenderNodes = nodes };
+        }, comment, graph) { Formula = formula, Lsl = lsl, Handler = handler, Cpu = cpu, RenderNodes = nodes };
     }
 
     private static NodePackNode Node(JsonElement item, string where)

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- #325: the DLL of a node pack, as a project would build it. The tests copy it beside a liberafx-node-pack.json; nothing references it. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- The module initializer is the point: code that runs before anything of the pack is called. -->
+    <NoWarn>$(NoWarn);CA2255</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\SDK\LiberaFx.Nodes.Abstractions\LiberaFx.Nodes.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

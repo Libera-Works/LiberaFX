@@ -81,6 +81,7 @@ internal static class NodePackTests
             Dispatcher.UIThread.RunJobs();
             Require(!Marked() && vm.Diagnostics.Count == 0, "The repaired operator works again");
             SettingsPage(model, vm, Marked, folder, settings, captureDirectory);
+            DllPage(model, vm, folder, settings, captureDirectory);
         }
         finally
         {
@@ -167,6 +168,94 @@ internal static class NodePackTests
                 }
         }
         finally { page.Close(); }
+    }
+
+    // #325: the DLL of a pack runs only after a yes to a question that shows the file, and no longer when the file changes.
+    private static void DllPage(MainViewModel model, LiberaFx.ViewModels.Panels.GpuWorkspaceViewModel vm, string folder, string settings, string? captureDirectory)
+    {
+        const string id = "studio.nodes.code", runs = "liberafx.test.pack.runs";
+        static int Runs() => AppContext.GetData(runs) as int? ?? 0;
+        AppContext.SetData("liberafx.test.pack.mistake", "pulse"); // the test DLL then makes the operator Pulse
+        var page = new SettingsWindow { DataContext = model };
+        page.Show();
+        try
+        {
+            page.FindControl<TabControl>("SettingsTabs")!.SelectedItem = page.FindControl<TabItem>("NodePacksTab");
+            var directory = Directory.CreateDirectory(Path.Combine(folder, "code")).FullName;
+            var dll = Path.Combine(directory, "StudioTestNodes.dll");
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "TestPack", "StudioTestNodes.dll"), dll);
+            File.WriteAllText(Path.Combine(directory, NodePackFile.FileName), """
+                { "schemaVersion": 1, "id": "studio.nodes.code", "version": "2.0.0", "comment": "Made in C#", "assembly": "StudioTestNodes.dll", "operators": [
+                  { "id": "Pulse", "displayName": "Code Pulse", "typePolicy": "FloatUnary", "inputs": [{ "id": "time", "type": "Float" }], "handler": true }] }
+                """);
+            NodePackFile? Found() => ProjectNodePacks.Found.Select(item => item.Pack).SingleOrDefault(pack => pack?.Id == id);
+            CheckBox? Allow() => page.FindControl<StackPanel>("NodePackRows")!.GetVisualDescendants().OfType<CheckBox>().SingleOrDefault(box => box.Tag is NodePackFile { Id: id });
+            bool Offered() => vm.Palette.Any(item => item.FullName == id + "/Pulse");
+            string Shown() => string.Join(" | ", page.FindControl<StackPanel>("NodePackRows")!.GetVisualDescendants().OfType<TextBlock>().Select(item => item.Text));
+            JsonElement Mcp()
+            {
+                var call = SharedPointMcpTools.SettingsFile(model);
+                WaitFor(() => call.IsCompleted);
+                return JsonDocument.Parse(call.GetAwaiter().GetResult()).RootElement.GetProperty("nodePacks").EnumerateArray().Single(item => item.TryGetProperty("id", out var name) && name.GetString() == id).GetProperty("dll");
+            }
+            void Capture(Window window, string name)
+            {
+                if (captureDirectory is null) return;
+                window.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+                using var bitmap = new RenderTargetBitmap(new PixelSize((int)window.Bounds.Width, (int)window.Bounds.Height));
+                bitmap.Render(window);
+                bitmap.Save(Path.Combine(Directory.CreateDirectory(captureDirectory).FullName, name + ".png"), PngBitmapEncoderOptions.Default);
+            }
+            // Ticks the box and answers the question.
+            void Answer(string button)
+            {
+                var box = Allow()!;
+                box.IsChecked = true;
+                box.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                WaitFor(() => page.OwnedWindows.Count > 0);
+                var question = page.OwnedWindows.Single();
+                var text = string.Join(" ", question.GetVisualDescendants().OfType<TextBlock>().Select(item => item.Text));
+                Require(text.Contains(Found()!.Assembly!.Hash) && text.Contains(dll) && text.Contains(id), "The question shows what is allowed: " + text);
+                Require(Allow()!.IsChecked == false && Runs() == 0, "Nothing is allowed while it is open");
+                Capture(question, "node-pack-dll-question");
+                question.GetVisualDescendants().OfType<Button>().Single(item => item.Name == button).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                WaitFor(() => page.OwnedWindows.Count == 0);
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            WaitFor(() => Allow() is not null);
+            Require(Allow() is { IsChecked: false } && !Offered() && Shown().Contains("Code Pulse"), "A new DLL is not allowed, and the page says what waits for it: " + Shown());
+            Require(!Mcp().GetProperty("allowed").GetBoolean() && Runs() == 0, "MCP sees it and cannot allow it");
+            Capture(page, "settings-node-pack-dll");
+            Answer("NodePackDllCancel");
+            Require(Allow() is { IsChecked: false } && !Offered() && Runs() == 0, "A no changes nothing");
+            Answer("NodePackDllAllow");
+            Require(Allow() is { IsChecked: true } && Offered() && Runs() == 1 && Mcp().GetProperty("allowed").GetBoolean(), "A yes takes effect at once: " + Shown());
+            Require(!File.ReadAllText(settings).Contains("code", StringComparison.OrdinalIgnoreCase) && model.NodeDefinitions.Trust.Read().Keys.SequenceEqual([id]), "The permission is the user's, and not in the project");
+            vm.Add(vm.Palette.Single(item => item.FullName == id + "/Pulse").Op, GpuType.Float);
+            Require(vm.TryCompile(out _), "The node of the DLL is converted: " + vm.Status);
+
+            // A rebuilt DLL: the editor notices it by itself, and asks again.
+            File.AppendAllText(dll, " ");
+            WaitFor(() => Allow()?.IsChecked == false);
+            Require(!Offered() && !vm.TryCompile(out _) && vm.Diagnostics.Any(item => item.Message.Contains("not trusted")), "Another content is not allowed: " + string.Join(" ", vm.Diagnostics));
+            Require(Shown().Contains(model.Localization.Get("NodePacks.Dll.Changed")), "The page says why: " + Shown());
+            // The first content again is the one that was allowed; then the user takes the permission back.
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "TestPack", "StudioTestNodes.dll"), dll, true);
+            WaitFor(() => Allow()?.IsChecked == true);
+            Require(Offered(), "The allowed content is still allowed");
+            var used = Allow()!;
+            used.IsChecked = false;
+            used.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            WaitFor(() => Allow()?.IsChecked == false);
+            Require(!Offered() && model.NodeDefinitions.Trust.Read().Count == 0 && page.OwnedWindows.Count == 0, "Taken back without a question");
+        }
+        finally
+        {
+            page.Close();
+            AppContext.SetData("liberafx.test.pack.mistake", null);
+        }
     }
 
     // The catalog waits with a timer, which needs the message loop.

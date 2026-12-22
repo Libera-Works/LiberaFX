@@ -131,6 +131,7 @@ internal static partial class Program
             Run("node packs: what the registry and the lowering builder refuse (#320)", VerifyNodePacks);
             Run("node pack files: read whole or refused whole, and what their nodes say (#323)", VerifyNodePackFiles);
             Run("node pack formulas: what they refuse, where, and that they give the hand-made nodes (#323)", VerifyNodePackFormulas);
+            Run("node pack DLLs: run only with permission for exactly their content, and give the hand-made nodes (#325)", VerifyNodePackDlls);
             Run("the longest lifetime of GPU particles", VerifyLifetimeBounds);
             Run("Finish State uniforms", VerifyFinishUniforms);
             Run("Matrix pins, lowering and Decompose Transform (#182)", VerifyMatrices);

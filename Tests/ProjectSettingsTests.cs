@@ -98,6 +98,7 @@ internal static class ProjectSettingsTests
         {
             var start = new System.Diagnostics.ProcessStartInfo(TestEnvironment.ConverterExecutable())
                 { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true };
+            start.Environment["LIBERAFX_TEST_PACK"] = "pulse"; // the test DLL then makes the operator Pulse
             foreach (var argument in (string[])["convert", effect, output, .. options]) start.ArgumentList.Add(argument);
             using var process = System.Diagnostics.Process.Start(start)!;
             var reading = process.StandardError.ReadToEndAsync();
@@ -136,6 +137,30 @@ internal static class ProjectSettingsTests
         Require(!first.SequenceEqual(Converted()), "a changed formula changes the package");
         Pack("Pulse");
         Require(first.SequenceEqual(Converted()), "the first formula gives the first package again");
+
+        // #325: the operator is made by the pack's DLL. Only an argument with the hash of exactly this file lets it run.
+        string[] project = ["--nodes", nodes, "--project", path];
+        var dll = Path.Combine(Path.GetDirectoryName(pack)!, "StudioTestNodes.dll");
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "TestPack", "StudioTestNodes.dll"), dll);
+        File.WriteAllText(pack, """
+            { "schemaVersion": 1, "id": "studio.nodes.fx", "version": "1.2.0", "assembly": "StudioTestNodes.dll", "operators": [
+              { "id": "Pulse", "typePolicy": "FloatUnary", "inputs": [{ "id": "time", "type": "Float" }], "handler": true }] }
+            """);
+        string Trust() => "--trust-pack studio.nodes.fx=" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(dll)));
+        var allowed = Trust();
+        Says(project, "is not trusted", allowed);
+        Says([.. project, .. allowed.Split(' ')]);
+        foreach (var package in Packages()) File.Delete(package);
+        File.AppendAllText(dll, " ");
+        Says([.. project, .. allowed.Split(' ')], "is not the file that was allowed", Trust().Split('=')[1]);
+        Says([.. project, "--trust-pack", "studio.nodes.fx"], "<pack id>=<SHA-256 of its DLL>");
+        Says([.. project, "--trust-pack", "studio.nodes.sky=" + new string('0', 64)], "no usable pack 'studio.nodes.sky'");
+        // What a user allowed in the editor does not count here: the same command must give the same result for everyone.
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT"))) return; // never touch the user's own list
+        var trust = new LiberaFx.Services.Extensions.NodePackTrustStore();
+        trust.Set("studio.nodes.fx", Trust().Split('=')[1]);
+        try { Says(project, "is not trusted"); }
+        finally { trust.Set("studio.nodes.fx", null); }
         Pack("Other");
         Says(["--nodes", nodes, "--project", path], "is not an operator of pack 'studio.nodes.fx' 1.2.0");
         File.WriteAllText(pack, "{}");

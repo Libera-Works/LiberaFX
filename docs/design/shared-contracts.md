@@ -497,6 +497,8 @@ hooks, every operator that is "C# by nature" today becomes pack code instead of 
 
 - The editor looks in two places: the profile's pack folders (next to the node definitions directory) and the bundled
   `libera.*` packs.
+- **Built with #325, and different from the two next points in one respect:** the command line trusts what its arguments name, not a file in the project.
+  See [node-pack-contract.md](node-pack-contract.md) §9.2.
 - The DLL loads only after explicit trust. The data parts (JSON and `.lsl`) need no trust.
 - The headless converter has no UI. It trusts what the project's `packs.lock.json` lists: id, version and DLL hash.
   CI checks that file into the repository.

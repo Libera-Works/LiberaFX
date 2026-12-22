@@ -41,14 +41,14 @@ internal static class NodePackCpu
     /// <summary>The values a node of a CPU graph can hand to an operator.</summary>
     public static bool Carries(GpuType type) => type is GpuType.Float or GpuType.Float2 or GpuType.Float3 or GpuType.Float4;
 
-    /// <summary>Checks the fields as they are written. Throws InvalidDataException.</summary>
-    public static void Require(string? cpu, bool isShader, IReadOnlyList<NodePackNode> nodes, string where)
+    /// <summary>Checks the fields as they are written. <paramref name="notFormula"/>: what the operator is instead of a formula. Throws InvalidDataException.</summary>
+    public static void Require(string? cpu, string? notFormula, IReadOnlyList<NodePackNode> nodes, string where)
     {
         if (cpu is null) return;
         if (cpu != Graph && !Guid.TryParseExact(cpu, "D", out _))
             throw new InvalidDataException($"{where}: \"cpu\" '{cpu}' is neither \"{Graph}\" nor the \"typeId\" of a custom node.");
-        if (cpu == Graph && isShader)
-            throw new InvalidDataException($"{where}: \"cpu\": \"{Graph}\" plays the formula, but this operator is a shader function (\"lsl\"). Write its C++ version as a custom node and give that node's \"typeId\", or leave \"cpu\" out: only the GPU has it then.");
+        if (cpu == Graph && notFormula is not null)
+            throw new InvalidDataException($"{where}: \"cpu\": \"{Graph}\" plays the formula, but this operator {notFormula}. Write its C++ version as a custom node and give that node's \"typeId\", or leave \"cpu\" out: only the GPU has it then.");
         if (nodes.Count == 0)
             throw new InvalidDataException($"{where}: \"cpu\" needs \"renderNodes\": a CPU graph is made of nodes, so the operator needs a node definition file that it names there.");
     }

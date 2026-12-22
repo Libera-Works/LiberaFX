@@ -297,6 +297,7 @@ public static class GpuDsl
         {
             var d = target.Descriptor;
             if (target.Lsl is not null) throw Error($"'{target.Id}' is made by a shader function; a formula cannot call it.", c.Span);
+            if (target.Handler) throw Error($"'{target.Id}' is made by the pack's DLL; a formula cannot call it.", c.Span);
             if (formula!.Calls.Contains(target.Id))
                 throw FormulaError($"'{target.Id}' calls itself: {string.Join(" → ", [.. formula.Calls.SkipWhile(name => name != target.Id), target.Id])}.", c.Span);
             if (c.Arguments.Count < d.MinInputs || c.Arguments.Count > d.MaxInputs)
@@ -319,10 +320,7 @@ public static class GpuDsl
         private void RequireFormulaFunction(DslCall c)
         {
             if (c.Name is "float2" or "float3" or "float4") return;
-            if (GpuOperationRegistry.TryGetDslOperation(c.Name, out var op) && op != GpuOp.FCurve && GpuOperationRegistry.Operations[op].Policy is
-                TypePolicy.ArithmeticBroadcast or TypePolicy.FloatBroadcast or TypePolicy.FloatUnary or TypePolicy.NumericUnary or TypePolicy.VectorUnary or
-                TypePolicy.Length or TypePolicy.Compose or TypePolicy.Select or TypePolicy.Random or TypePolicy.Dot or TypePolicy.Cross or TypePolicy.Distance or
-                TypePolicy.Remap or TypePolicy.GradientNoise or TypePolicy.FractalNoise or TypePolicy.ScalarComparison or TypePolicy.Logic or TypePolicy.Choose) return;
+            if (GpuOperationRegistry.TryGetDslOperation(c.Name, out var op) && NodePackFormula.FollowsInputs(GpuOperationRegistry.Operations[op])) return;
             if (NodePackFormula.IsFunction(c.Name))
                 throw Error($"A formula cannot use '{c.Name}': its value does not depend on its inputs alone. Add an input and wire the value to it.", c.Span, id);
             var near = GpuOperationRegistry.Operations.Values.Select(d => d.DslName).Concat(formula!.Pack.Keys)

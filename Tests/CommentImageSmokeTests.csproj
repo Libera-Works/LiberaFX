@@ -19,10 +19,13 @@
     <None Update="PastAssets\**\*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="PastAssets\**\*.lfxproj" Link="PastAssets\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\Editor\LiberaFx.csproj" />
+    <!-- #325: built and copied, not referenced: the tests use it as the DLL of a node pack. -->
+    <ProjectReference Include="..\Converter\Gpu.Tests.Pack\StudioTestNodes.csproj" ReferenceOutputAssembly="false" OutputItemType="TestPackDll" />
     <ProjectReference Include="..\SDK\LiberaFx.Shaders.Backends\LiberaFx.Shaders.Backends.csproj" />
     <ProjectReference Include="..\Converter\UnrealExport\LiberaGpu.UnrealExport.csproj" />
     <ProjectReference Include="..\Samples\Extensions.RedmineCrash\Extensions.RedmineCrash.csproj" />
     <None Include="..\Core\examples\**\*.json"
           Link="Core\examples\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <Target Name="CopyTestPack" AfterTargets="Build"><Copy SourceFiles="@(TestPackDll)" DestinationFolder="$(OutDir)TestPack" SkipUnchangedFiles="true" /></Target>
 </Project>

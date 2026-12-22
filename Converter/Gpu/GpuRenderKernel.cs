@@ -122,7 +122,7 @@ public static class GpuRenderKernel
                 Add("Scalability needs five finite values (Low, Medium, High, Ultra, Cinematic).", node.Id);
         }
         if (errors.Count != 0) throw new GpuValidationException(errors);
-        kernel = GpuScalabilityLowering.LowerKernel(NodePackFormula.Expand(kernel));
+        kernel = GpuScalabilityLowering.LowerKernel(NodePackFormula.Expand(kernel, attributes));
         if (kernel.Stage != KernelStage.Render) Add("A render kernel must use the Render stage.");
         if (kernel.Nodes.Count > MaximumNodes) Add($"A GPU Render Graph is limited to {MaximumNodes} operations.");
         var declared = attributes.ToDictionary(a => a.Id, a => a.Type, StringComparer.Ordinal);

@@ -65,6 +65,7 @@ public partial class SettingsWindow
             if (pack.Comment.Length > 0) rows.Children.Add(new TextBlock { Text = pack.Comment, TextWrapping = TextWrapping.Wrap });
             Label(text.Get("NodePacks.Settings.Version", pack.Version));
             Label(text.Get("NodePacks.Settings.Nodes", string.Join(", ", pack.Operators.Select(item => item.Descriptor.DisplayName))));
+            if (pack.Assembly is { } dll && ProjectNodePacks.IsUsed(pack.Id)) AddDll(pack, dll);
         }
         else
         {
@@ -72,6 +73,22 @@ public partial class SettingsWindow
             refused.Classes.Add("editor-heading");
             rows.Children.Add(refused);
             Label(found.Error!, this.FindResource("EffectErrorBrush") as IBrush ?? Brushes.Red);
+        }
+        void AddDll(NodePackFile pack, NodePackAssembly dll)
+        {
+            var trusted = ProjectNodePacks.IsTrusted(pack);
+            var allow = new CheckBox { Content = text.Get("NodePacks.Dll.Allow", dll.Name), IsChecked = trusted };
+            AutomationProperties.SetName(allow, text.Get("NodePacks.Dll.Allow", dll.Name));
+            allow.Click += OnAllowNodePackDllClick;
+            allow.Tag = pack;
+            rows.Children.Add(allow);
+            var error = this.FindResource("EffectErrorBrush") as IBrush ?? Brushes.Red;
+            if (!trusted)
+            {
+                if ((DataContext as MainViewModel)?.NodeDefinitions.Trust.Read().ContainsKey(pack.Id) == true) Label(text.Get("NodePacks.Dll.Changed"), error);
+                Label(text.Get("NodePacks.Dll.Waiting", string.Join(", ", pack.Operators.Where(item => item.Handler).Select(item => item.Descriptor.DisplayName))));
+            }
+            else if (ProjectNodePacks.DllError(pack.Id) is { } problem) Label(text.Get("NodePacks.Dll.Error", problem), error);
         }
         var card = new Border { Padding = new Avalonia.Thickness(8), Child = rows };
         card.Classes.Add("editor-card");
@@ -84,6 +101,45 @@ public partial class SettingsWindow
         // Saved or not, the boxes show what the project uses now.
         model.TeamProfiles.SaveNodePack(model.TeamProfiles.Active.Id, id, used);
         LoadNodePacks(model.TeamProfiles.Active);
+    }
+
+    // #325: the only place in the editor that allows a DLL. The question shows the file and its content's hash, and the answer is for that hash:
+    // a file that changes while the question is open stays forbidden.
+    private async void OnAllowNodePackDllClick(object? sender, RoutedEventArgs e) =>
+        await RunSettingsActionAsync(async () =>
+        {
+            if (DataContext is not MainViewModel model || sender is not CheckBox { Tag: NodePackFile { Assembly: { } dll } pack } box) return;
+            var allowed = box.IsChecked == true;
+            box.IsChecked = !allowed; // until it is saved
+            if (allowed && !await AskNodePackDllAsync(pack, dll) || !ReferenceEquals(DataContext, model)) return;
+            model.NodeDefinitions.Trust.Set(pack.Id, allowed ? dll.Hash : null);
+            model.NodeDefinitions.Refresh();
+        }, "Node packs");
+
+    private async Task<bool> AskNodePackDllAsync(NodePackFile pack, NodePackAssembly dll)
+    {
+        var text = LocalizationService.Shared;
+        var dialog = new Window
+        {
+            Title = text.Get("NodePacks.Dll.Title"), Width = 560, SizeToContent = SizeToContent.Height,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner
+        };
+        var cancel = new Button { Name = "NodePackDllCancel", Content = text.Get("NodePacks.Dll.Cancel"), IsCancel = true, IsDefault = true };
+        var allow = new Button { Name = "NodePackDllAllow", Content = text.Get("NodePacks.Dll.Confirm") };
+        cancel.Click += (_, _) => dialog.Close(false);
+        allow.Click += (_, _) => dialog.Close(true);
+        dialog.Content = new StackPanel
+        {
+            Margin = new Avalonia.Thickness(20), Spacing = 12,
+            Children =
+            {
+                new TextBlock { Text = $"{pack.Id} {pack.Version}", TextWrapping = TextWrapping.Wrap },
+                new SelectableTextBlock { Text = $"{dll.Path}\nSHA-256: {dll.Hash}", TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = text.Get("NodePacks.Dll.Question"), TextWrapping = TextWrapping.Wrap },
+                new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8, Children = { cancel, allow } }
+            }
+        };
+        return await dialog.ShowDialog<bool>(this);
     }
 
     private void OnSaveNodePacksOwnerClick(object? sender, RoutedEventArgs e)

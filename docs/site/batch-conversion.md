@@ -104,6 +104,7 @@ an implicit input to an unattended build:
 | `--embedded-groups` | Deliberately freeze linked groups to their saved, embedded revisions. Use for a pinned-source build, not as an automatic error fallback. |
 | `--nodes <directory>` | Repeatable. Load project-specific JSON node definitions. Invalid definitions fail. This does not implement a missing native node or include its engine registration. |
 | `--project <file>` | The project settings file (`project.lfxsettings`). It chooses the node packs in the `--nodes` folders that the project uses ([Your own GPU nodes](gpu-particles.md#own-gpu-nodes)). |
+| `--trust-pack <pack id>=<sha256>` | Repeatable. Allows the DLL of a node pack to run when its content has this SHA-256 ([A node made by C# code](gpu-particles.md#own-code-nodes)). A DLL is a program: without this option none runs, and a DLL with other content stops the command. |
 | `--force` | Replace existing target files. It does not delete obsolete outputs or make the command an incremental build. |
 
 For reproducible builds, pin the converter, SDK, projects and group/node

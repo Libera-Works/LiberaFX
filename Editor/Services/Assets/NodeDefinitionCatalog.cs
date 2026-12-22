@@ -1,6 +1,7 @@
 using Avalonia.Threading;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Extensions;
 using LiberaFx.Services.Settings;
 
 namespace LiberaFx.Services.Assets;
@@ -20,8 +21,12 @@ public sealed class NodeDefinitionCatalog : IDisposable
     /// <summary>#323: an operator of a project's pack may be different now. What was made with it, such as the preview, is old.</summary>
     public event EventHandler? PacksChanged;
 
-    public NodeDefinitionCatalog(TeamProfilesService profiles)
+    /// <summary>#325: the DLLs of packs that this user allows to run. Call <see cref="Refresh"/> after a change.</summary>
+    public NodePackTrustStore Trust { get; }
+
+    public NodeDefinitionCatalog(TeamProfilesService profiles, NodePackTrustStore? trust = null)
     {
+        Trust = trust ?? new();
         _profiles = profiles;
         _profiles.Changed += OnProfilesChanged;
         Refresh();
@@ -48,7 +53,7 @@ public sealed class NodeDefinitionCatalog : IDisposable
         }
         // #323: nothing is read here; the packs are when an operator of one is met.
         var packsChanged = ProjectNodePacks.Use(string.IsNullOrWhiteSpace(_profiles.Active.NodeDirectory) || !Directory.Exists(_profiles.Active.NodeDirectory) ? [] : [_profiles.Active.NodeDirectory],
-            _profiles.Active.Settings?.Owner, _profiles.Active.Settings?.NodePacksOff);
+            _profiles.Active.Settings?.Owner, _profiles.Active.Settings?.NodePacksOff, Trust.Read());
         AvailableDefinitions = Array.AsReadOnly<GraphNodeDefinition>([.. GraphNodeDefinition.AuthoringCore, .. active]);
         try { UpdateWatcher(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
@@ -97,7 +102,7 @@ public sealed class NodeDefinitionCatalog : IDisposable
         var direct = Path.GetDirectoryName(e.Name) is null or "";
         if (!(direct && (e.ChangeType != WatcherChangeTypes.Changed || Path.GetExtension(e.Name) is { } extension && extension.Equals(".json", StringComparison.OrdinalIgnoreCase))) &&
             !string.Equals(Path.GetFileName(e.Name), NodePackFile.FileName, StringComparison.OrdinalIgnoreCase) &&
-            !string.Equals(Path.GetExtension(e.Name), ".lsl", StringComparison.OrdinalIgnoreCase)) return;
+            Path.GetExtension(e.Name)?.ToLowerInvariant() is not (".lsl" or ".dll")) return;
         ScheduleRefresh();
     }
 

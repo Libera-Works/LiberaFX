@@ -309,6 +309,57 @@ let initializeParticle_variation = lerp(1 - 0, 1 + 0, random(@Seed, 1001u));
 
 このノードがあるカーネルには、テキスト表示がありません。コマンドラインでは `--nodes` と `--project` を付けます（[一括変換](batch-conversion.md)）。
 
+#### C# のコードで作るノード {#own-code-nodes}
+
+くり返しや、パーティクルの属性、条件による組み立てなど、数式では書けないノードは、C# の DLL が組み込みのノードから組み立てられます。DLL が動くのはエフェクトの変換のときだけで、ゲームの中では動きません。そのため、どのエンジンでも使えます。
+
+1. .NET 10 のクラスライブラリを作り、`LiberaFx.Nodes.Abstractions.dll` を参照します。このファイルは、エディターやコンバーターと同じフォルダーにあります。使えるのは .NET とこのファイルだけです。
+2. どのコードがどのノードを作るかを、公開クラス 1 つに書きます：
+
+```csharp
+using LiberaFx.Nodes;
+
+public sealed class StudioNodes : IGpuNodePack
+{
+    public void Register(IGpuPackRegistry registry) => registry.Lower(new Ripple(), "Ripple");
+
+    private sealed class Ripple : IGpuLoweringHandler
+    {
+        public void Lower(IGpuKernelBuilder kernel, IReadOnlyList<GpuNodeView> nodes)
+        {
+            foreach (var node in nodes)
+            {
+                var sum = kernel.Constant(0);
+                for (var wave = 1; wave <= 4; wave++)
+                {
+                    var scaled = kernel.Add("libera.nodes.gpu/Mul", node.Inputs[0], kernel.Constant(wave));
+                    sum = kernel.Add("libera.nodes.gpu/Add", sum, kernel.Add("libera.nodes.gpu/Sin", scaled));
+                }
+                kernel.Replace(node, sum);
+            }
+        }
+    }
+}
+```
+
+3. DLL をパックのフォルダーにコピーします。パックのファイルに DLL の名前を書き、`"graph"` の代わりに `"handler": true` と書きます：
+
+```json
+"assembly": "StudioNodes.dll",
+"operators": [
+  { "id": "Ripple", "typePolicy": "FloatUnary",
+    "inputs": [{ "id": "x", "type": "Float" }], "handler": true }
+]
+```
+
+**DLL は、あなたの権限で動くプログラムです。** LIBERA FX が勝手に動かすことはありません。**設定 > プロジェクト > ノードパック** で **… をこのコンピューターで実行することを許可する** にチェックを付け、ファイルが表示される確認に答えてください。それまで、DLL が必要なノードは一覧に出ず、変換もできません。同じパックの数式のノードは使えます。
+
+- 許可は、このコンピューターのあなたのものです。プロジェクトには保存されないので、ほかの人のプロジェクトと一緒に許可が届くことはありません。
+- 許可は、今のファイルの内容に対するものです。ファイルが変わると、自分でビルドし直したときも、もう一度確認します。前の DLL がすでに動いていたときは、エディターを再起動すると新しい DLL が使えます。
+- コマンドラインでは、パックと DLL の SHA-256 を指定します：`--trust-pack studio.nodes.fx=<sha256>`。指定がなければ DLL は動きません。DLL が必要なエフェクトのメッセージに、指定する文字列がそのまま出ます。エディターでの許可は、コマンドラインでは使われません。
+
+DLL で作るノードは数式の中では使えません。持てるのは入力だけで、独自の設定項目は持てません。
+
 #### 同じノードを CPU パーティクルで使う {#own-nodes-cpu}
 
 パックのノードは、CPU での計算のしかたを書くまでは GPU のカーネル専用です。CPU パーティクル、Effect Graph、CPU の Render Graph に GPU 専用のノードを置くと、何を足せばよいかを書いたエラーになります。

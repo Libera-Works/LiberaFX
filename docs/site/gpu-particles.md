@@ -333,6 +333,57 @@ Changing a node of a pack changes every effect that uses it at the next conversi
 
 A kernel with such a node has no text view. On the command line, add `--nodes` and `--project` ([Batch conversion](batch-conversion.md)).
 
+#### A node made by C# code {#own-code-nodes}
+
+When a node needs a loop, a particle attribute or another decision that a formula cannot make, a C# DLL can build it from the built-in nodes. The DLL runs when an effect is converted, never in a game, so the node works in every engine.
+
+1. Make a .NET 10 class library that references `LiberaFx.Nodes.Abstractions.dll`, which is beside the editor and the converter. It can use .NET and this file only.
+2. Write one public class that says which code makes which node:
+
+```csharp
+using LiberaFx.Nodes;
+
+public sealed class StudioNodes : IGpuNodePack
+{
+    public void Register(IGpuPackRegistry registry) => registry.Lower(new Ripple(), "Ripple");
+
+    private sealed class Ripple : IGpuLoweringHandler
+    {
+        public void Lower(IGpuKernelBuilder kernel, IReadOnlyList<GpuNodeView> nodes)
+        {
+            foreach (var node in nodes)
+            {
+                var sum = kernel.Constant(0);
+                for (var wave = 1; wave <= 4; wave++)
+                {
+                    var scaled = kernel.Add("libera.nodes.gpu/Mul", node.Inputs[0], kernel.Constant(wave));
+                    sum = kernel.Add("libera.nodes.gpu/Add", sum, kernel.Add("libera.nodes.gpu/Sin", scaled));
+                }
+                kernel.Replace(node, sum);
+            }
+        }
+    }
+}
+```
+
+3. Copy the DLL into the pack's folder. In the pack's file, name it and write `"handler": true` instead of `"graph"`:
+
+```json
+"assembly": "StudioNodes.dll",
+"operators": [
+  { "id": "Ripple", "typePolicy": "FloatUnary",
+    "inputs": [{ "id": "x", "type": "Float" }], "handler": true }
+]
+```
+
+**A DLL is a program that runs with your permissions**, so LIBERA FX never starts one by itself. Tick **Allow … to run on this computer** under **Settings > Project > Node Packs**, and confirm the question that shows the file. Until then the nodes that need it are not offered and do not convert; the formula nodes of the same pack work.
+
+- The permission is yours, on this computer. It is never saved in a project, so a project from somebody else cannot bring it along.
+- It is for the file as it is now. After any change, also after your own build, you are asked again. When the old DLL has already run, start the editor again to use the new one.
+- On the command line, name the pack and the SHA-256 of its DLL: `--trust-pack studio.nodes.fx=<sha256>`. Without it no DLL runs. The message of an effect that needs one shows the exact text. A permission given in the editor does not count there.
+
+A node made by a DLL cannot be used in a formula, and it has inputs only, no settings of its own.
+
 #### The same node on CPU particles {#own-nodes-cpu}
 
 A pack's node is for GPU kernels only until you say how the CPU computes it. In a CPU particle, an Effect Graph or a CPU Render Graph, a GPU-only node is an error that says what to add.

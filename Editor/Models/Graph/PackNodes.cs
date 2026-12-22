@@ -39,7 +39,7 @@ public static class PackNodes
                 : runs ? null : $"'{link.Name}' has a C++ version, but {file} has no \"runtime\". Add \"runtime\": {{ \"kind\": \"custom\", \"abiVersion\": 1, \"execution\": \"parameter\" }}.";
         var problem = $"'{link.Name}' is GPU only: its pack gives it no CPU version. Use it in a GPU Particle, or ";
         return problem + (runs ? $"add \"cpu\": \"{id}\" to the operator in {pack}, because {file} says that the node is C++."
-            : link.Operator.Lsl is null ? $"add \"cpu\": \"graph\" to the operator in {pack} to play its formula on the CPU."
+            : link.Operator is { Lsl: null, Handler: false } ? $"add \"cpu\": \"graph\" to the operator in {pack} to play its formula on the CPU."
             : $"write a C++ version as a custom node and name its type id in \"cpu\" of the operator in {pack}.");
     }
 
