@@ -37,6 +37,12 @@ description: Build, verify or publish LIBERA FX releases and prereleases, mainta
 
 Scripts of step 5 for the next release: none yet (2026.12.579 had `Convert-ProceduralGraphs.py` and `Convert-Constraints.py`, which needs the first beside it). Name them here when a conversion lands.
 
+Notes the next release must carry (#366, the repository by feature; remove this list once released):
+- The folders are `Editor/ Converter/ Core/ Plugins/{Unreal,Unity,Godot}/ SDK/ Tools/ Tests/ Samples/ docs/`. Run the editor from source with `dotnet run --project Editor/LiberaFx.csproj -c Release` (was `--project LiberaFx.csproj`).
+- In the SDK and source zips the runtime is `Core/Source` and `Core/include` (was `Runtime/...`).
+- The C interface is split by feature: `liberafx/LiberaFX.h` still includes everything; the parts are `liberafx/<Feature>.h` and `liberafx/renderer/<Renderer>.h`, and the C++ headers the engine plugins use are in `liberafx/engine/<Feature>/` (they may change between versions). Code that included `LbInterop*.h` includes `liberafx/LiberaFX.h` or the entry it needs.
+- Unreal users who linked the plugin from a source checkout run `python Plugins/Unreal/Install-LiberaRuntimeForUnreal.py --project-path <project>.uproject --link` again (was `Runtime/Integrations/Unreal/...`); the old link points at a folder that is gone. The plugin folders inside Unity and Godot projects are unchanged; the files inside them moved to feature folders, with the same `.meta` GUIDs.
+
 ### GitHub prerelease body template
 
 Replace every placeholder with evidence for **this** release; omit inapplicable bullets and never present the template itself as verification. Keep both languages aligned. Link each claimed engine observation to its actual environment and distinguish a build, package inspection and real rendering. Do not carry past observations forward as if they were rerun.
