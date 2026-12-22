@@ -482,6 +482,10 @@ internal static partial class MaterialParameterFixtures
             Require(Of(RendererGraph(side + "-model", link, Link(link, "Age", 0))) == "ParticleTime", side + " model: a link to Age");
             Require(Of(RendererGraph(side + "-model", link, Link(link, side == "cpu" ? "Custom" : GpuAttribute(Look), 0))) == "FlipbookCurrent", side + " model: a link to a custom value");
         }
+        // No engine draws a Procedural Material on an Engine Model: refused here, not when a game loads the effect (#375).
+        var pair = RendererGraph("cpu-model", color);
+        Refused(MaterialParameterList.Current, pair with { Nodes = pair.Nodes.Select(node => node.Kind != Definition("ProceduralModel").Kind ? node
+            : Node("EngineModel", Parameter("assetPath", "string", DirectDrawTests.Cube)) with { Id = node.Id }).ToArray() }, "an Engine Model takes an Engine Material");
         // #225: a GPU renderer's link names an attribute; an older preview's number is refused with the script that converts it.
         foreach (var renderer in new[] { "gpu-model", "gpu-sprite" })
         {

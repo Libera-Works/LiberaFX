@@ -144,6 +144,9 @@ public static partial class CpuParticleCompilation
                 var modelSource = modelEdge is not null && flatNodes.TryGetValue(modelEdge.SourceNodeId, out var source) ? source : null;
                 var proceduralModel = modelPort is null ? null : ProceduralProgramBindings.Source(system, modelPort,
                     "ProceduralModel", flatNodes, flatIncoming, emptyScopes);
+                // As a GPU Model Renderer: no engine draws the pair, and Unity would only ignore the material.
+                if (proceduralModel is null && material.Procedural is not null)
+                    throw new InvalidDataException($"Model renderer '{draw.Name}': a Procedural Material colours a Procedural Model; an Engine Model takes an Engine Material.");
                 object payload = proceduralModel is not null ? ParticleModelPayload.Procedural(draw.Id)
                     : modelSource is not null && GraphNodeDefinition.Find(modelSource.Kind)?.TypeName == "EngineModel"
                         ? ParticleModelPayload.Create(modelSource, resources,
