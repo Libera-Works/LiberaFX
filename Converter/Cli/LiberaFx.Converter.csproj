@@ -223,6 +223,10 @@
     <Compile Include="..\Cpu\ProceduralDefinitionWriter.cs" Link="Services\ProceduralDefinitionWriter.cs" />
     <Compile Include="..\Cpu\GeometryPlanWriter.cs" Link="Services\GeometryPlanWriter.cs" />
     <Compile Include="..\Cpu\ProceduralPixelCompilation.cs" Link="Services\ProceduralPixelCompilation.cs" />
+    <Compile Include="..\Cpu\PixelProgram.cs" Link="Services\PixelProgram.cs" />
+    <Compile Include="..\Cpu\PixelProgramCompiler.cs" Link="Services\PixelProgramCompiler.cs" />
+    <Compile Include="..\Cpu\PixelProgramRegisters.cs" Link="Services\PixelProgramRegisters.cs" />
+    <Compile Include="..\Cpu\PixelProgramValues.cs" Link="Services\PixelProgramValues.cs" />
     <Compile Include="..\Cpu\PreviewDebugDraw.cs" Link="Services\PreviewDebugDraw.cs" />
     <Compile Include="..\..\Editor\Services\Sprite\SpriteAnimationData.cs" Link="Services\SpriteAnimationData.cs" />
     <Compile Include="..\..\Editor\Services\Sprite\ParticleSpriteAnimation.cs" Link="Services\ParticleSpriteAnimation.cs" />

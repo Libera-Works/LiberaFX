@@ -94,6 +94,10 @@ internal static class ProceduralLowering
         incoming.Select(edge => Array.IndexOf(ComponentPorts, edge.TargetPortId)).Where(component => component >= 0)
             .Aggregate(0u, (bits, component) => bits | 1u << component) is > 0 and var wired ? wired : 15;
 
+    /// <summary>The same for the source of one block of a stage. Only the node that <see cref="Lower"/> made has the saved values where it has no wire.</summary>
+    internal static uint WiredComponents(Guid nodeId, Guid stageId, int block, Guid source, ILookup<Guid, GraphConnectionSnapshot> incoming) =>
+        source == ComposeNodeId(nodeId, stageId, block) ? WiredComponents(incoming[source]) : 15;
+
     private static Guid ComposeNodeId(Guid nodeId, Guid stageId, int block)
     {
         var digest = SHA256.HashData(Encoding.UTF8.GetBytes(

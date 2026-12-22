@@ -48,7 +48,7 @@ internal static class ProceduralDefinitionWriter
         return GeometryPlanWriter.Encode(GeometryPlanWriter.Steps(rows, Wired));
     }
 
-    private static float[] Values(GraphNodeSnapshot node, Guid id, float[] defaults)
+    internal static float[] Values(GraphNodeSnapshot node, Guid id, float[] defaults)
     {
         var result = (float[])defaults.Clone();
         for (var block = 0; block < result.Length / 4; ++block)

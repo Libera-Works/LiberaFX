@@ -215,6 +215,14 @@ internal static class Program
             else ProceduralProgramBytesTests.Run();
             return;
         }
+        if (args is ["--pixel-programs"] or ["--pixel-programs", _])
+        {
+            InitializeIsolatedUi();
+            var repository = GodotPackagePreviewTests.FindRepositoryRoot();
+            if (args.Length == 2) LiberaFx.Tests.PixelProgramCompilerTests.Write(repository, args[1]);
+            else LiberaFx.Tests.PixelProgramCompilerTests.Run(repository);
+            return;
+        }
         if (args is ["--procedural-graphs"])
         {
             InitializeIsolatedUi();

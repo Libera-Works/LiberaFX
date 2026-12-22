@@ -1,0 +1,471 @@
+using LiberaFx.Converter.Gpu;
+using LiberaFx.Models.Graph;
+
+namespace LiberaFx.Converter.Cpu;
+
+/// <summary>The kinds of a picture's nodes: those of <see cref="ProceduralResourceSchema.PixelNames"/>, then the new ones.</summary>
+internal enum PictureKind
+{
+    Uv, Constant, Time, TransformUv, Linear, Radial, Ring, Stripes, Checker, OldValueNoise, OldGradientNoise, OldCellular,
+    OldCellEdges, OldFractal, OldRidged, OldCurl, WarpUv, Add, Multiply, Subtract, Min, Max, Lerp, Power, Saturate, Invert,
+    Smoothstep, TwoColorRamp, Channel, AlphaMask, TextureSample, Output, NormalMap, ParticleNormalizedAge, ParticleAge,
+    ParticleLife, ParticleSeed, ParticleColor, ParticleParam, FlipbookUv, Compose2, Compose3, Compose4, SpriteFlipbook,
+    SpriteFlipbookUv, SpriteTime, OutputChannels, DistortionRing, DepthFade, CameraFade, LodFade,
+    /// <summary>Inputs: picture, map, mask (0: none). Values: strength, degrees, middle. Variant 0 the map's red along the angle, 1 its red and green.</summary>
+    Displace,
+    /// <summary>Inputs: UV, extra seed (0: none). Values: scale u, v, turns u, v; octaves, gain, distance, extra seed; angle, frequency, spread, seconds. Variant: the kind of PixelNoise.lsl.</summary>
+    Noise,
+    /// <summary>As Noise, with Perlin layers.</summary>
+    Curl,
+    /// <summary>Input: any. <see cref="PictureNode.Curve"/>; variant 1 repeats it outside its range.</summary>
+    Curve,
+    /// <summary>Input: the position. <see cref="PictureNode.Keys"/>; variant 0 linear, 1 smooth, 2 step.</summary>
+    ColorRamp,
+    /// <summary>Input: UV. Values: whole turns u, v, seconds.</summary>
+    ScrollUv
+}
+
+/// <summary>A key of a Color Ramp.</summary>
+internal readonly record struct PictureKey(float Position, PixelRow Color);
+
+/// <summary>
+/// A node of a picture. Inputs count from 1, 0 is no wire: the pixel's UV, unless its kind says otherwise. Wired has, for each
+/// block of four values, one bit for each component that a wire from the effect graph writes while playing.
+/// </summary>
+internal sealed record PictureNode(Guid Id, PictureKind Kind, int[] Inputs, float[] Values)
+{
+    public uint Seed { get; init; } = 1;
+    public int Variant { get; init; }
+    public uint[] Wired { get; init; } = [];
+    public GpuCurveTable? Curve { get; init; }
+    public PictureKey[] Keys { get; init; } = [];
+}
+
+/// <summary>
+/// Compiles a picture to the row form (docs/design/procedural-textures-2.md). It asks the result for its value at the pixel's
+/// UV, and each node asks what it reads. Displace and Normal Map ask at another UV; one node at one UV is computed once.
+/// A new kind of node needs one case in <see cref="Make"/>.
+/// </summary>
+internal sealed class PixelProgramCompiler
+{
+    private const float SmallestStep = 1e-4f, LargestStep = .25f, DefaultStep = .005f;
+    private readonly IReadOnlyList<PictureNode> _nodes;
+    private readonly PixelProgramValues _values = new();
+    private readonly Dictionary<(int Node, int Uv), int> _results = [];
+    /// <summary>The node that made a UV to ask others at.</summary>
+    private readonly Dictionary<int, Guid> _moved = [];
+    private readonly Dictionary<Guid, (long Runs, List<Guid> AskedBy)> _runs = [];
+    private int _answer;
+    private Asking _asking = null!;
+
+    private sealed class Asking(int node, int uv, IEnumerator<(int Node, int Uv)> steps)
+    {
+        public int Node => node;
+        public int Uv => uv;
+        public IEnumerator<(int Node, int Uv)> Steps => steps;
+        public int Result { get; set; }
+        public bool MadeSteps { get; set; }
+    }
+
+    private PixelProgramCompiler(IReadOnlyList<PictureNode> nodes) => _nodes = nodes;
+
+    /// <summary>
+    /// The program of <paramref name="output"/> (counted from 1). Above <paramref name="registers"/> values are computed again.
+    /// </summary>
+    public static PixelProgram Compile(IReadOnlyList<PictureNode> nodes, int output, int registers = PixelProgram.MaximumRegisters)
+    {
+        if (output < 1 || output > nodes.Count) throw new InvalidDataException("The picture has no result.");
+        var compiler = new PixelProgramCompiler(nodes);
+        return compiler.Finish(compiler.Ask(output, PixelProgramValues.Uv), registers);
+    }
+
+    /// <summary>The program of a Procedural Texture or Material, with the wires its effect graph has (<see cref="ProceduralLowering"/> has run).</summary>
+    public static PixelProgram Compile(string kind, ProceduralRecipe recipe, GraphNodeSnapshot node, ILookup<Guid, GraphConnectionSnapshot> incoming)
+    {
+        var lowered = ProceduralResourceSchema.WithOutputChannels(recipe);
+        var nodes = Nodes(lowered, node, incoming);
+        return Compile(nodes, (int)lowered.OutputRegister, kind == "ProceduralTexture" ? PixelProgram.BakeRegisters : PixelProgram.MaximumRegisters);
+    }
+
+    internal static PictureNode[] Nodes(ProceduralRecipe recipe, GraphNodeSnapshot node, ILookup<Guid, GraphConnectionSnapshot> incoming)
+    {
+        var ports = incoming[node.Id].Any()
+            ? (ProceduralResourceSchema.EffectiveBlocks(node).InputPorts ?? []).ToDictionary(port => port.Id, port => port.PortType, StringComparer.Ordinal) : [];
+        uint Wired(Guid stage, int block)
+        {
+            var port = ProceduralResourceSchema.Port(stage, block);
+            var edge = incoming[node.Id].FirstOrDefault(edge => edge.TargetPortId == port);
+            if (edge is null || !ports.TryGetValue(port, out var type)) return 0;
+            var width = type switch { "Float" => 1u, "FloatX2" => 3u, "FloatX3" => 7u, _ => 15u };
+            return width & ProceduralLowering.WiredComponents(node.Id, stage, block, edge.SourceNodeId, incoming);
+        }
+        return [.. recipe.Operations.Select(op => new PictureNode(op.Id, (PictureKind)op.Kind, Inputs(op),
+            ProceduralDefinitionWriter.Values(node, op.Id, op.Values))
+        {
+            Seed = op.Seed,
+            Wired = op.Kind == ProceduralResourceSchema.OutputChannelsKind ? [] : [Wired(op.Id, 0), Wired(op.Id, 1), Wired(op.Id, 2)]
+        })];
+    }
+
+    private static int[] Inputs(ProceduralPixelOperation op) => op.Kind == ProceduralResourceSchema.OutputChannelsKind
+        ? [.. op.Values.Take(4).Select(value => (int)value)]
+        : [.. Enumerable.Range(0, ProceduralResourceSchema.PixelInputCount(op.Kind)).Select(input => (int)ProceduralResourceSchema.PixelInput(op, input))];
+
+    // A stack of open questions, not recursion: a chain can be longer than the thread's stack is deep.
+    private int Ask(int node, int uv)
+    {
+        var open = new Stack<Asking>();
+        var waiting = new HashSet<(int, int)>();
+        void Open(int asked, int at)
+        {
+            if (_results.TryGetValue((asked, at), out var known)) { _answer = known; return; }
+            if (asked < 1 || asked > _nodes.Count) throw new InvalidDataException("A picture reads a node it does not have.");
+            if (!waiting.Add((asked, at))) throw new InvalidDataException("The nodes of a picture are wired in a circle.");
+            open.Push(new(asked, at, Make(_nodes[asked - 1], at).GetEnumerator()));
+        }
+        Open(node, uv);
+        while (open.Count > 0)
+        {
+            _asking = open.Peek();
+            if (_asking.Steps.MoveNext())
+            {
+                var (asked, at) = _asking.Steps.Current;
+                Open(asked, at);
+                continue;
+            }
+            _asking.Steps.Dispose();
+            open.Pop();
+            waiting.Remove((_asking.Node, _asking.Uv));
+            _answer = _results[(_asking.Node, _asking.Uv)] = _asking.Result;
+            if (_values.Values.Count > PixelProgram.MaximumRows / 2)
+                throw new InvalidDataException($"The picture runs more than {PixelProgram.MaximumRows / 2} steps. Pictures that are moved by themselves double " +
+                    "their steps each time: make one of them a texture.");
+            if (_asking.MadeSteps) CountRun(_nodes[_asking.Node - 1].Id, _asking.Uv);
+        }
+        return _answer;
+    }
+
+    private void CountRun(Guid node, int uv)
+    {
+        var (runs, askedBy) = _runs.GetValueOrDefault(node, (0, []));
+        if (_moved.TryGetValue(uv, out var mover) && !askedBy.Contains(mover)) askedBy.Add(mover);
+        _runs[node] = (runs + 1, askedBy);
+    }
+
+    /// <summary>
+    /// Makes the steps of one node at one UV. It yields each question to another node, whose answer then is in
+    /// <see cref="_answer"/>, and leaves its own value in <see cref="Asking.Result"/>.
+    /// </summary>
+    private IEnumerable<(int Node, int Uv)> Make(PictureNode node, int uv)
+    {
+        var inputs = new int[node.Inputs.Length];
+        // Displace asks its picture later, and Normal Map its heights: not at this UV.
+        for (var input = node.Kind switch { PictureKind.Displace => 1, PictureKind.NormalMap => node.Inputs.Length, _ => 0 }; input < inputs.Length; ++input)
+        {
+            inputs[input] = node.Kind == PictureKind.OutputChannels && node.Inputs[input] < 0 ? PixelProgramValues.None : uv;
+            if (node.Inputs[input] <= 0) continue;
+            yield return (node.Inputs[input], uv);
+            inputs[input] = _answer;
+        }
+        int In(int input) => input < inputs.Length ? inputs[input] : uv;
+        int Step(PixelStepKind kind, int a = PixelProgramValues.None, int b = PixelProgramValues.None, int c = PixelProgramValues.None,
+            int d = PixelProgramValues.None, int table = -1, int variant = 0)
+        {
+            var (value, added) = _values.Step(node.Id, kind, a, b, c, d, table, variant);
+            _asking.MadeSteps |= added;
+            return value;
+        }
+        int Row(Lane x, Lane y = default, Lane z = default, Lane w = default) => PixelProgramValues.Constant(Table(node, [[x, y, z, w]]));
+        int Splat(Lane lane) => Row(lane, lane, lane, lane);
+        int Lanes(int value, int lane) => Step(PixelStepKind.Swizzle, value, Splat(lane));
+        var one = new Lane(1f);
+
+        var result = uv;
+        switch (node.Kind)
+        {
+            case PictureKind.Uv: break;
+            case PictureKind.Output: result = In(0); break;
+            case PictureKind.Constant: result = Row(V(0), V(1), V(2), V(3)); break;
+            case PictureKind.Time: result = Step(PixelStepKind.Time); break;
+            case PictureKind.TransformUv: result = Step(PixelStepKind.TransformUv, In(0), Row(V(0), V(1), V(2), V(3)), Row(V(4), V(5), V(6))); break;
+            case PictureKind.Linear: result = Step(PixelStepKind.Linear, In(0), Row(V(0), V(1), V(2))); break;
+            case PictureKind.Radial: result = Step(PixelStepKind.Radial, In(0), Row(V(0), V(1), V(2))); break;
+            case PictureKind.Ring: result = Step(PixelStepKind.Ring, In(0), Row(V(0), V(1), V(2), V(3)), Row(V(4))); break;
+            case PictureKind.Stripes: result = Step(PixelStepKind.Stripes, In(0), Row(V(0), V(1), V(2))); break;
+            case PictureKind.Checker: result = Step(PixelStepKind.Checker, In(0), Row(V(0), V(1))); break;
+            case >= PictureKind.OldValueNoise and <= PictureKind.OldCurl:
+                result = Step(PixelStepKind.OldValueNoise + (node.Kind - PictureKind.OldValueNoise), In(0), Row(V(0), V(1), V(2), V(3)),
+                    Row(V(4), V(5), node.Seed & 65535, node.Seed >> 16));
+                break;
+            case PictureKind.WarpUv: result = Step(PixelStepKind.MoveUv, In(0), In(1), Row(V(0), 0, V(1)), Splat(1), variant: 1); break;
+            case PictureKind.Add: result = Step(PixelStepKind.Add, In(0), In(1)); break;
+            case PictureKind.Multiply: result = Step(PixelStepKind.Multiply, In(0), In(1)); break;
+            case PictureKind.Subtract: result = Step(PixelStepKind.Subtract, In(0), In(1)); break;
+            case PictureKind.Min: result = Step(PixelStepKind.Min, In(0), In(1)); break;
+            case PictureKind.Max: result = Step(PixelStepKind.Max, In(0), In(1)); break;
+            case PictureKind.Lerp: result = Step(PixelStepKind.Lerp, In(0), In(1), Splat(V(0))); break;
+            case PictureKind.Power:
+            {
+                var positive = Step(PixelStepKind.Max, In(0), Splat(1e-6f));
+                var exponent = IsWired(node, 0) ? Step(PixelStepKind.Clamp, Splat(V(0)), Splat(-32), Splat(32)) : Splat(Math.Clamp(node.Values[0], -32, 32));
+                result = Step(PixelStepKind.Power, positive, exponent);
+                break;
+            }
+            case PictureKind.Saturate: result = Step(PixelStepKind.Saturate, In(0)); break;
+            case PictureKind.Invert: result = Step(PixelStepKind.Subtract, Splat(one), In(0)); break;
+            case PictureKind.Smoothstep: result = Step(PixelStepKind.Smoothstep, Splat(Lower(node, 0, 1)), Splat(V(1)), In(0)); break;
+            case PictureKind.TwoColorRamp:
+            {
+                var (from, to) = ((Lane[])[V(0), V(1), V(2), V(3)], (Lane[])[V(4), V(5), V(6), V(7)]);
+                if (IsWired(node, 8) || IsWired(node, 9))
+                {
+                    // Keys must be in order, and wired ones may change it.
+                    var amount = Step(PixelStepKind.Smoothstep, Splat(Lower(node, 8, 9)), Splat(V(9)), Lanes(In(0), 0));
+                    result = Step(PixelStepKind.Lerp, Row(from[0], from[1], from[2], from[3]), Row(to[0], to[1], to[2], to[3]), amount);
+                    break;
+                }
+                var (first, last) = (Lower(node, 8, 9), V(9));
+                if (node.Values[8] > node.Values[9]) (first, last, from, to) = (last, first, to, from);
+                result = Step(PixelStepKind.ColorRamp, In(0), table: Table(node, [[2], [first, last], from, to]), variant: 1);
+                break;
+            }
+            case PictureKind.Channel: result = Step(PixelStepKind.Swizzle, In(0), Splat(V(0))); break;
+            case PictureKind.AlphaMask: result = Step(PixelStepKind.AlphaMask, In(0), In(1)); break;
+            case PictureKind.TextureSample: result = Step(PixelStepKind.TextureSample, In(0), Row(V(0))); break;
+            case PictureKind.NormalMap:
+            {
+                var heights = new int[4];
+                var distance = Math.Clamp(node.Values[1] > 0 ? node.Values[1] : DefaultStep, SmallestStep, LargestStep);
+                var wired = IsWired(node, 1) ? Step(PixelStepKind.Clamp, Splat(V(1)), Splat(SmallestStep), Splat(LargestStep)) : PixelProgramValues.None;
+                for (var side = 0; side < 4; ++side)
+                {
+                    var sign = side % 2 == 0 ? -1f : 1f;
+                    var (across, up) = side < 2 ? (sign, 0f) : (0f, sign);
+                    var offset = wired == PixelProgramValues.None ? Row(across * distance, up * distance) : Step(PixelStepKind.Multiply, wired, Row(across, up));
+                    var place = heights[side] = Step(PixelStepKind.Add, uv, offset);
+                    _moved.TryAdd(place, node.Id);
+                    if (node.Inputs[0] <= 0) continue;
+                    yield return (node.Inputs[0], place);
+                    heights[side] = _answer;
+                }
+                result = Step(PixelStepKind.NormalFromHeights, heights[0], heights[1], heights[2], heights[3], Table(node, [[V(0), V(2)]]));
+                break;
+            }
+            case >= PictureKind.ParticleNormalizedAge and <= PictureKind.ParticleSeed:
+                result = Lanes(Step(PixelStepKind.Particle), node.Kind - PictureKind.ParticleNormalizedAge);
+                break;
+            case PictureKind.ParticleColor: result = Step(PixelStepKind.Particle, variant: 1); break;
+            case PictureKind.LodFade: result = Step(PixelStepKind.Particle, variant: 2); break;
+            case PictureKind.ParticleParam:
+                result = Step(PixelStepKind.ParticleParam, table: Table(node, [[V(0), V(1), V(2), V(3)], [V(4), V(5), V(6), V(7)], [V(8), V(9), V(10), V(11)]]));
+                break;
+            case PictureKind.FlipbookUv: result = Step(PixelStepKind.FlipbookUv, In(0), In(1), Row(V(0), V(1), V(2), V(3))); break;
+            case PictureKind.Compose2: result = Step(PixelStepKind.Compose, In(0), In(1), Splat(0), Splat(0)); break;
+            case PictureKind.Compose3: result = Step(PixelStepKind.Compose, In(0), In(1), In(2), Splat(0)); break;
+            case PictureKind.Compose4: result = Step(PixelStepKind.Compose, In(0), In(1), In(2), In(3)); break;
+            case PictureKind.SpriteFlipbook: result = Step(PixelStepKind.SpriteFlipbook, In(0), Row(V(0))); break;
+            case PictureKind.SpriteFlipbookUv:
+            {
+                int Cell(int cell) => Step(PixelStepKind.SpriteFlipbookUv, In(0), variant: cell);
+                result = IsWired(node, 0) ? Step(PixelStepKind.Lerp, Cell(0), Cell(1), Splat(V(0))) : Cell(node.Values[0] >= .5f ? 1 : 0);
+                break;
+            }
+            case PictureKind.SpriteTime: result = Step(PixelStepKind.Swizzle, Step(PixelStepKind.SpriteTime), Splat(V(0))); break;
+            case PictureKind.OutputChannels:
+                result = Step(PixelStepKind.OutputChannels, In(0), In(1), In(2), In(3), Table(node,
+                [
+                    [.. Enumerable.Range(0, 4).Select(lane => new Lane(node.Inputs[lane] < 0 ? -1 : node.Values[4 + lane]))],
+                    [V(8), V(9), V(10), V(11)]
+                ]));
+                break;
+            case PictureKind.DistortionRing: result = Step(PixelStepKind.DistortionRing, In(0), Row(V(0), V(1), V(2))); break;
+            case PictureKind.DepthFade: result = Step(PixelStepKind.DepthFade, b: Row(V(0))); break;
+            case PictureKind.CameraFade: result = Step(PixelStepKind.CameraFade, b: Row(V(0), V(1))); break;
+            case PictureKind.Displace:
+            {
+                var mask = node.Inputs.Length > 2 && node.Inputs[2] > 0 ? In(2) : Splat(1);
+                var place = Step(PixelStepKind.MoveUv, uv, In(1), Row(V(0), V(1), V(2)), mask, variant: node.Variant);
+                _moved.TryAdd(place, node.Id);
+                result = place;
+                if (node.Inputs[0] <= 0) break;
+                yield return (node.Inputs[0], place);
+                result = _answer;
+                break;
+            }
+            case PictureKind.ScrollUv: result = Step(PixelStepKind.ScrollUv, In(0), Row(V(0), V(1), V(2))); break;
+            case PictureKind.Noise:
+            case PictureKind.Curl:
+            {
+                var place = In(0);
+                if (IsWired(node, 2) || IsWired(node, 3) || IsWired(node, 11) || node.Values[11] != 0 && (node.Values[2] != 0 || node.Values[3] != 0))
+                    place = Step(PixelStepKind.ScrollUv, place, Row(V(2), V(3), V(11)));
+                // A scale is whole and 1 or more, so that every noise tiles.
+                Lane Whole(int index) => IsWired(node, index) ? V(index) : MathF.Max(1, MathF.Round(node.Values[index], MidpointRounding.ToEven));
+                var scale = Row(Whole(0), Whole(1), node.Seed & 65535, node.Seed >> 16);
+                if (IsWired(node, 0) || IsWired(node, 1)) scale = Step(PixelStepKind.Max, Step(PixelStepKind.Round, scale), Row(1, 1));
+                var seeded = node.Inputs.Length > 1 && node.Inputs[1] > 0;
+                var layers = seeded ? Step(PixelStepKind.Compose, Row(V(4)), Row(V(5)), Row(V(6)), In(1)) : Row(V(4), V(5), V(6), V(7));
+                var gabor = node.Kind == PictureKind.Noise && node.Variant == 8;
+                result = Step(node.Kind == PictureKind.Noise ? PixelStepKind.Noise : PixelStepKind.Curl, place, scale, layers,
+                    gabor ? Row(V(8), V(9), V(10)) : PixelProgramValues.None, variant: node.Variant);
+                break;
+            }
+            case PictureKind.Curve: result = Step(PixelStepKind.Curve, In(0), table: CurveTable(node.Curve ?? throw new InvalidDataException("A Curve has no curve."), node.Variant != 0)); break;
+            case PictureKind.ColorRamp:
+            {
+                if (node.Keys.Length == 0) throw new InvalidDataException("A Color Ramp has no keys.");
+                var keys = node.Keys.OrderBy(key => key.Position).ToArray();
+                result = Step(PixelStepKind.ColorRamp, In(0), table: _values.Rows([new(keys.Length, 0, 0, 0), .. Packed(keys.Select(key => key.Position)), .. keys.Select(key => key.Color)]),
+                    variant: node.Variant);
+                break;
+            }
+            default: throw new InvalidDataException($"Unknown picture node {(int)node.Kind}.");
+        }
+        _asking.Result = result;
+    }
+
+    /// <summary>One lane of a constant row: a value of the node, which a wire may write, or a number. The default is the number 0.</summary>
+    private readonly record struct Lane
+    {
+        private readonly int _fromOne;
+        public Lane(float number) => Number = number;
+        private Lane(int fromOne) => _fromOne = fromOne;
+        public float Number { get; }
+        /// <summary>The index of the node's value, or -1.</summary>
+        public int Value => _fromOne - 1;
+        public static Lane Of(int value) => new(value + 1);
+        public static implicit operator Lane(float number) => new(number);
+    }
+
+    private static Lane V(int value) => Lane.Of(value);
+
+    private static bool IsWired(PictureNode node, int value) => value / 4 < node.Wired.Length && (node.Wired[value / 4] >> value % 4 & 1) != 0;
+
+    /// <summary>The lower edge of a smooth step. Edges at one place are a hard step at it; the shared Smoothstep gives 0 there.</summary>
+    private static Lane Lower(PictureNode node, int lower, int upper) =>
+        IsWired(node, lower) || IsWired(node, upper) || node.Values[lower] != node.Values[upper] ? V(lower)
+            : node.Values[upper] - MathF.Max(1e-6f, MathF.Abs(node.Values[upper]) * 2.5e-7f);
+
+    private int Table(PictureNode node, Lane[][] rows)
+    {
+        var wires = new List<PixelProgramValues.Wire>();
+        var numbers = new PixelRow[rows.Length];
+        for (var offset = 0; offset < rows.Length; ++offset)
+        {
+            Lane At(int lane) => lane < rows[offset].Length ? rows[offset][lane] : 0;
+            float Number(int lane) => At(lane) is { Value: >= 0 } value ? node.Values[value.Value] : At(lane).Number;
+            numbers[offset] = new(Number(0), Number(1), Number(2), Number(3));
+            for (var block = 0; block < node.Wired.Length; ++block)
+            {
+                int Component(int lane) => At(lane).Value is >= 0 and var value && value / 4 == block && IsWired(node, value) ? value % 4 : -1;
+                var wire = new PixelProgramValues.Wire(node.Id, block, offset, Component(0), Component(1), Component(2), Component(3));
+                if (wire is not { X: -1, Y: -1, Z: -1, W: -1 }) wires.Add(wire);
+            }
+        }
+        return _values.Rows(numbers, [.. wires]);
+    }
+
+    private static IEnumerable<PixelRow> Packed(IEnumerable<float> numbers) =>
+        numbers.Chunk(4).Select(row => new PixelRow(row[0], row.ElementAtOrDefault(1), row.ElementAtOrDefault(2), row.ElementAtOrDefault(3)));
+
+    private int CurveTable(GpuCurveTable curve, bool repeat)
+    {
+        if (curve.Bits > 16) throw new InvalidDataException("A picture's curve has samples of at most 16 bits.");
+        // Samples of 8 bits have the same unit rule, so their levels go in as they are.
+        var levels = _values.Rows([.. Packed(Enumerable.Range(0, curve.Samples).Select(index => (float)(curve.Level(index) + (curve.Holds(index) ? PixelProgram.CurveHolds : 0))))]);
+        return _values.Rows([new(curve.TimeMin, curve.StepsPerSecond, curve.Unit, curve.Bias), new(curve.Samples, 0, repeat ? 1 : 0, 0)],
+            links: [new(1, 1, levels)]);
+    }
+
+    private PixelProgram Finish(int output, int registers)
+    {
+        var steps = new List<PixelProgramRegisters.Placed>();
+        var (outputRegister, used) = (0, 1);
+        if (output >= 0)
+        {
+            // A picture that fits in the usual registers does not ask for the texture's second kernel.
+            var placed = (registers > PixelProgram.MaximumRegisters ? PixelProgramRegisters.Reuse(_values, output, PixelProgram.MaximumRegisters) : null)
+                ?? PixelProgramRegisters.Place(_values, output, registers, PixelProgram.MaximumRows / 2)
+                ?? throw new InvalidDataException($"The picture needs more than {registers} values at one time. Make a part of it a texture.");
+            (steps, outputRegister, used) = placed;
+        }
+        // The rows stand in the order in which the steps read them.
+        var starts = new Dictionary<int, int>();
+        var rows = new List<PixelRow>();
+        var bindings = new List<PixelBinding>();
+        int Start(int block)
+        {
+            if (starts.TryGetValue(block, out var known)) return known;
+            var (own, wires, links) = _values.Blocks[block];
+            var start = starts[block] = rows.Count;
+            rows.AddRange(own);
+            bindings.AddRange(wires.Select(wire => new PixelBinding(wire.Node, wire.Block, start + wire.Offset, wire.X, wire.Y, wire.Z, wire.W)));
+            foreach (var link in links)
+            {
+                var at = Start(link.Block);
+                var row = rows[start + link.Offset];
+                rows[start + link.Offset] = new(link.Lane == 0 ? at : row.X, link.Lane == 1 ? at : row.Y, link.Lane == 2 ? at : row.Z, link.Lane == 3 ? at : row.W);
+            }
+            return start;
+        }
+        int Operand(int input, int register) => input == PixelProgramValues.None ? PixelProgram.NoInput : input >= 0 ? register : -1 - Start(-1 - input);
+        var result = new PixelStep[steps.Count];
+        for (var at = 0; at < result.Length; ++at)
+        {
+            var (value, register, a, b, c, d) = steps[at];
+            var step = _values.Values[value];
+            result[at] = new(step.Kind, register, Operand(step.A, a), Operand(step.B, b), Operand(step.C, c), Operand(step.D, d),
+                step.Table < 0 ? 0 : Start(step.Table), step.Variant);
+        }
+        if (output < 0) outputRegister = -1 - Start(-1 - output);
+        var program = new PixelProgram(result, [.. rows], outputRegister, used, [.. bindings], Cost(steps));
+        return program.Rows <= PixelProgram.MaximumRows ? program
+            : throw new InvalidDataException($"The picture's program has {program.Rows} rows; a program can have {PixelProgram.MaximumRows}.");
+    }
+
+    private PixelProgramCost Cost(List<PixelProgramRegisters.Placed> steps)
+    {
+        var weights = new Dictionary<Guid, double>();
+        var (total, noises, texture) = (0.0, 0L, true);
+        foreach (var placed in steps)
+        {
+            var step = _values.Values[placed.Value];
+            var weight = PixelStepWeights.Of(step, _values);
+            total += weight;
+            var owner = _values.Owners[placed.Value];
+            weights[owner] = weights.GetValueOrDefault(owner) + weight;
+            if (PixelStepWeights.IsNoise(step.Kind)) ++noises;
+            texture &= step.Kind is < PixelStepKind.Particle or > PixelStepKind.CameraFade and not PixelStepKind.TextureSample;
+        }
+        return new(steps.Count, noises, total, texture,
+            _runs.Where(run => weights.ContainsKey(run.Key)).ToDictionary(run => run.Key, run => new PixelNodeCost(run.Value.Runs, weights[run.Key], run.Value.AskedBy)));
+    }
+}
+
+/// <summary>
+/// How heavy a step is; one Perlin noise is 1. Shader instructions (docs/design/procedural-textures-2.md section 3), not times:
+/// the measurement at the join of stages A and B corrects them.
+/// </summary>
+internal static class PixelStepWeights
+{
+    private const double Simple = .05;
+    private static readonly double[] Noises = [.3, .8, 1, 1, 2.2, 2.2, 2.2, 3, 11, 1, 1, 1];
+
+    public static bool IsNoise(PixelStepKind kind) => kind is PixelStepKind.Noise or PixelStepKind.Curl or >= PixelStepKind.OldValueNoise and <= PixelStepKind.OldCurl;
+
+    public static double Of(in PixelProgramValues.Value step, PixelProgramValues values) => step.Kind switch
+    {
+        PixelStepKind.Noise => Noises[step.Variant] * (step.Variant >= 9 ? Octaves(step, values) : 1),
+        PixelStepKind.Curl => 4 * Octaves(step, values),
+        PixelStepKind.OldFractal or PixelStepKind.OldRidged => .8 * Octaves(step, values),
+        PixelStepKind.OldCurl => 3.2,
+        PixelStepKind.OldCellular or PixelStepKind.OldCellEdges => 2.2,
+        PixelStepKind.OldValueNoise or PixelStepKind.OldGradientNoise => .8,
+        PixelStepKind.Curve or PixelStepKind.ColorRamp or PixelStepKind.SpriteFlipbook or PixelStepKind.TextureSample => .2,
+        _ => Simple
+    };
+
+    // A wired number of octaves is counted as it is saved.
+    private static double Octaves(in PixelProgramValues.Value step, PixelProgramValues values) =>
+        step.C < 0 ? Math.Max(1, values.Blocks[-1 - step.C].Rows[0].X) : 4;
+}

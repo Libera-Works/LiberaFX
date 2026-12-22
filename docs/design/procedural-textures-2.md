@@ -275,6 +275,19 @@ Before stage A, rebase over the instance fields of #326 and #340 in the interpre
 **If compile time grows:** Gabor goes first out of the materials' shader and stays in the bake. A large body in this loop
 once cost minutes (#195). Stage N found Gabor small as a loop, so this is not expected.
 
+**As built, stage B** (`Converter/Cpu/PixelProgram*.cs`, test `--pixel-programs`): the new compiler stands beside the old one;
+the join switches the callers to it.
+
+- All kinds of nodes of today have a lowering. The new ones (Displace, Curve, many-key ramp, Noise, Curl, Scroll) can be compiled, so
+  stages C and D only add the nodes.
+- The costs of the table in section 1 come out exactly. The 479 pictures of the samples, past assets and modules need at most
+  21 steps and 4 registers.
+- More than 32 values: eight random graphs with more than 32 values alive run 1.0 to 2.0 times their steps with 32 registers. A picture that
+  does not fit even so is refused with an error.
+- A wired *From* and *To* of Smoothstep that are equal while playing give 0, not a hard step. Fixed values keep the hard step.
+- Results are limited to ±65504. So Power with a negative exponent near 0, or a particle's whole number above that, is
+  smaller than before.
+
 **The proof:** the dark flame from the reference video, built from nodes a user has: Stripes → Curve, displaced by Perlin
 noise; that picture is the map that displaces Worley cells; a Linear gradient → Curve is the mask; a Color Ramp with
 more than three keys gives the dark core and the bright rim.
