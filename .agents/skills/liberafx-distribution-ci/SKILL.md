@@ -99,7 +99,7 @@ New names for controlling an effect in the next release (#290 A2; remove this li
 - A Signal that the effect sends in answer to `SendSignal` arrives with the next completed advance, not inside the call: up to one frame later in Unreal and Unity, as in Godot before.
 - An effect whose Point Set library is not bound yet waits (Loading) and starts once it is bound; `LastError` and one warning name the library.
 - `FireGameSignal…` is `SendSignal…` and `SetGame…Property` is `SetProperty…` (Godot `send_signal`, `set_property`). New: reading and clearing a property by name.
-- The Game I/O event is two: a Signal from the effect (`OnSignal`, `SignalReceived`, `signal_received`) and a changed Output Property (`OnPropertyChanged`, `PropertyChanged`, `property_changed`).
+- The Game I/O event is two: a Signal from the effect (`OnSignal`, `SignalReceived`, `signal_received`) and a changed Output Property (`OnPropertyChanged`, `PropertyChanged`, `property_changed`). Their event object has `Name` (was `PortName`); in Unity its type is `LiberaFxGameIoEvent`, and in Godot it is an object of that name, not a Dictionary (`event.name`, not `event["name"]`).
 - Unreal `PlayRate` and Unity `playRate` are the time scale (`TimeScale`, `timeScale`). Unreal `EvaluateAtTime` and the getters by node id are gone. Godot's `duration` is gone: use Life Time in the effect, or `finish(seconds)`.
 - Godot: the node is a Node3D, so hiding it or a parent hides the effect.
 

@@ -535,12 +535,29 @@ Each returns the engine's result type; doing what is already done returns Ok.
 | Error | `OnRuntimeError(Result)` → `OnError(Result, Message)` | `RuntimeError(result)` → `Error(result, message)` | – → `failed(code, message)` **A3** |
 | Finished, with its reason | – → `OnFinished` **A3** | – → `Finished` **A3** | – → `finished(reason)` **A3** |
 | An instance was born or ended | `OnHostEvent` → C++ only | `HostEventReceived` = (advanced) | – |
+| The event object of the first two | `FLiberaGameIoEvent` = | `GameIoEvent` → `LiberaFxGameIoEvent` | a Dictionary → `LiberaFxGameIoEvent` (RefCounted) |
+| … its name | `PortName` → `Name` | `PortName` → `Name` | `name` = |
+| … the effect's Output Properties with the Signal | – → `GetPropertyFloat`, `…Bool`, `…Color`, `…Location`, `…Transform`, `…Values` of `ULiberaGameIoEventLibrary`, which take the event **A3** | – → `e.TryGetProperty(name, out …)` **A3** | – → `event.get_property(name)` **A3** |
+| Listen to one Signal by its name | – → `BindSignal(Name, Event)`, `UnbindSignal(Name, Event)` **A3** | – → `BindSignal(name, handler)`, `UnbindSignal(name, handler)` **A3** | – → `bind_signal(name, callable)`, `unbind_signal(name, callable)` **A3** |
 
 - Today one event carries both Output Signals and changed Output Properties. Under a name that says Signal the second kind
   would be a trap, so it gets an event of its own.
-- Both keep the payload of today, one object (`FLiberaGameIoEvent`, `GameIoEvent`, a Dictionary) with name, kind, values, colour
-  flag, container and instance, so nothing is lost and Signals of child instances arrive in the same event. The place where a
-  Signal was sent (`global-game-io.md` §7) is added there and changes no signature.
+- Both carry one object with name, kind, values, colour flag, container and instance, so nothing of today is lost and Signals of
+  child instances arrive in the same event. The place where a Signal was sent (`global-game-io.md` §7) is added there and
+  changes no signature. Godot's is an object from A2 on, not a Dictionary, because a Dictionary cannot have a getter.
+- **A Signal together with properties** (wish of the user, 2026-12-22). The getters on the event are those of the effect (§3.3),
+  with the same types and conversions. They give the Output Properties as they were at the end of the step that sent the
+  Signal; for a Signal of an instance, that instance's. The effect's own getters give the last completed step, which can be a
+  later one when a frame runs several steps. Core and the C ABI come with G2, the engines' side in A3. A2 builds the type so
+  that the getters are only added: nothing is renamed again.
+- **How long an event may be kept.** What is in the object (name, kind, values, container, instance, place) is a copy, and the game may keep
+  it for ever. The getters read the effect only when asked, so nothing is copied for nobody, and they work **only until the
+  handler returns**. After that they return `NotReady` (Unity `false`, Godot `null`), never the values of another step. Who
+  needs a property later reads it in the handler and keeps the value.
+- **One Signal by its name** is a proposal for A3; no engine has a filter of its own (Unreal's and Unity's events and Godot's
+  signals go to every listener, who compares the name). `BindSignal` calls the handler with the same event object, only for that
+  name, root and child instances alike, and before the general event. A binding stays over Stop and Play until it is unbound. A name
+  the package does not have is refused with the list of names it has (§2.6); without a package the binding waits for one.
 - One change of timing belongs to A2, because A2 gives the call its new name: Output Signals caused by `SendSignal` arrive
   with the next completed advance (§2.6), never inside the call. The rest of the timing, and which results count as errors,
   is A3.
