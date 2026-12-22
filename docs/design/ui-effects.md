@@ -320,11 +320,26 @@ colour with alpha 0, and smoke has colour with alpha. This works only if the eff
   | premultiplied, additive sprites write alpha 0 | 0.094, 0.006, 0.011: light never darkens, but is still too strong |
   | the same, added in linear light by a shader that reads the screen | 0.0004, 0.0001, 0.0001: the same picture |
 
-  The likely reason is the colour space: the 3D scene adds in linear light, the canvas adds the sRGB values. So the place
-  needs a shader that reads what is behind it, which costs a copy of the screen for each place. A project with HDR 2D may
-  not need it; that is not tried. **Open: the Compatibility renderer.** There the changed additive shader looks different in
-  the 3D scene (0.025), and the smoke and the trail of the trial cannot play, because procedural textures need Forward+ or
-  Mobile.
+  The reason is the colour space: the 3D scene adds in linear light, the canvas adds the sRGB values. So the place has a
+  shader that reads what is behind it. As built (`view_place_smoke`, Godot 4.8, the largest mean difference of hit mark,
+  smoke, fire, and a hit mark over a soft grey quad, at UI scales 1 and 1.5):
+
+  | Renderer | The place against the 3D scene | The sRGB values added instead |
+  |---|---|---|
+  | Forward+ | 0.0005, at most 3 steps of 255 | 0.093, at most 81 |
+  | Forward+ with HDR 2D: no copy of the screen, the canvas adds linear light itself | 0.0001, at most 2 | |
+  | Mobile: the picture has HDR 2D, because an ordinary one has 2 bits of opacity there | 0.0012, at most 3 | 0.045, at most 62 |
+  | Compatibility | **0.049, at most 81** | **0.003, at most 4** |
+
+  **Open: the Compatibility renderer.** Its 3D scene adds sRGB values itself, so there the shader with linear light is the
+  wrong one, and plain premultiplied blending without a copy would be right. Procedural textures do not play there.
+
+  **Additive light without opacity.** Only on the layer of a tag, an additive material of LIBERA FX draws with premultiplied
+  blending and alpha 0 (`surface::inView`). Effects of the view `Game` keep their shader. In the 3D scene a tagged view looks
+  the same: at most 1 step of 255 in Forward+ and Compatibility and 3 in Mobile, which is the rounding of 8 bits.
+  Differences remain in fog only: Compatibility gives such light no fog, and Mobile cuts light brighter than 2 off before
+  the fog instead of after it. A place has no fog. An additive **Engine Material** still writes its opacity and
+  darkens what is behind the place.
 
 **Bloom.** The game's bloom does not normally see the UI. Bloom inside the texture must also write alpha, or the glow is
 cut off. Recommendation: no bloom in the first step. Authors draw the glow as a soft additive sprite.
@@ -358,10 +373,20 @@ cut off. Recommendation: no bloom in the first step. Authors draw the glow as a 
 
 ### 5.5 Godot: CanvasItem and CanvasLayer
 
-- *Texture:* a SubViewport with `transparent_bg` and an orthographic Camera3D, shown by a `TextureRect` with
-  the shader of §5.2 that adds in linear light. The properties exist **[doc]**. It shares the game's 3D world (no `own_world_3d`): an effect of
+- *Texture:* a SubViewport with `transparent_bg` and an orthographic Camera3D, shown by a canvas item with
+  the shader of §5.2 that adds in linear light. It shares the game's 3D world (no `own_world_3d`): an effect of
   the game with the tag must be visible in it. The camera's cull mask has only the tag's layer, and its own Environment
   keeps the game's sky and fog out.
+- *The copy of the screen.* Godot copies the whole screen once for each canvas, before the first item that reads it, and not
+  again **[code]**. A second place would then show the screen without the button drawn since. A shared copy is right only if
+  nothing is drawn between two places, and Godot offers no way to know that. So each place copies its own rectangle
+  (`canvas_item_set_copy_to_backbuffer`), also in a `CanvasLayer`; the smoke test has three places over each other with a
+  button and a title between them. Each copy ends a render pass. With HDR 2D there is none. In a `CanvasGroup`, or under
+  a parent with Clip Children, Godot does not copy, and the place looks wrong **[code]**.
+- *Asleep.* A place that is hidden, off the screen, or without a playing effect draws no picture, no item and no copy.
+- *Cameras.* Quality and LOD limited cards and camera-dependent draws need one of 8 camera layers
+  (`libera_fx/lod/view_layer_count`). The game's cameras take theirs first; with more than that, the last awake places miss
+  such cards, and Godot warns once.
 - *Direct:* the RenderingServer can draw a mesh or a **2D** MultiMesh on a canvas item **[doc]**. Our draws are 3D
   MultiMeshes with spatial shaders **[code]**, so canvas versions of the shaders are needed.
 - *Glow* in 2D needs the project's HDR 2D setting **[doc]**.
@@ -432,6 +457,15 @@ texture way for the first release. Open:
    blend, and Unreal.
 4. Preview switch and notes on nodes; sample (a button frame that follows its size); documentation EN / JA; MCP.
 5. Measure: 1, 10 and 50 places with one effect each, against one place with all of them. The result decides on direct drawing.
+
+What Godot needs a quiet machine for (GPU and CPU time of a frame, Forward+ and Mobile, 1920x1080 and 3840x2160):
+
+- no place in the project; ten places asleep (must equal none); one awake; ten awake, each 300 x 200;
+- one place over the whole screen, and `follow_canvas`: the picture and the copy are largest there;
+- the same with HDR 2D, which has no copy: the difference is the price of the copies and of the render passes they end;
+- ten effects in ten places against ten in one place;
+- a rectangle that changes size every frame: how often the picture is made again;
+- a directional light with shadows in the game: whether the pictures draw its shadows again.
 
 ## Sources
 
