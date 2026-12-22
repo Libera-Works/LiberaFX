@@ -44,7 +44,7 @@ static FString LiberaGroupName(const liberafx::SpawnableHost& host, const libera
 
 void ULiberaSpawnableComponent::ApplyGroupLimits(liberafx::SpawnableHostOptions& options) const
 {
-    if (MaxActivePerTemplate > 0) options.maxActivePerTemplate = static_cast<std::size_t>(MaxActivePerTemplate);
+    if (MaxActivePerTemplate > 0) options.maxActivePerTemplate = FMath::Min(static_cast<std::size_t>(MaxActivePerTemplate), liberafx::kLbMaxInstancesPerGroup);
     if (MemoryBudgetBytesPerTemplate > 0)
         options.memoryBudgetBytesPerTemplate = static_cast<std::size_t>(FMath::Max<int64>(1024, MemoryBudgetBytesPerTemplate));
 }
@@ -59,12 +59,13 @@ bool ULiberaSpawnableComponent::WarnGroupLimit(const liberafx::SpawnableHost& ho
         return false;
     const auto name = LiberaGroupName(host, report);
     UE_LOG(LogTemp, Warning, TEXT("LIBERA FX %s: the Spawnable Group '%s' left out %llu new instance(s), over its %s of %llu %s. ")
-        TEXT("Check its Life Time against how often it is spawned, and groups inside groups. If you need that many, raise %s ")
-        TEXT("in the platform profile, whose value goes first."), *GetPathName(), *name, uint64(report.rejected),
+        TEXT("Check its Life Time against how often it is spawned, and groups inside groups. %s"), *GetPathName(), *name, uint64(report.rejected),
         memory ? TEXT("memory limit") : TEXT("limit"), uint64(memory ? report.limit / 1024 : report.limit),
         memory ? TEXT("KiB") : TEXT("live instances"),
-        memory ? TEXT("Memory Budget Bytes Per Template on the component, or memoryPerTemplateKiB")
-               : TEXT("Max Active Per Template on the component, or maxActivePerTemplate"));
+        memory ? TEXT("If you need that much, raise Memory Budget Bytes Per Template on the component, or memoryPerTemplateKiB in the platform profile, whose value goes first.")
+        : report.limit < liberafx::kLbMaxInstancesPerGroup
+            ? TEXT("The limit is lowered by Max Active Per Template on the component, or by maxActivePerTemplate in the platform profile, whose value goes first.")
+            : TEXT("A group can not run more."));
     return true;
 }
 

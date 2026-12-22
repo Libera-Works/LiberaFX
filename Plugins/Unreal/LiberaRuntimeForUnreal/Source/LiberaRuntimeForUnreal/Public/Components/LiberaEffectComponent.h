@@ -53,7 +53,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Rendering")
     int32 GpuEmitterSeed = 1;
 
-    /** The most live instances of one Spawnable Group (#376). 0 uses the runtime's own limit. */
+    /** A lower limit for the live instances of one Spawnable Group (#376). 0 uses the runtime's own limit, the highest. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Limits", meta = (ClampMin = "0"))
     int32 MaxActivePerTemplate = 0;
 

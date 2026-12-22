@@ -180,6 +180,7 @@ namespace LiberaFx.Unity
 #endif
         public const uint VisibilitySkips = 6;
         public const uint FluidDrops = 5;
+        public const uint MaxInstancesPerGroup = 4096; // Core's kLbMaxInstancesPerGroup
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_statistics(ulong host, NativeEffectStatistics* statistics);

@@ -46,7 +46,7 @@ namespace LiberaFx.Unity
         // #109: an optional platform profile (.lfxprofile as a TextAsset); its limits replace the values below.
         [SerializeField] private TextAsset runtimeProfile;
         // #376: the safety limits of a Spawnable Group; 0 = the runtime's own limit.
-        [SerializeField, Min(0), Tooltip("Most live instances of one Spawnable Group. 0 uses the runtime's own limit.")] private int m_MaxActivePerTemplate;
+        [SerializeField, Min(0), Tooltip("A lower limit for the live instances of one Spawnable Group. 0 uses the runtime's own limit, the highest.")] private int m_MaxActivePerTemplate;
         [SerializeField, Min(0), Tooltip("Bytes the live instances of one Spawnable Group may use. 0 uses the runtime's own limit.")] private int m_MemoryBudgetBytesPerTemplate;
         [SerializeField, Min(1)] private int eventCapacity = 128;
         [SerializeField] private uint instructionBudget = 10000;
@@ -351,7 +351,7 @@ namespace LiberaFx.Unity
 
         // #376: the limits of one Spawnable Group: the profile's, else the component's. Prepared and ordinary hosts get the same.
         private uint MaxActiveInUse => (uint)Math.Min(uint.MaxValue, LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.MaxActivePerTemplate,
-            LiberaFxRuntimeProfile.Tier(ReadHostQuality()), (ulong)Math.Max(0, m_MaxActivePerTemplate)));
+            LiberaFxRuntimeProfile.Tier(ReadHostQuality()), (ulong)Math.Max(0, Math.Min((int)StatisticsInterop.MaxInstancesPerGroup, m_MaxActivePerTemplate))));
         private ulong MemoryBudgetInUse => LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.MemoryPerTemplateKiB,
             LiberaFxRuntimeProfile.Tier(ReadHostQuality()), ulong.MaxValue) is var kib && kib != ulong.MaxValue
                 ? Math.Min(ulong.MaxValue / 1024, kib) * 1024 : m_MemoryBudgetBytesPerTemplate <= 0 ? 0UL : (ulong)Math.Max(1024, m_MemoryBudgetBytesPerTemplate);

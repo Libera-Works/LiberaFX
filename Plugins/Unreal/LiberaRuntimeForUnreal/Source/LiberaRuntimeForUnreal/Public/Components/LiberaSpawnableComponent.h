@@ -405,7 +405,7 @@ public:
      */
     liberafx::Result PublishFrameInputs(liberafx::SpawnableHost& host);
 
-    /** The most live instances of one Spawnable Group (#376). 0 uses the runtime's own limit. */
+    /** A lower limit for the live instances of one Spawnable Group (#376). 0 uses the runtime's own limit, the highest. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime", meta = (ClampMin = "0"))
     int32 MaxActivePerTemplate = 0;
 

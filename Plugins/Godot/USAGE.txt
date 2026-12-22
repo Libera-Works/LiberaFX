@@ -25,9 +25,9 @@ ComputeOnly runs them on a local RenderingDevice (Forward+ / Mobile) and draws
 the same lines; Compatibility has no compute and stays on the CPU (NoCompute).
 get_topology_ribbons() reports what each Ribbon renderer used.
 
-Limits of a Spawnable Group (#376): max_active_per_template (live instances, up
-to 4096) and memory_budget_bytes_per_template on the player; 0 = the runtime's
-own limit, and runtime_profile (maxActivePerTemplate, memoryPerTemplateKiB) goes
+Limits of a Spawnable Group (#376): max_active_per_template (live instances) and
+memory_budget_bytes_per_template on the player; 0 = the runtime's own limit, for
+the instances the highest one, and runtime_profile (maxActivePerTemplate, memoryPerTemplateKiB) goes
 first. Over a limit only the new instance is left out: one warning names the
 group, and get_effect_statistics()["group_limits"] counts. Smoke:
 instance_limit_smoke.

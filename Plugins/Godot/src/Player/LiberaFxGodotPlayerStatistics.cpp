@@ -75,9 +75,10 @@ bool LiberaEffectPlayer::warnGroupLimit(const liberafx::SpawnableHost& host, Sta
     godot::UtilityFunctions::push_warning("LIBERA FX ", get_name(), ": the Spawnable Group '", name,
         "' left out ", static_cast<int64_t>(report.rejected), memory ? " new instance(s), over its memory limit of " : " new instance(s), over its limit of ",
         static_cast<int64_t>(memory ? report.limit / 1024 : report.limit), memory ? " KiB. " : " live instances. ",
-        "Check its Life Time against how often it is spawned, and groups inside groups. If you need that many, raise ",
-        memory ? "memory_budget_bytes_per_template on the player, or memoryPerTemplateKiB" : "max_active_per_template on the player, or maxActivePerTemplate",
-        " in the platform profile, whose value goes first.");
+        "Check its Life Time against how often it is spawned, and groups inside groups. ",
+        memory ? "If you need that much, raise memory_budget_bytes_per_template on the player, or memoryPerTemplateKiB in the platform profile, whose value goes first."
+        : report.limit < kLbMaxInstancesPerGroup ? "The limit is lowered by max_active_per_template on the player, or by maxActivePerTemplate in the platform profile, whose value goes first."
+        : "A group can not run more.");
     return true;
 }
 

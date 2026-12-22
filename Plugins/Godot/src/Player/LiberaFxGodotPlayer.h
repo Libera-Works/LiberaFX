@@ -463,10 +463,10 @@ public:
     // #109 platform profile (.lfxprofile path, e.g. res://LiberaFx.lfxprofile); limits apply to the next play.
     void set_runtime_profile(const String& path);
     String get_runtime_profile() const { return runtimeProfilePath_; }
-    // #376: the safety limits of a Spawnable Group: its most live instances (up to 4096) and the bytes they may use, as Max
+    // #376: the safety limits of a Spawnable Group: its most live instances (the runtime's own limit is the highest) and the bytes they may use, as Max
     // Active Per Template and Memory Budget Bytes Per Template in Unreal and Unity. 0 = the runtime's own limit; a platform
     // profile that sets them goes first. For the next play.
-    void set_max_active_per_template(int64_t count) { maxActivePerTemplate_ = std::clamp<int64_t>(count, 0, 4096); }
+    void set_max_active_per_template(int64_t count) { maxActivePerTemplate_ = std::clamp<int64_t>(count, 0, static_cast<int64_t>(liberafx::kLbMaxInstancesPerGroup)); }
     int64_t get_max_active_per_template() const { return maxActivePerTemplate_; }
     void set_memory_budget_bytes_per_template(int64_t bytes) { memoryBudgetBytesPerTemplate_ = bytes <= 0 ? 0 : std::max<int64_t>(bytes, 1024); }
     int64_t get_memory_budget_bytes_per_template() const { return memoryBudgetBytesPerTemplate_; }

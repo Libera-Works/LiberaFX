@@ -94,12 +94,15 @@ internal static class PreviewStatisticsTests
         foreach (var language in new[] { "en", "ja" })
         {
             using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(Translations(), $"Connections.{language}.json")));
-            foreach (var key in new[] { "Connections.GroupInstanceRejects", "Connections.GroupMemoryRejects" })
+            foreach (var key in new[] { "Connections.GroupInstanceRejects", "Connections.GroupInstanceRejectsMost", "Connections.GroupMemoryRejects" })
             {
                 var text = json.RootElement.GetProperty(key).GetString()!;
                 Require(Enumerable.Range(0, 4).All(index => text.Contains("{" + index + "}")), $"The {language} text {key} has every number: {text}");
             }
         }
+        Require(telemetry.Receive(engine, Groups(6, Group("Sparks", 1, PreviewStatisticsWarnings.MaxInstancesPerGroup, false))) &&
+            telemetry.Clients(engine).Single().StatisticsWarning is { } most && most.Contains("Sparks") && !most.Contains("maxActivePerTemplate"),
+            "At the highest limit the warning names no setting to raise.");
         Require(telemetry.Receive(engine, Statistics(7, "{}", "{}")) && telemetry.Clients(engine).Single() is
             { Statistics.Groups.Count: 0, StatisticsWarning: null }, "A message without groups clears the warning.");
     }

@@ -82,7 +82,7 @@ bool FLiberaGpuChildrenTest::RunTest(const FString&)
         effect->bAutoPlay = false;
         effect->Package = package;
         effect->EffectCameraOverride = camera;
-        effect->MaxActivePerTemplate = 64; // 64 children of one template (the default holds 32)
+        effect->MaxActivePerTemplate = 64; // 64 children of one template
         effect->MemoryBudgetBytesPerTemplate = 256ll * 1024 * 1024;
         actor->AddInstanceComponent(effect);
         effect->RegisterComponent();
@@ -274,7 +274,7 @@ bool FLiberaGpuChildrenBatchedTest::RunTest(const FString&)
         effect->bAutoPlay = false;
         effect->Package = package;
         effect->EffectCameraOverride = camera;
-        effect->MaxActivePerTemplate = 64; // 64 children of one template (the default holds 32)
+        effect->MaxActivePerTemplate = 64; // 64 children of one template
         effect->MemoryBudgetBytesPerTemplate = 256ll * 1024 * 1024;
         actor->AddInstanceComponent(effect);
         effect->RegisterComponent();

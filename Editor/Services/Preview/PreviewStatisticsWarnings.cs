@@ -9,6 +9,9 @@ public static class PreviewStatisticsWarnings
     /// <summary>The default of .lfxprofile signalValuesPerFrame, used when the engine does not send its limit.</summary>
     public const ulong DefaultSignalValuesPerFrame = 256;
 
+    /// <summary>Core's kLbMaxInstancesPerGroup: a setting can only make the limit lower.</summary>
+    public const ulong MaxInstancesPerGroup = 4096;
+
     /// <summary>One line per warning; null when there is none.</summary>
     public static string? Describe(PreviewPeer peer)
     {
@@ -21,7 +24,8 @@ public static class PreviewStatisticsWarnings
         // #376: a Spawnable Group at its limit.
         foreach (var group in statistics.Groups.Where(group => group.Rejected != 0))
             lines.Add(LocalizationService.Shared.Get(
-                group.Memory ? "Connections.GroupMemoryRejects" : "Connections.GroupInstanceRejects", engine, group.Rejected,
+                group.Memory ? "Connections.GroupMemoryRejects" :
+                group.Limit < MaxInstancesPerGroup ? "Connections.GroupInstanceRejects" : "Connections.GroupInstanceRejectsMost", engine, group.Rejected,
                 group.Name.Length == 0 ? group.Id.ToString("D") : group.Name, group.Memory ? group.Limit / 1024 : group.Limit));
         return lines.Count == 0 ? null : string.Join(Environment.NewLine, lines);
     }

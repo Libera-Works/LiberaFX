@@ -60,10 +60,11 @@ namespace LiberaFx.Unity
             if ((!memory && counter != "groupInstanceRejects") || !current.ReadGroupLimit(memory, out var group)) return false;
             Debug.LogWarning($"LIBERA FX {name}: the Spawnable Group '{group.Name}' left out {group.Rejected} new instance(s), over its " +
                 (memory ? $"memory limit of {group.Limit / 1024} KiB. " : $"limit of {group.Limit} live instances. ") +
-                "Check its Life Time against how often it is spawned, and groups inside groups. If you need that many, raise " +
-                (memory ? "Memory Budget Bytes Per Template on the component, or memoryPerTemplateKiB"
-                        : "Max Active Per Template on the component, or maxActivePerTemplate") +
-                " in the platform profile, whose value goes first.", this);
+                "Check its Life Time against how often it is spawned, and groups inside groups. " +
+                (memory ? "If you need that much, raise Memory Budget Bytes Per Template on the component, or memoryPerTemplateKiB in the platform profile, whose value goes first."
+                    : group.Limit < StatisticsInterop.MaxInstancesPerGroup
+                        ? "The limit is lowered by Max Active Per Template on the component, or by maxActivePerTemplate in the platform profile, whose value goes first."
+                        : "A group can not run more."), this);
             return true;
         }
 

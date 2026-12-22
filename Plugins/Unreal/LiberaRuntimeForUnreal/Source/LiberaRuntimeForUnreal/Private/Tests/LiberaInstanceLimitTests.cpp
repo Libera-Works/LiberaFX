@@ -56,7 +56,7 @@ bool FLiberaInstanceLimitTest::RunTest(const FString&)
     component->RegisterComponent();
     // Exactly one warning, with the group, the limit and the setting.
     AddExpectedMessage(TEXT("the Spawnable Group 'Shot' left out [0-9]+ new instance\\(s\\), over its limit of 4 live instances.*")
-        TEXT("Max Active Per Template on the component, or maxActivePerTemplate"), ELogVerbosity::Warning,
+        TEXT("lowered by Max Active Per Template on the component, or by maxActivePerTemplate"), ELogVerbosity::Warning,
         EAutomationExpectedMessageFlags::Contains, 1);
 
     const auto frame = [&](int32 shots)
