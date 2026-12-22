@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 476 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 481 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -25,7 +25,7 @@ This reference covers 476 built-in authoring definitions. Some typed variants ar
     - [Instance events and age (3)](#family-16-scope)
     - [Spawnable inputs (8)](#family-16-inputs)
     - [Spawnable outputs (8)](#family-16-outputs)
-  - [Logic (8)](#family-8)
+  - [Logic (13)](#family-8)
   - [Emission (5)](#family-group-emission)
 - [Values and math](#category-values)
   - [Parameter nodes (9)](#family-13)
@@ -471,17 +471,47 @@ This reference covers 476 built-in authoring definitions. Some typed variants ar
 <span id="family-8"></span>
 ### Logic
 
+<span id="node-and"></span>
+#### And
+
+`And` — True when every connected input is True. Add inputs with +. An input without a wire does not count.
+
+- **Inputs:** A, B, … `in0..15`: `Bool` (dynamic 2–16, default 2)
+- **Outputs:** Value `value`: `Bool`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
+- **Also found by:** `&&`, `all`, `both`, `かつ`, `論理積`, `すべて`, `両方`
+
 <span id="node-compare"></span>
 #### Compare
 
-`Compare` — Compares two scalar values exactly. Condition is a numeric 0/1 value; Event is a separate Signal emitted according to Mode.
+`Compare` — Compares two scalar values exactly. Condition is True or False; Event is a separate Signal emitted according to Mode.
 
 - **Inputs:** A `a`: `Float`, B `b`: `Float`
-- **Outputs:** Condition `condition`: `Float`, Event `event`: `Signal`
+- **Outputs:** Condition `condition`: `Bool`, Event `event`: `Signal`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Settings and defaults:**
   - Operation `operation` (`CompareOperator`): < (0) — Options: < / <= / == / != / >= / >
   - Mode `mode` (`CompareMode`): False to True (0) — Options: False to True / True Each Update
+
+<span id="node-not"></span>
+#### Not
+
+`Not` — True when the input is False, and False when it is True. Without a wire the input is False.
+
+- **Inputs:** A `in0`: `Bool`
+- **Outputs:** Value `value`: `Bool`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
+- **Also found by:** `!`, `invert`, `false`, `否定`, `反転`, `ではない`
+
+<span id="node-or"></span>
+#### Or
+
+`Or` — True when at least one connected input is True. Add inputs with +. An input without a wire does not count.
+
+- **Inputs:** A, B, … `in0..15`: `Bool` (dynamic 2–16, default 2)
+- **Outputs:** Value `value`: `Bool`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
+- **Also found by:** `||`, `any`, `either`, `または`, `論理和`, `どれか`
 
 <span id="node-qualitybranch"></span>
 #### Quality Branch
@@ -518,6 +548,19 @@ This reference covers 476 built-in authoring definitions. Some typed variants ar
   - High `high` (`float`): `1`
   - Ultra `ultra` (`float`): `1`
   - Cinematic `cinematic` (`float`): `1`
+
+<span id="node-select"></span>
+#### Select
+
+`Select` — Passes on one of its inputs. A number chooses by the number on the pin (1.9 is 1); a Bool chooses between False and True. Add inputs with +. The first wire on an input decides the type. An input that is not chosen cannot stop the effect with a wrong number, such as a division by 0.
+
+- **Inputs:** Choose `index`: `Float`, 0–15 `in0..15`: `Float` (dynamic 2–16, default 2)
+- **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
+- **Also found by:** `select`, `if`, `switch`, `choose`, `branch`, `ternary`, `選ぶ`, `選択`, `条件`, `分岐`, `切り替え`, `もし`
+- **Settings and defaults:**
+  - Choose `index` (`float`): `0`
+  - Out of range `outOfRange` (`SelectRange`): Stop at the End (0) — Options: Stop at the End / Wrap Around
 
 <span id="node-signaland"></span>
 #### Signal AND
@@ -558,6 +601,16 @@ This reference covers 476 built-in authoring definitions. Some typed variants ar
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Settings and defaults:**
   - Mode `mode` (`SignalToNumberMode`): Pulse (0) — Options: Pulse / Latch / Counter
+
+<span id="node-xor"></span>
+#### Xor
+
+`Xor` — True when an odd number of connected inputs are True; with two inputs, when they differ. Add inputs with +. An input without a wire does not count.
+
+- **Inputs:** A, B, … `in0..15`: `Bool` (dynamic 2–16, default 2)
+- **Outputs:** Value `value`: `Bool`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
+- **Also found by:** `exclusive or`, `different`, `排他的論理和`, `どちらか一方`
 
 <span id="family-group-emission"></span>
 ### Emission
@@ -625,7 +678,7 @@ This reference covers 476 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Bool`
 - **Outputs:** Implicit definition port: `Bool`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Value `value` (`bool`): `false`
 
@@ -753,7 +806,7 @@ This reference covers 476 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `Bool`
 - **Outputs:** Implicit definition port: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-ceil"></span>
 ##### Ceil

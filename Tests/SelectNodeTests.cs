@@ -384,10 +384,10 @@ internal static class SelectNodeTests
                 var byNumber = graph.CreateNode(Kind("Select"), 460, 60);
                 byNumber.AddDynamicInputCommand.Execute(null);
                 byNumber.IsDetailsExpanded = true;
-                Require(graph.TryConnectNodes(vector, byNumber, out var error, "in1"), error);
+                Require(graph.TryConnectNodes(vector, byNumber, out var error, "in1"), "The vector goes on a value: " + error);
                 var compare = graph.CreateNode(Kind("Compare"), 830, 60);
                 var byBool = graph.CreateNode(Kind("Select"), 1160, 60);
-                Require(graph.TryConnectNodes(compare, byBool, out error, "index", "condition"), error);
+                Require(graph.TryConnectNodes(compare, byBool, out error, "index", "condition"), "The Bool chooses: " + error);
                 var view = new GraphEditorView { DataContext = graph };
                 var window = new Window { Content = view, Width = 1500, Height = 620, ShowActivated = false };
                 window.Show();

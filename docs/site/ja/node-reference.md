@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 476 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 481 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -25,7 +25,7 @@ title: 標準ノード図鑑
     - [インスタンスのイベントと経過時間 (3)](#family-16-scope)
     - [Spawnable の入力 (8)](#family-16-inputs)
     - [Spawnable の出力 (8)](#family-16-outputs)
-  - [ロジック (8)](#family-8)
+  - [ロジック (13)](#family-8)
   - [Emission (5)](#family-group-emission)
 - [値と演算](#category-values)
   - [パラメーターノード (9)](#family-13)
@@ -471,17 +471,47 @@ title: 標準ノード図鑑
 <span id="family-8"></span>
 ### ロジック
 
+<span id="node-and"></span>
+#### かつ（And）
+
+`And` — つないだ入力がすべて True のとき True。入力は＋で増やせます。つないでいない入力は数えません。
+
+- **入力:** A, B, … `in0..15`: `Bool`（動的 2〜16、既定 2）
+- **出力:** Value `value`: `Bool`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
+- **検索でも見つかる語:** `&&`, `all`, `both`, `かつ`, `論理積`, `すべて`, `両方`
+
 <span id="node-compare"></span>
 #### 数値比較
 
-`Compare` — 2つのスカラー値を厳密に比較します。Conditionは数値の0/1、EventはModeに従って別途発火するSignalです。
+`Compare` — 2つのスカラー値を厳密に比較します。ConditionはTrueかFalse、EventはModeに従って別途発火するSignalです。
 
 - **入力:** A `a`: `Float`, B `b`: `Float`
-- **出力:** Condition `condition`: `Float`, Event `event`: `Signal`
+- **出力:** Condition `condition`: `Bool`, Event `event`: `Signal`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
   - 演算子 `operation` (`CompareOperator`): < (0) — 選択肢: < / <= / == / != / >= / >
   - モード `mode` (`CompareMode`): FalseからTrue (0) — 選択肢: FalseからTrue / Trueの更新ごと
+
+<span id="node-not"></span>
+#### ではない（Not）
+
+`Not` — 入力が False なら True、True なら False。つながなければ入力は False です。
+
+- **入力:** A `in0`: `Bool`
+- **出力:** Value `value`: `Bool`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
+- **検索でも見つかる語:** `!`, `invert`, `false`, `否定`, `反転`, `ではない`
+
+<span id="node-or"></span>
+#### または（Or）
+
+`Or` — つないだ入力のどれか 1 つでも True なら True。入力は＋で増やせます。つないでいない入力は数えません。
+
+- **入力:** A, B, … `in0..15`: `Bool`（動的 2〜16、既定 2）
+- **出力:** Value `value`: `Bool`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
+- **検索でも見つかる語:** `||`, `any`, `either`, `または`, `論理和`, `どれか`
 
 <span id="node-qualitybranch"></span>
 #### 品質による分岐
@@ -518,6 +548,19 @@ title: 標準ノード図鑑
   - High `high` (`float`): `1`
   - Ultra `ultra` (`float`): `1`
   - Cinematic `cinematic` (`float`): `1`
+
+<span id="node-select"></span>
+#### 選ぶ（Select）
+
+`Select` — 入力のうち 1 つを出します。数で選ぶときはピンの番号（1.9 は 1）、Bool で選ぶときは「偽」か「真」です。入力は＋で増やせます。最初につないだ線で型が決まります。選ばれていない入力は、0 で割るなどの誤りがあってもエフェクトを止めません。
+
+- **入力:** 選ぶ値 `index`: `Float`, 0–15 `in0..15`: `Float`（動的 2〜16、既定 2）
+- **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
+- **検索でも見つかる語:** `select`, `if`, `switch`, `choose`, `branch`, `ternary`, `選ぶ`, `選択`, `条件`, `分岐`, `切り替え`, `もし`
+- **設定と既定値:**
+  - 選ぶ値 `index` (`float`): `0`
+  - 範囲の外 `outOfRange` (`SelectRange`): 端で止まる (0) — 選択肢: 端で止まる / くり返す
 
 <span id="node-signaland"></span>
 #### Signal AND
@@ -558,6 +601,16 @@ title: 標準ノード図鑑
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
   - モード `mode` (`SignalToNumberMode`): Pulse (0) — 選択肢: Pulse / Latch / Counter
+
+<span id="node-xor"></span>
+#### どちらか一方（Xor）
+
+`Xor` — True の入力が奇数個のとき True。2 入力なら、値がちがうとき True。入力は＋で増やせます。つないでいない入力は数えません。
+
+- **入力:** A, B, … `in0..15`: `Bool`（動的 2〜16、既定 2）
+- **出力:** Value `value`: `Bool`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
+- **検索でも見つかる語:** `exclusive or`, `different`, `排他的論理和`, `どちらか一方`
 
 <span id="family-group-emission"></span>
 ### Emission
@@ -625,7 +678,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Bool`
 - **出力:** 定義上の既定ピン: `Bool`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 値 `value` (`bool`): `false`
 
@@ -753,7 +806,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `Bool`
 - **出力:** 定義上の既定ピン: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-ceil"></span>
 ##### 切り上げ
