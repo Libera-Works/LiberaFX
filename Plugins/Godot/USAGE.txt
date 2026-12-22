@@ -188,7 +188,9 @@ Named Game I/O is available for packages:
 * get_effect_statistics() (#128, docs/site/limits-and-costs.md) returns the
   effect's costs: cpu_ms_last/max/average, cpu_particles, cpu_capacity,
   cpu_bytes, gpu_capacity, gpu_bytes (GPU particle buffers and fluid grids),
-  vertices (ribbons), instances, systems (per CPU Particle system) and
+  vertices (ribbons), instances, node_packs (the project's node packs whose
+  shader functions the effect runs: id, exported_version, version, changed),
+  systems (per CPU Particle system) and
   counters (id -> value, kind, limit, limit_class). The first drop or
   truncation of each counter logs one warning naming its limit. Add
   liberafx_statistics_overlay.gd to a CanvasLayer for an on-screen list.

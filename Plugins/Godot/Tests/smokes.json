@@ -1841,6 +1841,10 @@
         {
           "from": "project-shader/broken/libera-interpreter.json",
           "to": "project-broken.json"
+        },
+        {
+          "from": "project-shader/changed/libera-interpreter.json",
+          "to": "project-changed.json"
         }
       ],
       "repoFiles": [],

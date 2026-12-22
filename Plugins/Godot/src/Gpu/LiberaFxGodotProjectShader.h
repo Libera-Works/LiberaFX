@@ -3,6 +3,8 @@
 // be of different versions; the project setting names the file. One for each process: every effect of the project uses it.
 #pragma once
 
+#include "liberafx/engine/Gpu/LbGpuPayload.h"
+
 #include <godot_cpp/variant/string.hpp>
 
 #include <memory>
@@ -24,5 +26,7 @@ auto current() -> std::shared_ptr<const Interpreter>;
 // Its text does not compile: from now on the shipped interpreter runs, and packages with the project's operators are refused by
 // pack name. Returns the compiler's message with file and line, which it also reports.
 auto failed(const Interpreter& interpreter, const godot::String& message) -> godot::String;
+// Logs, once for each pack in a run, that an effect runs functions that changed since it was exported. It plays all the same.
+void note(const gpu_payload::NodePackUse& pack, const godot::String& effect);
 
 } // namespace liberafx::godot_adapter::project_shader

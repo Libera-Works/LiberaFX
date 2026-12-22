@@ -622,6 +622,7 @@ struct GpuScopeConfig {
     std::vector<Fluid3DProgram> volumes;
     std::vector<GeneratedGpuDrawTexture> drawBindings;
     std::vector<NodeId> parentScopes; // set when the scope reads ancestor fluids (Local Field)
+    std::vector<gpu_payload::NodePackUse> nodePacks; // #326
 };
 auto readGpuScope(const Bytes& containers, const Bytes& manifest, const Bytes& renderConfig, const Textures& textures,
     GpuScopeConfig& out, godot::String& error) -> Result;

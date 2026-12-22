@@ -306,6 +306,7 @@ auto readGpuScope(const Bytes& containers, const Bytes& manifest, const Bytes& r
     const auto levels = lod_views::share(scope.levels); // #146/#185
     for (const auto& program : scope.programs)
     {
+        out.nodePacks.insert(out.nodePacks.end(), program.nodePacks.begin(), program.nodePacks.end());
         out.emitters.emplace_back();
         if (const auto read = emitter(program, textures, view, out.emitters.back(), error); read != Result::Ok)
         {

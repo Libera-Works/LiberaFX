@@ -2,7 +2,6 @@
 #include "LiberaFxGodotProjectShader.h"
 #include "Shaders/LiberaGpuParticle.h"
 #include "liberafx/engine/Package/LbJson.h"
-#include "liberafx/engine/Gpu/LbGpuPayload.h"
 
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
@@ -10,6 +9,7 @@
 #include <godot_cpp/variant/utility_functions.hpp>
 
 #include <mutex>
+#include <set>
 #include <string_view>
 
 namespace liberafx::godot_adapter::project_shader {
@@ -22,6 +22,7 @@ struct State final {
     std::mutex lock;
     String path;
     std::shared_ptr<const Interpreter> interpreter;
+    std::set<std::string> noted; // packs
 };
 
 auto state() -> State&
@@ -97,6 +98,15 @@ auto failed(const Interpreter& interpreter, const String& message) -> String
     gpu_payload::setProjectOperators(nullptr, 0);
     report(told);
     return told;
+}
+
+void note(const gpu_payload::NodePackUse& pack, const String& effect)
+{
+    if (!pack.changed) return;
+    auto& shared = state();
+    const auto guard = std::lock_guard<std::mutex>(shared.lock);
+    if (shared.noted.insert(pack.id).second)
+        UtilityFunctions::print("LIBERA FX: ", String::utf8(gpu_payload::nodePackNotice(pack, effect.utf8().get_data()).c_str()));
 }
 
 } // namespace liberafx::godot_adapter::project_shader

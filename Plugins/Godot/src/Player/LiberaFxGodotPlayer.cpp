@@ -7,6 +7,7 @@
 #include "LiberaFxGodotRenderTarget.h"
 #include "LiberaFxGodotFluidPool.h"
 #include "../Gpu/LiberaFxGodotGpuMaterialParameters.h"
+#include "../Gpu/LiberaFxGodotProjectShader.h"
 #include "../Renderer/LiberaFxGodotMaterialParameters.h"
 #include "../Renderer/LiberaFxGodotSharedMaterials.h"
 #include "../Renderer/Sprite/LiberaFxGodotCpuSpriteBatches.h"
@@ -160,6 +161,8 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
     if (result != Result::Ok) {
         return code(result);
     }
+    if (candidate->gpu)
+        for (const auto& pack : candidate->gpu->nodePacks()) project_shader::note(pack, get_name()); // #326
     auto options = SpawnableHostOptions{};
     if (runtimeProfile_) {
         liberafx::profile::apply(*runtimeProfile_, effectiveQualityTier() >= 0 ? static_cast<liberafx::HostQualityTier>(effectiveQualityTier())

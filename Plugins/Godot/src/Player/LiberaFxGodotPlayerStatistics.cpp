@@ -120,6 +120,19 @@ godot::Dictionary LiberaEffectPlayer::get_effect_statistics() const
         for (const auto& line : playback_->gpu->unreadParameters())
             if (!unmerged.has(line)) unmerged.append(line);
     result["unmerged"] = unmerged;
+    // #326: the project's node packs whose shader functions run, and whether these changed since the export.
+    auto packs = godot::Array{};
+    if (playback_->gpu)
+        for (const auto& pack : playback_->gpu->nodePacks())
+        {
+            auto item = godot::Dictionary{};
+            item["id"] = godot::String::utf8(pack.id.c_str());
+            item["exported_version"] = godot::String::utf8(pack.exported.c_str());
+            item["version"] = godot::String::utf8(pack.running.c_str());
+            item["changed"] = pack.changed;
+            packs.append(item);
+        }
+    result["node_packs"] = packs;
     // #300: material and prepared model copies LIBERA FX holds over every effect: one per template, not per effect.
     result["shared_materials"] = static_cast<int64_t>(shared_materials::count());
     // #263: the per-frame limit of valued signal firings (the counter signalValueRejects counts those past it).

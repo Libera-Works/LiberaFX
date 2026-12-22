@@ -43,6 +43,11 @@ auto PackageGpuRenderer::unreadParameters() const -> const godot::PackedStringAr
     return impl_->unreadParameters;
 }
 
+auto PackageGpuRenderer::nodePacks() const -> const std::vector<gpu_payload::NodePackUse>&
+{
+    return impl_->nodePacks;
+}
+
 auto PackageGpuRenderer::drawBindings(const std::array<std::uint8_t, 16>& container) const
     -> const std::vector<GeneratedGpuDrawTexture>&
 {

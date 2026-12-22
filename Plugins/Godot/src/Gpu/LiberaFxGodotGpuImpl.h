@@ -70,6 +70,7 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     std::vector<Lineage> lineage;
     std::vector<GeneratedGpuDrawTexture> drawBindings;
     godot::PackedStringArray unreadParameters; // #300 (the statistics' unmerged lines)
+    std::vector<gpu_payload::NodePackUse> nodePacks; // #326, each pack once
     std::unique_ptr<PackageFluid2DRenderer> fluids;
     std::unique_ptr<PackageFluid3DRenderer> volumes;
     std::vector<RID> flowTextures; // Impl-owned immutable flow map textures.
