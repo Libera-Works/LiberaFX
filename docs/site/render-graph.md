@@ -142,8 +142,7 @@ draws its scope only into the cameras that draw that view:
   keep the game effects too). Tag a camera with the **Libera Render Views**
   component (Unreal, on the camera or Scene Capture actor), the
   `LiberaFxRenderViews` component (Unity), or the group `libera_view_<Name>`
-  (Godot). A camera mapped with `SetCameraView` (or `MenuCamera` for `Menu`)
-  draws that view too.
+  (Godot). A camera mapped with `SetCameraView` draws that view too.
 - The Render View node, camera facing, Camera Wrap and Camera bounds of the
   scope use the camera that draws its view.
 - A view that no camera draws is drawn nowhere, and the engine logs it.
@@ -385,11 +384,10 @@ does not remove particles already spawned.
 Its **View** setting picks which camera it reads:
 
 * **Game** (default): the player's camera.
-* **Menu**: a camera you assign for menus, for example a screen-locked
-  orthographic camera. Unreal: **Menu Camera** on the spawnable component.
-  Unity: **Menu Camera** on the spawnable component. Godot: `menu_camera_path`
-  on the effect player.
-* Any other name (letters, digits, `_`): a camera the game supplies by name (see [SDK and runtime reference](engine-integration.md)).
+* Any other name (letters, digits, `_`), for example `Minimap`: a camera the
+  game supplies by this name with `SetCameraView` / `set_camera_view`, or a
+  camera tagged with it (see [SDK and runtime reference](engine-integration.md)).
+  The project chooses the names. Only `Game` has a meaning of its own.
 
 An effect may hold one Current Camera per view. Current Camera is for
 simulation logic; drawing should use **Render View** inside the Render Graph.

@@ -93,7 +93,6 @@ void ULiberaEffectComponent::SyncSettings()
     if (!PackagePlayback) return;
     PackagePlayback->TimeScale = TimeScale;
     PackagePlayback->EffectCameraOverride = EffectCameraOverride;
-    PackagePlayback->MenuCamera = MenuCamera;
     PackagePlayback->CameraCutDistance = CameraCutDistance;
     PackagePlayback->bSkipUnseenDraws = bSkipUnseenDraws;
     if (!SplineSlots.IsEmpty() || !PackagePlayback->SplineSlots.IsEmpty()) PackagePlayback->SplineSlots = SplineSlots;

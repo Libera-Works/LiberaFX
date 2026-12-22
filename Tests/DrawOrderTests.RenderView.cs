@@ -30,6 +30,43 @@ public static partial class DrawOrderTests
         Write("render-view-minimap.lfxp", Pair(1) with { RenderView = "Minimap" }, "Minimap");
     }
 
+    // #125: the editor offers the names that the project's effects use; Game is first, and a broken file is left out.
+    private static void ProjectRenderViewNames()
+    {
+        Require(ProjectRenderViews.Names(new GraphSnapshot([], []), []).SequenceEqual([RenderViews.Game]), "A new effect has only Game.");
+        var folder = Directory.CreateTempSubdirectory("liberafx-render-views-").FullName;
+        try
+        {
+            string Save(string file, GraphSnapshot graph)
+            {
+                var path = Path.Combine(folder, file);
+                using var stream = File.Create(path);
+                new ProjectFileService().SaveAsync(stream, Workspace(graph)).GetAwaiter().GetResult();
+                return path;
+            }
+            var open = Document(out var debris, out _);
+            open = open with
+            {
+                RenderView = "Result",
+                Nodes = [.. open.Nodes.Select(node => node.Id != debris.Id ? node
+                    : node with { ChildGraph = node.ChildGraph! with { RenderView = "Hud" } })]
+            };
+            var camera = GraphNodeDefinition.Find(new GraphNodeKind("CurrentCamera"))!;
+            var other = Save("other.lfxproj", Document(out _, out _) with { RenderView = "button" });
+            var reader = Save("reader.lfxproj", new GraphSnapshot([new(Guid.NewGuid(), camera.Kind, "Camera", 0, 0, camera.PortType,
+                camera.PortCategory, null, null, [new("view", "string", JsonSerializer.SerializeToElement("Minimap"))])], []));
+            var broken = Path.Combine(folder, "broken.lfxproj");
+            File.WriteAllText(broken, "{ not a project");
+            string[] files = [other, reader, broken, Path.Combine(folder, "gone.lfxproj")];
+            var names = ProjectRenderViews.Names(open, files);
+            Require(names.SequenceEqual(["Game", "button", "Hud", "Minimap", "Result"]), "The project's view names: " + string.Join(", ", names));
+            Save("other.lfxproj", Document(out _, out _) with { RenderView = "Battle_Field" });
+            names = ProjectRenderViews.Names(open, files);
+            Require(names.SequenceEqual(["Game", "Battle_Field", "Hud", "Minimap", "Result"]), "A changed file is read again: " + string.Join(", ", names));
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
     private static void RenderViewScopes()
     {
         string View(byte[] render) => JsonDocument.Parse(render).RootElement.GetProperty(RenderViews.Property).GetString()!;

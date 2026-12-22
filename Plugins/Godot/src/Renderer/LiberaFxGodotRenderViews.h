@@ -15,8 +15,8 @@ namespace liberafx::godot_adapter::render_views {
 // #128 per-view drawing (docs/design/camera-views.md "Drawing per view"). Godot has no per-view hook for scene
 // geometry, so Render Views are visibility layers: every Framebuffer draw of a scope whose Render View is not Game
 // carries only that view's layer bit (layers 29..32, after the render-target slots' 21..28); a camera draws the
-// view when its cull mask has the bit. A camera draws a view when an effect maps it (set_camera_view, menu_camera_path
-// for "Menu") or when it is in the group "libera_view_<Name>"; this module adds the bit to such cameras' cull masks.
+// view when its cull mask has the bit. A camera draws a view when an effect maps it (set_camera_view)
+// or when it is in the group "libera_view_<Name>"; this module adds the bit to such cameras' cull masks.
 // Game draws keep their nodes' layers, so a view camera still sees Game draws unless its cull mask leaves those
 // layers out (engine-differences: Godot). At most four non-Game Render Views per process; a fifth draws as Game
 // (logged once).
@@ -29,7 +29,7 @@ auto groupName(const godot::String& view) -> godot::String;
 // The layer bit of a non-Game Render View (allocated on first use); 0 for Game or when every bit is taken.
 auto layerBit(const godot::String& view) -> std::uint32_t;
 
-// A player maps camera to view (SetCameraView / Menu): the camera draws it from now on.
+// A player maps camera to view (set_camera_view): the camera draws it from now on.
 void map(const godot::String& view, godot::Camera3D* camera);
 
 // The camera a scope in view evaluates for (Render Graph view, ribbon facing, Camera bounds): Game = fallback; else a

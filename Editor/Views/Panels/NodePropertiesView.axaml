@@ -183,8 +183,12 @@
         <Border Classes="editor-card" IsVisible="{Binding ShowRootEffectSettings}">
             <StackPanel Spacing="6">
                 <TextBlock Classes="editor-heading" Text="{DynamicResource Text.RenderGraph.RenderView.Title}" />
-                <TextBox x:Name="RootRenderViewBox" Text="{Binding RootRenderView, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
-                         IsEnabled="{Binding CanEditRootWarmup}" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" IsEnabled="{Binding CanEditRootWarmup}">
+                    <TextBox x:Name="RootRenderViewBox" Text="{Binding RootRenderView, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                    <Button x:Name="RootRenderViewNames" Grid.Column="1" Content="&#x25BE;" Click="OnRenderViewNamesClick"
+                            ToolTip.Tip="{DynamicResource Text.RenderGraph.RenderView.Used}"
+                            AutomationProperties.Name="{DynamicResource Text.RenderGraph.RenderView.Used}" />
+                </Grid>
                 <TextBlock Text="{DynamicResource Text.RenderGraph.RenderView.Help}" TextWrapping="Wrap"
                            Foreground="{DynamicResource EffectMutedForegroundBrush}" />
             </StackPanel>
@@ -239,8 +243,12 @@
             <Border Classes="editor-card" IsVisible="{Binding ShowSpawnableWarmupSettings}">
                 <StackPanel Spacing="6">
                     <TextBlock Classes="editor-heading" Text="{DynamicResource Text.RenderGraph.RenderView.Title}" />
-                    <TextBox x:Name="SpawnableRenderViewBox" Text="{Binding SpawnableRenderView, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
-                             IsEnabled="{Binding CanEditSpawnableWarmup}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" IsEnabled="{Binding CanEditSpawnableWarmup}">
+                        <TextBox x:Name="SpawnableRenderViewBox" Text="{Binding SpawnableRenderView, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                        <Button x:Name="SpawnableRenderViewNames" Grid.Column="1" Content="&#x25BE;" Click="OnRenderViewNamesClick"
+                                ToolTip.Tip="{DynamicResource Text.RenderGraph.RenderView.Used}"
+                                AutomationProperties.Name="{DynamicResource Text.RenderGraph.RenderView.Used}" />
+                    </Grid>
                     <TextBlock Text="{DynamicResource Text.RenderGraph.RenderView.Help}" TextWrapping="Wrap"
                                Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                 </StackPanel>

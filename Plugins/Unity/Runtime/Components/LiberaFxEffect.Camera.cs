@@ -23,15 +23,11 @@ namespace LiberaFx.Unity
         [field: SerializeField]
         public Camera EffectCameraOverride { get; set; }
 
-        /// <summary>The camera for the "Menu" view, e.g. an orthographic overlay camera that draws the menu.</summary>
-        [field: SerializeField]
-        public Camera MenuCamera { get; set; }
-
         /// <summary>A view moving farther than this (metres) in one frame reports Cut.</summary>
         [field: SerializeField, Min(0)]
         public float CameraCutDistance { get; set; } = 10;
 
-        /// <summary>Supplies the camera for a named view (null removes it). "Game" and "Menu" have their own fields.</summary>
+        /// <summary>Supplies the camera for a named view (null removes it). "Game" is the effect's own camera.</summary>
         public void SetCameraView(string view, Camera camera)
         {
             if (string.IsNullOrEmpty(view)) throw new ArgumentException("A view needs a name.", nameof(view));
@@ -63,17 +59,15 @@ namespace LiberaFx.Unity
             NativeInstance.Check(NativeFrameInputs.CameraViews(current, out frameInputViews));
         }
 
-        /// <summary>#128: every camera this effect maps to a view (MenuCamera = "Menu", SetCameraView), which draws it.</summary>
+        /// <summary>#128: every camera this effect maps to a view (SetCameraView), which draws it.</summary>
         internal void ForEachMappedView(Action<string, Camera> visit)
         {
-            if (MenuCamera) visit("Menu", MenuCamera);
             foreach (var pair in namedViews) visit(pair.Key, pair.Value);
         }
 
         private Camera ResolveView(string view)
         {
             if (view == "Game") return ResolveEffectCamera();
-            if (view == "Menu" && MenuCamera) return MenuCamera;
             return namedViews.TryGetValue(view, out var camera) && camera ? camera : null;
         }
 

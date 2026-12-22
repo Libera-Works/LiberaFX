@@ -263,7 +263,7 @@ CPU sprite Render Graphs are evaluated on the main thread for Camera.main
 Graph on the GPU when a camera callback submits them.
 Render views (#128): a scope draws only into cameras that draw its
 renderView. A Camera without a LiberaFxRenderViews component draws Game only;
-with one it draws exactly its Views. SetCameraView and MenuCamera also tag their
+with one it draws exactly its Views. SetCameraView also tags its
 camera. A scope in another view evaluates its CPU renderers, ribbons and
 Camera bounds for that view's camera. Verification:
 LiberaFx.Unity.Editor.LiberaRenderViewVerification.Run. Unsupported render

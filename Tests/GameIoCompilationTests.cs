@@ -193,7 +193,7 @@ public static class GameIoCompilationTests
         Require(package.GameIoPorts.Single(port => port.Name == GameIoSchema.CurrentCameraProjectionProperty).Width == 4 &&
                 package.GameIoPorts.Single(port => port.Name == GameIoSchema.CurrentCameraCutProperty).Width == 1,
             "Current Camera declares Projection and Cut.");
-        var menu = Node(camera.Kind, ("view", "Menu"));
+        var menu = Node(camera.Kind, ("view", "Menu")); // a name like any other
         var menuHeight = Node(GraphNodeKind.OutputProperty, ("name", "menuProjection"), ("valueType", 3));
         var withMenu = graph with
         {

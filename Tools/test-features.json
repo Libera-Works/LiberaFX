@@ -4506,6 +4506,7 @@
         "Tests/DrawOrderTests.cs",
         "Tests/DrawOrderTests.RenderView.cs",
         "Editor/Models/Graph/RenderViews.cs",
+        "Editor/Services/Project/ProjectRenderViews.cs",
         "Editor/Services/Mcp/RenderViewMcpTools.cs",
         "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.RenderView.cs",
         "Plugins/Godot/src/Renderer/LiberaFxGodotDrawOrder.*",

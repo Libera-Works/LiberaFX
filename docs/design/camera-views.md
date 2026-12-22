@@ -4,17 +4,17 @@ Status: design, 2026-12-10; updated 2026-12-11. Stage 1 (named views in the pack
 
 ## Why before RC
 
-Today an effect reads one camera: the reserved Game I/O properties `__LFX_CAMERA` (Matrix) and `__LFX_CAMERA_VALID`. If "one camera" stays in the runtime contract, split screen, VR, a menu camera and per-view facing cannot be added later without breaking packages and engine glue. The contract becomes **named views**.
+Today an effect reads one camera: the reserved Game I/O properties `__LFX_CAMERA` (Matrix) and `__LFX_CAMERA_VALID`. If "one camera" stays in the runtime contract, split screen, VR, a second camera and per-view facing cannot be added later without breaking packages and engine glue. The contract becomes **named views**.
 
 ## Views
 
-- A **view** is a named camera the engine supplies every frame: `Game` (the player's camera, what exists today), `Menu` (a virtual screen-locked camera), or a user name (letters, digits, `_`, up to 32).
+- A **view** is a named camera the engine supplies every frame: `Game` (the player's camera, what exists today), or a name the project chooses (letters, digits, `_`, up to 32). `Menu` was a second special name until 2026-12-23; see [Effects in UI and in 2D games](ui-effects.md).
 - Per view the engine supplies, at the same update point as the Owner Matrix (after the game has settled its cameras, before the effect steps):
   - `matrix`: the view's world transform (row-major 4x4, effect space after coordinate conversion),
   - `valid`: 1 when the view exists this frame,
   - `projection`: Float4 = (mode 0 perspective / 1 orthographic, vertical FOV in radians or orthographic height in metres, aspect, near),
   - `cut`: 1 on the frame the view jumped (camera cut or teleport), else 0. Blends are not cuts.
-- Reserved property names: the `Game` view keeps `__LFX_CAMERA`, `__LFX_CAMERA_VALID`; it adds `__LFX_CAMERA_PROJECTION`, `__LFX_CAMERA_CUT`. Another view `V` uses the same names with `.V` appended (`__LFX_CAMERA.Menu`, …). The engines feed only the names a package declares.
+- Reserved property names: the `Game` view keeps `__LFX_CAMERA`, `__LFX_CAMERA_VALID`; it adds `__LFX_CAMERA_PROJECTION`, `__LFX_CAMERA_CUT`. Another view `V` uses the same names with `.V` appended (`__LFX_CAMERA.Minimap`, …). The engines feed only the names a package declares.
 
 ## Authoring
 
@@ -23,11 +23,11 @@ Today an effect reads one camera: the reserved Game I/O properties `__LFX_CAMERA
 
 ## Engines (stage 1: feed)
 
-| Engine | Game view | Menu view |
+| Engine | Game view | Any other view |
 |---|---|---|
-| Unreal | player camera manager (as today) | a menu camera on the spawnable component: orthographic or perspective, screen-locked, identity transform at the screen centre |
-| Unity | Camera.main (as today) | as Unreal, configured on the component |
-| Godot | the viewport's active camera (as today) | as Unreal, configured on the player |
+| Unreal | player camera manager (as today) | the camera component given to `SetCameraView` |
+| Unity | Camera.main (as today) | the camera given to `SetCameraView` |
+| Godot | the viewport's active camera (as today) | the camera path given to `set_camera_view` |
 
 Cut: the engine sets `cut` when its camera reports a cut (Unreal `bGameCameraCutThisFrame`) or when the view moved farther than a threshold in one frame (Unity, Godot: configurable, default 10 m).
 
@@ -159,7 +159,7 @@ the view is evaluated again.
 
 - A camera with no view list draws `Game` only. A camera with a list draws exactly the views it names (`Game` may be
   one of them). Names are case-sensitive; separators in a list are `,` `;` and white space.
-- A camera's views are its tags plus every view an effect maps it to (`SetCameraView`, `MenuCamera` for `Menu`).
+- A camera's views are its tags plus every view an effect maps it to (`SetCameraView`).
 - A scope (effect root or Spawnable Group) draws only into cameras that draw its `renderView`. A view no camera draws
   is drawn nowhere and logged once (after about 300 frames / 5 s without a camera).
 - The scope's view-dependent parts (Render Graph `Render View` rows and projection, ribbon Camera facing, Camera
@@ -168,7 +168,7 @@ the view is evaluated again.
 
 **Tagging a camera.** Unreal: the **Libera Render Views** component (`Views`) on the camera's actor; a player view
 finds it through the view's `ViewActor`, a Scene Capture view through its render target (below). Unity: `LiberaFxRenderViews` (`Views`) on the `Camera`. Godot: the camera joins the group
-`libera_view_<Name>`. In all three, `SetCameraView` / `MenuCamera` also tag the camera.
+`libera_view_<Name>`. In all three, `SetCameraView` also tags the camera.
 
 **Per engine.**
 

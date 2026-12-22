@@ -55,6 +55,34 @@ public partial class NodePropertiesView : UserControl
             tags => graph.RunAuthoringAction(() => graph.SetEffectTags(tags)));
     }
 
+    // #125: the Render View names the project already uses. The other effects' files are read off the UI thread.
+    private async void OnRenderViewNamesClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || DataContext is not NodePropertiesPaneViewModel pane) return;
+        var root = button == RootRenderViewNames;
+        var node = pane.InspectorNode;
+        var names = await pane.RenderViewNamesAsync();
+        if (DataContext != pane || pane.InspectorNode != node) return; // another card was selected meanwhile
+        ShowRenderViewNames(button, names, name =>
+        {
+            if (root) pane.RootRenderView = name;
+            else pane.SpawnableRenderView = name;
+        });
+    }
+
+    internal static MenuFlyout ShowRenderViewNames(Control anchor, IReadOnlyList<string> names, Action<string> choose)
+    {
+        var menu = new MenuFlyout();
+        foreach (var name in names)
+        {
+            var item = new MenuItem { Header = new TextBlock { Text = name } }; // a TextBlock: '_' is not an access key
+            item.Click += (_, _) => choose(name);
+            menu.Items.Add(item);
+        }
+        menu.ShowAt(anchor);
+        return menu;
+    }
+
     private void ObserveInspector()
     {
         if (_observedPane is not null)

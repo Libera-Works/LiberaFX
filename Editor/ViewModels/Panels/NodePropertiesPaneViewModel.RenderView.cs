@@ -1,4 +1,5 @@
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Project;
 
 namespace LiberaFx.ViewModels.Panels;
 
@@ -27,6 +28,14 @@ public sealed partial class NodePropertiesPaneViewModel
             catch (InvalidDataException ex) { _graph.ReportStatus(ex.Message); }
             OnPropertyChanged(nameof(SpawnableRenderView));
         }
+    }
+
+    /// <summary>#125: Game, then every view name this effect and the other effects of its project use.</summary>
+    public Task<IReadOnlyList<string>> RenderViewNamesAsync()
+    {
+        var graph = _graph.Document.CreateSnapshot();
+        var files = _graph.Document.EffectCatalogFiles();
+        return Task.Run(() => ProjectRenderViews.Names(graph, files));
     }
 
     private void RaiseRenderViewChanged()

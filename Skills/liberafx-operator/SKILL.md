@@ -317,8 +317,8 @@ Time is exact (ticks): Delay / timeline keys / Life Time of whole frames end on
 that frame after any play length; absolute effect time read as float coarsens
 (~8 ms a day in), so prefer age / phase time.
 
-**Current Camera** reads a camera by **View**: Game (player camera, default),
-Menu (the menu camera set on the component / player) or any name the game
+**Current Camera** reads a camera by **View**: Game (player camera, default)
+or any name the project chooses, whose camera the game
 supplies (`SetCameraView` / `set_camera_view`). One Current Camera per view.
 Outputs: Camera Matrix, Valid, Projection (x 0 perspective / 1 orthographic,
 y FOV radians or ortho height m, z aspect, w near) and Cut (1 on a camera jump —
@@ -926,7 +926,8 @@ and refreshes the graph context before the next shared message.
   `libera_render_view_set`. A scope draws only into cameras that draw its view:
   an untagged camera draws Game; a camera tagged with view names (Unreal
   Libera Render Views component, Unity LiberaFxRenderViews, Godot group
-  `libera_view_<Name>`) or mapped with SetCameraView / MenuCamera draws those.
+  `libera_view_<Name>`) or mapped with SetCameraView draws those.
+  Any name works; the Inspector offers the names the project already uses.
   The simulation runs once; view-dependent Render Graph inputs, facing and
   Camera bounds evaluate for the view's camera. A view no camera draws is logged.
 - **Preview range** (#178, effect root only): `libera_preview_range` reads it;

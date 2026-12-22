@@ -137,7 +137,7 @@ Facing／Ribbon Facing ノードを編集するか、Target ピンに値をつ�
 - タグを付けたカメラは、リストにあるビューだけを描きます（ゲームのエフェクトも描くときは `Game` もリストに入れます）。
   タグは、Unreal では **Libera Render Views** コンポーネント（カメラまたは Scene Capture のアクター）、
   Unity では `LiberaFxRenderViews` コンポーネント、Godot ではグループ `libera_view_<名前>` で付けます。
-  `SetCameraView`（`Menu` は `MenuCamera`）で割り当てたカメラも、そのビューを描きます。
+  `SetCameraView` で割り当てたカメラも、そのビューを描きます。
 - スコープの Render View ノード、カメラ向き、Camera Wrap、Camera バウンズは、そのビューを描くカメラを使います。
 - どのカメラも描かないビューはどこにも描かれず、エンジンがログを出します。
 
@@ -351,10 +351,9 @@ z がアスペクト、w がニアです。カットはカメラが飛んだフ�
 **ビュー** の設定で、どのカメラを読むかを選びます。
 
 * **Game**（既定）：プレイヤーのカメラ。
-* **Menu**：メニュー用に割り当てたカメラ（画面に固定した平行投影のカメラなど）。
-  Unreal はスポナブルコンポーネントの **Menu Camera**、Unity もスポナブル
-  コンポーネントの **Menu Camera**、Godot はエフェクトプレイヤーの `menu_camera_path` です。
-* そのほかの名前（英数字と `_`）：ゲームから名前で渡されるカメラ（[SDK・ランタイムの詳細](engine-integration.md) を参照）。
+* そのほかの名前（英数字と `_`、たとえば `Minimap`）：ゲームが `SetCameraView` / `set_camera_view` で
+  その名前に渡すカメラ、またはその名前のタグを付けたカメラ（[SDK・ランタイムの詳細](engine-integration.md) を参照）。
+  名前はプロジェクトで自由に決めます。特別な意味があるのは `Game` だけです。
 
 1 つのエフェクトに Current Camera はビューごとに 1 つまで置けます。Current Camera は
 シミュレーションの処理用です。描画には Render Graph 内の **Render View** を使ってください。

@@ -163,7 +163,6 @@ FString LiberaRenderViewSetup::NamesOf(const UWorld* world, const FSceneView& vi
     for (TObjectIterator<ULiberaSpawnableComponent> it; it; ++it)
     {
         if (it->GetWorld() != world || !it->IsRegistered()) continue;
-        if (const auto* menu = it->MenuCamera.Get(); menu && menu->GetOwner() == actor) Append(list, FName(TEXT("Menu")));
         for (const auto& [name, camera] : it->CameraViews)
             if (camera && camera->GetOwner() == actor) Append(list, FName(*name));
     }

@@ -102,8 +102,7 @@ liberafx::Result ULiberaSpawnableComponent::PublishFrameInputs(liberafx::Spawnab
         if (name == liberafx::host::kLbGameView) continue;
         const auto view = FString(UTF8_TO_TCHAR(name.c_str()));
         auto sample = FLiberaCameraViewSample{};
-        if (view == TEXT("Menu") && IsValid(MenuCamera.Get())) sample = SampleLiberaCameraComponent(MenuCamera.Get());
-        else if (const auto* named = CameraViews.Find(view)) sample = SampleLiberaCameraComponent(named->Get());
+        if (const auto* named = CameraViews.Find(view)) sample = SampleLiberaCameraComponent(named->Get());
         inputs.setCamera(name, ToCoreCameraSample(sample));
     }
     // Owner Matrix: the owning actor's transform (#92). It is the only way an effect follows its actor; nothing

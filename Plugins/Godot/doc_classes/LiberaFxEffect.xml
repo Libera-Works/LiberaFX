@@ -472,9 +472,6 @@
 		<member name="memory_budget_bytes_per_template" type="int" setter="set_memory_budget_bytes_per_template" getter="get_memory_budget_bytes_per_template" default="0">
 			The most memory, in bytes, that the instances of one Spawnable Group may use; 0 uses the limit of the runtime. See [member max_active_per_template].
 		</member>
-		<member name="menu_camera_path" type="NodePath" setter="set_menu_camera_path" getter="get_menu_camera_path" default="NodePath(&quot;&quot;)">
-			The camera of the view named Menu.
-		</member>
 		<member name="mesh_bindings" type="Dictionary" setter="set_mesh_bindings" getter="get_mesh_bindings" default="{}">
 			The meshes for the identities that the package names, applied when the effect starts. They go before those of the package itself.
 		</member>

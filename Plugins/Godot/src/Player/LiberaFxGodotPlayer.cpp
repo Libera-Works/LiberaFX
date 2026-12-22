@@ -698,16 +698,12 @@ Result LiberaFxEffect::updateCurrentCamera(SpawnableHost& host) const
     for (const auto& view : views) {
         if (view == host::kLbGameView) continue;
         auto* viewCamera = static_cast<Camera3D*>(nullptr);
-        if (view == "Menu" && !menuCameraPath_.is_empty()) {
-            viewCamera = godot::Object::cast_to<Camera3D>(get_node_or_null(menuCameraPath_));
-        } else if (const auto found = cameraViews_.find(view); found != cameraViews_.end()) {
+        if (const auto found = cameraViews_.find(view); found != cameraViews_.end()) {
             viewCamera = godot::Object::cast_to<Camera3D>(get_node_or_null(found->second));
         }
         frameInputs_.setCamera(view, cameraSample(viewCamera));
     }
     // #128: a camera an effect maps to a view draws that view (its cull mask gets the view's layer).
-    if (!menuCameraPath_.is_empty())
-        render_views::map("Menu", godot::Object::cast_to<Camera3D>(get_node_or_null(menuCameraPath_)));
     for (const auto& [view, path] : cameraViews_)
         render_views::map(String::utf8(view.c_str()), godot::Object::cast_to<Camera3D>(get_node_or_null(path)));
     frameInputs_.setOwner(hostTransform(ownerHostTransform()), ownerParentIdentity());

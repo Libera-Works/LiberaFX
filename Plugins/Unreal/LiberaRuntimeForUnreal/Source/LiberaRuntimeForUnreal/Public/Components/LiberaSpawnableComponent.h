@@ -362,15 +362,11 @@ public:
     UPROPERTY()
     TObjectPtr<UCameraComponent> EffectCameraOverride;
 
-    /** #94: the camera for the "Menu" view (for example a screen-locked orthographic camera that draws the menu). */
-    UPROPERTY(EditAnywhere, Category = "Libera Runtime|Camera Views")
-    TObjectPtr<UCameraComponent> MenuCamera;
-
     /** #94: a view moving farther than this (metres) in one frame reports Cut (besides the player camera's own cuts). */
     UPROPERTY(EditAnywhere, Category = "Libera Runtime|Camera Views", meta = (ClampMin = "0"))
     double CameraCutDistance = 10;
 
-    /** #94: supplies the camera for a named view (None removes it). "Game" is the player's camera, "Menu" uses MenuCamera. */
+    /** #94: supplies the camera for a named view (None removes it). "Game" is the player's camera. */
     void SetCameraView(const FString& View, UCameraComponent* Camera);
 
     UPROPERTY(Transient)

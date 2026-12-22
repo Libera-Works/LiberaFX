@@ -33,6 +33,7 @@ public static partial class DrawOrderTests
         Persistence();
         Mcp();
         RenderViewScopes();
+        ProjectRenderViewNames();
         Screen();
         Console.WriteLine("Draw order: parameters, groups, package ranks, Spawnable scopes, edits, append rule, persistence and the Draw Stack screen passed.");
     }

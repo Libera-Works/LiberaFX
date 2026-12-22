@@ -42,12 +42,46 @@ internal static class RootLifecycleInspectorTests
                 throw new InvalidOperationException("Toggling the lifecycle checkbox did not change the flag with undo and redo.");
         }
         finally { window.Close(); }
+        RenderViewNames();
         Mcp(LiberaFx.Tests.FinishFixtures.GpuRockets(), null);
         Mcp(LiberaFx.Tests.FinishFixtures.GpuEndlessSparks(), "Sparks");
         UnboundedGpu(LiberaFx.Tests.FinishFixtures.Automatic(), null);
         UnboundedGpu(LiberaFx.Tests.FinishFixtures.Forever(), "gpu");
         UnboundedGpu(LiberaFx.Tests.FinishFixtures.GpuRockets(), null);
         UnboundedGpu(LiberaFx.Tests.FinishFixtures.GpuEndlessSparks(), "Sparks");
+    }
+
+    // #125: the button beside Render View offers the names the project uses, and choosing one is an ordinary edit.
+    private static void RenderViewNames()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        graph.InitializeFromSnapshot(new([], []) { RenderView = "Hud_Top" });
+        var pane = new NodePropertiesPaneViewModel(new ActiveGraphProvider(graph));
+        var inspector = new NodePropertiesView { DataContext = pane };
+        var window = new Window { Width = 400, Height = 750, Content = inspector };
+        window.Show();
+        try
+        {
+            Pump(window);
+            var box = inspector.FindControl<TextBox>("RootRenderViewBox")!;
+            var button = inspector.FindControl<Button>("RootRenderViewNames")!;
+            var pending = pane.RenderViewNamesAsync();
+            Pump(window);
+            var names = pending.GetAwaiter().GetResult();
+            if (box.Text != "Hud_Top" || !button.IsEffectivelyVisible || !names.SequenceEqual(["Game", "Hud_Top"]))
+                throw new InvalidOperationException("The inspector must offer Game and the effect's own view name: " + string.Join(", ", names));
+            var menu = NodePropertiesView.ShowRenderViewNames(button, names, name => pane.RootRenderView = name);
+            Pump(window);
+            var items = menu.Items.OfType<MenuItem>().ToArray();
+            if (items.Length != 2 || items[1].Header is not TextBlock { Text: "Hud_Top" })
+                throw new InvalidOperationException("The menu must show each name as it is.");
+            items[0].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+            menu.Hide();
+            Pump(window);
+            if (graph.RenderView != "Game" || box.Text != "Game" || !graph.History.Undo() || graph.RenderView != "Hud_Top")
+                throw new InvalidOperationException("Choosing a name must set the Render View as one undoable edit.");
+        }
+        finally { window.Close(); }
     }
 
     // #290: libera_graph_compile_spawnable reports the seconds of the package and names the systems without an end.

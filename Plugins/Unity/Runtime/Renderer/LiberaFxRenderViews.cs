@@ -7,7 +7,7 @@ namespace LiberaFx.Unity
     /// <summary>
     /// #128 per-view drawing (docs/design/camera-views.md "Drawing per view"): the Render Views a camera draws. A camera
     /// without this component draws only Game; a camera with it draws exactly the listed views ("Game" may be one of
-    /// them). A camera an effect maps to a view (SetCameraView, MenuCamera for "Menu") also draws that view. Every package
+    /// them). A camera an effect maps to a view (SetCameraView) also draws that view. Every package
     /// scope names its Render View ("renderView", Game by default); its renderers draw only into cameras that draw it.
     /// </summary>
     [AddComponentMenu("LIBERA FX/Libera Render Views")]
@@ -87,7 +87,7 @@ namespace LiberaFx.Unity
             builtFrame = -1;
         }
 
-        /// <summary>An effect whose camera mapping (SetCameraView, MenuCamera) may tag cameras.</summary>
+        /// <summary>An effect whose camera mapping (SetCameraView) may tag cameras.</summary>
         internal static void RegisterMapper(LiberaFxEffect effect, bool active)
         {
             if (active) { if (!mappers.Contains(effect)) mappers.Add(effect); }

@@ -496,10 +496,8 @@ public:
     void set_ignore_time_scale(bool on) { ignoreTimeScale_ = on; }
     bool get_ignore_time_scale() const { return ignoreTimeScale_; }
     SpawnableHost* game_tag_host() const { return playback_ ? playback_->packageHost.get() : nullptr; }
-    // #94 named camera views: "Game" is camera_path (or the viewport camera), "Menu" is menu_camera_path, other
-    // names come from set_camera_view. A view moving farther than camera_cut_distance metres in a frame reports Cut.
-    void set_menu_camera_path(const NodePath& path) { menuCameraPath_ = path; }
-    NodePath get_menu_camera_path() const { return menuCameraPath_; }
+    // #94 named camera views: "Game" is camera_path (or the viewport camera), every other name comes from
+    // set_camera_view. A view moving farther than camera_cut_distance metres in a frame reports Cut.
     void set_camera_cut_distance(double metres) { cameraCutDistance_ = metres >= 0 && std::isfinite(metres) ? metres : 10; }
     double get_camera_cut_distance() const { return cameraCutDistance_; }
     void set_camera_view(const String& view, const NodePath& camera);
@@ -684,7 +682,6 @@ private:
     Result applyGameTags(SpawnableHost& host) const;
     double timeSourceDelta(double processDelta);
     static void registerGameTagPlayer(uint64_t id);
-    NodePath menuCameraPath_;
     double cameraCutDistance_ = 10;
     std::map<std::string, NodePath> cameraViews_;
     NodePath cameraPath_;
