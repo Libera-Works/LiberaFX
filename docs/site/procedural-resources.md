@@ -373,6 +373,22 @@ Add **Noise** to a Procedural Texture or Material. Every kind tiles: the left ed
 **Curl Noise** gives a direction in red and green that flows without gathering anywhere. It stands still at 0.5. Use it as the map of
 **Displace**. **Scroll UV** moves any other pattern by whole turns.
 
+## Bake what does not change {#bake-what-does-not-change}
+
+A Procedural Material computes its picture for every pixel it draws, again for every particle that overlaps. A Procedural
+Texture that does not move is computed once, and the material only reads it. So put a heavy part, such as an fBm noise, in a texture.
+
+- **A noise that only scrolls:** make the noise in a Procedural Texture with **Turns across** and **Turns up** at 0 and connect it to **Texture 0** of the material. In the
+  material, connect **Scroll UV** to **TextureSample**. The noise tiles, so no edge shows. `DirectTornado` and `FieldSmokeSwirl` do this.
+- **A Normal Map:** it evaluates its height at four places, so a heavy height costs four times. With the height in a texture, it only reads four times.
+- **Make this a texture** in the cost of a picture moves the whole picture for you. If the picture moves with time, it is computed again in
+  each frame, but only once for all particles. A quarter of the **Resolution** is a sixteenth of the pixels.
+- **What cannot move to a texture:** anything that reads a particle value, such as its age. You can still add **Particle Seed** to the UV
+  before **TextureSample**, so that each particle shows another part.
+
+Choose the **Resolution** by the finest detail. Soft clouds look good at 256 (512 KB); thin streaks need 512 (2 MB). Seen from very close, a
+texture gets softer, and a live noise does not.
+
 ## Preview a resource without transferring it
 
 1. Double-click **Procedural Texture** or **Procedural Model** to open its Flow.

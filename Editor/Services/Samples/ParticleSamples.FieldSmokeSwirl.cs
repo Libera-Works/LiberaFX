@@ -16,8 +16,8 @@ public static partial class ParticleSamples
     {
         var root = new Builder();
         AddHole(root);
-        SmokeLayer(root, "Puffs", burst: 1000, rate: 170, size: 1.75, low: .35, high: .8, PuffMaterial, flat: false);
-        SmokeLayer(root, "Streaks", burst: 190, rate: 40, size: 1, low: 1.1, high: 1.35, StreakMaterial, flat: true);
+        SmokeLayer(root, "Puffs", burst: 1000, rate: 170, size: 1.75, low: .35, high: .8, PuffMaterial, StillNoise(PuffNoise, .234f, 256), flat: false);
+        SmokeLayer(root, "Streaks", burst: 190, rate: 40, size: 1, low: 1.1, high: 1.35, StreakMaterial, StillNoise(StreakNoise, .247f, 256), flat: true);
         root.Comment("FieldSmokeSwirl · four Fields move toon smoke\n" +
             "The smoke has no motion of its own: in Update, Puffs and Streaks read one World Field, Flow, and add its Force to their velocity (with Drag). " +
             "Open the World Field card: Pull, Swirl and Curl draw the smoke into the hole for 2.5 s, then Push clears it away (see the notes 1 to 4). " +
@@ -100,7 +100,7 @@ public static partial class ParticleSamples
 
     // burst particles over the whole disc at the start, then rate particles a second at the rim until the push.
     private static void SmokeLayer(Builder root, string name, double burst, double rate, double size, double low, double high,
-        ProceduralRecipe material, bool flat)
+        ProceduralRecipe material, ProceduralRecipe noise, bool flat)
     {
         var particle = new Builder();
         particle.AddChild("ParticleEmission", "Emission", SmokeEmission(burst, rate));
@@ -112,7 +112,9 @@ public static partial class ParticleSamples
             flat ? FlatAlongVelocity(sprite.Kind) : RenderGraphSchema.CreateDefault(sprite.Kind));
         particle.Wire(slot, card, "material", "value");
         var system = root.AddChild("CpuParticle", name, particle.Graph, ("capacity", "int", 2048));
-        root.Wire(ProceduralNode(root, "ProceduralMaterial", name + " material", material), system, CpuParticleSchema.PortId(slot), "value");
+        var look = ProceduralNode(root, "ProceduralMaterial", name + " material", material);
+        root.Wire(ProceduralNode(root, "ProceduralTexture", name + " noise", noise), look, "texture0", "value");
+        root.Wire(look, system, CpuParticleSchema.PortId(slot), "value");
     }
 
     private static GraphSnapshot SmokeEmission(double burst, double rate)
@@ -270,9 +272,10 @@ public static partial class ParticleSamples
 
     // Height = noise - distance from the middle. Drawn where height + the Left value reaches the Cutoff. The second tone: the
     // same height read again a little toward the light (up and left); where it is higher there, the pixel lies in its shade.
-    private static readonly ProceduralRecipe PuffMaterial = ToonSmoke(uv => Clouds(uv, 2, 2, 3, .5f, 3, 5, 320), .234f, [-.09f, -.13f],
+    private static readonly ProceduralPixelOperation PuffNoise = Clouds(0, 2, 2, 3, .5f, 3, 5, 320), StreakNoise = Clouds(0, 3, 1, 3, .6f, 0, 1, 9.6f);
+    private static readonly ProceduralRecipe PuffMaterial = ToonSmoke(PuffNoise, [-.09f, -.13f],
         [.50f, .58f, .77f, 1, .95f, .97f, 1, 1], .9f, .015f, 1.1f);
-    private static readonly ProceduralRecipe StreakMaterial = ToonSmoke(uv => Clouds(uv, 3, 1, 3, .6f, 0, 1, 9.6f), .247f, [-.1f, 0],
+    private static readonly ProceduralRecipe StreakMaterial = ToonSmoke(StreakNoise, [-.1f, 0],
         [.40f, .48f, .70f, 1, .56f, .64f, .83f, 1], .98f, -.9f, .9f);
 
     // Tones are written as seen on the screen; a material's colours are linear.
@@ -280,18 +283,18 @@ public static partial class ParticleSamples
 
     private static ProceduralPixelOperation Param(string name) => Pixel(38, 0, 0, [0, 0, 1, 0]) with { ParameterName = name };
 
-    private static ProceduralRecipe ToonSmoke(Func<uint, ProceduralPixelOperation> noise, float low, float[] light, float[] tones, float cutoff, float threshold, float darken) =>
+    private static ProceduralRecipe ToonSmoke(ProceduralPixelOperation noise, float[] light, float[] tones, float cutoff, float threshold, float darken) =>
         ProceduralResourceSchema.Default("ProceduralMaterial") with
         {
             Operations =
             [
-                Pixel(36, 0, 0, []), Pixel(17, 0, 1, []), noise(2), Greys(3, low), Pixel(5, 0, 0, [.5f, .5f, 2]), Pixel(19, 4, 5, []), // 6: height
-                Pixel(3, 0, 0, [1, 1, light[0], light[1]]), Pixel(17, 7, 1, []), noise(8), Greys(9, low), Pixel(5, 7, 0, [.5f, .5f, 2]),
-                Pixel(19, 10, 11, []), Pixel(19, 6, 12, []),                                                                         // 13: lit side
-                Param("Light"), Pixel(28, 14, 0, [0]), Pixel(1, 0, 0, [1, 1, 1, 1]), Pixel(19, 15, 16, []),                       // 17: -1 at the hole
-                Pixel(1, 0, 0, [darken, darken, darken, darken]), Pixel(18, 17, 18, []), Pixel(17, 13, 19, []),                      // 20
-                Pixel(27, 20, 0, [.. tones.Select(Linear), threshold, threshold + .005f]), Param("Left"), Pixel(17, 6, 22, []), Pixel(29, 21, 23, [])
+                Pixel(36, 0, 0, []), Pixel(17, 0, 1, []), Scrolled(2, noise), Pixel(30, 3, 0, [0]), Pixel(5, 0, 0, [.5f, .5f, 2]), Pixel(19, 4, 5, []), // 6: height
+                Pixel(3, 0, 0, [1, 1, light[0], light[1]]), Pixel(3, 3, 0, [1, 1, light[0], light[1]]), Pixel(30, 8, 0, [0]), Pixel(5, 7, 0, [.5f, .5f, 2]),
+                Pixel(19, 9, 10, []), Pixel(19, 6, 11, []),                                                                          // 12: lit side
+                Param("Light"), Pixel(28, 13, 0, [0]), Pixel(1, 0, 0, [1, 1, 1, 1]), Pixel(19, 14, 15, []),                       // 16: -1 at the hole
+                Pixel(1, 0, 0, [darken, darken, darken, darken]), Pixel(18, 16, 17, []), Pixel(17, 12, 18, []),                      // 19
+                Pixel(27, 19, 0, [.. tones.Select(Linear), threshold, threshold + .005f]), Param("Left"), Pixel(17, 6, 21, []), Pixel(29, 20, 22, [])
             ],
-            OutputRegister = 24, Blend = "masked", Cutoff = cutoff, DoubleSided = true
+            OutputRegister = 23, Blend = "masked", Cutoff = cutoff, DoubleSided = true
         };
 }

@@ -581,6 +581,16 @@ public static partial class ParticleSamples
             Mode = NoiseCard.Fbm, Stretch = across != up, Seed = seed, Values = [across, up, turnsU, turnsV, octaves, gain, 0, 0, 0, 2, 0, seconds]
         };
 
+    // A noise that only scrolls: its picture stands still in a texture, which is drawn once, and the material moves its UV.
+    private static ProceduralRecipe StillNoise(ProceduralPixelOperation noise, float low, int resolution) => ProceduralResourceSchema.Default("ProceduralTexture") with
+    {
+        Operations = [noise with { Values = [.. noise.Values.Select((value, index) => index is 2 or 3 ? 0 : value)] }, Greys(1, low)],
+        OutputRegister = 2, Resolution = resolution
+    };
+
+    private static ProceduralPixelOperation Scrolled(uint uv, ProceduralPixelOperation noise) =>
+        Pixel(ProceduralResourceSchema.ScrollUvKind, uv, 0, [noise.Values[2], noise.Values[3], noise.Values[11]]);
+
     // A softer contrast in all four numbers: greys from `low` to `high`, or to 1 - `low`.
     private static ProceduralPixelOperation Greys(uint a, float low, float high = 0) => Pixel(27, a, 0,
         high == 0 ? [low, low, low, low, 1 - low, 1 - low, 1 - low, 1 - low, 0, 1] : [low, low, low, low, high, high, high, high, 0, 1]);
