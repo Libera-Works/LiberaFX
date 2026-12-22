@@ -12,12 +12,13 @@ namespace liberafx::cpu_particle_detail {
 using namespace vfx_runtime_detail;
 using namespace cpu_particle_batch_kernels_detail;
 
-auto System::runBatchCommand(const ParticleBatchPlan& plan, const BatchCommand& command, std::uint32_t slot,
+auto System::runBatchCommand(const BatchWork& work, const BatchCommand& command, std::uint32_t slot,
     std::size_t lane, BatchEvents* blockEvents) noexcept -> Result
 {
+    const auto& plan = *work.plan;
     auto& data = particleData;
     const auto in = [&](unsigned input, unsigned word) noexcept {
-        return plan.column(plan.inputs[command.firstInput + input] + word)[lane];
+        return work.column(plan.inputs[command.firstInput + input] + word)[lane];
     };
     switch (command.operation)
     {
@@ -47,7 +48,7 @@ auto System::runBatchCommand(const ParticleBatchPlan& plan, const BatchCommand& 
     case kLbPublishSignal:
         if (blockEvents) blockEvents->publish(slot, *plan.extra().signalOutputs[command.firstInput], {});
         return Result::Ok;
-    case 0xC1: return readConstraint(plan, command, slot, lane, blockEvents);
+    case 0xC1: return readConstraint(work, command, slot, lane, blockEvents);
     default:
     {
         // Set Custom and the Location write: the particle callback itself, with the packed inputs.
@@ -81,11 +82,12 @@ auto System::runBatchCommand(const ParticleBatchPlan& plan, const BatchCommand& 
 // Each touches only its own particle, so the per-particle order of the writes is kept. Returns false, with nothing
 // changed, when a write would fail: the caller then runs the block particle by particle and reports the same error
 // at the same particle.
-auto System::runColumnCommands(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size,
+auto System::runColumnCommands(BatchWork& work, const std::uint32_t* particles, std::size_t size,
     std::size_t first, std::vector<std::uint32_t>* deaths, BatchEvents* blockEvents) noexcept -> bool
 {
+    const auto& plan = *work.plan;
     auto& data = particleData;
-    const std::size_t stride = plan.width;
+    const std::size_t stride = work.width;
     const auto* commands = plan.commands.data() + plan.generated;
     const auto* commandsEnd = plan.commands.data() + plan.commands.size();
     auto move = false;
@@ -94,10 +96,10 @@ auto System::runColumnCommands(ParticleBatchPlan& plan, const std::uint32_t* par
         const auto& command = *entry;
         if (command.operation < 0x20 || command.operation > 0x26)
         {
-            if (command.operation == 0xC1 && checkConstraints(plan, command, particles, size, first)) continue;
+            if (command.operation == 0xC1 && checkConstraints(work, command, particles, size, first)) continue;
             return false;
         }
-        const auto* in = plan.column(plan.inputs[command.firstInput]) + first;
+        const auto* in = work.column(plan.inputs[command.firstInput]) + first;
         auto bad = 0u;
         switch (command.operation)
         {
@@ -118,7 +120,7 @@ auto System::runColumnCommands(ParticleBatchPlan& plan, const std::uint32_t* par
         }
         if (bad != 0) return false;
     }
-    std::vector<float>* written[13] = {&data.position[0], &data.position[1], &data.position[2], &data.velocity[0],
+    Column<float>* written[13] = {&data.position[0], &data.position[1], &data.position[2], &data.velocity[0],
         &data.velocity[1], &data.velocity[2], &data.color[0], &data.color[1], &data.color[2], &data.color[3],
         &data.size[0], &data.size[1], &data.life};
     // What the writes overwrite, kept while Move may still fail so the per-particle replay starts from the same state.
@@ -135,7 +137,7 @@ auto System::runColumnCommands(ParticleBatchPlan& plan, const std::uint32_t* par
     for (const auto* entry = commands; entry != commandsEnd; ++entry)
     {
         const auto& command = *entry;
-        const auto* in = plan.column(plan.inputs[command.firstInput]) + first;
+        const auto* in = work.column(plan.inputs[command.firstInput]) + first;
         const auto write = [&](auto& columns, unsigned words) noexcept {
             for (auto word = 0u; word < words; ++word)
             {
@@ -171,7 +173,7 @@ auto System::runColumnCommands(ParticleBatchPlan& plan, const std::uint32_t* par
             }
             break;
         case 0x26: for (auto p = std::size_t{}; p < size; ++p) data.age[particles[p]] = in[p]; break;
-        case 0xC1: static_cast<void>(readConstraint(plan, command, particles[size - 1], first + size - 1, blockEvents)); break;
+        case 0xC1: static_cast<void>(readConstraint(work, command, particles[size - 1], first + size - 1, blockEvents)); break;
         default: break;
         }
     }
@@ -196,31 +198,32 @@ auto System::runColumnCommands(ParticleBatchPlan& plan, const std::uint32_t* par
 }
 
 // #151: whether particle p did not send the Signal this command answers.
-inline auto masked(const ParticleBatchPlan& plan, const BatchCommand& command, std::size_t p) noexcept -> bool
+inline auto masked(const BatchWork& work, const BatchCommand& command, std::size_t p) noexcept -> bool
 {
-    return command.mask != kLbNoMask && plan.column(command.mask)[p] == 0;
+    return command.mask != kLbNoMask && work.column(command.mask)[p] == 0;
 }
 
 // What a plan with Compare nodes or gates does before a block's commands. Returns the first command left to run for the
 // block.
-auto System::runCompareCommands(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t first,
+auto System::runCompareCommands(BatchWork& work, const std::uint32_t* particles, std::size_t first,
     std::size_t size, BatchEvents* blockEvents) noexcept -> std::size_t
 {
+    const auto& plan = *work.plan;
     // #151: the block's values hold, so its Compare nodes now remember this step's condition (the interpreter commits
     // it here too).
     for (auto index = std::size_t{}; index < plan.conditionColumns.size(); ++index)
     {
         auto* last = particleData.conditions[index].data();
         if (plan.conditionColumns[index] == kLbNoMask) continue; // its branch does not run
-        const auto* now = plan.column(plan.conditionColumns[index]) + first;
+        const auto* now = work.column(plan.conditionColumns[index]) + first;
         for (auto p = std::size_t{}; p < size; ++p) last[particles[first + p]] = now[p] != 0 ? 1 : 0;
     }
-    storeGates(plan, particleData, particles, first, size);
-    keepValues(plan, particles, first, size);
+    storeGates(work, particleData, particles, first, size);
+    keepValues(work, particles, first, size);
     auto sends = false;
     for (const auto mask : plan.masks)
     {
-        const auto* sent = plan.column(mask) + first;
+        const auto* sent = work.column(mask) + first;
         auto any = 0u;
         for (auto p = std::size_t{}; p < size; ++p) any |= sent[p] != 0 ? 1u : 0u;
         sends |= any != 0;
@@ -235,21 +238,22 @@ auto System::runCompareCommands(ParticleBatchPlan& plan, const std::uint32_t* pa
         if (command.operation != 0x23 && command.operation != 0x24 && command.operation != 0x26) continue;
         for (auto word = 0u; word < (command.operation == 0x23 ? 2u : 1u); ++word)
         {
-            const auto* in = plan.column(plan.inputs[command.firstInput] + word);
-            for (auto p = first; p < first + size; ++p) ahead &= masked(plan, command, p) || (std::isfinite(in[p]) && in[p] >= 0);
+            const auto* in = work.column(plan.inputs[command.firstInput] + word);
+            for (auto p = first; p < first + size; ++p) ahead &= masked(work, command, p) || (std::isfinite(in[p]) && in[p] >= 0);
         }
     }
     if (!ahead) return 0;
     for (auto p = first; p < first + size; ++p)
         for (auto index = std::size_t{}; index < plan.generated; ++index)
-            if (!masked(plan, plan.commands[index], p))
-                static_cast<void>(runBatchCommand(plan, plan.commands[index], particles[p], p, blockEvents));
+            if (!masked(work, plan.commands[index], p))
+                static_cast<void>(runBatchCommand(work, plan.commands[index], particles[p], p, blockEvents));
     return plan.generated;
 }
 
-void System::keepValues(const ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t first, std::size_t size) noexcept
+void System::keepValues(const BatchWork& work, const std::uint32_t* particles, std::size_t first, std::size_t size) noexcept
 {
-    if (!plan.extra().keepsValues() || &plan == &spawnBatch) return; // a Spawn stage runs once
+    const auto& plan = *work.plan;
+    if (!plan.extra().keepsValues() || plan.spawnStage) return; // it runs once
     for (const auto& node : plan.extra().temporals)
     {
         auto* evaluated = particleData.logical[node.state].data();
@@ -257,7 +261,7 @@ void System::keepValues(const ParticleBatchPlan& plan, const std::uint32_t* part
         for (auto word = 0u; word < node.settings.width; ++word)
         {
             auto* kept = particleData.logical[node.state + 1 + word].data();
-            const auto* in = plan.column(node.input + word);
+            const auto* in = work.column(node.input + word);
             for (auto p = first; p < first + size; ++p) kept[particles[p]] = in[p];
         }
     }
@@ -268,31 +272,33 @@ void System::keepValues(const ParticleBatchPlan& plan, const std::uint32_t* part
     }
 }
 
-void System::keepOutputs(const ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t first, std::size_t size,
+void System::keepOutputs(const BatchWork& work, const std::uint32_t* particles, std::size_t first, std::size_t size,
     BatchEvents& blockEvents) const noexcept
 {
+    const auto& plan = *work.plan;
     for (auto p = first; p < first + size; ++p)
         for (const auto& output : plan.extra().outputs)
         {
             auto values = std::array<double, 4>{};
             for (auto word = 0u; word < output.io->width; ++word)
-                values[word] = wordToDouble(plan.column(plan.inputs[output.input] + word)[p], plan.inputTypes[output.input]);
+                values[word] = wordToDouble(work.column(plan.inputs[output.input] + word)[p], plan.inputTypes[output.input]);
             blockEvents.publish(particles[p], *output.io, values);
         }
 }
 
 // The commands of particles[first, first + size) (at most one 32-particle block), whose values are in the plan's
 // columns at the same lanes.
-auto System::runBatchCommands(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t first,
+auto System::runBatchCommands(BatchWork& work, const std::uint32_t* particles, std::size_t first,
     std::size_t size, std::vector<std::uint32_t>* deaths, BatchEvents* blockEvents) noexcept -> Result
 {
-    if (plan.masks.empty() && plan.gates.empty()) keepValues(plan, particles, first, size);
+    const auto& plan = *work.plan;
+    if (plan.masks.empty() && plan.gates.empty()) keepValues(work, particles, first, size);
     const auto begin = plan.masks.empty() && plan.gates.empty() ? std::size_t{}
-        : runCompareCommands(plan, particles, first, size, blockEvents);
+        : runCompareCommands(work, particles, first, size, blockEvents);
     if (begin == plan.generated && !plan.entryMasked &&
-        runColumnCommands(plan, particles + first, size, first, deaths, blockEvents))
+        runColumnCommands(work, particles + first, size, first, deaths, blockEvents))
     {
-        if (blockEvents && !plan.extra().outputs.empty()) keepOutputs(plan, particles, first, size, *blockEvents);
+        if (blockEvents && !plan.extra().outputs.empty()) keepOutputs(work, particles, first, size, *blockEvents);
         return Result::Ok;
     }
     for (auto p = first; p < first + size; ++p)
@@ -301,11 +307,11 @@ auto System::runBatchCommands(ParticleBatchPlan& plan, const std::uint32_t* part
         for (auto index = begin; index < plan.commands.size(); ++index)
         {
             const auto& command = plan.commands[index];
-            if (masked(plan, command, p)) continue;
-            const auto result = runBatchCommand(plan, command, slot, p, blockEvents);
+            if (masked(work, command, p)) continue;
+            const auto result = runBatchCommand(work, command, slot, p, blockEvents);
             if (result != Result::Ok) return result;
         }
-        if (blockEvents && !plan.extra().outputs.empty()) keepOutputs(plan, particles, p, 1, *blockEvents);
+        if (blockEvents && !plan.extra().outputs.empty()) keepOutputs(work, particles, p, 1, *blockEvents);
         // Update retires the particle now; its death is recorded by the caller in slot order (#151).
         if (deaths && particleData.age[slot] >= particleData.life[slot])
         {
@@ -316,14 +322,15 @@ auto System::runBatchCommands(ParticleBatchPlan& plan, const std::uint32_t* part
     return Result::Ok;
 }
 
-auto System::evaluateBatch(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size, double time,
+auto System::evaluateBatch(BatchWork& work, const std::uint32_t* particles, std::size_t size, double time,
     const HostQualitySnapshot& quality, bool* commandsStarted, std::vector<std::uint32_t>* deaths,
     std::size_t* failedAt, BatchEvents* blockEvents) noexcept -> Result
 {
+    const auto& plan = *work.plan;
     if (failedAt) *failedAt = 0;
-    if (plan.uniformStatus != Result::Ok) return plan.uniformStatus;
+    if (work.uniformStatus != Result::Ok) return work.uniformStatus;
     auto valuesPhase = phase_timers::Scope{phase_timers::Phase::BatchValues};
-    auto status = runBatchValues(plan, particles, size, time, quality);
+    auto status = runBatchValues(work, particles, size, time, quality);
     valuesPhase.stop();
     if (status != Result::Ok)
     {
@@ -335,11 +342,11 @@ auto System::evaluateBatch(ParticleBatchPlan& plan, const std::uint32_t* particl
         {
             const auto count = std::min<std::size_t>(kLbBatchLanes, size - first);
             if (commandsStarted) *commandsStarted = false;
-            status = runBatchValues(plan, particles + first, count, time, quality);
+            status = runBatchValues(work, particles + first, count, time, quality);
             if (status == Result::Ok)
             {
                 if (commandsStarted) *commandsStarted = true;
-                status = runBatchCommands(plan, particles + first, 0, count, deaths, blockEvents);
+                status = runBatchCommands(work, particles + first, 0, count, deaths, blockEvents);
             }
             if (status != Result::Ok)
             {
@@ -355,7 +362,7 @@ auto System::evaluateBatch(ParticleBatchPlan& plan, const std::uint32_t* particl
     if (commandsStarted) *commandsStarted = true;
     for (auto first = std::size_t{}; first < size; first += kLbBatchLanes)
     {
-        status = runBatchCommands(plan, particles, first, std::min<std::size_t>(kLbBatchLanes, size - first), deaths, blockEvents);
+        status = runBatchCommands(work, particles, first, std::min<std::size_t>(kLbBatchLanes, size - first), deaths, blockEvents);
         if (status != Result::Ok)
         {
             if (failedAt) *failedAt = first;

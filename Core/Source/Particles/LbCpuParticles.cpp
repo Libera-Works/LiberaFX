@@ -39,21 +39,21 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
     // #144 stage 5: effect space -> the frame's Field space (O - F), folded into every placement in double.
     auto world = world_field::kLbIdentity;
     if (fieldWorld) std::copy_n(fieldWorld, 16, world.data());
-    const auto pointSetPlacement = world_field::multiply(world, impl_->pointSets.placement);
+    const auto pointSetPlacement = world_field::multiply(world, impl_->pointSets->placement);
     // #153: the points go straight into the frame's recycled source buffers (Frame::beginSource), which grow to the
     // largest source once and are reused; no per-world staging copy sized to the system's capacity.
     for (const auto& system : impl_->systems)
     {
-        if (system->tags.empty()) continue;
-        auto& source = frame.beginSource(instance, reinterpret_cast<std::uintptr_t>(system.get()), system->tags);
+        if (system->tables->tags.empty()) continue;
+        auto& source = frame.beginSource(instance, reinterpret_cast<std::uintptr_t>(system.get()), system->tables->tags);
         auto& points = source.points;
         auto& ids = source.ids;
         auto& colors = source.colors;
         reserveGrowing(points, system->live * 3);
         reserveGrowing(ids, system->live);
         reserveGrowing(colors, system->live);
-        const auto slots = std::min<std::size_t>(system->capacity, system->particleData.active.size());
-        const auto placement = world_field::multiply(world, system->drawMatrix);
+        const auto slots = std::min<std::size_t>(system->capacity, system->particleData.slots);
+        const auto placement = world_field::multiply(world, system->drawMatrix());
         for (auto slot = std::size_t{}; slot < slots; ++slot)
         {
             if (!system->particleData.active[slot]) continue;
@@ -71,11 +71,11 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
         captureGatherValues(*system, impl_->worldFields, frame);
     }
     // Tagged Point Sets (#103): their points, as of this time, are a source like a tagged system.
-    if (impl_->hasPointSets && std::any_of(impl_->pointSets.sources.begin(), impl_->pointSets.sources.end(),
+    if (impl_->hasPointSets && std::any_of(impl_->pointSets->sources.begin(), impl_->pointSets->sources.end(),
             [](const auto& source) { return !source->tags.empty(); }))
     {
-        if (impl_->pointSets.refresh(time) == Result::Ok)
-            for (const auto& source : impl_->pointSets.sources)
+        if (impl_->pointSets->refresh(time) == Result::Ok)
+            for (const auto& source : impl_->pointSets->sources)
             {
                 if (source->tags.empty() || !source->set) continue;
                 const auto count = source->set->count(point_set::Domain::Point);
@@ -160,7 +160,7 @@ void CpuParticleWorld::bindWorldFields(world_field::Frame* frame, std::uintptr_t
     auto world = world_field::kLbIdentity;
     if (fieldWorld) std::copy_n(fieldWorld, 16, world.data());
     const world_field::View* view = nullptr;
-    impl_->pointSets.fieldBindings = nullptr;
+    if (impl_->ownPointSets) impl_->pointSets->fieldBindings = nullptr;
     if (frame && !impl_->worldFields.empty())
     {
         impl_->fieldMemory.resize(impl_->worldFields.size());
@@ -176,31 +176,33 @@ void CpuParticleWorld::bindWorldFields(world_field::Frame* frame, std::uintptr_t
             impl_->rebuildGpuData();
         }
     }
-    if (view)
+    if (view && impl_->ownPointSets)
     {
         // #193 Constrain Points' Field reads where the points are in the world.
-        impl_->pointSets.fieldBindings = view->bindings;
-        impl_->pointSets.fieldWorld = world;
+        impl_->pointSets->fieldBindings = view->bindings;
+        impl_->pointSets->fieldWorld = world;
     }
     for (auto& system : impl_->systems)
     {
+        if (!system->fieldSpace) continue;
+        auto& space = *system->fieldSpace;
         // #175: Collide Scene Depth reads the frame's scene depth through its own space (Draw Matrix included).
-        system->sceneDepth = nullptr;
+        space.sceneDepth = nullptr;
         if (frame && system->usesSceneDepth && frame->sceneDepth())
         {
-            system->sceneWorld = world_field::multiply(world, system->drawMatrix);
-            if (world_field::invert(system->sceneWorld, system->sceneInverse)) system->sceneDepth = frame->sceneDepth();
+            space.sceneWorld = world_field::multiply(world, system->drawMatrix());
+            if (world_field::invert(space.sceneWorld, space.sceneInverse)) space.sceneDepth = frame->sceneDepth();
         }
-        if (!view) { system->worldView = nullptr; continue; }
-        system->ownView.bindings = view->bindings;
-        system->ownView.world = world_field::multiply(world, system->drawMatrix);
-        if (!world_field::invert(system->ownView.world, system->ownView.inverse))
+        if (!view) { space.worldView = nullptr; continue; }
+        space.ownView.bindings = view->bindings;
+        space.ownView.world = world_field::multiply(world, system->drawMatrix());
+        if (!world_field::invert(space.ownView.world, space.ownView.inverse))
         {
             // A degenerate Draw Matrix (zero scale) cannot map world back: sample in effect world.
-            system->ownView.world = world;
-            if (!world_field::invert(world, system->ownView.inverse)) system->ownView.world = system->ownView.inverse = world_field::kLbIdentity;
+            space.ownView.world = world;
+            if (!world_field::invert(world, space.ownView.inverse)) space.ownView.world = space.ownView.inverse = world_field::kLbIdentity;
         }
-        system->worldView = &system->ownView;
+        space.worldView = &space.ownView;
     }
 }
 Result CpuParticleWorld::readBrokenLinks(const std::uint8_t system[16], std::int64_t field, std::vector<std::uint64_t>& pairs) const noexcept
@@ -211,15 +213,15 @@ Result CpuParticleWorld::readBrokenLinks(const std::uint8_t system[16], std::int
         if (field >= 0)
         {
             const auto set = static_cast<std::size_t>(field) - kLbPointSetTopologySource;
-            if (static_cast<std::size_t>(field) < kLbPointSetTopologySource || set >= impl_->pointSets.sources.size()) return Result::InvalidArgument;
-            if (const auto& constrained = impl_->pointSets.sources[set]->constrained) constrained->readBrokenLinks(pairs);
+            if (static_cast<std::size_t>(field) < kLbPointSetTopologySource || set >= impl_->pointSets->sources.size()) return Result::InvalidArgument;
+            if (const auto& constrained = impl_->pointSets->sources[set]->constrained) constrained->readBrokenLinks(pairs);
             return Result::Ok;
         }
         if (!system) return Result::InvalidArgument;
         for (const auto& item : impl_->systems)
             if (std::equal(item->id.begin(), item->id.end(), system))
             {
-                if (item->constraints.used) item->constraints.core.brokenLinks(pairs);
+                if (item->constraints) item->constraints->core.brokenLinks(pairs);
                 return Result::Ok;
             }
         return Result::InvalidHandle;
@@ -237,12 +239,12 @@ Result CpuParticleWorld::readField(std::size_t field, std::size_t first, CpuPart
     {
         // Point Set topology (#103): the set's points as of the last advance, in its order; Color is its Color attribute.
         const auto index = field - kLbPointSetTopologySource;
-        if (index >= impl_->pointSets.sources.size()) return Result::InvalidArgument;
-        const auto set = impl_->pointSets.sources[index]->set;
+        if (index >= impl_->pointSets->sources.size()) return Result::InvalidArgument;
+        const auto set = impl_->pointSets->sources[index]->set;
         if (!set) return Result::Ok;
         // #193 Shared Points that a Constraint owns: only the points that exist, chain after chain (the id's high word is
         // the chain). Without a Constraint the points of every source are one strip, in the order of their slots.
-        const auto* chains = impl_->pointSets.sources[index]->constrained ? set->chains() : nullptr;
+        const auto* chains = impl_->pointSets->sources[index]->constrained ? set->chains() : nullptr;
         const auto count = chains ? chains->points.size() : std::size_t{set->count(point_set::Domain::Point)};
         for (auto place = first; place < count && written < capacity; ++place)
         {
@@ -316,12 +318,15 @@ Result CpuParticleWorld::fieldGrid(std::size_t field, std::uint32_t dims[3], dou
 
 const std::vector<std::uint32_t>& CpuParticleWorld::gpuFieldData() const noexcept { return impl_->gpuFieldData; }
 
-void CpuParticleWorld::usePointSetMeshes(const std::shared_ptr<const PointSetMeshes>* slot) noexcept { impl_->pointSets.meshes = slot; }
+void CpuParticleWorld::usePointSetMeshes(const std::shared_ptr<const PointSetMeshes>* slot) noexcept
+{
+    if (impl_->ownPointSets) impl_->ownPointSets->meshes = slot;
+}
 
 std::vector<std::string> CpuParticleWorld::pointSetMeshIdentities() const
 {
     auto identities = std::vector<std::string>{};
-    for (const auto& source : impl_->pointSets.sources)
+    for (const auto& source : impl_->pointSets->sources)
         if (source->engineMesh && !source->external) identities.push_back(source->meshIdentity);
     return identities;
 }
@@ -329,7 +334,7 @@ std::vector<std::string> CpuParticleWorld::pointSetMeshIdentities() const
 std::vector<std::string> CpuParticleWorld::pointSetTextureIdentities() const
 {
     auto identities = std::vector<std::string>{};
-    for (const auto& source : impl_->pointSets.sources)
+    for (const auto& source : impl_->pointSets->sources)
         if (source->rule)
             for (auto& identity : point_rule::textureIdentities(*source->rule))
                 if (std::find(identities.begin(), identities.end(), identity) == identities.end()) identities.push_back(std::move(identity));
@@ -339,7 +344,7 @@ std::vector<std::string> CpuParticleWorld::pointSetTextureIdentities() const
 std::vector<PointSetCurveSlot> CpuParticleWorld::pointSetCurveSlots() const
 {
     auto slots = std::vector<PointSetCurveSlot>{};
-    for (const auto& source : impl_->pointSets.sources)
+    for (const auto& source : impl_->pointSets->sources)
         if (source->external == 1 && std::none_of(slots.begin(), slots.end(), [&](const auto& slot) { return slot.name == source->slot; }))
             slots.push_back({source->slot, source->slotCount});
     return slots;
@@ -348,7 +353,7 @@ std::vector<PointSetCurveSlot> CpuParticleWorld::pointSetCurveSlots() const
 std::vector<shared_points::Read> CpuParticleWorld::sharedPointReads() const
 {
     auto reads = std::vector<shared_points::Read>{};
-    for (const auto& source : impl_->pointSets.sources)
+    for (const auto& source : impl_->pointSets->sources)
         if (source->external == 3 &&
             std::none_of(reads.begin(), reads.end(), [&](const auto& read) { return read.key == source->meshIdentity; }))
             reads.push_back({source->meshIdentity, source->sharedNames, source->sharedAttributes});
@@ -358,7 +363,7 @@ std::vector<shared_points::Read> CpuParticleWorld::sharedPointReads() const
 std::vector<std::string> CpuParticleWorld::pointSetPointSlots() const
 {
     auto slots = std::vector<std::string>{};
-    for (const auto& source : impl_->pointSets.sources)
+    for (const auto& source : impl_->pointSets->sources)
         if (source->external == 2 && std::find(slots.begin(), slots.end(), source->slot) == slots.end()) slots.push_back(source->slot);
     return slots;
 }
@@ -366,16 +371,16 @@ std::vector<std::string> CpuParticleWorld::pointSetPointSlots() const
 auto CpuParticleWorld::freezePointSet(std::size_t index, std::vector<float>& points, std::vector<std::uint32_t>& indices,
     std::uint8_t& primitive) const -> Result
 {
-    if (index >= impl_->pointSets.sources.size()) return Result::InvalidArgument;
-    const auto& set = impl_->pointSets.sources[index]->set;
+    if (index >= impl_->pointSets->sources.size()) return Result::InvalidArgument;
+    const auto& set = impl_->pointSets->sources[index]->set;
     if (!set) return Result::NotReady;
     return point_set::freeze(*set, points, indices, primitive);
 }
 
 auto CpuParticleWorld::pointSet(std::size_t index, point_set::PointSet& out) const noexcept -> Result
 {
-    if (index >= impl_->pointSets.sources.size()) return Result::InvalidArgument;
-    const auto& set = impl_->pointSets.sources[index]->set;
+    if (index >= impl_->pointSets->sources.size()) return Result::InvalidArgument;
+    const auto& set = impl_->pointSets->sources[index]->set;
     if (!set || set->count(point_set::Domain::Point) == 0) return Result::NotReady;
     out = *set;
     return Result::Ok;
@@ -384,16 +389,21 @@ auto CpuParticleWorld::pointSet(std::size_t index, point_set::PointSet& out) con
 std::vector<std::string> CpuParticleWorld::pointSetSkinnedMeshIdentities() const
 {
     auto identities = std::vector<std::string>{};
-    for (const auto& source : impl_->pointSets.sources)
+    for (const auto& source : impl_->pointSets->sources)
         if (source->skinned) identities.push_back(source->meshIdentity);
     return identities;
 }
 
 CpuParticleWorld::~CpuParticleWorld() = default;
+auto CpuParticleWorld::Impl::noPointSets() noexcept -> cpu_particle_detail::PointSetLibrary*
+{
+    static auto empty = cpu_particle_detail::PointSetLibrary{};
+    return &empty;
+}
 
 auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes,
     const CustomNodeDescriptor* registry, std::size_t registryCount,
-    std::unique_ptr<CpuParticleWorld>& out, bool enableBatching) noexcept -> Result
+    std::unique_ptr<CpuParticleWorld>& out, bool enableBatching, const CpuParticleWorld* group) noexcept -> Result
 {
     if ((!payload && bytes != 0) || (!registry && registryCount != 0))
     {
@@ -410,21 +420,27 @@ auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes,
                 return result;
             }
         }
-        if (const auto result = impl->pointSets.load(impl->pointSetTableBytes); result != Result::Ok) return result;
-        impl->hasPointSets = !impl->pointSets.sources.empty();
-        // #153: the counts the root reads (Instance::setPointSetCounts keeps a pointer), sized once to the sources.
+        if (!impl->pointSetTableBytes.empty())
         {
-            const auto values = std::min<std::size_t>(impl->pointSets.sources.size() * 2, Instance::kMaxPointSetCounts);
-            impl->pointSets.counts.assign(values, 0);
-            impl->pointSets.eventTotals.assign(values / 2, 0.0);
+            impl->ownPointSets = std::make_unique<cpu_particle_detail::PointSetLibrary>();
+            impl->pointSets = impl->ownPointSets.get();
+            // #384: the sources may read the table later, so it stays; the instances of a group read their group's.
+            if (group) impl->pointSetTableBytes = {};
+            const auto& table = group ? group->impl_->pointSetTableBytes : impl->pointSetTableBytes;
+            if (const auto result = impl->pointSets->load(table); result != Result::Ok) return result;
+            impl->hasPointSets = !impl->pointSets->sources.empty();
+            // #153: the counts the root reads (Instance::setPointSetCounts keeps a pointer), sized once to the sources.
+            const auto values = std::min<std::size_t>(impl->pointSets->sources.size() * 2, Instance::kMaxPointSetCounts);
+            impl->pointSets->counts.assign(values, 0);
+            impl->pointSets->eventTotals.assign(values / 2, 0.0);
         }
         // Particle Points and particle Topology Points name a CPU system of this scope.
-        for (const auto& source : impl->pointSets.sources)
+        for (const auto& source : impl->pointSets->sources)
             if ((source->particles || (source->topology && source->topologyKind == 0)) && std::none_of(impl->systems.begin(), impl->systems.end(),
                     [&](const auto& system) { return system->id == source->system; }))
                 return Result::InvalidBinary;
         // #152 Event Points: the system records the kinds its sources read, at most kLbMaxEventPoints an advance.
-        for (const auto& source : impl->pointSets.sources)
+        for (const auto& source : impl->pointSets->sources)
             if (source->particles && source->events != 0)
                 for (auto& system : impl->systems)
                     if (system->id == source->system)
@@ -433,19 +449,24 @@ auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes,
                         system->eventPoints.reserve(kLbMaxEventPoints);
                     }
         // Field Topology Points read a remembering Field of the table.
-        for (const auto& source : impl->pointSets.sources)
+        for (const auto& source : impl->pointSets->sources)
             if (source->topology && source->topologyKind == 1 &&
                 (source->topologyIndex >= impl->worldFields.size() || !impl->worldFields[source->topologyIndex].memory))
                 return Result::InvalidBinary;
         for (auto& system : impl->systems)
         {
-            if (impl->hasPointSets) system->pointSets = &impl->pointSets;
-            auto result = system->initialize(registry, registryCount, enableBatching);
+            if (impl->hasPointSets) system->pointSets = impl->pointSets;
+            const auto index = static_cast<std::size_t>(&system - impl->systems.data());
+            const auto grouped = group && index < group->impl_->systems.size();
+            auto result = system->initialize(registry, registryCount, enableBatching,
+                grouped ? group->impl_->systems[index]->tables : nullptr);
             if (result != Result::Ok)
             {
                 return result;
             }
-            for (auto& callback : system->callbacks)
+            // The host binds its programs to the Signals of the group's world.
+            if (grouped) continue;
+            for (auto& callback : system->tables->callbacks)
             {
                 if (callback.operation != 0x36)
                 {
@@ -464,11 +485,11 @@ auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes,
         for (auto& system : impl->systems)
         {
             system->worldFields = &impl->worldFields;
-            impl->usesWorldFields |= system->usesWorldField || !system->tags.empty();
+            impl->usesWorldFields |= system->usesWorldField || !system->tables->tags.empty();
             impl->usesSceneDepth |= system->usesSceneDepth;
         }
         impl->usesWorldFields |= !impl->worldFields.empty() ||
-            std::any_of(impl->pointSets.sources.begin(), impl->pointSets.sources.end(), [](const auto& source) { return !source->tags.empty(); });
+            std::any_of(impl->pointSets->sources.begin(), impl->pointSets->sources.end(), [](const auto& source) { return !source->tags.empty(); });
         for (const auto& field : impl->worldFields) impl->gpuFields |= field.gpu;
         impl->rebuildGpuData();
         out.reset(new CpuParticleWorld(std::move(impl)));
@@ -510,7 +531,7 @@ auto CpuParticleWorld::publishPointSetCounts(Instance& root) noexcept -> Result
         root.setPointSetCounts(nullptr, 0);
         return Result::Ok;
     }
-    auto& library = impl_->pointSets;
+    auto& library = *impl_->pointSets;
     try
     {
         // Engine meshes arrive between steps; refresh at the last time only swaps in new host meshes.
@@ -540,21 +561,23 @@ auto CpuParticleWorld::prepare(Instance& root) noexcept -> Result
     if (const auto result = publishPointSetCounts(root); result != Result::Ok) return result;
     for (auto& system : impl_->systems)
     {
-        system->pending.swap(system->delivery);
-        system->deliveryCount = system->pendingCount;
-        system->pendingCount = 0;
-        for (auto index = std::size_t{}; index < system->deliveryCount; ++index)
+        if (!system->queues) continue;
+        auto& queues = *system->queues;
+        queues.pending.swap(queues.delivery);
+        queues.deliveryCount = queues.pendingCount;
+        queues.pendingCount = 0;
+        for (auto index = std::size_t{}; index < queues.deliveryCount; ++index)
         {
-            const auto& message = system->delivery[index];
+            const auto& message = queues.delivery[index];
             if (message.event.kind != 1 || !nonzero(message.target))
             {
                 continue;
             }
             // Explicit LastById only. A later/higher ID wins, never slot order.
             auto selected = &message;
-            for (auto candidate = std::size_t{}; candidate < system->deliveryCount; ++candidate)
+            for (auto candidate = std::size_t{}; candidate < queues.deliveryCount; ++candidate)
             {
-                const auto& other = system->delivery[candidate];
+                const auto& other = queues.delivery[candidate];
                 if (other.event.kind == 1 && other.target == message.target &&
                     other.event.particleId > selected->event.particleId)
                 {
@@ -582,9 +605,11 @@ auto CpuParticleWorld::deliverSignals(Instance& root, double time, std::size_t b
 {
     for (auto& system : impl_->systems)
     {
-        for (auto index = std::size_t{}; index < system->deliveryCount; ++index)
+        if (!system->queues) continue;
+        auto& queues = *system->queues;
+        for (auto index = std::size_t{}; index < queues.deliveryCount; ++index)
         {
-            const auto& message = system->delivery[index];
+            const auto& message = queues.delivery[index];
             if (message.event.kind == 2 && nonzero(message.target))
             {
                 auto result = root.dispatchSignal(message.target.data(), time, budget);
@@ -594,7 +619,7 @@ auto CpuParticleWorld::deliverSignals(Instance& root, double time, std::size_t b
                 }
             }
         }
-        system->deliveryCount = 0;
+        queues.deliveryCount = 0;
     }
     return Result::Ok;
 }
@@ -656,7 +681,7 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
     // #271: the Point Set part counts as Field/Topology, not Particles.
     const auto pointSetCost = cost_timing::Scope{cost_timing::Section::FieldTopology};
     // Tagged Point Sets publish through the Owner Matrix as of this advance (identity when unreadable).
-    if (impl_->pointSets.placed)
+    if (impl_->pointSets->placed)
     {
         auto matrix = world_field::kLbIdentity;
         auto valid = true;
@@ -664,17 +689,17 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
         {
             auto values = std::array<double, 4>{};
             auto width = std::uint8_t{};
-            valid = root.valueComponents(impl_->pointSets.placementRows[row].data(), values.data(), width) == Result::Ok && width == 4;
+            valid = root.valueComponents(impl_->pointSets->placementRows[row].data(), values.data(), width) == Result::Ok && width == 4;
             for (auto col = 0u; valid && col < 4; ++col)
             {
                 valid = std::isfinite(values[col]);
                 matrix[row * 4 + col] = values[col];
             }
         }
-        impl_->pointSets.placement = valid ? matrix : world_field::kLbIdentity;
+        impl_->pointSets->placement = valid ? matrix : world_field::kLbIdentity;
     }
     // Particle Points: the systems' particles after this advance, read by the next one.
-    if (impl_->pointSets.hasParticles)
+    if (impl_->pointSets->hasParticles)
     {
         try
         {
@@ -687,14 +712,14 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
     {
         try
         {
-            if (const auto result = impl_->pointSets.refresh(time); result != Result::Ok) return result;
+            if (const auto result = impl_->pointSets->refresh(time); result != Result::Ok) return result;
             // #193 Constrain Points, before the topologies: they join the constrained points (and give next advance's links).
-            if (impl_->pointSets.hasConstrained)
-                if (const auto result = impl_->pointSets.constrain(time); result != Result::Ok) return result;
-            if (impl_->pointSets.hasTopologies)
+            if (impl_->pointSets->hasConstrained)
+                if (const auto result = impl_->pointSets->constrain(time); result != Result::Ok) return result;
+            if (impl_->pointSets->hasTopologies)
                 if (const auto result = impl_->buildPointSetTopologies(*this, time); result != Result::Ok) return result;
-            if (impl_->pointSets.gpu && impl_->pointSets.revision != impl_->packedPointSetRevision) impl_->rebuildGpuData();
-            else if (impl_->pointSets.gpu && impl_->pointSets.poseRevision != impl_->packedPoseRevision) impl_->patchGpuPoses();
+            if (impl_->pointSets->gpu && impl_->pointSets->revision != impl_->packedPointSetRevision) impl_->rebuildGpuData();
+            else if (impl_->pointSets->gpu && impl_->pointSets->poseRevision != impl_->packedPoseRevision) impl_->patchGpuPoses();
         }
         catch (const std::bad_alloc&) { return Result::InsufficientWork; }
         if (const auto result = publishPointSetCounts(root); result != Result::Ok) return result;
@@ -710,7 +735,7 @@ auto CpuParticleWorld::drops() const noexcept -> Drops
         total.events += system->droppedEvents;
         total.signals += system->droppedSignals;
     }
-    total.events += impl_->pointSets.droppedEvents;
+    total.events += impl_->pointSets->droppedEvents;
     return total;
 }
 auto CpuParticleWorld::queueSignal(const std::uint8_t nodeId[16]) noexcept -> Result
@@ -721,20 +746,20 @@ auto CpuParticleWorld::queueSignal(const std::uint8_t nodeId[16]) noexcept -> Re
     }
     for (auto& system : impl_->systems)
     {
-        for (const auto& callback : system->callbacks)
+        for (const auto& callback : system->tables->callbacks)
         {
             if (callback.operation != 0x36 ||
                 std::memcmp(callback.node.data(), nodeId, 16) != 0)
             {
                 continue;
             }
-            if (system->incomingCount == system->incoming.size())
+            auto& incoming = system->queues->incoming;
+            if (system->incomingCount == incoming.size())
             {
                 ++system->droppedSignals; // #109: a full signal queue drops and counts the signal.
                 continue;
             }
-            system->incoming[system->incomingCount++] =
-                {callback.node, callback.stage};
+            incoming[system->incomingCount++] = {callback.node, callback.stage};
         }
     }
     return Result::Ok;
@@ -950,11 +975,11 @@ auto CpuParticleWorld::popEvent(CpuParticleEvent& out) noexcept -> bool
 {
     for (auto& system : impl_->systems)
     {
-        if (system->eventCount != 0)
+        if (auto* queues = system->queues.get(); queues && queues->eventCount != 0)
         {
-            out = system->events[system->eventHead];
-            system->eventHead = (system->eventHead + 1) % system->events.size();
-            --system->eventCount;
+            out = queues->events[queues->eventHead];
+            queues->eventHead = (queues->eventHead + 1) % queues->events.size();
+            --queues->eventCount;
             return true;
         }
     }
@@ -965,7 +990,7 @@ auto CpuParticleWorld::pendingEventCount() const noexcept -> std::size_t
     auto count = std::size_t{};
     for (const auto& system : impl_->systems)
     {
-        count += system->eventCount;
+        if (system->queues) count += system->queues->eventCount;
     }
     return count;
 }
@@ -994,7 +1019,7 @@ auto CpuParticleWorld::longestRemainingLife() const noexcept -> double
     {
         if (system->persistent || system->live == 0) continue;
         const auto& data = system->particleData;
-        for (auto slot = std::size_t{}; slot < data.active.size(); ++slot)
+        for (auto slot = std::size_t{}; slot < data.slots; ++slot)
         {
             if (data.active[slot]) longest = std::max(longest, static_cast<double>(data.life[slot]) - data.age[slot]);
         }
@@ -1008,7 +1033,7 @@ auto CpuParticleWorld::holdsIdle() const noexcept -> bool
         if (!system->persistent && system->live != 0) return true;
     }
     // #290 Event Points: readers see the events of this advance in the next one, where each can become particles.
-    for (const auto& source : impl_->pointSets.sources)
+    for (const auto& source : impl_->pointSets->sources)
     {
         if (source->events != 0 && !source->captured.empty()) return true;
     }
@@ -1049,7 +1074,7 @@ auto CpuParticleWorld::hasPendingRoutes() const noexcept -> bool
 {
     for (auto& system : impl_->systems)
     {
-        if (system->pendingCount != 0 || system->deliveryCount != 0 || system->incomingCount != 0)
+        if (system->incomingCount != 0 || (system->queues && (system->queues->pendingCount != 0 || system->queues->deliveryCount != 0)))
         {
             return true;
         }
@@ -1067,10 +1092,7 @@ void CpuParticleWorld::clear() noexcept
         system->live = 0;
         system->warmupRemaining = system->warmupTime;
         system->incomingCount = 0;
-        system->pendingCount = 0;
-        system->deliveryCount = 0;
-        system->eventHead = 0;
-        system->eventCount = 0;
+        if (system->queues) system->queues->clear();
         system->eventPoints.clear();
     }
 }
@@ -1109,8 +1131,8 @@ auto cpu_particle_detail::System::holdStopped(Instance& root, double time) noexc
         remainder = 0;
         burst = 0;
         warmupRemaining = 0;
-        incomingCount = pendingCount = deliveryCount = 0;
-        eventHead = eventCount = 0;
+        incomingCount = 0;
+        if (queues) queues->clear();
         eventPoints.clear();
         qualityStopped = true;
     }
@@ -1135,7 +1157,7 @@ bool CpuParticleWorld::usesDescriptor(const CustomNodeDescriptor &descriptor) co
 {
     for (const auto &system : impl_->systems)
     {
-        for (const auto &stage : system->stages)
+        for (const auto &stage : system->tables->stages)
         {
             for (const auto &binding : stage.bindings)
             {
@@ -1170,41 +1192,22 @@ Result CpuParticleWorld::resetForPoolReuse() noexcept
     {
         try
         {
-            if (const auto status = impl_->pointSets.restart(); status != Result::Ok) return status;
-            if (impl_->pointSets.gpu) impl_->rebuildGpuData();
+            if (const auto status = impl_->pointSets->restart(); status != Result::Ok) return status;
+            if (impl_->pointSets->gpu) impl_->rebuildGpuData();
         }
         catch (const std::bad_alloc&) { return Result::InsufficientWork; }
     }
     for (auto& pointer : impl_->systems) {
         auto& system=*pointer;
         for (auto& chunk : system.slotChunks) for (auto stage=0u;stage<2;++stage) {
-            if (!chunk->vms[stage]) continue;
+            if (!chunk.vms[stage]) continue;
             for (auto i=0u;i<kLbSlotChunk;++i) {
-                const auto status=chunk->vms[stage][i].deinitialize();
+                const auto status=chunk.vms[stage][i].deinitialize();
                 if (status!=Result::Ok) return status;
             }
         }
-        for (auto stage=0u;stage<2;++stage) {
-            auto& shared=stage==0 ? system.sharedSpawn : system.sharedUpdate;
-            if (!shared) continue;
-            auto& work=stage==0 ? system.sharedSpawnWork : system.sharedUpdateWork;
-            auto& defaults=stage==0 ? system.sharedSpawnDefaults : system.sharedUpdateDefaults;
-            auto& handle=stage==0 ? system.sharedSpawnEntry : system.sharedUpdateEntry;
-            const auto& program=system.stages[stage].program;
-            // The prepared shared buffer uses the aligned stride; v11 workBytes
-            // may end in packed state and need a rounded-up double count.
-            auto status=shared->initialize(program,static_cast<double*>(work.data),
-                system.stages[stage].workStride/sizeof(double),static_cast<double*>(defaults.data),
-                system.stages[stage].defaultStride);
-            if (status==Result::Ok) status=shared->bindSignal(system.stages[stage].entry.data(),handle);
-            if (status==Result::Ok) status=shared->setSignalObserver(cpu_particle_detail::System::observe,&system);
-            if (status!=Result::Ok) return status;
-        }
         system.burst=system.initialBurst;
-        system.hasPrevEmitterMatrix=false;
-        system.prevEmitterMatrix={1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
-        system.deltaEmitterMatrix={1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
-        system.deltaEmitterPosition={};
+        if (system.emitterMotion) *system.emitterMotion={};
         system.remainder=system.lastTotal=0; system.lastTime=-1; system.qualityStopped=false;
         system.stepDelta=system.frameDelta=system.realTime=system.realDelta=0;
         system.nextId=1; system.setCurrent(UINT32_MAX); system.failure=Result::Ok;
@@ -1213,10 +1216,11 @@ Result CpuParticleWorld::resetForPoolReuse() noexcept
         // Spawn IDs restart at 1, so the Break lineage must restart too.
         if (system.pathIndex) system.pathIndex->resetLineage();
         // Constraint links name spawn ids, which restart too: a new particle 2 has no link of the old one.
-        system.constraints.requested=false;
-        system.constraints.core.restart();
-        system.spawnBatch.enabled=static_cast<bool>(system.sharedSpawn);
-        system.updateBatch.enabled=static_cast<bool>(system.sharedUpdate);
+        if (system.constraints) {
+            system.constraints->requested=false;
+            system.constraints->core.restart();
+        }
+        for (auto stage=0u;stage<2;++stage) system.stages[stage].batched=system.plan(stage).enabled;
     }
     impl_->fieldTruncations = impl_->particleFieldTruncations = 0;
     return Result::Ok;

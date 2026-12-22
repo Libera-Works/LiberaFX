@@ -2,6 +2,7 @@
 // LbCpuParticleBatchUpdate.cpp and LbCpuParticleBatchSpawn.cpp.
 // The kernels are in LbCpuParticleBatchKernels.cpp. Design: docs/design/vm-typed-values.md, "Batch (SoA)".
 #include "LbCpuParticlesInternal.h"
+#include "LbCpuParticleParallel.h"
 #include "../Vm/LbVfxProgramAccess.h"
 #include "../Vm/LbVfxRuntimeValueInternal.h"
 #include "LbCpuParticleBatchDecode.h"
@@ -50,11 +51,10 @@ inline auto commandOperation(std::uint32_t operation) noexcept -> bool
     return (operation >= 0x20 && operation <= 0x28) || operation == 0x98 || operation == 0xC1;
 }
 
-auto particleCallback(const CustomNodeDescriptor* descriptor, const System& system) noexcept -> const Callback*
+auto particleCallback(const CustomNodeDescriptor* descriptor) noexcept -> const Callback*
 {
-    if (descriptor == nullptr || descriptor->function != System::invoke || descriptor->context == nullptr) return nullptr;
-    const auto* callback = static_cast<const Callback*>(descriptor->context);
-    return callback->system == &system ? callback : nullptr;
+    if (descriptor == nullptr || descriptor->function != System::invoke) return nullptr;
+    return static_cast<const Callback*>(descriptor->context);
 }
 
 
@@ -88,7 +88,7 @@ auto fuseLifetimeColor(cpu_particle_detail::ParticleBatchPlan& plan, const std::
     for (auto index = 0u; index < plan.values.size(); ++index) producer[plan.values[index].output] = index;
     const auto constant = [&](std::uint32_t column, float value) {
         return std::find(constantColumns.begin(), constantColumns.end(), column) != constantColumns.end() &&
-               plan.column(column)[0] == value;
+               plan.initial[column] == value;
     };
     // The step that produces `column` alone, if its result has exactly one consumer.
     const auto single = [&](std::uint32_t column) -> cpu_particle_detail::BatchStep* {
@@ -336,7 +336,8 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
     std::int32_t phase) -> CpuBatchFallback
 {
     using F = CpuBatchFallback;
-    const auto& stage = stages[stageIndex];
+    const auto& stage = tables->stages[stageIndex];
+    plan.spawnStage = stageIndex == 0;
     failNode = UINT32_MAX;
     if (!nonzero(stage.entry)) return F::NotRun;
     const auto view = ProgramAccess::view(stage.program);
@@ -394,7 +395,7 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
                 if (std::any_of(plan.uniforms.begin(), plan.uniforms.end(),
                         [&](const BatchUniform& entry) { return entry.column == column; }))
                     return false;
-                return std::isfinite(plan.column(column)[0]);
+                return std::isfinite(plan.initial[column]);
             }
         return column < columnFinite.size() && columnFinite[column] != 0;
     };
@@ -531,7 +532,7 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
                 descriptor->initialize != nullptr || descriptor->cleanup != nullptr || count < 3 ||
                 count != 3u + descriptor->inputCount)
                 return fail(F::CustomNodeState, index);
-            const auto* callback = particleCallback(descriptor, *this);
+            const auto* callback = particleCallback(descriptor);
             if (descriptor->function == System::invoke && callback == nullptr) return fail(F::CustomNodeState, index);
             least = callback == nullptr ? builtinChanges(*descriptor) : ValueChange::Particle;
             pure = least != ValueChange::Particle;
@@ -568,7 +569,7 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
                 signalNodes.push_back(index);
                 continue;
             }
-            const auto* callback = particleCallback(view.bindings[index].descriptor, *this);
+            const auto* callback = particleCallback(view.bindings[index].descriptor);
             if (callback == nullptr) return fail(F::SignalFlow, index);
             if (callback->operation == 5)
             {
@@ -805,7 +806,7 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
             {
                 if (plan.commands.size() >= kLbBatchMaxCommands) return fail(F::SignalFlow, index);
                 const auto* descriptor = view.bindings[index].descriptor;
-                const auto* callback = particleCallback(descriptor, *this);
+                const auto* callback = particleCallback(descriptor);
                 auto count = std::uint8_t{};
                 operands(view, view.node(index), operandWords, count);
                 if (callback == nullptr || count != 2u + descriptor->inputCount) return fail(F::SignalFlow, index);

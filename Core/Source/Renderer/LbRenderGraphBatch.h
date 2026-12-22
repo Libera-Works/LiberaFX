@@ -32,6 +32,7 @@ struct OutputColumns final {
 
 struct RenderGraphBatch final {
     cpu_particle_detail::ParticleBatchPlan plan;   // plan.uniforms: every constant column word, refilled per call
+    cpu_particle_detail::BatchWork work;           // its columns; made by the first block
     std::vector<LaneInput> lanes;                  // sorted by input
     std::vector<ParticleInput> particleInputs;     // in input order
     std::vector<OutputColumns> outputs;            // in RenderGraphProgram::Impl::outputs order

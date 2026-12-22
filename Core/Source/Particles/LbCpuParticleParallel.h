@@ -14,6 +14,7 @@ inline constexpr std::uint32_t kLbMaxLanes = kLbMaxThreadLanes;
 struct Lanes final {
     Threads threads{};                     // the game's threads (#251); one lane or no parallel-for = serial
     std::uint32_t particlesPerLane = 1024; // live particles a system needs per lane before it uses another one
+    std::uint32_t worker = 0;              // #384: which BatchWorks::Worker this thread uses
     auto count() const noexcept -> std::uint32_t { return threads.parallel() ? threads.lanes : 1u; }
 };
 

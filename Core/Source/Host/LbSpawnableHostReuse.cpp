@@ -93,7 +93,7 @@ Result SpawnableHost::Impl::prepareIdleCpuWorlds(TemplateState &state, std::size
             auto world = std::unique_ptr<CpuParticleWorld>{};
             auto result = CpuParticleWorld::create(state.data->cpuPrograms.data(), state.data->cpuPrograms.size(),
                                                    projectDescriptors.data(), projectDescriptors.size(), world,
-                                                   options.cpuParticleBatching);
+                                                   options.cpuParticleBatching, state.cpuDescriptorWorld.get());
             if (result != Result::Ok)
             {
                 return result;

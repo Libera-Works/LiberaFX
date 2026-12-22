@@ -660,7 +660,7 @@ namespace liberafx {
 // UV1 = size. Captured after every advance, so readers see the previous frame.
 auto CpuParticleWorld::Impl::capturePointSetParticles() -> Result
 {
-    for (auto& source : pointSets.sources)
+    for (auto& source : pointSets->sources)
     {
         if (!source->particles) continue;
         cpu_particle_detail::System* system = nullptr;
@@ -669,7 +669,7 @@ auto CpuParticleWorld::Impl::capturePointSetParticles() -> Result
         if (!system) return Result::InvalidBinary;
         if (source->events != 0) {
             // #152 Event Points: this advance's events of the kinds the set reads, in the order they happened.
-            if (const auto status = pointSets.captureEvents(*source, system->eventPoints); status != Result::Ok) return status;
+            if (const auto status = pointSets->captureEvents(*source, system->eventPoints); status != Result::Ok) return status;
             continue;
         }
         const auto& data = system->particleData;
@@ -695,8 +695,8 @@ auto CpuParticleWorld::Impl::capturePointSetParticles() -> Result
         view.vertexCount = static_cast<std::uint32_t>(vertices.size());
         auto set = std::make_shared<point_set::PointSet>();
         if (const auto status = set->configure(view); status != Result::Ok) return status;
-        if (const auto status = source->adopt(std::move(set), pointSets.textures()); status != Result::Ok) return status;
-        ++pointSets.revision;
+        if (const auto status = source->adopt(std::move(set), pointSets->textures()); status != Result::Ok) return status;
+        ++pointSets->revision;
     }
     // Every source has read this advance's events: the next advance records its own.
     for (auto& system : systems) system->eventPoints.clear();
@@ -710,7 +710,7 @@ auto CpuParticleWorld::Impl::capturePointSetParticles() -> Result
 auto CpuParticleWorld::Impl::buildPointSetTopologies(const CpuParticleWorld& world, double time) -> Result
 {
     constexpr auto page = std::size_t{1024};
-    for (auto& source : pointSets.sources)
+    for (auto& source : pointSets->sources)
     {
         if (!source->topology) continue;
         auto& input = source->topologyInput;
@@ -760,8 +760,8 @@ auto CpuParticleWorld::Impl::buildPointSetTopologies(const CpuParticleWorld& wor
         view.indexCount = static_cast<std::uint32_t>(indices.size());
         auto set = std::make_shared<point_set::PointSet>();
         if (const auto result = set->configure(view, true); result != Result::Ok) return result;
-        if (const auto result = source->adopt(std::move(set), pointSets.textures()); result != Result::Ok) return result;
-        ++pointSets.revision;
+        if (const auto result = source->adopt(std::move(set), pointSets->textures()); result != Result::Ok) return result;
+        ++pointSets->revision;
     }
     return Result::Ok;
 }
@@ -769,13 +769,13 @@ auto CpuParticleWorld::Impl::buildPointSetTopologies(const CpuParticleWorld& wor
 // #140 GPU sources: CPU readers get the region the engine read back (2-3 frames late); the GPU block keeps its reservation.
 bool CpuParticleWorld::gpuPointSetReadBack(std::size_t index) const noexcept
 {
-    const auto& sources = impl_->pointSets.sources;
+    const auto& sources = impl_->pointSets->sources;
     return index < sources.size() && sources[index]->gpuSource && sources[index]->gpuReadBack;
 }
 
 auto CpuParticleWorld::setGpuPointSet(std::size_t index, const std::uint32_t* words, std::uint64_t count) -> Result
 {
-    auto& library = impl_->pointSets;
+    auto& library = *impl_->pointSets;
     if (index >= library.sources.size() || !library.sources[index]->gpuSource) return Result::InvalidArgument;
     auto& source = *library.sources[index];
     auto set = std::make_shared<point_set::PointSet>();
@@ -793,7 +793,7 @@ auto CpuParticleWorld::setGpuPointSet(std::size_t index, const std::uint32_t* wo
 // Point Sets, located by header word 26. Engines patch the header rows per consumer.
 void CpuParticleWorld::Impl::rebuildGpuData()
 {
-    if (!pointSets.gpu || pointSets.sources.empty())
+    if (!pointSets->gpu || pointSets->sources.empty())
     {
         gpuFieldData = gpuFieldPack;
         return;
@@ -812,7 +812,7 @@ void CpuParticleWorld::Impl::rebuildGpuData()
     }
     auto sets = std::vector<const point_set::PointSet*>{};
     auto reservations = std::vector<point_set::GpuReservation>{};
-    for (const auto& source : pointSets.sources)
+    for (const auto& source : pointSets->sources)
     {
         sets.push_back(source->set.get());
         auto& reservation = reservations.emplace_back();
@@ -827,19 +827,19 @@ void CpuParticleWorld::Impl::rebuildGpuData()
     gpuFieldData[point_set::kLbGpuBlockWord] = point_set::packGpu(sets.data(), sets.size(), gpuFieldData, reservations.data(), &tail);
     // #140 World Field header word 27: the GPU-written regions start here (engines upload only the words before).
     gpuFieldData[point_set::kLbGpuTailWord] = tail < gpuFieldData.size() ? tail : 0u;
-    packedPointSetRevision = pointSets.revision;
-    packedPoseRevision = pointSets.poseRevision;
+    packedPointSetRevision = pointSets->revision;
+    packedPoseRevision = pointSets->poseRevision;
 }
 
 // A new pose of a skinned set keeps its geometry and so its place in the block.
 void CpuParticleWorld::Impl::patchGpuPoses() noexcept
 {
-    packedPoseRevision = pointSets.poseRevision;
+    packedPoseRevision = pointSets->poseRevision;
     if (gpuFieldData.size() <= point_set::kLbGpuBlockWord) return;
     const auto block = gpuFieldData[point_set::kLbGpuBlockWord];
-    for (auto index = std::size_t{}; index < pointSets.sources.size(); ++index)
+    for (auto index = std::size_t{}; index < pointSets->sources.size(); ++index)
     {
-        const auto& set = pointSets.sources[index]->set;
+        const auto& set = pointSets->sources[index]->set;
         if (!set || !set->animated()) continue;
         const auto header = block + 1 + point_set::kLbGpuSetWords * index;
         if (header + point_set::kLbGpuSetWords > gpuFieldData.size()) continue;
@@ -893,11 +893,11 @@ void System::recordBatchEvent(const EventPoint& event) noexcept
 
 void System::recordBrokenLinks() noexcept
 {
-    const auto& core = constraints.core;
+    const auto& core = constraints->core;
     const auto& data = particleData;
     for (const auto& broken : core.breaks)
     {
-        const auto a = constraints.order[broken.pointA], b = constraints.order[broken.pointB];
+        const auto a = constraints->order[broken.pointA], b = constraints->order[broken.pointB];
         double color[4];
         for (auto lane = 0u; lane < 4; ++lane) color[lane] = .5 * (static_cast<double>(data.color[lane][a]) + data.color[lane][b]);
         auto event = EventPoint{};

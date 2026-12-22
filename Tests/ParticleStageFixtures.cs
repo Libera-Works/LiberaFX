@@ -18,10 +18,34 @@ internal static class ParticleStageFixtures
         Save("CpuGameIo-dense", Variant(shortLived, "signals", queueCapacity: 100), options);
         // The first error is on particle 40; what the particles before it published stays.
         Save("CpuGameIo-late-error", Variant(lateError, "signals"), options);
+        // The same in the instances of a Spawnable Group, which share the VM that replays the block.
+        Save("CpuGameIo-group-late-error", InGroup(Variant(lateError, "signals")), options);
         // The game signals "loop" and "end" enter the phases.
         Save("CpuPhase-branches", PhaseVariant(shortLived), options);
         // Loop Clock keeps the time per particle: Update stays on the interpreter.
         Save("CpuBatch-fallback", Variant(graph, "clock"), options);
+    }
+
+    // The effect as a Spawnable Group: the game signal "start" starts an instance, "trigger" reaches every instance.
+    private static GraphSnapshot InGroup(GraphSnapshot graph)
+    {
+        static GraphNodeSnapshot Create(string kind, params NodeParameterSnapshot[] parameters)
+        {
+            var definition = GraphNodeDefinition.All.Single(item => item.TypeName == kind);
+            return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory, Parameters: parameters);
+        }
+        static GraphNodeSnapshot Game(string name) =>
+            Create("InputSignal", new NodeParameterSnapshot("name", "string", JsonSerializer.SerializeToElement(name)));
+        var trigger = graph.Nodes.Single(node => node.Name == "trigger");
+        var input = Create("SpawnInputSignal") with { Id = trigger.Id, Name = "trigger" };
+        var group = Create("SpawnableGroup") with
+        {
+            ChildGraph = graph with { Nodes = graph.Nodes.Select(node => node.Id == trigger.Id ? input : node).ToArray() }
+        };
+        var start = Game("start");
+        var send = Game("trigger");
+        return new GraphSnapshot([group, start, send], [new(start.Id, group.Id, "spawn", "then"),
+            new(send.Id, group.Id, SpawnableGroupSchema.PortId(input.Id), "then")]) with { AutoDestroyWhenIdle = false };
     }
 
     // Current Phase chooses one of three values in both stages, each with nodes of its own: a Compare node whose Signal sets

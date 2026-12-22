@@ -13,12 +13,12 @@ void captureGatherValues(const System& system, const std::vector<world_field::De
         const auto& field = fields[row];
         if (field.kind != world_field::Kind::Gather || field.gatherSource != world_field::GatherSource::Cpu ||
             field.gatherChannel == static_cast<std::uint8_t>(particle_field::Channel::Density) || field.queryTags.size() != 1 ||
-            std::find(system.tags.begin(), system.tags.end(), field.queryTags[0]) == system.tags.end())
+            std::find(system.tables->tags.begin(), system.tables->tags.end(), field.queryTags[0]) == system.tables->tags.end())
             continue;
         const auto velocity = field.gatherChannel == static_cast<std::uint8_t>(particle_field::Channel::Velocity);
         auto values = std::vector<double>{};
         const auto& data = system.particleData;
-        const auto slots = std::min<std::size_t>(system.capacity, data.active.size());
+        const auto slots = std::min<std::size_t>(system.capacity, data.slots);
         for (auto slot = std::size_t{}; slot < slots; ++slot)
         {
             // The same particles, in the same order, as captureWorldFields' points.
@@ -29,7 +29,7 @@ void captureGatherValues(const System& system, const std::vector<world_field::De
             if (velocity)
             {
                 const double local[3] = {data.velocity[0][slot], data.velocity[1][slot], data.velocity[2][slot]};
-                world_field::transformVector(system.drawMatrix, local, out);
+                world_field::transformVector(system.drawMatrix(), local, out);
             }
             else
                 for (auto lane = 0u; lane < 3 && lane < field.gatherWidth; ++lane)

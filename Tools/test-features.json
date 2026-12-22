@@ -1160,6 +1160,7 @@
         "Core/Source/Particles/LbCpuParticleParallel.h",
         "Core/Source/Particles/LbCpuParticleBatchKernels.h",
         "Core/Source/Particles/LbCpuParticleBatchPlan.h",
+        "Core/Source/Particles/LbCpuParticleTables.h",
         "Core/Source/Host/LbPhaseTimers.h",
         "Core/Source/Particles/LbCpuParticleSlots.cpp",
         "Core/Source/Particles/LbCpuParticleNodes.cpp",

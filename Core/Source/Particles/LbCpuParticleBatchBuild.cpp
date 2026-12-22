@@ -9,21 +9,19 @@
 
 namespace liberafx::cpu_particle_detail {
 using vfx_runtime_detail::ProgramAccess;
-// Start, Loop and End (the values of the Current Phase enum).
-inline constexpr std::int32_t kLbPhaseCount = 3;
 
 void System::buildBatches()
 {
     buildBatch(1);
     // Births can be reordered only when both stages have no external effects.
-    if (updateBatch.enabled) buildBatch(0);
-    else if (nonzero(stages[0].entry)) stages[0].planFallback = CpuBatchFallback::SpawnNeedsUpdate;
+    if (plan(1).enabled) buildBatch(0);
+    else if (nonzero(tables->stages[0].entry)) tables->stages[0].planFallback = CpuBatchFallback::SpawnNeedsUpdate;
 }
 
 void System::buildBatch(std::uint32_t stageIndex)
 {
     auto plans = std::vector<ParticleBatchPlan>(1);
-    auto& stage = stages[stageIndex];
+    auto& stage = tables->stages[stageIndex];
     const auto noteFallback = [&](CpuBatchFallback reason, std::uint32_t node) {
         stage.planFallback = reason;
         stage.planNode = {};
@@ -43,6 +41,7 @@ void System::buildBatch(std::uint32_t stageIndex)
         // with the live particles (updateBatches).
         for (auto& plan : plans)
         {
+            plan.initial.shrink_to_fit();
             if (stageIndex != 1 || !plan.threadSafe) continue;
             auto lanes = static_cast<std::uint32_t>(kLbBatchLanes);
             while (lanes * 2 <= kLbBatchMaxWidth && lanes * 2 <= capacity &&
@@ -61,50 +60,22 @@ void System::buildBatch(std::uint32_t stageIndex)
     {
         return noteFallback(CpuBatchFallback::OutOfMemory, UINT32_MAX);
     }
-    // What a stage keeps for its particles and reserves is the same in the plans of every phase.
-    const auto& plan = plans[0];
-    // Eligible stages have no persistent state; their only mutable inputs are the per-step bound inputs. A single VM
-    // serves unbatched births and the ordered replay after a value error; with bound inputs it owns the defaults
-    // they are written into, so refreshBatchInputs reads back exactly what the interpreter evaluates with.
-    auto& work = stageIndex == 1 ? sharedUpdateWork : sharedSpawnWork;
-    auto& defaults = stageIndex == 1 ? sharedUpdateDefaults : sharedSpawnDefaults;
-    auto& handle = stageIndex == 1 ? sharedUpdateEntry : sharedSpawnEntry;
+    // Eligible stages have no persistent state; their only mutable inputs are the per-step bound inputs. A single VM a
+    // thread (StageVm) serves unbatched births and the ordered replay after a value error; with bound inputs it owns the
+    // defaults they are written into, so refreshBatchInputs reads back exactly what the interpreter evaluates with.
+    // The first is made here: a stage whose VM cannot start has no plan.
     try
     {
-        work.allocate(stage.workStride, stage.program.workAlignment());
-        defaults.allocate(stage.defaultStride * sizeof(double), stage.program.defaultsAlignment());
-        if (stageIndex == 1)
-            particleData.conditions.assign(plan.conditionNodes.size(), std::vector<std::uint8_t>(particleData.slots));
-        if (stageIndex == 1)
-            particleData.logical.assign(plan.gateStates, std::vector<double>(particleData.slots));
-        if (stageIndex == 1)
-            particleData.clocks.assign(plan.extra().clocks.size(),
-                std::vector<double>(particleData.slots, ParticleStorage::kLbClockNotStarted));
-        if (plan.emits != 0)
-            spawnEvents.points.reserve(std::min<std::size_t>(kLbMaxEventPoints, spawnEvents.points.capacity() + kLbBatchLanes * plan.emits));
-        // A block of births keeps everything both stages publish: it is recorded particle by particle.
-        spawnEvents.publishLimit += kLbBatchLanes * plan.extra().publishes;
-        spawnEvents.published.reserve(spawnEvents.publishLimit);
+        if (tables->makeVm(stageIndex, tables->works.workers.front().vms[stageIndex]) == nullptr)
+            return noteFallback(CpuBatchFallback::OutOfMemory, UINT32_MAX);
     }
     catch (const std::bad_alloc&)
     {
         return noteFallback(CpuBatchFallback::OutOfMemory, UINT32_MAX);
     }
-    auto reference = std::make_unique<Instance>();
-    if (reference->initialize(stage.program, static_cast<double*>(work.data), stage.workStride / sizeof(double),
-            static_cast<double*>(defaults.data), stage.defaultStride) != Result::Ok ||
-        reference->bindSignal(stage.entry.data(), handle) != Result::Ok ||
-        reference->setSignalObserver(observe, this) != Result::Ok)
-        return noteFallback(CpuBatchFallback::OutOfMemory, UINT32_MAX);
-    (stageIndex == 1 ? sharedUpdate : sharedSpawn) = std::move(reference);
-    stages[stageIndex].work.reset();
-    stages[stageIndex].defaults.reset();
     stage.planFallback = CpuBatchFallback::None;
     for (auto& ready : plans) ready.enabled = true;
-    planPhase[stageIndex] = 0;
-    (stageIndex == 1 ? updateBatch : spawnBatch) = std::move(plans[0]);
-    plans[0] = {};
-    if (plans.size() > 1) phasePlans[stageIndex] = std::move(plans);
+    stage.plans = std::move(plans);
 }
 
 auto System::decodePhases(std::uint32_t stageIndex, std::vector<ParticleBatchPlan>& plans, std::uint32_t& node) -> CpuBatchFallback
@@ -134,20 +105,9 @@ auto System::decodePhases(std::uint32_t stageIndex, std::vector<ParticleBatchPla
 
 void System::selectPhasePlans() noexcept
 {
-    for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
-    {
-        auto& plans = phasePlans[stageIndex];
-        const auto phase = ownerPhase.phase;
-        auto& current = planPhase[stageIndex];
-        if (plans.empty() || phase == current || phase < 0 || phase >= kLbPhaseCount) continue;
-        auto& plan = stageIndex == 1 ? updateBatch : spawnBatch;
-        const auto enabled = plan.enabled; // false after a value error
-        std::swap(plan, plans[static_cast<std::size_t>(current)]);
-        std::swap(plan, plans[static_cast<std::size_t>(phase)]);
-        plan.enabled = enabled;
-        current = phase;
-        if (stageIndex == 1)
-            for (auto& lane : updateLanes) lane.planReady = false;
-    }
+    const auto phase = ownerPhase.phase;
+    if (phase < 0 || phase >= kLbPhaseCount) return;
+    for (auto stage = 0u; stage < 2; ++stage)
+        if (tables->stages[stage].plans.size() > 1) planPhase[stage] = phase;
 }
 } // namespace liberafx::cpu_particle_detail

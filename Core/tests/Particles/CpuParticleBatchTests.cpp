@@ -66,34 +66,35 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
     for (auto& system : systems) {
         check(system->initialize(nullptr,0,true));
         // A system without event outputs or signal inputs holds no queues: prepared hosts keep many idle worlds.
-        const auto publishes=std::any_of(std::begin(system->stages),std::end(system->stages),[](const auto& stage) {
+        const auto publishes=std::any_of(system->tables->stages.begin(),system->tables->stages.end(),[](const auto& stage) {
             return std::any_of(stage.io.begin(),stage.io.end(),[](const auto& io) { return io.kind==1 || io.kind==3; }); });
-        const auto receives=std::any_of(system->callbacks.begin(),system->callbacks.end(),
+        const auto receives=std::any_of(system->tables->callbacks.begin(),system->tables->callbacks.end(),
             [](const auto& callback) { return callback.operation==0x36; });
-        require(system->pending.empty()!=publishes && system->events.empty()!=publishes &&
-            system->incoming.empty()!=receives, "Event queues were allocated for a system that cannot use them.");
+        const auto* queues=system->queues.get();
+        require((queues!=nullptr)==(publishes || receives) && (!queues || (queues->pending.empty()!=publishes &&
+            queues->events.empty()!=publishes && queues->incoming.empty()!=receives)), "Event queues were allocated for a system that cannot use them.");
         // #151: the plan says why a stage needs the interpreter.
-        require((system->stages[1].planFallback == CpuBatchFallback::None) == system->updateBatch.enabled &&
-            (system->stages[0].planFallback == CpuBatchFallback::None) == system->spawnBatch.enabled,
+        require((system->tables->stages[1].planFallback == CpuBatchFallback::None) == system->stages[1].batched &&
+            (system->tables->stages[0].planFallback == CpuBatchFallback::None) == system->stages[0].batched,
             "The batch plan's fallback reason does not match its selection.");
-        if (!system->updateBatch.enabled) require(system->stages[1].planFallback != CpuBatchFallback::NotRun,
+        if (!system->stages[1].batched) require(system->tables->stages[1].planFallback != CpuBatchFallback::NotRun,
             "An Update stage on the interpreter has no fallback reason.");
         if (anySelection) continue; // --any: compare whichever stages the planner selects
-        if (system->updateBatch.enabled != expectBatch)
+        if (system->stages[1].batched != expectBatch)
         {
             throw std::runtime_error(std::string(path) + ": unexpected update batch selection: " +
-                cpuBatchFallbackName(system->stages[1].planFallback));
+                cpuBatchFallbackName(system->tables->stages[1].planFallback));
         }
-        require(system->spawnBatch.enabled == (expectBatch && expectSpawn), "The intended birth execution path was not selected.");
-        if (expectBatch && expectSpawn) require(!system->slotVms && system->sharedSpawn && system->sharedUpdate,
+        require(system->stages[0].batched == (expectBatch && expectSpawn), "The intended birth execution path was not selected.");
+        if (expectBatch && expectSpawn) require(!system->slotVms && system->plan(0).enabled && system->plan(1).enabled,
             "Isolated stages retained per-particle VM storage.");
-        if (movingOwner) require(!system->spawnBatch.uniforms.empty(),
+        if (movingOwner) require(!system->plan(0).uniforms.empty(),
             "The Spawn stage does not read the Emitter Matrix as a bound input.");
         // #270: what depends only on the Emitter Matrix runs once per step, not once per block.
-        if (movingOwner) require(system->spawnBatch.frameSteps != 0 && !system->spawnBatch.sharedColumns.empty(),
+        if (movingOwner) require(system->plan(0).frameSteps != 0 && !system->plan(0).sharedColumns.empty(),
             "The Spawn stage computes the Emitter Matrix work for every block.");
         if (expectFusion>=0) {
-            const auto fused=std::count_if(system->updateBatch.values.begin(),system->updateBatch.values.end(),
+            const auto fused=std::count_if(system->plan(1).values.begin(),system->plan(1).values.end(),
                 [](const auto& step) { return step.kind==cpu_particle_detail::BatchStepKind::LifetimeColor; });
             if (fused!=expectFusion) throw std::runtime_error(std::string(path)+": expected "+std::to_string(expectFusion)+
                 " fused lifetime operations, got "+std::to_string(fused));
@@ -114,7 +115,7 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
     check(SpawnableHost::create(referencePath ? referencePackage : package,options,reference));
     const auto stageIo=[&](auto&& wanted) {
         return std::any_of(systems.begin(),systems.end(),[&](const auto& system) {
-            return std::any_of(std::begin(system->stages),std::end(system->stages),[&](const auto& stage) {
+            return std::any_of(system->tables->stages.begin(),system->tables->stages.end(),[&](const auto& stage) {
                 return std::any_of(stage.io.begin(),stage.io.end(),[&](const auto& io) { return wanted(io.kind); }); }); }); };
     const auto publishing=stageIo([](auto kind) { return kind==1 || kind==3; }), receiving=stageIo([](auto kind) { return kind==2; });
     auto published = std::size_t{};
@@ -215,6 +216,82 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
         require(count==0,"Stop retained batched particles.");
     }
 }
+// #384: the instances of a group share the VM that runs what the batch path cannot. In one step a Signal sends every
+// instance through it; later the block of one instance is replayed on it, because particle 40 fails. What the particles
+// published arrives once, from their own instance, in the interpreter's order.
+void groupReplay(const char* path)
+{
+    auto stream = std::ifstream(path, std::ios::binary);
+    require(stream.good(), "Could not read the group fixture.");
+    const auto bytes = std::vector<std::uint8_t>(std::istreambuf_iterator<char>(stream), {});
+    auto package = SpawnablePackage{};
+    check(loadSpawnablePackage(bytes.data(), bytes.size(), package));
+    auto threads = test_threads::SpawnParallelFor{};
+    threads.lanes = lanes;
+    std::unique_ptr<SpawnableHost> hosts[2]; // batched, interpreter
+    for (auto which = 0; which < 2; ++which)
+    {
+        auto options = SpawnableHostOptions{};
+        options.cpuParticleBatching = which == 0;
+        if (which == 0 && lanes > 1) options.threads = threads.threads();
+        options.cpuParticlesPerLane = lanes == 1 ? 1024 : 8;
+        options.instanceGroupParticlesPerTask = 1;
+        check(SpawnableHost::create(package, options, hosts[which]));
+        check(hosts[which]->advance(0, 0));
+    }
+    std::vector<SpawnableScope> instances[2];
+    auto published = std::vector<CpuParticleEvent>{}; // by one instance in one step
+    for (auto frame = 1; frame <= 61; ++frame)
+    {
+        for (auto which = 0; which < 2; ++which)
+        {
+            auto& host = *hosts[which];
+            if (frame <= 3) check(host.fireGameSignal("start"));
+            if (frame == 6) check(host.fireGameSignal("trigger"));
+            // The instance that fails is not the one that made the VM.
+            if (frame == 10) check(host.forceTerminate(instances[which][0]));
+            const auto result = host.advance(frame / 60.0, 1.0 / 60);
+            require(result == (frame < 61 ? Result::Ok : Result::DivideByZero), "The group did not fail in the expected step.");
+            for (auto event = SpawnableHostEvent{}; host.popEvent(event);)
+            {
+                if (event.kind != SpawnableHostEventKind::Spawn) continue;
+                auto scope = SpawnableScope{SpawnableScopeKind::Instance, {}, event.instanceId};
+                std::copy_n(event.containerId, 16, scope.containerId);
+                instances[which].push_back(scope);
+            }
+        }
+        require(instances[0].size() == std::min<std::size_t>(frame, 3) && instances[1].size() == instances[0].size(),
+            "The group did not start three instances.");
+        for (auto index = std::size_t{}; index < instances[0].size(); ++index)
+        {
+            // After the failing instance the interpreter runs none; on several threads the next one has run already.
+            if (frame == 61 && index == 2) continue;
+            published.clear();
+            auto a = CpuParticleEvent{}, b = CpuParticleEvent{};
+            for (;;)
+            {
+                const auto hasA = hosts[0]->popCpuParticleEvent(instances[0][index], a);
+                const auto hasB = hosts[1]->popCpuParticleEvent(instances[1][index], b);
+                require(hasA == hasB, "An instance of the group published more or less than on the interpreter.");
+                if (!hasA) break;
+                require(std::memcmp(&a, &b, sizeof(a)) == 0, "An instance of the group published something else, or in another order.");
+                if (a.kind == 2) published.push_back(a);
+            }
+            if (frame < 61 || index != 1) continue;
+            // Particles 1 to 39 come before the one that fails.
+            require(published.size() >= 39 && published.back().particleId == 39, "The replayed block did not publish its Signals.");
+            for (auto first = published.begin(); first != published.end(); ++first)
+                require(std::none_of(first + 1, published.end(), [&](const auto& other) { return other.particleId == first->particleId &&
+                    std::memcmp(other.nodeId, first->nodeId, sizeof(first->nodeId)) == 0; }), "The replay published a Signal twice.");
+        }
+        if (frame != 6 && frame != 61) continue;
+        auto effect = EffectStatistics{};
+        auto systems = std::vector<SystemStatistics>{};
+        check(hosts[0]->statistics(effect, &systems));
+        require(systems.size() == 1 && systems[0].stages[1].fallback == (frame == 6 ? CpuBatchFallback::Events : CpuBatchFallback::ValueError),
+            "The group did not run on the VM that its instances share.");
+    }
+}
 }
 int runAll(int argc, char** argv)
 {
@@ -277,6 +354,9 @@ int runAll(int argc, char** argv)
                 // #151: the failing block's replay on the shared VM knows which Compare nodes already fired.
                 if (++index >= argc-1) throw std::runtime_error("Supply the Compare error fixture.");
                 liberafx::cpu_particle_batch_tests::compare(argv[index],true,true,liberafx::Result::DivideByZero,4);
+            } else if (mode == "--group-replay") {
+                if (++index >= argc-1) throw std::runtime_error("Supply the group fixture.");
+                liberafx::cpu_particle_batch_tests::groupReplay(argv[index]);
             } else if (mode == "--count-error") {
                 // #151: the replay knows the counts kept so far: the third Signal of particle 40 fails.
                 if (++index >= argc-1) throw std::runtime_error("Supply the count error fixture.");

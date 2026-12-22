@@ -12,7 +12,7 @@
 #include "../Host/LbTicks.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include "liberafx/engine/Procedural/LbProceduralAdapter.h"
-#include "LbCpuParticleBatchPlan.h"
+#include "LbCpuParticleTables.h"
 #include "../Math/LbRandomMath.h"
 #include <algorithm>
 #include <array>
@@ -22,87 +22,55 @@
 #include <memory>
 #include <new>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace liberafx::cpu_particle_detail {
-using Id = std::array<std::uint8_t, 16>;
-inline auto nonzero(const Id& id) noexcept -> bool
-{
-    return std::any_of(id.begin(), id.end(), [](auto value) { return value != 0; });
-}
-inline auto typeId(std::uint8_t suffix) noexcept -> Id
-{
-    return {0x7c, 0x7e, 0x10, 0x00, 0x25, 0x21, 0x4b, 0xdb, 0xb8, 0xa0, 0x21, 0, 0, 0, 0, suffix};
-}
-struct Buffer final {
-    void* data = nullptr;
-    std::size_t alignment = 16;
-    ~Buffer() { reset(); }
-    void reset() noexcept
-    {
-        if (data)
-        {
-            ::operator delete(data, std::align_val_t{alignment});
-            data = nullptr;
-        }
-    }
-    void allocate(std::size_t bytes, std::size_t align)
-    {
-        alignment = std::max<std::size_t>(16, align);
-        if (bytes != 0)
-        {
-            data = ::operator new(bytes, std::align_val_t{alignment});
-        }
-    }
-};
-struct Io final {
-    std::uint8_t kind = 0;
-    std::uint32_t width = 0;
-    Id node{}, root{};
-    std::uint32_t component = 0;
-    std::array<double, 4> sampled{};
-};
 // #153: shared, read-only bytecode (internProgramBytes in LbCpuParticlePackage.cpp).
 std::shared_ptr<const std::vector<std::uint8_t>> internProgramBytes(const std::uint8_t* bytes, std::size_t count);
 struct Stage final {
-    Id entry{};
-    std::shared_ptr<const std::vector<std::uint8_t>> bytes;
-    Program program;
-    std::vector<CustomNodeBinding> bindings;
-    std::vector<Io> io;
-    Buffer work, defaults;
-    std::size_t workStride = 0, defaultStride = 0;
-    // #151: why the plan could not be built (None when it was), and the program node that caused it; `path` is what
-    // the last step did (statistics).
-    CpuBatchFallback planFallback = CpuBatchFallback::NotRun;
-    Id planNode{};
-    CpuStagePath path{};
+    // Whether this instance runs the stage's plan: not when it has none, nor after a value error until the next life.
+    bool batched = false;
+    // #151: what the last step did, and how many particles it ran since the scope started (CpuStagePath, statistics).
+    CpuBatchFallback fallback = CpuBatchFallback::NotRun;
+    std::uint32_t lanes = 0;
+    std::uint64_t batchedRuns = 0, interpretedRuns = 0;
 };
 // Canonical simulation storage (#144 stage 4: float columns). Every component is contiguous across particles;
 // rendering snapshots are assembled only at the read boundary. Stable slot indices retain ID, retirement and
 // interpreter ordering without an AoS mirror. Slots are allocated lazily: `slots` grows in chunks up to the
 // system's capacity when spawning needs a free slot and never shrinks, so a steady state allocates nothing.
 // Age and the real start time stay double (exact accumulation; stage 5 replaces them with tick counts).
+// #384: the columns are parts of one block, so that a small system is not mostly vectors and allocations.
+template <class T> struct Column final {
+    T* values = nullptr;
+    auto operator[](std::size_t slot) noexcept -> T& { return values[slot]; }
+    auto operator[](std::size_t slot) const noexcept -> const T& { return values[slot]; }
+    auto data() noexcept -> T* { return values; }
+    auto data() const noexcept -> const T* { return values; }
+};
 struct ParticleStorage final {
-    std::array<std::vector<float>, 3> position, velocity;
-    std::array<std::vector<float>, 4> color;
-    std::array<std::vector<float>, 2> size;
-    std::vector<std::vector<float>> custom;
+    std::array<Column<float>, 3> position, velocity;
+    std::array<Column<float>, 4> color;
+    std::array<Column<float>, 2> size;
+    std::vector<Column<float>> custom;
     // The value each custom channel starts at (0 unless a feature reserves the channel, e.g. InvMass 1).
     std::vector<float> customDefaults;
-    std::vector<double> age, realStart;
-    std::vector<float> life;
-    std::vector<std::uint64_t> id;
-    std::vector<std::uint8_t> active;
+    Column<double> age, realStart;
+    Column<float> life;
+    Column<std::uint64_t> id;
+    Column<std::uint8_t> active;
     // #151: the last condition of the batched Update's Compare nodes (ParticleBatchPlan::conditionNodes).
-    std::vector<std::vector<std::uint8_t>> conditions;
+    std::vector<Column<std::uint8_t>> conditions;
     // #151: what the batched Update's gates keep (ParticleBatchPlan::gates, gateState). A node of Previous Value has
     // 1 + width such columns: whether it was evaluated, its last input (BatchExtras::temporals).
-    std::vector<std::vector<double>> logical;
+    std::vector<Column<double>> logical;
     // #151: the seconds each branch with a Branch Time node has run (BatchExtras::clocks).
     static constexpr double kLbClockNotStarted = -1;
-    std::vector<std::vector<double>> clocks;
+    std::vector<Column<double>> clocks;
     std::size_t slots = 0;
+    std::unique_ptr<double[]> block; // blockBytes: every column, the widest elements first
+    std::size_t blockBytes = 0;
     // May throw std::bad_alloc.
     void initialize(std::size_t slotCount, std::size_t customCount = 0)
     {
@@ -110,20 +78,44 @@ struct ParticleStorage final {
         customDefaults.assign(customCount, 0.0f);
         grow(slotCount);
     }
+    // Calls visit(column, the value of a new slot) for every column, the widest elements first.
+    template <class Visit> void columns(Visit&& visit)
+    {
+        visit(age, 0.0);
+        visit(realStart, 0.0);
+        visit(id, std::uint64_t{});
+        for (auto& state : logical) visit(state, 0.0);
+        for (auto& clock : clocks) visit(clock, kLbClockNotStarted);
+        for (auto& channel : position) visit(channel, 0.0f);
+        for (auto& channel : velocity) visit(channel, 0.0f);
+        for (auto& channel : color) visit(channel, 1.0f);
+        for (auto& channel : size) visit(channel, 1.0f);
+        for (auto& channel : custom) visit(channel, 0.0f);
+        visit(life, 2.0f);
+        visit(active, std::uint8_t{});
+        for (auto& condition : conditions) visit(condition, std::uint8_t{});
+    }
     // Resizes every column to slotCount (never shrinks). New slots are inactive. May throw std::bad_alloc.
     void grow(std::size_t slotCount)
     {
         if (slotCount <= slots) return;
-        for (auto& channel : position) { channel.resize(slotCount); }
-        for (auto& channel : velocity) { channel.resize(slotCount); }
-        for (auto& channel : color) { channel.resize(slotCount, 1); }
-        for (auto& channel : size) { channel.resize(slotCount, 1); }
-        for (auto& channel : custom) { channel.resize(slotCount); }
-        age.resize(slotCount); life.resize(slotCount, 2); realStart.resize(slotCount);
-        id.resize(slotCount); active.resize(slotCount);
-        for (auto& condition : conditions) { condition.resize(slotCount); }
-        for (auto& state : logical) { state.resize(slotCount); }
-        for (auto& clock : clocks) { clock.resize(slotCount, kLbClockNotStarted); }
+        // Long columns start a cache line apart: at the same place of their pages they would push each other out.
+        const auto gap = slotCount >= 256 ? std::size_t{64} : std::size_t{};
+        auto bytes = std::size_t{};
+        columns([&](auto& column, auto) { bytes += slotCount * sizeof(column[0]) + gap; });
+        const auto words = (bytes + sizeof(double) - 1) / sizeof(double);
+        auto next = std::unique_ptr<double[]>(new double[words]);
+        auto* place = reinterpret_cast<std::uint8_t*>(next.get());
+        columns([&](auto& column, auto initial) {
+            using Value = decltype(initial);
+            auto* values = reinterpret_cast<Value*>(place);
+            std::uninitialized_copy_n(column.values, slots, values);
+            std::uninitialized_fill_n(values + slots, slotCount - slots, initial);
+            column.values = values;
+            place += slotCount * sizeof(Value) + gap;
+        });
+        block = std::move(next);
+        blockBytes = words * sizeof(double);
         slots = slotCount;
     }
     void reset(std::uint32_t slot, std::uint64_t identity, double realTime) noexcept
@@ -149,21 +141,7 @@ struct ParticleStorage final {
         return out;
     }
     // Bytes held by the columns (statistics).
-    auto bytes() const noexcept -> std::uint64_t
-    {
-        auto total = std::uint64_t{};
-        const auto add = [&](const auto& channel) { total += channel.capacity() * sizeof(channel[0]); };
-        for (const auto& channel : position) add(channel);
-        for (const auto& channel : velocity) add(channel);
-        for (const auto& channel : color) add(channel);
-        for (const auto& channel : size) add(channel);
-        for (const auto& channel : custom) add(channel);
-        for (const auto& condition : conditions) add(condition);
-        for (const auto& state : logical) add(state);
-        for (const auto& clock : clocks) add(clock);
-        add(age); add(life); add(realStart); add(id); add(active);
-        return total;
-    }
+    auto bytes() const noexcept -> std::uint64_t { return blockBytes; }
 };
 struct ParticleSnapshot final {
     std::array<std::vector<float>, 3> position, velocity;
@@ -175,13 +153,14 @@ struct ParticleSnapshot final {
     std::unordered_map<std::uint64_t, std::uint32_t> idToSlot;
     void capture(const ParticleStorage& storage, std::size_t slotCount)
     {
-        for (auto c = 0u; c < 3; ++c) { position[c].assign(storage.position[c].begin(), storage.position[c].end()); velocity[c].assign(storage.velocity[c].begin(), storage.velocity[c].end()); }
-        for (auto c = 0u; c < 4; ++c) { color[c].assign(storage.color[c].begin(), storage.color[c].end()); }
-        for (auto c = 0u; c < 2; ++c) { size[c].assign(storage.size[c].begin(), storage.size[c].end()); }
+        const auto copy = [&](auto& to, const auto& from) { to.assign(from.data(), from.data() + storage.slots); };
+        for (auto c = 0u; c < 3; ++c) { copy(position[c], storage.position[c]); copy(velocity[c], storage.velocity[c]); }
+        for (auto c = 0u; c < 4; ++c) { copy(color[c], storage.color[c]); }
+        for (auto c = 0u; c < 2; ++c) { copy(size[c], storage.size[c]); }
         custom.resize(storage.custom.size());
-        for (auto c = std::size_t{}; c < storage.custom.size(); ++c) { custom[c].assign(storage.custom[c].begin(), storage.custom[c].end()); }
-        age.assign(storage.age.begin(), storage.age.end());
-        life.assign(storage.life.begin(), storage.life.end());
+        for (auto c = std::size_t{}; c < storage.custom.size(); ++c) { copy(custom[c], storage.custom[c]); }
+        copy(age, storage.age);
+        copy(life, storage.life);
         idToSlot.clear();
         for (std::uint32_t slot = 0; slot < slotCount; ++slot)
         {
@@ -203,24 +182,6 @@ inline auto moveParticle(ParticleStorage& data, std::uint32_t slot, const float*
     }
     return Result::Ok;
 }
-// #152 Event Points (docs/design/event-points.md): the kinds a particle event can be (bit mask of a source), and the
-// most events one system keeps per advance (the rest are dropped and counted).
-// kLbEventBroken (#193): a link of the system's Constraint Solver broke; a source holds it alone.
-inline constexpr std::uint8_t kLbEventDeath = 1, kLbEventEmitted = 2, kLbEventKinds = 3, kLbEventBroken = 4;
-inline constexpr std::uint32_t kLbMaxEventPoints = 4096;
-// One recorded event: the point the particle became (gpu_point_set::particleVertex) and its kind.
-struct EventPoint final {
-    LiberaProceduralModelVertex vertex;
-    std::uint8_t kind = 0;
-    float ends[2] = {}; // kLbEventBroken: the two points (PointA, PointB)
-};
-// The Constraint Solver's settings (constraint-domain.md) and, for a particle system, the Point Sets its links come from.
-struct ConstraintSettings final {
-    std::uint32_t iterations = 8, substeps = 1;
-    double compliance = 0, bendCompliance = 0.001, damping = 0.01, breakStretch = 0;
-    // For all its shapes: how far a point's surface is from its middle (metres), and the share of its sliding it loses a step.
-    double collideRadius = 0, collideFriction = 0;
-};
 // The most shapes one Constraint takes (ConstraintShapes.Maximum in the compiler): each is tested for every point in every
 // iteration, so the limit is about time.
 inline constexpr std::uint32_t kLbMaxConstraintShapes = 8;
@@ -234,46 +195,9 @@ struct ConstraintShape final {
 // The table bytes of a shape list: u32 count, then a shape: u32 kind (0 Plane, 1 Sphere, 2 Box) | 4 when inside, f64 center
 // x, y, z, f64 size x, y, z. False when they are invalid. May throw std::bad_alloc.
 bool readConstraintShapes(const std::uint8_t*& cursor, std::size_t& left, std::vector<ConstraintShape>& shapes);
-struct ConstraintRequest final {
-    ConstraintSettings settings;
-    std::uint32_t stretchSource = UINT32_MAX, bendSource = UINT32_MAX, stretchCount = 0, bendCount = 0;
-};
-// #151: what a block emits and publishes, in slot order, kept until the caller records it in the interpreter's order.
-struct BatchEvents final {
-    struct Point final {
-        std::uint32_t slot = 0;
-        EventPoint event;
-    };
-    std::vector<Point> points;  // at most kLbMaxEventPoints (reserved by the caller)
-    std::uint64_t extra = 0;    // events past that, after every kept one: they cannot fit
-    // Game I/O outputs: an output Signal, or an output Property with its values.
-    struct Published final {
-        std::uint32_t slot = 0;
-        const Io* io = nullptr;
-        std::array<double, 4> values{};
-    };
-    std::vector<Published> published;  // at most publishLimit (reserved by the caller)
-    std::size_t publishLimit = 0;
-    std::uint64_t publishedExtra = 0;  // past that, after every kept one: the queue is full by then
-    void publish(std::uint32_t slot, const Io& io, const std::array<double, 4>& values) noexcept
-    {
-        if (published.size() < publishLimit) published.push_back({slot, &io, values});
-        else ++publishedExtra;
-    }
-    // The Constraint Solver's settings (op 0xC1) from the last particle, in slot order, that reached it; the caller hands
-    // them to the solver after the lanes before this one.
-    ConstraintRequest constraint;
-    std::uint32_t constraintSlot = UINT32_MAX; // UINT32_MAX: no particle did
-    void clear() noexcept
-    {
-        points.clear();
-        published.clear();
-        extra = publishedExtra = 0;
-        constraintSlot = UINT32_MAX;
-    }
-};
-// Particle slots are allocated in chunks of this many (storage columns grow geometrically, per-slot VMs by chunk).
-inline constexpr std::uint32_t kLbSlotChunk = 64;
+// #384: a system starts with this many slots and doubles them up to kLbSlotGrowth, then grows by half again in whole
+// kLbSlotGrowth (System::reserveSlots). A burst of ten particles does not pay for 64.
+inline constexpr std::uint32_t kLbSlotChunk = 8, kLbSlotGrowth = 64;
 // The most one CPU particle system may hold at full capacity (columns, per-slot VMs, neighbour/path/constraint data).
 inline constexpr std::size_t kLbMaxCpuSystemBytes = std::size_t{512} * 1024 * 1024;
 
@@ -282,12 +206,18 @@ inline auto particleSeed(std::uint32_t systemSeed, std::uint64_t id) noexcept ->
 {
     return math::particleSeed(systemSeed, id);
 }
-// Per-slot VMs of the stages that run in the interpreter, one chunk of kLbSlotChunk slots at a time. A chunk never
-// moves, so an Instance keeps its work buffer while later chunks are added. #153: only a stage without a shared VM
-// has per-slot VMs (vms[stage] stays null for a stage the batch plan's shared VM runs).
-struct SlotChunk final {
+// Per-slot VMs of the stages that run in the interpreter. Every growth adds one SlotBlock, which never moves, so an
+// Instance keeps its work buffer; a SlotChunk points at kLbSlotChunk slots of a block. #153: only a stage without a
+// shared VM has per-slot VMs (vms[stage] stays null for a stage the batch plan's shared VM runs).
+struct SlotBlock final {
     std::unique_ptr<Instance[]> vms[2];
     Buffer work[2], defaults[2];
+};
+struct SlotChunk final {
+    Instance* vms[2]{};
+    std::uint8_t* work[2]{};
+    double* defaults[2]{};
+    std::unique_ptr<SlotBlock> block; // the first chunk of a block holds it
 };
 struct Inbound final {
     Id node{};
@@ -495,7 +425,6 @@ struct ConstraintSolver final {
     // PrevPosition 3, InvMass 1, Tension 1: the last five custom channels. With `scaled`, RestScale 1 is before them.
     static constexpr std::uint32_t channels = 5;
     static constexpr std::uint32_t kNoSource = UINT32_MAX;
-    bool used = false;      // the Update program holds the solver op
     bool scaled = false;    // ... of the node type whose particles have a RestScale (channel base - 1)
     bool requested = false; // a particle reached it in this step
     std::uint32_t base = 0; // first reserved channel (customCount - channels)
@@ -571,11 +500,6 @@ struct ConstrainedPoints final {
 // it was stretched, a random number of the pair), UV1 = (rest length, 0). False when it is not finite.
 bool makeBreakEvent(const ConstraintBreak& broken, const double* color, std::uint32_t seed, float endA, float endB, EventPoint& out) noexcept;
 struct System;
-struct Callback final {
-    System* system = nullptr;
-    Id node{};
-    std::uint32_t operation = 0, stage = 0;
-};
 // The scope's Point Sets (docs/design/point-sets-attributes.md), shared by its CPU systems and
 // packed for its GPU particles. Loaded from the world's "LFPS" table, in Attribute Graph order.
 struct PointSetSource final {
@@ -728,14 +652,37 @@ struct RenderPrevious final {
     std::vector<float> rotation;
     std::vector<double> age;
 };
-struct System final {
+// #384: what only some systems need is made for them (System::initialize), so that the others stay small.
+// The Emitter Matrix of the last step and how it moved (ops 0x5c - 0x60).
+struct EmitterMotion final {
+    std::array<double, 16> previous = world_field::kLbIdentity, delta = world_field::kLbIdentity;
+    std::array<double, 3> deltaPosition{};
+    bool started = false;
+};
+// This frame's world for a system that samples World Fields or collides with the scene depth.
+struct FieldSpace final {
+    const world_field::View* worldView = nullptr; // &ownView, or null: nothing collected
+    world_field::View ownView; // shares the world's bindings
+    // #175 Collide Scene Depth (op 0x76): the frame's scene depth (null = none) and this system's space to Field
+    // space and back (Draw Matrix included).
+    const scene_depth::Image* sceneDepth = nullptr;
+    scene_depth::Matrix sceneWorld = world_field::kLbIdentity, sceneInverse = world_field::kLbIdentity;
+};
+// The Signals and events of a system that publishes or receives any.
+struct EventQueues final {
+    std::vector<Inbound> incoming;
+    std::vector<Outbound> pending, delivery;
+    std::size_t pendingCount = 0, deliveryCount = 0;
+    std::vector<CpuParticleEvent> events;
+    std::size_t eventHead = 0, eventCount = 0;
+    void clear() noexcept { pendingCount = deliveryCount = eventHead = eventCount = 0; }
+};
+struct System final : ProgramTraits {
     ~System()
     {
+        // The VMs of the slots borrow the programs and node descriptors of the tables.
         slotChunks.clear();
-        // Both kinds of VM borrow the stage programs and node descriptors.
-        // Destroy them before member destruction releases those descriptors.
-        sharedUpdate.reset();
-        sharedSpawn.reset();
+        leaveTables();
     }
     // The scope's Point Sets (owned by the world); null when the package has none.
     PointSetLibrary* pointSets = nullptr;
@@ -754,16 +701,7 @@ struct System final {
     // #316: the phase of the effect or Spawnable instance this system belongs to, as of this step.
     vfx_runtime_detail::OwnerPhase ownerPhase{};
     std::uint32_t initialBurst = 0;
-    std::array<double, 16> prevEmitterMatrix{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
-    std::array<double, 16> deltaEmitterMatrix{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
-    std::array<double, 3> deltaEmitterPosition{};
-    bool hasPrevEmitterMatrix = false;
-    std::array<Id, 4> emitterRowIds{};
-    bool customUpdateAge = false;
-    // #264: a stage binds a project custom node (its type id): the world may not advance beside another one.
-    bool projectNode = false;
-    std::array<std::uint8_t, 16> projectNodeType{};
-    bool usesReadById = false;
+    std::unique_ptr<EmitterMotion> emitterMotion; // usesEmitterMotion
     // #231: bit t = stopped at quality tier t (CpuParticleWorld::setQualityStops); qualityStopped: stopped last advance.
     std::uint8_t stoppedTiers = 0;
     bool qualityStopped = false;
@@ -772,35 +710,22 @@ struct System final {
     Result holdStopped(Instance& root, double time) noexcept;
     // #153: made only when the program reads them (initialize), so an ordinary system does not carry them.
     std::unique_ptr<ParticleSnapshot> readSnapshot;
-    bool usesNeighbors = false;
     std::unique_ptr<NeighborIndex> neighborIndex;
-    bool usesPath = false;
     std::unique_ptr<PathIndex> pathIndex;
-    // Constraint Solver (#108): used when the Update program holds op 0xC1.
-    ConstraintSolver constraints;
+    // Constraint Solver (#108): when the Update program holds op 0xC1.
+    std::unique_ptr<ConstraintSolver> constraints;
     // Ribbon Field (#82): another system's particles, joined in birth order,
     // form a polyline this system samples. Every system's polyline is rebuilt
     // at frame start (before any system ticks) when any system samples one.
-    // World Field (#82 W2): effective tags (effect + system) and this frame's view.
-    std::vector<std::string> tags;
-    bool usesWorldField = false;
-    const liberafx::world_field::View* worldView = nullptr;
-    // #175 Collide Scene Depth (op 0x76): the frame's scene depth (null = none) and this system's space to Field
-    // space and back (Draw Matrix included).
-    bool usesSceneDepth = false;
-    const liberafx::scene_depth::Image* sceneDepth = nullptr;
-    liberafx::scene_depth::Matrix sceneWorld{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-    liberafx::scene_depth::Matrix sceneInverse{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-    // #92: the Draw Matrix (simulation space -> effect world), read from the scope's VM at each step
-    // when connected; Field capture and sampling use it. ownView shares the world's bindings.
-    bool hasDrawRows = false;
-    std::array<Id, 4> drawRowIds{};
+    std::unique_ptr<FieldSpace> fieldSpace; // usesWorldField
+    // #92: the Draw Matrix (simulation space -> effect world), read from the scope's VM at each step when connected
+    // (SystemTables::hasDrawRows, else null); Field capture and sampling use it.
+    std::unique_ptr<world_field::Matrix> drawRows;
+    auto drawMatrix() const noexcept -> const world_field::Matrix& { return drawRows ? *drawRows : world_field::kLbIdentity; }
     // #127: the custom channels holding Rotation (1) and Orientation (4: x, y, z, w; w starts at 1),
     // kNoRenderChannel when no stage reads or writes them. Render reads (copyRenderParticles) use them.
     static constexpr std::uint32_t kNoRenderChannel = 0xffffffffu;
     std::uint32_t rotationChannel = kNoRenderChannel, orientationChannel = kNoRenderChannel;
-    liberafx::world_field::Matrix drawMatrix = liberafx::world_field::kLbIdentity;
-    liberafx::world_field::View ownView;
     const std::vector<liberafx::world_field::Definition>* worldFields = nullptr;
     std::uint64_t nextId = 1;
     // The particles spawned in this step: the first id and how many (#105 Point Set Sample "Uniform").
@@ -823,56 +748,85 @@ struct System final {
     void recordBatchEvent(const EventPoint& event) noexcept;
     // The links the Constraint Solver broke in this step, by id pair (kLbEventBroken).
     void recordBrokenLinks() noexcept;
-    // Events the batched Spawn block being run emitted (its Spawn stage's, then its Update stage's).
-    BatchEvents spawnEvents;
     Stage stages[2];
-    ParticleBatchPlan updateBatch, spawnBatch;
-    // #151: per stage, a plan for each phase of the owner, or none. The place of `planPhase` is empty: that plan is
-    // spawnBatch or updateBatch.
-    std::vector<ParticleBatchPlan> phasePlans[2];
-    std::int32_t planPhase[2] = {0, 0};
-    // Calls use(plan) for every plan of the system.
-    template <typename Use>
-    void eachPlan(Use&& use) const
-    {
-        for (const auto* plan : {&spawnBatch, &updateBatch}) use(*plan);
-        for (const auto& plans : phasePlans)
-            for (const auto& plan : plans) use(plan);
-    }
-    Buffer sharedSpawnWork, sharedSpawnDefaults;
-    std::unique_ptr<Instance> sharedSpawn;
-    SignalHandle sharedSpawnEntry{};
-    Buffer sharedUpdateWork, sharedUpdateDefaults;
-    std::unique_ptr<Instance> sharedUpdate;
-    SignalHandle sharedUpdateEntry{};
+    // #384: the programs, plans and VMs, shared by the worlds of a group, and the columns and VMs this step uses
+    // (bindWork, bindVm; null without a plan).
+    std::shared_ptr<SystemTables> tables;
+    BatchWork *spawnWork = nullptr, *updateWork = nullptr;
+    std::array<StageVm*, 2> vms{};
+    std::uint32_t updateWidth = kLbBatchLanes; // #270 D: how wide the Update runs; it grows with the slots
+    std::uint32_t updateWidthIndex = 0;        // BatchWorks::widthIndex(updateWidth)
+    // #151: per stage, which of StageTables::plans this system runs: that of its owner's phase (selectPhasePlans).
+    std::array<std::int32_t, 2> planPhase{};
     ParticleStorage particleData;
     // #250: made by the first capture of a fixed-step effect that interpolates (LbCpuParticleRenderBlend.cpp).
     std::unique_ptr<RenderPrevious> renderPrevious;
-    // Per-slot VMs (null chunks list when both stages run on the batch plan's shared VMs).
-    std::vector<std::unique_ptr<SlotChunk>> slotChunks;
+    // Per-slot VMs (null chunks list when both stages have a plan and so run on the VMs of the tables).
+    std::vector<SlotChunk> slotChunks;
     bool slotVms = false;
     std::vector<std::uint32_t> activeIndices;
-    // The slot's VM of a stage without a shared VM.
+    auto plan(std::uint32_t stage) const noexcept -> const ParticleBatchPlan&
+    {
+        return tables->stages[stage].plans[static_cast<std::size_t>(planPhase[stage])];
+    }
+    // How wide this system runs an Update plan, and its place in BatchWorks::Worker::Phase::update.
+    auto widthOf(const ParticleBatchPlan& update) const noexcept -> std::uint32_t { return std::min(updateWidth, update.maxWidth); }
+    auto widthIndexOf(const ParticleBatchPlan& update) const noexcept -> std::size_t
+    {
+        return updateWidth <= update.maxWidth ? updateWidthIndex : BatchWorks::widthIndex(update.maxWidth);
+    }
+    // The slot's VM of a stage without a plan.
     auto slotVm(std::uint32_t slot, std::uint32_t stage) noexcept -> Instance&
     {
-        return slotChunks[slot / kLbSlotChunk]->vms[stage][slot % kLbSlotChunk];
+        return slotChunks[slot / kLbSlotChunk].vms[stage][slot % kLbSlotChunk];
     }
     auto slotWork(std::uint32_t stage, std::uint32_t slot) noexcept -> double*
     {
-        auto* base = static_cast<std::uint8_t*>(slotChunks[slot / kLbSlotChunk]->work[stage].data);
-        return reinterpret_cast<double*>(base + std::size_t{slot % kLbSlotChunk} * stages[stage].workStride);
+        auto* base = slotChunks[slot / kLbSlotChunk].work[stage];
+        return reinterpret_cast<double*>(base + std::size_t{slot % kLbSlotChunk} * tables->stages[stage].workStride);
     }
     auto slotDefaults(std::uint32_t stage, std::uint32_t slot) noexcept -> double*
     {
-        auto* base = static_cast<double*>(slotChunks[slot / kLbSlotChunk]->defaults[stage].data);
-        return base ? base + std::size_t{slot % kLbSlotChunk} * stages[stage].defaultStride : nullptr;
+        auto* base = slotChunks[slot / kLbSlotChunk].defaults[stage];
+        return base ? base + std::size_t{slot % kLbSlotChunk} * tables->stages[stage].defaultStride : nullptr;
     }
     // Makes at least `needed` (<= capacity) slots exist: grows the columns, the per-slot VMs and the active index.
     // InsufficientWork when memory runs out. A steady state never grows (LbCpuParticleSlots.cpp).
     Result reserveSlots(std::size_t needed) noexcept;
-    // #270 D: widens the Update plan (and every lane's blocks) to cover `particles`, up to its maxWidth; out of
-    // memory keeps the width. Called where storage grows, never in a frame.
+    // #270 D: widens the Update to cover `particles`, up to the plan's maxWidth. Called where storage grows.
     void widenUpdateBatch(std::size_t particles) noexcept;
+    // Tables of its own, for parse to fill; a system that joins those of its group drops them.
+    void makeTables(); // may throw std::bad_alloc
+    // #384: takes part in the tables of another world's system (the same system of the same payload).
+    void joinTables(std::shared_ptr<SystemTables> shared) noexcept;
+    void leaveTables() noexcept;
+    // Takes the columns of a stage from `worker` (this thread's, Lanes::worker), and makes them the first time.
+    // InsufficientWork when memory runs out.
+    Result bindWork(std::uint32_t stage, std::uint32_t worker) noexcept
+    {
+        if (auto& works = tables->works; worker < works.workers.size())
+        {
+            const auto& plan = this->plan(stage);
+            auto& mine = works.workers[worker].phases[static_cast<std::size_t>(planPhase[stage])];
+            auto* work = (stage == 1 ? mine.update[widthIndexOf(plan)] : mine.spawn).get();
+            if (work && work->fits(plan, stage == 1 ? widthOf(plan) : kLbBatchLanes))
+            {
+                (stage == 1 ? updateWork : spawnWork) = work;
+                return Result::Ok;
+            }
+        }
+        return makeWork(stage, worker);
+    }
+    Result makeWork(std::uint32_t stage, std::uint32_t worker) noexcept;
+    // The same for the VM of a stage with a plan.
+    Result bindVm(std::uint32_t stage, std::uint32_t worker) noexcept
+    {
+        if (!plan(stage).enabled) return Result::Ok;
+        if (auto& works = tables->works; worker < works.workers.size())
+            if (vms[stage] = works.workers[worker].vms[stage].get(); vms[stage] != nullptr) return Result::Ok;
+        return makeVm(stage, worker);
+    }
+    Result makeVm(std::uint32_t stage, std::uint32_t worker) noexcept;
     // Bytes this system holds: particle columns, per-slot and shared VMs, batch plans and active indices.
     std::uint64_t memoryBytes() const noexcept;
     // The particle whose stage runs now on this thread (#151: per thread, so lanes of one system each have their own);
@@ -882,22 +836,21 @@ struct System final {
     // No default member initializers: GCC rejects them in a nested type used by the enclosing class's own
     // static member before the class is complete.
     struct CurrentParticle final {
-        const System* system;
+        System* system;
         std::uint32_t slot;
     };
     static inline thread_local CurrentParticle currentParticle{nullptr, UINT32_MAX};
-    std::vector<CustomNodeDescriptor> descriptors;
-    std::vector<Callback> callbacks;
-    std::vector<Inbound> incoming;
-    std::size_t incomingCount = 0;
-    std::vector<Outbound> pending, delivery;
-    std::size_t pendingCount = 0, deliveryCount = 0;
-    std::vector<CpuParticleEvent> events;
-    std::size_t eventHead = 0, eventCount = 0;
+    std::unique_ptr<EventQueues> queues; // null: it publishes nothing and receives no Signal
+    std::size_t incomingCount = 0;       // Signals waiting in queues->incoming
+    // This step's value of every bound input of the two stages (Io::input).
+    std::vector<std::array<double, 4>> boundInputs;
     Result failure = Result::Ok;
 
-    Result initialize(const CustomNodeDescriptor* registry, std::size_t registryCount, bool enableBatching = false);
-    // #153: after the stage programs are loaded, keeps only the descriptors and callbacks they use (initialize).
+    // Uses `shared` when another world of the group made the tables, else completes its own (buildTables, buildBatches).
+    Result initialize(const CustomNodeDescriptor* registry, std::size_t registryCount, bool enableBatching = false,
+        std::shared_ptr<SystemTables> shared = nullptr);
+    Result buildTables(const CustomNodeDescriptor* registry, std::size_t registryCount);
+    // #153: after the stage programs are loaded, keeps only the descriptors and callbacks they use (buildTables).
     void compactBindings();
     Result tick(Instance& root, double time, bool emitting, const HostQualitySnapshot& quality) noexcept;
     Result run(std::uint32_t slot, std::uint32_t stage, double time, const HostQualitySnapshot& quality) noexcept;
@@ -916,73 +869,54 @@ struct System final {
     // Records what this step of a stage ran on (statistics).
     void notePath(std::uint32_t stageIndex, CpuBatchFallback fallback) noexcept
     {
-        auto& path = stages[stageIndex].path;
-        path.fallback = fallback;
-        path.lanes = 0;
-        path.node = fallback == stages[stageIndex].planFallback ? stages[stageIndex].planNode : Id{};
+        stages[stageIndex].fallback = fallback;
+        stages[stageIndex].lanes = 0;
     }
     // Runs the plan over one block (LbCpuParticleBatchKernels.cpp). commandsStarted (Update only) asks for
     // ordered retirement and tells a value failure (replayable) from a command failure.
     // deaths (Update): retired particles are marked inactive and appended there (capacity reserved by the caller).
-    Result evaluateBatch(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size, double time,
+    Result evaluateBatch(BatchWork& work, const std::uint32_t* particles, std::size_t size, double time,
         const HostQualitySnapshot& quality, bool* commandsStarted = nullptr, std::vector<std::uint32_t>* deaths = nullptr,
         std::size_t* failedAt = nullptr, BatchEvents* blockEvents = nullptr) noexcept;
-    // #151 part 3 (LbCpuParticleBatchUpdate.cpp): one lane's slot range of the batched Update.
-    struct UpdateLane final {
-        ParticleBatchPlan plan;              // lanes after the first: a copy of updateBatch (own scratch columns)
-        bool planReady = false;
-        std::uint32_t begin = 0, end = 0;    // slot range
-        std::vector<std::uint32_t> deaths;   // slots retired in this range (ascending within each block's phase)
-        std::uint64_t batched = 0;           // particles evaluated on the batch path
-        Result status = Result::Ok;          // the first failing block's status
-        bool commandsStarted = false;        // ... after its commands began (not replayable)
-        std::uint32_t failStart = 0, failEnd = 0; // slots scanned for the failing block
-        std::vector<std::uint32_t> block;    // the chunk being formed (plan width), allocated with the lane
-        std::vector<std::uint32_t> failBlock; // the failing block's particles and the rest of its chunk
-        std::size_t failSize = 0;
-        BatchEvents events;                  // Emit Event points of this range, in slot order
-        std::size_t nextDeath = 0, nextEvent = 0; // recorded so far (recordLane)
-    };
-    std::vector<UpdateLane> updateLanes;
     // After the lanes join: records the lane's emitted events and deaths of the slots before `end`, in slot order (a
     // particle's events before its death), as the interpreter does.
     void recordLane(UpdateLane& lane, std::uint32_t end) noexcept;
-    void runUpdateLane(UpdateLane& lane, ParticleBatchPlan& plan, double time, const HostQualitySnapshot& quality) noexcept;
+    void runUpdateLane(UpdateLane& lane, BatchWork& work, double time, const HostQualitySnapshot& quality) noexcept;
     // Records a retired particle's death (Event Points, live count).
     void recordDeath(std::uint32_t slot) noexcept
     {
         recordEventPoint(kLbEventDeath, slot);
         --live;
     }
-    Result runBatchValues(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size, double time,
+    Result runBatchValues(BatchWork& work, const std::uint32_t* particles, std::size_t size, double time,
         const HostQualitySnapshot& quality) noexcept;
     // Runs plan.values[first, last) over the block.
-    Result runBatchSteps(ParticleBatchPlan& plan, std::size_t first, std::size_t last, const std::uint32_t* particles,
+    Result runBatchSteps(BatchWork& work, std::size_t first, std::size_t last, const std::uint32_t* particles,
         std::size_t size, double time, const HostQualitySnapshot& quality) noexcept;
-    Result runBatchCommand(const ParticleBatchPlan& plan, const BatchCommand& command, std::uint32_t slot,
+    Result runBatchCommand(const BatchWork& work, const BatchCommand& command, std::uint32_t slot,
         std::size_t lane, BatchEvents* blockEvents) noexcept;
-    Result readConstraint(const ParticleBatchPlan& plan, const BatchCommand& command, std::uint32_t slot, std::size_t lane,
+    Result readConstraint(const BatchWork& work, const BatchCommand& command, std::uint32_t slot, std::size_t lane,
         BatchEvents* blockEvents) const noexcept;
-    bool checkConstraints(const ParticleBatchPlan& plan, const BatchCommand& command, const std::uint32_t* particles,
+    bool checkConstraints(const BatchWork& work, const BatchCommand& command, const std::uint32_t* particles,
         std::size_t size, std::size_t first) const noexcept;
-    bool runColumnCommands(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size,
+    bool runColumnCommands(BatchWork& work, const std::uint32_t* particles, std::size_t size,
         std::size_t first, std::vector<std::uint32_t>* deaths, BatchEvents* blockEvents) noexcept;
-    std::size_t runCompareCommands(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t first,
+    std::size_t runCompareCommands(BatchWork& work, const std::uint32_t* particles, std::size_t first,
         std::size_t size, BatchEvents* blockEvents) noexcept;
-    Result runBatchCommands(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t first,
+    Result runBatchCommands(BatchWork& work, const std::uint32_t* particles, std::size_t first,
         std::size_t size, std::vector<std::uint32_t>* deaths, BatchEvents* blockEvents) noexcept;
-    Result callBatchStep(ParticleBatchPlan& plan, const BatchStep& step, const std::uint32_t* particles,
+    Result callBatchStep(BatchWork& work, const BatchStep& step, const std::uint32_t* particles,
         std::size_t size, double time, const HostQualitySnapshot& quality) noexcept;
-    // Writes this step's bound inputs into the plans' uniform columns (LbCpuParticleBatch.cpp); once per step, after
-    // the inputs are sampled and before any block runs.
-    void refreshBatchInputs() noexcept;
+    // Writes this step's bound inputs into the uniform columns of a stage's work (LbCpuParticleBatch.cpp); once per step
+    // that runs the stage's plan, after the inputs are sampled and before any block runs.
+    void refreshBatchInputs(std::uint32_t stage) noexcept;
     Result spawnBatches(std::uint32_t count, double time, const HostQualitySnapshot& quality) noexcept;
     Result updateBatches(double time, const HostQualitySnapshot& quality) noexcept;
     Result publish(const Io& io, const double* values, double time) noexcept;
     // #151: publishes what the particle of a batched block kept (its slot, its values).
     void publishBatched(const BatchEvents::Published& entry) noexcept;
     // Keeps the output Properties of particles[first, first + size) in blockEvents, after their Signals.
-    void keepOutputs(const ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t first, std::size_t size,
+    void keepOutputs(const BatchWork& work, const std::uint32_t* particles, std::size_t first, std::size_t size,
         BatchEvents& blockEvents) const noexcept;
     // #151: a branch's clock after this step, from what it was (Instance::updateBranchClocks): 0 at the first evaluation.
     auto branchClock(double before, bool runs) const noexcept -> double
@@ -990,7 +924,7 @@ struct System final {
         return before < 0 ? 0.0 : runs && frameDelta > 0 ? ticks::add(before, frameDelta) : before;
     }
     // What the values of particles[first, first + size) leave for the next step: branch clocks, Previous Value's inputs.
-    void keepValues(const ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t first, std::size_t size) noexcept;
+    void keepValues(const BatchWork& work, const std::uint32_t* particles, std::size_t first, std::size_t size) noexcept;
     // The output Signal (io kind 3) whose node this is, or null.
     const Io* signalOutput(const std::uint8_t nodeId[16]) const noexcept;
     Result collect(Instance& instance, std::uint32_t stage, double time) noexcept;
@@ -1023,17 +957,18 @@ namespace liberafx {
 struct CpuParticleWorld::Impl final {
     std::vector<std::unique_ptr<cpu_particle_detail::System>> systems;
     std::vector<CustomNodeDescriptor> signals;
-    bool budgetStopped = false; // #233: every system stopped by the effect world's budget
     std::vector<world_field::Definition> worldFields;
     std::vector<world_field::Memory> fieldMemory; // one per definition once bound
     std::vector<std::uint32_t> gpuFieldPack;      // W6-1: packed bindings of the last bind
     std::vector<std::uint32_t> gpuFieldData;      // the field pack, then the Point Set block (header word 26)
     std::vector<std::uint8_t> pointSetTableBytes;
-    cpu_particle_detail::PointSetLibrary pointSets;
+    // The scope's Point Sets; without any, one empty library that every such world reads and none changes.
+    std::unique_ptr<cpu_particle_detail::PointSetLibrary> ownPointSets;
+    static auto noPointSets() noexcept -> cpu_particle_detail::PointSetLibrary*;
+    cpu_particle_detail::PointSetLibrary* pointSets = noPointSets();
     std::uint64_t packedPointSetRevision = 0;
     std::uint64_t packedPoseRevision = 0;
     void patchGpuPoses() noexcept;
-    bool hasPointSets = false;
     void rebuildGpuData();
     // Particle Points: copies each source system's live particles into its Point Set.
     Result capturePointSetParticles();
@@ -1041,6 +976,8 @@ struct CpuParticleWorld::Impl final {
     Result buildPointSetTopologies(const CpuParticleWorld& world, double time);
     std::vector<std::uint8_t> burstSent;          // §4.6: a Burst with physics sent its impulse
     double lastCaptureTime = 0;
+    bool budgetStopped = false; // #233: every system stopped by the effect world's budget
+    bool hasPointSets = false;
     bool gpuFields = false;
     bool usesWorldFields = false;
     bool usesSceneDepth = false;

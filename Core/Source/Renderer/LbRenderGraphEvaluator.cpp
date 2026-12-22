@@ -196,6 +196,7 @@ auto RenderGraphEvaluator::create(std::shared_ptr<const RenderGraphProgram> prog
     if (status != Result::Ok) return status;
     try {
         impl->batchFallback = render_graph_batch_detail::decode(source, impl->batch);
+        if (impl->batchFallback == RenderGraphBatchFallback::None) impl->batch.work.use(impl->batch.plan, cpu_particle_detail::kLbBatchLanes);
     } catch (const std::bad_alloc&) {
         impl->batchFallback = RenderGraphBatchFallback::OutOfMemory;
     }
@@ -274,10 +275,12 @@ auto RenderGraphEvaluator::Impl::evaluateBlocks(const RenderParticle* particles,
 {
     constexpr auto lanes = cpu_particle_detail::kLbBatchLanes;
     const auto& source = program->impl();
-    auto& plan = batch.plan;
+    const auto& plan = batch.plan;
+    auto& columns = batch.work;
+    columns.plan = &plan;
     const auto* constants = vfx_runtime_detail::InstanceAccess::constants(instance);
     for (const auto& uniform : plan.uniforms)
-        std::fill_n(plan.column(uniform.column), lanes, constants[uniform.word]);
+        std::fill_n(columns.column(uniform.column), lanes, constants[uniform.word]);
     for (auto first = std::size_t{}; first < count; first += lanes) {
         const auto size = std::min(lanes, count - first);
         auto valid = true;
@@ -290,7 +293,7 @@ auto RenderGraphEvaluator::Impl::evaluateBlocks(const RenderParticle* particles,
                 for (auto component = 0u; component < input.width; ++component)
                     valid &= std::isfinite(values[component]) && std::isfinite(static_cast<float>(values[component]));
                 for (auto lane = particleInput.firstLane; lane < particleInput.endLane; ++lane)
-                    plan.column(batch.lanes[lane].column)[p] = static_cast<float>(values[batch.lanes[lane].component]);
+                    columns.column(batch.lanes[lane].column)[p] = static_cast<float>(values[batch.lanes[lane].component]);
             }
         }
         if (!valid || render_graph_batch_detail::run(batch, instance, size) != Result::Ok) {
@@ -304,7 +307,7 @@ auto RenderGraphEvaluator::Impl::evaluateBlocks(const RenderParticle* particles,
         }
         for (const auto& output : batch.outputs) {
             for (auto word = 0u; word < output.width; ++word) {
-                const auto* column = plan.column(output.column + word);
+                const auto* column = columns.column(output.column + word);
                 auto* target = out + first * source.stride + output.offset + word;
                 if (output.type == vfx_runtime_detail::kLbTypeInt32) {
                     for (auto p = std::size_t{}; p < size; ++p)

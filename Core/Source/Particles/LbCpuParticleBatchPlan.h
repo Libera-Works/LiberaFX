@@ -7,6 +7,7 @@
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include "../Vm/LbLogicalNodes.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <memory>
@@ -144,18 +145,16 @@ inline const BatchExtras kLbNoBatchExtras{};
 struct ParticleBatchPlan final {
     static constexpr std::size_t batchSize = kLbBatchLanes;
     bool enabled = false;
+    bool spawnStage = false; // a Spawn stage runs once: it keeps nothing for a next step
     // Refilled by System::refreshBatchInputs at the start of every step, before any block runs.
     std::vector<BatchUniform> uniforms;
-    // The step's injection failed: every block fails with it, so the interpreter replays and reports it in order.
-    Result uniformStatus = Result::Ok;
     // #270: `values` starts with the steps whose result every particle shares: `constantSteps` read only constants,
     // the next `frameSteps` also this step's bound inputs. They run for one particle and their result fills the columns
     // later steps and commands read (`sharedColumns`: the constants' first), for at least as many particles as the block
-    // has. `constantsFilled` stays while the plan lives, `frameFilled` is 0 at the start of every step.
+    // has (BatchWork::constantsFilled, frameFilled).
     std::size_t constantSteps = 0, frameSteps = 0;
     std::vector<std::uint32_t> sharedColumns;
     std::size_t constantColumns = 0;
-    std::size_t constantsFilled = 0, frameFilled = 0;
     std::vector<BatchStep> values;
     std::vector<BatchCommand> commands;
     // #151: the first `generated` commands are sent by Compare nodes; `masks` are their mask columns. When
@@ -173,7 +172,7 @@ struct ParticleBatchPlan final {
     // ParticleStorage::conditions, from the output columns `conditionColumns`; a Spawn stage runs once, from false.
     // A node in a branch that does not run has no column (kLbNoMask): it keeps its condition.
     std::vector<std::uint32_t> conditionNodes, conditionColumns;
-    // #151: what few stages have, or null. Lane copies of the plan share it; only decodeBatch and decodePhases change it.
+    // #151: what few stages have, or null. Only decodeBatch and decodePhases change it.
     std::shared_ptr<BatchExtras> extras;
     auto extra() const noexcept -> const BatchExtras& { return extras ? *extras : kLbNoBatchExtras; }
     auto addExtras() -> BatchExtras&
@@ -185,7 +184,7 @@ struct ParticleBatchPlan final {
     std::vector<std::uint8_t> inputTypes;  // LbVmType of each input
     std::vector<float> callConstants;      // per Call step: the packed input defaults (aux = offset)
     std::uint32_t columns = 0;
-    std::vector<float> scratch;            // columns × batchSize; constant columns are filled when built
+    std::vector<float> initial;            // what each column starts with: the constant columns' numbers, else 0
     const CustomNodeBinding* bindings = nullptr;
     const std::uint8_t* curves = nullptr;  // the program's CURV keys
     const std::uint8_t* curveLuts = nullptr;  // #270: the program's CLUT payload
@@ -195,41 +194,23 @@ struct ParticleBatchPlan final {
     // host's own custom node may not be thread-safe).
     bool threadSafe = true;
 
-    // Lanes per column: particles evaluated at once (kLbBatchLanes while decoding; setWidth widens it).
-    std::uint32_t width = kLbBatchLanes;
-    // The widest the plan may grow to (#270 D); it grows with the live particles, as the particle storage does.
+    // The widest chunk a system may run (#270 D); BatchWork's columns are as wide as the system runs now.
     std::uint32_t maxWidth = kLbBatchLanes;
 
-    auto column(std::uint32_t index) noexcept -> float* { return scratch.data() + std::size_t{index} * width; }
-    auto column(std::uint32_t index) const noexcept -> const float* { return scratch.data() + std::size_t{index} * width; }
-    // Re-lays the columns `lanes` wide. Every column's lane 0 is copied to all lanes: constant columns stay constant,
-    // the others are scratch. May throw std::bad_alloc.
-    void setWidth(std::uint32_t lanes)
-    {
-        if (lanes == width) return;
-        auto wider = std::vector<float>(std::size_t{columns} * lanes);
-        for (auto index = 0u; index < columns; ++index)
-            std::fill_n(wider.data() + std::size_t{index} * lanes, lanes, column(index)[0]);
-        scratch = std::move(wider);
-        width = lanes;
-        if (constantsFilled != 0) constantsFilled = lanes;
-        if (frameFilled != 0) frameFilled = lanes;
-    }
     // Allocates count columns; false past kLbBatchMaxColumns. May throw std::bad_alloc.
     auto allocate(std::uint32_t count, std::uint32_t& first) -> bool
     {
         if (count > kLbBatchMaxColumns - columns) return false;
         first = columns;
         columns += count;
-        scratch.resize(std::size_t{columns} * width);
+        initial.resize(columns);
         return true;
     }
     // Columns that hold a constant in every lane. May throw std::bad_alloc.
     auto constant(const float* words, std::uint32_t count, std::uint32_t& first) -> bool
     {
         if (!allocate(count, first)) return false;
-        for (auto word = 0u; word < count; ++word)
-            for (auto lane = std::size_t{}; lane < width; ++lane) column(first + word)[lane] = words[word];
+        std::copy_n(words, count, initial.begin() + first);
         return true;
     }
     void addCommand(std::uint8_t operation, std::uint32_t node, std::uint32_t inputColumn, std::uint8_t type)
@@ -239,4 +220,50 @@ struct ParticleBatchPlan final {
         inputTypes.push_back(type);
     }
 };
+
+// #384: what a plan needs while it runs, and nothing after it: the columns and the lists of the chunk being formed. One
+// thread uses it at a time; the worlds of a group take turns with it (BatchWorks, LbCpuParticleTables.h).
+struct BatchWork final {
+    const ParticleBatchPlan* plan = nullptr;
+    std::vector<float> scratch;            // columns × width
+    std::uint32_t columns = 0, width = 0;  // width: lanes per column, the particles evaluated at once
+    // How many lanes hold the results every particle shares (ParticleBatchPlan::sharedColumns). The constants' stay,
+    // frameFilled is 0 at the start of every step.
+    std::size_t constantsFilled = 0, frameFilled = 0;
+    // The step's injection failed: every block fails with it, so the interpreter replays and reports it in order.
+    Result uniformStatus = Result::Ok;
+    std::vector<std::uint32_t> block;      // the chunk being formed (Update only: `chunks` of use)
+    std::vector<std::uint32_t> failBlock;  // the failing block's particles and the rest of its chunk
+
+    auto column(std::uint32_t index) noexcept -> float* { return scratch.data() + std::size_t{index} * width; }
+    auto column(std::uint32_t index) const noexcept -> const float* { return scratch.data() + std::size_t{index} * width; }
+    // Whether the columns fit the plan with `lanes` a column; it is used from now on when they do.
+    auto fits(const ParticleBatchPlan& next, std::uint32_t lanes) noexcept -> bool
+    {
+        plan = &next;
+        return columns == next.columns && width == lanes;
+    }
+    // Uses the plan with `lanes` a column. Lays the columns out only when they do not fit it yet. May throw std::bad_alloc.
+    void use(const ParticleBatchPlan& next, std::uint32_t lanes, bool chunks = false)
+    {
+        if (fits(next, lanes)) return;
+        auto wider = std::vector<float>(std::size_t{next.columns} * lanes);
+        for (auto index = 0u; index < next.columns; ++index)
+            std::fill_n(wider.data() + std::size_t{index} * lanes, lanes, next.initial[index]);
+        if (chunks)
+        {
+            block.resize(lanes);
+            failBlock.resize(lanes);
+        }
+        scratch = std::move(wider);
+        columns = next.columns;
+        width = lanes;
+        constantsFilled = frameFilled = 0;
+    }
+    auto bytes() const noexcept -> std::uint64_t
+    {
+        return sizeof(*this) + scratch.capacity() * sizeof(float) + (block.capacity() + failBlock.capacity()) * sizeof(std::uint32_t);
+    }
+};
+
 } // namespace liberafx::cpu_particle_detail

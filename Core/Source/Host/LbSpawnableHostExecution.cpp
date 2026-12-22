@@ -299,7 +299,7 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
             auto made = std::unique_ptr<CpuParticleWorld>{};
             result = CpuParticleWorld::create(state.data->cpuPrograms.data(), state.data->cpuPrograms.size(),
                                               projectDescriptors.data(), projectDescriptors.size(),
-                                              made, options.cpuParticleBatching);
+                                              made, options.cpuParticleBatching, state.cpuDescriptorWorld.get());
             instance->cpuParticles = std::move(made);
             if (result == Result::Ok) instance->cpuParticles->usePointSetMeshes(&pointSetMeshes);
             if (result == Result::Ok && options.recycleInstanceWorlds && ++state.madeCpuWorlds > state.idleCpuWorlds.capacity())

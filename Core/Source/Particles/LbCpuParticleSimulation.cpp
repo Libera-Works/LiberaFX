@@ -1,4 +1,5 @@
 #include "LbCpuParticlesInternal.h"
+#include "LbCpuParticleParallel.h"
 #include "../Host/LbPhaseTimers.h"
 #include "../Vm/LbLogicalNodes.h"
 #include "../Vm/LbVfxProgramAccess.h"
@@ -13,6 +14,7 @@ auto enqueueInline(void*, Job job, void* context) noexcept -> bool
 }
 auto System::publish(const Io& io, const double* values, double time) noexcept -> Result
 {
+    auto& [incoming, pending, delivery, pendingCount, deliveryCount, events, eventHead, eventCount] = *queues;
     if (pendingCount == pending.size() || eventCount == events.size())
     {
         ++droppedEvents; // #109: a full event queue drops and counts the event.
@@ -40,14 +42,14 @@ void System::publishBatched(const BatchEvents::Published& entry) noexcept
 }
 auto System::signalOutput(const std::uint8_t nodeId[16]) const noexcept -> const Io*
 {
-    for (const auto& stage : stages)
+    for (const auto& stage : tables->stages)
         for (const auto& io : stage.io)
             if (io.kind == 3 && std::memcmp(io.node.data(), nodeId, 16) == 0) return &io;
     return nullptr;
 }
 auto System::collect(Instance& instance, std::uint32_t stageIndex, double time) noexcept -> Result
 {
-    for (auto& io : stages[stageIndex].io)
+    for (const auto& io : tables->stages[stageIndex].io)
     {
         if (io.kind != 1)
         {
@@ -71,10 +73,11 @@ auto System::collect(Instance& instance, std::uint32_t stageIndex, double time) 
 auto System::run(std::uint32_t slot, std::uint32_t stageIndex, double time, const HostQualitySnapshot& quality) noexcept -> Result
 {
     setCurrent(slot);
-    ++stages[stageIndex].path.interpretedRuns;
-    auto& instance = stageIndex == 0 && sharedSpawn ? *sharedSpawn : stageIndex == 1 && sharedUpdate ? *sharedUpdate :
-        slotVm(slot, stageIndex);
-    auto& stage = stages[stageIndex];
+    ++stages[stageIndex].interpretedRuns;
+    const auto& plan = this->plan(stageIndex);
+    auto* shared = plan.enabled ? vms[stageIndex] : nullptr;
+    auto& instance = shared ? shared->instance : slotVm(slot, stageIndex);
+    const auto& stage = tables->stages[stageIndex];
     auto result = instance.setHostQuality(quality);
     vfx_runtime_detail::InstanceAccess::setOwnerPhase(instance, &ownerPhase);
     // #257: Point Set Count in an interpreted particle stage reads the scope's published counts, as the batch does.
@@ -85,23 +88,22 @@ auto System::run(std::uint32_t slot, std::uint32_t stageIndex, double time, cons
     {
         result = instance.setTimeContext(time, frameDelta, realTime, std::max(0.0, realTime - particleData.realStart[slot]), realDelta);
     }
-    for (auto& io : stage.io)
+    for (const auto& io : stage.io)
     {
         if (result != Result::Ok)
         {
             return result;
         }
-        if (io.kind == 0 && nonzero(io.root))
+        if (io.input != UINT32_MAX)
         {
             for (auto lane = 0u; lane < io.width && result == Result::Ok; ++lane)
             {
-                result = instance.setUnconnectedParameter(io.node.data(), 0, static_cast<std::uint8_t>(lane), io.sampled[lane]);
+                result = instance.setUnconnectedParameter(io.node.data(), 0, static_cast<std::uint8_t>(lane), boundInputs[io.input][lane]);
             }
         }
     }
     // #151: a shared VM has no memory of its particles: their Compare nodes' last conditions come from the columns the
     // batch path keeps (a particle's Spawn runs once, from false) and go back after the update.
-    const auto& plan = stageIndex == 1 ? updateBatch : spawnBatch;
     const auto& conditionNodes = plan.conditionNodes;
     for (auto index = std::size_t{}; index < conditionNodes.size(); ++index)
         setComparePrevious(vfx_runtime_detail::InstanceAccess::state(instance, conditionNodes[index]),
@@ -142,17 +144,15 @@ auto System::run(std::uint32_t slot, std::uint32_t stageIndex, double time, cons
     }
     for (auto index = std::size_t{}; index < incomingCount && result == Result::Ok; ++index)
     {
-        if (incoming[index].stage == stageIndex)
+        if (const auto& incoming = queues->incoming; incoming[index].stage == stageIndex)
         {
             result = instance.dispatchSignal(incoming[index].node.data(), particleData.age[slot], 10000);
         }
     }
     if (result == Result::Ok && nonzero(stage.entry))
     {
-        result = stageIndex == 0 && sharedSpawn
-            ? instance.dispatchSignal(sharedSpawnEntry, particleData.age[slot], 10000)
-            : stageIndex == 1 && sharedUpdate
-            ? instance.dispatchSignal(sharedUpdateEntry, particleData.age[slot], 10000)
+        result = shared
+            ? instance.dispatchSignal(shared->entry, particleData.age[slot], 10000)
             : instance.dispatchSignal(stage.entry.data(), particleData.age[slot], 10000);
     }
     for (const auto& gate : plan.gates)
@@ -171,6 +171,8 @@ auto System::run(std::uint32_t slot, std::uint32_t stageIndex, double time, cons
     {
         result = collect(instance, stageIndex, time);
     }
+    // Another instance may use this VM next.
+    if (result != Result::Ok && shared) (void)shared->start(tables->stages[stageIndex]);
     return result;
 }
 auto System::tick(Instance& root, double time, bool emitting, const HostQualitySnapshot& quality) noexcept -> Result
@@ -213,7 +215,7 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
     ownerPhase = vfx_runtime_detail::InstanceAccess::phase(root);
     selectPhasePlans();
     // #92: the Draw Matrix World Fields map this system with (identity when unconnected or unreadable).
-    if (hasDrawRows)
+    if (drawRows)
     {
         auto matrix = world_field::kLbIdentity;
         auto valid = true;
@@ -221,15 +223,16 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
         {
             auto values = std::array<double, 4>{};
             auto width = std::uint8_t{};
-            valid = root.valueComponents(drawRowIds[row].data(), values.data(), width) == Result::Ok && width == 4;
+            valid = root.valueComponents(tables->drawRowIds[row].data(), values.data(), width) == Result::Ok && width == 4;
             for (auto col = 0u; valid && col < 4; ++col)
             {
                 valid = std::isfinite(values[col]);
                 matrix[row * 4 + col] = values[col];
             }
         }
-        drawMatrix = valid ? matrix : world_field::kLbIdentity;
+        *drawRows = valid ? matrix : world_field::kLbIdentity;
     }
+    if (emitterMotion)
     {
         auto currentMatrix = std::array<double, 16>{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
         auto hasEmitter = true;
@@ -237,7 +240,7 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
         {
             auto values = std::array<double, 4>{};
             auto width = std::uint8_t{};
-            if (root.valueComponents(emitterRowIds[row].data(), values.data(), width) != Result::Ok || width != 4)
+            if (root.valueComponents(tables->emitterRowIds[row].data(), values.data(), width) != Result::Ok || width != 4)
             {
                 hasEmitter = false;
                 break;
@@ -246,12 +249,13 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
         }
         if (hasEmitter)
         {
-            if (!hasPrevEmitterMatrix)
+            auto& [prevEmitterMatrix, deltaEmitterMatrix, deltaEmitterPosition, started] = *emitterMotion;
+            if (!started)
             {
                 prevEmitterMatrix = currentMatrix;
                 deltaEmitterMatrix = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
                 deltaEmitterPosition = {0, 0, 0};
-                hasPrevEmitterMatrix = true;
+                started = true;
             }
             else
             {
@@ -281,11 +285,11 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
             }
         }
     }
-    for (auto& stage : stages)
+    for (const auto& stage : tables->stages)
     {
-        for (auto& io : stage.io)
+        for (const auto& io : stage.io)
         {
-            if (io.kind != 0 || !nonzero(io.root))
+            if (io.input == UINT32_MAX)
             {
                 continue;
             }
@@ -296,7 +300,7 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
             {
                 return result == Result::Ok ? Result::InvalidBinary : result;
             }
-            std::copy_n(values.data() + io.component, io.width, io.sampled.data());
+            std::copy_n(values.data() + io.component, io.width, boundInputs[io.input].data());
         }
     }
     const auto slots = static_cast<std::uint32_t>(particleData.slots);
@@ -324,34 +328,42 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
         }
     }
     // Constraint Solver: the start-of-step positions, for the velocity it rewrites after the solve.
-    if (constraints.used)
+    if (constraints)
     {
-        constraints.begin(particleData, slots);
+        constraints->begin(particleData, slots);
     }
     inputsPhase.stop();
     phase_timers::Scope updatePhase{phase_timers::Phase::Update};
     // Plans contain only isolated numeric work and a linear local mutation chain. A time context or quality the
     // interpreter would reject sends the step through it, so the failure is reported in the same particle order.
-    const auto batchable = [&](Instance* shared) noexcept {
-        // (A plan without a shared VM exists only in tests that inject one.)
-        return !shared || (shared->setHostQuality(quality) == Result::Ok &&
-            shared->setTimeContext(time, frameDelta, realTime, 0, realDelta) == Result::Ok);
+    const auto batchable = [&](Instance& shared) noexcept {
+        return shared.setHostQuality(quality) == Result::Ok &&
+            shared.setTimeContext(time, frameDelta, realTime, 0, realDelta) == Result::Ok;
     };
     // Bound inputs (Emitter Matrix rows, named Particle Inputs) are this step's constants for every block.
-    if (updateBatch.enabled) refreshBatchInputs();
+    const auto worker = cpu_particle_parallel::currentLanes().worker;
+    if (const auto bound = bindVm(1, worker); bound != Result::Ok) return bound;
+    if (stages[1].batched)
+    {
+        if (const auto bound = bindWork(1, worker); bound != Result::Ok) return bound;
+        refreshBatchInputs(1);
+    }
     // #151: what this step's Update runs on, for the statistics.
-    const auto stageFallback = [&](std::uint32_t stageIndex, const ParticleBatchPlan& plan) {
-        if (!plan.enabled)
-            return stages[stageIndex].planFallback == CpuBatchFallback::None ? CpuBatchFallback::ValueError : stages[stageIndex].planFallback;
+    const auto stageFallback = [&](std::uint32_t stageIndex) {
+        if (!stages[stageIndex].batched)
+        {
+            const auto reason = tables->stages[stageIndex].planFallback;
+            return reason == CpuBatchFallback::None ? CpuBatchFallback::ValueError : reason;
+        }
         return incomingCount != 0 ? CpuBatchFallback::Events : CpuBatchFallback::None;
     };
-    auto updateFallback = stageFallback(1, updateBatch);
-    if (updateFallback == CpuBatchFallback::None && !batchable(sharedUpdate.get())) updateFallback = CpuBatchFallback::TimeContext;
+    auto updateFallback = stageFallback(1);
+    if (updateFallback == CpuBatchFallback::None && !batchable(vms[1]->instance)) updateFallback = CpuBatchFallback::TimeContext;
     notePath(1, updateFallback);
     if (updateFallback == CpuBatchFallback::None)
     {
         const auto result = updateBatches(time, quality);
-        if (!updateBatch.enabled) notePath(1, CpuBatchFallback::ValueError);
+        if (!stages[1].batched) notePath(1, CpuBatchFallback::ValueError);
         if (result != Result::Ok) return result;
     }
     else for (auto index = 0u; index < slots; ++index)
@@ -430,23 +442,33 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
     spawnCount = remaining;
     if (remaining != 0)
     {
+        if (const auto bound = bindVm(0, worker); bound != Result::Ok) return bound;
+        const auto width = updateWidth;
         const auto reserved = reserveSlots(live + remaining);
         if (reserved != Result::Ok) return reserved;
+        if (stages[1].batched && updateWidth != width)
+        {
+            // Wider columns are new ones: this step's inputs go into them too.
+            if (const auto bound = bindWork(1, worker); bound != Result::Ok) return bound;
+            refreshBatchInputs(1);
+        }
     }
     emissionPhase.stop();
     phase_timers::Scope spawnPhase{phase_timers::Phase::Spawn};
-    auto spawnFallback = stageFallback(0, spawnBatch);
-    if (spawnFallback == CpuBatchFallback::None && !updateBatch.enabled) spawnFallback = CpuBatchFallback::SpawnNeedsUpdate;
-    if (remaining != 0 && spawnFallback == CpuBatchFallback::None && !batchable(sharedSpawn.get()))
+    auto spawnFallback = stageFallback(0);
+    if (spawnFallback == CpuBatchFallback::None && !stages[1].batched) spawnFallback = CpuBatchFallback::SpawnNeedsUpdate;
+    if (remaining != 0 && spawnFallback == CpuBatchFallback::None && !batchable(vms[0]->instance))
         spawnFallback = CpuBatchFallback::TimeContext;
     if (remaining != 0) notePath(0, spawnFallback);
     if (spawnFallback == CpuBatchFallback::None && remaining != 0)
     {
+        if (const auto bound = bindWork(0, worker); bound != Result::Ok) return bound;
+        refreshBatchInputs(0);
         const auto savedDelta=stepDelta;
         stepDelta=0;
         const auto result=spawnBatches(remaining,time,quality);
         stepDelta=savedDelta;
-        if (!spawnBatch.enabled) notePath(0, CpuBatchFallback::ValueError);
+        if (!stages[0].batched) notePath(0, CpuBatchFallback::ValueError);
         if (result!=Result::Ok) return result;
         remaining=0;
     }
@@ -460,8 +482,8 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
         particleData.reset(slot, nextId++, realTime);
         for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
         {
-            if ((stageIndex == 0 && sharedSpawn) || (stageIndex == 1 && sharedUpdate)) continue;
-            auto& stage = stages[stageIndex];
+            const auto& stage = tables->stages[stageIndex];
+            if (stage.plans[0].enabled) continue;
             auto& vm = slotVm(index, stageIndex);
             auto result = vm.initialize(stage.program, slotWork(stageIndex, index), stage.workStride / sizeof(double),
                 slotDefaults(stageIndex, index), stage.defaultStride);
@@ -499,11 +521,11 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
     phase_timers::Scope finishPhase{phase_timers::Phase::Finish};
     setCurrent(UINT32_MAX);
     // Constraint Solver: after every Update (and the newborns' Spawn and Update), before the step ends.
-    if (constraints.used && constraints.requested)
+    if (constraints && constraints->requested)
     {
-        const auto solved = constraints.solve(particleData, particleData.slots, stepDelta, spawnFirstId, pointSets);
+        const auto solved = constraints->solve(particleData, particleData.slots, stepDelta, spawnFirstId, pointSets);
         if (solved != Result::Ok) return solved;
-        if (constraints.core.recordBreaks) recordBrokenLinks();
+        if (constraints->core.recordBreaks) recordBrokenLinks();
     }
     incomingCount = 0;
     auto activeIndex = std::size_t{};

@@ -36,12 +36,13 @@ void CpuParticleWorld::collectStatistics(std::vector<SystemStatistics>& out, boo
         // #151: the first live scope that ran the stage gives the reason; run counts add up.
         for (auto stage = 0u; stage < 2; ++stage)
         {
-            const auto& path = system.stages[stage].path;
+            const auto& path = system.stages[stage];
+            const auto& shared = system.tables->stages[stage];
             auto& stageOut = found->stages[stage];
             if (stageOut.fallback == CpuBatchFallback::NotRun && path.fallback != CpuBatchFallback::NotRun)
             {
                 stageOut.fallback = path.fallback;
-                stageOut.node = path.node;
+                stageOut.node = path.fallback == shared.planFallback ? shared.planNode : cpu_particle_detail::Id{};
             }
             stageOut.batchedRuns += path.batchedRuns;
             stageOut.interpretedRuns += path.interpretedRuns;
@@ -52,29 +53,19 @@ void CpuParticleWorld::collectStatistics(std::vector<SystemStatistics>& out, boo
 std::uint64_t CpuParticleWorld::reservedBytes() const noexcept
 {
     auto bytes = std::uint64_t{sizeof(*this) + sizeof(*impl_)};
+    if (impl_->ownPointSets) bytes += sizeof(*impl_->ownPointSets);
     for (const auto& pointer : impl_->systems)
     {
         const auto& system = *pointer;
-        bytes += sizeof(system) + system.memoryBytes() + system.incoming.capacity() * sizeof(Inbound) +
-                 (system.pending.capacity() + system.delivery.capacity()) * sizeof(Outbound) +
-                 system.events.capacity() * sizeof(CpuParticleEvent) +
-                 system.descriptors.capacity() * sizeof(CustomNodeDescriptor) +
-                 system.callbacks.capacity() * sizeof(system.callbacks.front());
-        // The stage programs: about as much as their bytecode for the parsed program (the bytecode itself is shared).
-        for (const auto& stage : system.stages)
-            bytes += (stage.bytes ? stage.bytes->size() : 0) + stage.bindings.capacity() * sizeof(CustomNodeBinding) +
-                     stage.io.capacity() * sizeof(stage.io.front());
-        system.eachPlan([&](const ParticleBatchPlan& plan) {
-            bytes += plan.uniforms.capacity() * sizeof(BatchUniform) + plan.values.capacity() * sizeof(BatchStep) +
-                     plan.commands.capacity() * sizeof(BatchCommand) + plan.inputs.capacity() * 4 +
-                     plan.inputTypes.capacity() + plan.callConstants.capacity() * sizeof(float);
-        });
-        // #151 part 3: the lanes' plan copies and death lists.
-        for (const auto& lane : system.updateLanes)
-            bytes += sizeof(lane) + lane.plan.scratch.capacity() * sizeof(float) + lane.plan.values.capacity() * sizeof(BatchStep) +
-                     lane.plan.inputs.capacity() * 4 + lane.deaths.capacity() * 4;
-        for (const auto* shared : {system.sharedSpawn.get(), system.sharedUpdate.get()})
-            if (shared) bytes += sizeof(*shared);
+        bytes += sizeof(system) + system.memoryBytes() + system.boundInputs.capacity() * sizeof(system.boundInputs.front());
+        if (const auto* queues = system.queues.get())
+            bytes += sizeof(*queues) + queues->incoming.capacity() * sizeof(Inbound) +
+                     (queues->pending.capacity() + queues->delivery.capacity()) * sizeof(Outbound) +
+                     queues->events.capacity() * sizeof(CpuParticleEvent);
+        if (system.emitterMotion) bytes += sizeof(*system.emitterMotion);
+        if (system.fieldSpace) bytes += sizeof(*system.fieldSpace);
+        if (system.constraints) bytes += sizeof(*system.constraints);
+        if (system.drawRows) bytes += sizeof(*system.drawRows);
     }
     return bytes;
 }

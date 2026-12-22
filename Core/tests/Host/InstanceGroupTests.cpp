@@ -63,6 +63,7 @@ struct Variant final {
     const char* name;
     bool groups;
     Threads threads;
+    bool batching = true;
 };
 
 auto launcher(const SpawnablePackage& package, const Variant& variant) -> std::unique_ptr<SpawnableHost>
@@ -72,6 +73,7 @@ auto launcher(const SpawnablePackage& package, const Variant& variant) -> std::u
     options.eventCapacity = 8192;
     options.instanceGroups = variant.groups;
     options.threads = variant.threads;
+    options.cpuParticleBatching = variant.batching;
     options.instanceGroupParticlesPerTask = 32; // tests: threads from the second instance on
     auto out = std::unique_ptr<SpawnableHost>{};
     check(SpawnableHost::create(package, options, out));
@@ -126,11 +128,14 @@ void identity(const Hits& hits, const SpawnablePackage& package, const char* lab
     auto spawn2 = test_threads::SpawnParallelFor{};
     spawn2.lanes = 2;
     auto workers7 = test_threads::TestWorkerThreads{7};
+    auto workers15 = test_threads::TestWorkerThreads{15};
     const Variant variants[] = {
         {"groups off", false, {}},
         {"groups on, one thread", true, {}},
         {"groups on, 2 lanes", true, spawn2.threads()},
         {"groups on, 8 lanes", true, workers7.threads()},
+        {"groups on, 16 lanes", true, workers15.threads()},
+        {"interpreter", true, {}, false}, // #384: no working columns that the hits share
     };
     constexpr auto kCount = sizeof(variants) / sizeof(variants[0]);
     auto hosts = std::array<std::unique_ptr<SpawnableHost>, kCount>{};
@@ -178,7 +183,8 @@ void identity(const Hits& hits, const SpawnablePackage& package, const char* lab
     require(compared > 50000, std::string(label) + ": too few sparks were compared (" + std::to_string(compared) + ").");
     // Statistics: the path and reason of the last frame.
     const CpuGroupFallback expected[] = {CpuGroupFallback::Disabled, CpuGroupFallback::OneThread, CpuGroupFallback::None,
-                                         CpuGroupFallback::None};
+                                         CpuGroupFallback::None, CpuGroupFallback::None, CpuGroupFallback::OneThread};
+    static_assert(sizeof(expected) / sizeof(expected[0]) == kCount);
     for (auto which = std::size_t{}; which < kCount; ++which)
     {
         auto statistics = EffectStatistics{};
@@ -189,7 +195,7 @@ void identity(const Hits& hits, const SpawnablePackage& package, const char* lab
                     ", not " + cpuGroupFallbackName(expected[which]) + ".");
         if (which == 0) continue;
         require(path.worlds >= 2 && path.groups > 0, std::string(label) + ": " + variants[which].name + " ran no group.");
-        require(which >= 2 ? path.lanes >= 2 && path.serialGroups < path.groups : path.lanes == 1 && path.serialGroups == path.groups,
+        require(variants[which].threads.parallel() ? path.lanes >= 2 && path.serialGroups < path.groups : path.lanes == 1 && path.serialGroups == path.groups,
                 std::string(label) + ": " + variants[which].name + " reports " + std::to_string(path.lanes) + " lanes.");
     }
     std::cout << label << ": " << compared << " sparks matched in every variant (digest " << std::hex << digest

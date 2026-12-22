@@ -180,17 +180,17 @@ void largePackage(const std::string &root)
 
     // A cache budget (the profile's preparedPoolMemoryMiB) caps what is prepared.
     auto cache = host::PreparedPlaybackCache{};
-    cache.setLimits(0, 0, 4 * kLbMiB);
+    cache.setLimits(0, 0, 2 * kLbMiB);
     const auto before = counting::liveBytes();
     LIBERAFX_CHECK(cache.prepare(bytes.data(), bytes.size(), SpawnableHostPoolOptions{}) == Result::Ok);
     const auto capped = counting::liveBytes() - before;
     const auto cacheStats = cache.stats();
-    std::printf("Fireworks with a 4 MiB budget: %zu hosts, %lld bytes counted, %llu estimated\n", cacheStats.hosts,
+    std::printf("Fireworks with a 2 MiB budget: %zu hosts, %lld bytes counted, %llu estimated\n", cacheStats.hosts,
                 static_cast<long long>(capped), static_cast<unsigned long long>(cacheStats.reservedBytes));
     LIBERAFX_CHECK(cacheStats.pools == 1 && cacheStats.hosts >= 1 && cacheStats.hosts < kLbDefaultPreparedHosts);
-    LIBERAFX_CHECK(cacheStats.reservedBytes <= 4u * kLbMiB && cacheStats.memoryBudgetBytes == 4u * kLbMiB);
+    LIBERAFX_CHECK(cacheStats.reservedBytes <= 2u * kLbMiB && cacheStats.memoryBudgetBytes == 2u * kLbMiB);
     // Counted bytes include the package copy and allocator rounding the estimate leaves out.
-    LIBERAFX_CHECK(capped < 8 * kLbMiB);
+    LIBERAFX_CHECK(capped < 4 * kLbMiB);
     auto playbacks = std::vector<host::PlaybackHost>(cacheStats.hosts + 1);
     for (auto index = std::size_t{}; index < cacheStats.hosts; ++index)
         LIBERAFX_CHECK(cache.acquire(bytes.data(), bytes.size(), SpawnableHostPoolOptions{}, playbacks[index]) ==
@@ -233,6 +233,33 @@ void survey(const std::string &root)
         LIBERAFX_CHECK(pool->release(lease) == Result::Ok);
     }
 }
+// #384: Current Phase chooses a stage's plan, and the plans of each phase have working columns of their own. In its first
+// life a pooled effect, and then a group of three instances, enters Loop and End for the first time: that allocates nothing.
+void phaseChange(const std::string &root)
+{
+    const auto package = load(read(root + "/batch/CpuPhase.lfxp"));
+    auto pool = std::unique_ptr<SpawnableHostPool>{};
+    (void)prepare(package, pool);
+    for (const auto instances : {0, 3})
+    {
+        auto lease = SpawnableHostLease{};
+        SpawnableHost *host = nullptr;
+        LIBERAFX_CHECK(pool->acquire(lease, host) == Result::Ok);
+        for (auto frame = 0; frame < 90; ++frame)
+        {
+            const auto before = counting::allocations();
+            if (frame > 0 && frame <= instances) LIBERAFX_CHECK(host->fireGameSignal("start") == Result::Ok);
+            if (frame == 40) LIBERAFX_CHECK(host->fireGameSignal(instances ? "groupLoop" : "loop") == Result::Ok);
+            if (frame == 60) LIBERAFX_CHECK(host->fireGameSignal(instances ? "groupEnd" : "end") == Result::Ok);
+            LIBERAFX_CHECK(host->advance(frame / 60.0, frame ? 1 / 60.0 : 0) == Result::Ok);
+            for (auto event = SpawnableHostEvent{}; host->popEvent(event);) {}
+            // Alone no frame allocates; instances do while they start and when their particles need more slots.
+            const auto changed = (frame >= 40 && frame < 44) || (frame >= 60 && frame < 64);
+            if (instances == 0 || changed) LIBERAFX_CHECK(counting::allocations() == before);
+        }
+        LIBERAFX_CHECK(pool->release(lease) == Result::Ok);
+    }
+}
 } // namespace liberafx::prepared_pool_memory_tests
 
 int main(int argc, char **argv)
@@ -246,6 +273,7 @@ int main(int argc, char **argv)
     liberafx::prepared_pool_memory_tests::largePackage(argv[1]);
     liberafx::prepared_pool_memory_tests::trim(argv[1]);
     liberafx::prepared_pool_memory_tests::survey(argv[1]);
+    liberafx::prepared_pool_memory_tests::phaseChange(argv[1]);
     std::puts("Prepared pools stay within their memory bounds and allocate nothing once warm.");
     return 0;
 }

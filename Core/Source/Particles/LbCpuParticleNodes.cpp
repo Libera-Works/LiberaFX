@@ -73,7 +73,7 @@ auto NeighborIndex::capture(const ParticleStorage& storage, std::size_t capacity
     cacheValid = false;
     levelCount = 0;
     count = 0;
-    if (capacity > x.size() || capacity > storage.active.size())
+    if (capacity > x.size() || capacity > storage.slots)
     {
         return Result::InvalidArgument;
     }
@@ -307,7 +307,7 @@ void PathIndex::resetLineage() noexcept
 auto PathIndex::capture(const ParticleStorage& storage, std::size_t capacity) noexcept -> Result
 {
     count = 0;
-    const auto slots = std::min({capacity, order.size(), storage.active.size()});
+    const auto slots = std::min({capacity, order.size(), storage.slots});
     for (auto slot = std::size_t{}; slot < slots; ++slot)
     {
         rank[slot] = absent;
@@ -473,8 +473,8 @@ auto System::ParticleOps::collideSceneDepth(System& system, const Callback& cont
     // #175 Collide Scene Depth {position, velocity, radius, bounce, friction, thickness} -> position, velocity, hit.
     const auto in = [&call](unsigned input, unsigned lane) { return static_cast<double>(call.inputs[input * 4 + lane]); };
     const double position[3] = {in(0, 0), in(0, 1), in(0, 2)}, velocity[3] = {in(1, 0), in(1, 1), in(1, 2)};
-    const auto response = scene_depth::collide(system.sceneDepth, system.sceneWorld, system.sceneInverse, position,
-        velocity, in(2, 0), in(3, 0), in(4, 0), in(5, 0));
+    const auto response = scene_depth::collide(system.fieldSpace->sceneDepth, system.fieldSpace->sceneWorld,
+        system.fieldSpace->sceneInverse, position, velocity, in(2, 0), in(3, 0), in(4, 0), in(5, 0));
     for (auto lane = 0u; lane < 3; ++lane)
     {
         call.outputs[call.outputSlots[0].offset + lane] = static_cast<float>(response.position[lane]);
@@ -522,15 +522,16 @@ auto System::ParticleOps::worldField(System& system, const Callback& context, st
         wf::NeedCapture, wf::NeedCapture, wf::NeedCapture, wf::NeedVelocity, wf::NeedVelocity, wf::NeedVelocity,
         wf::NeedColor, wf::NeedColor, wf::NeedColor, wf::NeedColor,
         wf::NeedChannels, wf::NeedChannels, wf::NeedChannels, wf::NeedChannels};
-    const auto sample = system.worldView
-        ? wf::sample(*system.worldView, index, position, kNeeds[static_cast<int>(selector)])
+    const auto* worldView = system.fieldSpace->worldView;
+    const auto sample = worldView
+        ? wf::sample(*worldView, index, position, kNeeds[static_cast<int>(selector)])
         : liberafx::world_field::Sample{};
     if (sample.overBudget) return Result::InstructionBudgetExceeded;
     const double values[31] = {sample.influence, sample.inside,
-        system.worldView ? sample.distance : (*system.worldFields)[index].radius, sample.count,
+        worldView ? sample.distance : (*system.worldFields)[index].radius, sample.count,
         sample.direction[0], sample.direction[1], sample.direction[2],
-        system.worldView ? sample.nearest[0] : position[0], system.worldView ? sample.nearest[1] : position[1],
-        system.worldView ? sample.nearest[2] : position[2],
+        worldView ? sample.nearest[0] : position[0], worldView ? sample.nearest[1] : position[1],
+        worldView ? sample.nearest[2] : position[2],
         sample.force[0], sample.force[1], sample.force[2], sample.along,
         sample.tangent[0], sample.tangent[1], sample.tangent[2], sample.captured, sample.sinceCaptured,
         sample.captureOrder, sample.velocity[0], sample.velocity[1], sample.velocity[2],
@@ -602,7 +603,7 @@ auto System::ParticleOps::deltaEmitterMatrixRow(System& system, const Callback& 
     const auto operation = context.operation;
     (void)particleData; (void)operation; (void)particle;
     const auto row = static_cast<std::size_t>(operation - 0x5c);
-    for (auto lane = 0u; lane < 4; ++lane) call.outputs[lane] = static_cast<float>(system.deltaEmitterMatrix[row * 4 + lane]);
+    for (auto lane = 0u; lane < 4; ++lane) call.outputs[lane] = static_cast<float>(system.emitterMotion->delta[row * 4 + lane]);
     return Result::Ok;
 }
 
@@ -611,7 +612,7 @@ auto System::ParticleOps::deltaEmitterPosition(System& system, const Callback& c
     auto& particleData = system.particleData;
     const auto operation = context.operation;
     (void)particleData; (void)operation; (void)particle;
-    std::transform(system.deltaEmitterPosition.begin(), system.deltaEmitterPosition.end(), call.outputs, [](double v) { return static_cast<float>(v); });
+    std::transform(system.emitterMotion->deltaPosition.begin(), system.emitterMotion->deltaPosition.end(), call.outputs, [](double v) { return static_cast<float>(v); });
     return Result::Ok;
 }
 
@@ -880,7 +881,7 @@ auto System::ParticleOps::configureConstraints(System& system, const Callback& c
     (void)particleData; (void)operation; (void)particle;
     double records[16];
     std::copy_n(call.inputs, 16, records);
-    if (const auto status = system.constraints.configure(records); status != Result::Ok) return status;
+    if (const auto status = system.constraints->configure(records); status != Result::Ok) return status;
     call.selectedBranch = 0;
     return Result::Ok;
 }
@@ -1035,37 +1036,41 @@ auto System::particleOperation(std::uint32_t operation) noexcept -> ParticleOper
 
 auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
 {
-    auto& context = *static_cast<Callback*>(call.context);
-    auto& system = *context.system;
+    const auto& context = *static_cast<const Callback*>(call.context);
     if (context.operation == 0x36)
     {
-        if (system.incomingCount == system.incoming.size())
+        auto& system = *context.owner;
+        auto& incoming = system.queues->incoming;
+        if (system.incomingCount == incoming.size())
         {
             ++system.droppedSignals; // #109: a full signal queue drops and counts the signal.
             call.selectedBranch = 0;
             return Result::Ok;
         }
-        system.incoming[system.incomingCount++] = {context.node, context.stage};
+        incoming[system.incomingCount++] = {context.node, context.stage};
         call.selectedBranch = 0;
         return Result::Ok;
     }
-    if (system.currentSlot() == UINT32_MAX)
+    // The tables are shared by the instances of a group: this thread's particle tells which one runs.
+    const auto [system, slot] = currentParticle;
+    if (slot == UINT32_MAX)
     {
         return Result::NotReady;
     }
     const auto run = particleOperation(context.operation);
-    return run ? run(system, context, system.currentSlot(), call) : Result::InvalidArgument;
+    return run ? run(*system, context, slot, call) : Result::InvalidArgument;
 }
 
-auto System::observe(void* context, const std::uint8_t nodeId[16]) noexcept -> Result
+auto System::observe(void*, const std::uint8_t nodeId[16]) noexcept -> Result
 {
-    auto& system = *static_cast<System*>(context);
-    if (system.currentSlot() == UINT32_MAX)
+    // As in invoke: the VM of a stage with a plan is shared by the instances of a group.
+    const auto [system, slot] = currentParticle;
+    if (slot == UINT32_MAX)
     {
         return Result::NotReady;
     }
-    const auto* io = system.signalOutput(nodeId);
-    return io ? system.publish(*io, nullptr, system.lastTime) : Result::Ok;
+    const auto* io = system->signalOutput(nodeId);
+    return io ? system->publish(*io, nullptr, system->lastTime) : Result::Ok;
 }
 
 struct EmitterState final {

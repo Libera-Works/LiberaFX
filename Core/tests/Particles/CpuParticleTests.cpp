@@ -154,6 +154,92 @@ auto liveIds(const cpu_particle_detail::System& system) -> std::vector<std::uint
     return ids;
 }
 
+// #384: a system starts with 8 slots and doubles them, so its storage follows the particles, not a chunk of 64; a world
+// that is used again keeps its room.
+void smallStorageTests()
+{
+    auto programBytes = emptyProgram();
+    auto program = Program{};
+    LIBERAFX_CHECK(Program::load(programBytes.data(), programBytes.size(), program) == Result::Ok);
+    auto root = Instance{};
+    alignas(16) auto work = std::array<double, 128>{};
+    LIBERAFX_CHECK(root.initialize(program, work.data(), work.size()) == Result::Ok);
+    LIBERAFX_CHECK(root.updateAsync(0, inlineJob, nullptr) == Result::Ok);
+    const auto id = std::array<std::uint8_t, 16>{1};
+    const auto bytesOf = [&](std::uint32_t capacity, std::uint32_t burst) {
+        const auto package = payload(capacity, burst, 0);
+        auto world = std::unique_ptr<CpuParticleWorld>{};
+        LIBERAFX_CHECK(CpuParticleWorld::create(package.data(), package.size(), nullptr, 0, world) == Result::Ok);
+        auto bytes = std::uint64_t{};
+        for (auto life = 0; life < 2; ++life)
+        {
+            LIBERAFX_CHECK(world->advance(root, 0, true, {}) == Result::Ok && world->activeCount() == burst);
+            for (auto index = 0u; index < burst; ++index)
+            {
+                auto snapshot = CpuParticleSnapshot{};
+                LIBERAFX_CHECK(world->at(id.data(), index, snapshot) == Result::Ok && snapshot.id == index + 1);
+            }
+            auto systems = std::vector<SystemStatistics>{};
+            world->collectStatistics(systems);
+            LIBERAFX_CHECK(systems.size() == 1 && (life == 0 || systems[0].bytes == bytes));
+            bytes = systems[0].bytes;
+            LIBERAFX_CHECK(world->resetForPoolReuse() == Result::Ok);
+        }
+        return bytes;
+    };
+    LIBERAFX_CHECK(bytesOf(1000, 1) == bytesOf(8, 8) && bytesOf(1000, 9) == bytesOf(16, 16));
+    LIBERAFX_CHECK(bytesOf(1000, 17) == bytesOf(32, 32) && bytesOf(1000, 33) == bytesOf(64, 64));
+    LIBERAFX_CHECK(bytesOf(1000, 65) == bytesOf(128, 128) && bytesOf(3, 1) < bytesOf(8, 1));
+}
+// #384: the working columns of a group: one set a thread, phase and width in use, laid out from the plan, freed with the width.
+void sharedWorkTests()
+{
+    using namespace cpu_particle_detail;
+    // Two phases of the owner (#151): the second has a constant of its own and runs at most 64 wide.
+    auto plans = std::vector<ParticleBatchPlan>(2);
+    auto& plan = plans[0];
+    const float numbers[2] = {3, -5};
+    auto constants = std::uint32_t{}, value = std::uint32_t{};
+    LIBERAFX_CHECK(plan.constant(numbers, 2, constants) && plan.allocate(1, value) && plan.columns == 3);
+    plan.enabled = true;
+    plan.maxWidth = 128;
+    auto other = std::uint32_t{};
+    LIBERAFX_CHECK(plans[1].constant(numbers + 1, 1, other) && plans[1].allocate(1, value) && other == constants);
+    plans[1].enabled = true;
+    plans[1].maxWidth = 64;
+    LIBERAFX_CHECK(plan.allocate(1, value) && plan.columns == 4);
+    auto works = BatchWorks{};
+    works.users[0] = 5; // 32 wide
+    works.users[2] = 1; // 128 wide
+    works.prepare(3, plans, plans);
+    LIBERAFX_CHECK(works.workers.size() == 3);
+    for (auto& each : works.workers)
+    {
+        const auto& worker = each.phases[0];
+        const auto& second = each.phases[1];
+        LIBERAFX_CHECK(worker.spawn && worker.update[0] && !worker.update[1] && worker.update[2] && !worker.update[5]);
+        LIBERAFX_CHECK(worker.spawn->width == 32 && worker.update[2]->width == 128 && worker.update[2]->block.size() == 128);
+        for (auto lane = 0u; lane < 128; ++lane)
+            LIBERAFX_CHECK(worker.update[2]->column(constants)[lane] == 3 && worker.update[2]->column(constants + 1)[lane] == -5);
+        // The 128 wide system runs the second plan 64 wide.
+        LIBERAFX_CHECK(second.spawn && second.update[0] && second.update[1] && !second.update[2] && !each.phases[2].spawn);
+        LIBERAFX_CHECK(second.update[1]->width == 64 && second.update[1]->column(other)[63] == -5);
+    }
+    const auto* kept = works.workers[2].phases[0].update[0].get();
+    const auto before = works.bytes();
+    works.users[2] = 0;
+    works.prepare(1, plans, plans); // fewer threads now: nothing new, and the unused width goes on every worker
+    LIBERAFX_CHECK(works.workers.size() == 3 && works.workers[2].phases[0].update[0].get() == kept && works.bytes() < before);
+    for (auto& worker : works.workers) LIBERAFX_CHECK(!worker.phases[0].update[2] && !worker.phases[1].update[1] && worker.phases[1].update[0] && worker.phases[0].spawn);
+    // The same columns again keep what they hold; another width starts from the plan.
+    auto& work = *works.workers[0].phases[0].spawn;
+    work.column(value)[7] = 9;
+    work.constantsFilled = 32;
+    work.use(plan, 32);
+    LIBERAFX_CHECK(work.column(value)[7] == 9 && work.constantsFilled == 32);
+    work.use(plan, 64);
+    LIBERAFX_CHECK(work.column(value)[7] == 0 && work.constantsFilled == 0 && work.column(constants)[63] == 3);
+}
 void batchFallbackAndDeathTests()
 {
     using namespace cpu_particle_detail;
@@ -172,23 +258,23 @@ void batchFallbackAndDeathTests()
         LIBERAFX_CHECK(system->initialize(nullptr, 0, false) == Result::Ok);
         // Empty VMs let the deliberately malformed test-only batch plan
         // replay successfully via the same scalar fallback as a real plan.
-        system->sharedSpawn = std::make_unique<Instance>();
-        system->sharedUpdate = std::make_unique<Instance>();
-        system->sharedSpawnWork.allocate(system->stages[0].workStride, system->stages[0].program.workAlignment());
-        system->sharedUpdateWork.allocate(system->stages[1].workStride, system->stages[1].program.workAlignment());
-        LIBERAFX_CHECK(system->sharedSpawn->initialize(system->stages[0].program,
-            static_cast<double*>(system->sharedSpawnWork.data), system->stages[0].workStride / sizeof(double)) == Result::Ok);
-        LIBERAFX_CHECK(system->sharedUpdate->initialize(system->stages[1].program,
-            static_cast<double*>(system->sharedUpdateWork.data), system->stages[1].workStride / sizeof(double)) == Result::Ok);
-        system->spawnBatch.enabled = true;
-        system->updateBatch.enabled = true;
+        for (auto stage = 0u; stage < 2; ++stage)
+        {
+            auto& vm = system->tables->works.workers[0].vms[stage];
+            const auto& tables = system->tables->stages[stage];
+            vm = std::make_unique<StageVm>();
+            vm->work.allocate(tables.workStride, tables.program.workAlignment());
+            LIBERAFX_CHECK(vm->instance.initialize(tables.program, static_cast<double*>(vm->work.data),
+                tables.workStride / sizeof(double)) == Result::Ok);
+            system->tables->stages[stage].plans[0].enabled = system->stages[stage].batched = true;
+        }
         return system;
     };
     auto system = makeSystem();
     auto invalidValue = BatchStep{}; // Table operation 0 is not an operation: the block replays in the interpreter.
-    system->spawnBatch.values.push_back(invalidValue);
+    system->tables->stages[0].plans[0].values.push_back(invalidValue);
     LIBERAFX_CHECK(system->tick(root, 0, true, {}) == Result::Ok);
-    LIBERAFX_CHECK(!system->spawnBatch.enabled && liveIds(*system) == std::vector<std::uint64_t>({1, 2, 3}));
+    LIBERAFX_CHECK(!system->stages[0].batched && liveIds(*system) == std::vector<std::uint64_t>({1, 2, 3}));
 
     const auto addCommand = [](ParticleBatchPlan& plan, std::uint8_t operation, float value) {
         auto column = std::uint32_t{};
@@ -196,27 +282,27 @@ void batchFallbackAndDeathTests()
         plan.addCommand(operation, 0, column, static_cast<std::uint8_t>(vm::LbVmType::Float));
     };
     system = makeSystem();
-    addCommand(system->spawnBatch, 0x24, 0); // Set Lifetime 0
+    addCommand(system->tables->stages[0].plans[0], 0x24, 0); // Set Lifetime 0
     LIBERAFX_CHECK(system->tick(root, 0, true, {}) == Result::Ok && system->live == 0);
-    LIBERAFX_CHECK(system->spawnBatch.enabled && system->nextId == 4 && liveIds(*system).empty());
+    LIBERAFX_CHECK(system->stages[0].batched && system->nextId == 4 && liveIds(*system).empty());
 
     system = makeSystem();
-    addCommand(system->updateBatch, 0x24, 0);
+    addCommand(system->tables->stages[1].plans[0], 0x24, 0);
     LIBERAFX_CHECK(system->tick(root, 0, true, {}) == Result::Ok && system->live == 0);
-    LIBERAFX_CHECK(system->updateBatch.enabled && system->nextId == 4 && liveIds(*system).empty());
+    LIBERAFX_CHECK(system->stages[1].batched && system->nextId == 4 && liveIds(*system).empty());
 
     system = makeSystem();
-    system->spawnBatch.enabled = false;
+    system->stages[0].batched = false;
     LIBERAFX_CHECK(system->tick(root, 0, true, {}) == Result::Ok && system->live == 3);
-    addCommand(system->updateBatch, 0x26, 2); // Set Age 2
+    addCommand(system->tables->stages[1].plans[0], 0x26, 2); // Set Age 2
     LIBERAFX_CHECK(system->tick(root, 1, false, {}) == Result::Ok && system->live == 0);
-    LIBERAFX_CHECK(system->updateBatch.enabled && liveIds(*system).empty());
+    LIBERAFX_CHECK(system->stages[1].batched && liveIds(*system).empty());
 
     system = makeSystem();
     LIBERAFX_CHECK(system->tick(root, 0, true, {}) == Result::Ok);
     system->particleData.life[0] = 0.5;
-    system->updateBatch.values.push_back(invalidValue);
-    LIBERAFX_CHECK(system->tick(root, 1, false, {}) == Result::Ok && !system->updateBatch.enabled);
+    system->tables->stages[1].plans[0].values.push_back(invalidValue);
+    LIBERAFX_CHECK(system->tick(root, 1, false, {}) == Result::Ok && !system->stages[1].batched);
     LIBERAFX_CHECK(liveIds(*system) == std::vector<std::uint64_t>({2, 3}));
     LIBERAFX_CHECK(system->tick(root, 2, false, {}) == Result::Ok && system->live == 0);
     LIBERAFX_CHECK(liveIds(*system).empty());
@@ -276,10 +362,10 @@ void mixedDeathTests()
         auto systems = std::vector<std::unique_ptr<System>>{};
         LIBERAFX_CHECK(parse(bytes.data(), bytes.size(), systems) == Result::Ok);
         auto system = std::move(systems[0]);
-        system->stages[1].bytes = std::make_shared<const std::vector<std::uint8_t>>(updateBytes);
-        system->stages[1].entry[0] = 2;
+        system->tables->stages[1].bytes = std::make_shared<const std::vector<std::uint8_t>>(updateBytes);
+        system->tables->stages[1].entry[0] = 2;
         LIBERAFX_CHECK(system->initialize(nullptr, 0, batching) == Result::Ok);
-        LIBERAFX_CHECK(system->updateBatch.enabled == batching);
+        LIBERAFX_CHECK(system->stages[1].batched == batching);
         return system;
     };
     auto programBytes = emptyProgram();
@@ -302,7 +388,7 @@ void mixedDeathTests()
     };
     advance(*scalar);
     advance(*batch);
-    LIBERAFX_CHECK(batch->updateBatch.enabled); // Do not pass by scalar fallback alone.
+    LIBERAFX_CHECK(batch->stages[1].batched); // Do not pass by scalar fallback alone.
 }
 
 void slotReuseAndPoolTests()
@@ -398,18 +484,19 @@ void scopedNodeTests()
     LIBERAFX_CHECK(System::invoke(invocation) == Result::Ok && output == first);
     system.particleData.id[0] = 24;
     LIBERAFX_CHECK(System::invoke(invocation) == Result::Ok && output != first);
-    system.pending.resize(2);
-    system.events.resize(2);
+    system.queues = std::make_unique<EventQueues>();
+    system.queues->pending.resize(2);
+    system.queues->events.resize(2);
     auto io = Io{};
     io.kind = 1;
     io.width = 1;
     io.node[0] = 5;
     LIBERAFX_CHECK(system.publish(io, std::array<double, 4>{output[0], output[1], output[2], output[3]}.data(), 1) == Result::Ok);
-    LIBERAFX_CHECK(system.events[0].particleId == 24 && system.events[0].nodeId[0] == 5);
+    LIBERAFX_CHECK(system.queues->events[0].particleId == 24 && system.queues->events[0].nodeId[0] == 5);
     LIBERAFX_CHECK(system.publish(io, std::array<double, 4>{output[0], output[1], output[2], output[3]}.data(), 1) == Result::Ok);
     // #109: full queues drop and count instead of failing the step.
     LIBERAFX_CHECK(system.publish(io, std::array<double, 4>{output[0], output[1], output[2], output[3]}.data(), 1) == Result::Ok && system.droppedEvents == 1);
-    system.incoming.resize(1);
+    system.queues->incoming.resize(1);
     context.operation = 0x36;
     LIBERAFX_CHECK(System::invoke(invocation) == Result::Ok);
     LIBERAFX_CHECK(System::invoke(invocation) == Result::Ok && system.droppedSignals == 1 && system.incomingCount == 1);
@@ -467,7 +554,7 @@ void compiledFixture(const char* path)
     auto systemMetadata = std::vector<std::unique_ptr<cpu_particle_detail::System>>{};
     LIBERAFX_CHECK(cpu_particle_detail::parse(package.cpuPrograms.data(), package.cpuPrograms.size(), systemMetadata) == Result::Ok);
     auto inputSignal = std::array<std::uint8_t, 16>{};
-    for (const auto& io : systemMetadata[0]->stages[1].io)
+    for (const auto& io : systemMetadata[0]->tables->stages[1].io)
     {
         if (io.kind == 2)
         {
@@ -806,7 +893,7 @@ void pathPositionTests()
 
     // Runtime reads: 0x6C Bool kind 0, 0x6B Float kinds 1-8; others rejected.
     auto system = System{};
-    system.particleData = storage;
+    system.particleData = std::move(storage);
     system.pathIndex = std::make_unique<PathIndex>(path);
     system.setCurrent(5);
     auto context = Callback{&system, {}, 0x6C, 0};
@@ -1529,6 +1616,8 @@ void neighborIndexTests()
 auto main(int argc, char** argv) -> int
 {
     liberafx::cpu_particle_tests::poolTests();
+    liberafx::cpu_particle_tests::smallStorageTests();
+    liberafx::cpu_particle_tests::sharedWorkTests();
     liberafx::cpu_particle_tests::batchFallbackAndDeathTests();
     liberafx::cpu_particle_tests::mixedDeathTests();
     liberafx::cpu_particle_tests::slotReuseAndPoolTests();

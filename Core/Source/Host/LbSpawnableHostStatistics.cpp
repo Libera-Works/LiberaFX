@@ -132,6 +132,8 @@ auto SpawnableHost::statistics(EffectStatistics& out, std::vector<SystemStatisti
         {
             if (!state) continue;
             for (const auto& instance : state->instances) addWorld(instance.cpuParticles.get());
+            // #384: what the group's worlds share.
+            if (state->cpuDescriptorWorld) out.cpuBytes += state->cpuDescriptorWorld->sharedBytes();
         }
         for (const auto& system : merged)
         {
@@ -175,6 +177,7 @@ std::uint64_t SpawnableHost::reservedBytes() const noexcept
         bytes += sizeof(*state) + state->instances.capacity() * sizeof(Impl::InstanceInfo) +
                  state->idleCpuWorlds.capacity() * sizeof(state->idleCpuWorlds.front());
         if (state->pool) bytes += state->pool->reservedBytes();
+        if (state->cpuDescriptorWorld) bytes += state->cpuDescriptorWorld->sharedBytes();
         for (const auto& world : state->idleCpuWorlds)
             if (world) bytes += world->reservedBytes();
         for (const auto& instance : state->instances)

@@ -109,12 +109,60 @@ Groups of the samples need 1.7 to 12 KiB an instance (median 1.8), so 4 MiB hold
 3 %; the rest is the slot itself (648 bytes). Of the values, 39 % are only passed on inside one evaluation, 29 % come from
 constants and never change, and 32 % must stay.
 
-**Not in the group's memory limit:** its CPU particles. A world with room for 10 particles takes about 31 KiB, so 1,000
-instances take 31 MB and 4,000 take 125 MB. Only the number of instances bounds that.
+**Not in the group's memory limit:** its CPU particles (next section). Their size follows the particles that live, so an
+effect would lose instances in the middle of playing, depending on how many particles there are; a slot has the same size
+from the start. Only the number of instances bounds them, and the statistics show their bytes.
 
 **GPU particles** do not depend on the limit either. Every engine keeps one pool for each GPU Particle program, which
 starts small and doubles (Unreal: one buffer up to 1 GiB; Unity and Godot: more and more chunks of at most 256 MiB each).
 A system that finds no place in it gets buffers of its own, so only the graphics memory bounds them.
+
+### CPU particles of an instance (#384)
+
+Each running instance of a group has its own CPU particle world. This is what the world of one system with 256 places
+holds, by part, before #384 and now (bytes, 10 particles; in brackets 100 particles where it differs):
+
+| Part | Before | Now | Why |
+| --- | --- | --- | --- |
+| Working columns of the batch plans, 32 lanes wide | 13,176 | 0 | one set for each thread, see below |
+| Particle columns, 77 bytes a particle | 4,928 (9,856) | 1,232 (9,856) | start with 8 places and double up to 64, then half again |
+| Structs: the world and its system | 6,240 | 1,136 | what only some systems need is made for them |
+| Tables: programs, node bindings, callbacks | 2,136 | 0 | the same in every instance: once for the group |
+| The two stage VMs | 1,504 | 0 | one pair for each thread |
+| Batch plans: steps, inputs, start values | 1,056 | 0 | the same in every instance: once for the group |
+| Lists: active places, deaths, the chunk being formed | 1,208 (1,720) | 64 (512) | deaths and the chunk belong to the thread |
+| All | 30,248 (35,688) | 2,432 (11,504) | |
+
+What the instances of a group share is in one `SystemTables` for each system (`LbCpuParticleTables.h`), made with the group:
+about 19 KB for this system, once. An instance keeps its particles, the values of its connected inputs, its clock and
+its emission state, and only when the system uses them: the Constraint Solver, the Fields' view, the Draw Matrix, the
+emitter's motion and the event queues. So a new member of `System` costs every instance; one that is the same in all of
+them goes into `SystemTables`, and one that few systems need goes behind a pointer.
+
+The working columns, the stage VMs and the lists of a step hold nothing between two steps, so a group has one set for
+each thread that advances its instances at the same time (`BatchWorks`, at most 16), and one set of columns for each
+width its systems run at. A set is made when a thread first needs it and goes with the group. 200 instances of this
+system take 829 KB on one thread and 1,034 KB on 16, with their slots; before #384 they took 6.49 MB. An instance that
+is used again keeps its places, so a steady effect allocates nothing.
+
+Where Current Phase chooses the branches of a stage, the tables hold a plan for each phase, and an instance keeps only which
+one it runs. Each phase has its own working columns. A thread makes those of every phase together, so a change of phase
+allocates nothing.
+
+The world of one instance in the groups of the samples, 10 particles a system, and what the group has once:
+
+| Group | Systems | Before | Now | Group, once |
+| --- | --- | --- | --- | --- |
+| AfterimageGate, the larger group | 18 | 215,540 | 19,776 | 159,642 |
+| AfterimageGate, the smaller group | 12 | 143,936 | 13,272 | 106,428 |
+| Fireworks, two systems | 2 | 154,716 | 3,888 | 128,972 |
+| Fireworks, a rocket | 1 | 73,093 | 1,592 | 58,489 |
+| ElementHits, each of the three | 1 | 42,823 | 2,464 | 24,267 |
+| FieldParentExplosion | 1 | 37,298 | 3,960 | 20,538 |
+| FeatureDrawOrder | 1 | 34,254 | 2,432 | 19,530 |
+
+The systems of an effect's root have no group and own their tables. None of the bundled effects needs more memory than
+before: the median root goes from 59,958 to 46,841 bytes.
 
 ## GPU
 

@@ -471,8 +471,8 @@ in order) and the interpreter stay on the calling thread.
   boundary not required: chunks are slot ranges, at least 2048 slots). Each chunk forms its own blocks of 32 live
   particles, exactly as the serial loop does, and runs values and commands. A chunk writes only its own particles'
   columns.
-- **Per-worker scratch.** Each lane has its own copy of the plan (`ParticleBatchPlan`, columns ≤ 512 KiB); the uniform
-  columns are copied in once per step after `refreshBatchInputs`. `System::current` (read by the particle callbacks of
+- **Per-worker scratch.** Each lane has its own working columns (`BatchWork`, ≤ 512 KiB; the worlds of a group share them, #384);
+  the plan itself is shared. The uniform columns are copied in once per step after `refreshBatchInputs`. `System::current` (read by the particle callbacks of
   Call steps) becomes per lane.
 - **Ordered side effects.** Deaths (Event Points, `live`) are not written by the chunks; each chunk
   collects its retired slots and the caller applies them after the join, in slot order. This order is the

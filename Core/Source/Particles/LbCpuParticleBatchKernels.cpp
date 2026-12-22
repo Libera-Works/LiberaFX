@@ -13,7 +13,7 @@
 
 namespace liberafx::cpu_particle_batch_kernels_detail {
 using namespace vfx_runtime_detail;
-using cpu_particle_detail::ParticleBatchPlan;
+using cpu_particle_detail::BatchWork;
 using cpu_particle_detail::BatchStep;
 using cpu_particle_detail::BatchGate;
 using cpu_particle_detail::kLbNoMask;
@@ -72,15 +72,16 @@ auto integer(LbVmOp op, float* out, const float* a, const float* b, std::size_t 
     return Result::Ok;
 }
 
-auto table(ParticleBatchPlan& plan, const BatchStep& step, std::size_t size) noexcept -> Result
+auto table(BatchWork& work, const BatchStep& step, std::size_t size) noexcept -> Result
 {
+    const auto& plan = *work.plan;
     const auto op = static_cast<LbVmOp>(step.op);
     if (step.op == 0 || step.op >= vm::kLbVmOpCount) return Result::UnsupportedBinary;
-    const std::size_t stride = plan.width;
-    auto* out = plan.column(step.output);
+    const std::size_t stride = work.width;
+    auto* out = work.column(step.output);
     const float* in[vm::kLbVmMaxInputs]{};
     for (auto input = 0u; input < step.inputCount && input < vm::kLbVmMaxInputs; ++input)
-        in[input] = plan.column(plan.inputs[step.firstInput + input]);
+        in[input] = work.column(plan.inputs[step.firstInput + input]);
     switch (op)
     {
     case LbVmOp::AddF1: return arithmetic<Arith::Add, 1, 1>(out, in[0], in[1], size, stride);
@@ -175,12 +176,13 @@ void compareColumns(float* out, const float* a, const float* b, std::size_t size
     for (auto p = std::size_t{}; p < size; ++p) out[p] = condition(a[p], b[p]) ? 1.0f : 0.0f;
 }
 
-void compare(ParticleBatchPlan& plan, const BatchStep& step, const ParticleStorage& data, const std::uint32_t* particles,
+void compare(BatchWork& work, const BatchStep& step, const ParticleStorage& data, const std::uint32_t* particles,
     std::size_t size) noexcept
 {
-    auto* out = plan.column(step.output);
-    const auto* a = plan.column(plan.inputs[step.firstInput]);
-    const auto* b = plan.column(plan.inputs[step.firstInput + 1]);
+    const auto& plan = *work.plan;
+    auto* out = work.column(step.output);
+    const auto* a = work.column(plan.inputs[step.firstInput]);
+    const auto* b = work.column(plan.inputs[step.firstInput + 1]);
     switch (step.op)
     {
     case 0: compareColumns(out, a, b, size, [](float x, float y) { return x < y; }); break;
@@ -191,7 +193,7 @@ void compare(ParticleBatchPlan& plan, const BatchStep& step, const ParticleStora
     default: compareColumns(out, a, b, size, [](float x, float y) { return x > y; }); break;
     }
     if (step.aux == kLbNoMask) return;
-    auto* mask = plan.column(step.aux);
+    auto* mask = work.column(step.aux);
     if (step.auxCount == 0)
     {
         std::copy_n(out, size, mask);
@@ -202,19 +204,19 @@ void compare(ParticleBatchPlan& plan, const BatchStep& step, const ParticleStora
 }
 
 // #151: a node of Previous Value (sampleTemporal in LbTemporalNodes.h).
-auto temporal(ParticleBatchPlan& plan, const BatchStep& step, const ParticleStorage& data, const std::uint32_t* particles,
+auto temporal(BatchWork& work, const BatchStep& step, const ParticleStorage& data, const std::uint32_t* particles,
     std::size_t size) noexcept -> Result
 {
-    const auto& node = plan.extra().temporals[step.aux];
+    const auto& node = work.plan->extra().temporals[step.aux];
     const auto width = std::uint32_t{node.settings.width};
-    if (width != 0 && !step.inputsFinite && !finiteWords(plan.column(node.input), width, size, plan.width)) return Result::NonFinite;
+    if (width != 0 && !step.inputsFinite && !finiteWords(work.column(node.input), width, size, work.width)) return Result::NonFinite;
     const auto* evaluated = node.state == kLbNoMask ? nullptr : data.logical[node.state].data();
     if (width == 0)
-        for (auto p = std::size_t{}; p < size; ++p) plan.column(step.output)[p] = evaluated && evaluated[particles[p]] != 0 ? 1.0f : 0.0f;
+        for (auto p = std::size_t{}; p < size; ++p) work.column(step.output)[p] = evaluated && evaluated[particles[p]] != 0 ? 1.0f : 0.0f;
     for (auto word = 0u; word < width; ++word)
     {
-        auto* out = plan.column(step.output + word);
-        const auto* in = plan.column(node.input + word);
+        auto* out = work.column(step.output + word);
+        const auto* in = work.column(node.input + word);
         if (node.settings.snapshot || !evaluated)
         {
             std::copy_n(in, size, out);
@@ -228,14 +230,14 @@ auto temporal(ParticleBatchPlan& plan, const BatchStep& step, const ParticleStor
 }
 
 // #151: a gate's number and working columns at the start of the step.
-void startGate(ParticleBatchPlan& plan, const BatchGate& gate, const ParticleStorage& data, const std::uint32_t* particles,
+void startGate(BatchWork& work, const BatchGate& gate, const ParticleStorage& data, const std::uint32_t* particles,
     std::size_t size) noexcept
 {
-    auto* number = plan.column(gate.number);
-    auto* first = plan.column(gate.working);
+    auto* number = work.column(gate.number);
+    auto* first = work.column(gate.working);
     std::fill_n(number, size, 0.0f);
     std::fill_n(first, size, 0.0f);
-    std::fill_n(plan.column(gate.working + 1), size, 0.0f);
+    std::fill_n(work.column(gate.working + 1), size, 0.0f);
     if (gate.state == kLbNoMask) return;
     const auto* stored = data.logical[gate.state].data();
     if (gate.settings.kind != GateKind::And)
@@ -245,18 +247,19 @@ void startGate(ParticleBatchPlan& plan, const BatchGate& gate, const ParticleSto
 }
 
 // #151: one Signal at a gate: the node's onSignal (LbLogicalNodes.cpp) for every particle it reaches.
-auto signalGate(ParticleBatchPlan& plan, const BatchStep& step, const ParticleStorage& data, const std::uint32_t* particles,
+auto signalGate(BatchWork& work, const BatchStep& step, const ParticleStorage& data, const std::uint32_t* particles,
     std::size_t size, const HostQualitySnapshot& quality) noexcept -> Result
 {
+    const auto& plan = *work.plan;
     const auto& arrival = plan.gateSignals[step.aux];
     const auto& gate = plan.gates[arrival.gate];
-    const auto* sent = arrival.sent == kLbNoMask ? nullptr : plan.column(arrival.sent);
-    auto* number = plan.column(step.output);
-    auto* first = plan.column(gate.working);
-    auto* second = plan.column(gate.working + 1);
-    auto* emitted = gate.settings.branches != 0 ? plan.column(arrival.masks) : nullptr;
-    std::copy_n(plan.column(arrival.before), size, number);
-    for (auto branch = 0u; branch < gate.settings.branches; ++branch) std::fill_n(plan.column(arrival.masks + branch), size, 0.0f);
+    const auto* sent = arrival.sent == kLbNoMask ? nullptr : work.column(arrival.sent);
+    auto* number = work.column(step.output);
+    auto* first = work.column(gate.working);
+    auto* second = work.column(gate.working + 1);
+    auto* emitted = gate.settings.branches != 0 ? work.column(arrival.masks) : nullptr;
+    std::copy_n(work.column(arrival.before), size, number);
+    for (auto branch = 0u; branch < gate.settings.branches; ++branch) std::fill_n(work.column(arrival.masks + branch), size, 0.0f);
     const auto each = [&](auto&& arrive) noexcept {
         for (auto p = std::size_t{}; p < size; ++p)
             if (sent == nullptr || sent[p] != 0) arrive(p);
@@ -314,7 +317,7 @@ auto signalGate(ParticleBatchPlan& plan, const BatchStep& step, const ParticleSt
         const auto status = compareHostQuality(quality, static_cast<QualityComparison>(gate.settings.comparison),
             static_cast<HostQualityTier>(gate.settings.tier), passes);
         if (status != Result::Ok) return status;
-        auto* taken = plan.column(arrival.masks + (passes ? 0u : 1u));
+        auto* taken = work.column(arrival.masks + (passes ? 0u : 1u));
         each([&](std::size_t p) noexcept {
             first[p] = number[p] = passes ? 1.0f : 0.0f;
             taken[p] = 1;
@@ -326,15 +329,16 @@ auto signalGate(ParticleBatchPlan& plan, const BatchStep& step, const ParticleSt
 }
 
 // #151: what the gates keep after the step, once the block's values hold.
-void storeGates(const ParticleBatchPlan& plan, ParticleStorage& data, const std::uint32_t* particles, std::size_t firstLane,
+void storeGates(const BatchWork& work, ParticleStorage& data, const std::uint32_t* particles, std::size_t firstLane,
     std::size_t size) noexcept
 {
+    const auto& plan = *work.plan;
     for (const auto& gate : plan.gates)
     {
         if (gate.state == kLbNoMask) continue;
         auto* stored = data.logical[gate.state].data();
-        const auto* first = plan.column(gate.working) + firstLane;
-        const auto* second = plan.column(gate.working + 1) + firstLane;
+        const auto* first = work.column(gate.working) + firstLane;
+        const auto* second = work.column(gate.working + 1) + firstLane;
         const auto counter = gate.settings.kind == GateKind::Counter;
         for (auto p = std::size_t{}; p < size; ++p)
         {
@@ -349,9 +353,10 @@ namespace liberafx::cpu_particle_detail {
 using namespace vfx_runtime_detail;
 using namespace cpu_particle_batch_kernels_detail;
 
-auto System::callBatchStep(ParticleBatchPlan& plan, const BatchStep& step, const std::uint32_t* particles,
+auto System::callBatchStep(BatchWork& work, const BatchStep& step, const std::uint32_t* particles,
     std::size_t size, double time, const HostQualitySnapshot& quality) noexcept -> Result
 {
+    const auto& plan = *work.plan;
     const auto* descriptor = plan.bindings[step.node].descriptor;
     if (descriptor == nullptr) return Result::UnknownCustomNode;
     CustomValueSlot inputSlots[kLbCustomMaxInputs];
@@ -404,10 +409,10 @@ auto System::callBatchStep(ParticleBatchPlan& plan, const BatchStep& step, const
         auto inputCount = 0u, outputCount = 0u;
         for (auto input = 0u; input < descriptor->inputCount; ++input)
             for (auto word = 0u; word < inputSlots[input].words; ++word)
-                inputColumns[inputCount++] = plan.column(plan.inputs[step.firstInput + input] + word);
+                inputColumns[inputCount++] = work.column(plan.inputs[step.firstInput + input] + word);
         for (auto output = 0u; output < descriptor->outputCount; ++output)
             for (auto word = 0u; word < outputSlots[output].words; ++word)
-                outputColumns[outputCount++] = plan.column(step.output + outputSlots[output].offset + word);
+                outputColumns[outputCount++] = work.column(step.output + outputSlots[output].offset + word);
         setCurrent(particles[0]);
         invocation.time = particleData.age[particles[0]];
         invocation.realInstanceAge = std::max(0.0, realTime - particleData.realStart[particles[0]]);
@@ -432,10 +437,10 @@ auto System::callBatchStep(ParticleBatchPlan& plan, const BatchStep& step, const
         auto gathered = 0u;
         for (auto input = 0u; input < descriptor->inputCount; ++input)
         {
-            const auto* column = plan.column(plan.inputs[step.firstInput + input]);
+            const auto* column = work.column(plan.inputs[step.firstInput + input]);
             for (auto word = 0u; word < inputSlots[input].words; ++word, ++gathered)
             {
-                gatherFrom[gathered] = column + std::size_t{word} * plan.width;
+                gatherFrom[gathered] = column + std::size_t{word} * work.width;
                 gatherTo[gathered] = inputSlots[input].offset + word;
             }
         }
@@ -445,7 +450,7 @@ auto System::callBatchStep(ParticleBatchPlan& plan, const BatchStep& step, const
             if (outputSlots[output].type != kLbTypeInt32)
                 for (auto w = 0u; w < outputSlots[output].words; ++w) checked[checks++] = outputSlots[output].offset + w;
         float* outputColumns[kLbCustomMaxOutputs * 16];
-        for (auto word = 0u; word < outputWords; ++word) outputColumns[word] = plan.column(step.output + word);
+        for (auto word = 0u; word < outputWords; ++word) outputColumns[word] = work.column(step.output + word);
 #if defined(LIBERAFX_PHASE_TIMERS)
         // #292 measure: gather / body / write-back cycles of each particle (timer builds only).
         auto gather = std::uint64_t{}, body = std::uint64_t{}, write = std::uint64_t{};
@@ -501,17 +506,17 @@ auto System::callBatchStep(ParticleBatchPlan& plan, const BatchStep& step, const
 #endif
         return Result::Ok;
     };
-    const auto* callback = descriptor->function == System::invoke && descriptor->context != nullptr
-        ? static_cast<const Callback*>(descriptor->context) : nullptr;
-    if (callback != nullptr && callback->system == this)
+    const auto* callback = descriptor->function == System::invoke ? static_cast<const Callback*>(descriptor->context) : nullptr;
+    if (callback != nullptr)
         if (const auto operation = particleOperation(callback->operation))
             return runBlock([&](std::uint32_t slot) noexcept { return operation(*this, *callback, slot, invocation); });
     return runBlock([&](std::uint32_t) noexcept { return descriptor->function(invocation); });
 }
 
-auto System::runBatchValues(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size, double time,
+auto System::runBatchValues(BatchWork& work, const std::uint32_t* particles, std::size_t size, double time,
     const HostQualitySnapshot& quality) noexcept -> Result
 {
+    const auto& plan = *work.plan;
     const auto shared = plan.constantSteps + plan.frameSteps;
     if (shared != 0)
     {
@@ -521,45 +526,46 @@ auto System::runBatchValues(ParticleBatchPlan& plan, const std::uint32_t* partic
                               std::size_t& filled) noexcept {
             if (first == last || filled >= size) return Result::Ok;
             if (filled == 0)
-                if (const auto status = runBatchSteps(plan, first, last, particles, 1, time, quality); status != Result::Ok) return status;
+                if (const auto status = runBatchSteps(work, first, last, particles, 1, time, quality); status != Result::Ok) return status;
             for (auto index = firstColumn; index < lastColumn; ++index)
             {
-                auto* column = plan.column(plan.sharedColumns[index]);
+                auto* column = work.column(plan.sharedColumns[index]);
                 std::fill_n(column, size, column[0]);
             }
             filled = size;
             return Result::Ok;
         };
-        auto status = fill(0, plan.constantSteps, 0, plan.constantColumns, plan.constantsFilled);
+        auto status = fill(0, plan.constantSteps, 0, plan.constantColumns, work.constantsFilled);
         if (status == Result::Ok)
-            status = fill(plan.constantSteps, shared, plan.constantColumns, plan.sharedColumns.size(), plan.frameFilled);
+            status = fill(plan.constantSteps, shared, plan.constantColumns, plan.sharedColumns.size(), work.frameFilled);
         if (status != Result::Ok) return status;
     }
-    return runBatchSteps(plan, shared, plan.values.size(), particles, size, time, quality);
+    return runBatchSteps(work, shared, plan.values.size(), particles, size, time, quality);
 }
 
-auto System::runBatchSteps(ParticleBatchPlan& plan, std::size_t firstStep, std::size_t lastStep,
+auto System::runBatchSteps(BatchWork& work, std::size_t firstStep, std::size_t lastStep,
     const std::uint32_t* particles, std::size_t size, double time, const HostQualitySnapshot& quality) noexcept -> Result
 {
+    const auto& plan = *work.plan;
     auto& data = particleData;
     for (auto index = firstStep; index < lastStep; ++index)
     {
         const auto& step = plan.values[index];
-        auto* out = plan.column(step.output);
+        auto* out = work.column(step.output);
         auto status = Result::Ok;
 #if defined(LIBERAFX_PHASE_TIMERS)
         const auto stepStart = phase_timers::cycleCounter();
 #endif
         switch (step.kind)
         {
-        case BatchStepKind::Table: status = table(plan, step, size); break;
+        case BatchStepKind::Table: status = table(work, step, size); break;
         case BatchStepKind::Time:
             for (auto p = std::size_t{}; p < size; ++p) out[p] = static_cast<float>(data.age[particles[p]]);
             break;
-        case BatchStepKind::Temporal: status = temporal(plan, step, data, particles, size); break;
+        case BatchStepKind::Temporal: status = temporal(work, step, data, particles, size); break;
         case BatchStepKind::BranchClock:
             for (auto p = std::size_t{}; p < size; ++p)
-                out[p] = data.clocks.empty() || &plan == &spawnBatch ? 0.0f
+                out[p] = data.clocks.empty() || plan.spawnStage ? 0.0f
                     : static_cast<float>(branchClock(data.clocks[step.aux][particles[p]], true));
             break;
         case BatchStepKind::OwnerPhase:
@@ -568,7 +574,7 @@ auto System::runBatchSteps(ParticleBatchPlan& plan, std::size_t firstStep, std::
             break;
         case BatchStepKind::Curve:
         {
-            const auto* source = step.inputCount != 0 ? plan.column(plan.inputs[step.firstInput]) : nullptr;
+            const auto* source = step.inputCount != 0 ? work.column(plan.inputs[step.firstInput]) : nullptr;
             if (step.table != kLbNoCurveLut)
             {
                 // #270: a baked table, the same float lookup as the interpreter.
@@ -634,7 +640,7 @@ auto System::runBatchSteps(ParticleBatchPlan& plan, std::size_t firstStep, std::
         {
             const auto words = [&](const auto& columns, unsigned count) noexcept {
                 for (auto word = 0u; word < count; ++word)
-                    for (auto p = std::size_t{}; p < size; ++p) out[word * plan.width + p] = columns[word][particles[p]];
+                    for (auto p = std::size_t{}; p < size; ++p) out[word * work.width + p] = columns[word][particles[p]];
             };
             switch (step.op)
             {
@@ -654,15 +660,15 @@ auto System::runBatchSteps(ParticleBatchPlan& plan, std::size_t firstStep, std::
             default: return Result::InvalidArgument;
             }
             const auto count = step.op <= 0x11 ? 3u : step.op == 0x12 ? 4u : step.op == 0x13 ? 2u : 1u;
-            if (!finiteWords(out, count, size, plan.width)) return Result::NonFinite;
+            if (!finiteWords(out, count, size, work.width)) return Result::NonFinite;
             break;
         }
         case BatchStepKind::LifetimeColor:
         {
             // Particle operation 0x49: Age / Lifetime, Clamp 0..1, 1 - x, in float.
-            const auto* red = plan.column(plan.inputs[step.firstInput]);
-            const auto* green = plan.column(plan.inputs[step.firstInput + 1]);
-            const auto* blue = plan.column(plan.inputs[step.firstInput + 2]);
+            const auto* red = work.column(plan.inputs[step.firstInput]);
+            const auto* green = work.column(plan.inputs[step.firstInput + 1]);
+            const auto* blue = work.column(plan.inputs[step.firstInput + 2]);
             for (auto p = std::size_t{}; p < size; ++p)
             {
                 const auto age = static_cast<float>(data.age[particles[p]]), life = data.life[particles[p]];
@@ -670,18 +676,18 @@ auto System::runBatchSteps(ParticleBatchPlan& plan, std::size_t firstStep, std::
                 const auto ratio = age / life;
                 if (!std::isfinite(ratio)) return Result::NonFinite;
                 out[p] = red[p];
-                out[plan.width + p] = green[p];
-                out[2 * plan.width + p] = blue[p];
-                out[3 * plan.width + p] = 1.0f - std::max(0.0f, std::min(ratio, 1.0f));
+                out[work.width + p] = green[p];
+                out[2 * work.width + p] = blue[p];
+                out[3 * work.width + p] = 1.0f - std::max(0.0f, std::min(ratio, 1.0f));
             }
-            if (!finiteWords(out, 4, size, plan.width)) return Result::NonFinite;
+            if (!finiteWords(out, 4, size, work.width)) return Result::NonFinite;
             break;
         }
-        case BatchStepKind::Compare: compare(plan, step, data, particles, size); break;
-        case BatchStepKind::Gate: startGate(plan, plan.gates[step.aux], data, particles, size); break;
-        case BatchStepKind::GateSignal: status = signalGate(plan, step, data, particles, size, quality); break;
+        case BatchStepKind::Compare: compare(work, step, data, particles, size); break;
+        case BatchStepKind::Gate: startGate(work, plan.gates[step.aux], data, particles, size); break;
+        case BatchStepKind::GateSignal: status = signalGate(work, step, data, particles, size, quality); break;
         case BatchStepKind::Call:
-        case BatchStepKind::CallBatch: status = callBatchStep(plan, step, particles, size, time, quality); break;
+        case BatchStepKind::CallBatch: status = callBatchStep(work, step, particles, size, time, quality); break;
         }
 #if defined(LIBERAFX_PHASE_TIMERS)
         {

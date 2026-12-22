@@ -16,6 +16,7 @@ using cpu_particle_batch_detail::ColumnMap;
 using cpu_particle_batch_detail::kLbNoColumn;
 using cpu_particle_detail::BatchStep;
 using cpu_particle_detail::BatchStepKind;
+using cpu_particle_detail::BatchWork;
 using cpu_particle_detail::ParticleBatchPlan;
 using Fallback = RenderGraphBatchFallback;
 
@@ -173,9 +174,10 @@ auto decode(const RenderGraphProgram::Impl& source, RenderGraphBatch& out) -> Re
 }
 
 // Instance::callCustom for a block: per particle through `function`, or once through `functionBatch`.
-auto call(ParticleBatchPlan& plan, const BatchStep& step, const Instance& instance, std::size_t size) noexcept -> Result
+auto call(BatchWork& work, const BatchStep& step, const Instance& instance, std::size_t size) noexcept -> Result
 {
     using cpu_particle_batch_kernels_detail::kLbLanes;
+    const auto& plan = *work.plan;
     const auto* descriptor = plan.bindings[step.node].descriptor;
     if (descriptor == nullptr) return Result::UnknownCustomNode;
     CustomValueSlot inputSlots[kLbCustomMaxInputs];
@@ -215,10 +217,10 @@ auto call(ParticleBatchPlan& plan, const BatchStep& step, const Instance& instan
         auto inputCount = 0u, outputCount = 0u;
         for (auto input = 0u; input < descriptor->inputCount; ++input)
             for (auto word = 0u; word < inputSlots[input].words; ++word)
-                inputColumns[inputCount++] = plan.column(plan.inputs[step.firstInput + input] + word);
+                inputColumns[inputCount++] = work.column(plan.inputs[step.firstInput + input] + word);
         for (auto output = 0u; output < descriptor->outputCount; ++output)
             for (auto word = 0u; word < outputSlots[output].words; ++word)
-                outputColumns[outputCount++] = plan.column(step.output + outputSlots[output].offset + word);
+                outputColumns[outputCount++] = work.column(step.output + outputSlots[output].offset + word);
         const auto status = descriptor->functionBatch(invocation, size, inputColumns, outputColumns);
         if (status != Result::Ok) return status;
         auto finite = true;
@@ -234,7 +236,7 @@ auto call(ParticleBatchPlan& plan, const BatchStep& step, const Instance& instan
     {
         for (auto input = 0u; input < descriptor->inputCount; ++input)
         {
-            const auto* column = plan.column(plan.inputs[step.firstInput + input]);
+            const auto* column = work.column(plan.inputs[step.firstInput + input]);
             for (auto word = 0u; word < inputSlots[input].words; ++word)
                 std::memcpy(inputs + inputSlots[input].offset + word, column + std::size_t{word} * kLbLanes + p, sizeof(float));
         }
@@ -248,25 +250,26 @@ auto call(ParticleBatchPlan& plan, const BatchStep& step, const Instance& instan
                     return Result::NonFinite;
         }
         for (auto word = 0u; word < outputWords; ++word)
-            std::memcpy(plan.column(step.output + word) + p, outputs + word, sizeof(float));
+            std::memcpy(work.column(step.output + word) + p, outputs + word, sizeof(float));
     }
     return Result::Ok;
 }
 
 auto run(RenderGraphBatch& batch, const Instance& instance, std::size_t size) noexcept -> Result
 {
-    auto& plan = batch.plan;
+    const auto& plan = batch.plan;
+    auto& work = batch.work;
     for (const auto& step : plan.values)
     {
-        auto* out = plan.column(step.output);
+        auto* out = work.column(step.output);
         auto status = Result::Ok;
         switch (step.kind)
         {
-        case BatchStepKind::Table: status = cpu_particle_batch_kernels_detail::table(plan, step, size); break;
+        case BatchStepKind::Table: status = cpu_particle_batch_kernels_detail::table(work, step, size); break;
         case BatchStepKind::Time: std::fill_n(out, size, 0.0f); break;
         case BatchStepKind::Curve:
         {
-            const auto* source = step.inputCount != 0 ? plan.column(plan.inputs[step.firstInput]) : nullptr;
+            const auto* source = step.inputCount != 0 ? work.column(plan.inputs[step.firstInput]) : nullptr;
             const auto* keys = plan.curves + std::size_t{step.aux} * kLbCurveKeySize;
             const auto lut = step.table != kLbNoCurveLut ? readCurveLut(plan.curveLuts, step.table) : CurveLut{};
             for (auto p = std::size_t{}; p < size; ++p)
@@ -281,7 +284,7 @@ auto run(RenderGraphBatch& batch, const Instance& instance, std::size_t size) no
             break;
         }
         case BatchStepKind::Call:
-        case BatchStepKind::CallBatch: status = call(plan, step, instance, size); break;
+        case BatchStepKind::CallBatch: status = call(work, step, instance, size); break;
         default: return Result::InvalidArgument;
         }
         if (status != Result::Ok) return status;

@@ -344,6 +344,8 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
     for (auto index = 0u; index < systemCount; ++index)
     {
         auto system = std::make_unique<System>();
+        system->makeTables();
+        auto& tables = *system->tables;
         if (!reader.id(system->id) || !nonzero(system->id) ||
             !reader.u32(system->capacity) || !system->capacity || system->capacity > 1000000 ||
             !reader.u32(system->authoredSeed) || !reader.u32(system->queueCapacity) ||
@@ -376,7 +378,7 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
                 return Result::InvalidBinary;
             }
         }
-        for (auto& stage : system->stages)
+        for (auto& stage : tables.stages)
         {
             auto ioCount = std::uint32_t{};
             if (!reader.id(stage.entry) || !reader.sharedBlob(stage.bytes) ||
@@ -395,9 +397,10 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
                 {
                     return Result::InvalidBinary;
                 }
+                if (io.kind == 0 && nonzero(io.root)) io.input = tables.inputCount++;
             }
         }
-        if (!readTags(reader, system->tags))
+        if (!readTags(reader, tables.tags))
         {
             return Result::InvalidBinary;
         }
@@ -405,9 +408,9 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
         {
             auto hasDraw = std::uint8_t{};
             if (!reader.u8(hasDraw) || hasDraw > 1) return Result::InvalidBinary;
-            system->hasDrawRows = hasDraw != 0;
-            if (system->hasDrawRows)
-                for (auto& row : system->drawRowIds)
+            tables.hasDrawRows = hasDraw != 0;
+            if (tables.hasDrawRows)
+                for (auto& row : tables.drawRowIds)
                     if (!reader.id(row) || !nonzero(row)) return Result::InvalidBinary;
         }
         // #127: the custom channels of Rotation (1) and Orientation (4), 0xffffffff when unused.
@@ -509,10 +512,13 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
 // and point the bindings and contexts at the compact copies. Values are copied unchanged, so evaluation is identical.
 void System::compactBindings()
 {
+    auto& descriptors = tables->descriptors;
+    auto& callbacks = tables->callbacks;
+    auto& stageTables = tables->stages;
     const auto* first = descriptors.data();
     const auto* last = first + descriptors.size();
     auto usedDescriptor = std::vector<std::uint8_t>(descriptors.size(), 0);
-    for (const auto& stage : stages)
+    for (const auto& stage : stageTables)
         for (const auto& binding : stage.bindings)
             if (binding.descriptor >= first && binding.descriptor < last)
                 usedDescriptor[static_cast<std::size_t>(binding.descriptor - first)] = 1;
@@ -551,7 +557,7 @@ void System::compactBindings()
                 descriptor.context = &keptCallbacks[callbackMap[callback]];
             keptDescriptors.push_back(descriptor);
         }
-    for (auto& stage : stages)
+    for (auto& stage : stageTables)
         for (auto& binding : stage.bindings)
             if (binding.descriptor >= first && binding.descriptor < last)
                 binding.descriptor = &keptDescriptors[descriptorMap[static_cast<std::size_t>(binding.descriptor - first)]];
@@ -560,21 +566,19 @@ void System::compactBindings()
     descriptors = std::move(keptDescriptors);
 }
 
-auto System::initialize(const CustomNodeDescriptor* registry, std::size_t registryCount, bool enableBatching) -> Result
+auto System::buildTables(const CustomNodeDescriptor* registry, std::size_t registryCount) -> Result
 {
-    initialBurst=burst;
-    hasPrevEmitterMatrix=false;
-    prevEmitterMatrix={1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
-    deltaEmitterMatrix={1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
-    deltaEmitterPosition={};
+    auto& traits = tables->traits;
+    auto& descriptors = tables->descriptors;
+    auto& callbacks = tables->callbacks;
+    auto& stageTables = tables->stages;
     for (auto i=0u; i<4; ++i) {
-        emitterRowIds[i]=id;
-        emitterRowIds[i][0]^=0x45u; emitterRowIds[i][1]^=0x4du;
-        emitterRowIds[i][2]^=0x54u; emitterRowIds[i][3]^=static_cast<std::uint8_t>(0x30u+i);
+        auto& row=tables->emitterRowIds[i];
+        row=id;
+        row[0]^=0x45u; row[1]^=0x4du; row[2]^=0x54u; row[3]^=static_cast<std::uint8_t>(0x30u+i);
     }
-    warmupRemaining=warmupTime;
     auto inputSignalCount = std::size_t{};
-    for (auto& stage : stages)
+    for (auto& stage : stageTables)
     {
         inputSignalCount += std::count_if(stage.io.begin(), stage.io.end(), [](const auto& io) { return io.kind == 2; });
     }
@@ -670,7 +674,7 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     callbacks.back().operation = 0xC1;
     for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
     {
-        for (auto& io : stages[stageIndex].io)
+        for (auto& io : stageTables[stageIndex].io)
         {
             if (io.kind != 2)
             {
@@ -684,21 +688,9 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     {
         descriptors.push_back(registry[index]);
     }
-    // The most this system may hold at full capacity: float columns (position, velocity, colour, size, life and the
-    // custom channels), double age and start time, id, active flag and active index. The per-slot VMs are added once
-    // the batches are decoded (#267): a stage the batch path runs keeps one shared VM, not one per slot.
-    auto totalMemory = std::size_t{(13 + static_cast<std::size_t>(customCount)) * sizeof(float) + 2 * sizeof(double) +
-        sizeof(std::uint64_t) + sizeof(std::uint8_t) + sizeof(std::uint32_t)} * capacity;
-    std::size_t perSlotVm[2]{};
-    if (totalMemory > kLbMaxCpuSystemBytes) return Result::InsufficientWork;
-    customUpdateAge = false;
-    usesReadById = false;
-    usesNeighbors = false;
-    usesPath = false;
-    constraints.used = constraints.scaled = false;
     for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
     {
-        auto& stage = stages[stageIndex];
+        auto& stage = stageTables[stageIndex];
         const auto& bytes = *stage.bytes;
         if (bytes.size() < 16 || std::memcmp(bytes.data(), "LFXB", 4) != 0 ||
             bytes[4] != formatVersions::kLbVfxProgram || bytes[5] != 0)
@@ -727,55 +719,53 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
             // the instance worlds of this system's template then advance one after another, not on several threads.
             if (binding.descriptor && binding.descriptor >= descriptors.data() &&
                 binding.descriptor < descriptors.data() + descriptors.size() &&
-                binding.descriptor->function != System::invoke && !projectNode)
+                binding.descriptor->function != System::invoke && !traits.projectNode)
             {
-                projectNode = true;
-                std::copy_n(binding.descriptor->typeId, 16, projectNodeType.begin());
+                traits.projectNode = true;
+                std::copy_n(binding.descriptor->typeId, 16, traits.projectNodeType.begin());
             }
             if (binding.descriptor && binding.descriptor->function == System::invoke && binding.descriptor->context)
             {
                 const auto* callback = static_cast<const Callback*>(binding.descriptor->context);
-                if (callback->system == this)
+                traits.usesEmitterMotion |= callback->operation >= 0x5c && callback->operation <= 0x60;
+                if (stageIndex == 1 && callback->operation == 0x26)
                 {
-                    if (stageIndex == 1 && callback->operation == 0x26)
+                    traits.customUpdateAge = true;
+                }
+                if ((callback->operation >= 0x1A && callback->operation <= 0x1D) || callback->operation == 0x6A)
+                {
+                    traits.usesReadById = true;
+                }
+                if (callback->operation >= 0x67 && callback->operation <= 0x69)
+                {
+                    traits.usesNeighbors = true;
+                }
+                if (callback->operation == 0x6B || callback->operation == 0x6C)
+                {
+                    // A spawning particle is never on the start-of-step
+                    // path, so Spawn placement could only read absence.
+                    if (stageIndex == 0)
                     {
-                        customUpdateAge = true;
+                        return Result::UnsupportedBinary;
                     }
-                    if ((callback->operation >= 0x1A && callback->operation <= 0x1D) || callback->operation == 0x6A)
-                    {
-                        usesReadById = true;
-                    }
-                    if (callback->operation >= 0x67 && callback->operation <= 0x69)
-                    {
-                        usesNeighbors = true;
-                    }
-                    if (callback->operation == 0x6B || callback->operation == 0x6C)
-                    {
-                        // A spawning particle is never on the start-of-step
-                        // path, so Spawn placement could only read absence.
-                        if (stageIndex == 0)
-                        {
-                            return Result::UnsupportedBinary;
-                        }
-                        usesPath = true;
-                    }
-                    if (callback->operation == 0xC1)
-                    {
-                        // The solve runs after every particle's Update: never from Spawn.
-                        if (stageIndex == 0) return Result::UnsupportedBinary;
-                        constraints.used = true;
-                        constraints.scaled = binding.descriptor->typeId[15] == kLbScaledConstraintNode;
-                    }
-                    if (callback->operation == 0x70 || callback->operation == 0x72 || callback->operation == 0x75)
-                    {
-                        usesWorldField = true;
-                    }
-                    if (callback->operation == 0x76)
-                    {
-                        // The scene depth arrives through the World Field frame (EffectWorld).
-                        usesWorldField = true;
-                        usesSceneDepth = true;
-                    }
+                    traits.usesPath = true;
+                }
+                if (callback->operation == 0xC1)
+                {
+                    // The solve runs after every particle's Update: never from Spawn.
+                    if (stageIndex == 0) return Result::UnsupportedBinary;
+                    traits.solvesConstraints = true;
+                    traits.scaledConstraints = binding.descriptor->typeId[15] == kLbScaledConstraintNode;
+                }
+                if (callback->operation == 0x70 || callback->operation == 0x72 || callback->operation == 0x75)
+                {
+                    traits.usesWorldField = true;
+                }
+                if (callback->operation == 0x76)
+                {
+                    // The scene depth arrives through the World Field frame (EffectWorld).
+                    traits.usesWorldField = true;
+                    traits.usesSceneDepth = true;
                 }
             }
         }
@@ -783,14 +773,38 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
         stage.workStride = std::max(alignment, (stage.program.workBytes() + alignment - 1) & ~(alignment - 1));
         // Unchanged constants can be read directly from the shared bytecode.
         // Only connected stage inputs need mutable parameter defaults per slot.
-        const auto hasBoundInputs = std::any_of(stage.io.begin(), stage.io.end(), [](const auto& io) {
-            return io.kind == 0 && nonzero(io.root);
-        });
+        const auto hasBoundInputs = std::any_of(stage.io.begin(), stage.io.end(),
+            [](const auto& io) { return io.input != UINT32_MAX; });
         stage.defaultStride = hasBoundInputs ? stage.program.parameterValueCount() : 0;
-        perSlotVm[stageIndex] = stage.workStride + stage.defaultStride * sizeof(double) + sizeof(Instance);
-        if (perSlotVm[stageIndex] > kLbMaxCpuSystemBytes) return Result::InsufficientWork;
+        if (stage.workStride + stage.defaultStride * sizeof(double) + sizeof(Instance) > kLbMaxCpuSystemBytes)
+            return Result::InsufficientWork;
     }
     compactBindings();
+    return Result::Ok;
+}
+
+auto System::initialize(const CustomNodeDescriptor* registry, std::size_t registryCount, bool enableBatching,
+    std::shared_ptr<SystemTables> shared) -> Result
+{
+    initialBurst=burst;
+    warmupRemaining=warmupTime;
+    // The most this system may hold at full capacity: float columns (position, velocity, colour, size, life and the
+    // custom channels), double age and start time, id, active flag and active index. The per-slot VMs are added once
+    // the batches are decoded (#267): a stage the batch path runs keeps one shared VM, not one per slot.
+    auto totalMemory = std::size_t{(13 + static_cast<std::size_t>(customCount)) * sizeof(float) + 2 * sizeof(double) +
+        sizeof(std::uint64_t) + sizeof(std::uint8_t) + sizeof(std::uint32_t)} * capacity;
+    if (totalMemory > kLbMaxCpuSystemBytes) return Result::InsufficientWork;
+    const auto made = !shared;
+    if (made)
+    {
+        if (const auto built = buildTables(registry, registryCount); built != Result::Ok) return built;
+    }
+    else joinTables(std::move(shared));
+    static_cast<ProgramTraits&>(*this) = tables->traits;
+    boundInputs.resize(tables->inputCount);
+    if (tables->hasDrawRows) drawRows = std::make_unique<world_field::Matrix>(world_field::kLbIdentity);
+    if (usesEmitterMotion) emitterMotion = std::make_unique<EmitterMotion>();
+    if (usesWorldField) fieldSpace = std::make_unique<FieldSpace>();
     // Nearby Particles snapshot: four position/id lanes plus up to four lazily
     // built grid levels (bucket starts at about four slots each and an order).
     constexpr std::size_t neighborBytesPerSlot = 4 * sizeof(double) + sizeof(std::uint32_t) * (4 + NeighborIndex::maximumLevels * 5);
@@ -818,7 +832,7 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     constexpr std::size_t constraintBytesPerSlot = sizeof(std::uint32_t) + sizeof(std::pair<std::uint64_t, std::uint32_t>) +
         20 * sizeof(double) + 1 + sizeof(std::uint32_t) +
         8 * (sizeof(ConstraintLink) + 2 * sizeof(ConstraintLinkState) + 2 * (2 * sizeof(std::uint32_t) + sizeof(double)));
-    if (constraints.used)
+    if (solvesConstraints)
     {
         if (totalMemory > kLbMaxCpuSystemBytes || constraintBytesPerSlot > (kLbMaxCpuSystemBytes - totalMemory) / capacity)
         {
@@ -828,10 +842,19 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     }
     // Decode before allocating per-slot VM storage: isolated stages only need
     // one shared reference VM for ordered replay, not capacity copies.
-    if (enableBatching) buildBatches();
-    else for (auto& stage : stages) stage.planFallback = nonzero(stage.entry) ? CpuBatchFallback::Disabled : CpuBatchFallback::NotRun;
+    if (made && enableBatching) buildBatches();
+    else if (made)
+        for (auto& stage : tables->stages)
+            stage.planFallback = nonzero(stage.entry) ? CpuBatchFallback::Disabled : CpuBatchFallback::NotRun;
+    for (auto stage = 0u; stage < 2; ++stage) stages[stage].batched = plan(stage).enabled;
+    if (const auto& update = plan(1); update.enabled)
+    {
+        particleData.conditions.assign(update.conditionNodes.size(), {});
+        particleData.logical.assign(update.gateStates, {});
+        particleData.clocks.assign(update.extra().clocks.size(), {});
+    }
     // Slots (columns and per-slot VMs) are allocated as spawning needs them (reserveSlots).
-    slotVms = !sharedSpawn || !sharedUpdate;
+    slotVms = !plan(0).enabled || !plan(1).enabled;
     // #151: a byte per slot for each Compare node of the batched Update that remembers its last condition.
     totalMemory += (std::uint64_t{particleData.conditions.size()} +
         (std::uint64_t{particleData.logical.size()} + particleData.clocks.size()) * sizeof(double)) * capacity;
@@ -839,21 +862,25 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     // #267: only the stages that keep a VM per slot (not batched) cost memory per slot.
     for (auto stageIndex = 0u; stageIndex < 2 && slotVms; ++stageIndex)
     {
-        if ((stageIndex == 0 && sharedSpawn) || (stageIndex == 1 && sharedUpdate)) continue;
-        if (totalMemory > kLbMaxCpuSystemBytes || perSlotVm[stageIndex] > (kLbMaxCpuSystemBytes - totalMemory) / capacity)
+        if (plan(stageIndex).enabled) continue;
+        const auto& stage = tables->stages[stageIndex];
+        const auto perSlotVm = stage.workStride + stage.defaultStride * sizeof(double) + sizeof(Instance);
+        if (totalMemory > kLbMaxCpuSystemBytes || perSlotVm > (kLbMaxCpuSystemBytes - totalMemory) / capacity)
         {
             return Result::InsufficientWork;
         }
-        totalMemory += perSlotVm[stageIndex] * capacity;
+        totalMemory += perSlotVm * capacity;
     }
     particleData.initialize(0, customCount);
     // #127: a new particle's Orientation is the identity quaternion (w = 1).
     if (orientationChannel != kNoRenderChannel) particleData.customDefaults[orientationChannel + 3] = 1;
-    if (constraints.used)
+    if (solvesConstraints)
     {
-        if (const auto bound = constraints.bind(particleData, customCount); bound != Result::Ok) return bound;
-        constraints.core.recordBreaks = (eventPointKinds & kLbEventBroken) != 0;
-        constraints.reserve(capacity);
+        constraints = std::make_unique<ConstraintSolver>();
+        constraints->scaled = scaledConstraints;
+        if (const auto bound = constraints->bind(particleData, customCount); bound != Result::Ok) return bound;
+        constraints->core.recordBreaks = (eventPointKinds & kLbEventBroken) != 0;
+        constraints->reserve(capacity);
     }
     if (usesReadById) readSnapshot = std::make_unique<ParticleSnapshot>();
     if (usesNeighbors)
@@ -868,15 +895,19 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     }
     // Queues only for what the system can produce or receive: a prepared host keeps many idle worlds, and
     // queueCapacity entries of every queue in every system of each one cost gigabytes (Unity exit stalled on the free).
-    const auto publishes = std::any_of(std::begin(stages), std::end(stages), [](const Stage& stage) {
+    const auto publishes = std::any_of(tables->stages.begin(), tables->stages.end(), [](const StageTables& stage) {
         return std::any_of(stage.io.begin(), stage.io.end(), [](const Io& io) { return io.kind == 1 || io.kind == 3; });
     });
-    const auto receives = std::any_of(callbacks.begin(), callbacks.end(),
+    const auto receives = std::any_of(tables->callbacks.begin(), tables->callbacks.end(),
                                       [](const Callback& callback) { return callback.operation == 0x36; });
-    incoming.resize(receives ? queueCapacity : 0);
-    pending.resize(publishes ? queueCapacity : 0);
-    delivery.resize(publishes ? queueCapacity : 0);
-    events.resize(publishes ? queueCapacity : 0);
+    if (publishes || receives) queues = std::make_unique<EventQueues>();
+    if (receives) queues->incoming.resize(queueCapacity);
+    if (publishes)
+    {
+        queues->pending.resize(queueCapacity);
+        queues->delivery.resize(queueCapacity);
+        queues->events.resize(queueCapacity);
+    }
     return Result::Ok;
 }
 }

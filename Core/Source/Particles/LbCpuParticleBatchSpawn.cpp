@@ -1,30 +1,29 @@
 // The batched Spawn stage (#144 stage 4): each block's Spawn, then its first Update, and what both plans take from
-// the step's bound inputs. The plans are built in LbCpuParticleBatch.cpp.
+// the step's bound inputs. The plans are built in LbCpuParticleBatchBuild.cpp.
 #include "LbCpuParticlesInternal.h"
+#include "LbCpuParticleParallel.h"
 
 #include <algorithm>
 
 namespace liberafx::cpu_particle_detail {
-void System::refreshBatchInputs() noexcept
+void System::refreshBatchInputs(std::uint32_t stageIndex) noexcept
 {
-    for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
+    const auto& plan = this->plan(stageIndex);
+    auto& work = stageIndex == 1 ? *updateWork : *spawnWork;
+    work.frameFilled = 0; // also without bound inputs: the host's quality may have changed
+    work.uniformStatus = Result::Ok;
+    if (plan.uniforms.empty()) return;
+    // The same calls run() makes before every interpreted particle, once for the step.
+    for (const auto& io : tables->stages[stageIndex].io)
     {
-        auto& plan = stageIndex == 1 ? updateBatch : spawnBatch;
-        auto* reference = stageIndex == 1 ? sharedUpdate.get() : sharedSpawn.get();
-        plan.frameFilled = 0; // also without bound inputs: the host's quality may have changed
-        if (!plan.enabled || plan.uniforms.empty() || reference == nullptr) continue;
-        // The same calls run() makes before every interpreted particle, once for the step.
-        plan.uniformStatus = Result::Ok;
-        for (const auto& io : stages[stageIndex].io)
-        {
-            if (io.kind != 0 || !nonzero(io.root)) continue;
-            for (auto lane = 0u; lane < io.width && plan.uniformStatus == Result::Ok; ++lane)
-                plan.uniformStatus = reference->setUnconnectedParameter(io.node.data(), 0, static_cast<std::uint8_t>(lane), io.sampled[lane]);
-        }
-        if (plan.uniformStatus != Result::Ok) continue;
-        const auto* words = static_cast<const float*>((stageIndex == 1 ? sharedUpdateDefaults : sharedSpawnDefaults).data);
-        for (const auto& uniform : plan.uniforms) std::fill_n(plan.column(uniform.column), plan.width, words[uniform.word]);
+        if (io.input == UINT32_MAX) continue;
+        const auto& sampled = boundInputs[io.input];
+        for (auto lane = 0u; lane < io.width && work.uniformStatus == Result::Ok; ++lane)
+            work.uniformStatus = vms[stageIndex]->instance.setUnconnectedParameter(io.node.data(), 0, static_cast<std::uint8_t>(lane), sampled[lane]);
     }
+    if (work.uniformStatus != Result::Ok) return;
+    const auto* words = static_cast<const float*>(vms[stageIndex]->defaults.data);
+    for (const auto& uniform : plan.uniforms) std::fill_n(work.column(uniform.column), work.width, words[uniform.word]);
 }
 
 auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySnapshot& quality) noexcept -> Result
@@ -33,6 +32,7 @@ auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySna
     std::array<std::uint32_t, lanes> particles{}, updating{};
     const auto slots = static_cast<std::uint32_t>(particleData.slots);
     auto cursor = std::uint32_t{};
+    auto& spawnEvents = tables->works.workers[cpu_particle_parallel::currentLanes().worker].spawnEvents; // bindWork made them
     auto spawned = std::size_t{}, updated = std::size_t{}, spawnEnd = std::size_t{}; // recorded events of the block
     auto spawnSent = std::size_t{}, updateSent = std::size_t{}, sentEnd = std::size_t{}; // and what it published
     const auto commit = [&](std::uint32_t slot) noexcept {
@@ -64,7 +64,7 @@ auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySna
         }
         if (size == 0) return Result::InsufficientWork;
         spawnEvents.clear();
-        auto status = evaluateBatch(spawnBatch, particles.data(), size, time, quality, nullptr, nullptr, nullptr, &spawnEvents);
+        auto status = evaluateBatch(*spawnWork, particles.data(), size, time, quality, nullptr, nullptr, nullptr, &spawnEvents);
         spawned = 0;
         spawnEnd = updated = spawnEvents.points.size();
         spawnSent = 0;
@@ -74,12 +74,12 @@ auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySna
             auto updateCount = std::size_t{};
             for (auto p = 0u; p < size; ++p)
                 if (particleData.life[particles[p]] > 0) updating[updateCount++] = particles[p];
-            if (updateCount != 0) status = evaluateBatch(updateBatch, updating.data(), updateCount, time, quality,
+            if (updateCount != 0) status = evaluateBatch(*updateWork, updating.data(), updateCount, time, quality,
                 nullptr, nullptr, nullptr, &spawnEvents);
             if (status == Result::Ok)
             {
-                stages[0].path.batchedRuns += size;
-                stages[1].path.batchedRuns += updateCount;
+                stages[0].batchedRuns += size;
+                stages[1].batchedRuns += updateCount;
             }
         }
         if (status != Result::Ok)
@@ -91,7 +91,7 @@ auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySna
             spawned = updated = spawnEnd = 0;
             spawnSent = updateSent = sentEnd = 0;
             nextId = firstId;
-            spawnBatch.enabled = false;
+            stages[0].batched = false;
             for (auto p = 0u; p < size; ++p)
             {
                 const auto slot = particles[p];
@@ -106,7 +106,7 @@ auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySna
         {
             for (auto p = 0u; p < size; ++p) commit(particles[p]);
             droppedEvents += spawnEvents.extra;
-            if (spawnEvents.constraintSlot != UINT32_MAX) constraints.apply(spawnEvents.constraint);
+            if (spawnEvents.constraintSlot != UINT32_MAX) constraints->apply(spawnEvents.constraint);
         }
         count -= static_cast<std::uint32_t>(size);
     }

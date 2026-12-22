@@ -10,7 +10,9 @@
 #include "LbPhaseTimers.h"
 
 #include <algorithm>
+#include <atomic>
 #include <new>
+#include <thread>
 
 namespace liberafx {
 using namespace spawnable_host_detail;
@@ -29,6 +31,29 @@ auto groupRank(CpuGroupFallback value) noexcept -> int {
   default: return 0;
   }
 }
+
+// #384: which of the group's working columns a task uses. At most `count` tasks run at once (Threads::lanes), so a task
+// finds a free one at once; a parallel-for that runs more makes the others wait their turn.
+class WorkerSlots final {
+public:
+  explicit WorkerSlots(std::uint32_t count) noexcept : free_(count >= 32 ? ~0u : (1u << count) - 1u) {}
+  auto take() noexcept -> std::uint32_t {
+    for (auto free = free_.load(std::memory_order_relaxed);;) {
+      if (free == 0) {
+        std::this_thread::yield();
+        free = free_.load(std::memory_order_relaxed);
+        continue;
+      }
+      auto index = 0u;
+      while ((free >> index & 1u) == 0) ++index;
+      if (free_.compare_exchange_weak(free, free & ~(1u << index), std::memory_order_acquire, std::memory_order_relaxed)) return index;
+    }
+  }
+  void give(std::uint32_t index) noexcept { free_.fetch_or(1u << index, std::memory_order_release); }
+
+private:
+  std::atomic<std::uint32_t> free_;
+};
 
 struct GroupRun final {
   const std::uint32_t *chunks = nullptr; // chunk c runs steps [chunks[c], chunks[c + 1])
@@ -149,6 +174,10 @@ auto SpawnableHost::Impl::runCpuGroup() -> Result {
     taskCount = static_cast<std::uint32_t>(std::min<std::size_t>({steps.size(), particles / perTask,
                                                                    std::size_t{lanes.count()} * 4}));
   if (taskCount < 2 && reason == CpuGroupFallback::None) reason = CpuGroupFallback::Small;
+  // #384: working columns for the threads that may run at once, not for every task and every world.
+  const auto workers = std::min(taskCount, lanes.count());
+  if (reason == CpuGroupFallback::None && steps.front().world->prepareWorkers(workers) != Result::Ok)
+    reason = CpuGroupFallback::Small;
   if (steps.size() >= 2) {
     ++cpuGroupPath.groups;
     if (reason != CpuGroupFallback::None) ++cpuGroupPath.serialGroups;
@@ -194,7 +223,8 @@ auto SpawnableHost::Impl::runCpuGroup() -> Result {
       std::vector<PendingCpuStep> *steps;
       std::uint32_t tasks;
       Threads threads;
-    } access{&job, &steps, taskCount, lanes.threads};
+      WorkerSlots workers;
+    } access{&job, &steps, taskCount, lanes.threads, WorkerSlots(workers)};
     result = state.pool->withInstances(pendingCpuIds.data(), steps.size(), pendingCpuRoots.data(),
         [](void *context, Instance *const *roots, std::size_t) noexcept -> Result {
           auto &access = *static_cast<Access *>(context);
@@ -205,13 +235,17 @@ auto SpawnableHost::Impl::runCpuGroup() -> Result {
           parallelFor(access.threads, access.tasks, [](void *context, std::uint32_t index) noexcept {
             auto &access = *static_cast<Task *>(context)->access;
             // A world per thread: its systems run on one lane here (never nested).
-            const auto single = cpu_particle_parallel::LaneScope(cpu_particle_parallel::Lanes{});
+            const auto worker = access.workers.take();
+            auto own = cpu_particle_parallel::Lanes{};
+            own.worker = worker;
+            const auto single = cpu_particle_parallel::LaneScope(own);
             auto &steps = *access.steps;
             for (auto step = access.job->chunks[index]; step < access.job->chunks[index + 1]; ++step) {
               auto &pending = steps[step];
               pending.result = pending.world->advance(*access.job->roots[step], pending.time, pending.emitting,
                                                       pending.quality, pending.frameDelta);
             }
+            access.workers.give(worker);
           }, &task);
           return Result::Ok;
         }, &access);

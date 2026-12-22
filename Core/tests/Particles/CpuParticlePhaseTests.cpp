@@ -1,6 +1,7 @@
 // #316: Current Phase and Phase Time in a CPU particle stage return the phase of the effect or Spawnable instance the
 // particles belong to. The fixture (Tests/PhaseFixtures.cs) plays Start, Loop and End at the root and, at other times, in a
-// Spawnable instance. In each system the size holds what the Update stage's own nodes read and the position what the owner's
+// Spawnable instance; further instances start between those signals, so instances of one group, which share their plans and
+// working columns (#384), run in different phases in one step. In each system the size holds what the Update stage's own nodes read and the position what the owner's
 // nodes give through a Particle Input: x = the phase (1, 2, 3), y = Phase Time. The life is what Spawn read:
 // 1000 x phase + Phase Time. Batching on and off, 1, 2 and 8 lanes and a fixed step.
 #include "liberafx/engine/Host/LbSpawnableHost.h"
@@ -71,7 +72,7 @@ void compare(SpawnableHost& host, const SpawnableScope& scope, const Id& system,
         }
         if (index + 1 == count)
         {
-            if (select && phase != seen.phase) require(phase == seen.phase + 1 && particle.position[1] < seen.seconds,
+            if (select && phase != seen.phase) require(phase > seen.phase && particle.position[1] < seen.seconds,
                 "The owner's phases did not play in order, each from 0 s.");
             seen.phase = phase;
             seen.seconds = particle.position[1];
@@ -95,16 +96,21 @@ void play(const std::vector<std::uint8_t>& bytes, const Ids& ids, const Mode& mo
     options.cpuParticleBatching = mode.batching;
     if (mode.lanes > 1) options.threads = threads.threads();
     options.cpuParticlesPerLane = mode.lanes == 1 ? 1024 : 8;
+    options.instanceGroupParticlesPerTask = 1;
     auto host = std::unique_ptr<SpawnableHost>{};
     check(SpawnableHost::create(package, options, host));
-    auto seen = std::array<Seen, 4>{};
-    auto child = SpawnableScope{SpawnableScopeKind::Instance, {}, 0};
-    std::copy(ids[2].begin(), ids[2].end(), child.containerId);
+    auto seen = std::array<Seen, 2>{};
+    struct Child final {
+        SpawnableScope scope{SpawnableScopeKind::Instance, {}, 0};
+        std::array<Seen, 2> seen{};
+    };
+    auto children = std::vector<Child>{}; // the first plays every phase; a later one may go from Start to End
+    auto mixed = 0;
     for (auto frame = 0; frame < 180; ++frame)
     {
         switch (frame)
         {
-        case 20: check(host->fireGameSignal("start")); break;
+        case 20: case 60: case 90: case 115: case 150: check(host->fireGameSignal("start")); break;
         case 50: check(host->fireGameSignal("loop")); break;
         case 80: check(host->fireGameSignal("groupLoop")); break;
         case 110: check(host->fireGameSignal("end")); break;
@@ -113,19 +119,30 @@ void play(const std::vector<std::uint8_t>& bytes, const Ids& ids, const Mode& mo
         }
         check(host->advance(frame / 60.0, frame == 0 ? 0.0 : 1.0 / 60));
         for (auto event = SpawnableHostEvent{}; host->popEvent(event);)
-            if (event.kind == SpawnableHostEventKind::Spawn) child.instanceId = event.instanceId;
+            if (event.kind == SpawnableHostEventKind::Spawn)
+            {
+                auto& child = children.emplace_back();
+                std::copy(ids[2].begin(), ids[2].end(), child.scope.containerId);
+                child.scope.instanceId = event.instanceId;
+            }
         compare(*host, {}, ids[0], true, mode, seen[0]);
         compare(*host, {}, ids[1], false, mode, seen[1]);
-        if (child.instanceId == 0) continue;
-        compare(*host, child, ids[3], true, mode, seen[2]);
-        compare(*host, child, ids[4], false, mode, seen[3]);
+        for (auto& child : children)
+        {
+            compare(*host, child.scope, ids[3], true, mode, child.seen[0]);
+            compare(*host, child.scope, ids[4], false, mode, child.seen[1]);
+        }
+        if (children.size() > 1 && children.front().seen[0].phase != children.back().seen[0].phase) ++mixed;
     }
-    require(child.instanceId != 0, "The Spawnable Group did not start.");
+    require(children.size() == 5, "The Spawnable Group did not start five times.");
     if (mode.fixedStepRate == 0)
-        for (const auto index : {0, 2})
+    {
+        for (const auto* played : {&seen[0], &children.front().seen[0]})
             for (auto phase = 0; phase < 3; ++phase)
-                require(seen[index].phases[phase] && seen[index].births[phase] != 0, std::string(mode.name) +
+                require(played->phases[phase] && played->births[phase] != 0, std::string(mode.name) +
                     ": a phase was not played, or no particle was born in it.");
+        require(mixed > 60, std::string(mode.name) + ": the instances of the group were in one phase.");
+    }
     // Both stay on the batch path: an Enum Select that Current Phase drives has a plan for each phase (#151).
     auto effect = EffectStatistics{};
     auto systems = std::vector<SystemStatistics>{};

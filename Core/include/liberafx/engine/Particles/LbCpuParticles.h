@@ -72,9 +72,12 @@ static_assert(sizeof(CpuParticleEvent) == 88);
 // owning host; EffectWorld may exclusively hand eligible hosts to joined workers.
 class LIBERA_RUNTIME_CORE_API CpuParticleWorld final {
 public:
+    // group (#384): a world of the same payload, registry and batching whose programs, plans, Point Set table and
+    // working columns this one uses too; it must live as long as this one. The worlds of a group may advance at the same
+    // time only on different workers (prepareWorkers).
     static Result create(const std::uint8_t* payload, std::size_t bytes,
         const CustomNodeDescriptor* registry, std::size_t registryCount,
-        std::unique_ptr<CpuParticleWorld>& out, bool enableBatching = true) noexcept;
+        std::unique_ptr<CpuParticleWorld>& out, bool enableBatching = true, const CpuParticleWorld* group = nullptr) noexcept;
     ~CpuParticleWorld();
     const CustomNodeDescriptor* signalDescriptors(std::size_t& count) const noexcept;
     // Serialized host boundary only. IDs are copied, not borrowed; system
@@ -216,6 +219,12 @@ public:
     // Allocates every system's particle slots up to its capacity now (they otherwise grow as spawning needs them),
     // so later frames never grow them. Prepared pool hosts call it; InsufficientWork when memory runs out.
     Result reserveAllSlots() noexcept;
+    // #384: makes the working columns of `count` threads that will advance worlds of this group at the same time, each
+    // with its own cpu_particle_parallel::Lanes::worker below count. No world of the group may be advancing.
+    Result prepareWorkers(std::uint32_t count) noexcept;
+    // Bytes of the programs, plans and working columns this world counts for its group (reservedBytes and
+    // collectStatistics include them).
+    [[nodiscard]] std::uint64_t sharedBytes() const noexcept;
     bool canEmit() const noexcept;
     bool hasPendingRoutes() const noexcept;
     void clear() noexcept;
