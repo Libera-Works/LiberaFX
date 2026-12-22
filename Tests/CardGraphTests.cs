@@ -390,7 +390,7 @@ internal static class CardGraphTests
 
     private static string T(string key) => LiberaFx.Services.Settings.LocalizationService.Shared.Get("Procedural." + key);
 
-    private static void Proof(Control view, string name)
+    internal static void Proof(Control view, string name)
     {
         if (Environment.GetEnvironmentVariable("LIBERAFX_PROCEDURAL_UI_PROOF") is not { Length: > 0 } capture) return;
         Directory.CreateDirectory(capture);

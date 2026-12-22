@@ -292,6 +292,12 @@ writer at the join. `Tests/Fixtures/Procedural/PixelPrograms.json` holds its pro
 more were compared: each kind of node of today with six sets of values. They differ by at most 0.00002, except the two cases beyond
 ±65504. A value that a wire writes while playing gives the picture of the same value saved, for each of the 27 kinds that have pins.
 
+**As built, the costs in the editor** (test `--procedural-graphs`): the total stands above the picture in the Inspector, for Stack and
+Nodes. The marks stand on the cards and chips of Stack and under the pictures of Nodes; a chip shows its node that runs most.
+*Make this a texture* moves the picture's nodes into a new Procedural Texture of the material's resolution, with their pins and
+wires, and leaves one Texture Sample in the material. It is one undo step. Unused nodes that a texture cannot have stay in the
+material. It is not offered if the picture reads the particle, the scene or a texture, or if no node or slot is left.
+
 **The proof:** the dark flame from the reference video, built from nodes a user has: Stripes → Curve, displaced by Perlin
 noise; that picture is the map that displaces Worley cells; a Linear gradient → Curve is the mask; a Color Ramp with
 more than three keys gives the dark core and the bright rim.

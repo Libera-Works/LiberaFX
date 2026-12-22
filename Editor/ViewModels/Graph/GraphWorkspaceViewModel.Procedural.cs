@@ -32,6 +32,36 @@ public sealed partial class GraphWorkspaceViewModel
         ApplyProcedural(node, edited);
     }
 
+    /// <summary>
+    /// "Make this a texture": a new Procedural Texture beside <paramref name="material"/> has its picture, and the material
+    /// samples it. The wires to values of the picture go to the texture. One undo step.
+    /// </summary>
+    public GraphNodeViewModel MakePictureTexture(GraphNodeViewModel material)
+    {
+        if (!Nodes.Contains(material)) throw new InvalidOperationException("The procedural producer is not in this graph.");
+        if (PictureTexture.Of(Producer(material), Guid.NewGuid()) is not { } split)
+            throw new InvalidOperationException(LocalizationService.Shared.Get("PictureNodes.Cost.CannotMakeTexture"));
+        ValidateSpawnPlacement([split.Texture.Kind]);
+        var y = split.Texture.Y;
+        while (Nodes.Any(node => Math.Abs(node.X - split.Texture.X) < 300 && Math.Abs(node.Y - y) < 160)) y += 160;
+        var texture = new GraphNodeViewModel(this, GraphNodeDefinition.Find(split.Texture.Kind)!, split.Texture.Name, split.Texture.X, y,
+            id: split.Texture.Id, parameters: split.Texture.Parameters, childGraph: split.Texture.ChildGraph);
+        HashSet<string> Pins(GraphNodeSnapshot node) => GraphNodeViewModel.EffectiveDefinition(GraphNodeDefinition.Find(node.Kind)!, node.Parameters, node.ChildGraph)
+            .InputPorts!.Select(port => port.Id).ToHashSet(StringComparer.Ordinal);
+        var (stay, move) = (Pins(split.Material), Pins(split.Texture));
+        var slot = "texture" + split.Slot;
+        var leaving = Connections.Where(edge => edge.Target == material && edge.TargetPortId is { } port && (port == slot || !stay.Contains(port))).ToArray();
+        var commands = new List<IUndoableCommand>();
+        commands.AddRange(leaving.Select(edge => new RemoveGraphConnectionCommand(this, edge)));
+        commands.Add(new AddGraphNodeCommand(this, texture, Nodes.Count));
+        commands.Add(new SetProceduralGraphCommand(material, material.ChildGraph, split.Material.ChildGraph!, material.Parameters, split.Material.Parameters ?? []));
+        commands.AddRange(leaving.Where(edge => move.Contains(edge.TargetPortId!)).Select(edge =>
+            new AddGraphConnectionCommand(this, edge.Source, texture, targetPortId: edge.TargetPortId, sourcePortId: edge.SourcePortId)));
+        commands.Add(new AddGraphConnectionCommand(this, texture, material, targetPortId: slot, sourcePortId: texture.Definition.OutputPorts![0].Id));
+        ExecuteEdit(new CompositeUndoableCommand(LocalizationService.Shared.Get("PictureNodes.Cost.MakeTexture"), commands));
+        return texture;
+    }
+
     private static GraphNodeSnapshot Producer(GraphNodeViewModel node) => new(node.Id, node.BaseDefinition.Kind, node.Name, node.X, node.Y,
         node.PortType, node.BaseDefinition.PortCategory, ChildGraph: node.ChildGraph, Parameters: node.Parameters);
 

@@ -172,6 +172,13 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     /// <summary>How to read a picture of values, or empty when it is a picture of colours.</summary>
     public string PictureNote => _pictureNote;
     public bool HasPictureNote => _pictureNote.Length > 0;
+    private ViewModels.Procedural.PictureCostViewModel? _pictureCosts;
+    /// <summary>The costs of the picture this node is part of, or null.</summary>
+    internal ViewModels.Procedural.PictureCostViewModel? PictureCosts
+    {
+        get => _pictureCosts;
+        set => SetProperty(ref _pictureCosts, value);
+    }
     internal void SetPicture(IImage? picture, string problem = "", float? valueRange = null)
     {
         var note = valueRange is { } range ? LocalizationService.Shared.Get("Procedural.PictureValues", $"{range:0.###}") : "";

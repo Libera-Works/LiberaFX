@@ -91,6 +91,7 @@ public sealed partial class ProceduralWorkspaceView
         }
         Mark("Shared", cell.Shared);
         Mark("Unused", cell.Unused);
+        title.Children.Add(new CardRunsMark(_pictureCost, [.. cell.Rows.Select(row => r.Operations[row].Id)]) { Margin = new Thickness(6, 0, 0, 0) });
         var reads = string.Join(", ", cell.Rows.SelectMany(row => InputRows(r.Operations[row])).Except(cell.Rows).Select(Number).Distinct()
             .Order().Select(number => $"#{number}"));
         var names = new TextBlock

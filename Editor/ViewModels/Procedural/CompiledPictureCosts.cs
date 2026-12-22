@@ -26,7 +26,7 @@ public sealed class CompiledPictureCosts : IPictureCostSource
             var names = recipe.Operations.ToDictionary(op => op.Id, op => string.IsNullOrWhiteSpace(op.Name) ? ProceduralResourceSchema.PixelNames[op.Kind] : op.Name.Trim());
             return new(cost.Steps, cost.Noises, cost.Weight,
                 kind == "ProceduralTexture" && !cost.UsesTime ? PictureCostBorders.BakedOnce : PictureCostBorders.EveryPixel,
-                kind == "ProceduralMaterial" && cost.CanBecomeTexture,
+                cost.CanBecomeTexture && PictureTexture.Of(picture, Guid.NewGuid()) is not null,
                 cost.Nodes.ToDictionary(node => node.Key, node => new CardCost(node.Value.Runs, node.Value.Weight,
                     [.. node.Value.AskedBy.Select(asker => names.GetValueOrDefault(asker, ""))])));
         }

@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Procedural;
 
 namespace LiberaFx.Views.Procedural;
@@ -97,16 +98,19 @@ public sealed class PictureCostView : Button
     }
 }
 
-/// <summary>"runs 4 times" on a card that runs more than once. Its tooltip names the nodes that ask.</summary>
+/// <summary>
+/// "runs 4 times" on a card that runs more than once. Its tooltip names the nodes that ask. A chip of several cards shows
+/// the one that runs most.
+/// </summary>
 public sealed class CardRunsMark : Border
 {
     private readonly PictureCostViewModel _model;
-    private readonly Guid _card;
+    private readonly Guid[] _cards;
     private readonly TextBlock _text = new() { FontSize = 10.5 };
 
-    public CardRunsMark(PictureCostViewModel model, Guid card)
+    public CardRunsMark(PictureCostViewModel model, params Guid[] cards)
     {
-        (_model, _card) = (model, card);
+        (_model, _cards) = (model, cards);
         CornerRadius = new CornerRadius(4);
         Padding = new Thickness(5, 0);
         BorderThickness = new Thickness(1);
@@ -124,8 +128,9 @@ public sealed class CardRunsMark : Border
 
     private void Refresh()
     {
-        IsVisible = _model.CardMark(_card) is not null;
-        if (_model.CardMark(_card) is not var (cost, level)) return;
+        var most = _cards.Select(_model.CardMark).Where(mark => mark is not null).MaxBy(mark => mark!.Value.Cost.Runs);
+        IsVisible = most is not null;
+        if (most is not var (cost, level)) return;
         _text.Text = PictureNodeText.Get("Cost.Runs", cost.Runs);
         PictureNodeText.Describe(this, _text.Text, PictureCostLook.RunsHelp(cost, level));
         if (PictureCostLook.Colors(level) is var (fill, foreground)) (Background, BorderBrush, _text.Foreground) = (fill, fill, foreground);
@@ -136,4 +141,44 @@ public sealed class CardRunsMark : Border
             Bind(BorderBrushProperty, this.GetResourceObservable("EffectBorderBrush"));
         }
     }
+}
+
+/// <summary>The <see cref="CardRunsMark"/> of a node on the canvas.</summary>
+public sealed class NodeRunsMark : Decorator
+{
+    private GraphNodeViewModel? _node;
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        Observe(VisualRoot is null ? null : DataContext as GraphNodeViewModel);
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Observe(DataContext as GraphNodeViewModel);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        Observe(null);
+    }
+
+    private void Observe(GraphNodeViewModel? node)
+    {
+        if (ReferenceEquals(_node, node)) return;
+        if (_node is not null) _node.PropertyChanged -= OnNodeChanged;
+        _node = node;
+        if (_node is not null) _node.PropertyChanged += OnNodeChanged;
+        Show();
+    }
+
+    private void OnNodeChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(GraphNodeViewModel.PictureCosts)) Show();
+    }
+
+    private void Show() => Child = _node?.PictureCosts is { } costs ? new CardRunsMark(costs, _node.Id) : null;
 }

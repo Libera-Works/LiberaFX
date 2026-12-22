@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:viewsControls="using:LiberaFx.Views.Controls"
              xmlns:viewsGraph="using:LiberaFx.Views.Graph"
+             xmlns:viewsProcedural="using:LiberaFx.Views.Procedural"
              xmlns:vmGraph="using:LiberaFx.ViewModels.Graph"
              xmlns:graph="using:LiberaFx.Models.Graph"
              x:Class="LiberaFx.Views.Graph.GraphNodeView"
@@ -429,6 +430,7 @@
                                 <Image x:Name="NodePicture" Source="{Binding Picture}" Stretch="Uniform" />
                             </Grid>
                         </Border>
+                        <viewsProcedural:NodeRunsMark HorizontalAlignment="Center" />
                         <TextBlock Text="{Binding PictureNote}" IsVisible="{Binding HasPictureNote}" TextWrapping="Wrap" TextAlignment="Center"
                                    ToolTip.Tip="{DynamicResource Text.Procedural.PictureValuesHelp}"
                                    FontSize="{DynamicResource EditorSmallFontSize}"

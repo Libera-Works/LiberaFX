@@ -6,13 +6,14 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Procedural;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.ViewModels.Procedural;
 using LiberaFx.Views.Procedural;
 
 namespace LiberaFx.Views.Graph;
 
 /// <summary>
 /// #114: the small picture of its result on each node of the graph on the canvas, when that is the graph of a Procedural
-/// Texture, Material or Model. Pictures follow every edit; one whose program did not change is not drawn again.
+/// Texture, Material or Model, and the mark of a node that runs more than once (#357). Pictures follow every edit; one whose program did not change is not drawn again.
 /// </summary>
 internal sealed class CardGraphPictures
 {
@@ -20,7 +21,11 @@ internal sealed class CardGraphPictures
     private GraphWorkspaceViewModel? _graph;
     private CancellationTokenSource? _work;
     private bool _queued;
+    private readonly CompiledPictureCosts _costs = new();
+    private readonly PictureCostViewModel _marks;
     private readonly Dictionary<GraphNodeViewModel, (string Key, Bitmap? Picture)> _drawn = [];
+
+    public CardGraphPictures() => _marks = new(_costs);
 
     /// <summary>Follows <paramref name="graph"/>; null stops and frees the pictures.</summary>
     public void Attach(GraphWorkspaceViewModel? graph)
@@ -56,6 +61,7 @@ internal sealed class CardGraphPictures
         foreach (var node in _drawn.Keys.Where(which).ToArray())
         {
             node.SetPicture(null);
+            node.PictureCosts = null;
             _drawn[node].Picture?.Dispose();
             _drawn.Remove(node);
         }
@@ -69,6 +75,8 @@ internal sealed class CardGraphPictures
         var current = graph.Nodes.ToHashSet();
         Forget(node => !current.Contains(node));
         if (graph.CardPictureSource() is not { } source) return;
+        _costs.Show(source.Owner);
+        foreach (var node in current.Where(node => node.HasPicture)) node.PictureCosts = _marks;
         if (!PreviewNativeLibrary.TryResolveLibraryPath(out _, out var missing))
         {
             foreach (var node in current.Where(node => node.HasPicture)) node.SetPicture(null, missing ?? "");

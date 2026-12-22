@@ -229,6 +229,7 @@ internal static class Program
             InitializeIsolatedUi();
             ProceduralGraphTests.Run();
             CardGraphTests.Run();
+            LiberaFx.Tests.PictureTextureTests.Run();
             return;
         }
         if (args is ["--picture-node-controls"] or ["--picture-node-controls", _])

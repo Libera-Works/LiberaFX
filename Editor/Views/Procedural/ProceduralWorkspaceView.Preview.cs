@@ -12,6 +12,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Procedural;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.ViewModels.Procedural;
 using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Procedural;
@@ -28,6 +29,8 @@ public sealed partial class ProceduralWorkspaceView
     private readonly Button _previewModeResult = new() { MinHeight = 22, Height = 22, Padding = new Thickness(7, 1), FontSize = 11 };
     private readonly Button _previewModeSelected = new() { MinHeight = 22, Height = 22, Padding = new Thickness(7, 1), FontSize = 11 };
     private bool _previewSelectedStage;
+    private readonly CompiledPictureCosts _costs = new();
+    private readonly PictureCostViewModel _pictureCost;
     private readonly TextBlock _texturePreviewStatus = new() { FontSize = 11, TextWrapping = TextWrapping.Wrap };
     private readonly NumericUpDown _texturePreviewTime = new() { Minimum = 0, Maximum = 1_000_000, Value = 0, Increment = .1m, ShowButtonSpinner = false, Width = 68, Height = 26, MinHeight = 26, Padding = new Thickness(6, 3), VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
     private readonly IconButton _texturePreviewPlay = new() { Icon = Models.Appearance.EditorIcon.Play, Width = 26, Height = 26, MinWidth = 26, MinHeight = 26, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
@@ -74,6 +77,8 @@ public sealed partial class ProceduralWorkspaceView
         titleRow.Children.Add(_texturePreviewTitle);
         titleRow.Children.Add(modeSwitch);
         _texturePreview.Children.Add(titleRow);
+        _pictureCost.TextureRequested += () => _workspace.RunAuthoringAction(() => _workspace.MakePictureTexture(_node));
+        _texturePreview.Children.Add(new PictureCostView(_pictureCost) { Name = "PictureCost" });
         _texturePreview.Children.Add(image);
         var controls = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*"), ColumnSpacing = 6 };
         Grid.SetColumn(_texturePreviewTime, 1);
@@ -142,6 +147,8 @@ public sealed partial class ProceduralWorkspaceView
             title = $"{title} · {stageTitle}";
         }
         _texturePreviewTitle.Text = title;
+        _costs.Show(new GraphNodeSnapshot(_nodeId, _node.BaseDefinition.Kind, _node.Name, 0, 0, _node.PortType,
+            _node.BaseDefinition.PortCategory, ChildGraph: _node.ChildGraph, Parameters: _node.Parameters));
         ToolTip.SetTip(_texturePreviewTime, T("PreviewTime"));
         ToolTip.SetTip(_texturePreviewPlay, T("PreviewPlay"));
         QueueTexturePreview();

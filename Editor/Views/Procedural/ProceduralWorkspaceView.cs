@@ -44,6 +44,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
 
     public ProceduralWorkspaceView()
     {
+        _pictureCost = new(_costs);
         IsVisible = false;
         Focusable = true;
         ContextRequested += (_, e) => e.Handled = true;
@@ -287,6 +288,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 titleRow.Children.Add(badge);
             }
         }
+        if (!Model && index >= 0 && stageId is { } card) titleRow.Children.Add(new CardRunsMark(_pictureCost, card) { Margin = new Thickness(6, 0, 0, 0) });
         header.Children.Add(titleRow);
 
         if (canPreview)
