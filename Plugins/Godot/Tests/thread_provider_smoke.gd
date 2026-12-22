@@ -3,12 +3,14 @@ extends SceneTree
 # #251 (docs/design/thread-provider.md): LIBERA FX runs on Godot's WorkerThreadPool (form A), with the number of threads
 # from Project Settings > Libera Fx > Threads > Lanes. 120 CPU Particle effects of four sizes advance 120 frames in one
 # shared effect world on 1, 2 and 8 threads: every particle of every effect must be equal bit for bit. Then 100
-# Fountain effects (1000 particles each) are timed on one thread and on the automatic number of threads.
+# Fountain effects (1000 particles each) play on one thread and on the automatic number of threads, and 1,000 small effects
+# from their own _process: a few frames. run-godot-smokes.py --timings (LIBERAFX_SMOKE_TIMINGS=1) times them, steady state.
 # Fixtures: the native ctest's batch folder (CpuFountain-100/512/1000/10000 .lfxp and .id) next to this script.
 # Requires LIBERAFX_GODOT_TEST_HOOKS (_test_read_cpu_particles).
 
 const NAMES := ["CpuFountain-100", "CpuFountain-512", "CpuFountain-1000", "CpuFountain-10000"]
 const SETTING := "libera_fx/threads/lanes"
+var timings := OS.get_environment("LIBERAFX_SMOKE_TIMINGS") == "1"
 var packages := []
 var systems := []
 
@@ -55,10 +57,14 @@ func run() -> void:
 		fountains.append(2)
 	# Steady state (#256): 180 frames (the fountain's 3 s lifetime) fill the effects, the next 150 are timed.
 	for lanes in [1, 0]:
-		await play(fountains, lanes, 30, false)
-		var timed: Dictionary = await play(fountains, lanes, 150, false, 180)
+		if timings:
+			await play(fountains, lanes, 30, false)
+		var timed: Dictionary = await play(fountains, lanes, 150 if timings else 4, false, 180 if timings else 0)
 		if timed.is_empty():
 			return
+		if not timings:
+			print("thread_provider_smoke: 100 Fountain effects play, not timed (%d lanes used)" % timed["lanes"])
+			continue
 		print("thread_provider_smoke: timing, 100 Fountain effects, %s: world advance %.3f ms per frame, advance_together call %.3f ms per frame" %
 			["one thread" if lanes == 1 else "automatic threads", timed["advance_ms"], timed["process_ms"]])
 	# #256: 1,000 small effects queued by their own _process into the shared world (the queue's duplicate check is a
@@ -66,11 +72,11 @@ func run() -> void:
 	var crowd := []
 	for i in 1000:
 		crowd.append(0)
-	var queued: Dictionary = await play_queued(crowd, 180, 150)
+	var queued: Dictionary = await play_queued(crowd, 180 if timings else 2, 150 if timings else 2)
 	if queued.is_empty():
 		return
-	print("thread_provider_smoke: timing, 1000 small effects queued by _process, automatic threads: process %.3f ms per frame, %d effects advanced together" %
-		[queued["process_ms"], queued["effects"]])
+	print("thread_provider_smoke: %s1000 small effects queued by _process, automatic threads: %s, %d effects advanced together" %
+		["timing, " if timings else "", "process %.3f ms per frame" % queued["process_ms"] if timings else "not timed", queued["effects"]])
 	print("thread_provider_smoke: passed")
 	quit(0)
 

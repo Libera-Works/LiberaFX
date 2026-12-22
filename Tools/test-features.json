@@ -80,6 +80,7 @@
       "Plugins/Godot/LiberaShaders.manifest.json",
       "Plugins/Godot/Tests/smokes.json",
       "Plugins/Godot/Tests/liberafx_test_capture.gd",
+      "Plugins/Godot/Tests/liberafx_test_pixels.gd",
       "Plugins/Unity/Editor/Tests/LiberaTestCapture.cs",
       "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/LiberaTestCapture.h",
       "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/LiberaTestFrame.h",
@@ -4247,6 +4248,7 @@
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuMaterialParameters.*",
         "Plugins/Godot/src/Renderer/LiberaFxGodotMaterialParameter*",
         "Plugins/Godot/Tests/material_parameter_smoke.gd",
+        "Plugins/Godot/Tests/test_pixels_smoke.gd",
         "Plugins/Godot/Tests/material_parameter_timing_smoke.gd",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuInstanceParameters.usf",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Public/LiberaParams/Parameters.ush",
@@ -4270,7 +4272,7 @@
         "dotnet": ["--material-parameters", "--material-parameters-ui", "--project-settings"],
         "ctest": ["liberafx_draw_description_tests"],
         "unity": ["LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run"],
-        "godot": ["material_parameter_smoke", "shared_material_smoke"],
+        "godot": ["material_parameter_smoke", "shared_material_smoke", "test_pixels_smoke"],
         "unreal": ["Libera.Render.MaterialParameters", "Libera.GPU.CpuSprites.Parity"]
       },
       "smoke": {

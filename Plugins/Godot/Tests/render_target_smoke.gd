@@ -76,14 +76,12 @@ func framebuffer() -> bool:
 	if player == null:
 		return false
 	var image: Image = load("res://liberafx_test_capture.gd").save(scene.viewport.get_texture().get_image(), "scene-viewport")
-	var count := 0
+	var lit: PackedInt32Array = load("res://liberafx_test_pixels.gd").where(image, func(color: Color) -> bool:
+		return maxf(color.r, maxf(color.g, color.b)) > 0.02)
+	var count := lit.size()
 	var sum := Vector2.ZERO
-	for y in range(image.get_height()):
-		for x in range(image.get_width()):
-			var color := image.get_pixel(x, y)
-			if maxf(color.r, maxf(color.g, color.b)) > 0.02:
-				count += 1
-				sum += Vector2(x, y)
+	for at in lit:
+		sum += Vector2(at % image.get_width(), at / image.get_width())
 	framebuffer_centroid = sum / maxf(count, 1)
 	save(image, "framebuffer-default")
 	print("OBS framebuffer-default: pixels ", count, " centroid ", framebuffer_centroid)
@@ -124,16 +122,14 @@ func distortion(name: String, game_texture: bool) -> bool:
 		if not check(gpu_draws > 0, label + ": the CPU sprite under the target is built on the GPU (%d)" % gpu_draws):
 			return false
 	var changed := 0
-	var drawn_in_scene := 0
-	for y in range(SIZE.y):
-		for x in range(SIZE.x):
-			var a := before.get_pixel(x, y)
-			var b := after.get_pixel(x, y)
-			if absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b) > 0.05:
-				changed += 1
-			# A sprite drawn into the scene would tint the grey/white board; the composite only moves texels.
-			if absf(b.r - b.g) > 0.05 or absf(b.g - b.b) > 0.05:
-				drawn_in_scene += 1
+	if before.get_data() != after.get_data():
+		for y in range(SIZE.y):
+			for x in range(SIZE.x):
+				var a := before.get_pixel(x, y)
+				var b := after.get_pixel(x, y)
+				if absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b) > 0.05:
+					changed += 1
+	var drawn_in_scene := tinted_pixels(after)
 	save(before, name + "-before")
 	save(after, name + ("-game" if game_texture else "-runtime"))
 	var texels := 0
@@ -217,12 +213,7 @@ func layer(name: String, occluded: bool) -> bool:
 	if player == null:
 		return false
 	var after: Image = load("res://liberafx_test_capture.gd").save(scene.viewport.get_texture().get_image(), "scene-viewport")
-	var tinted := 0
-	for y in range(SIZE.y):
-		for x in range(SIZE.x):
-			var b := after.get_pixel(x, y)
-			if absf(b.r - b.g) > 0.05 or absf(b.g - b.b) > 0.05:
-				tinted += 1
+	var tinted := tinted_pixels(after)
 	save(after, name + ("-occluded" if occluded else "-layer"))
 	var bytes := rd.texture_get_data(texture, 0)
 	var texels := 0
@@ -253,6 +244,12 @@ func layer(name: String, occluded: bool) -> bool:
 	# The Engine Material writes R = -0.25: signed values reach the slot (Forward+: the Mobile renderer's colour buffer
 	# keeps no negative values).
 	return name != "slot-engine-material" or RenderingServer.get_current_rendering_method() != "forward_plus" or check(negative > 20, label + ": signed values reach the slot (%d)" % negative)
+
+
+# A sprite drawn into the scene would tint the grey/white board; the composite only moves texels.
+func tinted_pixels(image: Image) -> int:
+	return load("res://liberafx_test_pixels.gd").where(image, func(color: Color) -> bool:
+		return absf(color.r - color.g) > 0.05 or absf(color.g - color.b) > 0.05).size()
 
 
 # The assets the #132 fixtures name: a green unshaded cube, a white ribbon texture and the Engine Material.

@@ -71,7 +71,6 @@ func run() -> void:
 			quit(1)
 			return
 	compatibility = RenderingServer.get_rendering_device() == null
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED) # some five thousand frames
 	var environment := WorldEnvironment.new()
 	environment.environment = Environment.new()
 	environment.environment.background_mode = Environment.BG_COLOR
@@ -272,16 +271,8 @@ func particle_color(renderer: String, how: String) -> void:
 		return
 	await step(players, 90)
 	var image := await picture(what.replace(" ", "_").replace("(", "").replace(")", ""))
-	var lit := 0
-	var other := 0
-	for y in range(0, image.get_height(), 2):
-		for x in range(0, image.get_width(), 2):
-			var shown := image.get_pixel(x, y)
-			if shown.r < 0.5:
-				continue
-			lit += 1
-			if shown.g < 0.9 or shown.b < 0.9:
-				other += 1
+	var lit := where(image, func(shown: Color) -> bool: return shown.r >= 0.5, Vector2i(2, 2)).size()
+	var other := where(image, func(shown: Color) -> bool: return shown.r >= 0.5 and (shown.g < 0.9 or shown.b < 0.9), Vector2i(2, 2)).size()
 	print("OBS %s: %d lit pixels, %d not white" % [what, lit, other])
 	# A metaball is one shape per effect, half as many pixels.
 	check(lit > (200 if what.contains("metaball") else 400), "%s draws (%d pixels)" % [what, lit])
@@ -463,49 +454,52 @@ func surface(renderer: String, kind: String, mode: String, body: String, expecte
 		return
 	await step(players, 90)
 	var image := await picture(what.replace(" ", "_").replace(",", ""))
-	var drawn := 0
+	var covered := where(image, func(shown: Color) -> bool: return not near(linear(shown), Vector3(0.25, 0.0, 0.5)), Vector2i(1, 3))
+	var drawn := covered.size()
 	var wrong := 0
 	var first := ""
-	for y in range(0, image.get_height(), 3):
-		for x in image.get_width():
-			var pixel_shown := image.get_pixel(x, y).srgb_to_linear()
-			var shown := Vector3(pixel_shown.r, pixel_shown.g, pixel_shown.b)
-			if near(shown, Vector3(0.25, 0.0, 0.5)):
-				continue
-			drawn += 1
-			if near(shown, expected) and not (kind == "masked" and x % 16 < 8):
-				continue
-			wrong += 1
-			if first.is_empty():
-				first = "%s at (%d, %d)" % [shown, x, y]
+	for at in covered:
+		var x := at % image.get_width()
+		var y := at / image.get_width()
+		var shown := linear(image.get_pixel(x, y))
+		if near(shown, expected) and not (kind == "masked" and x % 16 < 8):
+			continue
+		wrong += 1
+		if first.is_empty():
+			first = "%s at (%d, %d)" % [shown, x, y]
 	print("OBS %s: %d pixels, %d wrong %s" % [what, drawn, wrong, first])
 	if kind == "procedural cut":
-		cut_edge(image, what)
+		cut_edge(image, covered, what)
 	check(drawn > 90, "%s: the effects draw (%d pixels)" % [what, drawn])
 	check(wrong == 0, "%s: %d of %d pixels do not blend as the material says %s, the first %s" % [what, wrong, drawn, expected, first])
 	await finish(players)
 
 
 # #343: opacity rises with U over a sprite (0.4 wide, a Direct Draw 1); pixels below the cutoff 0.25 are left out, the others are there.
-func cut_edge(image: Image, what: String) -> void:
+func cut_edge(image: Image, covered: PackedInt32Array, what: String) -> void:
 	var width := 1.0 if "direct" in what else 0.4
 	var step_u := camera.size / image.get_height() / width
 	var seen := 0
 	for place: float in PLACES:
 		var first := 9.0
-		for y in range(0, image.get_height(), 3):
-			for x in image.get_width():
-				var u := ((x + 0.5 - image.get_width() / 2.0) * camera.size / image.get_height() - place) / width + 0.5
-				if absf(u - 0.5) > 1.0:
-					continue
-				var shown := image.get_pixel(x, y).srgb_to_linear()
-				if not near(Vector3(shown.r, shown.g, shown.b), Vector3(0.25, 0.0, 0.5)):
-					first = minf(first, u)
+		for at in covered:
+			var u := ((at % image.get_width() + 0.5 - image.get_width() / 2.0) * camera.size / image.get_height() - place) / width + 0.5
+			if absf(u - 0.5) <= 1.0:
+				first = minf(first, u)
 		if first > 2.0:
 			continue # outside the picture, or no particle yet
 		seen += 1
 		check(first > 0.249 and first - step_u < 0.251, "%s: the cut edge at %.1f is at U = 0.25, the first pixel at %.3f" % [what, place, first])
 	check(seen >= 2, "%s: %d sprites with a cut edge" % [what, seen])
+
+
+func where(image: Image, holds: Callable, every: Vector2i) -> PackedInt32Array:
+	return load("res://liberafx_test_pixels.gd").where(image, holds, every)
+
+
+func linear(shown: Color) -> Vector3:
+	var color := shown.srgb_to_linear()
+	return Vector3(color.r, color.g, color.b)
 
 
 func near(shown: Vector3, expected: Vector3) -> bool:

@@ -129,7 +129,7 @@ GODOT_SMOKES = {
              'env': {'LIBERAFX_X': '{fixtures}|{artifacts}'}, 'args': ['{project}']},
     'bad': {}, 'crash': {'realTime': True}, 'skipped': {}, 'wrong': {}, 'slow': {'timeoutSeconds': 1},
     'lost': {'window': True, 'd3d12': ['mobile']}, 'missing': {'files': [{'from': 'none.lfxp', 'to': 'x'}]},
-    'plain': {'extension': False, 'timed': True}, 'editor': {'driver': ['--drive', '{godot}']}, 'manual': {'manual': True}}
+    'plain': {'extension': False, 'timed': True, 'timings': True}, 'editor': {'driver': ['--drive', '{godot}']}, 'manual': {'manual': True}}
 
 
 def godot_repository(root: Path) -> Path:
@@ -193,6 +193,14 @@ def godot(root: Path) -> None:
     code, text = bench.run(*arguments, '--smokes', 'good', '--rendering-driver', 'd3d12')
     check(code == 0 and {name: row['Result'] for name, row in results(output, 'Smoke').items()} == {'good mobile.d3d12': 'SKIP', 'good forward_plus.d3d12': 'SKIP'},
           f'Godot: a run with Direct3D 12 only, skipped where Godot used Vulkan: {text[-300:]}')
+    # Full timings only when asked for, and then under the measuring lock and without captures.
+    check(all('LIBERAFX_SMOKE_TIMINGS' not in call['env'] for call in bench.calls()), 'Godot: a normal run times nothing')
+    code, text = bench.run(*arguments, '--timings')
+    check(code == 0 and set(results(output, 'Smoke')) == {'plain mobile'} and bench.calls()[-1]['env'].get('LIBERAFX_SMOKE_TIMINGS') == '1'
+          and "'measure' taken" in text and "'godot' taken" in text and bench.locks_free(), f'Godot: --timings runs the smokes that have timings: {text[-300:]}')
+    code, text = bench.run(*arguments, '--smokes', 'good', '--renderers', 'mobile', '--timings', LIBERAFX_TEST_CAPTURES=str(root / 'none'))
+    check(code == 0 and set(results(output, 'Smoke')) == {'good mobile'} and 'LIBERAFX_TEST_CAPTURE_DIR' not in bench.calls()[-1]['env'],
+          f'Godot: --timings with a named smoke, which captures nothing then: {text[-300:]}')
     code, text = bench.run(*arguments, '--smokes', 'goood')
     check(code == 1 and 'Not in smokes.json: goood' in text, 'Godot: an unknown smoke is refused')
 

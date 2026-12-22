@@ -6,17 +6,18 @@ extends SceneTree
 # particles a child, about 100 alive). With 1, 4, 16 and 64 children (sparse: 60):
 # the compute lists, simulation dispatches and uploads per frame (test hooks) and the wall-clock ms per frame (steady
 # state after the 2 s particle life), each with the systems of one template batched (one pool, one dispatch per kernel) and
-# unbatched (_test_set_gpu_batching(false)). The milliseconds count only from a run under the measure lock.
+# unbatched (_test_set_gpu_batching(false)). A normal run plays a few frames of each case, for the counts and checks;
+# run-godot-smokes.py --timings (LIBERAFX_SMOKE_TIMINGS=1) gives the milliseconds, under the measure lock.
 # Correctness: 16 children stepped by hand at 1/60 s for 90 frames hold the same particle bytes batched and unbatched, and
 # the batched run takes fewer simulation dispatches. #309 (docs/design/gpu-live-particles.md): both ways also equal the same
 # run with every simulation dispatch over every slot (_test_set_gpu_live_only(false)), in fewer thread groups; with
 # gpu-children-dense.lfxp (4,096 particles a child, 33 or 34 a frame) one spawn range crosses the end of the ring.
 # LIBERAFX_GPU_LIVE_CASES="<absolute package path>=<children>;...": only the timings of these cases, which
 # Tools/Benchmarks/measure-gpu-live.py starts under the measure lock and reads (the "GPU-LIVE|" lines).
-const FRAMES := 120
 const LIVE_ROUNDS := 5
 const LIVE_FRAMES := 600
 const WARMUP := 150
+var timed := OS.get_environment("LIBERAFX_SMOKE_TIMINGS") == "1"
 var failures := 0
 
 
@@ -49,8 +50,10 @@ func run() -> void:
 		return
 	var batched_state: Array = await stepped_state(true)
 	var batched_dispatches: int = last_dispatches
+	var batched_groups: int = last_groups
 	var single_state: Array = await stepped_state(false)
 	var single_dispatches: int = last_dispatches
+	var single_groups: int = last_groups
 	print("gpu_children_smoke: 16 children, 90 frames: %d simulation dispatches unbatched, %d batched" % [single_dispatches, batched_dispatches])
 	if check(batched_state.size() == single_state.size() and batched_state.size() >= 16, "16 GPU systems read back (%d, %d)" % [batched_state.size(), single_state.size()]):
 		for index in batched_state.size():
@@ -58,8 +61,11 @@ func run() -> void:
 	check(batched_dispatches < single_dispatches, "batching takes fewer dispatches")
 	for item in [["gpu-children.lfxp", 90], ["gpu-children-dense.lfxp", 130]]:
 		for batching in [false, true]:
-			var live_state: Array = await stepped_state(batching, item[0], item[1])
-			var live_groups: int = last_groups
+			var live_state: Array = batched_state if batching else single_state # the first item is what played above
+			var live_groups: int = batched_groups if batching else single_groups
+			if item[0] != "gpu-children.lfxp":
+				live_state = await stepped_state(batching, item[0], item[1])
+				live_groups = last_groups
 			var full_state: Array = await stepped_state(batching, item[0], item[1], false)
 			var name: String = "%s, %s" % [item[0], "batched" if batching else "unbatched"]
 			print("gpu_children_smoke: %s, %d frames: %d thread groups over every slot, %d over the spawn ranges" % [name, item[1], last_groups, live_groups])
@@ -189,6 +195,8 @@ func live_timings(cases: String) -> void:
 
 
 func timings(batching: bool) -> void:
+	var warmup := WARMUP if timed else 4
+	var frames := 120 if timed else 4
 	for file in ["gpu-children.lfxp", "gpu-children-sparse.lfxp"]:
 		var player: Variant = make_player(file)
 		if player == null:
@@ -203,18 +211,18 @@ func timings(batching: bool) -> void:
 					check(fired == 0, "Child %d fires (result %d)" % [children, fired])
 					children += 1
 				await process_frame
-			for frame in WARMUP:
+			for frame in warmup:
 				await process_frame
 			player.call("_test_gpu_dispatch_counts")
 			var start := Time.get_ticks_usec()
-			for frame in FRAMES:
+			for frame in frames:
 				await process_frame
-			var ms := (Time.get_ticks_usec() - start) / 1000.0 / FRAMES
+			var ms := "%.3f ms per frame" % ((Time.get_ticks_usec() - start) / 1000.0 / frames) if timed else "not timed"
 			var counts: Dictionary = player.call("_test_gpu_dispatch_counts")
-			print("gpu_children_smoke: %s, %s, %d children, per frame %.1f compute lists, %.1f simulation dispatches, %.1f uploads; %.3f ms per frame" %
-				["batched" if batching else "unbatched", file, count, float(counts.lists) / FRAMES, float(counts.dispatches) / FRAMES, float(counts.uploads) / FRAMES, ms])
+			print("gpu_children_smoke: %s, %s, %d children, per frame %.1f compute lists, %.1f simulation dispatches, %.1f uploads; %s" %
+				["batched" if batching else "unbatched", file, count, float(counts.lists) / frames, float(counts.dispatches) / frames, float(counts.uploads) / frames, ms])
 			# Unbatched: one update dispatch per child and frame at least; batched: one per frame at least.
-			var least: int = count * FRAMES if not batching or count == 1 else FRAMES
+			var least: int = count * frames if not batching or count == 1 else frames
 			check(int(counts.dispatches) >= least, "%d children simulate on the GPU (%d dispatches)" % [count, int(counts.dispatches)])
 		player.queue_free()
 		await process_frame

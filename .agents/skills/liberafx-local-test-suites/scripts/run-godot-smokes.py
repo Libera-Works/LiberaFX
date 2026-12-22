@@ -3,6 +3,7 @@ Plugins/Godot/Tests/smokes.json, each with its own fixtures, renderers and envir
 
   python run-godot-smokes.py --godot-exe <console exe> --build-dir <godot build dir> --fixtures <regen-fixtures output>
       --output <work folder> [--smokes a,b | all] [--renderers mobile,forward_plus] [--test-bin <folder>] [--rendering-driver d3d12]
+      [--timings]
 
 Runs use the test project's rendering driver (Vulkan on Windows). A smoke with "d3d12": [renderers] runs again with
 Direct3D 12 for those, and reports SKIP {gpu:d3d12} where Godot cannot use it (#304). --rendering-driver d3d12 instead
@@ -11,10 +12,12 @@ Smokes marked testHooks need the GDExtension built with LIBERAFX_GODOT_TEST_HOOK
 Smokes with a "driver" are started by the editor test binary (CommentImageSmokeTests <driver args>), which plays the
 editor's side (execution debugger, PreviewHost) and launches Godot itself. --test-bin names the folder with that binary;
 when it is missing there, it is built there (default <work>/testbin) before the engine lock is taken.
+Smokes marked "timings" play a few frames of every case in a normal run, for their checks. --timings runs them (or those of
+--smokes) with their full timings, in ms per frame, under the measuring lock.
 Exit code 0 when every run passed. Use the console Godot executable: its stdout is the log (--log-file is unreliable).
 Smokes marked "window" open a real window; do not use the machine meanwhile.
 Godot runs with --fixed-fps 60 (each frame is a 1/60 s step, as Unity's captureFramerate = 60, so frame-time-dependent
-results do not change under load); "realTime": true in a smoke's entry opts it out. Smokes wait in frames, not wall-clock
+results do not change under load) and without vsync (Tests/project.godot); "realTime": true in a smoke's entry opts it out. Smokes wait in frames, not wall-clock
 time, for simulation. Driver smokes always run in real time (the editor and its pipes need it) and never get --fixed-fps."""
 import argparse
 import datetime
@@ -27,7 +30,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / 'Tools'))
-from liberatools import crash_dialogs, engine_lock, engine_run, files, paths, processes, test_captures, test_skips
+from liberatools import crash_dialogs, engine_lock, engine_run, files, paths, processes, quiet, test_captures, test_skips
 from liberatools.engine_run import Exit, Result, RunError
 
 GODOT = Path('Plugins/Godot')
@@ -49,7 +52,8 @@ class Runner:
         self.options, self.repo, self.output = options, options.repo, options.output
         manifest = json.loads((self.repo / GODOT / 'Tests/smokes.json').read_text(encoding='utf-8'))
         self.smokes: dict[str, dict] = manifest['smokes']
-        self.wanted = engine_run.choose(options.smokes, self.smokes, 'smokes.json')
+        self.wanted = engine_run.choose(options.smokes or ','.join(name for name, entry in self.smokes.items() if options.timings and entry.get('timings')),
+                                        self.smokes, 'smokes.json')
         self.renderers = engine_run.split_names(options.renderers)
         self.project, self.plain_project = self.output / 'project', self.output / 'project-plain'
         self.logs, self.artifacts = self.output / 'logs', self.output / 'artifacts'
@@ -157,9 +161,10 @@ class Runner:
     def measure(self, name: str, entry: dict, label: str, capture: str, log: Path, command: list[str], variables: dict, driver: str = '') -> None:
         seconds = entry.get('timeoutSeconds') or 180
         # #279: the smoke's images go to <captures>/godot/<smoke>.<renderer>; timed smokes never capture.
-        folder = None if entry.get('timed') else test_captures.open_capture(self.options.capture_name, capture)
+        folder = None if entry.get('timed') or self.options.timings else test_captures.open_capture(self.options.capture_name, capture)
         begin = time.monotonic()
-        ended = self.run(command, log, seconds, {**variables, **engine_run.capture_variable(folder)})
+        timings = {'LIBERAFX_SMOKE_TIMINGS': '1' if self.options.timings else None}   # never one left over from the caller
+        ended = self.run(command, log, seconds, {**variables, **engine_run.capture_variable(folder), **timings})
         result = Result(name, 'PASS' if ended.passed else 'FAIL', round(time.monotonic() - begin), variant=label)
         test_captures.complete_capture(folder, not ended.passed)
         if not ended.passed:
@@ -200,7 +205,8 @@ def main() -> int:
     parser.add_argument('--build-dir', **folder)
     parser.add_argument('--fixtures', **folder)
     parser.add_argument('--output', **folder)
-    parser.add_argument('--smokes', default='all')
+    parser.add_argument('--smokes', default='', help='default: all; with --timings those that have timings')
+    parser.add_argument('--timings', action='store_true', help='full timings (steady state, ms per frame), under the measuring lock')
     parser.add_argument('--renderers', default='')
     parser.add_argument('--rendering-driver', choices=['', 'd3d12'], default='')
     parser.add_argument('--test-bin', type=files.full_path)
@@ -210,18 +216,27 @@ def main() -> int:
     options = parser.parse_args()
     engine_run.open_output()
     crash_dialogs.disable_crash_dialogs()   # a crashed engine exits at once instead of waiting on the Windows crash dialog
+    locks = engine_lock.EngineLocks()
     try:
         runner = Runner(options)
         runner.build_test_program()
-        with engine_lock.EngineLocks().held('godot', 'Godot smoke run'):
+        if options.timings:   # they need a quiet machine (#269), so the measuring lock comes first
+            locks.enter('measure', 'Godot timings')
+        with locks.held('godot', 'Godot smoke run'):
             runner.stage()
             runner.import_project()
             for name in runner.wanted:
                 runner.run_smoke(name)
-        return runner.finish()
+        code = runner.finish()
+    except engine_lock.NotQuiet as error:
+        print(error, file=sys.stderr)
+        return quiet.NOT_STARTED
     except (RunError, engine_lock.LockTimeout) as error:
         print(error, file=sys.stderr)
         return 1
+    finally:
+        locks.exit('measure')
+    return code or (quiet.DISTURBED if locks.disturbed else 0)
 
 
 if __name__ == '__main__':

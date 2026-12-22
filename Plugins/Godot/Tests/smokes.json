@@ -11,6 +11,19 @@
   ],
   "schemaVersion": 1,
   "smokes": {
+    "test_pixels_smoke": {
+      "$comment": "liberafx_test_pixels.gd finds the same pixels as a plain loop over get_pixel.",
+      "extension": false,
+      "files": [],
+      "repoFiles": [],
+      "renderers": [
+        "gl_compatibility"
+      ],
+      "window": false,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 60
+    },
     "breakpoint_smoke": {
       "files": [],
       "repoFiles": [],
@@ -407,7 +420,8 @@
     },
     "thread_provider_smoke": {
       "timed": true,
-      "$comment": "#251 thread provider: 120 effects bit-identical on 1/2/8 WorkerThreadPool lanes; timing of 100 Fountain effects.",
+      "timings": true,
+      "$comment": "#251 thread provider: 120 effects bit-identical on 1/2/8 WorkerThreadPool lanes; 100 Fountain and 1,000 small effects play (timed with --timings).",
       "files": [
         {
           "from": "batch/CpuFountain-100.lfxp",
@@ -990,7 +1004,8 @@
       "realTime": true,
       "args": [],
       "timeoutSeconds": 600,
-      "$comment": "#274 gpu-children.lfxp: 1, 4, 16 and 64 instances of one Spawnable template with a GPU Particle; compute lists, simulation dispatches and uploads per frame and ms per frame (timings only under the measure lock)."
+      "$comment": "#274 gpu-children.lfxp: 1, 4, 16 and 64 instances of one Spawnable template with a GPU Particle; compute lists, simulation dispatches and uploads per frame (and ms per frame with --timings).",
+      "timings": true
     },
     "gpu_pool_scope_smoke": {
       "files": [
@@ -1016,7 +1031,8 @@
       "realTime": true,
       "args": [],
       "timeoutSeconds": 1800,
-      "$comment": "#278 the GPU children pool scope: 1 / 16 / 100 / 500 players of one package x 1 / 4 / 16 children, unbatched and pooled across players. By default only the checks: 16 x 4 children hold equal bytes both ways, and the emptied pool goes after its hold. LIBERAFX_POOL_SCOPE_TIMINGS=1 adds the timings (only under the measure lock); LIBERAFX_POOL_SCOPE_FILE limits them to one package."
+      "$comment": "#278 the GPU children pool scope: 1 / 16 / 100 / 500 players of one package x 1 / 4 / 16 children, unbatched and pooled across players. By default only the checks: 16 x 4 children hold equal bytes both ways, and the emptied pool goes after its hold. --timings adds the timings; LIBERAFX_POOL_SCOPE_FILE limits them to one package.",
+      "timings": true
     },
     "lod_renderers_smoke": {
       "files": [
