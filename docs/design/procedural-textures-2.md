@@ -309,6 +309,23 @@ What was learned with FXC on D3D11:
 - These gained nothing and are left out: a `switch` for the maths, common operations first, other ways to write a register, a
   branch hint, and a bit that says that a step's second row is empty.
 
+### Later: the four heights of a Normal Map in four lanes
+
+Normal Map evaluates its height at four places. A graph of 8 layers blended by masks has 82 steps, and 333 with a Normal Map:
+16.9 ms for a layer of 1,024 x 1,024 pixels instead of 3.9 (one GPU, D3D11). None of the 333 steps is a repeat. A part of the
+height that does not depend on the UV is already made once only.
+
+- **What an author can do today:** make the height a texture, unless a particle value drives it. The Normal Map then has 9 steps,
+  an *estimated* 0.3 to 0.5 ms; the texture read is not measured yet.
+- **A later step, in the compiler only.** A height is one number, which today fills four equal lanes. The compiler could put the
+  heights of the four places side by side in one register. All maths and curves then run once instead of four times. Noises,
+  patterns and Scroll UV still run four times. For the graph above that is about 204 steps and an *estimated* 12.5 ms, a
+  quarter less, with the same picture. Neither the packet nor the shader changes. It needs a height that is one number all
+  the way. Least certain is what a curve costs that reads four different positions. Worth building only if designers use Normal Map on
+  heavy heights that a particle drives.
+- **Not wanted:** three places instead of four (the picture leans to one side), and the screen's own differences (blocks of
+  2 x 2 pixels that change with the view, and neither a bake nor the preview on the CPU has them).
+
 ## 5. Places for tiles and shapes (#348)
 
 Every cell operation returns one row in the same order. This holds for the Noise card's Cells and for #348's hexagons, bricks,
