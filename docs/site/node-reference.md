@@ -2160,7 +2160,7 @@ This reference covers 473 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Camera Matrix `matrix`: `Matrix`, Valid `valid`: `Float`, Projection (mode, FOV or height, aspect, near) `projection`: `FloatX4`, Cut `cut`: `Float`
-- **Usable in:** Effect Graph
+- **Usable in:** Effect Graph, Spawnable Group
 - **Settings and defaults:**
   - View `view` (`string`): `"Game"`
 
@@ -2636,7 +2636,7 @@ This reference covers 473 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph
+- **Usable in:** Effect Graph, Spawnable Group
 - **Settings and defaults:**
   - Scope `scope` (`string`): `"Effect"`
   - Name `name` (`string`): `""`
@@ -2649,7 +2649,7 @@ This reference covers 473 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Signal`
 - **Outputs:** Then `then`: `Signal`
-- **Usable in:** Effect Graph
+- **Usable in:** Effect Graph, Spawnable Group
 - **Settings and defaults:**
   - Scope `scope` (`string`): `"Effect"`
   - Name `name` (`string`): `""`
@@ -2663,7 +2663,7 @@ This reference covers 473 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `value`: `Float`
 - **Outputs:** None
-- **Usable in:** Effect Graph
+- **Usable in:** Effect Graph, Spawnable Group
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
   - Type `valueType` (`PropertyValueType`): Float (0) — Options: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / Bool / World Position
@@ -2675,7 +2675,7 @@ This reference covers 473 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Signal `signal`: `Signal`
 - **Outputs:** None
-- **Usable in:** Effect Graph
+- **Usable in:** Effect Graph, Spawnable Group
 - **Settings and defaults:**
   - Scope `scope` (`string`): `"Effect"`
   - Name `name` (`string`): `""`

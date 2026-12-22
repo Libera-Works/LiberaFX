@@ -32,6 +32,9 @@ and `Converter/Cpu/SpawnableGroupPackage.cs`. Nothing in the engines changed.
 | Output Signal | Spawn Output (Signal) | a Signal output pin |
 | Owner Matrix | reads the node's **Matrix** input (a Live Spawn Input (Matrix) marked `effectOwner`) | a **Matrix** pin; unconnected = this effect's owner |
 | End automatically when idle | `GraphSnapshot.EndWhenIdle` on the copy | the instance ends by itself; Destroy (natural) fires |
+| Signal with a value | a second Spawn Input (live) or Spawn Output for the value | a second pin, `name: value` |
+| Game I/O inside a Graph Group or Spawnable Group | lifted to the root first (`InnerGameIoLowering`, #369) | as above |
+| Current Camera, global Game I/O | kept; the effect that is played lifts them to its own root | — |
 | Instance Game I/O | kept as is | — |
 | Sort Groups | copied to the node's `sortGroups` | — |
 | Resource identities | kept on the copy (ids remapped) | merged into the export (below) |
@@ -40,8 +43,6 @@ Some sources are refused with a clear message:
 
 - A Field, Topology or Attribute graph that has nodes.
 - On Destroy.
-- Current Camera inside the copy (Spawnable templates already refuse it).
-- A Game I/O type that has no Spawn I/O kind (only Matrix is input-only).
 
 Node ids in the copy are derived from the Effect node id and the source node id
 (`GroupCompilationResolver.Clone`). So the same file always gives the same copy for the same node, and pin ids stay
@@ -169,9 +170,7 @@ deep. Spawnable nesting stays limited to 12 levels.
 
 - Not supported in the source effect:
   - Field, Topology and Attribute graphs;
-  - On Destroy;
-  - Current Camera;
-  - root Game I/O that has no Spawn I/O kind.
+  - On Destroy.
 - The parent needs the source file to preview and export. Edits to the file reach open parents when the file is
   saved or the parent's tab is shown again, and always at CLI compile time.
 - Effect nodes whose effect holds Effect nodes (or Spawnable Groups) of its own, or uses engine resources (bound

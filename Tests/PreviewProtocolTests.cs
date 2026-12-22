@@ -206,6 +206,15 @@ internal static partial class PreviewProtocolTests
                 throw new InvalidOperationException("Nested graph did not use its owning Spawnable container.");
             }
         }
+        // #369: a Game I/O card inside a group is lifted to the root by the compile, so its change needs one.
+        var cardDef = LiberaFx.Models.Graph.GraphNodeDefinition.Find(new LiberaFx.Models.Graph.GraphNodeKind("InputProperty"))!;
+        var card = new LiberaFx.Models.Graph.GraphNodeSnapshot(Guid.NewGuid(), cardDef.Kind, "Power", 0, 0, cardDef.PortType, cardDef.PortCategory,
+            Parameters: [new("name", "string", JsonSerializer.SerializeToElement("Power")), new("value", "float", JsonSerializer.SerializeToElement(1d))]);
+        LiberaFx.Models.Graph.GraphSnapshot CardGraph(double value) => new([card with { Parameters =
+            [card.Parameters![0], card.Parameters[1] with { Value = JsonSerializer.SerializeToElement(value) }] }], []);
+        if (PackageParameterDelta.TryCreatePayload(new([spawn with { ChildGraph = CardGraph(1) }], []),
+            new([spawn with { ChildGraph = CardGraph(2) }], []), 127, out _))
+            throw new InvalidOperationException("A Game I/O card inside a group must be compiled again, not updated in place.");
         var itemId = Guid.NewGuid();
         var exposed = new LiberaFx.Models.Graph.GroupExposedItem(itemId, "Speed", "", "", 0, "parameter",
             [new(floatNode.Id, "value")]);

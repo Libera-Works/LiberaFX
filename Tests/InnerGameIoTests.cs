@@ -1,0 +1,333 @@
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using LiberaFx.Converter.Cpu;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Assets;
+using LiberaFx.Services.Preview;
+
+namespace LiberaFx.Tests;
+
+// #369 R4 (docs/design/root-as-spawnable.md §8): Game I/O and Current Camera cards inside Graph Groups, Spawnable Groups and
+// Effect nodes.
+internal static class InnerGameIoTests
+{
+    public static void Run()
+    {
+        Inputs();
+        Names();
+        Cameras();
+        Outputs();
+        SignalOutputs();
+        Nested();
+        EffectNodes();
+        Places();
+        PlaysInputs();
+        Console.WriteLine("PASS Game I/O inside groups (ports, names, cameras, value routes, Effect nodes, played inputs)");
+    }
+
+    private static void Inputs()
+    {
+        var (power, hit, ping) = (Node("InputProperty", ("name", "Power"), ("valueType", 2)), Node("InputSignal", ("name", "Hit"), ("valueType", 2)), Node("InputSignal", ("name", "Ping")));
+        var (sum, echo, done) = (Node("AddVector3"), Node("InstanceOutputSignal", ("name", "echo"), ("valueType", 2)), Node("OutputSignal", ("name", "Done")));
+        var group = Group([power, hit, ping, sum, echo, done], new(power.Id, sum.Id, "a", "value"), new(hit.Id, echo.Id, "signal", "then"),
+            new(hit.Id, echo.Id, "value", "value"), new(ping.Id, done.Id, "signal", "then"));
+        // The same cards in a Graph Group need no Spawn Input.
+        foreach (var graph in new[] { Started(group), new GraphSnapshot([Node("GraphGroup") with { ChildGraph = group.ChildGraph! with { Nodes = [power, sum], Connections = [group.ChildGraph.Connections[0]] } }], []) })
+        {
+            GraphValidator.Validate(graph);
+            var package = Compile(graph);
+            Require(package.GameIoPorts.Count(port => port.Name == "Power") == 1 && package.GameIoPorts.Single(port => port.Name == "Power") is { Width: 3, Kind: GameIoPortKind.InputProperty, IsSignalValue: false },
+                "an Input Property in a group is a port of the effect");
+            if (package.Templates.Count == 0) continue;
+            Require(Names(package) == "Done,Hit,Hit,Ping,Power", "every card has its port: " + Names(package));
+            var template = package.Templates.Single();
+            Require(template.LiveInputs!.Count == 2 && template.SignalInputs!.Count == 2 && template.SignalOutputs!.Count == 1 && package.ValueRoutes.Count == 0, "inputs are live, a Signal without a value needs no route");
+            var value = package.GameIoPorts.Single(port => port is { Name: "Hit", IsSignalValue: true });
+            Require(template.LiveInputs.Any(input => input.SourceNodeId == value.NodeId), "the group reads the port with the Signal's value");
+        }
+    }
+
+    private static void Names()
+    {
+        GraphNodeSnapshot Reads(int type, string kind = "InputProperty") => Node(kind, ("name", "Power"), ("valueType", type));
+        var (one, two) = (Group([Reads(0)]) with { Name = "One" }, Group([Reads(0)]) with { Name = "Two" });
+        var own = Reads(0);
+        Require(Names(Compile(new([own, one, two], []))) == "Power", "one name is one entry, wherever its cards are");
+        Refuses("one name with two types", "Power", () => Compile(new([own, Group([Reads(2)])], [])));
+        Refuses("one name with two kinds", "Input Signal", () => Compile(new([own, Group([Node("InputSignal", ("name", "Power"))])], [])));
+        Refuses("two cards of the root", "unique", () => Compile(new([own, Reads(0), one], [])));
+        // Each Input Signal card fires: the one port leads to both groups.
+        var (left, right) = (Node("InputSignal", ("name", "Go")), Node("InputSignal", ("name", "Go")));
+        var (a, b) = (Node("InstanceOutputSignal", ("name", "a")), Node("InstanceOutputSignal", ("name", "b")));
+        var package = Compile(new([Group([left, a], new GraphConnectionSnapshot(left.Id, a.Id, "signal", "then")), Group([right, b], new GraphConnectionSnapshot(right.Id, b.Id, "signal", "then"))], []));
+        Require(Names(package) == "Go" && package.Templates.All(template => template.SignalInputs!.Count == 1), "both groups take the Signal");
+        // Outputs without a value join; an output with a value from the root and from a group does not.
+        var value = Node("OutputProperty", ("name", "Heat"));
+        var number = Node("Float");
+        var inner = Outputs("OutputProperty", "Heat", "Float", 0);
+        Refuses("a value from the root and from a group", "Heat", () => Compile(new([number, value, inner.Group], [new(number.Id, value.Id, "value")])));
+    }
+
+    private static void Cameras()
+    {
+        GraphNodeSnapshot Group(string view)
+        {
+            var (camera, axes, anchor) = (Node("CurrentCamera", ("view", view)), Node("MatrixAxes"), Node("InstanceOutputProperty", ("name", "cut")));
+            return InnerGameIoTests.Group([camera, axes, anchor], new(camera.Id, axes.Id, "matrix", "matrix"), new(camera.Id, anchor.Id, "value", "cut"));
+        }
+        var package = Compile(new([Group("Game"), Group("Game"), Group("Menu"), Node("CurrentCamera")], []));
+        Require(package.GameIoPorts.Count == 8 && package.GameIoPorts.Count(port => port.Name.EndsWith(".Menu", StringComparison.Ordinal)) == 4,
+            "cards of one View share one set of inputs: " + Names(package));
+        Require(package.Templates.All(template => template.LiveInputs!.Count == 5), "a group takes only the camera values it reads, live");
+    }
+
+    private static (GraphNodeSnapshot Group, GraphNodeSnapshot Card) Outputs(string kind, string name, string source, int type)
+    {
+        var (from, card) = (Node(source), Node(kind, ("name", name), ("valueType", type)));
+        return (Group([from, card], new GraphConnectionSnapshot(from.Id, card.Id, "value", source == "MatrixCompose" ? "value" : null)), card);
+    }
+
+    private static void Outputs()
+    {
+        foreach (var (source, type, width) in new[] { ("Float", 0, 1), ("FloatX3", 2, 3), ("Color", 4, 4), ("Bool", 6, 1), ("FloatX3", 7, 3), ("MatrixCompose", 5, 16) })
+        {
+            var (group, _) = Outputs("OutputProperty", "Heat", source, type);
+            var (second, _) = Outputs("OutputProperty", "Heat", source, type);
+            var package = Compile(new([group, second], []));
+            var port = package.GameIoPorts.Single();
+            var rows = width == 16 ? 4 : 1;
+            Require(port.Width == width && package.ValueRoutes.Count == 2 * rows && package.ValueRoutes.All(route => route.SignalNodeId is null && route.Width == Math.Min(width, 4)),
+                $"{source}: a value route per group ({package.ValueRoutes.Count})");
+            foreach (var routes in package.ValueRoutes.GroupBy(route => route.SourceContainerId))
+                Require(routes.Select(route => route.TargetNodeId).SequenceEqual(port.RuntimeNodeIds!), $"{source}: the routes write what the port reads");
+            var read = SpawnableGroupPackageBinary.Deserialize(SpawnableGroupPackageBinary.Serialize(package));
+            Require(read.ValueRoutes.SequenceEqual(package.ValueRoutes), "the routes survive the package");
+        }
+        // Drawn by hand: a Group Output's value to the root's card does the same.
+        var (number, output, heat) = (Node("Float"), Node("SpawnOutputFloat"), Node("OutputProperty", ("name", "Heat")));
+        var drawn = Group([number, output], new GraphConnectionSnapshot(number.Id, output.Id, "a"));
+        Require(Compile(new([drawn, heat], [new(drawn.Id, heat.Id, "value", SpawnableGroupSchema.OutputPortId(output.Id))])).ValueRoutes is [{ Width: 1 }], "a wire from a Group Output to an Output Property is a route");
+    }
+
+    private static void SignalOutputs()
+    {
+        GraphNodeSnapshot Fires(string kind, int type, string source)
+        {
+            var (start, value, card) = (Node("OnStart"), Node(source), Node(kind, ("name", "Sound"), ("valueType", type)));
+            return Group([start, value, card], new(start.Id, card.Id, "signal", "then"), new(value.Id, card.Id, "value", source == "MatrixCompose" ? "value" : null));
+        }
+        foreach (var (type, source, rows) in new[] { (1, "Float", 1), (6, "MatrixCompose", 4) })
+        {
+            var package = Compile(new([Fires("OutputSignal", type, source), Fires("OutputSignal", type, source)], []));
+            var port = package.GameIoPorts.Single(item => item.IsSignalValue);
+            Require(package.GameIoPorts.Count == 2 && package.ValueRoutes.Count == 2 * rows && package.SignalRoutes.Count == 2, "one entry, a route per group");
+            foreach (var template in package.Templates)
+                Require(package.ValueRoutes.Where(route => route.SourceContainerId == template.ContainerId).ToArray() is var routes &&
+                    routes.All(route => route.SignalNodeId == template.SignalOutputs!.Single().TemplateNodeId) && routes.Select(route => route.TargetNodeId).SequenceEqual(port.RuntimeNodeIds!),
+                    "the value goes with its Signal");
+        }
+    }
+
+    // A card two Spawnable Groups and a Graph Group down.
+    private static void Nested()
+    {
+        var inner = Outputs("OutputProperty", "Heat", "FloatX3", 2).Group;
+        var pack = Node("GraphGroup") with { ChildGraph = new GraphSnapshot([inner], []) };
+        var outer = Group([pack]);
+        var package = Compile(new([outer], []));
+        Require(package.ValueRoutes is [var first, var second] && first.SourceContainerId == inner.Id && second.SourceContainerId == outer.Id &&
+            first.TargetNodeId == second.SourceNodeId && second.TargetNodeId == package.GameIoPorts.Single().NodeId, "inner scopes first, one route per scope");
+        var matrix = Compile(new([Group([Outputs("OutputProperty", "Heat", "MatrixCompose", 5).Group])], []));
+        Require(matrix.ValueRoutes.Count == 8 && matrix.ValueRoutes.Take(4).Select(route => route.TargetNodeId).SequenceEqual(matrix.ValueRoutes.Skip(4).Select(route => route.SourceNodeId)), "a Matrix goes up in rows");
+        var input = Node("InputSignal", ("name", "Hit"), ("valueType", 2));
+        var echo = Node("InstanceOutputSignal", ("name", "echo"), ("valueType", 2));
+        var deep = Compile(new([Group([Group([input, echo], new(input.Id, echo.Id, "signal", "then"), new(input.Id, echo.Id, "value", "value"))])], []));
+        Require(deep.Templates.All(template => template.LiveInputs!.Count == 1 && template.SignalInputs!.Count == 1), "an input goes down one group at a time");
+    }
+
+    private static void EffectNodes()
+    {
+        var folder = Path.Combine(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")!, "inner-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(folder);
+        try
+        {
+            GlobalGameIo.Current = [new(Guid.NewGuid(), "PlaySound", GlobalGameIo.OutputSignal, "Float")];
+            var path = Path.Combine(folder, "child.lfxproj");
+            var (power, sum) = (Node("InputProperty", ("name", "Power"), ("valueType", 2)), Node("AddVector3"));
+            var (hit, sound, strength) = (Node("InputSignal", ("name", "Hit"), ("valueType", 1)), Node("OutputSignal", ("name", "Sound"), ("valueType", 1)), Node("Float"));
+            var play = GlobalGameIoTests.Global("OutputSignal", GlobalGameIo.Current[0]);
+            var both = Node("Sequence");
+            var inside = Group([power, sum, hit, sound, both, play, strength], new(power.Id, sum.Id, "a", "value"), new(hit.Id, both.Id, "signal", "then"), new(both.Id, sound.Id, "signal", SequenceSchema.OutputId(0)),
+                new(hit.Id, sound.Id, "value", "value"), new(both.Id, play.Id, "signal", SequenceSchema.OutputId(1)), new(strength.Id, play.Id, "value"));
+            GlobalGameIoTests.WriteProject(path, Started(inside, Node("CurrentCamera")));
+            var effect = EffectNodeAssets.Load(path);
+            var (first, second) = (EffectNodeAssets.CreateNode(effect, null, null, 0, 0), EffectNodeAssets.CreateNode(effect, null, null, 0, 300));
+            var pins = SpawnableGroupSchema.Effective(GraphNodeDefinition.Find(first.Kind)!, first.ChildGraph);
+            string Pin(string name, bool output = false) => output ? pins.OutputPorts!.Single(port => port.Name == name).Id : pins.InputPorts!.Single(port => port.Name == name).Id;
+            Require(new[] { "Power", "Hit", "Hit: value" }.All(name => Pin(name).Length > 0) && new[] { "Sound", "Sound: value" }.All(name => Pin(name, true).Length > 0) &&
+                !pins.OutputPorts!.Any(port => port.Name.Contains("PlaySound")), "cards in a group of the effect are pins too; a global is none");
+            // The parent sends the child's sound on, and plays the effect twice, once inside its own group.
+            var card = Node("OutputSignal", ("name", "Heard"), ("valueType", 1));
+            var graph = Started(first, card, Group([second])) is var made ? made with
+            {
+                Connections = [.. made.Connections, new(first.Id, card.Id, "signal", Pin("Sound", true)), new(first.Id, card.Id, "value", Pin("Sound: value", true))]
+            } : made;
+            GraphValidator.Validate(graph);
+            var package = Compile(graph);
+            Require(package.GameIoPorts.Count(port => port.Name == "Heard") == 2 && package.GlobalGameIo.Count == 2 && package.GameIoPorts.Count(port => port.Name.StartsWith("__LFX_CAMERA", StringComparison.Ordinal)) == 4 &&
+                !package.GameIoPorts.Any(port => port.Name is "Power" or "Hit" or "Sound"), "the parent has its own names, the globals and the camera: " + Names(package));
+            Require(package.ValueRoutes.All(route => route.SignalNodeId is not null), "every value goes with its Signal");
+            // Nested copies of the sound: from the group to the copy, from the copy to the parent; twice, and once more through the parent's group.
+            var ports = package.GameIoPorts.Where(port => port.IsSignalValue).Select(port => port.NodeId).ToHashSet();
+            Require(package.ValueRoutes.Count(route => ports.Contains(route.TargetNodeId)) == 3, "each output with a value has a way to the root");
+            _ = SpawnableGroupPackageBinary.Deserialize(SpawnableGroupPackageBinary.Serialize(package));
+        }
+        finally
+        {
+            GlobalGameIo.ResetCurrent();
+            Directory.Delete(folder, true);
+        }
+    }
+
+    private static void Places()
+    {
+        var particle = Node("CpuParticle", []) is var made && made.ChildGraph is null ? made with { ChildGraph = new GraphSnapshot([Node("InputProperty", ("name", "Power"))], []) } : made;
+        Refuses("Game I/O in a particle", "Spawnable Group", () => GraphValidator.Validate(new([particle], [])));
+        Require(NodeAvailability.IsUsable(GraphNodeDefinition.Find(new GraphNodeKind("CurrentCamera"))!, NodePlace.Spawnable), "Current Camera is offered in a Spawnable Group");
+    }
+
+    // ---- Played by Core ----
+
+    private static GraphSnapshot PlayedGraph()
+    {
+        var (power, ping, both, report, done) = (Node("InputProperty", ("name", "Power")), Node("InputSignal", ("name", "Ping")), Node("Sequence"),
+            Node("InstanceOutputSignal", ("name", "report"), ("valueType", 1)), Node("OutputSignal", ("name", "Done")));
+        var (hit, echo) = (Node("InputSignal", ("name", "Hit"), ("valueType", 1)), Node("InstanceOutputSignal", ("name", "echo"), ("valueType", 1)));
+        return Started(Group([power, ping, both, report, done, hit, echo], new(ping.Id, both.Id, "signal", "then"), new(both.Id, report.Id, "signal", SequenceSchema.OutputId(0)),
+            new(both.Id, done.Id, "signal", SequenceSchema.OutputId(1)), new(power.Id, report.Id, "value", "value"), new(hit.Id, echo.Id, "signal", "then"), new(hit.Id, echo.Id, "value", "value")));
+    }
+
+    private static void PlaysInputs()
+    {
+        using var host = new Host(Compile(PlayedGraph()));
+        host.Set("Power", 5);
+        host.Advance(1);
+        host.Advance(2);
+        host.Fire("Ping");
+        var events = host.Events();
+        Require(events.Count(item => item.InGroup) == 1 && events.Single(item => item.InGroup).Value == 5, "a running instance reads the property: " + string.Join(", ", events));
+        Require(events.Count(item => !item.InGroup) == 1, "its Output Signal is the effect's: " + string.Join(", ", events));
+    }
+
+    /// <summary>§8.2: the value of a Signal in a running instance, in the same call. Needs the refresh in Core.</summary>
+    public static void SignalValues()
+    {
+        using var host = new Host(Compile(PlayedGraph()));
+        host.Advance(1);
+        host.Fire("Hit", 7);
+        host.Fire("Hit", 8);
+        var values = host.Events().Where(item => item.InGroup).Select(item => item.Value).ToArray();
+        Require(values.SequenceEqual([7, 8]), "each firing brings its own value to a running instance: " + string.Join(", ", values));
+        Console.WriteLine("PASS a Signal's value reaches a running instance in the same call");
+    }
+
+    private sealed record Heard(bool InGroup, uint Port, double Value);
+
+    private sealed class Host : IDisposable
+    {
+        private readonly IntPtr _library = NativeLibrary.Load(Environment.GetEnvironmentVariable("LIBERAFX_NATIVE_TEST_LIBRARY") is { Length: > 0 } path ? path : PreviewNativeLibrary.ResolveLibraryPath());
+        private readonly ulong _host;
+
+        public Host(SpawnableGroupPackage package)
+        {
+            var bytes = SpawnableGroupPackageBinary.Serialize(package with { AutoDestroyWhenIdle = false });
+            Check(Export<Create>("create")(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out _host), "create");
+            Advance(0);
+            Events();
+        }
+
+        private T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(_library, "libera_spawnable_host_" + name));
+        public void Advance(int frame) => Check(Export<Step>("advance")(_host, frame / 60.0, frame == 0 ? 0 : 1 / 60.0), "advance");
+        public void Set(string name, params double[] values) => Check(Export<SetProperty>("set_game_property")(_host, name, values, (uint)values.Length), "set " + name);
+        public void Fire(string name) => Check(Export<FireSignal>("fire_game_signal")(_host, name), "fire " + name);
+        public void Fire(string name, params double[] values) => Check(Export<FireValue>("fire_game_signal_value")(_host, name, uint.MaxValue, values, (uint)values.Length), "fire " + name);
+
+        public IReadOnlyList<Heard> Events()
+        {
+            var result = new List<Heard>();
+            while (true)
+            {
+                Check(Export<NextEvent>("next_game_io_event")(_host, out var item, out var has), "next event");
+                if (has == 0) return result;
+                result.Add(new(item.Instance != 0, item.Port, item.Values[0]));
+            }
+        }
+
+        public void Dispose()
+        {
+            Check(Export<Release>("release")(_host), "release");
+            NativeLibrary.Free(_library);
+        }
+
+        private static void Check(int result, string what) => Require(result == 0, $"{what} failed ({result})");
+
+        [StructLayout(LayoutKind.Sequential, Pack = 8)]
+        private struct GameEvent
+        {
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public byte[] Container;
+            public ulong Instance;
+            public uint Port;
+            public byte Kind, Width, IsColor, Reserved;
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public double[] Values;
+        }
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Step(ulong host, double age, double delta);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetProperty(ulong host, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, double[] values, uint width);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int FireSignal(ulong host, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int FireValue(ulong host, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, uint kind, double[] values, uint width);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int NextEvent(ulong host, out GameEvent item, out uint has);
+    }
+
+    // ---- Helpers ----
+
+    private static string Names(SpawnableGroupPackage package) => string.Join(",", package.GameIoPorts.Select(port => port.Name).Order(StringComparer.Ordinal));
+    private static SpawnableGroupPackage Compile(GraphSnapshot graph) => SpawnableGroupPackage.Compile(graph);
+
+    private static GraphNodeSnapshot Group(GraphNodeSnapshot[] nodes, params GraphConnectionSnapshot[] edges) => Node("SpawnableGroup") with { ChildGraph = new GraphSnapshot(nodes, edges) };
+
+    // On Start spawns the first node.
+    private static GraphSnapshot Started(GraphNodeSnapshot group, params GraphNodeSnapshot[] others)
+    {
+        var start = Node("OnStart");
+        return new([start, group, .. others], [new(start.Id, group.Id, "spawn", "then")]);
+    }
+
+    private static GraphNodeSnapshot Node(string kind, params (string Id, object Value)[] values)
+    {
+        var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && (item.TypeName == kind || item.Kind.Value == kind));
+        var parameters = values.Select(item =>
+        {
+            var parameter = definition.Parameters.Single(candidate => candidate.Id == item.Id);
+            return new NodeParameterSnapshot(parameter.Id, parameter.Type, JsonSerializer.SerializeToElement(item.Value));
+        }).ToArray();
+        return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory, Parameters: parameters.Length == 0 ? null : parameters);
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException("Game I/O inside groups: " + message);
+    }
+
+    private static void Refuses(string label, string part, Action action)
+    {
+        try { action(); }
+        catch (InvalidDataException ex)
+        {
+            Require(ex.Message.Contains(part, StringComparison.Ordinal), $"{label}: the message names '{part}': {ex.Message}");
+            return;
+        }
+        throw new InvalidOperationException("Game I/O inside groups: " + label + " must be refused.");
+    }
+}

@@ -105,7 +105,7 @@ The effect's root always measures from the effect's owner. An **Effect node** us
 ### Send events and values out
 
 * **Group Output (Signal)** inside the group adds a Signal output to the group. It fires in the parent once for each instance that reaches it. Use it to tell the parent (or, through an Output Signal, the game) that something happened in an instance.
-* **Group Output** value nodes (Bool, Color, Float, Vector2, Vector3, Vector4, Matrix) can only be read by a sibling Spawnable Group that is started by this group's **Destroy (natural)**, through a **Capture at spawn** input. The value is the one the ending instance had. A **Group Output (Matrix)** can also feed that sibling's **Instance Matrix** pin, so the next instance is anchored where this one ended.
+* **Group Output** value nodes (Bool, Color, Float, Vector2, Vector3, Vector4, Matrix) can be wired to an **Output Property** or an **Output Signal**'s Value in the parent ([Game I/O](game-io.md#inside-a-spawnable-group)). Any other node in the parent cannot read them, except a sibling Spawnable Group that is started by this group's **Destroy (natural)**, through a **Capture at spawn** input. The value is the one the ending instance had. A **Group Output (Matrix)** can also feed that sibling's **Instance Matrix** pin, so the next instance is anchored where this one ended.
 
 `Fireworks.lfxproj` shows the second case. **Launch** rises for 1.2 seconds and has a **Group Output (Matrix)** named *Burst centre*: a Transform 9.5 m above the Owner Matrix, where the shell ends. Its **Destroy (natural)** spawns **Burst**, and *Burst centre* feeds Burst's **Instance Matrix** pin. Inside Burst, an **Instance Matrix** node goes to the **Emitter Matrix** of the flash and the stars, so the explosion starts where the shell ended and its level of detail, draw order and bounds are measured there too.
 
@@ -113,7 +113,7 @@ The effect's root always measures from the effect's owner. An **Effect node** us
 
 ### Talk to the game
 
-Root Game I/O nodes cannot go inside a Spawnable Group. Use Spawn Inputs and Group Outputs as above, or the **Instance Game I/O** nodes to address one instance from the game ([Game I/O](game-io.md#talk-to-one-spawned-instance)).
+Game I/O nodes and **Current Camera** work inside a Spawnable Group as at the root: inputs reach every running instance, and outputs come from the instances ([Inside a Spawnable Group](game-io.md#inside-a-spawnable-group)). To address **one** instance from the game use the **Instance Game I/O** nodes ([Game I/O](game-io.md#talk-to-one-spawned-instance)).
 
 ## Effect nodes
 

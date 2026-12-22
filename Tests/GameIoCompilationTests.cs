@@ -76,8 +76,9 @@ public static class GameIoCompilationTests
         var templateWithGameIo = new GraphNodeSnapshot(Guid.NewGuid(), spawnableDefinition.Kind,
             spawnableDefinition.Name, 0, 0, spawnableDefinition.PortType, spawnableDefinition.PortCategory,
             ChildGraph: new GraphSnapshot([inputProperty], []));
-        RequireInvalidMessage(() => SpawnableGroupPackage.Compile(new GraphSnapshot([templateWithGameIo], [])),
-            "Spawn Input/Output", "Named Game I/O inside a Spawnable template must be rejected with guidance.");
+        // #369: InnerGameIoTests has the rest.
+        Require(SpawnableGroupPackage.Compile(new GraphSnapshot([templateWithGameIo], [])).GameIoPorts.Count == 1,
+            "Named Game I/O inside a Spawnable Group is a port of the effect.");
         VerifyMatrixPorts();
         VerifyWorldPosition();
         VerifyOwnerMatrixAnywhere();
@@ -103,8 +104,8 @@ public static class GameIoCompilationTests
         var nestedGroup = new GraphNodeSnapshot(Guid.NewGuid(), GraphNodeKind.GraphGroup, "Group", 0, 0,
             groupDefinition.PortType, groupDefinition.PortCategory,
             ChildGraph: new GraphSnapshot([inputProperty], []));
-        RequireInvalid(() => GraphValidator.Validate(new GraphSnapshot([nestedGroup], [])),
-            "Game I/O nodes must be rejected below the root graph.");
+        GraphValidator.Validate(new GraphSnapshot([nestedGroup], []));
+        Require(VfxProgram.Compile(new GraphSnapshot([nestedGroup], [])).GameIoPorts.Count == 1, "Game I/O in a Graph Group is a port of the effect.");
     }
 
     private static void WriteScriptActionFixture(string fixtureDirectory)

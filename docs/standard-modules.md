@@ -48,7 +48,7 @@ default), `Scale`, `Pivot`, and `Tolerance`; outputs are `World Matrix` and
 Existing projects keep their original group IDs and revisions. The three
 legacy variants are no longer offered in node search.
 
-For camera-facing effects, add **Current Camera** at the graph root. It
+For camera-facing effects, add **Current Camera** (in the root, a Graph Group or a Spawnable Group). It
 outputs `Camera Matrix` (columns Right, Up, Forward, Position) and `Valid`;
 use **Matrix Axes** and connect its `Translation` to Billboard's `Target`, and
 check `Valid` before using the result. For per-view sprite orientation (several

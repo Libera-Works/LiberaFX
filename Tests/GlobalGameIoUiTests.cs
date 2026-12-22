@@ -49,6 +49,7 @@ internal static class GlobalGameIoUiTests
             var other = Path.Combine(folder, "other.lfxproj");
             GlobalGameIoTests.WriteProject(other, new([GlobalGameIoTests.Named("InputProperty", "Snowfall", 0)], []) { AssetId = Guid.NewGuid() });
             Card(main, captures);
+            Groups(main);
             Page(main, other, captures);
             Mcp(main);
         }
@@ -148,6 +149,32 @@ internal static class GlobalGameIoUiTests
             window.Close();
             pane.Dispose();
         }
+    }
+
+    // #369: a card in a group two levels down takes the entry a card at the root registers, and the other way round.
+    private static void Groups(MainViewModel main)
+    {
+        var graph = main.RequireGraph();
+        var atRoot = graph.CreateNode(new GraphNodeKind("InputProperty")).Id;
+        var outer = graph.CreateNode(GraphNodeKind.SpawnableGroup).Id;
+        Require(graph.EnterGraph(graph.GetNode(outer)), "the group opens");
+        var inner = graph.CreateNode(GraphNodeKind.GraphGroup).Id;
+        Require(graph.EnterGraph(graph.GetNode(inner)), "the group in the group opens");
+        var card = graph.CreateNode(new GraphNodeKind("InputProperty")).Id;
+        graph.UseGlobalName(graph.GetNode(card), "FogDepth");
+        graph.SetParameter(graph.GetNode(card), "valueType", J(0));
+        graph.NavigateToGraph(0);
+        graph.UseGlobalName(graph.GetNode(atRoot), "FogDepth");
+        graph.SetParameter(graph.GetNode(atRoot), "valueType", J(0));
+        graph.RegisterGlobal(graph.GetNode(atRoot));
+        var entry = GlobalGameIo.FindName(false, "FogDepth");
+        Require(entry is not null && Of(graph.GetNode(atRoot))!.Id == entry.Id, "the root's card is registered");
+        Require(graph.EnterGraph(graph.GetNode(outer)) && graph.EnterGraph(graph.GetNode(inner)) &&
+            Of(graph.GetNode(card)) is { IsProvisional: false } nested && nested.Id == entry!.Id, "the card two groups down takes the id as well");
+        var late = graph.CreateNode(new GraphNodeKind("InputProperty")).Id;
+        graph.UseGlobalName(graph.GetNode(late), "FogDepth");
+        Require(Of(graph.GetNode(late))!.Id == entry!.Id, "a card placed in the group finds the entry");
+        graph.NavigateToGraph(0);
     }
 
     private static void Page(MainViewModel main, string other, string? captures)

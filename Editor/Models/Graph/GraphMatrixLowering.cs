@@ -84,6 +84,10 @@ public static class GraphMatrixLowering
                     else
                         foreach (var port in definition.OutputPorts)
                             outputs[(node.Id, port.Id)] = [new(node.Id, port.Id)];
+                    // #369: a Spawnable Group inside another one can send its Signals to a Group Output around it.
+                    if (node.Kind == GraphNodeKind.SpawnableGroup)
+                        foreach (var item in node.ChildGraph?.Nodes.Where(item => SpawnableGroupSchema.IsSignalOutput(item.Kind) || SpawnableGroupSchema.IsOutput(item.Kind)) ?? [])
+                            outputs[(node.Id, SpawnableGroupSchema.OutputPortId(item.Id))] = [new(node.Id, SpawnableGroupSchema.OutputPortId(item.Id))];
                 }
                 else
                 {

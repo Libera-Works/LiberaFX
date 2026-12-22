@@ -35,7 +35,7 @@ The nodes are in the **Game I/O** group of the Node List. Each one has a **Name*
 
 ## Rules
 
-* Put Game I/O nodes **directly in the root Effect Graph**. The editor refuses them inside a Graph Group or a Spawnable Group ("Game I/O nodes must be placed directly in the root graph."). To pass a value into a Spawnable Group use a **Spawn Input** ([Groups](groups.md)); to talk to one spawned instance use [Instance Game I/O](#talk-to-one-spawned-instance).
+* Put Game I/O nodes in the root Effect Graph, in a **Graph Group** or in a **Spawnable Group**, not in a particle, a renderer or one of their stages. Wherever it sits, the node is an entry of the effect: the game uses the same name and the same calls. [Inside a Spawnable Group](#inside-a-spawnable-group) says what that means for several instances. To talk to **one** instance use [Instance Game I/O](#talk-to-one-spawned-instance).
 * Every Game I/O node needs a name: 1–128 bytes of UTF-8, no control characters, no leading or trailing space. Names are unique across all Game I/O nodes of the effect, inputs and outputs together. `OwnerMatrix` is reserved when the effect uses Owner Matrix.
 * An effect has at most 256 Game I/O ports.
 * An Input Property starts at its type's default (0, false, or white for Color) and keeps the last value the game set. The game must send exactly the number of values the type has: 1 for Float and Bool, 2, 3 or 4 for the vectors, 4 for Color, 16 for Matrix and 3 for World Position. Values must be finite numbers.
@@ -136,6 +136,23 @@ An Output Signal at the root whose name starts with `action.` (for example `acti
 * Godot: `bind_script_action("action.Shake", callable, "ShakeResult")`
 
 The handler runs on the main thread. When you give a result property, the values it returns are written to that Input Property for the next evaluation. An `action.` signal with no handler bound is only reported as a warning. Unreal has no script-action binding; handle the Output Signal in **On Game Io Event** instead. See [Extend an effect](engine-integration.md#extend-an-effect) for project C++ nodes.
+
+<span id="inside-a-spawnable-group"></span>
+## Inside a Spawnable Group
+
+A Game I/O node, or **Current Camera**, inside a Spawnable Group speaks for all instances of the group together:
+
+| Node | With several instances |
+| --- | --- |
+| **Input Property**, **Current Camera** | Every instance reads the value on every step, as at the root. |
+| **Input Signal** | Fires in every running instance. The value of a Signal arrives with it, in the same call. |
+| **Output Signal** | One event for each instance that reaches it. The value is that of the instance that fired. |
+| **Output Property** | The game gets the value of the **youngest running instance**. When none runs, the last value stays and no event is sent. |
+
+* **One name is one entry.** Nodes with the same name, kind and Value Type share it, wherever they are. The same name with another kind or type is an error that names both nodes. Two nodes with one name directly in the root are refused.
+* A value that is **computed** from an Input Signal's Value outside the group and wired into a **Spawn Input** set to Live arrives with the next step. Put the Input Signal inside the group, or compute inside it, to have the value in the same call.
+* A **Group Output** value wired to an Output Property or to an Output Signal's Value in the parent works in the same way.
+* In an effect that an **Effect node** plays, these nodes become pins of the Effect node, also those inside its groups. A Signal with a value has a second pin, *name: value*. Placing the effect twice gives two sets of pins, so names never collide.
 
 <span id="talk-to-one-spawned-instance"></span>
 ## Talk to one spawned instance (Instance Game I/O)
@@ -241,9 +258,9 @@ Good to know:
 * The list is in the project's Project settings file, so the team shares it.
   Effects refer to an entry by its id. After a rename no effect needs to be
   saved again; only the generated code changes.
-* A global card belongs in the root Effect Graph, like every Game I/O node. In
-  an effect that another effect plays, it stays global and makes no pin on the
-  **Effect** node. An Output Signal with a value cannot be global there yet.
+* A global card can sit in the root, in a Graph Group or in a Spawnable Group,
+  like every Game I/O node. In an effect that another effect plays, it stays
+  global and makes no pin on the **Effect** node.
 * Any number of cards of one global count as one port. Only Output Signals with
   a value need one each.
 * The list shows how many effects use an entry. The game's code may use an

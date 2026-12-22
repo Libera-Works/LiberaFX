@@ -1059,6 +1059,8 @@
         "Core/tests/cmake/game-io.cmake",
         "docs/design/instance-game-io.md",
         "Editor/Models/Graph/GameIoSchema.cs",
+        "Editor/Models/Graph/InnerGameIoLowering.cs",
+        "Converter/Cpu/SpawnableGroupPackageBinary.ValueRoutes.cs",
         "Editor/Models/Graph/SkeletalPoseSchema.cs",
         "Core/Source/Host/LbNamedIo*",
         "Core/Source/Interop/LbInteropGameIo.cpp",
@@ -1071,6 +1073,7 @@
         "Plugins/Godot/src/Player/LiberaFxGodotPlayerGameIo.cpp",
         "Plugins/Unity/Runtime/PointSets/LiberaFxSkeletalPoseTarget.cs",
         "Tests/GameIoCompilationTests.cs",
+        "Tests/InnerGameIoTests.cs",
         "Tests/SkeletalPoseSourceTests.cs",
         "Core/tests/Host/InstanceGameIoTests.cpp",
         "Core/tests/Host/SceneBindingTests.cpp",
@@ -1093,7 +1096,7 @@
       ],
       "dependsOn": ["runtime-host"],
       "tests": {
-        "dotnet": ["--game-io", "--source-batch-contracts", "--editor-checks"],
+        "dotnet": ["--game-io", "--inner-game-io", "--source-batch-contracts", "--editor-checks"],
         "ctest": ["liberafx_instance_game_io_tests", "liberafx_scene_binding_tests"],
         "unreal": ["Libera.Runtime.Spawnable.GameIoRendering", "Libera.Runtime.Spawnable.InstanceGameIoFacade", "Libera.Runtime.Spawnable.SignalValues", "Libera.Runtime.SkeletalPose.AnimatedPackage"],
         "godot": ["signal_value_smoke"],
@@ -1107,7 +1110,7 @@
         ]
       },
       "smoke": {
-        "dotnet": ["--game-io"],
+        "dotnet": ["--game-io", "--inner-game-io"],
         "ctest": ["liberafx_instance_game_io_tests"],
         "unreal": ["Libera.Runtime.Spawnable.InstanceGameIoFacade", "Libera.Runtime.Spawnable.SignalValues"],
         "godot": ["signal_value_smoke"],

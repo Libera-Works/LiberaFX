@@ -413,9 +413,9 @@ live; Finish and the automatic end wait that long. Without that bound (fluids,
 particles that live forever) adapters must reject `AutoDestroyWhenIdle=true`
 and leave the end to `Finish(seconds)` or Stop.
 The standalone converter remains CPU-only and explicitly rejects authored GPU
-graphs rather than dropping them. Named Game I/O is supported at the root;
-template programs with named Game I/O are rejected because child named I/O is
-not hosted (use Spawn Input/Output for template data).
+graphs rather than dropping them. Named Game I/O has its ports at the root;
+cards inside a template are lifted there and routed in and out
+(`InnerGameIoLowering`, `root-as-spawnable.md` §8).
 
 Payload field order is: target-engine string (at most 64 bytes); three u8 root flags (`AutoDestroyWhenIdle`,
 `HasDeferredSignals`, `HasChildDeferredSignals`); nullable OnStart and OnDestroy

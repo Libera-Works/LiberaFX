@@ -106,8 +106,8 @@ public sealed partial class GraphWorkspaceViewModel
     public IReadOnlyList<string> RefreshGlobals()
     {
         Avalonia.Threading.Dispatcher.UIThread.VerifyAccess();
-        if (!GlobalGameIoLowering.HasGlobals(_document._rootSnapshot) && !_document.Nodes.Any(node => node.IsGlobalGameIo)) return [];
-        var before = _document.CreateSnapshot();
+        var before = _document.CreateSnapshot(); // every level: a card may sit in any group (#369)
+        if (!GlobalGameIoLowering.HasGlobals(before)) return [];
         var after = GlobalGameIoLowering.Refresh(before, out var problems);
         if (!ReferenceEquals(before, after)) RestoreSnapshotForCommand(after);
         foreach (var node in Nodes) node.RefreshGlobalGameIo();

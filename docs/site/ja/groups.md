@@ -105,7 +105,7 @@ Group の中に **スポーン入力** ノード（真偽値・Color・Float・M
 ### イベントや値を外へ出す
 
 * Group の中の **Group 出力（Signal）** は、Group に Signal 出力を追加します。そこに到達したインスタンスごとに、親側で 1 回発火します。インスタンスの中で起きたことを親へ（出力 Signal を通せばゲームへ）知らせるのに使います。
-* 値の **Group 出力**（真偽値・Color・Float・Vector2・Vector3・Vector4・Matrix）を読めるのは、この Group の **Destroy (natural)** で起動される兄弟の Spawnable Group だけで、**生成時に固定** の入力で受け取ります。値は、終わりかけのインスタンスが持っていたものです。**Group 出力（Matrix）** は、その兄弟の **インスタンスの行列** ピンにもつなげます。次のインスタンスを、このインスタンスが終わった場所に置けます。
+* 値の **Group 出力**（真偽値・Color・Float・Vector2・Vector3・Vector4・Matrix）は、親の **出力プロパティ** か **出力Signal** の値につなげます（[ゲーム I/O](game-io.md#inside-a-spawnable-group)）。親のほかのノードからは読めません。例外は、この Group の **Destroy (natural)** で起動される兄弟の Spawnable Group で、**生成時に固定** の入力で受け取ります。値は、終わりかけのインスタンスが持っていたものです。**Group 出力（Matrix）** は、その兄弟の **インスタンスの行列** ピンにもつなげます。次のインスタンスを、このインスタンスが終わった場所に置けます。
 
 `Fireworks.lfxproj` が後者の例です。**Launch** は 1.2 秒上昇し、**Group 出力（Matrix）**「*Burst centre*」を持っています。親の行列（Owner Matrix）から 9.5 m 上、玉が消える場所の Transform です。その **Destroy (natural)** が **Burst** を生成し、*Burst centre* が Burst の **インスタンスの行列** ピンに入ります。Burst の中では **インスタンスの行列** ノードを閃光と星の **Emitter Matrix** につないでいるので、玉が消えた場所で爆発が始まり、LOD・描画順・バウンズもそこで測られます。
 
@@ -113,7 +113,7 @@ Group の中に **スポーン入力** ノード（真偽値・Color・Float・M
 
 ### ゲームとやり取りする
 
-ルートのゲーム I/O ノードは Spawnable Group の中に置けません。上のスポーン入力と Group 出力を使うか、ゲームから 1 つのインスタンスを指定する **インスタンス別ゲーム I/O** を使います（[ゲーム I/O](game-io.md#talk-to-one-spawned-instance)）。
+ゲーム I/O ノードと **現在のカメラ** は、Spawnable Group の中でもルートと同じように使えます。入力は実行中のすべてのインスタンスに届き、出力はインスタンスから届きます（[Spawnable Group の中に置く](game-io.md#inside-a-spawnable-group)）。ゲームから **1 つの** インスタンスを指定するには **インスタンス別ゲーム I/O** を使います（[ゲーム I/O](game-io.md#talk-to-one-spawned-instance)）。
 
 ## Effect ノード {#effect-nodes}
 

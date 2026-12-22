@@ -51,6 +51,8 @@ internal static class PackageParameterDelta
             {
                 return false;
             }
+            // #369: a card inside a group is lifted to the root, and joined with others of its name: only a compile knows where.
+            if (change.GraphPath.Count > 0 && InnerGameIoLowering.IsCard(node.Kind)) return false;
             var definition = GraphNodeDefinition.Find(node.Kind);
             if (definition is null)
             {

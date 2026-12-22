@@ -2160,7 +2160,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** カメラ行列 `matrix`: `Matrix`, 有効 `valid`: `Float`, 投影（モード・画角か高さ・アスペクト・ニア） `projection`: `FloatX4`, カット `cut`: `Float`
-- **使える場所:** Effect Graph
+- **使える場所:** Effect Graph、Spawnable Group
 - **設定と既定値:**
   - ビュー `view` (`string`): `"Game"`
 
@@ -2636,7 +2636,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** Value `value`: `Float`
-- **使える場所:** Effect Graph
+- **使える場所:** Effect Graph、Spawnable Group
 - **設定と既定値:**
   - スコープ `scope` (`string`): `"Effect"`
   - 名前 `name` (`string`): `""`
@@ -2649,7 +2649,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Signal`
 - **出力:** Then `then`: `Signal`
-- **使える場所:** Effect Graph
+- **使える場所:** Effect Graph、Spawnable Group
 - **設定と既定値:**
   - スコープ `scope` (`string`): `"Effect"`
   - 名前 `name` (`string`): `""`
@@ -2663,7 +2663,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `value`: `Float`
 - **出力:** なし
-- **使える場所:** Effect Graph
+- **使える場所:** Effect Graph、Spawnable Group
 - **設定と既定値:**
   - 名前 `name` (`string`): `""`
   - 種類 `valueType` (`PropertyValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値 / ワールド位置
@@ -2675,7 +2675,7 @@ title: 標準ノード図鑑
 
 - **入力:** Signal `signal`: `Signal`
 - **出力:** なし
-- **使える場所:** Effect Graph
+- **使える場所:** Effect Graph、Spawnable Group
 - **設定と既定値:**
   - スコープ `scope` (`string`): `"Effect"`
   - 名前 `name` (`string`): `""`

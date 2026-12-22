@@ -1824,6 +1824,16 @@ internal static class Program
             Console.WriteLine("Portable math, asset protocol and render sample authoring checks passed.");
             return;
         }
+        if (args is ["--inner-game-io"])
+        {
+            LiberaFx.Tests.InnerGameIoTests.Run();
+            return;
+        }
+        if (args is ["--inner-game-io-signal-values"])
+        {
+            LiberaFx.Tests.InnerGameIoTests.SignalValues();
+            return;
+        }
         if (args is ["--global-game-io"])
         {
             LiberaFx.Tests.GlobalGameIoTests.Run();

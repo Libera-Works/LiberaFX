@@ -130,10 +130,12 @@ internal static class SpawnableHierarchyTests
         var workspace = new GraphWorkspaceViewModel(history);
         var parent = workspace.CreateNode(GraphNodeKind.SpawnableGroup, 80, 80);
         Require(workspace.EnterGraph(parent), "Could not enter parent Spawnable for workspace placement checks.");
-        var sharedGameIo = GraphNodeDefinition.All.First(definition =>
-            GameIoSchema.IsNode(definition.Kind) && !GameIoSchema.IsInstanceNode(definition.Kind));
-        RejectPlacement(() => workspace.CreateNode(sharedGameIo.Kind),
-            "shared Game I/O inside Spawnable");
+        // #369: every shared Game I/O card and Current Camera may sit in a Spawnable Group.
+        foreach (var card in GraphNodeDefinition.All.Where(definition => InnerGameIoLowering.IsCard(definition.Kind)))
+        {
+            workspace.CreateNode(card.Kind);
+            Require(history.Undo() && workspace.Nodes.Count == 1, $"{card.Name} is placed in a Spawnable Group as one edit.");
+        }
 
         var child = workspace.CreateNode(GraphNodeKind.SpawnableGroup, 320, 80);
         var childId = child.Id;
@@ -178,6 +180,7 @@ internal static class SpawnableHierarchyTests
         Require(workspace.EnterGraph(cpu), "Could not enter nested CPU Particle container.");
         RejectPlacement(() => workspace.CreateNode(GraphNodeKind.SpawnableGroup),
             "Spawnable inside CPU Particle container");
+        RejectPlacement(() => workspace.CreateNode(GraphNodeKind.InputProperty), "Game I/O inside CPU Particle container");
         RejectPlacement(() => workspace.CreateNode(GraphNodeDefinition.All.First(definition =>
             CpuParticleSchema.IsContainer(definition.Kind)).Kind), "CPU container inside CPU container");
         var spawnStage = workspace.Nodes.Single(node => CpuParticleSchema.Name(node.Definition.Kind) == "CpuParticleSpawn");

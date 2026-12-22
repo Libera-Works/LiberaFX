@@ -241,11 +241,15 @@ internal static class GlobalGameIoTests
         GlobalGameIo.Current = List();
         var valued = Global("OutputSignal", List()[2]);
         var other = Global("InputSignal", List()[1]);
-        WriteProject(path, new([other, valued], [new(other.Id, valued.Id, "signal", "then")]));
-        Refuses("a global Output Signal with a value inside an Effect node", "PlaySound", () => EffectNodeAssets.CreateNode(EffectNodeAssets.Load(path), null, null, 0, 0));
-        // Until R4, a card inside a Spawnable Group says what to do.
-        var group = Node("SpawnableGroup") with { ChildGraph = new GraphSnapshot([Global("InputProperty", List()[0])], []) };
-        Refuses("a global inside a Spawnable Group", "effect root", () => SpawnableGroupPackage.Compile(new GraphSnapshot([group], [])));
+        var strength = Node("Float");
+        WriteProject(path, new([other, valued, strength], [new(other.Id, valued.Id, "signal", "then"), new(strength.Id, valued.Id, "value")]));
+        // #369 R4: a global Output Signal brings its value out of an Effect node, also from a Spawnable Group.
+        var child = EffectNodeAssets.CreateNode(EffectNodeAssets.Load(path), null, null, 0, 0);
+        var group = Node("SpawnableGroup") with { ChildGraph = new GraphSnapshot([Global("InputProperty", List()[0]), child], []) };
+        var inner = SpawnableGroupPackage.Compile(new GraphSnapshot([group], []));
+        Require(inner.GlobalGameIo.Select(item => item.Id).Order().SequenceEqual(new[] { Wind, Strike, Sound }.Order()) && inner.ValueRoutes.Count == 2 &&
+            inner.ValueRoutes[^1].TargetNodeId == inner.GameIoPorts.Single(port => port is { IsSignalValue: true, Kind: GameIoPortKind.OutputProperty }).NodeId,
+            "globals inside a Spawnable Group are ports of the effect, and the value has a way up");
     }
 
     internal static void WriteProject(string path, GraphSnapshot graph)

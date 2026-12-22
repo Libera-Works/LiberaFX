@@ -112,14 +112,9 @@ Destroy, so the release notes name them.
 | **R3** | Decide the package: see below | – | – |
 | **R4** | One automatic end (§4) and the visible limits: Game I/O nodes, Current Camera and On Destroy inside groups and Effect nodes, each with its own test | Converter, Editor node rules, Core | package fields may be added |
 
-**R4 must also lift two refusals of Global Game I/O** (#290, `global-game-io.md` §3; decided 2026-12-22):
-
-- a global Output Signal **with a value** inside an Effect node (`EffectNodeAssets.ToTemplate`). A sound with a strength
-  inside an effect that another effect plays is an ordinary wish;
-- an Effect node with globals inside a Spawnable Group (`GlobalGameIoLowering.Lift`).
-
-`Tests/GlobalGameIoTests.cs` expects the first refusal today; R4 turns that into a test that the value arrives, and adds one
-for the second.
+**R4 also lifts two refusals of Global Game I/O** (#290; decided 2026-12-22): a global Output Signal **with a value** inside
+an Effect node (a sound with a strength in an effect that another effect plays is an ordinary wish), and an Effect node with
+globals inside a Spawnable Group. Both are gone from the converter; the value itself needs §8.5 in Core.
 
 R1 and R2 are one worker, one after the other: they touch the same functions. If R2 misses the cost limit it is not
 landed; R1 stands on its own, and the game API needs only R1.
@@ -151,8 +146,8 @@ tests of the three engines. For R4: every bundled effect played alone and throug
 
 ## 8. Game I/O and Current Camera inside groups (R4, second half)
 
-Status: **recommendations of 2026-12-22, waiting for the coordinator's answer**. Read from the code; the marked
-statements are not tried yet.
+Status: agreed by the coordinator on 2026-12-22; 8.1 is still to be shown to the user, because authors see it. The converter
+and editor side is built (`Editor/Models/Graph/InnerGameIoLowering.cs`), Core's part (8.5) is not.
 
 The converter lifts such a card to the root of its file and routes it in, as `OwnerMatrixLowering` does. Inputs go in
 as live Spawn Inputs and Signal Spawn Inputs, a plain Output Signal comes out as a Signal Group Output. An effect
@@ -173,7 +168,8 @@ without such cards is not touched, so its package stays the same byte for byte.
 - **Into a running instance, recommended:** the value arrives in the same call, as at the root and as with
   Instance Input Signal.
 - **Needs Core:** an instance takes its live inputs once per step (`enterInstance`), and `dispatchTemplateSignal`
-  delivers without refreshing them, so a value routed as a live input would be that of an earlier firing. An instance
+  delivers without refreshing them, so a value routed as a live input is that of an earlier step (tried: 7 and 8 arrive as 0
+  and 0; `--inner-game-io-signal-values` is the test). An instance
   *spawned* by the Signal reads the right value already (`applyCaptures` at the spawn).
 - **Out of an instance, recommended:** each firing gives one event with the value of the instance that fired. This is
   what a sound with a strength inside an Effect node needs. It needs Core for the same reason as 8.1.
@@ -183,7 +179,8 @@ without such cards is not touched, so its package stays the same byte for byte.
 - **Recommended:** within one file a name is **one entry for the game**, wherever its cards sit. Cards with the same
   name, kind and value type share it: every reader gets the value, every Input Signal card fires, every Output Signal
   card sends its own event, and Output Properties follow 8.1 over all their instances. A different kind or type under
-  the same name is an error that names both cards. Two cards of one name directly at the root stay refused.
+  the same name is an error that names both cards. Two cards of one name directly at the root stay refused, and so is an output
+  with a value that is fed both by a Spawnable Group and by its own graph.
 - **Effect nodes:** the entries of the placed effect become pins of its Effect node, also those that sit in its groups.
   So the same effect placed twice has two sets of pins and never collides by name. Only **global** entries are shared
   between placements, which is what G1 does.
@@ -198,10 +195,17 @@ without such cards is not touched, so its package stays the same byte for byte.
 
 ### 8.5 What Core would have to give
 
-1. **Refresh before delivery:** in `dispatchTemplateSignal`, before a Signal enters the running instances of the owner,
-   read the template's live inputs again and give them to these instances, so that readers in the dispatch see them
-   (parameter and evaluated value, as `NamedIo::writeSignalValue` does). No package field; the cost is per firing only.
-2. **Values upwards:** an optional list per package, `(source container, source value node, target node in the parent,
-   width, optional source Signal node)`. With a Signal node: written into the parent just before that Signal is
-   dispatched there, from the instance that fired. Without: written after the instances' step, from the youngest
-   running instance, before the game's outputs are published. Nested groups use one entry per level, inner first.
+1. **Refresh before delivery:** before a Signal enters the running instances of the owner, the live inputs whose source is a
+   Signal's value are read again and given to these instances, so that readers in the dispatch see them (parameter and
+   evaluated value, as `NamedIo::writeSignalValue` does). They are marked once when the host is made; no package field, and
+   nothing for a template that has none. A value *computed* from the Signal's value in the parent is not refreshed.
+2. **Values upwards**, header flag `8192`, after the flags 2048 and 4096 and before the asset identity
+   (`SpawnableGroupPackageBinary.ValueRoutes.cs`): count, then per entry the source container, the source value node, the
+   target node in the parent, the width (1 to 4; a Matrix is four entries) and an optional source Signal node; inner scopes
+   first. With a Signal node: written into the parent just before that Signal is dispatched there, from the instance that
+   fired; through several levels the value travels with the Signal. Without: written after the instances' step from the
+   youngest running instance of all containers that write this target, before the game's outputs are published.
+   - The target is a plain value node without a wire: the one the Game I/O port reads, or the parent's own Group Output. It
+     keeps what was written last, which is why the last value stays when no instance runs.
+   - The root's graph is evaluated before its instances, so a root node that read such a value would be one step late. No
+     node does: only output cards can be wired to it.
