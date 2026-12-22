@@ -1,5 +1,6 @@
-// A material exists in two forms of one source (PixelInterpreter.lsl): eight registers in variables, and with
-// LIBERA_PIXEL_LARGE an array of 32 (LbPixelProgram.h). An engine takes the large one for a program that needs more than eight.
+// A material has eight registers, in variables: as many as Core and the compiler allow it (kPixelRegisters in LbPixelProgram.h).
+// LIBERA_PIXEL_LARGE makes an array of 32 from the same source. No engine defines it, only tests, so that a larger material can
+// be had later without another format (docs/design/procedural-textures-2.md).
 #ifdef LIBERA_PIXEL_LARGE
 #define LIBERA_PIXEL_ARRAY 32
 #else

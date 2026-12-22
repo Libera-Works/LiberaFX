@@ -1256,7 +1256,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
 }
 // ---- The registers, in one of two forms. LIBERA_PIXEL_ARRAY (the `registers` snippet of a profile) is the size of an array, or
 // 0 for eight variables, which every graphics card reads faster. These three macros are all that differs: an operation never
-// sees them. No engine takes the small form for a program that needs more than eight (LbPixelProgram.h, registerCount).
+// sees them. A material has the variables, and Core refuses a material that needs more (kPixelRegisters in LbPixelProgram.h).
 #if LIBERA_PIXEL_ARRAY > 0
 #define LIBERA_PIXEL_REGISTERS(uv) vec4 regs[LIBERA_PIXEL_ARRAY]; regs[0] = vec4(uv, 0.0, 1.0);
 #define LIBERA_PIXEL_READ(to, at) if (at < LIBERA_PIXEL_ARRAY) to = regs[at];

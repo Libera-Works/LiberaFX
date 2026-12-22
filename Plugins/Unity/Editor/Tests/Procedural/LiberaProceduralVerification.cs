@@ -44,6 +44,7 @@ namespace LiberaFx.Unity.Editor
                 var shader = Resources.Load<Shader>("LiberaProcedural");
                 Require(shader && !ShaderUtil.ShaderHasError(shader), "Procedural draw shader failed.");
                 LiberaFxProceduralCacheVerification.Run();
+                LiberaPixelFormsVerification.Run(Shader.Find("Hidden/LiberaFx/Verification/PixelForms"));
                 Directory.CreateDirectory("Assets/ProceduralFixtures");
                 foreach (var name in Samples.Concat(SplineSamples).Concat(SweepSamples))
                     File.Copy(Path.Combine(fixtures, name + ".lfxp"), "Assets/ProceduralFixtures/" + name + ".lfxp", true);

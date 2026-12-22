@@ -47,7 +47,7 @@ void checkForms(const ProgramBuilder& program, const std::vector<float>& rows, c
     auto registers = std::uint32_t{1};
     for (auto step = std::size_t{}; step < program.header.stepCount; ++step)
     {
-        registers = std::max(registers, static_cast<std::uint32_t>(rows[step * 8 + 1]) + 1);
+        registers = std::max(registers, static_cast<std::uint32_t>(rows[step * 8 + 1]) % liberafx::procedural::kPixelSaturate + 1);
         operationsRun.insert(static_cast<std::uint32_t>(rows[step * 8]));
     }
     const auto check = [&](auto form) {
@@ -438,9 +438,11 @@ void testWiredRows()
 // Every register is written and read, in both forms.
 void testRegisters()
 {
-    for (const auto used : {8u, 9u, 32u})
+    // Core lets only a texture have more than eight; the forms do not ask what they draw.
+    for (const auto used : {8u, 9u, 32u, 128u})
     {
         auto program = ProgramBuilder{};
+        if (used > 8) program.header.kind = LIBERA_PROCEDURAL_KIND_TEXTURE;
         const auto number = [&](float value) { return program.value(value, value, value, value); };
         for (auto n = 0u; n < used; ++n) program.step(3, n, number(static_cast<float>(1 + n)), number(0.5f));
         for (auto n = 1u; n < used; ++n) program.step(30, 0, 0, static_cast<std::int32_t>(n), number(0.25f));
@@ -458,11 +460,57 @@ void testRegisters()
     for (const auto destination : {7u, 31u})
     {
         auto program = ProgramBuilder{};
+        if (destination > 7) program.header.kind = LIBERA_PROCEDURAL_KIND_TEXTURE;
         program.step(3, destination, program.value(3, 3, 3, 3), program.value(4, 4, 4, 4));
         program.step(1042, 1, kPixelNoInput, static_cast<std::int32_t>(destination), kPixelNoInput, kPixelNoInput);
         program.header.registerCount = destination + 1;
         expect("inputs that are not there", run(program), {0, 7, 0, 0});
     }
+}
+
+// A step for several operations gives the same bits as the operations one after the other, also far out of range: the compiler
+// may use either. So does the saturate bit and a Saturate step.
+void testFusedSteps()
+{
+    using liberafx::procedural::FusedPixelOperation;
+    using liberafx::procedural::kPixelSaturate;
+    // Register 1 to 4 hold a, b, c and d. An operation of the list reads two registers and writes the third number.
+    struct Plain final { std::uint32_t operation; std::int32_t a, b; std::uint32_t to; };
+    struct Case final { FusedPixelOperation operation; std::int32_t inputs[4]; std::vector<Plain> steps; };
+    const auto cases = std::vector<Case>{
+        {FusedPixelOperation::MultiplyAdd, {1, 2, 3, kPixelNoInput}, {{5, 1, 2, 5}, {3, 5, 3, 5}}},
+        {FusedPixelOperation::MultiplyDifference, {1, 2, 3, kPixelNoInput}, {{4, 2, 3, 5}, {5, 1, 5, 5}}},
+        {FusedPixelOperation::Product3, {1, 2, 3, kPixelNoInput}, {{5, 1, 2, 5}, {5, 5, 3, 5}}},
+        {FusedPixelOperation::Product4, {1, 2, 3, 4}, {{5, 1, 2, 5}, {5, 5, 3, 5}, {5, 5, 4, 5}}},
+        {FusedPixelOperation::Sum, {1, 2, 3, kPixelNoInput}, {{3, 1, 2, 5}, {3, 5, 3, 5}}},
+        {FusedPixelOperation::Sum, {1, 2, 3, 4}, {{3, 1, 2, 5}, {3, 5, 3, 5}, {3, 5, 4, 5}}},
+        {FusedPixelOperation::Maximum, {1, 2, 3, 3}, {{11, 1, 2, 5}, {11, 5, 3, 5}}},
+        {FusedPixelOperation::Maximum, {1, 2, 3, 4}, {{11, 1, 2, 5}, {11, 5, 3, 5}, {11, 5, 4, 5}}},
+        {FusedPixelOperation::PowerPositive, {1, 2, kPixelNoInput, kPixelNoInput}, {{11, 1, 6, 5}, {26, 5, 2, 5}}}};
+    const float values[] = {0.3f, 0.7f, -1.9f, 60000.0f, 100.0f, -65504.0f, 0.0f, 1e-7f, 3.1f, -300.0f, 65504.0f, 1.0f, 0.1f};
+    constexpr auto kLbCount = static_cast<int>(std::size(values));
+    for (const auto& test : cases)
+        for (auto round = 0; round < kLbCount * kLbCount; ++round)
+            for (const auto saturate : {false, true})
+            {
+                const auto start = [&] {
+                    auto program = ProgramBuilder{};
+                    const auto pick = [&](int n) { return values[(round * (n / 4 + 1) + round / kLbCount * (n + 1) + n * 5) % kLbCount]; };
+                    for (auto n = 0; n < 4; ++n)
+                        program.step(3, static_cast<std::uint32_t>(n + 1), program.value(pick(n * 4), pick(n * 4 + 1), pick(n * 4 + 2), pick(n * 4 + 3)), program.value(0));
+                    program.step(3, 6, program.value(0.000001f, 0.000001f, 0.000001f, 0.000001f), program.value(0));
+                    program.header.registerCount = 7;
+                    return program;
+                };
+                auto apart = start();
+                for (const auto& one : test.steps) apart.step(one.operation, one.to, one.a, one.b);
+                if (saturate) apart.step(36, 5, 5);
+                auto fused = start();
+                fused.step(static_cast<std::uint32_t>(test.operation), 5 + (saturate ? kPixelSaturate : 0), test.inputs[0], test.inputs[1], test.inputs[2], test.inputs[3]);
+                fused.header.output = 5;
+                const auto wanted = run(apart), got = run(fused);
+                LIBERAFX_CHECK(std::memcmp(wanted.data(), got.data(), sizeof(got)) == 0);
+            }
 }
 
 // The noises from before the Noise card, until stage D: only that both forms agree.
@@ -513,6 +561,7 @@ int main()
     testQuestions();
     testWiredRows();
     testRegisters();
+    testFusedSteps();
     testOldNoises();
     testEveryOperationRan();
     std::puts("Pixel program operation tests passed.");

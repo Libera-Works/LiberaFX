@@ -759,8 +759,9 @@ vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint oc
 
 #ifndef LIBERA_IMPORT_PIXELINTERPRETER
 #define LIBERA_IMPORT_PIXELINTERPRETER
-// A material exists in two forms of one source (PixelInterpreter.lsl): eight registers in variables, and with
-// LIBERA_PIXEL_LARGE an array of 32 (LbPixelProgram.h). An engine takes the large one for a program that needs more than eight.
+// A material has eight registers, in variables: as many as Core and the compiler allow it (kPixelRegisters in LbPixelProgram.h).
+// LIBERA_PIXEL_LARGE makes an array of 32 from the same source. No engine defines it, only tests, so that a larger material can
+// be had later without another format (docs/design/procedural-textures-2.md).
 #ifdef LIBERA_PIXEL_LARGE
 #define LIBERA_PIXEL_ARRAY 32
 #else
@@ -799,12 +800,12 @@ struct ParticleMaterialValues
 float ParticleCustomDecodeBits(uint bits, uint kind)
 {
     if(kind==1u) return float(asint(bits));
-    if(kind==2u) return float(bits);
+)LFX"
+R"LFX(    if(kind==2u) return float(bits);
     if(kind==3u) return bits!=0u?1.0:0.0;
     return asfloat(bits);
 }
-)LFX"
-R"LFX(float ParticleCustomDecode(float raw, uint kind) { return ParticleCustomDecodeBits(asuint(raw),kind); }
+float ParticleCustomDecode(float raw, uint kind) { return ParticleCustomDecodeBits(asuint(raw),kind); }
 float ParticleMaterialBuiltinCustom(ParticleMaterialValues particle, uint channel)
 {
     if(channel>=16u) return 0.0;
@@ -1088,9 +1089,9 @@ vec4 PixelCurl(vec2 uv, vec4 scale, vec4 shape)
     for (uint i = 0u; i < 4u; ++i)
     {
         vec2 offset = vec2(i == 2u ? 0.015625 : i == 3u ? -0.015625 : 0.0, i == 0u ? 0.015625 : i == 1u ? -0.015625 : 0.0);
-        around = PixelWithLane(around, i, LiberaNoiseOctaves(uv * period + offset, period, seed, uint(clamp(shape.x, 1.0, 16.0)),
 )LFX"
-R"LFX(            clamp(shape.y, 0.0, 1.0), 0u));
+R"LFX(        around = PixelWithLane(around, i, LiberaNoiseOctaves(uv * period + offset, period, seed, uint(clamp(shape.x, 1.0, 16.0)),
+            clamp(shape.y, 0.0, 1.0), 0u));
     }
     return vec4((around.x - around.y) * 32.0, (around.w - around.z) * 32.0, 0.0, 1.0);
 }
@@ -1307,7 +1308,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
 }
 // ---- The registers, in one of two forms. LIBERA_PIXEL_ARRAY (the `registers` snippet of a profile) is the size of an array, or
 // 0 for eight variables, which every graphics card reads faster. These three macros are all that differs: an operation never
-// sees them. No engine takes the small form for a program that needs more than eight (LbPixelProgram.h, registerCount).
+// sees them. A material has the variables, and Core refuses a material that needs more (kPixelRegisters in LbPixelProgram.h).
 #if LIBERA_PIXEL_ARRAY > 0
 #define LIBERA_PIXEL_REGISTERS(uv) vec4 regs[LIBERA_PIXEL_ARRAY]; regs[0] = vec4(uv, 0.0, 1.0);
 #define LIBERA_PIXEL_READ(to, at) if (at < LIBERA_PIXEL_ARRAY) to = regs[at];
@@ -1344,11 +1345,11 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
         LIBERA_PIXEL_INPUT(a, int(first.z))
         LIBERA_PIXEL_INPUT(b, int(first.w))
         LIBERA_PIXEL_INPUT(c, int(second.x))
-        LIBERA_PIXEL_INPUT(d, int(second.y))
+)LFX"
+R"LFX(        LIBERA_PIXEL_INPUT(d, int(second.y))
         uint op = uint(first.x);
         vec4 v = vec4(0.0, 0.0, 0.0, 0.0);
-)LFX"
-R"LFX(        if (op < 1024u) v = PixelMaths(op, a, b, c, d);
+        if (op < 1024u) v = PixelMaths(op, a, b, c, d);
         else if (op >= 2009u) v = OldNoise(op - 2000u, a.xy * b.xy + b.zw * LIBERA_PIXEL_TIME, c);
         else v = PixelImage(op, uint(second.w), uint(second.z), firstConstant, a, b, c, d, pixelSize, particle);
         // Half-float storage has a finite range, even when intermediate arithmetic overflows.

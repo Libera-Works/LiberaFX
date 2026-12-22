@@ -750,8 +750,9 @@ vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint oc
 
 #ifndef LIBERA_IMPORT_PIXELINTERPRETER
 #define LIBERA_IMPORT_PIXELINTERPRETER
-// A material exists in two forms of one source (PixelInterpreter.lsl): eight registers in variables, and with
-// LIBERA_PIXEL_LARGE an array of 32 (LbPixelProgram.h). An engine takes the large one for a program that needs more than eight.
+// A material has eight registers, in variables: as many as Core and the compiler allow it (kPixelRegisters in LbPixelProgram.h).
+// LIBERA_PIXEL_LARGE makes an array of 32 from the same source. No engine defines it, only tests, so that a larger material can
+// be had later without another format (docs/design/procedural-textures-2.md).
 #ifdef LIBERA_PIXEL_LARGE
 #define LIBERA_PIXEL_ARRAY 32
 #else
@@ -802,11 +803,11 @@ float ParticleMaterialBuiltinCustom(ParticleMaterialValues particle, uint channe
     return lanes[channel%4u];
 }
 // Custom attributes past channel 15 (CPU particles with material links): the Extra texture packs ProgramInfo.z
-// scalars per particle, ProgramInfo.w texels per row (as the Godot sprite materials' particle_extra_values).
+)LFX"
+R"LFX(// scalars per particle, ProgramInfo.w texels per row (as the Godot sprite materials' particle_extra_values).
 float ParticleExtraRaw(float index, uint lane)
 {
-)LFX"
-R"LFX(    uvec4 program = pc.ProgramInfo;
+    uvec4 program = pc.ProgramInfo;
     if (lane >= program.z || program.w == 0u) return 0.0;
     uint scalar = uint(index) * program.z + lane;
     uint texel = scalar / 4u;
@@ -1087,12 +1088,12 @@ vec4 PixelCurl(vec2 uv, vec4 scale, vec4 shape)
 uint OldNoiseHash(ivec2 p, uint seed)
 {
     uint h = (uint(p.x) & 4095u) * 0x8da6b343u ^ (uint(p.y) & 4095u) * 0xd8163841u ^ seed * 0x9e3779b9u;
-    h ^= h >> 16u; h *= 0x7feb352du; h ^= h >> 15u; h *= 0x846ca68bu;
+)LFX"
+R"LFX(    h ^= h >> 16u; h *= 0x7feb352du; h ^= h >> 15u; h *= 0x846ca68bu;
     return h ^ (h >> 16u);
 }
 float OldNoiseUnit(uint h) { return float(h >> 8u) / 16777215.0; }
-)LFX"
-R"LFX(vec2 OldNoiseFade(vec2 t) { return t * t * t * (t * (t * 6.0 - 15.0) + 10.0); }
+vec2 OldNoiseFade(vec2 t) { return t * t * t * (t * (t * 6.0 - 15.0) + 10.0); }
 float OldNoiseValue(vec2 at, uint seed)
 {
     vec2 p = at - floor(at / 4096.0) * 4096.0;
@@ -1296,7 +1297,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
 }
 // ---- The registers, in one of two forms. LIBERA_PIXEL_ARRAY (the `registers` snippet of a profile) is the size of an array, or
 // 0 for eight variables, which every graphics card reads faster. These three macros are all that differs: an operation never
-// sees them. No engine takes the small form for a program that needs more than eight (LbPixelProgram.h, registerCount).
+// sees them. A material has the variables, and Core refuses a material that needs more (kPixelRegisters in LbPixelProgram.h).
 #if LIBERA_PIXEL_ARRAY > 0
 #define LIBERA_PIXEL_REGISTERS(uv) vec4 regs[LIBERA_PIXEL_ARRAY]; regs[0] = vec4(uv, 0.0, 1.0);
 #define LIBERA_PIXEL_READ(to, at) if (at < LIBERA_PIXEL_ARRAY) to = regs[at];
@@ -1340,11 +1341,11 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
         else if (op >= 2009u) v = OldNoise(op - 2000u, a.xy * b.xy + b.zw * pc.Options.x, c);
         else v = PixelImage(op, uint(second.w), uint(second.z), firstConstant, a, b, c, d, pixelSize, particle);
         // Half-float storage has a finite range, even when intermediate arithmetic overflows.
-        // 256 in the destination saturates the result: the same limit, with other numbers.
+)LFX"
+R"LFX(        // 256 in the destination saturates the result: the same limit, with other numbers.
         uint to = uint(first.y);
         bool unit = to >= 256u;
-)LFX"
-R"LFX(        v = PixelFinite(v) ? clamp(v, vec4(unit ? 0.0 : -65504.0), vec4(unit ? 1.0 : 65504.0)) : zero;
+        v = PixelFinite(v) ? clamp(v, vec4(unit ? 0.0 : -65504.0), vec4(unit ? 1.0 : 65504.0)) : zero;
         to = to & 255u;
         LIBERA_PIXEL_WRITE(to, v)
     }
@@ -2234,8 +2235,9 @@ vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint oc
 
 #ifndef LIBERA_IMPORT_PIXELINTERPRETER
 #define LIBERA_IMPORT_PIXELINTERPRETER
-// A material exists in two forms of one source (PixelInterpreter.lsl): eight registers in variables, and with
-// LIBERA_PIXEL_LARGE an array of 32 (LbPixelProgram.h). An engine takes the large one for a program that needs more than eight.
+// A material has eight registers, in variables: as many as Core and the compiler allow it (kPixelRegisters in LbPixelProgram.h).
+// LIBERA_PIXEL_LARGE makes an array of 32 from the same source. No engine defines it, only tests, so that a larger material can
+// be had later without another format (docs/design/procedural-textures-2.md).
 #ifdef LIBERA_PIXEL_LARGE
 #define LIBERA_PIXEL_ARRAY 32
 #else
@@ -2286,11 +2288,11 @@ float ParticleMaterialBuiltinCustom(ParticleMaterialValues particle, uint channe
     return lanes[channel%4u];
 }
 // Custom attributes past channel 15 (CPU particles with material links): the Extra texture packs ProgramInfo.z
-// scalars per particle, ProgramInfo.w texels per row (as the Godot sprite materials' particle_extra_values).
+)LFX"
+R"LFX(// scalars per particle, ProgramInfo.w texels per row (as the Godot sprite materials' particle_extra_values).
 float ParticleExtraRaw(float index, uint lane)
 {
-)LFX"
-R"LFX(    uvec4 program = pc.ProgramInfo;
+    uvec4 program = pc.ProgramInfo;
     if (lane >= program.z || program.w == 0u) return 0.0;
     uint scalar = uint(index) * program.z + lane;
     uint texel = scalar / 4u;
@@ -2571,12 +2573,12 @@ vec4 PixelCurl(vec2 uv, vec4 scale, vec4 shape)
 uint OldNoiseHash(ivec2 p, uint seed)
 {
     uint h = (uint(p.x) & 4095u) * 0x8da6b343u ^ (uint(p.y) & 4095u) * 0xd8163841u ^ seed * 0x9e3779b9u;
-    h ^= h >> 16u; h *= 0x7feb352du; h ^= h >> 15u; h *= 0x846ca68bu;
+)LFX"
+R"LFX(    h ^= h >> 16u; h *= 0x7feb352du; h ^= h >> 15u; h *= 0x846ca68bu;
     return h ^ (h >> 16u);
 }
 float OldNoiseUnit(uint h) { return float(h >> 8u) / 16777215.0; }
-)LFX"
-R"LFX(vec2 OldNoiseFade(vec2 t) { return t * t * t * (t * (t * 6.0 - 15.0) + 10.0); }
+vec2 OldNoiseFade(vec2 t) { return t * t * t * (t * (t * 6.0 - 15.0) + 10.0); }
 float OldNoiseValue(vec2 at, uint seed)
 {
     vec2 p = at - floor(at / 4096.0) * 4096.0;
@@ -2780,7 +2782,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
 }
 // ---- The registers, in one of two forms. LIBERA_PIXEL_ARRAY (the `registers` snippet of a profile) is the size of an array, or
 // 0 for eight variables, which every graphics card reads faster. These three macros are all that differs: an operation never
-// sees them. No engine takes the small form for a program that needs more than eight (LbPixelProgram.h, registerCount).
+// sees them. A material has the variables, and Core refuses a material that needs more (kPixelRegisters in LbPixelProgram.h).
 #if LIBERA_PIXEL_ARRAY > 0
 #define LIBERA_PIXEL_REGISTERS(uv) vec4 regs[LIBERA_PIXEL_ARRAY]; regs[0] = vec4(uv, 0.0, 1.0);
 #define LIBERA_PIXEL_READ(to, at) if (at < LIBERA_PIXEL_ARRAY) to = regs[at];
@@ -2824,11 +2826,11 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
         else if (op >= 2009u) v = OldNoise(op - 2000u, a.xy * b.xy + b.zw * pc.Options.x, c);
         else v = PixelImage(op, uint(second.w), uint(second.z), firstConstant, a, b, c, d, pixelSize, particle);
         // Half-float storage has a finite range, even when intermediate arithmetic overflows.
-        // 256 in the destination saturates the result: the same limit, with other numbers.
+)LFX"
+R"LFX(        // 256 in the destination saturates the result: the same limit, with other numbers.
         uint to = uint(first.y);
         bool unit = to >= 256u;
-)LFX"
-R"LFX(        v = PixelFinite(v) ? clamp(v, vec4(unit ? 0.0 : -65504.0), vec4(unit ? 1.0 : 65504.0)) : zero;
+        v = PixelFinite(v) ? clamp(v, vec4(unit ? 0.0 : -65504.0), vec4(unit ? 1.0 : 65504.0)) : zero;
         to = to & 255u;
         LIBERA_PIXEL_WRITE(to, v)
     }
