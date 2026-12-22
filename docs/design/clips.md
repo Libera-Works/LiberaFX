@@ -46,6 +46,9 @@ class ULiberaTimedEffectNotifyState : public UAnimNotifyState
 | `OwnerGone` | the mesh, its actor or its world is going away |
 | `Unknown` | the engine does not say. Never a guess |
 
+The reason is only handed over, as this argument. What to do with it (a Signal, another effect, nothing) is the game's to
+write; there are no settings for it, now or later (decided 2026-12-22, as is `Jumped` as a reason of its own).
+
 The example in the documents: a Blueprint subclass that sends `Cancelled` when `Reason` is `Interrupted`, and returns true.
 
 ## 3. Unreal: what the engine gives

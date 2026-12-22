@@ -501,7 +501,7 @@ on its own, with its tests green in Core and the engines it touches, and its pag
 | **C1** | Unreal Notify and Notify State | `clips.md` §7 | A3 (Unreal) | – |
 | **C2–C4** | Unity Timeline; Sequencer; Godot | `clips.md` §7 | A3 of that engine | – |
 | **A4** | Manual mode: the measurement of 2.5 and the crowd example | engines, documents | A3 | – |
-| **R4** | One automatic end; Game I/O, Current Camera and On Destroy inside groups | Converter, Editor, Core | R2, G2, question D | package fields |
+| **R4** | One automatic end; Game I/O, Current Camera and On Destroy inside groups | Converter, Editor, Core | R2, G2 | package fields |
 | **S** | Page "Control an effect from the game", custom-engine page, the sample scene (#287) | `docs/site`, plugin samples | A3, G3, C1 | – |
 
 **In parallel**
@@ -530,31 +530,24 @@ each engine would otherwise repeat; engines keep objects, threads and spelling.
 
 ## 5. Questions for the user
 
-### Open (2026-12-22)
-
-- **A.** **How far does "global" reach?**
-  (a) One running game: values survive a level change, previews and each Play In Editor client have their own;
-  (b) one engine world: a level change starts from the initial values; (c) the whole process.
-  Recommended: **(a)**. Weather or a rating set once must not be lost with the level, and (c) mixes the preview with the game.
-- **B.** **Position in Output Signals** (`global-game-io.md` §7).
-  (a) An optional Position pin, and every event carries a position (unconnected: the place of the effect or instance);
-  (b) no pin: a sound uses a Matrix value and packs its strength into it.
-  Recommended: **(a)**. It changes the format, so it belongs before the RC.
-- **C.** **Values from Material Parameter Collections and global shader values.**
-  (a) No door; the documents show how to write one value to both; (b) a door that reads them every frame.
-  Recommended: **(a)**, and (b) as an issue after the release if someone needs it.
-- **D.** **An effect inside an Effect node ends as it does alone** (`root-as-spawnable.md` §4).
-  (a) Yes: the root's rule for both; the node's Destroy (natural) can move earlier (groups that only run on) or later (GPU
-  particles are waited for); (b) keep today's two rules.
-  Recommended: **(a)**, as stage R4, after the bit-equal stages.
-- **E.** **A sixth reason for clips: `Jumped`** (the animation went to another section and goes on).
-  (a) Its own reason; (b) `Unknown`.
-  Recommended: **(a)**. The engine shows it for certain, and a game rarely wants to treat it as a cancel.
-- **F.** **A global Signal while an effect is paused or frozen.**
-  (a) Not delivered; (b) kept and delivered when it goes on.
-  Recommended: **(a)**. A flash of lightning ten seconds late is wrong; states belong in properties.
+None is open.
 
 ### Answered
+
+**Answered by the user on 2026-12-22**, A to F:
+
+- **A.** **How far "global" reaches: one running game.** Values live while the game runs, until the game clears them. They
+  survive a level change; previews and each Play In Editor client have their own.
+- **B.** **Position in Output Signals: the optional pin** (`global-game-io.md` §7). Unconnected, the event carries the place
+  of the effect or instance. Signals with and without a value stay one node with an optional
+  value, and `SendSignal` of §2.3 sends both.
+- **C.** **No door for Material Parameter Collections or global shader values**, and none planned later. A project that uses
+  them reads them in an Engine Material (`global-game-io.md` §6).
+- **D.** **An effect inside an Effect node ends as it does alone** (`root-as-spawnable.md` §4): the root's rule for both, as
+  stage R4, after the bit-equal stages.
+- **E.** **`Jumped` is a reason of its own for clips.** What happens at the end is the game's to write: the clip only hands
+  the reason over as an argument of the overridable function, and has no settings for it (`clips.md` §2).
+- **F.** **A global Signal does not reach an effect that is paused or frozen.** States belong in properties.
 
 **Answered by the user on 2026-12-19:** 1 (a) `Finish`, 3 (a) no seek, 4 (a) kept until cleared. 2 (a) wait for the longest lifetime; particles that live forever need the time below or Stop. **Added the same day:** `Finish` takes an optional time in seconds from the caller, and CPU and GPU particles can read that Finish was called, for how long, and the progress over that time.
 

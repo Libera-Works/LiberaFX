@@ -157,9 +157,10 @@ and C# do not compile until the game follows; GDScript fails when the script loa
 
 ## 6. Values from an engine's own mechanism
 
-Material Parameter Collections (Unreal) and global shader values (Unity, Godot) hold some of the same values. A door that
-reads them every frame costs even when nothing changes, and each engine's set of types differs. **Recommended: none before
-the RC**; the documents show the three lines that write one value to both.
+Material Parameter Collections (Unreal) and global shader values (Unity, Godot) hold some of the same values. LIBERA FX does
+not read them, and no such door is planned (decided 2026-12-22): it would belong to one engine each, cost every frame even
+when nothing changes, and each engine's set of types differs. **A project that uses them reads them in an Engine
+Material.** The documents say so on the page about global values.
 
 ## 7. Position in every Output Signal (#352 stage 1, format change)
 

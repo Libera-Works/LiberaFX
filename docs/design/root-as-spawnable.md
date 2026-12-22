@@ -76,7 +76,7 @@ Every scope (the root, an instance) has one record: start, Life Time or none, st
 **Stages R1 and R2 (§6): nothing.** Results are equal to the bit, and the differences of §3 are kept as values on the
 record (`waitsForChildren`, `waitsForGpu`), not as branches.
 
-**Stage R4**, only if the user agrees (question D of `game-api.md` §5):
+**Stage R4** (the user agreed on 2026-12-22, question D of `game-api.md` §5):
 
 | Who notices | Change |
 | --- | --- |
