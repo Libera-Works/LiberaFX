@@ -28,8 +28,31 @@ public sealed class CompiledPictureCosts : IPictureCostSource
                 kind == "ProceduralTexture" && !cost.UsesTime ? PictureCostBorders.BakedOnce : PictureCostBorders.EveryPixel,
                 cost.CanBecomeTexture && PictureTexture.Of(picture, Guid.NewGuid()) is not null,
                 cost.Nodes.ToDictionary(node => node.Key, node => new CardCost(node.Value.Runs, node.Value.Weight,
-                    [.. node.Value.AskedBy.Select(asker => names.GetValueOrDefault(asker, ""))])));
+                    [.. node.Value.AskedBy.Select(asker => names.GetValueOrDefault(asker, ""))])),
+                DearHeight(recipe, cost) is { } normal ? names[normal] : null);
         }
         catch (InvalidDataException) { return null; }
+    }
+
+    // A Normal Map evaluates its height four times. If that is more than half of the picture, a texture of the height helps most.
+    private static Guid? DearHeight(ProceduralRecipe recipe, PixelProgramCost cost)
+    {
+        foreach (var normal in recipe.Operations.Where(op => op.Kind == (uint)PictureKind.NormalMap))
+        {
+            if (cost.Nodes.Values.Where(node => node.AskedBy.Contains(normal.Id)).Sum(node => node.Weight) <= cost.Weight / 2) continue;
+            var open = new Stack<ProceduralPixelOperation>([normal]);
+            var seen = new HashSet<Guid>();
+            var fixedHeight = true;
+            while (fixedHeight && open.TryPop(out var op))
+                foreach (var register in Enumerable.Range(0, ProceduralResourceSchema.PixelInputCount(op.Kind)).Select(input => ProceduralResourceSchema.PixelInput(op, input)))
+                {
+                    if (register == 0 || recipe.Operations[(int)register - 1] is not { } source || !seen.Add(source.Id)) continue;
+                    // A texture cannot read the particle, the scene or another texture.
+                    fixedHeight &= !ProceduralResourceSchema.IsMaterialOnly(source.Kind);
+                    open.Push(source);
+                }
+            if (fixedHeight) return normal.Id;
+        }
+        return null;
     }
 }

@@ -82,7 +82,10 @@ public sealed class PictureCostView : Button
         var text = PictureCostLook.Total(cost, _model.Level);
         var help = PictureNodeText.Get("Cost.TotalHelp");
         if (_model.Level != PictureCostLevel.Normal)
+        {
             help += "\n" + PictureNodeText.Get(_model.OffersTexture ? "Cost.HeavyHelpTexture" : "Cost.HeavyHelp");
+            if (cost.NormalMap is { } normal) help += "\n" + PictureNodeText.Get("Cost.NormalMapHelp", normal);
+        }
         Content = text;
         _help.Text = help;
         _texture.Content = PictureNodeText.Get("Cost.MakeTexture");

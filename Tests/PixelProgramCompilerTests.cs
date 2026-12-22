@@ -198,6 +198,8 @@ internal static class PixelProgramCompilerTests
         Require(marks.AskedBy.SequenceEqual(["Bumps"]), "The mark names the Normal Map.");
         Require(Of("ProceduralTexture", still, normal)!.Borders == PictureCostBorders.BakedOnce && Of("ProceduralMaterial", still, normal) is { CanBecomeTexture: true } material &&
             material.Borders == PictureCostBorders.EveryPixel, "A still texture is baked once; a material could be one.");
+        var driven = Of("ProceduralMaterial", still, Operation(37, 0), ProceduralResourceSchema.WithPixelInput(Operation(18, 1), 1, 2), Operation(32, 3, "Bumps"));
+        Require(moving.NormalMap == "Bumps" && Of("ProceduralTexture", still)!.NormalMap is null && driven is { NormalMap: null }, "The cost names a Normal Map whose height can be a texture.");
         Require(Of("ProceduralMaterial", Operation(37, 0))!.CanBecomeTexture == false, "The particle's colour cannot be baked.");
         var none = new CompiledPictureCosts();
         none.Show(null);

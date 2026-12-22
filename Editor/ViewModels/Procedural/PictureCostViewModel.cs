@@ -22,8 +22,9 @@ public sealed record CardCost(long Runs, double Weight, IReadOnlyList<string> As
 
 /// <summary>What a whole picture costs. It counts what runs, not the nodes on the screen.</summary>
 /// <param name="CanBecomeTexture">The picture has no particle values, so it could be made a texture once.</param>
+/// <param name="NormalMap">The Normal Map whose height is most of the cost and could be a texture.</param>
 public sealed record PictureCost(long Steps, long Noises, double Weight, PictureCostBorders Borders, bool CanBecomeTexture,
-    IReadOnlyDictionary<Guid, CardCost> Cards);
+    IReadOnlyDictionary<Guid, CardCost> Cards, string? NormalMap = null);
 
 /// <summary>Gives the costs of the picture that is open. The compiler implements it.</summary>
 public interface IPictureCostSource

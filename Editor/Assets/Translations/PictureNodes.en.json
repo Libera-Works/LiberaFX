@@ -65,6 +65,7 @@
   "PictureNodes.Cost.TotalHelp": "What runs for each pixel of this picture. A card that runs more than once counts each time.",
   "PictureNodes.Cost.HeavyHelp": "It can be slow on some machines. Nothing is stopped.",
   "PictureNodes.Cost.HeavyHelpTexture": "It can be slow on some machines. Nothing is stopped. As a texture it is computed once, or once a frame if it moves.",
+  "PictureNodes.Cost.NormalMapHelp": "Most of this is the height of the Normal Map \"{0}\", which is evaluated four times. With the height as a texture, it is only read at the four places.",
   "PictureNodes.Cost.MakeTexture": "Make this a texture",
   "PictureNodes.Cost.CannotMakeTexture": "The picture cannot become a texture: it reads the particle, the scene or another texture, or there is no room for one more node or texture.",
   "PictureNodes.Cost.Runs": "runs {0:N0} times",
