@@ -449,7 +449,7 @@ internal static class EffectNodeTests
                 : parameters.Select(item => new NodeParameterSnapshot(item.Id, item.Type, JsonSerializer.SerializeToElement(item.Value))).ToArray());
     }
 
-    private static string Write(string folder, string name, GraphSnapshot graph)
+    internal static string Write(string folder, string name, GraphSnapshot graph)
     {
         var path = Path.Combine(folder, name);
         var stateId = Guid.NewGuid();

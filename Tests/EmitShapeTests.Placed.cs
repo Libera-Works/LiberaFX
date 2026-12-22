@@ -62,6 +62,27 @@ internal static partial class EmitShapeTests
         // Undo reads a placed effect from its file, and this one has none: the saved forms are compared.
         Require(editor.History.Undo() && GraphSnapshot.ContentEquals(EffectNodeAssets.StripCopies(before), EffectNodeAssets.StripCopies(editor.CreateSnapshot())), "Make Unique is one undo step.");
 
+        // The same effect placed twice, both made unique: each has a shape of its own, with an Id of its own, as Ids come from the Effect node.
+        // (The first of the two edits reads the other copy again, so this effect is a real file.)
+        var file = EffectNodeTests.Write(Directory.CreateDirectory(Path.Combine(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")!, "emit-shapes-" + Guid.NewGuid().ToString("N")[..8])).FullName, "solid.lfxproj", new GraphSnapshot(inner.Nodes, inner.Connections));
+        var pair = EffectNodePlayTests.Parent(EffectNodeAssets.Load(file), EffectNodePlayTests.Places);
+        var second = new GraphWorkspaceViewModel(new UndoRedoManager());
+        second.InitializeFromSnapshot(pair);
+        var states = new List<GraphSnapshot> { second.CreateSnapshot() };
+        foreach (var placedNode in pair.Nodes.Where(EffectNodeSchema.IsEffect).ToArray())
+        {
+            second.MakeEffectUnique(placedNode.Id);
+            states.Add(second.CreateSnapshot());
+        }
+        static IEnumerable<Guid> Ids(GraphSnapshot graph) => graph.Nodes.SelectMany(node => node.ChildGraph is { } child ? Ids(child).Prepend(node.Id) : [node.Id]);
+        var ids = Ids(states[^1]).ToArray();
+        Require(ids.Distinct().Count() == ids.Length && PointSetTable.Names(states[^1]).Order().SequenceEqual(["Solid", "Solid 2"]), "Two copies made unique share no Id and no shape.");
+        GraphValidator.ValidateDocument(states[^1]);
+        Same("both made unique", Alone(pair, EffectNodePlayTests.Translation([0, 0, 0])), Alone(states[^1], EffectNodePlayTests.Translation([0, 0, 0])));
+        bool At(int state) => GraphSnapshot.ContentEquals(EffectNodeAssets.StripCopies(states[state]), EffectNodeAssets.StripCopies(second.CreateSnapshot()));
+        Require(second.History.Undo() && At(1) && second.History.Undo() && At(0) && second.History.Redo() && At(1) && second.History.Redo() && At(2), "Undo and redo go through both, one step each.");
+        Directory.Delete(Path.GetDirectoryName(file)!, true);
+
         // The Spawn step of GPU particles plays in the engines only: here the placed program reads the set of its own effect.
         var gpu = PointSetGpuTests.Graph();
         gpu = gpu with
