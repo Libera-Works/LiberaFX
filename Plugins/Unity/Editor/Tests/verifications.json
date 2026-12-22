@@ -271,6 +271,13 @@
       "draws": true,
       "timeoutSeconds": 600
     },
+    "LiberaFx.Unity.Editor.LiberaGlobalsVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_GAME_API_FIXTURE": "{fixtures}/gameio/RootGameIo.lfxp"
+      },
+      "draws": true,
+      "timeoutSeconds": 600
+    },
     "LiberaFx.Unity.Editor.LiberaSpawnTimingVerification.Run": {
       "timed": true,
       "env": {

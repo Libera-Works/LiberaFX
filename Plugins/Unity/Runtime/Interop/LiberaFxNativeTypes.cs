@@ -201,6 +201,14 @@ namespace LiberaFx.Unity
         /// the Spawnable Group it came from, else the effect's place. Zero for a property.</summary>
         public double[] Position { get; }
 
+        /// <summary>#290: the effect that sent it. Null for a global Signal whose effect is gone or plays again since.</summary>
+        public LiberaFxEffect Effect { get; internal set; }
+
+        /// <summary>#290: which global Signal it is; not valid for an effect's own events.</summary>
+        public LiberaFxGlobalId GlobalId { get; internal set; }
+
+        internal NativeGlobalSignal Global; // of a global Signal, and
+        internal ulong FromGlobals;         // its store while the handlers of this event run
         internal readonly NativeGameIoEvent Native;
         internal NativeInstance.NativeSpawnableHostBase Reader; // while the handlers of this event run
 
@@ -225,6 +233,8 @@ namespace LiberaFx.Unity
         public bool TryGetProperty(string name, out double[] values)
         {
             values = null;
+            if (FromGlobals != 0)
+                return UnityInstanceSession.OnMainThread && LiberaFxGlobals.GetEventProperty(FromGlobals, Global, name, out values) == NativeResult.Ok;
             return Reader != null && Reader.HandleOrZero != 0 && UnityInstanceSession.OnMainThread &&
                 Reader.GetEventProperty(Native, name, out values) == NativeResult.Ok;
         }
@@ -273,7 +283,7 @@ namespace LiberaFx.Unity
         {
             world = null;
             if (!TryGetNumbers(name, width, out var values)) return false;
-            try { world = Reader.CoordinateBasis.Convert(kind, true, values); }
+            try { world = (FromGlobals != 0 ? LiberaFxGlobals.Basis : Reader.CoordinateBasis).Convert(kind, true, values); }
             catch (ArgumentException) { return false; }
             return true;
         }
@@ -364,7 +374,9 @@ namespace LiberaFx.Unity
                 Marshal.SizeOf<NativeGameIoEvent>() != 192 ||
                 Marshal.OffsetOf<NativeGameIoEvent>(nameof(NativeGameIoEvent.Values)).ToInt32() != 32 ||
                 Marshal.OffsetOf<NativeGameIoEvent>(nameof(NativeGameIoEvent.Position)).ToInt32() != 160 ||
-                Marshal.OffsetOf<NativeGameIoEvent>(nameof(NativeGameIoEvent.Properties)).ToInt32() != 184)
+                Marshal.OffsetOf<NativeGameIoEvent>(nameof(NativeGameIoEvent.Properties)).ToInt32() != 184 ||
+                Marshal.SizeOf<NativeGlobalSignal>() != 200 ||
+                Marshal.OffsetOf<NativeGlobalSignal>(nameof(NativeGlobalSignal.values)).ToInt32() != 40)
                 throw new TypeLoadException("LiberaFx POD layout does not match the native C ABI.");
         }
     }

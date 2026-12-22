@@ -70,6 +70,7 @@ namespace LiberaFx.Unity
                     // A handler forced this instance: that takes back what it has sent, as in Core's own queue.
                     if (cancelledBatchScopes.Count != 0 && cancelledBatchScopes.Contains(ScopeKey(item.ContainerId, item.InstanceId))) continue;
                     item.Reader = current;
+                    item.Effect = this;
                     try
                     {
                         InvokeScriptAction(item, current);
@@ -91,6 +92,7 @@ namespace LiberaFx.Unity
         {
             if (!lastGameIoWaits) return;
             lastGameIoWaits = false;
+            LiberaFxGlobals.HandOver(current);
             DrainEvents(current, true);
         }
 
@@ -271,6 +273,7 @@ namespace LiberaFx.Unity
                 }
             }
             if (host == candidate) host = null;
+            LiberaFxGlobals.Leave(candidate);
             ReleaseAllScopes();
             candidate?.Dispose();
             templateDefinitions.Clear();

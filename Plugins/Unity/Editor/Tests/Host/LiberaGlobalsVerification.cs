@@ -1,0 +1,339 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
+
+namespace LiberaFx.Unity.Editor
+{
+    /// <summary>
+    /// #290 (docs/design/game-api.md §9.2): LiberaFxGlobals, the globals of a running game. The same table as Unreal's
+    /// Libera.Runtime.Globals and Godot's globals_smoke. GlobalSignals.lfxp and its list (Tests/GlobalGameIoTests.cs,
+    /// WriteEngineFixture) are beside the file that LIBERAFX_UNITY_GAME_API_FIXTURE names.
+    /// Run LiberaFx.Unity.Editor.LiberaGlobalsVerification.Run in a dedicated project (no -quit); it exits the Editor.
+    /// </summary>
+    [InitializeOnLoad]
+    public static class LiberaGlobalsVerification
+    {
+        const string Key = "LiberaGlobalsVerification.Active";
+        static readonly LiberaFxGlobalId Wind = Id(0x11), PlaceId = Id(0x12), Tint = Id(0x13), Frame = Id(0x14), Level = Id(0x15), On = Id(0x16),
+            Lightning = Id(0x21), Hit = Id(0x22), Boom = Id(0x31), Tick = Id(0x32), Done = Id(0x33);
+        static readonly List<LiberaFxEffect> effects = new List<LiberaFxEffect>();
+        static readonly List<(LiberaFxGlobalId Id, Action<LiberaFxGameIoEvent> Handler)> bound = new List<(LiberaFxGlobalId, Action<LiberaFxGameIoEvent>)>();
+        static readonly List<string> warnings = new List<string>();
+        static byte[] package, without;
+        static string list;
+        static bool shared;
+        static IEnumerator<object> script;
+        static int lastFrame;
+        static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "globals-verification.txt");
+
+        static LiberaGlobalsVerification() => EditorApplication.playModeStateChanged += Changed;
+
+        static LiberaFxGlobalId Id(int first) => new LiberaFxGlobalId(first.ToString("x2") + "b2c3d4-e5f6-4789-8abc-def012345678");
+
+        public static void Run()
+        {
+            File.WriteAllText(ResultPath, "STARTED\n");
+            SessionState.SetBool(Key, true);
+            EditorSettings.enterPlayModeOptionsEnabled = false;
+            EditorApplication.delayCall += () =>
+            {
+                if (LiberaFxGlobals.SetProperty(Level, 1f) == NativeResult.NotReady) EditorApplication.isPlaying = true;
+                else End(new InvalidOperationException("The editor has no globals while no game runs."));
+            };
+        }
+
+        static void Changed(PlayModeStateChange state)
+        {
+            if (!SessionState.GetBool(Key, false) || state != PlayModeStateChange.EnteredPlayMode) return;
+            try
+            {
+                var path = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_GAME_API_FIXTURE");
+                Require(!string.IsNullOrEmpty(path) && File.Exists(path), "Set LIBERAFX_UNITY_GAME_API_FIXTURE.");
+                var folder = Path.GetDirectoryName(path);
+                package = File.ReadAllBytes(Path.Combine(folder, "GlobalSignals.lfxp"));
+                without = File.ReadAllBytes(Path.Combine(folder, "SignalBindings.lfxp"));
+                list = File.ReadAllText(Path.Combine(folder, "GlobalSignals.lfxsettings"));
+                Application.logMessageReceived += (text, _, type) => { if (type != LogType.Log) warnings.Add(text); };
+                Time.captureFramerate = 60;
+                script = Script();
+                lastFrame = Time.frameCount;
+                EditorApplication.update += Next;
+            }
+            catch (Exception error) { End(error); }
+        }
+
+        // One step of the script per frame; each yield lets one frame of 1/60 s pass.
+        static void Next()
+        {
+            try
+            {
+                if (Time.frameCount == lastFrame) return;
+                lastFrame = Time.frameCount;
+                if (script.MoveNext()) return;
+                EditorApplication.update -= Next;
+                File.WriteAllText(ResultPath, "PASS: Unity globals: one store of the game, its types, handlers, senders, scenes and threads\n");
+                End(null);
+            }
+            catch (Exception error) { EditorApplication.update -= Next; End(error); }
+        }
+
+        static IEnumerator<object> Script()
+        {
+            for (var frame = 0; frame < 2; ++frame) yield return null; // until frames have the length set above
+            var first = OnlyWhenUsed();
+            while (first.MoveNext()) yield return null;
+            Require(Ok(LiberaFxGlobals.SetList(list)) && LiberaFxGlobals.SetList("{ no") == NativeResult.InvalidArgument, "The list, and what is not one.");
+            foreach (var each in new[] { false, true })
+            {
+                shared = each;
+                foreach (var part in new[] { EveryType(), Handlers(), SeveralEffects(), FramesWithoutEffects(), Scenes(), Threads() })
+                {
+                    while (part.MoveNext()) yield return null;
+                    foreach (var (id, handler) in bound) LiberaFxGlobals.UnbindSignal(id, handler);
+                    bound.Clear();
+                    foreach (var effect in effects) if (effect) Object.DestroyImmediate(effect.gameObject);
+                    effects.Clear();
+                }
+            }
+            Require(warnings.Count(text => text.Contains("has another type")) == 1 && warnings.Count(text => text.Contains("no global Input Property")) == 1,
+                "Each wrong id and type is said once: " + string.Join(" | ", warnings));
+        }
+
+        static IEnumerator<object> OnlyWhenUsed()
+        {
+            var other = Place(without);
+            yield return null;
+            Require(!LiberaFxGlobals.HasStore, "A game without globals has no store.");
+            Object.DestroyImmediate(other.gameObject);
+            var effect = Place(package);
+            Require(LiberaFxGlobals.HasStore, "The first effect with a global makes it.");
+            Object.DestroyImmediate(effect.gameObject);
+            effects.Clear();
+        }
+
+        static IEnumerator<object> EveryType()
+        {
+            var color = new Color(0.25f, 0.5f, 0.75f, 1);
+            var place = new Vector3(1, 2, 3);
+            var frame = Matrix4x4.TRS(new Vector3(4, 5, 6), Quaternion.Euler(0, 90, 0), new Vector3(1, 2, 3));
+            Require(LiberaFxGlobals.TryGetProperty(Level, out float level) && level == 0.5f, "The list's initial value, without an effect: " + level);
+            Require(Ok(LiberaFxGlobals.SetProperty(Level, 2.5f)) && Ok(LiberaFxGlobals.SetProperty(On, true)) && Ok(LiberaFxGlobals.SetProperty(Tint, color)) &&
+                Ok(LiberaFxGlobals.SetProperty(PlaceId, place)) && Ok(LiberaFxGlobals.SetProperty(Frame, frame)) &&
+                Ok(LiberaFxGlobals.SetProperty(Wind, new double[] { 4, 5, 6 })), "Set each type before the effect starts.");
+            Require(LiberaFxGlobals.SetProperty(Wind, 1f) == NativeResult.InvalidValueType, "Another type.");
+            for (var again = 0; again < 2; ++again)
+                Require(LiberaFxGlobals.SetProperty(Id(0x77), 1f) == NativeResult.NodeNotFound, "An id that the project does not have.");
+            var heard = 0;
+            LiberaFxEffect effect = null;
+            Bind(Boom, item =>
+            {
+                ++heard;
+                Require(item.Name == "Boom" && item.GlobalId == Boom && item.Effect == effect && item.Values[0] == 7, "The event: " + item.Name + ", " + item.GlobalId);
+                Require(Number(item, "LevelNow") == 2.5f && item.TryGetProperty("OnNow", out bool on) && on, "Its Float and Bool.");
+                Require(item.TryGetProperty("TintNow", out Color tint) && tint == color, "Its Color: " + tint);
+                Require(item.TryGetProperty("PlaceNow", out Vector3 at) && Vector3.Distance(at, place) < 1e-4f, "Its place: " + at);
+                Require(item.TryGetProperty("FrameNow", out Matrix4x4 matrix) && Near(matrix, frame), "Its Matrix: " + matrix);
+                Require(item.TryGetProperty("WindNow", out double[] wind) && wind.SequenceEqual(new double[] { 4, 5, 6 }), "Its numbers.");
+                Require(!item.TryGetProperty("Nope", out double[] _), "No such Output Property.");
+            });
+            effect = Place(package);
+            yield return null;
+            Require(Ok(LiberaFxGlobals.SendSignal(Hit, 7f)) && heard == 0, "No handler inside the game's call.");
+            yield return null;
+            Require(heard == 1, "One Boom: " + heard);
+            NoErrors();
+            Require(LiberaFxGlobals.TryGetProperty(Tint, out Color readColor) && readColor == color && LiberaFxGlobals.TryGetProperty(PlaceId, out Vector3 readPlace) &&
+                Vector3.Distance(readPlace, place) < 1e-4f && LiberaFxGlobals.TryGetProperty(Frame, out Matrix4x4 readFrame) && Near(readFrame, frame) &&
+                LiberaFxGlobals.TryGetProperty(On, out bool readOn) && readOn && LiberaFxGlobals.TryGetProperty(Wind, out double[] readWind) &&
+                readWind.SequenceEqual(new double[] { 4, 5, 6 }), "Read them back.");
+            foreach (var id in new[] { Level, On, Tint, PlaceId, Frame, Wind }) Require(Ok(LiberaFxGlobals.ClearProperty(id)), "Clear " + id);
+            Require(LiberaFxGlobals.TryGetProperty(Level, out level) && level == 0.5f, "The initial value again: " + level);
+        }
+
+        static IEnumerator<object> Handlers()
+        {
+            var ages = new List<float>();
+            void Age(LiberaFxGameIoEvent item) => ages.Add(Number(item, "Age"));
+            Require(LiberaFxGlobals.BindSignal(Id(0x78), Age) == NativeResult.NodeNotFound && LiberaFxGlobals.BindSignal(Tick, null) == NativeResult.InvalidArgument,
+                "A wrong id, and no handler.");
+            Bind(Tick, Age);
+            Bind(Tick, Age);
+            var effect = Place(package);
+            yield return null;
+            Require(ages.Count == 2 && Math.Abs(ages[0] - 1 / 120f) < 1e-5 && Math.Abs(ages[1] - 2 / 120f) < 1e-5,
+                "Two steps in one frame, each with its own value: " + string.Join(", ", ages));
+
+            var order = "";
+            LiberaFxGameIoEvent kept = null;
+            void First(LiberaFxGameIoEvent _) => order += "a";
+            void Last(LiberaFxGameIoEvent _) => order += "c";
+            void Second(LiberaFxGameIoEvent item)
+            {
+                order += "b";
+                kept = item;
+                LiberaFxGlobals.UnbindSignal(Boom, First);
+                Bind(Boom, Last);
+                if (item.Effect) item.Effect.Stop();
+                Require(Number(item, "LevelNow") == 0.5f, "Readable after Stop in the handler.");
+            }
+            void Any(LiberaFxGameIoEvent item) { if (item.GlobalId == Boom) order += "."; }
+            LiberaFxGlobals.SignalReceived += Any;
+            Bind(Boom, First);
+            Bind(Boom, Second);
+            LiberaFxGlobals.SendSignal(Hit, 1f);
+            yield return null;
+            NoErrors();
+            Require(order == "ab.", "In the order of binding, then SignalReceived: " + order);
+            Require(!kept.TryGetProperty("LevelNow", out float _), "Nothing after the handler.");
+            order = "";
+            Require(Ok(effect.Restart()), "Restart: " + effect.LastError);
+            LiberaFxGlobals.SendSignal(Hit, 1f);
+            yield return null;
+            LiberaFxGlobals.SignalReceived -= Any;
+            Require(order == "bc.", "Bindings stay over a Restart, and change from the next event: " + order);
+            Require(Ok(LiberaFxGlobals.UnbindSignal(Boom, Last)) && LiberaFxGlobals.UnbindSignal(Boom, Last) == NativeResult.NodeNotFound, "Unbind.");
+        }
+
+        static IEnumerator<object> SeveralEffects()
+        {
+            var senders = new List<LiberaFxEffect>();
+            int struck = 0, own = 0;
+            Bind(Boom, item => senders.Add(item.Effect));
+            LiberaFxEffect one = Place(package), two = Place(package);
+            foreach (var effect in new[] { one, two })
+                effect.BindSignal("Struck", item => { ++struck; if (item.Effect == effect && !item.GlobalId.IsValid) ++own; });
+            yield return null;
+            LiberaFxGlobals.SendSignal(Hit, 1f);
+            LiberaFxGlobals.SendSignal(Lightning);
+            yield return null;
+            Require(senders.Count == 2 && senders.Contains(one) && senders.Contains(two), "Both hear it once, and each is the sender of its answer: " + senders.Count);
+            Require(struck == 2 && own == 2, "An effect's own event names its effect and no global: " + struck + ", " + own);
+
+            var ends = new List<LiberaFxEffect>();
+            int done = 0, withEffect = 0;
+            Bind(Done, item => { ++done; if (item.Effect) ++withEffect; });
+            // Whichever comes first ends the other.
+            Bind(Boom, item =>
+            {
+                if (ends.Count != 0) return;
+                ends.Add(item.Effect == one ? two : one);
+                Object.DestroyImmediate(ends[0].gameObject);
+            });
+            senders.Clear();
+            LiberaFxGlobals.SendSignal(Hit, 2f);
+            yield return null;
+            NoErrors();
+            Require(senders.Count == 2 && senders[0] && !senders[1], "The Signal of an effect that a handler destroyed is heard, without an effect: " + senders.Count);
+            done = withEffect = 0;
+            Require(Ok(senders[0].Finish()), "Finish.");
+            for (var frame = 0; frame < 3; ++frame) yield return null;
+            Require(done == 1 && withEffect == 1, "What the end of an effect sends: " + done + ", " + withEffect);
+        }
+
+        // What the game sends while no effect plays is not kept for one that starts later.
+        static IEnumerator<object> FramesWithoutEffects()
+        {
+            var booms = new List<double>();
+            Bind(Boom, item => booms.Add(item.Values[0]));
+            LiberaFxGlobals.SetProperty(Level, 9f);
+            LiberaFxGlobals.SendSignal(Hit, 1f);
+            for (var frame = 0; frame < 2; ++frame) yield return null;
+            var effect = Place(package);
+            LiberaFxGlobals.SendSignal(Hit, 2f);
+            for (var frame = 0; frame < 2; ++frame) yield return null;
+            Require(booms.SequenceEqual(new[] { 2d }), "Only what was sent since it plays: " + string.Join(", ", booms));
+            Require(effect.TryGetProperty("LevelNow", out float level) && level == 9, "But the value that holds: " + level);
+            LiberaFxGlobals.ClearProperty(Level);
+        }
+
+        static IEnumerator<object> Scenes()
+        {
+            var booms = new List<float>();
+            Bind(Boom, item => booms.Add(Number(item, "LevelNow")));
+            LiberaFxGlobals.SetProperty(Level, 9f);
+            Place(package);
+            yield return null;
+            var old = SceneManager.GetActiveScene();
+            SceneManager.SetActiveScene(SceneManager.CreateScene("Globals " + shared));
+            var gone = SceneManager.UnloadSceneAsync(old);
+            while (!gone.isDone) yield return null;
+            Place(package);
+            yield return null;
+            LiberaFxGlobals.SendSignal(Hit, 1f);
+            yield return null;
+            Require(booms.SequenceEqual(new[] { 9f }), "Values and bindings stay over a scene change: " + string.Join(", ", booms));
+            LiberaFxGlobals.ClearProperty(Level);
+        }
+
+        static IEnumerator<object> Threads()
+        {
+            const int Count = 200;
+            int booms = 0, failed = 0;
+            Bind(Boom, _ => ++booms);
+            Place(package);
+            var thread = new Thread(() =>
+            {
+                for (var index = 0; index < Count; ++index)
+                    if (!Ok(LiberaFxGlobals.SetProperty(Level, index)) || !Ok(LiberaFxGlobals.SendSignal(Hit, (float)index))) ++failed;
+            });
+            thread.Start();
+            while (thread.IsAlive) yield return null;
+            for (var frame = 0; frame < 2; ++frame) yield return null;
+            Require(failed == 0 && booms == Count && LiberaFxGlobals.TryGetProperty(Level, out float level) && level == Count - 1,
+                "Calls from another thread while effects advance: " + booms + " heard, " + failed + " failed");
+            LiberaFxGlobals.ClearProperty(Level);
+        }
+
+        static void Bind(LiberaFxGlobalId id, Action<LiberaFxGameIoEvent> handler)
+        {
+            Require(Ok(LiberaFxGlobals.BindSignal(id, handler)), "Bind " + id);
+            bound.Add((id, handler));
+        }
+
+        static LiberaFxEffect Place(byte[] bytes)
+        {
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
+            asset.SetPackageBytes(bytes);
+            var owner = new GameObject("Globals effect");
+            owner.SetActive(false);
+            var effect = owner.AddComponent<LiberaFxEffect>();
+            Set(effect, "playOnEnable", false);
+            Set(effect, "useSharedSimulation", shared);
+            effect.Package = asset;
+            owner.SetActive(true);
+            effects.Add(effect);
+            Require(Ok(effect.Play()), "Play: " + effect.LastError);
+            return effect;
+        }
+
+        static float Number(LiberaFxGameIoEvent item, string name) => item.TryGetProperty(name, out float value) ? value : -1;
+
+        static bool Near(Matrix4x4 left, Matrix4x4 right) => Enumerable.Range(0, 16).All(index => Math.Abs(left[index] - right[index]) < 1e-4f);
+
+        // A handler's exception goes to the log, and the others are still called.
+        static void NoErrors() => Require(!warnings.Any(text => text.Contains(nameof(InvalidOperationException))), string.Join(" | ", warnings));
+
+        static bool Ok(NativeResult result) => result == NativeResult.Ok;
+
+        static void Set(object target, string name, object value) =>
+            target.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance).SetValue(target, value);
+
+        static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+
+        static void End(Exception error)
+        {
+            Time.captureFramerate = 0;
+            SessionState.EraseBool(Key);
+            if (error != null) File.WriteAllText(ResultPath, "FAIL: " + error + "\n");
+            EditorApplication.isPlaying = false;
+            EditorApplication.delayCall += () => EditorApplication.Exit(error == null ? 0 : 1);
+        }
+    }
+}

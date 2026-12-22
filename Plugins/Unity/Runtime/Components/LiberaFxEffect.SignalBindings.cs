@@ -83,6 +83,7 @@ namespace LiberaFx.Unity
         private void ReleaseHost(NativeInstance.NativeSpawnableHostBase current)
         {
             if (current == null) return;
+            LiberaFxGlobals.Leave(current);
             if (current == deliveringHost) heldHost = current;
             else current.Dispose();
         }

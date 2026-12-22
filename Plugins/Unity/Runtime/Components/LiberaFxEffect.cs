@@ -713,6 +713,7 @@ namespace LiberaFx.Unity
                 DropHeldHost();
                 host = candidate;
                 CheckSignalBindings(candidate);
+                if (Application.isPlaying && !manualPreviewTime) LiberaFxGlobals.Join(this, candidate);
                 LiberaFxGameTags.Register(this); // #289
                 IsPlayingAssetOverride = overridden;
                 ownerThreadId = System.Threading.Thread.CurrentThread.ManagedThreadId;

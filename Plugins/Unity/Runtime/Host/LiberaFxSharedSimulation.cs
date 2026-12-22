@@ -28,7 +28,7 @@ namespace LiberaFx.Unity
         private readonly Pending[] pending = new Pending[MaximumEffects], ready = new Pending[MaximumEffects];
         private readonly SharedEffectFrame[] frames = new SharedEffectFrame[MaximumEffects];
         private int count;
-        private ulong world;
+        private ulong world, globals;
         private bool running;
         // World Field glue: the effects' host coordinates. #162: the first effect that joins the world sets it (Adopt,
         // before its first frame), so Field Sources and queries never use a default basis; each tick then takes it
@@ -146,13 +146,29 @@ namespace LiberaFx.Unity
             Adopt(host.CoordinateBasis);
             if (owner.running || owner.count == MaximumEffects) return false;
             if (owner.world == 0)
+            {
                 NativeInstance.Check(PreparedNative.libera_effect_world_create(ProfiledMaximumEffects, LiberaFxWorkerThreads.Handle, out owner.world));
+                if (owner.globals != 0) NativeInstance.Check(NativeGlobals.libera_effect_world_set_global_io(owner.world, owner.globals));
+            }
             for (var i = 0; i < owner.count; ++i)
                 if (ReferenceEquals(owner.pending[i].host, host)) return false;
             owner.pending[owner.count++] = new Pending { component = component, host = host, time = time, delta = delta };
             return true;
         }
+        /// <summary>#290: the world's effects read and send to this store from the next advance on.</summary>
+        internal static void UseGlobals(ulong store)
+        {
+            var owner = Ensure();
+            if (owner.globals == store) return;
+            owner.globals = store;
+            if (owner.world != 0) NativeInstance.Check(NativeGlobals.libera_effect_world_set_global_io(owner.world, store));
+        }
         private void LateUpdate()
+        {
+            AdvanceQueued();
+            LiberaFxGlobals.Deliver(); // also what effects sent that advanced on their own, or that are gone
+        }
+        private void AdvanceQueued()
         {
             // #153: automatic shrinking of grown pools (off unless the profile sets preparedPoolIdleTrimSeconds).
             if (preparedCache != 0) PreparedNative.libera_prepared_cache_update(preparedCache);
@@ -160,6 +176,8 @@ namespace LiberaFx.Unity
             if (count == 0)
             {
                 LiberaFxCpuSpriteBatches.FlushIfDirty(); // #265: a batched draw that left still changes its batch
+                // #290: an effect that starts later does not hear what the game sent in this frame.
+                if (world != 0 && globals != 0) NativeGlobals.libera_effect_world_skip_global_signals(world);
                 return;
             }
             var valid = 0;

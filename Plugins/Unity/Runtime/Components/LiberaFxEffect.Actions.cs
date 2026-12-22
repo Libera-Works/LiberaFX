@@ -7,7 +7,7 @@ namespace LiberaFx.Unity
 {
     public sealed partial class LiberaFxEffect
     {
-        private const byte OutputSignalKind = 3; // NamedIoKind.OutputSignal
+        internal const byte OutputSignalKind = 3; // NamedIoKind.OutputSignal
         private static readonly UTF8Encoding ScriptPortEncoding = new UTF8Encoding(false, true);
         private readonly Dictionary<string, (Func<LiberaFxGameIoEvent, double[]> Handler, string ResultProperty)> scriptActions =
             new Dictionary<string, (Func<LiberaFxGameIoEvent, double[]>, string)>(StringComparer.Ordinal);
