@@ -3796,6 +3796,24 @@
       "timeoutSeconds": 120,
       "$comment": "#144 cross-platform determinism: Core's math and VM operation bits in the GDExtension build match the golden values (LiberaFxEffect.math_determinism_check)."
     },
+    "import_record_smoke": {
+      "files": [],
+      "repoFiles": [
+        {
+          "from": "Plugins/Godot/liberafx_import_record.gd",
+          "to": "liberafx_import_record.gd"
+        }
+      ],
+      "renderers": [
+        "mobile"
+      ],
+      "window": false,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 60,
+      "testHooks": false,
+      "$comment": "#381/#357 the record of the assets an import made (<source>.assets.tres): sections of several writers, no write without a change, a broken record is not written over, moved assets and a moved source."
+    },
     "library_bundle_smoke": {
       "files": [
         {
