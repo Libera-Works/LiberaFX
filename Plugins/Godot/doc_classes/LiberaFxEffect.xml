@@ -25,6 +25,14 @@
 				Calls [param handler] with a [LiberaFxGameIoEvent] when the effect sends the Output Signal [param signal_name], whose name starts with [code]action.[/code]. What it returns is written to the Input Property [param result_property].
 			</description>
 		</method>
+		<method name="bind_signal">
+			<return type="int" />
+			<param index="0" name="name" type="String" />
+			<param index="1" name="handler" type="Callable" />
+			<description>
+				Calls [param handler] with a [LiberaFxGameIoEvent] for each Output Signal [param name], of the effect or of an instance of its Spawnable Groups, before [signal signal_received]. The binding stays over [method stop] and [method restart]; the same handler twice is bound once. While the effect plays, a name it does not have gives NodeNotFound (8); before that the name is checked when the effect starts, with a warning. [method LiberaFxGameIoEvent.get_property] reads the Output Properties of that moment.
+			</description>
+		</method>
 		<method name="check_package_dependencies" qualifiers="static">
 			<return type="PackedStringArray" />
 			<param index="0" name="package_bytes" type="PackedByteArray" />
@@ -436,6 +444,14 @@
 			<param index="0" name="signal_name" type="String" />
 			<description>
 				Removes the handler of [method bind_script_action].
+			</description>
+		</method>
+		<method name="unbind_signal">
+			<return type="int" />
+			<param index="0" name="name" type="String" />
+			<param index="1" name="handler" type="Callable" />
+			<description>
+				Ends a binding of [method bind_signal] from the next event on. NodeNotFound (8) when this handler is not bound to the name.
 			</description>
 		</method>
 	</methods>

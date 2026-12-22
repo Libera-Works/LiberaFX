@@ -2319,8 +2319,11 @@
         "Core/tests/Interop/InteropGameApiTests.cpp",
         "Core/tests/cmake/game-api.cmake",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEffectComponentGameIo.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaGameIoEvents.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/LiberaGameIoEventLibrary.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaSpawnableComponentPlayback.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGameApiTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGameApiScene.h",
         "Plugins/Godot/src/Player/LiberaFxGodotPlayerState.cpp",
         "Plugins/Godot/src/Player/LiberaFxGodotGameIoEvent.h",
         "Plugins/Godot/doc_classes/**",
@@ -2343,6 +2346,28 @@
         "unreal": ["Libera.Runtime.GameApi"],
         "godot": ["game_api_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaGameApiVerification.Run"]
+      }
+    },
+    {
+      "id": "game-api-signals",
+      "title": "Hear one Signal by name",
+      "group": "core",
+      "summary": "#290: a game's handler for one named Output Signal, before the general event, and the Output Properties as they were when the Signal was sent, readable inside the handler only.",
+      "paths": [
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGameApiSignalTests.cpp",
+        "Plugins/Godot/src/Player/LiberaFxGodotPlayerSignals.cpp",
+        "Plugins/Godot/Tests/game_api_signals_smoke.gd",
+        "Plugins/Unity/Runtime/Components/LiberaFxEffect.SignalBindings.cs",
+        "Plugins/Unity/Editor/Tests/Host/LiberaGameApiVerification.Signals.cs"
+      ],
+      "dependsOn": ["game-api"],
+      "tests": {
+        "unreal": ["Libera.Runtime.GameApi"],
+        "godot": ["game_api_signals_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaGameApiVerification.Run"]
+      },
+      "smoke": {
+        "godot": ["game_api_signals_smoke"]
       }
     },
     {

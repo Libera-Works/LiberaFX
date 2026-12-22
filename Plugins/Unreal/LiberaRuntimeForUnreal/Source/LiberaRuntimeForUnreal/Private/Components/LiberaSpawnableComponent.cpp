@@ -317,6 +317,8 @@ auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
         if (set != liberafx::Result::NotReady) result = set;
     }
     if (result != liberafx::Result::Ok) return Report(ToLiberaResult(result));
+    DeliveringHost = nullptr; // an event of the play before has nothing to read any more
+    HeldHost.Reset();
     NativeHost.Reset(host.release());
     NativeHost.GetDeleter().Pool=host.get_deleter().pool;
     NativeHost.GetDeleter().LeaseSlot=host.get_deleter().lease.slot;
@@ -357,6 +359,7 @@ auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
     CancelledBatchScopes.Reset();
     bIsPlaying = true;
     SetComponentTickEnabled(true);
+    OnHostStarted.Broadcast();
 
     auto* current = NativeHost.Get();
     auto generation = HostGeneration;
@@ -840,6 +843,8 @@ void ULiberaSpawnableComponent::DrainEvents(bool withGameIo)
         gameIoEvent.Kind = LiberaIoEventKind(ioEvent.kind);
         gameIoEvent.bIsColor = ioEvent.isColor;
         gameIoEvent.Values.Append(ioEvent.values, ioEvent.width);
+        gameIoEvent.Source = this;
+        gameIoEvent.Properties = ioEvent.properties;
         double position[3]{};
         if (liberafx::convertCoordinates(NativeHost->coordinateBasis(), liberafx::SpatialValueKind::Position, true,
                 ioEvent.position, 3, position) == liberafx::Result::Ok)
@@ -902,14 +907,20 @@ void ULiberaSpawnableComponent::DrainEvents(bool withGameIo)
         if (HostGeneration != generation) return;
         OnHostEvent.Broadcast(hostEvent);
     }
-    for (const auto& gameIoEvent : gameIoEvents)
+    const auto delivery = FEventDelivery(*this);
+    for (auto& gameIoEvent : gameIoEvents)
     {
         if (HostGeneration != generation) return;
         if (bForceTerminated) return;
         // A handler forced this instance: that takes back what it has sent, as in Core's own queue.
         const auto* cancelled = CancelledBatchScopes.Find(gameIoEvent.ContainerId);
         if (cancelled && cancelled->Contains(gameIoEvent.InstanceId)) continue;
-        if (gameIoEvent.Kind == ELiberaGameIoEventKind::OutputSignal) OnSignal.Broadcast(gameIoEvent);
+        CurrentDelivery = 0;
+        if (gameIoEvent.Kind == ELiberaGameIoEventKind::OutputSignal)
+        {
+            CurrentDelivery = gameIoEvent.Delivery = ++LastDelivery;
+            OnSignal.Broadcast(gameIoEvent);
+        }
         else OnPropertyChanged.Broadcast(gameIoEvent);
     }
     if (invalidPortIndex) Report(ELiberaRuntimeResult::InvalidBinary);
@@ -925,6 +936,7 @@ void ULiberaSpawnableComponent::ReleaseHost()
     bSourceInitialAdvancePending = false;
     PrimaryComponentTick.TickGroup = TG_PrePhysics;
     RenderState.Reset();
+    if (NativeHost && NativeHost.Get() == DeliveringHost) HeldHost = MoveTemp(NativeHost); // its events are with handlers
     NativeHost.Reset();
     bPaused = bGameIoWaiting = false;
     LastSimulationBatchSize = 0;

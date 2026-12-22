@@ -893,8 +893,40 @@ namespace LiberaFx.Unity
                         Buffer.MemoryCopy(valuesSource, destination, 16 * sizeof(double), 16 * sizeof(double));
                     value = new LiberaFxGameIoEvent(container, item.InstanceId, item.PortIndex,
                         item.Kind, item.Width, item.IsColor != 0, lanes, portName,
-                        CoordinateBasis.Convert(SpatialValueKind.Position, true, new[] { item.Position[0], item.Position[1], item.Position[2] }));
+                        CoordinateBasis.Convert(SpatialValueKind.Position, true, new[] { item.Position[0], item.Position[1], item.Position[2] }), item);
                     return NativeResult.Ok;
+                }
+
+                /// <summary>#290: an Output Property as it was in the step that sent the event's Output Signal.</summary>
+                internal NativeResult GetEventProperty(in NativeGameIoEvent item, string name, out double[] values)
+                {
+                    values = null;
+                    if (name == null) return NativeResult.InvalidArgument;
+                    var bytes = System.Text.Encoding.UTF8.GetBytes(name + "\0");
+                    var lanes = stackalloc double[16];
+                    uint width;
+                    NativeResult result;
+                    fixed (NativeGameIoEvent* source = &item)
+                    fixed (byte* pointer = bytes)
+                        result = Native.libera_spawnable_host_game_io_event_property(Alive, source, pointer, lanes, out width);
+                    if (result != NativeResult.Ok) return result;
+                    values = new double[Math.Min(width, 16u)];
+                    for (var index = 0; index < values.Length; ++index) values[index] = lanes[index];
+                    return result;
+                }
+
+                /// <summary>#290: the names that this effect's Output Signal events can have, its instances' too.</summary>
+                internal NativeResult GetOutputSignalNames(out string[] names)
+                {
+                    names = Array.Empty<string>();
+                    var result = Native.libera_spawnable_host_copy_output_signal_names(Alive, null, 0, out var byteCount);
+                    if (result != NativeResult.Ok || byteCount == 0) return result;
+                    if (byteCount > int.MaxValue) return NativeResult.OutOfMemory;
+                    var bytes = new byte[(int)byteCount];
+                    fixed (byte* destination = bytes)
+                        result = Native.libera_spawnable_host_copy_output_signal_names(Alive, destination, byteCount, out byteCount);
+                    if (result == NativeResult.Ok) names = System.Text.Encoding.UTF8.GetString(bytes).Split('\n');
+                    return result;
                 }
 
                 public NativeResult GetGameIoPortName(uint index, out string name)

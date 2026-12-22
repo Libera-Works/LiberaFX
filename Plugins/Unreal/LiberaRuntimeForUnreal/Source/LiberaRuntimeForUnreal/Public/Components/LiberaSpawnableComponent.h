@@ -447,6 +447,15 @@ public:
         TArray<liberafx::post_process::Entry>& Out) const;
     /** Broadcast after a shared simulation frame for this component completes (game thread). */
     FSimpleMulticastDelegate OnSharedFrameCompleted;
+    FSimpleMulticastDelegate OnHostStarted; // #290: the names of its Signals are known
+
+    // #290: an Output Property as it was in the step that sent the event's Signal; NotReady outside its handlers.
+    ELiberaRuntimeResult GetEventProperty(const FLiberaGameIoEvent& event, const FString& name, TArray<double>& values) const;
+    ELiberaRuntimeResult GetEventPropertyInWorld(const FLiberaGameIoEvent& event, const FString& name,
+        ELiberaSpatialValueKind kind, TArray<double>& world) const;
+    bool HasHost() const { return NativeHost.IsValid(); }
+    // Whether the effect or one of its Spawnable Groups sends this Signal; names: those there are, for a message.
+    bool HasOutputSignal(const FString& name, FString& names) const;
 
     UPROPERTY(EditAnywhere, Category = "Libera Runtime", meta = (ClampMin = "1"))
     int32 InstructionBudget = 10000;
@@ -843,6 +852,20 @@ private:
     bool bSourceInitialAdvancePending = false;
     bool bForceTerminated = false;
     int32 EventDrainDepth = 0;
+    // #290: while handlers run, their host stays readable even when one of them stops the effect.
+    struct FEventDelivery
+    {
+        explicit FEventDelivery(ULiberaSpawnableComponent& component);
+        ~FEventDelivery();
+        ULiberaSpawnableComponent& Component;
+        liberafx::SpawnableHost* Outer;
+        liberafx::SpawnableHost* Host;
+        int64 OuterDelivery;
+    };
+    liberafx::SpawnableHost* DeliveringHost = nullptr;
+    FLiberaSpawnableHostPtr HeldHost;
+    int64 LastDelivery = 0;
+    int64 CurrentDelivery = 0;
     TMap<FGuid, TSet<int64>> CancelledBatchScopes;
     // #128 / #139 Owner Discontinuity and camera views: Core's per-frame rules, reset for every new host.
     FTransform CurrentOwnerTransform() const;

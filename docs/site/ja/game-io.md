@@ -99,6 +99,7 @@ Unreal では **Send Signal Location**（cm を 1 回だけ変換）、**Send Si
 | 入力プロパティを設定 | `SetProperty("Charge", 0.8f)`。`bool`・`Color`・`double[]` も渡せます。`ClearProperty(name)` でパッケージの値に戻ります | **Set Property Float**・**Set Property Bool**・**Set Property Color**、または **Set Property Values**（double の配列） | `set_property("Charge", 0.8)`。読むのは `get_property(name)`、パッケージの値に戻すのは `clear_property(name)` |
 | 位置・向き・トランスフォームをエンジンの座標で設定（[メートル・Y が上に変換](engine-differences.md#units)） | `SetProperty(name, Vector3 worldPosition)`、`SetProperty(name, Matrix4x4)`、`SetPropertySpatial(name, kind, values)` | **Set Property Spatial**、**Set Property Location**、**Set Property Transform** | World Position には `Vector3`、Matrix には `Transform3D` を `set_property(name, value)` で渡す。それ以外は `set_property_spatial(name, kind, values)` |
 | 出力を受け取る | `SignalReceived` と `PropertyChanged` イベント（`LiberaFxGameIoEvent`：`Name`・`Values`・`ContainerId`・`InstanceId`）。`SendSignal` への答えは呼び出しの中ではなく、エフェクトの次のフレームで届きます。`TryGetProperty(name, out …)` ならいつでもプロパティを読めます | **On Signal** と **On Property Changed**（`Name`・`Values`・`Container Id`・`Instance Id`） | `signal_received(event)` と `property_changed(event)` シグナル（`LiberaFxGameIoEvent`：`name`・`values`・`container_id`・`instance_id`） |
+| 出力Signal を 1 つだけ受け取る | `BindSignal("Hit", handler)`、`UnbindSignal(name, handler)` | **Bind Signal**、**Unbind Signal** | `bind_signal("Hit", handler)`、`unbind_signal(name, handler)` |
 | 出力の位置・向き・トランスフォームをエンジンの座標にする | `ConvertEffectToWorld(kind, values, out world)`、`EffectPositionToWorld(position)` | **Convert Effect To World**（kind、values）、**Effect Location To World** | `convert_coordinates(values, kind, true)` のあと、位置には `get_effect_origin()` を足す |
 | ポートの一覧 | `GetGameIoPorts()` | — | `get_game_io_ports()` |
 
@@ -179,9 +180,39 @@ Signal を受け取ったゲームは、そのイベントからエフェクト�
 * 値は、Signal が送られたステップの終わりのものです。1 フレームに何ステップも進むときは、プロパティの最新の値がもっと後のステップのものになっていることがあります。
 * Spawnable Group から送られた Signal には、いちばん新しいインスタンスではなく、**送ったインスタンス** の値が入ります。そのインスタンスがちょうど終わったところでも同じです。
 * **インスタンス出力Signal** には、そのインスタンスの **インスタンス出力プロパティ** が入ります。
-* エフェクトが次のフレームを再生する前に読んでください。そのあとイベントに残るのは、Signal 自身の値と位置だけです。
+* ハンドラーの中で読んでください。ハンドラーが戻ったあと（Blueprint の Delay、コルーチン、`await` のあと）イベントに残るのは、Signal 自身の値と位置だけです。
 
-> **今のところ、ゲームからは C だけで使えます。** [C インターフェイス](custom-engine.md#signal-properties)を使います。Unreal・Unity・Godot のプラグインには、まだこの機能がありません。
+```csharp
+// Unity
+effect.BindSignal("Hit", e => { if (e.TryGetProperty("Strength", out float strength)) Shake(strength); });
+```
+
+```cpp
+// Unreal。OnHit は const FLiberaGameIoEvent& を受け取る UFUNCTION。Blueprint では Bind Signal と Get Property Float (Event)
+FLiberaSignalHandler Handler;
+Handler.BindUFunction(this, "OnHit");
+Effect->BindSignal(TEXT("Hit"), Handler);
+// OnHit の中で
+ULiberaGameIoEventLibrary::GetPropertyFloat(Event, TEXT("Strength"), Strength);
+```
+
+```gdscript
+# Godot
+effect.bind_signal("Hit", func(event): shake(event.get_property("Strength")))
+```
+
+| | Unity | Unreal | Godot |
+| --- | --- | --- | --- |
+| イベントのプロパティを読む | `TryGetProperty(name, out …)`（`float`・`bool`・`Color`・`Vector3`・`Matrix4x4`・`double[]`） | **Get Property Float / Bool / Color / Location / Transform / Values (Event)** | `get_property(name)` |
+| 読めないとき | `false` | *NodeNotFound*・*InvalidValueType*・*NotReady* | `null` |
+
+* 位置と Matrix は、エフェクトからプロパティを読むときと同じく、エンジンの座標で届きます。
+* 同じ名前のハンドラーは登録した順に呼ばれ、そのあとに全体のイベント（**On Signal**・`SignalReceived`・`signal_received`）が来ます。同じハンドラーを 2 回登録しても 1 回と数えます。
+* 登録したハンドラーには、Spawnable Group のインスタンスの Signal も届きます。登録は停止や再スタートのあとも残ります。ハンドラーの中での登録と解除は、次のイベントから効きます。
+* 再生中のエフェクトにない名前は *NodeNotFound* になり、使える名前がログに出ます。再生する前はどの名前でも登録でき、間違っていれば開始のときに警告が出ます。
+* ハンドラーの中でエフェクトを停止、再スタート、破棄してもかまいません。停止したあともその中ではイベントを読めますが、再スタートしたあとは読めません。
+
+自作のエンジンでは [C インターフェイス](custom-engine.md#signal-properties)を使います。
 
 <span id="talk-to-one-spawned-instance"></span>
 ## 生成された 1 つのインスタンスとやり取りする（インスタンス別ゲーム I/O）

@@ -420,7 +420,11 @@ public:
     // Instance Output Signal its instance's. As NamedIo::property gives values. Until the first advance after the event was
     // taken. NodeNotFound: no such Output Property. NotReady: the effect has advanced since. QueueRejected: too many were
     // unread (StatisticsCounter::SignalPropertyDrops). InvalidArgument: not the event of an Output Signal.
-    Result eventProperty(const NamedIoEvent& event, const char* name, double values[16], std::uint8_t& width) const noexcept;
+    Result eventProperty(const NamedIoEvent& event, const char* name, double values[16], std::uint8_t& width,
+                         EventPropertyPort* port = nullptr) const noexcept;
+    // The names that this effect's Output Signal events can have, one per line, each once: the effect's own, then those of
+    // its Spawnable Groups' instances. Not the global ones, which go to GlobalGameIo.
+    std::string outputSignalNames() const;
     std::size_t activeCount() const noexcept;
     // Nothing new is emitted and what is alive finishes (#290); false once it has ended.
     bool rootEnding() const noexcept;

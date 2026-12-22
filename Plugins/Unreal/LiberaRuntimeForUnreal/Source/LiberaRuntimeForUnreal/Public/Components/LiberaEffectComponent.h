@@ -291,6 +291,17 @@ public:
     ELiberaRuntimeResult SendSignalSpatial(const FString& name, ELiberaSpatialValueKind kind,
         const TArray<double>& values);
 
+    /** #290 calls the handler for each Output Signal of this name, of the effect or of an instance of its Spawnable Groups,
+        before On Signal. It stays bound over Stop and Restart; the same handler twice is bound once. While the effect plays, a
+        name it does not have is NodeNotFound; before that the name is checked when it starts, with a warning.
+        Get Property Float (Event) and the like read the Output Properties of that moment. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult BindSignal(const FString& Name, const FLiberaSignalHandler& Handler);
+
+    /** Ends a binding from the next event on. NodeNotFound: this handler is not bound to the name. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult UnbindSignal(const FString& Name, const FLiberaSignalHandler& Handler);
+
     /** Sets an Input Property from the next step on: 1, 2, 3, 4 or 16 values as they are (effect space, colours, numbers). */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
     ELiberaRuntimeResult SetPropertyValues(const FString& name, const TArray<double>& values);
@@ -511,6 +522,18 @@ private:
     void ForwardPropertyChanged(const FLiberaGameIoEvent& event);
     UFUNCTION()
     void ForwardError(ELiberaRuntimeResult result, const FString& message);
+    void CallSignalBindings(const FLiberaGameIoEvent& event);
+    void CheckSignalBindings() const;
+    struct FSignalBinding
+    {
+        FString Name;
+        FLiberaSignalHandler Handler;
+        bool Is(const FString& name, const FLiberaSignalHandler& handler) const
+        {
+            return Handler == handler && Name.Equals(name, ESearchCase::CaseSensitive);
+        }
+    };
+    TArray<FSignalBinding> SignalBindings;
     UPROPERTY(Transient)
     TObjectPtr<ULiberaSpawnableComponent> PackagePlayback;
     UPROPERTY(Transient)

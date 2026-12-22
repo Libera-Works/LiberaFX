@@ -18,7 +18,9 @@ void SpawnableHost::Impl::prepareSignalProperties() {
       auto port = ProgramGameIoPort{};
       if (!program.gameIoPort(index, port) || port.signalValue || port.signalPosition) continue;
       signals |= port.kind == static_cast<std::uint8_t>(NamedIoKind::OutputSignal);
-      if (port.kind == static_cast<std::uint8_t>(NamedIoKind::OutputProperty)) layout->add(port.name, index, port.width);
+      if (port.kind == static_cast<std::uint8_t>(NamedIoKind::OutputProperty)) {
+        layout->add(port.name, index, port.width, {port.isColor != 0, port.isWorld != 0});
+      }
     }
     return signals && layout->lanes ? std::shared_ptr<const Layout>(std::move(layout)) : nullptr;
   };
@@ -108,7 +110,7 @@ void SpawnableHost::Impl::releaseSignalProperties() noexcept {
 }
 
 auto SpawnableHost::eventProperty(const NamedIoEvent &event, const char *name, double values[16],
-                                  std::uint8_t &width) const noexcept -> Result {
+                                  std::uint8_t &width, EventPropertyPort *port) const noexcept -> Result {
   width = 0;
   if (!name || !values || event.kind != NamedIoKind::OutputSignal) return Result::InvalidArgument;
   if (event.properties == kLbNone) return Result::NodeNotFound;
@@ -117,7 +119,28 @@ auto SpawnableHost::eventProperty(const NamedIoEvent &event, const char *name, d
   const auto *store = impl_->signalProperties();
   const auto *snapshot = store ? store->find(event.properties) : nullptr;
   if (!snapshot) return Result::NotReady;
-  return store->layouts[snapshot->sender.layout]->read(name, store->lanes(*snapshot), values, width);
+  return store->layouts[snapshot->sender.layout]->read(name, store->lanes(*snapshot), values, width, port);
+}
+
+auto SpawnableHost::outputSignalNames() const -> std::string {
+  auto names = std::vector<std::string>{};
+  const auto add = [&](std::string name) {
+    if (!name.empty() && std::find(names.begin(), names.end(), name) == names.end()) names.push_back(std::move(name));
+  };
+  const auto &ports = impl_->packageData.gameIoPorts;
+  for (auto index = std::size_t{}; index < ports.size(); ++index) {
+    const auto global = std::any_of(impl_->packageData.globals.begin(), impl_->packageData.globals.end(),
+                                    [&](const auto &item) { return item.port == index; });
+    if (!global && ports[index].kind == static_cast<std::uint8_t>(NamedIoKind::OutputSignal)) add(ports[index].name);
+  }
+  for (const auto &state : impl_->templates) {
+    auto port = ProgramGameIoPort{};
+    for (auto index = std::size_t{}; state->program.gameIoPort(index, port); ++index)
+      if (port.kind == static_cast<std::uint8_t>(NamedIoKind::OutputSignal)) add(port.name);
+  }
+  auto out = std::string{};
+  for (const auto &name : names) out += (out.empty() ? "" : "\n") + name;
+  return out;
 }
 
 } // namespace liberafx

@@ -43,6 +43,7 @@ add_library(liberafx_godot SHARED
     src/Player/LiberaFxGodotPlayer.cpp
     src/Player/LiberaFxGodotPlayerState.cpp
     src/Player/LiberaFxGodotPlayerGameIo.cpp
+    src/Player/LiberaFxGodotPlayerSignals.cpp
     src/Player/LiberaFxGodotPlayerDiscontinuity.cpp
     src/Player/LiberaFxGodotPlayerStatistics.cpp
     src/Player/LiberaFxGodotPlayerBudget.cpp

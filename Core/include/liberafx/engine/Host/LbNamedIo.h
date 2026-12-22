@@ -41,6 +41,12 @@ struct NamedIoTravel final {
     double values[4]{};
 };
 
+// #290: what an Output Property that came with a Signal is, for its conversion to the engine's coordinates.
+struct EventPropertyPort final {
+    bool isColor = false;
+    bool isWorld = false; // a World Position, or a Matrix in the world
+};
+
 struct NamedIoIdentity final {
     std::uint8_t containerId[16]{};
     std::uint64_t instanceId = 0;

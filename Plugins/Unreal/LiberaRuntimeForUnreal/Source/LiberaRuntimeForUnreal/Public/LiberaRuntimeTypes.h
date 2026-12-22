@@ -3,6 +3,8 @@
 #include "CoreMinimal.h"
 #include "LiberaRuntimeTypes.generated.h"
 
+class ULiberaSpawnableComponent;
+
 UENUM(BlueprintType)
 enum class ELiberaRuntimeResult : uint8
 {
@@ -162,6 +164,14 @@ struct FLiberaGameIoEvent
         Group it came from, else the effect's place. Zero for a property. */
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
     FVector Position = FVector::ZeroVector;
+
+    // What ULiberaGameIoEventLibrary reads the Output Properties with: the effect, their number in Core, and the delivery.
+    UPROPERTY()
+    TWeakObjectPtr<ULiberaSpawnableComponent> Source;
+    UPROPERTY()
+    int64 Properties = 0;
+    UPROPERTY()
+    int64 Delivery = 0;
 };
 
 /** #290 one Game I/O port of an effect's package. */
@@ -346,6 +356,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLiberaSpawnableHostEvent,
     const FLiberaSpawnableHostEvent&, Event);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLiberaGameIoEvent,
     const FLiberaGameIoEvent&, Event);
+DECLARE_DYNAMIC_DELEGATE_OneParam(FLiberaSignalHandler, const FLiberaGameIoEvent&, Event);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnLiberaError,
     ELiberaRuntimeResult, Result, const FString&, Message);
 // A hint to poll the experimental LFSA16 batch/loss slots; not event delivery.

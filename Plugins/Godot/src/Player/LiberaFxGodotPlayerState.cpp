@@ -144,6 +144,9 @@ void LiberaFxEffect::set_paused(bool on)
 void LiberaFxEffect::release(State state)
 {
     if (playback_) ++playbackGeneration_;
+    // #290: a handler that stops the effect still reads the properties of its event.
+    if (playback_ && playback_->packageHost && playback_->packageHost.get() == deliveringHost_)
+        heldHost_ = std::move(playback_->packageHost);
     playback_.reset();
     pendingEvents_.clear();
     startStepPending_ = false;

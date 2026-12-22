@@ -1008,11 +1008,17 @@ the name; it comes from the generated file or from a picker.
 
 | Step | What | Needs |
 | --- | --- | --- |
-| 1 | Event getters and `BindSignal` on the effect; one worker per engine | A2 and G2 in the batch |
+| 1 (built) | Event getters and `BindSignal` on the effect; one worker per engine | A2 and G2 in the batch |
 | 2 | The global object, the list's file in the packed game, delivery, generated files | step 1 (event type, getters) |
 | 3 | Pickers for names and ids | step 2 |
 
-No change of format or C ABI. Tests, the same table in each engine: every row of 9.1; two steps in one frame with different
+No change of format. Step 1 added one call to the C ABI, `libera_spawnable_host_copy_output_signal_names`: only Core knows the
+Signals that instances send, and `BindSignal` refuses a wrong name with the names there are.
+
+An engine that lets a host go while its event is with handlers keeps it until the last one has returned; that is why getters
+answer after Stop. A handler that starts the effect again ends that.
+
+Tests, the same table in each engine: every row of 9.1; two steps in one frame with different
 values; two instances; a global Signal of a destroyed effect; two effects in one frame; game and preview at once; a binding
 that outlives Restart. An effect without a binding and a game without globals must cost nothing: no store is made before the
 first use or the first effect with a global port.

@@ -158,14 +158,22 @@ godot::Variant LiberaFxEffect::get_property(const String& name) const
     auto width = std::uint8_t{};
     if (host->gameProperty(utf8Name.get_data(), values.data(), width) != Result::Ok) return {};
     const auto* port = host->gameValuePort(utf8Name.get_data());
-    if (const auto kind = spatialKindOf(port);
-        kind && convertCoordinates(coordinateBasis_, *kind, true, values.data(), width, values.data()) != Result::Ok) return {};
+    return propertyVariant(values, width, port && port->isColor, port && port->isWorld, coordinateBasis_);
+}
+
+// A value of the effect as the type a script expects: a place or a Matrix in Godot's coordinates, the rest as it is.
+godot::Variant LiberaFxEffect::propertyVariant(std::array<double, 16> values, std::uint8_t width, bool isColor, bool isWorld,
+    const CoordinateBasis& basis)
+{
+    const auto spatial = width == 16 || (width == 3 && isWorld);
+    if (spatial && convertCoordinates(basis, width == 16 ? SpatialValueKind::Transform : SpatialValueKind::Position, true,
+        values.data(), width, values.data()) != Result::Ok) return {};
     switch (width) {
     case 1: return values[0];
     case 2: return godot::Vector2(values[0], values[1]);
     case 3: return godot::Vector3(values[0], values[1], values[2]);
     case 4:
-        if (port && port->isColor) return godot::Color(values[0], values[1], values[2], values[3]);
+        if (isColor) return godot::Color(values[0], values[1], values[2], values[3]);
         return godot::Vector4(values[0], values[1], values[2], values[3]);
     case 16:
         return godot::Transform3D(godot::Basis(values[0], values[1], values[2], values[4], values[5], values[6], values[8],
@@ -467,10 +475,18 @@ bool LiberaFxEffect::deliverGameIoEvents()
         auto item = Ref<LiberaFxGameIoEvent>(memnew(LiberaFxGameIoEvent));
         item->assign({portName, ioKindName(static_cast<std::uint8_t>(event.kind)), uuidString(event.identity.containerId),
             String::num_uint64(event.identity.instanceId), static_cast<std::int64_t>(event.kind), values, event.isColor, position});
-        if (!scoped && event.kind == NamedIoKind::OutputSignal && isScriptAction(portName) &&
-            !invokeScriptAction(portName, item, generation)) return false;
-        emit_signal(event.kind == NamedIoKind::OutputSignal ? "signal_received" : "property_changed", item);
-        if (!alive(self) || generation != playbackGeneration_) return false;
+        const auto isSignal = event.kind == NamedIoKind::OutputSignal;
+        beginEvent(host, **item, event);
+        const auto delivery = currentDelivery_;
+        if (!scoped && isSignal && isScriptAction(portName) && !invokeScriptAction(portName, item, generation)) {
+            if (alive(self)) endEvent(delivery);
+            return false;
+        }
+        if (isSignal && !signalBindings_.empty() && !callSignalBindings(portName, item)) return false;
+        emit_signal(isSignal ? "signal_received" : "property_changed", item);
+        if (!alive(self)) return false;
+        endEvent(delivery);
+        if (generation != playbackGeneration_) return false;
     }
     return true;
 }

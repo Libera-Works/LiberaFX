@@ -3,6 +3,7 @@
 // The Output Properties that go with an Output Signal (docs/design/game-api.md §8): one copy ("snapshot") for each step and
 // each sender with a Signal, read by name from the event. Only an effect with both kinds of port has a store.
 
+#include "liberafx/engine/Host/LbNamedIo.h"
 #include "liberafx/engine/Host/LbRuntimeResult.h"
 
 #include <algorithm>
@@ -36,22 +37,25 @@ struct Layout final {
         std::uint32_t port = 0; // of the sender's program
         std::uint32_t lane = 0;
         std::uint8_t width = 0;
+        EventPropertyPort is{};
     };
     std::vector<Field> fields;
     std::uint32_t lanes = 0;
 
-    void add(const char* name, std::size_t port, std::uint8_t width)
+    void add(const char* name, std::size_t port, std::uint8_t width, EventPropertyPort is = {})
     {
-        fields.push_back({name, static_cast<std::uint32_t>(port), lanes, width});
+        fields.push_back({name, static_cast<std::uint32_t>(port), lanes, width, is});
         lanes += width;
     }
-    auto read(const char* name, const double* values, double out[16], std::uint8_t& width) const noexcept -> Result
+    auto read(const char* name, const double* values, double out[16], std::uint8_t& width,
+              EventPropertyPort* is = nullptr) const noexcept -> Result
     {
         for (const auto& field : fields)
         {
             if (std::strcmp(field.name.c_str(), name) != 0) continue;
             std::copy_n(values + field.lane, field.width, out);
             width = field.width;
+            if (is) *is = field.is;
             return Result::Ok;
         }
         return Result::NodeNotFound;

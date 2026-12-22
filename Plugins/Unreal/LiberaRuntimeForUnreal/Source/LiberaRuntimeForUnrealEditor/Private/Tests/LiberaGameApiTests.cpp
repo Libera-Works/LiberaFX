@@ -1,6 +1,5 @@
 #if WITH_DEV_AUTOMATION_TESTS
-#include "LiberaEffectComponent.h"
-#include "LiberaFinishTestListener.h"
+#include "LiberaGameApiScene.h"
 #include "LiberaLibraryAsset.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaTestSkip.h"
@@ -27,59 +26,6 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGameApiTest, "Libera.Runtime.GameApi",
 
 namespace LiberaGameApiTest
 {
-constexpr auto kLbStep = 1.0 / 60;
-constexpr auto kLbOk = ELiberaRuntimeResult::Ok;
-
-struct FGameScene
-{
-    FAutomationTestBase& Test;
-    UWorld* World = nullptr;
-    AActor* Actor = nullptr;
-    ULiberaEffectComponent* Effect = nullptr;
-    ULiberaFinishTestListener* Listener = nullptr;
-
-    bool Check(bool condition, const TCHAR* what) { return Test.TestTrue(what, condition); }
-
-    ULiberaSpawnableAsset* Read(const FString& file, bool manualEnd = false)
-    {
-        TArray<uint8> bytes;
-        if (!Test.TestTrue(*FString::Printf(TEXT("Read %s"), *file), FFileHelper::LoadFileToArray(bytes, *file))) return nullptr;
-        if (manualEnd) bytes[28] = 0; // root GPU particles need a manually ended root, as in the Point Set GPU test
-        auto* asset = NewObject<ULiberaSpawnableAsset>();
-        return Test.TestEqual(TEXT("Accept the package"), asset->SetPackageBytes(bytes), kLbOk) ? asset : nullptr;
-    }
-
-    void Place(ULiberaSpawnableAsset* asset)
-    {
-        if (Actor) Actor->Destroy();
-        Actor = World->SpawnActor<AActor>();
-        Effect = NewObject<ULiberaEffectComponent>(Actor);
-        Effect->bAutoPlay = false;
-        Effect->bUseSharedSimulation = false; // the test gives every step
-        Effect->Package = asset;
-        Listener = NewObject<ULiberaFinishTestListener>(Actor);
-        Effect->OnSignal.AddDynamic(Listener, &ULiberaFinishTestListener::Hear);
-        Effect->OnPropertyChanged.AddDynamic(Listener, &ULiberaFinishTestListener::HearProperty);
-        Effect->OnError.AddDynamic(Listener, &ULiberaFinishTestListener::HearError);
-        Actor->SetRootComponent(Effect);
-        Effect->RegisterComponent();
-    }
-
-    bool Play() { return Test.TestEqual(*FString::Printf(TEXT("Play %s"), *Effect->LastError), Effect->Play(), kLbOk); }
-
-    void Step(int32 count = 1)
-    {
-        for (auto index = 0; index < count; ++index)
-        {
-            // As the engine: a component whose tick is off gets none.
-            if (Effect->IsComponentTickEnabled())
-                Effect->TickComponent(static_cast<float>(kLbStep), LEVELTICK_All, &Effect->PrimaryComponentTick);
-            FWorldDelegates::OnWorldPostActorTick.Broadcast(World, LEVELTICK_All, static_cast<float>(kLbStep));
-            FlushRenderingCommands();
-        }
-    }
-};
-
 static void PlayAndPause(FGameScene& scene, ULiberaSpawnableAsset* asset)
 {
     scene.Place(asset);
@@ -509,6 +455,7 @@ bool FLiberaGameApiTest::RunTest(const FString&)
     Stops(scene, asset);
     Finishes(scene, rockets, launch);
     ForcesAGroup(scene, FPaths::GetPath(gameIo));
+    if (auto* signals = scene.Read(FPaths::Combine(FPaths::GetPath(gameIo), TEXT("SignalBindings.lfxp")))) BindsSignals(scene, signals);
     Fails(scene, asset);
     if (GUsingNullRHI) return LiberaTestSkip::Skip(*this, TEXT("rhi:real"), TEXT("The effect that waits for a library has GPU particles."));
     WaitsForLibrary(scene, pointSet);

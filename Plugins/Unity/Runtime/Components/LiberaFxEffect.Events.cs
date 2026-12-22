@@ -59,14 +59,31 @@ namespace LiberaFx.Unity
                 (batch ??= new List<LiberaFxGameIoEvent>()).Add(ioEvent);
             }
             if (batch == null) return;
-            foreach (var item in batch)
+            var outer = deliveringHost;
+            deliveringHost = current;
+            ++deliveryDepth;
+            try
             {
-                if (host != current || effectForced) return;
-                // A handler forced this instance: that takes back what it has sent, as in Core's own queue.
-                if (cancelledBatchScopes.Count != 0 && cancelledBatchScopes.Contains(ScopeKey(item.ContainerId, item.InstanceId))) continue;
-                InvokeScriptAction(item, current);
-                if (host != current || effectForced) return;
-                InvokeGameIoEvent(item);
+                foreach (var item in batch)
+                {
+                    if (host != current || effectForced) return;
+                    // A handler forced this instance: that takes back what it has sent, as in Core's own queue.
+                    if (cancelledBatchScopes.Count != 0 && cancelledBatchScopes.Contains(ScopeKey(item.ContainerId, item.InstanceId))) continue;
+                    item.Reader = current;
+                    try
+                    {
+                        InvokeScriptAction(item, current);
+                        if (host != current || effectForced) return;
+                        InvokeSignalBindings(item);
+                        InvokeGameIoEvent(item);
+                    }
+                    finally { item.Reader = null; }
+                }
+            }
+            finally
+            {
+                deliveringHost = outer;
+                if (--deliveryDepth == 0) DropHeldHost();
             }
         }
 
@@ -279,7 +296,7 @@ namespace LiberaFx.Unity
             templateDefinitions.Clear();
             skeletalPoseSources.Clear();
             sourceInitialAdvancePending = false;
-            current?.Dispose();
+            ReleaseHost(current);
             elapsed = 0;
             rootFinished = false;
             effectForced = false;
@@ -327,6 +344,7 @@ namespace LiberaFx.Unity
             if (handlers == null) return;
             foreach (Action<LiberaFxGameIoEvent> handler in handlers.GetInvocationList())
             {
+                if (!this) return; // a handler destroyed the effect
                 try { handler(item); }
                 catch (Exception error) { Debug.LogException(error, this); }
             }

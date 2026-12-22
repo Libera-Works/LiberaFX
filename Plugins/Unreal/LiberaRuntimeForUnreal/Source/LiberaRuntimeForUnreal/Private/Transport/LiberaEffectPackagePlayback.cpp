@@ -42,6 +42,7 @@ ULiberaSpawnableComponent* ULiberaEffectComponent::EnsurePackagePlayback()
     {
         if (PackagePlayback == playback) SyncPackageState();
     });
+    PackagePlayback->OnHostStarted.AddUObject(this, &ULiberaEffectComponent::CheckSignalBindings);
     GetOwner()->AddInstanceComponent(PackagePlayback);
     PackagePlayback->RegisterComponent();
     return PackagePlayback;
@@ -165,6 +166,7 @@ void ULiberaEffectComponent::ReleasePackagePlayback()
     {
         playback->OnHostEvent.RemoveAll(this);
         playback->OnSignal.RemoveAll(this);
+        playback->OnHostStarted.RemoveAll(this);
         playback->OnPropertyChanged.RemoveAll(this);
         playback->OnError.RemoveAll(this);
         playback->DestroyComponent();
@@ -205,7 +207,8 @@ void ULiberaEffectComponent::ForwardHostEvent(const FLiberaSpawnableHostEvent& e
 void ULiberaEffectComponent::ForwardSignal(const FLiberaGameIoEvent& event)
 {
     SyncPackageState();
-    OnSignal.Broadcast(event);
+    if (!SignalBindings.IsEmpty()) CallSignalBindings(event);
+    if (IsValid(this)) OnSignal.Broadcast(event);
 }
 
 void ULiberaEffectComponent::ForwardPropertyChanged(const FLiberaGameIoEvent& event)

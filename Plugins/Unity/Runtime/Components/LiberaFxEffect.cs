@@ -710,7 +710,9 @@ namespace LiberaFx.Unity
                 SupplyPointSetMeshes(candidate);
                 var plan = Preflight(candidate, packageBytes, overridden);
 
+                DropHeldHost();
                 host = candidate;
+                CheckSignalBindings(candidate);
                 LiberaFxGameTags.Register(this); // #289
                 IsPlayingAssetOverride = overridden;
                 ownerThreadId = System.Threading.Thread.CurrentThread.ManagedThreadId;
@@ -933,6 +935,7 @@ namespace LiberaFx.Unity
             templateDefinitions.Clear();
             drawVisibility.Dispose();
             current?.Dispose();
+            DropHeldHost();
             frameInputs?.Dispose();
             frameInputs = null;
         }

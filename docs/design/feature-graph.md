@@ -42,6 +42,7 @@ flowchart LR
     emit_patterns["Emit without new effects (launchers, valued signals, point-fed bullets)"]
     instance_groups["Instance groups (a Spawnable's instance worlds advance together)"]
     game_api["Game API"]
+    game_api_signals["Hear one Signal by name"]
     global_game_io["Global Game I/O"]
   end
   subgraph authoring_group ["Editor and authoring"]
@@ -216,6 +217,7 @@ flowchart LR
   game_api --> runtime_host
   game_api --> game_io
   game_api --> fixed_step_engines
+  game_api_signals --> game_api
   game_tags --> runtime_host
   world_field --> runtime_host
   world_field --> vfx_program
@@ -661,8 +663,8 @@ Finish and Finish(seconds) in Core, the C ABI and the engines, the longest lifet
 #290: how a game controls one effect: instance options, state bits, reading and clearing a property, values before the start step, time that does not depend on how it is split, and all-steps and hold frames for an effect that the game advances by hand.
 
 - Depends on: `runtime-host`, `game-io`, `fixed-step-engines`
-- Used by: nothing
-- Files: `docs/design/game-api.md`, `Core/tests/Interop/InteropGameApiTests.cpp`, `Core/tests/cmake/game-api.cmake`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEffectComponentGameIo.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaSpawnableComponentPlayback.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGameApiTests.cpp`, `Plugins/Godot/src/Player/LiberaFxGodotPlayerState.cpp`, `Plugins/Godot/src/Player/LiberaFxGodotGameIoEvent.h`, `Plugins/Godot/doc_classes/**`, `Plugins/Godot/Tests/game_api_handlers_smoke.gd`, `Plugins/Godot/Tests/reparent_smoke.gd`, `Plugins/Godot/Tests/game_api_smoke.gd`, `Plugins/Unity/Runtime/Components/LiberaFxEffect.GameIo.cs`, `Plugins/Unity/Runtime/Components/LiberaFxEffect.State.cs`, `Plugins/Unity/Editor/Tests/Host/LiberaGameApiVerification.cs`
+- Used by: `game-api-signals`
+- Files: `docs/design/game-api.md`, `Core/tests/Interop/InteropGameApiTests.cpp`, `Core/tests/cmake/game-api.cmake`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEffectComponentGameIo.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaGameIoEvents.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/LiberaGameIoEventLibrary.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaSpawnableComponentPlayback.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGameApiTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGameApiScene.h`, `Plugins/Godot/src/Player/LiberaFxGodotPlayerState.cpp`, `Plugins/Godot/src/Player/LiberaFxGodotGameIoEvent.h`, `Plugins/Godot/doc_classes/**`, `Plugins/Godot/Tests/game_api_handlers_smoke.gd`, `Plugins/Godot/Tests/reparent_smoke.gd`, `Plugins/Godot/Tests/game_api_smoke.gd`, `Plugins/Unity/Runtime/Components/LiberaFxEffect.GameIo.cs`, `Plugins/Unity/Runtime/Components/LiberaFxEffect.State.cs`, `Plugins/Unity/Editor/Tests/Host/LiberaGameApiVerification.cs`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
@@ -670,6 +672,20 @@ Finish and Finish(seconds) in Core, the C ABI and the engines, the longest lifet
 | Engine | Unreal | `Libera.Runtime.GameApi` (smoke) |
 | Engine | Godot | `game_api_smoke` (smoke), `game_api_handlers_smoke`, `reparent_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaGameApiVerification.Run` (smoke) |
+
+#### Hear one Signal by name (`game-api-signals`)
+
+#290: a game's handler for one named Output Signal, before the general event, and the Output Properties as they were when the Signal was sent, readable inside the handler only.
+
+- Depends on: `game-api`
+- Used by: nothing
+- Files: `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGameApiSignalTests.cpp`, `Plugins/Godot/src/Player/LiberaFxGodotPlayerSignals.cpp`, `Plugins/Godot/Tests/game_api_signals_smoke.gd`, `Plugins/Unity/Runtime/Components/LiberaFxEffect.SignalBindings.cs`, `Plugins/Unity/Editor/Tests/Host/LiberaGameApiVerification.Signals.cs`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| Engine | Unreal | `Libera.Runtime.GameApi` |
+| Engine | Godot | `game_api_signals_smoke` (smoke) |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaGameApiVerification.Run` |
 
 #### Global Game I/O (`global-game-io`)
 

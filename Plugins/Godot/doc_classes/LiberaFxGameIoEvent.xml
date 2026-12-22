@@ -4,10 +4,19 @@
 		A Signal or a changed property of an effect.
 	</brief_description>
 	<description>
-		What [signal LiberaFxEffect.signal_received] and [signal LiberaFxEffect.property_changed] carry. It is a copy, so you may keep it.
+		What [signal LiberaFxEffect.signal_received] and [signal LiberaFxEffect.property_changed] carry. It is a copy, so you may keep it; only [method get_property] answers inside the handler alone.
 	</description>
 	<tutorials>
 	</tutorials>
+	<methods>
+		<method name="get_property" qualifiers="const">
+			<return type="Variant" />
+			<param index="0" name="name" type="String" />
+			<description>
+				An Output Property as it was in the step that sent this Signal, in the type [method LiberaFxEffect.get_property] gives. For a Signal from inside a Spawnable Group it is the one of the instance that sent it. It answers while the handler runs, also after [method LiberaFxEffect.stop] there. [code]null[/code] when the effect has no such Output Property, for the event of a property, after the handler returned (an [code]await[/code]) and after a restart.
+			</description>
+		</method>
+	</methods>
 	<members>
 		<member name="container_id" type="String" setter="" getter="get_container_id">
 			The Spawnable Group of the instance that sent it.

@@ -1,5 +1,6 @@
 // The event object of LiberaFxEffect's signal_received and property_changed, and of bind_script_action's handlers
-// (#290, docs/design/game-api.md §3.4). What it holds is a copy: a game may keep it.
+// (#290, docs/design/game-api.md §3.4). What it holds is a copy: a game may keep
+// it; only get_property answers inside its handler alone.
 #pragma once
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/core/class_db.hpp>
@@ -23,6 +24,15 @@ public:
         godot::Vector3 position;
     };
     void assign(Data data) { data_ = std::move(data); }
+    void setSource(std::uint64_t effect, std::uint64_t delivery, std::uint32_t properties)
+    {
+        effect_ = effect;
+        delivery_ = delivery;
+        properties_ = properties;
+    }
+
+    // An Output Property as it was in the step that sent this Signal; null when there is none, and outside the handler.
+    godot::Variant get_property(const godot::String& name) const;
 
     godot::String get_name() const { return data_.name; }
     std::int64_t get_kind() const { return data_.kind; }
@@ -38,6 +48,8 @@ protected:
 
 private:
     Data data_;
+    std::uint64_t effect_ = 0, delivery_ = 0;
+    std::uint32_t properties_ = 0;
 };
 
 } // namespace liberafx::godot_adapter

@@ -201,9 +201,13 @@ namespace LiberaFx.Unity
         /// the Spawnable Group it came from, else the effect's place. Zero for a property.</summary>
         public double[] Position { get; }
 
+        internal readonly NativeGameIoEvent Native;
+        internal NativeInstance.NativeSpawnableHostBase Reader; // while the handlers of this event run
+
         internal LiberaFxGameIoEvent(byte[] containerId, ulong instanceId, uint portIndex,
-            byte kind, byte width, bool isColor, double[] values, string portName, double[] position)
+            byte kind, byte width, bool isColor, double[] values, string portName, double[] position, NativeGameIoEvent native)
         {
+            Native = native;
             ContainerId = containerId;
             InstanceId = instanceId;
             PortIndex = portIndex;
@@ -213,6 +217,65 @@ namespace LiberaFx.Unity
             IsColor = isColor;
             Values = values;
             Position = position;
+        }
+
+        /// <summary>#290: an Output Property of the effect as it was in the step that sent this Signal, as the numbers the effect
+        /// has. For a Signal from inside a Spawnable Group: of the instance that sent it. Only inside the handler, also after
+        /// Stop there; false after it, after a Restart, for the event of a property, for an unknown name and another type.</summary>
+        public bool TryGetProperty(string name, out double[] values)
+        {
+            values = null;
+            return Reader != null && Reader.HandleOrZero != 0 && UnityInstanceSession.OnMainThread &&
+                Reader.GetEventProperty(Native, name, out values) == NativeResult.Ok;
+        }
+
+        public bool TryGetProperty(string name, out float value)
+        {
+            var found = TryGetNumbers(name, 1, out var values);
+            value = found ? (float)values[0] : 0;
+            return found;
+        }
+
+        public bool TryGetProperty(string name, out bool value)
+        {
+            var found = TryGetNumbers(name, 1, out var values);
+            value = found && values[0] != 0;
+            return found;
+        }
+
+        public bool TryGetProperty(string name, out UnityEngine.Color color)
+        {
+            var found = TryGetNumbers(name, 4, out var values);
+            color = found ? new UnityEngine.Color((float)values[0], (float)values[1], (float)values[2], (float)values[3]) : default;
+            return found;
+        }
+
+        /// <summary>A place in Unity's world, as LiberaFxEffect.TryGetProperty gives it.</summary>
+        public bool TryGetProperty(string name, out UnityEngine.Vector3 worldPosition)
+        {
+            var found = TryGetWorld(name, SpatialValueKind.Position, 3, out var world);
+            worldPosition = found ? new UnityEngine.Vector3((float)world[0], (float)world[1], (float)world[2]) : default;
+            return found;
+        }
+
+        public bool TryGetProperty(string name, out UnityEngine.Matrix4x4 worldTransform)
+        {
+            worldTransform = default;
+            if (!TryGetWorld(name, SpatialValueKind.Transform, 16, out var world)) return false;
+            for (var index = 0; index < 16; ++index) worldTransform[index / 4, index % 4] = (float)world[index];
+            return true;
+        }
+
+        private bool TryGetNumbers(string name, int width, out double[] values) =>
+            TryGetProperty(name, out values) && values.Length == width;
+
+        private bool TryGetWorld(string name, SpatialValueKind kind, int width, out double[] world)
+        {
+            world = null;
+            if (!TryGetNumbers(name, width, out var values)) return false;
+            try { world = Reader.CoordinateBasis.Convert(kind, true, values); }
+            catch (ArgumentException) { return false; }
+            return true;
         }
     }
 
@@ -562,6 +625,10 @@ namespace LiberaFx.Unity
         internal static extern NativeResult libera_spawnable_host_next_event(ulong host, out NativeSpawnableHostEvent value, out uint hasEvent);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_next_game_io_event(ulong host, out NativeGameIoEvent value, out uint hasEvent);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_game_io_event_property(ulong host, NativeGameIoEvent* item, byte* name, double* values, out uint width);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_copy_output_signal_names(ulong host, byte* destination, ulong capacity, out ulong count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_copy_game_io_port_name(ulong host, uint index, byte* destination, ulong capacity, out ulong count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

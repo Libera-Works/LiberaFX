@@ -183,6 +183,7 @@ libera_global_io_signal_property(globals, &signal, "Strength", values, &width); 
 - `libera_spawnable_host_get_game_property` gives the value of the last step of the advance. The event gives that of the step in which its Signal was sent, and of the instance that sent it.
 - The values stay until the first advance after you took the event, for a global Signal the first advance of its effect's world. You may take all events first and read afterwards, also after a stop. Then the result is `LIBERA_NOT_READY`.
 - `LIBERA_NODE_NOT_FOUND`: the effect has no such Output Property. `LIBERA_QUEUE_REJECTED`: too many Signals with properties were unread ([limit](limits-and-costs.md)); take all events each frame.
+- `libera_spawnable_host_copy_output_signal_names` lists the names that the Output Signals of a host can have, one per line, those of its Spawnable Groups included. Use it to refuse a wrong name when a game asks for one Signal.
 - An effect without Output Properties, or without Output Signals, copies nothing. Others copy their Output Properties once for each step and sender with a Signal.
 
 ### What a package needs {#dependencies}

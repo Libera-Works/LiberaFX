@@ -17,6 +17,7 @@ internal static class SignalPropertyTests
         InstancesInOneAdvance();
         EndsInTheStep();
         InstanceSignals();
+        Names();
         InstancesInInstances();
         StopInTheHandler();
         Matrices();
@@ -125,6 +126,19 @@ internal static class SignalPropertyTests
         Has(host, signals[1], "Own", 8, "the second one's");
     }
 
+    // The effect's own Signals first, then those of its groups; a Signal of a group that goes up is one of the effect's.
+    private static void Names()
+    {
+        var own = Node("OutputSignal", ("name", "Töne"));
+        var (ask, tell, mine, up) = (Node("InputSignal", ("name", "Ask")), Node("InputSignal", ("name", "Tell")), Node("InstanceOutputSignal", ("name", "Mine")), Node("OutputSignal", ("name", "Up")));
+        GraphNodeSnapshot Group() => InnerGameIoTests.Group([ask, tell, mine, up], Then(ask, mine), Then(tell, up));
+        using var host = new InnerGameIoTests.Host(SpawnableGroupPackage.Compile(new([own, Group()], [])));
+        var names = host.SignalNames();
+        Require(names.Order(StringComparer.Ordinal).SequenceEqual(["Mine", "Töne", "Up"]) && names[^1] == "Mine", "the names of the Signals: " + string.Join(", ", names));
+        using var none = new InnerGameIoTests.Host(SpawnableGroupPackage.Compile(new([Node("InputSignal", ("name", "Ping"))], [])));
+        Require(none.SignalNames().Length == 0, "an effect without Output Signals");
+    }
+
     // Outer instances 7 and 8 with an inner one each. The Signal goes up two levels, and the effect has both values.
     private static void InstancesInInstances()
     {
@@ -204,6 +218,33 @@ internal static class SignalPropertyTests
         host.Fire("Ping");
         var signal = Signals(host.Events()).Single();
         Require(signal.Properties == 0 && host.Property(signal, "Any").Result == NodeNotFound, "an effect without Output Properties copies nothing");
+    }
+
+    /// <summary>SignalBindings.lfxp for the engines' tests of BindSignal: 120 steps a second. "One" and "Two" come in the first two
+    /// steps, and "Age" is another number in each. "Ping" -> "Pong", with an echo of each Input Property as "...Out". "Go" with a
+    /// number spawns an instance that has it as "Heat" and answers "Ask" with the Instance Output Signal "Report".</summary>
+    public static void WriteBindingFixture(string? folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder)) return;
+        var (start, both, age, shown) = (Node("OnStart"), Node("Sequence", ("outputs", 2)), Node("EffectAge"), Card("OutputProperty", "Age"));
+        var cards = new[] { "One", "Two" }.Select(name => Node("OutputSignal", ("name", name))).ToArray();
+        var waits = new[] { 1, 2 }.Select(steps => Node("Delay", ("seconds", steps / 120.0))).ToArray();
+        var (ping, pong) = (Node("InputSignal", ("name", "Ping")), Node("OutputSignal", ("name", "Pong")));
+        var echoes = new[] { ("level", 0), ("tint", 4), ("frame", 5), ("on", 6), ("place", 7) }.Select(item =>
+            (In: Node("InputProperty", ("name", item.Item1), ("valueType", item.Item2)), Out: Node("OutputProperty", ("name", item.Item1 + "Out"), ("valueType", item.Item2)))).ToArray();
+        var (heat, own, ask, report) = (Node("SpawnInputFloat"), Node("InstanceOutputProperty", ("name", "Heat"), ("valueType", 0)), Node("InputSignal", ("name", "Ask")), Node("InstanceOutputSignal", ("name", "Report")));
+        var group = InnerGameIoTests.Group([heat, own, ask, report], new(heat.Id, own.Id, "value"), Then(ask, report));
+        var go = Node("InputSignal", ("name", "Go"), ("valueType", 1));
+        var graph = new GraphSnapshot([start, both, age, shown, .. cards, .. waits, ping, pong, .. echoes.SelectMany(item => new[] { item.In, item.Out }), group, go],
+        [
+            Then(start, both), new(age.Id, shown.Id, "value", "value"), Then(ping, pong),
+            .. waits.Select((wait, index) => new GraphConnectionSnapshot(both.Id, wait.Id, "signal", SequenceSchema.OutputId(index))),
+            .. waits.Select((wait, index) => Then(wait, cards[index])),
+            .. echoes.Select(item => new GraphConnectionSnapshot(item.In.Id, item.Out.Id, "value", "value")),
+            new(go.Id, group.Id, "spawn", "then"), new(go.Id, group.Id, SpawnableGroupSchema.PortId(heat.Id), "value")
+        ]) { FixedStepRate = 120, AutoDestroyWhenIdle = false };
+        Directory.CreateDirectory(folder);
+        File.WriteAllBytes(Path.Combine(folder, "SignalBindings.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
     }
 
     // ---- Playing ----

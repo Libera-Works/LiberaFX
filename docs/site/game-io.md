@@ -99,6 +99,7 @@ In Unreal, use **Send Signal Location** (cm, converted once), **Send Signal Floa
 | Set an Input Property | `SetProperty("Charge", 0.8f)`, also with `bool`, `Color` or `double[]`; `ClearProperty(name)` goes back to the package's value | **Set Property Float**, **Set Property Bool**, **Set Property Color**, or **Set Property Values** with an array of doubles | `set_property("Charge", 0.8)`; `get_property(name)` reads it, `clear_property(name)` puts the package's value back |
 | Set a position, direction or transform in engine coordinates ([converted to metres, Y up](engine-differences.md#units)) | `SetProperty(name, Vector3 worldPosition)`, `SetProperty(name, Matrix4x4)`, `SetPropertySpatial(name, kind, values)` | **Set Property Spatial**, **Set Property Location**, **Set Property Transform** | `set_property(name, value)` with a `Vector3` for a World Position or a `Transform3D` for a Matrix; `set_property_spatial(name, kind, values)` for the others |
 | Receive outputs | `SignalReceived` and `PropertyChanged` events (`LiberaFxGameIoEvent`: `Name`, `Values`, `ContainerId`, `InstanceId`); the answer to a `SendSignal` comes with the effect's next frame, never inside the call; `TryGetProperty(name, out …)` reads a property at any time | **On Signal** and **On Property Changed** (`Name`, `Values`, `Container Id`, `Instance Id`) | `signal_received(event)` and `property_changed(event)` signals (`LiberaFxGameIoEvent`: `name`, `values`, `container_id`, `instance_id`) |
+| Hear one Output Signal | `BindSignal("Hit", handler)`, `UnbindSignal(name, handler)` | **Bind Signal**, **Unbind Signal** | `bind_signal("Hit", handler)`, `unbind_signal(name, handler)` |
 | Turn an output position, direction or transform into engine coordinates | `ConvertEffectToWorld(kind, values, out world)`, `EffectPositionToWorld(position)` | **Convert Effect To World** (kind, values), **Effect Location To World** | `convert_coordinates(values, kind, true)`, then add `get_effect_origin()` to a position |
 | List the ports | `GetGameIoPorts()` | — | `get_game_io_ports()` |
 
@@ -179,9 +180,39 @@ A game that hears a Signal can read the effect's **Output Properties** from its 
 * The values are those at the end of the step in which the Signal was sent. The latest value of a property may be from a later step, when a frame has several.
 * A Signal from a Spawnable Group brings the values of the **instance that sent it**, not of the youngest one, and also when that instance has just ended.
 * An **Instance Output Signal** brings the **Instance Output Properties** of its instance.
-* Read them before the effect plays its next frame. After that the event has only its own value and position.
+* Read them inside the handler. After it has returned (a Delay in Blueprint, a coroutine, an `await`), the event has only its own value and position.
 
-> **In games only through C for now**, with the [C interface](custom-engine.md#signal-properties). The Unreal, Unity and Godot plugins do not have this function yet.
+```csharp
+// Unity
+effect.BindSignal("Hit", e => { if (e.TryGetProperty("Strength", out float strength)) Shake(strength); });
+```
+
+```cpp
+// Unreal. OnHit is a UFUNCTION that takes const FLiberaGameIoEvent&. In Blueprint: Bind Signal, and Get Property Float (Event)
+FLiberaSignalHandler Handler;
+Handler.BindUFunction(this, "OnHit");
+Effect->BindSignal(TEXT("Hit"), Handler);
+// in OnHit
+ULiberaGameIoEventLibrary::GetPropertyFloat(Event, TEXT("Strength"), Strength);
+```
+
+```gdscript
+# Godot
+effect.bind_signal("Hit", func(event): shake(event.get_property("Strength")))
+```
+
+| | Unity | Unreal | Godot |
+| --- | --- | --- | --- |
+| Read a property of the event | `TryGetProperty(name, out …)` with a `float`, `bool`, `Color`, `Vector3`, `Matrix4x4` or `double[]` | **Get Property Float / Bool / Color / Location / Transform / Values (Event)** | `get_property(name)` |
+| It cannot be read | `false` | *NodeNotFound*, *InvalidValueType* or *NotReady* | `null` |
+
+* A place or a Matrix comes in the engine's coordinates, as when you read the property from the effect.
+* The handlers of a name are called in the order in which you bound them, then the general event (**On Signal**, `SignalReceived`, `signal_received`). Binding the same handler twice counts once.
+* A binding also hears the Spawnable Groups' instances, and it stays over Stop and Restart. What you bind or unbind inside a handler counts from the next event.
+* A name that a playing effect does not have gives *NodeNotFound*, and the log lists the names it has. Before the effect plays, any name is taken; a wrong one gives a warning at the start.
+* You may stop, restart or destroy the effect in a handler. After Stop the event can still be read there, after Restart it cannot.
+
+In your own engine, use the [C interface](custom-engine.md#signal-properties).
 
 <span id="talk-to-one-spawned-instance"></span>
 ## Talk to one spawned instance (Instance Game I/O)

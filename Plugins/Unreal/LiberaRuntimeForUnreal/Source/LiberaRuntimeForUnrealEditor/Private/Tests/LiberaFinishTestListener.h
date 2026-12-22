@@ -14,6 +14,7 @@ public:
     TArray<FString> Changed; // the names of the Output Properties
     TArray<FString> Errors;
     TFunction<void(const FLiberaGameIoEvent&)> OnAnySignal; // also those of the instances
+    TFunction<void(const FLiberaGameIoEvent&)> OnAnyPropertyEvent;
     TFunction<void()> OnAnyProperty, OnAnyError;
 
     UFUNCTION()
@@ -27,6 +28,7 @@ public:
     void HearProperty(const FLiberaGameIoEvent& Event)
     {
         if (Event.InstanceId == 0) Changed.Add(Event.Name);
+        if (OnAnyPropertyEvent) OnAnyPropertyEvent(Event);
         if (OnAnyProperty) OnAnyProperty();
     }
 

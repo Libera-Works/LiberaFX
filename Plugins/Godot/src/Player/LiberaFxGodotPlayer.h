@@ -412,6 +412,12 @@ public:
         return !wrongThread("unbind_script_action") && scriptActions_.erase(signalName);
     }
 
+    // LiberaFxGodotPlayerSignals.cpp. #290: a handler for each Output Signal of this name; it stays over stop and restart.
+    int bind_signal(const String& name, const godot::Callable& handler);
+    int unbind_signal(const String& name, const godot::Callable& handler);
+    // For LiberaFxGameIoEvent.get_property; null when that event is not with its handlers now.
+    godot::Variant eventProperty(std::uint64_t delivery, std::uint32_t properties, const String& name) const;
+
     int dispatch_signal(const String& nodeId);
 
     int set_node_parameter(const String& containerId, const String& nodeId,
@@ -633,6 +639,12 @@ private:
     // object, which may be gone.
     bool invokeScriptAction(const String& name, const Ref<LiberaFxGameIoEvent>& event, std::uint64_t generation);
     bool deliverGameIoEvents();
+    bool callSignalBindings(const String& name, const Ref<LiberaFxGameIoEvent>& event); // false: this object is gone
+    void checkSignalBindings() const;
+    void beginEvent(const SpawnableHost& host, LiberaFxGameIoEvent& event, const NamedIoEvent& source);
+    void endEvent(std::uint64_t delivery);
+    static godot::Variant propertyVariant(std::array<double, 16> values, std::uint8_t width, bool isColor, bool isWorld,
+        const CoordinateBasis& basis);
     static bool alive(std::uint64_t id) { return godot::ObjectDB::get_instance(id) != nullptr; }
 
     // What deliverGameIoEvents has taken from the host and not given out yet: only while it runs. Between advances the
@@ -644,6 +656,16 @@ private:
 
     static bool parse_node_id(const String& text, std::array<std::uint8_t, 16>& id);
 
+    struct SignalBinding final {
+        String name;
+        godot::Callable handler;
+        bool is(const String& other, const godot::Callable& callable) const { return name == other && handler == callable; }
+    };
+    std::vector<SignalBinding> signalBindings_;
+    // The host of the event that is with its handlers, and that host when one of them stopped the effect.
+    const SpawnableHost* deliveringHost_ = nullptr;
+    host::PlaybackHost heldHost_;
+    std::uint64_t lastDelivery_ = 0, currentDelivery_ = 0;
     std::unique_ptr<Playback> playback_;
     CoordinateBasis coordinateBasis_ = CoordinateBasis::godot();
     godot::Transform3D previewTransform_{};

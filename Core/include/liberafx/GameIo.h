@@ -128,6 +128,11 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_next_g
    Output Signal. Pass the event as it was given, to the same host. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_game_io_event_property(
     LiberaSpawnableHostHandle host, const LiberaGameIoEvent* event, const char* name, double values[16], uint32_t* outWidth);
+/* The names that this effect's Output Signal events can have: the effect's own, then those of its Spawnable Groups'
+   instances, each once, separated by '\n' (UTF-8, no trailing NUL). Global Output Signals are not among them. Query and
+   short buffers as below. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_output_signal_names(
+    LiberaSpawnableHostHandle host, uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
 /* Copies a root Game I/O port name as strict UTF-8 without a trailing NUL.
    Query with destination=NULL/capacity=0; short buffers are left unchanged and
    return INSUFFICIENT_WORK with the required byte count. Invalid indices return

@@ -203,7 +203,10 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
     }
     if (result == Result::Ok) {
         ++playbackGeneration_;
+        deliveringHost_ = nullptr; // an event of the play before has nothing to read any more
+        heldHost_.reset();
         playback_ = std::move(candidate);
+        checkSignalBindings();
         pendingEvents_.clear(); // of the play it replaces
         state_ = STATE_PLAYING;
         paused_ = false;

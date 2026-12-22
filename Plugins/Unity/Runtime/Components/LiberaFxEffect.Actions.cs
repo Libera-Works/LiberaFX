@@ -72,11 +72,12 @@ namespace LiberaFx.Unity
                 return;
             }
             ++scriptActionDepth;
+            LiberaFxGameIoEvent request = null;
             try
             {
-                var request = new LiberaFxGameIoEvent((byte[])item.ContainerId.Clone(), item.InstanceId, item.PortIndex,
+                request = new LiberaFxGameIoEvent((byte[])item.ContainerId.Clone(), item.InstanceId, item.PortIndex,
                     item.Kind, item.Width, item.IsColor, (double[])item.Values.Clone(), item.Name,
-                    (double[])item.Position.Clone());
+                    (double[])item.Position.Clone(), item.Native) { Reader = current };
                 var values = action.Handler(request);
                 if (host != current || effectForced || string.IsNullOrEmpty(action.ResultProperty))
                 {
@@ -96,6 +97,7 @@ namespace LiberaFx.Unity
             finally
             {
                 --scriptActionDepth;
+                if (request != null) request.Reader = null;
             }
         }
     }

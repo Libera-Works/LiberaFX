@@ -380,6 +380,22 @@ internal static class InnerGameIoTests
         }
 
         // An Output Property that came with an Output Signal (docs/design/game-api.md §8): the C result and the values.
+        /// <summary>The names that the effect's Output Signals can have; a buffer that is too short stays as it is.</summary>
+        public unsafe string[] SignalNames()
+        {
+            var copy = Export<CopyNames>("copy_output_signal_names");
+            Require(copy(_host, null, 0, out var count) == 0, "ask for the length of the names");
+            var bytes = new byte[count];
+            fixed (byte* destination = bytes)
+            {
+                Require(count == 0 || copy(_host, destination, count - 1, out var needed) == 4 && needed == count && bytes.All(item => item == 0), "a short buffer");
+                Require(copy(_host, destination, count, out _) == 0, "the names");
+            }
+            return System.Text.Encoding.UTF8.GetString(bytes).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        }
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private unsafe delegate int CopyNames(ulong host, byte* destination, ulong capacity, out ulong count);
+
         public (int Result, double[] Values) Property(Heard signal, string name)
         {
             var item = new GameEvent { Container = new byte[16], Kind = 3, Values = new double[16], Position = new double[3], Properties = signal.Properties };

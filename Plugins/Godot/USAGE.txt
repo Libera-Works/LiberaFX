@@ -184,6 +184,10 @@ Named Game I/O is available for packages:
   advancing; an input signal's resulting events are drained on the next
   advance. Root names use root package port metadata; child names are resolved
   through the matching container's port table, never through root indices.
+* bind_signal(name, handler) calls the handler for the Output Signals of one
+  name, before signal_received; unbind_signal(name, handler) ends it.
+  event.get_property(name) reads an Output Property as it was in the step that
+  sent the Signal; null after the handler has returned (an await).
 * get_statistics() (#128, docs/site/limits-and-costs.md) returns the
   effect's costs: cpu_ms_last/max/average, cpu_particles, cpu_capacity,
   cpu_bytes, gpu_capacity, gpu_bytes (GPU particle buffers and fluid grids),

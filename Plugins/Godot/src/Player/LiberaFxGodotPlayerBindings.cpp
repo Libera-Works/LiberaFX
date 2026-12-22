@@ -148,6 +148,7 @@ void LiberaFxGameIoEvent::_bind_methods()
     using godot::ClassDB;
     using godot::PropertyInfo;
     using godot::Variant;
+    ClassDB::bind_method(godot::D_METHOD("get_property", "name"), &LiberaFxGameIoEvent::get_property);
     ClassDB::bind_method(godot::D_METHOD("get_name"), &LiberaFxGameIoEvent::get_name);
     ClassDB::bind_method(godot::D_METHOD("get_kind"), &LiberaFxGameIoEvent::get_kind);
     ClassDB::bind_method(godot::D_METHOD("get_kind_name"), &LiberaFxGameIoEvent::get_kind_name);
@@ -228,6 +229,8 @@ void LiberaFxEffect::_bind_methods()
         &LiberaFxEffect::bind_script_action, String{});
     godot::ClassDB::bind_method(godot::D_METHOD("unbind_script_action", "signal_name"),
         &LiberaFxEffect::unbind_script_action);
+    godot::ClassDB::bind_method(godot::D_METHOD("bind_signal", "name", "handler"), &LiberaFxEffect::bind_signal);
+    godot::ClassDB::bind_method(godot::D_METHOD("unbind_signal", "name", "handler"), &LiberaFxEffect::unbind_signal);
     godot::ClassDB::bind_method(godot::D_METHOD("_dispatch_signal", "node_id"), &LiberaFxEffect::dispatch_signal);
     godot::ClassDB::bind_method(godot::D_METHOD("_set_node_parameter", "container_id", "node_id", "input_slot", "component", "is_int32", "int_value", "float_value"), &LiberaFxEffect::set_node_parameter);
     godot::ClassDB::bind_method(godot::D_METHOD("_apply_parameter_delta", "json_utf8"), &LiberaFxEffect::apply_parameter_delta);
