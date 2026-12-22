@@ -423,7 +423,7 @@ foreach (var effect in LiberaFxGameTags.Find(new[] { "Crowd" })) {
   still bind it; the effect starts once it is bound. So that nobody waits without knowing why, `LastError` names the
   library at once and one warning goes to the log. What can never load is Failed at once: a missing or broken package, or
   a bound library that lacks what the effect needs.
-- **A stopped or finished effect.** Stop, Finish and Pause do nothing and return `Ok`, so they are safe to repeat.
+- **A stopped or finished effect.** Finish and Pause do nothing, Stop only makes a finished one Idle (§2.3), and all return `Ok`: safe to repeat.
   Signals return `NotReady`. Properties are kept for the next Play.
 - **A destroyed object.** The engine's own rule: a null or invalid object in Unreal, Unity's destroyed object, a freed
   instance in Godot. Destroying stops at once and releases GPU work (#274), and raises no Finished. In the C ABI a
@@ -855,7 +855,8 @@ Tests: `liberafx_interop_game_api_tests` (all of this section through the C ABI)
   `set_time_scale` refuses is `InvalidArgument`, and the instance goes back to the pool.
 - `game_state` has three more bits, of which at most one is set: stopped, ending, finished. None of them: it plays, or has
   not started.
-- Stop, Stop with a Signal and Finish on a stopped or finished effect do nothing and return `Ok`.
+- Stop with a Signal and Finish on a stopped or finished effect do nothing and return `Ok`; so does Stop, except that a
+  finished effect becomes Idle (§2.3).
 
 ### 7.2 Properties
 
