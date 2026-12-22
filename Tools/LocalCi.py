@@ -72,28 +72,44 @@ def submit(ci: Ci, options: argparse.Namespace) -> None:
     branch = options.batch
     if not git.may_land_on(ci, branch):
         raise Refused(f'The CI only lands on {ci.config.branchPattern}, not on {branch}.')
-    head = git.resolve(ci, f'refs/heads/{branch}')
-    if not head:
+    if not git.resolve(ci, f'refs/heads/{branch}'):
         raise Refused(f'There is no branch {branch}.')
     commit, tests = read_hand_in(ci, options)
-    # One at a time: two hand-ins that conflict with each other must not both see a free way.
-    with ci.locked():
-        stacked = git.stacked_on(ci, commit, branch)
-        for below in stacked:
-            if below['state'] == 'held':
-                raise Refused(f"It is stacked on request {below['id']}, which is held. Hand it in when the coordinator has looked at that one.")
-        own = git.own_commits(ci, commit, head, stacked)
-        if not own:
-            raise Refused(f'{git.short(commit)} brings nothing new: {branch} or an open request already has it.')
-        if merge := git.line(ci, 'rev-list', '--min-parents=2', commit, f'^{head}', *(f"^{below['commit']}" for below in stacked)):
-            raise Refused(f'The batch branch stays linear: rebase onto {branch} first (merge commit {git.short(merge)}).')
-        refuse_conflicts(ci, {'id': '99999999', 'commit': commit, 'branch': branch}, stacked)
-        name = add(ci, options, 'land', commit, branch=branch, tests=tests, stackedOn=[below['id'] for below in stacked if below['state'] != 'landed'])
+    # The replay takes long, so the queue stays free meanwhile. The answer counts only for the queue it was found with: two hand-ins that
+    # conflict with each other must not both see a free way.
+    while True:
+        seen, refusal, stacked, own = git.queue_view(ci, branch), None, [], []
+        try:
+            stacked, own = check_hand_in(ci, commit, branch)
+        except Refused as refused:
+            refusal = refused
+        with ci.locked():
+            if git.queue_view(ci, branch) == seen:
+                if refusal:
+                    raise refusal
+                name = add(ci, options, 'land', commit, branch=branch, tests=tests, stackedOn=[below['id'] for below in stacked if below['state'] != 'landed'])
+                break
+        print('The queue changed meanwhile: looking again.', flush=True)
     print(f'Request {name}: {len(own)} commit(s) for {branch}' + (f", stacked on {', '.join(below['id'] for below in stacked)}" if stacked else '') + ':')
     for each in own:
         print('  ' + git.line(ci, 'log', '-1', '--format=%h %s', each))
     show_runner(ci)
     print(f'Wait for it in the background: {ME} wait --id {name}')
+
+
+def check_hand_in(ci: Ci, commit: str, branch: str) -> tuple[list[dict], list[str]]:
+    """The requests it is stacked on and its own commits; Refused when it cannot go into the queue as that is now."""
+    head, stacked = git.resolve(ci, f'refs/heads/{branch}'), git.stacked_on(ci, commit, branch)
+    for below in stacked:
+        if below['state'] == 'held':
+            raise Refused(f"It is stacked on request {below['id']}, which is held. Hand it in when the coordinator has looked at that one.")
+    own = git.own_commits(ci, commit, head, stacked)
+    if not own:
+        raise Refused(f'{git.short(commit)} brings nothing new: {branch} or an open request already has it.')
+    if merge := git.line(ci, 'rev-list', '--min-parents=2', commit, f'^{head}', *(f"^{below['commit']}" for below in stacked)):
+        raise Refused(f'The batch branch stays linear: rebase onto {branch} first (merge commit {git.short(merge)}).')
+    refuse_conflicts(ci, {'id': '99999999', 'commit': commit, 'branch': branch}, stacked)
+    return stacked, own
 
 
 def refuse_conflicts(ci: Ci, new: dict, stacked: list[dict]) -> None:

@@ -49,7 +49,8 @@ stamps/<engine>.attempt.json  since when every build was of the same sources
 
 A request holds: id (a number, the order of arrival), kind (`land`, `try`, `measure`), commit, batch branch, its own commits, the requests
 it is stacked on, wanted tests, note, who, when. Every file is written to a temporary name and renamed, so a reader never sees half a
-file. Changes of state happen under one short file lock (`queue.lock`). Git refs `refs/liberafx-ci/*` keep the commits from being
+file. Changes of state happen under one short file lock (`queue.lock`). `submit` replays the queue without it (that takes up to a minute), takes it to see that
+nothing changed that decides whether the work fits, and looks again if something did. Git refs `refs/liberafx-ci/*` keep the commits from being
 collected when an agent rebases or deletes its branch.
 
 ## States

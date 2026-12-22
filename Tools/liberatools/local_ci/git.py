@@ -273,6 +273,14 @@ def tip(ci: Ci, branch: str) -> Tip:
     return found
 
 
+def queue_view(ci: Ci, branch: str) -> tuple:
+    """All that decides whether a hand-in fits: the same again means the same answer. Whether a request is tested just now or was
+    reviewed does not count."""
+    requests = [(request['id'], 'waiting' if request['state'] == 'testing' else request['state'], ci.taken_back(request['id']))
+                for request in ci.requests(*store.OPEN_STATES, 'landed') if request['kind'] == 'land' and request['branch'] == branch]
+    return resolve(ci, f'refs/heads/{branch}'), tip(ci, branch), requests
+
+
 def green_candidates(ci: Ci, branch: str = '') -> list[dict]:
     """Oldest first."""
     found = filter(None, map(store.read_json, sorted((ci.root / 'candidates').glob('*.json'))))

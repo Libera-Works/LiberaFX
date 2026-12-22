@@ -733,6 +733,43 @@ def generator_that_fails(world: World) -> None:
     check(why in world.detail(first), f'the runner tells it too: {world.detail(first)}')
 
 
+def the_queue_is_free_during_a_replay(world: World) -> None:
+    """The generator of "slow" stands still until the test lets it go on; what happens meanwhile must count."""
+    wait = "import time\nwhile not (pathlib.Path(r'{0}') / 'go').exists():\n    (pathlib.Path(r'{0}') / 'replays').touch()\n    time.sleep(.05)\n"
+    world.move_batch({GRAPH_SCRIPT: WRITE_GRAPH, **graph()})
+    for name, texts in (('one', {'features/a.txt': BETTER}), ('rival', {'shared.txt': 'rival\ntwo\nthree\n'}), ('gone', {'features/b.txt': 'gone\n'})):
+        world.change(name, texts)
+    one, gone = world.submit('one'), world.submit('gone')
+
+    def hand_in(name: str, texts: dict[str, str]) -> tuple[subprocess.Popen, Path]:
+        place = world.folder / f'stop-{name}'
+        place.mkdir()
+        world.change(name, {**texts, GRAPH_SCRIPT: WRITE_GRAPH + wait.format(place), **graph(a=name)})
+        process = subprocess.Popen(world.command('submit', '--commit', name, '--batch', BATCH), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                   text=True, encoding='utf-8', **processes.hidden_window())
+        wait_until(lambda: (place / 'replays').exists(), f'{name} to be replayed')
+        return process, place / 'go'
+    slow, go = hand_in('slow', {'shared.txt': 'slow\ntwo\nthree\n', 'features/b.txt': BETTER})
+    try:
+        started = time.monotonic()
+        world.review(one)
+        rival = world.submit('rival')
+        world.good('cancel', '--id', gone)
+        check(slow.poll() is None and time.monotonic() - started < 60, 'review, submit and cancel do not wait for the replay of another')
+    finally:
+        go.touch()
+        text = slow.communicate(timeout=120)[0]
+    check(slow.returncode == 1 and f'CONFLICT with waiting request {rival}' in text and gone not in text, f'what came and went during the replay counts: {text}')
+    # A review alone changes nothing for a hand-in.
+    calm, go = hand_in('calm', {'features/c.txt': BETTER})
+    try:
+        world.review(rival)
+    finally:
+        go.touch()
+        text = calm.communicate(timeout=120)[0]
+    check(calm.returncode == 0 and 'looking again' not in text and len(list((world.root / 'requests').iterdir())) == 4, f'it is in the queue: {text}')
+
+
 NODES, NODES_JA, NODE_SCRIPT = 'docs/site/node-reference.md', 'docs/site/ja/node-reference.md', 'Tools/Generate-NodeReference.py'
 WRITE_NODES = """import pathlib, sys
 root = pathlib.Path(__file__).resolve().parent.parent
@@ -1144,7 +1181,7 @@ SCENARIOS = {function.__name__.replace('_', ' '): function for function in (
     an_engine_suite_without_tests, pre_release_suites_are_refused, logs_of_the_compile_suites, unreal_run_to_its_end, intermittent_failure, intermittent_beside_a_bad_one, crash_in_the_middle, half_done_run_starts_again,
     batch_moved_meanwhile, taken_back_after_green, handed_in_again_after_green, stacked_work, collecting_and_try_runs, no_runner_held_timing, withdrawn_while_it_waits_for_a_lock, a_timing_waits_for_landings,
     generated_page, generated_page_beside_a_conflict, generator_that_fails,
-    two_pages_of_one_script, real_generators,
+    two_pages_of_one_script, real_generators, the_queue_is_free_during_a_replay,
     stale_build, a_commit_from_before_an_ignore_rule, the_worktree_is_not_clean, build_nodes_of_its_own, out_of_memory, a_folder_in_use, links_into_other_checkouts, start_lets_the_caller_go, the_scripts_change)}
 
 # file, text, what it becomes, the scenario that must notice, what is broken
@@ -1166,6 +1203,7 @@ MUTATIONS = [
     ('git', "'Editor/Assets/Enums', ", "", real_generators, 'the list of sources has a gap'),
     ('runner', "for text in run.second_attempts:", "for text in ():", a_fixture_step_that_fails_once, 'a second attempt of a fixture step is hidden'),
     ('git', "if refused or text:", "if refused:", generator_that_fails, 'a generator that fails is ignored'),
+    ('git', "return resolve(ci, f'refs/heads/{branch}'), tip(ci, branch), requests", "return ()", the_queue_is_free_during_a_replay, 'what comes during a replay is overlooked'),
     ('git', "if done.returncode:", "if False:", generator_that_fails, 'the text of the generator is lost'),
     ('git', "own_commits(ci, request['commit'], base, stacked)", "own_commits(ci, request['commit'], base, [])", stacked_work, 'stacked commits are replayed twice'),
     ('git', "elif ci.taken_back(other['id']):", "elif False:", handed_in_again_after_green, 'a withdrawn request keeps its commits'),
