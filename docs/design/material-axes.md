@@ -28,12 +28,17 @@ three. LIBERA's sprite pass in Unity turns V over before the program, because Un
 |---|---|---|---|
 | Engine Material on a **sprite** | V grows down | V grows **up**: a flow of (0, 1) runs the other way | stays: Unity's own textures need it. A line in the guide: use `1 - v` for LIBERA's flow |
 | Procedural Texture in an Engine Material on a sprite | upright | upside down | the same line |
-| Procedural Material on an imported **Engine Model** (CPU and Direct; the GPU renderer refuses the pair) | upright | upside down: the mesh's V grows up and the shader takes it as it is | a defect: turn V for engine meshes in Unity's shader |
+| Procedural Material on an imported **Engine Model** | refused when it loads | not drawn: the model keeps its own materials, and nothing says so | see below |
 | Engine texture on a LIBERA shape | upright | upside down (the guide says it for Point Texture) | stays, a line in the guide |
 | Normal Map in an Engine Material | Unreal reads green down: right. Godot reads green up | reads green up | the texture stays the same; Unity's and Godot's material turns green over. A line in the guide |
 
 The shared function `LiberaDistortionOffset` would read a normal map with green *up*, against LIBERA's own Normal Map. Nothing calls
-it that way today; it is made to agree when something does. The Unity cases need one picture each before the guide says them.
+it that way today; it is made to agree when something does. The Unity cases are read from the code and have no picture yet.
+
+**A Procedural Material on an Engine Model draws in no engine.** An earlier version of this page said that Unity draws it upside down;
+it does not draw it. The converter refuses the pair for a GPU Model Renderer and lets it through for CPU and Direct Draw. Unreal and
+Godot then refuse the effect when it loads, and Unity ignores the material. The converter should refuse all of them with the GPU
+renderer's message. If the pair is ever supported, Unity's shader must turn V for engine meshes, because their V grows up.
 
 ## 2. The special ports
 

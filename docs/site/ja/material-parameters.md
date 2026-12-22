@@ -129,11 +129,72 @@ void fragment() { ALBEDO = glow.rgb * glow.w; }
 LIBERA FX の名前は、`LIBERA_PARAMETER(libera_ParticleTime)` と書きます。
 プロジェクトの一覧がないときは、代わりに `res://addons/liberafx/shaders/params/parameters.gdshaderinc` をインクルードします。
 
-## 向き・位置・長さ {#space}
+## World Offset と World Direction {#world}
 
-マテリアルには、グラフが計算した数値がそのまま届きます。X が右、Y が上、Z が前、単位はメートルで、
+LIBERA FX の一覧にある次の 2 つは、エンジンのワールドに合わせた値で届きます。Engine Material を使う
+すべての Sprite Renderer と Model Renderer で使えます。
+
+| 名前 | Render Graph で渡す値 | マテリアルに届く値 |
+|---|---|---|
+| `libera.params/WorldOffset` | 移動量。メートル、X が右、Y が上、Z が前 | エンジンの軸と単位 |
+| `libera.params/WorldDirection` | 同じ軸での向き | エンジンの軸。長さはそのまま |
+
+ほかのパラメーターと同じように **Render Output** でチェックを入れ、ピンに接続します。World Offset は
+形を曲げるための値です。高さやノイズなど、頂点ごとの重みを掛けてから頂点に足します。重みがないと
+パーティクル全体が動くだけで、それは Position でできます。
+
+| | 読む方法 | 足す場所 |
+|---|---|---|
+| Unreal | **Libera Parameter** ノード | **World Position Offset** |
+| Unity（Shader Graph） | サブグラフ **LiberaParameter** | *Absolute World* の位置に足し、**Transform** で *Object* に戻して頂点の **Position** へ |
+| Unity（テキストのシェーダー） | `LIBERA_PARAMETER(libera, WorldOffset, v.liberaRow).xyz` | 頂点ステージのワールド位置 |
+| Godot | `LIBERA_PARAMETER(libera_WorldOffset).xyz` | `vertex()` で `VERTEX += inverse(mat3(MODEL_MATRIX)) * offset;` |
+
+- **パーティクルからある場所までの移動量**は、その場所からパーティクルの Position を引いた値です。
+  マテリアルでは、パーティクル自身の位置に足します。
+- **エフェクト自身の回転と拡大は加わりません。** 必要なら、グラフで Owner Matrix か Draw Matrix を使います。
+- **範囲（Bounds）：** *Auto* の範囲は、いちばん長い World Offset の分だけ広がります。重みは 1 以下に
+  してください。*Fixed* の範囲（すべての GPU レンダラー）では、収まる大きさの箱を自分で指定します。
+  Unreal では、World Offset を使う描画は、パーティクル 1 つずつではなく全体でまとめて隠れます。
+- **Unity の GPU モデルの影**は、使っているシェーダーの `ShadowCaster` パスが描きます。そこでも同じように
+  足してください。足さないと、影だけが元の場所に残ります。
+
+```hlsl
+// 通常のパスと ShadowCaster パスの両方で、UNITY_SETUP_INSTANCE_ID(v) の後に書きます。
+float3 world = mul(unity_ObjectToWorld, float4(v.vertex.xyz, 1)).xyz;
+world += LIBERA_PARAMETER(libera, WorldOffset, v.liberaRow).xyz * weight;
+float4 position = UnityWorldToClipPos(world); // ShadowCaster では UnityApplyLinearShadowBias(position)
+```
+
+## UV：どのエンジンでも同じこと {#uv}
+
+UV、流れ、速さはただの数値で、変換されません。LIBERA FX のマテリアル、テクスチャ、形状、リボンは、
+どのエンジンでも次の決まりに従います。
+
+| | 決まり |
+|---|---|
+| U と V | (0, 0) が絵の左上。U は右へ、V は**下**へ増える |
+| (0, 1) の流れやオフセット | V が増えるので、絵は**上**へ動く |
+| UV の正の回転 | 読む場所が**時計回り**に回るので、絵は逆に回る |
+| 速さ 1 | 1 秒に UV で 1。板の大きさには関係しない |
+| Procedural Texture | 同じ UV には同じピクセル |
+| Normal Map | 赤が右、緑が**下**（**Flip Y** = 0） |
+
+自分のマテリアルをエンジンのメッシュに使うときは、エンジンの決まりになります。直すのは次の場合です。
+
+| 自分のマテリアルで使うもの | Unreal | Unity | Godot |
+|---|---|---|---|
+| LIBERA FX の流れ・オフセット・回転を、スプライトや読み込んだモデルに使う | そのまま | `float2(uv.x, 1 - uv.y)` を使う | そのまま |
+| Procedural Texture を、スプライトや読み込んだモデルに貼る | そのまま | 同じ式を使う（使わないと上下が逆） | そのまま |
+| エンジンの画像を、LIBERA FX で作った形状やリボンに貼る | そのまま | 同じ式を使う（使わないと上下が逆） | そのまま |
+| LIBERA FX の Normal Map | そのまま | 緑を逆にする：`normal.y = -normal.y` | 緑を逆にする：`1.0 - texture(map, uv).g` |
+
+## そのほかの向き・位置・長さ {#space}
+
+ワールドの向きや移動量には、まず [World Offset か World Direction](#world) を使ってください。それ以外の
+パラメーターは、グラフが計算した数値がそのまま届きます。X が右、Y が上、Z が前、単位はメートルで、
 位置はエフェクトの原点から数えた値です。色や量ならこのままで正しい値です。
-場所や向きを表す値は、マテリアルの中で直します。
+3 つ目のワールドの値を自分のパラメーターで渡すときは、マテリアルの中で直します。
 
 | 値 `p` の中身 | Unreal | Unity | Godot |
 |---|---|---|---|
@@ -145,7 +206,7 @@ LIBERA FX の名前は、`LIBERA_PARAMETER(libera_ParticleTime)` と書きます
 パラメーターも同じです。
 
 - **位置は渡さないでください。** マテリアルはエフェクトの原点を知りません。代わりに、
-  パーティクルからその場所までのベクトルを渡し、マテリアルでパーティクルの位置に足します。
+  パーティクルからその場所までの移動量を World Offset で渡します。
 - **Godot：** `fragment()` の `NORMAL` と `VERTEX` は、カメラから見た値です。先に向きを
   `(VIEW_MATRIX * vec4(direction, 0.0)).xyz` で合わせます。
 - **Unity HDRP：** Position ノードの *World* は、カメラから数えた値です。エンジンのワールドは
@@ -153,8 +214,9 @@ LIBERA FX の名前は、`LIBERA_PARAMETER(libera_ParticleTime)` と書きます
 
 ## 値がおかしいとき {#troubleshooting}
 
-- **Unreal や Godot で向きが違う、Unreal で長さが 100 分の 1 になる：** マテリアルの中で値を
-  直します。[向き・位置・長さ](#space)を見てください。
+- **Unreal や Godot で向きが違う、Unreal で長さが 100 分の 1 になる：** [World Offset か
+  World Direction](#world) で渡すか、[マテリアルの中で直します](#space)。
+- **Unity で絵の上下が逆、または流れる向きが逆：** [UV](#uv) を見てください。
 
 - **どのパーティクルも既定値になる：** レンダラーがそのパラメーターを渡していません。Render Output で
   チェックを付けて、エフェクトをもう一度書き出します。

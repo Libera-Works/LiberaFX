@@ -138,12 +138,77 @@ For LIBERA FX's own names, write `LIBERA_PARAMETER(libera_ParticleTime)`. A
 project without a list includes
 `res://addons/liberafx/shaders/params/parameters.gdshaderinc` instead.
 
-## Directions, positions and lengths {#space}
+## World Offset and World Direction {#world}
 
-A material gets the numbers exactly as the graph computed them: X right, Y up,
-Z forward, in metres, and a position counted from the effect's origin. That is
-right for a colour or an amount. A value with a place or a direction in it
-must be turned in the material:
+Two names of LIBERA FX's own list arrive in the engine's world, on every
+Sprite and Model Renderer with an Engine Material:
+
+| Name | Give it, in the Render Graph | The material gets |
+|---|---|---|
+| `libera.params/WorldOffset` | a way in metres, X right, Y up, Z forward | the engine's axes and units |
+| `libera.params/WorldDirection` | a direction in the same axes | the engine's axes, the same length |
+
+Tick them on the **Render Output** like any other parameter and connect the
+pin. World Offset is made for bending: multiply it by a weight of the
+vertex, such as its height or a noise, and add it to the vertex. Without a
+weight the whole particle moves, which its Position does already.
+
+| | Read it | Add it |
+|---|---|---|
+| Unreal | **Libera Parameter** node | to **World Position Offset** |
+| Unity, Shader Graph | sub graph **LiberaParameter** | to the *Absolute World* position, then **Transform** to *Object* for the vertex **Position** |
+| Unity, text shader | `LIBERA_PARAMETER(libera, WorldOffset, v.liberaRow).xyz` | to the world position in the vertex stage |
+| Godot | `LIBERA_PARAMETER(libera_WorldOffset).xyz` | `VERTEX += inverse(mat3(MODEL_MATRIX)) * offset;` in `vertex()` |
+
+- **The way from a particle to a place** is the place minus the particle's
+  Position. In the material, add it to the particle's own position.
+- **The effect's own turn and scale are not added.** Use the Owner Matrix or the
+  Draw Matrix in the graph.
+- **Bounds.** *Auto* bounds grow by the longest World Offset, so keep the weight
+  at 1 or less. With *Fixed* bounds, which every GPU renderer has, make the box
+  large enough yourself. In Unreal a draw with World Offset is hidden as a
+  whole, not one particle at a time.
+- **The shadow of a GPU model in Unity** is drawn by your shader's
+  `ShadowCaster` pass. Add the offset there too, or the shadow stays behind:
+
+```hlsl
+// In the forward pass and in the ShadowCaster pass, after UNITY_SETUP_INSTANCE_ID(v):
+float3 world = mul(unity_ObjectToWorld, float4(v.vertex.xyz, 1)).xyz;
+world += LIBERA_PARAMETER(libera, WorldOffset, v.liberaRow).xyz * weight;
+float4 position = UnityWorldToClipPos(world); // ShadowCaster: UnityApplyLinearShadowBias(position)
+```
+
+## UV: what is the same in every engine {#uv}
+
+A UV, a flow or a speed is a plain number and is never converted. LIBERA FX's
+own materials, textures, shapes and ribbons use these rules in every engine:
+
+| | Rule |
+|---|---|
+| U and V | (0, 0) is the top left of the picture; U grows to the right, V **down** |
+| A flow or offset of (0, 1) | V grows, so the picture moves **up** |
+| A positive rotation of the UV | the sampling place turns **clockwise**, so the picture turns the other way |
+| Speed 1 | one UV unit a second, whatever the size of the plane |
+| A Procedural Texture | the same pixel at the same UV |
+| A Normal Map | red to the right, green **down** (**Flip Y** = 0) |
+
+Your own material on an engine's mesh follows the engine. This is what it
+must turn:
+
+| In your material | Unreal | Unity | Godot |
+|---|---|---|---|
+| A flow, offset or rotation of LIBERA FX, on a sprite or an imported model | nothing | use `float2(uv.x, 1 - uv.y)` | nothing |
+| A Procedural Texture, on a sprite or an imported model | nothing | the same line, or it is upside down | nothing |
+| An image of the engine, on a shape or ribbon made by LIBERA FX | nothing | the same line, or it is upside down | nothing |
+| LIBERA FX's Normal Map | nothing | turn green over: `normal.y = -normal.y` | turn green over: `1.0 - texture(map, uv).g` |
+
+## Any other direction, position or length {#space}
+
+For a world vector, use [World Offset or World Direction](#world) first. Every
+other parameter reaches the material exactly as the graph computed it: X
+right, Y up, Z forward, in metres, and a position counted from the effect's
+origin. That is right for a colour or an amount. If you pass a third world
+vector through a parameter of your own, turn it in the material:
 
 | The value `p` is | Unreal | Unity | Godot |
 |---|---|---|---|
@@ -155,8 +220,7 @@ The result is along the axes of the engine's world. The same holds for an
 Engine Material parameter that a graph animates.
 
 - **Do not pass a position.** The material does not know the effect's origin.
-  Pass the vector from the particle to the place instead, and add it to the
-  particle's position in the material.
+  Pass the way from the particle to the place as World Offset instead.
 - **Godot:** in `fragment()`, `NORMAL` and `VERTEX` are seen from the camera.
   Turn the direction first: `(VIEW_MATRIX * vec4(direction, 0.0)).xyz`.
 - **Unity HDRP:** the *World* space of a Position node is counted from the
@@ -165,8 +229,10 @@ Engine Material parameter that a graph animates.
 ## When the value is wrong {#troubleshooting}
 
 - **A direction points the wrong way in Unreal or Godot, or a length is 100
-  times too small in Unreal:** turn the value in the material; see
-  [Directions, positions and lengths](#space).
+  times too small in Unreal:** pass it as [World Offset or World
+  Direction](#world), or [turn the value in the material](#space).
+- **A picture is upside down or flows the wrong way in Unity:** see
+  [UV](#uv).
 
 - **The default shows in every particle.** The renderer does not pass the
   parameter: tick it on the Render Output, and export the effect again.
