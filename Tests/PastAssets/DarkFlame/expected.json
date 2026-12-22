@@ -1,0 +1,379 @@
+{
+  "asset": "DarkFlame",
+  "load": {
+    "problems": [],
+    "nodes": 524,
+    "connections": 539,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 4,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 4,
+      "proceduralResources": 8,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 164640,
+    "packageSha256": "499109a283ca239a48138ec00dd5f42af7058353234ece56855afd5780ee4353"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Embers",
+            "count": 10,
+            "min": [
+              -0.8349,
+              0.3743,
+              -0.1806
+            ],
+            "max": [
+              0.3481,
+              1.0562,
+              0.1827
+            ],
+            "mean": [
+              -0.1947,
+              0.7487,
+              0.0449
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Flame",
+            "count": 1,
+            "min": [
+              -0.0051,
+              1.2127,
+              -0.0016
+            ],
+            "max": [
+              -0.0051,
+              1.2127,
+              -0.0016
+            ],
+            "mean": [
+              -0.0051,
+              1.2127,
+              -0.0016
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Glow",
+            "count": 3,
+            "min": [
+              -0.0167,
+              0.9536,
+              -0.006
+            ],
+            "max": [
+              0.0064,
+              0.9665,
+              0.0005
+            ],
+            "mean": [
+              -0.0051,
+              0.9609,
+              -0.0024
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Small flames",
+            "count": 3,
+            "min": [
+              -0.8287,
+              0.42,
+              -0.0809
+            ],
+            "max": [
+              -0.4259,
+              0.531,
+              0.7356
+            ],
+            "mean": [
+              -0.6737,
+              0.4768,
+              0.3223
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Embers",
+            "count": 20,
+            "min": [
+              -0.8855,
+              0.5046,
+              -0.204
+            ],
+            "max": [
+              0.5198,
+              1.8885,
+              0.2326
+            ],
+            "mean": [
+              -0.0115,
+              1.1011,
+              0.0278
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Flame",
+            "count": 1,
+            "min": [
+              -0.0051,
+              1.2127,
+              -0.0016
+            ],
+            "max": [
+              -0.0051,
+              1.2127,
+              -0.0016
+            ],
+            "mean": [
+              -0.0051,
+              1.2127,
+              -0.0016
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Glow",
+            "count": 6,
+            "min": [
+              -0.0167,
+              0.934,
+              -0.006
+            ],
+            "max": [
+              0.0082,
+              0.9665,
+              0.0069
+            ],
+            "mean": [
+              -0.0026,
+              0.9554,
+              0.0005
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Small flames",
+            "count": 6,
+            "min": [
+              -0.8253,
+              0.42,
+              -0.8082
+            ],
+            "max": [
+              -0.2633,
+              0.6974,
+              0.7356
+            ],
+            "mean": [
+              -0.6214,
+              0.5685,
+              -0.0213
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Embers",
+            "count": 21,
+            "min": [
+              -0.7782,
+              0.2658,
+              -0.2518
+            ],
+            "max": [
+              0.7639,
+              2.3534,
+              0.1567
+            ],
+            "mean": [
+              -0.0601,
+              1.1646,
+              -0.0499
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Flame",
+            "count": 1,
+            "min": [
+              -0.0051,
+              1.2127,
+              -0.0016
+            ],
+            "max": [
+              -0.0051,
+              1.2127,
+              -0.0016
+            ],
+            "mean": [
+              -0.0051,
+              1.2127,
+              -0.0016
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Glow",
+            "count": 7,
+            "min": [
+              -0.0148,
+              0.9396,
+              -0.0185
+            ],
+            "max": [
+              0.0151,
+              0.9536,
+              0.0087
+            ],
+            "mean": [
+              -0.0016,
+              0.9463,
+              -0.0066
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Small flames",
+            "count": 6,
+            "min": [
+              -0.0114,
+              0.42,
+              -0.85
+            ],
+            "max": [
+              0.8272,
+              0.8655,
+              0.8493
+            ],
+            "mean": [
+              0.2256,
+              0.5862,
+              0.4223
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Embers",
+            "count": 25,
+            "min": [
+              -0.6576,
+              0.3578,
+              -0.5881
+            ],
+            "max": [
+              0.7788,
+              2.3422,
+              0.3664
+            ],
+            "mean": [
+              0.0448,
+              1.2726,
+              0.0104
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Flame",
+            "count": 1,
+            "min": [
+              -0.0051,
+              1.2127,
+              -0.0016
+            ],
+            "max": [
+              -0.0051,
+              1.2127,
+              -0.0016
+            ],
+            "mean": [
+              -0.0051,
+              1.2127,
+              -0.0016
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Glow",
+            "count": 7,
+            "min": [
+              -0.0139,
+              0.9391,
+              -0.0094
+            ],
+            "max": [
+              0.0122,
+              0.9654,
+              0.0068
+            ],
+            "mean": [
+              0.0016,
+              0.9494,
+              0.002
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Small flames",
+            "count": 6,
+            "min": [
+              -0.8113,
+              0.42,
+              -0.8287
+            ],
+            "max": [
+              0.3258,
+              0.7767,
+              -0.0652
+            ],
+            "mean": [
+              -0.4109,
+              0.6064,
+              -0.5658
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
