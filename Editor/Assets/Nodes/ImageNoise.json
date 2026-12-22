@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000034",
+  "namespace": "LiberaFx",
+  "kind": "ImageNoise",
+  "name": "Image Noise",
+  "displayNameKey": "Procedural.Pixel.Noise",
+  "descriptionKey": "Procedural.PixelDesc.Noise",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": {"proceduralTexture": "usable", "proceduralMaterial": "usable"},
+  "pixelOperator": "libera.nodes.image/Noise",
+  "inputPorts": [
+    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"},
+    {"id": "extraSeed", "name": "Seed", "displayNameKey": "Procedural.Seed", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4"}
+  ],
+  "parameters": [
+    {"id": "noise", "name": "Noise kind", "displayNameKey": "PictureNodes.NoiseKind", "type": "string", "defaultValue": "perlin", "editor": {"kind": "choices", "choices": [{"value": "white", "name": "White", "displayNameKey": "PictureNodes.Noise.White"}, {"value": "value", "name": "Value", "displayNameKey": "PictureNodes.Noise.Value"}, {"value": "perlin", "name": "Perlin", "displayNameKey": "PictureNodes.Noise.Perlin"}, {"value": "simplex", "name": "Simplex", "displayNameKey": "PictureNodes.Noise.Simplex"}, {"value": "worleyF1", "name": "WorleyF1", "displayNameKey": "PictureNodes.Noise.WorleyF1"}, {"value": "worleyF2", "name": "WorleyF2", "displayNameKey": "PictureNodes.Noise.WorleyF2"}, {"value": "worleyF2MinusF1", "name": "WorleyF2MinusF1", "displayNameKey": "PictureNodes.Noise.WorleyF2MinusF1"}, {"value": "voronoiBorders", "name": "VoronoiBorders", "displayNameKey": "PictureNodes.Noise.VoronoiBorders"}, {"value": "gabor", "name": "Gabor", "displayNameKey": "PictureNodes.Noise.Gabor"}, {"value": "fbm", "name": "Fbm", "displayNameKey": "PictureNodes.Noise.Fbm"}, {"value": "turbulence", "name": "Turbulence", "displayNameKey": "PictureNodes.Noise.Turbulence"}, {"value": "ridged", "name": "Ridged", "displayNameKey": "PictureNodes.Noise.Ridged"}]}},
+    {"id": "scaleU", "name": "Scale U", "displayNameKey": "Procedural.Parameter.ScaleU", "type": "float", "defaultValue": 4},
+    {"id": "scaleV", "name": "Scale V", "displayNameKey": "Procedural.Parameter.ScaleV", "type": "float", "defaultValue": 4},
+    {"id": "turnsU", "name": "Turns U", "displayNameKey": "Procedural.Parameter.TurnsU", "type": "float", "defaultValue": 0},
+    {"id": "turnsV", "name": "Turns V", "displayNameKey": "Procedural.Parameter.TurnsV", "type": "float", "defaultValue": 0},
+    {"id": "octaves", "name": "Octaves", "displayNameKey": "Procedural.Parameter.Octaves", "type": "float", "defaultValue": 4},
+    {"id": "gain", "name": "Gain", "displayNameKey": "Procedural.Parameter.Gain", "type": "float", "defaultValue": 0.5},
+    {"id": "noiseDistance", "name": "Noise Distance", "displayNameKey": "Procedural.Parameter.NoiseDistance", "type": "float", "defaultValue": 0},
+    {"id": "angle", "name": "Angle", "displayNameKey": "Procedural.Parameter.Angle", "type": "float", "defaultValue": 0},
+    {"id": "frequency", "name": "Frequency", "displayNameKey": "Procedural.Parameter.Frequency", "type": "float", "defaultValue": 2},
+    {"id": "spread", "name": "Spread", "displayNameKey": "Procedural.Parameter.Spread", "type": "float", "defaultValue": 0},
+    {"id": "seconds", "name": "Seconds", "displayNameKey": "Procedural.Parameter.Seconds", "type": "float", "defaultValue": 0},
+    {"id": "seed", "name": "Seed", "displayNameKey": "Procedural.Seed", "type": "int", "defaultValue": 1}
+  ]
+}

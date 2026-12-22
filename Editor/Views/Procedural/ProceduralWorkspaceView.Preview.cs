@@ -42,6 +42,8 @@ public sealed partial class ProceduralWorkspaceView
     private CancellationTokenSource? _texturePreviewCancellation;
     private int _texturePreviewGeneration;
     private bool _texturePreviewBusy;
+    /// <summary>The previews that still run, also those whose result nobody waits for. A test ends when there are none.</summary>
+    internal int RunningPreviews { get; private set; }
 
     private Control CreateTexturePreview()
     {
@@ -177,6 +179,7 @@ public sealed partial class ProceduralWorkspaceView
             : snapshot;
         var time = (double)(_texturePreviewTime.Value ?? 0);
         _texturePreviewBusy = true;
+        ++RunningPreviews;
         try
         {
             if (Model)
@@ -229,7 +232,11 @@ public sealed partial class ProceduralWorkspaceView
             _textureImage.Source = null; _textureBitmap?.Dispose(); _textureBitmap = null;
             _texturePreviewStatus.Text = T("PreviewUnavailable") + " " + error.Message;
         }
-        finally { if (generation == _texturePreviewGeneration) _texturePreviewBusy = false; }
+        finally
+        {
+            --RunningPreviews;
+            if (generation == _texturePreviewGeneration) _texturePreviewBusy = false;
+        }
     }
     private GraphNodeSnapshot BuildSlicedSnapshot(GraphNodeSnapshot snapshot, int stageIndex)
     {

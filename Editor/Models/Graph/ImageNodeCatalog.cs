@@ -66,6 +66,11 @@ public static class ImageNodeCatalog
         ("00000030", "ImageDepthFade"),
         ("00000031", "ImageCameraFade"),
         ("00000032", "ImageLodFade"),
+        ("00000033", "ImageDisplace"),
+        ("00000034", "ImageNoise"),
+        ("00000035", "ImageCurlNoise"),
+        ("00000036", "ImageCurve"),
+        ("00000037", "ImageScrollUV"),
         ("000000ff", "ImageResult"),
     ];
 }

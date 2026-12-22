@@ -322,8 +322,12 @@ public static class ProceduralPixelGraph
             for (var block = 0; block < ParticleParamBlocks.Length; block++)
                 Read(node.Parameters, definition, ParticleParamBlocks[block]).EnumerateArray().Select(value => value.GetSingle())
                     .ToArray().CopyTo(values, block * 4);
+        if (kind == ProceduralResourceSchema.DisplaceKind) values[2] = ProceduralResourceSchema.MapMiddle;
         return new()
         {
+            Curve = kind == ProceduralResourceSchema.CurveKind ? CurveParameter.Parse(Read(node.Parameters, definition, "curve")) : null,
+            Keys = kind == ProceduralResourceSchema.ColorRampKind && ColorKeysParameter.Parse(Read(node.Parameters, definition, "keys")) is { Length: > 0 } keys ? keys : null,
+            Mode = ProceduralResourceSchema.PixelMode(kind) is { } mode ? Mode(node, definition, mode) : 0,
             Exposed = ProceduralGraph.ExposedBits(node.Kind, node.Parameters),
             Id = node.Id,
             Name = node.Name == definition.Name ? null : node.Name,
@@ -334,6 +338,23 @@ public static class ProceduralPixelGraph
             LinkId = kind == 38 && Guid.TryParse(Read(node.Parameters, definition, LinkParameter).GetString(), out var link) ? link : Guid.Empty,
             Values = values
         };
+    }
+
+    /// <summary>An image node as its operation, without its wires.</summary>
+    public static ProceduralPixelOperation ReadOperation(GraphNodeSnapshot node) => Operation(node, GraphNodeDefinition.Find(node.Kind)!, Operator(node.Kind)!.Value);
+
+    /// <summary>The parameters of an image node with the values of <paramref name="op"/>. Others, such as locks, stay.</summary>
+    public static IReadOnlyList<NodeParameterSnapshot> WithOperation(GraphNodeSnapshot node, ProceduralPixelOperation op)
+    {
+        var values = Values(GraphNodeDefinition.Find(node.Kind)!, op);
+        return [.. (node.Parameters ?? []).Where(old => values.All(value => value.Id != old.Id)), .. values];
+    }
+
+    private static int Mode(GraphNodeSnapshot node, GraphNodeDefinition definition, (string Parameter, string[] Names) mode)
+    {
+        var name = Read(node.Parameters, definition, mode.Parameter).GetString();
+        return Array.IndexOf(mode.Names, name) is >= 0 and var index ? index
+            : throw new InvalidDataException($"'{definition.Name}' has no '{name}' for {mode.Parameter}. It has: {string.Join(", ", mode.Names)}.");
     }
 
     private static NodeParameterSnapshot[] Values(GraphNodeDefinition definition, ProceduralPixelOperation op)
@@ -355,6 +376,9 @@ public static class ProceduralPixelGraph
             for (var block = 0; block < ParticleParamBlocks.Length; block++)
                 result.Add(Value(ParticleParamBlocks[block], "vector4", op.Values.Skip(block * 4).Take(4).ToArray()));
         }
+        if (op.Kind == ProceduralResourceSchema.CurveKind) result.Add(new("curve", CurveParameter.Type, op.Curve!.ToJson()));
+        if (op.Keys is { Length: > 0 } keys) result.Add(new("keys", ColorKeysParameter.Type, ColorKeysParameter.ToJson(keys)));
+        if (ProceduralResourceSchema.PixelMode(op.Kind) is { } mode && (op.Kind != ProceduralResourceSchema.ColorRampKind || op.Mode != 0)) result.Add(Value(mode.Parameter, "string", mode.Names[op.Mode]));
         if (definition.Parameters.Any(parameter => parameter.Id == "seed")) result.Add(Value("seed", "int", unchecked((int)op.Seed)));
         if (ProceduralGraph.ExposedValue(definition.Kind, op.Exposed) is { } exposed) result.Add(exposed);
         return result.ToArray();

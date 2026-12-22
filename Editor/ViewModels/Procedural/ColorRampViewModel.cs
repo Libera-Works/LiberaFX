@@ -62,7 +62,10 @@ public sealed class ColorRampViewModel : ViewModelBase
     private ColorRampData? _dragStart;
     private int _dragStartIndex;
 
-    public ColorRampViewModel(ColorRampData value) => _value = value;
+    private readonly int _minimumKeys;
+
+    /// <param name="minimumKeys">How many keys always stay.</param>
+    public ColorRampViewModel(ColorRampData value, int minimumKeys = 1) => (_value, _minimumKeys) = (value, minimumKeys);
 
     /// <summary>The ramp now, also in the middle of a drag. Setting it is a change from outside, such as undo: it ends a drag without an edit.</summary>
     public ColorRampData Value
@@ -91,7 +94,7 @@ public sealed class ColorRampViewModel : ViewModelBase
     }
 
     public ColorRampKey SelectedKey => _value.Keys[_selectedIndex];
-    public bool CanRemove => _value.Keys.Count > 1;
+    public bool CanRemove => _value.Keys.Count > _minimumKeys;
     public bool IsDragging => _dragStart is not null;
 
     public ColorRampInterpolation Interpolation
@@ -128,7 +131,7 @@ public sealed class ColorRampViewModel : ViewModelBase
         Add((from + to) / 2);
     }
 
-    /// <summary>Removes the selected key. The last key stays.</summary>
+    /// <summary>Removes the selected key, unless no more may go.</summary>
     public void RemoveSelected()
     {
         EndDrag();

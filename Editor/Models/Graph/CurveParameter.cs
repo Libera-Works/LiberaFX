@@ -10,13 +10,12 @@ namespace LiberaFx.Models.Graph;
 public static class CurveParameter
 {
     public const string Type = "curve";
-    private const int MaximumKeys = 64;
     private static readonly string[] Interpolations = ["cubic", "linear", "constant"];
     private static readonly string[] Numbers = ["time", "value", "in", "out"];
 
     public static bool IsValid(JsonElement value)
     {
-        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() is < 1 or > MaximumKeys) return false;
+        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() < 1) return false;
         var last = double.NegativeInfinity;
         foreach (var key in value.EnumerateArray())
         {
@@ -47,7 +46,7 @@ public static class CurveParameter
         .GroupBy(key => key.Time).Select(keys => keys.Last()).Select(key =>
         {
             var item = new Dictionary<string, object> { ["time"] = key.Time, ["value"] = key.Value };
-            if (key.Interpolation == 0 && (key.InTangent != 0 || key.OutTangent != 0)) (item["in"], item["out"]) = (key.InTangent, key.OutTangent);
+            if (key.InTangent != 0 || key.OutTangent != 0) (item["in"], item["out"]) = (key.InTangent, key.OutTangent);
             if (key.Interpolation != 0) item["interpolation"] = Interpolations[key.Interpolation];
             return item;
         }));

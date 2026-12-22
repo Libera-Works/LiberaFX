@@ -330,6 +330,16 @@ material. It is not offered if the picture reads the particle, the scene or a te
 noise; that picture is the map that displaces Worley cells; a Linear gradient → Curve is the mask; a Color Ramp with
 more than three keys gives the dark core and the bright rim.
 
+**The base of the sample** (`Tests/DarkFlameGraph.cs`): two graphs with the same shapes out of nodes that a user has. *Soft* has fBm
+layers that fray the edges, a rim that fades out and a dark core; *Toon* has a Step ramp of four flat colours. Two layers rise at
+different speeds, and the picture repeats after 3 seconds. The user likes both looks, so stage H keeps them. Stage H still improves:
+
+1. **The lower half stays filled.** No gap or hole inside the flame shows the background there, and no bright rim runs inside: the
+   dark core fills it. Today *Toon* has a gap at 0.4 s, from the bottom edge up to almost half the height with the rim around it, and
+   a closed hole in the lower middle at 2.0 s. Ideas: a weaker displacement towards the base, and a filled base shape added before
+   the ramp. Check both graphs over the whole 3 seconds in steps of 0.05 s, not only at the times of a sheet.
+2. ***Soft* has fewer thin bright lines and more dark area.** Many thin lines read a little like lightning.
+
 ## 8. Questions for the user
 
 **All six were answered on 2026-12-22: (a), as recommended.**

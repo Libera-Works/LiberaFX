@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using LiberaFx.Converter.Gpu;
 
 namespace LiberaFx.Models.Graph;
 
@@ -26,6 +27,18 @@ public sealed record ProceduralPixelOperation
     public uint Kind { get; init; }
     public uint InputA { get; init; }
     public uint InputB { get; init; }
+    /// <summary>The third input of a kind whose values have no place for it (Displace's mask); Compose keeps its own in the values.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public uint InputC { get; init; }
+    /// <summary>What the node does where it has a list to choose from: an index of <see cref="ProceduralResourceSchema.PixelMode"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Mode { get; init; }
+    /// <summary>The curve of a Curve node, over an input from 0 to 1.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GpuCurveData? Curve { get; init; }
+    /// <summary>The keys of a Color Ramp between its first and its last one; null for none (<see cref="PictureColorRamp"/>).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PictureColorKey[]? Keys { get; init; }
     public uint Seed { get; init; } = 1;
     public string? ParameterName { get; init; }
     public int ParameterWidth { get; init; } = 1;
@@ -125,12 +138,32 @@ public static class ProceduralResourceSchema
         "DepthFade", "CameraFade",
         // 50: the draw's LOD transition in the view it is drawn in (quality-lod.md 8.2.9): fade, progress, direction, 0.
         // 1, 1, 0 where nothing switches (CPU preview, texture bakes, render targets).
-        "LodFade"];
+        "LodFade",
+        // 51-55: docs/design/procedural-textures-2.md. Only the row form of picture programs has them (PixelProgramCompiler).
+        "Displace", "Noise", "CurlNoise", "Curve", "ScrollUV"];
     public const uint OutputChannelsKind = 46;
     public const uint DistortionRingKind = 47;
     public const uint DepthFadeKind = 48;
     public const uint CameraFadeKind = 49;
     public const uint LodFadeKind = 50;
+    public const uint ColorRampKind = 27;
+    public const uint DisplaceKind = 51;
+    public const uint NoiseKind = 52;
+    public const uint CurlNoiseKind = 53;
+    public const uint CurveKind = 54;
+    public const uint ScrollUvKind = 55;
+
+    /// <summary>The choices of a kind that has a list: the node's parameter and its values, in the order of <see cref="ProceduralPixelOperation.Mode"/>.</summary>
+    public static (string Parameter, string[] Names)? PixelMode(uint kind) => kind switch
+    {
+        ColorRampKind => ("between", ["smooth", "linear", "step"]),
+        CurveKind => ("outside", ["hold", "repeat"]),
+        DisplaceKind => ("readMapAs", ["amount", "vector"]),
+        // The kinds of PixelNoise.lsl, by number.
+        NoiseKind => ("noise", ["white", "value", "perlin", "simplex", "worleyF1", "worleyF2", "worleyF2MinusF1", "voronoiBorders",
+            "gabor", "fbm", "turbulence", "ridged"]),
+        _ => null
+    };
     /// <summary>The compiler's Output Channels operation: a fixed stage id, distinct from every authored one.</summary>
     public static readonly Guid OutputChannelsId = new("89e9b18d-9ea2-48c0-bb26-a890000000f0");
     /// <summary>Operations a user can add from the palette (the compiler's Output Channels is not one).</summary>
@@ -140,18 +173,19 @@ public static class ProceduralResourceSchema
     /// <summary>Pixel operations that sample one of the material's texture slots (values[0]).</summary>
     public static bool SamplesTexture(uint kind) => kind is 30 or 43;
     public static bool IsPixelSource(uint kind) => kind is 0 or 1 or 2 or >= 33 and <= 38 or 45 or OutputChannelsKind or LodFadeKind;
-    public static bool IsPixelBinary(uint kind) => kind is 16 or >= 17 and <= 22 or 29 or >= 39 and <= 42;
-    public static int PixelInputCount(uint kind) => IsPixelSource(kind) ? 0 : kind == 42 ? 4 : kind == 41 ? 3 : IsPixelBinary(kind) ? 2 : 1;
+    public static bool IsPixelBinary(uint kind) => kind is 16 or >= 17 and <= 22 or 29 or >= 39 and <= 42 or NoiseKind or CurlNoiseKind;
+    public static int PixelInputCount(uint kind) => IsPixelSource(kind) ? 0 : kind == 42 ? 4 : kind is 41 or DisplaceKind ? 3 : IsPixelBinary(kind) ? 2 : 1;
     // Compose3/4 retain the 64-byte native ABI: values[0/1] hold Z/W source registers.
     public static uint PixelInput(ProceduralPixelOperation op, int component) => component switch
     {
-        0 => op.InputA, 1 => op.InputB, 2 or 3 => (uint)op.Values[component - 2],
+        0 => op.InputA, 1 => op.InputB, 2 when op.Kind == DisplaceKind => op.InputC, 2 or 3 => (uint)op.Values[component - 2],
         _ => throw new ArgumentOutOfRangeException(nameof(component))
     };
     public static ProceduralPixelOperation WithPixelInput(ProceduralPixelOperation op, int component, uint source)
     {
         if (component == 0) return op with { InputA = source };
         if (component == 1) return op with { InputB = source };
+        if (component == 2 && op.Kind == DisplaceKind) return op with { InputC = source };
         if (component is < 2 or > 3) throw new ArgumentOutOfRangeException(nameof(component));
         var values = (float[])op.Values.Clone(); values[component - 2] = source;
         return op with { Values = values };
@@ -222,6 +256,10 @@ public static class ProceduralResourceSchema
             case DistortionRingKind: p[0] = .65f; p[1] = .25f; p[2] = .03f; break;
             case DepthFadeKind: p[0] = .5f; break;
             case CameraFadeKind: p[0] = .2f; p[1] = .5f; break;
+            case DisplaceKind: p[0] = .1f; p[2] = MapMiddle; break;
+            case NoiseKind: p[0] = p[1] = p[4] = 4; p[5] = .5f; p[9] = 2; break;
+            case CurlNoiseKind: p[0] = p[1] = p[4] = 4; p[5] = .5f; break;
+            case ScrollUvKind: p[1] = 1; p[2] = 10; break;
         }
         var name = "Parameter";
         if (kind == 38 && existing is not null)
@@ -229,7 +267,8 @@ public static class ProceduralResourceSchema
             var names = existing.Where(op => op.Kind == 38).Select(op => op.ParameterName).ToHashSet(StringComparer.Ordinal);
             for (var suffix = 2; names.Contains(name); ++suffix) name = "Parameter" + suffix;
         }
-        return new() { Kind = kind, InputA = input, Values = p, ParameterName = kind == 38 ? name : null };
+        return new() { Kind = kind, InputA = input, Mode = kind == NoiseKind ? 2 : 0, Values = p, ParameterName = kind == 38 ? name : null,
+            Curve = kind == CurveKind ? new GpuCurveData { Keys = [new(0, 0, Interpolation: 1), new(1, 1, Interpolation: 1)] } : null };
     }
     public static ProceduralRecipe Default(string kind) => kind == "ProceduralModel" ? new() { Shape = 14 } :
         kind == "ProceduralMaterial" ? new()
@@ -322,6 +361,12 @@ public static class ProceduralResourceSchema
     /// <summary>How a material goes onto what is behind it, by its stored number (procedural_adapter::Blend).</summary>
     public static readonly string[] Blends = ["alpha", "additive", "opaque", "masked"];
 
+    /// <summary>The value of a Displace map that does not move the picture.</summary>
+    public const float MapMiddle = .5f;
+
+    /// <summary>The sides a Procedural Texture can have, in pixels: powers of two.</summary>
+    public const int MinimumResolution = 16, MaximumResolution = 1024;
+
     /// <summary>The most stages a Procedural Texture or Material can have.</summary>
     public const int MaximumOperations = 32;
 
@@ -336,7 +381,7 @@ public static class ProceduralResourceSchema
             !float.IsFinite(r.SweepDegrees) || r.SweepDegrees is <= 0 or > 360 ||
             !float.IsFinite(r.Turns) || r.Turns is <= 0 or > 64 ||
             !float.IsFinite(r.TubeRadius) || r.TubeRadius is < 0 or > .5f || r.PivotMode > 7 ||
-            r.Resolution is < 16 or > 1024 || (r.Resolution & (r.Resolution - 1)) != 0 ||
+            r.Resolution is < MinimumResolution or > MaximumResolution || (r.Resolution & (r.Resolution - 1)) != 0 ||
             !Blends.Contains(r.Blend) || !float.IsFinite(r.Cutoff) || r.Cutoff is < 0 or > 1 || !float.IsFinite(r.Emission) || r.Emission is < 0 or > 64)
         {
             throw new InvalidDataException("Procedural recipe exceeds its supported limits.");
@@ -360,7 +405,8 @@ public static class ProceduralResourceSchema
         for (var i = 0; i < r.Operations.Length; ++i)
         {
             var op = r.Operations[i];
-            if (op is null || op.Id == Guid.Empty || !ids.Add(op.Id) || op.Kind >= (uint)PixelNames.Length || op.InputA > i || op.InputB > i ||
+            if (op is null || op.Id == Guid.Empty || !ids.Add(op.Id) || op.Kind >= (uint)PixelNames.Length || op.InputA > i || op.InputB > i || op.InputC > i ||
+                op.Mode < 0 || op.Mode >= (PixelMode(op.Kind)?.Names.Length ?? 1) ||
                 !Finite(op.Values, 12) || IsMaterialOnly(op.Kind) && kind != "ProceduralMaterial" ||
                 op.Kind is 41 or 42 && op.Values.Take(op.Kind == 41 ? 1 : 2).Any(v => v < 0 || v > i || v != MathF.Floor(v)) ||
                 op.Kind == 38 && (string.IsNullOrWhiteSpace(op.ParameterName) || op.ParameterName.Length > 64 ||
@@ -373,6 +419,10 @@ public static class ProceduralResourceSchema
                     op.Values[2] is not (0 or 1) || op.Values[3] < 0 || op.Values[3] >= op.Values[0] * op.Values[1] ||
                     op.Values[3] != MathF.Floor(op.Values[3])) ||
                 op.Kind is 13 or 14 && (op.Values[4] is < 1 or > 8 || op.Values[4] != MathF.Floor(op.Values[4]) || op.Values[5] is < 0 or > 1) ||
+                (op.Kind == CurveKind) != (op.Curve is { Keys.Count: > 0 }) ||
+                op.Keys is { } keys && (op.Kind != ColorRampKind || !Finite([.. keys.SelectMany(key => new[] { key.Position, key.Red, key.Green, key.Blue, key.Alpha })], keys.Length * 5)) ||
+                op.Kind is NoiseKind or CurlNoiseKind && (op.Values[0] < 1 || op.Values[1] < 1 ||
+                    op.Values[4] is < 1 or > 8 || op.Values[4] != MathF.Floor(op.Values[4]) || op.Values[6] is not (0 or 1 or 2)) ||
                 op.Kind == 28 && (op.Values[0] is < 0 or > 3 || op.Values[0] != MathF.Floor(op.Values[0])) ||
                 SamplesTexture(op.Kind) && (op.Values[0] is < 0 or > 3 || op.Values[0] != MathF.Floor(op.Values[0])) ||
                 op.Kind == 44 && op.Values[0] is not (0 or 1) ||
@@ -425,7 +475,7 @@ public static class ProceduralResourceSchema
 
     public static string? PixelParameterName(int kind, int index)
     {
-        string[] names = kind switch
+        string?[] names = kind switch
         {
             1 => ["Red", "Green", "Blue", "Alpha"],
             3 => ["ScaleU", "ScaleV", "OffsetU", "OffsetV", "Angle", "CenterU", "CenterV"],
@@ -439,7 +489,11 @@ public static class ProceduralResourceSchema
             28 => ["Channel"], 30 or 43 => ["TextureSlot"], 32 => ["Strength", "Step", "FlipY"],
             44 => ["SpriteCell"], 45 => ["SpriteValue"], (int)DistortionRingKind => ["Radius", "Width", "Strength"],
             (int)DepthFadeKind => ["FadeDistance"], (int)CameraFadeKind => ["FadeStart", "FadeLength"],
-            39 => ["Columns", "Rows", "Loop", "StartFrame"], _ => []
+            39 => ["Columns", "Rows", "Loop", "StartFrame"],
+            (int)DisplaceKind => ["Strength", "Direction"],
+            (int)NoiseKind => ["ScaleU", "ScaleV", "TurnsU", "TurnsV", "Octaves", "Gain", "NoiseDistance", null, "Angle", "Frequency", "Spread", "Seconds"],
+            (int)CurlNoiseKind => ["ScaleU", "ScaleV", "TurnsU", "TurnsV", "Octaves", "Gain", null, null, null, null, null, "Seconds"],
+            (int)ScrollUvKind => ["TurnsU", "TurnsV", "Seconds"], _ => []
         };
         return index < names.Length ? names[index] : null;
     }
@@ -515,7 +569,7 @@ public static class ProceduralResourceSchema
                 }
                 else
                 {
-                    var portType = slotNames.Length switch { 1 => "Float", 2 => "FloatX2", 3 => "FloatX3", _ => "FloatX4" };
+                    var portType = Enumerable.Range(1, 4).Last(width => nameOf(block * 4 + width - 1) is not null) switch { 1 => "Float", 2 => "FloatX2", 3 => "FloatX3", _ => "FloatX4" };
                     ports.Add(new(key, fullName, portType));
                 }
             }

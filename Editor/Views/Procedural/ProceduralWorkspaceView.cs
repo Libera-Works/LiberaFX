@@ -830,10 +830,12 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                     for (var c = 0; c < ProceduralResourceSchema.PixelInputCount(op.Kind); ++c)
                     {
                         var component = c;
-                        var label = op.Kind is >= 40 and <= 42 ? "Component" + "XYZW"[c] : c == 0 ? "InputA" : op.Kind == 39 ? "Phase" : "InputB";
+                        var label = op.Kind >= ProceduralResourceSchema.DisplaceKind ? PixelInputKey(op.Kind, c) : op.Kind is >= 40 and <= 42 ? "Component" + "XYZW"[c] : c == 0 ? "InputA" : op.Kind == 39 ? "Phase" : "InputB";
                         Choice(stage, label, sources, (int)ProceduralResourceSchema.PixelInput(op, c),
                             v => Pixel(slot, x => ProceduralResourceSchema.WithPixelInput(x, component, (uint)v)));
                     }
+                    if (PictureNodeEditor.Has(op.Kind)) PictureEditor(stage, slot, op);
+                    else if (ProceduralResourceSchema.PixelMode(op.Kind) is { } mode) ModeChoice(stage, slot, op, mode);
                     if (op.Kind == 28) Choice(stage, "Parameter.Channel", new[] { "X / R", "Y / G", "Z / B", "W / A" },
                         (int)op.Values[0], v => Pixel(slot, x => x with { Values = x.Values.Select((value, i) => i == 0 ? (float)v : value).ToArray() }));
                     if (op.Kind == 44) Choice(stage, "Parameter.SpriteCell", new[] { T("SpriteCell.Current"), T("SpriteCell.Next") },
@@ -849,9 +851,10 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                         Choice(stage, "Width", new[] { "Scalar", "Vector2", "Vector3", "Vector4" }, op.ParameterWidth - 1,
                             v => Pixel(slot, x => x with { ParameterWidth = v + 1 }));
                     }
-                    Number(stage, T("Seed"), op.Seed, v => Pixel(slot, x => x with { Seed = Whole(v, 1000000, true) }));
+                    if (op.Kind < ProceduralResourceSchema.DisplaceKind && op.Kind != ProceduralResourceSchema.ColorRampKind || op.Kind is ProceduralResourceSchema.NoiseKind or ProceduralResourceSchema.CurlNoiseKind)
+                        Number(stage, T("Seed"), op.Seed, v => Pixel(slot, x => x with { Seed = Whole(v, 1000000, true) }));
                 }
-                if (Model && _rows[index + 1].Modifier is null) continue;
+                if (Model ? _rows[index + 1].Modifier is null : kind == ProceduralResourceSchema.ColorRampKind) continue; // a ramp's values stand under it
                 var data = Model ? _rows[index + 1].Modifier!.Values : r.Operations[index].Values;
                 for (var j = 0; j < data.Length; ++j)
                 {

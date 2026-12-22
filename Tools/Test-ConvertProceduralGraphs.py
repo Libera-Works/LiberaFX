@@ -19,6 +19,9 @@ TOOL = ROOT / "Tools/Convert-ProceduralGraphs.py"
 OWNER, READER, RENDERER = (f"1140000{i}-0000-4000-8000-000000000001" for i in range(3))
 NOISE, TINT = (f"1140000{i}-0000-4000-8000-0000000000aa" for i in range(2))
 
+# Parameters that are younger than the old recipes. Their numbers are read by position, so these must not take a place.
+LATER_PARAMETERS = {("ImageColorRamp", "keys"), ("ImageColorRamp", "between")}
+
 
 def with_table(text):
     """The script's text with the tables of the image and geometry nodes as Editor/Assets/Nodes has them."""
@@ -32,9 +35,12 @@ def with_table(text):
             number = int(node["typeId"][-8:], 16) + first
             if prefix == "Geometry" and number > 12:
                 continue  # Merge and Copy to Points: an old recipe has a shape and the modifiers 0 to 12
+            if prefix == "Image" and number > 50:
+                continue  # Displace and later: no old recipe has them
             nodes[number] = (
                 node["kind"], node["name"], tuple(item["id"] for item in node["inputPorts"]),
-                tuple((item["id"], item["type"], item["name"]) for item in node["parameters"]))
+                tuple((item["id"], item["type"], item["name"]) for item in node["parameters"]
+                      if (node["kind"], item["id"]) not in LATER_PARAMETERS))
         return nodes, f"{name} = {{\n" + "".join(f"    {number}: {nodes[number]!r},\n" for number in sorted(nodes)) + "}\n"
 
     images, image_text = table("NODES", "Image", "pixelOperator", "FloatX4", 0)

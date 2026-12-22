@@ -62,6 +62,16 @@ public sealed partial class GraphWorkspaceViewModel
         return texture;
     }
 
+    /// <summary>An image node in the graph of a Texture or Material as it is now.</summary>
+    internal GraphNodeSnapshot PictureNode(GraphNodeViewModel node) => Producer(node);
+
+    /// <summary>Sets all values of an image node, in one undo step.</summary>
+    public void SetPictureOperation(GraphNodeViewModel node, ProceduralPixelOperation op)
+    {
+        if (!Nodes.Contains(node) || IsReadOnly || node.IsLocked) throw new InvalidOperationException("The image node is not in this graph, or it is locked.");
+        ExecuteEdit(new SetNodeParametersCommand(node, node.Parameters, ProceduralPixelGraph.WithOperation(Producer(node), op), LocalizationService.Shared.Get("Procedural.Edit")));
+    }
+
     private static GraphNodeSnapshot Producer(GraphNodeViewModel node) => new(node.Id, node.BaseDefinition.Kind, node.Name, node.X, node.Y,
         node.PortType, node.BaseDefinition.PortCategory, ChildGraph: node.ChildGraph, Parameters: node.Parameters);
 

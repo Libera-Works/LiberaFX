@@ -1033,6 +1033,17 @@ and refreshes the graph context before the next shared message.
   material to the renderer's Material pin. Flipbook/sprite animation is read
   by the material from system channels; do not try to wire textures straight
   into a renderer.
+- **Colour, curve and displacement in a picture** (#356), inside the graph of a
+  Procedural Texture or Material. `ImageColorRamp`: the first key is `lower` with
+  `startRed`..`startAlpha`, the last is `upper` with `endRed`..`endAlpha` (these can
+  be pins), and `keys` holds any number of keys between them:
+  `[{"position":0.5,"color":[1,0.5,0,1]}]`. `between` is `smooth`, `linear` or `step`
+  (flat colours, for a toon look). `ImageCurve`: `curve` is a list of keys
+  `{"time":0..1,"value":n,"interpolation":"cubic|linear|constant","in":slope,"out":slope}`
+  that every channel goes through; `outside` is `hold` or `repeat`. `ImageDisplace`
+  moves the picture on `a` by the map on `b`: a map of 0.5 moves nothing. `mask` weakens
+  it by place, `strength` is in UV, `readMapAs` is `amount` (red, along `direction` in
+  degrees) or `vector` (red and green). Without a picture it gives the moved UV.
 - **Soft particles** (#169): in a Procedural Material, **Depth Fade** (pixel
   kind 48, Fade distance m) and **Camera Fade** (kind 49, Fade start / Fade
   length m) give 0..1; multiply alpha by them (TextureSample → AlphaMask with

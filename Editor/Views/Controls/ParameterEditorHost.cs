@@ -360,6 +360,15 @@ public sealed class ParameterEditorHost : ContentControl
             }
             return panel;
         }
+        if (parameter.Type == ColorKeysParameter.Type && parameter.PictureOperation is { } picture)
+        {
+            var ramp = new Procedural.PictureNodeEditor(picture, parameter.EditPicture);
+            parameter.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is null or "" or nameof(parameter.JsonValue) && parameter.PictureOperation is { } now) ramp.Show(now);
+            };
+            return ramp;
+        }
         if (parameter.Type == CurveParameter.Type)
         {
             var curve = new CurveKeysEditor(CurveParameter.Parse(parameter.InspectorValue));

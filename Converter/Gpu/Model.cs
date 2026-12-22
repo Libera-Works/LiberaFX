@@ -131,11 +131,17 @@ public sealed record GpuCurveData
     public GpuCurveTable Table(int samples = GpuCurveTable.DefaultSamples, int bits = GpuCurveTable.DefaultBits)
     {
         if (Keys.Count == 0) return GpuCurveTable.Bake(_ => 0, 0, 1, samples, bits);
+        return TableOver(Keys.Min(key => key.Time), Keys.Max(key => key.Time), samples, bits);
+    }
+
+    /// <summary>The curve baked over a range of its own. Outside its keys the end values hold.</summary>
+    public GpuCurveTable TableOver(double start, double end, int samples = GpuCurveTable.DefaultSamples, int bits = GpuCurveTable.DefaultBits)
+    {
         var sorted = Keys.OrderBy(k => k.Time).ToArray();
         // Jumps: the end of each Constant segment, and two keys at one time.
         var steps = sorted.Zip(sorted.Skip(1)).Where(pair => pair.First.Interpolation == 2 || pair.Second.Time - pair.First.Time <= 1e-9)
             .Select(pair => pair.Second.Time);
-        return GpuCurveTable.Bake(Evaluate, sorted[0].Time, sorted[^1].Time, samples, bits, steps);
+        return GpuCurveTable.Bake(Evaluate, start, end, samples, bits, steps);
     }
 }
 

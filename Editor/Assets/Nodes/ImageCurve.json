@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000036",
+  "namespace": "LiberaFx",
+  "kind": "ImageCurve",
+  "name": "Image Curve",
+  "displayNameKey": "Procedural.Pixel.Curve",
+  "descriptionKey": "Procedural.PixelDesc.Curve",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": {"proceduralTexture": "usable", "proceduralMaterial": "usable"},
+  "pixelOperator": "libera.nodes.image/Curve",
+  "inputPorts": [
+    {"id": "a", "name": "Input A", "displayNameKey": "Procedural.InputA", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4"}
+  ],
+  "parameters": [
+    {"id": "curve", "name": "Curve", "displayNameKey": "Procedural.Pixel.Curve", "type": "curve", "defaultValue": [{"time": 0, "value": 0, "interpolation": "linear"}, {"time": 1, "value": 1, "interpolation": "linear"}]},
+    {"id": "outside", "name": "Outside 0 to 1", "displayNameKey": "PictureNodes.Curve.Outside", "type": "string", "defaultValue": "hold", "editor": {"kind": "choices", "choices": [{"value": "hold", "name": "Hold the ends", "displayNameKey": "PictureNodes.Curve.Hold"}, {"value": "repeat", "name": "Repeat", "displayNameKey": "PictureNodes.Curve.Repeat"}]}}
+  ]
+}

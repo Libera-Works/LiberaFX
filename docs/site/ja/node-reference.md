@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 475 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 480 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -67,7 +67,7 @@ title: 標準ノード図鑑
   - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Set (14)](#family-group-point-sets)
   - [ポストプロセス (1)](#family-group-post-process)
-  - [プロシージャル (72)](#family-group-procedural)
+  - [プロシージャル (77)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (13)](#family-group-topology)
 - [標準 Group モジュール (44)](#standard-modules)
@@ -5144,6 +5144,7 @@ title: 標準ノード図鑑
 - **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
+  - キー `keys` (`colorKeys`): `[]`
   - 開始色 赤 `startRed` (`float`): `0`
   - 開始色 緑 `startGreen` (`float`): `0`
   - 開始色 青 `startBlue` (`float`): `0`
@@ -5211,6 +5212,36 @@ title: 標準ノード図鑑
   - V スクロール速度 `speedV` (`float`): `0.05`
   - シード `seed` (`int`): `1`
 
+<span id="node-imagecurlnoise"></span>
+#### カールノイズ
+
+`ImageCurlNoise` — 湧き出しのない流れを赤と緑で返します。ディスプレイスの「ベクトル」のマップに使います。
+
+- **入力:** UV `uv`: `FloatX4`, シード `extraSeed`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
+- **使える場所:** Procedural Texture、Procedural Material
+- **設定と既定値:**
+  - U 倍率 `scaleU` (`float`): `4`
+  - V 倍率 `scaleV` (`float`): `4`
+  - 横に流れる回数 `turnsU` (`float`): `0`
+  - 縦に流れる回数 `turnsV` (`float`): `0`
+  - 重ねる回数（1～8） `octaves` (`float`): `4`
+  - 次の層の強さ `gain` (`float`): `0.5`
+  - 秒数 `seconds` (`float`): `0`
+  - シード `seed` (`int`): `1`
+
+<span id="node-imagecurve"></span>
+#### カーブ
+
+`ImageCurve` — 描いたカーブに各チャンネルを通します。入力は 0 から 1 です。
+
+- **入力:** 入力 A `a`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
+- **使える場所:** Procedural Texture、Procedural Material
+- **設定と既定値:**
+  - カーブ `curve` (`curve`): `[{"time": 0, "value": 0, "interpolation": "linear"}, {"time": 1, "value": 1, "interpolation": "linear"}]`
+  - 0 から 1 の外 `outside` (`string`): `"hold"`
+
 <span id="node-imagedepthfade"></span>
 #### 深度フェード（ソフトパーティクル）
 
@@ -5221,6 +5252,19 @@ title: 標準ノード図鑑
 - **使える場所:** Procedural Material
 - **設定と既定値:**
   - フェードの距離 (m) `fadeDistance` (`float`): `0.5`
+
+<span id="node-imagedisplace"></span>
+#### ディスプレイス
+
+`ImageDisplace` — 画像を、別の画像（マップ）でずらします。マップの 0.5 の場所は動きません。画像をつながないと、ずらした UV を返します。
+
+- **入力:** 画像 `picture`: `FloatX4`, マップ `map`: `FloatX4`, マスク `mask`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
+- **使える場所:** Procedural Texture、Procedural Material
+- **設定と既定値:**
+  - 強度 `strength` (`float`): `0.1`
+  - マップの読み方 `readMapAs` (`string`): `"amount"`
+  - 向き（度） `direction` (`float`): `0`
 
 <span id="node-imagedistortionring"></span>
 #### ディストーションリング
@@ -5349,6 +5393,29 @@ title: 標準ノード図鑑
 - **入力:** 入力 A `a`: `FloatX4`, 入力 B `b`: `FloatX4`
 - **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
+
+<span id="node-imagenoise"></span>
+#### ノイズ
+
+`ImageNoise` — 必ずつなぎ目なく並ぶノイズです。種類は一覧から選びます。
+
+- **入力:** UV `uv`: `FloatX4`, シード `extraSeed`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
+- **使える場所:** Procedural Texture、Procedural Material
+- **設定と既定値:**
+  - ノイズの種類 `noise` (`string`): `"perlin"`
+  - U 倍率 `scaleU` (`float`): `4`
+  - V 倍率 `scaleV` (`float`): `4`
+  - 横に流れる回数 `turnsU` (`float`): `0`
+  - 縦に流れる回数 `turnsV` (`float`): `0`
+  - 重ねる回数（1～8） `octaves` (`float`): `4`
+  - 次の層の強さ `gain` (`float`): `0.5`
+  - 距離（0 ユークリッド、1 マンハッタン、2 チェビシェフ） `noiseDistance` (`float`): `0`
+  - 角度 `angle` (`float`): `0`
+  - 周波数 `frequency` (`float`): `2`
+  - ばらつき `spread` (`float`): `0`
+  - 秒数 `seconds` (`float`): `0`
+  - シード `seed` (`int`): `1`
 
 <span id="node-imagenormalmap"></span>
 #### ノーマルマップ
@@ -5512,6 +5579,19 @@ title: 標準ノード図鑑
 - **入力:** 入力 A `a`: `FloatX4`
 - **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
+
+<span id="node-imagescrolluv"></span>
+#### UV スクロール
+
+`ImageScrollUV` — UV を決めた秒数で整数回だけ流します。終わりと始まりがつながります。
+
+- **入力:** UV `uv`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
+- **使える場所:** Procedural Texture、Procedural Material
+- **設定と既定値:**
+  - 横に流れる回数 `turnsU` (`float`): `0`
+  - 縦に流れる回数 `turnsV` (`float`): `1`
+  - 秒数 `seconds` (`float`): `10`
 
 <span id="node-imagesmoothstep"></span>
 #### 滑らかな段階

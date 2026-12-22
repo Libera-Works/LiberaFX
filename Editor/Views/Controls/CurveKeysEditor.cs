@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using LiberaFx.Converter.Gpu;
+using LiberaFx.Services.Settings;
 using LiberaFx.Views.Gpu;
 
 namespace LiberaFx.Views.Controls;
@@ -13,7 +14,7 @@ public sealed class CurveKeysEditor : StackPanel
 {
     private readonly GpuCurveCanvas _canvas;
     private readonly TextBox _time = new() { Width = 64 }, _value = new() { Width = 64 };
-    private readonly ComboBox _interpolation = new() { ItemsSource = new[] { "Cubic", "Linear", "Constant" } };
+    private readonly ComboBox _interpolation = new();
     private bool _showing;
 
     /// <summary>An edit by the user.</summary>
@@ -27,7 +28,8 @@ public sealed class CurveKeysEditor : StackPanel
         Children.Add(_canvas);
         AutomationProperties.SetName(_time, timeLabel);
         AutomationProperties.SetName(_value, valueLabel);
-        ShowKey();
+        Procedural.PictureNodeText.Follow(this, ShowModes);
+        ShowModes();
         _canvas.SelectionChanged += ShowKey;
         _canvas.CurveCommitted += edited => Committed?.Invoke(edited);
         foreach (var box in new[] { _time, _value })
@@ -37,7 +39,7 @@ public sealed class CurveKeysEditor : StackPanel
         }
         _interpolation.SelectionChanged += (_, _) => ApplyKey();
         TextBlock Label(string text) => new() { Text = text, VerticalAlignment = VerticalAlignment.Center };
-        Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { Label(timeLabel), _time, Label(valueLabel), _value, _interpolation } });
+        Children.Add(new WrapPanel { Orientation = Orientation.Horizontal, ItemSpacing = 6, LineSpacing = 6, Children = { Label(timeLabel), _time, Label(valueLabel), _value, _interpolation } });
         var ready = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         void Ready(string label, params GpuCurveKey[] keys)
         {
@@ -56,6 +58,16 @@ public sealed class CurveKeysEditor : StackPanel
     {
         get => _canvas.Curve;
         set { _canvas.Curve = value; ShowKey(); }
+    }
+
+    // In the order of GpuCurveKey.Interpolation.
+    private void ShowModes()
+    {
+        var modes = new[] { "Cubic", "Linear", "Constant" }.Select(mode => LocalizationService.Shared.Get("Editor.Option." + mode)).ToArray();
+        _showing = true;
+        try { _interpolation.ItemsSource = modes; }
+        finally { _showing = false; }
+        ShowKey();
     }
 
     private void ShowKey()

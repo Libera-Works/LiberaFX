@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000033",
+  "namespace": "LiberaFx",
+  "kind": "ImageDisplace",
+  "name": "Image Displace",
+  "displayNameKey": "Procedural.Pixel.Displace",
+  "descriptionKey": "Procedural.PixelDesc.Displace",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": {"proceduralTexture": "usable", "proceduralMaterial": "usable"},
+  "pixelOperator": "libera.nodes.image/Displace",
+  "inputPorts": [
+    {"id": "picture", "name": "Picture", "displayNameKey": "Procedural.Picture", "portType": "FloatX4"},
+    {"id": "map", "name": "Map", "displayNameKey": "Procedural.Map", "portType": "FloatX4"},
+    {"id": "mask", "name": "Mask", "displayNameKey": "Procedural.Mask", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4"}
+  ],
+  "parameters": [
+    {"id": "strength", "name": "Strength", "displayNameKey": "Procedural.Parameter.Strength", "type": "float", "defaultValue": 0.1},
+    {"id": "readMapAs", "name": "Read map as", "displayNameKey": "Procedural.ReadMapAs", "type": "string", "defaultValue": "amount", "editor": {"kind": "choices", "choices": [{"value": "amount", "name": "Amount", "displayNameKey": "Procedural.ReadMapAs.Amount"}, {"value": "vector", "name": "Vector", "displayNameKey": "Procedural.ReadMapAs.Vector"}]}},
+    {"id": "direction", "name": "Direction", "displayNameKey": "Procedural.Parameter.Direction", "type": "float", "defaultValue": 0}
+  ]
+}

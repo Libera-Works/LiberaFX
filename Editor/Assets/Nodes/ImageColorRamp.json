@@ -19,6 +19,8 @@
     {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4"}
   ],
   "parameters": [
+    {"id": "keys", "name": "Keys", "displayNameKey": "Procedural.RampKeys", "type": "colorKeys", "defaultValue": []},
+    {"id": "between", "name": "Between keys", "displayNameKey": "PictureNodes.Ramp.Between", "type": "string", "hidden": true, "defaultValue": "smooth", "editor": {"kind": "choices", "choices": [{"value": "smooth", "name": "Smooth", "displayNameKey": "PictureNodes.Ramp.Smooth"}, {"value": "linear", "name": "Linear", "displayNameKey": "PictureNodes.Ramp.Linear"}, {"value": "step", "name": "Step", "displayNameKey": "PictureNodes.Ramp.Step"}]}},
     {"id": "startRed", "name": "Start Red", "displayNameKey": "Procedural.Parameter.StartRed", "type": "float", "defaultValue": 0},
     {"id": "startGreen", "name": "Start Green", "displayNameKey": "Procedural.Parameter.StartGreen", "type": "float", "defaultValue": 0},
     {"id": "startBlue", "name": "Start Blue", "displayNameKey": "Procedural.Parameter.StartBlue", "type": "float", "defaultValue": 0},

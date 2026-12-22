@@ -114,7 +114,7 @@ internal static class ProceduralTexturePreviewTests
             if (corner[0] != 0 || corner[1] < 250 || corner[2] != 0 || corner[3] < 250)
                 throw new InvalidOperationException($"A material's preview must show the texture wired to it: {string.Join(',', corner)}.");
         }
-        finally { view.CloseWorkspace(); window.Close(); }
+        finally { Close(view, window); }
     }
 
     // A graph with an image node that is not installed opens with a message and stays as it is.
@@ -144,7 +144,21 @@ internal static class ProceduralTexturePreviewTests
             if (!GraphSnapshot.ContentEquals(broken, graph.CreateSnapshot()))
                 throw new InvalidOperationException("Opening an image graph that cannot be shown must not change it.");
         }
-        finally { view.CloseWorkspace(); window.Close(); }
+        finally { Close(view, window); }
+    }
+
+    // The previews of this test end here: a late error must not reach the next test, which watches for errors.
+    private static void Close(ProceduralWorkspaceView view, Window window)
+    {
+        view.CloseWorkspace();
+        window.Close();
+        var watch = Stopwatch.StartNew();
+        while (view.RunningPreviews > 0)
+        {
+            if (watch.Elapsed > TimeSpan.FromSeconds(60)) throw new TimeoutException("A preview does not end after its view is closed.");
+            Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(5);
+        }
     }
 
     private static void MissingNativeLibraryGracefulFallback()

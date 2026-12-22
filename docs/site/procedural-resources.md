@@ -229,6 +229,22 @@ the stem along it, and **Copy to Points** puts a leaf on each knot of the same P
 The sample `DirectSplineBeam.lfxproj` has an **Engine Spline** with the slot Path. Put a
 spline on the object that plays the effect: the beam appears on it and follows it.
 
+## Colours, curves and displacement in a picture {#shape-a-picture}
+
+Three steps of a Procedural Texture or Material turn a plain noise into fire, smoke or energy.
+
+* **ColorRamp** gives each brightness a colour. Double-click the strip or press **+** to add a
+  key, drag a key to move it, and press Delete to remove it. There can be any number of keys.
+  **Smooth** and **Linear** blend between keys. **Step** keeps each colour up to the next
+  key, for a toon look. **First and last key** shows these two keys as numbers, which can
+  be pins. If the position of one is wired, the keys between them move with it.
+* **Curve** sends every channel through a curve that you draw, with the input from 0 to 1.
+  **Outside 0 to 1** chooses what other inputs give: the value at that end, or the curve again.
+* **Displace** moves a **Picture** by a **Map**, such as a noise. Where the map is 0.5, nothing
+  moves. **Strength** is the distance in UV, and **Direction** is in degrees. With **Read map as**
+  the map gives an amount along that direction, or a vector in red and green. A **Mask** weakens
+  the move where it is dark. Without a picture, the step gives the moved UV for another step.
+
 ## Play a sprite's flipbook in a Procedural Material
 
 A Procedural Material on a Sprite renderer shows its whole texture until it reads

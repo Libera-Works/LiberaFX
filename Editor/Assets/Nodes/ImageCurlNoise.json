@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000035",
+  "namespace": "LiberaFx",
+  "kind": "ImageCurlNoise",
+  "name": "Image Curl Noise",
+  "displayNameKey": "Procedural.Pixel.CurlNoise",
+  "descriptionKey": "Procedural.PixelDesc.CurlNoise",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": {"proceduralTexture": "usable", "proceduralMaterial": "usable"},
+  "pixelOperator": "libera.nodes.image/CurlNoise",
+  "inputPorts": [
+    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"},
+    {"id": "extraSeed", "name": "Seed", "displayNameKey": "Procedural.Seed", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4"}
+  ],
+  "parameters": [
+    {"id": "scaleU", "name": "Scale U", "displayNameKey": "Procedural.Parameter.ScaleU", "type": "float", "defaultValue": 4},
+    {"id": "scaleV", "name": "Scale V", "displayNameKey": "Procedural.Parameter.ScaleV", "type": "float", "defaultValue": 4},
+    {"id": "turnsU", "name": "Turns U", "displayNameKey": "Procedural.Parameter.TurnsU", "type": "float", "defaultValue": 0},
+    {"id": "turnsV", "name": "Turns V", "displayNameKey": "Procedural.Parameter.TurnsV", "type": "float", "defaultValue": 0},
+    {"id": "octaves", "name": "Octaves", "displayNameKey": "Procedural.Parameter.Octaves", "type": "float", "defaultValue": 4},
+    {"id": "gain", "name": "Gain", "displayNameKey": "Procedural.Parameter.Gain", "type": "float", "defaultValue": 0.5},
+    {"id": "seconds", "name": "Seconds", "displayNameKey": "Procedural.Parameter.Seconds", "type": "float", "defaultValue": 0},
+    {"id": "seed", "name": "Seed", "displayNameKey": "Procedural.Seed", "type": "int", "defaultValue": 1}
+  ]
+}

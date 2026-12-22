@@ -353,7 +353,7 @@ internal static class PixelProgramCompilerTests
     private static IEnumerable<Asset> Kinds()
     {
         var random = new Random(356);
-        for (var kind = 0u; kind < (uint)ProceduralResourceSchema.PixelNames.Length; ++kind)
+        foreach (var kind in Enumerable.Range(0, ProceduralResourceSchema.PixelNames.Length).Select(kind => (uint)kind))
             for (var round = 0; round < 6; ++round)
             {
                 float Near(float value) => value * (.7f + .6f * random.NextSingle());
@@ -389,8 +389,9 @@ internal static class PixelProgramCompilerTests
                 }
                 var count = ProceduralResourceSchema.PixelInputCount(kind);
                 var place = round % 2 == 0 ? 0u : 1u;
-                var takesUv = kind is >= 3 and <= 16 or 30 or 39 or 43 or 44 or 47;
-                op = op with { InputA = count == 0 ? 0 : takesUv ? place : round == 5 ? 6u : 5u, InputB = count < 2 ? 0u : 3u, Values = values, Seed = (uint)random.Next() };
+                var takesUv = kind is >= 3 and <= 16 or 30 or 39 or 43 or 44 or 47 or >= 51 and <= 55;
+                op = op with { InputA = count == 0 ? 0 : takesUv ? place : round == 5 ? 6u : 5u, InputB = count < 2 ? 0u : 3u, Values = values, Seed = (uint)random.Next(),
+                    InputC = kind == ProceduralResourceSchema.DisplaceKind ? 4u : 0u, Mode = kind >= ProceduralResourceSchema.DisplaceKind && ProceduralResourceSchema.PixelMode(kind) is { } mode ? round * 2 % mode.Names.Length : 0 };
                 var recipe = new ProceduralRecipe { Operations = [.. sources, op], OutputRegister = 7 };
                 var node = new GraphNodeSnapshot(Guid.NewGuid(), new GraphNodeKind(ProceduralResourceSchema.MaterialId), "", 0, 0, "", default);
                 var none = Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId);

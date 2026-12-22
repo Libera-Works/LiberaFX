@@ -19,10 +19,10 @@ internal enum PictureKind
     Curl,
     /// <summary>Input: any. <see cref="PictureNode.Curve"/>; variant 1 repeats it outside its range.</summary>
     Curve,
-    /// <summary>Input: the position. <see cref="PictureNode.Keys"/>; variant 0 linear, 1 smooth, 2 step.</summary>
-    ColorRamp,
     /// <summary>Input: UV. Values: whole turns u, v, seconds.</summary>
-    ScrollUv
+    ScrollUv,
+    /// <summary>Input: the position. <see cref="PictureNode.Keys"/>; variant 0 linear, 1 smooth, 2 step.</summary>
+    ColorRamp
 }
 
 /// <summary>A key of a Color Ramp.</summary>
@@ -110,7 +110,8 @@ internal sealed class PixelProgramCompiler
         return [.. recipe.Operations.Select(op => new PictureNode(op.Id, (PictureKind)op.Kind, Inputs(op),
             ProceduralDefinitionWriter.Values(node, op.Id, op.Values))
         {
-            Seed = op.Seed,
+            Seed = op.Seed, Variant = op.Mode, Curve = op.Curve?.TableOver(0, 1),
+            Keys = [.. (op.Keys ?? []).Select(key => new PictureKey(key.Position, new(key.Red, key.Green, key.Blue, key.Alpha)))],
             Wired = op.Kind == ProceduralResourceSchema.OutputChannelsKind ? [] : [wired(op.Id, 0), wired(op.Id, 1), wired(op.Id, 2)]
         })];
     }
@@ -224,8 +225,10 @@ internal sealed class PixelProgramCompiler
             case PictureKind.Smoothstep: result = Step(PixelStepKind.Smoothstep, Splat(Lower(node, 0, 1)), Splat(V(1)), In(0)); break;
             case PictureKind.TwoColorRamp:
             {
+                // Its first and last key are values of the node, so they can be wired; Keys has those between. Variant 0 smooth, 1 linear, 2 step.
                 var (from, to) = ((Lane[])[V(0), V(1), V(2), V(3)], (Lane[])[V(4), V(5), V(6), V(7)]);
-                if (IsWired(node, 8) || IsWired(node, 9))
+                var wired = IsWired(node, 8) || IsWired(node, 9);
+                if (wired && node.Variant == 0 && node.Keys.Length == 0)
                 {
                     // Keys must be in order, and wired ones may change it.
                     var amount = Step(PixelStepKind.Smoothstep, Splat(Lower(node, 8, 9)), Splat(V(9)), Lanes(In(0), 0));
@@ -233,8 +236,23 @@ internal sealed class PixelProgramCompiler
                     break;
                 }
                 var (first, last) = (Lower(node, 8, 9), V(9));
-                if (node.Values[8] > node.Values[9]) (first, last, from, to) = (last, first, to, from);
-                result = Step(PixelStepKind.ColorRamp, In(0), table: Table(node, [[2], [first, last], from, to]), variant: 1);
+                var (low, high) = (node.Values[8], node.Values[9]);
+                if (low > high) (first, last, from, to, low, high) = (last, first, to, from, high, low);
+                var position = In(0);
+                if (wired)
+                {
+                    // The keys between keep their places between the ends, wherever a wire puts the ends.
+                    var span = Step(PixelStepKind.Max, Step(PixelStepKind.Subtract, Splat(last), Splat(first)), Splat(1e-6f));
+                    position = Step(PixelStepKind.Multiply, Step(PixelStepKind.Subtract, Lanes(position, 0), Splat(first)), Step(PixelStepKind.Power, span, Splat(-1)));
+                }
+                float Place(float at) => !wired ? at : high > low ? (at - low) / (high - low) : .5f;
+                if (!wired && low == high) low -= MathF.Max(1e-6f, MathF.Abs(low) * 2.5e-7f); // as Lower
+                (float At, Lane Position, Lane[] Color)[] keys = [(wired ? 0 : low, wired ? 0 : first, from),
+                    .. node.Keys.Select(key => (Place(key.Position), (Lane)Place(key.Position), (Lane[])[key.Color.X, key.Color.Y, key.Color.Z, key.Color.W])),
+                    (wired ? 1 : high, wired ? 1 : last, to)];
+                keys = [.. keys.OrderBy(key => key.At)];
+                result = Step(PixelStepKind.ColorRamp, position, table: Table(node, [[keys.Length], .. keys.Select(key => key.Position).Chunk(4), .. keys.Select(key => key.Color)]),
+                    variant: node.Variant switch { 0 => 1, 1 => 0, _ => 2 });
                 break;
             }
             case PictureKind.Channel: result = Step(PixelStepKind.Swizzle, In(0), Splat(V(0))); break;

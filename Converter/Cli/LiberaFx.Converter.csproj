@@ -216,6 +216,7 @@
     <Compile Include="..\..\Editor\Models\Graph\ProceduralGeometryGraph.cs" Link="Models\ProceduralGeometryGraph.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GeometrySweep.cs" Link="Models\GeometrySweep.cs" />
     <Compile Include="..\..\Editor\Models\Graph\CurveParameter.cs" Link="Models\CurveParameter.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\ColorKeysParameter.cs" Link="Models\ColorKeysParameter.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GeometryBudget.cs" Link="Models\GeometryBudget.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GeometryGraphEdits.cs" Link="Models\GeometryGraphEdits.cs" />
     <Compile Include="..\Cpu\ProceduralProgramBindings.cs" Link="Services\ProceduralProgramBindings.cs" />

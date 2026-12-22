@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 475 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 480 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -67,7 +67,7 @@ This reference covers 475 built-in authoring definitions. Some typed variants ar
   - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Sets (14)](#family-group-point-sets)
   - [Post Process (1)](#family-group-post-process)
-  - [Procedural (72)](#family-group-procedural)
+  - [Procedural (77)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (13)](#family-group-topology)
 - [Standard Group Modules (44)](#standard-modules)
@@ -5144,6 +5144,7 @@ This reference covers 475 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Value `value`: `FloatX4`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
+  - Keys `keys` (`colorKeys`): `[]`
   - Start red `startRed` (`float`): `0`
   - Start green `startGreen` (`float`): `0`
   - Start blue `startBlue` (`float`): `0`
@@ -5211,6 +5212,36 @@ This reference covers 475 built-in authoring definitions. Some typed variants ar
   - Scroll V / second `speedV` (`float`): `0.05`
   - Seed `seed` (`int`): `1`
 
+<span id="node-imagecurlnoise"></span>
+#### Curl Noise
+
+`ImageCurlNoise` — A flow without sources, as red and green: use it as the Vector map of Displace.
+
+- **Inputs:** UV `uv`: `FloatX4`, Seed `extraSeed`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Scale U `scaleU` (`float`): `4`
+  - Scale V `scaleV` (`float`): `4`
+  - Turns across `turnsU` (`float`): `0`
+  - Turns up `turnsV` (`float`): `0`
+  - Octaves (1–8) `octaves` (`float`): `4`
+  - Gain `gain` (`float`): `0.5`
+  - Seconds `seconds` (`float`): `0`
+  - Seed `seed` (`int`): `1`
+
+<span id="node-imagecurve"></span>
+#### Curve
+
+`ImageCurve` — Sends each channel through a curve that you draw. The input goes from 0 to 1.
+
+- **Inputs:** Input A `a`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Curve `curve` (`curve`): `[{"time": 0, "value": 0, "interpolation": "linear"}, {"time": 1, "value": 1, "interpolation": "linear"}]`
+  - Outside 0 to 1 `outside` (`string`): `"hold"`
+
 <span id="node-imagedepthfade"></span>
 #### Depth Fade (soft particle)
 
@@ -5221,6 +5252,19 @@ This reference covers 475 built-in authoring definitions. Some typed variants ar
 - **Usable in:** Procedural Material
 - **Settings and defaults:**
   - Fade distance (m) `fadeDistance` (`float`): `0.5`
+
+<span id="node-imagedisplace"></span>
+#### Displace
+
+`ImageDisplace` — Moves a picture by another picture, the map. 0.5 in the map does not move it. Without a picture it gives the moved UV.
+
+- **Inputs:** Picture `picture`: `FloatX4`, Map `map`: `FloatX4`, Mask `mask`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Strength `strength` (`float`): `0.1`
+  - Read map as `readMapAs` (`string`): `"amount"`
+  - Direction (degrees) `direction` (`float`): `0`
 
 <span id="node-imagedistortionring"></span>
 #### Distortion Ring
@@ -5349,6 +5393,29 @@ This reference covers 475 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Input A `a`: `FloatX4`, Input B `b`: `FloatX4`
 - **Outputs:** Value `value`: `FloatX4`
 - **Usable in:** Procedural Texture, Procedural Material
+
+<span id="node-imagenoise"></span>
+#### Noise
+
+`ImageNoise` — A noise that always tiles. The kind is chosen from a list.
+
+- **Inputs:** UV `uv`: `FloatX4`, Seed `extraSeed`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Noise kind `noise` (`string`): `"perlin"`
+  - Scale U `scaleU` (`float`): `4`
+  - Scale V `scaleV` (`float`): `4`
+  - Turns across `turnsU` (`float`): `0`
+  - Turns up `turnsV` (`float`): `0`
+  - Octaves (1–8) `octaves` (`float`): `4`
+  - Gain `gain` (`float`): `0.5`
+  - Distance (0 Euclidean, 1 Manhattan, 2 Chebyshev) `noiseDistance` (`float`): `0`
+  - Angle (degrees) `angle` (`float`): `0`
+  - Frequency `frequency` (`float`): `2`
+  - Spread `spread` (`float`): `0`
+  - Seconds `seconds` (`float`): `0`
+  - Seed `seed` (`int`): `1`
 
 <span id="node-imagenormalmap"></span>
 #### Normal Map
@@ -5512,6 +5579,19 @@ This reference covers 475 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Input A `a`: `FloatX4`
 - **Outputs:** Value `value`: `FloatX4`
 - **Usable in:** Procedural Texture, Procedural Material
+
+<span id="node-imagescrolluv"></span>
+#### Scroll UV
+
+`ImageScrollUV` — Scrolls the UV by whole turns in a time, so the end meets the start.
+
+- **Inputs:** UV `uv`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Turns across `turnsU` (`float`): `0`
+  - Turns up `turnsV` (`float`): `1`
+  - Seconds `seconds` (`float`): `10`
 
 <span id="node-imagesmoothstep"></span>
 #### Smoothstep

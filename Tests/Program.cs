@@ -232,6 +232,12 @@ internal static class Program
             LiberaFx.Tests.PictureTextureTests.Run();
             return;
         }
+        if (args is ["--picture-nodes"] or ["--picture-nodes", _])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.PictureNodeTests.Run(args.Length > 1 ? args[1] : null);
+            return;
+        }
         if (args is ["--picture-node-controls"] or ["--picture-node-controls", _])
         {
             InitializeIsolatedUi();
