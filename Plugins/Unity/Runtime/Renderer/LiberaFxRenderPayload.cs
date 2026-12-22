@@ -13,6 +13,7 @@ namespace LiberaFx.Unity
     internal sealed partial class LiberaFxUnityBindingLookup
     {
         private readonly Dictionary<string, LiberaFxUnityRenderAssetBinding> renderAssets;
+        private readonly LiberaFxTextureBinding[] textureFiles = Array.Empty<LiberaFxTextureBinding>();
         private readonly Dictionary<string, LiberaFxUnityMaterialBinding> materials;
         private readonly Dictionary<string, Dictionary<string, string>> materialPropertyMappings;
         private readonly Dictionary<string, LiberaFxUnityGpuProgramBinding> gpuPrograms;
@@ -30,6 +31,7 @@ namespace LiberaFx.Unity
                 AddRenderAssets(packageAsset.ResourceOverrides, allowOverride: true, skipEmptyAsset: true);
                 AddMaterials(packageAsset.AutoResolvedMaterials, allowOverride: true, skipMissingMaterial: true);
                 AddMaterials(packageAsset.MaterialOverrides, allowOverride: true, skipMissingMaterial: true);
+                textureFiles = packageAsset.Textures;
             }
             if (!source) return;
             AddRenderAssets(source.RenderAssets, allowOverride: true, skipEmptyAsset: false, rejectDuplicatesInBatch: true);
@@ -147,6 +149,7 @@ namespace LiberaFx.Unity
             var generatedDrawBindings = GeneratedDrawBindings(payload);
             ReadRender(renderBytes, generatedDrawBindings, out var renderView, out var cpuParticles, out var unmerged, out var renderNodes);
             var procedural = LiberaFxProceduralDescription.Read(renderBytes);
+            LiberaFxTextureBinding.Apply(textureFiles, procedural);
             var info = payload.Info;
             if (info.fluid2DCount != 0) LiberaFluid2DInstance.ValidateAssets();
             if (info.fluid3DCount != 0) LiberaFluid3DInstance.ValidateAssets();

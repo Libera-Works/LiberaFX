@@ -69,11 +69,14 @@ namespace LiberaFx.Unity
     public readonly struct LiberaFxPackageInfo
     {
         internal LiberaFxPackageInfo(uint version, uint templates, uint ports, uint flags, string engine, uint dependencies,
-            uint softLibraries = 0, uint missingLibraries = 0)
+            uint softLibraries = 0, uint missingLibraries = 0, Guid assetId = default)
         {
             PackageVersion = version; TemplateCount = templates; GameIoPortCount = ports; Flags = flags; TargetEngine = engine;
-            DependencyCount = dependencies; SoftLibraryCount = softLibraries; MissingLibraryCount = missingLibraries;
+            DependencyCount = dependencies; SoftLibraryCount = softLibraries; MissingLibraryCount = missingLibraries; AssetId = assetId;
         }
+
+        /// <summary>#141: the saved effect the package was exported from; Guid.Empty for a project that was never saved.</summary>
+        public Guid AssetId { get; }
 
         /// <summary>#215: the package's soft Point Set libraries, and how many are not registered now (it starts at 0).</summary>
         public uint SoftLibraryCount { get; }
@@ -168,8 +171,12 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("liberafx_native refused the package: " + result);
             var length = (int)Math.Min(info.targetEngineLength, 67u);
             var engine = length == 0 ? "" : Encoding.UTF8.GetString(info.targetEngine, length);
+            // Big-endian GUID bytes.
+            var id = new byte[16];
+            for (var i = 0; i < 16; ++i) id[i] = info.assetId[i];
+            Array.Reverse(id, 0, 4); Array.Reverse(id, 4, 2); Array.Reverse(id, 6, 2);
             return new LiberaFxPackageInfo(info.packageVersion, info.templateCount, info.gameIoPortCount, info.flags, engine,
-                info.dependencyCount, info.softLibraryCount, info.missingLibraryCount);
+                info.dependencyCount, info.softLibraryCount, info.missingLibraryCount, new Guid(id));
         }
 
         /// <summary>#203: the package's dependency table; throws when the bytes are not a loadable .lfxp package.</summary>

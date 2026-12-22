@@ -205,6 +205,29 @@ a Skeletal Mesh is `Loading` until its first frame. A **Soft Libraries** entry
 whose asset is missing is `Failed`, not `Loading`; if the asset is in an
 AssetBundle, load the bundle before `Play`.
 
+#### The effect's textures as assets
+
+The import also makes the effect's **Procedural Textures** as image files beside the `.lfxp` (`Fire.lfxp` →
+`Fire_Flame.exr` for a texture node named *Flame*) and links them. Rename them, move them to another folder, or paint over them. Commit them
+together with the `.lfxp` and its `.meta`: the `.meta` says which file belongs to which texture.
+
+| What you do | What the next import does |
+| --- | --- |
+| Export the effect again with a changed texture | writes the new picture into the same file. Your import settings of the file stay |
+| Edit the file | keeps your picture and uses it. For the effect's new picture, delete the file and press **Make Again** |
+| Move or rename the file in Unity | finds it; nothing is made twice |
+| Delete the file | does not make it again. The effect plays with the picture inside it. The import settings of the `.lfxp` offer **Make Again** and **Forget** |
+| Put your own texture in **Texture Assets → Replacement**, in the import settings of the `.lfxp` | always uses yours |
+
+To have no files, choose *Inside the effect* in **Project Settings → LIBERA FX Import**. This decides about textures that have no file
+yet. **Textures And Materials** in the import settings of one `.lfxp` decides for all textures of that effect.
+
+These textures stay inside the effect, without a file:
+
+- A texture that changes with time, or that has a wired value.
+- The textures of an effect whose project was never saved. Save the project and export again.
+- The textures of an effect that is imported in batch mode, for example on a build machine, and that has no files yet.
+
 Set the project's colour space to Linear (**Project Settings → Player → Other
 Settings → Color Space**). LIBERA FX works in linear colour, and its colours
 match the other engines only in a Linear project; in a Gamma project Unity

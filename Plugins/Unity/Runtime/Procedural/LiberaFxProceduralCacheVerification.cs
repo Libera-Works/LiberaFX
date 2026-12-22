@@ -49,8 +49,9 @@ namespace LiberaFx.Unity
             LiberaFxProceduralDescription.Read(Encoding.UTF8.GetBytes("{\"type\":\"render_config\",\"proceduralVersion\":1," +
                 "\"proceduralResources\":[" + string.Join(",", resources) + "]}"));
 
-        private static Color Pixel(RenderTexture texture)
+        private static Color Pixel(Texture source)
         {
+            var texture = (RenderTexture)source;
             var previous = RenderTexture.active;
             var read = new Texture2D(texture.width, texture.height, TextureFormat.RGBAFloat, false, true);
             try
@@ -128,7 +129,7 @@ namespace LiberaFx.Unity
                     second.Update(null, true, null, 0, 20);
                     if (revision != second.revision) throw new InvalidOperationException("A shared static output was dispatched again.");
                     first.Dispose(); first = null;
-                    if (!second.texture || !second.texture.IsCreated())
+                    if (!second.texture || !((RenderTexture)second.texture).IsCreated())
                         throw new InvalidOperationException("Releasing one effect destroyed another effect's shared texture.");
                 }
                 finally
@@ -148,7 +149,7 @@ namespace LiberaFx.Unity
                 retainedTexture.Dispose();
                 try
                 {
-                    if (!retainedTexture.texture || !retainedTexture.texture.IsCreated())
+                    if (!retainedTexture.texture || !((RenderTexture)retainedTexture.texture).IsCreated())
                         throw new InvalidOperationException("A material did not retain its sampled procedural texture.");
                 }
                 finally { material.Dispose(); }

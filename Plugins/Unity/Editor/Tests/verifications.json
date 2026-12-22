@@ -1193,6 +1193,15 @@
       "quit": true,
       "$comment": "#244 soft library slots: .lfxbundle import (library folder setting, reuse, newer revision, reimport after a move without a second copy), swap, refusal, unbound message, 256 effects on one library."
     },
+    "LiberaFx.Unity.Editor.LiberaFxTextureAssetVerification.Run": {
+      "env": {
+        "LIBERAFX_PROCEDURAL_FIXTURES": "{fixtures}/procedural"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "quit": true,
+      "$comment": "#357 an effect's textures as assets beside it: first import, reimport, move, change, edit, deletion, two effects, the settings, a replacement; the same pixels with and without the asset."
+    },
     "LiberaFx.Unity.Editor.LiberaLibraryBundleVerification.RunScale": {
       "env": {
         "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"

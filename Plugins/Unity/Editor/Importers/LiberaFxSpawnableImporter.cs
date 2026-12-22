@@ -10,8 +10,8 @@ using UnityEngine;
 namespace LiberaFx.Unity.Editor
 {
     // The supported package extension and LFXP envelope must agree.
-    [ScriptedImporter(4, new[] { "lfxp" })]
-    public sealed class LiberaFxSpawnableImporter : ScriptedImporter
+    [ScriptedImporter(5, new[] { "lfxp" })]
+    public sealed partial class LiberaFxSpawnableImporter : ScriptedImporter
     {
         [SerializeField] private LiberaFxUnityRenderAssetBinding[] resourceOverrides = Array.Empty<LiberaFxUnityRenderAssetBinding>();
         [SerializeField] private LiberaFxUnityMaterialBinding[] materialOverrides = Array.Empty<LiberaFxUnityMaterialBinding>();
@@ -52,6 +52,7 @@ namespace LiberaFx.Unity.Editor
                 asset.SetResolvedBindings(resolvedAssets, resourceOverrides, resolvedMaterials, materialOverrides);
                 ReportDependencies(asset, bytes, context);
                 BindSoftLibraries(asset, bytes, context);
+                BindTextures(asset, bytes, context);
                 // Preserve the established local ID so scene/prefab references survive reimport.
                 context.AddObjectToAsset("package", asset);
                 context.SetMainObject(asset);

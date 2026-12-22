@@ -560,5 +560,34 @@ internal static class ProceduralResourceTests
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), bytes);
             File.WriteAllBytes(Path.Combine(directory, name + ".render.json"), package.RootRenderConfiguration);
         }
+        WriteTextureImportFixtures(directory);
+    }
+
+    // #357: one saved effect with a Procedural Texture that does not change, and the same effect with another picture in it. An
+    // import makes the texture as an asset; the second file is what a reimport gets after the effect was changed, the third after
+    // the node was renamed.
+    private static void WriteTextureImportFixtures(string directory)
+    {
+        var first = ProceduralSamples.Create("Slash") with { AssetId = Guid.NewGuid() };
+        var texture = first.Nodes.Single(n => ProceduralResourceSchema.Name(n.Kind) == "ProceduralTexture");
+        var recipe = ProceduralResourceSchema.Default("ProceduralTexture");
+        var second = first with { Nodes = [.. first.Nodes.Select(n => n.Id == texture.Id
+            ? ProceduralGraph.WithRecipe(n with { ChildGraph = null }, recipe, ownStages: false) : n)] };
+        // The node with another name, which no file can have.
+        var third = first with { Nodes = [.. first.Nodes.Select(n => n.Id == texture.Id ? n with { Name = "Flame: A/B?" } : n)] };
+        var identities = new List<string>();
+        foreach (var (name, snapshot) in new[] { ("TextureImport", first), ("TextureImportChanged", second), ("TextureImportRenamed", third) })
+        {
+            var package = SpawnableGroupPackage.Compile(snapshot);
+            using var render = JsonDocument.Parse(package.RootRenderConfiguration);
+            var resource = render.RootElement.GetProperty("proceduralResources").EnumerateArray()
+                .Single(r => r.GetProperty("kind").GetString() == "ProceduralTexture");
+            if (package.AssetId != first.AssetId || resource.GetProperty("nodeId").GetGuid() != texture.Id || resource.GetProperty("inputs").GetArrayLength() != 0 ||
+                resource.GetProperty("name").GetString() != (name == "TextureImportRenamed" ? "Flame: A/B?" : texture.Name))
+                throw new Exception(name + ": needs the effect's id, the same texture node with its name and no connected input.");
+            identities.Add(resource.GetProperty("definition").GetString()!);
+            File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(package));
+        }
+        if (identities[0] == identities[1] || identities[0] != identities[2]) throw new Exception("Only TextureImportChanged has another texture.");
     }
 }

@@ -4233,6 +4233,27 @@
       }
     },
     {
+      "id": "import-assets",
+      "title": "Textures of an imported effect as assets",
+      "group": "tooling",
+      "summary": "An .lfxp import makes the effect's textures as assets beside it: the table, reimport, edited and missing files, the settings (#357).",
+      "paths": [
+        "Plugins/Unity/Runtime/Assets/LiberaFxEffectAsset.Textures.cs",
+        "Plugins/Unity/Editor/Importers/LiberaFxImportSettings.cs",
+        "Plugins/Unity/Editor/Importers/LiberaFxSpawnableImporter.Textures.cs",
+        "Plugins/Unity/Editor/Importers/LiberaFxTextureAssets.cs",
+        "Plugins/Unity/Editor/Tests/Package/LiberaFxTextureAssetVerification.cs"
+      ],
+      "dependsOn": ["procedural-resources", "engine-resources", "spawnable-package"],
+      "tests": {
+        "dotnet": ["--procedural-resources"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaFxTextureAssetVerification.Run"]
+      },
+      "smoke": {
+        "unity": ["LiberaFx.Unity.Editor.LiberaFxTextureAssetVerification.Run"]
+      }
+    },
+    {
       "id": "post-process",
       "title": "Post Process",
       "group": "render",

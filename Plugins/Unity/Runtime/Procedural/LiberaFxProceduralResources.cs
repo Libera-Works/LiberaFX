@@ -30,6 +30,11 @@ namespace LiberaFx.Unity
             var units = hostBasis.unitsPerMetre.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
             var key = definition.identity == null ? null : definition.kind != "ProceduralModel" ? definition.identity + "|" + units
                 : definition.identity + "|" + hostBasis.axisX + "," + hostBasis.axisY + "," + hostBasis.axisZ + "," + units;
+            // #357: a texture that an asset shows, and a material that reads one, are shared only where the asset is the same.
+            if (key != null && definition.file) key += "|file " + definition.file.GetHashCode();
+            for (var slot = 0; key != null && slot < 4; ++slot)
+                if (definition.textures[slot] != null && resources.TryGetValue(definition.textures[slot], out var read) && read.definition.file)
+                    key += "|" + slot + " file " + read.definition.file.GetHashCode();
             if (key != null && cache.TryGetValue(key, out var weak) && weak.TryGetTarget(out var shared) && !shared.disposed)
             {
                 ++shared.leases;
@@ -48,7 +53,7 @@ namespace LiberaFx.Unity
             return resource;
         }
         internal Mesh mesh;
-        internal RenderTexture texture;
+        internal Texture texture; // its own RenderTexture, or the asset of definition.file
         internal Vector3 pivot;
         internal ulong revision;
         private readonly List<LiberaFxProceduralResource> dependencies = new List<LiberaFxProceduralResource>();
@@ -107,6 +112,13 @@ namespace LiberaFx.Unity
             if (hostBasis.unitsPerMetre > 0 && !double.IsInfinity(hostBasis.unitsPerMetre)) metresPerUnit = (float)(1.0 / hostBasis.unitsPerMetre);
             this.definition = definition;
             model = definition.kind == "ProceduralModel";
+            if (definition.file)
+            {
+                // #357: the picture is an asset of the project: nothing to evaluate, bake or keep.
+                texture = definition.file;
+                revision = 1;
+                return;
+            }
             LiberaProceduralNative.Check(LiberaProceduralNative.libera_procedural_adapter_create(description.Handle, definition.index,
                 out adapter), "creation");
             statistics?.ReserveProcedural((long)definition.retainedBytes);
@@ -129,10 +141,11 @@ namespace LiberaFx.Unity
                     rowBuffer = new ComputeBuffer(Math.Max(1, rows.Length), 16, ComputeBufferType.Structured);
                     rowBuffer.SetData(rows);
                     if (definition.kind != "ProceduralTexture") return; // every draw runs a material's program in its pixels (#341)
-                    texture = new RenderTexture(definition.resolution, definition.resolution, 0, RenderTextureFormat.ARGBHalf,
+                    var output = new RenderTexture(definition.resolution, definition.resolution, 0, RenderTextureFormat.ARGBHalf,
                         RenderTextureReadWrite.Linear) { name = "Libera FX " + definition.kind, enableRandomWrite = true,
                         wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear, useMipMap = false };
-                    if (!texture.Create()) throw new InvalidOperationException("Cannot allocate procedural output texture.");
+                    texture = output;
+                    if (!output.Create()) throw new InvalidOperationException("Cannot allocate procedural output texture.");
                 }
             }
             catch { Dispose(); throw; }
@@ -348,7 +361,8 @@ namespace LiberaFx.Unity
             if (reservedBytes != 0) { statistics?.ReleaseProcedural(reservedBytes); reservedBytes = 0; }
             if (adapter != IntPtr.Zero) { LiberaProceduralNative.libera_procedural_adapter_destroy(adapter); adapter = IntPtr.Zero; }
             rowBuffer?.Dispose(); rowBuffer = null;
-            if (texture) { texture.Release(); Destroy(texture); texture = null; }
+            if (!definition.file && texture is RenderTexture output && output) { output.Release(); Destroy(output); }
+            texture = null;
             if (mesh) { Destroy(mesh); mesh = null; }
             foreach (var dependency in dependencies) dependency.Dispose();
             dependencies.Clear();

@@ -66,6 +66,9 @@ namespace LiberaFx.Unity
         internal static extern int libera_render_description_procedural_identity(IntPtr description, uint index,
             byte* destination, ulong capacity, out ulong count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int libera_render_description_procedural_asset_name(IntPtr description, uint index,
+            byte* destination, ulong capacity, out ulong count);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_procedural_adapter_create(IntPtr description, uint index, out IntPtr adapter);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern void libera_procedural_adapter_destroy(IntPtr adapter);
@@ -128,6 +131,17 @@ namespace LiberaFx.Unity
         internal string[] textures = new string[4]; // material slots: the Procedural Texture feeding each, or null
         internal string identity;                    // constant resources only (textures included), else null
         internal ulong retainedBytes;
+        /// <summary>#357: the asset that shows a constant texture (LiberaFxEffectAsset.Textures), or null: it is baked.</summary>
+        internal Texture2D file;
+        /// <summary>#357: a short text for the identity, as the assets made from a texture record it; null when it is not constant.</summary>
+        internal string Content => identity == null ? null : content ??= Hash(Convert.FromBase64String(identity));
+        private string content;
+
+        internal static string Hash(byte[] bytes)
+        {
+            using var sha = System.Security.Cryptography.SHA256.Create();
+            return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
+        }
     }
 
     /// <summary>
@@ -155,6 +169,19 @@ namespace LiberaFx.Unity
         }
 
         internal IntPtr Handle => description != null ? description.Handle : throw new ObjectDisposedException(nameof(LiberaFxProceduralDescription));
+
+        /// <summary>The name for an asset that is made from this resource: the name of its node, as a file can have it.</summary>
+        internal string AssetName(LiberaFxProceduralDefinition definition)
+        {
+            var index = (uint)Array.IndexOf(resources, definition);
+            var query = LiberaProceduralNative.libera_render_description_procedural_asset_name(Handle, index, null, 0, out var bytes);
+            if (query != NativeDescriptions.InsufficientWork) LiberaProceduralNative.Check(query, "asset name");
+            var name = new byte[bytes];
+            fixed (byte* destination = name)
+                LiberaProceduralNative.Check(LiberaProceduralNative.libera_render_description_procedural_asset_name(
+                    Handle, index, destination, bytes, out bytes), "asset name");
+            return System.Text.Encoding.UTF8.GetString(name);
+        }
 
         /// <summary>The render configuration's procedural resources; null when it has none.</summary>
         internal static LiberaFxProceduralDescription Read(byte[] renderBytes)
